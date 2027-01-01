@@ -50,7 +50,7 @@ export function StopButton({
         async () => {
           for (const action of undo) await gate.command(action);
         },
-        { stands: leftStands(playback, deviceId()) },
+        { stands: leftStands(playback, deviceId()) }
       );
   };
   const openMenu = () => {

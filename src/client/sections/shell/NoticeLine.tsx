@@ -69,7 +69,9 @@ function useConnectionLine(): Shown | undefined {
   return {
     id: "long",
     text: "Can't reach Couch",
-    detail: localHost ? "If this goes on, quit Couch and open it again" : "Check your Wi-Fi",
+    detail: localHost
+      ? "If this goes on, quit Couch and open it again"
+      : "Check your Wi-Fi",
     sign: "offline",
     isStatus: true,
     lasting: true,
@@ -127,27 +129,43 @@ const surface = "pointer-events-auto";
 const topPlace =
   "notice-top window-controls-inset pointer-events-none fixed inset-x-0 top-(--player-top,0px) z-60 flex justify-center px-(--gutter) pt-[max(.5rem,env(safe-area-inset-top))] pb-8";
 
-export function NoticeAlone({ line, at }: { line?: Shown; at: "bar" | "top" | "inside" }) {
+export function NoticeAlone({
+  line,
+  at,
+}: {
+  line?: Shown;
+  at: "bar" | "top" | "inside";
+}) {
   const isUnder = useIsUnder(line);
   const sheet = useSyncExternalStore(
     onPlace,
     () => place,
-    () => null,
+    () => null
   );
   const row = line && (
-    <LineRow key={line.id} line={line} top={at === "top" || isUnder} className={surface} />
+    <LineRow
+      key={line.id}
+      line={line}
+      top={at === "top" || isUnder}
+      className={surface}
+    />
   );
   if (line && sheet)
     return (
       <>
         <Announcement line={line} />
-        {createPortal(<LineRow key={line.id} line={line} className="-mr-2.5 px-0 pt-3" />, sheet)}
+        {createPortal(
+          <LineRow key={line.id} line={line} className="-mr-2.5 px-0 pt-3" />,
+          sheet
+        )}
       </>
     );
   return (
     <>
       <Announcement line={line} />
-      {row && isUnder && createPortal(<div className={topPlace}>{row}</div>, document.body)}
+      {row &&
+        isUnder &&
+        createPortal(<div className={topPlace}>{row}</div>, document.body)}
       {row && !isUnder && at === "top" && <div className={topPlace}>{row}</div>}
       {row && !isUnder && at === "bar" && (
         <NowPlayingBar
@@ -178,16 +196,31 @@ function keepPlace(line: HTMLElement | null) {
     "click",
     (event) => {
       const { clientX: x, clientY: y } = event;
-      if (!event.detail || x < box.left || x > box.right || y < box.top || y > box.bottom) return;
+      if (
+        !event.detail ||
+        x < box.left ||
+        x > box.right ||
+        y < box.top ||
+        y > box.bottom
+      )
+        return;
       event.preventDefault();
       event.stopPropagation();
     },
-    { capture: true, signal: press.signal },
+    { capture: true, signal: press.signal }
   );
   setTimeout(() => press.abort(), doublePressMs);
 }
 
-function LineRow({ line, top, className }: { line: Shown; top?: boolean; className?: string }) {
+function LineRow({
+  line,
+  top,
+  className,
+}: {
+  line: Shown;
+  top?: boolean;
+  className?: string;
+}) {
   const { tvPresentation } = useSessionGate();
   const { action } = line;
   const router = useRouter();
@@ -198,7 +231,7 @@ function LineRow({ line, top, className }: { line: Shown; top?: boolean; classNa
       hold("pointer", false);
       hold("focus", false);
     },
-    [],
+    []
   );
   const leave = (then?: () => void) => {
     const isInside = row.current?.contains(document.activeElement);
@@ -208,7 +241,8 @@ function LineRow({ line, top, className }: { line: Shown; top?: boolean; classNa
     }
     then?.();
     if (!isInside || line.lasting) return;
-    if (cameFrom.current?.isConnected) cameFrom.current.focus({ preventScroll: true });
+    if (cameFrom.current?.isConnected)
+      cameFrom.current.focus({ preventScroll: true });
     else returnLostFocus(router);
   };
   return (
@@ -221,12 +255,15 @@ function LineRow({ line, top, className }: { line: Shown; top?: boolean; classNa
       data-nav-row
       className={cn(
         "flex min-w-0 items-center gap-3 motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in-0",
-        className,
+        className
       )}
       onPointerEnter={() => !tvPresentation && hold("pointer", true)}
       onPointerLeave={() => hold("pointer", false)}
       onFocus={({ relatedTarget }) => {
-        if (relatedTarget instanceof HTMLElement && !row.current?.contains(relatedTarget))
+        if (
+          relatedTarget instanceof HTMLElement &&
+          !row.current?.contains(relatedTarget)
+        )
           cameFrom.current = relatedTarget;
         if (document.activeElement?.matches(":focus-visible") || tvPresentation)
           hold("focus", true);
@@ -237,7 +274,9 @@ function LineRow({ line, top, className }: { line: Shown; top?: boolean; classNa
           cameFrom.current?.focus({ preventScroll: true });
       }}
     >
-      {line.sign === "offline" && <WifiOffIcon aria-hidden="true" className="size-5 shrink-0" />}
+      {line.sign === "offline" && (
+        <WifiOffIcon aria-hidden="true" className="size-5 shrink-0" />
+      )}
       <span className="grid min-w-0">
         <span className="truncate text-body">{line.text}</span>
         {line.detail && (
@@ -265,7 +304,10 @@ export function Announcement({
 }: {
   line?: Pick<Shown, "text" | "detail" | "sign" | "isStatus">;
 }) {
-  const words = line && !line.isStatus && [line.text, line.detail].filter(Boolean).join(", ");
+  const words =
+    line &&
+    !line.isStatus &&
+    [line.text, line.detail].filter(Boolean).join(", ");
   return (
     <>
       <span role="status" aria-live="polite" className="sr-only">

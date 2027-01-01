@@ -10,7 +10,8 @@ const bundle = await Bun.build({
   format: "esm",
   define: { "import.meta.env.DEV": "false" },
 });
-if (!bundle.success) throw new AggregateError(bundle.logs, "App shell build failed");
+if (!bundle.success)
+  throw new AggregateError(bundle.logs, "App shell build failed");
 const source = await bundle.outputs[0]!.text();
 let release = "old";
 const server = Bun.serve({
@@ -23,7 +24,9 @@ const server = Bun.serve({
       return new Response("ok");
     }
     if (path === "/shell.js")
-      return new Response(source, { headers: { "Content-Type": "text/javascript" } });
+      return new Response(source, {
+        headers: { "Content-Type": "text/javascript" },
+      });
     if (path === "/sw.js") {
       if (release === "new") return new Response(null, { status: 503 });
       return new Response(
@@ -33,12 +36,12 @@ self.addEventListener('fetch', event => {
   if (event.request.mode === 'navigate') event.respondWith(caches.match('/'));
   else if (new URL(event.request.url).pathname === '/shell.js') event.respondWith(caches.match('/shell.js'));
 });`,
-        { headers: { "Content-Type": "text/javascript" } },
+        { headers: { "Content-Type": "text/javascript" } }
       );
     }
     return new Response(
       `<script type="module">import * as shell from '/shell.js'; window.shell = shell; window.release = ${JSON.stringify(release)}; shell.registerAppShellWorker();</script>`,
-      { headers: { "Content-Type": "text/html", "Cache-Control": "no-store" } },
+      { headers: { "Content-Type": "text/html", "Cache-Control": "no-store" } }
     );
   },
 });
@@ -71,11 +74,15 @@ app.whenReady().then(async () => {
     console.log('PASS: stale shell recovered while pairing and device name were preserved');
     app.exit(0);
   } catch (error) { console.error(error); app.exit(1); }
-});`,
+});`
 );
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
-const child = Bun.spawn([electron, probe], { env, stdout: "inherit", stderr: "inherit" });
+const child = Bun.spawn([electron, probe], {
+  env,
+  stdout: "inherit",
+  stderr: "inherit",
+});
 const timeout = setTimeout(() => child.kill(), 30_000);
 try {
   process.exitCode = await child.exited;

@@ -6,7 +6,9 @@ import {
   type UpdateState,
 } from "../shared/updates";
 
-export function createNativeUpdates(send?: (requestId: string, action: UpdateAction) => void) {
+export function createNativeUpdates(
+  send?: (requestId: string, action: UpdateAction) => void
+) {
   const pending = new Map<
     string,
     {
@@ -23,7 +25,9 @@ export function createNativeUpdates(send?: (requestId: string, action: UpdateAct
         return Promise.reject(error);
       }
       if (!send)
-        return Promise.reject(new Error("Updates are available in the installed Couch app."));
+        return Promise.reject(
+          new Error("Updates are available in the installed Couch app.")
+        );
       return new Promise((resolve, reject) => {
         const id = SecureRandom.uuidV4Unsafe();
         const timer = setTimeout(() => {
@@ -40,7 +44,11 @@ export function createNativeUpdates(send?: (requestId: string, action: UpdateAct
         }
       });
     },
-    receive(message: { requestId: string; state?: UpdateState; error?: string }) {
+    receive(message: {
+      requestId: string;
+      state?: UpdateState;
+      error?: string;
+    }) {
       const request = pending.get(message.requestId);
       if (!request) return;
       pending.delete(message.requestId);
@@ -50,8 +58,8 @@ export function createNativeUpdates(send?: (requestId: string, action: UpdateAct
           new Error(
             typeof message.error === "string"
               ? message.error.slice(0, 4096)
-              : "Couch's updater didn't respond. Try again.",
-          ),
+              : "Couch's updater didn't respond. Try again."
+          )
         );
       else request.resolve(message.state);
     },

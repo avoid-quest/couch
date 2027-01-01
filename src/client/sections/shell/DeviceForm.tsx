@@ -23,7 +23,10 @@ export default function DeviceForm() {
   const [names] = useState(targetNames);
   useNavigation(() => {});
   if (!device) return null;
-  const selectRemote = async (target: string, confirmed = !device.localSetupComplete) => {
+  const selectRemote = async (
+    target: string,
+    confirmed = !device.localSetupComplete
+  ) => {
     try {
       await device.choose("remote", target, confirmed);
     } catch (reason) {
@@ -47,8 +50,9 @@ export default function DeviceForm() {
           Host on this computer
         </Button>
         <p className="max-w-prose text-sm text-muted-foreground">
-          Phones, TVs and browsers on your network join it. Closing the window keeps Couch running
-          so they still can; quit from its icon in the {trayName}.
+          Phones, TVs and browsers on your network join it. Closing the window
+          keeps Couch running so they still can; quit from its icon in the{" "}
+          {trayName}.
         </p>
       </div>
       <div className="grid w-full">
@@ -57,7 +61,9 @@ export default function DeviceForm() {
             {device.targets.map((target) => (
               <li key={target} className="flex items-center gap-2 py-3">
                 <span className="grid min-w-0 flex-1 gap-0.5">
-                  <span className="text-body break-words">{names[target] || hostOf(target)}</span>
+                  <span className="text-body break-words">
+                    {names[target] || hostOf(target)}
+                  </span>
                   {names[target] && (
                     <span className="text-meta text-muted-foreground break-all">
                       {hostOf(target)}
@@ -97,7 +103,9 @@ export default function DeviceForm() {
         >
           {confirm && (
             <div className="grid w-full gap-3">
-              <p className="text-sm text-muted-foreground">{confirmationText(confirm)}</p>
+              <p className="text-sm text-muted-foreground">
+                {confirmationText(confirm)}
+              </p>
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
@@ -106,7 +114,11 @@ export default function DeviceForm() {
                 >
                   Stop and switch
                 </Button>
-                <Button type="button" variant="ghost" onClick={() => setConfirm(null)}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setConfirm(null)}
+                >
                   Cancel
                 </Button>
               </div>
@@ -120,7 +132,9 @@ export default function DeviceForm() {
         error={device.error}
         onClose={() => setForgetting(null)}
         onForget={() => !!forgetting && device.forget(forgetting)}
-        finalFocus={() => document.querySelector<HTMLElement>("[data-host-here]")}
+        finalFocus={() =>
+          document.querySelector<HTMLElement>("[data-host-here]")
+        }
       />
     </div>
   );

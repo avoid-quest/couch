@@ -78,7 +78,9 @@ function Verbs({ item }: { item: Leading }) {
   const playing = waysOf(item.menu);
   const options = useItemMenu([
     ...item.menu.filter(
-      (action) => !playing.includes(action) && ![item.play.label, "Details"].includes(action.label),
+      (action) =>
+        !playing.includes(action) &&
+        ![item.play.label, "Details"].includes(action.label)
     ),
     ...useRelatedMenu(item.related),
   ]);

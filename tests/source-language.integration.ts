@@ -28,11 +28,11 @@ async function fixture(t: TestContext, selectedLive = false) {
           '#EXT-X-STREAM-INF:BANDWIDTH=900000,AUDIO="a",CODECS="avc1.640028,mp4a.40.2"',
           "/picture/index.m3u8",
           "",
-        ].join("\n"),
+        ].join("\n")
       );
     else
       response.end(
-        `#EXTM3U\n#EXT-X-TARGETDURATION:60\n#EXTINF:60,\nsegment.aac\n${selectedLive && path.startsWith("/it/") ? "" : "#EXT-X-ENDLIST\n"}`,
+        `#EXTM3U\n#EXT-X-TARGETDURATION:60\n#EXTINF:60,\nsegment.aac\n${selectedLive && path.startsWith("/it/") ? "" : "#EXT-X-ENDLIST\n"}`
       );
   });
   await new Promise<void>((resolve) => media.listen(0, "127.0.0.1", resolve));
@@ -51,7 +51,7 @@ async function fixture(t: TestContext, selectedLive = false) {
         preferences: { audioLanguage: "it" },
       })
     ).ok,
-    true,
+    true
   );
   const play = async () => {
     const previous = f.receiver.load();
@@ -96,13 +96,19 @@ async function requestedAudio(load: Load) {
   assert.deepEqual(
     offered.map((track) => track.language),
     languages,
-    "the audio language menu must survive channel selection",
+    "the audio language menu must survive channel selection"
   );
   const selected =
     load.audioTrack === undefined
-      ? offered.find((track) => track.language === load.preferences?.audioLanguage)
+      ? offered.find(
+          (track) => track.language === load.preferences?.audioLanguage
+        )
       : offered.find((track) => track.index === load.audioTrack);
-  assert.equal(selected?.language, "it", "the load must offer the requested Italian audio");
+  assert.equal(
+    selected?.language,
+    "it",
+    "the load must offer the requested Italian audio"
+  );
   const response = await fetch(selected!.uri);
   assert.equal(response.status, 200);
   const segment = (await response.text())
@@ -142,7 +148,7 @@ test(
           entry: { id: "next", title: "Next", source: f.source },
         })
       ).ok,
-      true,
+      true
     );
     await until(() => f.receiver.state.queue.length === 2);
     const queue = f.receiver.state.queue.map((entry) => entry.id),
@@ -150,27 +156,34 @@ test(
     f.requests.length = 0;
     for (const picture of [false, true]) {
       const previous = f.receiver.load();
-      const reply = await f.receiver.command({ type: "output", deviceId: f.receiver.id, picture });
+      const reply = await f.receiver.command({
+        type: "output",
+        deviceId: f.receiver.id,
+        picture,
+      });
       assert.equal(reply.ok, true, reply.error ?? "");
       await until(() => f.receiver.load() !== previous);
       const load = f.receiver.load()!;
       assert.deepEqual(load.output, { picture, sound: true });
       assert.equal(load.playbackId, original.playbackId);
-      assert.ok(load.startPosition! >= 13 && load.startPosition! < 18, `at ${load.startPosition}`);
+      assert.ok(
+        load.startPosition! >= 13 && load.startPosition! < 18,
+        `at ${load.startPosition}`
+      );
       assert.equal(load.audioTrack, 1);
       await requestedAudio(load);
       assert.deepEqual(
         f.receiver.state.queue.map((entry) => entry.id),
-        queue,
+        queue
       );
       assert.equal(f.receiver.state.currentEntryId, currentEntryId);
       if (!picture)
         assert.equal(
           f.requests.some((path) => path.startsWith("/picture/")),
-          false,
+          false
         );
     }
-  },
+  }
 );
 
 test(
@@ -182,29 +195,43 @@ test(
       (
         await f.receiver.command({
           type: "enqueue",
-          entry: { id: "seed", title: "Seed", source: `${f.hub.origin}/api/health` },
+          entry: {
+            id: "seed",
+            title: "Seed",
+            source: `${f.hub.origin}/api/health`,
+          },
           playNow: true,
           deviceId: f.receiver.id,
         })
       ).ok,
-      true,
+      true
     );
     await until(() => !!f.receiver.load());
     f.receiver.report();
     await until(() => f.receiver.state.player.status === "playing");
     assert.equal(
-      (await f.receiver.command({ type: "output", deviceId: f.receiver.id, picture: false })).ok,
-      true,
+      (
+        await f.receiver.command({
+          type: "output",
+          deviceId: f.receiver.id,
+          picture: false,
+        })
+      ).ok,
+      true
     );
     const load = await f.play();
     assert.deepEqual(load.output, { picture: false, sound: true });
     await until(
-      () => f.receiver.state.queue.find((entry) => entry.id === "programme")?.endless === true,
+      () =>
+        f.receiver.state.queue.find((entry) => entry.id === "programme")
+          ?.endless === true
     );
     assert.ok(f.requests.includes("/it/index.m3u8"));
     assert.equal(
-      f.requests.some((path) => path.startsWith("/en/") || path.startsWith("/picture/")),
-      false,
+      f.requests.some(
+        (path) => path.startsWith("/en/") || path.startsWith("/picture/")
+      ),
+      false
     );
-  },
+  }
 );

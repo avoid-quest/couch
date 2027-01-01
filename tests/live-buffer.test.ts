@@ -5,18 +5,23 @@ import { recurringMs } from "../src/shared/live-need";
 test("the lateness that recurs is found without listing every pair of readings", () => {
   const byPairs = (latestMs: number[], apart: number) =>
     Math.max(
-      ...latestMs.flatMap((ms, i) => latestMs.slice(i + apart).map((other) => Math.min(ms, other))),
+      ...latestMs.flatMap((ms, i) =>
+        latestMs.slice(i + apart).map((other) => Math.min(ms, other))
+      )
     );
   for (let length = 0; length < 40; length++) {
-    const latestMs = Array.from({ length }, (_, i) => (i * 7919 + length * 104_729) % 31);
+    const latestMs = Array.from(
+      { length },
+      (_, i) => (i * 7919 + length * 104_729) % 31
+    );
     for (const apart of [1, 2, 5, 10])
       expect(recurringMs(latestMs, apart)).toBe(byPairs(latestMs, apart));
   }
   expect(
     recurringMs(
       Array.from({ length: 7200 }, (_, i) => i % 1000),
-      10,
-    ),
+      10
+    )
   ).toBe(999);
 });
 
@@ -25,7 +30,7 @@ const measure = (
   ms: number,
   from = 0,
   seconds = 6,
-  wire: "opus" | "pcm" = "opus",
+  wire: "opus" | "pcm" = "opus"
 ) => {
   for (let atMs = from * 1000; atMs < (from + seconds + 1) * 1000; atMs += 100)
     lead.arrived(wire, (atMs - ms) * 1000, atMs * 1000);
@@ -35,11 +40,15 @@ const oneLate = (
   lead: ReturnType<typeof createLiveLead>,
   ms: number,
   lateMs: number,
-  atS: number,
+  atS: number
 ) => {
   for (let tenth = 0; tenth < 10; tenth++) {
     const atMs = atS * 1000 + tenth * 100;
-    lead.arrived("opus", (atMs - (tenth === 7 ? lateMs : ms)) * 1000, atMs * 1000);
+    lead.arrived(
+      "opus",
+      (atMs - (tenth === 7 ? lateMs : ms)) * 1000,
+      atMs * 1000
+    );
   }
 };
 
@@ -60,7 +69,8 @@ test("Core's measured input-side time counts towards each listener's need", () =
 test("a listener waits at 0 for the input side, then moves once, within a second", () => {
   const lead = createLiveLead();
   lead.arrived("opus", 0, 300_000);
-  for (const atMs of [800, 1000, 1200]) lead.arrived("opus", (atMs - 15) * 1000, atMs * 1000);
+  for (const atMs of [800, 1000, 1200])
+    lead.arrived("opus", (atMs - 15) * 1000, atMs * 1000);
   expect(lead.leadMs("phone", "opus", 75)).toBe(0);
   lead.arrived("opus", 1_285_000, 1_300_000);
   expect(lead.leadMs("phone", "opus", 75)).toBe(90);
@@ -79,17 +89,19 @@ test("a listener moves later at once and sooner by 2 ms a second", () => {
   let now = 0;
   const lead = createLiveLead(
     (line) => lines.push(line),
-    () => now,
+    () => now
   );
   measure(lead, 10);
   expect(lead.leadMs("phone", "opus", 112, "Phone")).toBe(122);
   const places: number[] = [];
   for (now = 1000; now <= 13_000; now += 1000)
     places.push(lead.leadMs("phone", "opus", 90, "Phone"));
-  expect(places).toEqual([120, 118, 116, 114, 112, 110, 108, 106, 104, 102, 100, 100, 100]);
+  expect(places).toEqual([
+    120, 118, 116, 114, 112, 110, 108, 106, 104, 102, 100, 100, 100,
+  ]);
   expect(lead.leadMs("phone", "opus", 95, "Phone")).toBe(105);
   expect(lines).toContain(
-    'live listener "Phone" opus: declares 90 ms, input side 10 ms, plays 100 ms after capture, on its way there from 102 ms',
+    'live listener "Phone" opus: declares 90 ms, input side 10 ms, plays 100 ms after capture, on its way there from 102 ms'
   );
   lead.left("phone");
   expect(lead.leadMs("phone", "opus", 0)).toBe(10);
@@ -102,7 +114,11 @@ test("one stall in a capture's first second doesn't keep everyone later", () => 
   ] as const) {
     const lead = createLiveLead();
     for (let atMs = 0; atMs <= 1500; atMs += 20)
-      lead.arrived("opus", (atMs - 10) * 1000, (atMs > fromMs && atMs < toMs ? toMs : atMs) * 1000);
+      lead.arrived(
+        "opus",
+        (atMs - 10) * 1000,
+        (atMs > fromMs && atMs < toMs ? toMs : atMs) * 1000
+      );
     expect(lead.leadMs("wired", "opus", 40)).toBe(50);
   }
 });
@@ -114,7 +130,9 @@ test("two stalls just after a capture begins don't keep everyone later", () => {
   ] as const;
   const lead = createLiveLead();
   for (let atMs = 0; atMs <= 3500; atMs += 20) {
-    const [fromMs, ms] = stalls.find(([from, ms]) => atMs > from && atMs < from + ms) ?? [atMs, 0];
+    const [fromMs, ms] = stalls.find(
+      ([from, ms]) => atMs > from && atMs < from + ms
+    ) ?? [atMs, 0];
     lead.arrived("opus", (atMs - 10) * 1000, (fromMs + ms) * 1000);
   }
   expect(lead.leadMs("wired", "opus", 40)).toBe(50);
@@ -203,11 +221,12 @@ test("a listener's log line comes at most every ten seconds unless it rose by mo
   let now = 0;
   const lead = createLiveLead(
     (line) => lines.push(line),
-    () => now,
+    () => now
   );
   measure(lead, 26);
   lines.length = 0;
-  for (let flip = 0; flip < 100; flip++) lead.leadMs("phone", "opus", flip % 2 ? 50 : 55, "Phone");
+  for (let flip = 0; flip < 100; flip++)
+    lead.leadMs("phone", "opus", flip % 2 ? 50 : 55, "Phone");
   expect(lines).toHaveLength(1);
   now = 10_000;
   lead.leadMs("phone", "opus", 57, "Phone");

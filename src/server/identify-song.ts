@@ -12,9 +12,14 @@ import { recognizeSong, SongRecognitionError } from "./song-recognition";
 const sampleSeconds = 12;
 const sampleRate = 16_000;
 const sampleLimit = 512 * 1024;
-const sampleError = () => new SongRecognitionError("Couldn't listen to this. It may be protected.");
+const sampleError = () =>
+  new SongRecognitionError("Couldn't listen to this. It may be protected.");
 
-export type AudibleSource = { source: string; audioStream?: number; position?: number };
+export type AudibleSource = {
+  source: string;
+  audioStream?: number;
+  position?: number;
+};
 type Sample = { pcm: Buffer; sampledAt: number };
 
 export async function sampleSound(
@@ -23,25 +28,27 @@ export async function sampleSound(
   {
     helper = useHelper,
     proxy: createProxy = createPublicMediaProxy,
-  }: { helper?: typeof useHelper; proxy?: typeof createPublicMediaProxy } = {},
+  }: { helper?: typeof useHelper; proxy?: typeof createPublicMediaProxy } = {}
 ): Promise<Sample> {
   signal.throwIfAborted();
-  const executable = await new Promise<Awaited<ReturnType<typeof useHelper>>>((resolve, reject) => {
-    const abort = () => reject(signal.reason);
-    signal.addEventListener("abort", abort, { once: true });
-    void helper("ffmpeg").then(
-      (lease) => {
-        signal.removeEventListener("abort", abort);
-        if (signal.aborted) lease.release();
-        else resolve(lease);
-      },
-      (error) => {
-        signal.removeEventListener("abort", abort);
-        reject(error);
-      },
-    );
-    if (signal.aborted) abort();
-  });
+  const executable = await new Promise<Awaited<ReturnType<typeof useHelper>>>(
+    (resolve, reject) => {
+      const abort = () => reject(signal.reason);
+      signal.addEventListener("abort", abort, { once: true });
+      void helper("ffmpeg").then(
+        (lease) => {
+          signal.removeEventListener("abort", abort);
+          if (signal.aborted) lease.release();
+          else resolve(lease);
+        },
+        (error) => {
+          signal.removeEventListener("abort", abort);
+          reject(error);
+        }
+      );
+      if (signal.aborted) abort();
+    }
+  );
   let proxy: Awaited<ReturnType<typeof createPublicMediaProxy>> | undefined;
   try {
     signal.throwIfAborted();
@@ -65,7 +72,9 @@ export async function sampleSound(
           "10000000",
           "-http_proxy",
           proxy!.url,
-          ...(position ? ["-fflags", "+fastseek", "-ss", String(position)] : []),
+          ...(position
+            ? ["-fflags", "+fastseek", "-ss", String(position)]
+            : []),
           "-i",
           source,
           "-map",
@@ -98,7 +107,7 @@ export async function sampleSound(
             no_proxy: "",
             NO_PROXY: "",
           },
-        },
+        }
       );
       const chunks: Buffer[] = [];
       let size = 0,
@@ -148,11 +157,11 @@ export function createSongIdentification({
   authorizePlayback: (
     playbackId: string,
     actor: PlaybackActor,
-    authorize: () => void,
+    authorize: () => void
   ) => () => void;
   playing: (
     playbackId: string,
-    signal: AbortSignal,
+    signal: AbortSignal
   ) => Promise<{ sound: Omit<AudibleSource, "position">; heardIn: HeardIn }>;
   signal: AbortSignal;
   sample?: (sound: AudibleSource, signal: AbortSignal) => Promise<Sample>;
@@ -160,18 +169,24 @@ export function createSongIdentification({
 }) {
   const db = openDatabase(databasePath, { timeout: 2_000 });
   db.exec(
-    "CREATE TABLE IF NOT EXISTS radio_recognitions (id TEXT PRIMARY KEY, sampledAt INTEGER NOT NULL, entry TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS radio_recognitions (id TEXT PRIMARY KEY, sampledAt INTEGER NOT NULL, entry TEXT NOT NULL)"
   );
-  const kept = ({ heardIn: { title, ...place }, ...found }: IdentifiedSong) => ({
+  const kept = ({
+    heardIn: { title, ...place },
+    ...found
+  }: IdentifiedSong) => ({
     ...found,
     ...place,
     station: { id: "", name: title },
   });
   const read = (row: string): IdentifiedSong => {
-    const { station, programme, mediaId, position, ...found } = JSON.parse(row) as ReturnType<
-      typeof kept
-    >;
-    return { ...found, heardIn: { title: station.name, programme, mediaId, position } };
+    const { station, programme, mediaId, position, ...found } = JSON.parse(
+      row
+    ) as ReturnType<typeof kept>;
+    return {
+      ...found,
+      heardIn: { title: station.name, programme, mediaId, position },
+    };
   };
   let busy = false;
   return {
@@ -179,16 +194,20 @@ export function createSongIdentification({
     async handle(
       request: Request,
       authorize: () => void,
-      requestedBy: PlaybackActor,
+      requestedBy: PlaybackActor
     ): Promise<Response> {
       let acquired = false;
-      const signal = AbortSignal.any([request.signal, shutdown, AbortSignal.timeout(45_000)]);
+      const signal = AbortSignal.any([
+        request.signal,
+        shutdown,
+        AbortSignal.timeout(45_000),
+      ]);
       try {
         authorize();
         if (request.method === "GET") {
           const items = db
             .query<{ entry: string }, []>(
-              "SELECT entry FROM radio_recognitions ORDER BY sampledAt DESC, id DESC",
+              "SELECT entry FROM radio_recognitions ORDER BY sampledAt DESC, id DESC"
             )
             .all()
             .flatMap((row) => {
@@ -202,10 +221,16 @@ export function createSongIdentification({
           return json({ items });
         }
         if (request.method !== "POST")
-          return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
+          return new Response(null, {
+            status: 405,
+            headers: { Allow: "GET, POST" },
+          });
         if (
-          request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() !==
-          "application/json"
+          request.headers
+            .get("Content-Type")
+            ?.split(";")[0]
+            ?.trim()
+            .toLowerCase() !== "application/json"
         )
           throw new SongRecognitionError("Send a JSON object.", 415);
         const body: unknown = await request.json().catch(() => {
@@ -217,17 +242,26 @@ export function createSongIdentification({
           Object.keys(body).length !== 1 ||
           typeof body.playbackId !== "string"
         )
-          throw new SongRecognitionError("Choose what plays to identify its song.", 400);
+          throw new SongRecognitionError(
+            "Choose what plays to identify its song.",
+            400
+          );
         authorize = authorizePlayback(body.playbackId, requestedBy, authorize);
         authorize();
         const requester = { ...requestedBy };
         if (busy)
-          return json({ error: "A song is already being identified. Try again shortly." }, 429);
+          return json(
+            { error: "A song is already being identified. Try again shortly." },
+            429
+          );
         busy = acquired = true;
         const { sound, heardIn } = await playing(body.playbackId, signal);
         signal.throwIfAborted();
         authorize();
-        const { pcm, sampledAt } = await sample({ ...sound, position: heardIn.position }, signal);
+        const { pcm, sampledAt } = await sample(
+          { ...sound, position: heardIn.position },
+          signal
+        );
         signal.throwIfAborted();
         authorize();
         const track = await recognize(pcm, signal, undefined, authorize);
@@ -240,11 +274,9 @@ export function createSongIdentification({
           heardIn,
           requestedBy: requester,
         };
-        db.query("INSERT INTO radio_recognitions (id, sampledAt, entry) VALUES (?, ?, ?)").run(
-          entry.id,
-          sampledAt,
-          JSON.stringify(kept(entry)),
-        );
+        db.query(
+          "INSERT INTO radio_recognitions (id, sampledAt, entry) VALUES (?, ?, ?)"
+        ).run(entry.id, sampledAt, JSON.stringify(kept(entry)));
         onChange();
         return json(entry);
       } catch (caught) {
@@ -254,7 +286,10 @@ export function createSongIdentification({
         } catch (rejected) {
           error = rejected;
         }
-        if (error instanceof ControllerError || error instanceof SongRecognitionError)
+        if (
+          error instanceof ControllerError ||
+          error instanceof SongRecognitionError
+        )
           return json({ error: error.message }, error.status);
         if (signal.aborted)
           return json(
@@ -264,7 +299,7 @@ export function createSongIdentification({
                   ? "That took too long. Try again."
                   : "Canceled.",
             },
-            signal.reason?.name === "TimeoutError" ? 504 : 499,
+            signal.reason?.name === "TimeoutError" ? 504 : 499
           );
         return json(
           {
@@ -273,7 +308,7 @@ export function createSongIdentification({
                 ? "Couldn't read your identified songs. Try again."
                 : "Couldn't identify this song. Try again.",
           },
-          502,
+          502
         );
       } finally {
         if (acquired) busy = false;

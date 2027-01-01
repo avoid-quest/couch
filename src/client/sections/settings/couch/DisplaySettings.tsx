@@ -16,15 +16,27 @@ export function DisplaySettings({
   connected: boolean;
 }) {
   const queryClient = useQueryClient();
-  const display = useQuery({ ...displayQuery(credentials), enabled: connected });
+  const display = useQuery({
+    ...displayQuery(credentials),
+    enabled: connected,
+  });
   const changeMutation = useMutation({
-    mutationFn: ({ op, ...body }: { op: string; output?: string; token?: string }) =>
-      apiSend<DisplayState>(credentials, `/api/display/${op}`, body),
-    onSuccess: (result) => queryClient.setQueryData(displayQuery(credentials).queryKey, result),
+    mutationFn: ({
+      op,
+      ...body
+    }: {
+      op: string;
+      output?: string;
+      token?: string;
+    }) => apiSend<DisplayState>(credentials, `/api/display/${op}`, body),
+    onSuccess: (result) =>
+      queryClient.setQueryData(displayQuery(credentials).queryKey, result),
   });
   const state = connected ? display.data : undefined;
   const pending = changeMutation.isPending;
-  const problem = <Problem what="Couldn't change the screen." error={changeMutation.error} />;
+  const problem = (
+    <Problem what="Couldn't change the screen." error={changeMutation.error} />
+  );
   const expiresAt = state?.preview?.expiresAt;
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -69,7 +81,11 @@ export function DisplaySettings({
             variant="secondary"
             aria-label={`Try ${output.name}`}
             disabled={
-              !connected || pending || !!state.preview || !output.connected || !output.width
+              !connected ||
+              pending ||
+              !!state.preview ||
+              !output.connected ||
+              !output.width
             }
             onClick={() => change("preview", { output: output.id })}
           >

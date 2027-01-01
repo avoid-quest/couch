@@ -28,7 +28,10 @@ export function AddToList({
   const session = useOptionalSessionGate();
   const removals = useRemovals(credentials);
   const [name, setName] = useState("");
-  const lists = useQuery({ ...playlistsQuery(credentials), enabled: open && connected });
+  const lists = useQuery({
+    ...playlistsQuery(credentials),
+    enabled: open && connected,
+  });
   const add = useMutation({
     mutationFn: ({ path, body }: Target) =>
       apiSend<{ playlist: SavedPlaylist }>(
@@ -36,7 +39,7 @@ export function AddToList({
         path,
         { ...body, entryId: entry?.id },
         "POST",
-        20_000,
+        20_000
       ),
     onSuccess: async ({ playlist: { id, revision, entries } }, { isNew }) => {
       onClose();
@@ -82,7 +85,9 @@ export function AddToList({
               }
             >
               <span className="truncate">{name}</span>
-              <span className="text-muted-foreground tabular-nums">{entryCount}</span>
+              <span className="text-muted-foreground tabular-nums">
+                {entryCount}
+              </span>
             </Button>
           </li>
         ))}
@@ -92,7 +97,12 @@ export function AddToList({
         onSubmit={(event) => {
           event.preventDefault();
           const list = name.trim();
-          if (list) add.mutate({ path: "/api/playlists", body: { name: list }, isNew: true });
+          if (list)
+            add.mutate({
+              path: "/api/playlists",
+              body: { name: list },
+              isNew: true,
+            });
         }}
       >
         <Input
@@ -102,11 +112,18 @@ export function AddToList({
           maxLength={80}
           onChange={(event) => setName(event.target.value)}
         />
-        <Button type="submit" disabled={!connected || add.isPending || !name.trim()}>
+        <Button
+          type="submit"
+          disabled={!connected || add.isPending || !name.trim()}
+        >
           Create
         </Button>
       </form>
-      <Problem className="pt-2" what="Couldn't add it." error={add.error ?? lists.error} />
+      <Problem
+        className="pt-2"
+        what="Couldn't add it."
+        error={add.error ?? lists.error}
+      />
     </Pane>
   );
 }

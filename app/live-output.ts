@@ -19,9 +19,13 @@ export type LinuxSystem = {
 const linux: LinuxSystem = {
   proc: "/proc",
   run: (file, args) => promisify(execFile)(file, args, { timeout: 2_000 }),
-  runSync: (file, args) => execFileSync(file, args, { timeout: 2_000, stdio: "pipe" }),
+  runSync: (file, args) =>
+    execFileSync(file, args, { timeout: 2_000, stdio: "pipe" }),
 };
-const rtkit = (verb: "call" | "get-property", ...args: string[]): [string, string[]] => [
+const rtkit = (
+  verb: "call" | "get-property",
+  ...args: string[]
+): [string, string[]] => [
   "/usr/bin/busctl",
   [
     "--system",
@@ -61,17 +65,22 @@ function threadsOf(proc: string, pid: string): Thread[] {
 function whyUsualOutput({ proc, runSync }: LinuxSystem) {
   const mine = readdirSync(proc).filter(
     (pid) =>
-      /^\d+$/.test(pid) && attempt(() => statSync(join(proc, pid)).uid) === process.getuid!(),
+      /^\d+$/.test(pid) &&
+      attempt(() => statSync(join(proc, pid)).uid) === process.getuid!()
   );
   for (const server of ["pipewire", "pipewire-pulse"]) {
     const loops = mine
       .filter(
-        (pid) => attempt(() => readFileSync(join(proc, pid, "comm"), "utf8").trim()) === server,
+        (pid) =>
+          attempt(() =>
+            readFileSync(join(proc, pid, "comm"), "utf8").trim()
+          ) === server
       )
       .flatMap((pid) => threadsOf(proc, pid))
       .filter(({ name }) => name.startsWith("data-loop"));
     if (!loops.length) return `${server} doesn't play this computer's sound`;
-    if (!loops.every(({ realTime }) => realTime)) return `${server} doesn't run in real time`;
+    if (!loops.every(({ realTime }) => realTime))
+      return `${server} doesn't run in real time`;
   }
   try {
     runSync(...rtkit("get-property", "MaxRealtimePriority"));
@@ -81,7 +90,12 @@ function whyUsualOutput({ proc, runSync }: LinuxSystem) {
   return undefined;
 }
 
-async function comeFirst({ run }: LinuxSystem, app: string, page: string, threads: Thread[]) {
+async function comeFirst(
+  { run }: LinuxSystem,
+  app: string,
+  page: string,
+  threads: Thread[]
+) {
   try {
     await run("/usr/bin/prlimit", ["--pid", page, `--rttime=${computingUs}`]);
     await Promise.all(
@@ -91,7 +105,7 @@ async function comeFirst({ run }: LinuxSystem, app: string, page: string, thread
             ? ["MakeThreadHighPriorityWithPID", "tti", `${niceness}`]
             : ["MakeThreadRealtimeWithPID", "ttu", realTimePriority];
         return run(...rtkit("call", method, types, "--", pid, tid, value));
-      }),
+      })
     );
   } catch (error) {
     return `rtkit refused: ${error instanceof Error ? error.message.trim().split("\n").at(-1) : error}`;
@@ -99,10 +113,16 @@ async function comeFirst({ run }: LinuxSystem, app: string, page: string, thread
   return undefined;
 }
 
-type CommandLine = Pick<Electron.CommandLine, "appendSwitch" | "getSwitchValue">;
+type CommandLine = Pick<
+  Electron.CommandLine,
+  "appendSwitch" | "getSwitchValue"
+>;
 const openingMs = 2_000;
 
-export function createLiveOutput(commandLine: CommandLine, system: LinuxSystem = linux) {
+export function createLiveOutput(
+  commandLine: CommandLine,
+  system: LinuxSystem = linux
+) {
   let said: string | undefined;
   const say = (why: string | undefined) => {
     const line = `Live's output: ${why ? `512 frames, as ${why}` : `${frames} frames`}`;
@@ -116,7 +136,7 @@ export function createLiveOutput(commandLine: CommandLine, system: LinuxSystem =
     "disable-features",
     [commandLine.getSwitchValue("disable-features"), "AudioServiceOutOfProcess"]
       .filter(Boolean)
-      .join(","),
+      .join(",")
   );
   const usual = () => commandLine.appendSwitch("audio-buffer-size", "0");
   usual();
@@ -129,14 +149,18 @@ export function createLiveOutput(commandLine: CommandLine, system: LinuxSystem =
       { pid: page, name: "Realtime AudioW" },
     ].map((way) => ({
       ...way,
-      threads: threadsOf(system.proc, way.pid).filter(({ name }) => name === way.name),
+      threads: threadsOf(system.proc, way.pid).filter(
+        ({ name }) => name === way.name
+      ),
     }));
   let before: string[] = [],
     opening: ReturnType<typeof setTimeout> | undefined;
   const isNew = ({ tid }: Thread) => !before.includes(tid);
   return {
     opens(page: number) {
-      before = passed(`${page}`).flatMap(({ threads }) => threads.map(({ tid }) => tid));
+      before = passed(`${page}`).flatMap(({ threads }) =>
+        threads.map(({ tid }) => tid)
+      );
       commandLine.appendSwitch("audio-buffer-size", frames);
       clearTimeout(opening);
       opening = setTimeout(usual, openingMs);
@@ -145,7 +169,9 @@ export function createLiveOutput(commandLine: CommandLine, system: LinuxSystem =
       const end = performance.now() + openingMs;
       let way = passed(`${page}`);
       while (
-        !way.some(({ name, threads }) => name === outputThread && threads.some(isNew)) &&
+        !way.some(
+          ({ name, threads }) => name === outputThread && threads.some(isNew)
+        ) &&
         performance.now() < end
       ) {
         await sleep(20);
@@ -153,9 +179,11 @@ export function createLiveOutput(commandLine: CommandLine, system: LinuxSystem =
       }
       clearTimeout(opening);
       usual();
-      const missing = way.filter(({ threads }) => !threads.length).map(({ name }) => name);
+      const missing = way
+        .filter(({ threads }) => !threads.length)
+        .map(({ name }) => name);
       const its = way.flatMap(({ threads }) =>
-        threads.some(isNew) ? threads.filter(isNew) : threads,
+        threads.some(isNew) ? threads.filter(isNew) : threads
       );
       const refused = missing.length
         ? `Chromium has no thread ${missing.join(" or ")}`

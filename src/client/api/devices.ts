@@ -7,9 +7,9 @@ export const devicesQuery = (credentials: ApiCredentials) =>
     staleTime: 30_000,
     queryKey: ["devices", "list"],
     queryFn: ({ signal }) =>
-      apiJson<{ devices: Device[] }>(credentials, "/api/devices", { signal }).then(
-        (value) => value.devices,
-      ),
+      apiJson<{ devices: Device[] }>(credentials, "/api/devices", {
+        signal,
+      }).then((value) => value.devices),
     retry: false,
   });
 
@@ -22,7 +22,7 @@ export const pairingCodeQuery = (credentials: ApiCredentials) =>
         credentials,
         "/api/devices/pairing-code",
         { signal },
-        10_000,
+        10_000
       );
       if (!/^\d{6}$/.test(code)) throw new Error("Couch didn't send a code.");
       return code;
@@ -34,6 +34,8 @@ export const claimCodeQuery = (credentials: ApiCredentials) =>
   queryOptions({
     queryKey: ["devices", "claim-code"],
     queryFn: ({ signal }) =>
-      apiJson<{ code: string }>(credentials, "/api/devices/claim-code", { signal }),
+      apiJson<{ code: string }>(credentials, "/api/devices/claim-code", {
+        signal,
+      }),
     retry: false,
   });

@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import childProcess from "node:child_process";
 import { EventEmitter } from "node:events";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -46,7 +52,9 @@ const autoUpdater = Object.assign(new EventEmitter(), {
       updateInfo: { version: available, files: [] },
       downloadPromise:
         available && this.autoDownload
-          ? new Promise((resolve) => setImmediate(() => this.downloadUpdate().then(resolve)))
+          ? new Promise((resolve) =>
+              setImmediate(() => this.downloadUpdate().then(resolve))
+            )
           : null,
     };
   },
@@ -66,7 +74,9 @@ mock.module("electron", () => ({
   app,
   autoUpdater: nativeEvents,
   shell: { openPath: async () => shellError },
-  session: { fromPartition: () => ({ fetch: (url: string) => globalThis.fetch(url) }) },
+  session: {
+    fromPartition: () => ({ fetch: (url: string) => globalThis.fetch(url) }),
+  },
   Notification: class {
     show() {}
   },
@@ -88,7 +98,7 @@ mock.module("node:child_process", () => ({
   execFile(
     command: string,
     args: string[],
-    callback: (error: Error | null, stdout: string, stderr: string) => void,
+    callback: (error: Error | null, stdout: string, stderr: string) => void
   ) {
     if (command === "systemctl" && args[0] === "is-active") {
       callback(new Error("inactive"), "", "");
@@ -125,7 +135,10 @@ beforeEach(() => {
   windowsUpdater = undefined;
   shellError = "";
   app.isPackaged = false;
-  Object.defineProperty(process, "platform", { configurable: true, value: "linux" });
+  Object.defineProperty(process, "platform", {
+    configurable: true,
+    value: "linux",
+  });
   app.removeAllListeners();
   autoUpdater.removeAllListeners();
   autoUpdater.on("error", () => {});
@@ -135,16 +148,24 @@ beforeEach(() => {
 afterEach(() => {
   globalThis.fetch = realFetch;
   Object.defineProperty(process, "platform", platform);
-  if (resourcesPath) Object.defineProperty(process, "resourcesPath", resourcesPath);
+  if (resourcesPath)
+    Object.defineProperty(process, "resourcesPath", resourcesPath);
   else delete (process as Partial<NodeJS.Process>).resourcesPath;
   rmSync(temporary, { recursive: true, force: true });
 });
 
 const realFetch = globalThis.fetch;
-const sha256 = (data: string) => createHash("sha256").update(data).digest("hex");
+const sha256 = (data: string) =>
+  createHash("sha256").update(data).digest("hex");
 const appRelease = (files: Record<string, string>, asar = "new app") => {
-  Object.defineProperty(process, "platform", { configurable: true, value: "win32" });
-  Object.defineProperty(process, "resourcesPath", { configurable: true, value: temporary });
+  Object.defineProperty(process, "platform", {
+    configurable: true,
+    value: "win32",
+  });
+  Object.defineProperty(process, "resourcesPath", {
+    configurable: true,
+    value: temporary,
+  });
   const requests: string[] = [];
   globalThis.fetch = (async (url: string) => {
     requests.push(url);
@@ -170,11 +191,17 @@ test("Windows replaces only app.asar when a release changes nothing else", async
   ]);
   expect(downloads).toEqual([]);
   expect(readFileSync(join(temporary, "app.next"), "utf8")).toBe("new app");
-  expect(updates.state()).toMatchObject({ status: "ready", available: "0.3.1", progress: null });
+  expect(updates.state()).toMatchObject({
+    status: "ready",
+    available: "0.3.1",
+    progress: null,
+  });
   await updates.action({ op: "install", version: "0.3.1" });
   await new Promise((resolve) => setTimeout(resolve, 10));
   expect(installs).toBe(0);
-  expect(swaps).toEqual([[process.execPath, String(process.pid), temporary, process.execPath]]);
+  expect(swaps).toEqual([
+    [process.execPath, String(process.pid), temporary, process.execPath],
+  ]);
   expect(appQuits).toBe(1);
   app.emit("quit", {}, 0);
   expect(swaps.length).toBe(1);
@@ -190,7 +217,9 @@ test("Windows uses the installer when a release changes other files", async () =
 });
 
 test("a Windows installer tried at Quit counts as refused if Couch starts on the old version", async () => {
-  const requests = appRelease({ "resources/live-relay/couch-relay.exe": sha256("new relay") });
+  const requests = appRelease({
+    "resources/live-relay/couch-relay.exe": sha256("new relay"),
+  });
   const updates = start();
   available = "0.3.1";
   await updates.check();
@@ -214,7 +243,8 @@ test("a Windows installer a failed download replaced isn't counted as refused at
   available = "0.3.1";
   await updates.check();
   expect(updates.state().status).toBe("ready");
-  globalThis.fetch = (async () => new Response(null, { status: 404 })) as unknown as typeof fetch;
+  globalThis.fetch = (async () =>
+    new Response(null, { status: 404 })) as unknown as typeof fetch;
   available = "0.3.2-preview.1";
   downloadError = new Error("Connection reset");
   await updates.action({ op: "channel", channel: "preview" });
@@ -249,39 +279,55 @@ test("a pending app.asar installs when Couch quits, without starting it again", 
   available = "0.3.1";
   await updates.check();
   app.emit("quit", {}, 0);
-  expect(swaps).toEqual([[process.execPath, String(process.pid), temporary, ""]]);
+  expect(swaps).toEqual([
+    [process.execPath, String(process.pid), temporary, ""],
+  ]);
 });
 
 test.each([
   ["UNKNOWN", "error"],
   ["EACCES", "ready"],
-])("a Windows %s launch that elevation can't rescue leaves the update %s", async (code, status) => {
-  const requests = appRelease({ "resources/live-relay/couch-relay.exe": sha256("new relay") });
-  const { updates, quits } = await windows(async (command) => {
-    if (command === join(temporary, "elevate.exe"))
-      throw new Error("Windows elevation helper failed to start the installer (1).");
-    throw Object.assign(new Error(`spawn ${code}`), { code });
-  });
-  expect(updates.state().status).toBe("ready");
-  await updates.action({ op: "install", version: "0.3.1" });
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  expect(quits()).toBe(0);
-  expect(updates.state().status).toBe(status);
-  if (status === "ready") return;
-  expect(updates.state()).toMatchObject({ available: null });
-  expect(updates.state().error).toContain("Windows blocked the update");
-  app.removeAllListeners();
-  windowsUpdater!.removeAllListeners();
-  const checked = requests.length;
-  const reopened = start();
-  await reopened.check();
-  expect(requests.length).toBe(checked);
-  expect(reopened.state()).toMatchObject({ status: "error", available: null });
-});
+])(
+  "a Windows %s launch that elevation can't rescue leaves the update %s",
+  async (code, status) => {
+    const requests = appRelease({
+      "resources/live-relay/couch-relay.exe": sha256("new relay"),
+    });
+    const { updates, quits } = await windows(async (command) => {
+      if (command === join(temporary, "elevate.exe"))
+        throw new Error(
+          "Windows elevation helper failed to start the installer (1)."
+        );
+      throw Object.assign(new Error(`spawn ${code}`), { code });
+    });
+    expect(updates.state().status).toBe("ready");
+    await updates.action({ op: "install", version: "0.3.1" });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(quits()).toBe(0);
+    expect(updates.state().status).toBe(status);
+    if (status === "ready") return;
+    expect(updates.state()).toMatchObject({ available: null });
+    expect(updates.state().error).toContain("Windows blocked the update");
+    app.removeAllListeners();
+    windowsUpdater!.removeAllListeners();
+    const checked = requests.length;
+    const reopened = start();
+    await reopened.check();
+    expect(requests.length).toBe(checked);
+    expect(reopened.state()).toMatchObject({
+      status: "error",
+      available: null,
+    });
+  }
+);
 
 test("the swap waits for Couch to exit, replaces app.asar and starts Couch again", async () => {
   const { swapScript } = await import("../app/app-update");
-  const electron = Bun.spawnSync([process.execPath, "-e", "console.log(require('electron'))"])
+  const electron = Bun.spawnSync([
+    process.execPath,
+    "-e",
+    "console.log(require('electron'))",
+  ])
     .stdout.toString()
     .trim()
     .split("\n")
@@ -291,15 +337,30 @@ test("the swap waits for Couch to exit, replaces app.asar and starts Couch again
   const posix = platform.value !== "win32";
   const started = join(temporary, "started");
   const relaunch = join(temporary, "relaunch.sh");
-  writeFileSync(relaunch, `#!/bin/sh\necho "node=$ELECTRON_RUN_AS_NODE" > "${started}"\n`, {
-    mode: 0o755,
-  });
-  const couch = Bun.spawn([process.execPath, "-e", "setInterval(() => {}, 1000)"]);
+  writeFileSync(
+    relaunch,
+    `#!/bin/sh\necho "node=$ELECTRON_RUN_AS_NODE" > "${started}"\n`,
+    {
+      mode: 0o755,
+    }
+  );
+  const couch = Bun.spawn([
+    process.execPath,
+    "-e",
+    "setInterval(() => {}, 1000)",
+  ]);
   let swap: Bun.Subprocess | undefined;
   try {
     swap = Bun.spawn(
-      [electron, "-e", swapScript, String(couch.pid), temporary, posix ? relaunch : ""],
-      { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } },
+      [
+        electron,
+        "-e",
+        swapScript,
+        String(couch.pid),
+        temporary,
+        posix ? relaunch : "",
+      ],
+      { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } }
     );
     await Bun.sleep(300);
     expect(readFileSync(join(temporary, "app.asar"), "utf8")).toBe("old app");
@@ -318,8 +379,13 @@ test("the swap waits for Couch to exit, replaces app.asar and starts Couch again
   expect(readFileSync(started, "utf8").trim()).toBe("node=");
 }, 120_000);
 
-const windows = async (spawn?: (command: string, args: string[]) => Promise<boolean>) => {
-  Object.defineProperty(process, "resourcesPath", { configurable: true, value: temporary });
+const windows = async (
+  spawn?: (command: string, args: string[]) => Promise<boolean>
+) => {
+  Object.defineProperty(process, "resourcesPath", {
+    configurable: true,
+    value: temporary,
+  });
   let quits = 0;
   const quitting = Promise.withResolvers<void>();
   windowsUpdater = new NsisUpdater(null, {
@@ -360,22 +426,32 @@ test.each(["UNKNOWN", "EACCES"])(
   async (code) => {
     const fallback = Promise.withResolvers<boolean>();
     let attempt = 0;
-    const { updates, quits, quitting } = await windows(async (command, args) => {
-      attempt++;
-      if (attempt === 1) throw Object.assign(new Error(`spawn ${code}`), { code });
-      if (attempt === 2) {
-        expect(command).toBe(join(temporary, "elevate.exe"));
-        expect(args).toEqual([join(temporary, "installer.exe"), "--updated", "/S", "--force-run"]);
-        return fallback.promise;
+    const { updates, quits, quitting } = await windows(
+      async (command, args) => {
+        attempt++;
+        if (attempt === 1)
+          throw Object.assign(new Error(`spawn ${code}`), { code });
+        if (attempt === 2) {
+          expect(command).toBe(join(temporary, "elevate.exe"));
+          expect(args).toEqual([
+            join(temporary, "installer.exe"),
+            "--updated",
+            "/S",
+            "--force-run",
+          ]);
+          return fallback.promise;
+        }
+        return true;
       }
-      return true;
-    });
+    );
     try {
       await updates.action({ op: "install", version: "0.3.1" });
       await new Promise(setImmediate);
       expect(quits()).toBe(0);
       expect((await updates.action({ op: "read" })).status).toBe("installing");
-      await expect(updates.action({ op: "install", version: "0.3.1" })).rejects.toThrow();
+      await expect(
+        updates.action({ op: "install", version: "0.3.1" })
+      ).rejects.toThrow();
       fallback.reject(new Error("Elevation failed"));
       await new Promise(setImmediate);
       expect(quits()).toBe(0);
@@ -389,21 +465,36 @@ test.each(["UNKNOWN", "EACCES"])(
       fallback.resolve(true);
       await new Promise(setImmediate);
     }
-  },
+  }
 );
 
 test("a Windows elevation helper must accept the installer before Couch quits", async () => {
   const { updates, quits, quitting } = await windows();
   const spawn = childProcess.spawn;
   let exitCode = 1;
-  const launcher = spyOn(childProcess, "spawn").mockImplementation((command, args, options) => {
-    if (command !== join(temporary, "elevate.exe"))
-      throw Object.assign(new Error("Permission required"), { code: "EACCES" });
-    expect(args).toEqual([join(temporary, "installer.exe"), "--updated", "/S", "--force-run"]);
-    return spawn(process.execPath, ["-e", `process.exit(${exitCode})`], options);
-  });
+  const launcher = spyOn(childProcess, "spawn").mockImplementation(
+    (command, args, options) => {
+      if (command !== join(temporary, "elevate.exe"))
+        throw Object.assign(new Error("Permission required"), {
+          code: "EACCES",
+        });
+      expect(args).toEqual([
+        join(temporary, "installer.exe"),
+        "--updated",
+        "/S",
+        "--force-run",
+      ]);
+      return spawn(
+        process.execPath,
+        ["-e", `process.exit(${exitCode})`],
+        options
+      );
+    }
+  );
   try {
-    const failed = new Promise<void>((resolve) => windowsUpdater!.once("error", () => resolve()));
+    const failed = new Promise<void>((resolve) =>
+      windowsUpdater!.once("error", () => resolve())
+    );
     await updates.action({ op: "install", version: "0.3.1" });
     await Promise.race([failed, quitting]);
     expect(quits()).toBe(0);
@@ -434,7 +525,8 @@ test("a pending Windows fallback launches once and quits only after it succeeds"
   const fallback = Promise.withResolvers<boolean>();
   let attempts = 0;
   const { updates, quits, quitting } = await windows(async () => {
-    if (++attempts === 1) throw Object.assign(new Error("spawn UNKNOWN"), { code: "UNKNOWN" });
+    if (++attempts === 1)
+      throw Object.assign(new Error("spawn UNKNOWN"), { code: "UNKNOWN" });
     return fallback.promise;
   });
   try {
@@ -453,7 +545,8 @@ test("a pending Windows fallback launches once and quits only after it succeeds"
 test("retrying a failed Windows launch starts the installer again", async () => {
   let attempts = 0;
   const { updates } = await windows(async () => {
-    if (++attempts === 1) throw Object.assign(new Error("spawn EPERM"), { code: "EPERM" });
+    if (++attempts === 1)
+      throw Object.assign(new Error("spawn EPERM"), { code: "EPERM" });
     return true;
   });
   await updates.action({ op: "install", version: "0.3.1" });
@@ -502,9 +595,9 @@ test("manual installation checks playback in its owner and needs explicit interr
   app.isPackaged = true;
   available = "0.3.1";
   await updates.check();
-  await expect(updates.action({ op: "install", version: "0.3.1" })).rejects.toThrow(
-    "Stop playback and update",
-  );
+  await expect(
+    updates.action({ op: "install", version: "0.3.1" })
+  ).rejects.toThrow("Stop playback and update");
   expect(installs).toBe(0);
   expect(updates.state().status).toBe("ready");
   await updates.action({ op: "install", version: "0.3.1", interrupt: true });
@@ -548,7 +641,9 @@ test("an installer error ends Installing and reaches Settings", async () => {
   installError = new Error("Authentication was cancelled");
   await updates.action({ op: "install", version: "0.3.1" });
   expect(updates.state().status).toBe("ready");
-  expect(updates.state().error).toBe("Couldn't install the update. Try again later.");
+  expect(updates.state().error).toBe(
+    "Couldn't install the update. Try again later."
+  );
 });
 
 test("a remote restart rejects a stale available version", async () => {
@@ -556,9 +651,9 @@ test("a remote restart rejects a stale available version", async () => {
   const updates = start();
   available = "0.3.1";
   await updates.check();
-  await expect(updates.action({ op: "install", version: "0.3.2" })).rejects.toThrow(
-    "available update changed",
-  );
+  await expect(
+    updates.action({ op: "install", version: "0.3.2" })
+  ).rejects.toThrow("available update changed");
   expect(updates.state().status).toBe("ready");
 });
 
@@ -608,21 +703,24 @@ test("a delayed TV install keeps the reserved release and rejects competing acti
   available = "0.3.1-preview.2";
   await updates.action({ op: "channel", channel: "preview" });
   await updates.check();
-  await expect(updates.action({ op: "install", version: "0.3.1-preview.1" })).rejects.toThrow(
-    "available update changed",
-  );
+  await expect(
+    updates.action({ op: "install", version: "0.3.1-preview.1" })
+  ).rejects.toThrow("available update changed");
   expect(starts).toEqual([]);
-  expect((await updates.action({ op: "install", version: "0.3.1-preview.2" }, 10)).status).toBe(
-    "installing",
-  );
+  expect(
+    (await updates.action({ op: "install", version: "0.3.1-preview.2" }, 10))
+      .status
+  ).toBe("installing");
   available = "0.3.2-preview.1";
   await updates.check();
-  await expect(updates.action({ op: "channel", channel: "latest" })).rejects.toThrow(
-    "Wait for the update",
-  );
-  await expect(updates.action({ op: "install", version: "0.3.1-preview.2" })).rejects.toThrow(
-    "available update changed",
-  );
+  await expect(
+    updates.action({ op: "channel", channel: "latest" })
+  ).rejects.toThrow("Wait for the update");
+  await expect(
+    updates.action({ op: "install", version: "0.3.1-preview.2" })
+  ).rejects.toThrow("available update changed");
   await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(starts).toEqual([["start", "--no-block", "couch-update@0.3.1-preview.2.service"]]);
+  expect(starts).toEqual([
+    ["start", "--no-block", "couch-update@0.3.1-preview.2.service"],
+  ]);
 });

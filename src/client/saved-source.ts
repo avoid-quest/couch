@@ -6,7 +6,9 @@ export function savedSourceLabel(item: ForLaterItem) {
   if (!item.url) return "";
   try {
     const provider = providerForUrl(item.url);
-    return provider ? providerNames[provider] : new URL(item.url).hostname.replace(/^www\./, "");
+    return provider
+      ? providerNames[provider]
+      : new URL(item.url).hostname.replace(/^www\./, "");
   } catch {
     return "";
   }

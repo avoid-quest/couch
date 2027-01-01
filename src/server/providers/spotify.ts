@@ -1,4 +1,8 @@
-import { findSong, type SearchableSource, type SourceServices } from "@avoid.quest/sources";
+import {
+  findSong,
+  type SearchableSource,
+  type SourceServices,
+} from "@avoid.quest/sources";
 import { Spotify } from "@avoid.quest/sources/spotify";
 import { YouTubeDirect } from "@avoid.quest/sources/youtube-direct";
 import { Option, Stream } from "effect";
@@ -13,8 +17,11 @@ import {
 import { label, ProviderError, withProviderItem } from "./http";
 
 const changed = () =>
-  new ProviderError("Spotify changed its player page. Couch can't read this link yet.");
-const unavailable = () => new ProviderError("Spotify's search didn't answer. Try again.");
+  new ProviderError(
+    "Spotify changed its player page. Couch can't read this link yet."
+  );
+const unavailable = () =>
+  new ProviderError("Spotify's search didn't answer. Try again.");
 const from = "plays from YouTube";
 
 const released = (item: ProviderItem) =>
@@ -27,10 +34,14 @@ const sameRow = (a: ProviderItem, b: ProviderItem) =>
     a.subtitle === b.subtitle &&
     Math.abs((a.duration ?? 0) - (b.duration ?? 0)) <= 5);
 
-export function createSpotifyCatalog(youtube: SearchableSource<SourceServices> = YouTubeDirect) {
+export function createSpotifyCatalog(
+  youtube: SearchableSource<SourceServices> = YouTubeDirect
+) {
   async function spotifyTrack(url: string, signal?: AbortSignal) {
     const read = Spotify.get(url);
-    const value = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
+    const value = await runtime
+      .runPromise(read, { signal })
+      .catch(providerFailure(signal));
     if (value.kind !== "track") throw changed();
     const item = sourceItem("spotify", value);
     const artists = label(value.creator?.name);
@@ -38,10 +49,15 @@ export function createSpotifyCatalog(youtube: SearchableSource<SourceServices> =
     return { item, song: value };
   }
 
-  async function search(query: string, signal?: AbortSignal): Promise<ProviderPage> {
+  async function search(
+    query: string,
+    signal?: AbortSignal
+  ): Promise<ProviderPage> {
     try {
       const read = Spotify.search(query);
-      const results = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
+      const results = await runtime
+        .runPromise(read, { signal })
+        .catch(providerFailure(signal));
       const items = results.items
         .map((value) => {
           const item = sourceItem("spotify", value);
@@ -53,7 +69,10 @@ export function createSpotifyCatalog(youtube: SearchableSource<SourceServices> =
           }
           return item;
         })
-        .filter((item, index, all) => all.findIndex((other) => sameRow(other, item)) === index);
+        .filter(
+          (item, index, all) =>
+            all.findIndex((other) => sameRow(other, item)) === index
+        );
       return { title: "Spotify", items };
     } catch (error) {
       signal?.throwIfAborted();
@@ -62,23 +81,34 @@ export function createSpotifyCatalog(youtube: SearchableSource<SourceServices> =
     }
   }
 
-  async function browse(browse: BrowseRequest, signal?: AbortSignal): Promise<ProviderPage> {
+  async function browse(
+    browse: BrowseRequest,
+    signal?: AbortSignal
+  ): Promise<ProviderPage> {
     signal?.throwIfAborted();
     if (!browse.url) {
       if (browse.cursor)
-        throw new ProviderError("Paste a Spotify track, album, playlist or artist link.", 400);
+        throw new ProviderError(
+          "Paste a Spotify track, album, playlist or artist link.",
+          400
+        );
       const query = browse.query?.trim();
       return query ? search(query, signal) : { title: "Spotify", items: [] };
     }
     const link = spotifyLink(browse.url);
     if (!link || browse.cursor)
-      throw new ProviderError("Paste a Spotify track, album, playlist or artist link.", 400);
+      throw new ProviderError(
+        "Paste a Spotify track, album, playlist or artist link.",
+        400
+      );
     if (link.kind === "track") {
       const { item } = await spotifyTrack(link.url, signal);
       return { title: item.title, item, items: [item] };
     }
     const read = Spotify.get(link.url);
-    const list = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
+    const list = await runtime
+      .runPromise(read, { signal })
+      .catch(providerFailure(signal));
     if (list.type !== "collection") throw changed();
     const { title, thumbnail, images, subtitle } = sourceItem("spotify", list);
     const items = (list.items ?? []).slice(0, 500).map((value, index) => {
@@ -88,10 +118,15 @@ export function createSpotifyCatalog(youtube: SearchableSource<SourceServices> =
         subtitle: artists ? `${artists}, ${from}` : from,
         thumbnail,
         images,
-        collection: { title, url: link.url, index: value.parent?.index ?? index },
+        collection: {
+          title,
+          url: link.url,
+          index: value.parent?.index ?? index,
+        },
       };
     });
-    if (!items.length) throw new ProviderError("This Spotify list has no playable tracks.", 404);
+    if (!items.length)
+      throw new ProviderError("This Spotify list has no playable tracks.", 404);
     return withProviderItem("spotify", link.url, "collection", {
       title,
       subtitle,
@@ -103,18 +138,24 @@ export function createSpotifyCatalog(youtube: SearchableSource<SourceServices> =
 
   async function match(
     url: string,
-    signal?: AbortSignal,
+    signal?: AbortSignal
   ): Promise<{ url: string; item: ProviderItem }> {
     const link = spotifyLink(url);
-    if (link?.kind !== "track") throw new ProviderError("Choose a Spotify track.", 400);
+    if (link?.kind !== "track")
+      throw new ProviderError("Choose a Spotify track.", 400);
     const { item, song } = await spotifyTrack(link.url, signal);
     if (!item.duration) throw changed();
     const found = await runtime
       .runPromise(Stream.runLast(findSong(song, [youtube])), { signal })
       .catch(providerFailure(signal));
-    const upload = Option.getOrElse(found, () => []).find((version) => version.durationSec);
+    const upload = Option.getOrElse(found, () => []).find(
+      (version) => version.durationSec
+    );
     if (!upload)
-      throw new ProviderError("Couch found no YouTube upload of this Spotify track.", 404);
+      throw new ProviderError(
+        "Couch found no YouTube upload of this Spotify track.",
+        404
+      );
     return { url: upload.url, item };
   }
 

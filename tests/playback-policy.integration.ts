@@ -16,19 +16,21 @@ for (const master of ["/master.m3u8", "/stream"])
         response.setHeader("Content-Type", "application/vnd.apple.mpegurl");
         if (request.url === master)
           response.end(
-            '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",DEFAULT=YES,NAME="Sound",URI="/sound.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=1000000,AUDIO="audio",CODECS="avc1.640028,mp4a.40.2"\n/picture.m3u8\n',
+            '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",DEFAULT=YES,NAME="Sound",URI="/sound.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=1000000,AUDIO="audio",CODECS="avc1.640028,mp4a.40.2"\n/picture.m3u8\n'
           );
         else if (request.url === "/sound.m3u8")
           response.end(
-            "#EXTM3U\n#EXT-X-TARGETDURATION:5\n#EXTINF:5,\n/sound.aac\n#EXT-X-ENDLIST\n",
+            "#EXTM3U\n#EXT-X-TARGETDURATION:5\n#EXTINF:5,\n/sound.aac\n#EXT-X-ENDLIST\n"
           );
         else if (request.url === "/picture.m3u8")
           response.end(
-            "#EXTM3U\n#EXT-X-TARGETDURATION:5\n#EXTINF:5,\n/picture.ts\n#EXT-X-ENDLIST\n",
+            "#EXTM3U\n#EXT-X-TARGETDURATION:5\n#EXTINF:5,\n/picture.ts\n#EXT-X-ENDLIST\n"
           );
         else response.end("fixture media");
       });
-      await new Promise<void>((resolve) => media.listen(0, "127.0.0.1", resolve));
+      await new Promise<void>((resolve) =>
+        media.listen(0, "127.0.0.1", resolve)
+      );
       const source = `http://127.0.0.1:${(media.address() as { port: number }).port}${master}`;
       const f = await liveFixture();
       try {
@@ -36,20 +38,31 @@ for (const master of ["/master.m3u8", "/stream"])
           (
             await f.receiver.command({
               type: "enqueue",
-              entry: { id: "seed", title: "Seed", source: `${f.hub.origin}/api/health` },
+              entry: {
+                id: "seed",
+                title: "Seed",
+                source: `${f.hub.origin}/api/health`,
+              },
               playNow: true,
               deviceId: f.receiver.id,
             })
           ).ok,
-          true,
+          true
         );
-        await until(() => f.receiver.load()?.source.includes("/api/health") === true);
+        await until(
+          () => f.receiver.load()?.source.includes("/api/health") === true
+        );
         f.receiver.report();
         await until(() => f.receiver.state.player.status === "playing");
         assert.equal(
-          (await f.receiver.command({ type: "output", deviceId: f.receiver.id, picture: false }))
-            .ok,
-          true,
+          (
+            await f.receiver.command({
+              type: "output",
+              deviceId: f.receiver.id,
+              picture: false,
+            })
+          ).ok,
+          true
         );
         assert.equal(
           (
@@ -59,9 +72,11 @@ for (const master of ["/master.m3u8", "/stream"])
               playNow: true,
             })
           ).ok,
-          true,
+          true
         );
-        await until(() => f.receiver.load()?.source.includes("sound.m3u8") === true);
+        await until(
+          () => f.receiver.load()?.source.includes("sound.m3u8") === true
+        );
         const command = f.receiver.load()!;
         assert.deepEqual(command.output, { picture: false, sound: true });
         assert.equal(command.audioSource, undefined);
@@ -76,34 +91,43 @@ for (const master of ["/master.m3u8", "/stream"])
           assert.equal(
             internal in command,
             false,
-            `${internal} stays inside Core source preparation`,
+            `${internal} stays inside Core source preparation`
           );
         assert.equal(
-          f.receiver.state.playbacks?.find((item) => item.id === f.receiver.state.playback)
-            ?.delivery,
-          "direct",
+          f.receiver.state.playbacks?.find(
+            (item) => item.id === f.receiver.state.playback
+          )?.delivery,
+          "direct"
         );
         assert.ok(
           requested.includes(master) && requested.includes("/sound.m3u8"),
-          "the fixture exercised real Core HTTP preparation",
+          "the fixture exercised real Core HTTP preparation"
         );
         assert.equal(
           requested.filter((path) => path === master).length,
           1,
-          "one load selects its rendition once",
+          "one load selects its rendition once"
         );
         assert.equal(
           requested.some((path) => path.startsWith("/picture")),
           false,
-          "even source classification and relay preparation must leave unused picture bytes alone",
+          "even source classification and relay preparation must leave unused picture bytes alone"
         );
         await f.receiver.command({
           type: "enqueue",
-          entry: { id: "next-item", title: "Next", source: `${f.hub.origin}/api/health` },
+          entry: {
+            id: "next-item",
+            title: "Next",
+            source: `${f.hub.origin}/api/health`,
+          },
         });
         const queue = f.receiver.state.queue.map((entry) => entry.id),
           playback = f.receiver.state.playback;
-        f.receiver.report({ duration: 5, seekable: true, audioDelay: undefined });
+        f.receiver.report({
+          duration: 5,
+          seekable: true,
+          audioDelay: undefined,
+        });
         await until(() => f.receiver.state.player.status === "playing");
         assert.equal(
           (
@@ -114,23 +138,29 @@ for (const master of ["/master.m3u8", "/stream"])
             })
           ).ok,
           false,
-          "muxed audio delay is unavailable when the renderer reports none",
+          "muxed audio delay is unavailable when the renderer reports none"
         );
         assert.equal(
-          (await f.receiver.command({ type: "output", deviceId: f.receiver.id, picture: true })).ok,
-          true,
+          (
+            await f.receiver.command({
+              type: "output",
+              deviceId: f.receiver.id,
+              picture: true,
+            })
+          ).ok,
+          true
         );
         await until(() => f.receiver.load()?.output?.picture === true);
         assert.equal(f.receiver.state.playback, playback);
         assert.deepEqual(
           f.receiver.state.queue.map((entry) => entry.id),
-          queue,
+          queue
         );
         assert.equal(f.receiver.load()!.playbackId, command.playbackId);
         assert.equal(
           f.receiver.load()?.source,
           source,
-          "restoring picture reselects the complete master",
+          "restoring picture reselects the complete master"
         );
         f.receiver.report({ audioDelay: 0 });
         await until(() => f.receiver.state.controls?.audioDelay === true);
@@ -143,14 +173,14 @@ for (const master of ["/master.m3u8", "/stream"])
             })
           ).ok,
           true,
-          "a renderer that supports split audio retains useful delay",
+          "a renderer that supports split audio retains useful delay"
         );
       } finally {
         await f.close();
         media.closeAllConnections();
         await new Promise<void>((resolve) => media.close(() => resolve()));
       }
-    },
+    }
   );
 
 test(
@@ -172,7 +202,7 @@ test(
             deviceId: f.receiver.id,
           })
         ).ok,
-        true,
+        true
       );
       await until(() => !!f.receiver.load());
       f.receiver.report({
@@ -193,14 +223,23 @@ test(
         });
         assert.equal(result.ok, true, result.error);
         const latest = f.receiver.messages.findLast(
-          (message) => message.type === "player" && message.command.type === "seek",
+          (message) =>
+            message.type === "player" && message.command.type === "seek"
         );
         assert.ok(latest?.type === "player" && latest.command.type === "seek");
-        assert.equal("relative" in latest.command, false, "renderers receive an absolute seek");
+        assert.equal(
+          "relative" in latest.command,
+          false,
+          "renderers receive an absolute seek"
+        );
         return latest.command.position;
       };
       assert.equal(await relative(10), 22);
-      assert.equal(await relative(10), 32, "a delayed clock must not discard the second key");
+      assert.equal(
+        await relative(10),
+        32,
+        "a delayed clock must not discard the second key"
+      );
       f.receiver.report({
         position: 22,
         duration: 60,
@@ -211,7 +250,7 @@ test(
       assert.equal(
         await relative(10),
         42,
-        "an older seek report must not replace the latest target",
+        "an older seek report must not replace the latest target"
       );
       assert.equal(await relative(-10), 32);
       assert.equal(await relative(100), 60);
@@ -222,13 +261,17 @@ test(
       assert.equal(
         await relative(10),
         13,
-        "confirmed seeks resume from the observed programme clock",
+        "confirmed seeks resume from the observed programme clock"
       );
-      assert.equal((await f.receiver.command({ type: "seek", playbackId, position: 45 })).ok, true);
+      assert.equal(
+        (await f.receiver.command({ type: "seek", playbackId, position: 45 }))
+          .ok,
+        true
+      );
       assert.equal(
         await relative(-10),
         35,
-        "absolute seeks also establish the next relative target",
+        "absolute seeks also establish the next relative target"
       );
       f.receiver.report({ position: 35, duration: 60, seekable: true });
       assert.equal(await relative(10), 45);
@@ -238,7 +281,7 @@ test(
       assert.equal(
         await relative(10),
         45,
-        "an unchanged old report cannot confirm a reversed seek",
+        "an unchanged old report cannot confirm a reversed seek"
       );
       await f.receiver.command({
         type: "enqueue",
@@ -251,11 +294,16 @@ test(
       });
       await until(() => f.receiver.load()?.playbackId !== playbackId);
       playbackId = f.receiver.load()!.playbackId;
-      f.receiver.report({ playbackId, position: 5, duration: 60, seekable: true });
+      f.receiver.report({
+        playbackId,
+        position: 5,
+        duration: 60,
+        seekable: true,
+      });
       assert.equal(
         await relative(10),
         15,
-        "the replacement must not inherit the retired seek target",
+        "the replacement must not inherit the retired seek target"
       );
       for (const invalid of [
         { position: -10 },
@@ -268,13 +316,13 @@ test(
               type: "command",
               requestId: "invalid",
               action: { type: "seek", playbackId, ...invalid },
-            }),
-          ),
+            })
+          )
         );
     } finally {
       await f.close();
     }
-  },
+  }
 );
 
 for (const relative of [false, true])
@@ -283,13 +331,23 @@ for (const relative of [false, true])
     try {
       await f.receiver.command({
         type: "enqueue",
-        entry: { id: "no-op", title: "Programme", source: `${f.hub.origin}/api/health` },
+        entry: {
+          id: "no-op",
+          title: "Programme",
+          source: `${f.hub.origin}/api/health`,
+        },
         playNow: true,
         deviceId: f.receiver.id,
       });
       await until(() => !!f.receiver.load());
       const playbackId = f.receiver.load()!.playbackId;
-      f.receiver.report({ position: 0, duration: 60, seekable: true, status: "paused", speed: 2 });
+      f.receiver.report({
+        position: 0,
+        duration: 60,
+        seekable: true,
+        status: "paused",
+        speed: 2,
+      });
       await until(() => f.receiver.state.player.status === "paused");
       assert.equal(
         (
@@ -300,22 +358,42 @@ for (const relative of [false, true])
             relative,
           })
         ).ok,
-        true,
+        true
       );
-      f.receiver.report({ position: 0, duration: 60, seekable: true, status: "paused", speed: 2 });
-      f.receiver.report({ position: 3, duration: 60, seekable: true, status: "playing", speed: 2 });
+      f.receiver.report({
+        position: 0,
+        duration: 60,
+        seekable: true,
+        status: "paused",
+        speed: 2,
+      });
+      f.receiver.report({
+        position: 3,
+        duration: 60,
+        seekable: true,
+        status: "playing",
+        speed: 2,
+      });
       assert.equal(
-        (await f.receiver.command({ type: "seek", playbackId, position: 10, relative: true })).ok,
-        true,
+        (
+          await f.receiver.command({
+            type: "seek",
+            playbackId,
+            position: 10,
+            relative: true,
+          })
+        ).ok,
+        true
       );
       const latest = f.receiver.messages.findLast(
-        (message) => message.type === "player" && message.command.type === "seek",
+        (message) =>
+          message.type === "player" && message.command.type === "seek"
       );
       assert.ok(latest?.type === "player" && latest.command.type === "seek");
       assert.equal(
         latest.command.position,
         13,
-        "relative controls must use the advanced clock after a no-op",
+        "relative controls must use the advanced clock after a no-op"
       );
     } finally {
       await f.close();
@@ -327,22 +405,35 @@ test("a speed hold restores the chosen speed on disconnect and yields to an expl
   try {
     await f.receiver.command({
       type: "enqueue",
-      entry: { id: "film", title: "Film", source: f.hub.origin + "/api/health" },
+      entry: {
+        id: "film",
+        title: "Film",
+        source: f.hub.origin + "/api/health",
+      },
       playNow: true,
       deviceId: f.receiver.id,
     });
     await until(() => !!f.receiver.load());
     const playbackId = f.receiver.load()!.playbackId;
-    f.receiver.report({ position: 5, duration: 60, seekable: true, speed: 1.25 });
+    f.receiver.report({
+      position: 5,
+      duration: 60,
+      seekable: true,
+      speed: 1.25,
+    });
     await until(() => f.receiver.state.player.speed === 1.25);
-    await f.receiver.command({ type: "sharing", sharing: { audio: true, video: true } });
+    await f.receiver.command({
+      type: "sharing",
+      sharing: { audio: true, video: true },
+    });
     const host = await f.connect(-1);
-    const hold = (held: boolean) => host.command({ type: "holdSpeed", playbackId, held });
+    const hold = (held: boolean) =>
+      host.command({ type: "holdSpeed", playbackId, held });
     const speeds = () =>
       f.receiver.messages.flatMap((message) =>
         message.type === "player" && message.command.type === "speed"
           ? [message.command.speed]
-          : [],
+          : []
       );
     assert.equal((await hold(true)).ok, true);
     await until(() => speeds().at(-1) === 2);

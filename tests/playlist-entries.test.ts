@@ -2,7 +2,10 @@ import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { capturePlaylistEntries, createPlaylists } from "../src/server/playlists";
+import {
+  capturePlaylistEntries,
+  createPlaylists,
+} from "../src/server/playlists";
 import type { SavedPlaylist } from "../src/shared/playlists";
 
 afterEach(() => {
@@ -30,9 +33,22 @@ test("a saved radio station or Live TV channel keeps its station", () => {
 
 test("what plays starts a list or joins one, once, and what a device shares joins none", async () => {
   const folder = mkdtempSync(join(tmpdir(), "couch-lists-"));
-  const song = { id: "song", title: "Pelota", source: "web:https://example.com/pelota" };
-  const mix = { id: "mix", title: "A mix", source: "web:https://example.com/mix" };
-  const shared = { id: "shared", title: "A screen", source: "live:screen", liveSourceId: "screen" };
+  const song = {
+    id: "song",
+    title: "Pelota",
+    source: "web:https://example.com/pelota",
+  };
+  const mix = {
+    id: "mix",
+    title: "A mix",
+    source: "web:https://example.com/mix",
+  };
+  const shared = {
+    id: "shared",
+    title: "A screen",
+    source: "live:screen",
+    liveSourceId: "screen",
+  };
   const lists = createPlaylists({
     databasePath: join(folder, "couch.sqlite"),
     queue: () => [song, mix, shared],
@@ -45,18 +61,26 @@ test("what plays starts a list or joins one, once, and what a device shares join
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
-      }),
+      })
     );
-    const { playlist } = (await response.json()) as { playlist?: SavedPlaylist };
+    const { playlist } = (await response.json()) as {
+      playlist?: SavedPlaylist;
+    };
     return { status: response.status, playlist };
   };
   try {
-    const { playlist } = await send("/api/playlists", { name: "Evening", entryId: "song" });
+    const { playlist } = await send("/api/playlists", {
+      name: "Evening",
+      entryId: "song",
+    });
     const path = `/api/playlists/${playlist!.id}`;
     const add = (entryId: string, revision: number) =>
       send(path, { revision, operation: "add", entryId });
     const both = await add("mix", playlist!.revision);
-    expect(both.playlist!.entries.map(({ title }) => title)).toEqual(["Pelota", "A mix"]);
+    expect(both.playlist!.entries.map(({ title }) => title)).toEqual([
+      "Pelota",
+      "A mix",
+    ]);
     expect((await add("mix", both.playlist!.revision)).status).toBe(409);
     expect((await add("shared", both.playlist!.revision)).status).toBe(400);
     expect((await add("gone", both.playlist!.revision)).status).toBe(404);
@@ -67,7 +91,11 @@ test("what plays starts a list or joins one, once, and what a device shares join
 });
 
 test("an evening is saved whole, named by the day it began, and can be named afterwards", async () => {
-  const song = (id: string) => ({ id, title: id, source: `web:https://soundcloud.com/a/${id}` });
+  const song = (id: string) => ({
+    id,
+    title: id,
+    source: `web:https://soundcloud.com/a/${id}`,
+  });
   const evening = [song("played"), song("playing"), song("waiting")];
   const playlists = createPlaylists({
     databasePath: ":memory:",
@@ -87,11 +115,9 @@ test("an evening is saved whole, named by the day it began, and can be named aft
   setSystemTime(new Date(2026, 11, 31, 23, 30));
   const { playlist } = await send("", {});
   expect(playlist.name).toBe("31 December");
-  expect(playlist.entries.map(({ title }: { title: string }) => title)).toEqual([
-    "played",
-    "playing",
-    "waiting",
-  ]);
+  expect(playlist.entries.map(({ title }: { title: string }) => title)).toEqual(
+    ["played", "playing", "waiting"]
+  );
   expect((await send("", {})).playlist.id, "a second press").toBe(playlist.id);
   evening.push(song("later"));
   setSystemTime(new Date(2027, 0, 1, 4, 30));
@@ -100,6 +126,8 @@ test("an evening is saved whole, named by the day it began, and can be named aft
   setSystemTime(new Date(2027, 0, 1, 12));
   expect((await send("", {})).playlist.name).toBe("1 January");
   const rename = { operation: "rename", revision: 1, name: "New Year" };
-  expect((await send(`/${playlist.id}`, rename)).playlist.name).toBe("New Year");
+  expect((await send(`/${playlist.id}`, rename)).playlist.name).toBe(
+    "New Year"
+  );
   playlists.close();
 });

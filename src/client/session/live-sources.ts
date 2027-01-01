@@ -10,15 +10,24 @@ const reachBack = 140 * block;
 const settles = 2 * block;
 const takesAsSet = /Firefox/.test(globalThis.navigator?.userAgent ?? "");
 
-type Piece = { source: AudioBufferSourceNode; buffer: AudioBuffer; from: number; end: number };
+type Piece = {
+  source: AudioBufferSourceNode;
+  buffer: AudioBuffer;
+  from: number;
+  end: number;
+};
 
-export function createLiveSources(context: AudioContext, output: AudioNode, keeps = false) {
+export function createLiveSources(
+  context: AudioContext,
+  output: AudioNode,
+  keeps = false
+) {
   const rate = context.sampleRate,
     hider = createLiveHider(),
     places: Place[] = Array.from({ length: blocks }, () => hider.save()),
     sound = [0, 1].map(() => new Float32Array(longest + settles)),
     parts = Array.from({ length: longest / block }, (_, i) =>
-      sound.map((channel) => channel.subarray(i * block, (i + 1) * block)),
+      sound.map((channel) => channel.subarray(i * block, (i + 1) * block))
     );
   const pieces: Piece[] = [];
   const spares: Pick<Piece, "source" | "buffer">[] = [];
@@ -28,7 +37,11 @@ export function createLiveSources(context: AudioContext, output: AudioNode, keep
     timer: ReturnType<typeof setTimeout> | undefined;
 
   const changeable = () =>
-    (Math.ceil(((context.currentTime + context.baseLatency) * rate + 128) / block) + 1) * block;
+    (Math.ceil(
+      ((context.currentTime + context.baseLatency) * rate + 128) / block
+    ) +
+      1) *
+    block;
   const plan = (from: number, to: number, isNew = false) => {
     let count = 0;
     if (isNew) known = from;
@@ -48,7 +61,8 @@ export function createLiveSources(context: AudioContext, output: AudioNode, keep
   };
   const meet = (now: number, from: number) => {
     const last = pieces.find((piece) => piece.end >= now),
-      heard = (side: number) => last?.buffer.getChannelData(side)[now - last.from - 1] ?? 0;
+      heard = (side: number) =>
+        last?.buffer.getChannelData(side)[now - last.from - 1] ?? 0;
     hider.restore(places[(now / block) % blocks]!);
     if (hider.meet(heard(0), heard(1)))
       for (let at = now; at < Math.min(now + settles, end); at += block) {
@@ -58,9 +72,12 @@ export function createLiveSources(context: AudioContext, output: AudioNode, keep
     hider.restore(places[(end / block) % blocks]!);
   };
   const makeSpare = () => {
-    const played = pieces.findIndex((piece) => piece.end < context.currentTime * rate),
+    const played = pieces.findIndex(
+        (piece) => piece.end < context.currentTime * rate
+      ),
       buffer =
-        pieces[played]?.buffer ?? context.createBuffer(sound.length, longest + settles, rate),
+        pieces[played]?.buffer ??
+        context.createBuffer(sound.length, longest + settles, rate),
       source = new AudioBufferSourceNode(context);
     if (played >= 0) pieces.splice(played, 1);
     source.connect(output);
@@ -97,11 +114,16 @@ export function createLiveSources(context: AudioContext, output: AudioNode, keep
     const earliest = changeable(),
       furthest = earliest + (hider.isBack(earliest) ? reachBack : reach);
     if (came.length) {
-      const from = Math.max(earliest, Math.min(end, hider.isFar(end) ? earliest : known));
+      const from = Math.max(
+        earliest,
+        Math.min(end, hider.isFar(end) ? earliest : known)
+      );
       takeBack(from);
       for (const { chunk, at } of came.splice(0)) {
         hider.push(chunk, at);
-        if (!keeps) for (const { buffer } of chunk.channels) (buffer as ArrayBuffer).transfer?.(0);
+        if (!keeps)
+          for (const { buffer } of chunk.channels)
+            (buffer as ArrayBuffer).transfer?.(0);
       }
       plan(from, known - earliest < enough / 3 ? 0 : furthest, true);
     }
@@ -121,7 +143,8 @@ export function createLiveSources(context: AudioContext, output: AudioNode, keep
       else came = [];
     },
     planIfDue() {
-      if (came.length && (known - changeable() <= enough || hider.isFar(end))) planAnew();
+      if (came.length && (known - changeable() <= enough || hider.isFar(end)))
+        planAnew();
     },
     comesBack() {
       hider.comesBack(changeable());

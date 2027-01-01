@@ -9,7 +9,8 @@ import { mediaIdentity, providerMediaPage } from "../../../shared/providers";
 import { continueShown, type HistoryItem } from "../../../shared/viewing";
 import { useKeptOrder } from "./home-rows";
 
-export const identityOf = (url: string) => mediaIdentity(providerMediaPage(url) ?? url) ?? url;
+export const identityOf = (url: string) =>
+  mediaIdentity(providerMediaPage(url) ?? url) ?? url;
 const emptyItems: HistoryItem[] = [];
 
 type SelectedContinue = {
@@ -22,19 +23,24 @@ export function useContinue(enabled: boolean) {
   const { credentials, current } = useShell();
   const { state, connected } = useSessionGate();
   const playing = (state?.playbacks ?? [])
-    .filter((playback) => ["loading", "playing", "paused"].includes(playback.status))
+    .filter((playback) =>
+      ["loading", "playing", "paused"].includes(playback.status)
+    )
     .map((playback) => playback.mediaId);
   const [playedAtOpen, setPlayedAtOpen] = useState<(string | undefined)[]>();
   if (state && !playedAtOpen) setPlayedAtOpen(playing);
   const stillPlaying = useMemo(
     () =>
       (state?.playbacks ?? [])
-        .filter((playback) => ["loading", "playing", "paused"].includes(playback.status))
+        .filter((playback) =>
+          ["loading", "playing", "paused"].includes(playback.status)
+        )
         .map((playback) => playback.mediaId)
         .filter((id): id is string => !!id && !!playedAtOpen?.includes(id)),
-    [state?.playbacks, playedAtOpen],
+    [state?.playbacks, playedAtOpen]
   );
-  const erroredCurrentId = state?.player.status === "error" ? current?.id : undefined;
+  const erroredCurrentId =
+    state?.player.status === "error" ? current?.id : undefined;
   const select = useCallback(
     (data: { items: HistoryItem[] }): SelectedContinue => {
       const inBar = new Set(stillPlaying);
@@ -53,7 +59,7 @@ export function useContinue(enabled: boolean) {
       }
       return { heldIds, heldUrls, visible };
     },
-    [stillPlaying, erroredCurrentId],
+    [stillPlaying, erroredCurrentId]
   );
   const query = useQuery({
     ...continueQuery(credentials),
@@ -61,18 +67,27 @@ export function useContinue(enabled: boolean) {
     select,
   });
   const visible = query.data?.visible ?? emptyItems;
-  const kept = useKeptOrder(visible, (item) => item.mediaId, !!state && !query.isPending).slice(
-    0,
-    continueShown,
+  const kept = useKeptOrder(
+    visible,
+    (item) => item.mediaId,
+    !!state && !query.isPending
+  ).slice(0, continueShown);
+  const items = useMemo(
+    () => kept,
+    [visible, kept.map((item) => item.mediaId).join()]
   );
-  const items = useMemo(() => kept, [visible, kept.map((item) => item.mediaId).join()]);
   const heldIds = query.data?.heldIds;
   const heldUrls = query.data?.heldUrls;
   const key = [...(heldIds ?? []), ...stillPlaying].join();
   const holds = useMemo(() => {
-    const ids = new Set([...(heldIds ?? []), ...(heldUrls ?? []).map(identityOf), ...stillPlaying]);
+    const ids = new Set([
+      ...(heldIds ?? []),
+      ...(heldUrls ?? []).map(identityOf),
+      ...stillPlaying,
+    ]);
     return (item: { mediaId?: string; url?: string }) =>
-      (!!item.mediaId && ids.has(item.mediaId)) || (!!item.url && ids.has(identityOf(item.url)));
+      (!!item.mediaId && ids.has(item.mediaId)) ||
+      (!!item.url && ids.has(identityOf(item.url)));
   }, [key, heldUrls]);
   return {
     items,
@@ -91,7 +106,8 @@ export const timeLeft = ({ duration, position, lastPlayedAt }: HistoryItem) => {
 };
 export const howFar = ({ duration, position }: HistoryItem) =>
   duration && position > 0 ? position / duration : undefined;
-export const resumeVerb = ({ position }: HistoryItem) => (position > 0 ? "Continue" : "Play");
+export const resumeVerb = ({ position }: HistoryItem) =>
+  position > 0 ? "Continue" : "Play";
 export const continueCaption = (item: HistoryItem) => {
   const caption = mediaCaption(item);
   return { title: caption.title, meta: metaLine(caption.lead, timeLeft(item)) };

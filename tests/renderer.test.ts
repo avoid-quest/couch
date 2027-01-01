@@ -11,9 +11,14 @@ import { sendspinVolume } from "../src/shared/volume";
 type Item = { id: string; load: Load; stream?: MediaStream };
 type Load = Extract<PlaybackCommand, { type: "load" }>;
 type Heard = kit.ChannelState<Item>;
-let options: kit.PlayerOptions<Item> & Required<Pick<kit.PlayerOptions<Item>, "resolve">>;
+let options: kit.PlayerOptions<Item> &
+  Required<Pick<kit.PlayerOptions<Item>, "resolve">>;
 let mix: kit.Mix<Item> = { channels: {} };
-let state: kit.PlayerState<Item> = { channels: {}, lead: undefined, outputs: {} };
+let state: kit.PlayerState<Item> = {
+  channels: {},
+  lead: undefined,
+  outputs: {},
+};
 let time = 0;
 let clock: (() => kit.ClockSample) | undefined;
 let asked: string[] = [];
@@ -52,7 +57,8 @@ const player = {
       item = queue ? queue.entries[queue.currentIndex!] : source;
     if (item && item.id !== on && item.id !== ahead) loaded.push(item.id);
     on = item?.id;
-    if (queue && queue.entries[1]!.id !== on) loaded.push((ahead = queue.entries[1]!.id));
+    if (queue && queue.entries[1]!.id !== on)
+      loaded.push((ahead = queue.entries[1]!.id));
     else ahead = undefined;
     if (!playback) state = { ...state, channels: {} };
     else if (!state.channels.playback) says({});
@@ -69,7 +75,8 @@ const player = {
   pause: () => {
     asked.push("pause");
     ahead = undefined;
-    if (state.channels.playback?.next) says({ next: undefined, paused: true, status: "paused" });
+    if (state.channels.playback?.next)
+      says({ next: undefined, paused: true, status: "paused" });
   },
   seek: (_channel: string, second: number) => {
     asked.push(`seek ${second}`);
@@ -96,18 +103,28 @@ void mock.module("@avoid.quest/media/player", () => ({
     return Effect.succeed(player);
   },
 }));
-void mock.module("../src/client/session/sound-clock", () => ({ soundClock: () => shared }));
+void mock.module("../src/client/session/sound-clock", () => ({
+  soundClock: () => shared,
+}));
 const failed: string[] = [];
-void mock.module("../src/client/toasts", () => ({ failed: (text: string) => failed.push(text) }));
-void mock.module("../src/client/session/device-id", () => ({ localDeviceName: () => "Receiver" }));
+void mock.module("../src/client/toasts", () => ({
+  failed: (text: string) => failed.push(text),
+}));
+void mock.module("../src/client/session/device-id", () => ({
+  localDeviceName: () => "Receiver",
+}));
 Object.assign(globalThis, {
   document: { createElement: () => ({ canPlayType: () => "" }) },
-  location: { href: "https://couch.example/now", origin: "https://couch.example" },
+  location: {
+    href: "https://couch.example/now",
+    origin: "https://couch.example",
+  },
   window: {},
 });
 const renderer = await import("../src/client/session/renderer");
 const { localMedia } = await import("../src/client/session/buffered");
-const { hear, onBlocked, waitForTap } = await import("../src/client/session/tap-to-hear");
+const { hear, onBlocked, waitForTap } =
+  await import("../src/client/session/tap-to-hear");
 const here = await import("../src/client/session/here");
 const told = spyOn(here, "setHere");
 const now = () => told.mock.lastCall?.[0];
@@ -126,8 +143,15 @@ const load = (changes: Partial<Load> = {}) =>
 const tell = (command: Record<string, unknown>) =>
   renderer.play({ playbackId: "playback", ...command } as PlaybackCommand);
 const address = () =>
-  Effect.runSync(options.resolve(channel()!.source!, false)) as kit.ResolvedSource;
-const plays = { duration: 60, paused: false, picture: true, status: "playing" } as const;
+  Effect.runSync(
+    options.resolve(channel()!.source!, false)
+  ) as kit.ResolvedSource;
+const plays = {
+  duration: 60,
+  paused: false,
+  picture: true,
+  status: "playing",
+} as const;
 const follow = (kind: "position" | "source-pts" = "position") => ({
   group: "group",
   pts: kind === "source-pts",
@@ -182,14 +206,21 @@ test("a load takes the place of the last one at once, and each command is one re
   });
   expect(asked).toEqual(["none", "mix", "play"]);
   expect(channel()).toMatchObject({ picture: true, startAt: 7 });
-  expect(reports).toMatchObject([{ playbackId: "next", speed: 1.5, status: "loading" }]);
+  expect(reports).toMatchObject([
+    { playbackId: "next", speed: 1.5, status: "loading" },
+  ]);
   tell({ type: "stop", playbackId: "next" });
   expect(last()).toMatchObject({ playbackId: null, status: "idle" });
 });
 
 const turns = () => {
   const queue = channel()!.queue!;
-  mix = { ...mix, channels: { playback: { ...channel(), queue: { ...queue, currentIndex: 1 } } } };
+  mix = {
+    ...mix,
+    channels: {
+      playback: { ...channel(), queue: { ...queue, currentIndex: 1 } },
+    },
+  };
   time = 0;
   says({ item: queue.entries[1], duration: 90, paused: false });
 };
@@ -207,11 +238,18 @@ test("what comes next is loaded ahead, and waits for Core once the current item 
   reports.length = 0;
   renderer.play({ type: "next", load: next });
   expect(asked).toEqual(["mix"]);
-  expect(channel()?.queue?.entries.map(({ id }) => id)).toEqual(["playback", "next"]);
+  expect(channel()?.queue?.entries.map(({ id }) => id)).toEqual([
+    "playback",
+    "next",
+  ]);
   asked = [];
   turns();
   expect(asked).toEqual(["pause"]);
-  expect(last()).toMatchObject({ playbackId: "playback", status: "ended", duration: 60 });
+  expect(last()).toMatchObject({
+    playbackId: "playback",
+    status: "ended",
+    duration: 60,
+  });
   expect(last()!.position).toBeGreaterThanOrEqual(59.8);
   expect(localMedia("playback")!.currentTime).toBeGreaterThanOrEqual(59.8);
   asked = [];
@@ -232,7 +270,10 @@ test("a group's next picture is loaded ahead where somebody sees it, and starts 
   expect(channel()?.queue).toBeUndefined();
   Object.assign(document, { hidden: false });
   renderer.play({ type: "next", load: picture });
-  expect(channel()?.queue?.entries.map(({ id }) => id)).toEqual(["playback", "next"]);
+  expect(channel()?.queue?.entries.map(({ id }) => id)).toEqual([
+    "playback",
+    "next",
+  ]);
   asked = [];
   renderer.play({ ...picture, paused: true });
   expect(asked).toEqual(["mix"]);
@@ -240,7 +281,11 @@ test("a group's next picture is loaded ahead where somebody sees it, and starts 
   expect(clock?.()).toBeNull();
   shared = { position: 0.01, speed: 1 };
   expect(clock?.()).toMatchObject({ position: 0.01 });
-  expect(channel()).toMatchObject({ muted: true, queue: undefined, source: { id: "next" } });
+  expect(channel()).toMatchObject({
+    muted: true,
+    queue: undefined,
+    source: { id: "next" },
+  });
 });
 
 test("a group's last picture plays on where the next one's clock comes before its load", () => {
@@ -277,7 +322,10 @@ test("a group's next picture plays though the browser has stopped the last one",
 });
 
 for (const [what, changes] of [
-  ["a group's next picture", { follow: follow(), output: { picture: true, sound: false } }],
+  [
+    "a group's next picture",
+    { follow: follow(), output: { picture: true, sound: false } },
+  ],
   ["the next song", {}],
 ] as const)
   test(`Core hears that ${what} can't play, and the last one doesn't come back`, () => {
@@ -316,7 +364,10 @@ test("what was loaded ahead is dropped with a seek or a pause", () => {
     renderer.play({ type: "next", load: next });
     expect(channel()?.queue?.entries).toHaveLength(2);
     tell(command);
-    expect(channel()).toMatchObject({ queue: undefined, source: { id: "playback" } });
+    expect(channel()).toMatchObject({
+      queue: undefined,
+      source: { id: "playback" },
+    });
   }
 });
 
@@ -386,11 +437,18 @@ test("a lone Device plays volume v at gain v/100", () => {
 
 const sdkGain = (volume: number) => {
   const gainNode = { gain: { value: Number.NaN } };
-  const scheduler = { gainNode, stateManager: { volume, muted: false }, useHardwareVolume: false };
-  AudioScheduler.prototype.updateVolume.call(scheduler as unknown as AudioScheduler);
+  const scheduler = {
+    gainNode,
+    stateManager: { volume, muted: false },
+    useHardwareVolume: false,
+  };
+  AudioScheduler.prototype.updateVolume.call(
+    scheduler as unknown as AudioScheduler
+  );
   return gainNode.gain.value;
 };
-const dB = (gain: number, wanted: number) => Math.abs(20 * Math.log10(gain / wanted));
+const dB = (gain: number, wanted: number) =>
+  Math.abs(20 * Math.log10(gain / wanted));
 
 test("a speaker in a group plays a volume as loud as a lone Device does", () => {
   expect(sdkGain(sendspinVolume(0))).toBe(0);
@@ -476,12 +534,22 @@ test("a paused picture that its group takes back to the start says the start", (
 
 test("Couch's own HLS goes to hls.js first, another site's to the browser", () => {
   load({ source: "https://couch.example/stream.m3u8" });
-  expect(address()).toMatchObject({ hls: ["hls.js", "native"], startQuality: "highest" });
+  expect(address()).toMatchObject({
+    hls: ["hls.js", "native"],
+    startQuality: "highest",
+  });
   load({ hls: true, source: "https://station.example/live" });
-  expect(address()).toMatchObject({ hls: ["native", "hls.js"], protocol: "hls" });
+  expect(address()).toMatchObject({
+    hls: ["native", "hls.js"],
+    protocol: "hls",
+  });
   load({ mpegts: true, source: "https://station.example/channel" });
   expect(address().protocol).toBe("mpegts");
-  load({ mimeType: "audio/aac", radio: true, source: "https://radio.example/live" });
+  load({
+    mimeType: "audio/aac",
+    radio: true,
+    source: "https://radio.example/live",
+  });
   expect(address()).toMatchObject({ live: true, mimeType: "audio/aac" });
 });
 
@@ -493,18 +561,24 @@ test("an EVENT playlist begins at its first segment", () => {
 test("subtitle files hide in-band captions, and a relayed file is the one that the stream lists", () => {
   load();
   expect(address().hlsConfig?.enableCEA708Captions).toBe(true);
-  load({ subtitles: [{ language: "en", source: "/en.vtt", title: "English" }] });
+  load({
+    subtitles: [{ language: "en", source: "/en.vtt", title: "English" }],
+  });
   expect(address()).toMatchObject({
     hlsConfig: { enableCEA708Captions: false },
     subtitles: [{ label: "English", language: "en", url: "/en.vtt" }],
   });
   const file = encodeURIComponent("https://media.example/en.vtt");
   const identity = options.subtitleIdentity!;
-  expect(identity(`/api/subtitles/signed.vtt?url=${file}`)).toBe("https://media.example/en.vtt");
-  expect(identity(`https://couch.example/api/relay/id/key?url=${file}`)).toBe(
-    "https://media.example/en.vtt",
+  expect(identity(`/api/subtitles/signed.vtt?url=${file}`)).toBe(
+    "https://media.example/en.vtt"
   );
-  expect(identity(`https://other.example/api/relay/id?url=${file}`)).toBeUndefined();
+  expect(identity(`https://couch.example/api/relay/id/key?url=${file}`)).toBe(
+    "https://media.example/en.vtt"
+  );
+  expect(
+    identity(`https://other.example/api/relay/id?url=${file}`)
+  ).toBeUndefined();
 });
 
 test("tracks come by the profile's language, by another Device's choice, and Off is off", () => {
@@ -532,18 +606,33 @@ test("tracks come by the profile's language, by another Device's choice, and Off
 test("a subtitle that is added is shown, also when the stream had it already", () => {
   const tracks = ["Original", "English"].map(
     (label, index) =>
-      ({ index, kind: "subtitle", label, language: "en", selected: false }) as const,
+      ({
+        index,
+        kind: "subtitle",
+        label,
+        language: "en",
+        selected: false,
+      }) as const
   );
   load();
   says({ ...plays, tracks });
   tell({ source: "/en.vtt", title: "English", type: "addSubtitle" });
-  expect(address().subtitles).toMatchObject([{ label: "English", url: "/en.vtt" }]);
+  expect(address().subtitles).toMatchObject([
+    { label: "English", url: "/en.vtt" },
+  ]);
   expect(channel()?.subtitleTrack).toBe(1);
 });
 
 test("a subtitle file that comes again under another name is still shown", () => {
-  const track = { index: 0, kind: "subtitle", language: "en", selected: false } as const;
-  load({ subtitles: [{ language: "en", source: "/en.vtt", title: "English" }] });
+  const track = {
+    index: 0,
+    kind: "subtitle",
+    language: "en",
+    selected: false,
+  } as const;
+  load({
+    subtitles: [{ language: "en", source: "/en.vtt", title: "English" }],
+  });
   says({ ...plays, tracks: [{ ...track, label: "English" }] });
   tell({ source: "/en.vtt", title: "English (again)", type: "addSubtitle" });
   expect(channel()?.subtitleTrack).toBe(0);
@@ -559,9 +648,27 @@ test("Core hears the picture, the sound and the subtitles that there are", () =>
   says({
     picture: true,
     tracks: [
-      { index: 0, kind: "audio", label: "English", language: "en", selected: false },
-      { index: 1, kind: "audio", label: "Italiano", language: "it", selected: true },
-      { index: 0, kind: "subtitle", label: "English", language: undefined, selected: false },
+      {
+        index: 0,
+        kind: "audio",
+        label: "English",
+        language: "en",
+        selected: false,
+      },
+      {
+        index: 1,
+        kind: "audio",
+        label: "Italiano",
+        language: "it",
+        selected: true,
+      },
+      {
+        index: 0,
+        kind: "subtitle",
+        label: "English",
+        language: undefined,
+        selected: false,
+      },
     ],
   });
   expect(last()?.tracks).toMatchObject([
@@ -631,7 +738,9 @@ test("the compressor comes before FX, and neither is asked for where the sound p
     enabled: true,
   } as unknown as Load["fx"];
   const effects = () =>
-    channel()?.effects?.map(({ enabled, type }) => (enabled ? type : `no ${type}`));
+    channel()?.effects?.map(({ enabled, type }) =>
+      enabled ? type : `no ${type}`
+    );
   load({ compressor, fx });
   expect(effects()).toEqual(["nativeCompressor", "Delay"]);
   tell({ settings: { effects: [], enabled: false }, type: "fx" });
@@ -646,17 +755,24 @@ test("the compressor comes before FX, and neither is asked for where the sound p
 test("a volume held back for Bass and Treble always rises, and leaves room for all they raise", () => {
   for (let raised = 1; raised <= 6; raised++) {
     const levels = Array.from({ length: 101 }, (_, volume) =>
-      heldBack(volume, { bass: -6, treble: raised }),
+      heldBack(volume, { bass: -6, treble: raised })
     );
-    expect(levels.every((level, volume) => !volume || level > levels[volume - 1]!)).toBe(true);
-    expect(Math.max(...levels) * 10 ** (raised / 20)).toBeLessThanOrEqual(100.001);
+    expect(
+      levels.every((level, volume) => !volume || level > levels[volume - 1]!)
+    ).toBe(true);
+    expect(Math.max(...levels) * 10 ** (raised / 20)).toBeLessThanOrEqual(
+      100.001
+    );
   }
   expect(heldBack(80, { bass: -6, treble: -1 })).toBe(80);
 });
 
 test("Bass and Treble are the last thing a Device that plays by itself does to the sound", () => {
   const bands = () =>
-    channel()?.effects?.map((effect) => [effect.type, "gain" in effect && effect.gain]);
+    channel()?.effects?.map((effect) => [
+      effect.type,
+      "gain" in effect && effect.gain,
+    ]);
   load({ compressor, tone: { bass: 3, treble: -2 } });
   expect(bands()?.slice(1)).toEqual([
     ["nativeFilter", 3],
@@ -691,8 +807,12 @@ test("what plays goes on while Core sends it again for the compressor or FX, and
   load({ compressor, source, startPosition: 12 });
   expect(asked).toEqual(["mix"]);
   expect(address()).toMatchObject({ url: source });
-  expect(channel()?.effects).toMatchObject([{ id: "compressor", enabled: true }]);
-  expect(reports).toMatchObject([{ playbackId: "playback", status: "playing" }]);
+  expect(channel()?.effects).toMatchObject([
+    { id: "compressor", enabled: true },
+  ]);
+  expect(reports).toMatchObject([
+    { playbackId: "playback", status: "playing" },
+  ]);
   const again = (changes: Partial<Load>, heard: Partial<Heard> = plays) => {
     load();
     says(heard);
@@ -729,7 +849,11 @@ test("the page learns what this Device's player can't do, and how it plays", () 
 });
 
 test("a picture of shared sound is silent, follows its clock and reports the programme's speed", () => {
-  load({ audioSource: "https://couch.example/sound.m4a", follow: follow(), paused: true });
+  load({
+    audioSource: "https://couch.example/sound.m4a",
+    follow: follow(),
+    paused: true,
+  });
   expect(asked).toEqual(["none", "mix"]);
   expect(channel()?.muted).toBe(true);
   expect(address().sound).toBeUndefined();
@@ -811,7 +935,10 @@ test("what plays follows without loading again, unless only hls.js can tell the 
 });
 
 test("a picture that can't find the shared sound's place says so, and is given only its speed", () => {
-  load({ follow: follow("source-pts"), source: "https://couch.example/live.m3u8" });
+  load({
+    follow: follow("source-pts"),
+    source: "https://couch.example/live.m3u8",
+  });
   says({ live: true, picture: true, status: "playing" });
   expect(last()?.timeline).toEqual({ mapping: "hls" });
   says({ without: ["clock"] });
@@ -856,7 +983,10 @@ test.each([
     { code: "MEDIA_ERR_NETWORK", message: "", status: 403 },
     "The website refused to send this. Try again.",
   ],
-  [{ cause: "Format error", code: "MEDIA_ERR_SRC_NOT_SUPPORTED", message: "" }, "Format error"],
+  [
+    { cause: "Format error", code: "MEDIA_ERR_SRC_NOT_SUPPORTED", message: "" },
+    "Format error",
+  ],
   [
     { code: "MEDIA_ERR_SRC_NOT_SUPPORTED", message: "" },
     "This didn't load. It may be gone, or in a form Couch can't play.",
@@ -873,18 +1003,24 @@ test.each([
     { code: "HLS_manifestLoadError", message: "", reason: "network" },
     "This didn't load. It may be gone, or in a form Couch can't play.",
   ],
-  [{ code: "HLS_internalException", message: "" }, "The website stopped sending this. Try again."],
-] as const)("%o is told as %p, and only another load plays again", (error, words) => {
-  load();
-  says(plays);
-  fails(error);
-  expect(last()).toMatchObject({ error: words, status: "error" });
-  asked = [];
-  tell({ paused: false, type: "pause" });
-  expect(asked).toEqual([]);
-  load();
-  expect(last()).toMatchObject({ error: null, status: "loading" });
-});
+  [
+    { code: "HLS_internalException", message: "" },
+    "The website stopped sending this. Try again.",
+  ],
+] as const)(
+  "%o is told as %p, and only another load plays again",
+  (error, words) => {
+    load();
+    says(plays);
+    fails(error);
+    expect(last()).toMatchObject({ error: words, status: "error" });
+    asked = [];
+    tell({ paused: false, type: "pause" });
+    expect(asked).toEqual([]);
+    load();
+    expect(last()).toMatchObject({ error: null, status: "loading" });
+  }
+);
 
 test("Core hears that a decoder broke, not of an address or a server that refused", () => {
   load({ startPosition: 62 });
@@ -900,7 +1036,9 @@ test("Core hears that a decoder broke, not of an address or a server that refuse
     load({ startPosition: 62 });
     says(plays);
     fails(error);
-    expect(parsePlayer(JSON.stringify({ type: "player", state: last() }))?.broken).toBe(broken);
+    expect(
+      parsePlayer(JSON.stringify({ type: "player", state: last() }))?.broken
+    ).toBe(broken);
   }
 });
 
@@ -908,13 +1046,18 @@ test("trouble that the player still gets over is no error to Core", () => {
   load();
   says(plays);
   says({
-    error: new AudioPlaybackError({ code: "HLS_fragLoadError", message: "", recoverable: true }),
+    error: new AudioPlaybackError({
+      code: "HLS_fragLoadError",
+      message: "",
+      recoverable: true,
+    }),
   });
   expect(last()).toMatchObject({ error: null, status: "playing" });
 });
 
 test("a capture gets each set of its tracks, and its errors can't damage what replaced it", () => {
-  const kinds = (stream: unknown) => (stream as FakeStream).getTracks().map(({ kind }) => kind);
+  const kinds = (stream: unknown) =>
+    (stream as FakeStream).getTracks().map(({ kind }) => kind);
   const tracks: FakeTrack[] = [];
   const stream = new FakeStream(tracks) as unknown as MediaStream;
   const output = { picture: true, sound: true, volume: 75 };
@@ -986,7 +1129,9 @@ test("FX that can't run is told once", () => {
   load();
   says({ effectsProblem: "unsupported" });
   says({ ...plays, effectsProblem: "unsupported" });
-  expect(failed).toEqual(["This browser can't run FX here, so this item plays without it."]);
+  expect(failed).toEqual([
+    "This browser can't run FX here, so this item plays without it.",
+  ]);
 });
 
 test("a device too slow for its effects says that, not that the browser can't run them", () => {

@@ -8,14 +8,19 @@ import { UnavailableError } from "../src/server/media-errors";
 type Site = { fetch: typeof fetch };
 const selectYouTubeMedia = (
   delivery: MediaDelivery,
-  { fetch, ...options }: Parameters<typeof select>[1] & Site,
+  { fetch, ...options }: Parameters<typeof select>[1] & Site
 ) => {
   catalogueTransport.fetch = fetch;
   return select(delivery, options);
 };
 
 const url = "https://www.youtube.com/watch?v=abcdefghijk";
-const picture = (width: number, height: number, codec = "vp9", fps = 30): StreamFormat => ({
+const picture = (
+  width: number,
+  height: number,
+  codec = "vp9",
+  fps = 30
+): StreamFormat => ({
   url: `https://cdn.googlevideo.com/${codec}-${width}x${height}-${fps}`,
   protocol: "progressive",
   codec,
@@ -57,13 +62,19 @@ const delivery: MediaDelivery = {
     })),
   },
   subtitles: [
-    { url: "https://www.youtube.com/captions?fmt=vtt", language: "en", mimeType: "text/vtt" },
+    {
+      url: "https://www.youtube.com/captions?fmt=vtt",
+      language: "en",
+      mimeType: "text/vtt",
+    },
   ],
 };
 const options = {
   signal: new AbortController().signal,
   vp9: true,
-  fetch: Object.assign(async () => new Response("x", { status: 206 }), { preconnect: () => {} }),
+  fetch: Object.assign(async () => new Response("x", { status: 206 }), {
+    preconnect: () => {},
+  }),
 };
 
 test("YouTube caps Shorts by width, prefers VP9 at 60 fps, and keeps separate sound, captions and all preview sheets", async () => {
@@ -78,7 +89,10 @@ test("YouTube caps Shorts by width, prefers VP9 at 60 fps, and keeps separate so
   });
   expect(selected.preview).toMatchObject({
     images: [0, 1, 2].map((n) => `https://i.ytimg.com/sheet-${n}.jpg`),
-    metadata: { kind: "cues", cues: [{ url: "0" }, { url: "1" }, { url: "2" }] },
+    metadata: {
+      kind: "cues",
+      cues: [{ url: "0" }, { url: "1" }, { url: "2" }],
+    },
   });
   expect(selected.subtitles?.[0]?.language).toBe("en");
   const sound = await selectYouTubeMedia(delivery, {
@@ -107,7 +121,9 @@ picture.m3u8`;
   const selected = await selectYouTubeMedia(delivery, {
     ...options,
     vp9: false,
-    fetch: Object.assign(async () => new Response(text), { preconnect: () => {} }),
+    fetch: Object.assign(async () => new Response(text), {
+      preconnect: () => {},
+    }),
   });
   expect(selected.source).toBe(master.url);
   expect(selected.hlsSelection).toEqual({
@@ -119,8 +135,8 @@ picture.m3u8`;
   await expect(
     selectYouTubeMedia(
       { ...delivery, video: [picture(1280, 720, "avc1")] },
-      { ...options, vp9: false },
-    ),
+      { ...options, vp9: false }
+    )
   ).rejects.toThrow("in a way Couch can play");
 });
 
@@ -134,13 +150,24 @@ test("HLS comes before files, which YouTube sends hardly faster than they play, 
 2160.m3u8
 #EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=1920x1080,CODECS="vp09.00",AUDIO="sound"
 1080.m3u8`;
-  const fetch = Object.assign(async () => new Response(text), { preconnect: () => {} });
+  const fetch = Object.assign(async () => new Response(text), {
+    preconnect: () => {},
+  });
   const both = await selectYouTubeMedia(delivery, { ...options, fetch });
   expect(both.source).toBe(master.url);
-  expect(both.hlsSelection?.video).toBe("https://manifest.googlevideo.com/1080.m3u8");
-  expect(both.videoQualities).toMatchObject({ best: "2160p", "1080p": "1080p" });
+  expect(both.hlsSelection?.video).toBe(
+    "https://manifest.googlevideo.com/1080.m3u8"
+  );
+  expect(both.videoQualities).toMatchObject({
+    best: "2160p",
+    "1080p": "1080p",
+  });
   const output = { sound: true, picture: false };
-  const sound = await selectYouTubeMedia(delivery, { ...options, fetch, output });
+  const sound = await selectYouTubeMedia(delivery, {
+    ...options,
+    fetch,
+    output,
+  });
   expect(sound.source).toBe(audio.url);
 
   const refusing = Object.assign(
@@ -150,12 +177,21 @@ test("HLS comes before files, which YouTube sends hardly faster than they play, 
         : new Headers(init?.headers).get("range") === "bytes=0-0"
           ? new Response("x", { status: 206 })
           : new Response(null, { status: 403 }),
-    { preconnect: () => {} },
+    { preconnect: () => {} }
   );
-  const refused = await selectYouTubeMedia(delivery, { ...options, fetch: refusing, output });
+  const refused = await selectYouTubeMedia(delivery, {
+    ...options,
+    fetch: refusing,
+    output,
+  });
   expect(refused.source).toBe("https://manifest.googlevideo.com/original.m3u8");
   expect(refused.hls).toBe(true);
-  const renewed = await selectYouTubeMedia(delivery, { ...options, fetch, output, playlist: true });
+  const renewed = await selectYouTubeMedia(delivery, {
+    ...options,
+    fetch,
+    output,
+    playlist: true,
+  });
   expect(renewed.source).toBe(refused.source);
 });
 
@@ -168,24 +204,38 @@ avc.m3u8
 vp9.m3u8
 #EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=854x480,FRAME-RATE=30,CODECS="avc1.4D401F,mp4a.40.2",AUDIO="sound"
 small.m3u8`;
-  const fetch = Object.assign(async () => new Response(text), { preconnect: () => {} });
+  const fetch = Object.assign(async () => new Response(text), {
+    preconnect: () => {},
+  });
   const picture = async (more: object) =>
-    (await selectYouTubeMedia(delivery, { ...options, fetch, ...more })).hlsSelection?.video;
+    (await selectYouTubeMedia(delivery, { ...options, fetch, ...more }))
+      .hlsSelection?.video;
   expect(await picture({})).toEndWith("/vp9.m3u8");
   expect(await picture({ quality: "480p" })).toEndWith("/small.m3u8");
   expect(await picture({ vp9: false })).toEndWith("/avc.m3u8");
 });
 
 test("without VP9 and without HLS, an H.264 picture plays with its AAC sound beside it", async () => {
-  const aac: StreamFormat = { ...audio, url: `${audio.url}-aac`, codec: "mp4a.40.2" };
-  const video = [picture(3840, 2160), picture(1920, 1080, "avc1"), picture(640, 360, "avc1")];
+  const aac: StreamFormat = {
+    ...audio,
+    url: `${audio.url}-aac`,
+    codec: "mp4a.40.2",
+  };
+  const video = [
+    picture(3840, 2160),
+    picture(1920, 1080, "avc1"),
+    picture(640, 360, "avc1"),
+  ];
   const selected = await selectYouTubeMedia(
     { ...delivery, video, audio: [audio, aac] },
-    { ...options, vp9: false },
+    { ...options, vp9: false }
   );
   expect(selected.source).toEndWith("/avc1-1920x1080-30");
   expect(selected.audioSource).toBe(aac.url);
-  expect(selected.videoQualities).toMatchObject({ best: "1080p", "480p": "360p" });
+  expect(selected.videoQualities).toMatchObject({
+    best: "1080p",
+    "480p": "360p",
+  });
 });
 
 test("a refused picture falls back once and reuses the successful audio probe", async () => {
@@ -197,11 +247,13 @@ test("a refused picture falls back once and reuses the successful audio probe", 
       fetch: Object.assign(
         async (input: RequestInfo | URL) => {
           calls.push(String(input));
-          return new Response(null, { status: String(input).includes("1080") ? 403 : 206 });
+          return new Response(null, {
+            status: String(input).includes("1080") ? 403 : 206,
+          });
         },
-        { preconnect: () => {} },
+        { preconnect: () => {} }
       ),
-    },
+    }
   );
   expect(selected.source).toEndWith("/vp9-1280x720-30");
   expect(selected.audioSource).toBe(audio.url);
@@ -217,7 +269,7 @@ test("a login requirement is reported without invoking an extractor or sending a
       if (target === "https://news.example/article")
         return new Response(
           '<!-- <video src="/promo.mp4"> --><iframe src="//www.youtube-nocookie.com/embed/abcdefghijk"></iframe>',
-          { headers: { "content-type": "text/html" } },
+          { headers: { "content-type": "text/html" } }
         );
       seenUrls.push(target);
       return Response.json({
@@ -225,13 +277,19 @@ test("a login requirement is reported without invoking an extractor or sending a
         videoDetails: { videoId: "abcdefghijk", title: "A recording" },
       });
     },
-    { preconnect: () => {} },
+    { preconnect: () => {} }
   );
   const resolve = createWebMediaResolver();
   await expect(resolve(url)).rejects.toBeInstanceOf(UnavailableError);
-  await expect(resolve("https://news.example/article")).rejects.toBeInstanceOf(UnavailableError);
-  expect(seenUrls.filter((target) => target.includes("youtubei/v1/player"))).toHaveLength(2);
-  expect(seenUrls.some((target) => target.includes("googlevideo.com"))).toBe(false);
+  await expect(resolve("https://news.example/article")).rejects.toBeInstanceOf(
+    UnavailableError
+  );
+  expect(
+    seenUrls.filter((target) => target.includes("youtubei/v1/player"))
+  ).toHaveLength(2);
+  expect(seenUrls.some((target) => target.includes("googlevideo.com"))).toBe(
+    false
+  );
 });
 
 test("where HLS fails, a refused audio stream tries a second compatible audio, and muxed when all audio fails", async () => {
@@ -266,9 +324,9 @@ test("where HLS fails, a refused audio stream tries a second compatible audio, a
           if (target === audio.url) return new Response(null, { status: 403 });
           return new Response("x", { status: 206 });
         },
-        { preconnect: () => {} },
+        { preconnect: () => {} }
       ),
-    },
+    }
   );
   expect(recovered.source).toEndWith("/vp9-1920x1080-30");
   expect(recovered.audioSource).toBe(aac.url);
@@ -296,9 +354,9 @@ test("where HLS fails, a refused audio stream tries a second compatible audio, a
             return new Response(null, { status: 403 });
           return new Response("x", { status: 206 });
         },
-        { preconnect: () => {} },
+        { preconnect: () => {} }
       ),
-    },
+    }
   );
   expect(muxedFallback.source).toBe(muxed.url);
   expect(muxedFallback.audioSource).toBeUndefined();
@@ -326,9 +384,9 @@ test("where HLS fails, a refused audio stream tries a second compatible audio, a
             return new Response(null, { status: 403 });
           return new Response("x", { status: 206 });
         },
-        { preconnect: () => {} },
+        { preconnect: () => {} }
       ),
-    },
+    }
   );
   expect(afterRefusedHls.source).toEndWith("/vp9-1280x720-30");
   expect(calls3).toContain(master.url);
@@ -350,9 +408,9 @@ test("where HLS fails, a refused audio stream tries a second compatible audio, a
           if (target === master.url) return new Response(null, { status: 403 });
           return new Response("x", { status: 206 });
         },
-        { preconnect: () => {} },
+        { preconnect: () => {} }
       ),
-    },
+    }
   );
   expect(webkitMuxed.source).toBe(muxed.url);
   expect(webkitCalls).toEqual([master.url, muxed.url]);

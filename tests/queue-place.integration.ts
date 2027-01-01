@@ -11,7 +11,11 @@ import { openStore } from "../src/server/store";
 import type { ServerMessage, SessionState } from "../src/shared/protocol";
 import { withState } from "./whole-state.fixture";
 
-const entry = (id: string) => ({ id, title: id, source: `web:https://media.example/${id}.mp4` });
+const entry = (id: string) => ({
+  id,
+  title: id,
+  source: `web:https://media.example/${id}.mp4`,
+});
 
 function open(databasePath: string) {
   const store = openStore(databasePath);
@@ -20,7 +24,7 @@ function open(databasePath: string) {
     { ...store, ...playback },
     () => {},
     () => {},
-    { resolveSource: (item) => ({ source: item.source.replace(/^web:/, "") }) },
+    { resolveSource: (item) => ({ source: item.source.replace(/^web:/, "") }) }
   );
   return {
     session,
@@ -40,7 +44,11 @@ test("two removals are undone one after the other, newest first", () => {
     return session.state.queueRemoval!.token;
   };
   try {
-    session.command({ type: "enqueue", entry: entry("playing"), playNow: true });
+    session.command({
+      type: "enqueue",
+      entry: entry("playing"),
+      playNow: true,
+    });
     for (const id of ["first", "second", "third"])
       session.command({ type: "enqueue", entry: entry(id) });
     const first = remove("first");
@@ -48,7 +56,7 @@ test("two removals are undone one after the other, newest first", () => {
     assert.deepEqual(queue(), ["playing", "second"]);
     assert.throws(
       () => session.command({ type: "restoreRemoved", token: first }),
-      /Up next changed/,
+      /Up next changed/
     );
     session.command({ type: "restoreRemoved", token: third });
     assert.deepEqual(queue(), ["playing", "second", "third"]);
@@ -58,7 +66,7 @@ test("two removals are undone one after the other, newest first", () => {
     assert.equal(session.state.currentEntryId, "playing");
     assert.throws(
       () => session.command({ type: "restoreRemoved", token: first }),
-      /too late to undo/,
+      /too late to undo/
     );
 
     const playing = remove("playing");
@@ -82,7 +90,10 @@ test("Up next, its place and Autoplay are where they were after a restart", () =
       before.session.command({ type: "enqueue", entry: entry(id) });
     before.session.command({ type: "play", entryId: "one" });
     before.session.playNewEntries([entry("two-and-a-half")], {
-      continuation: { title: "Album", entries: [entry("later"), entry("last")] },
+      continuation: {
+        title: "Album",
+        entries: [entry("later"), entry("last")],
+      },
     });
     assert.deepEqual(before.queue(), ["one", "two-and-a-half", "two", "three"]);
     before.close();
@@ -90,18 +101,39 @@ test("Up next, its place and Autoplay are where they were after a restart", () =
     const after = open(databasePath);
     try {
       const { state } = after.session;
-      assert.deepEqual(after.queue(), ["one", "two-and-a-half", "two", "three"]);
+      assert.deepEqual(after.queue(), [
+        "one",
+        "two-and-a-half",
+        "two",
+        "three",
+      ]);
       assert.equal(state.currentEntryId, null);
       assert.equal(state.queueCursorEntryId, "two-and-a-half");
       assert.equal(state.autoplay?.contextTitle, "Album");
       assert.deepEqual(
         state.autoplay?.upcoming.map((item) => item.id),
-        ["later", "last"],
+        ["later", "last"]
       );
-      after.session.command({ type: "enqueue", entry: entry("new"), placement: "next" });
-      assert.deepEqual(after.queue(), ["one", "two-and-a-half", "new", "two", "three"]);
+      after.session.command({
+        type: "enqueue",
+        entry: entry("new"),
+        placement: "next",
+      });
+      assert.deepEqual(after.queue(), [
+        "one",
+        "two-and-a-half",
+        "new",
+        "two",
+        "three",
+      ]);
       after.session.command({ type: "play", entryId: "three" });
-      assert.deepEqual(after.queue(), ["one", "two-and-a-half", "three", "new", "two"]);
+      assert.deepEqual(after.queue(), [
+        "one",
+        "two-and-a-half",
+        "three",
+        "new",
+        "two",
+      ]);
     } finally {
       after.close();
     }
@@ -116,20 +148,25 @@ test("a saved place that is gone, or an id saved twice, does not stop Couch from
     const saved = store.playback("couch");
     const start = (ids: string[], place: string) =>
       createSession(
-        { ...store, ...saved, queue: ids.map(entry), queueCursorEntryId: () => place },
+        {
+          ...store,
+          ...saved,
+          queue: ids.map(entry),
+          queueCursorEntryId: () => place,
+        },
         () => {},
-        () => {},
+        () => {}
       ).state;
     const gone = start(["one", "two"], "gone");
     assert.deepEqual(
       gone.queue.map((item) => item.id),
-      ["one", "two"],
+      ["one", "two"]
     );
     assert.equal(gone.queueCursorEntryId, null);
     const twice = start(["one", "two", "one"], "two");
     assert.deepEqual(
       twice.queue.map((item) => item.id),
-      ["one", "two"],
+      ["one", "two"]
     );
     assert.equal(twice.queueCursorEntryId, "two");
   } finally {
@@ -148,12 +185,19 @@ test(
       kitchen = "k".repeat(43);
     const token = store.pair(phone, "Phone"),
       kitchenToken = store.pair(kitchen, "Kitchen");
-    const local = (id: string) => ({ id, title: id, source: `http://127.0.0.1:9/${id}.mp4` });
+    const local = (id: string) => ({
+      id,
+      title: id,
+      source: `http://127.0.0.1:9/${id}.mp4`,
+    });
     const queued = store.playback("queued");
     queued.saveQueue(["one", "two", "three"].map(local), "two");
     const album = store.playback("album");
     album.saveQueue([local("track")], "track");
-    album.savePlaybackContinuation({ title: "Album", entries: [local("later"), local("last")] });
+    album.savePlaybackContinuation({
+      title: "Album",
+      entries: [local("later"), local("last")],
+    });
     for (const id of ["two", "track"])
       store.saveProgress(
         store.activeProfile().id,
@@ -165,7 +209,7 @@ test(
           watched: false,
           lastPlayedAt: 1,
         },
-        local(id),
+        local(id)
       );
     const profileId = store.activeProfile().id;
     store.close();
@@ -179,12 +223,15 @@ test(
     const connect = async (id: string, token: string) => {
       const socket = new WebSocket(
         `${hub.origin.replace("http:", "ws:")}/api/ws?token=${token}&device=${id}&audio=1&video=1`,
-        { headers: { Origin: hub.origin } },
+        { headers: { Origin: hub.origin } }
       );
       sockets.push(socket);
       const window: { state?: SessionState } = {};
       socket.onmessage = (event) => {
-        const message = withState(socket, JSON.parse(String(event.data)) as ServerMessage);
+        const message = withState(
+          socket,
+          JSON.parse(String(event.data)) as ServerMessage
+        );
         if (message.type === "state") window.state = message.state;
       };
       await until(() => !!window.state);
@@ -193,14 +240,17 @@ test(
           type: "command",
           requestId: "sharing",
           action: { type: "sharing", sharing: { audio: true, video: true } },
-        }),
+        })
       );
       return window;
     };
     const until = async (condition: () => boolean) => {
       const deadline = Date.now() + 3_000;
       while (!condition()) {
-        assert.ok(Date.now() < deadline, "Core did not publish the expected state");
+        assert.ok(
+          Date.now() < deadline,
+          "Core did not publish the expected state"
+        );
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
     };
@@ -216,38 +266,42 @@ test(
             "X-Couch-Device": phone,
           },
           body: JSON.stringify({ profileId }),
-        },
+        }
       );
       assert.equal(response.status, 200, JSON.stringify(await response.json()));
     };
     try {
       const window = await connect(phone, token);
       await connect(kitchen, kitchenToken);
-      assert.equal(window.state!.currentEntryId, null, "nothing starts without a press");
+      assert.equal(
+        window.state!.currentEntryId,
+        null,
+        "nothing starts without a press"
+      );
       await resume("two");
       await until(() => window.state!.currentEntryId === "two");
       assert.deepEqual(
         window.state!.queue.map((item) => item.id),
-        ["one", "two", "three"],
+        ["one", "two", "three"]
       );
       assert.deepEqual(
         window.state!.outputs?.map((output) => output.deviceId),
-        [phone],
+        [phone]
       );
       await resume("track", `?on=${kitchen}`);
       await until(() => window.state!.currentEntryId === "track");
       assert.deepEqual(
         window.state!.autoplay?.upcoming.map((item) => item.id),
-        ["later", "last"],
+        ["later", "last"]
       );
       assert.deepEqual(
         window.state!.outputs?.map((output) => output.deviceId),
-        [kitchen],
+        [kitchen]
       );
     } finally {
       for (const socket of sockets) socket.terminate();
       await hub.close();
       rmSync(directory, { recursive: true, force: true });
     }
-  },
+  }
 );

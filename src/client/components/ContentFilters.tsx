@@ -2,7 +2,11 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { ToggleGroup, ToggleGroupItem } from "@avoid.quest/ui";
 import { choiceTabIndex } from "@/components/ChoiceGroup";
 
-export type Option<T extends string> = { value: T; label: string; detail?: ReactNode };
+export type Option<T extends string> = {
+  value: T;
+  label: string;
+  detail?: ReactNode;
+};
 
 export function Strip({
   label,

@@ -16,7 +16,12 @@ import { ButtonLink } from "@avoid.quest/ui";
 function RootError({ error, reset }: ErrorComponentProps) {
   return (
     <main id="main" className="px-(--gutter) py-6">
-      <DidntLoad page title="This page didn't load" error={error} onRetry={reset}>
+      <DidntLoad
+        page
+        title="This page didn't load"
+        error={error}
+        onRetry={reset}
+      >
         <ButtonLink variant="ghost" render={<Link to="/" />}>
           Back to Home
         </ButtonLink>

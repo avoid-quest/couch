@@ -8,18 +8,34 @@ import { StatusError } from "./messages";
 import { publicFetch } from "./public-network";
 
 export const artworkSizeLimit = 8 * 1024 * 1024;
-const pictures = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"]);
+const pictures = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+]);
 type Picture = { type: string; bytes: Uint8Array };
-const otherKind = new StatusError("Couch doesn't read pictures of this kind.", 415);
+const otherKind = new StatusError(
+  "Couch doesn't read pictures of this kind.",
+  415
+);
 
-export function createArtworkCache(budget = 24 * 1024 * 1024, maxAge = Infinity) {
+export function createArtworkCache(
+  budget = 24 * 1024 * 1024,
+  maxAge = Infinity
+) {
   const entries = new Map<
     string,
     { type: string; bytes: Uint8Array; cost: number; expiresAt: number }
   >();
   const pending = new Map<
     string,
-    { promise: Promise<Picture | null>; controller: AbortController; readers: number }
+    {
+      promise: Promise<Picture | null>;
+      controller: AbortController;
+      readers: number;
+    }
   >();
   let size = 0;
   const cache = {
@@ -60,7 +76,7 @@ export function createArtworkCache(budget = 24 * 1024 * 1024, maxAge = Infinity)
     async read(
       key: string,
       load: (signal: AbortSignal) => Promise<Picture | null>,
-      signal: AbortSignal,
+      signal: AbortSignal
     ): Promise<Picture | null> {
       signal.throwIfAborted();
       const kept = cache.get(key);
@@ -75,7 +91,8 @@ export function createArtworkCache(budget = 24 * 1024 * 1024, maxAge = Infinity)
             return picture;
           })
           .finally(() => {
-            if (pending.get(key)?.controller === controller) pending.delete(key);
+            if (pending.get(key)?.controller === controller)
+              pending.delete(key);
           });
         work = { promise, controller, readers: 0 };
         pending.set(key, work);
@@ -104,7 +121,10 @@ export function createArtworkCache(budget = 24 * 1024 * 1024, maxAge = Infinity)
 }
 const shared = createArtworkCache();
 
-export async function currentPicture(saved: string, streamingCommunity: () => Promise<string>) {
+export async function currentPicture(
+  saved: string,
+  streamingCommunity: () => Promise<string>
+) {
   const name = parseStreamingCommunityImage(saved);
   return name
     ? streamingCommunityImageUrl(name, await streamingCommunity())
@@ -116,7 +136,7 @@ export async function artworkResponse(
   authorize: () => void,
   current: (saved: string) => Promise<string | undefined>,
   fetcher: typeof fetch = publicFetch,
-  cache = shared,
+  cache = shared
 ): Promise<Response> {
   if (request.method !== "GET")
     return new Response(null, { status: 405, headers: { Allow: "GET" } });
@@ -124,18 +144,27 @@ export async function artworkResponse(
     authorize();
   } catch (error) {
     return Response.json(
-      { error: error instanceof Error ? error.message : "Pair this device first." },
-      { status: 401 },
+      {
+        error:
+          error instanceof Error ? error.message : "Pair this device first.",
+      },
+      { status: 401 }
     );
   }
   let target: URL;
   try {
     target = new URL(new URL(request.url).searchParams.get("url") ?? "");
   } catch {
-    return Response.json({ error: "Send the artwork's address." }, { status: 400 });
+    return Response.json(
+      { error: "Send the artwork's address." },
+      { status: 400 }
+    );
   }
   if (!/^https?:$/.test(target.protocol) || target.username || target.password)
-    return Response.json({ error: "Send a public web address." }, { status: 400 });
+    return Response.json(
+      { error: "Send a public web address." },
+      { status: 400 }
+    );
   const picture = (type: string, bytes: Uint8Array) =>
     new Response(Buffer.from(bytes), {
       headers: {
@@ -151,7 +180,12 @@ export async function artworkResponse(
       signal,
       headers: { accept: [...pictures].join(", ") },
     });
-    const type = upstream.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";
+    const type =
+      upstream.headers
+        .get("content-type")
+        ?.split(";")[0]
+        ?.trim()
+        .toLowerCase() ?? "";
     if (!upstream.ok || !pictures.has(type)) {
       await upstream.body?.cancel();
       if (upstream.ok && type.startsWith("image/")) throw otherKind;
@@ -170,17 +204,22 @@ export async function artworkResponse(
         });
         if (saved) return saved;
         const address = await current(target.href);
-        return address && address !== target.href ? read(address, cancellation) : null;
+        return address && address !== target.href
+          ? read(address, cancellation)
+          : null;
       },
-      request.signal,
+      request.signal
     );
     return result
       ? picture(result.type, result.bytes)
-      : Response.json({ error: "That address has no picture." }, { status: 502 });
+      : Response.json(
+          { error: "That address has no picture." },
+          { status: 502 }
+        );
   } catch (error) {
     return Response.json(
       { error: "Couldn't read that picture." },
-      { status: error === otherKind ? otherKind.status : 502 },
+      { status: error === otherKind ? otherKind.status : 502 }
     );
   }
 }

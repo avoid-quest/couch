@@ -1,5 +1,11 @@
 import type { ComponentProps, ReactElement, ReactNode } from "react";
-import { Sheet, SheetContent, SheetTitle, SheetTrigger, useIsDesktop } from "@avoid.quest/ui";
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+  useIsDesktop,
+} from "@avoid.quest/ui";
 import { isTvPresentation } from "@/session/presentation";
 
 export function SidePanel({
@@ -15,10 +21,17 @@ export function SidePanel({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
-} & Pick<ComponentProps<typeof SheetContent>, "initialFocus" | "finalFocus" | "ref">) {
+} & Pick<
+  ComponentProps<typeof SheetContent>,
+  "initialFocus" | "finalFocus" | "ref"
+>) {
   const hasRoom = useIsDesktop() || isTvPresentation();
   return (
-    <Sheet beside={hasRoom} open={open} onOpenChange={(next) => onOpenChange(next)}>
+    <Sheet
+      beside={hasRoom}
+      open={open}
+      onOpenChange={(next) => onOpenChange(next)}
+    >
       <SheetTrigger render={trigger} />
       <SheetContent
         side="bottom"
@@ -26,7 +39,9 @@ export function SidePanel({
         className="mx-auto max-w-xl gap-3 overflow-hidden rounded-t-xl"
       >
         <SheetTitle className="px-4.5 pt-4.5">{title}</SheetTitle>
-        <div className="min-h-0 overflow-y-auto overscroll-contain px-4.5 pb-4.5">{children}</div>
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-4.5 pb-4.5">
+          {children}
+        </div>
       </SheetContent>
     </Sheet>
   );

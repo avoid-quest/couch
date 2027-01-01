@@ -1,5 +1,10 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { CouchApp, TrayAction, UpdateAction, UpdateState } from "../src/shared/app-bridge";
+import type {
+  CouchApp,
+  TrayAction,
+  UpdateAction,
+  UpdateState,
+} from "../src/shared/app-bridge";
 import type { LiveAudioError } from "../src/shared/capture";
 
 const call = async <T>(name: string, ...args: unknown[]): Promise<T> => {
@@ -15,20 +20,28 @@ const captureId = process.argv
   .find((value) => value.startsWith("--couch-audio-capture="))
   ?.slice("--couch-audio-capture=".length);
 if (captureId) {
-  if (!process.isMainFrame) throw new Error("Audio capture requires its own main frame.");
+  if (!process.isMainFrame)
+    throw new Error("Audio capture requires its own main frame.");
   contextBridge.exposeInMainWorld("couchAudioCapture", {
     onCommand: (listener: (value: unknown) => void) =>
-      ipcRenderer.on("couch:audio-capture-command", (_event, value) => listener(value)),
+      ipcRenderer.on("couch:audio-capture-command", (_event, value) =>
+        listener(value)
+      ),
     event: (value: Record<string, unknown>) =>
-      ipcRenderer.send("couch:audio-capture-event", { ...value, id: captureId }),
+      ipcRenderer.send("couch:audio-capture-event", {
+        ...value,
+        id: captureId,
+      }),
   });
 } else {
   if (!process.argv.includes("--couch-tv-presentation")) {
     let fullScreen = false;
     const controls = (shown: boolean) => {
       shown &&= !fullScreen && !document.fullscreenElement;
-      if (process.platform !== "darwin") document.documentElement.classList.toggle("wco", shown);
-      else if (shown) document.documentElement.setAttribute("data-window-controls", "");
+      if (process.platform !== "darwin")
+        document.documentElement.classList.toggle("wco", shown);
+      else if (shown)
+        document.documentElement.setAttribute("data-window-controls", "");
       else document.documentElement.removeAttribute("data-window-controls");
     };
     addEventListener("DOMContentLoaded", () => controls(true));
@@ -42,7 +55,7 @@ if (captureId) {
         const root = document.documentElement;
         root.classList.add(
           "electron",
-          process.platform === "win32" ? "electron-windows" : "electron-linux",
+          process.platform === "win32" ? "electron-windows" : "electron-linux"
         );
         const style = document.createElement("style");
         style.textContent = `
@@ -67,7 +80,10 @@ if (captureId) {
           navigator as Navigator & {
             windowControlsOverlay?: {
               visible: boolean;
-              addEventListener(type: "geometrychange", listener: () => void): void;
+              addEventListener(
+                type: "geometrychange",
+                listener: () => void
+              ): void;
             };
           }
         ).windowControlsOverlay;
@@ -77,7 +93,10 @@ if (captureId) {
       });
   }
 
-  if (process.platform === "darwin" && !process.argv.includes("--couch-tv-presentation")) {
+  if (
+    process.platform === "darwin" &&
+    !process.argv.includes("--couch-tv-presentation")
+  ) {
     let x = 0,
       y = 0,
       ignored = false,
@@ -107,13 +126,15 @@ if (captureId) {
             (target) =>
               target instanceof Element &&
               (target.matches(
-                'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [data-slot="slider"], [role="slider"], video[controls], audio[controls]',
+                'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [data-slot="slider"], [role="slider"], video[controls], audio[controls]'
               ) ||
                 (target.scrollWidth > target.clientWidth + 1 &&
-                  /^(auto|scroll|overlay)$/.test(getComputedStyle(target).overflowX))),
+                  /^(auto|scroll|overlay)$/.test(
+                    getComputedStyle(target).overflowX
+                  )))
           );
       },
-      { passive: true },
+      { passive: true }
     );
     ipcRenderer.on("couch:scroll-end", () => {
       if (
@@ -142,7 +163,8 @@ if (captureId) {
               ? Promise.reject(new Error("Fullscreen needs a press."))
               : call<boolean>("full-screen", enter),
           onFullScreen: (listener: (fullScreen: boolean) => void) => {
-            const handler = (_event: unknown, value: boolean) => listener(value);
+            const handler = (_event: unknown, value: boolean) =>
+              listener(value);
             ipcRenderer.on("couch:full-screen", handler);
             return () => {
               ipcRenderer.off("couch:full-screen", handler);
@@ -166,7 +188,8 @@ if (captureId) {
       ? { liveOutput: (open: boolean) => call<boolean>("live-output", open) }
       : {}),
     onLiveAudioError: (listener) => {
-      const handler = (_event: unknown, error: LiveAudioError) => listener(error);
+      const handler = (_event: unknown, error: LiveAudioError) =>
+        listener(error);
       ipcRenderer.on("couch:live-audio-error", handler);
       return () => {
         ipcRenderer.off("couch:live-audio-error", handler);
@@ -199,9 +222,10 @@ if (captureId) {
     checkForUpdates: () => update({ op: "check" }),
     setUpdateChannel: (channel) => update({ op: "channel", channel }),
     installUpdate: (version) =>
-      (version === undefined ? call("install-update") : update({ op: "install", version })).then(
-        () => undefined,
-      ),
+      (version === undefined
+        ? call("install-update")
+        : update({ op: "install", version })
+      ).then(() => undefined),
     onUpdates: (listener) => {
       const handler = (_event: unknown, state: UpdateState) => listener(state);
       ipcRenderer.on("couch:updates", handler);

@@ -1,5 +1,9 @@
 import type { RefObject } from "react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@avoid.quest/ui";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@avoid.quest/ui";
 import { isByKeys } from "@/navigation";
 import { isTouch } from "@/session/presentation";
 
@@ -27,7 +31,9 @@ export default function StopMenu({
     >
       <DropdownMenuContent side="top" align="center">
         <DropdownMenuItem onClick={onStopHere}>Stop here</DropdownMenuItem>
-        <DropdownMenuItem onClick={onStopEverywhere}>Stop everywhere</DropdownMenuItem>
+        <DropdownMenuItem onClick={onStopEverywhere}>
+          Stop everywhere
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

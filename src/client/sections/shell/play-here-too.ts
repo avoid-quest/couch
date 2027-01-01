@@ -8,6 +8,7 @@ export const usePlayHereToo = () => {
   return async (playback: PlaybackSummary) => {
     const device = state?.devices?.find((item) => item.id === deviceId());
     if (!device || !(await run(playOnToo(device, playback)))) return;
-    if (device.muted) await run({ type: "mute", deviceId: device.id, muted: false });
+    if (device.muted)
+      await run({ type: "mute", deviceId: device.id, muted: false });
   };
 };

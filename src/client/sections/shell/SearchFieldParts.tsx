@@ -30,7 +30,12 @@ export function SearchToken({
 
 export const ClearField = ({ onClear }: { onClear: () => void }) => (
   <InputGroupAddon align="inline-end" className="shrink-0 pr-2">
-    <InputGroupButton size="icon-sm" className="size-9" aria-label="Clear search" onClick={onClear}>
+    <InputGroupButton
+      size="icon-sm"
+      className="size-9"
+      aria-label="Clear search"
+      onClick={onClear}
+    >
       <X aria-hidden="true" />
     </InputGroupButton>
   </InputGroupAddon>

@@ -15,7 +15,7 @@ export function validateCapturePacket(packet: CaptureAudioPacket) {
     typeof packet.generation !== "string" ||
     !/^[\w-]{1,64}$/.test(packet.generation) ||
     ![packet.sequence, packet.samplePosition, packet.capturedAtUs].every(
-      (n) => Number.isSafeInteger(n) && n >= 0,
+      (n) => Number.isSafeInteger(n) && n >= 0
     ) ||
     ![44_100, 48_000, 96_000].includes(packet.sampleRate) ||
     ![1, 2].includes(packet.channels) ||
@@ -33,7 +33,7 @@ export function validateCapturePacket(packet: CaptureAudioPacket) {
 export function decodeCapturePacket(
   data: Buffer,
   generation: string,
-  clockOffsetUs: number,
+  clockOffsetUs: number
 ): CaptureAudioPacket {
   if (
     data.length < 44 ||
@@ -49,7 +49,9 @@ export function decodeCapturePacket(
     sequence: data.readUInt32LE(12),
     samplePosition: Number(data.readBigUInt64LE(16)),
     capturedAtUs: Math.round(Number(data.readBigInt64LE(24)) + clockOffsetUs),
-    pcm: new Float32Array(data.buffer.slice(data.byteOffset + 40, data.byteOffset + data.length)),
+    pcm: new Float32Array(
+      data.buffer.slice(data.byteOffset + 40, data.byteOffset + data.length)
+    ),
   };
   if (
     data.readUInt32LE(32) !== packet.pcm.length / packet.channels ||

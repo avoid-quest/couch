@@ -8,7 +8,7 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
-    readonly body: Record<string, unknown> = {},
+    readonly body: Record<string, unknown> = {}
   ) {
     super(message);
   }
@@ -23,8 +23,16 @@ export const forgetCoreAnswers = () => {
 };
 new PerformanceObserver((requests) => {
   for (const request of requests.getEntries() as PerformanceResourceTiming[]) {
-    const { name, startTime, requestStart, responseStart, responseStatus, transferSize } = request;
-    if (startTime < connectedAt || !transferSize || responseStatus >= 400) continue;
+    const {
+      name,
+      startTime,
+      requestStart,
+      responseStart,
+      responseStatus,
+      transferSize,
+    } = request;
+    if (startTime < connectedAt || !transferSize || responseStatus >= 400)
+      continue;
     if (new URL(name).pathname.startsWith("/api/"))
       quickestMs = Math.min(quickestMs, responseStart - requestStart);
   }
@@ -36,15 +44,21 @@ export async function apiFetch(
   { origin, token }: ApiCredentials,
   path: string,
   init: RequestInit = {},
-  timeoutMs = 15_000,
+  timeoutMs = 15_000
 ) {
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${token}`);
   if (origin === globalThis.location?.origin) headers.set(tabHeader, thisTab);
   const timeout = AbortSignal.timeout(timeoutMs);
-  const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+  const signal = init.signal
+    ? AbortSignal.any([init.signal, timeout])
+    : timeout;
   signal.throwIfAborted();
-  const response = await fetch(`${origin}${path}`, { ...init, headers, signal });
+  const response = await fetch(`${origin}${path}`, {
+    ...init,
+    headers,
+    signal,
+  });
   signal.throwIfAborted();
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
@@ -58,10 +72,11 @@ export const apiJson = <T>(
   credentials: ApiCredentials,
   path: string,
   init?: RequestInit,
-  timeoutMs?: number,
+  timeoutMs?: number
 ) =>
   apiFetch(credentials, path, init, timeoutMs).then(
-    (response) => (response.status === 204 ? undefined : response.json()) as Promise<T>,
+    (response) =>
+      (response.status === 204 ? undefined : response.json()) as Promise<T>
   );
 
 export const apiSend = <T = unknown>(
@@ -69,7 +84,7 @@ export const apiSend = <T = unknown>(
   path: string,
   body?: unknown,
   method = "POST",
-  timeoutMs?: number,
+  timeoutMs?: number
 ) =>
   apiJson<T>(
     credentials,
@@ -78,7 +93,10 @@ export const apiSend = <T = unknown>(
       method,
       ...(body === undefined
         ? {}
-        : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+        : {
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          }),
     },
-    timeoutMs,
+    timeoutMs
   );

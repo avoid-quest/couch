@@ -1,6 +1,10 @@
 import { appendFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 
-export function startLog(path: string, maxBytes: number, header: (file: number) => string) {
+export function startLog(
+  path: string,
+  maxBytes: number,
+  header: (file: number) => string
+) {
   const previous = path.replace(/\.log$/, ".1.log");
   for (const [from, to] of [
     [path, previous],
@@ -25,8 +29,13 @@ export function startLog(path: string, maxBytes: number, header: (file: number) 
     writable = false;
   }
   return (chunk: unknown) => {
-    if (!writable || !(typeof chunk === "string" || chunk instanceof Uint8Array)) return;
-    const bytes = typeof chunk === "string" ? Buffer.byteLength(chunk) : chunk.byteLength;
+    if (
+      !writable ||
+      !(typeof chunk === "string" || chunk instanceof Uint8Array)
+    )
+      return;
+    const bytes =
+      typeof chunk === "string" ? Buffer.byteLength(chunk) : chunk.byteLength;
     try {
       if (size + bytes > maxBytes) {
         renameSync(path, `${path}.1`);

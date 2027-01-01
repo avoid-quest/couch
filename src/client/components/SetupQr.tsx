@@ -20,11 +20,24 @@ export function SetupQr({
   const link = new URL(url);
   link.hash = code ? `pair=${code}` : "";
   if (error)
-    return <DidntLoad title="The code didn't load" error={error} onRetry={pairing.refetch} />;
+    return (
+      <DidntLoad
+        title="The code didn't load"
+        error={error}
+        onRetry={pairing.refetch}
+      />
+    );
   if (!code)
     return (
-      <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Spinner role="presentation" aria-label={undefined} aria-hidden="true" />
+      <p
+        role="status"
+        className="flex items-center gap-2 text-sm text-muted-foreground"
+      >
+        <Spinner
+          role="presentation"
+          aria-label={undefined}
+          aria-hidden="true"
+        />
         Loading…
       </p>
     );

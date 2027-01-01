@@ -3,29 +3,50 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
-import { mkdtemp, readdir, readFile, readlink, rm, stat, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  readdir,
+  readFile,
+  readlink,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { createServer, type Socket as NetSocket } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import WebSocket from "ws";
-import { AudioCodec, Roles, SendspinClient, Identity } from "@sonn-audio/node-sendspin";
+import {
+  AudioCodec,
+  Roles,
+  SendspinClient,
+  Identity,
+} from "@sonn-audio/node-sendspin";
 import { createAirPlay } from "../src/server/airplay";
 import { helper, startHelpers } from "../src/server/helpers";
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
 import type { AirPlayState } from "../src/shared/airplay";
-import type { Action, PlaybackCommand, ServerMessage, SessionState } from "../src/shared/protocol";
+import type {
+  Action,
+  PlaybackCommand,
+  ServerMessage,
+  SessionState,
+} from "../src/shared/protocol";
 import { withState } from "./whole-state.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
-const hasFfmpeg = spawnSync(ffmpeg, ["-version"], { stdio: "ignore" }).status === 0;
+const hasFfmpeg =
+  spawnSync(ffmpeg, ["-version"], { stdio: "ignore" }).status === 0;
 const linux =
   process.platform === "linux" &&
   spawnSync("setpriv", ["--version"], { stdio: "ignore" }).status === 0;
 
 if (process.env.COUCH_TEST_AIRPLAY_CORE) {
-  const { executable, directory } = JSON.parse(process.env.COUCH_TEST_AIRPLAY_CORE) as {
+  const { executable, directory } = JSON.parse(
+    process.env.COUCH_TEST_AIRPLAY_CORE
+  ) as {
     executable: string;
     directory: string;
   };
@@ -35,7 +56,11 @@ if (process.env.COUCH_TEST_AIRPLAY_CORE) {
     enabled: true,
     network: () => true,
     name: () => "Couch",
-    identity: () => ({ code: "1234", deviceId: "02:00:00:00:00:01", askCode: true }),
+    identity: () => ({
+      code: "1234",
+      deviceId: "02:00:00:00:00:01",
+      askCode: true,
+    }),
     sessions: { started() {}, audio() {}, ended() {} },
     changed() {},
   });
@@ -140,12 +165,16 @@ const alive = (pid: number) => {
 async function until(check: () => boolean | Promise<boolean>, timeout = 8_000) {
   const deadline = Date.now() + timeout;
   while (!(await check())) {
-    if (Date.now() > deadline) throw new Error("AirPlay did not reach the expected state.");
+    if (Date.now() > deadline)
+      throw new Error("AirPlay did not reach the expected state.");
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
 }
 
-async function fixture(t: TestContext, { uxplay: replacement }: { uxplay?: string } = {}) {
+async function fixture(
+  t: TestContext,
+  { uxplay: replacement }: { uxplay?: string } = {}
+) {
   const fetchLocal = globalThis.fetch;
   globalThis.fetch = ((input, init) =>
     /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/.test(String(input))
@@ -175,9 +204,14 @@ async function fixture(t: TestContext, { uxplay: replacement }: { uxplay?: strin
       pending += chunk;
       const index = pending.indexOf("\n");
       if (index < 0 || fakes.some((fake) => fake.send === send)) return;
-      fakes.push({ ...JSON.parse(pending.slice(0, index)), send, closed: once(socket, "close") });
+      fakes.push({
+        ...JSON.parse(pending.slice(0, index)),
+        send,
+        closed: once(socket, "close"),
+      });
     });
-    const send = (command: object) => socket.write(`${JSON.stringify(command)}\n`);
+    const send = (command: object) =>
+      socket.write(`${JSON.stringify(command)}\n`);
   });
   server.listen(control);
   await once(server, "listening");
@@ -203,17 +237,19 @@ async function fixture(t: TestContext, { uxplay: replacement }: { uxplay?: strin
     await Promise.all(speakers.map((speaker) => speaker.disconnect()));
     for (const socket of sockets) socket.terminate();
     await hub.close();
-    for (const fake of fakes) if (alive(fake.pid)) process.kill(fake.pid, "SIGKILL");
+    for (const fake of fakes)
+      if (alive(fake.pid)) process.kill(fake.pid, "SIGKILL");
     server.close();
     globalThis.fetch = fetchLocal;
     process.env.PATH = previousPath;
-    if (previousControl === undefined) delete process.env.COUCH_TEST_UXPLAY_CONTROL;
+    if (previousControl === undefined)
+      delete process.env.COUCH_TEST_UXPLAY_CONTROL;
     else process.env.COUCH_TEST_UXPLAY_CONTROL = previousControl;
     await rm(directory, { recursive: true, force: true });
   });
   const request = (
     path: string,
-    { token = hostToken, body }: { token?: string; body?: object } = {},
+    { token = hostToken, body }: { token?: string; body?: object } = {}
   ) =>
     fetch(`${hub.origin}${path}`, {
       method: body ? "POST" : "GET",
@@ -229,21 +265,29 @@ async function fixture(t: TestContext, { uxplay: replacement }: { uxplay?: strin
   const player = async () =>
     (
       (await (
-        await fetch(`${hub.origin}/api/connection`, { headers: { Origin: hub.origin } })
+        await fetch(`${hub.origin}/api/connection`, {
+          headers: { Origin: hub.origin },
+        })
       ).json()) as { player: string }
     ).player;
   const connect = async (id: string, token: string) => {
     const socket = new WebSocket(
       `${hub.origin.replace("http:", "ws:")}/api/ws?token=${token}&device=${id}`,
-      { headers: { Origin: hub.origin } },
+      { headers: { Origin: hub.origin } }
     );
     sockets.push(socket);
     const messages: ServerMessage[] = [],
-      pending = new Map<string, (message: Extract<ServerMessage, { type: "result" }>) => void>();
+      pending = new Map<
+        string,
+        (message: Extract<ServerMessage, { type: "result" }>) => void
+      >();
     let state: SessionState | undefined,
       sequence = 0;
     socket.on("message", (data) => {
-      const message = withState(socket, JSON.parse(String(data)) as ServerMessage);
+      const message = withState(
+        socket,
+        JSON.parse(String(data)) as ServerMessage
+      );
       messages.push(message);
       if (message.type === "state") state = message.state;
       if (message.type === "result") {
@@ -265,7 +309,8 @@ async function fixture(t: TestContext, { uxplay: replacement }: { uxplay?: strin
         }),
       load: () => {
         const message = messages.findLast(
-          (message) => message.type === "player" && message.command.type === "load",
+          (message) =>
+            message.type === "player" && message.command.type === "load"
         );
         return message?.type === "player"
           ? (message.command as Extract<PlaybackCommand, { type: "load" }>)
@@ -290,15 +335,25 @@ async function fixture(t: TestContext, { uxplay: replacement }: { uxplay?: strin
     connect,
     hear: async (listen?: (timestampUs: number, bytes: Buffer) => void) => {
       const chunks: Buffer[] = [];
-      const speaker = new SendspinClient(receiverId, "AirPlay receiver", [Roles.PLAYER], {
-        playerSupport: {
-          supported_formats: [
-            { codec: AudioCodec.PCM, sample_rate: 48000, channels: 2, bit_depth: 16 },
-          ],
-          buffer_capacity: 512 * 1024,
-          supported_commands: [],
-        },
-      });
+      const speaker = new SendspinClient(
+        receiverId,
+        "AirPlay receiver",
+        [Roles.PLAYER],
+        {
+          playerSupport: {
+            supported_formats: [
+              {
+                codec: AudioCodec.PCM,
+                sample_rate: 48000,
+                channels: 2,
+                bit_depth: 16,
+              },
+            ],
+            buffer_capacity: 512 * 1024,
+            supported_commands: [],
+          },
+        }
+      );
       speakers.push(speaker);
       speaker.addAudioChunkListener((time, bytes) => {
         chunks.push(Buffer.from(bytes));
@@ -306,7 +361,7 @@ async function fixture(t: TestContext, { uxplay: replacement }: { uxplay?: strin
       });
       await speaker.connect(
         `${hub.origin.replace("http:", "ws:")}/api/audio/${receiverToken}/sendspin`,
-        { timeoutMs: 3000 },
+        { timeoutMs: 3000 }
       );
       return chunks;
     },
@@ -318,7 +373,7 @@ async function fixture(t: TestContext, { uxplay: replacement }: { uxplay?: strin
 
 const scheduled = (client: { state: SessionState }) =>
   client.state.playbacks?.find(
-    (playback) => playback.liveSourceId && playback.delivery === "scheduled",
+    (playback) => playback.liveSourceId && playback.delivery === "scheduled"
   );
 const ready = async (fake: Fake, airplay: () => Promise<AirPlayState>) => {
   fake.send({ log: "Initialized server socket(s)" });
@@ -328,7 +383,9 @@ const accepted = (fake: Fake, socket: number) =>
   fake.send({ log: `Accepted IPv4 client on socket ${socket}, port 7000` });
 const sender = (fake: Fake, socket: number, name?: string, admitted = true) => {
   accepted(fake, socket);
-  fake.send({ log: `New connection 0x${socket} identified as Connection type RAOP` });
+  fake.send({
+    log: `New connection 0x${socket} identified as Connection type RAOP`,
+  });
   if (name)
     fake.send({
       log: `connection request from ${name} (iPhone15,3) with deviceID = 11:22:33:44:55:${socket}`,
@@ -339,7 +396,9 @@ const sender = (fake: Fake, socket: number, name?: string, admitted = true) => {
   }
 };
 const closed = (fake: Fake, socket: number, type = "RAOP") => {
-  fake.send({ log: `removing connection type ${type} socket ${socket} conn 0x${socket}` });
+  fake.send({
+    log: `removing connection type ${type} socket ${socket} conn 0x${socket}`,
+  });
   fake.send({ log: `Connection closed on socket ${socket}` });
 };
 
@@ -382,7 +441,9 @@ test(
     const discovery = async (token?: string) => {
       const response = token
         ? await request("/api/connection", { token })
-        : await fetch(`${hub.origin}/api/connection`, { headers: { Origin: hub.origin } });
+        : await fetch(`${hub.origin}/api/connection`, {
+            headers: { Origin: hub.origin },
+          });
       assert.equal(response.status, 200);
       const details = (await response.json()) as Record<string, unknown>;
       assert.equal(details.airplay, "available");
@@ -395,7 +456,10 @@ test(
       assert.deepEqual(await discovery(token), original);
     const initial = await airplay();
     assert.equal(JSON.stringify(original).includes(initial.code), false);
-    assert.equal((await request("/api/settings/airplay", { token: admin.token })).status, 200);
+    assert.equal(
+      (await request("/api/settings/airplay", { token: admin.token })).status,
+      200
+    );
     const refused = async (token: string, status: number) => {
       for (const [path, body] of [
         ["/api/settings/airplay", undefined],
@@ -407,19 +471,38 @@ test(
     await refused("unpaired", 401);
     await refused(controller.token, 403);
     assert.equal(
-      (await request(`/api/devices/${admin.id}/role`, { body: { role: "controller" } })).status,
-      200,
+      (
+        await request(`/api/devices/${admin.id}/role`, {
+          body: { role: "controller" },
+        })
+      ).status,
+      200
     );
     await refused(admin.token, 403);
     assert.deepEqual(await discovery(admin.token), original);
-    assert.equal((await airplay()).code, initial.code, "refused code renewals don't change it");
-    assert.equal(fakes.length, 0, "refused enable requests never start a receiver");
     assert.equal(
-      (await request(`/api/devices/${admin.id}/role`, { body: { role: "administrator" } })).status,
-      200,
+      (await airplay()).code,
+      initial.code,
+      "refused code renewals don't change it"
     );
-    assert.equal((await request("/api/settings/airplay", { token: admin.token })).status, 200);
-  },
+    assert.equal(
+      fakes.length,
+      0,
+      "refused enable requests never start a receiver"
+    );
+    assert.equal(
+      (
+        await request(`/api/devices/${admin.id}/role`, {
+          body: { role: "administrator" },
+        })
+      ).status,
+      200
+    );
+    assert.equal(
+      (await request("/api/settings/airplay", { token: admin.token })).status,
+      200
+    );
+  }
 );
 
 test(
@@ -447,62 +530,93 @@ test(
     const response = await changing;
     assert.equal(response.status, 403);
     assert.deepEqual(Object.keys(await response.json()), ["error"]);
-  },
+  }
 );
 
 test(
   "AirPlay stays off until an admin turns it on, and runs UxPlay only in Couch's own data",
   { skip: !linux },
   async (t) => {
-    const { request, airplay, fakes, next, directory, controller } = await fixture(t);
+    const { request, airplay, fakes, next, directory, controller } =
+      await fixture(t);
     const initial = await airplay();
     assert.equal(initial.status, "off");
     assert.match(
       initial.code,
       /^[a-hj-km-np-z2-9]{4}(?:-[a-hj-km-np-z2-9]{4}){2}$/,
-      "a password that can't be guessed by trying",
+      "a password that can't be guessed by trying"
     );
-    assert.equal((await request("/api/settings/airplay", { token: controller.token })).status, 403);
     assert.equal(
-      (await request("/api/settings/airplay", { token: controller.token, body: { enabled: true } }))
+      (await request("/api/settings/airplay", { token: controller.token }))
         .status,
-      403,
+      403
+    );
+    assert.equal(
+      (
+        await request("/api/settings/airplay", {
+          token: controller.token,
+          body: { enabled: true },
+        })
+      ).status,
+      403
     );
     await new Promise((resolve) => setTimeout(resolve, 200));
-    assert.equal(fakes.length, 0, "nothing listens for AirPlay while it is off");
+    assert.equal(
+      fakes.length,
+      0,
+      "nothing listens for AirPlay while it is off"
+    );
 
-    assert.equal((await request("/api/settings/airplay", { body: { enabled: true } })).status, 200);
+    assert.equal(
+      (await request("/api/settings/airplay", { body: { enabled: true } }))
+        .status,
+      200
+    );
     const fake = await next(1);
     const own = join(directory, "data", "airplay");
     const option = (name: string) => fake.argv[fake.argv.indexOf(name) + 1];
     assert.equal(
       option("-artp"),
       "! rtpstreampay ! fdsink fd=3 sync=false",
-      "decoded sound goes only to Core's private pipe",
+      "decoded sound goes only to Core's private pipe"
     );
-    assert.ok(fake.argv.includes("-async"), "audio-only AirPlay keeps the sender's timing");
-    assert.equal(option("-vsync"), "no", "mirroring's sound, whose picture is discarded, doesn't");
+    assert.ok(
+      fake.argv.includes("-async"),
+      "audio-only AirPlay keeps the sender's timing"
+    );
+    assert.equal(
+      option("-vsync"),
+      "no",
+      "mirroring's sound, whose picture is discarded, doesn't"
+    );
     assert.ok(
       !fake.argv.includes("-pin") && !fake.argv.includes("-reg"),
-      "-pin pairing doesn't stop a sender that skips it",
+      "-pin pairing doesn't stop a sender that skips it"
     );
     assert.ok(!fake.argv.includes(initial.code));
     assert.equal(option("-rc"), join(own, "uxplayrc"));
-    assert.equal(await readFile(join(own, "uxplayrc"), "utf8"), `pw ${initial.code}\n`);
+    assert.equal(
+      await readFile(join(own, "uxplayrc"), "utf8"),
+      `pw ${initial.code}\n`
+    );
     assert.equal((await stat(join(own, "uxplayrc"))).mode & 0o777, 0o600);
-    assert.ok(!fake.argv.includes("-nohold"), "one sender at a time: a new one can't take over");
+    assert.ok(
+      !fake.argv.includes("-nohold"),
+      "one sender at a time: a new one can't take over"
+    );
     assert.deepEqual(
       [fake.home, fake.cache, fake.rc],
       [own, join(own, "cache"), null],
-      "no ~/.uxplayrc or registration outside Couch's data applies",
+      "no ~/.uxplayrc or registration outside Couch's data applies"
     );
     assert.equal((await airplay()).status, "starting");
     await ready(fake, airplay);
     const identity = option("-m");
 
     assert.equal(
-      (await request("/api/settings/airplay", { body: { enabled: false } })).status,
-      200,
+      (await request("/api/settings/airplay", { body: { enabled: false } }))
+        .status,
+      200
     );
     await fake.closed;
     await until(() => !alive(fake.pid));
@@ -510,37 +624,56 @@ test(
     await request("/api/settings/airplay", { body: { enabled: true } });
     const again = await next(2);
     assert.equal(again.argv[again.argv.indexOf("-m") + 1], identity);
-    assert.equal(await readFile(join(own, "uxplayrc"), "utf8"), `pw ${initial.code}\n`);
+    assert.equal(
+      await readFile(join(own, "uxplayrc"), "utf8"),
+      `pw ${initial.code}\n`
+    );
 
     await ready(again, airplay);
     assert.equal(
-      (await request("/api/settings/sharing", { body: { enabled: false } })).status,
-      200,
+      (await request("/api/settings/sharing", { body: { enabled: false } }))
+        .status,
+      200
     );
     await until(() => !alive(again.pid));
     assert.equal((await airplay()).status, "waiting");
     await request("/api/settings/sharing", { body: { enabled: true } });
     await next(3);
-  },
+  }
 );
 
 test(
   "a connection is not admission: only a sender's decoded sound publishes and starts playback",
   { skip: !linux },
   async (t) => {
-    const { hub, airplay, player, next, request, connect, hostToken, receiver } = await fixture(t);
+    const {
+      hub,
+      airplay,
+      player,
+      next,
+      request,
+      connect,
+      hostToken,
+      receiver,
+    } = await fixture(t);
     await request("/api/settings/airplay", { body: { enabled: true } });
     const fake = await next(1);
     await ready(fake, airplay);
     const host = await connect(Identity.generate().peerId, hostToken);
 
     sender(fake, 31, "Mallory", false);
-    fake.send({ log: '*** CLIENT MUST NOW ENTER PIN = "1234" AS AIRPLAY PASSWORD' });
+    fake.send({
+      log: '*** CLIENT MUST NOW ENTER PIN = "1234" AS AIRPLAY PASSWORD',
+    });
     fake.send({ tone: { frequency: 440 } });
     await new Promise((resolve) => setTimeout(resolve, 300));
     fake.send({ quiet: true });
     assert.equal((await airplay()).status, "ready");
-    assert.equal(await player(), "idle", "an unadmitted connection never holds off updates");
+    assert.equal(
+      await player(),
+      "idle",
+      "an unadmitted connection never holds off updates"
+    );
     assert.deepEqual(host.state.liveSources ?? [], []);
     assert.deepEqual(host.state.playbacks ?? [], []);
     closed(fake, 31);
@@ -563,53 +696,80 @@ test(
         audio: true,
         video: false,
         audioDelivery: "pcm",
-      },
+      }
     );
     assert.equal((await airplay()).status, "receiving");
     assert.equal((await airplay()).sender, "Kitchen iPhone");
-    const publicDetails = (await (await fetch(`${hub.origin}/api/connection`)).json()) as Record<
-      string,
-      unknown
-    >;
-    assert.equal(publicDetails.airplay, "available", "receiving doesn't change public capability");
+    const publicDetails = (await (
+      await fetch(`${hub.origin}/api/connection`)
+    ).json()) as Record<string, unknown>;
+    assert.equal(
+      publicDetails.airplay,
+      "available",
+      "receiving doesn't change public capability"
+    );
     for (const field of ["enabled", "status", "code", "sender", "error"])
       assert.equal(field in publicDetails, false);
-    assert.equal(JSON.stringify(publicDetails).includes("Kitchen iPhone"), false);
-    assert.equal(JSON.stringify(publicDetails).includes((await airplay()).code), false);
+    assert.equal(
+      JSON.stringify(publicDetails).includes("Kitchen iPhone"),
+      false
+    );
+    assert.equal(
+      JSON.stringify(publicDetails).includes((await airplay()).code),
+      false
+    );
     assert.ok(
       ["loading", "playing"].includes(await player()),
-      "an admitted sender holds off unattended updates",
+      "an admitted sender holds off unattended updates"
     );
-    assert.equal(host.state.playbacks?.length, 1, "the sender starts one playback on the host");
+    assert.equal(
+      host.state.playbacks?.length,
+      1,
+      "the sender starts one playback on the host"
+    );
 
     accepted(fake, 40);
-    fake.send({ log: "*** WARNING: rejecting new connection request from 192.168.1.9" });
+    fake.send({
+      log: "*** WARNING: rejecting new connection request from 192.168.1.9",
+    });
     closed(fake, 40, "Unknown");
     await new Promise((resolve) => setTimeout(resolve, 1_500));
     assert.equal((await airplay()).sender, "Kitchen iPhone");
     assert.equal(host.state.liveSources?.length, 1);
 
     const other = await connect(receiver.id, receiver.token);
-    assert.equal((await other.command({ type: "endLive", sourceId: source!.id })).ok, false);
+    assert.equal(
+      (await other.command({ type: "endLive", sourceId: source!.id })).ok,
+      false
+    );
     for (const token of [receiver.token, hostToken])
       assert.equal(
         (
           await fetch(
             `${hub.origin}/api/live/upload?${new URLSearchParams({ sourceId: source!.id, key: "1".repeat(64), token })}`,
-            { headers: { Origin: hub.origin } },
+            { headers: { Origin: hub.origin } }
           )
         ).status,
-        403,
+        403
       );
     assert.equal(host.state.liveSources?.length, 1);
-  },
+  }
 );
 
 test(
   "incoming AirPlay automatically delivers the sender's sound through scheduled PCM without HLS, and the sender leaving ends it everywhere",
   { skip: !linux || !hasFfmpeg, timeout: 60_000 },
   async (t) => {
-    const { airplay, player, next, request, connect, hostToken, receiver, hear } = await fixture(t);
+    const {
+      airplay,
+      player,
+      next,
+      request,
+      connect,
+      hostToken,
+      receiver,
+      hear,
+    } = await fixture(t);
     await request("/api/settings/airplay", { body: { enabled: true } });
     const fake = await next(1);
     await ready(fake, airplay);
@@ -621,47 +781,66 @@ test(
     const source = device.state.liveSources![0]!;
     await until(() => scheduled(host)?.status === "playing", 5_000);
     assert.equal(
-      (await device.command({ type: "playLive", sourceId: source.id, deviceId: receiver.id })).ok,
-      true,
+      (
+        await device.command({
+          type: "playLive",
+          sourceId: source.id,
+          deviceId: receiver.id,
+        })
+      ).ok,
+      true
     );
     const chunks = await hear();
     await until(() => scheduled(device)?.status === "playing");
     assert.equal(source.audioDelivery, "pcm");
-    assert.equal(device.load()?.hls, undefined, "audio-only AirPlay never loads an HLS receiver");
+    assert.equal(
+      device.load()?.hls,
+      undefined,
+      "audio-only AirPlay never loads an HLS receiver"
+    );
     await until(() => Buffer.concat(chunks).length >= 48000 * 4 * 2);
     const decoded = Buffer.concat(chunks).subarray(-48000 * 4);
     const samples = Array.from({ length: decoded.length / 4 }, (_, index) =>
-      decoded.readInt16LE(index * 4),
+      decoded.readInt16LE(index * 4)
     );
     const crossings = samples
       .slice(1)
       .filter((value, index) => value >= 0 !== samples[index]! >= 0).length;
     const frequency = crossings / 2 / (samples.length / 48000);
-    assert.ok(Math.abs(frequency - 440) < 15, `scheduled sender tone (${frequency.toFixed(1)} Hz)`);
-    const rms = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
+    assert.ok(
+      Math.abs(frequency - 440) < 15,
+      `scheduled sender tone (${frequency.toFixed(1)} Hz)`
+    );
+    const rms = Math.sqrt(
+      samples.reduce((sum, value) => sum + value * value, 0) / samples.length
+    );
     assert.ok(rms > 3000, `at the sender's level (${rms.toFixed(0)})`);
     assert.notEqual(
-      device.state.outputs?.find((output) => output.deviceId === receiver.id)?.state,
-      "relayed",
+      device.state.outputs?.find((output) => output.deviceId === receiver.id)
+        ?.state,
+      "relayed"
     );
 
     fake.send({ quiet: true });
     closed(fake, 32);
     await until(() => !device.state.liveSources?.length);
     await until(() =>
-      device.messages.some((message) => message.type === "sendspin" && !message.listen),
+      device.messages.some(
+        (message) => message.type === "sendspin" && !message.listen
+      )
     );
     await until(async () => (await player()) === "idle");
     assert.equal((await airplay()).sender, null);
     await ready(await next(2), airplay);
-  },
+  }
 );
 
 test(
   "audio-only AirPlay plays when the sender means it heard, also on a speaker that joins later",
   { skip: !linux || !hasFfmpeg, timeout: 60_000 },
   async (t) => {
-    const { airplay, next, request, connect, hostToken, receiver, hear } = await fixture(t);
+    const { airplay, next, request, connect, hostToken, receiver, hear } =
+      await fixture(t);
     await request("/api/settings/airplay", { body: { enabled: true } });
     const fake = await next(1);
     await ready(fake, airplay);
@@ -681,17 +860,18 @@ test(
           deviceId: receiver.id,
         })
       ).ok,
-      true,
+      true
     );
     const offsetMs = Date.now() - performance.now();
     const errors: number[] = [];
     await hear((timestampUs, bytes) => {
       const levels = Array.from({ length: bytes.length / 4 }, (_, index) =>
-        Math.round(bytes.readInt16LE(index * 4) / 100),
+        Math.round(bytes.readInt16LE(index * 4) / 100)
       );
       for (let index = 96; index + 96 < levels.length; index++) {
         const step = levels[index]!;
-        if (step !== levels[index - 1]! + 1 || levels[index - 96] !== step - 1) continue;
+        if (step !== levels[index - 1]! + 1 || levels[index - 96] !== step - 1)
+          continue;
         if (levels[index + 96] !== step) continue;
         const heard = timestampUs / 1000 + (index * 1000) / 48_000;
         const near = Math.round(((heard + offsetMs) * 44.1 - start) / 441);
@@ -701,15 +881,19 @@ test(
     });
     await until(() => errors.length >= 200, 15_000);
     const worst = Math.max(...errors.map(Math.abs));
-    assert.ok(worst < 3, `played within 3 ms of the sender's time (worst ${worst.toFixed(2)} ms)`);
-  },
+    assert.ok(
+      worst < 3,
+      `played within 3 ms of the sender's time (worst ${worst.toFixed(2)} ms)`
+    );
+  }
 );
 
 test(
   "a sender clock that steps back half a second plays on without a gap, at its new time",
   { skip: !linux || !hasFfmpeg, timeout: 60_000 },
   async (t) => {
-    const { airplay, next, request, connect, hostToken, receiver, hear } = await fixture(t);
+    const { airplay, next, request, connect, hostToken, receiver, hear } =
+      await fixture(t);
     await request("/api/settings/airplay", { body: { enabled: true } });
     const fake = await next(1);
     await ready(fake, airplay);
@@ -727,21 +911,25 @@ test(
           deviceId: receiver.id,
         })
       ).ok,
-      true,
+      true
     );
     const offsetMs = Date.now() - performance.now();
     const errors: number[] = [],
       chunks: { at: number; end: number }[] = [];
     let start: number | undefined;
     await hear((timestampUs, bytes) => {
-      chunks.push({ at: timestampUs, end: timestampUs + (bytes.length / 4 / 48_000) * 1e6 });
+      chunks.push({
+        at: timestampUs,
+        end: timestampUs + (bytes.length / 4 / 48_000) * 1e6,
+      });
       if (start === undefined) return;
       const levels = Array.from({ length: bytes.length / 4 }, (_, index) =>
-        Math.round(bytes.readInt16LE(index * 4) / 100),
+        Math.round(bytes.readInt16LE(index * 4) / 100)
       );
       for (let index = 96; index + 96 < levels.length; index++) {
         const step = levels[index]!;
-        if (step !== levels[index - 1]! + 1 || levels[index - 96] !== step - 1) continue;
+        if (step !== levels[index - 1]! + 1 || levels[index - 96] !== step - 1)
+          continue;
         if (levels[index + 96] !== step) continue;
         const heard = timestampUs / 1000 + (index * 1000) / 48_000;
         if ((heard + offsetMs) * 44.1 < start + 22_050 + 441) continue;
@@ -757,14 +945,19 @@ test(
     const worst = Math.max(...errors.map(Math.abs));
     assert.ok(
       worst < 3,
-      `played within 3 ms of the sender's new time (worst ${worst.toFixed(2)} ms)`,
+      `played within 3 ms of the sender's new time (worst ${worst.toFixed(2)} ms)`
     );
-    const gaps = chunks.slice(1).map((chunk, index) => Math.abs(chunk.at - chunks[index]!.end));
-    assert.ok(Math.max(...gaps) < 1_000, `no gap (largest ${Math.max(...gaps)} µs)`);
+    const gaps = chunks
+      .slice(1)
+      .map((chunk, index) => Math.abs(chunk.at - chunks[index]!.end));
+    assert.ok(
+      Math.max(...gaps) < 1_000,
+      `no gap (largest ${Math.max(...gaps)} µs)`
+    );
     assert.equal(host.state.liveSources?.length, 1);
     assert.equal(host.state.liveSources![0]!.senderTimed, true);
     assert.equal(scheduled(host)?.status, "playing");
-  },
+  }
 );
 
 test(
@@ -781,7 +974,7 @@ test(
     await until(() => scheduled(host)?.status === "playing", 5_000);
     assert.equal(host.state.liveSources?.length, 1);
     assert.equal(host.state.liveSources![0]!.senderTimed, undefined);
-  },
+  }
 );
 
 test(
@@ -800,45 +993,66 @@ test(
         host.state.liveSources?.length === 1 &&
         !host.state.liveSources[0]!.senderTimed &&
         scheduled(host)?.status === "playing",
-      5_000,
+      5_000
     );
-  },
+  }
 );
 
 test(
   "incoming AirPlay takes only the host output, regardless of its selected device, and respects Stop",
   { skip: !linux || !hasFfmpeg, timeout: 30_000 },
   async (t) => {
-    const { hub, airplay, next, request, connect, hostToken, receiver, databasePath } =
-      await fixture(t);
+    const {
+      hub,
+      airplay,
+      next,
+      request,
+      connect,
+      hostToken,
+      receiver,
+      databasePath,
+    } = await fixture(t);
     const host = await connect(Identity.generate().peerId, hostToken),
       device = await connect(receiver.id, receiver.token);
     assert.equal(
       (
         await host.command({
           type: "enqueue",
-          entry: { id: "host-item", title: "Host queue", source: `${hub.origin}/api/health` },
+          entry: {
+            id: "host-item",
+            title: "Host queue",
+            source: `${hub.origin}/api/health`,
+          },
           playNow: true,
         })
       ).ok,
-      true,
+      true
     );
     await until(() => !!host.load());
     const previousPlayback = host.state.playbacks![0]!.id;
     assert.equal(
-      (await device.command({ type: "sharing", sharing: { audio: true, video: false } })).ok,
-      true,
+      (
+        await device.command({
+          type: "sharing",
+          sharing: { audio: true, video: false },
+        })
+      ).ok,
+      true
     );
     assert.equal(
       (
         await host.command({
           type: "enqueue",
-          entry: { id: "remote-item", title: "Remote queue", source: `${hub.origin}/api/health` },
+          entry: {
+            id: "remote-item",
+            title: "Remote queue",
+            source: `${hub.origin}/api/health`,
+          },
           playNow: true,
           deviceId: receiver.id,
         })
       ).ok,
-      true,
+      true
     );
     await until(() => !!device.load());
     const remoteLoad = device.load()!,
@@ -850,12 +1064,17 @@ test(
     sender(fake, 31, "Alice");
     fake.send({ tone: { frequency: 440 } });
     await until(() => scheduled(host)?.status === "playing", 5_000);
-    assert.equal(host.state.playbacks?.filter((playback) => playback.liveSourceId).length, 1);
+    assert.equal(
+      host.state.playbacks?.filter((playback) => playback.liveSourceId).length,
+      1
+    );
     const saved = openStore(databasePath, true);
     try {
       assert.ok(
-        saved.playback(previousPlayback).queue.some((entry) => entry.id === "host-item"),
-        "the previous host queue stays",
+        saved
+          .playback(previousPlayback)
+          .queue.some((entry) => entry.id === "host-item"),
+        "the previous host queue stays"
       );
     } finally {
       saved.close();
@@ -866,36 +1085,44 @@ test(
         .slice(remoteMessages)
         .filter(
           (message) =>
-            message.type === "player" && ["load", "stop", "pause"].includes(message.command.type),
+            message.type === "player" &&
+            ["load", "stop", "pause"].includes(message.command.type)
         ).length,
       0,
-      "the selected remote keeps playing",
+      "the selected remote keeps playing"
     );
 
     assert.equal(
-      (await host.command({ type: "stop", playbackId: host.state.player.playbackId! })).ok,
-      true,
+      (
+        await host.command({
+          type: "stop",
+          playbackId: host.state.player.playbackId!,
+        })
+      ).ok,
+      true
     );
     const loads = host.messages.filter(
-      (message) => message.type === "player" && message.command.type === "load",
+      (message) => message.type === "player" && message.command.type === "load"
     ).length;
     await new Promise((resolve) => setTimeout(resolve, 1_500));
     assert.equal(
       host.messages.filter(
-        (message) => message.type === "player" && message.command.type === "load",
+        (message) =>
+          message.type === "player" && message.command.type === "load"
       ).length,
       loads,
-      "ongoing packets do not restart a stopped playback",
+      "ongoing packets do not restart a stopped playback"
     );
     assert.equal((await airplay()).status, "receiving");
-  },
+  }
 );
 
 test(
   "a device that stops sharing its speakers leaves AirPlay waiting, and AirPlay stays published",
   { skip: !linux || !hasFfmpeg, timeout: 60_000 },
   async (t) => {
-    const { airplay, next, request, connect, receiver, controller } = await fixture(t);
+    const { airplay, next, request, connect, receiver, controller } =
+      await fixture(t);
     await request("/api/settings/airplay", { body: { enabled: true } });
     const fake = await next(1);
     await ready(fake, airplay);
@@ -906,17 +1133,34 @@ test(
     await until(() => !!device.state.liveSources?.length);
     const sourceId = device.state.liveSources![0]!.id;
     assert.equal(
-      (await other.command({ type: "playLive", sourceId, deviceId: receiver.id })).ok,
+      (
+        await other.command({
+          type: "playLive",
+          sourceId,
+          deviceId: receiver.id,
+        })
+      ).ok,
       false,
-      "only with the receiver's consent",
+      "only with the receiver's consent"
     );
     assert.equal(
-      (await device.command({ type: "sharing", sharing: { audio: true, video: false } })).ok,
-      true,
+      (
+        await device.command({
+          type: "sharing",
+          sharing: { audio: true, video: false },
+        })
+      ).ok,
+      true
     );
     assert.equal(
-      (await other.command({ type: "playLive", sourceId, deviceId: receiver.id })).ok,
-      true,
+      (
+        await other.command({
+          type: "playLive",
+          sourceId,
+          deviceId: receiver.id,
+        })
+      ).ok,
+      true
     );
     await until(() => scheduled(device)?.status === "playing", 30_000);
     const revoked = await device.command({
@@ -925,22 +1169,31 @@ test(
     });
     assert.equal(revoked.ok, true, JSON.stringify(revoked));
     await until(() =>
-      device.messages.some((message) => message.type === "sendspin" && !message.listen),
+      device.messages.some(
+        (message) => message.type === "sendspin" && !message.listen
+      )
     );
     assert.equal(
-      (await other.command({ type: "playLive", sourceId, deviceId: receiver.id })).ok,
-      false,
+      (
+        await other.command({
+          type: "playLive",
+          sourceId,
+          deviceId: receiver.id,
+        })
+      ).ok,
+      false
     );
     assert.equal(device.state.liveSources?.length, 1);
     assert.equal((await airplay()).status, "receiving");
-  },
+  }
 );
 
 test(
   "turning AirPlay off ends the receiver and its source; a crashing receiver restarts a bounded number of times",
   { skip: !linux },
   async (t) => {
-    const { airplay, player, next, request, connect, hostToken, fakes } = await fixture(t);
+    const { airplay, player, next, request, connect, hostToken, fakes } =
+      await fixture(t);
     await request("/api/settings/airplay", { body: { enabled: true } });
     let fake = await next(1);
     await ready(fake, airplay);
@@ -974,7 +1227,7 @@ test(
     await request("/api/settings/airplay", { body: { enabled: false } });
     await request("/api/settings/airplay", { body: { enabled: true } });
     await next(6);
-  },
+  }
 );
 
 test("a new code restarts AirPlay with it", { skip: !linux }, async (t) => {
@@ -991,7 +1244,7 @@ test("a new code restarts AirPlay with it", { skip: !linux }, async (t) => {
   fake = await next(2);
   assert.equal(
     await readFile(join(directory, "data", "airplay", "uxplayrc"), "utf8"),
-    `pw ${after}\n`,
+    `pw ${after}\n`
   );
 });
 
@@ -999,9 +1252,21 @@ test(
   "with Ask for a code off, UxPlay has no password and any sender plays",
   { skip: !linux },
   async (t) => {
-    const { airplay, next, request, directory, connect, hostToken, controller } = await fixture(t);
+    const {
+      airplay,
+      next,
+      request,
+      directory,
+      connect,
+      hostToken,
+      controller,
+    } = await fixture(t);
     const startup = join(directory, "data", "airplay", "uxplayrc");
-    assert.equal((await airplay()).askCode, true, "on unless an admin turns it off");
+    assert.equal(
+      (await airplay()).askCode,
+      true,
+      "on unless an admin turns it off"
+    );
     assert.equal(
       (
         await request("/api/settings/airplay/ask-code", {
@@ -1009,14 +1274,19 @@ test(
           body: { enabled: false },
         })
       ).status,
-      403,
+      403
     );
     await request("/api/settings/airplay", { body: { enabled: true } });
     let fake = await next(1);
     await ready(fake, airplay);
-    assert.equal(await readFile(startup, "utf8"), `pw ${(await airplay()).code}\n`);
+    assert.equal(
+      await readFile(startup, "utf8"),
+      `pw ${(await airplay()).code}\n`
+    );
 
-    const response = await request("/api/settings/airplay/ask-code", { body: { enabled: false } });
+    const response = await request("/api/settings/airplay/ask-code", {
+      body: { enabled: false },
+    });
     assert.equal(response.status, 200);
     assert.equal(((await response.json()) as AirPlayState).askCode, false);
     await until(() => !alive(fake.pid));
@@ -1039,11 +1309,16 @@ test(
     await until(() => !!host.state.liveSources?.length);
     assert.equal(host.state.liveSources![0]!.name, "AirPlay · Guest");
 
-    await request("/api/settings/airplay/ask-code", { body: { enabled: true } });
+    await request("/api/settings/airplay/ask-code", {
+      body: { enabled: true },
+    });
     await until(() => !alive(fake.pid));
     await next(4);
-    assert.equal(await readFile(startup, "utf8"), `pw ${(await airplay()).code}\n`);
-  },
+    assert.equal(
+      await readFile(startup, "utf8"),
+      `pw ${(await airplay()).code}\n`
+    );
+  }
 );
 
 test("UxPlay ends with Core however Core ends", { skip: !linux }, async (t) => {
@@ -1084,9 +1359,12 @@ echo 'RAOP initialized success'
 echo 'connection request from GStreamer (gst-launch) with deviceID = 02:00:00:00:00:02'
 exec ${gstLaunch} -q ${pipeline}
 `;
-    const { airplay, next, request, connect, receiver, hear } = await fixture(t, {
-      uxplay: script,
-    });
+    const { airplay, next, request, connect, receiver, hear } = await fixture(
+      t,
+      {
+        uxplay: script,
+      }
+    );
     void next;
     await request("/api/settings/airplay", { body: { enabled: true } });
     const device = await connect(receiver.id, receiver.token);
@@ -1100,14 +1378,14 @@ exec ${gstLaunch} -q ${pipeline}
           deviceId: receiver.id,
         })
       ).ok,
-      true,
+      true
     );
     await until(() => scheduled(device)?.status === "playing", 30_000);
     const chunks = await hear();
     await until(() => Buffer.concat(chunks).length >= 48000 * 4 * 2);
     const decoded = Buffer.concat(chunks).subarray(-48000 * 4);
     const samples = Array.from({ length: decoded.length / 4 }, (_, index) =>
-      decoded.readInt16LE(index * 4),
+      decoded.readInt16LE(index * 4)
     );
     const crossings = samples
       .slice(1)
@@ -1115,15 +1393,21 @@ exec ${gstLaunch} -q ${pipeline}
     const frequency = crossings / 2 / (samples.length / 48000);
     assert.ok(
       Math.abs(frequency - 440) < 15,
-      `GStreamer's 440 Hz tone (${frequency.toFixed(1)} Hz)`,
+      `GStreamer's 440 Hz tone (${frequency.toFixed(1)} Hz)`
     );
     const quiet = samples.findIndex(
       (_, index) =>
         index + 480 <= samples.length &&
-        samples.slice(index, index + 480).every((value) => Math.abs(value) < 500),
+        samples
+          .slice(index, index + 480)
+          .every((value) => Math.abs(value) < 500)
     );
-    assert.equal(quiet, -1, "no 10 ms of silence inside a segment of a continuous tone");
-  },
+    assert.equal(
+      quiet,
+      -1,
+      "no 10 ms of silence inside a segment of a continuous tone"
+    );
+  }
 );
 
 const realUxPlay = process.env.COUCH_TEST_UXPLAY;
@@ -1132,10 +1416,10 @@ const listening = async (pid: number) => {
     (
       await Promise.all(
         (await readdir(`/proc/${pid}/fd`)).map((fd) =>
-          readlink(`/proc/${pid}/fd/${fd}`).catch(() => ""),
-        ),
+          readlink(`/proc/${pid}/fd/${fd}`).catch(() => "")
+        )
       )
-    ).flatMap((link) => /^socket:\[(\d+)\]$/.exec(link)?.[1] ?? []),
+    ).flatMap((link) => /^socket:\[(\d+)\]$/.exec(link)?.[1] ?? [])
   );
   const table = (await readFile(`/proc/${pid}/net/tcp`, "utf8"))
     .split("\n")
@@ -1149,12 +1433,16 @@ test(
   "the real UxPlay starts with Couch's arguments, and a connection that never pairs publishes nothing",
   { skip: !linux || !realUxPlay, timeout: 60_000 },
   async (t) => {
-    const { airplay, player, request, connect, hostToken, directory } = await fixture(t, {
-      uxplay: `#!/bin/sh\nexec ${realUxPlay} "$@"\n`,
-    });
+    const { airplay, player, request, connect, hostToken, directory } =
+      await fixture(t, {
+        uxplay: `#!/bin/sh\nexec ${realUxPlay} "$@"\n`,
+      });
     const log = t.mock.method(console, "log");
     await request("/api/settings/airplay", { body: { enabled: true } });
-    await until(async () => ["ready", "error"].includes((await airplay()).status), 20_000);
+    await until(
+      async () => ["ready", "error"].includes((await airplay()).status),
+      20_000
+    );
     const state = await airplay();
     assert.equal(state.status, "ready", state.error ?? "");
     const host = await connect(Identity.generate().peerId, hostToken);
@@ -1166,23 +1454,30 @@ test(
             [
               Number(entry),
               await readFile(`/proc/${entry}/cmdline`, "utf8").catch(() => ""),
-            ] as const,
-        ),
+            ] as const
+        )
     );
-    const pid = commands.find(([, command]) => command.startsWith(`${realUxPlay}\0`))?.[0] ?? 0;
+    const pid =
+      commands.find(([, command]) =>
+        command.startsWith(`${realUxPlay}\0`)
+      )?.[0] ?? 0;
     assert.ok(pid, "UxPlay runs");
     const ports = await listening(pid);
     assert.ok(ports.length, "UxPlay listens for senders");
     assert.ok(
       (await readFile(`/proc/${pid}/environ`, "utf8"))
         .split("\0")
-        .includes(`HOME=${join(directory, "data", "airplay")}`),
+        .includes(`HOME=${join(directory, "data", "airplay")}`)
     );
     const { createConnection } = await import("node:net");
     const logged = (line: string) =>
-      log.mock.calls.filter((call) => String(call.arguments[0]).endsWith(` ${line}`)).length;
+      log.mock.calls.filter((call) =>
+        String(call.arguments[0]).endsWith(` ${line}`)
+      ).length;
     const ask = async (socket: NetSocket, sequence: number) => {
-      socket.write(`GET /info RTSP/1.0\r\nCSeq: ${sequence}\r\nUser-Agent: AirPlay/800.0\r\n\r\n`);
+      socket.write(
+        `GET /info RTSP/1.0\r\nCSeq: ${sequence}\r\nUser-Agent: AirPlay/800.0\r\n\r\n`
+      );
       return String(((await once(socket, "data")) as [Buffer])[0]);
     };
     const open = async () => {
@@ -1209,21 +1504,24 @@ test(
     const stopped = Date.now();
     await request("/api/settings/airplay", { body: { enabled: false } });
     await until(() => !alive(pid));
-    assert.ok(Date.now() - stopped < 3_000, "UxPlay exits on SIGTERM without being killed");
-  },
+    assert.ok(
+      Date.now() - stopped < 3_000,
+      "UxPlay exits on SIGTERM without being killed"
+    );
+  }
 );
 
 const setupKeys = Buffer.from(
   "YnBsaXN0MDDXAQIDBAUGBwgJCgsMDQ5YZGV2aWNlSURTZWl2VGVrZXlVbW9kZWxUbmFtZVp0aW1pbmdQb3J0XnRpbWluZ1Byb3RvY29sXxARMDI6MDA6MDA6MDA6MDA6MDlPEBAAAAAAAAAAAAAAAAAAAAAATxBIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVFRlc3RdTm8gUElOIHNlbmRlchGyblNOVFAIFyAkKS80P05idcDF09YAAAAAAAABAQAAAAAAAAAPAAAAAAAAAAAAAAAAAAAA2g==",
-  "base64",
+  "base64"
 );
 const setupAudio = Buffer.from(
   "YnBsaXN0MDDRAQJXc3RyZWFtc6ED1gQFBgcICQoLDA0OD1thdWRpb0Zvcm1hdFtjb250cm9sUG9ydFJjdFdpc01lZGlhU3NwZlR0eXBlEgAEAAAQABACCREBYBBgCAsTFSIuOj1FSU5TVVdYWwAAAAAAAAEBAAAAAAAAABAAAAAAAAAAAAAAAAAAAABd",
-  "base64",
+  "base64"
 );
 const alacFrame = Buffer.from(
   "IAAQAAACwAACDQoBYf6SAN//jAAkDwgBAAAAAAAAAA/4Baf+AWj/gFo+o+iBhAAAAAgccOgKMAAgpgAMAII4ygQtxYFmFqpK/D7PVMTpFotGcYZ5vWkKCdA7h0SVzrKqzMIZKmXn291aWSkZKTTVaGnHHXC6tzLXvXiAz9S0EtlE+U92lpK7wFSKIaSrJHMmIirhxopVdRl0jPTJV7+byer3eCtlRgpUCoQmdrAripmRhDPixuxkaDPj5Pc0WrsSsoU5x9DI0Gl1zc5qwpxTQU2po+kqms7RSKIDiVaRTQrvCGhk97bUhTR/wFf4",
-  "base64",
+  "base64"
 );
 test(
   "the real UxPlay sets up sound only for a sender that answers with the code",
@@ -1233,8 +1531,15 @@ test(
       uxplay: `#!/bin/sh\nexec ${realUxPlay} "$@"\n`,
     });
     await request("/api/settings/airplay", { body: { enabled: true } });
-    await until(async () => ["ready", "error"].includes((await airplay()).status), 20_000);
-    assert.equal((await airplay()).status, "ready", (await airplay()).error ?? "");
+    await until(
+      async () => ["ready", "error"].includes((await airplay()).status),
+      20_000
+    );
+    assert.equal(
+      (await airplay()).status,
+      "ready",
+      (await airplay()).error ?? ""
+    );
     const host = await connect(Identity.generate().peerId, hostToken);
     const commands = await Promise.all(
       (await readdir("/proc"))
@@ -1244,10 +1549,13 @@ test(
             [
               Number(entry),
               await readFile(`/proc/${entry}/cmdline`, "utf8").catch(() => ""),
-            ] as const,
-        ),
+            ] as const
+        )
     );
-    const pid = commands.find(([, command]) => command.startsWith(`${realUxPlay}\0`))?.[0] ?? 0;
+    const pid =
+      commands.find(([, command]) =>
+        command.startsWith(`${realUxPlay}\0`)
+      )?.[0] ?? 0;
     const [port] = await listening(pid);
     const { createConnection } = await import("node:net");
     const { createSocket } = await import("node:dgram");
@@ -1259,31 +1567,36 @@ test(
       await once(socket, "connect");
       let sequence = 0;
       const setup = (body: Buffer, authorization?: string) =>
-        new Promise<{ status: number; headers: string; body: Buffer }>((resolve, reject) => {
-          let data = Buffer.alloc(0);
-          const got = (chunk: Buffer) => {
-            data = Buffer.concat([data, chunk]);
-            const end = data.indexOf("\r\n\r\n");
-            if (end < 0) return;
-            const headers = data.subarray(0, end).toString(),
-              length = Number(/Content-Length: (\d+)/i.exec(headers)?.[1] ?? 0);
-            if (data.length < end + 4 + length) return;
-            socket.off("data", got);
-            socket.off("close", closed);
-            resolve({
-              status: Number(headers.split(" ")[1]),
-              headers,
-              body: data.subarray(end + 4, end + 4 + length),
-            });
-          };
-          const closed = () => reject(new Error("UxPlay closed the connection"));
-          socket.on("data", got);
-          socket.once("close", closed);
-          socket.write(
-            `SETUP rtsp://127.0.0.1/1 RTSP/1.0\r\nCSeq: ${++sequence}\r\nContent-Type: application/x-apple-binary-plist\r\nContent-Length: ${body.length}\r\n${authorization ? `Authorization: ${authorization}\r\n` : ""}\r\n`,
-          );
-          socket.write(body);
-        });
+        new Promise<{ status: number; headers: string; body: Buffer }>(
+          (resolve, reject) => {
+            let data = Buffer.alloc(0);
+            const got = (chunk: Buffer) => {
+              data = Buffer.concat([data, chunk]);
+              const end = data.indexOf("\r\n\r\n");
+              if (end < 0) return;
+              const headers = data.subarray(0, end).toString(),
+                length = Number(
+                  /Content-Length: (\d+)/i.exec(headers)?.[1] ?? 0
+                );
+              if (data.length < end + 4 + length) return;
+              socket.off("data", got);
+              socket.off("close", closed);
+              resolve({
+                status: Number(headers.split(" ")[1]),
+                headers,
+                body: data.subarray(end + 4, end + 4 + length),
+              });
+            };
+            const closed = () =>
+              reject(new Error("UxPlay closed the connection"));
+            socket.on("data", got);
+            socket.once("close", closed);
+            socket.write(
+              `SETUP rtsp://127.0.0.1/1 RTSP/1.0\r\nCSeq: ${++sequence}\r\nContent-Type: application/x-apple-binary-plist\r\nContent-Length: ${body.length}\r\n${authorization ? `Authorization: ${authorization}\r\n` : ""}\r\n`
+            );
+            socket.write(body);
+          }
+        );
       return { socket, setup };
     };
     const digest = (challenge: string, password: string) => {
@@ -1309,13 +1622,15 @@ test(
         if (kind === 1) return int(at, 1 << count);
         if (kind === 5) return plist.subarray(at, at + count).toString();
         if (kind === 10)
-          return Array.from({ length: count }, (_, index) => object(int(at + index * ref, ref)));
+          return Array.from({ length: count }, (_, index) =>
+            object(int(at + index * ref, ref))
+          );
         if (kind === 13)
           return Object.fromEntries(
             Array.from({ length: count }, (_, index) => [
               object(int(at + index * ref, ref)),
               object(int(at + (count + index) * ref, ref)),
-            ]),
+            ])
           );
         throw new Error(`unexpected binary plist object ${kind}`);
       };
@@ -1333,14 +1648,21 @@ test(
       packet[0] = 0x90;
       packet[1] = 0xd4;
       packet.writeUInt16BE(4, 2);
-      packet.writeBigUInt64BE((BigInt(Math.floor(Date.now() / 1000)) + 2208988800n) << 32n, 8);
+      packet.writeBigUInt64BE(
+        (BigInt(Math.floor(Date.now() / 1000)) + 2208988800n) << 32n,
+        8
+      );
       udp.send(packet, stream.controlPort, "127.0.0.1");
       return udp;
     };
     const play = async (stream: { dataPort: number; controlPort: number }) => {
       const udp = await sync(stream);
       for (let index = 0; index < 240; index++) {
-        const cipher = createCipheriv("aes-128-cbc", Buffer.alloc(16), Buffer.alloc(16));
+        const cipher = createCipheriv(
+          "aes-128-cbc",
+          Buffer.alloc(16),
+          Buffer.alloc(16)
+        );
         cipher.setAutoPadding(false);
         const whole = Math.floor(alacFrame.length / 16) * 16;
         const header = Buffer.alloc(12);
@@ -1357,7 +1679,7 @@ test(
             alacFrame.subarray(whole),
           ]),
           stream.dataPort,
-          "127.0.0.1",
+          "127.0.0.1"
         );
         await new Promise((resolve) => setTimeout(resolve, 8));
       }
@@ -1366,24 +1688,39 @@ test(
     const stranger = await open();
     const challenged = await stranger.setup(setupKeys);
     assert.equal(challenged.status, 401);
-    assert.match(challenged.headers, /WWW-Authenticate: Digest realm="raop", nonce="/);
+    assert.match(
+      challenged.headers,
+      /WWW-Authenticate: Digest realm="raop", nonce="/
+    );
     assert.equal(
-      (await stranger.setup(setupKeys, digest(challenged.headers, "wrong-code-here"))).status,
-      401,
+      (
+        await stranger.setup(
+          setupKeys,
+          digest(challenged.headers, "wrong-code-here")
+        )
+      ).status,
+      401
     );
     const closed = once(stranger.socket, "close");
     void stranger.setup(setupAudio).catch(() => {});
     await closed;
     await new Promise((resolve) => setTimeout(resolve, 1_000));
     assert.deepEqual(host.state.liveSources ?? [], []);
-    assert.equal(await player(), "idle", "a sender without the code holds no update off");
+    assert.equal(
+      await player(),
+      "idle",
+      "a sender without the code holds no update off"
+    );
     assert.equal((await airplay()).status, "ready");
 
     const { code } = await airplay();
     const known = await open();
     const challenge = await known.setup(setupKeys);
     assert.equal(challenge.status, 401);
-    assert.equal((await known.setup(setupKeys, digest(challenge.headers, code))).status, 200);
+    assert.equal(
+      (await known.setup(setupKeys, digest(challenge.headers, code))).status,
+      200
+    );
     const audio = await known.setup(setupAudio);
     assert.equal(audio.status, 200);
     const stream = ports(audio.body);
@@ -1405,7 +1742,7 @@ test(
       intruder.send(
         Buffer.concat([header, Buffer.from("200012000000025dc05dc1c0", "hex")]),
         stream.dataPort,
-        elsewhere,
+        elsewhere
       );
       await new Promise((resolve) => setTimeout(resolve, 8));
     }
@@ -1413,12 +1750,15 @@ test(
     assert.deepEqual(
       host.state.liveSources ?? [],
       [],
-      "sound from another address never reaches the sender's stream",
+      "sound from another address never reaches the sender's stream"
     );
     await play(stream);
-    await until(() => host.state.liveSources?.[0]?.name === "AirPlay · No PIN sender", 5_000);
+    await until(
+      () => host.state.liveSources?.[0]?.name === "AirPlay · No PIN sender",
+      5_000
+    );
     assert.ok(["loading", "playing"].includes(await player()));
     known.socket.destroy();
     await until(() => !host.state.liveSources?.length, 10_000);
-  },
+  }
 );

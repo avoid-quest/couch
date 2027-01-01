@@ -35,12 +35,18 @@ export function CantPlay({
       title={what}
       titleClassName={osd ? "text-page" : "text-heading"}
       advice={
-        rest ?? (onRetry ? "Try again later, or play something else." : "Play something else.")
+        rest ??
+        (onRetry
+          ? "Try again later, or play something else."
+          : "Play something else.")
       }
     >
       <div
         data-nav-row
-        className={cn("pointer-events-auto flex flex-wrap gap-2 pt-2", osd && "justify-center")}
+        className={cn(
+          "pointer-events-auto flex flex-wrap gap-2 pt-2",
+          osd && "justify-center"
+        )}
       >
         {onRetry && (
           <Button data-page-first disabled={disabled} onClick={onRetry}>

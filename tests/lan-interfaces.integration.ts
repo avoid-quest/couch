@@ -27,7 +27,11 @@ function platform(t: TestContext, value: NodeJS.Platform) {
 }
 function command(t: TestContext, file: string, output: string | Error) {
   const original = childProcess.execFile;
-  const run = async (path: string, _args: string[], options: childProcess.ExecFileOptions) => {
+  const run = async (
+    path: string,
+    _args: string[],
+    options: childProcess.ExecFileOptions
+  ) => {
     assert.equal(path, file);
     assert.equal(options.windowsHide, true);
     assert.ok(options.timeout! > 0);
@@ -51,15 +55,25 @@ for (const wireless of [1, 9])
       t,
       "powershell.exe",
       JSON.stringify([
-        { Name: "Ethernet", HardwareInterface: false, NdisPhysicalMedium: 14, InterfaceType: 6 },
+        {
+          Name: "Ethernet",
+          HardwareInterface: false,
+          NdisPhysicalMedium: 14,
+          InterfaceType: 6,
+        },
         {
           Name: "A radio",
           HardwareInterface: true,
           NdisPhysicalMedium: wireless,
           InterfaceType: 71,
         },
-        { Name: "Z câblé", HardwareInterface: true, NdisPhysicalMedium: 14, InterfaceType: 6 },
-      ]),
+        {
+          Name: "Z câblé",
+          HardwareInterface: true,
+          NdisPhysicalMedium: 14,
+          InterfaceType: 6,
+        },
+      ])
     );
     const priorities = await lanInterfacePriorities();
     assert.equal(
@@ -67,13 +81,18 @@ for (const wireless of [1, 9])
         { Ethernet: [entry], "A radio": [entry], "Z câblé": [entry] },
         undefined,
         undefined,
-        priorities,
+        priorities
       ).name,
-      "Z câblé",
+      "Z câblé"
     );
     assert.equal(
-      selectLan({ Ethernet: [entry], "A radio": [entry] }, undefined, undefined, priorities).name,
-      "A radio",
+      selectLan(
+        { Ethernet: [entry], "A radio": [entry] },
+        undefined,
+        undefined,
+        priorities
+      ).name,
+      "A radio"
     );
   });
 
@@ -82,24 +101,38 @@ test("macOS uses hardware ports so Wi-Fi on en0 follows USB Ethernet", async (t)
   command(
     t,
     "/usr/sbin/networksetup",
-    "Hardware Port: Wi-Fi\nDevice: en0\nEthernet Address: 00:11:22:33:44:55\n\nHardware Port: USB 10/100/1000 LAN\nDevice: en7\nEthernet Address: 00:11:22:33:44:66\n\nHardware Port: Thunderbolt Bridge\nDevice: bridge0\n",
+    "Hardware Port: Wi-Fi\nDevice: en0\nEthernet Address: 00:11:22:33:44:55\n\nHardware Port: USB 10/100/1000 LAN\nDevice: en7\nEthernet Address: 00:11:22:33:44:66\n\nHardware Port: Thunderbolt Bridge\nDevice: bridge0\n"
   );
   const priorities = await lanInterfacePriorities();
   assert.equal(
-    selectLan({ en0: [entry], bridge0: [entry], en7: [entry] }, undefined, undefined, priorities)
-      .name,
-    "en7",
+    selectLan(
+      { en0: [entry], bridge0: [entry], en7: [entry] },
+      undefined,
+      undefined,
+      priorities
+    ).name,
+    "en7"
   );
   assert.equal(
-    selectLan({ bridge0: [entry], en0: [entry] }, undefined, undefined, priorities).name,
-    "en0",
+    selectLan(
+      { bridge0: [entry], en0: [entry] },
+      undefined,
+      undefined,
+      priorities
+    ).name,
+    "en0"
   );
 });
 
 for (const devtype of [true, false])
   test(`Linux identifies wireless hardware ${devtype ? "with" : "without"} DEVTYPE=wlan`, async (t) => {
     platform(t, "linux");
-    t.mock.method(fs, "readdir", async () => ["a-radio", "office", "guest", "gone"]);
+    t.mock.method(fs, "readdir", async () => [
+      "a-radio",
+      "office",
+      "guest",
+      "gone",
+    ]);
     t.mock.method(fs, "realpath", async (path) => {
       const name = String(path).split("/").at(-1);
       if (name === "gone") throw new Error("adapter removed");
@@ -110,10 +143,11 @@ for (const devtype of [true, false])
         ? "1\n"
         : devtype && String(path).includes("/a-radio/")
           ? "DEVTYPE=wlan\nINTERFACE=a-radio\n"
-          : "INTERFACE=office\n",
+          : "INTERFACE=office\n"
     );
     t.mock.method(fs, "access", async (path) => {
-      if (!String(path).endsWith("/a-radio/wireless")) throw new Error("not wireless");
+      if (!String(path).endsWith("/a-radio/wireless"))
+        throw new Error("not wireless");
     });
     syncBuiltinESMExports();
     const priorities = await lanInterfacePriorities();
@@ -122,13 +156,18 @@ for (const devtype of [true, false])
         { "a-radio": [entry], guest: [entry], office: [entry] },
         undefined,
         undefined,
-        priorities,
+        priorities
       ).name,
-      "office",
+      "office"
     );
     assert.equal(
-      selectLan({ guest: [entry], "a-radio": [entry] }, undefined, undefined, priorities).name,
-      "a-radio",
+      selectLan(
+        { guest: [entry], "a-radio": [entry] },
+        undefined,
+        undefined,
+        priorities
+      ).name,
+      "a-radio"
     );
     assert.equal(priorities.has("gone"), false);
   });
@@ -143,8 +182,8 @@ for (const output of [new Error("PowerShell unavailable"), "invalid JSON"])
         { "vEthernet (WSL)": [entry], "Wi-Fi": [entry], Ethernet: [entry] },
         undefined,
         undefined,
-        priorities,
+        priorities
       ).name,
-      "Ethernet",
+      "Ethernet"
     );
   });

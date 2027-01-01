@@ -13,7 +13,9 @@ export function PlayerStatus() {
   const { state, connected, run, player, current, osd } = usePlaying();
   const [now, setNow] = useState(Date.now());
   const retry =
-    state?.radioRetry?.retryAt != null && player?.status === "loading" ? state.radioRetry : null;
+    state?.radioRetry?.retryAt != null && player?.status === "loading"
+      ? state.radioRetry
+      : null;
   useEffect(() => {
     if (!retry) return;
     setNow(Date.now());
@@ -22,7 +24,10 @@ export function PlayerStatus() {
   }, [retry?.retryAt]);
   const status = playbackStatus(state, connected, now);
   const broken = player?.status === "error" || player?.status === "unavailable";
-  const upcoming = state?.queue[state.queue.findIndex((entry) => entry.id === current?.id) + 1];
+  const upcoming =
+    state?.queue[
+      state.queue.findIndex((entry) => entry.id === current?.id) + 1
+    ];
   const canChange = playbackControls(state).programme;
   if (!current || !connected || status.quiet) return null;
   if (broken)
@@ -51,9 +56,18 @@ export function PlayerStatus() {
       </CantPlay>
     );
   if (osd && stalls(player))
-    return <LoadingSign data-player-status className="player-status" label={status.label} />;
+    return (
+      <LoadingSign
+        data-player-status
+        className="player-status"
+        label={status.label}
+      />
+    );
   return (
-    <div data-player-status className={osd ? "player-status" : "flex items-start gap-2 text-sm"}>
+    <div
+      data-player-status
+      className={osd ? "player-status" : "flex items-start gap-2 text-sm"}
+    >
       {status.busy && (
         <Spinner
           className={osd ? "size-8" : "mt-0.5 shrink-0"}
@@ -61,13 +75,22 @@ export function PlayerStatus() {
           aria-hidden="true"
         />
       )}
-      <div className={cn("min-w-0", osd && status.busy && !status.detail && "sr-only")}>
+      <div
+        className={cn(
+          "min-w-0",
+          osd && status.busy && !status.detail && "sr-only"
+        )}
+      >
         <p role="status" className="font-medium">
           {status.label}
         </p>
         {status.detail && (
           <p
-            aria-live={player?.status === "loading" && state?.radioRetry ? "off" : "polite"}
+            aria-live={
+              player?.status === "loading" && state?.radioRetry
+                ? "off"
+                : "polite"
+            }
             className="max-w-prose break-words text-muted-foreground"
           >
             {status.detail}

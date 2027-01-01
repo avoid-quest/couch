@@ -1,16 +1,27 @@
-import { BrowserWindow, ipcMain, type IpcMainEvent, type WebContents } from "electron";
+import {
+  BrowserWindow,
+  ipcMain,
+  type IpcMainEvent,
+  type WebContents,
+} from "electron";
 import { join } from "node:path";
-import type { AudioCaptureFormat, LiveAudioAction } from "../src/shared/capture";
+import type {
+  AudioCaptureFormat,
+  LiveAudioAction,
+} from "../src/shared/capture";
 import type { createCapture } from "./capture";
 import { nativeAudioInput, nativeAudioInputs } from "./native-audio-input";
-import { isNativeChannelMap, isNativeInputBufferPreference } from "../src/shared/audio-settings";
+import {
+  isNativeChannelMap,
+  isNativeInputBufferPreference,
+} from "../src/shared/audio-settings";
 
 export function createLiveAudio(
   ownerOf: () => WebContents | null,
   capture: ReturnType<typeof createCapture>,
   localOrigin: string,
   token: () => string | undefined,
-  nativeHelper?: string,
+  nativeHelper?: string
 ) {
   type Active = {
     id: string;
@@ -30,7 +41,12 @@ export function createLiveAudio(
     async inputs() {
       const owner = ownerOf(),
         frame = owner?.mainFrame;
-      if (!owner || !frame || owner.isDestroyed() || new URL(frame.url).origin !== localOrigin)
+      if (
+        !owner ||
+        !frame ||
+        owner.isDestroyed() ||
+        new URL(frame.url).origin !== localOrigin
+      )
         throw new Error("Choose native inputs on this computer's Couch.");
       const inputs = await nativeAudioInputs(nativeHelper);
       if (
@@ -44,7 +60,8 @@ export function createLiveAudio(
       return inputs;
     },
     async action(value: unknown) {
-      if (!value || typeof value !== "object") throw new Error("Choose an audio input.");
+      if (!value || typeof value !== "object")
+        throw new Error("Choose an audio input.");
       const action = value as LiveAudioAction;
       if (typeof action.id !== "string" || !/^[\w-]{1,128}$/.test(action.id))
         throw new Error("Invalid audio publication.");
@@ -70,7 +87,7 @@ export function createLiveAudio(
             url.hash ||
             [...url.searchParams.keys()].length !== 4 ||
             ["token", "sourceId", "key", "uploadId"].some(
-              (key) => url.searchParams.getAll(key).length !== 1,
+              (key) => url.searchParams.getAll(key).length !== 1
             ) ||
             url.searchParams.get("token") !== token() ||
             url.searchParams.get("sourceId") !== action.id ||
@@ -79,21 +96,34 @@ export function createLiveAudio(
           )
             throw new Error("Use this publication's local audio upload.");
         } else if (action.op === "mute") {
-          if (typeof action.muted !== "boolean") throw new Error("Invalid microphone mute.");
+          if (typeof action.muted !== "boolean")
+            throw new Error("Invalid microphone mute.");
         } else if (action.op === "buffer") {
           if (!isNativeInputBufferPreference(`${action.bufferFrames}`))
             throw new Error("Choose a supported native input buffer.");
         } else if (action.op === "channels") {
-          if (!isNativeChannelMap(action.channelMap, active.nativeChannels ?? 0))
-            throw new Error("Choose an available channel or stereo pair for this native input.");
-        } else if (action.op !== "stop-upload" || typeof action.uploadId !== "string")
+          if (
+            !isNativeChannelMap(action.channelMap, active.nativeChannels ?? 0)
+          )
+            throw new Error(
+              "Choose an available channel or stereo pair for this native input."
+            );
+        } else if (
+          action.op !== "stop-upload" ||
+          typeof action.uploadId !== "string"
+        )
           throw new Error("Invalid audio command.");
         return active.command(action);
       }
       const owner = ownerOf(),
         frame = owner?.mainFrame,
         request = generation;
-      if (!owner || !frame || owner.isDestroyed() || new URL(frame.url).origin !== localOrigin)
+      if (
+        !owner ||
+        !frame ||
+        owner.isDestroyed() ||
+        new URL(frame.url).origin !== localOrigin
+      )
         throw new Error("Start Live audio on this computer's Couch.");
       const ownerUrl = frame.url;
       await retiring;
@@ -106,10 +136,18 @@ export function createLiveAudio(
         frame.url !== ownerUrl
       )
         throw new Error("Audio capture was canceled.");
-      if (active) throw new Error("Stop sharing before choosing another audio input.");
-      if (typeof action.deviceId !== "string" || !action.deviceId || action.deviceId.length > 512)
+      if (active)
+        throw new Error("Stop sharing before choosing another audio input.");
+      if (
+        typeof action.deviceId !== "string" ||
+        !action.deviceId ||
+        action.deviceId.length > 512
+      )
         throw new Error("Choose an audio input.");
-      if (action.sampleRate !== undefined && ![44100, 48000].includes(action.sampleRate))
+      if (
+        action.sampleRate !== undefined &&
+        ![44100, 48000].includes(action.sampleRate)
+      )
         throw new Error("Choose a supported Live audio capture rate.");
       if (
         action.bufferFrames !== undefined &&
@@ -171,7 +209,7 @@ export function createLiveAudio(
           error?: string;
           uploadId?: string;
           format?: AudioCaptureFormat;
-        },
+        }
       ) => {
         if (
           closed ||
@@ -191,11 +229,18 @@ export function createLiveAudio(
           if (!pending) return;
           waiting.delete(request);
           clearTimeout(pending.timer);
-          if (typeof data.error === "string") pending.reject(new Error(data.error));
+          if (typeof data.error === "string")
+            pending.reject(new Error(data.error));
           else pending.resolve(data.format);
-        } else if (typeof data.error === "string") fail(data.error, data.uploadId);
+        } else if (typeof data.error === "string")
+          fail(data.error, data.uploadId);
       };
-      const ownerNavigation = (_event: unknown, _url: string, inPlace: boolean, main: boolean) => {
+      const ownerNavigation = (
+        _event: unknown,
+        _url: string,
+        inPlace: boolean,
+        main: boolean
+      ) => {
         if (main && !inPlace) state.stop();
       };
       const ownerGone = () => state.stop();
@@ -228,7 +273,8 @@ export function createLiveAudio(
             ensure();
             return result;
           }
-          if (command.op === "buffer") throw new Error("Only native inputs have a capture buffer.");
+          if (command.op === "buffer")
+            throw new Error("Only native inputs have a capture buffer.");
           if (
             !helper ||
             helper.isDestroyed() ||
@@ -240,7 +286,10 @@ export function createLiveAudio(
             throw new Error("The audio capture window changed.");
           const request = ++nextRequest,
             response = wait(request);
-          helper.webContents.send("couch:audio-capture-command", { ...command, request });
+          helper.webContents.send("couch:audio-capture-command", {
+            ...command,
+            request,
+          });
           const result = await response;
           ensure();
           return result;
@@ -253,16 +302,26 @@ export function createLiveAudio(
       ipcMain.on("couch:audio-capture-event", onEvent);
       try {
         if (action.deviceId.startsWith("native:")) {
-          if (!nativeHelper) throw new Error("Native audio capture is not available in this app.");
+          if (!nativeHelper)
+            throw new Error(
+              "Native audio capture is not available in this app."
+            );
           const inputs = await nativeAudioInputs(nativeHelper);
           ensure();
-          const input = inputs.find((input) => input.uid === action.deviceId.slice(7));
-          if (!input) throw new Error("The selected native input is no longer available.");
+          const input = inputs.find(
+            (input) => input.uid === action.deviceId.slice(7)
+          );
+          if (!input)
+            throw new Error(
+              "The selected native input is no longer available."
+            );
           if (
             action.channelMap !== undefined &&
             !isNativeChannelMap(action.channelMap, input.channels)
           )
-            throw new Error("Choose an available channel or stereo pair for this native input.");
+            throw new Error(
+              "Choose an available channel or stereo pair for this native input."
+            );
           state.nativeChannels = input.channels;
           await capture.prepare({ kind: "microphone" });
           ensure();
@@ -275,7 +334,7 @@ export function createLiveAudio(
             fail,
             lifetime.signal,
             action.sampleRate !== undefined,
-            action.channelMap,
+            action.channelMap
           );
           const result = await native.prepare();
           ensure();
@@ -296,12 +355,18 @@ export function createLiveAudio(
           },
         });
         helper.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-        helper.webContents.on("will-navigate", (event) => event.preventDefault());
-        helper.webContents.on("did-start-navigation", (_event, _url, _inPlace, main) => {
-          if (main && helperFrame) fail("The audio capture window navigated.");
-        });
+        helper.webContents.on("will-navigate", (event) =>
+          event.preventDefault()
+        );
+        helper.webContents.on(
+          "did-start-navigation",
+          (_event, _url, _inPlace, main) => {
+            if (main && helperFrame)
+              fail("The audio capture window navigated.");
+          }
+        );
         helper.webContents.on("render-process-gone", () =>
-          fail("The audio capture process stopped."),
+          fail("The audio capture process stopped.")
         );
         helper.once("closed", () => {
           if (!closed) fail("The audio capture window closed.");
@@ -316,7 +381,9 @@ export function createLiveAudio(
           helper.isVisible() ||
           helper.webContents.opener !== null
         )
-          throw new Error("Couch could not isolate audio capture from its window.");
+          throw new Error(
+            "Couch could not isolate audio capture from its window."
+          );
         await capture.prepare({ kind: "microphone" });
         ensure();
         capture.delegateMicrophone(helper.webContents);

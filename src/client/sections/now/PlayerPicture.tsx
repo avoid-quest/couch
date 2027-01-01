@@ -37,14 +37,13 @@ export function PlayerPicture({
     osd,
     radio,
   } = usePlaying();
-  const { audioReady, transportReady, pausable, canTogglePaused, seekable } = playbackCapabilities(
-    state,
-    connected,
-  );
+  const { audioReady, transportReady, pausable, canTogglePaused, seekable } =
+    playbackCapabilities(state, connected);
   const controls = playbackControls(state);
   const showPicture = useCallback(
-    (element: HTMLDivElement | null) => (picture ? renderInto(element) : undefined),
-    [picture],
+    (element: HTMLDivElement | null) =>
+      picture ? renderInto(element) : undefined,
+    [picture]
   );
   const shownAtTouch = useRef(shown);
   const seeks = transportReady && seekable;
@@ -60,7 +59,12 @@ export function PlayerPicture({
       canSeek={seeks}
       canSetVolume={available && audioReady}
       canSetSpeed={
-        !tvPresentation && !panel && seeks && controls.speed && !current?.endless && !radio
+        !tvPresentation &&
+        !panel &&
+        seeks &&
+        controls.speed &&
+        !current?.endless &&
+        !radio
       }
       canShowSubtitles={
         transportReady &&
@@ -76,7 +80,9 @@ export function PlayerPicture({
         else wake();
       }}
       onPress={closeInfo ?? (panel ? () => {} : undefined)}
-      onFullscreen={fullscreen.supported ? () => void fullscreen.toggle() : undefined}
+      onFullscreen={
+        fullscreen.supported ? () => void fullscreen.toggle() : undefined
+      }
     />
   );
 }

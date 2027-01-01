@@ -6,7 +6,11 @@ import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import type { Readable } from "node:stream";
 import type { AirPlayAvailability, AirPlayState } from "../shared/airplay";
-import { createAudioIngress, createFramer, type RtpPacket } from "./airplay-audio";
+import {
+  createAudioIngress,
+  createFramer,
+  type RtpPacket,
+} from "./airplay-audio";
 
 export type AirPlaySessions = {
   started: (id: string, sender: string, timed: boolean) => void;
@@ -33,7 +37,8 @@ const which = (name: string) =>
     .split(delimiter)
     .map((directory) => join(directory, name))
     .find(executable);
-const label = (value: string) => value.replace(/\p{C}/gu, "").trim().slice(0, 60);
+const label = (value: string) =>
+  value.replace(/\p{C}/gu, "").trim().slice(0, 60);
 
 function lines(stream: Readable, line: (text: string) => void) {
   let pending = "";
@@ -61,7 +66,10 @@ export function createAirPlay(options: {
 }) {
   const log = options.log ?? (() => {});
   const supported = (options.platform ?? process.platform) === "linux";
-  const tools = options.tools ?? { setpriv: which("setpriv"), stdbuf: which("stdbuf") };
+  const tools = options.tools ?? {
+    setpriv: which("setpriv"),
+    stdbuf: which("stdbuf"),
+  };
   let enabled = options.enabled,
     closed = false,
     error: string | null = null;
@@ -156,17 +164,20 @@ export function createAirPlay(options: {
         if (pcm.length) {
           if (timed && !position)
             log(
-              `airplay ${id.slice(0, 8)} on the sender's time, ${Math.round(startMs - performance.now())} ms ahead`,
+              `airplay ${id.slice(0, 8)} on the sender's time, ${Math.round(startMs - performance.now())} ms ahead`
             );
           for (let at = 0; at < pcm.length; at += 4096 * 4) {
             const part = pcm.subarray(at, at + 4096 * 4),
               samples = new Float32Array(part.length / 2);
-            for (let i = 0; i < samples.length; i++) samples[i] = part.readInt16BE(i * 2) / 32768;
+            for (let i = 0; i < samples.length; i++)
+              samples[i] = part.readInt16BE(i * 2) / 32768;
             options.sessions.audio(id, {
               generation: id,
               sequence: sequence++,
               samplePosition: position,
-              capturedAtUs: Math.round(startMs * 1000 + (at / 4 / 44_100) * 1e6),
+              capturedAtUs: Math.round(
+                startMs * 1000 + (at / 4 / 44_100) * 1e6
+              ),
               sampleRate: 44_100,
               channels: 2,
               pcm: samples,
@@ -179,7 +190,7 @@ export function createAirPlay(options: {
     });
     current.timer.unref();
     log(
-      `airplay ${id.slice(0, 8)} receiving${first.timed && !timed ? ", timed by arrival: the sender's time isn't usable" : ""}`,
+      `airplay ${id.slice(0, 8)} receiving${first.timed && !timed ? ", timed by arrival: the sender's time isn't usable" : ""}`
     );
     options.sessions.started(id, current.sender, timed);
     options.changed();
@@ -198,17 +209,21 @@ export function createAirPlay(options: {
     if (!ready && text.startsWith("Initialized server socket")) {
       ready = true;
       options.changed();
-    } else if (/^New connection \S+ identified as Connection type RAOP$/.test(text)) {
+    } else if (
+      /^New connection \S+ identified as Connection type RAOP$/.test(text)
+    ) {
       end();
       connected = true;
       authenticated = !password;
       streamSetUp = false;
       sender = "";
       log("airplay sender connected");
-    } else if (connected && text === "Client authentication success") authenticated = true;
+    } else if (connected && text === "Client authentication success")
+      authenticated = true;
     else if (
       connected &&
-      (text === "RAOP initialized success" || text === "Mirroring initialized successfully")
+      (text === "RAOP initialized success" ||
+        text === "Mirroring initialized successfully")
     )
       streamSetUp = true;
     else if (/^removing connection type RAOP socket \d+ /.test(text)) {
@@ -220,13 +235,23 @@ export function createAirPlay(options: {
         spent = true;
         recycle();
       }
-    } else if ((match = /^connection request from (.*) \(.*\) with deviceID = /.exec(text))) {
+    } else if (
+      (match = /^connection request from (.*) \(.*\) with deviceID = /.exec(
+        text
+      ))
+    ) {
       if (connected && !session) sender = label(match[1]!);
-    } else if ((match = /error while loading shared libraries: ([^:\s]+)/.exec(text)))
+    } else if (
+      (match = /error while loading shared libraries: ([^:\s]+)/.exec(text))
+    )
       error = `AirPlay needs ${label(match[1]!)}. Install ${airPlayPackages}.`;
     else if (/Required gstreamer (?:libav )?plugin/.test(text))
       error = `AirPlay needs GStreamer. Install ${airPlayPackages}.`;
-    else if (/dnssd_register_(?:raop|airplay) failed|mDNSResponder .* failed/.test(text))
+    else if (
+      /dnssd_register_(?:raop|airplay) failed|mDNSResponder .* failed/.test(
+        text
+      )
+    )
       error =
         "AirPlay couldn't announce this Couch on the network. Allow multicast and UDP port 5353, then turn AirPlay off and on.";
   };
@@ -257,7 +282,9 @@ export function createAirPlay(options: {
     authenticated = false;
     spent = false;
     sender = "";
-    await writeFile(startup, password ? `pw ${password}\n` : "", { mode: 0o600 });
+    await writeFile(startup, password ? `pw ${password}\n` : "", {
+      mode: 0o600,
+    });
     await chmod(startup, 0o600);
     const args = [
       "--pdeathsig",
@@ -286,10 +313,18 @@ export function createAirPlay(options: {
       "-m",
       identity.deviceId,
     ];
-    const { UXPLAYRC: _rc, XDG_CONFIG_HOMEDIR: _config, ...environment } = process.env;
+    const {
+      UXPLAYRC: _rc,
+      XDG_CONFIG_HOMEDIR: _config,
+      ...environment
+    } = process.env;
     const spawned = (child = spawn(tools.setpriv!, args, {
       stdio: ["ignore", "pipe", "pipe", "pipe"],
-      env: { ...environment, HOME: directory, XDG_CACHE_HOME: join(directory, "cache") },
+      env: {
+        ...environment,
+        HOME: directory,
+        XDG_CACHE_HOME: join(directory, "cache"),
+      },
     }));
     exited = new Promise((resolve) => {
       spawned.once("close", () => resolve());
@@ -333,7 +368,10 @@ export function createAirPlay(options: {
         return;
       }
       const now = Date.now();
-      restarts = [...restarts.filter((time) => now - time < restartWindow), now];
+      restarts = [
+        ...restarts.filter((time) => now - time < restartWindow),
+        now,
+      ];
       log(`airplay receiver stopped${error ? `: ${error}` : ""}`);
       if (!error && restarts.length > maxRestarts)
         error = "AirPlay keeps stopping. Turn it off and on.";
@@ -346,7 +384,11 @@ export function createAirPlay(options: {
       .catch(() => {})
       .then(async () => {
         const want = enabled && !closed && options.network() && !unavailable();
-        if (child && (!want || name !== options.name() || password !== wanted())) await stop();
+        if (
+          child &&
+          (!want || name !== options.name() || password !== wanted())
+        )
+          await stop();
         if (!want || child || error) {
           options.changed();
           return;

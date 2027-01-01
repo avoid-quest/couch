@@ -2,8 +2,12 @@ import { version } from "../package.json";
 import { build as viteBuild } from "vite";
 import { buildApp, buildCore, coreBundle } from "./core";
 
-const revision = Bun.spawnSync(["git", "rev-parse", "HEAD"]).stdout.toString().trim();
-const dirty = Bun.spawnSync(["git", "status", "--porcelain"]).stdout.toString().trim() !== "";
+const revision = Bun.spawnSync(["git", "rev-parse", "HEAD"])
+  .stdout.toString()
+  .trim();
+const dirty =
+  Bun.spawnSync(["git", "status", "--porcelain"]).stdout.toString().trim() !==
+  "";
 const buildInfo = JSON.stringify({
   version,
   revision: /^[a-f0-9]{40}$/.test(revision) ? revision : null,
@@ -17,5 +21,5 @@ await viteBuild();
 await buildCore(buildInfo);
 await buildApp();
 console.log(
-  `Built the frontend into dist, Core into ${coreBundle} and the app into build/main.mjs`,
+  `Built the frontend into dist, Core into ${coreBundle} and the app into build/main.mjs`
 );

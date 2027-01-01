@@ -7,13 +7,18 @@ import WebSocket from "ws";
 import { Identity } from "@sonn-audio/node-sendspin";
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
-import type { Action, ServerMessage, SessionState } from "../src/shared/protocol";
+import type {
+  Action,
+  ServerMessage,
+  SessionState,
+} from "../src/shared/protocol";
 import { withState } from "./whole-state.fixture";
 
 const until = async (predicate: () => boolean, timeout = 3_000) => {
   const deadline = Date.now() + timeout;
   while (!predicate()) {
-    if (Date.now() > deadline) throw new Error("Expected state was not published.");
+    if (Date.now() > deadline)
+      throw new Error("Expected state was not published.");
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 };
@@ -36,7 +41,7 @@ test(
     });
     const socket = new WebSocket(
       `${hub.origin.replace("http:", "ws:")}/api/ws?token=${token}&device=${id}&audio=1&video=1`,
-      { headers: { Origin: hub.origin } },
+      { headers: { Origin: hub.origin } }
     );
     let state: SessionState | undefined,
       sequence = 0;
@@ -45,7 +50,10 @@ test(
       (message: Extract<ServerMessage, { type: "result" }>) => void
     >();
     socket.onmessage = (event) => {
-      const message = withState(socket, JSON.parse(String(event.data)) as ServerMessage);
+      const message = withState(
+        socket,
+        JSON.parse(String(event.data)) as ServerMessage
+      );
       if (message.type === "state") state = message.state;
       if (message.type === "result") {
         pending.get(message.requestId)?.(message);
@@ -56,7 +64,7 @@ test(
       new Promise<void>((resolve, reject) => {
         const requestId = String(++sequence);
         pending.set(requestId, (result) =>
-          result.ok ? resolve() : reject(new Error(result.error)),
+          result.ok ? resolve() : reject(new Error(result.error))
         );
         socket.send(JSON.stringify({ type: "command", requestId, action }));
       });
@@ -65,26 +73,34 @@ test(
       await until(() => !!state);
       await assert.rejects(
         command({ type: "stop", playbackId: "stale-media-session-playback" }),
-        /isn't playing anymore/,
+        /isn't playing anymore/
       );
       await command({ type: "sharing", sharing: { audio: true, video: true } });
-      assert.equal(state!.playbacks?.length, 0, "Rejected Stop must not reserve an empty Playback");
+      assert.equal(
+        state!.playbacks?.length,
+        0,
+        "Rejected Stop must not reserve an empty Playback"
+      );
       await command({
         type: "enqueue",
-        entry: { id: "film", title: "Film", source: `${hub.origin}/api/health` },
+        entry: {
+          id: "film",
+          title: "Film",
+          source: `${hub.origin}/api/health`,
+        },
         playNow: true,
       });
       await until(() => state!.currentEntryId === "film");
       await command({ type: "stop" });
       await assert.rejects(
         command({ type: "stop", playbackId: "stale-media-session-playback" }),
-        /isn't playing anymore/,
+        /isn't playing anymore/
       );
       await new Promise((resolve) => setTimeout(resolve, 1_000));
       assert.equal(state!.currentEntryId, null);
       assert.deepEqual(
         state!.queue.map((entry) => entry.id),
-        ["film"],
+        ["film"]
       );
       await command({ type: "play", entryId: "film" });
       await until(() => state!.currentEntryId === "film");
@@ -96,18 +112,24 @@ test(
       await command({ type: "clearUpNext" });
       await until(() => state!.queue.length === 1 && !!state!.queueRemoval);
       assert.equal(state!.currentEntryId, "film");
-      await command({ type: "restoreRemoved", token: state!.queueRemoval!.token });
+      await command({
+        type: "restoreRemoved",
+        token: state!.queueRemoval!.token,
+      });
       await until(() => state!.queue.length === 3);
       assert.deepEqual(
         state!.queue.map((entry) => entry.id),
-        ["film", "next", "later"],
+        ["film", "next", "later"]
       );
       await command({ type: "clearUpNext" });
       await until(() => state!.queue.length === 1);
       await command({ type: "stop" });
       await command({ type: "remove", entryId: "film" });
       await until(() => !!state!.queueRemoval);
-      await command({ type: "restoreRemoved", token: state!.queueRemoval!.token });
+      await command({
+        type: "restoreRemoved",
+        token: state!.queueRemoval!.token,
+      });
       await until(() => state!.queue.some((entry) => entry.id === "film"));
       await command({ type: "play", entryId: "film" });
       await until(() => state!.currentEntryId === "film");
@@ -115,7 +137,11 @@ test(
       await until(() => state!.queue.length === 0 && !state!.playback, 15_000);
       await command({
         type: "enqueue",
-        entry: { id: "alone", title: "Alone", source: `${hub.origin}/api/health` },
+        entry: {
+          id: "alone",
+          title: "Alone",
+          source: `${hub.origin}/api/health`,
+        },
       });
       await command({ type: "clearUpNext" });
       await until(() => !!state!.queueRemoval && !!state!.playback);
@@ -125,5 +151,5 @@ test(
       await hub.close();
       rmSync(directory, { recursive: true, force: true });
     }
-  },
+  }
 );

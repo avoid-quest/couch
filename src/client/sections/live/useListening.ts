@@ -27,7 +27,9 @@ export function listeningNow({
   if (!connected) return "reconnecting";
   if (receiver === "joining") return "joining";
   if (isBlocked) return "waiting";
-  return player.status === "playing" && !player.buffering ? "listening" : "waiting";
+  return player.status === "playing" && !player.buffering
+    ? "listening"
+    : "waiting";
 }
 
 export function useListening({
@@ -44,7 +46,9 @@ export function useListening({
   const [isBlocked, setIsBlocked] = useState(false);
   useEffect(() => onBlocked(setIsBlocked), []);
   const playback = state.playbacks?.find((item) => item.id === state.playback);
-  const source = state.liveSources?.find((item) => item.id === playback?.liveSourceId);
+  const source = state.liveSources?.find(
+    (item) => item.id === playback?.liveSourceId
+  );
   const { playbackId, error: failure } = state.player;
   const isListening = playbackControls(state).leave;
   const output = state.outputs?.find((item) => item.deviceId === deviceId());
@@ -64,7 +68,12 @@ export function useListening({
     if (isPending) return isListening ? "Leaving…" : listeningWords.joining;
     if (!isListening || error) return "";
     return listeningWords[
-      listeningNow({ player: state.player, receiver: output?.state, connected, isBlocked })
+      listeningNow({
+        player: state.player,
+        receiver: output?.state,
+        connected,
+        isBlocked,
+      })
     ];
   };
   return {

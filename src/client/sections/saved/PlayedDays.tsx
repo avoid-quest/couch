@@ -44,7 +44,11 @@ export function PlayedDays({ items }: { items: HistoryItem[] }) {
   return (
     <div className="grid min-w-0 gap-8">
       {stretches.map(({ stretch, played }, index) => (
-        <section key={stretch} aria-label={stretch} className="grid min-w-0 gap-stack">
+        <section
+          key={stretch}
+          aria-label={stretch}
+          className="grid min-w-0 gap-stack"
+        >
           <ShelfHeading title={stretch} />
           <Wall even label={stretch}>
             {played.map((one, place) => (

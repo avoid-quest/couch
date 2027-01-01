@@ -27,7 +27,7 @@ const actions = [
 
 export function holdOf(
   now: { ownElement: boolean; playing: boolean; loading: boolean },
-  onAndroid = isAndroid(),
+  onAndroid = isAndroid()
 ): Hold | undefined {
   if (now.playing) return now.ownElement && !onAndroid ? null : "playing";
   return onAndroid && now.loading ? undefined : "paused";
@@ -37,19 +37,23 @@ export function useMediaSession() {
   const { state, connected, run } = useSessionGate();
   const clock = useContext(PlaybackClockContext);
   const player = state?.player;
-  const current = state?.queue.find((entry) => entry.id === state.currentEntryId);
+  const current = state?.queue.find(
+    (entry) => entry.id === state.currentEntryId
+  );
   const listening = livePlayback(state) && !!state?.controls?.leave;
   const source = listening
     ? state?.liveSources?.find(
         (source) =>
           source.id ===
-          state.playbacks?.find((playback) => playback.id === state.playback)?.liveSourceId,
+          state.playbacks?.find((playback) => playback.id === state.playback)
+            ?.liveSourceId
       )
     : undefined;
   const playbackId =
     connected &&
     player?.playbackId &&
-    (listening || (current && ["playing", "paused", "loading"].includes(player.status)))
+    (listening ||
+      (current && ["playing", "paused", "loading"].includes(player.status)))
       ? player.playbackId
       : null;
   const now = useRadioClock([], state?.radioProgramme);
@@ -85,13 +89,15 @@ export function useMediaSession() {
         ? otherStation === artist
           ? ""
           : otherStation
-        : (current?.collection?.parent?.title ?? current?.collection?.title ?? "")));
+        : (current?.collection?.parent?.title ??
+          current?.collection?.title ??
+          "")));
   const artwork = listening
     ? null
     : (coverAt(
         programme?.artworkUrl ?? current?.thumbnail,
         programme?.images ?? current?.images,
-        512,
+        512
       ) ?? null);
   const live = listening || !!current?.endless || isRadio(current);
   const duration = live
@@ -99,11 +105,19 @@ export function useMediaSession() {
     : clock.playbackId === playbackId
       ? (clock.duration ?? current?.duration ?? null)
       : (current?.duration ?? null);
-  const { playing, transportReady, pausable, seekable, nextReady, hasNext, stoppable } =
-    playbackCapabilities(state, connected);
+  const {
+    playing,
+    transportReady,
+    pausable,
+    seekable,
+    nextReady,
+    hasNext,
+    stoppable,
+  } = playbackCapabilities(state, connected);
   const hearsLive = state?.playbacks?.some(
     ({ mode, outputs }) =>
-      mode === "live" && outputs?.some((output) => output.deviceId === deviceId() && output.sound),
+      mode === "live" &&
+      outputs?.some((output) => output.deviceId === deviceId() && output.sound)
   );
   const inert =
     playbackId || hearsLive
@@ -129,33 +143,37 @@ export function useMediaSession() {
         seekforward: transportReady && seekable,
       };
 
-  const act = useEffectEvent((action: MediaSessionAction, details: MediaSessionActionDetails) => {
-    if (!playbackId || !allowed[action as keyof typeof allowed]) return;
-    const seek = (to: number) =>
-      ({
-        type: "seek",
-        playbackId,
-        position: Math.max(0, Math.min(duration ?? Infinity, to)),
-      }) satisfies Action;
-    const command: Action | null =
-      action === "play" || action === "pause"
-        ? { type: "pause", playbackId, paused: action === "pause" }
-        : action === "stop"
-          ? { type: "stop", playbackId }
-          : action === "nexttrack"
-            ? { type: "next", playbackId }
-            : action === "seekto" && Number.isFinite(details.seekTime)
-              ? seek(details.seekTime!)
-              : action === "seekbackward" || action === "seekforward"
-                ? {
-                    type: "seek",
-                    playbackId,
-                    position: (action === "seekbackward" ? -1 : 1) * (details.seekOffset ?? 10),
-                    relative: true,
-                  }
-                : null;
-    if (command) void run(command);
-  });
+  const act = useEffectEvent(
+    (action: MediaSessionAction, details: MediaSessionActionDetails) => {
+      if (!playbackId || !allowed[action as keyof typeof allowed]) return;
+      const seek = (to: number) =>
+        ({
+          type: "seek",
+          playbackId,
+          position: Math.max(0, Math.min(duration ?? Infinity, to)),
+        }) satisfies Action;
+      const command: Action | null =
+        action === "play" || action === "pause"
+          ? { type: "pause", playbackId, paused: action === "pause" }
+          : action === "stop"
+            ? { type: "stop", playbackId }
+            : action === "nexttrack"
+              ? { type: "next", playbackId }
+              : action === "seekto" && Number.isFinite(details.seekTime)
+                ? seek(details.seekTime!)
+                : action === "seekbackward" || action === "seekforward"
+                  ? {
+                      type: "seek",
+                      playbackId,
+                      position:
+                        (action === "seekbackward" ? -1 : 1) *
+                        (details.seekOffset ?? 10),
+                      relative: true,
+                    }
+                  : null;
+      if (command) void run(command);
+    }
+  );
   const handlers = actions
     .map((action) => allowed[action] || (inert.has(action) && "inert"))
     .join();
@@ -163,9 +181,12 @@ export function useMediaSession() {
     listening ||
     !!state?.outputs?.some(
       (output) =>
-        output.deviceId === deviceId() && (output.sound || (!!couchApp && output.picture)),
+        output.deviceId === deviceId() &&
+        (output.sound || (!!couchApp && output.picture))
     );
-  const summary = state?.playbacks?.find((playback) => playback.id === state.playback);
+  const summary = state?.playbacks?.find(
+    (playback) => playback.id === state.playback
+  );
   const { throughWebAudio } = useHere(playbackId);
   const own = state?.devices?.find((device) => device.id === deviceId());
   const ownElement =
@@ -175,7 +196,9 @@ export function useMediaSession() {
     !fxActive(state?.fx) &&
     !own?.tone &&
     !throughWebAudio &&
-    !!state?.outputs?.some((output) => output.deviceId === deviceId() && output.sound);
+    !!state?.outputs?.some(
+      (output) => output.deviceId === deviceId() && output.sound
+    );
   const loading = player?.status === "loading";
   const hold =
     playbackId && (here || (couchApp && !couchApp.tvPresentation))
@@ -188,16 +211,26 @@ export function useMediaSession() {
     for (const action of actions)
       navigator.mediaSession?.setActionHandler(
         action,
-        allowed[action] ? (details) => act(action, details) : inert.has(action) ? () => {} : null,
+        allowed[action]
+          ? (details) => act(action, details)
+          : inert.has(action)
+            ? () => {}
+            : null
       );
     return () => {
-      for (const action of actions) navigator.mediaSession?.setActionHandler(action, null);
+      for (const action of actions)
+        navigator.mediaSession?.setActionHandler(action, null);
     };
   }, [handlers]);
   useEffect(() => {
     if (!navigator.mediaSession) return;
     navigator.mediaSession.metadata = playbackId
-      ? new MediaMetadata({ title, artist, album, artwork: artwork ? [{ src: artwork }] : [] })
+      ? new MediaMetadata({
+          title,
+          artist,
+          album,
+          artwork: artwork ? [{ src: artwork }] : [],
+        })
       : null;
   }, [playbackId, title, artist, album, artwork]);
   useEffect(() => {
@@ -210,10 +243,14 @@ export function useMediaSession() {
     if (playbackId && duration && Number.isFinite(duration))
       navigator.mediaSession.setPositionState({
         duration,
-        position: Math.min(clock.playbackId === playbackId ? positionAt(clock) : 0, duration),
+        position: Math.min(
+          clock.playbackId === playbackId ? positionAt(clock) : 0,
+          duration
+        ),
         playbackRate: player?.speed || 1,
       });
-    else if (playbackId) navigator.mediaSession.setPositionState({ duration: 0, position: 0 });
+    else if (playbackId)
+      navigator.mediaSession.setPositionState({ duration: 0, position: 0 });
     else navigator.mediaSession.setPositionState();
   }, [
     playbackId,

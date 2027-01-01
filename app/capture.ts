@@ -8,10 +8,17 @@ import {
   type WebContents,
   type WebFrameMain,
 } from "electron";
-import type { CaptureKind, CaptureSelection, CaptureSource } from "../src/shared/capture";
+import type {
+  CaptureKind,
+  CaptureSelection,
+  CaptureSource,
+} from "../src/shared/capture";
 
 const settings: Partial<
-  Record<NodeJS.Platform, Partial<Record<"screen" | "microphone", [url: string, action: string]>>>
+  Record<
+    NodeJS.Platform,
+    Partial<Record<"screen" | "microphone", [url: string, action: string]>>
+  >
 > = {
   darwin: {
     screen: [
@@ -24,7 +31,10 @@ const settings: Partial<
     ],
   },
   win32: {
-    microphone: ["ms-settings:privacy-microphone", "Turn on microphone access for desktop apps."],
+    microphone: [
+      "ms-settings:privacy-microphone",
+      "Turn on microphone access for desktop apps.",
+    ],
   },
 };
 const media = (kind: unknown) => {
@@ -45,7 +55,7 @@ const originOf = (url: string | null) => {
 export function createCapture(
   contents: () => WebContents | null,
   address: () => string | null,
-  localOrigin: string,
+  localOrigin: string
 ) {
   const origin = () => originOf(address());
   let sources: CaptureSource[] = [];
@@ -72,7 +82,11 @@ export function createCapture(
   };
   let generation = 0;
   let asking: AbortController | null = null;
-  const trusted = (requester: WebContents | null, requestingOrigin: string, mainFrame: boolean) =>
+  const trusted = (
+    requester: WebContents | null,
+    requestingOrigin: string,
+    mainFrame: boolean
+  ) =>
     !!origin() &&
     !!requester &&
     requester === contents() &&
@@ -92,12 +106,17 @@ export function createCapture(
     originOf(grant.frame.url) === grant.origin &&
     grant.origin === origin();
   const prepared = () =>
-    pending && pending.expires > Date.now() && current(pending) ? pending : null;
+    pending && pending.expires > Date.now() && current(pending)
+      ? pending
+      : null;
   const systemAudio = () =>
     process.platform === "win32" ||
     (process.platform === "darwin" &&
       (() => {
-        const [major = 0, minor = 0] = process.getSystemVersion().split(".").map(Number);
+        const [major = 0, minor = 0] = process
+          .getSystemVersion()
+          .split(".")
+          .map(Number);
         return major > 14 || (major === 14 && minor >= 2);
       })());
   const revoke = () => {
@@ -124,7 +143,7 @@ export function createCapture(
           defaultId: 0,
           cancelId: 0,
           signal,
-        },
+        }
       );
       return response === 1;
     } finally {
@@ -132,7 +151,11 @@ export function createCapture(
     }
   };
 
-  const targetedMicrophone = (requester: WebContents | null, url: string, mainFrame: boolean) => {
+  const targetedMicrophone = (
+    requester: WebContents | null,
+    url: string,
+    mainFrame: boolean
+  ) => {
     const lease = delegated;
     return (
       !!lease &&
@@ -157,7 +180,9 @@ export function createCapture(
         grant.frame !== owner() ||
         grant.origin !== localOrigin
       )
-        throw new Error("No current local microphone preparation for native capture.");
+        throw new Error(
+          "No current local microphone preparation for native capture."
+        );
       revoke();
     },
     delegateMicrophone(target: WebContents) {
@@ -172,7 +197,12 @@ export function createCapture(
       )
         throw new Error("No current microphone preparation for that helper.");
       clearDelegated();
-      const navigation = (_event: unknown, _url: string, _inPlace: boolean, mainFrame: boolean) => {
+      const navigation = (
+        _event: unknown,
+        _url: string,
+        _inPlace: boolean,
+        mainFrame: boolean
+      ) => {
         if (mainFrame) clearDelegated();
       };
       const destroyed = () => clearDelegated();
@@ -193,7 +223,8 @@ export function createCapture(
       owner();
       const type = media(kind);
       const setting = settings[process.platform]?.[type];
-      return setting && systemPreferences.getMediaAccessStatus(type) !== "granted"
+      return setting &&
+        systemPreferences.getMediaAccessStatus(type) !== "granted"
         ? setting[1]
         : null;
     },
@@ -208,7 +239,9 @@ export function createCapture(
       const pictures = origin() === localOrigin;
       const found = await desktopCapturer.getSources({
         types: ["screen", "window"],
-        thumbnailSize: pictures ? { width: 320, height: 200 } : { width: 0, height: 0 },
+        thumbnailSize: pictures
+          ? { width: 320, height: 200 }
+          : { width: 0, height: 0 },
       });
       if (request !== generation || frame !== owner())
         throw new Error("This Couch changed meanwhile. Choose it again.");
@@ -245,24 +278,28 @@ export function createCapture(
         throw new Error("Choose what to share.");
       }
       if (
-        (choice.kind === "system-audio" || (choice.kind === "screen" && choice.audio)) &&
+        (choice.kind === "system-audio" ||
+          (choice.kind === "screen" && choice.audio)) &&
         !systemAudio()
       )
         throw new Error(
           (process.platform === "darwin"
             ? "Sharing this computer's sound needs macOS 14.2 or later."
             : "This computer can't share its sound.") +
-            " Share the picture without it, or choose an audio input.",
+            " Share the picture without it, or choose an audio input."
         );
       const requesting = origin()!;
       if (choice.kind === "microphone" && requesting !== localOrigin) {
         const allowed = await ask(
           `Allow ${requesting} to use this computer's microphone?`,
-          "Allow only if you just chose a microphone or audio input to share there.",
+          "Allow only if you just chose a microphone or audio input to share there."
         );
         if (request !== generation || frame !== owner())
           throw new Error("This Couch changed meanwhile. Start sharing again.");
-        if (!allowed) throw new Error("Microphone sharing wasn't allowed on this computer.");
+        if (!allowed)
+          throw new Error(
+            "Microphone sharing wasn't allowed on this computer."
+          );
       }
       const source =
         choice.kind === "microphone"
@@ -276,7 +313,7 @@ export function createCapture(
         !(await systemPreferences.askForMediaAccess("microphone"))
       ) {
         throw new Error(
-          "Allow Couch to use the microphone in System Settings → Privacy & Security → Microphone, then restart Couch.",
+          "Allow Couch to use the microphone in System Settings → Privacy & Security → Microphone, then restart Couch."
         );
       }
       if (request !== generation || frame !== owner())
@@ -284,7 +321,10 @@ export function createCapture(
       pending = {
         frame,
         origin: requesting,
-        selection: { kind: choice.kind, audio: choice.kind !== "screen" || choice.audio === true },
+        selection: {
+          kind: choice.kind,
+          audio: choice.kind !== "screen" || choice.audio === true,
+        },
         source,
         expires: Date.now() + 30_000,
         issued: false,
@@ -293,7 +333,11 @@ export function createCapture(
     install() {
       session.defaultSession.setPermissionRequestHandler(
         (requester, permission, allow, details) => {
-          const local = trusted(requester, details.requestingUrl, details.isMainFrame);
+          const local = trusted(
+            requester,
+            details.requestingUrl,
+            details.isMainFrame
+          );
           const grant = prepared();
           const microphone =
             permission === "media" &&
@@ -311,13 +355,19 @@ export function createCapture(
           allow(
             permission === "fullscreen" ||
               (local &&
-                ((permission === "display-capture" && !!grant && !grant.issued) ||
+                ((permission === "display-capture" &&
+                  !!grant &&
+                  !grant.issued) ||
                   microphone ||
                   !!display)) ||
               (microphone &&
-                targetedMicrophone(requester, details.requestingUrl, details.isMainFrame)),
+                targetedMicrophone(
+                  requester,
+                  details.requestingUrl,
+                  details.isMainFrame
+                ))
           );
-        },
+        }
       );
       session.defaultSession.setPermissionCheckHandler(
         (requester, permission, requestingOrigin, details) => {
@@ -327,68 +377,75 @@ export function createCapture(
             (trusted(requester, requestingOrigin, details.isMainFrame) &&
               ((permission === "display-capture" && !!grant && !grant.issued) ||
                 (permission === "media" &&
-                  ((details.mediaType === "audio" && grant?.selection.kind === "microphone") ||
+                  ((details.mediaType === "audio" &&
+                    grant?.selection.kind === "microphone") ||
                     (details.mediaType === undefined &&
                       grant?.issued === true &&
                       grant.selection.kind !== "microphone"))))) ||
             (permission === "media" &&
               details.mediaType === "audio" &&
-              targetedMicrophone(requester, requestingOrigin, details.isMainFrame))
+              targetedMicrophone(
+                requester,
+                requestingOrigin,
+                details.isMainFrame
+              ))
           );
-        },
-      );
-      session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
-        const deny = () => callback(null!);
-        const grant = prepared();
-        const page = contents();
-        const source = grant?.source;
-        if (
-          !grant ||
-          grant.issued ||
-          !page ||
-          request.frame !== grant.frame ||
-          !trusted(page, request.securityOrigin, true) ||
-          !request.userGesture ||
-          !request.videoRequested ||
-          !source ||
-          (grant.selection.kind === "system-audio" && !request.audioRequested)
-        )
-          return deny();
-        const streams = {
-          video: source,
-          ...(grant.selection.audio && request.audioRequested && systemAudio()
-            ? { audio: "loopback" as const }
-            : {}),
-        };
-        if (grant.origin === localOrigin) {
-          grant.issued = true;
-          return callback(streams);
         }
-        grant.issued = "asking";
-        const asked = generation;
-        const picture = `the ${source.kind} “${source.name}”`;
-        const prompt =
-          grant.selection.kind === "system-audio"
-            ? ask(
-                `Allow ${grant.origin} to hear this computer's audio?`,
-                `Only the sound is shared, but that page also gets the picture of ${picture}. Allow only if you just chose to share this computer's audio there.`,
-              )
-            : ask(
-                `Allow ${grant.origin} to see ${picture}${streams.audio ? " and hear this computer's audio" : ""}?`,
-                `Allow only if you just chose ${picture} to share there.${streams.audio ? " The sound is everything this computer plays." : ""}`,
-              );
-        void prompt
-          .catch(() => false)
-          .then((allowed) => {
-            if (asked === generation && current(grant) && allowed) {
-              grant.issued = true;
-              grant.expires = Date.now() + 30_000;
-              return callback(streams);
-            }
-            if (asked === generation) revoke();
-            deny();
-          });
-      });
+      );
+      session.defaultSession.setDisplayMediaRequestHandler(
+        (request, callback) => {
+          const deny = () => callback(null!);
+          const grant = prepared();
+          const page = contents();
+          const source = grant?.source;
+          if (
+            !grant ||
+            grant.issued ||
+            !page ||
+            request.frame !== grant.frame ||
+            !trusted(page, request.securityOrigin, true) ||
+            !request.userGesture ||
+            !request.videoRequested ||
+            !source ||
+            (grant.selection.kind === "system-audio" && !request.audioRequested)
+          )
+            return deny();
+          const streams = {
+            video: source,
+            ...(grant.selection.audio && request.audioRequested && systemAudio()
+              ? { audio: "loopback" as const }
+              : {}),
+          };
+          if (grant.origin === localOrigin) {
+            grant.issued = true;
+            return callback(streams);
+          }
+          grant.issued = "asking";
+          const asked = generation;
+          const picture = `the ${source.kind} “${source.name}”`;
+          const prompt =
+            grant.selection.kind === "system-audio"
+              ? ask(
+                  `Allow ${grant.origin} to hear this computer's audio?`,
+                  `Only the sound is shared, but that page also gets the picture of ${picture}. Allow only if you just chose to share this computer's audio there.`
+                )
+              : ask(
+                  `Allow ${grant.origin} to see ${picture}${streams.audio ? " and hear this computer's audio" : ""}?`,
+                  `Allow only if you just chose ${picture} to share there.${streams.audio ? " The sound is everything this computer plays." : ""}`
+                );
+          void prompt
+            .catch(() => false)
+            .then((allowed) => {
+              if (asked === generation && current(grant) && allowed) {
+                grant.issued = true;
+                grant.expires = Date.now() + 30_000;
+                return callback(streams);
+              }
+              if (asked === generation) revoke();
+              deny();
+            });
+        }
+      );
     },
   };
 }

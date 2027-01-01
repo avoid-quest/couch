@@ -1,4 +1,8 @@
-import { createFileRoute, retainSearchParams, stripSearchParams } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  retainSearchParams,
+  stripSearchParams,
+} from "@tanstack/react-router";
 import { ProviderPage } from "../sections/find/ProviderPage";
 import { readCollectionSearch } from "../collection-pagination";
 

@@ -20,10 +20,13 @@ export function animeUnityPageUrl(value: string): URL | undefined {
       return;
     const match =
       /^\/anime\/([1-9]\d{0,11}-[a-z0-9][a-z0-9-]{0,219})(?:\/([1-9]\d{0,11}))?\/?$/.exec(
-        url.pathname,
+        url.pathname
       );
     if (!match) return;
-    return new URL(`/anime/${match[1]}${match[2] ? `/${match[2]}` : ""}`, animeUnityOrigin);
+    return new URL(
+      `/anime/${match[1]}${match[2] ? `/${match[2]}` : ""}`,
+      animeUnityOrigin
+    );
   } catch {
     return;
   }

@@ -5,7 +5,15 @@ export const Route = createFileRoute("/find")({
     const search = new URLSearchParams(location.searchStr),
       browse = search.get("browse");
     search.delete("browse");
-    const path = browse === "radio" ? "/radio" : browse === "live-tv" ? "/live-tv" : "/search";
-    throw redirect({ href: `${path}${search.size ? `?${search}` : ""}`, replace: true });
+    const path =
+      browse === "radio"
+        ? "/radio"
+        : browse === "live-tv"
+          ? "/live-tv"
+          : "/search";
+    throw redirect({
+      href: `${path}${search.size ? `?${search}` : ""}`,
+      replace: true,
+    });
   },
 });

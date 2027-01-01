@@ -2,7 +2,12 @@ import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { undoPress } from "../src/client/session/what-failed";
-import { close, currentLine, undoable, type UndoLimits } from "../src/client/toasts";
+import {
+  close,
+  currentLine,
+  undoable,
+  type UndoLimits,
+} from "../src/client/toasts";
 import { createSaved } from "../src/server/saved";
 import type { ForLaterItem } from "../src/shared/for-later";
 
@@ -10,11 +15,15 @@ const context = await import("../src/client/session/session-context");
 await mock.module("../src/client/session/session-context", () => ({
   ...context,
   useOptionalSessionGate: () => ({
-    offerUndo: (text: string, undo: () => Promise<unknown>, limits: UndoLimits = {}) =>
+    offerUndo: (
+      text: string,
+      undo: () => Promise<unknown>,
+      limits: UndoLimits = {}
+    ) =>
       undoable(
         text,
         undoPress(undo, () => true, limits.repeats),
-        limits,
+        limits
       ),
   }),
 }));
@@ -38,7 +47,9 @@ function page(ids: string[]) {
         const before = kept;
         kept = kept.filter((id) => !asked.some((item) => item.id === id));
         const count = before.length - kept.length;
-        return count ? { count, putBack: () => void (kept = before) } : undefined;
+        return count
+          ? { count, putBack: () => void (kept = before) }
+          : undefined;
       },
       provider: none,
       radio: none,
@@ -63,14 +74,16 @@ function page(ids: string[]) {
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
       <Screen />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
   const item = (id: string): ForLaterItem => ({ id, title: id });
   return {
     kept: () => kept,
     lose: (what: "request" | "answer") => void (loses = what),
     remove: (...chosen: string[]) =>
-      removals.fromSaved(chosen.map((id) => ({ key: id, kind: "later", item: item(id) }))),
+      removals.fromSaved(
+        chosen.map((id) => ({ key: id, kind: "later", item: item(id) }))
+      ),
     press: async (label: string) => {
       const line = currentLine();
       expect(line?.action?.label).toBe(label);
@@ -99,7 +112,10 @@ for (const lost of ["request", "answer"] as const)
   });
 
 for (const [what, remove] of [
-  ["several things", (couch: ReturnType<typeof page>) => couch.remove("a", "b")],
+  [
+    "several things",
+    (couch: ReturnType<typeof page>) => couch.remove("a", "b"),
+  ],
   ["one", (couch: ReturnType<typeof page>) => couch.remove("a")],
 ] as const)
   test(`after a lost answer to the removal of ${what}, Try again still leads to Undo`, async () => {
@@ -130,7 +146,10 @@ test("what Couch refuses for good offers no Try again", async () => {
   const couch = page(["a"]);
   await couch.remove("a");
   network.mockImplementation((async () =>
-    Response.json({ error: "It's too late to undo this." }, { status: 410 })) as typeof fetch);
+    Response.json(
+      { error: "It's too late to undo this." },
+      { status: 410 }
+    )) as typeof fetch);
   await couch.press("Undo");
   expect(line()).toEqual({ text: "Couldn't undo", button: undefined });
 });

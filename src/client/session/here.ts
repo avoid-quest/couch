@@ -28,5 +28,5 @@ export const useHere = (playbackId: string | null | undefined) =>
   useSyncExternalStore(
     subscribe,
     () => (playbackId && here?.playbackId === playbackId ? here : nothing),
-    () => nothing,
+    () => nothing
   );

@@ -30,7 +30,10 @@ export function UpNextButton({
   if (!playbackControls(state).queue) return null;
   const empty = !hasUpNext(state) && props["aria-expanded"] !== true;
   return (
-    <span title={empty ? "Nothing queued" : undefined} className={cn("inline-flex", className)}>
+    <span
+      title={empty ? "Nothing queued" : undefined}
+      className={cn("inline-flex", className)}
+    >
       <Button
         data-panel="queue"
         variant="ghost"

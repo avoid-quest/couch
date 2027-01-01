@@ -30,7 +30,9 @@ async function requestPairing(origin: string, code: string, hostName?: string) {
       name: localDeviceName() ?? suggestedDeviceName ?? defaultDeviceName(id),
     }),
   }).catch(() => {
-    throw new Error("Couch didn't answer. Check that you're on the same Wi-Fi.");
+    throw new Error(
+      "Couch didn't answer. Check that you're on the same Wi-Fi."
+    );
   });
   const result = (await response.json()) as {
     token?: string;
@@ -41,7 +43,7 @@ async function requestPairing(origin: string, code: string, hostName?: string) {
     throw new Error(
       response.status === 401
         ? `That code is wrong. Enter the one ${deviceName(hostName)} shows now.`
-        : result.error || "Pairing didn't work. Try again.",
+        : result.error || "Pairing didn't work. Try again."
     );
   return { origin, token: result.token, installationId: result.installationId };
 }
@@ -125,7 +127,11 @@ export function PairForm({
         </InputOTP>
       </Field>
       <Problem id="pairing-error" error={error} />
-      <Button type="submit" className="w-full" disabled={isPending || code.length !== 6}>
+      <Button
+        type="submit"
+        className="w-full"
+        disabled={isPending || code.length !== 6}
+      >
         {isPending ? "Pairing…" : "Pair"}
       </Button>
     </form>

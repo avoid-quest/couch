@@ -49,22 +49,32 @@ export type UpdateState = {
   progress: number | null;
   checkedAt: number | null;
   error: string | null;
-  automatic?: { installed: boolean; active?: boolean; last: UpdateOutcome | null };
+  automatic?: {
+    installed: boolean;
+    active?: boolean;
+    last: UpdateOutcome | null;
+  };
 };
 
 export const isUpdateChannel = (value: unknown): value is UpdateChannel =>
   channels.includes(value as UpdateChannel);
 export const isUpdateVersion = (value: unknown): value is string =>
-  typeof value === "string" && value.length <= 80 && /^\d+\.\d+\.\d+(-preview\.\d+)?$/.test(value);
+  typeof value === "string" &&
+  value.length <= 80 &&
+  /^\d+\.\d+\.\d+(-preview\.\d+)?$/.test(value);
 const isOutcome = (value: unknown): value is UpdateOutcome["outcome"] =>
   outcomes.includes(value as UpdateOutcome["outcome"]);
 const isError = (value: unknown) =>
   value === null || (typeof value === "string" && value.length <= 4096);
-const isTime = (value: unknown) => typeof value === "number" && Number.isFinite(value);
+const isTime = (value: unknown) =>
+  typeof value === "number" && Number.isFinite(value);
 const isRelease = (value: unknown) => value === null || isUpdateVersion(value);
 
-export function validateUpdateAction(action: unknown): asserts action is UpdateAction {
-  if (!Predicate.isObject(action) || !("op" in action)) throw new Error("Invalid update action.");
+export function validateUpdateAction(
+  action: unknown
+): asserts action is UpdateAction {
+  if (!Predicate.isObject(action) || !("op" in action))
+    throw new Error("Invalid update action.");
   if (action.op === "read" || action.op === "check") return;
   if (action.op === "channel") {
     if (!("channel" in action) || !isUpdateChannel(action.channel))
@@ -107,14 +117,16 @@ export function isUpdateState(value: unknown): value is UpdateState {
     (state.automatic === undefined ||
       (Predicate.isObject(state.automatic) &&
         typeof state.automatic.installed === "boolean" &&
-        (state.automatic.active === undefined || typeof state.automatic.active === "boolean") &&
-        (state.automatic.last === null || isUpdateOutcome(state.automatic.last))))
+        (state.automatic.active === undefined ||
+          typeof state.automatic.active === "boolean") &&
+        (state.automatic.last === null ||
+          isUpdateOutcome(state.automatic.last))))
   );
 }
 
 export function parseUpdateOutcome(text: string): UpdateOutcome | null {
   const fields = Object.fromEntries(
-    [...text.matchAll(/^(\w+)=(.*)$/gm)].map(([, key, value]) => [key, value]),
+    [...text.matchAll(/^(\w+)=(.*)$/gm)].map(([, key, value]) => [key, value])
   );
   const at = Date.parse(fields.at ?? "");
   if (!isOutcome(fields.outcome) || !isTime(at)) return null;

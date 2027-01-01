@@ -20,7 +20,11 @@ function station(...answers: (LiveStatus | null | Error)[]) {
     if (answer instanceof Error) throw answer;
     return answer;
   });
-  return { expire: metadata.expire, get: () => metadata.get("nts-1"), reads: () => reads };
+  return {
+    expire: metadata.expire,
+    get: () => metadata.get("nts-1"),
+    reads: () => reads,
+  };
 }
 
 afterEach(() => {
@@ -44,10 +48,14 @@ test("a station that is off air has its coming shows and no programme", async ()
       programmes: [
         { title: "Over", start: NOW - 60 * MINUTE, end: NOW },
         { title: "Next", start: NOW + 5 * MINUTE, end: NOW + 60 * MINUTE },
-        { title: "In two days", start: NOW + 48 * 60 * MINUTE, end: NOW + 49 * 60 * MINUTE },
+        {
+          title: "In two days",
+          start: NOW + 48 * 60 * MINUTE,
+          end: NOW + 49 * 60 * MINUTE,
+        },
         { title: "Some time" },
       ],
-    }),
+    })
   );
   const { programme, programmes, retryAt } = await get();
   expect(programme).toBeNull();
@@ -57,16 +65,27 @@ test("a station that is off air has its coming shows and no programme", async ()
 
 test("a show stays while reads fail, until it ends, and a broken station is asked once a minute", async () => {
   const offline = new Error("offline");
-  const { get, reads } = station(show("Long", { endsAt: NOW + 30 * MINUTE }), offline, offline);
+  const { get, reads } = station(
+    show("Long", { endsAt: NOW + 30 * MINUTE }),
+    offline,
+    offline
+  );
   await get();
   setSystemTime(NOW + 29.5 * MINUTE);
   for (let i = 0; i < 2; i++) {
     const kept = await get();
-    expect(kept.programme).toMatchObject({ title: "Long", expiresAt: NOW + 30 * MINUTE });
+    expect(kept.programme).toMatchObject({
+      title: "Long",
+      expiresAt: NOW + 30 * MINUTE,
+    });
     expect(kept.retryAt).toBe(NOW + 30 * MINUTE);
   }
   setSystemTime(NOW + 30 * MINUTE);
-  expect(await get()).toEqual({ programme: null, programmes: [], retryAt: NOW + 30.5 * MINUTE });
+  expect(await get()).toEqual({
+    programme: null,
+    programmes: [],
+    retryAt: NOW + 30.5 * MINUTE,
+  });
   expect(reads()).toBe(2);
   setSystemTime(NOW + 30.5 * MINUTE);
   await get();
@@ -89,13 +108,20 @@ test("a show and the ones after it have their picture in every size, when there 
     { url: "https://media.ntslive.co.uk/1600.jpg", width: 1600 },
     { url: "https://media.ntslive.co.uk/400.jpg", width: 400 },
   ];
-  const next = { title: "Next", start: NOW + 5 * MINUTE, end: NOW + 60 * MINUTE };
+  const next = {
+    title: "Next",
+    start: NOW + 5 * MINUTE,
+    end: NOW + 60 * MINUTE,
+  };
   const { get } = station(
     show("First", { images, programmes: [{ ...next, images }] }),
-    show("Second", { images: images.slice(0, 1) }),
+    show("Second", { images: images.slice(0, 1) })
   );
   const first = await get();
   expect(first.programme).toMatchObject({ artworkUrl: images[0]!.url, images });
-  expect(first.programmes[0]).toMatchObject({ artworkUrl: images[0]!.url, images });
+  expect(first.programmes[0]).toMatchObject({
+    artworkUrl: images[0]!.url,
+    images,
+  });
   expect((await get()).programme).not.toHaveProperty("images");
 });

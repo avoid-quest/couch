@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
 import type { Action } from "../src/shared/protocol";
-import { CouchMedia, onlyVolume, type CouchMediaSource } from "../src/client/session/couch-media";
+import {
+  CouchMedia,
+  onlyVolume,
+  type CouchMediaSource,
+} from "../src/client/session/couch-media";
 
 const source = (patch: Partial<CouchMediaSource> = {}): CouchMediaSource => ({
   playbackId: "playback",
@@ -8,7 +12,13 @@ const source = (patch: Partial<CouchMediaSource> = {}): CouchMediaSource => ({
   status: "playing",
   buffering: false,
   failed: false,
-  clock: { playbackId: "playback", position: 30, duration: 100, at: Date.now(), rate: 0 },
+  clock: {
+    playbackId: "playback",
+    position: 30,
+    duration: 100,
+    at: Date.now(),
+    rate: 0,
+  },
   length: 100,
   seekable: true,
   endless: false,
@@ -42,7 +52,8 @@ function harness(initial = source()) {
     replies[index]!(accepted);
     await Bun.sleep(0);
   };
-  const seeks = () => sent.flatMap((action) => (action.type === "seek" ? [action.position] : []));
+  const seeks = () =>
+    sent.flatMap((action) => (action.type === "seek" ? [action.position] : []));
   return { media, sent, at, reply, seeks };
 }
 
@@ -55,17 +66,23 @@ test("Play and Pause send Core's pause command, also while a started item buffer
     const { media, sent } = harness(source({ status, buffering }));
     if (media.paused) void media.play();
     else media.pause();
-    expect(sent).toEqual([{ type: "pause", playbackId: "playback", paused: status !== "paused" }]);
+    expect(sent).toEqual([
+      { type: "pause", playbackId: "playback", paused: status !== "paused" },
+    ]);
   }
 });
 
 test("Play replays an ended item from the start and retries a failed one", () => {
   const ended = harness(source({ status: "ended" }));
   void ended.media.play();
-  expect(ended.sent).toEqual([{ type: "play", entryId: "entry", fromStart: true }]);
+  expect(ended.sent).toEqual([
+    { type: "play", entryId: "entry", fromStart: true },
+  ]);
   const failed = harness(source({ status: "error", failed: true }));
   void failed.media.play();
-  expect(failed.sent).toEqual([{ type: "play", entryId: "entry", fromStart: false }]);
+  expect(failed.sent).toEqual([
+    { type: "play", entryId: "entry", fromStart: false },
+  ]);
 });
 
 test("repeated seeks add up from the last target until Core's position reaches it", async () => {
@@ -102,17 +119,33 @@ test("choosing subtitles sends one track command to Core; Off sends none selecte
   const { media, sent } = harness(
     source({
       tracks: [
-        { id: "a", index: 0, kind: "subtitle", label: "English", language: "en", selected: true },
-        { id: "b", index: 1, kind: "subtitle", label: "", language: "it", selected: false },
+        {
+          id: "a",
+          index: 0,
+          kind: "subtitle",
+          label: "English",
+          language: "en",
+          selected: true,
+        },
+        {
+          id: "b",
+          index: 1,
+          kind: "subtitle",
+          label: "",
+          language: "it",
+          selected: false,
+        },
       ],
-    }),
+    })
   );
   const [english, italian] = [...media.textTracks];
   expect(italian!.label).toBe("it");
   italian!.mode = "showing";
   english!.mode = "disabled";
   await Bun.sleep(0);
-  expect(sent).toEqual([{ type: "track", playbackId: "playback", kind: "subtitle", index: 1 }]);
+  expect(sent).toEqual([
+    { type: "track", playbackId: "playback", kind: "subtitle", index: 1 },
+  ]);
   italian!.mode = "disabled";
   await Bun.sleep(0);
   expect(sent.at(-1)).toEqual({
@@ -127,7 +160,9 @@ test("speed goes to Core, and an endless stream has no timeline to seek", () => 
   const { media, sent } = harness();
   media.playbackRate = 1.5;
   expect(sent).toEqual([{ type: "speed", playbackId: "playback", speed: 1.5 }]);
-  const radio = harness(source({ endless: true, seekable: false, length: null }));
+  const radio = harness(
+    source({ endless: true, seekable: false, length: null })
+  );
   expect(radio.media.duration).toBe(Infinity);
   expect(radio.media.seekable.length).toBe(0);
   expect(radio.media.streamType).toBe("live");
@@ -179,7 +214,10 @@ test("the volume goes to Core as steps while a finger turns it, then once to cou
 
 test("one device's volume and Mute name that device, and a level of 0 isn't heard again", async () => {
   const sent: Action[] = [];
-  const media = new CouchMedia(onlyVolume("tv", 40, true), async (action) => !!sent.push(action));
+  const media = new CouchMedia(
+    onlyVolume("tv", 40, true),
+    async (action) => !!sent.push(action)
+  );
   media.volume = 0;
   await Bun.sleep(5);
   media.volume = 0.32;
@@ -196,9 +234,21 @@ test("one device's volume and Mute name that device, and a level of 0 isn't hear
 
 test("a sound track goes to Core once", async () => {
   const track = (index: number, selected: boolean) =>
-    ({ id: `a${index}`, index, kind: "audio", label: "", language: "en", selected }) as const;
-  const { media, sent } = harness(source({ tracks: [track(0, true), track(1, false)] }));
-  for (const [at, sound] of [...media.audioTracks].entries()) sound.enabled = at === 1;
+    ({
+      id: `a${index}`,
+      index,
+      kind: "audio",
+      label: "",
+      language: "en",
+      selected,
+    }) as const;
+  const { media, sent } = harness(
+    source({ tracks: [track(0, true), track(1, false)] })
+  );
+  for (const [at, sound] of [...media.audioTracks].entries())
+    sound.enabled = at === 1;
   await Bun.sleep(0);
-  expect(sent).toEqual([{ type: "track", playbackId: "playback", kind: "audio", index: 1 }]);
+  expect(sent).toEqual([
+    { type: "track", playbackId: "playback", kind: "audio", index: 1 },
+  ]);
 });

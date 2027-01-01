@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
-import type { RadioProgrammeDetails, RadioScheduleEntry } from "../../shared/radio";
+import type {
+  RadioProgrammeDetails,
+  RadioScheduleEntry,
+} from "../../shared/radio";
 import { ProgressLine } from "./DurationBar";
 import { useRadioClock } from "@/radio-clock";
 import { CoverFrame, MediaArtwork } from "./MediaArtwork";
@@ -23,7 +26,12 @@ export function RadioProgress({
   className?: string;
 }) {
   const now = useRadioClock([], show);
-  if (show?.start === undefined || show.end === undefined || now < show.start || now >= show.end)
+  if (
+    show?.start === undefined ||
+    show.end === undefined ||
+    now < show.start ||
+    now >= show.end
+  )
     return null;
   return (
     <ProgressLine
@@ -44,7 +52,10 @@ export function RadioSlot({
 }) {
   return (
     <span className={className}>
-      <time dateTime={new Date(show.start).toISOString()} className="font-light tabular-nums">
+      <time
+        dateTime={new Date(show.start).toISOString()}
+        className="font-light tabular-nums"
+      >
         {radioTime(show.start)}
       </time>{" "}
       {show.title}
@@ -52,12 +63,21 @@ export function RadioSlot({
   );
 }
 
-export function RadioNext({ show, className }: { show?: RadioScheduleEntry; className?: string }) {
+export function RadioNext({
+  show,
+  className,
+}: {
+  show?: RadioScheduleEntry;
+  className?: string;
+}) {
   if (!show) return null;
   return (
     <section
       aria-label="Next programme"
-      className={cn("flex w-full max-w-prose min-w-0 items-start gap-3", className)}
+      className={cn(
+        "flex w-full max-w-prose min-w-0 items-start gap-3",
+        className
+      )}
     >
       {show.artworkUrl && (
         <CoverFrame
@@ -67,7 +87,11 @@ export function RadioNext({ show, className }: { show?: RadioScheduleEntry; clas
           aria-hidden="true"
           className="rounded-sm [--cover-h:3.5rem] [--cover-w:4.75rem]"
         >
-          <MediaArtwork thumbnail={show.artworkUrl} images={show.images} title={show.title} />
+          <MediaArtwork
+            thumbnail={show.artworkUrl}
+            images={show.images}
+            title={show.title}
+          />
         </CoverFrame>
       )}
       <div className="grid min-w-0 gap-caption">
@@ -98,7 +122,7 @@ export function RadioStationLine({
     <span
       className={cn(
         "flex min-w-0 flex-wrap items-baseline gap-x-3 text-muted-foreground [&_[data-media-context]]:[font-size:inherit]",
-        className,
+        className
       )}
     >
       {station}

@@ -7,7 +7,12 @@ export function createRadioRetry(now = Date.now) {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let attempt = 0;
   let hasPlayed = false;
-  let advancing: { since: number; position: number; start: number; speed: number } | null = null;
+  let advancing: {
+    since: number;
+    position: number;
+    start: number;
+    speed: number;
+  } | null = null;
   const clear = () => {
     if (timer !== null) clearTimeout(timer);
     timer = null;
@@ -21,7 +26,9 @@ export function createRadioRetry(now = Date.now) {
     },
     schedule(reconnect: () => void): RadioRetry {
       clear();
-      const { length: maximum, [attempt]: delay } = hasPlayed ? playedDelays : delays;
+      const { length: maximum, [attempt]: delay } = hasPlayed
+        ? playedDelays
+        : delays;
       if (delay === undefined) return { attempt, maximum, retryAt: null };
       attempt++;
       timer = setTimeout(() => {
@@ -37,10 +44,22 @@ export function createRadioRetry(now = Date.now) {
       }
       hasPlayed = true;
       const speed = player.speed ?? 1;
-      if (!advancing || player.position <= advancing.position || speed !== advancing.speed)
-        advancing = { since: now(), position: player.position, start: player.position, speed };
+      if (
+        !advancing ||
+        player.position <= advancing.position ||
+        speed !== advancing.speed
+      )
+        advancing = {
+          since: now(),
+          position: player.position,
+          start: player.position,
+          speed,
+        };
       else advancing.position = player.position;
-      if (now() - advancing.since >= 30_000 && player.position - advancing.start >= 30 * speed)
+      if (
+        now() - advancing.since >= 30_000 &&
+        player.position - advancing.start >= 30 * speed
+      )
         attempt = 0;
     },
   };

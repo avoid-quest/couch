@@ -12,20 +12,24 @@ const kindOfDevice = /\b(?:speakers?|tv|laptop|phone|tablet|computer)\b/gi;
 
 export function useHouseThings(
   query: string,
-  { typing, enabled }: { typing: boolean; enabled: boolean },
+  { typing, enabled }: { typing: boolean; enabled: boolean }
 ) {
   const { state } = useSessionGate();
   const text = enabled && query.trim().length >= shortest ? query : "";
   const settings = useSettingsSearch(text);
   return useMemo(() => {
-    const devices = !text || !state ? [] : picker(state, { here: deviceId() }).rows;
+    const devices =
+      !text || !state ? [] : picker(state, { here: deviceId() }).rows;
     const found = devices.length
       ? (() => {
           const { match } = searchRelevance(text, typing);
           return devices
             .map((row) => {
               const name = rowName(row);
-              return { row, names: [name, row.device.name, name.replace(kindOfDevice, "")] };
+              return {
+                row,
+                names: [name, row.device.name, name.replace(kindOfDevice, "")],
+              };
             })
             .filter(({ names }) => names.some((title) => match({ title }) > 0));
         })()

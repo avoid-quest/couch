@@ -3,7 +3,8 @@ import { createTypedText } from "../src/client/sections/settings/typed-text";
 
 function field() {
   const lost: unknown[] = [];
-  const asked: { text: string; answer: (error?: Error) => Promise<void> }[] = [];
+  const asked: { text: string; answer: (error?: Error) => Promise<void> }[] =
+    [];
   const typed = createTypedText((error) => lost.push(error));
   const onSave = (text: string) =>
     new Promise<void>((resolve, reject) => {
@@ -31,7 +32,11 @@ test("what is typed while a save runs stays, and is saved after it", async () =>
   typed.save("Casa", onSave);
   expect(asked.map(({ text }) => text)).toEqual(["Casa", "Casa Rossi"]);
   await asked[1]?.answer();
-  expect(asked.map(({ text }) => text)).toEqual(["Casa", "Casa Rossi", "Casa Rossi 2"]);
+  expect(asked.map(({ text }) => text)).toEqual([
+    "Casa",
+    "Casa Rossi",
+    "Casa Rossi 2",
+  ]);
   await asked[2]?.answer();
   expect(typed.get()).toMatchObject({ text: null, isSaved: true });
 });

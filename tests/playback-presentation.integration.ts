@@ -17,22 +17,50 @@ test("only explicit starts request a new picture presentation", async () => {
     },
     {
       resolveSource: (entry) => ({ source: entry.source.replace(/^web:/, "") }),
-    },
+    }
   );
   const actor = { deviceId: "phone", name: "Phone" };
-  const entry = (id: string) => ({ id, title: id, source: `web:https://media.example/${id}.mp4` });
+  const entry = (id: string) => ({
+    id,
+    title: id,
+    source: `web:https://media.example/${id}.mp4`,
+  });
   try {
-    session.command({ type: "enqueue", entry: entry("one"), playNow: true }, undefined, actor);
+    session.command(
+      { type: "enqueue", entry: entry("one"), playNow: true },
+      undefined,
+      actor
+    );
     const first = state!.presentationId;
     assert.ok(first);
-    session.command({ type: "enqueue", entry: entry("two"), playNow: false }, undefined, actor);
-    session.command({ type: "next", playbackId: state!.player.playbackId! }, undefined, actor);
+    session.command(
+      { type: "enqueue", entry: entry("two"), playNow: false },
+      undefined,
+      actor
+    );
+    session.command(
+      { type: "next", playbackId: state!.player.playbackId! },
+      undefined,
+      actor
+    );
     assert.equal(state!.currentEntryId, "two");
-    assert.equal(state!.presentationId, null, "Next must not pull a screen out of browsing");
+    assert.equal(
+      state!.presentationId,
+      null,
+      "Next must not pull a screen out of browsing"
+    );
     session.command({ type: "play", entryId: "one" }, undefined, actor);
     assert.ok(state!.presentationId);
-    assert.notEqual(state!.presentationId, first, "explicit replay opens its picture again");
-    session.command({ type: "enqueue", entry: entry("three"), playNow: false }, undefined, actor);
+    assert.notEqual(
+      state!.presentationId,
+      first,
+      "explicit replay opens its picture again"
+    );
+    session.command(
+      { type: "enqueue", entry: entry("three"), playNow: false },
+      undefined,
+      actor
+    );
     session.observe({
       ...state!.player,
       status: "playing",
@@ -42,11 +70,19 @@ test("only explicit starts request a new picture presentation", async () => {
     });
     const explicit = state!.presentationId;
     await session.command(
-      { type: "videoQuality", playbackId: state!.player.playbackId!, quality: "720p" },
+      {
+        type: "videoQuality",
+        playbackId: state!.player.playbackId!,
+        quality: "720p",
+      },
       undefined,
-      actor,
+      actor
     );
-    assert.equal(state!.presentationId, explicit, "quality reload keeps the same presentation");
+    assert.equal(
+      state!.presentationId,
+      explicit,
+      "quality reload keeps the same presentation"
+    );
     session.observe({
       ...state!.player,
       status: "ended",
@@ -58,7 +94,7 @@ test("only explicit starts request a new picture presentation", async () => {
     assert.equal(
       state!.presentationId,
       null,
-      "automatic advance must not pull a screen out of browsing",
+      "automatic advance must not pull a screen out of browsing"
     );
   } finally {
     session.close();
@@ -80,9 +116,9 @@ function recoveringSession(
   prepareRecoveredSource: (
     media: WebMediaSource,
     playbackId: string,
-    signal: AbortSignal,
+    signal: AbortSignal
   ) => Promise<MediaSource>,
-  beforeFailure?: (session: ReturnType<typeof createSession>) => void,
+  beforeFailure?: (session: ReturnType<typeof createSession>) => void
 ) {
   const store = openStore(":memory:");
   const recovery = Promise.withResolvers<WebMediaSource | null>();
@@ -106,11 +142,15 @@ function recoveringSession(
         },
       }),
       prepareRecoveredSource,
-    },
+    }
   );
   session.command({
     type: "enqueue",
-    entry: { id: "track", title: "Track", source: "web:https://artist.bandcamp.com/track/example" },
+    entry: {
+      id: "track",
+      title: "Track",
+      source: "web:https://artist.bandcamp.com/track/example",
+    },
     playNow: true,
   });
   session.observe({
@@ -145,7 +185,9 @@ function recoveringSession(
 }
 
 test("expiry recovery prepares public media for the new transport and sends only its protected sources", async () => {
-  let prepared: { media: WebMediaSource; playbackId: string; signal: AbortSignal } | undefined;
+  let prepared:
+    | { media: WebMediaSource; playbackId: string; signal: AbortSignal }
+    | undefined;
   const f = recoveringSession(async (media, playbackId, signal) => {
     prepared = { media, playbackId, signal };
     return {
@@ -167,10 +209,13 @@ test("expiry recovery prepares public media for the new transport and sends only
     const loads = f.commands.filter((command) => command.type === "load");
     assert.equal(loads.length, 2);
     const loaded = loads[1]!;
-    assert.equal(loaded.source, `http://127.0.0.1:3800/api/relay/${prepared.playbackId}/video`);
+    assert.equal(
+      loaded.source,
+      `http://127.0.0.1:3800/api/relay/${prepared.playbackId}/video`
+    );
     assert.equal(
       loaded.audioSource,
-      `http://127.0.0.1:3800/api/relay/${prepared.playbackId}/audio`,
+      `http://127.0.0.1:3800/api/relay/${prepared.playbackId}/audio`
     );
     assert.equal(loaded.playbackId, prepared.playbackId);
     assert.equal(loaded.startPosition, 37);
@@ -195,13 +240,19 @@ test("a quality change while buffering retains the latest seek, pause and audio 
     () => {},
     {
       resolveSource: () =>
-        resolves++ === 0 ? { source: "https://media.example/original.mp4" } : fresh.promise,
-    },
+        resolves++ === 0
+          ? { source: "https://media.example/original.mp4" }
+          : fresh.promise,
+    }
   );
   try {
     session.command({
       type: "enqueue",
-      entry: { id: "film", title: "Film", source: "web:https://media.example/film" },
+      entry: {
+        id: "film",
+        title: "Film",
+        source: "web:https://media.example/film",
+      },
       playNow: true,
     });
     session.observe({
@@ -212,7 +263,13 @@ test("a quality change while buffering retains the latest seek, pause and audio 
       position: 30,
       duration: 120,
       tracks: [
-        { id: "picture", kind: "video", index: 0, label: "Picture", selected: true },
+        {
+          id: "picture",
+          kind: "video",
+          index: 0,
+          label: "Picture",
+          selected: true,
+        },
         {
           id: "english",
           kind: "audio",
@@ -232,7 +289,11 @@ test("a quality change while buffering retains the latest seek, pause and audio 
       ],
     });
     const playbackId = session.state.player.playbackId!;
-    const changing = session.command({ type: "videoQuality", playbackId, quality: "480p" });
+    const changing = session.command({
+      type: "videoQuality",
+      playbackId,
+      quality: "480p",
+    });
     session.command({ type: "seek", playbackId, position: 70 });
     session.command({ type: "pause", playbackId, paused: true });
     session.command({ type: "track", playbackId, kind: "audio", index: 1 });
@@ -253,7 +314,10 @@ test("a quality change while buffering retains the latest seek, pause and audio 
 
 for (const newerSeek of ["none", "absolute", "relative"] as const)
   test(`expiry recovery retains seek and tracks with ${newerSeek} seeking during resolution`, async () => {
-    const subtitle = { source: "https://media.example/custom.vtt", title: "Custom captions" };
+    const subtitle = {
+      source: "https://media.example/custom.vtt",
+      title: "Custom captions",
+    };
     const f = recoveringSession(
       async (media) => media,
       (session) => {
@@ -290,7 +354,7 @@ for (const newerSeek of ["none", "absolute", "relative"] as const)
         session.addSubtitle(playbackId, subtitle);
         session.command({ type: "seek", playbackId, position: 70 });
         session.command({ type: "track", playbackId, kind: "audio", index: 1 });
-      },
+      }
     );
     try {
       if (newerSeek !== "none") {
@@ -300,7 +364,11 @@ for (const newerSeek of ["none", "absolute", "relative"] as const)
           position: newerSeek === "relative" ? 10 : 80,
           relative: newerSeek === "relative",
         });
-        f.session.command({ type: "pause", playbackId: f.state.player.playbackId!, paused: false });
+        f.session.command({
+          type: "pause",
+          playbackId: f.state.player.playbackId!,
+          paused: false,
+        });
       }
       f.recovery.resolve(replacement);
       await flush();
@@ -322,8 +390,9 @@ test("uploaded subtitles survive the retired Stop acknowledgement during expiry 
   const recovery = Promise.withResolvers<WebMediaSource | null>();
   let session: ReturnType<typeof createSession>;
   const subtitles = createSubtitles(
-    (id) => (session.state.player.playbackId === id ? session.state.player : undefined),
-    (id, subtitle) => session.addSubtitle(id, subtitle),
+    (id) =>
+      session.state.player.playbackId === id ? session.state.player : undefined,
+    (id, subtitle) => session.addSubtitle(id, subtitle)
   );
   session = createSession(
     { ...store, ...store.playback("subtitle-recovery") },
@@ -338,12 +407,16 @@ test("uploaded subtitles survive the retired Stop acknowledgement during expiry 
       observe: (player) => subtitles.observe(player),
       stopped: (id) => subtitles.stopped(id),
       moved: (from, to) => subtitles.moved(from, to),
-    },
+    }
   );
   try {
     session.command({
       type: "enqueue",
-      entry: { id: "film", title: "Film", source: "web:https://media.example/film" },
+      entry: {
+        id: "film",
+        title: "Film",
+        source: "web:https://media.example/film",
+      },
       playNow: true,
     });
     session.observe({
@@ -360,21 +433,33 @@ test("uploaded subtitles survive the retired Stop acknowledgement during expiry 
           method: "POST",
           headers: { "Content-Type": "application/octet-stream" },
           body: "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nCaption\n",
-        },
-      ),
+        }
+      )
     );
     assert.equal(uploaded.status, 200);
-    const added = commands.findLast((command) => command.type === "addSubtitle")!;
+    const added = commands.findLast(
+      (command) => command.type === "addSubtitle"
+    )!;
     const url = new URL(added.source, "http://couch");
     assert.equal((await subtitles.serve(url)).status, 200);
-    session.observe({ ...session.state.player, status: "error", error: "HTTP 410" });
-    session.observe({ ...session.state.player, playbackId: null, status: "idle" });
+    session.observe({
+      ...session.state.player,
+      status: "error",
+      error: "HTTP 410",
+    });
+    session.observe({
+      ...session.state.player,
+      playbackId: null,
+      status: "idle",
+    });
     assert.equal((await subtitles.serve(url)).status, 200);
     recovery.resolve(replacement);
     await flush();
     assert.equal((await subtitles.serve(url)).status, 200);
     const load = commands.findLast((command) => command.type === "load")!;
-    assert.deepEqual(load.subtitles, [{ source: added.source, title: "custom.vtt" }]);
+    assert.deepEqual(load.subtitles, [
+      { source: added.source, title: "custom.vtt" },
+    ]);
   } finally {
     session.close();
     subtitles.close();
@@ -392,12 +477,23 @@ test("Core sends a new position anchor only when where it plays or how it moves 
     (_state, clock) => {
       if (clock) clocks.push(clock);
     },
-    { resolveSource: (entry) => ({ source: entry.source.replace(/^web:/, "") }), now: () => now },
+    {
+      resolveSource: (entry) => ({ source: entry.source.replace(/^web:/, "") }),
+      now: () => now,
+    }
   );
-  const entry = { id: "film", title: "Film", source: "web:https://media.example/film.mp4" };
+  const entry = {
+    id: "film",
+    title: "Film",
+    source: "web:https://media.example/film.mp4",
+  };
   try {
     session.command({ type: "enqueue", entry, playNow: true });
-    const playing = { ...session.state.player, status: "playing" as const, duration: 100 };
+    const playing = {
+      ...session.state.player,
+      status: "playing" as const,
+      duration: 100,
+    };
     session.observe({ ...playing, position: 10 });
     clocks.length = 0;
     now += 1000;
@@ -428,12 +524,23 @@ test("a change or a repeated report keeps the position anchor, so it doesn't mov
     (_state, clock) => {
       if (clock) clocks.push(clock);
     },
-    { resolveSource: (entry) => ({ source: entry.source.replace(/^web:/, "") }), now: () => now },
+    {
+      resolveSource: (entry) => ({ source: entry.source.replace(/^web:/, "") }),
+      now: () => now,
+    }
   );
-  const entry = { id: "film", title: "Film", source: "web:https://media.example/film.mp4" };
+  const entry = {
+    id: "film",
+    title: "Film",
+    source: "web:https://media.example/film.mp4",
+  };
   try {
     session.command({ type: "enqueue", entry, playNow: true });
-    const playing = { ...session.state.player, status: "playing" as const, duration: 100 };
+    const playing = {
+      ...session.state.player,
+      status: "playing" as const,
+      duration: 100,
+    };
     session.observe({ ...playing, position: 10 });
     const anchor = session.clock;
     now += 900;
@@ -464,19 +571,29 @@ test("starting an async source from idle skips stop, while replacing active or e
     {
       resolveSource: (entry) =>
         new Promise((resolve) => {
-          pending.push(() => resolve({ source: entry.source.replace(/^web:/, "") }));
+          pending.push(() =>
+            resolve({ source: entry.source.replace(/^web:/, "") })
+          );
         }),
-    },
+    }
   );
-  const entry = (id: string) => ({ id, title: id, source: `web:https://media.example/${id}.mp4` });
+  const entry = (id: string) => ({
+    id,
+    title: id,
+    source: `web:https://media.example/${id}.mp4`,
+  });
   try {
     session.command({ type: "enqueue", entry: entry("one"), playNow: true });
-    assert.deepEqual(commands, [], "no redundant stop while starting from idle");
+    assert.deepEqual(
+      commands,
+      [],
+      "no redundant stop while starting from idle"
+    );
     pending.shift()!();
     await Promise.resolve();
     assert.deepEqual(
       commands.map((command) => command.type),
-      ["load"],
+      ["load"]
     );
     session.observe({
       ...session.state.player,
@@ -490,13 +607,13 @@ test("starting an async source from idle skips stop, while replacing active or e
     assert.deepEqual(
       commands.map((command) => command.type),
       ["stop"],
-      "replacing an active playback still stops the previous media while resolving",
+      "replacing an active playback still stops the previous media while resolving"
     );
     pending.shift()!();
     await Promise.resolve();
     assert.deepEqual(
       commands.map((command) => command.type),
-      ["stop", "load"],
+      ["stop", "load"]
     );
     session.observe({
       ...session.state.player,
@@ -508,13 +625,13 @@ test("starting an async source from idle skips stop, while replacing active or e
     assert.deepEqual(
       commands.map((command) => command.type),
       ["stop"],
-      "starting after an error still stops any active peers or players while resolving",
+      "starting after an error still stops any active peers or players while resolving"
     );
     pending.shift()!();
     await Promise.resolve();
     assert.deepEqual(
       commands.map((command) => command.type),
-      ["stop", "load"],
+      ["stop", "load"]
     );
   } finally {
     session.close();
@@ -532,9 +649,16 @@ test("a load begins where the film is by now, also when the system's clock was s
       if (command.type === "load") starts.push(command.startPosition);
     },
     () => {},
-    { resolveSource: (entry) => ({ source: entry.source.replace(/^web:/, "") }), now: () => now },
+    {
+      resolveSource: (entry) => ({ source: entry.source.replace(/^web:/, "") }),
+      now: () => now,
+    }
   );
-  const entry = { id: "film", title: "Film", source: "web:https://media.example/film.mp4" };
+  const entry = {
+    id: "film",
+    title: "Film",
+    source: "web:https://media.example/film.mp4",
+  };
   const loadedAfter = (ms: number) => {
     now += ms;
     session.reload();
@@ -548,7 +672,11 @@ test("a load begins where the film is by now, also when the system's clock was s
     session.observe({ ...player, status: "playing", position: 10 });
     assert.equal(loadedAfter(600), 10.9);
     for (const jump of [120_000, -120_000]) {
-      session.observe({ ...player, status: "playing", position: 20 + jump / 60_000 });
+      session.observe({
+        ...player,
+        status: "playing",
+        position: 20 + jump / 60_000,
+      });
       assert.equal(loadedAfter(jump), 20 + jump / 60_000);
     }
   } finally {

@@ -3,7 +3,12 @@ import { playbackControls } from "@/session/playback-controls";
 import { metaLine } from "@/media-caption";
 import { useRelatedMenu } from "@/components/MediaContext";
 import { queueItemLocation, useDetailNavigation } from "@/detail-navigation";
-import { artAspect, entryShape, majorityShape, type ArtShape } from "@/art-shape";
+import {
+  artAspect,
+  entryShape,
+  majorityShape,
+  type ArtShape,
+} from "@/art-shape";
 import { playbackStatus } from "@/playback-status";
 import { usePlaybackClock } from "@/session/playback-clock";
 import type { ClientSessionState } from "@/session/session";
@@ -29,7 +34,11 @@ import {
   MediaRow,
   Switch,
 } from "@avoid.quest/ui";
-import { SortableHandle, SortableItem, SortableList } from "@avoid.quest/ui/sortable";
+import {
+  SortableHandle,
+  SortableItem,
+  SortableList,
+} from "@avoid.quest/ui/sortable";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { shapeRatio } from "@/art-shape";
 import { shareSign } from "@/components/share-sign";
@@ -85,7 +94,7 @@ export function QueuePanel({
   });
   const playEntry = useCallback(
     (entry: QueueEntry) => void run({ type: "play", entryId: entry.id }),
-    [run],
+    [run]
   );
   const panelRef = useRef<HTMLElement>(null);
   const focusedEntry = useRef<{
@@ -94,10 +103,14 @@ export function QueuePanel({
     index: number;
     label: string | null;
   } | null>(null);
-  const returning = useLocation({ select: (location) => !!location.state.detailFocus });
+  const returning = useLocation({
+    select: (location) => !!location.state.detailFocus,
+  });
   const [drawn, setDrawn] = useState(returning ? Infinity : rowsAtOnce);
   const queue = state?.queue ?? [];
-  const currentIndex = queue.findIndex((entry) => entry.id === state?.currentEntryId);
+  const currentIndex = queue.findIndex(
+    (entry) => entry.id === state?.currentEntryId
+  );
   const cursorIndex = state ? queueCursorIndex(state) : -1;
   const previous = queue
     .slice(0, cursorIndex + 1)
@@ -114,11 +127,13 @@ export function QueuePanel({
       firstUpcomingIndex: cursorIndex + 1,
       lastUpcomingIndex: queue.length - 1,
     }),
-    [save, queue, connected, run, cursorIndex],
+    [save, queue, connected, run, cursorIndex]
   );
   const current = currentIndex >= 0 ? queue[currentIndex] : null;
   const signOf = (entry: QueueEntry) => {
-    const share = state?.liveSources?.find((source) => source.id === entry.liveSourceId);
+    const share = state?.liveSources?.find(
+      (source) => source.id === entry.liveSourceId
+    );
     return share && shareSign(share);
   };
   const currentLabel = playbackStatus(state, connected).label;
@@ -130,7 +145,8 @@ export function QueuePanel({
   const startsIn =
     currentLength == null
       ? null
-      : Math.max(0, currentLength - (playbackClock.position ?? 0)) / (state?.player.speed || 1);
+      : Math.max(0, currentLength - (playbackClock.position ?? 0)) /
+        (state?.player.speed || 1);
   const doneIn = upNext.reduce<number | null>((seconds, entry) => {
     const length = knownLength(entry);
     return seconds == null || length == null ? null : seconds + length;
@@ -148,23 +164,26 @@ export function QueuePanel({
   const autoplayUpcoming = autoplayList.entries;
   const shape = majorityShape(
     [...upNext, ...autoplayUpcoming, ...previous].map(entryShape),
-    current ? entryShape(current) : "video",
+    current ? entryShape(current) : "video"
   );
   let autoplayStarts = doneIn;
   const canSave = queue.some((entry) => !entry.liveSourceId);
-  const autoplayFinding = !!autoplay?.enabled && !!autoplay.pending && !autoplayUpcoming.length;
+  const autoplayFinding =
+    !!autoplay?.enabled && !!autoplay.pending && !autoplayUpcoming.length;
 
   useLayoutEffect(() => {
     const focused = focusedEntry.current;
     if (!focused || focused.element.isConnected) return;
     const rows = [
-      ...(panelRef.current?.querySelectorAll<HTMLElement>("[data-queue-entry-id]") ?? []),
+      ...(panelRef.current?.querySelectorAll<HTMLElement>(
+        "[data-queue-entry-id]"
+      ) ?? []),
     ];
     const row = rows.find((row) => row.dataset.queueEntryId === focused.id);
     const adjacent = rows[Math.min(focused.index, rows.length - 1)];
     const replacement =
       [...(row?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find(
-        (button) => button.getAttribute("aria-label") === focused.label,
+        (button) => button.getAttribute("aria-label") === focused.label
       ) ??
       (focused.element.matches("[data-row-options]")
         ? adjacent?.querySelector<HTMLElement>("[data-row-options]")
@@ -197,7 +216,9 @@ export function QueuePanel({
           ? {
               element,
               id: row.dataset.queueEntryId!,
-              index: [...panelRef.current.querySelectorAll("[data-queue-entry-id]")].indexOf(row),
+              index: [
+                ...panelRef.current.querySelectorAll("[data-queue-entry-id]"),
+              ].indexOf(row),
               label: element.getAttribute("aria-label"),
             }
           : null;
@@ -232,13 +253,17 @@ export function QueuePanel({
       <Problem error={state?.queueError} />
       {upNext.length > 0 || canSave ? (
         <section className={cn(column, "gap-2")}>
-          <div data-nav-row className="flex min-h-9 flex-wrap items-center justify-between gap-x-4">
-            {(upNext.length > 0 || (!autoplayUpcoming.length && !autoplayFinding)) && (
+          <div
+            data-nav-row
+            className="flex min-h-9 flex-wrap items-center justify-between gap-x-4"
+          >
+            {(upNext.length > 0 ||
+              (!autoplayUpcoming.length && !autoplayFinding)) && (
               <h3 className="text-sm text-muted-foreground">
                 {upNext.length
                   ? metaLine(
                       `${upNext.length} to play`,
-                      doneIn != null && `until ${formatEndTime(doneIn)}`,
+                      doneIn != null && `until ${formatEndTime(doneIn)}`
                     )
                   : "Nothing queued"}
               </h3>
@@ -298,7 +323,9 @@ export function QueuePanel({
                               shape={shape}
                               meta={metaLine(
                                 length,
-                                by && by.deviceId !== deviceId() && `added by ${by.name}`,
+                                by &&
+                                  by.deviceId !== deviceId() &&
+                                  `added by ${by.name}`
                               )}
                               time={time}
                               disabled={!available}
@@ -316,18 +343,26 @@ export function QueuePanel({
               }}
             </SortableList>
           )}
-          {!wholeQueue && <LoadMore onVisible={() => setDrawn(drawn + rowsAtOnce)} />}
+          {!wholeQueue && (
+            <LoadMore onVisible={() => setDrawn(drawn + rowsAtOnce)} />
+          )}
         </section>
       ) : (
         <p className="text-sm text-muted-foreground">Nothing queued.</p>
       )}
       {wholeQueue && autoplay && autoplay.upcoming.length > 0 && (
         <section className={cn(column, "gap-2")}>
-          <div data-nav-row className="flex min-h-9 items-center justify-between gap-4">
+          <div
+            data-nav-row
+            className="flex min-h-9 items-center justify-between gap-4"
+          >
             <h3 className="min-w-0 truncate text-sm text-muted-foreground">
               {autoplay.enabled ? `Then from ${autoplay.contextTitle}` : ""}
             </h3>
-            <Label htmlFor={autoplayId} className="text-sm font-normal touch:min-h-11">
+            <Label
+              htmlFor={autoplayId}
+              className="text-sm font-normal touch:min-h-11"
+            >
               Autoplay
               <Switch
                 size="sm"
@@ -361,11 +396,18 @@ export function QueuePanel({
           {autoplayList.hasMore && <LoadMore onVisible={autoplayList.more} />}
         </section>
       )}
-      {autoplayFinding && <p className="text-sm text-muted-foreground">Finding the next item…</p>}
+      {autoplayFinding && (
+        <p className="text-sm text-muted-foreground">Finding the next item…</p>
+      )}
       {wholeQueue && previous.length > 0 && (
         <Collapsible className={cn(column, "gap-2")}>
           <CollapsibleTrigger
-            render={<Button variant="ghost" className="-mx-2.5 justify-between text-base" />}
+            render={
+              <Button
+                variant="ghost"
+                className="-mx-2.5 justify-between text-base"
+              />
+            }
           >
             Played
             <ChevronDown aria-hidden="true" />
@@ -434,16 +476,30 @@ const QueueRow = memo(function QueueRow({
     ...(verbs
       ? actions
       : [
-          { label: "Details", run: () => details.open(queueItemLocation(entry)) },
+          {
+            label: "Details",
+            run: () => details.open(queueItemLocation(entry)),
+          },
           ...browserActions(queuePageUrl(entry)),
         ]),
     ...related,
   ]);
-  const [art, ratio] = useArtRatio(entry.thumbnail, shapeRatio[entryShape(entry)]);
+  const [art, ratio] = useArtRatio(
+    entry.thumbnail,
+    shapeRatio[entryShape(entry)]
+  );
   const fills = Math.abs(Math.log(ratio / shapeRatio[shape])) < 0.1;
   const press = onPlay
-    ? { "data-play": "", "aria-label": `Play ${entry.title}`, onClick: () => onPlay(entry) }
-    : { "data-plays-now": "", "aria-label": `${entry.title}, close Up next`, onClick: onClose };
+    ? {
+        "data-play": "",
+        "aria-label": `Play ${entry.title}`,
+        onClick: () => onPlay(entry),
+      }
+    : {
+        "data-plays-now": "",
+        "aria-label": `${entry.title}, close Up next`,
+        onClick: onClose,
+      };
   return (
     <MediaRow
       {...sorted}
@@ -454,7 +510,7 @@ const QueueRow = memo(function QueueRow({
         "side-row",
         quiet && "text-muted-foreground",
         options.item.className,
-        className,
+        className
       )}
       title={entry.title}
       subtitle={metaLine(entry.subtitle, meta)}
@@ -467,7 +523,7 @@ const QueueRow = memo(function QueueRow({
           className={cn(
             "block h-12 overflow-hidden rounded-sm bg-muted *:size-full",
             artAspect[shape],
-            fills ? "[&_img]:object-cover" : "[&_img]:object-contain",
+            fills ? "[&_img]:object-cover" : "[&_img]:object-contain"
           )}
         >
           <MediaArtwork
@@ -479,7 +535,9 @@ const QueueRow = memo(function QueueRow({
         </span>
       }
       render={
-        onPlay || onClose ? <button type="button" {...options.target} {...press} /> : undefined
+        onPlay || onClose ? (
+          <button type="button" {...options.target} {...press} />
+        ) : undefined
       }
       menu={<ItemMenu menu={options} title={entry.title} />}
       actions={moves && <SortableHandle className="tv:hidden" />}
@@ -497,7 +555,7 @@ function LoadMore({ onVisible }: { onVisible: () => void }) {
           (items) => {
             if (items.some((item) => item.isIntersecting)) onVisible();
           },
-          { rootMargin: "400px", scrollMargin: "400px" },
+          { rootMargin: "400px", scrollMargin: "400px" }
         );
         observer.observe(element);
         return () => observer.disconnect();

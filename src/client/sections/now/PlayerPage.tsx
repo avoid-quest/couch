@@ -61,14 +61,21 @@ export function PlayerPage({
   const root = useRef<HTMLElement>(null);
   const isPhone = !useRoomForText();
   const firstTransport = () =>
-    root.current?.querySelector<HTMLElement>("button[data-play-button]:not(:disabled)");
-  const surface = () => root.current?.querySelector<HTMLElement>("[data-player-surface]");
+    root.current?.querySelector<HTMLElement>(
+      "button[data-play-button]:not(:disabled)"
+    );
+  const surface = () =>
+    root.current?.querySelector<HTMLElement>("[data-player-surface]");
 
   const [localQueueOpen, setLocalQueueOpen] = useState(false);
-  const queueOpen = playbackControls(state).queue && (requestedQueueOpen ?? localQueueOpen);
+  const queueOpen =
+    playbackControls(state).queue && (requestedQueueOpen ?? localQueueOpen);
   const [chaptersFor, setChaptersFor] = useState<string | null>(null);
   const chaptersOpen =
-    !!chaptersFor && chaptersFor === player?.playbackId && hasChapters(player) && !queueOpen;
+    !!chaptersFor &&
+    chaptersFor === player?.playbackId &&
+    hasChapters(player) &&
+    !queueOpen;
   const isReplaced = useRef(false);
   const setQueueOpen = useCallback(
     (open: boolean) => {
@@ -79,7 +86,7 @@ export function PlayerPage({
       if (onQueueOpenChange) onQueueOpenChange(open);
       else setLocalQueueOpen(open);
     },
-    [onQueueOpenChange, chaptersOpen],
+    [onQueueOpenChange, chaptersOpen]
   );
   const focusAfter = (to: HTMLElement | true) => {
     const isLeft = isReplaced.current;
@@ -92,13 +99,15 @@ export function PlayerPage({
   const openedFromPicture = useRef(false);
 
   const [panelFor, setPanelFor] = useState<string | null>(null);
-  const panel = !!current && active && !!panelFor && panelFor === player?.playbackId;
+  const panel =
+    !!current && active && !!panelFor && panelFor === player?.playbackId;
   useEffect(() => {
     setPanelFor(null);
   }, [active, player?.playbackId]);
 
   const info = usePlayerInfo(surface);
-  const autoHide = connected && player?.status === "playing" && !artworkStage && !sharing;
+  const autoHide =
+    connected && player?.status === "playing" && !artworkStage && !sharing;
   const { shown, peek, hide, wake } = useControlsShown({
     root,
     surface,
@@ -114,7 +123,10 @@ export function PlayerPage({
     const frame = requestAnimationFrame(() => {
       if (document.querySelector(openLayer)) return;
       const wayOn = root.current?.querySelector<HTMLElement>(wayOnButton);
-      const start = isByKeys() && tvPresentation && (wayOn ?? (osd ? null : firstTransport()));
+      const start =
+        isByKeys() &&
+        tvPresentation &&
+        (wayOn ?? (osd ? null : firstTransport()));
       const at = document.activeElement;
       if (
         at instanceof HTMLElement &&
@@ -127,7 +139,14 @@ export function PlayerPage({
       (start || surface())?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
-  }, [tvPresentation, osd, current?.id, player?.status, transportReady, location.state.__TSR_key]);
+  }, [
+    tvPresentation,
+    osd,
+    current?.id,
+    player?.status,
+    transportReady,
+    location.state.__TSR_key,
+  ]);
   useEffect(() => {
     if (!nativeHost || !current || shown) return;
     document.documentElement.toggleAttribute("data-cursor-hidden", true);
@@ -177,10 +196,14 @@ export function PlayerPage({
     { hotkey: "I", enabled: !!current, action: toggleInfo },
   ]);
 
-  usePageLight(artworkStage ? coverAt(artwork.thumbnail, artwork.images, 16) : undefined);
+  usePageLight(
+    artworkStage ? coverAt(artwork.thumbnail, artwork.images, 16) : undefined
+  );
   const pictureUnmapped =
-    useHere(player?.playbackId).unaligned || player?.timeline?.mapping === "unavailable";
-  const [identifyControls, setIdentifyControls] = useState<HTMLDivElement | null>(null);
+    useHere(player?.playbackId).unaligned ||
+    player?.timeline?.mapping === "unavailable";
+  const [identifyControls, setIdentifyControls] =
+    useState<HTMLDivElement | null>(null);
   const { guide } = usePlayerCopy();
   const songs = useHeardHere(artworkStage && canIdentify);
   if (!current && !queueOpen && !playerTarget) return null;
@@ -205,7 +228,7 @@ export function PlayerPage({
       className={cn(
         "player-page beside-sheet fixed inset-0 isolate overflow-hidden",
         !artworkStage && "bg-black",
-        !shown && "cursor-none [&_*]:cursor-none",
+        !shown && "cursor-none [&_*]:cursor-none"
       )}
       data-page="Now"
       data-osd={osd || undefined}
@@ -216,7 +239,10 @@ export function PlayerPage({
       aria-label="Player"
       onPointerMove={() => wake(true)}
       onFocus={(event) =>
-        wake(!!event.target.closest("[data-player-band], [data-player-top]") || undefined)
+        wake(
+          !!event.target.closest("[data-player-band], [data-player-top]") ||
+            undefined
+        )
       }
       onBlur={(event) => {
         if (!isInNotice(event.relatedTarget)) wake();
@@ -248,7 +274,8 @@ export function PlayerPage({
           role="status"
           className="absolute left-(--gutter) top-20 z-20 max-w-prose text-sm text-muted-foreground"
         >
-          This browser can't keep the picture in step with the sound. Try another browser or device.
+          This browser can't keep the picture in step with the sound. Try
+          another browser or device.
         </p>
       )}
       <PlayerTop
@@ -261,7 +288,9 @@ export function PlayerPage({
           isPhone &&
           state && (
             <>
-              {osd && fullscreen.supported && <FullscreenButton fullscreen={fullscreen} />}
+              {osd && fullscreen.supported && (
+                <FullscreenButton fullscreen={fullscreen} />
+              )}
               <PlaybackGear
                 state={state}
                 connected={connected}
@@ -276,7 +305,12 @@ export function PlayerPage({
       <div className={cn("player-workspace", playerTarget && "max-sm:top-22!")}>
         <div className="player-main">
           {current && artworkStage && (
-            <PlayerSummary info={info.info} infoRegion={info.region} songs={songs} guide={guide} />
+            <PlayerSummary
+              info={info.info}
+              infoRegion={info.region}
+              songs={songs}
+              guide={guide}
+            />
           )}
         </div>
         {queueOpen && !current && (
@@ -291,8 +325,12 @@ export function PlayerPage({
           </aside>
         )}
       </div>
-      {osd && state && !queueOpen && !panel && !info.info && <NextUp state={state} run={run} />}
-      {info.overPicture && <PlayerInfo region={info.region} onClose={() => info.show(false)} />}
+      {osd && state && !queueOpen && !panel && !info.info && (
+        <NextUp state={state} run={run} />
+      )}
+      {info.overPicture && (
+        <PlayerInfo region={info.region} onClose={() => info.show(false)} />
+      )}
       {current && (
         <PlayerBand
           surface={surface}
@@ -305,7 +343,9 @@ export function PlayerPage({
             if (open) openedFromPicture.current = false;
             setQueueOpen(open);
           }}
-          queueFocus={() => focusAfter((openedFromPicture.current && surface()) || true)}
+          queueFocus={() =>
+            focusAfter((openedFromPicture.current && surface()) || true)
+          }
           chaptersFocus={() => focusAfter(true)}
           panel={panel}
           setPanel={openPanel}

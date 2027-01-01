@@ -1,4 +1,8 @@
-import { compareUpdateVersions, type ReleaseHistory, type ReleaseNotes } from "../shared/releases";
+import {
+  compareUpdateVersions,
+  type ReleaseHistory,
+  type ReleaseNotes,
+} from "../shared/releases";
 import { isUpdateVersion, type UpdateChannel } from "../shared/updates";
 
 const repository = "https://github.com/avoid-quest/couch";
@@ -10,7 +14,10 @@ export function releaseNoteItems(body: string): string[] {
   for (const line of body.split(/\r?\n/)) {
     const heading = /^#{1,6}\s+(.+)$/.exec(line.trim());
     if (heading) {
-      skip = /^(installing|installation|new contributors|full changelog)\b/i.test(heading[1]!);
+      skip =
+        /^(installing|installation|new contributors|full changelog)\b/i.test(
+          heading[1]!
+        );
       continue;
     }
     if (skip || !/^\s*[-*]\s+/.test(line)) continue;
@@ -23,7 +30,8 @@ export function releaseNoteItems(body: string): string[] {
       .replace(/[*`]/g, "")
       .replace(
         /&(amp|lt|gt|quot|#39);/g,
-        (_, entity: string) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" })[entity]!,
+        (_, entity: string) =>
+          ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" })[entity]!
       )
       .trim();
     if (text) items.push(text);
@@ -32,8 +40,14 @@ export function releaseNoteItems(body: string): string[] {
 }
 
 export function createReleaseHistory(fetcher: typeof fetch = fetch) {
-  const cache = new Map<number, { until: number; releases: ReleaseNotes[]; more: boolean }>();
-  const pending = new Map<number, Promise<{ releases: ReleaseNotes[]; more: boolean }>>();
+  const cache = new Map<
+    number,
+    { until: number; releases: ReleaseNotes[]; more: boolean }
+  >();
+  const pending = new Map<
+    number,
+    Promise<{ releases: ReleaseNotes[]; more: boolean }>
+  >();
   const page = (number: number) => {
     const saved = cache.get(number);
     if (saved && saved.until > Date.now()) return Promise.resolve(saved);
@@ -43,13 +57,18 @@ export function createReleaseHistory(fetcher: typeof fetch = fetch) {
         const response = await fetcher(
           `https://api.github.com/repos/avoid-quest/couch/releases?per_page=${pageSize}&page=${number}`,
           {
-            headers: { "User-Agent": "Couch", Accept: "application/vnd.github+json" },
+            headers: {
+              "User-Agent": "Couch",
+              Accept: "application/vnd.github+json",
+            },
             signal: AbortSignal.timeout(10_000),
-          },
+          }
         );
-        if (!response.ok) throw new Error("Couldn't load the release notes. Try again later.");
+        if (!response.ok)
+          throw new Error("Couldn't load the release notes. Try again later.");
         const entries: unknown = await response.json();
-        if (!Array.isArray(entries)) throw new Error("Couldn't read the release notes.");
+        if (!Array.isArray(entries))
+          throw new Error("Couldn't read the release notes.");
         const releases = entries
           .flatMap((entry): ReleaseNotes[] => {
             if (
@@ -71,7 +90,10 @@ export function createReleaseHistory(fetcher: typeof fetch = fetch) {
                 version,
                 publishedAt: entry.published_at,
                 url: `${repository}/releases/tag/${encodeURIComponent(entry.tag_name)}`,
-                items: typeof entry.body === "string" ? releaseNoteItems(entry.body) : [],
+                items:
+                  typeof entry.body === "string"
+                    ? releaseNoteItems(entry.body)
+                    : [],
               },
             ];
           })
@@ -84,11 +106,15 @@ export function createReleaseHistory(fetcher: typeof fetch = fetch) {
     }
     return request;
   };
-  return async (channel: UpdateChannel, number = 1): Promise<ReleaseHistory> => {
+  return async (
+    channel: UpdateChannel,
+    number = 1
+  ): Promise<ReleaseHistory> => {
     const result = await page(number);
     return {
       releases: result.releases.filter(
-        (release) => release.version.includes("-preview.") === (channel === "preview"),
+        (release) =>
+          release.version.includes("-preview.") === (channel === "preview")
       ),
       more: result.more,
     };

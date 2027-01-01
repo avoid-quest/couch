@@ -5,7 +5,11 @@ import { environment, record } from "../packaging/tv/evidence.js";
 
 export async function writeEvidence(
   kind: string,
-  fields: { input: string; measured: Record<string, unknown>; untested: string[] },
+  fields: {
+    input: string;
+    measured: Record<string, unknown>;
+    untested: string[];
+  }
 ) {
   const directory = process.env.COUCH_EVIDENCE;
   if (!directory) return;
@@ -26,13 +30,16 @@ export async function writeEvidence(
       record(kind, {
         revision: git("rev-parse", "HEAD"),
         dirty: git("status", "--porcelain") !== "",
-        runtime: { electron: process.versions.electron ?? null, node: process.versions.node },
+        runtime: {
+          electron: process.versions.electron ?? null,
+          node: process.versions.node,
+        },
         environment: await environment(),
         ...fields,
       }),
       null,
-      2,
-    ),
+      2
+    )
   );
 }
 

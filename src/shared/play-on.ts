@@ -1,4 +1,8 @@
-export type PlayOutput = { deviceId: string; picture?: boolean; sound?: boolean };
+export type PlayOutput = {
+  deviceId: string;
+  picture?: boolean;
+  sound?: boolean;
+};
 
 export const tabHeader = "X-Couch-Tab";
 
@@ -10,7 +14,9 @@ const channels = ({ picture, sound }: PlayOutput) =>
     : `${picture === false ? "" : ".picture"}${sound === false ? "" : ".sound"}`;
 
 export const playOnQuery = (on: PlayOutput[] = []) =>
-  on.length ? `?${on.map((output) => `on=${output.deviceId}${channels(output)}`).join("&")}` : "";
+  on.length
+    ? `?${on.map((output) => `on=${output.deviceId}${channels(output)}`).join("&")}`
+    : "";
 
 export const isPlayOn = (on: PlayOutput[]) =>
   on.length > 0 &&
@@ -20,11 +26,19 @@ export const isPlayOn = (on: PlayOutput[]) =>
 export function parsePlayOn(values: string[]) {
   const on = values.map((value): PlayOutput => {
     const [deviceId = "", ...named] = value.split(".");
-    const unknown = named.find((channel) => !["picture", "sound"].includes(channel));
+    const unknown = named.find(
+      (channel) => !["picture", "sound"].includes(channel)
+    );
     if (unknown !== undefined)
-      throw new Error(`A device plays .picture, .sound or both, not .${unknown}.`);
+      throw new Error(
+        `A device plays .picture, .sound or both, not .${unknown}.`
+      );
     return named.length
-      ? { deviceId, picture: named.includes("picture"), sound: named.includes("sound") }
+      ? {
+          deviceId,
+          picture: named.includes("picture"),
+          sound: named.includes("sound"),
+        }
       : { deviceId };
   });
   if (on.length && !isPlayOn(on)) throw new Error("Name each device once.");

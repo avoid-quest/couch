@@ -24,7 +24,14 @@ export function LoadBoundary({
       renderFailed={(error, onRetry) =>
         onError
           ? null
-          : wrapError(<DidntLoad page={page} title={title} error={error} onRetry={onRetry} />)
+          : wrapError(
+              <DidntLoad
+                page={page}
+                title={title}
+                error={error}
+                onRetry={onRetry}
+              />
+            )
       }
     />
   );

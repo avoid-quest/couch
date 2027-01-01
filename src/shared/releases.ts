@@ -1,4 +1,9 @@
-export type ReleaseNotes = { version: string; publishedAt: string; url: string; items: string[] };
+export type ReleaseNotes = {
+  version: string;
+  publishedAt: string;
+  url: string;
+  items: string[];
+};
 export type ReleaseHistory = { releases: ReleaseNotes[]; more: boolean };
 
 export function compareUpdateVersions(a: string, b: string) {

@@ -9,7 +9,10 @@ import {
   streamingCommunityOrigin,
   validStreamingCommunityOrigin,
 } from "../../../../shared/streamingcommunity";
-import type { SourceCredentials, SourceSettingsProps } from "@/components/sourceTypes";
+import type {
+  SourceCredentials,
+  SourceSettingsProps,
+} from "@/components/sourceTypes";
 
 const empty: SourceCredentials = { origin: "", token: "" };
 
@@ -21,13 +24,23 @@ export function StreamingCommunitySettings({
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<string | null>(null);
   const available = connected && canManage && !!credentials;
-  const page = useQuery({ ...streamingCommunityQuery(credentials ?? empty), enabled: available });
+  const page = useQuery({
+    ...streamingCommunityQuery(credentials ?? empty),
+    enabled: available,
+  });
   const site = draft ?? page.data?.origin ?? "";
   const saving = useMutation({
     mutationFn: (origin: string) =>
-      apiSend<{ origin: string }>(credentials!, "/api/settings/streamingcommunity", { origin }),
+      apiSend<{ origin: string }>(
+        credentials!,
+        "/api/settings/streamingcommunity",
+        { origin }
+      ),
     onSuccess: (value) => {
-      queryClient.setQueryData(streamingCommunityQuery(credentials!).queryKey, value);
+      queryClient.setQueryData(
+        streamingCommunityQuery(credentials!).queryKey,
+        value
+      );
       setDraft(null);
     },
   });
@@ -46,7 +59,10 @@ export function StreamingCommunitySettings({
       data-tv-local-only
     >
       {available && page.isPending && (
-        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+        <p
+          role="status"
+          className="flex items-center gap-2 text-sm text-muted-foreground"
+        >
           <Spinner />
           Loading…
         </p>
@@ -62,11 +78,18 @@ export function StreamingCommunitySettings({
               error={saving.error}
             />
           ) : (
-            <Problem what="The address didn't load." error={page.error} onRetry={page.refetch} />
+            <Problem
+              what="The address didn't load."
+              error={page.error}
+              onRetry={page.refetch}
+            />
           )
         }
       >
-        <form className="flex w-full flex-wrap items-center gap-2" onSubmit={save}>
+        <form
+          className="flex w-full flex-wrap items-center gap-2"
+          onSubmit={save}
+        >
           <Input
             autoComplete="off"
             className="min-w-0 flex-1"
@@ -79,7 +102,9 @@ export function StreamingCommunitySettings({
             type="url"
             value={site}
             aria-invalid={saving.isError}
-            aria-describedby={saving.isError ? "streamingcommunity-origin-problem" : undefined}
+            aria-describedby={
+              saving.isError ? "streamingcommunity-origin-problem" : undefined
+            }
           />
           <Button
             type="submit"

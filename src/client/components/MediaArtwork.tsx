@@ -35,7 +35,9 @@ function Cover({
     <span
       aria-hidden="true"
       className="absolute inset-0 flex text-white"
-      style={{ background: Sign ? "oklch(.25 0 0)" : `oklch(.3 .05 ${hue(title)})` }}
+      style={{
+        background: Sign ? "oklch(.25 0 0)" : `oklch(.3 .05 ${hue(title)})`,
+      }}
     >
       {Sign ? (
         <Sign className="m-auto size-[40cqi] max-h-1/2" />
@@ -88,7 +90,7 @@ export function MediaArtwork({
       (url) => {
         if (live) setViaCore({ src, url });
       },
-      () => {},
+      () => {}
     );
     return () => {
       live = false;
@@ -109,13 +111,18 @@ export function MediaArtwork({
       priority={priority}
       onError={(failed) => {
         if (failed === read) setViaCore({ src, url: null });
-        else if (!known && !failed.startsWith("blob:")) setRefused({ src: failed });
+        else if (!known && !failed.startsWith("blob:"))
+          setRefused({ src: failed });
       }}
-      fallback={bare ? null : <Cover title={title} collection={collection} sign={sign} />}
+      fallback={
+        bare ? null : (
+          <Cover title={title} collection={collection} sign={sign} />
+        )
+      }
       className={cn(
         "@container aspect-video w-full rounded-none",
         bare && "bg-transparent",
-        className,
+        className
       )}
     />
   );
@@ -123,7 +130,8 @@ export function MediaArtwork({
 
 export const letterboxed =
   /^https:\/\/i\d?\.ytimg\.com\/vi(?:_webp)?\/[^/]+\/(?:hq|sd)?(?:default|[0-3])\.(?:jpg|webp)(?:\?|$)/;
-const href = (src: string | undefined) => (src && URL.canParse(src) ? new URL(src).href : "");
+const href = (src: string | undefined) =>
+  src && URL.canParse(src) ? new URL(src).href : "";
 const shown = new Map<string, number>();
 const untoldKey = "couch.art-ratios";
 const readUntold = (): [string, number][] => {
@@ -139,20 +147,30 @@ function remember(url: string, ratio: number) {
   untold.set(url, ratio);
   storage.setItem(untoldKey, JSON.stringify([...untold].slice(-100)));
 }
-export function useArtRatio(src: string | undefined, fallback: number, images?: CoverSizes) {
+export function useArtRatio(
+  src: string | undefined,
+  fallback: number,
+  images?: CoverSizes
+) {
   const [measured, setMeasured] = useState<{ src: string; ratio: number }>();
   const url = href(src);
-  const { width, height } = coverSizes(src, images)?.find((image) => image.height) ?? {};
+  const { width, height } =
+    coverSizes(src, images)?.find((image) => image.height) ?? {};
   const told = width && height ? width / height : fallback;
   const natural =
-    measured?.src === url ? measured.ratio : (shown.get(url) ?? untold.get(url) ?? told);
-  const ratio = Math.abs(natural - 4 / 3) < 0.01 && letterboxed.test(url) ? 16 / 9 : natural;
+    measured?.src === url
+      ? measured.ratio
+      : (shown.get(url) ?? untold.get(url) ?? told);
+  const ratio =
+    Math.abs(natural - 4 / 3) < 0.01 && letterboxed.test(url)
+      ? 16 / 9
+      : natural;
   const ref = useCallback(
     (element: HTMLElement | null) => {
       if (!element) return;
       const read = () => {
         const own = [...element.querySelectorAll("img")].find(
-          ({ src }) => !!url && (src === url || src === pictureRead(url)),
+          ({ src }) => !!url && (src === url || src === pictureRead(url))
         );
         if (!own?.complete || !own.naturalWidth || !own.naturalHeight) return;
         const ratio = own.naturalWidth / own.naturalHeight;
@@ -165,7 +183,7 @@ export function useArtRatio(src: string | undefined, fallback: number, images?: 
       read();
       return () => element.removeEventListener("load", read, true);
     },
-    [url, natural, told],
+    [url, natural, told]
   );
   return [ref, ratio] as const;
 }

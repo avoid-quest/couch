@@ -24,7 +24,9 @@ import {
 import { appDiagnostic, logAppError } from "./diagnostics";
 
 const every = 4 * 60 * 60 * 1000;
-const own: UpdateChannel = /-preview\.\d+$/.test(app.getVersion()) ? "preview" : "latest";
+const own: UpdateChannel = /-preview\.\d+$/.test(app.getVersion())
+  ? "preview"
+  : "latest";
 const units = [
   "/usr/lib/systemd/system/couch-update@.service",
   "/usr/lib/systemd/system/couch-update.timer",
@@ -42,8 +44,10 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
   const { autoUpdater } = updater;
   autoUpdater.logger = {
     info: (message) => console.log(appDiagnostic("update", "info", message)),
-    warn: (message) => console.warn(appDiagnostic("update", "warning", message)),
-    error: (message) => console.error(appDiagnostic("update", "error", message)),
+    warn: (message) =>
+      console.warn(appDiagnostic("update", "warning", message)),
+    error: (message) =>
+      console.error(appDiagnostic("update", "error", message)),
   };
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
@@ -59,7 +63,10 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
     try {
       discardAppUpdate();
     } catch (error) {
-      logAppError("update", `Couldn't remove the last update: ${(error as Error).message}`);
+      logAppError(
+        "update",
+        `Couldn't remove the last update: ${(error as Error).message}`
+      );
     }
   }
   let state: UpdateState = {
@@ -96,10 +103,11 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
       "couch-update.timer",
     ]).then(
       () => true,
-      () => false,
+      () => false
     );
     const last = lastOutcome();
-    const unsuccessful = last?.outcome === "failed" || last?.outcome === "rolled-back";
+    const unsuccessful =
+      last?.outcome === "failed" || last?.outcome === "rolled-back";
     const failed =
       state.status === "installing" &&
       last?.version === state.available &&
@@ -112,11 +120,15 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
       } catch {}
       logAppError(
         "update",
-        `${last.version ? `Couch ${last.version}` : "The update"} didn't install: ${last.error ?? last.outcome}`,
+        `${last.version ? `Couch ${last.version}` : "The update"} didn't install: ${last.error ?? last.outcome}`
       );
     }
     set({
-      automatic: { installed: units.every((unit) => existsSync(unit)), active, last },
+      automatic: {
+        installed: units.every((unit) => existsSync(unit)),
+        active,
+        last,
+      },
       ...(failed && {
         status: "ready",
         error: last.error ?? `Couch ${last.version} didn't install.`,
@@ -138,7 +150,9 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
       body: "Restart Couch to update, or it updates when you quit.",
     }).show();
   };
-  autoUpdater.on("download-progress", ({ percent }) => set({ progress: Math.round(percent) }));
+  autoUpdater.on("download-progress", ({ percent }) =>
+    set({ progress: Math.round(percent) })
+  );
   let staged: string | null = null;
   autoUpdater.on("update-downloaded", ({ version }) => {
     staged = version;
@@ -164,7 +178,10 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
     }
     if (state.status !== "installing") return;
     if (!windows || error.code !== "UNKNOWN")
-      return set({ status: "ready", error: "Couldn't install the update. Try again later." });
+      return set({
+        status: "ready",
+        error: "Couldn't install the update. Try again later.",
+      });
     remember(state.available!);
     autoUpdater.autoInstallOnAppQuit = false;
     set({ status: "error", available: null, error: blockedError });
@@ -174,7 +191,10 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
     try {
       writeFileSync(blockedPath, version);
     } catch (error) {
-      logAppError("update", `Couldn't remember the blocked update: ${(error as Error).message}`);
+      logAppError(
+        "update",
+        `Couldn't remember the blocked update: ${(error as Error).message}`
+      );
     }
   };
   let swapping: Promise<void> | null = null;
@@ -188,7 +208,7 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
       if (code !== 0) return;
       if (appOnly)
         return void swap(false).catch((error) =>
-          logAppError("update", `Couldn't start the update: ${error.message}`),
+          logAppError("update", `Couldn't start the update: ${error.message}`)
         );
       if (staged && autoUpdater.autoInstallOnAppQuit) remember(staged);
     });
@@ -199,11 +219,15 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
     if (tv) installing = Math.floor(Date.now() / 1000) * 1000;
     set({ status: "installing", error: null });
     try {
-      if (!interrupt && (await playing?.())) throw new Error(UPDATE_INTERRUPTS_PLAYBACK);
+      if (!interrupt && (await playing?.()))
+        throw new Error(UPDATE_INTERRUPTS_PLAYBACK);
     } catch (error) {
       set({
         status: "ready",
-        error: error instanceof Error ? error.message : "Couldn't check playback. Try again.",
+        error:
+          error instanceof Error
+            ? error.message
+            : "Couldn't check playback. Try again.",
       });
       throw error;
     }
@@ -211,7 +235,9 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
       set({
         status: "ready",
         error:
-          error instanceof Error ? error.message : "Couldn't install the update. Try again later.",
+          error instanceof Error
+            ? error.message
+            : "Couldn't install the update. Try again later.",
       });
       const failure = `Couldn't install the update: ${error.message}`;
       if (error.message === UPDATE_INTERRUPTS_PLAYBACK || reported.has(error))
@@ -220,13 +246,20 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
     });
   }
 
-  async function finishInstall(version: string, delay: number, interrupt: boolean) {
+  async function finishInstall(
+    version: string,
+    delay: number,
+    interrupt: boolean
+  ) {
     if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
-    if (!interrupt && (await playing?.())) throw new Error(UPDATE_INTERRUPTS_PLAYBACK);
+    if (!interrupt && (await playing?.()))
+      throw new Error(UPDATE_INTERRUPTS_PLAYBACK);
     if (appOnly === version) {
       await swap(true).catch((error) => {
         logAppError("update", `Couldn't start the update: ${error.message}`);
-        const failure = new Error("Couldn't install the update. Try again later.");
+        const failure = new Error(
+          "Couldn't install the update. Try again later."
+        );
         reported.add(failure);
         throw failure;
       });
@@ -241,22 +274,28 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
       logAppError("update", `Couldn't start the TV update: ${error.message}`);
       set({
         status: "ready",
-        error: "This TV can't install updates yet. Run sudo couch-setup --tv once.",
+        error:
+          "This TV can't install updates yet. Run sudo couch-setup --tv once.",
       });
     });
   }
 
   async function run() {
     if (state.status === "installing") return state;
-    if (!app.isPackaged) return set({ status: "error", error: "Only the installed app updates." });
+    if (!app.isPackaged)
+      return set({ status: "error", error: "Only the installed app updates." });
     const waiting = state.status === "ready" ? state.available : null;
     set({ status: "checking", error: null });
     try {
       if (tv) await automatic();
       const result = await autoUpdater.checkForUpdates();
-      if (!result) throw new Error("The native updater is disabled for this installation.");
+      if (!result)
+        throw new Error(
+          "The native updater is disabled for this installation."
+        );
       const found = result.isUpdateAvailable ? result.updateInfo : null;
-      if (found && !isUpdateVersion(found.version)) throw new Error("Invalid update version.");
+      if (found && !isUpdateVersion(found.version))
+        throw new Error("Invalid update version.");
       set({ checkedAt: Date.now() });
       if (waiting && !tv) ready(waiting);
       else if (!found) return set({ status: "up-to-date", available: null });
@@ -305,7 +344,10 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
     setInterval(() => void check(), every);
   }
   async function setChannel(channel: UpdateChannel) {
-    if (running || ["checking", "downloading", "installing"].includes(state.status))
+    if (
+      running ||
+      ["checking", "downloading", "installing"].includes(state.status)
+    )
       throw new Error("Wait for the update to finish.");
     if (channel === state.channel) return state;
     writeFileSync(channelPath, channel);
@@ -316,10 +358,19 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
       try {
         discardAppUpdate();
       } catch (error) {
-        logAppError("update", `Couldn't remove the last update: ${(error as Error).message}`);
+        logAppError(
+          "update",
+          `Couldn't remove the last update: ${(error as Error).message}`
+        );
       }
     follow(channel);
-    set({ channel, status: "checking", available: null, progress: null, error: null });
+    set({
+      channel,
+      status: "checking",
+      available: null,
+      progress: null,
+      error: null,
+    });
     void check();
     return state;
   }
@@ -339,7 +390,7 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
 
 const noRelease = (error: unknown) =>
   /LATEST_VERSION_NOT_FOUND|NO_PUBLISHED_VERSIONS|CHANNEL_FILE_NOT_FOUND/.test(
-    (error as { code?: string } | null)?.code ?? "",
+    (error as { code?: string } | null)?.code ?? ""
   );
 
 function lastOutcome(): UpdateOutcome | null {

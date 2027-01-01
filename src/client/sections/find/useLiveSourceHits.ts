@@ -5,7 +5,11 @@ import { metaLine } from "@/media-caption";
 import { joinHere } from "@/sections/share/share";
 import { useSessionGate } from "@/session/session-context";
 import type { SearchHit } from "./SearchOnlineResults";
-import { heldOutOf, liveTitle, type LiveSource } from "../../../shared/live-input";
+import {
+  heldOutOf,
+  liveTitle,
+  type LiveSource,
+} from "../../../shared/live-input";
 
 export function useLiveSourceHits(query: string): SearchHit[] {
   const { state, connected, run } = useSessionGate();
@@ -14,14 +18,19 @@ export function useLiveSourceHits(query: string): SearchHit[] {
       ? undefined
       : state?.devices?.find((device) => device.id === source.deviceId)?.name;
   const owners = state?.liveSources?.map(ownerOf).join();
-  const isMuted = state?.devices?.find((device) => device.id === deviceId())?.muted;
+  const isMuted = state?.devices?.find(
+    (device) => device.id === deviceId()
+  )?.muted;
   return useMemo(
     () =>
       (state?.liveSources ?? [])
         .filter((source) =>
-          [source.name, liveTitle(source), source.metadata?.description].some((text) =>
-            text?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
-          ),
+          [source.name, liveTitle(source), source.metadata?.description].some(
+            (text) =>
+              text
+                ?.toLocaleLowerCase()
+                .includes(query.trim().toLocaleLowerCase())
+          )
         )
         .map((source) => {
           const live = source.intent === "live";
@@ -41,7 +50,7 @@ export function useLiveSourceHits(query: string): SearchHit[] {
               live && "Live",
               source.metadata?.description,
               source.video && !source.audio && "without sound",
-              ownerOf(source),
+              ownerOf(source)
             ),
             sign: shareSign(source),
             kind: "Stream",
@@ -57,7 +66,11 @@ export function useLiveSourceHits(query: string): SearchHit[] {
                 liveAudio: live,
                 oneDevice: true,
                 playOn: ([output]) => {
-                  void run({ type: "playLive", sourceId: source.id, deviceId: output!.deviceId });
+                  void run({
+                    type: "playLive",
+                    sourceId: source.id,
+                    deviceId: output!.deviceId,
+                  });
                 },
               },
               ...(live
@@ -79,13 +92,17 @@ export function useLiveSourceHits(query: string): SearchHit[] {
                       label: "Queue",
                       disabled: !connected,
                       run: () => {
-                        void run({ type: "playLive", sourceId: source.id, playNow: false });
+                        void run({
+                          type: "playLive",
+                          sourceId: source.id,
+                          playNow: false,
+                        });
                       },
                     },
                   ]),
             ],
           };
         }),
-    [state?.liveSources, owners, isMuted, connected, run, query],
+    [state?.liveSources, owners, isMuted, connected, run, query]
   );
 }

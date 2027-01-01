@@ -5,7 +5,7 @@ import { deviceId } from "./session/device-id";
 export function playbackStatus(
   state: ClientSessionState | null | undefined,
   connected: boolean,
-  now = Date.now(),
+  now = Date.now()
 ) {
   if (!connected)
     return {
@@ -14,11 +14,18 @@ export function playbackStatus(
       busy: true,
     };
   const player = state?.player;
-  if (!player) return { label: "Connecting…", detail: "Asking Couch what plays.", busy: true };
+  if (!player)
+    return {
+      label: "Connecting…",
+      detail: "Asking Couch what plays.",
+      busy: true,
+    };
   if (player.status === "unavailable")
     return {
       label: "Can't play",
-      detail: player.error || "The device playing this doesn't answer. Choose another device.",
+      detail:
+        player.error ||
+        "The device playing this doesn't answer. Choose another device.",
       busy: false,
     };
   if (player.status === "error")
@@ -35,14 +42,20 @@ export function playbackStatus(
         detail: `Trying again in ${Math.max(0, Math.ceil((retry.retryAt - now) / 1000))} s (${retry.attempt} of ${retry.maximum}).`,
         busy: true,
       };
-    return { label: player.buffering ? "Buffering…" : "Loading…", detail: "", busy: true };
+    return {
+      label: player.buffering ? "Buffering…" : "Loading…",
+      detail: "",
+      busy: true,
+    };
   }
   if (player.status === "ended")
     return state?.autoplay?.enabled && state.autoplay.pending
       ? { label: "Finding the next item…", detail: "", busy: true }
       : { label: "Finished", detail: "Replay to play it again.", busy: false };
   if (player.status === "paused" && player.error) {
-    const shared = state.queue.find((entry) => entry.id === state.currentEntryId)?.liveSourceId;
+    const shared = state.queue.find(
+      (entry) => entry.id === state.currentEntryId
+    )?.liveSourceId;
     return {
       label: "Paused",
       detail: player.error,
@@ -50,7 +63,9 @@ export function playbackStatus(
       ...(state.outputs?.length === 0 && !shared && { quiet: true }),
     };
   }
-  const here = state?.outputs?.find((output) => output.deviceId === deviceId())?.error;
+  const here = state?.outputs?.find(
+    (output) => output.deviceId === deviceId()
+  )?.error;
   if (player.status === "playing" && here)
     return { label: "Can't play here", detail: here, busy: false };
   return {
@@ -70,10 +85,21 @@ export function whyParts(why: string): [what: string, then?: string] {
   const [, what, then] = /^(.+?[.!?])\s+(.+)$/s.exec(why) ?? [];
   return [(what ?? why).replace(/\.$/, ""), then];
 }
-export const statusLine = ({ label, detail, quiet }: ReturnType<typeof playbackStatus>) =>
-  quiet ? "" : label.startsWith("Can't play") && detail ? whyParts(detail)[0] : label;
+export const statusLine = ({
+  label,
+  detail,
+  quiet,
+}: ReturnType<typeof playbackStatus>) =>
+  quiet
+    ? ""
+    : label.startsWith("Can't play") && detail
+      ? whyParts(detail)[0]
+      : label;
 
-const sounding = (state: ClientSessionState | null | undefined, connected: boolean) =>
+const sounding = (
+  state: ClientSessionState | null | undefined,
+  connected: boolean
+) =>
   connected && state?.player?.status === "playing" && !state.player.buffering;
 
 const address = (source: string) => source.replace(/^web:/, "");
@@ -81,10 +107,17 @@ const address = (source: string) => source.replace(/^web:/, "");
 export function levelOf(
   state: ClientSessionState | null | undefined,
   connected: boolean,
-  sources: readonly (string | undefined)[],
+  sources: readonly (string | undefined)[]
 ) {
-  const current = state?.queue?.find((entry) => entry.id === state.currentEntryId);
-  if (!current || !sources.some((source) => source && address(source) === address(current.source)))
+  const current = state?.queue?.find(
+    (entry) => entry.id === state.currentEntryId
+  );
+  if (
+    !current ||
+    !sources.some(
+      (source) => source && address(source) === address(current.source)
+    )
+  )
     return null;
   return sounding(state, connected) ? "moving" : "flat";
 }

@@ -25,7 +25,10 @@ export type GuideProgram = {
   categories?: string[];
   artworkUrl?: string;
 };
-export type GuideRow = GuideChannel & { now: GuideProgram | null; next: GuideProgram | null };
+export type GuideRow = GuideChannel & {
+  now: GuideProgram | null;
+  next: GuideProgram | null;
+};
 export type GuidePage = {
   channels: GuideRow[];
   total: number;

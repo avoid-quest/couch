@@ -43,10 +43,11 @@ export function PairingDialog({
       return;
     }
     const paired =
-      before.current && state.devices.find((device) => !before.current!.ids.has(device.id));
+      before.current &&
+      state.devices.find((device) => !before.current!.ids.has(device.id));
     if (paired) {
       notice(
-        `${paired.name} paired${before.current!.admin === false && state.administratorClaimed ? " as admin" : ""}`,
+        `${paired.name} paired${before.current!.admin === false && state.administratorClaimed ? " as admin" : ""}`
       );
       onOpenChange(false);
     }
@@ -66,7 +67,9 @@ export function PairingDialog({
       >
         <LayerHeader>
           <DialogTitle>Pair a device</DialogTitle>
-          <DialogDescription>Connect to {deviceName(name)} on the same Wi-Fi.</DialogDescription>
+          <DialogDescription>
+            Connect to {deviceName(name)} on the same Wi-Fi.
+          </DialogDescription>
         </LayerHeader>
         {connected && url ? (
           <div className="grid min-w-0 items-center gap-8 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -90,9 +93,16 @@ export function PairingDialog({
               </p>
               {!!alternatives.length && (
                 <Collapsible>
-                  <CollapsibleTrigger render={<Button variant="ghost" className="group -ml-3.5" />}>
+                  <CollapsibleTrigger
+                    render={
+                      <Button variant="ghost" className="group -ml-3.5" />
+                    }
+                  >
                     Other addresses
-                    <ChevronDown aria-hidden="true" className="group-aria-expanded:rotate-180" />
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="group-aria-expanded:rotate-180"
+                    />
                   </CollapsibleTrigger>
                   <CollapsibleContent className="grid gap-3 pt-3">
                     <ul className="grid gap-2">
@@ -110,10 +120,12 @@ export function PairingDialog({
                         </li>
                       ))}
                     </ul>
-                    {alternatives.some((address) => address.startsWith("http:")) && (
+                    {alternatives.some((address) =>
+                      address.startsWith("http:")
+                    ) && (
                       <p className="text-sm text-muted-foreground">
-                        If your TV refuses HTTPS, try HTTP on a network you trust. HTTP is
-                        unencrypted.
+                        If your TV refuses HTTPS, try HTTP on a network you
+                        trust. HTTP is unencrypted.
                       </p>
                     )}
                   </CollapsibleContent>
@@ -126,7 +138,8 @@ export function PairingDialog({
           </div>
         ) : (
           <p role="status" className="text-sm text-muted-foreground">
-            {connected && `No network. Connect ${deviceName(name)} to Wi-Fi or Ethernet.`}
+            {connected &&
+              `No network. Connect ${deviceName(name)} to Wi-Fi or Ethernet.`}
           </p>
         )}
       </DialogContent>

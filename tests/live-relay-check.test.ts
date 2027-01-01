@@ -12,7 +12,8 @@ test("relay check requires an allocated relay candidate, releases its peer, and 
   const peers: FakePeer[] = [];
   let candidateType = "relay";
   class FakePeer {
-    onicecandidate: ((event: { candidate: { type: string } }) => void) | null = null;
+    onicecandidate: ((event: { candidate: { type: string } }) => void) | null =
+      null;
     onicegatheringstatechange: (() => void) | null = null;
     iceGatheringState = "new";
     closed = false;
@@ -32,19 +33,22 @@ test("relay check requires an allocated relay candidate, releases its peer, and 
       this.closed = true;
     }
   }
-  globalThis.RTCPeerConnection = FakePeer as unknown as typeof RTCPeerConnection;
+  globalThis.RTCPeerConnection =
+    FakePeer as unknown as typeof RTCPeerConnection;
   try {
     await checkLiveRelay(relay);
     expect(peers[0]!.configuration).toEqual({ iceServers: [relay] });
     expect(peers[0]!.closed).toBe(true);
     candidateType = "host";
     await expect(checkLiveRelay(relay)).rejects.toThrow(
-      "Couldn't reach the relay with these credentials.",
+      "Couldn't reach the relay with these credentials."
     );
     expect(peers[1]!.closed).toBe(true);
     const canceled = new AbortController();
     canceled.abort();
-    await expect(checkLiveRelay(relay, canceled.signal)).rejects.toThrow("canceled");
+    await expect(checkLiveRelay(relay, canceled.signal)).rejects.toThrow(
+      "canceled"
+    );
     expect(peers[2]!.closed).toBe(true);
   } finally {
     globalThis.RTCPeerConnection = original;

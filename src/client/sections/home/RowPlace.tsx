@@ -17,12 +17,15 @@ export function useLastHeight(id: string, loading: boolean) {
   useEffect(() => {
     if (loading || isPreview || !root.current) return;
     const observer = new ResizeObserver(([entry]) =>
-      storage.setItem(key, String(entry?.borderBoxSize[0]?.blockSize ?? 0)),
+      storage.setItem(key, String(entry?.borderBoxSize[0]?.blockSize ?? 0))
     );
     observer.observe(root.current);
     return () => observer.disconnect();
   }, [loading, key, isPreview]);
-  return { root, lastHeight: last === null || isPreview ? undefined : Number(last) };
+  return {
+    root,
+    lastHeight: last === null || isPreview ? undefined : Number(last),
+  };
 }
 
 export function RowPlace({

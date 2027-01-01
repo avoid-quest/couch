@@ -4,7 +4,13 @@ import { errorText } from "./error-text";
 const brief = 6_000,
   decision = 10_000;
 
-type Kind = "failed" | "undo" | "notice" | "loading" | "tap-to-hear" | "sharing";
+type Kind =
+  | "failed"
+  | "undo"
+  | "notice"
+  | "loading"
+  | "tap-to-hear"
+  | "sharing";
 export type Line = {
   id: number;
   kind: Kind;
@@ -22,11 +28,13 @@ let tap: Line | undefined;
 export const currentLine = () => tap ?? passing ?? waiting.at(-1);
 const toBackground = () => hold("background", document.hidden);
 export const onLine = (listener: () => void) => {
-  if (!listeners.size) document.addEventListener("visibilitychange", toBackground);
+  if (!listeners.size)
+    document.addEventListener("visibilitychange", toBackground);
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
-    if (!listeners.size) document.removeEventListener("visibilitychange", toBackground);
+    if (!listeners.size)
+      document.removeEventListener("visibilitychange", toBackground);
   };
 };
 const tell = () => listeners.forEach((listener) => listener());
@@ -46,7 +54,10 @@ const pause = () => {
   timer = undefined;
   left -= performance.now() - startedAt;
 };
-export function hold(reason: "pointer" | "focus" | "background" | "tap", on: boolean) {
+export function hold(
+  reason: "pointer" | "focus" | "background" | "tap",
+  on: boolean
+) {
   if (on) holds.add(reason);
   else holds.delete(reason);
   if (holds.size) pause();
@@ -102,22 +113,31 @@ const sentence = (why: string) => {
   console.warn(why);
   return undefined;
 };
-export const failed = (text: string, reason?: unknown, { retry }: { retry?: () => void } = {}) =>
+export const failed = (
+  text: string,
+  reason?: unknown,
+  { retry }: { retry?: () => void } = {}
+) =>
   show(
     {
       kind: "failed",
       text: text.replace(/\.$/, ""),
-      detail: retry || reason === undefined ? undefined : sentence(errorText(reason)),
+      detail:
+        retry || reason === undefined ? undefined : sentence(errorText(reason)),
       action: retry && { label: "Try again", run: retry },
     },
-    decision,
+    decision
   );
 
 export type UndoLimits = Pick<Line, "stands"> & {
   until?: number;
   repeats?: boolean;
 };
-export const undoable = (text: string, undo: () => void, { stands, until }: UndoLimits = {}) =>
+export const undoable = (
+  text: string,
+  undo: () => void,
+  { stands, until }: UndoLimits = {}
+) =>
   show(
     {
       kind: "undo",
@@ -126,10 +146,11 @@ export const undoable = (text: string, undo: () => void, { stands, until }: Undo
       stands,
     },
     brief,
-    until,
+    until
   );
 
-export const notice = (text: string, detail?: string) => show({ kind: "notice", text, detail });
+export const notice = (text: string, detail?: string) =>
+  show({ kind: "notice", text, detail });
 export const loading = () => {
   const line: Line = { id: ++ids, kind: "loading", text: "Loading…" };
   waiting = [...waiting, line];
@@ -142,7 +163,9 @@ export const loading = () => {
 export const stillSharing = (stop: () => void, live = false) =>
   show({
     kind: "sharing",
-    text: live ? "Still sharing, nobody listens" : "Still sharing, on no screens",
+    text: live
+      ? "Still sharing, nobody listens"
+      : "Still sharing, on no screens",
     action: { label: "Stop sharing", run: stop },
   });
 export const waitingForTap = (hear: () => void) => {

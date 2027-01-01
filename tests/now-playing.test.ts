@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 
-const phone = "Mozilla/5.0 (Linux; Android 10; K) Chrome/161.0.0.0 Mobile Safari/537.36";
-const computer = "Mozilla/5.0 (X11; Linux x86_64) Chrome/161.0.0.0 Safari/537.36";
+const phone =
+  "Mozilla/5.0 (Linux; Android 10; K) Chrome/161.0.0.0 Mobile Safari/537.36";
+const computer =
+  "Mozilla/5.0 (X11; Linux x86_64) Chrome/161.0.0.0 Safari/537.36";
 const minute = 60_000;
 
 class Element {
@@ -38,7 +40,9 @@ async function page(userAgent: string) {
     configurable: true,
     value: { userAgent, mediaSession },
   });
-  const document = Object.assign(new EventTarget(), { visibilityState: "visible" });
+  const document = Object.assign(new EventTarget(), {
+    visibilityState: "visible",
+  });
   const turn = (visibilityState: string) => {
     Object.assign(document, { visibilityState });
     document.dispatchEvent(new Event("visibilitychange"));
@@ -57,14 +61,20 @@ async function page(userAgent: string) {
     },
   });
   const path = `../src/client/session/now-playing.ts?page=${pages++}`;
-  const player = (await import(path)) as typeof import("../src/client/session/now-playing");
+  const player = (await import(
+    path
+  )) as typeof import("../src/client/session/now-playing");
   const { setTimeout, clearTimeout } = globalThis;
   const timers = new Map<number, { at: number; run: () => void }>();
   let now = 0,
     id = 0;
   const during = (work: () => void, passMs = 0) => {
     Object.assign(globalThis, {
-      setTimeout: (run: (...args: unknown[]) => void, ms: number, ...args: unknown[]) => {
+      setTimeout: (
+        run: (...args: unknown[]) => void,
+        ms: number,
+        ...args: unknown[]
+      ) => {
         timers.set(++id, { at: now + ms, run: () => run(...args) });
         return id;
       },
@@ -104,7 +114,8 @@ test("on a phone the page has sound for Chrome only while Live is heard there an
 });
 
 test("a phone that loses its connection stays awake for ten minutes, and goes on without taking the sound anew", async () => {
-  const { element, holdNowPlaying, hearLive, loseLive, during } = await page(phone);
+  const { element, holdNowPlaying, hearLive, loseLive, during } =
+    await page(phone);
   holdNowPlaying(null, false);
   during(() => hearLive(true));
   during(loseLive, 9 * minute);
@@ -141,7 +152,8 @@ test("the element that the browser refused before a tap plays after it, and none
 });
 
 test("a phone that is looked at again starts the element that another tab paused, and Chrome tells Android", async () => {
-  const { element, holdNowPlaying, hearLive, during, turn, comeBack } = await page(phone);
+  const { element, holdNowPlaying, hearLive, during, turn, comeBack } =
+    await page(phone);
   hearLive(true);
   holdNowPlaying("playing", false);
   during(comeBack, 900);

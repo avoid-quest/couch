@@ -17,9 +17,17 @@ import {
 } from "@avoid.quest/media/hls";
 import { Result } from "effect";
 import type { CollectionLink } from "../shared/media";
-import type { ExternalSubtitle, VideoQuality, VideoQualityLabels } from "../shared/protocol";
+import type {
+  ExternalSubtitle,
+  VideoQuality,
+  VideoQualityLabels,
+} from "../shared/protocol";
 import { hlsPreview } from "./hls-preview";
-import { logMediaDiagnostic, mediaAddress, mediaHeaders } from "./media-diagnostics";
+import {
+  logMediaDiagnostic,
+  mediaAddress,
+  mediaHeaders,
+} from "./media-diagnostics";
 import { previewFromStoryboard, type PreviewInput } from "./preview-manifest";
 import { stripCrossOriginHeaders } from "./public-network";
 import { runtime } from "./runtime";
@@ -44,7 +52,12 @@ type SizedCandidate = {
   fps: number;
   bandwidth: number;
 };
-type SubtitleInput = { url: string; label?: string; language?: string; mimeType?: string };
+type SubtitleInput = {
+  url: string;
+  label?: string;
+  language?: string;
+  mimeType?: string;
+};
 
 const QUALITY_CHOICES = ["best", "1080p", "720p", "480p"] as const;
 const MAX_SUBTITLES = 16;
@@ -72,7 +85,9 @@ export function mediaUrl(value: unknown): string {
   return url.href;
 }
 
-export function normalizeQuality(quality: VideoQuality = "auto"): QualityChoice {
+export function normalizeQuality(
+  quality: VideoQuality = "auto"
+): QualityChoice {
   if (quality === "auto") return "1080p";
   if (QUALITY_CHOICES.includes(quality)) return quality;
   throw new Error("That quality isn't there. Choose another.");
@@ -80,10 +95,14 @@ export function normalizeQuality(quality: VideoQuality = "auto"): QualityChoice 
 
 export function rejectHlsDrm(text: string): void {
   if (hasHlsDrm(text))
-    throw new UnavailableError("This is copy-protected, so Couch can't play it.");
+    throw new UnavailableError(
+      "This is copy-protected, so Couch can't play it."
+    );
 }
 
-function cleanCreator(creator: CollectionLink | undefined): CollectionLink | undefined {
+function cleanCreator(
+  creator: CollectionLink | undefined
+): CollectionLink | undefined {
   const title = cleanText(creator?.title, 200);
   if (!creator || !title) return undefined;
   try {
@@ -93,7 +112,9 @@ function cleanCreator(creator: CollectionLink | undefined): CollectionLink | und
   }
 }
 
-export function sanitizeMetadata(input: WebMediaMetadata | undefined): WebMediaMetadata {
+export function sanitizeMetadata(
+  input: WebMediaMetadata | undefined
+): WebMediaMetadata {
   if (!input) return {};
   const metadata: WebMediaMetadata = {};
   const creator = cleanCreator(input.creator);
@@ -103,7 +124,8 @@ export function sanitizeMetadata(input: WebMediaMetadata | undefined): WebMediaM
   if (typeof input.thumbnail === "string") {
     try {
       metadata.thumbnail = mediaUrl(input.thumbnail);
-      if (input.images && input.images.length > 1) metadata.images = input.images;
+      if (input.images && input.images.length > 1)
+        metadata.images = input.images;
     } catch {}
   }
   if (
@@ -119,7 +141,7 @@ export function sanitizeMetadata(input: WebMediaMetadata | undefined): WebMediaM
 
 export function sourceMetadata(
   item: SourceItem | undefined,
-  overrides: WebMediaMetadata = {},
+  overrides: WebMediaMetadata = {}
 ): WebMediaMetadata {
   return sanitizeMetadata({
     title: item?.title,
@@ -127,7 +149,9 @@ export function sourceMetadata(
     images: item?.images,
     duration: item?.durationSec,
     endless: item?.live,
-    creator: item?.creator?.url ? { title: item.creator.name, url: item.creator.url } : undefined,
+    creator: item?.creator?.url
+      ? { title: item.creator.name, url: item.creator.url }
+      : undefined,
     ...overrides,
   });
 }
@@ -152,11 +176,11 @@ function isSupportedSubtitle(track: SubtitleInput, url: URL): boolean {
 function formatSubtitles(
   tracks: readonly SubtitleInput[] | undefined,
   preferredLanguage = "",
-  originalLanguage = "",
+  originalLanguage = ""
 ): ExternalSubtitle[] {
   if (!tracks?.length) return [];
   const preferred = [preferredLanguage, originalLanguage].map((language) =>
-    language.trim().toLowerCase().slice(0, 2),
+    language.trim().toLowerCase().slice(0, 2)
   );
   const seen = new Set<string>();
   const accepted: Array<{ track: ExternalSubtitle; match: number }> = [];
@@ -170,13 +194,19 @@ function formatSubtitles(
     if (!isSupportedSubtitle(entry, url) || seen.has(url.href)) continue;
     seen.add(url.href);
     const language = cleanText(entry.language, 35);
-    const title = cleanText(entry.label, 100) ?? (language ? languageName(language) : "Subtitles");
+    const title =
+      cleanText(entry.label, 100) ??
+      (language ? languageName(language) : "Subtitles");
     const rank = preferred.findIndex(
-      (prefix) => !!prefix && language?.toLowerCase().startsWith(prefix),
+      (prefix) => !!prefix && language?.toLowerCase().startsWith(prefix)
     );
     accepted.push({
       match: rank < 0 ? 2 : rank,
-      track: { source: sourceSubtitle(url.href), title, ...(language ? { language } : {}) },
+      track: {
+        source: sourceSubtitle(url.href),
+        title,
+        ...(language ? { language } : {}),
+      },
     });
   }
   const ordered = accepted
@@ -188,13 +218,16 @@ function formatSubtitles(
 
 const isSessionBoundUri = (url: string) => /[?&]aka_me_session_id=/i.test(url);
 
-export const pickForChoice = (candidates: readonly SizedCandidate[], choice: QualityChoice) =>
-  pickQualityVariant(candidates, choice)!;
+export const pickForChoice = (
+  candidates: readonly SizedCandidate[],
+  choice: QualityChoice
+) => pickQualityVariant(candidates, choice)!;
 
 export const buildQualityLabels = (
   candidates: readonly SizedCandidate[],
-  cappedHls: boolean,
-): VideoQualityLabels | undefined => qualityLabels(candidates, cappedHls, QUALITY_CHOICES);
+  cappedHls: boolean
+): VideoQualityLabels | undefined =>
+  qualityLabels(candidates, cappedHls, QUALITY_CHOICES);
 
 function isAudioOnlyVariant(variant: HlsVariantStream): boolean {
   if (variant.resolution) return false;
@@ -210,10 +243,11 @@ function isAudioOnlyVariant(variant: HlsVariantStream): boolean {
 
 function candidatesFromFormats(
   formats: readonly StreamFormat[],
-  protocol: "hls" | "progressive",
+  protocol: "hls" | "progressive"
 ): SizedCandidate[] {
   return formats.flatMap((format) => {
-    if (format.protocol !== protocol || !format.height || format.height <= 0) return [];
+    if (format.protocol !== protocol || !format.height || format.height <= 0)
+      return [];
     try {
       return [
         {
@@ -235,16 +269,20 @@ function selectHlsFromMaster(
   master: HlsMasterPlaylist,
   choice: QualityChoice,
   output: SelectedChannels | undefined,
-  hasOriginHeaders: boolean,
+  hasOriginHeaders: boolean
 ) {
-  const videoVariants = master.variants.filter((variant) => !isAudioOnlyVariant(variant));
+  const videoVariants = master.variants.filter(
+    (variant) => !isAudioOnlyVariant(variant)
+  );
   const audioVariants = master.variants
     .filter(isAudioOnlyVariant)
     .toSorted((a, b) => b.bandwidth - a.bandwidth);
-  const audioRenditions = master.renditions.filter((row) => row.type.toUpperCase() === "AUDIO");
+  const audioRenditions = master.renditions.filter(
+    (row) => row.type.toUpperCase() === "AUDIO"
+  );
   const audioUris = audioRenditions.filter((row) => !!row.url);
   const hasInBandSubtitles = master.renditions.some(
-    (row) => row.type.toUpperCase() === "SUBTITLES",
+    (row) => row.type.toUpperCase() === "SUBTITLES"
   );
   const candidates: SizedCandidate[] = videoVariants.flatMap((variant) =>
     variant.resolution && variant.resolution.height > 0
@@ -257,12 +295,15 @@ function selectHlsFromMaster(
             bandwidth: variant.bandwidth,
           },
         ]
-      : [],
+      : []
   );
-  const chosen = candidates.length ? pickForChoice(candidates, choice) : undefined;
+  const chosen = candidates.length
+    ? pickForChoice(candidates, choice)
+    : undefined;
   const soundOnly = output?.picture === false && output.sound;
   const audioOnly =
-    videoVariants.length === 0 && (soundOnly || audioVariants.length > 0 || audioUris.length > 0)
+    videoVariants.length === 0 &&
+    (soundOnly || audioVariants.length > 0 || audioUris.length > 0)
       ? true
       : undefined;
 
@@ -278,7 +319,10 @@ function selectHlsFromMaster(
       if (singleAudioUrl && !isSessionBoundUri(singleAudioUrl)) {
         try {
           const audioUrl = mediaUrl(singleAudioUrl);
-          if (!hasOriginHeaders || new URL(audioUrl).origin === new URL(masterUrl).origin) {
+          if (
+            !hasOriginHeaders ||
+            new URL(audioUrl).origin === new URL(masterUrl).origin
+          ) {
             source = audioUrl;
             hlsMaxHeight = undefined;
             inBandSubtitles = false;
@@ -292,7 +336,9 @@ function selectHlsFromMaster(
     source,
     ...(hlsMaxHeight ? { hlsMaxHeight } : {}),
     audioOnly,
-    videoQualities: audioOnly ? undefined : buildQualityLabels(candidates, !!hlsMaxHeight),
+    videoQualities: audioOnly
+      ? undefined
+      : buildQualityLabels(candidates, !!hlsMaxHeight),
     hasInBandSubtitles: inBandSubtitles,
   };
 }
@@ -309,7 +355,9 @@ export type BuildKitMediaInput = VideoDeliveryOptions & {
   allowExternalSubtitlesOnMaster?: boolean;
 };
 
-function hasCrossOriginRestrictedHeaders(headers: Record<string, string>): boolean {
+function hasCrossOriginRestrictedHeaders(
+  headers: Record<string, string>
+): boolean {
   const original = new Headers(headers);
   const sanitized = new Headers(headers);
   stripCrossOriginHeaders(sanitized);
@@ -319,9 +367,17 @@ function hasCrossOriginRestrictedHeaders(headers: Record<string, string>): boole
   return false;
 }
 
-function chaptersOf({ source, url, chapters }: MediaDelivery): WebMediaSource["chapters"] {
+function chaptersOf({
+  source,
+  url,
+  chapters,
+}: MediaDelivery): WebMediaSource["chapters"] {
   const site = [YouTubeDirect, Twitch].find(({ id }) => id === source);
-  return chapters ?? (site && ((signal) => runtime.runPromise(site.getChapters(url), { signal })));
+  return (
+    chapters ??
+    (site &&
+      ((signal) => runtime.runPromise(site.getChapters(url), { signal })))
+  );
 }
 
 export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
@@ -334,13 +390,17 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
   if (input.manifest) rejectHlsDrm(input.manifest.text);
 
   const isHls =
-    primary?.protocol === "hls" || !!input.manifest || /\.m3u8(?:[?#]|$)/i.test(fallbackUrl);
+    primary?.protocol === "hls" ||
+    !!input.manifest ||
+    /\.m3u8(?:[?#]|$)/i.test(fallbackUrl);
   const metadata = sanitizeMetadata({
     ...input.metadata,
     ...(input.metadata?.endless === undefined && delivery?.live !== undefined
       ? { endless: delivery.live }
       : {}),
-    ...(input.metadata?.title === undefined && delivery?.title ? { title: delivery.title } : {}),
+    ...(input.metadata?.title === undefined && delivery?.title
+      ? { title: delivery.title }
+      : {}),
   });
   const endless = metadata.endless === true;
 
@@ -351,8 +411,13 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
   let videoQualities: VideoQualityLabels | undefined;
   let hasInBandSubtitles = false;
 
-  const sanitized = sanitizeMediaHeaders({ ...primary?.requiredHeaders, ...input.headers });
-  let headers: Record<string, string> = Result.isSuccess(sanitized) ? { ...sanitized.success } : {};
+  const sanitized = sanitizeMediaHeaders({
+    ...primary?.requiredHeaders,
+    ...input.headers,
+  });
+  let headers: Record<string, string> = Result.isSuccess(sanitized)
+    ? { ...sanitized.success }
+    : {};
   const hasOriginHeaders = hasCrossOriginRestrictedHeaders(headers);
 
   if (isHls) {
@@ -365,12 +430,15 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
         parsed,
         choice,
         input.output,
-        hasOriginHeaders,
+        hasOriginHeaders
       );
-      ({ source, hlsMaxHeight, audioOnly, videoQualities, hasInBandSubtitles } = selected);
+      ({ source, hlsMaxHeight, audioOnly, videoQualities, hasInBandSubtitles } =
+        selected);
     } else if (!parsed && delivery?.video?.length) {
       const candidates = candidatesFromFormats(delivery.video, "hls");
-      const chosen = candidates.length ? pickForChoice(candidates, choice) : undefined;
+      const chosen = candidates.length
+        ? pickForChoice(candidates, choice)
+        : undefined;
       if (chosen) {
         hlsMaxHeight = chosen.height;
         videoQualities = buildQualityLabels(candidates, true);
@@ -378,7 +446,7 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
     }
   } else {
     const playableVideo = (delivery?.video ?? []).filter(
-      (format) => format.protocol === "progressive",
+      (format) => format.protocol === "progressive"
     );
     const candidates = candidatesFromFormats(playableVideo, "progressive");
     const soundOnly = input.output?.picture === false && input.output.sound;
@@ -409,20 +477,29 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
     } else if (candidates.length) {
       source = pickForChoice(candidates, choice).url;
     }
-    if (candidates.length) videoQualities = buildQualityLabels(candidates, false);
+    if (candidates.length)
+      videoQualities = buildQualityLabels(candidates, false);
   }
 
-  if (hasOriginHeaders && new URL(source).origin !== new URL(fallbackUrl).origin) {
+  if (
+    hasOriginHeaders &&
+    new URL(source).origin !== new URL(fallbackUrl).origin
+  ) {
     const stripped = new Headers(headers);
     stripCrossOriginHeaders(stripped);
     headers = Object.fromEntries(stripped.entries());
   }
 
   const omitInBand =
-    hasInBandSubtitles && source === fallbackUrl && !input.allowExternalSubtitlesOnMaster;
+    hasInBandSubtitles &&
+    source === fallbackUrl &&
+    !input.allowExternalSubtitlesOnMaster;
   const subtitles = omitInBand
     ? []
-    : formatSubtitles(input.subtitles ?? delivery?.subtitles, input.subtitleLanguage);
+    : formatSubtitles(
+        input.subtitles ?? delivery?.subtitles,
+        input.subtitleLanguage
+      );
   const preview: PreviewInput | undefined = endless
     ? undefined
     : (input.preview ??
@@ -436,7 +513,9 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
   logMediaDiagnostic("resolved", input.playbackId, {
     extractor: input.extractor,
     forwardedHeaders: mediaHeaders(headers),
-    streams: [{ protocol: hls ? "hls" : "progressive", ...mediaAddress(source) }],
+    streams: [
+      { protocol: hls ? "hls" : "progressive", ...mediaAddress(source) },
+    ],
   });
 
   return {
@@ -456,7 +535,7 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
 
 export function resolveVideoDelivery(
   direct: VideoDeliveryResult,
-  options: VideoDeliveryOptions = {},
+  options: VideoDeliveryOptions = {}
 ): WebMediaSource {
   const extractor = direct.delivery?.source ?? "video-delivery";
   return buildKitWebMedia({

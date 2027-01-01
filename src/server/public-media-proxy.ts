@@ -21,21 +21,27 @@ function forwarded(headers: IncomingHttpHeaders): IncomingHttpHeaders {
     .split(",")
     .map((name) => name.trim());
   return Object.fromEntries(
-    Object.entries(headers).filter(([name]) => !hopHeaders.has(name) && !connection.includes(name)),
+    Object.entries(headers).filter(
+      ([name]) => !hopHeaders.has(name) && !connection.includes(name)
+    )
   );
 }
 
 export async function createPublicMediaProxy(
   signal: AbortSignal,
   localRelay?: string,
-  lookup: typeof lookupPublic = lookupPublic,
-): Promise<{ url: string; failure: Promise<Error>; close: () => Promise<void> }> {
+  lookup: typeof lookupPublic = lookupPublic
+): Promise<{
+  url: string;
+  failure: Promise<Error>;
+  close: () => Promise<void>;
+}> {
   signal.throwIfAborted();
   const local = localRelay ? new URL(localRelay) : undefined;
   const playback =
     local &&
     /^\/api\/relay\/([\w-]{1,80})\/(?:playlist|bytes)\/[\w-]+(?:\.[a-z0-9]+)?$/.exec(
-      local.pathname,
+      local.pathname
     )?.[1];
   if (
     local &&
@@ -48,14 +54,22 @@ export async function createPublicMediaProxy(
   )
     throw new Error("Use a signed loopback playback relay.");
   const password = randomBytes(32).toString("base64url");
-  const authorization = Buffer.from(`Basic ${Buffer.from(`couch:${password}`).toString("base64")}`);
+  const authorization = Buffer.from(
+    `Basic ${Buffer.from(`couch:${password}`).toString("base64")}`
+  );
   const authenticated = (value: string | undefined) => {
     const supplied = Buffer.from(value ?? "");
-    return supplied.length === authorization.length && timingSafeEqual(supplied, authorization);
+    return (
+      supplied.length === authorization.length &&
+      timingSafeEqual(supplied, authorization)
+    );
   };
-  const requests = new RetryAgent(new Agent({ headersTimeout: 0, bodyTimeout: 0 }), {
-    methods: ["GET", "HEAD"],
-  });
+  const requests = new RetryAgent(
+    new Agent({ headersTimeout: 0, bodyTimeout: 0 }),
+    {
+      methods: ["GET", "HEAD"],
+    }
+  );
   const failure = Promise.withResolvers<Error>();
   const sockets = new Set<Socket>();
   const track = (socket: Socket) => {
@@ -71,70 +85,89 @@ export async function createPublicMediaProxy(
     if (closed || !address) throw new Error("Extractor proxy closed.");
     return address;
   }
-  const server = createServer({ maxHeaderSize: 16 * 1024 }, async (incoming, response) => {
-    if (!authenticated(incoming.headers["proxy-authorization"])) {
-      response.writeHead(407, {
-        "Proxy-Authenticate": 'Basic realm="Couch extractor"',
-        Connection: "close",
-      });
-      response.end();
-      return;
-    }
-    try {
-      const target = new URL(incoming.url ?? "");
-      if (target.protocol !== "http:" || target.username || target.password || target.hash)
-        throw new Error("Invalid proxy target.");
-      const address =
-        local &&
-        target.origin === local.origin &&
-        target.pathname.startsWith(`/api/relay/${playback}/`)
-          ? {
-              address: local.hostname.replace(/^\[|\]$/g, ""),
-              family: local.hostname === "127.0.0.1" ? 4 : 6,
-            }
-          : await destination(target.hostname);
-      if (incoming.destroyed) return;
-      const cancellation = new AbortController();
-      incoming.once("aborted", () => cancellation.abort());
-      response.once("close", () => cancellation.abort());
-      const source = await requests
-        .request({
-          origin: `http://${address.family === 6 ? `[${address.address}]` : address.address}:${Number(target.port || 80)}`,
-          method: incoming.method as Dispatcher.HttpMethod,
-          path: `${target.pathname}${target.search}`,
-          headers: { ...forwarded(incoming.headers), host: target.host },
-          body:
-            incoming.headers["transfer-encoding"] || Number(incoming.headers["content-length"]) > 0
-              ? incoming
-              : undefined,
-          signal: AbortSignal.any([signal, cancellation.signal]),
-        })
-        .catch(() => {
-          if (!response.headersSent) response.writeHead(502);
-          response.end();
-          return null;
+  const server = createServer(
+    { maxHeaderSize: 16 * 1024 },
+    async (incoming, response) => {
+      if (!authenticated(incoming.headers["proxy-authorization"])) {
+        response.writeHead(407, {
+          "Proxy-Authenticate": 'Basic realm="Couch extractor"',
+          Connection: "close",
         });
-      if (!source) return;
-      response.writeHead(source.statusCode, forwarded(source.headers));
-      let missing = Number(source.headers["content-length"]);
-      source.body.on("data", (bytes: Buffer) => (missing -= bytes.length));
-      source.body.once("error", () => {
-        if (missing === 0) return void response.end();
-        if (incoming.method === "GET" && !closed && !signal.aborted && !cancellation.signal.aborted)
-          failure.resolve(new Error("The media stream was interrupted and could not be resumed."));
-        response.destroy();
-      });
-      source.body.pipe(response);
-    } catch {
-      if (!response.headersSent) response.writeHead(403, { Connection: "close" });
-      response.end();
+        response.end();
+        return;
+      }
+      try {
+        const target = new URL(incoming.url ?? "");
+        if (
+          target.protocol !== "http:" ||
+          target.username ||
+          target.password ||
+          target.hash
+        )
+          throw new Error("Invalid proxy target.");
+        const address =
+          local &&
+          target.origin === local.origin &&
+          target.pathname.startsWith(`/api/relay/${playback}/`)
+            ? {
+                address: local.hostname.replace(/^\[|\]$/g, ""),
+                family: local.hostname === "127.0.0.1" ? 4 : 6,
+              }
+            : await destination(target.hostname);
+        if (incoming.destroyed) return;
+        const cancellation = new AbortController();
+        incoming.once("aborted", () => cancellation.abort());
+        response.once("close", () => cancellation.abort());
+        const source = await requests
+          .request({
+            origin: `http://${address.family === 6 ? `[${address.address}]` : address.address}:${Number(target.port || 80)}`,
+            method: incoming.method as Dispatcher.HttpMethod,
+            path: `${target.pathname}${target.search}`,
+            headers: { ...forwarded(incoming.headers), host: target.host },
+            body:
+              incoming.headers["transfer-encoding"] ||
+              Number(incoming.headers["content-length"]) > 0
+                ? incoming
+                : undefined,
+            signal: AbortSignal.any([signal, cancellation.signal]),
+          })
+          .catch(() => {
+            if (!response.headersSent) response.writeHead(502);
+            response.end();
+            return null;
+          });
+        if (!source) return;
+        response.writeHead(source.statusCode, forwarded(source.headers));
+        let missing = Number(source.headers["content-length"]);
+        source.body.on("data", (bytes: Buffer) => (missing -= bytes.length));
+        source.body.once("error", () => {
+          if (missing === 0) return void response.end();
+          if (
+            incoming.method === "GET" &&
+            !closed &&
+            !signal.aborted &&
+            !cancellation.signal.aborted
+          )
+            failure.resolve(
+              new Error(
+                "The media stream was interrupted and could not be resumed."
+              )
+            );
+          response.destroy();
+        });
+        source.body.pipe(response);
+      } catch {
+        if (!response.headersSent)
+          response.writeHead(403, { Connection: "close" });
+        response.end();
+      }
     }
-  });
+  );
   server.on("connection", track);
   server.on("connect", async (incoming, client, head) => {
     if (!authenticated(incoming.headers["proxy-authorization"])) {
       client.end(
-        'HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="Couch extractor"\r\nConnection: close\r\nContent-Length: 0\r\n\r\n',
+        'HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="Couch extractor"\r\nConnection: close\r\nContent-Length: 0\r\n\r\n'
       );
       return;
     }
@@ -156,7 +189,7 @@ export async function createPublicMediaProxy(
           family: address.family,
           port: Number(target.port || 443),
           signal,
-        }),
+        })
       );
       upstream.once("error", () => client.destroy());
       client.once("close", () => upstream.destroy());
@@ -167,7 +200,9 @@ export async function createPublicMediaProxy(
         client.pipe(upstream);
       });
     } catch {
-      client.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+      client.end(
+        "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+      );
     }
   });
   server.maxConnections = 64;

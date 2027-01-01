@@ -26,11 +26,13 @@ const delays = (frames: Frame[], origin = 0) =>
 const movedUs = 50_000;
 const moves = (frames: Frame[]) =>
   delays(frames).flatMap((delay, i, all) =>
-    i && Math.abs(delay - all[i - 1]!) >= movedUs ? [i] : [],
+    i && Math.abs(delay - all[i - 1]!) >= movedUs ? [i] : []
   );
 
 async function fixture(t: TestContext) {
-  const f = await liveFixture({ media: { ffmpeg, recording: new Uint8Array() } });
+  const f = await liveFixture({
+    media: { ffmpeg, recording: new Uint8Array() },
+  });
   const clients: SendspinClient[] = [];
   t.after(async () => {
     await Promise.all(clients.map((client) => client.disconnect()));
@@ -40,24 +42,41 @@ async function fixture(t: TestContext) {
   const listener = async (
     index: number,
     codec = AudioCodec.PCM,
-    minBufferMs: number | null = 150,
+    minBufferMs: number | null = 150
   ) => {
     const identity = f.identities[index]!;
-    const client = new SendspinClient(identity.id, "Lifecycle listener", [Roles.PLAYER], {
-      encryption: { identity: identity.key, suite: "25519_AESGCM_SHA256" },
-      playerSupport: {
-        supported_formats: [{ codec, channels: 2, sample_rate: 48000, bit_depth: 16 }],
-        buffer_capacity: 1 << 20,
-        supported_commands: [],
-      },
-    });
+    const client = new SendspinClient(
+      identity.id,
+      "Lifecycle listener",
+      [Roles.PLAYER],
+      {
+        encryption: { identity: identity.key, suite: "25519_AESGCM_SHA256" },
+        playerSupport: {
+          supported_formats: [
+            { codec, channels: 2, sample_rate: 48000, bit_depth: 16 },
+          ],
+          buffer_capacity: 1 << 20,
+          supported_commands: [],
+        },
+      }
+    );
     clients.push(client);
     if (minBufferMs === null) {
-      const declaring = client as unknown as { fullPlayerState(): Record<string, unknown> };
+      const declaring = client as unknown as {
+        fullPlayerState(): Record<string, unknown>;
+      };
       const full = declaring.fullPlayerState.bind(client);
-      declaring.fullPlayerState = () => ({ ...full(), min_buffer_ms: undefined });
+      declaring.fullPlayerState = () => ({
+        ...full(),
+        min_buffer_ms: undefined,
+      });
     }
-    const frames: { at: number; bytes: Buffer; codec: AudioCodec; clears: number }[] = [];
+    const frames: {
+      at: number;
+      bytes: Buffer;
+      codec: AudioCodec;
+      clears: number;
+    }[] = [];
     let starts = 0,
       clears = 0,
       ends = 0;
@@ -65,13 +84,19 @@ async function fixture(t: TestContext) {
     client.addStreamClearListener(() => clears++);
     client.addStreamEndListener(() => ends++);
     client.addAudioChunkListener((at, bytes, format) =>
-      frames.push({ at, bytes: Buffer.from(bytes), codec: format.codec, clears }),
+      frames.push({
+        at,
+        bytes: Buffer.from(bytes),
+        codec: format.codec,
+        clears,
+      })
     );
     await client.connect(
       `${f.hub.origin.replace("http:", "ws:")}/api/audio/${identity.token}/sendspin`,
-      { timeoutMs: 15_000 },
+      { timeoutMs: 15_000 }
     );
-    if (minBufferMs !== null) await client.sendPlayerState({ min_buffer_ms: minBufferMs });
+    if (minBufferMs !== null)
+      await client.sendPlayerState({ min_buffer_ms: minBufferMs });
     return {
       client,
       frames,
@@ -108,9 +133,14 @@ test(
     assert.equal((await f.host.command(publication)).ok, true);
     for (const receiver of [f.receiver, other])
       assert.equal(
-        (await receiver.command({ type: "playLive", sourceId: "concert", deviceId: receiver.id }))
-          .ok,
-        true,
+        (
+          await receiver.command({
+            type: "playLive",
+            sourceId: "concert",
+            deviceId: receiver.id,
+          })
+        ).ok,
+        true
       );
     const input = await f.streamCapture(f.host, "concert", -1, counted(0.25));
     await until(() => Math.min(fast.frames.length, slow.frames.length) > 20);
@@ -118,26 +148,42 @@ test(
     assert.deepEqual(moves(slow.frames), []);
     const [fastStep] = delays(fast.frames, input.origin),
       [slowStep] = delays(slow.frames, input.origin);
-    assert.ok(fastStep! > 65_000 && fastStep! % 1_000 === 0, `its own need, not ${fastStep} µs`);
-    assert.ok(slowStep! >= fastStep! + 75_000 && slowStep! % 1_000 === 0, `not ${slowStep} µs`);
     assert.ok(
-      [...fast.frames, ...slow.frames].every((frame) => frame.bytes.readInt16LE(0) === 8192),
-      "the same samples, stamped by each listener's need",
+      fastStep! > 65_000 && fastStep! % 1_000 === 0,
+      `its own need, not ${fastStep} µs`
+    );
+    assert.ok(
+      slowStep! >= fastStep! + 75_000 && slowStep! % 1_000 === 0,
+      `not ${slowStep} µs`
+    );
+    assert.ok(
+      [...fast.frames, ...slow.frames].every(
+        (frame) => frame.bytes.readInt16LE(0) === 8192
+      ),
+      "the same samples, stamped by each listener's need"
     );
 
     await fast.client.sendPlayerState({ min_buffer_ms: 205 });
     await until(() => moves(fast.frames).length > 0);
-    assert.deepEqual(moves(slow.frames), [], "one Receiver's need moves nobody else");
+    assert.deepEqual(
+      moves(slow.frames),
+      [],
+      "one Receiver's need moves nobody else"
+    );
 
     assert.equal(
-      (await f.receiver.command({ type: "leave", playbackId: f.receiver.state.player.playbackId! }))
-        .ok,
-      true,
+      (
+        await f.receiver.command({
+          type: "leave",
+          playbackId: f.receiver.state.player.playbackId!,
+        })
+      ).ok,
+      true
     );
     const before = slow.frames.length;
     await until(() => slow.frames.length > before + 20);
     assert.deepEqual(moves(slow.frames), [], "leaving moves nobody else");
-  },
+  }
 );
 
 test(
@@ -148,9 +194,14 @@ test(
       first = await f.listener(1, AudioCodec.PCM, 205);
     assert.equal((await f.host.command(publication)).ok, true);
     assert.equal(
-      (await f.receiver.command({ type: "playLive", sourceId: "concert", deviceId: f.receiver.id }))
-        .ok,
-      true,
+      (
+        await f.receiver.command({
+          type: "playLive",
+          sourceId: "concert",
+          deviceId: f.receiver.id,
+        })
+      ).ok,
+      true
     );
     const input = await f.streamCapture(f.host, "concert", -1, counted(0.25));
     await until(() => first.frames.length > 20);
@@ -159,8 +210,11 @@ test(
     const again = await f.listener(1, AudioCodec.PCM, 65);
     await until(() => again.frames.length > 20);
     const step = delays(again.frames, input.origin).at(-1)!;
-    assert.ok(step <= earlier - 100_000, `its new need, not ${step} µs after ${earlier} µs`);
-  },
+    assert.ok(
+      step <= earlier - 100_000,
+      `its new need, not ${step} µs after ${earlier} µs`
+    );
+  }
 );
 
 test(
@@ -174,40 +228,64 @@ test(
       second = await f.listener(2, AudioCodec.PCM, 4_000);
     assert.equal((await f.host.command(publication)).ok, true);
     assert.equal(
-      (await secondHost.command({ ...publication, sourceId: "other-concert" })).ok,
-      true,
-    );
-    assert.equal(
-      (await f.receiver.command({ type: "playLive", sourceId: "concert", deviceId: f.receiver.id }))
+      (await secondHost.command({ ...publication, sourceId: "other-concert" }))
         .ok,
-      true,
+      true
     );
     assert.equal(
-      (await other.command({ type: "playLive", sourceId: "other-concert", deviceId: other.id })).ok,
-      true,
+      (
+        await f.receiver.command({
+          type: "playLive",
+          sourceId: "concert",
+          deviceId: f.receiver.id,
+        })
+      ).ok,
+      true
+    );
+    assert.equal(
+      (
+        await other.command({
+          type: "playLive",
+          sourceId: "other-concert",
+          deviceId: other.id,
+        })
+      ).ok,
+      true
     );
     const input = await f.streamCapture(f.host, "concert", -1, counted(0.25));
-    const otherInput = await f.streamCapture(secondHost, "other-concert", -1, counted(-0.5));
+    const otherInput = await f.streamCapture(
+      secondHost,
+      "other-concert",
+      -1,
+      counted(-0.5)
+    );
     await until(() => Math.min(first.frames.length, second.frames.length) > 20);
     assert.notEqual(f.receiver.state.playback, other.state.playback);
     assert.deepEqual(
       f.receiver.state.outputs?.map((output) => output.deviceId),
-      [f.receiver.id],
+      [f.receiver.id]
     );
     assert.deepEqual(
       other.state.outputs?.map((output) => output.deviceId),
-      [other.id],
+      [other.id]
     );
     const firstStep = delays(first.frames, input.origin)[0]!,
       step = delays(second.frames, otherInput.origin).at(-1)!;
     assert.deepEqual(moves(first.frames), []);
     assert.ok(
       firstStep < 4_000_000,
-      `another share's larger buffer does not delay this audience, not ${firstStep} µs`,
+      `another share's larger buffer does not delay this audience, not ${firstStep} µs`
     );
-    assert.ok(step > 4_000_000 && step % 1_000 === 0, `its own need, not ${step} µs`);
-    assert.ok(first.frames.every((frame) => frame.bytes.readInt16LE(0) === 8192));
-    assert.ok(second.frames.every((frame) => frame.bytes.readInt16LE(0) === -16384));
+    assert.ok(
+      step > 4_000_000 && step % 1_000 === 0,
+      `its own need, not ${step} µs`
+    );
+    assert.ok(
+      first.frames.every((frame) => frame.bytes.readInt16LE(0) === 8192)
+    );
+    assert.ok(
+      second.frames.every((frame) => frame.bytes.readInt16LE(0) === -16384)
+    );
     const before = second.frames.length,
       clears = second.clears,
       playback = other.state.playback;
@@ -215,14 +293,14 @@ test(
     await until(
       () =>
         first.ends === 1 &&
-        !f.receiver.state.liveSources?.some((source) => source.id === "concert"),
+        !f.receiver.state.liveSources?.some((source) => source.id === "concert")
     );
     const stopped = first.frames.length;
     await until(() => second.frames.length > before + 40);
     assert.equal(
       first.frames.length,
       stopped,
-      "no samples arrive after the crashed publication ends",
+      "no samples arrive after the crashed publication ends"
     );
     assert.equal(second.clears, clears);
     assert.equal(second.ends, 0);
@@ -231,14 +309,19 @@ test(
     assert.equal(other.state.playback, playback);
     assert.deepEqual(
       other.state.liveSources?.map((source) => source.id),
-      ["other-concert"],
+      ["other-concert"]
     );
     assert.equal(
-      (await f.receiver.command({ type: "playLive", sourceId: "concert", deviceId: f.receiver.id }))
-        .ok,
-      false,
+      (
+        await f.receiver.command({
+          type: "playLive",
+          sourceId: "concert",
+          deviceId: f.receiver.id,
+        })
+      ).ok,
+      false
     );
-  },
+  }
 );
 
 test(
@@ -250,8 +333,14 @@ test(
       own = await f.listener(2, AudioCodec.PCM, 0);
     assert.equal((await f.host.command(publication)).ok, true);
     assert.equal(
-      (await other.command({ type: "playLive", sourceId: "concert", deviceId: other.id })).ok,
-      true,
+      (
+        await other.command({
+          type: "playLive",
+          sourceId: "concert",
+          deviceId: other.id,
+        })
+      ).ok,
+      true
     );
     const input = await f.streamCapture(f.host, "concert", -1, counted(0.25));
     await until(() => own.frames.length > 200);
@@ -259,25 +348,35 @@ test(
       () =>
         other.state.playbacks
           ?.flatMap((playback) => playback.outputs)
-          .find((output) => output.deviceId === other.id)?.state === "playing",
+          .find((output) => output.deviceId === other.id)?.state === "playing"
     );
     const listener = await f.listener(1, AudioCodec.PCM, 65);
     assert.equal(
-      (await f.receiver.command({ type: "playLive", sourceId: "concert", deviceId: f.receiver.id }))
-        .ok,
-      true,
+      (
+        await f.receiver.command({
+          type: "playLive",
+          sourceId: "concert",
+          deviceId: f.receiver.id,
+        })
+      ).ok,
+      true
     );
     await until(() => listener.frames.length > 20);
     assert.deepEqual(moves(listener.frames), []);
     const step = delays(listener.frames, input.origin)[0]!;
-    assert.ok(step > 65_000 && step % 1_000 === 0, `its own need, not ${step} µs`);
+    assert.ok(
+      step > 65_000 && step % 1_000 === 0,
+      `its own need, not ${step} µs`
+    );
     await until(
-      () => f.receiver.state.player.status === "playing" && !f.receiver.state.player.buffering,
+      () =>
+        f.receiver.state.player.status === "playing" &&
+        !f.receiver.state.player.buffering
     );
     assert.equal(delays(own.frames, input.origin)[0], 200_000);
     assert.deepEqual(moves(own.frames), []);
     assert.equal(own.clears, 0);
-  },
+  }
 );
 
 test(
@@ -289,45 +388,66 @@ test(
       healthy = await f.listener(2);
     assert.equal((await f.host.command(publication)).ok, true);
     assert.equal(
-      (await f.receiver.command({ type: "playLive", sourceId: "concert", deviceId: f.receiver.id }))
-        .ok,
-      true,
+      (
+        await f.receiver.command({
+          type: "playLive",
+          sourceId: "concert",
+          deviceId: f.receiver.id,
+        })
+      ).ok,
+      true
     );
     await until(() =>
-      f.receiver.messages.some((message) => message.type === "sendspin" && message.listen),
+      f.receiver.messages.some(
+        (message) => message.type === "sendspin" && message.listen
+      )
     );
-    assert.equal((await f.host.command({ type: "endLive", sourceId: "concert" })).ok, true);
+    assert.equal(
+      (await f.host.command({ type: "endLive", sourceId: "concert" })).ok,
+      true
+    );
     const late = await f.listener(1);
     assert.equal((await f.host.command(publication)).ok, true);
     assert.equal(
-      (await other.command({ type: "playLive", sourceId: "concert", deviceId: other.id })).ok,
-      true,
+      (
+        await other.command({
+          type: "playLive",
+          sourceId: "concert",
+          deviceId: other.id,
+        })
+      ).ok,
+      true
     );
     await f.streamCapture(f.host, "concert", -1, signal);
     await until(() => healthy.frames.length > 40);
     assert.equal(
       late.frames.length,
       0,
-      "a delayed connection cannot retain the ended publication's audience grant",
+      "a delayed connection cannot retain the ended publication's audience grant"
     );
     assert.equal(late.starts, 0);
     assert.equal(
       f.receiver.state.queue.some((entry) => entry.liveSourceId === "concert"),
-      false,
+      false
     );
     assert.equal(f.receiver.state.controls?.leave, false);
     assert.equal(
-      (await f.receiver.command({ type: "playLive", sourceId: "concert", deviceId: f.receiver.id }))
-        .ok,
-      true,
+      (
+        await f.receiver.command({
+          type: "playLive",
+          sourceId: "concert",
+          deviceId: f.receiver.id,
+        })
+      ).ok,
+      true
     );
     await until(() => late.frames.length > 20);
     assert.equal(
       f.receiver.state.playback,
       other.state.playback,
-      "an explicit new Join still works",
+      "an explicit new Join still works"
     );
-  },
+  }
 );
 
 test(
@@ -338,9 +458,14 @@ test(
       player = await f.listener(1);
     assert.equal((await f.host.command(publication)).ok, true);
     assert.equal(
-      (await f.receiver.command({ type: "playLive", sourceId: "concert", deviceId: f.receiver.id }))
-        .ok,
-      true,
+      (
+        await f.receiver.command({
+          type: "playLive",
+          sourceId: "concert",
+          deviceId: f.receiver.id,
+        })
+      ).ok,
+      true
     );
     const first = await f.streamCapture(f.host, "concert", -1, signal);
     await until(() => player.frames.length > 20);
@@ -350,18 +475,26 @@ test(
     first.upload.terminate();
     await closed;
     await f.streamCapture(f.host, "concert", -1, () => -0.5);
-    await until(() => player.frames.filter((frame) => frame.clears > clears).length > 20);
+    await until(
+      () => player.frames.filter((frame) => frame.clears > clears).length > 20
+    );
     const resumed = player.frames.filter((frame) => frame.clears > clears);
-    assert.equal(player.ends, 0, "replacing a transport does not end the publication");
+    assert.equal(
+      player.ends,
+      0,
+      "replacing a transport does not end the publication"
+    );
     assert.equal(player.clears, clears + 1);
     assert.ok(
       resumed.every(
-        (frame) => frame.bytes.readInt16LE(0) === -16384 && frame.bytes.readInt16LE(2) === -16384,
-      ),
+        (frame) =>
+          frame.bytes.readInt16LE(0) === -16384 &&
+          frame.bytes.readInt16LE(2) === -16384
+      )
     );
     assert.equal(f.receiver.state.playback, playback);
     assert.equal(f.receiver.state.player.error, null);
-  },
+  }
 );
 
 test(
@@ -372,15 +505,20 @@ test(
       player = await f.listener(1, AudioCodec.PCM, null);
     assert.equal((await f.host.command(publication)).ok, true);
     assert.equal(
-      (await f.receiver.command({ type: "playLive", sourceId: "concert", deviceId: f.receiver.id }))
-        .ok,
-      true,
+      (
+        await f.receiver.command({
+          type: "playLive",
+          sourceId: "concert",
+          deviceId: f.receiver.id,
+        })
+      ).ok,
+      true
     );
     const input = await f.streamCapture(f.host, "concert", -1, counted(0.25));
     await until(() => player.frames.length > 20);
     const step = delays(player.frames, input.origin)[0]!;
     assert.ok(step > 0 && step % 1_000 === 0, `its input side, not ${step} µs`);
-  },
+  }
 );
 
 test(
@@ -391,9 +529,14 @@ test(
       player = await f.listener(1, AudioCodec.PCM, 65);
     assert.equal((await f.host.command(publication)).ok, true);
     assert.equal(
-      (await f.receiver.command({ type: "playLive", sourceId: "concert", deviceId: f.receiver.id }))
-        .ok,
-      true,
+      (
+        await f.receiver.command({
+          type: "playLive",
+          sourceId: "concert",
+          deviceId: f.receiver.id,
+        })
+      ).ok,
+      true
     );
     const first = await f.streamCapture(f.host, "concert", -1, counted(0.25));
     await until(() => player.frames.length > 20);
@@ -403,9 +546,14 @@ test(
     await closed;
     const place = delays(player.frames, first.origin).at(-1);
     const second = await f.streamCapture(f.host, "concert", -1, counted(-0.25));
-    await until(() => player.frames.filter((frame) => frame.clears > clears).length > 20);
+    await until(
+      () => player.frames.filter((frame) => frame.clears > clears).length > 20
+    );
     const resumed = player.frames.filter((frame) => frame.clears > clears);
-    assert.ok(resumed[0]!.bytes.readInt16LE(2) < 120, "it resumes with the new capture's start");
+    assert.ok(
+      resumed[0]!.bytes.readInt16LE(2) < 120,
+      "it resumes with the new capture's start"
+    );
     assert.equal(delays(resumed, second.origin)[0], place);
-  },
+  }
 );

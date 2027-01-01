@@ -6,9 +6,12 @@ import { frontendPaths } from "./page-paths";
 declare const COUCH_SENTRY_DSN: string;
 declare const COUCH_SENTRY_ENVIRONMENT: string;
 
-export const sentryDsn = typeof COUCH_SENTRY_DSN === "undefined" ? "" : COUCH_SENTRY_DSN;
+export const sentryDsn =
+  typeof COUCH_SENTRY_DSN === "undefined" ? "" : COUCH_SENTRY_DSN;
 const environment =
-  typeof COUCH_SENTRY_ENVIRONMENT === "undefined" ? "development" : COUCH_SENTRY_ENVIRONMENT;
+  typeof COUCH_SENTRY_ENVIRONMENT === "undefined"
+    ? "development"
+    : COUCH_SENTRY_ENVIRONMENT;
 
 export const tracedApiPaths = new Set([
   "/api/appearance",
@@ -36,23 +39,34 @@ const ipv6 =
   "(?:(?:[\\da-f]{1,4}:){7}[\\da-f]{1,4}|[\\da-f]{1,4}(?::[\\da-f]{1,4})*::(?:[\\da-f]{1,4}(?::[\\da-f]{1,4})*)?|::[\\da-f]{1,4}(?::[\\da-f]{1,4})*)(?:%\\w+)?";
 const address = new RegExp(
   `(?:::ffff:)?\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b|\\[${ipv6}\\]|(?<![\\w:])${ipv6}(?::\\d{1,5})?(?![\\w:])`,
-  "gi",
+  "gi"
 );
 
 export const scrub = (value: unknown) =>
-  redact(String(value instanceof Error ? value.message : value).replace(address, "[address]"));
+  redact(
+    String(value instanceof Error ? value.message : value).replace(
+      address,
+      "[address]"
+    )
+  );
 
 function spanRoute(value: string) {
-  return value.replace(/(^|\s)((?:https?:\/\/|\/).*)/i, (_match, prefix: string, url: string) => {
-    const path =
-      url
-        .replace(/^https?:\/\/[^/?#]*/i, "")
-        .split(/[?#]/, 1)[0]
-        ?.replace(/\/$/, "") || "/";
-    return (
-      prefix + (frontendPaths.includes(path) || tracedApiPaths.has(path) ? path : "[Filtered]")
-    );
-  });
+  return value.replace(
+    /(^|\s)((?:https?:\/\/|\/).*)/i,
+    (_match, prefix: string, url: string) => {
+      const path =
+        url
+          .replace(/^https?:\/\/[^/?#]*/i, "")
+          .split(/[?#]/, 1)[0]
+          ?.replace(/\/$/, "") || "/";
+      return (
+        prefix +
+        (frontendPaths.includes(path) || tracedApiPaths.has(path)
+          ? path
+          : "[Filtered]")
+      );
+    }
+  );
 }
 
 export const sentryOptions = {
@@ -61,7 +75,9 @@ export const sentryOptions = {
   tracesSampleRate: environment === "development" ? 1 : 0.1,
   maxBreadcrumbs: 0,
   sendClientReports: false,
-  beforeSend<T extends Pick<ErrorEvent, "request" | "message" | "exception">>(event: T) {
+  beforeSend<T extends Pick<ErrorEvent, "request" | "message" | "exception">>(
+    event: T
+  ) {
     delete event.request;
     if (event.message) event.message = scrub(event.message);
     for (const error of event.exception?.values ?? []) {
@@ -69,7 +85,9 @@ export const sentryOptions = {
     }
     return event;
   },
-  beforeSendSpan<T extends { name: string; attributes: Record<string, unknown> }>(span: T) {
+  beforeSendSpan<
+    T extends { name: string; attributes: Record<string, unknown> },
+  >(span: T) {
     span.name = spanRoute(span.name);
     for (const [key, value] of Object.entries(span.attributes)) {
       if (
@@ -80,7 +98,8 @@ export const sentryOptions = {
         key === "user_agent.original"
       )
         delete span.attributes[key];
-      else if (typeof value === "string") span.attributes[key] = spanRoute(value);
+      else if (typeof value === "string")
+        span.attributes[key] = spanRoute(value);
     }
     return span;
   },
@@ -98,12 +117,16 @@ export const sentryOptions = {
 export function setReportingEnabled(
   client:
     | {
-        getOptions(): { enabled?: boolean; sampleRate?: number; tracesSampleRate?: number };
+        getOptions(): {
+          enabled?: boolean;
+          sampleRate?: number;
+          tracesSampleRate?: number;
+        };
         flush(): PromiseLike<boolean>;
       }
     | undefined,
   enabled: boolean,
-  start: () => void,
+  start: () => void
 ) {
   if (!client) {
     if (enabled) start();

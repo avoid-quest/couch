@@ -18,8 +18,17 @@ const choices: { capability: keyof DeviceSharing; label: string }[] = [
 export function DeviceSharingSettings() {
   const sharing = useLocalDeviceSharing();
   const saving = useMutation({
-    mutationFn: ({ capability, enabled }: { capability: keyof DeviceSharing; enabled: boolean }) =>
-      saveLocalDeviceSharing({ ...localDeviceSharing(), [capability]: enabled }),
+    mutationFn: ({
+      capability,
+      enabled,
+    }: {
+      capability: keyof DeviceSharing;
+      enabled: boolean;
+    }) =>
+      saveLocalDeviceSharing({
+        ...localDeviceSharing(),
+        [capability]: enabled,
+      }),
   });
   return (
     <SettingsGroup
@@ -31,7 +40,11 @@ export function DeviceSharingSettings() {
         <SwitchRow
           key={capability}
           label={label}
-          problem={saving.variables?.capability === capability && <NotSaved save={saving} />}
+          problem={
+            saving.variables?.capability === capability && (
+              <NotSaved save={saving} />
+            )
+          }
           checked={sharing[capability]}
           disabled={saving.isPending}
           onCheckedChange={(enabled) => saving.mutate({ capability, enabled })}

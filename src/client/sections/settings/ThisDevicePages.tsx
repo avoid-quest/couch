@@ -1,6 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
 import { Problem } from "@/components/Problem";
-import { SettingsRow, SettingsSection, SwitchRow } from "@/components/SettingsRow";
+import {
+  SettingsRow,
+  SettingsSection,
+  SwitchRow,
+} from "@/components/SettingsRow";
 import { Button } from "@avoid.quest/ui";
 import { canSetReporting } from "@/error-reporting";
 import { ShareButton } from "@/sections/share/ShareControl";
@@ -24,7 +28,8 @@ import { QuitAppSettings } from "./this-device/QuitAppSettings";
 
 export function ThisDevicePage() {
   const { credentials } = useShell();
-  const { nativeHost, localHost, tvPresentation, connected, details, state } = useSessionGate();
+  const { nativeHost, localHost, tvPresentation, connected, details, state } =
+    useSessionGate();
   const { host, couch, administrator } = useSettingsScope();
   const share = useShowShare();
   const canCapture = !!navigator.mediaDevices?.getUserMedia;
@@ -106,7 +111,9 @@ function Version() {
   const app = targets.find((target) => target.local)?.state?.version;
   return (
     <SettingsRow label="Version">
-      <span className="text-body text-muted-foreground tabular-nums">{app ?? version}</span>
+      <span className="text-body text-muted-foreground tabular-nums">
+        {app ?? version}
+      </span>
     </SettingsRow>
   );
 }

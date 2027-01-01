@@ -3,7 +3,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { NotSaved, Problem } from "@/components/Problem";
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { lanHttpQuery, originDomainQuery } from "@/api/settings";
-import { SettingsRow, SettingsSection, SwitchRow } from "@/components/SettingsRow";
+import {
+  SettingsRow,
+  SettingsSection,
+  SwitchRow,
+} from "@/components/SettingsRow";
 import { Button, Input, Confirm } from "@avoid.quest/ui";
 import { Advanced } from "../Advanced";
 import { LiveRelaySettings } from "./LiveRelaySettings";
@@ -22,7 +26,10 @@ type Props = {
 
 const overHttp = (origin: string) => {
   const url = new URL(origin);
-  return url.protocol === "http:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  return (
+    url.protocol === "http:" &&
+    !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+  );
 };
 
 export function NetworkSettings({
@@ -41,27 +48,42 @@ export function NetworkSettings({
     ...originDomainQuery(credentials, urls),
     enabled: connected && managedLan,
   });
-  const lanHttp = useQuery({ ...lanHttpQuery(credentials), enabled: connected && managedLan });
+  const lanHttp = useQuery({
+    ...lanHttpQuery(credentials),
+    enabled: connected && managedLan,
+  });
   const [domainDraft, setDomainDraft] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"sharing" | "http" | null>(null);
-  const savedDomain = originDomain.data?.domain || originDomain.data?.suggested || "";
+  const savedDomain =
+    originDomain.data?.domain || originDomain.data?.suggested || "";
   const domain = domainDraft ?? savedDomain;
   const open = urls[0] ? new URL(urls[0]) : null;
   const sharing = useMutation({
-    mutationFn: (enabled: boolean) => apiSend(credentials, "/api/settings/sharing", { enabled }),
+    mutationFn: (enabled: boolean) =>
+      apiSend(credentials, "/api/settings/sharing", { enabled }),
   });
   const saveHttp = useMutation({
     mutationFn: (enabled: boolean) =>
-      apiSend<{ enabled: boolean }>(credentials, "/api/settings/http", { enabled }),
-    onSuccess: (result) => queryClient.setQueryData(lanHttpQuery(credentials).queryKey, result),
+      apiSend<{ enabled: boolean }>(credentials, "/api/settings/http", {
+        enabled,
+      }),
+    onSuccess: (result) =>
+      queryClient.setQueryData(lanHttpQuery(credentials).queryKey, result),
   });
   const saveDomain = useMutation({
     mutationFn: (value: string) =>
-      apiSend<{ domain: string; suggested?: string }>(credentials, "/api/settings/origin-domain", {
-        domain: value,
-      }),
+      apiSend<{ domain: string; suggested?: string }>(
+        credentials,
+        "/api/settings/origin-domain",
+        {
+          domain: value,
+        }
+      ),
     onSuccess: (result) => {
-      queryClient.setQueryData(originDomainQuery(credentials, urls).queryKey, result);
+      queryClient.setQueryData(
+        originDomainQuery(credentials, urls).queryKey,
+        result
+      );
       setDomainDraft(null);
     },
   });
@@ -91,7 +113,13 @@ export function NetworkSettings({
               ? `Phones, TVs and other computers can open ${couch} at ${open.host}.`
               : `Lets phones, TVs and other computers open ${couch}.`
           }
-          problem={sharing.error ? <NotSaved save={sharing} /> : <Problem error={lanError} />}
+          problem={
+            sharing.error ? (
+              <NotSaved save={sharing} />
+            ) : (
+              <Problem error={lanError} />
+            )
+          }
           checked={sharing.isPending ? sharing.variables : remoteControlEnabled}
           disabled={!connected || sharing.isPending}
           onCheckedChange={changeSharing}
@@ -124,7 +152,10 @@ export function NetworkSettings({
                 )
               }
             >
-              <form className="flex w-full flex-wrap items-center gap-2" onSubmit={submitDomain}>
+              <form
+                className="flex w-full flex-wrap items-center gap-2"
+                onSubmit={submitDomain}
+              >
                 <Input
                   id="origin-domain"
                   className="min-w-0 flex-1"
@@ -134,9 +165,13 @@ export function NetworkSettings({
                   spellCheck={false}
                   value={domain}
                   onChange={(event) => setDomainDraft(event.target.value)}
-                  disabled={!connected || saveDomain.isPending || originDomain.isPending}
+                  disabled={
+                    !connected || saveDomain.isPending || originDomain.isPending
+                  }
                   aria-invalid={saveDomain.isError}
-                  aria-describedby={saveDomain.isError ? "origin-domain-problem" : undefined}
+                  aria-describedby={
+                    saveDomain.isError ? "origin-domain-problem" : undefined
+                  }
                 />
                 <Button
                   type="submit"
@@ -166,8 +201,17 @@ export function NetworkSettings({
                   />
                 )
               }
-              checked={saveHttp.isPending ? saveHttp.variables : (lanHttp.data?.enabled ?? false)}
-              disabled={!connected || lanHttp.isPending || lanHttp.isError || saveHttp.isPending}
+              checked={
+                saveHttp.isPending
+                  ? saveHttp.variables
+                  : (lanHttp.data?.enabled ?? false)
+              }
+              disabled={
+                !connected ||
+                lanHttp.isPending ||
+                lanHttp.isError ||
+                saveHttp.isPending
+              }
               onCheckedChange={changeHttp}
             />
           </SettingsSection>
@@ -182,7 +226,11 @@ export function NetworkSettings({
       </Advanced>
       <Confirm
         open={!!confirm}
-        title={confirm === "http" ? "Turn off HTTP connections?" : "Turn off Share on network?"}
+        title={
+          confirm === "http"
+            ? "Turn off HTTP connections?"
+            : "Turn off Share on network?"
+        }
         description={
           confirm === "http"
             ? `Every device connected over HTTP disconnects now${overHttp(credentials.origin) ? `, including ${device}.${secureUrl ? ` Open ${secureUrl} to keep using ${couch}.` : ""}` : ". Devices using HTTPS stay connected."}`

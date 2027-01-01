@@ -25,7 +25,7 @@ const audioOnly = (state: SessionState) =>
   isAudioOnly(
     state.playbacks?.find((playback) => playback.id === state.playback),
     state.queue.find((entry) => entry.id === state.currentEntryId),
-    state.player.tracks,
+    state.player.tracks
   );
 
 for (const sound of [true, false]) {
@@ -35,7 +35,10 @@ for (const sound of [true, false]) {
     async () => {
       const f = await liveFixture({ local: true });
       try {
-        await f.receiver.command({ type: "sharing", sharing: { audio: true, video: false } });
+        await f.receiver.command({
+          type: "sharing",
+          sharing: { audio: true, video: false },
+        });
         await f.publish("screen");
         assert.equal(
           (
@@ -45,7 +48,7 @@ for (const sound of [true, false]) {
               deviceId: f.receiver.id,
             })
           ).ok,
-          true,
+          true
         );
         await until(() => !!f.receiver.load()?.livePeerId);
         assert.equal(f.receiver.load()!.liveOutput!.picture, false);
@@ -62,31 +65,39 @@ for (const sound of [true, false]) {
               picture: true,
             })
           ).ok,
-          true,
+          true
         );
         await until(() => !!picture.load()?.livePeerId);
         assert.equal(picture.load()!.liveOutput!.picture, true);
         assert.equal(picture.load()!.liveOutput!.sound, sound);
         picture.report({ tracks: sound ? [audio, video] : [video] });
-        await picture.command({ type: "volume", deviceId: picture.id, volume: 38 });
+        await picture.command({
+          type: "volume",
+          deviceId: picture.id,
+          volume: 38,
+        });
         await until(
-          () => picture.state.devices?.find((device) => device.id === picture.id)?.volume === 38,
+          () =>
+            picture.state.devices?.find((device) => device.id === picture.id)
+              ?.volume === 38
         );
         assert.deepEqual(
           picture.state.player.tracks,
           [audio],
-          "the original renderer still describes the playing sound",
+          "the original renderer still describes the playing sound"
         );
         assert.equal(showsPicture(picture.state), true);
         assert.equal(
           audioOnly(picture.state),
           false,
-          "PlayerPage must use the source's picture, not the sound-only renderer's tracks",
+          "PlayerPage must use the source's picture, not the sound-only renderer's tracks"
         );
 
         const updatedAudio = { ...audio, label: "Receiver audio" };
         f.receiver.report({ tracks: [updatedAudio] });
-        await until(() => picture.state.player.tracks?.[0]?.label === updatedAudio.label);
+        await until(
+          () => picture.state.player.tracks?.[0]?.label === updatedAudio.label
+        );
         assert.deepEqual(picture.state.player.tracks, [updatedAudio]);
         assert.equal(audioOnly(picture.state), false);
 
@@ -99,12 +110,12 @@ for (const sound of [true, false]) {
               picture: false,
             })
           ).ok,
-          true,
+          true
         );
         await until(() => !showsPicture(picture.state));
       } finally {
         await f.close();
       }
-    },
+    }
   );
 }

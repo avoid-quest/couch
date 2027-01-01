@@ -26,14 +26,26 @@ export function PlayerTop({
   options?: ReactNode;
 }) {
   const shell = useShell();
-  const { state, current, title, radio, tvPresentation, playerTarget, artworkStage, osd, sharing } =
-    usePlaying();
+  const {
+    state,
+    current,
+    title,
+    radio,
+    tvPresentation,
+    playerTarget,
+    artworkStage,
+    osd,
+    sharing,
+  } = usePlaying();
   const { byline, context, linkedTitle } = usePlayerCopy();
   const topBand = useCallback((element: HTMLDivElement | null) => {
     if (!element) return;
     const root = document.documentElement.style;
     const observer = new ResizeObserver(([entry]) =>
-      root.setProperty("--player-top", `${Math.round(entry!.borderBoxSize[0]!.blockSize)}px`),
+      root.setProperty(
+        "--player-top",
+        `${Math.round(entry!.borderBoxSize[0]!.blockSize)}px`
+      )
     );
     observer.observe(element, { box: "border-box" });
     return () => {
@@ -65,7 +77,7 @@ export function PlayerTop({
       className={cn(
         "player-top absolute inset-x-0 top-0 z-20 grid pt-4 transition-opacity duration-200 motion-reduce:transition-none",
         osd && "player-video-controls",
-        !shown && "opacity-0",
+        !shown && "opacity-0"
       )}
     >
       {!osd && (
@@ -73,7 +85,7 @@ export function PlayerTop({
           data-player-header
           className={cn(
             "player-header drag-region window-controls-inset flex min-h-11 items-center gap-3 px-(--gutter)",
-            playerTarget && "max-sm:flex-wrap max-sm:gap-y-0",
+            playerTarget && "max-sm:flex-wrap max-sm:gap-y-0"
           )}
         >
           {back}
@@ -89,7 +101,9 @@ export function PlayerTop({
 
           <div className="ml-auto flex shrink-0 items-center gap-3">
             <SharingInPlayer />
-            {artworkStage && <div ref={identifyControls} className="-mr-2 empty:hidden" />}
+            {artworkStage && (
+              <div ref={identifyControls} className="-mr-2 empty:hidden" />
+            )}
             {options}
             {artworkStage && menu}
           </div>
@@ -111,20 +125,26 @@ export function PlayerTop({
             {(byline || context) && (
               <div className="flex min-w-0 items-baseline gap-x-3 text-body text-muted-foreground [&_[data-media-context]]:text-body">
                 {context}
-                {byline && <p className="min-w-0 truncate max-sm:hidden">{byline}</p>}
+                {byline && (
+                  <p className="min-w-0 truncate max-sm:hidden">{byline}</p>
+                )}
               </div>
             )}
           </div>
           <div className="flex shrink-0 items-center gap-1 text-body text-soft tabular-nums max-sm:ml-auto">
             {sharing && <SharingInPlayer />}
-            {!radio && <PlayerEndTime state={state} className="mr-1 max-sm:hidden" />}
+            {!radio && (
+              <PlayerEndTime state={state} className="mr-1 max-sm:hidden" />
+            )}
             {tvPresentation && <DigitalClock />}
             <div
               ref={identifyControls}
               className={cn("empty:hidden max-sm:hidden", peek && "invisible")}
             />
             {options}
-            <span className={cn("[&>span]:mr-0", peek && "invisible")}>{menu}</span>
+            <span className={cn("[&>span]:mr-0", peek && "invisible")}>
+              {menu}
+            </span>
           </div>
         </div>
       )}

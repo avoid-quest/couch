@@ -19,7 +19,8 @@ export type SettingsRowProps = Omit<ComponentProps<"div">, "children"> & {
   children?: ReactNode;
 };
 
-const settingName = (label: ReactNode) => (typeof label === "string" ? label : undefined);
+const settingName = (label: ReactNode) =>
+  typeof label === "string" ? label : undefined;
 
 export function SettingsRow({
   label,
@@ -36,14 +37,14 @@ export function SettingsRow({
       data-setting={settingName(label)}
       className={cn(
         "relative min-h-16 flex-row flex-wrap items-center gap-x-6 gap-y-2 border-b border-border/60 py-3 *:w-auto",
-        className,
+        className
       )}
       {...props}
     >
       <FieldContent
         className={cn(
           "min-w-0 gap-0.5 [overflow-wrap:anywhere]",
-          description ? "basis-40" : "basis-24",
+          description ? "basis-40" : "basis-24"
         )}
       >
         {htmlFor ? (
@@ -64,7 +65,9 @@ export function SettingsRow({
           {children}
         </div>
       )}
-      {problem && <div className="min-w-0 basis-full empty:hidden">{problem}</div>}
+      {problem && (
+        <div className="min-w-0 basis-full empty:hidden">{problem}</div>
+      )}
     </Field>
   );
 }
@@ -86,9 +89,18 @@ export function SwitchRow({
 }) {
   const id = useId();
   return (
-    <SettingsRow className={cn(!disabled && wholeRow, className)} htmlFor={id} {...row}>
+    <SettingsRow
+      className={cn(!disabled && wholeRow, className)}
+      htmlFor={id}
+      {...row}
+    >
       {children}
-      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} />
+      <Switch
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={onCheckedChange}
+      />
     </SettingsRow>
   );
 }
@@ -98,7 +110,10 @@ export function SettingsGroup({
   description,
   children,
   ...props
-}: Omit<ComponentProps<"div">, "title"> & { title: ReactNode; description?: ReactNode }) {
+}: Omit<ComponentProps<"div">, "title"> & {
+  title: ReactNode;
+  description?: ReactNode;
+}) {
   const id = useId();
   return (
     <div
@@ -112,7 +127,11 @@ export function SettingsGroup({
       <p id={id} className="text-body font-medium">
         {title}
       </p>
-      {description && <p className="text-meta text-pretty text-muted-foreground">{description}</p>}
+      {description && (
+        <p className="text-meta text-pretty text-muted-foreground">
+          {description}
+        </p>
+      )}
       {children}
     </div>
   );

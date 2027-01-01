@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pause, Play } from "lucide-react";
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
+import {
+  Button,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@avoid.quest/ui";
 import { CoverFrame, MediaArtwork } from "@/components/MediaArtwork";
 import { shareSign } from "@/components/share-sign";
 import { MediaList, MediaRow } from "@/components/MediaRow";
@@ -15,7 +20,11 @@ import { deviceId } from "@/session/device-id";
 import { playingElsewhere } from "@/session/playing-now";
 import { thisDevice } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
-import { heldOutOf, liveTitle, type LiveSource } from "../../../shared/live-input";
+import {
+  heldOutOf,
+  liveTitle,
+  type LiveSource,
+} from "../../../shared/live-input";
 import type { PlaybackSummary } from "../../../shared/protocol";
 import { usePlayHereToo } from "./play-here-too";
 import { useShell } from "./shell-context";
@@ -31,7 +40,8 @@ const useShare = () => {
     by:
       source.deviceId === deviceId()
         ? ""
-        : (state?.devices?.find((device) => device.id === source.deviceId)?.name ?? ""),
+        : (state?.devices?.find((device) => device.id === source.deviceId)
+            ?.name ?? ""),
   });
 };
 
@@ -42,7 +52,8 @@ export function PlayingNow({ titled = true }: { titled?: boolean }) {
   const { playbacks, shares } = useElsewhere();
   const hits = useLiveSourceHits("");
   const verbs = (source?: LiveSource) =>
-    (source && hits.find((hit) => hit.id === `live:${source.id}`)?.actions) ?? [];
+    (source && hits.find((hit) => hit.id === `live:${source.id}`)?.actions) ??
+    [];
   if (!playbacks.length && !shares.length) return null;
   return (
     <section data-playing-now aria-label="Playing now" className="min-w-0">
@@ -52,7 +63,12 @@ export function PlayingNow({ titled = true }: { titled?: boolean }) {
         className={cn(titled && "gap-x-7 lg:grid-cols-2 tv:grid-cols-2")}
       >
         {playbacks.map(({ playback, source }) => (
-          <PlaybackRow key={playback.id} playback={playback} source={source} menu={verbs(source)} />
+          <PlaybackRow
+            key={playback.id}
+            playback={playback}
+            source={source}
+            menu={verbs(source)}
+          />
         ))}
         {shares.map((source) => (
           <ShareRow key={source.id} source={source} menu={verbs(source)} />
@@ -76,13 +92,16 @@ function PlaybackRow({
   const playHereToo = usePlayHereToo();
   const share = useShare();
   const caption = captionOf(playback);
-  const { title, by } = source ? share(source) : { title: caption.title, by: "" };
+  const { title, by } = source
+    ? share(source)
+    : { title: caption.title, by: "" };
   const isLive = playback.mode === "live",
     isPaused = playback.status === "paused";
   const pause = {
     label: isPaused ? "Play" : "Pause",
     disabled: !connected || !["playing", "paused"].includes(playback.status),
-    run: () => void run({ type: "pause", playbackId: playback.id, paused: !isPaused }),
+    run: () =>
+      void run({ type: "pause", playbackId: playback.id, paused: !isPaused }),
   };
   const mayJoin =
     !isLive &&
@@ -111,7 +130,9 @@ function PlaybackRow({
         onClick: () => void selectPlayback(playback.id),
       }}
       menu={
-        menu.length && !isLive ? [pause, ...menu.filter((action) => action.label !== "Play")] : menu
+        menu.length && !isLive
+          ? [pause, ...menu.filter((action) => action.label !== "Play")]
+          : menu
       }
       actions={
         <>
@@ -148,10 +169,20 @@ function PlaybackRow({
   );
 }
 
-function ShareRow({ source, menu }: { source: LiveSource; menu: MenuAction[] }) {
+function ShareRow({
+  source,
+  menu,
+}: {
+  source: LiveSource;
+  menu: MenuAction[];
+}) {
   const { state, connected, run } = useSessionGate();
   const isLive = source.intent === "live";
-  const verb = isLive ? "Join" : source.deviceId === deviceId() ? "Play on…" : "Play here";
+  const verb = isLive
+    ? "Join"
+    : source.deviceId === deviceId()
+      ? "Play on…"
+      : "Play here";
   const { title, by } = useShare()(source);
   return (
     <MediaRow
@@ -167,7 +198,11 @@ function ShareRow({ source, menu }: { source: LiveSource; menu: MenuAction[] }) 
           onClick={() =>
             void (isLive
               ? joinHere(run, state, source)
-              : run({ type: "playLive", sourceId: source.id, deviceId: deviceId() }))
+              : run({
+                  type: "playLive",
+                  sourceId: source.id,
+                  deviceId: deviceId(),
+                }))
           }
         >
           {verb}
@@ -199,7 +234,13 @@ export function PlayingNowButton() {
         >
           <MediaArtwork
             thumbnail={playback?.thumbnail}
-            title={playback ? captionOf(playback).title : source ? liveTitle(source) : ""}
+            title={
+              playback
+                ? captionOf(playback).title
+                : source
+                  ? liveTitle(source)
+                  : ""
+            }
             sign={source && shareSign(source)}
           />
         </CoverFrame>

@@ -1,6 +1,10 @@
 import { execFile, spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import type { SoundInventory, SoundOutput, SoundProfile } from "../shared/sound";
+import type {
+  SoundInventory,
+  SoundOutput,
+  SoundProfile,
+} from "../shared/sound";
 
 type Card = {
   index: number;
@@ -9,7 +13,12 @@ type Card = {
   properties?: Record<string, string>;
   profiles?: Record<
     string,
-    { description?: string; sinks?: number; sources?: number; available?: boolean }
+    {
+      description?: string;
+      sinks?: number;
+      sources?: number;
+      available?: boolean;
+    }
   >;
 };
 type Sink = {
@@ -25,7 +34,11 @@ type Sink = {
   active_port?: string;
   ports?: { name: string; availability?: string }[];
 };
-export type SoundProcess = { pid: number; exited: Promise<number>; stop: () => void };
+export type SoundProcess = {
+  pid: number;
+  exited: Promise<number>;
+  stop: () => void;
+};
 export type SoundBackend = {
   inventory: () => Promise<SoundInventory>;
   start: (output: string) => SoundProcess;
@@ -45,16 +58,18 @@ export const environment = () =>
       "PULSE_COOKIE",
       "DBUS_SESSION_BUS_ADDRESS",
     ]
-      .flatMap((name) => (process.env[name] ? [[name, process.env[name]!]] : []))
-      .concat([["LC_ALL", "C"]]),
+      .flatMap((name) =>
+        process.env[name] ? [[name, process.env[name]!]] : []
+      )
+      .concat([["LC_ALL", "C"]])
   );
 const querySound = (args: string[]): Promise<string> =>
   new Promise((resolve, reject) => {
     if (!hasPulseTools()) {
       reject(
         new SoundError(
-          "Linux sound controls need pactl. Install pulseaudio-utils, then try again.",
-        ),
+          "Linux sound controls need pactl. Install pulseaudio-utils, then try again."
+        )
       );
       return;
     }
@@ -74,22 +89,25 @@ const querySound = (args: string[]): Promise<string> =>
           new SoundError(
             error.code === "ENOENT"
               ? "Linux sound controls need pactl. Install pulseaudio-utils, then try again."
-              : "Couch couldn't reach the Linux audio session. Run pactl info as the user running Couch and check that PulseAudio or PipeWire with pipewire-pulse is running. ALSA alone is not enough for Couch's sound controls.",
-          ),
+              : "Couch couldn't reach the Linux audio session. Run pactl info as the user running Couch and check that PulseAudio or PipeWire with pipewire-pulse is running. ALSA alone is not enough for Couch's sound controls."
+          )
         );
-      },
+      }
     );
   });
 
 const bluetoothAddress = (card?: Card) => {
-  const value = card?.properties?.["api.bluez5.address"] ?? card?.properties?.["device.string"];
+  const value =
+    card?.properties?.["api.bluez5.address"] ??
+    card?.properties?.["device.string"];
   return value && /^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(value)
     ? { bluetoothAddress: value.toUpperCase() }
     : {};
 };
 
 function soundProfiles(value: unknown): SoundProfile[] {
-  if (!Array.isArray(value)) throw new Error("This computer's sound didn't answer. Try again.");
+  if (!Array.isArray(value))
+    throw new Error("This computer's sound didn't answer. Try again.");
   return value.slice(0, 128).flatMap((card: Card) => {
     if (typeof card.name !== "string" || !card.name || card.name.length > 512)
       throw new Error("This computer's sound didn't answer. Try again.");
@@ -105,7 +123,7 @@ function soundProfiles(value: unknown): SoundProfile[] {
         id,
         name: `${card.properties?.["device.description"] || card.name} · ${profile.description || id}`.slice(
           0,
-          200,
+          200
         ),
         active: card.active_profile === id,
         available: profile.available === true,
@@ -114,7 +132,8 @@ function soundProfiles(value: unknown): SoundProfile[] {
 }
 
 function soundOutputs(value: unknown, cards: Card[] = []): SoundOutput[] {
-  if (!Array.isArray(value)) throw new Error("This computer's sound didn't answer. Try again.");
+  if (!Array.isArray(value))
+    throw new Error("This computer's sound didn't answer. Try again.");
   return value.slice(0, 128).map((sink: Sink) => {
     if (
       typeof sink.name !== "string" ||
@@ -126,7 +145,9 @@ function soundOutputs(value: unknown, cards: Card[] = []): SoundOutput[] {
     const card =
       cards.find((card) => card.index === sink.card) ??
       cards.find((card) => card.name === sink.properties?.["device.name"]);
-    const availability = sink.ports?.find((port) => port.name === sink.active_port)?.availability;
+    const availability = sink.ports?.find(
+      (port) => port.name === sink.active_port
+    )?.availability;
     const volumes = Object.values(sink.volume ?? {})
       .map((channel) => channel.value)
       .filter((value) => Number.isFinite(value) && value >= 0);
@@ -146,7 +167,9 @@ function soundOutputs(value: unknown, cards: Card[] = []): SoundOutput[] {
             ? "unavailable"
             : "unknown",
       muted: sink.mute === true,
-      volume: volumes.length ? Math.round((Math.max(...volumes) / 65536) * 100) : null,
+      volume: volumes.length
+        ? Math.round((Math.max(...volumes) / 65536) * 100)
+        : null,
     };
   });
 }
@@ -159,7 +182,10 @@ function testTone(): Uint8Array {
     const second = frame / 48_000;
     const fade = Math.min(1, (second - 0.2) / 0.03, (3 - second) / 0.03);
     const sample = Math.round(
-      Math.sin(2 * Math.PI * (second < 1.6 ? 440 : 660) * second) * 0.12 * 32767 * fade,
+      Math.sin(2 * Math.PI * (second < 1.6 ? 440 : 660) * second) *
+        0.12 *
+        32767 *
+        fade
     );
     samples.setInt16(frame * 4 + (second < 1.6 ? 0 : 2), sample, true);
   }
@@ -194,7 +220,7 @@ export function pulseSound(): SoundBackend {
           "--client-name=Couch sound test",
           "--stream-name=Couch sound test",
         ],
-        { env: environment(), stdio: ["pipe", "ignore", "ignore"] },
+        { env: environment(), stdio: ["pipe", "ignore", "ignore"] }
       );
       const exited = new Promise<number>((resolve) => {
         child.once("error", () => resolve(-1));
@@ -214,12 +240,18 @@ export function pulseSound(): SoundBackend {
         querySound(["--format=json", "list", "sink-inputs"]),
         querySound(["--format=json", "list", "sinks"]),
       ]);
-      const streams = JSON.parse(inputs) as { sink: number; properties: Record<string, string> }[];
+      const streams = JSON.parse(inputs) as {
+        sink: number;
+        properties: Record<string, string>;
+      }[];
       const owned = streams.filter(
-        (input) => input.properties?.["application.process.id"] === String(pid),
+        (input) => input.properties?.["application.process.id"] === String(pid)
       );
       const routes = owned.map(
-        (stream) => (JSON.parse(sinks) as Sink[]).find((sink) => sink.index === stream.sink)?.name,
+        (stream) =>
+          (JSON.parse(sinks) as Sink[]).find(
+            (sink) => sink.index === stream.sink
+          )?.name
       );
       if (routes.some((route) => route !== routes[0]))
         throw new Error("The player's audio streams have different routes.");
@@ -230,11 +262,18 @@ export function pulseSound(): SoundBackend {
 
 function appProcesses() {
   const pids = new Set([String(process.ppid)]);
-  for (const entry of readdirSync("/proc").filter((name) => /^\d+$/.test(name))) {
+  for (const entry of readdirSync("/proc").filter((name) =>
+    /^\d+$/.test(name)
+  )) {
     try {
       const [, name, parent] =
-        /^\d+ \((.*)\) \S+ (\d+)/s.exec(readFileSync(`/proc/${entry}/stat`, "utf8")) ?? [];
-      if (parent === String(process.ppid) || (parent === String(process.pid) && name === "mpv"))
+        /^\d+ \((.*)\) \S+ (\d+)/s.exec(
+          readFileSync(`/proc/${entry}/stat`, "utf8")
+        ) ?? [];
+      if (
+        parent === String(process.ppid) ||
+        (parent === String(process.pid) && name === "mpv")
+      )
         pids.add(entry);
     } catch {}
   }
@@ -249,7 +288,9 @@ const appStreams = async () => {
       sink: number;
       properties: Record<string, string>;
     }[]
-  ).filter((input) => pids.has(input.properties?.["application.process.id"] ?? ""));
+  ).filter((input) =>
+    pids.has(input.properties?.["application.process.id"] ?? "")
+  );
 };
 
 export function pulseRouting() {
@@ -261,7 +302,10 @@ export function pulseRouting() {
         querySound(["--format=json", "list", "sinks"]),
       ]);
       const routes = streams.map(
-        (stream) => (JSON.parse(sinks) as Sink[]).find((sink) => sink.index === stream.sink)?.name,
+        (stream) =>
+          (JSON.parse(sinks) as Sink[]).find(
+            (sink) => sink.index === stream.sink
+          )?.name
       );
       if (routes.some((route) => route !== routes[0]))
         throw new Error("The player's audio streams have different routes.");

@@ -33,7 +33,7 @@ export function useIdentifySong({
       request.current?.abort();
       request.current = null;
     },
-    [],
+    []
   );
   useEffect(() => {
     if (connected) return;
@@ -52,10 +52,16 @@ export function useIdentifySong({
     setResult(null);
     setError("");
     try {
-      const found = await identifySong(credentials, playbackId, controller.signal);
+      const found = await identifySong(
+        credentials,
+        playbackId,
+        controller.signal
+      );
       if (request.current === controller && !controller.signal.aborted) {
         setResult(found);
-        void client.invalidateQueries({ queryKey: identifiedSongsQuery(credentials).queryKey });
+        void client.invalidateQueries({
+          queryKey: identifiedSongsQuery(credentials).queryKey,
+        });
       }
     } catch (reason) {
       if (request.current !== controller || controller.signal.aborted) return;
@@ -81,5 +87,14 @@ export function useIdentifySong({
     setError("");
     trigger.current?.focus();
   }
-  return { identify, cancel, clear, pending, result, error, trigger, cancelControl };
+  return {
+    identify,
+    cancel,
+    clear,
+    pending,
+    result,
+    error,
+    trigger,
+    cancelControl,
+  };
 }

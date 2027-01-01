@@ -57,22 +57,25 @@ async function report(scenario: Scenario = {}, json = true) {
   try {
     file(
       join(root, "etc/os-release"),
-      'ID=debian\nVERSION_ID="13"\nPRETTY_NAME="Debian GNU/Linux 13 (trixie)"\n',
+      'ID=debian\nVERSION_ID="13"\nPRETTY_NAME="Debian GNU/Linux 13 (trixie)"\n'
     );
     file(
       join(root, "var/lib/couch-update/status"),
-      `at=2026-10-19T04:12:00Z\nmode=auto\nversion=0.3.2\noutcome=rolled-back\nerror=${scenario.leaks ? leaks.update : "Couch 0.3.2 is unhealthy: https://updates.example/x?token=SECRET-UPDATE /var/lib/SECRET-PATH"}\nfailed=0.3.2\nrollback=\nsetup=\n`,
+      `at=2026-10-19T04:12:00Z\nmode=auto\nversion=0.3.2\noutcome=rolled-back\nerror=${scenario.leaks ? leaks.update : "Couch 0.3.2 is unhealthy: https://updates.example/x?token=SECRET-UPDATE /var/lib/SECRET-PATH"}\nfailed=0.3.2\nrollback=\nsetup=\n`
     );
     file(join(root, "sys/class/drm/card0/device/vendor"), "0x8086\n");
     file(join(root, "sys/class/drm/card0/device/device"), "0x9bc4\n");
     mkdirSync(join(root, "sys/bus/pci/drivers/i915"), { recursive: true });
     symlinkSync(
       join(root, "sys/bus/pci/drivers/i915"),
-      join(root, "sys/class/drm/card0/device/driver"),
+      join(root, "sys/class/drm/card0/device/driver")
     );
     file(join(root, "sys/class/drm/card0-HDMI-A-1/status"), "connected\n");
     file(join(root, "sys/class/drm/card0-HDMI-A-1/enabled"), "enabled\n");
-    file(join(root, "sys/class/drm/card0-HDMI-A-1/modes"), "3840x2160\n1920x1080\n");
+    file(
+      join(root, "sys/class/drm/card0-HDMI-A-1/modes"),
+      "3840x2160\n1920x1080\n"
+    );
     file(join(data, "couch.sqlite"), "SECRET-DATABASE");
     file(join(data, "tls/key.pem"), "SECRET-PRIVATE-KEY");
     file(
@@ -84,7 +87,7 @@ async function report(scenario: Scenario = {}, json = true) {
             address: "https://secret-host.lan:4100",
             pins: { "secret-host.lan": "SECRET-PIN" },
             tvPresentation: true,
-          }),
+          })
     );
     file(
       join(data, "renderer-status.json"),
@@ -98,7 +101,7 @@ async function report(scenario: Scenario = {}, json = true) {
         page: "local",
         at: new Date(now).toISOString(),
         extra: "SECRET-EXTRA",
-      }),
+      })
     );
     file(
       join(data, "helpers/status.json"),
@@ -116,7 +119,8 @@ async function report(scenario: Scenario = {}, json = true) {
           },
           ffmpeg: {
             origin: "system",
-            version: "ffmpeg version 7.1.1-1+b1 Copyright https://ffmpeg.example/?sig=SECRET-SIG",
+            version:
+              "ffmpeg version 7.1.1-1+b1 Copyright https://ffmpeg.example/?sig=SECRET-SIG",
             path: "/usr/bin/ffmpeg",
             sha256: null,
             verifiedAt: "2026-10-19T03:00:00Z",
@@ -125,11 +129,14 @@ async function report(scenario: Scenario = {}, json = true) {
         },
         managed: {
           mpv: {
-            "v0.40.0": { sha256: "a".repeat(64), installedAt: "2026-10-01T00:00:00Z" },
+            "v0.40.0": {
+              sha256: "a".repeat(64),
+              installedAt: "2026-10-01T00:00:00Z",
+            },
             "v0.41.0": { sha256: null, installedAt: null },
           },
         },
-      }),
+      })
     );
     mkdirSync(join(data, "logs"));
     if (scenario.hang) execFileSync("mkfifo", [join(data, "logs/couch.log")]);
@@ -143,7 +150,7 @@ async function report(scenario: Scenario = {}, json = true) {
           "2026-10-19T20:01:00.000Z playback abcd1234 Synced on Living Room (buffered), Kitchen",
           "2026-10-19T20:02:00.000Z player error abcd1234 on Living Room host=media.example: 403 at https://media.example/a.m3u8?sig=SECRET-SIGNED",
           "2026-10-19T20:03:00.000Z main error: Couldn't reach Couch host=other-couch.lan: token=SECRET-MAIN /home/SECRET-USER/x",
-        ].join("\n") + "\n",
+        ].join("\n") + "\n"
       );
     mkdirSync(bin);
     const command = (name: string, body: string) =>
@@ -152,7 +159,7 @@ async function report(scenario: Scenario = {}, json = true) {
       "dpkg-query",
       scenario.leaks
         ? `printf '%b\\n' ${JSON.stringify(leaks.stderr)} >&2; exit 1`
-        : "echo -n 0.3.1",
+        : "echo -n 0.3.1"
     );
     command(
       "systemctl",
@@ -160,17 +167,17 @@ async function report(scenario: Scenario = {}, json = true) {
       "--user show couch-tv.service"*) printf 'ActiveState=active\\nSubState=running\\nMainPID=${owner.pid}\\nNRestarts=1\\nResult=success\\nExecMainStartTimestamp=Sun 2026-10-19 20:00:00 UTC\\n' ;;
       "--user show-environment") printf 'DISPLAY=:0\\nXAUTHORITY=/var/lib/couch/.Xauthority\\nCOUCH_HOST_TOKEN=SECRET-SESSION-ENV\\n' ;;
       "is-enabled couch-update.timer") echo masked; exit 1 ;;
-    esac`,
+    esac`
     );
     command(
       "xrandr",
-      '[[ $DISPLAY = :0 && -z $COUCH_HOST_TOKEN ]] || exit 1\nprintf "HDMI-A-1 connected primary 1920x1080+0+0 (normal) 1600mm x 900mm\\n   3840x2160     60.00 +\\n   1920x1080     60.00*   50.00\\neDP-1 disconnected (normal)\\n"',
+      '[[ $DISPLAY = :0 && -z $COUCH_HOST_TOKEN ]] || exit 1\nprintf "HDMI-A-1 connected primary 1920x1080+0+0 (normal) 1600mm x 900mm\\n   3840x2160     60.00 +\\n   1920x1080     60.00*   50.00\\neDP-1 disconnected (normal)\\n"'
     );
     command(
       "pactl",
       scenario.hang
         ? `echo $$ >> ${JSON.stringify(join(directory, "pids"))}; exec sleep 30`
-        : 'case "$1" in get-default-sink) echo bluez_output.AA_BB_CC_DD_EE_FF.1 ;; list) printf "1\\tbluez_output.AA_BB_CC_DD_EE_FF.1\\tPipeWire\\ts16le 2ch 48000Hz\\tRUNNING\\n2\\talsa_output.pci-0000_00_1f.3.hdmi-stereo\\tPipeWire\\ts32le 2ch 48000Hz\\tSUSPENDED\\n" ;; esac',
+        : 'case "$1" in get-default-sink) echo bluez_output.AA_BB_CC_DD_EE_FF.1 ;; list) printf "1\\tbluez_output.AA_BB_CC_DD_EE_FF.1\\tPipeWire\\ts16le 2ch 48000Hz\\tRUNNING\\n2\\talsa_output.pci-0000_00_1f.3.hdmi-stereo\\tPipeWire\\ts32le 2ch 48000Hz\\tSUSPENDED\\n" ;; esac'
     );
     const started = Date.now();
     const child = spawn(
@@ -185,7 +192,7 @@ async function report(scenario: Scenario = {}, json = true) {
           COUCH_ADMIN_RECOVERY_CODE: "SECRET-RECOVERY",
         },
         stdio: ["ignore", "pipe", "pipe"],
-      },
+      }
     );
     let stdout = "",
       stderr = "";
@@ -200,7 +207,7 @@ async function report(scenario: Scenario = {}, json = true) {
     for (const secret of secrets)
       assert.ok(
         !stdout.includes(secret) && !stderr.includes(secret),
-        `The report must not contain ${secret}:\n${stdout}\n${stderr}`,
+        `The report must not contain ${secret}:\n${stdout}\n${stderr}`
       );
     const alive = (pid: number) => {
       try {
@@ -211,7 +218,11 @@ async function report(scenario: Scenario = {}, json = true) {
       }
     };
     const running = existsSync(join(directory, "pids"))
-      ? readFileSync(join(directory, "pids"), "utf8").trim().split("\n").map(Number).filter(alive)
+      ? readFileSync(join(directory, "pids"), "utf8")
+          .trim()
+          .split("\n")
+          .map(Number)
+          .filter(alive)
       : [];
     for (const pid of running) process.kill(pid, "SIGKILL");
     return {
@@ -236,7 +247,7 @@ test(
       assert.equal(
         result.observations[name].status,
         "observed",
-        `${name}: ${JSON.stringify(result.observations[name])}`,
+        `${name}: ${JSON.stringify(result.observations[name])}`
       );
       return result.observations[name].value;
     };
@@ -261,13 +272,20 @@ test(
       result: "success",
       since: "Sun 2026-10-19 20:00:00 UTC",
     });
-    assert.equal(observed("health").ok, false, "The service's process here is not Couch");
+    assert.equal(
+      observed("health").ok,
+      false,
+      "The service's process here is not Couch"
+    );
     assert.match(
       observed("health").error,
       /^Error: /,
-      "The check's error, not Node's version line",
+      "The check's error, not Node's version line"
     );
-    assert.deepEqual(observed("mode"), { mode: "remote", tvPresentation: true });
+    assert.deepEqual(observed("mode"), {
+      mode: "remote",
+      tvPresentation: true,
+    });
     assert.deepEqual(observed("window"), {
       state: "ready",
       page: "local",
@@ -297,7 +315,12 @@ test(
     assert.match(update.error, /updates\.example/);
     assert.deepEqual(observed("timer"), { state: "masked" });
     assert.deepEqual(observed("display").connectors, [
-      { connector: "HDMI-A-1", status: "connected", enabled: "enabled", preferred: "3840x2160" },
+      {
+        connector: "HDMI-A-1",
+        status: "connected",
+        enabled: "enabled",
+        preferred: "3840x2160",
+      },
     ]);
     assert.deepEqual(observed("display").screens, [
       { output: "HDMI-A-1", primary: true, mode: "1920x1080", refresh: 60 },
@@ -305,7 +328,7 @@ test(
     assert.equal(observed("audio").defaultSink, "bluez_output.[address].1");
     assert.deepEqual(
       observed("audio").sinks.map((sink: { state: string }) => sink.state),
-      ["RUNNING", "SUSPENDED"],
+      ["RUNNING", "SUSPENDED"]
     );
     const log = observed("log");
     assert.deepEqual(log.run, {
@@ -326,32 +349,44 @@ test(
       last: "2026-10-19T20:02:00.000Z",
     });
     assert.equal(log.errors.length, 1);
-    assert.deepEqual(result.summary, { service: "active", core: "failed", window: "ready" });
+    assert.deepEqual(result.summary, {
+      service: "active",
+      core: "failed",
+      window: "ready",
+    });
     assert.deepEqual(result.measured, []);
     assert.ok(
       result.untested.includes("audible output") &&
-        result.untested.includes("physical remote input"),
+        result.untested.includes("physical remote input")
     );
-  },
+  }
 );
 
-test("one hung observation times out alone without holding up the report", options, async () => {
-  const { report: result, elapsed, running } = await report({ hang: true });
-  assert.equal(result.observations.audio.status, "timeout");
-  assert.equal(result.observations.log.status, "unavailable");
-  for (const name of [
-    "package",
-    "service",
-    "window",
-    "helpers",
-    "update",
-    "display",
-    "environment",
-  ])
-    assert.equal(result.observations[name].status, "observed", name);
-  assert.ok(elapsed < 10_000, `The report took ${elapsed} ms`);
-  assert.deepEqual(running, [], "A timed-out command must not outlive the report");
-});
+test(
+  "one hung observation times out alone without holding up the report",
+  options,
+  async () => {
+    const { report: result, elapsed, running } = await report({ hang: true });
+    assert.equal(result.observations.audio.status, "timeout");
+    assert.equal(result.observations.log.status, "unavailable");
+    for (const name of [
+      "package",
+      "service",
+      "window",
+      "helpers",
+      "update",
+      "display",
+      "environment",
+    ])
+      assert.equal(result.observations[name].status, "observed", name);
+    assert.ok(elapsed < 10_000, `The report took ${elapsed} ms`);
+    assert.deepEqual(
+      running,
+      [],
+      "A timed-out command must not outlive the report"
+    );
+  }
+);
 
 test(
   "credentials in failures, damaged records and command errors never reach either report",
@@ -361,13 +396,17 @@ test(
     assert.equal(result.observations.package.status, "unavailable");
     assert.match(
       result.observations.package.reason,
-      /^dpkg-query: \{"\[credentials\]\} \[credentials\] \[credentials\] +\[path\]$/,
+      /^dpkg-query: \{"\[credentials\]\} \[credentials\] \[credentials\] +\[path\]$/
     );
-    assert.match(result.observations.update.value.error, /^Couch 0\.3\.2 is unhealthy: /);
-    assert.equal(
-      (result.observations.update.value.error.match(/\[credentials\]/g) ?? []).length,
-      6,
+    assert.match(
       result.observations.update.value.error,
+      /^Couch 0\.3\.2 is unhealthy: /
+    );
+    assert.equal(
+      (result.observations.update.value.error.match(/\[credentials\]/g) ?? [])
+        .length,
+      6,
+      result.observations.update.value.error
     );
     assert.deepEqual(result.observations.mode, {
       ...result.observations.mode,
@@ -377,11 +416,11 @@ test(
     const { stdout } = await report({ leaks: true }, false);
     assert.match(
       stdout,
-      /^Package: unavailable \(dpkg-query: \{"\[credentials\]\} \[credentials\]/m,
+      /^Package: unavailable \(dpkg-query: \{"\[credentials\]\} \[credentials\]/m
     );
     assert.match(
       stdout,
-      /^Updates: last auto run rolled-back 0\.3\.2 at .*: Couch 0\.3\.2 is unhealthy: /m,
+      /^Updates: last auto run rolled-back 0\.3\.2 at .*: Couch 0\.3\.2 is unhealthy: /m
     );
-  },
+  }
 );

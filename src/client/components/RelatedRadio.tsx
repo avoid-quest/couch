@@ -25,8 +25,11 @@ export function RelatedRadio({
     enabled: connected && !!stationId && !known,
   });
   const station = known ?? query.data;
-  if (stationId && !station && query.isPending && connected) return <MediaRowsSkeleton count={4} />;
-  return <RadioItems key={station?.sourceId ?? "directory"} station={station} />;
+  if (stationId && !station && query.isPending && connected)
+    return <MediaRowsSkeleton count={4} />;
+  return (
+    <RadioItems key={station?.sourceId ?? "directory"} station={station} />
+  );
 }
 
 function RadioItems({ station }: { station?: RadioStation }) {
@@ -39,9 +42,12 @@ function RadioItems({ station }: { station?: RadioStation }) {
         ? "Radio playlists"
         : "Radio directory";
   const [summary, setSummary] = useState<SearchResultSummary | null>(null);
-  const report = useCallback((_: string, summary: SearchResultSummary) => setSummary(summary), []);
+  const report = useCallback(
+    (_: string, summary: SearchResultSummary) => setSummary(summary),
+    []
+  );
   const hits = (summary?.hits ?? []).filter(
-    (hit) => !station || hit.id !== `${source}:${station.id}`,
+    (hit) => !station || hit.id !== `${source}:${station.id}`
   );
   return (
     <section
@@ -76,7 +82,11 @@ function RadioItems({ station }: { station?: RadioStation }) {
         </p>
       )}
       {summary?.loading && !hits.length && <MediaRowsSkeleton count={4} />}
-      <HitList showSource={false} hits={hits.slice(0, 4)} label="More stations" />
+      <HitList
+        showSource={false}
+        hits={hits.slice(0, 4)}
+        label="More stations"
+      />
       <SourcesUnanswered summaries={summary ? [[source, summary]] : []} />
     </section>
   );

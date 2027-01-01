@@ -7,7 +7,7 @@ const silentMs = 5000;
 export function acceptCaptureUpload(
   socket: WebSocket,
   write: (packet: CaptureAudioPacket) => boolean,
-  failed: (error: string) => void,
+  failed: (error: string) => void
 ) {
   let generation: string | undefined,
     offset: number | undefined,
@@ -55,13 +55,23 @@ export function acceptCaptureUpload(
           ? Buffer.from(data)
           : Buffer.concat(data);
       bytes += buffer.length;
-      if (bytes > 1_600_000) throw new Error("The capture exceeded its upload rate limit.");
+      if (bytes > 1_600_000)
+        throw new Error("The capture exceeded its upload rate limit.");
       if (!binary) {
         if (buffer.length > 1024 || ++pings > 16)
           throw new Error("Invalid capture clock exchange.");
         const message = JSON.parse(buffer.toString());
-        if (message.type === "clock" && Number.isSafeInteger(message.clientUs)) {
-          socket.send(JSON.stringify({ type: "clock", clientUs: message.clientUs, serverUs: now }));
+        if (
+          message.type === "clock" &&
+          Number.isSafeInteger(message.clientUs)
+        ) {
+          socket.send(
+            JSON.stringify({
+              type: "clock",
+              clientUs: message.clientUs,
+              serverUs: now,
+            })
+          );
           return;
         }
         if (
@@ -85,11 +95,16 @@ export function acceptCaptureUpload(
       if (packet.capturedAtUs > now + 50_000)
         throw new Error("The capture timestamp is outside the upload window.");
       if (begun && packet.capturedAtUs < now - 2_000_000) return;
-      if (!write(packet)) throw new Error("This timestamped source is no longer available.");
+      if (!write(packet))
+        throw new Error("This timestamped source is no longer available.");
       begun = true;
       arm();
     } catch (reason) {
-      fail(reason instanceof Error ? reason.message : "Invalid timestamped capture.");
+      fail(
+        reason instanceof Error
+          ? reason.message
+          : "Invalid timestamped capture."
+      );
     }
   });
 }

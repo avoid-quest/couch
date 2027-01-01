@@ -1,5 +1,11 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@avoid.quest/ui";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@avoid.quest/ui";
 
 export function SavedEmpty({
   title,
@@ -28,7 +34,7 @@ export function SavedEmpty({
 export function useRemovalFocus(
   ids: string[],
   list: RefObject<HTMLElement | null>,
-  fallback: () => HTMLElement | null | undefined,
+  fallback: () => HTMLElement | null | undefined
 ) {
   const removed = useRef<{ id: string; index: number } | null>(null);
   useEffect(() => {
@@ -37,9 +43,10 @@ export function useRemovalFocus(
     removed.current = null;
     const rows = list.current?.querySelectorAll("li");
     (
-      rows?.[Math.min(target.index, rows.length - 1)]?.querySelector<HTMLElement>(
-        "a[href], button:not(:disabled)",
-      ) ?? fallback()
+      rows?.[
+        Math.min(target.index, rows.length - 1)
+      ]?.querySelector<HTMLElement>("a[href], button:not(:disabled)") ??
+      fallback()
     )?.focus();
   });
   return (id: string, index: number) => {

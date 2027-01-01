@@ -1,7 +1,12 @@
 import type { AudioError } from "@avoid.quest/media";
 import { nativeEffects } from "@avoid.quest/media/effects";
 import { isOpenDawSupported, openDaw } from "@avoid.quest/media/opendaw";
-import { createPlayer, edit, type Channel, type ResolvedSource } from "@avoid.quest/media/player";
+import {
+  createPlayer,
+  edit,
+  type Channel,
+  type ResolvedSource,
+} from "@avoid.quest/media/player";
 import { emptyQueue } from "@avoid.quest/media/queue";
 import { positionAt } from "@avoid.quest/media/sync";
 import { Effect, Scope } from "effect";
@@ -24,7 +29,12 @@ import { setPlayerBlocked } from "./tap-to-hear";
 import { failed } from "../toasts";
 
 type Load = Extract<PlaybackCommand, { type: "load" }>;
-type Item = { id: string; load: Load; stream?: MediaStream; trackIds?: string[] };
+type Item = {
+  id: string;
+  load: Load;
+  stream?: MediaStream;
+  trackIds?: string[];
+};
 const CHANNEL = "playback";
 const justBeforeEnd = 0.2;
 
@@ -39,11 +49,13 @@ let ready: Load | undefined;
 let audioDelay = 0;
 let goesTo = 0;
 
-const isSilent = ({ follow, output }: Load) => !!follow || output?.sound === false;
+const isSilent = ({ follow, output }: Load) =>
+  !!follow || output?.sound === false;
 const needsTimestamps = ({ follow, mpegts }: Load) =>
   !mpegts && (follow?.timeline?.kind === "source-pts" || !!follow?.pts);
 const prefersHlsJs = (load: Load) =>
-  needsTimestamps(load) || new URL(load.source, location.href).origin === location.origin;
+  needsTimestamps(load) ||
+  new URL(load.source, location.href).origin === location.origin;
 const subtitleFile = ({ source, title, language }: ExternalSubtitle) => ({
   url: source,
   label: title,
@@ -63,10 +75,15 @@ const addressOf = (load: Load): ResolvedSource => ({
   url: load.source,
   mimeType: load.mimeType,
   sound: load.audioSource,
-  protocol: load.mpegts ? "mpegts" : needsTimestamps(load) || load.hls ? "hls" : undefined,
+  protocol: load.mpegts
+    ? "mpegts"
+    : needsTimestamps(load) || load.hls
+      ? "hls"
+      : undefined,
   live: load.radio,
   cors:
-    !!window.couchApp && new URL(load.source, location.href).hostname.endsWith(".googlevideo.com"),
+    !!window.couchApp &&
+    new URL(load.source, location.href).hostname.endsWith(".googlevideo.com"),
   hls: prefersHlsJs(load) ? ["hls.js", "native"] : ["native", "hls.js"],
   startQuality: "highest",
   subtitles: load.subtitles?.map(subtitleFile),
@@ -82,7 +99,9 @@ const effectsOf = (load: Load): Channel["effects"] => {
   const { compressor, fx, liveSourceId, tone } = load;
   if (liveSourceId || isSilent(load)) return [];
   return [
-    ...(compressor ? [{ ...compressor, id: "compressor", type: "nativeCompressor" as const }] : []),
+    ...(compressor
+      ? [{ ...compressor, id: "compressor", type: "nativeCompressor" as const }]
+      : []),
     ...(fx && fxActive(fx) ? fx.effects : []),
     ...(tone ? toneBands(tone) : []).map(({ type, ...band }) => ({
       ...band,
@@ -98,7 +117,9 @@ const soundDelayOf = ({ follow }: Load) => (follow ? 0 : audioDelay);
 const trackAt = (index: number) => (index < 0 ? undefined : index);
 const subtitleTrackOf = ({ preferences, subtitleTrack }: Load) => {
   if (subtitleTrack !== undefined) return trackAt(subtitleTrack);
-  return preferences?.subtitles === "off" ? undefined : preferences?.subtitleLanguage;
+  return preferences?.subtitles === "off"
+    ? undefined
+    : preferences?.subtitleLanguage;
 };
 
 const needsWebAudio = ({ compressor, fx, tone }: Load) =>
@@ -107,7 +128,9 @@ const needsWebAudio = ({ compressor, fx, tone }: Load) =>
 const itemOf = (load: Load, stream?: MediaStream): Item => ({
   id: load.playbackId,
   load,
-  ...(stream ? { stream, trackIds: stream.getTracks().map((track) => track.id) } : {}),
+  ...(stream
+    ? { stream, trackIds: stream.getTracks().map((track) => track.id) }
+    : {}),
 });
 const channelOf = (load: Load, stream?: MediaStream): Channel<Item> => ({
   source: itemOf(load, stream),
@@ -128,39 +151,49 @@ const player = Effect.runSync(
     elements: takeTappedElements(),
     recover: false,
     resolve: ({ load, stream }) =>
-      Effect.succeed(stream ? new MediaStream(stream.getTracks()) : addressOf(load)),
+      Effect.succeed(
+        stream ? new MediaStream(stream.getTracks()) : addressOf(load)
+      ),
     subtitleIdentity: (path) => {
       const url = new URL(path, location.href);
       const isRelayed =
-        url.origin === location.origin && /^\/api\/(relay|subtitles)\//.test(url.pathname);
+        url.origin === location.origin &&
+        /^\/api\/(relay|subtitles)\//.test(url.pathname);
       return (isRelayed && url.searchParams.get("url")) || undefined;
     },
     onChange: () => heed(),
     onError: (error) => console.warn("FX stopped", error),
-  }).pipe(Scope.provide(Scope.makeUnsafe())),
+  }).pipe(Scope.provide(Scope.makeUnsafe()))
 );
 const channel = (): Channel<Item> | undefined => {
   const playing = player.mix.channels[CHANNEL];
-  return playing?.queue ? { ...playing, source: playing.queue.entries[0] } : playing;
+  return playing?.queue
+    ? { ...playing, source: playing.queue.entries[0] }
+    : playing;
 };
 const now = () => {
   const heard = player.state.channels[CHANNEL];
   return heard?.next ? undefined : heard;
 };
 const position = () =>
-  (now() && player.time(CHANNEL)) || (channel()?.source?.load.follow ? 0 : goesTo);
+  (now() && player.time(CHANNEL)) ||
+  (channel()?.source?.load.follow ? 0 : goesTo);
 const waiting = () => player.mix.channels[CHANNEL]?.queue?.entries[1];
 const isOver = () => player.mix.channels[CHANNEL]?.queue?.currentIndex === 1;
 let last: { state: PlayerState; at: number } | undefined;
-const subtitles = () => now()?.tracks.filter((track) => track.kind === "subtitle") ?? [];
-const change = (wish: Channel<Item> | null) => player.change((mix) => edit(mix, CHANNEL, wish));
+const subtitles = () =>
+  now()?.tracks.filter((track) => track.kind === "subtitle") ?? [];
+const change = (wish: Channel<Item> | null) =>
+  player.change((mix) => edit(mix, CHANNEL, wish));
 let late: string | undefined;
 const hush = (isPaused = !!now()?.paused) => {
   const { muted, source } = channel() ?? {};
   if (!source) return;
   const isLate = !!late && player.state.channels[CHANNEL]?.next?.id === late;
-  const isHushed = isSilent(source.load) || isLate || (isPaused && fxActive(source.load.fx));
-  if (muted !== isHushed) change({ muted: isHushed, fade: isLate ? 0.01 : undefined });
+  const isHushed =
+    isSilent(source.load) || isLate || (isPaused && fxActive(source.load.fx));
+  if (muted !== isHushed)
+    change({ muted: isHushed, fade: isLate ? 0.01 : undefined });
 };
 const start = () => {
   hush(false);
@@ -181,10 +214,14 @@ const clock = () => {
   if (load === ready && !isBack && sample.position < 0) return null;
   followed = load;
   sharedSpeed = sample.speed || sharedSpeed;
-  if (load.follow.timeline?.mapping === "unavailable") return { speed: sample.speed };
+  if (load.follow.timeline?.mapping === "unavailable")
+    return { speed: sample.speed };
   if (isBack && sample.speed && performance.now() - ledAt < 400) {
     if (!waiting()) return null;
-    return { ...sample, position: ledTo + ((performance.now() - ledAt) / 1000) * sample.speed };
+    return {
+      ...sample,
+      position: ledTo + ((performance.now() - ledAt) / 1000) * sample.speed,
+    };
   }
   ledTo = sample.position;
   ledAt = performance.now();
@@ -212,7 +249,8 @@ const put = (next: Channel<Item> | null) => {
   goesTo = next?.startAt ?? 0;
   if (load?.follow) {
     const isNext =
-      followed?.follow?.group === load.follow.group && followed.playbackId !== load.playbackId;
+      followed?.follow?.group === load.follow.group &&
+      followed.playbackId !== load.playbackId;
     if (isNext && !needsTimestamps(load)) changedAt = performance.now();
   }
   if (!load || waiting()?.id !== load.playbackId) change(null);
@@ -239,19 +277,28 @@ const act = (command: PlaybackCommand) => {
     const { load } = command,
       item = channel()?.source;
     if (!item || isOver() || (load.follow && document.hidden)) return;
-    const next = itemOf({ ...load, audioSource: isSilent(load) ? undefined : load.audioSource });
-    change({ queue: { ...emptyQueue, entries: [item, next], currentIndex: 0 } });
+    const next = itemOf({
+      ...load,
+      audioSource: isSilent(load) ? undefined : load.audioSource,
+    });
+    change({
+      queue: { ...emptyQueue, entries: [item, next], currentIndex: 0 },
+    });
     return;
   }
   if (command.type === "load") {
     const { audioSource, output } = command;
     playbackId = command.playbackId;
     audioDelay = command.preferences?.audioDelay ?? 0;
-    const load = { ...command, audioSource: isSilent(command) ? undefined : audioSource };
+    const load = {
+      ...command,
+      audioSource: isSilent(command) ? undefined : audioSource,
+    };
     if (isMoving(load)) {
       reported = "";
       change(channelOf(load));
-    } else put(output && !output.picture && !output.sound ? null : channelOf(load));
+    } else
+      put(output && !output.picture && !output.sound ? null : channelOf(load));
     return;
   }
   if (command.type === "stop") {
@@ -268,11 +315,24 @@ const act = (command: PlaybackCommand) => {
     item = playing?.source;
   if (!item) return;
   const { load, stream } = item;
-  const having = (changes: Partial<Load>): Item => ({ ...item, load: { ...load, ...changes } });
+  const having = (changes: Partial<Load>): Item => ({
+    ...item,
+    load: { ...load, ...changes },
+  });
   switch (command.type) {
     case "follow": {
-      const { compressor = load.compressor, fx = load.fx, tone, follow } = command;
-      const source = having({ compressor, fx, tone, follow: follow ?? undefined });
+      const {
+        compressor = load.compressor,
+        fx = load.fx,
+        tone,
+        follow,
+      } = command;
+      const source = having({
+        compressor,
+        fx,
+        tone,
+        follow: follow ?? undefined,
+      });
       const next = {
         source,
         muted: isSilent(source.load),
@@ -300,8 +360,12 @@ const act = (command: PlaybackCommand) => {
       break;
     }
     case "addSubtitle": {
-      const { title } = load.subtitles?.find(({ source }) => source === command.source) ?? command;
-      change({ source: having({ subtitles: [...(load.subtitles ?? []), command] }) });
+      const { title } =
+        load.subtitles?.find(({ source }) => source === command.source) ??
+        command;
+      change({
+        source: having({ subtitles: [...(load.subtitles ?? []), command] }),
+      });
       const added = subtitles().findLastIndex(({ label }) => label === title);
       if (added >= 0) change({ subtitleTrack: added });
       break;
@@ -310,7 +374,11 @@ const act = (command: PlaybackCommand) => {
       if (command.paused) player.pause(CHANNEL);
       else if (failure()) break;
       else if (now()?.paused && !load.follow && isLive(item))
-        put({ ...playing, source: having({ paused: false }), startAt: undefined });
+        put({
+          ...playing,
+          source: having({ paused: false }),
+          startAt: undefined,
+        });
       else start();
       break;
     case "audioPause":
@@ -358,7 +426,11 @@ const atOnce = (doing: () => void) => {
 };
 
 export function play(command: PlaybackCommand) {
-  if ("playbackId" in command && command.type !== "load" && command.playbackId !== playbackId)
+  if (
+    "playbackId" in command &&
+    command.type !== "load" &&
+    command.playbackId !== playbackId
+  )
     return;
   atOnce(() => act(command));
   if (command.type === "seek") tellTime();
@@ -384,13 +456,17 @@ export function streamChanged(id: string, stream: MediaStream, error?: string) {
   });
 }
 
-const unavailable = "This didn't load. It may be gone, or in a form Couch can't play.";
+const unavailable =
+  "This didn't load. It may be gone, or in a form Couch can't play.";
 let logged: AudioError | undefined;
 const wordsOf = (error: AudioError | undefined) => {
-  if (error?._tag !== "AudioPlaybackError") return error?.message ?? unavailable;
+  if (error?._tag !== "AudioPlaybackError")
+    return error?.message ?? unavailable;
   const { cause, code = "unknown", reason, status } = error;
   if (error !== logged)
-    console.warn(`Playback failed: ${reason} ${code}${status ? ` HTTP ${status}` : ""}`);
+    console.warn(
+      `Playback failed: ${reason} ${code}${status ? ` HTTP ${status}` : ""}`
+    );
   logged = error;
   if (status) return "The website refused to send this. Try again.";
   if (code === "MEDIA_ERR_SRC_NOT_SUPPORTED") return cause || unavailable;
@@ -401,7 +477,8 @@ const wordsOf = (error: AudioError | undefined) => {
   if (reason === "network") return unavailable;
   return "The website stopped sending this. Try again.";
 };
-const failure = () => streamError ?? (now()?.status === "failed" ? wordsOf(now()?.error) : null);
+const failure = () =>
+  streamError ?? (now()?.status === "failed" ? wordsOf(now()?.error) : null);
 
 const isBroken = (item: Item) => {
   const { error, status } = now() ?? {};
@@ -414,7 +491,8 @@ const isBroken = (item: Item) => {
   );
 };
 
-const isLive = ({ load, stream }: Item) => !stream && !!(load.radio || load.mpegts || now()?.live);
+const isLive = ({ load, stream }: Item) =>
+  !stream && !!(load.radio || load.mpegts || now()?.live);
 const isKnown = (item: Item) =>
   !!item.stream || now()?.duration !== undefined || now()?.live !== undefined;
 
@@ -423,7 +501,8 @@ const statusOf = (item: Item | undefined): PlayerState["status"] => {
   if (failure()) return "error";
   if (!item || !isKnown(item)) return "loading";
   const status = now()?.status;
-  if (status === "playing" || status === "paused" || status === "ended") return status;
+  if (status === "playing" || status === "paused" || status === "ended")
+    return status;
   return now()?.without.includes("sound") ? "playing" : "loading";
 };
 
@@ -448,13 +527,17 @@ const tracksOf = ({ load, stream }: Item): MediaTrack[] => {
   const renditions = offered.filter((track) => track.kind === "audio");
   const sound = renditions.length ? renditions : [only("audio")];
   return [
-    ...(captured ?? [...(now()?.picture ? [only("video")] : []), ...(isSilent(load) ? [] : sound)]),
+    ...(captured ?? [
+      ...(now()?.picture ? [only("video")] : []),
+      ...(isSilent(load) ? [] : sound),
+    ]),
     ...offered.filter((track) => track.kind === "subtitle"),
   ];
 };
 
 const isUnmapped = (follow: Follow) =>
-  follow.timeline?.mapping === "unavailable" || !!now()?.without.includes("clock");
+  follow.timeline?.mapping === "unavailable" ||
+  !!now()?.without.includes("clock");
 const timelineOf = (item: Item, follow: Follow): PlayerState["timeline"] => {
   if (isUnmapped(follow))
     return {
@@ -462,17 +545,27 @@ const timelineOf = (item: Item, follow: Follow): PlayerState["timeline"] => {
       error:
         "This browser can't keep the picture in step with the sound. Try another browser or device.",
     };
-  return isKnown(item) ? { mapping: needsTimestamps(item.load) ? "hls" : "media" } : undefined;
+  return isKnown(item)
+    ? { mapping: needsTimestamps(item.load) ? "hls" : "media" }
+    : undefined;
 };
 
 const state = (): PlayerState => {
   if (isOver() && last) {
     const { duration, position, speed: rate = 1, status } = last.state;
     if (status === "ended") return last.state;
-    const at = positionAt({ position, at: last.at, rate, duration }, Date.now());
+    const at = positionAt(
+      { position, at: last.at, rate, duration },
+      Date.now()
+    );
     return { ...last.state, status: "ended", buffering: false, position: at };
   }
-  const { soundDelay = 0, source: item, speed = 1, subtitleDelay = 0 } = channel() ?? {};
+  const {
+    soundDelay = 0,
+    source: item,
+    speed = 1,
+    subtitleDelay = 0,
+  } = channel() ?? {};
   const { audioSource, follow, output, radio } = item?.load ?? {};
   const { buffering = false, duration } = now() ?? {};
   const isApart = !!audioSource && !follow && output?.picture !== false;
@@ -516,7 +609,9 @@ const localTime = new (class extends EventTarget {
 })();
 setLocalMedia(() => {
   const item = channel()?.source;
-  return playbackId && item && !item.stream ? { playbackId, media: localTime } : null;
+  return playbackId && item && !item.stream
+    ? { playbackId, media: localTime }
+    : null;
 });
 const tellTime = () => {
   localTime.dispatchEvent(new Event("timeupdate"));
@@ -526,19 +621,21 @@ const showLoaded = () =>
   setBuffered(
     playbackId && now()?.duration !== undefined
       ? { playbackId, end: player.loaded(CHANNEL) }
-      : null,
+      : null
   );
 
 const fxProblems: Record<string, string> = {
   unsupported: "This browser can't run FX here, so this item plays without it.",
-  "too-slow": "This device is too slow for these effects, so this item plays without them.",
+  "too-slow":
+    "This device is too slow for these effects, so this item plays without them.",
 };
 let fxProblem: string | undefined;
 const tellFxProblem = () => {
   const problem = now()?.effectsProblem;
   if (problem && problem !== fxProblem)
     failed(
-      fxProblems[problem] ?? "FX couldn't run in this browser, so this item plays without it.",
+      fxProblems[problem] ??
+        "FX couldn't run in this browser, so this item plays without it."
     );
   fxProblem = problem;
 };
@@ -553,7 +650,7 @@ const describe = () => {
           cantRunFx: !isOpenDawSupported(),
           throughWebAudio: isKnown(item) && now()?.url === undefined,
         }
-      : null,
+      : null
   );
 };
 
@@ -569,7 +666,9 @@ const heed = () => {
   if (isOver() && !now()?.paused) player.pause(CHANNEL);
   hush();
   describe();
-  reportBehind({ picture: !!channel()?.source?.load.follow && !!now()?.buffering });
+  reportBehind({
+    picture: !!channel()?.source?.load.follow && !!now()?.buffering,
+  });
   setPlayerBlocked(now()?.status === "blocked");
   tellFxProblem();
   showLoaded();
@@ -603,4 +702,5 @@ export function connectRenderer(listener: (state: PlayerState) => void) {
 export const renderInto = (parent: HTMLElement | null) =>
   parent ? player.show(CHANNEL, parent) : undefined;
 
-if (window.couchApp) requestIdleCallback(() => void import("hls.js").catch(() => {}));
+if (window.couchApp)
+  requestIdleCallback(() => void import("hls.js").catch(() => {}));

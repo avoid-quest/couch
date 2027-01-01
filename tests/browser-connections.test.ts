@@ -17,7 +17,7 @@ const check = (source: string) => {
     ${source}
   `,
     ],
-    { cwd: new URL("../", import.meta.url), encoding: "utf8" },
+    { cwd: new URL("../", import.meta.url), encoding: "utf8" }
   );
   expect(result.stderr).toBe("");
   expect(result.status).toBe(0);

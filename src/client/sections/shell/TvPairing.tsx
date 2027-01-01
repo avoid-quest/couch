@@ -17,25 +17,40 @@ async function pairingPost<T>(origin: string, path: string, body: unknown) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   }).catch(() => {
-    throw new Error("Couch didn't answer. Check that the TV is on the same Wi-Fi.");
+    throw new Error(
+      "Couch didn't answer. Check that the TV is on the same Wi-Fi."
+    );
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok)
-    throw new ApiError(result.error || "Pairing didn't work. Try again.", response.status);
+    throw new ApiError(
+      result.error || "Pairing didn't work. Try again.",
+      response.status
+    );
   return result as T;
 }
 
-export function TvPairing({ status, onEnterCode }: { status: ReactNode; onEnterCode: () => void }) {
+export function TvPairing({
+  status,
+  onEnterCode,
+}: {
+  status: ReactNode;
+  onEnterCode: () => void;
+}) {
   const { pairingOrigin, details } = useSessionGate();
   const join = useJoin();
   const titleId = useId();
   const request = useQuery({
     queryKey: ["tv-pairing", pairingOrigin],
     queryFn: () =>
-      pairingPost<{ code: string; secret: string }>(pairingOrigin, "/api/pair/tv", {
-        id: deviceId(),
-        name: localDeviceName() ?? defaultDeviceName(deviceId()),
-      }),
+      pairingPost<{ code: string; secret: string }>(
+        pairingOrigin,
+        "/api/pair/tv",
+        {
+          id: deviceId(),
+          name: localDeviceName() ?? defaultDeviceName(deviceId()),
+        }
+      ),
     staleTime: Infinity,
     retry: false,
   });
@@ -43,10 +58,14 @@ export function TvPairing({ status, onEnterCode }: { status: ReactNode; onEnterC
   const poll = useQuery({
     queryKey: ["tv-pairing", pairingOrigin, code],
     queryFn: () =>
-      pairingPost<{ token?: string; installationId?: string }>(pairingOrigin, "/api/pair/tv/poll", {
-        code,
-        secret,
-      }),
+      pairingPost<{ token?: string; installationId?: string }>(
+        pairingOrigin,
+        "/api/pair/tv/poll",
+        {
+          code,
+          secret,
+        }
+      ),
     enabled: !!code,
     refetchInterval: 2_000,
     retry: false,
@@ -54,10 +73,12 @@ export function TvPairing({ status, onEnterCode }: { status: ReactNode; onEnterC
   });
   useEffect(() => {
     const { token, installationId } = poll.data ?? {};
-    if (token && installationId) join({ origin: pairingOrigin, token, installationId });
+    if (token && installationId)
+      join({ origin: pairingOrigin, token, installationId });
   }, [poll.data]);
   useEffect(() => {
-    if (poll.error instanceof ApiError && poll.error.status === 404) void request.refetch();
+    if (poll.error instanceof ApiError && poll.error.status === 404)
+      void request.refetch();
   }, [poll.error]);
   const name = details?.name ?? "Couch";
   const base = new URL(details?.urls?.[0] ?? pairingOrigin);
@@ -81,8 +102,15 @@ export function TvPairing({ status, onEnterCode }: { status: ReactNode; onEnterC
           </p>
         ) : (
           !request.isError && (
-            <p role="status" className="flex items-center gap-2 text-muted-foreground">
-              <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />
+            <p
+              role="status"
+              className="flex items-center gap-2 text-muted-foreground"
+            >
+              <Spinner
+                role="presentation"
+                aria-hidden="true"
+                aria-label={undefined}
+              />
               Getting a code…
             </p>
           )
@@ -90,12 +118,17 @@ export function TvPairing({ status, onEnterCode }: { status: ReactNode; onEnterC
         {code && (
           <p className="max-w-[34rem] text-muted-foreground">
             Scan with a phone paired with {name}, or open{" "}
-            <span className="text-foreground">{base.origin}/pair/tv</span> and enter the code.
+            <span className="text-foreground">{base.origin}/pair/tv</span> and
+            enter the code.
           </p>
         )}
         {status}
         {request.isError && !request.isFetching && (
-          <DidntLoad title="The code didn't load" error={request.error} onRetry={request.refetch} />
+          <DidntLoad
+            title="The code didn't load"
+            error={request.error}
+            onRetry={request.refetch}
+          />
         )}
         <Button variant="ghost" className="-ml-3" onClick={onEnterCode}>
           Enter a code instead

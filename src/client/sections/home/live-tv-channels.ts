@@ -37,21 +37,37 @@ export function useChannelActions() {
     }) =>
       how === "play"
         ? play(
-            (on) => apiSend(credentials, `/api/iptv/channels/${channel.id}/play${playOnQuery(on)}`),
-            on,
+            (on) =>
+              apiSend(
+                credentials,
+                `/api/iptv/channels/${channel.id}/play${playOnQuery(on)}`
+              ),
+            on
           )
-        : queue(() => apiSend(credentials, `/api/iptv/channels/${channel.id}/${how}`)),
+        : queue(() =>
+            apiSend(credentials, `/api/iptv/channels/${channel.id}/${how}`)
+          ),
     onError: (reason, request) =>
-      failed(request.how === "play" ? "Couldn't play" : "Couldn't queue", reason, {
-        retry: wasAnswered(reason) ? () => action.mutate(request) : undefined,
-      }),
+      failed(
+        request.how === "play" ? "Couldn't play" : "Couldn't queue",
+        reason,
+        {
+          retry: wasAnswered(reason) ? () => action.mutate(request) : undefined,
+        }
+      ),
   });
   const disabled = !available || action.isPending;
-  return (channel: GuideChannel): { disabled: boolean; play: () => void; menu: MenuAction[] } => ({
+  return (
+    channel: GuideChannel
+  ): { disabled: boolean; play: () => void; menu: MenuAction[] } => ({
     disabled,
     play: () => action.mutate({ channel, how: "play" }),
     menu: [
-      { label: "Play", disabled, run: () => action.mutate({ channel, how: "play" }) },
+      {
+        label: "Play",
+        disabled,
+        run: () => action.mutate({ channel, how: "play" }),
+      },
       {
         label: "Play on",
         disabled,
@@ -73,7 +89,10 @@ export function useChannelActions() {
 
 export function useChannelLogo(channel: GuideChannel) {
   const { credentials } = useShell();
-  const logo = useQuery({ ...iptvLogoQuery(credentials, channel.id), enabled: channel.hasLogo });
+  const logo = useQuery({
+    ...iptvLogoQuery(credentials, channel.id),
+    enabled: channel.hasLogo,
+  });
   const [src, setSrc] = useState<string>();
   useEffect(() => {
     if (!logo.data) return;

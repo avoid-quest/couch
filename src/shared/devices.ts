@@ -24,7 +24,11 @@ export type Device = {
   lastSeenAt: number | null;
 };
 
-export function staleDuplicates(devices: Device[], online: ReadonlySet<string>, selfId?: string) {
+export function staleDuplicates(
+  devices: Device[],
+  online: ReadonlySet<string>,
+  selfId?: string
+) {
   const name = (device: Device) => device.name.trim().toLowerCase();
   const paired = devices.filter((device) => device.role !== "host");
   return paired.filter(
@@ -35,8 +39,9 @@ export function staleDuplicates(devices: Device[], online: ReadonlySet<string>, 
         (other) =>
           other !== device &&
           name(other) === name(device) &&
-          (online.has(other.id) || (other.lastSeenAt ?? 0) > (device.lastSeenAt ?? 0)),
-      ),
+          (online.has(other.id) ||
+            (other.lastSeenAt ?? 0) > (device.lastSeenAt ?? 0))
+      )
   );
 }
 
@@ -112,7 +117,8 @@ export function normalizeDeviceName(value: unknown): string {
   if (typeof value !== "string" || /\p{Cc}/u.test(value))
     throw new Error("Use a name with 1 to 60 characters.");
   const name = value.trim().normalize("NFC");
-  if (!name || [...name].length > 60) throw new Error("Use a name with 1 to 60 characters.");
+  if (!name || [...name].length > 60)
+    throw new Error("Use a name with 1 to 60 characters.");
   return name;
 }
 

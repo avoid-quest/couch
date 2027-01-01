@@ -34,18 +34,35 @@ function house(next?: (finished: QueueEntry) => QueueEntry | undefined) {
           return next(finished);
         }),
     });
-    return async () => (await continuing.unfinished(40)).map(({ title }) => title);
+    return async () =>
+      (await continuing.unfinished(40)).map(({ title }) => title);
   };
   return {
     asked,
     start,
     store,
-    play(entry: QueueEntry, position: number, watched = false, next?: QueueEntry) {
+    play(
+      entry: QueueEntry,
+      position: number,
+      watched = false,
+      next?: QueueEntry
+    ) {
       const mediaId = playbackMediaId(entry) ?? "";
-      const progress = { position, duration: 3000, watched, lastPlayedAt: ++time };
-      store.saveProgress("household", { mediaId, title: entry.title, ...progress }, entry, next);
+      const progress = {
+        position,
+        duration: 3000,
+        watched,
+        lastPlayedAt: ++time,
+      };
+      store.saveProgress(
+        "household",
+        { mediaId, title: entry.title, ...progress },
+        entry,
+        next
+      );
     },
-    takeOut: (entry: QueueEntry) => store.clearResume(playbackMediaId(entry) ?? ""),
+    takeOut: (entry: QueueEntry) =>
+      store.clearResume(playbackMediaId(entry) ?? ""),
     close: () => store.close(),
   };
 }
@@ -130,7 +147,7 @@ async function filled(held: () => Promise<string[]>) {
 
 test("the next episode of what was finished before stands in Continue, and sites are asked once", async () => {
   const { asked, start, play, takeOut, close } = house((finished) =>
-    finished.id === "2-3" ? undefined : episode(Number(finished.id[0]), 9),
+    finished.id === "2-3" ? undefined : episode(Number(finished.id[0]), 9)
   );
   try {
     play(episode(1, 2), 0, true);
@@ -152,11 +169,12 @@ test("the next episode of what was finished before stands in Continue, and sites
 test("the fill asks for as many series as Continue shows, the latest ones", async () => {
   const { asked, start, play, close } = house(() => undefined);
   try {
-    for (let series = 1; series <= 20; series++) play(episode(series, 1), 0, true);
+    for (let series = 1; series <= 20; series++)
+      play(episode(series, 1), 0, true);
     await filled(start());
     assert.deepEqual(
       asked,
-      Array.from({ length: 13 }, (_, index) => `${20 - index}-1`),
+      Array.from({ length: 13 }, (_, index) => `${20 - index}-1`)
     );
   } finally {
     close();
@@ -165,8 +183,12 @@ test("the fill asks for as many series as Continue shows, the latest ones", asyn
 
 test("an episode finished once more has the one after it waiting again", async () => {
   const { store, play, takeOut, close } = house();
-  const continuing = createContinue({ store, nextEpisode: async () => episode(1, 2) });
-  const held = async () => (await continuing.unfinished(40)).map(({ title }) => title);
+  const continuing = createContinue({
+    store,
+    nextEpisode: async () => episode(1, 2),
+  });
+  const held = async () =>
+    (await continuing.unfinished(40)).map(({ title }) => title);
   try {
     for (const at of [1, 2]) {
       play(episode(1, 1), 0, true);
@@ -267,14 +289,29 @@ test("StreamingCommunity is asked for an episode's season, and for the next one 
   const after = async (season: number, number: number) => {
     asked.length = 0;
     const { title, url } = row(season, number);
-    const collection = { title: `Season ${season}`, url: `${series}/season-${season}` };
-    const finished = { id: "finished", title, source: `web:${url}`, collection };
-    const next = await nextEpisode(finished, AbortSignal.timeout(1000), async (_, page) => {
-      asked.push(page.slice(series.length));
-      const of = Number(page.at(-1));
-      const shown = of > 2 ? 1 : of;
-      return { title: `Season ${shown}`, items: [row(shown, 1), row(shown, 2)] };
-    });
+    const collection = {
+      title: `Season ${season}`,
+      url: `${series}/season-${season}`,
+    };
+    const finished = {
+      id: "finished",
+      title,
+      source: `web:${url}`,
+      collection,
+    };
+    const next = await nextEpisode(
+      finished,
+      AbortSignal.timeout(1000),
+      async (_, page) => {
+        asked.push(page.slice(series.length));
+        const of = Number(page.at(-1));
+        const shown = of > 2 ? 1 : of;
+        return {
+          title: `Season ${shown}`,
+          items: [row(shown, 1), row(shown, 2)],
+        };
+      }
+    );
     return next?.title;
   };
   assert.equal(await after(1, 1), "S01E02 · Name");

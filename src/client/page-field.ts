@@ -1,4 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 
 export type PageField = {
   label: string;
@@ -48,7 +53,7 @@ export function SearchHere(props: PageField) {
         onChange: (next) => latest.current.onChange(next),
         onEnter: () => latest.current.onEnter?.(),
       }),
-    [label, value],
+    [label, value]
   );
   useEffect(() => closePageField, []);
   return null;

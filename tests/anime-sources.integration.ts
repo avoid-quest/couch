@@ -58,7 +58,7 @@ for (const source of sources) {
     try {
       const request = () =>
         new Request(
-          `http://localhost/api/providers/${source.provider}/items?${new URLSearchParams({ url: source.series })}`,
+          `http://localhost/api/providers/${source.provider}/items?${new URLSearchParams({ url: source.series })}`
         );
       for (let i = 0; i < 2; i++) {
         const response = await providers.handle(request());
@@ -72,13 +72,18 @@ for (const source of sources) {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ item: { ...item, url } }),
-          }),
+          })
         );
       assert.equal((await save(source.series)).status, 200);
-      assert.equal((await save("https://unrelated.example/anime/example/")).status, 400);
+      assert.equal(
+        (await save("https://unrelated.example/anime/example/")).status,
+        400
+      );
       assert.equal((await save(`${source.series}?token=private`)).status, 400);
       const saved = await (
-        await providers.handle(new Request("http://localhost/api/providers/favorites"))
+        await providers.handle(
+          new Request("http://localhost/api/providers/favorites")
+        )
       ).json();
       assert.equal(saved.favorites[0].provider, source.provider);
       assert.equal(saved.favorites[0].url, source.series);
@@ -94,14 +99,22 @@ for (const source of sources) {
       return page;
     });
     const first = page.items[0]!;
-    for (const url of [first.url, first.url.replace("https:", "http:").replace("www.", "")]) {
+    for (const url of [
+      first.url,
+      first.url.replace("https:", "http:").replace("www.", ""),
+    ]) {
       const continuation = await resolve(
-        { id: "playing", title: first.title, source: `web:${url}`, collection: first.collection },
-        new AbortController().signal,
+        {
+          id: "playing",
+          title: first.title,
+          source: `web:${url}`,
+          collection: first.collection,
+        },
+        new AbortController().signal
       );
       assert.deepEqual(
         continuation?.entries.map((entry) => entry.source),
-        [`web:${source.episodes[1]}`],
+        [`web:${source.episodes[1]}`]
       );
     }
     assert.equal(
@@ -112,9 +125,9 @@ for (const source of sources) {
           source: `web:${first.url.replace("example", "other")}`,
           collection: first.collection,
         },
-        new AbortController().signal,
+        new AbortController().signal
       ),
-      null,
+      null
     );
   });
 }

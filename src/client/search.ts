@@ -1,5 +1,8 @@
 import { mediaIdentity } from "../shared/providers";
-import { isMistyped, searchWords as unicodeSearchWords } from "@avoid.quest/sources";
+import {
+  isMistyped,
+  searchWords as unicodeSearchWords,
+} from "@avoid.quest/sources";
 import { isUnspaced } from "../shared/search-words";
 import type { SearchHit } from "./sections/find/SearchOnlineResults";
 
@@ -15,7 +18,9 @@ export const askAfter = 500;
 export const askFrom = 3;
 
 const isAside = (name: string) =>
-  /^(?:utm_\w+|si|t|start|feature|pp|ab_channel|index|in|ref|fbclid|gclid)$/.test(name);
+  /^(?:utm_\w+|si|t|start|feature|pp|ab_channel|index|in|ref|fbclid|gclid)$/.test(
+    name
+  );
 const pageKeyCache = new Map<string, string | undefined>();
 const maxPageKeyCache = 2000;
 function pageKey(url?: string) {
@@ -25,11 +30,14 @@ function pageKey(url?: string) {
   try {
     const page = new URL(url);
     const host = page.hostname.replace(/^www\./, "");
-    const rawPath = page.pathname.includes("%") ? decodeURIComponent(page.pathname) : page.pathname;
+    const rawPath = page.pathname.includes("%")
+      ? decodeURIComponent(page.pathname)
+      : page.pathname;
     const path = rawPath.replace(/\/$/, "");
     let query = "";
     if (page.search) {
-      const video = /(?:^|\.)youtube\.com$/.test(host) && page.searchParams.get("v");
+      const video =
+        /(?:^|\.)youtube\.com$/.test(host) && page.searchParams.get("v");
       const names = video
         ? [["v", video]]
         : [...page.searchParams].filter(([name]) => !isAside(name)).toSorted();
@@ -48,14 +56,24 @@ export function identityOf(hit: Pick<SearchHit, "id" | "url" | "radio">) {
   const { id, url, radio } = hit;
   const before = identities.get(hit);
   if (before) return before;
-  const identity = radio ? `radio:${radio.id}` : (url && mediaIdentity(url)) || pageKey(url) || id;
+  const identity = radio
+    ? `radio:${radio.id}`
+    : (url && mediaIdentity(url)) || pageKey(url) || id;
   identities.set(hit, identity);
   return identity;
 }
-const identities = new WeakMap<Pick<SearchHit, "id" | "url" | "radio">, string>();
+const identities = new WeakMap<
+  Pick<SearchHit, "id" | "url" | "radio">,
+  string
+>();
 
 type Named = Pick<SearchHit, "title"> &
-  Partial<Pick<SearchHit, "source" | "meta" | "creator" | "context" | "radio" | "kind">>;
+  Partial<
+    Pick<
+      SearchHit,
+      "source" | "meta" | "creator" | "context" | "radio" | "kind"
+    >
+  >;
 type Words = {
   title: string[];
   artist: string[];
@@ -71,7 +89,9 @@ export function wordsOf(hit: Named): Words {
   const title = searchWords(hit.title);
   const byline = bylineIsArtist(hit) ? hit.meta?.split(/ · |, /)[0] : undefined;
   const artist = searchWords(
-    (hit.creator?.title ?? (byline === hit.source ? "" : (byline ?? ""))).replace(/ - Topic$/, ""),
+    (
+      hit.creator?.title ?? (byline === hit.source ? "" : (byline ?? ""))
+    ).replace(/ - Topic$/, "")
   );
   const rest = [
     hit.meta,
@@ -95,13 +115,23 @@ export function wordsOf(hit: Named): Words {
   return words;
 }
 
-type Copyable = Named & Pick<SearchHit, "source" | "url" | "duration" | "copies" | "also" | "held">;
+type Copyable = Named &
+  Pick<SearchHit, "source" | "url" | "duration" | "copies" | "also" | "held">;
 const sameLength = (one: number, other: number) =>
   Math.abs(one - other) <= Math.max(2, 0.01 * Math.max(one, other));
 function sameRecording(kept: Copyable, hit: Copyable) {
-  if (kept.source === hit.source || kept.duration == null || hit.duration == null) return false;
+  if (
+    kept.source === hit.source ||
+    kept.duration == null ||
+    hit.duration == null
+  )
+    return false;
   const artist = wordsOf(kept).artistText;
-  return !!artist && artist === wordsOf(hit).artistText && sameLength(kept.duration, hit.duration);
+  return (
+    !!artist &&
+    artist === wordsOf(hit).artistText &&
+    sameLength(kept.duration, hit.duration)
+  );
 }
 export function foldCopies<T extends Copyable>(hits: readonly T[]): T[] {
   type Kept = { hit: T; page?: string; pages: string[]; titles: string[] };
@@ -179,7 +209,10 @@ export function foldCopies<T extends Copyable>(hits: readonly T[]): T[] {
         ].filter((source) => source !== first.source),
         copies: [
           ...(first.copies ?? []),
-          ...folded.flatMap((copy) => [...(copy.copies ?? []), ...(copy.url ? [copy.url] : [])]),
+          ...folded.flatMap((copy) => [
+            ...(copy.copies ?? []),
+            ...(copy.url ? [copy.url] : []),
+          ]),
         ],
       };
       if (first === hit) entry.page = page;
@@ -212,8 +245,11 @@ export function foldCopies<T extends Copyable>(hits: readonly T[]): T[] {
   return result;
 }
 
-export const answering = <Hit>(hits: Hit[], close: (hit: Hit) => boolean, answered: boolean) =>
-  answered && !hits.some(close) ? () => true : close;
+export const answering = <Hit>(
+  hits: Hit[],
+  close: (hit: Hit) => boolean,
+  answered: boolean
+) => (answered && !hits.some(close) ? () => true : close);
 
 export function searchRelevance(query: string, typing = false) {
   const words = searchWords(query);
@@ -232,18 +268,22 @@ export function searchRelevance(query: string, typing = false) {
     ? answers(
         words,
         (part, word, index) =>
-          matches(part, word, index) || (!!wordCanMistype[index] && isMistyped(word, part)),
-        (part, word, index) => part === word || (!!wordCanMistype[index] && isMistyped(word, part)),
+          matches(part, word, index) ||
+          (!!wordCanMistype[index] && isMistyped(word, part)),
+        (part, word, index) =>
+          part === word || (!!wordCanMistype[index] && isMistyped(word, part))
       )
     : undefined;
   return {
-    close: (hit: Named) => exact.close(hit) || (!!mistyped && mistyped.close(hit)),
+    close: (hit: Named) =>
+      exact.close(hit) || (!!mistyped && mistyped.close(hit)),
     strong: (hit: Named) => exact.strength(hit) >= 2,
     isNearly: (title: Named | string) => (mistyped ?? exact).isName(title),
     strength: (title: Named | string) => exact.strength(title),
     credited: exact.credited,
     by: exact.by,
-    match: (hit: Named) => exact.match(hit) || (mistyped ? mistyped.match(hit) / 10 : 0),
+    match: (hit: Named) =>
+      exact.match(hit) || (mistyped ? mistyped.match(hit) / 10 : 0),
   };
 }
 
@@ -251,7 +291,7 @@ type Compare = (part: string, word: string, index: number) => boolean;
 function answers(
   words: string[],
   matches: Compare,
-  equals: Compare = (part, word) => part === word,
+  equals: Compare = (part, word) => part === word
 ) {
   const has = (parts: string[], word: string, index: number) => {
     for (let i = 0; i < parts.length; i++) {
@@ -278,7 +318,9 @@ function answers(
     return found === words.length ? 2 : found ? 1 : 0;
   };
   const strength = (hit: Named | string) =>
-    titleStrength(typeof hit === "string" ? searchWords(hit) : wordsOf(hit).title);
+    titleStrength(
+      typeof hit === "string" ? searchWords(hit) : wordsOf(hit).title
+    );
   const reads = (parts: string[]) => {
     if (parts.length !== words.length) return false;
     for (let i = 0; i < words.length; i++) {
@@ -332,7 +374,8 @@ function answers(
     for (let i = 0; i < words.length; i++) {
       const word = words[i] ?? "";
       if (artist.includes(word)) continue;
-      if (restIndex >= tLen || !matches(title[restIndex] ?? "", word, i)) return false;
+      if (restIndex >= tLen || !matches(title[restIndex] ?? "", word, i))
+        return false;
       restIndex++;
     }
     return restIndex === tLen;
@@ -358,7 +401,9 @@ function answers(
   };
   return {
     isName: (title: Named | string) =>
-      reads(typeof title === "string" ? searchWords(title) : wordsOf(title).title),
+      reads(
+        typeof title === "string" ? searchWords(title) : wordsOf(title).title
+      ),
     strength,
     credited,
     by,

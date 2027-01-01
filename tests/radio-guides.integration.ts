@@ -32,12 +32,17 @@ test("generic source-scoped guides, explicit override, favourites, directory tag
           bitrate: 128,
         },
       ]);
-    if (url.includes("bad-guide") && url.endsWith(".xml")) return new Response("broken guide");
+    if (url.includes("bad-guide") && url.endsWith(".xml"))
+      return new Response("broken guide");
     if (url.endsWith(".xml"))
       return new Response(
-        url.includes("override") ? xml.replaceAll("Night Shift", "Other programme") : xml,
+        url.includes("override")
+          ? xml.replaceAll("Night Shift", "Other programme")
+          : xml
       );
-    return new Response(url.includes("no-guide") ? m3u.replace(' x-tvg-url="guide.xml"', "") : m3u);
+    return new Response(
+      url.includes("no-guide") ? m3u.replace(' x-tvg-url="guide.xml"', "") : m3u
+    );
   };
   let radio = createRadio({
     databasePath: join(scratch, "couch.sqlite"),
@@ -69,12 +74,20 @@ test("generic source-scoped guides, explicit override, favourites, directory tag
     const guides = await radio.programmes();
     assert.equal(radioNow(guides[one.id], one.id)?.title, "Night Shift");
     assert.equal(radioNow(guides[two.id], two.id)?.title, "Other programme");
-    assert.equal(guides[radio.playlistStations({ playlistId: bare.id })[0]!.id], undefined);
-    const failedStation = radio.playlistStations({ playlistId: failedGuide.id })[0]!;
+    assert.equal(
+      guides[radio.playlistStations({ playlistId: bare.id })[0]!.id],
+      undefined
+    );
+    const failedStation = radio.playlistStations({
+      playlistId: failedGuide.id,
+    })[0]!;
     assert.equal(guides[failedStation.id], undefined);
     assert.equal(radio.getPlayable(failedStation.id).source, failedStation.url);
     assert.equal(calls.includes("https://other.example/guide.xml"), false);
-    assert.equal((await radio.metadata.get(one.id, one.url)).programme?.title, "Night Shift");
+    assert.equal(
+      (await radio.metadata.get(one.id, one.url)).programme?.title,
+      "Night Shift"
+    );
     const capturedAt = Date.now();
     Date.now = () => Date.parse("2026-10-25T00:45:00Z");
     assert.equal((await radio.metadata.get(one.id, one.url)).programme, null);
@@ -83,23 +96,32 @@ test("generic source-scoped guides, explicit override, favourites, directory tag
     assert.deepEqual(directory!.tags, ["Jazz", "Talk", "Deep House"]);
     radio.saveFavorite(directory);
     await radio.refreshPlaylist(first.id);
-    assert.equal(radio.favorites().find((item) => item.id === one.id)?.id, one.id);
+    assert.equal(
+      radio.favorites().find((item) => item.id === one.id)?.id,
+      one.id
+    );
     radio.close();
-    radio = createRadio({ databasePath: join(scratch, "couch.sqlite"), fetch: request });
-    assert.equal(radio.favorites().find((item) => item.id === one.id)?.sourceId, first.id);
+    radio = createRadio({
+      databasePath: join(scratch, "couch.sqlite"),
+      fetch: request,
+    });
+    assert.equal(
+      radio.favorites().find((item) => item.id === one.id)?.sourceId,
+      first.id
+    );
     assert.deepEqual(
       radio.favorites().find((item) => item.id === directory!.id)?.tags,
-      directory!.tags,
+      directory!.tags
     );
     assert.equal(
       radio.playlists().find((item) => item.id === second.id)?.guideUrl,
-      "https://override.example/schedule.xml",
+      "https://override.example/schedule.xml"
     );
     radio.removePlaylist(first.id);
     assert.equal(radio.getPlayable(one.id).source, one.url);
     assert.equal(
       radio.favorites().some((item) => item.id === one.id),
-      true,
+      true
     );
   } finally {
     radio.close();
@@ -121,7 +143,12 @@ test("avoid radio lists Kit's stations under their saved IDs; browsing and playb
         description: `${title} description`,
         genres: [{ value: genre }],
         media: { picture_large: "https://media.ntslive.co.uk/live.jpg" },
-        links: [{ rel: "details", href: "https://www.nts.live/api/v2/shows/night-shift" }],
+        links: [
+          {
+            rel: "details",
+            href: "https://www.nts.live/api/v2/shows/night-shift",
+          },
+        ],
       },
     },
   });
@@ -147,27 +174,47 @@ test("avoid radio lists Kit's stations under their saved IDs; browsing and playb
       "https://radio.avoid.quest/playlist.m3u",
       avoidRadioPlaylistId,
       async () => new Response(readFileSync("tests/fixtures/radio/avoid.m3u")),
-      new AbortController().signal,
+      new AbortController().signal
     );
-    assert.deepEqual(catalog.stations, listed.stations, "the playlist's stations, IDs and order");
+    assert.deepEqual(
+      catalog.stations,
+      listed.stations,
+      "the playlist's stations, IDs and order"
+    );
     const item = catalog.stations.find(
-      (station) => station.tvgId === "avoid-radio-nts-radio-channel-1",
+      (station) => station.tvgId === "avoid-radio-nts-radio-channel-1"
     )!;
-    const [a, b] = await Promise.all([radio.metadata.get(item.id, item.url), radio.programmes()]);
+    const [a, b] = await Promise.all([
+      radio.metadata.get(item.id, item.url),
+      radio.programmes(),
+    ]);
     assert.equal(a.programme?.title, "Night Shift");
     assert.equal(a.programme?.genre, "Soul");
     assert.equal(a.programme?.description, "Night Shift description");
-    assert.equal(a.programme?.artworkUrl, "https://media.ntslive.co.uk/live.jpg");
-    assert.equal(a.programme?.programmeUrl, "https://www.nts.live/shows/night-shift");
+    assert.equal(
+      a.programme?.artworkUrl,
+      "https://media.ntslive.co.uk/live.jpg"
+    );
+    assert.equal(
+      a.programme?.programmeUrl,
+      "https://www.nts.live/shows/night-shift"
+    );
     assert.deepEqual(radioNow(b[item.id], item.id), a.programme);
     assert.deepEqual(
       b[item.id]?.programmes.map((show) => show.title),
-      ["Night Shift", "After Hours"],
+      ["Night Shift", "After Hours"]
     );
     const reads = liveCalls;
     assert.ok(reads >= 1);
-    await Promise.all([radio.metadata.get(item.id, item.url), radio.programmes()]);
-    assert.equal(liveCalls, reads, "discovery and playback reuse the station's live read");
+    await Promise.all([
+      radio.metadata.get(item.id, item.url),
+      radio.programmes(),
+    ]);
+    assert.equal(
+      liveCalls,
+      reads,
+      "discovery and playback reuse the station's live read"
+    );
     assert.equal(radio.getPlayable(item.id).source, item.url);
     const settings = createRadioSettings(radio);
     const get = () => new Request("http://couch.local/api/radio/programmes");
@@ -180,7 +227,7 @@ test("avoid radio lists Kit's stations under their saved IDs; browsing and playb
           claimAvailable: false,
         }))
       ).status,
-      200,
+      200
     );
     const post = () =>
       new Request("http://couch.local/api/radio/playlists", {
@@ -200,7 +247,7 @@ test("avoid radio lists Kit's stations under their saved IDs; browsing and playb
           claimAvailable: false,
         }))
       ).status,
-      403,
+      403
     );
     assert.equal(
       (
@@ -210,7 +257,7 @@ test("avoid radio lists Kit's stations under their saved IDs; browsing and playb
           claimAvailable: false,
         }))
       ).status,
-      400,
+      400
     );
   } finally {
     radio.close();
@@ -234,7 +281,10 @@ test("the shows of all stations are read one station at a time, so Core passes o
     await radio.avoid();
     reads = most = 0;
     await radio.programmes();
-    assert.ok(reads > 5 && most < reads / 2, `${most} of ${reads} reads in one go`);
+    assert.ok(
+      reads > 5 && most < reads / 2,
+      `${most} of ${reads} reads in one go`
+    );
   } finally {
     radio.close();
   }
@@ -251,7 +301,9 @@ test("a slow station holds up nobody: the others' shows come first, and its own 
       const { hostname } = new URL(String(input));
       if (hostname === "www.nts.live")
         return Response.json({
-          results: [{ channel_name: "1", now: { broadcast_title: "Quick show" } }],
+          results: [
+            { channel_name: "1", now: { broadcast_title: "Quick show" } },
+          ],
         });
       if (hostname === "ch2.radioalhara.net") return slow.promise;
       if (hostname === "radioblackout.org") return silent.promise;
@@ -304,8 +356,16 @@ test("a station whose service got slow and broken keeps its coming shows, and is
         results: [
           {
             channel_name: "1",
-            now: { broadcast_title: "Now", start_timestamp: hour(-1), end_timestamp: ends },
-            next: { broadcast_title: "Later", start_timestamp: hour(1), end_timestamp: hour(2) },
+            now: {
+              broadcast_title: "Now",
+              start_timestamp: hour(-1),
+              end_timestamp: ends,
+            },
+            next: {
+              broadcast_title: "Later",
+              start_timestamp: hour(1),
+              end_timestamp: hour(2),
+            },
           },
         ],
       });
@@ -314,7 +374,9 @@ test("a station whose service got slow and broken keeps its coming shows, and is
   const look = async () => {
     looks++;
     const guides = Object.values(await radio.programmes());
-    return guides.flatMap(({ programmes }) => programmes.map(({ title }) => title));
+    return guides.flatMap(({ programmes }) =>
+      programmes.map(({ title }) => title)
+    );
   };
   try {
     await radio.avoid();
@@ -322,7 +384,10 @@ test("a station whose service got slow and broken keeps its coming shows, and is
     await new Promise((resolve) => setTimeout(resolve, 1_600));
     broken = true;
     reads = looks = 0;
-    assert.ok((await look()).includes("Later"), "a slow answer hides nothing that is known");
+    assert.ok(
+      (await look()).includes("Later"),
+      "a slow answer hides nothing that is known"
+    );
     await new Promise((resolve) => setTimeout(resolve, 2_400));
     assert.ok(looks <= 2, `${looks} looks`);
     assert.ok(reads <= 2, `${reads} reads`);
@@ -342,7 +407,11 @@ test("a forced avoid radio refresh after a finished one reads its stations again
     await radio.avoid();
     assert.equal(changes, 1);
     await radio.avoid(true);
-    assert.equal(changes, 2, "the second refresh ran instead of reusing the first");
+    assert.equal(
+      changes,
+      2,
+      "the second refresh ran instead of reusing the first"
+    );
   } finally {
     radio.close();
   }
@@ -380,9 +449,12 @@ test("a failed live read keeps the programme that is still on air", async () => 
   });
   try {
     const item = (await radio.avoid()).stations.find(
-      (station) => station.tvgId === "avoid-radio-nts-radio-channel-1",
+      (station) => station.tvgId === "avoid-radio-nts-radio-channel-1"
     )!;
-    assert.equal((await radio.metadata.get(item.id, item.url)).programme?.title, "Night Shift");
+    assert.equal(
+      (await radio.metadata.get(item.id, item.url)).programme?.title,
+      "Night Shift"
+    );
     const reads = liveCalls;
     failing = true;
     offset = 15 * 60_000;
@@ -414,9 +486,12 @@ test("an existing installation adds guide columns without changing saved station
   };
   const db = new Database(databasePath);
   db.exec(
-    "CREATE TABLE radio_playlists (id TEXT PRIMARY KEY, name TEXT NOT NULL, url TEXT NOT NULL UNIQUE, updated_at INTEGER, error TEXT); CREATE TABLE radio_favorites (id TEXT PRIMARY KEY, station TEXT NOT NULL)",
+    "CREATE TABLE radio_playlists (id TEXT PRIMARY KEY, name TEXT NOT NULL, url TEXT NOT NULL UNIQUE, updated_at INTEGER, error TEXT); CREATE TABLE radio_favorites (id TEXT PRIMARY KEY, station TEXT NOT NULL)"
   );
-  db.query("INSERT INTO radio_favorites VALUES (?, ?)").run(saved.id, JSON.stringify(saved));
+  db.query("INSERT INTO radio_favorites VALUES (?, ?)").run(
+    saved.id,
+    JSON.stringify(saved)
+  );
   db.close();
   const radio = createRadio({ databasePath });
   try {

@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
-import { browseSoundCloud, loadSoundCloudList } from "../src/server/providers/soundcloud";
+import {
+  browseSoundCloud,
+  loadSoundCloudList,
+} from "../src/server/providers/soundcloud";
 import { catalogueTransport } from "../src/server/providers/http";
 
 const onSite =
@@ -38,13 +41,15 @@ const apiTrack = (index = 0, overrides: Record<string, unknown> = {}) => ({
 
 function mockSoundCloud(
   onApi: (url: URL, init?: RequestInit) => Response | Promise<Response>,
-  seen: { url: string; init?: RequestInit }[] = [],
+  seen: { url: string; init?: RequestInit }[] = []
 ): typeof fetch {
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
     const href = input instanceof Request ? input.url : String(input);
     seen.push({ url: href, init });
-    if (href === HOME_URL) return new Response(`<script crossorigin src="${BUNDLE_URL}"></script>`);
-    if (href === BUNDLE_URL) return new Response(`var cfg={client_id:"${CLIENT_ID}"};`);
+    if (href === HOME_URL)
+      return new Response(`<script crossorigin src="${BUNDLE_URL}"></script>`);
+    if (href === BUNDLE_URL)
+      return new Response(`var cfg={client_id:"${CLIENT_ID}"};`);
     const url = new URL(href);
     if (url.hostname === "api-v2.soundcloud.com") {
       if (url.searchParams.get("client_id") !== CLIENT_ID)
@@ -59,7 +64,8 @@ test("SoundCloud searches full tracks, paginates by offset, and keeps no-redirec
   const seen: { url: string; init?: RequestInit }[] = [];
   const browse = createSoundCloudBrowser(
     mockSoundCloud((url) => {
-      if (url.pathname !== "/search/tracks") return new Response("Not found", { status: 404 });
+      if (url.pathname !== "/search/tracks")
+        return new Response("Not found", { status: 404 });
       const offset = Number(url.searchParams.get("offset") ?? "0");
       if (offset === 0) {
         return Response.json({
@@ -86,7 +92,7 @@ test("SoundCloud searches full tracks, paginates by offset, and keeps no-redirec
         next_href: null,
         total_results: 25,
       });
-    }, seen),
+    }, seen)
   );
 
   const first = await browse({ query: "arsider" });
@@ -124,8 +130,13 @@ test("SoundCloud validates inputs, strips tracking params, filters unsafe result
         return Response.json({
           collection: [
             apiTrack(0),
-            apiTrack(1, { permalink_url: "https://outside.example/artist/track" }),
-            apiTrack(2, { permalink_url: "https://user:password@soundcloud.com/artist/track" }),
+            apiTrack(1, {
+              permalink_url: "https://outside.example/artist/track",
+            }),
+            apiTrack(2, {
+              permalink_url:
+                "https://user:password@soundcloud.com/artist/track",
+            }),
           ],
           total_results: 3,
         });
@@ -138,11 +149,11 @@ test("SoundCloud validates inputs, strips tracking params, filters unsafe result
               username: "Arsider",
               permalink_url: "https://evil.example/arsider",
             },
-          }),
+          })
         );
       }
       return new Response("Not found", { status: 404 });
-    }),
+    })
   );
 
   const detail = await browse({
@@ -171,7 +182,12 @@ test("SoundCloud validates inputs, strips tracking params, filters unsafe result
 
   for (const body of ["not json", "{}", '{"collection":{}}']) {
     const broken = createSoundCloudBrowser(
-      mockSoundCloud(() => new Response(body, { headers: { "content-type": "application/json" } })),
+      mockSoundCloud(
+        () =>
+          new Response(body, {
+            headers: { "content-type": "application/json" },
+          })
+      )
     );
     await expect(broken({ query: "arsider" })).rejects.toThrow("can't read");
   }
@@ -195,7 +211,7 @@ test("SoundCloud sets hydrate stub tracks, paginate, and queue their first 500 t
           permalink_url: "https://soundcloud.com/arsiderprod",
         },
         tracks: Array.from({ length: totalTracks }, (_, index) =>
-          index < 5 ? apiTrack(index) : { id: 1_000 + index },
+          index < 5 ? apiTrack(index) : { id: 1_000 + index }
         ),
       });
     }
@@ -208,19 +224,31 @@ test("SoundCloud sets hydrate stub tracks, paginate, and queue their first 500 t
 
   const browse = createSoundCloudBrowser(fetcher);
   const page = await browse({ url: `${setUrl}?si=share` });
-  expect(page.item).toMatchObject({ kind: "collection", url: setUrl, title: "Album" });
+  expect(page.item).toMatchObject({
+    kind: "collection",
+    url: setUrl,
+    title: "Album",
+  });
   expect(page.subtitle).toBe("Arsider Produzioni");
   expect(page.description).toBe("Full album set");
   expect(page.count).toBe(600);
   expect(page.items).toHaveLength(24);
-  expect(page.items[1]?.collection).toEqual({ title: "Album", url: setUrl, index: 1 });
+  expect(page.items[1]?.collection).toEqual({
+    title: "Album",
+    url: setUrl,
+    index: 1,
+  });
   expect(page.nextCursor).toBe("24");
 
   const next = await browse({ url: setUrl, cursor: "24" });
   expect(next.items[0]?.collection?.index).toBe(24);
-  expect(next.items[0]?.url).toBe("https://soundcloud.com/arsiderprod/track-24");
+  expect(next.items[0]?.url).toBe(
+    "https://soundcloud.com/arsiderprod/track-24"
+  );
 
-  await expect(browse({ url: setUrl, cursor: "24/offset:profile-only" })).rejects.toMatchObject({
+  await expect(
+    browse({ url: setUrl, cursor: "24/offset:profile-only" })
+  ).rejects.toMatchObject({
     status: 400,
   });
 
@@ -229,7 +257,9 @@ test("SoundCloud sets hydrate stub tracks, paginate, and queue their first 500 t
   expect(list.items).toHaveLength(500);
   expect(list.count).toBe(600);
   expect(list.items[499]?.collection?.index).toBe(499);
-  await expect(load("https://soundcloud.com/arsiderprod/track-0")).rejects.toMatchObject({
+  await expect(
+    load("https://soundcloud.com/arsiderprod/track-0")
+  ).rejects.toMatchObject({
     status: 400,
   });
 });
@@ -242,7 +272,10 @@ test("SoundCloud profiles include tracks and reposts, skip sparse empty pages, p
   }));
 
   const fetcher = mockSoundCloud((url) => {
-    if (url.pathname === "/resolve" && url.searchParams.get("url") === profileUrl) {
+    if (
+      url.pathname === "/resolve" &&
+      url.searchParams.get("url") === profileUrl
+    ) {
       return Response.json({
         id: 791,
         kind: "user",
@@ -262,7 +295,9 @@ test("SoundCloud profiles include tracks and reposts, skip sparse empty pages, p
           next_href: `https://api-v2.soundcloud.com/stream/users/791?offset=idx:0&limit=${limit}`,
         });
       }
-      const start = rawOffset.startsWith("idx:") ? Number(rawOffset.slice(4)) : 0;
+      const start = rawOffset.startsWith("idx:")
+        ? Number(rawOffset.slice(4))
+        : 0;
       const slice = streamItems.slice(start, start + limit);
       const nextStart = start + slice.length;
       return Response.json({
@@ -293,20 +328,30 @@ test("SoundCloud profiles include tracks and reposts, skip sparse empty pages, p
   const first = await browse({ url: profileUrl });
   expect(first.title).toBe("NTS 2020");
   expect(first.description).toBe("Don't Assume");
-  expect(first.thumbnail).toBe("https://i1.sndcdn.com/avatars-nts-t1080x1080.jpg");
+  expect(first.thumbnail).toBe(
+    "https://i1.sndcdn.com/avatars-nts-t1080x1080.jpg"
+  );
   expect(first.items).toHaveLength(24);
-  expect(first.items[0]?.collection).toEqual({ title: "NTS 2020", url: profileUrl, index: 0 });
+  expect(first.items[0]?.collection).toEqual({
+    title: "NTS 2020",
+    url: profileUrl,
+    index: 0,
+  });
   expect(first.nextCursor).toBe("24/offset:idx:24");
 
   const second = await browse({ url: profileUrl, cursor: first.nextCursor });
   expect(second.items).toHaveLength(24);
-  expect(second.items[0]?.url).toBe("https://soundcloud.com/arsiderprod/track-24");
+  expect(second.items[0]?.url).toBe(
+    "https://soundcloud.com/arsiderprod/track-24"
+  );
   expect(second.items[0]?.collection?.index).toBe(24);
   expect(second.nextCursor).toBe("48/offset:idx:48");
 
   const jumped = await browse({ url: profileUrl, cursor: "24" });
   expect(jumped.items).toHaveLength(24);
-  expect(jumped.items[0]?.url).toBe("https://soundcloud.com/arsiderprod/track-24");
+  expect(jumped.items[0]?.url).toBe(
+    "https://soundcloud.com/arsiderprod/track-24"
+  );
   expect(jumped.items[0]?.collection?.index).toBe(24);
   expect(jumped.nextCursor).toBe("48");
 
@@ -321,17 +366,25 @@ test("a SoundCloud profile's page is full although SoundCloud gives fewer tracks
   const browse = createSoundCloudBrowser(
     mockSoundCloud((url) => {
       if (url.pathname === "/resolve")
-        return Response.json({ id: 792, kind: "user", username: "BUBBLE WRAP" });
+        return Response.json({
+          id: 792,
+          kind: "user",
+          username: "BUBBLE WRAP",
+        });
       const start = Number(url.searchParams.get("offset")?.slice(4) ?? 0);
       const given = Math.ceil(Number(url.searchParams.get("limit")) / 2);
       return Response.json({
-        collection: Array.from({ length: given }, (_, n) => ({ track: apiTrack(start + n) })),
+        collection: Array.from({ length: given }, (_, n) => ({
+          track: apiTrack(start + n),
+        })),
         next_href: `https://api-v2.soundcloud.com/stream/users/792?offset=idx:${start + given}`,
       });
-    }),
+    })
   );
   const page = await browse({ url: profileUrl });
-  expect(page.items.map((item) => item.collection?.index)).toEqual([...Array(24).keys()]);
+  expect(page.items.map((item) => item.collection?.index)).toEqual([
+    ...Array(24).keys(),
+  ]);
   expect(page.nextCursor).toBe("24/offset:idx:24");
 });
 
@@ -340,7 +393,10 @@ test("SoundCloud playlists paginate without eager hydration, skip empty sparse p
   let batchCalls = 0;
   let maxRequestedId = 0;
   const largeFetcher = mockSoundCloud((url) => {
-    if (url.pathname === "/resolve" && url.searchParams.get("url") === largeSetUrl) {
+    if (
+      url.pathname === "/resolve" &&
+      url.searchParams.get("url") === largeSetUrl
+    ) {
       return Response.json({
         id: 9001,
         kind: "playlist",
@@ -358,21 +414,28 @@ test("SoundCloud playlists paginate without eager hydration, skip empty sparse p
     }
     return new Response("Not found", { status: 404 });
   });
-  const largeBrowse = await createSoundCloudBrowser(largeFetcher)({ url: largeSetUrl });
+  const largeBrowse = await createSoundCloudBrowser(largeFetcher)({
+    url: largeSetUrl,
+  });
   expect(largeBrowse.items).toHaveLength(24);
   expect(largeBrowse.count).toBe(600);
   expect(largeBrowse.nextCursor).toBe("24");
   expect(batchCalls).toBe(1);
   batchCalls = 0;
-  const largeLoaded = await createSoundCloudListLoader(largeFetcher)(largeSetUrl);
+  const largeLoaded =
+    await createSoundCloudListLoader(largeFetcher)(largeSetUrl);
   expect(largeLoaded.items).toHaveLength(500);
   expect(batchCalls).toBe(10);
   expect(maxRequestedId).toBe(2499);
 
-  const sparseSetUrl = "https://soundcloud.com/arsiderprod/sets/sparse-playlist";
+  const sparseSetUrl =
+    "https://soundcloud.com/arsiderprod/sets/sparse-playlist";
   const missingIds = new Set(Array.from({ length: 24 }, (_, i) => 5000 + i));
   const sparseFetcher = mockSoundCloud((url) => {
-    if (url.pathname === "/resolve" && url.searchParams.get("url") === sparseSetUrl) {
+    if (
+      url.pathname === "/resolve" &&
+      url.searchParams.get("url") === sparseSetUrl
+    ) {
       return Response.json({
         id: 9002,
         kind: "playlist",
@@ -391,9 +454,14 @@ test("SoundCloud playlists paginate without eager hydration, skip empty sparse p
     }
     return new Response("Not found", { status: 404 });
   });
-  const sparseFirst = await createSoundCloudBrowser(sparseFetcher)({ url: sparseSetUrl });
-  const sparseLoaded = await createSoundCloudListLoader(sparseFetcher)(sparseSetUrl);
-  expect(sparseFirst.items.map((item) => item.collection?.index)).toEqual([24, 25, 26, 27, 28, 29]);
+  const sparseFirst = await createSoundCloudBrowser(sparseFetcher)({
+    url: sparseSetUrl,
+  });
+  const sparseLoaded =
+    await createSoundCloudListLoader(sparseFetcher)(sparseSetUrl);
+  expect(sparseFirst.items.map((item) => item.collection?.index)).toEqual([
+    24, 25, 26, 27, 28, 29,
+  ]);
   expect(sparseLoaded.items.map((item) => item.collection?.index)).toEqual([
     24, 25, 26, 27, 28, 29,
   ]);

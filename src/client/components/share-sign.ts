@@ -1,4 +1,11 @@
-import { Airplay, AudioLines, Cable, Monitor, Volume2, type LucideIcon } from "lucide-react";
+import {
+  Airplay,
+  AudioLines,
+  Cable,
+  Monitor,
+  Volume2,
+  type LucideIcon,
+} from "lucide-react";
 import type { LiveSource } from "../../shared/live-input";
 
 const signs: Record<LiveSource["kind"], LucideIcon> = {
@@ -7,5 +14,8 @@ const signs: Record<LiveSource["kind"], LucideIcon> = {
   microphone: Cable,
   airplay: Airplay,
 };
-export const shareSign = ({ intent, kind }: Pick<LiveSource, "intent" | "kind">) =>
+export const shareSign = ({
+  intent,
+  kind,
+}: Pick<LiveSource, "intent" | "kind">) =>
   intent === "live" ? AudioLines : signs[kind];

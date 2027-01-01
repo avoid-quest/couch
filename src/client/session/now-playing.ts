@@ -26,7 +26,8 @@ function follow() {
     else nowPlaying.stop();
   }
   usual ??= silent?.volume;
-  if (silent && usual !== undefined) silent.volume = hearsLive && !isQuiet ? 1 : usual;
+  if (silent && usual !== undefined)
+    silent.volume = hearsLive && !isQuiet ? 1 : usual;
 }
 
 export function playAgain() {
@@ -35,7 +36,13 @@ export function playAgain() {
 
 const droppedMs = 1000;
 function lookedAt() {
-  if (document.visibilityState !== "visible" || !hearsLive || isQuiet || !silent?.paused) return;
+  if (
+    document.visibilityState !== "visible" ||
+    !hearsLive ||
+    isQuiet ||
+    !silent?.paused
+  )
+    return;
   nowPlaying.start();
   setTimeout(() => {
     const { mediaSession } = navigator;
@@ -46,7 +53,10 @@ function lookedAt() {
   }, droppedMs);
 }
 
-export function holdNowPlaying(hold: Hold | undefined, quiet: boolean | undefined) {
+export function holdNowPlaying(
+  hold: Hold | undefined,
+  quiet: boolean | undefined
+) {
   if (hold !== undefined) shown = hold;
   else if (!hearsLive) held = null;
   isQuiet = quiet ?? isQuiet;

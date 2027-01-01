@@ -10,7 +10,10 @@ export function DidntLoad({
   page = false,
   first = page,
   ...props
-}: Omit<ComponentProps<typeof Missing>, "reason" | "retryProps" | "titleClassName"> & {
+}: Omit<
+  ComponentProps<typeof Missing>,
+  "reason" | "retryProps" | "titleClassName"
+> & {
   error?: unknown;
   first?: boolean;
 }) {
@@ -43,7 +46,10 @@ export function Problem({
   return (
     <div
       role="alert"
-      className={cn("flex min-w-0 items-start gap-2 text-meta wrap-anywhere", className)}
+      className={cn(
+        "flex min-w-0 items-start gap-2 text-meta wrap-anywhere",
+        className
+      )}
       {...props}
     >
       <TriangleAlertIcon aria-hidden="true" className="mt-px size-4 shrink-0" />
@@ -69,7 +75,11 @@ export function NotSaved<Value>({
   save,
   what = "Couldn't save this.",
 }: {
-  save: { error: Error | null; variables: Value | undefined; mutate: (value: Value) => void };
+  save: {
+    error: Error | null;
+    variables: Value | undefined;
+    mutate: (value: Value) => void;
+  };
   what?: string;
 }) {
   const { error, variables, mutate } = save;

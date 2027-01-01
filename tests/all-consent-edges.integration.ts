@@ -13,7 +13,11 @@ import {
 } from "@sonn-audio/node-sendspin";
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
-import type { Action, ServerMessage, SessionState } from "../src/shared/protocol";
+import type {
+  Action,
+  ServerMessage,
+  SessionState,
+} from "../src/shared/protocol";
 import { sendspinVolume } from "../src/shared/volume";
 import { routes, withState } from "./whole-state.fixture";
 
@@ -22,7 +26,7 @@ before(() => {
   globalThis.fetch = (async (input, init) => {
     if (String(input).startsWith("https://streamingcommunity")) {
       const response = new Response(
-        '<div data-page="{&quot;component&quot;:&quot;Home&quot;,&quot;props&quot;:{}}"></div>',
+        '<div data-page="{&quot;component&quot;:&quot;Home&quot;,&quot;props&quot;:{}}"></div>'
       );
       Object.defineProperty(response, "url", { value: String(input) });
       return response;
@@ -58,7 +62,12 @@ async function fixture() {
       client = new SendspinClient(key.peerId, "Test speaker", [Roles.PLAYER], {
         playerSupport: {
           supported_formats: [
-            { codec: AudioCodec.PCM, channels: 2, sample_rate: 48_000, bit_depth: 16 },
+            {
+              codec: AudioCodec.PCM,
+              channels: 2,
+              sample_rate: 48_000,
+              bit_depth: 16,
+            },
           ],
           buffer_capacity: 512 * 1024,
           supported_commands: [PlayerCommand.VOLUME],
@@ -66,28 +75,35 @@ async function fixture() {
       });
     speakers.push(client);
     client.addServerCommandListener((command) => {
-      if (command.player?.command === PlayerCommand.VOLUME) levels.push(command.player.volume!);
+      if (command.player?.command === PlayerCommand.VOLUME)
+        levels.push(command.player.volume!);
     });
     await client.connect(
       `${hub.origin.replace("http:", "ws:")}/api/audio/${key.peerId === adminId ? adminToken : deviceToken}/sendspin`,
-      { timeoutMs: 3_000 },
+      { timeoutMs: 3_000 }
     );
     return levels;
   }
   async function connect(token: string, id: string) {
     const socket = new WebSocket(
       `${hub.origin.replace("http:", "ws:")}/api/ws?token=${token}&device=${id}`,
-      { headers: { Origin: hub.origin } },
+      { headers: { Origin: hub.origin } }
     );
     sockets.push(socket);
     const messages: ServerMessage[] = [],
-      pending = new Map<string, (message: Extract<ServerMessage, { type: "result" }>) => void>();
+      pending = new Map<
+        string,
+        (message: Extract<ServerMessage, { type: "result" }>) => void
+      >();
     let state: SessionState | undefined,
       sequence = 0;
     await new Promise<void>((resolve, reject) => {
       socket.once("error", reject);
       socket.onmessage = (event) => {
-        const message = withState(socket, JSON.parse(String(event.data)) as ServerMessage);
+        const message = withState(
+          socket,
+          JSON.parse(String(event.data)) as ServerMessage
+        );
         messages.push(message);
         if (message.type === "state") {
           state = message.state;
@@ -134,14 +150,18 @@ async function fixture() {
 async function until(predicate: () => boolean) {
   const deadline = Date.now() + 3_000;
   while (!predicate()) {
-    if (Date.now() > deadline) throw new Error("Expected device state was not published.");
+    if (Date.now() > deadline)
+      throw new Error("Expected device state was not published.");
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
 
 const setupMix = async () => {
   const f = await fixture();
-  await f.admin.command({ type: "sharing", sharing: { audio: true, video: true } });
+  await f.admin.command({
+    type: "sharing",
+    sharing: { audio: true, video: true },
+  });
   await f.device.command({
     type: "enqueue",
     entry: { id: "mix", title: "Mix", source: `${f.hub.origin}/api/health` },
@@ -150,8 +170,8 @@ const setupMix = async () => {
   });
   await until(() =>
     f.admin.messages.some(
-      (message) => message.type === "player" && message.command.type === "load",
-    ),
+      (message) => message.type === "player" && message.command.type === "load"
+    )
   );
   f.admin.socket.send(
     JSON.stringify({
@@ -164,7 +184,7 @@ const setupMix = async () => {
         speed: 1,
         buffering: false,
       },
-    }),
+    })
   );
   await until(() => f.admin.state.player.status === "paused");
   const levels = await f.speakers();
@@ -177,27 +197,45 @@ test(
   async () => {
     const f = await setupMix();
     try {
-      await f.device.command({ type: "sharing", sharing: { audio: true, video: false } });
-      await f.device.command({ type: "output", deviceId: f.deviceId, level: 40 });
+      await f.device.command({
+        type: "sharing",
+        sharing: { audio: true, video: false },
+      });
+      await f.device.command({
+        type: "output",
+        deviceId: f.deviceId,
+        level: 40,
+      });
       await until(() => f.levels[1]!.at(-1) === sendspinVolume(40));
       await f.admin.command({ type: "allSpeakers", level: 0 });
       await until(() => f.levels[1]!.at(-1) === 0);
       const outputs = routes(f.device.state.outputs);
       for (const audio of [false, true, false]) {
-        await f.device.command({ type: "sharing", sharing: { audio, video: false } });
-        await until(() => f.levels[1]!.at(-1) === sendspinVolume(audio ? 0 : 40));
+        await f.device.command({
+          type: "sharing",
+          sharing: { audio, video: false },
+        });
+        await until(
+          () => f.levels[1]!.at(-1) === sendspinVolume(audio ? 0 : 40)
+        );
         assert.deepEqual(routes(f.device.state.outputs), outputs);
         assert.equal(f.levels[0]!.at(-1), 0);
       }
-      await f.device.command({ type: "sharing", sharing: { audio: true, video: false } });
+      await f.device.command({
+        type: "sharing",
+        sharing: { audio: true, video: false },
+      });
       await f.device.command({ type: "allSpeakers", level: 25 });
       await until(() => f.levels[1]!.at(-1) === sendspinVolume(10));
-      await f.device.command({ type: "sharing", sharing: { audio: false, video: false } });
+      await f.device.command({
+        type: "sharing",
+        sharing: { audio: false, video: false },
+      });
       await f.admin.command({ type: "allSpeakers", level: 0 });
       await until(() => f.levels[0]!.at(-1) === 0);
       assert.equal(f.levels[1]!.at(-1), sendspinVolume(10));
     } finally {
       await f.close();
     }
-  },
+  }
 );

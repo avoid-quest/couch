@@ -5,8 +5,15 @@ import { ControllerError, json, settingField, failure } from "./devices";
 import type { Store } from "./store";
 import { ADMIN_ONLY, STORAGE_ERROR } from "./messages";
 
-export function createAppearance(store: Store, publish: (appearance: TvAppearance) => void) {
-  let preview: { size: TvAppearance["size"]; id: string; expiresAt: number } | null = null;
+export function createAppearance(
+  store: Store,
+  publish: (appearance: TvAppearance) => void
+) {
+  let preview: {
+    size: TvAppearance["size"];
+    id: string;
+    expiresAt: number;
+  } | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const state = (): TvAppearance => ({
     size: preview?.size ?? store.tvInterfaceSize(),
@@ -31,7 +38,8 @@ export function createAppearance(store: Store, publish: (appearance: TvAppearanc
         authorize();
         if (preview && preview.expiresAt <= Date.now()) cancel();
         const path = new URL(request.url).pathname;
-        if (path === "/api/appearance" && request.method === "GET") return json(state());
+        if (path === "/api/appearance" && request.method === "GET")
+          return json(state());
         if (
           ![
             "/api/appearance",
@@ -44,10 +52,16 @@ export function createAppearance(store: Store, publish: (appearance: TvAppearanc
         if (request.method !== "POST")
           return new Response(null, {
             status: 405,
-            headers: { Allow: path === "/api/appearance" ? "GET, POST" : "POST" },
+            headers: {
+              Allow: path === "/api/appearance" ? "GET, POST" : "POST",
+            },
           });
-        const confirmation = path.endsWith("/confirm") || path.endsWith("/cancel");
-        const value = await settingField(request, confirmation ? "previewId" : "size");
+        const confirmation =
+          path.endsWith("/confirm") || path.endsWith("/cancel");
+        const value = await settingField(
+          request,
+          confirmation ? "previewId" : "size"
+        );
         authorize();
         if (confirmation) {
           if (
@@ -56,11 +70,18 @@ export function createAppearance(store: Store, publish: (appearance: TvAppearanc
             preview.id !== value ||
             preview.expiresAt <= Date.now()
           )
-            throw new ControllerError("This preview has ended. Choose a size to try again.", 409);
-          if (path.endsWith("/confirm")) store.saveTvInterfaceSize(preview.size);
+            throw new ControllerError(
+              "This preview has ended. Choose a size to try again.",
+              409
+            );
+          if (path.endsWith("/confirm"))
+            store.saveTvInterfaceSize(preview.size);
           cancel();
         } else {
-          if (!isInterfaceSize(value) || (path.endsWith("/reset") && value !== 1))
+          if (
+            !isInterfaceSize(value) ||
+            (path.endsWith("/reset") && value !== 1)
+          )
             throw new ControllerError("Choose a supported interface size.");
           if (path.endsWith("/reset")) {
             store.saveTvInterfaceSize(1);

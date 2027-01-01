@@ -33,8 +33,15 @@ void mock.module("../src/client/session/renderer", () => {
     },
   };
 });
-const { listen, liveToJoin, loadPlayer, preparePlayer, readyLive, renderInto, whenIdle } =
-  await import("../src/client/session/parts");
+const {
+  listen,
+  liveToJoin,
+  loadPlayer,
+  preparePlayer,
+  readyLive,
+  renderInto,
+  whenIdle,
+} = await import("../src/client/session/parts");
 const { hear, onBlocked } = await import("../src/client/session/tap-to-hear");
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const credentials = { origin: "https://couch.example", token: "t" };
@@ -134,7 +141,8 @@ test("the player doesn't load ahead while there is a Live, and does once it has 
 });
 
 test("the picture shows once the player is there, also at a later try, and never where it left", async () => {
-  const place = () => ({ shows: 0 }) as unknown as HTMLElement & { shows: number };
+  const place = () =>
+    ({ shows: 0 }) as unknown as HTMLElement & { shows: number };
   const [first, second, third] = [place(), place(), place()];
   isOffline = true;
   const leave = renderInto(first);

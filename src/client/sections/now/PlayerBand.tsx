@@ -59,7 +59,16 @@ export function PlayerBand({
   setChaptersOpen: (open: boolean) => void;
   fullscreen: ReturnType<typeof usePlayerFullscreen>;
 }) {
-  const { state, connected, run, tvPresentation, playerTarget, osd, show, player } = usePlaying();
+  const {
+    state,
+    connected,
+    run,
+    tvPresentation,
+    playerTarget,
+    osd,
+    show,
+    player,
+  } = usePlaying();
   const { transportReady } = playbackCapabilities(state, connected);
   const band = useRef<HTMLDivElement>(null);
   const isPhone = !useRoomForText();
@@ -74,21 +83,27 @@ export function PlayerBand({
           requestAnimationFrame(() => {
             const at = document.activeElement;
             clickOpened.current =
-              (!tvPresentation && document.querySelector(`.player-band ${opened}`)) || null;
+              (!tvPresentation &&
+                document.querySelector(`.player-band ${opened}`)) ||
+              null;
             if (at && band.current?.contains(at) && !at.matches(opened))
               surface()?.focus({ preventScroll: true });
           });
         else clickOpened.current = null;
       }}
       onFocus={(event) => {
-        if (event.target !== clickOpened.current || event.target.matches(opened)) return;
+        if (
+          event.target !== clickOpened.current ||
+          event.target.matches(opened)
+        )
+          return;
         clickOpened.current = null;
         surface()?.focus({ preventScroll: true });
       }}
       className={cn(
         "player-band z-20 pt-1 transition-opacity duration-200 motion-reduce:transition-none",
         osd && "player-video-controls",
-        !shown && "opacity-0",
+        !shown && "opacity-0"
       )}
     >
       {state && (
@@ -109,7 +124,9 @@ export function PlayerBand({
               />
             )}
           </div>
-          {!player?.seekable && <RadioProgress show={show} className="h-6 max-w-none" />}
+          {!player?.seekable && (
+            <RadioProgress show={show} className="h-6 max-w-none" />
+          )}
           {peek && <PeekKeys queueOpen={queueOpen} />}
           <div hidden={peek}>
             <PlayerControls
@@ -150,12 +167,19 @@ export function PlayerBand({
                       onOpenChange={setPanel}
                     />
                   )}
-                  {!isPhone && fullscreen.supported && <FullscreenButton fullscreen={fullscreen} />}
+                  {!isPhone && fullscreen.supported && (
+                    <FullscreenButton fullscreen={fullscreen} />
+                  )}
                 </>
               }
             >
               <PlayerControl onPhone={3}>
-                <PlayButton state={state} connected={connected} pageFirst iconClassName="size-7" />
+                <PlayButton
+                  state={state}
+                  connected={connected}
+                  pageFirst
+                  iconClassName="size-7"
+                />
               </PlayerControl>
               <PlayerControl onPhone={2}>
                 <StopPlayback
@@ -166,7 +190,11 @@ export function PlayerBand({
                 />
               </PlayerControl>
               <ToolVolume state={state} connected={connected} run={run} />
-              <PlayerClock state={state} connected={connected} className="ml-2" />
+              <PlayerClock
+                state={state}
+                connected={connected}
+                className="ml-2"
+              />
               {!osd && (
                 <PlayerEndTime
                   state={state}
@@ -196,7 +224,10 @@ function PeekKeys({ queueOpen }: { queueOpen: boolean }) {
   return (
     <p
       aria-hidden="true"
-      className={cn("flex min-h-11 items-center gap-6 text-body", queueOpen && "invisible")}
+      className={cn(
+        "flex min-h-11 items-center gap-6 text-body",
+        queueOpen && "invisible"
+      )}
     >
       <span className="flex items-center gap-1.5">
         <ChevronUpIcon className="size-5" />
@@ -208,9 +239,13 @@ function PeekKeys({ queueOpen }: { queueOpen: boolean }) {
           <span className="truncate">Up next{next && `, ${next.title}`}</span>
         </span>
       )}
-      {chapter && <span className="ml-auto min-w-0 truncate text-soft">{chapter}</span>}
+      {chapter && (
+        <span className="ml-auto min-w-0 truncate text-soft">{chapter}</span>
+      )}
       {player?.status === "paused" && (
-        <span className={cn("shrink-0 font-medium", !chapter && "ml-auto")}>Paused</span>
+        <span className={cn("shrink-0 font-medium", !chapter && "ml-auto")}>
+          Paused
+        </span>
       )}
     </p>
   );

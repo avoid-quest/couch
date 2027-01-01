@@ -1,4 +1,5 @@
-export const ownMemory = (packet: Buffer) => Buffer.from(new Uint8Array(packet).buffer);
+export const ownMemory = (packet: Buffer) =>
+  Buffer.from(new Uint8Array(packet).buffer);
 
 export const opusDuration = (packet: Buffer) => {
   const config = packet[0]! >> 3,
@@ -23,7 +24,8 @@ export function oggPackets(onPacket: (packet: Buffer) => void) {
         header = 27 + segments;
       if (pending.length < header) return;
       let size = 0;
-      for (let index = 0; index < segments; index++) size += pending[27 + index]!;
+      for (let index = 0; index < segments; index++)
+        size += pending[27 + index]!;
       if (pending.length < header + size) return;
       for (let index = 0, at = header; index < segments; index++) {
         const lace = pending[27 + index]!;
@@ -38,7 +40,10 @@ export function oggPackets(onPacket: (packet: Buffer) => void) {
   };
 }
 
-export function tsOpusPackets(pid: number, onPacket: (packet: Buffer, trim: number) => void) {
+export function tsOpusPackets(
+  pid: number,
+  onPacket: (packet: Buffer, trim: number) => void
+) {
   let pending: Buffer = Buffer.alloc(0);
   let payload: Buffer = Buffer.alloc(0);
   const broken = () => new Error("FFmpeg sent a broken MPEG-TS stream.");

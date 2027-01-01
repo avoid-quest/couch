@@ -43,15 +43,21 @@ import type { ClientSessionState } from "@/session/session";
 import { typedFor, type Typed } from "./typed";
 
 export function RemotePage() {
-  const { state, connected, tvPresentation, credentials, run } = useSessionGate();
+  const { state, connected, tvPresentation, credentials, run } =
+    useSessionGate();
   const shell = useShell();
   const { title, episode, byline, artwork, station } = useWhatPlays();
   const tvs = state?.devices?.filter((device) => device.tv) ?? [];
   const seen = useQuery({
     ...devicesQuery(credentials ?? { origin: "", token: "" }),
-    enabled: connected && !!credentials && tvs.length > 1 && !tvs.some((tv) => tv.online),
+    enabled:
+      connected &&
+      !!credentials &&
+      tvs.length > 1 &&
+      !tvs.some((tv) => tv.online),
   });
-  const lastSeen = (id: string) => seen.data?.find((device) => device.id === id)?.lastSeenAt ?? 0;
+  const lastSeen = (id: string) =>
+    seen.data?.find((device) => device.id === id)?.lastSeenAt ?? 0;
   const asked = useSearch({ from: "/remote" }).tv;
   const [chosen, setChosen] = useState(asked ?? null);
   const targetId =
@@ -60,10 +66,18 @@ export function RemotePage() {
     tvs.find((tv) => tv.online)?.id ??
     [...tvs].sort((a, b) => lastSeen(b.id) - lastSeen(a.id))[0]?.id;
   const target = tvs.find((tv) => tv.id === targetId);
-  const allowed = !!target && (target.sharing?.audio === true || target.sharing?.video === true);
+  const allowed =
+    !!target &&
+    (target.sharing?.audio === true || target.sharing?.video === true);
   const [binding, setBinding] = useState<string | null>(null);
   useEffect(() => {
-    if (!targetId || !connected || !target?.online || !allowed || tvPresentation) {
+    if (
+      !targetId ||
+      !connected ||
+      !target?.online ||
+      !allowed ||
+      tvPresentation
+    ) {
       setBinding(null);
       return;
     }
@@ -130,7 +144,10 @@ export function RemotePage() {
             }}
             disabled={!connected}
           >
-            <SelectTrigger aria-label="TV to control" className="min-h-11 w-full">
+            <SelectTrigger
+              aria-label="TV to control"
+              className="min-h-11 w-full"
+            >
               <SelectValue placeholder="Choose a TV" />
             </SelectTrigger>
             <SelectList>
@@ -139,7 +156,9 @@ export function RemotePage() {
                   key={tv.id}
                   value={tv.id}
                   className="min-h-11"
-                  disabled={!tv.online || !(tv.sharing?.audio || tv.sharing?.video)}
+                  disabled={
+                    !tv.online || !(tv.sharing?.audio || tv.sharing?.video)
+                  }
                 >
                   {tv.name}
                   {!tv.online
@@ -167,7 +186,10 @@ export function RemotePage() {
               }
             />
           )}
-          <p className="text-sm text-muted-foreground empty:hidden" role="status">
+          <p
+            className="text-sm text-muted-foreground empty:hidden"
+            role="status"
+          >
             {!target
               ? "Pair a TV with this Couch to use Remote."
               : !connected
@@ -184,9 +206,14 @@ export function RemotePage() {
         <>
           <RemotePad
             connected={ready}
-            onNavigate={(key) => send({ type: "navigate", deviceId: target.id, key })}
+            onNavigate={(key) =>
+              send({ type: "navigate", deviceId: target.id, key })
+            }
           />
-          <section className="grid gap-1.5" aria-label={`Playback on ${target.name}`}>
+          <section
+            className="grid gap-1.5"
+            aria-label={`Playback on ${target.name}`}
+          >
             {current && state && credentials && (
               <CouchPlayer state={state} run={send}>
                 <div className="flex items-center gap-3">
@@ -218,7 +245,12 @@ export function RemotePage() {
                       )}
                     </div>
                   </div>
-                  <PlaybackTransport state={state} connected={ready} run={send} asksHere={false} />
+                  <PlaybackTransport
+                    state={state}
+                    connected={ready}
+                    run={send}
+                    asksHere={false}
+                  />
                 </div>
                 <Timeline state={state} connected={ready} />
               </CouchPlayer>
@@ -233,7 +265,7 @@ export function RemotePage() {
                     send(
                       action.type === "volume" || action.type === "mute"
                         ? { ...action, deviceId: target.id }
-                        : action,
+                        : action
                     )
                   }
                   className="flex-1"
@@ -260,9 +292,18 @@ export function RemotePage() {
   );
 }
 
-function Timeline({ state, connected }: { state: ClientSessionState; connected: boolean }) {
+function Timeline({
+  state,
+  connected,
+}: {
+  state: ClientSessionState;
+  connected: boolean;
+}) {
   const { position } = usePlaybackClock();
-  const says = metaLine(chapterAt(state.player.chapters, position).name, useEndTime(state));
+  const says = metaLine(
+    chapterAt(state.player.chapters, position).name,
+    useEndTime(state)
+  );
   return (
     <div className="relative">
       <PlaybackTimeline
@@ -304,7 +345,9 @@ function RemoteText({
         event.preventDefault();
         if (pending) return;
         setPending(true);
-        await send(token, text, !!field.submit).finally(() => setPending(false));
+        await send(token, text, !!field.submit).finally(() =>
+          setPending(false)
+        );
       }}
     >
       <InputGroup className="min-h-11">
@@ -313,7 +356,9 @@ function RemoteText({
           placeholder={field.label}
           value={text}
           maxLength={field.maxLength}
-          onChange={(event) => setTyped({ kind, token, text: event.target.value })}
+          onChange={(event) =>
+            setTyped({ kind, token, text: event.target.value })
+          }
           enterKeyHint="send"
           autoComplete="off"
         />

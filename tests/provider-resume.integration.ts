@@ -7,7 +7,11 @@ import { createContinue } from "../src/server/continue";
 import { createCatalog, type Viewing } from "../src/server/catalog";
 import { createContinuationResolver } from "../src/server/continuation";
 import { ControllerError } from "../src/server/devices";
-import type { PlaybackCommand, PlayerState, QueueEntry } from "../src/shared/protocol";
+import type {
+  PlaybackCommand,
+  PlayerState,
+  QueueEntry,
+} from "../src/shared/protocol";
 
 const url = "https://www.youtube.com/watch?v=abcdefghijk";
 const collection = {
@@ -47,7 +51,7 @@ for (const source of [
           watched: false,
           lastPlayedAt: 1,
         },
-        previous,
+        previous
       );
       store.playback("history").saveQueue([previous]);
       const session = createSession(
@@ -56,7 +60,7 @@ for (const source of [
         () => {},
         {
           resolveSource: (entry) => ({ source: entry.source.slice(4) }),
-        },
+        }
       );
       const catalog = createCatalog({
         radio: {} as Parameters<typeof createCatalog>[0]["radio"],
@@ -69,7 +73,7 @@ for (const source of [
       try {
         const response = await catalog.handle(
           new Request("http://couch.local/api/progress/history"),
-          false,
+          false
         );
         const history = (await response.json()).items[0];
         assert.equal(history.url, url);
@@ -86,9 +90,9 @@ for (const source of [
                 ...from,
                 selection: { collection, quality: "720p" },
               }),
-            },
+            }
           ),
-          false,
+          false
         );
         assert.equal(played.status, 200, JSON.stringify(await played.json()));
         await new Promise<void>((resolve) => setImmediate(resolve));
@@ -96,7 +100,7 @@ for (const source of [
         assert.ok(load, "Session must issue a player load");
         assert.equal(load.startPosition ?? 0, startPosition);
         const current = session.state.queue.find(
-          (entry) => entry.id === session.state.currentEntryId,
+          (entry) => entry.id === session.state.currentEntryId
         )!;
         assert.equal(current.source, previous.source);
         assert.equal(playbackMediaId(current), mediaId);
@@ -106,12 +110,12 @@ for (const source of [
         assert.deepEqual(
           session.state.queue.find((entry) => entry.id === previous.id),
           previous,
-          "A selected occurrence must not rewrite its earlier queue occurrence",
+          "A selected occurrence must not rewrite its earlier queue occurrence"
         );
         assert.deepEqual(
           store.historySource(mediaId),
           previous,
-          "Playback must not rewrite saved history before a player report",
+          "Playback must not rewrite saved history before a player report"
         );
         session.observe({
           ...session.state.player,
@@ -123,12 +127,12 @@ for (const source of [
         assert.equal(
           store.sharedProgress(mediaId)?.position,
           52,
-          "Reports must continue saving against the historical media ID",
+          "Reports must continue saving against the historical media ID"
         );
         assert.equal(
           store.sharedHistory().length,
           1,
-          "Resume must not split history into an alias and canonical row",
+          "Resume must not split history into an alias and canonical row"
         );
       } finally {
         session.close();
@@ -149,7 +153,10 @@ test("alias history continues after the selected duplicate in its canonical play
     title: `Occurrence ${index}`,
     url,
   }));
-  const resolve = createContinuationResolver(async () => ({ title: collection.title, items }));
+  const resolve = createContinuationResolver(async () => ({
+    title: collection.title,
+    items,
+  }));
   for (const source of [
     url,
     "https://youtu.be/abcdefghijk",
@@ -157,12 +164,12 @@ test("alias history continues after the selected duplicate in its canonical play
   ]) {
     const next = await resolve(
       { id: "selected", source: `web:${source}`, title: "Video", collection },
-      new AbortController().signal,
+      new AbortController().signal
     );
     assert.deepEqual(
       next?.entries.map((entry) => entry.source),
       [`web:${items[3]!.url}`],
-      source,
+      source
     );
     assert.equal(next?.entries[0]?.collection?.index, 3);
   }
@@ -188,7 +195,7 @@ test("history selection validates context and preserves profile, authorization a
       watched: false,
       lastPlayedAt: 1,
     },
-    previous,
+    previous
   );
   const queue = [
     previous,
@@ -205,7 +212,7 @@ test("history selection validates context and preserves profile, authorization a
     () => {},
     {
       resolveSource: (entry) => ({ source: entry.source.slice(4) }),
-    },
+    }
   );
   const catalog = createCatalog({
     radio: {} as Parameters<typeof createCatalog>[0]["radio"],
@@ -217,13 +224,19 @@ test("history selection validates context and preserves profile, authorization a
   });
   const request = (changes: Record<string, unknown>, authorize?: () => void) =>
     catalog.handle(
-      new Request(`http://couch.local/api/progress/${encodeURIComponent(mediaId)}/play`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profileId: store.activeProfile().id, ...changes }),
-      }),
+      new Request(
+        `http://couch.local/api/progress/${encodeURIComponent(mediaId)}/play`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            profileId: store.activeProfile().id,
+            ...changes,
+          }),
+        }
+      ),
       false,
-      authorize,
+      authorize
     );
   try {
     for (const selection of [
@@ -234,21 +247,31 @@ test("history selection validates context and preserves profile, authorization a
       { collection: { ...collection, index: 2.5 } },
       { collection: { ...collection, index: 5000 } },
       { collection: { ...collection, title: "" } },
-      { collection: { ...collection, url: "https://soundcloud.com/artist/set" } },
+      {
+        collection: { ...collection, url: "https://soundcloud.com/artist/set" },
+      },
       {
         collection: {
           ...collection,
-          parent: { title: "Other source", url: "https://soundcloud.com/artist" },
+          parent: {
+            title: "Other source",
+            url: "https://soundcloud.com/artist",
+          },
         },
       },
       { collection, quality: "invalid" },
       { collection, source: url },
     ]) {
-      assert.equal((await request({ selection })).status, 400, JSON.stringify(selection));
+      assert.equal(
+        (await request({ selection })).status,
+        400,
+        JSON.stringify(selection)
+      );
     }
     assert.equal(
-      (await request({ selection: { collection }, profileId: "old-profile" })).status,
-      409,
+      (await request({ selection: { collection }, profileId: "old-profile" }))
+        .status,
+      409
     );
     let checks = 0;
     const denied = await request({ selection: { collection } }, () => {
@@ -260,24 +283,27 @@ test("history selection validates context and preserves profile, authorization a
     assert.equal(
       (await request({ selection: { collection } })).status,
       409,
-      "A new occurrence still needs queue capacity",
+      "A new occurrence still needs queue capacity"
     );
     assert.deepEqual(
       session.state.queue,
       queue,
-      "Rejected context must leave existing occurrences and waiting entries intact",
+      "Rejected context must leave existing occurrences and waiting entries intact"
     );
     assert.equal(commands.length, 0);
     assert.equal(
       (await request({})).status,
       200,
-      "Ordinary history may reuse its existing occurrence in a full queue",
+      "Ordinary history may reuse its existing occurrence in a full queue"
     );
     await new Promise<void>((resolve) => setImmediate(resolve));
     assert.equal(session.state.currentEntryId, previous.id);
     assert.equal(session.state.queue.length, 500);
     assert.deepEqual(session.state.queue[0]?.collection, previous.collection);
-    assert.equal(commands.find((command) => command.type === "load")?.startPosition, 45);
+    assert.equal(
+      commands.find((command) => command.type === "load")?.startPosition,
+      45
+    );
   } finally {
     session.close();
     store.close();
@@ -296,19 +322,44 @@ for (const reloads of [false, true])
       { ...store, ...store.playback("recovery") },
       () => {},
       () => {},
-      { resolveSource: (item) => ({ source: item.source.slice(4) }) },
+      { resolveSource: (item) => ({ source: item.source.slice(4) }) }
     );
     try {
       session.command({ type: "enqueue", entry, playNow: true });
       await new Promise<void>((resolve) => setImmediate(resolve));
       const report = { ...session.state.player, duration: 600, seekable: true };
       session.observe({ ...report, status: "playing", position: 5 });
-      session.observe({ ...report, status: "error", error: "This media couldn't load." });
-      if (reloads) session.observe({ ...report, status: "loading", position: 0, error: null });
-      session.observe({ ...report, status: "playing", position: 30, error: null });
-      session.observe({ ...report, status: "paused", position: 42, error: null });
-      const current = session.state.queue.find((item) => item.id === session.state.currentEntryId)!;
-      assert.equal(store.sharedProgress(playbackMediaId(current)!)?.position, 42);
+      session.observe({
+        ...report,
+        status: "error",
+        error: "This media couldn't load.",
+      });
+      if (reloads)
+        session.observe({
+          ...report,
+          status: "loading",
+          position: 0,
+          error: null,
+        });
+      session.observe({
+        ...report,
+        status: "playing",
+        position: 30,
+        error: null,
+      });
+      session.observe({
+        ...report,
+        status: "paused",
+        position: 42,
+        error: null,
+      });
+      const current = session.state.queue.find(
+        (item) => item.id === session.state.currentEntryId
+      )!;
+      assert.equal(
+        store.sharedProgress(playbackMediaId(current)!)?.position,
+        42
+      );
     } finally {
       session.close();
       store.close();
@@ -323,16 +374,26 @@ for (const [when, startsAt, reported] of [
   test(`an item whose decoder broke ${when} starts a little earlier the next time`, async () => {
     const store = openStore(":memory:"),
       commands: PlaybackCommand[] = [];
-    const entry = { id: "film", title: "Film", source: "https://media.example/film.mp4" };
+    const entry = {
+      id: "film",
+      title: "Film",
+      source: "https://media.example/film.mp4",
+    };
     const mediaId = playbackMediaId(entry)!;
     const session = createSession(
       { ...store, ...store.playback("broken") },
       (command) => commands.push(command),
-      () => {},
+      () => {}
     );
-    const start = () => commands.findLast((command) => command.type === "load")?.startPosition;
+    const start = () =>
+      commands.findLast((command) => command.type === "load")?.startPosition;
     const report = (changes: Partial<PlayerState>) =>
-      session.observe({ ...session.state.player, duration: 600, seekable: true, ...changes });
+      session.observe({
+        ...session.state.player,
+        duration: 600,
+        seekable: true,
+        ...changes,
+      });
     const play = () => session.command({ type: "play", entryId: "film" });
     try {
       session.command({ type: "enqueue", entry });
@@ -346,7 +407,7 @@ for (const [when, startsAt, reported] of [
           watched: false,
           lastPlayedAt: 1,
         },
-        entry,
+        entry
       );
       play();
       if (!startsAt) {
@@ -357,7 +418,12 @@ for (const [when, startsAt, reported] of [
           position: 62,
         });
       }
-      report({ status: "error", position: reported, error: "Can't play", broken: true });
+      report({
+        status: "error",
+        position: reported,
+        error: "Can't play",
+        broken: true,
+      });
       play();
       assert.equal(start(), 52);
       assert.equal(store.sharedProgress(mediaId)?.duration, 600);
@@ -394,9 +460,12 @@ function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
     () => {},
     {
       resolveSource: (item) => ({ source: item.source.slice(4) }),
-      resolveContinuation: async (entry) => ({ title: "One Piece", entries: entries(entry) }),
+      resolveContinuation: async (entry) => ({
+        title: "One Piece",
+        entries: entries(entry),
+      }),
       now: () => (time += 1000),
-    },
+    }
   );
   const catalog = createCatalog({
     radio: {} as Parameters<typeof createCatalog>[0]["radio"],
@@ -409,7 +478,7 @@ function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
   const ask = async (path: string) => {
     const response = await catalog.handle(
       new Request(`http://couch.local/api/progress/${path}`),
-      false,
+      false
     );
     assert.equal(response.status, 200);
     return response.json();
@@ -424,17 +493,29 @@ function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
       const left = store.sharedProgressRows(mediaId);
       return () => store.restoreSharedProgress(rows, left);
     },
-    play: async (entry: QueueEntry, position: number, end: "ended" | "stop") => {
+    play: async (
+      entry: QueueEntry,
+      position: number,
+      end: "ended" | "stop"
+    ) => {
       session.command({ type: "enqueue", entry, playNow: true });
       await new Promise<void>((resolve) => setImmediate(resolve));
-      const report = { ...session.state.player, duration: 1500, seekable: true };
+      const report = {
+        ...session.state.player,
+        duration: 1500,
+        seekable: true,
+      };
       session.observe({ ...report, status: "playing", position });
-      if (end === "ended") session.observe({ ...report, status: "ended", position: 1500 });
+      if (end === "ended")
+        session.observe({ ...report, status: "ended", position: 1500 });
       else session.command({ type: "stop" });
     },
     held: async () =>
       (await ask("history?unfinished")).items.map(
-        ({ title, position }: { title: string; position: number }) => [title, position],
+        ({ title, position }: { title: string; position: number }) => [
+          title,
+          position,
+        ]
       ),
     close: () => {
       session.close();
@@ -443,7 +524,9 @@ function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
   };
 }
 const following = (after: QueueEntry) =>
-  [1, 2, 3, 4, 5].filter((number) => number > after.collection!.index! + 1).map(episode);
+  [1, 2, 3, 4, 5]
+    .filter((number) => number > after.collection!.index! + 1)
+    .map(episode);
 
 for (const [how, position, end] of [
   ["ended", 1400, "ended"],
@@ -467,16 +550,27 @@ test("an episode that never gets past its first moment leaves its series where i
   const couch = seriesCouch(following);
   try {
     await couch.play(episode(4), 700, "stop");
-    couch.session.command({ type: "enqueue", entry: episode(5), playNow: true });
+    couch.session.command({
+      type: "enqueue",
+      entry: episode(5),
+      playNow: true,
+    });
     await new Promise<void>((resolve) => setImmediate(resolve));
-    const report = { ...couch.session.state.player, duration: 1500, seekable: true, position: 0 };
+    const report = {
+      ...couch.session.state.player,
+      duration: 1500,
+      seekable: true,
+      position: 0,
+    };
     couch.session.observe({ ...report, status: "playing" });
     assert.deepEqual(await couch.held(), [["Episode 4", 700]]);
     couch.session.command({ type: "stop" });
     assert.deepEqual(await couch.held(), [["Episode 4", 700]]);
     assert.deepEqual(
-      (await couch.ask("history")).items.map(({ title }: { title: string }) => title),
-      ["Episode 4"],
+      (await couch.ask("history")).items.map(
+        ({ title }: { title: string }) => title
+      ),
+      ["Episode 4"]
     );
   } finally {
     couch.close();
@@ -499,7 +593,11 @@ test("the next episode leaves Continue at Remove, and Undo brings it back", asyn
 });
 
 test("the next song of an album doesn't stand in Continue", async () => {
-  const album = { title: "Album", url: "https://artist.bandcamp.com/album/album", index: 0 };
+  const album = {
+    title: "Album",
+    url: "https://artist.bandcamp.com/album/album",
+    index: 0,
+  };
   const song = (name: string): QueueEntry => ({
     id: name,
     title: name,
@@ -521,7 +619,11 @@ test("a series that was stopped for something queued stays where it was left, wh
     id: "other",
     title: "Another series",
     source: "web:https://www.animeunity.so/anime/7-another/70",
-    collection: { title: "Another", url: "https://www.animeunity.so/anime/7-another", index: 3 },
+    collection: {
+      title: "Another",
+      url: "https://www.animeunity.so/anime/7-another",
+      index: 3,
+    },
   };
   try {
     const { session } = couch;
@@ -535,7 +637,10 @@ test("a series that was stopped for something queued stays where it was left, wh
       seekable: true,
     });
     session.command({ type: "enqueue", entry: other, playNow: false });
-    session.command({ type: "next", playbackId: session.state.player.playbackId! });
+    session.command({
+      type: "next",
+      playbackId: session.state.player.playbackId!,
+    });
     await new Promise<void>((resolve) => setImmediate(resolve));
     const report = { ...session.state.player, duration: 1500, seekable: true };
     session.observe({ ...report, status: "playing", position: 1400 });
@@ -567,7 +672,11 @@ for (const [kind, titles, next] of [
   ["daily", ["30/12/2026", "29/12/2026", "28/12/2026"], ["30/12/2026"]],
   ["daily soap", ["S11E74", "S11E73", "S11E72"], ["S11E74"]],
   ["series", ["S1E1", "S1E2", "S1E3"], ["S1E3"]],
-  ["long series", ["S2E1", "S2E2", "S2E3", "S1E1", "S1E2"], ["S2E3", "S1E1", "S1E2"]],
+  [
+    "long series",
+    ["S2E1", "S2E2", "S2E3", "S1E1", "S1E2"],
+    ["S2E3", "S1E1", "S1E2"],
+  ],
 ] as const)
   test(`after an episode of a RaiPlay ${kind} comes the one that aired after it`, async () => {
     const url = "https://www.raiplay.it/programmi/show/ContentSet-1.json";
@@ -578,7 +687,10 @@ for (const [kind, titles, next] of [
       title: `Show - Puntata del ${title}`,
       url: `https://www.raiplay.it/video/2026/12/show-${index}.html`,
     }));
-    const resolve = createContinuationResolver(async () => ({ title: "Show", items }));
+    const resolve = createContinuationResolver(async () => ({
+      title: "Show",
+      items,
+    }));
     const list = await resolve(
       {
         id: "playing",
@@ -586,11 +698,11 @@ for (const [kind, titles, next] of [
         source: `web:${items[1]!.url}`,
         collection: { title: "Show", url, index: 1 },
       },
-      new AbortController().signal,
+      new AbortController().signal
     );
     assert.deepEqual(
       list?.entries.map((entry) => entry.title),
-      next.map((title) => `Show - Puntata del ${title}`),
+      next.map((title) => `Show - Puntata del ${title}`)
     );
     const place = list?.entries[0]?.collection?.index;
     assert.equal(items[place ?? -1]?.title, list?.entries[0]?.title);

@@ -3,7 +3,13 @@ import { cn } from "@/lib/utils";
 
 export const InPreview = createContext(false);
 
-export function RowPreview({ className, children }: { className?: string; children: ReactNode }) {
+export function RowPreview({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
   return (
     <InPreview value={true}>
       <div

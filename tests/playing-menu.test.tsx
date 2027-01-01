@@ -15,13 +15,19 @@ void mock.module("@tanstack/react-query", () => ({
   useMutation: (options: Options) => {
     latest = options;
     const mutate = (variables: unknown) =>
-      void latest!.mutationFn(variables).catch((error) => latest!.onError(error, variables));
+      void latest!
+        .mutationFn(variables)
+        .catch((error) => latest!.onError(error, variables));
     return { isPending: false, mutate };
   },
   useQuery: () => ({ data: { items: [] } }),
   useQueryClient: () => ({ invalidateQueries: async () => {} }),
 }));
-const song = (id: string): QueueEntry => ({ id, title: id, source: `web:https://e.com/${id}` });
+const song = (id: string): QueueEntry => ({
+  id,
+  title: id,
+  source: `web:https://e.com/${id}`,
+});
 let current = song("Pelota");
 void mock.module("../src/client/sections/now/usePlaying", () => ({
   usePlaying: () => ({
@@ -32,12 +38,24 @@ void mock.module("../src/client/sections/now/usePlaying", () => ({
     osd: true,
   }),
 }));
-void mock.module("../src/client/sections/now/usePlayerCopy", () => ({ usePlayerCopy: () => ({}) }));
-void mock.module("../src/client/sections/now/AddToList", () => ({ AddToList: () => null }));
-void mock.module("../src/client/sections/home/home-rows", () => ({ useHomeVerb: () => () => [] }));
-void mock.module("../src/client/sections/saved/removals", () => ({ useRemovals: () => ({}) }));
-void mock.module("../src/client/components/MediaContext", () => ({ useRelatedMenu: () => [] }));
-void mock.module("../src/client/useRoom", () => ({ useRoomForText: () => false }));
+void mock.module("../src/client/sections/now/usePlayerCopy", () => ({
+  usePlayerCopy: () => ({}),
+}));
+void mock.module("../src/client/sections/now/AddToList", () => ({
+  AddToList: () => null,
+}));
+void mock.module("../src/client/sections/home/home-rows", () => ({
+  useHomeVerb: () => () => [],
+}));
+void mock.module("../src/client/sections/saved/removals", () => ({
+  useRemovals: () => ({}),
+}));
+void mock.module("../src/client/components/MediaContext", () => ({
+  useRelatedMenu: () => [],
+}));
+void mock.module("../src/client/useRoom", () => ({
+  useRoomForText: () => false,
+}));
 let menu: MenuAction[] = [];
 void mock.module("../src/client/components/RowMenu", () => ({
   ItemMenu: () => null,
@@ -57,11 +75,14 @@ let said: { what: string; retry?: () => void } | undefined;
 const toasts = await import("../src/client/toasts");
 void mock.module("../src/client/toasts", () => ({
   ...toasts,
-  failed: (what: string, _error: unknown, rest: object) => (said = { what, ...rest }),
+  failed: (what: string, _error: unknown, rest: object) =>
+    (said = { what, ...rest }),
 }));
 const { PlayingMenu } = await import("../src/client/sections/now/PlayingMenu");
 const show = () =>
-  renderToStaticMarkup(createElement(PlayingMenu, { infoShown: false, onInfo() {} }));
+  renderToStaticMarkup(
+    createElement(PlayingMenu, { infoShown: false, onInfo() {} })
+  );
 
 test("Try again saves the song that was pressed, also once the next one plays", async () => {
   show();

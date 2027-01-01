@@ -4,7 +4,10 @@ import type { PlaybackActor, PlaybackCollection } from "./protocol";
 
 export const continueShown = 13;
 export const continueFrom = 60;
-export type HistorySelection = { collection: MediaCollection; quality?: VideoQuality };
+export type HistorySelection = {
+  collection: MediaCollection;
+  quality?: VideoQuality;
+};
 export type WatchingProfile = { id: string; name: string; personName?: string };
 type ViewingProgress = {
   position: number;

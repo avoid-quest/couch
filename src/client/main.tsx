@@ -24,11 +24,18 @@ catchEarlyTaps();
 if (couchApp || isTvPresentation()) void loadPlayer().catch(() => {});
 
 function SessionRouter() {
-  const { queryClient, identity, localHost, connected, state } = useSessionGate();
+  const { queryClient, identity, localHost, connected, state } =
+    useSessionGate();
   const isLive = state ? livePlayback(state) : undefined;
   useLayoutEffect(() => {
     void router.invalidate();
-  }, [queryClient, identity?.authority, identity?.device?.id, identity?.claimAvailable, connected]);
+  }, [
+    queryClient,
+    identity?.authority,
+    identity?.device?.id,
+    identity?.claimAvailable,
+    connected,
+  ]);
   return (
     <RouterProvider
       router={router}
@@ -40,7 +47,7 @@ function SessionRouter() {
 const [hasId] = await Promise.all([
   loadDeviceId().then(
     () => true,
-    () => false,
+    () => false
   ),
   loadReporting(),
 ]);
@@ -55,5 +62,5 @@ createRoot(document.getElementById("root")!, reactErrorOptions).render(
     ) : (
       <StartFailed />
     )}
-  </StrictMode>,
+  </StrictMode>
 );

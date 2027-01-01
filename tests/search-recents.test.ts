@@ -12,7 +12,7 @@ afterEach(() => {
 });
 const storage = (value: string | null) => {
   const data = new Map<string, string>(
-    value === null ? [] : [["couch.search-recents:test", value]],
+    value === null ? [] : [["couch.search-recents:test", value]]
   );
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,

@@ -35,7 +35,10 @@ export function createLiveStreams(options: {
   const cleaning = new Set<Promise<void>>();
   let closed = false;
 
-  const dispose = (stream: Stream, error = new Error("This isn't shared anymore.")) => {
+  const dispose = (
+    stream: Stream,
+    error = new Error("This isn't shared anymore.")
+  ) => {
     if (stream.ended) return;
     stream.ended = true;
     clearInterval(stream.timer);
@@ -47,7 +50,8 @@ export function createLiveStreams(options: {
       await stream.setup?.catch(() => {});
       await stream.exited;
       stream.release?.();
-      if (stream.directory) await rm(stream.directory, { recursive: true, force: true });
+      if (stream.directory)
+        await rm(stream.directory, { recursive: true, force: true });
     })();
     cleaning.add(cleanup);
     void cleanup.finally(() => cleaning.delete(cleanup)).catch(() => {});
@@ -62,10 +66,15 @@ export function createLiveStreams(options: {
   };
 
   return {
-    async start(sourceId: string, source: { audio: boolean; video: boolean }, position = () => 0) {
+    async start(
+      sourceId: string,
+      source: { audio: boolean; video: boolean },
+      position = () => 0
+    ) {
       if (closed || streams.has(sourceId))
         throw new Error("This is already shared, or has stopped.");
-      if (!source.audio && !source.video) throw new Error("Choose an input with sound or picture.");
+      if (!source.audio && !source.video)
+        throw new Error("Choose an input with sound or picture.");
       const pending = Promise.withResolvers<void>();
       const stream: Stream = {
         lastData: Date.now(),
@@ -89,13 +98,17 @@ export function createLiveStreams(options: {
         const renditions: LiveRendition[] = source.video
           ? ["av", "audio", "video"]
           : ["av", "audio"];
-        await Promise.all(renditions.map((rendition) => mkdir(join(stream.directory!, rendition))));
+        await Promise.all(
+          renditions.map((rendition) =>
+            mkdir(join(stream.directory!, rendition))
+          )
+        );
         if (stream.ended) throw new Error("This isn't shared anymore.");
         const offset = position();
         const outputs = renditions
           .map(
             (rendition) =>
-              `[f=hls${rendition === "av" ? "" : `:select=${rendition === "audio" ? "a" : "v"}`}:output_ts_offset=${offset}:avoid_negative_ts=disabled:hls_segment_options=avoid_negative_ts=disabled:hls_time=1:hls_list_size=8:hls_delete_threshold=2:hls_flags=delete_segments+independent_segments+temp_file:hls_segment_filename=${rendition}/segment-%09d.ts]${rendition}/stream.m3u8`,
+              `[f=hls${rendition === "av" ? "" : `:select=${rendition === "audio" ? "a" : "v"}`}:output_ts_offset=${offset}:avoid_negative_ts=disabled:hls_segment_options=avoid_negative_ts=disabled:hls_time=1:hls_list_size=8:hls_delete_threshold=2:hls_flags=delete_segments+independent_segments+temp_file:hls_segment_filename=${rendition}/segment-%09d.ts]${rendition}/stream.m3u8`
           )
           .join("|");
         const child = (stream.child = spawn(
@@ -114,7 +127,9 @@ export function createLiveStreams(options: {
             "1000000",
             "-i",
             "pipe:0",
-            ...(source.audio ? [] : ["-re", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]),
+            ...(source.audio
+              ? []
+              : ["-re", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]),
             ...(source.video
               ? [
                   "-map",
@@ -160,16 +175,26 @@ export function createLiveStreams(options: {
             "tee",
             outputs,
           ],
-          { cwd: stream.directory, stdio: ["pipe", "pipe", "pipe"] },
+          { cwd: stream.directory, stdio: ["pipe", "pipe", "pipe"] }
         ));
-        stream.exited = new Promise((resolve) => child.once("close", () => resolve()));
+        stream.exited = new Promise((resolve) =>
+          child.once("close", () => resolve())
+        );
         child.stdout.resume();
         child.stderr.resume();
         child.stdin.on("error", () =>
-          fail(sourceId, stream, "Couch can't play what this device sends. Share it again."),
+          fail(
+            sourceId,
+            stream,
+            "Couch can't play what this device sends. Share it again."
+          )
         );
-        child.on("error", () => fail(sourceId, stream, "What's shared doesn't arrive here."));
-        child.on("close", () => fail(sourceId, stream, "What's shared doesn't arrive here."));
+        child.on("error", () =>
+          fail(sourceId, stream, "What's shared doesn't arrive here.")
+        );
+        child.on("close", () =>
+          fail(sourceId, stream, "What's shared doesn't arrive here.")
+        );
         child.stdin.on("drain", () => {
           if (!stream.ended) stream.socket?.resume();
         });
@@ -182,26 +207,36 @@ export function createLiveStreams(options: {
         stream.timer = setInterval(() => {
           if (stream.ended) return;
           if (Date.now() - stream.lastData > timeoutMs)
-            return fail(sourceId, stream, "The device stopped sending. Share it again.");
+            return fail(
+              sourceId,
+              stream,
+              "The device stopped sending. Share it again."
+            );
           if (!stream.available && Date.now() - stream.startedAt > timeoutMs)
             return fail(sourceId, stream, "What's shared doesn't arrive here.");
           if (stream.available || stream.polling) return;
           stream.polling = true;
           void Promise.all(
             renditions.map((rendition) =>
-              readFile(join(stream.directory!, rendition, "stream.m3u8"), "utf8"),
-            ),
+              readFile(
+                join(stream.directory!, rendition, "stream.m3u8"),
+                "utf8"
+              )
+            )
           )
             .then(
               (playlists) => {
-                if (stream.ended || !playlists.every((playlist) => playlist.includes("#EXTINF:")))
+                if (
+                  stream.ended ||
+                  !playlists.every((playlist) => playlist.includes("#EXTINF:"))
+                )
                   return;
                 stream.available = true;
                 stream.resolve();
                 if (stream.socket?.readyState === WebSocket.OPEN)
                   stream.socket.send(JSON.stringify({ type: "ready" }));
               },
-              () => {},
+              () => {}
             )
             .finally(() => {
               stream.polling = false;
@@ -230,7 +265,11 @@ export function createLiveStreams(options: {
       socket.on("message", (raw: RawData, binary: boolean) => {
         if (stream.ended) return;
         if (!binary)
-          return fail(sourceId, stream, "Couch can't play what this device sends. Share it again.");
+          return fail(
+            sourceId,
+            stream,
+            "Couch can't play what this device sends. Share it again."
+          );
         const data = Array.isArray(raw)
           ? Buffer.concat(raw)
           : Buffer.isBuffer(raw)
@@ -239,17 +278,26 @@ export function createLiveStreams(options: {
         if (!data.length) return;
         const input = stream.child!.stdin;
         if (data.length + input.writableLength > uploadLimit)
-          return fail(sourceId, stream, "This is too much for Couch. Share it at a lower quality.");
+          return fail(
+            sourceId,
+            stream,
+            "This is too much for Couch. Share it at a lower quality."
+          );
         stream.lastData = Date.now();
         if (!input.write(data)) socket.pause();
       });
-      socket.once("close", () => fail(sourceId, stream, "The device stopped sharing this input."));
-      socket.once("error", () => fail(sourceId, stream, "What's shared doesn't arrive here."));
+      socket.once("close", () =>
+        fail(sourceId, stream, "The device stopped sharing this input.")
+      );
+      socket.once("error", () =>
+        fail(sourceId, stream, "What's shared doesn't arrive here.")
+      );
       return true;
     },
     async ready(sourceId: string, signal?: AbortSignal) {
       const stream = streams.get(sourceId);
-      if (!stream || stream.ended) throw new Error("This isn't shared anymore.");
+      if (!stream || stream.ended)
+        throw new Error("This isn't shared anymore.");
       if (!signal) return stream.ready;
       signal.throwIfAborted();
       await new Promise<void>((resolve, reject) => {
@@ -260,7 +308,11 @@ export function createLiveStreams(options: {
           .finally(() => signal.removeEventListener("abort", abort));
       });
     },
-    async response(sourceId: string, file: string, rendition: LiveRendition = "av") {
+    async response(
+      sourceId: string,
+      file: string,
+      rendition: LiveRendition = "av"
+    ) {
       const stream = streams.get(sourceId);
       if (
         !stream?.directory ||
@@ -269,11 +321,15 @@ export function createLiveStreams(options: {
         !/^(?:stream\.m3u8|segment-\d{9,}\.ts)$/.test(file)
       )
         return new Response(null, { status: 404 });
-      const body = await readFile(join(stream.directory, rendition, file)).catch(() => null);
+      const body = await readFile(
+        join(stream.directory, rendition, file)
+      ).catch(() => null);
       if (!body || stream.ended) return new Response(null, { status: 404 });
       return new Response(body, {
         headers: {
-          "Content-Type": file.endsWith(".m3u8") ? "application/vnd.apple.mpegurl" : "video/mp2t",
+          "Content-Type": file.endsWith(".m3u8")
+            ? "application/vnd.apple.mpegurl"
+            : "video/mp2t",
           "Cache-Control": "no-store",
         },
       });

@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readPlayerSearch, remotePlayerSession } from "../src/client/session/player-control";
+import {
+  readPlayerSearch,
+  remotePlayerSession,
+} from "../src/client/session/player-control";
 import type { SessionGateValue } from "../src/client/session/session-context";
 import type { Action } from "../src/shared/protocol";
 
@@ -17,7 +20,13 @@ function fixture() {
       outputs: [{ deviceId: tvB }],
       queue: [{ id: "waiting" }],
       devices: [
-        { id: tvB, name: "TV B", tv: true, online: true, sharing: { audio: true, video: true } },
+        {
+          id: tvB,
+          name: "TV B",
+          tv: true,
+          online: true,
+          sharing: { audio: true, video: true },
+        },
       ],
     },
     run: async (action: Action, target?: string) => {
@@ -37,10 +46,15 @@ test("a captured queue handler and shortcut keep the route's TV after another se
   assert.deepEqual(route, { queue: true, targetDeviceId: tvB });
   const selected = remotePlayerSession(session, route.targetDeviceId!);
   const remove = () => selected.run({ type: "remove", entryId: "waiting" });
-  const seek = () => selected.run({ type: "seek", playbackId: "programme", position: 22 });
+  const seek = () =>
+    selected.run({ type: "seek", playbackId: "programme", position: 22 });
   const changed = {
     ...session,
-    state: { ...session.state!, controlling: tvA, outputs: [{ deviceId: tvA }] },
+    state: {
+      ...session.state!,
+      controlling: tvA,
+      outputs: [{ deviceId: tvA }],
+    },
   };
   assert.equal(remotePlayerSession(changed, tvB).state, null);
   await remove();
@@ -48,7 +62,7 @@ test("a captured queue handler and shortcut keep the route's TV after another se
   await selected.command({ type: "restoreRemoved", token: "undo-token" });
   assert.deepEqual(
     calls.map((call) => call.target),
-    [tvB, tvB, tvB],
+    [tvB, tvB, tvB]
   );
   await session.run({ type: "remove", entryId: "ordinary" });
   assert.equal(calls.at(-1)?.target, undefined);
@@ -62,7 +76,10 @@ test("stale/foreign player snapshots, offline, private and disconnected targets 
     { ...session, state: { ...state, outputs: [{ deviceId: tvA }] } },
     {
       ...session,
-      state: { ...state, devices: state.devices!.map((device) => ({ ...device, online: false })) },
+      state: {
+        ...state,
+        devices: state.devices!.map((device) => ({ ...device, online: false })),
+      },
     },
     {
       ...session,
@@ -79,8 +96,13 @@ test("stale/foreign player snapshots, offline, private and disconnected targets 
     const scoped = remotePlayerSession(changed, tvB);
     assert.equal(scoped.connected, false);
     assert.equal(await scoped.run({ type: "stop" }), false);
-    assert.equal(await scoped.run({ type: "seek", playbackId: "programme", position: 22 }), false);
-    await assert.rejects(scoped.command({ type: "restoreRemoved", token: "undo-token" }));
+    assert.equal(
+      await scoped.run({ type: "seek", playbackId: "programme", position: 22 }),
+      false
+    );
+    await assert.rejects(
+      scoped.command({ type: "restoreRemoved", token: "undo-token" })
+    );
   }
   assert.deepEqual(calls, []);
 });

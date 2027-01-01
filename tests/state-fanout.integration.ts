@@ -35,16 +35,25 @@ async function fixture(t: TestContext) {
   const first = f.receiver,
     second = await f.connect(2, "&audio=1&video=1");
   assert.equal(
-    (await first.command({ type: "sharing", sharing: { audio: true, video: true } })).ok,
-    true,
+    (
+      await first.command({
+        type: "sharing",
+        sharing: { audio: true, video: true },
+      })
+    ).ok,
+    true
   );
   await f.publish("event", "microphone");
   for (const receiver of [first, second])
-    assert.equal((await receiver.command({ type: "playLive", sourceId: "event" })).ok, true);
+    assert.equal(
+      (await receiver.command({ type: "playLive", sourceId: "event" })).ok,
+      true
+    );
   await until(() =>
     [first, second].every(
-      (receiver) => !!receiver.load()?.livePeerId && receiver.state.outputs?.length === 2,
-    ),
+      (receiver) =>
+        !!receiver.load()?.livePeerId && receiver.state.outputs?.length === 2
+    )
   );
   saved = openStore(f.databasePath);
   return { ...f, first, second, saved };
@@ -58,43 +67,66 @@ test(
     saved.saveDeviceSyncDelay(first.id, 13);
     saved.saveDeviceSyncDelay(second.id, 29);
     assert.equal(
-      (await first.command({ type: "volume", deviceId: first.id, volume: 40 })).ok,
-      true,
+      (await first.command({ type: "volume", deviceId: first.id, volume: 40 }))
+        .ok,
+      true
     );
     assert.equal(
-      (await second.command({ type: "volume", deviceId: second.id, volume: 80 })).ok,
-      true,
+      (
+        await second.command({
+          type: "volume",
+          deviceId: second.id,
+          volume: 80,
+        })
+      ).ok,
+      true
     );
-    await until(() => [first, second].every((receiver) => receiver.state.player.volume === 80));
+    await until(() =>
+      [first, second].every((receiver) => receiver.state.player.volume === 80)
+    );
     for (const receiver of [first, second])
       assert.deepEqual(
         receiver.state.outputs?.map((output) => output.delay),
-        [13, 29],
+        [13, 29]
       );
     assert.equal(
-      (await second.command({ type: "sharing", sharing: { audio: false, video: false } })).ok,
-      true,
+      (
+        await second.command({
+          type: "sharing",
+          sharing: { audio: false, video: false },
+        })
+      ).ok,
+      true
     );
     await until(() => first.state.player.volume === 40);
     assert.equal(second.state.player.volume, 80);
     assert.equal(
-      (await first.command({ type: "volume", deviceId: second.id, volume: 10 })).ok,
-      false,
+      (await first.command({ type: "volume", deviceId: second.id, volume: 10 }))
+        .ok,
+      false
     );
     saved.saveDeviceSyncDelay(second.id, 47);
     assert.equal(
-      (await second.command({ type: "volume", deviceId: second.id, volume: 0 })).ok,
-      true,
+      (await second.command({ type: "volume", deviceId: second.id, volume: 0 }))
+        .ok,
+      true
     );
     await until(() =>
       [first, second].every(
         (receiver) =>
-          receiver.state.outputs?.find((output) => output.deviceId === second.id)?.delay === 47,
-      ),
+          receiver.state.outputs?.find(
+            (output) => output.deviceId === second.id
+          )?.delay === 47
+      )
     );
     assert.equal(
-      (await first.command({ type: "sharing", sharing: { audio: false, video: false } })).ok,
-      true,
+      (
+        await first.command({
+          type: "sharing",
+          sharing: { audio: false, video: false },
+        })
+      ).ok,
+      true
     );
     await until(() => second.state.player.volume === 0);
     assert.equal(first.state.player.volume, 40);
@@ -103,15 +135,19 @@ test(
       assert.equal(receiver.state.controls?.programme, true);
     }
     assert.deepEqual(first.state.outputs, second.state.outputs);
-  },
+  }
 );
 
-test("Core answers a page that asks whether it is still there", { timeout: 10_000 }, async (t) => {
-  const { first } = await fixture(t);
-  const answers: string[] = [];
-  first.socket.on("message", (data) => {
-    if (String(data) === aliveMessage) answers.push(String(data));
-  });
-  first.socket.send(aliveMessage);
-  await until(() => answers.length === 1);
-});
+test(
+  "Core answers a page that asks whether it is still there",
+  { timeout: 10_000 },
+  async (t) => {
+    const { first } = await fixture(t);
+    const answers: string[] = [];
+    first.socket.on("message", (data) => {
+      if (String(data) === aliveMessage) answers.push(String(data));
+    });
+    first.socket.send(aliveMessage);
+    await until(() => answers.length === 1);
+  }
+);

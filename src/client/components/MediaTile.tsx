@@ -38,10 +38,19 @@ export function MediaTile({
   onClick?: MouseEventHandler<HTMLElement>;
   menu?: MenuAction[];
   disabled?: boolean;
-} & Omit<HTMLAttributes<HTMLElement>, "title" | "children" | "onClick" | "className">) {
-  const options = useItemMenu(menu.filter(({ label }) => !/^(Play next|Open in)/.test(label)));
+} & Omit<
+  HTMLAttributes<HTMLElement>,
+  "title" | "children" | "onClick" | "className"
+>) {
+  const options = useItemMenu(
+    menu.filter(({ label }) => !/^(Play next|Open in)/.test(label))
+  );
   const level = useLevel(source);
-  const [art, ratio] = useArtRatio(logo ? undefined : thumbnail, shapeRatio[shape], images);
+  const [art, ratio] = useArtRatio(
+    logo ? undefined : thumbnail,
+    shapeRatio[shape],
+    images
+  );
   const body = (
     <>
       <span data-tile-art data-logo={logo || undefined}>
@@ -50,7 +59,9 @@ export function MediaTile({
           <span
             aria-hidden="true"
             data-tile-progress
-            style={{ "--done": Math.min(1, Math.max(0, progress)) } as CSSProperties}
+            style={
+              { "--done": Math.min(1, Math.max(0, progress)) } as CSSProperties
+            }
           />
         )}
         <ArtLevel level={level} />
@@ -58,10 +69,17 @@ export function MediaTile({
       <span title={title} className="mt-2.5 line-clamp-2 text-body">
         {title}
       </span>
-      <span title={meta} className="line-clamp-2 min-h-[1lh] text-meta text-muted-foreground">
+      <span
+        title={meta}
+        className="line-clamp-2 min-h-[1lh] text-meta text-muted-foreground"
+      >
         {meta}
       </span>
-      {after && <span className="block truncate text-meta text-muted-foreground">{after}</span>}
+      {after && (
+        <span className="block truncate text-meta text-muted-foreground">
+          {after}
+        </span>
+      )}
     </>
   );
   const target = {
@@ -80,7 +98,11 @@ export function MediaTile({
       style={{ "--tile-ratio": ratio } as CSSProperties}
     >
       {href && !disabled ? (
-        <a {...target} href={detailHref(href)} onClick={onClick && plainClick(onClick)}>
+        <a
+          {...target}
+          href={detailHref(href)}
+          onClick={onClick && plainClick(onClick)}
+        >
           {body}
         </a>
       ) : (

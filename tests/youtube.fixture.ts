@@ -37,7 +37,7 @@ export function youtubeFixture(
   t: TestContext,
   title?: string,
   duration = 60,
-  { separate = false } = {},
+  { separate = false } = {}
 ) {
   const runs: string[] = [];
   const probed: string[] = [];
@@ -53,7 +53,8 @@ export function youtubeFixture(
         const refused = refusePicture && url.pathname !== "/audio.m4a";
         return new Response("x", { status: refused ? 403 : 206 });
       }
-      if (!url.pathname.endsWith("/player")) throw new Error("Unmocked YouTube request");
+      if (!url.pathname.endsWith("/player"))
+        throw new Error("Unmocked YouTube request");
       const { videoId } = await request.json();
       runs.push("https://www.youtube.com/watch?v=" + videoId);
       return Response.json({
@@ -65,7 +66,11 @@ export function youtubeFixture(
           lengthSeconds: String(duration),
           thumbnail: {
             thumbnails: [
-              { url: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg", width: 480, height: 360 },
+              {
+                url: "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg",
+                width: 480,
+                height: 360,
+              },
             ],
           },
         },
@@ -76,7 +81,7 @@ export function youtubeFixture(
           formats: [muxed],
         },
       });
-    },
+    }
   );
   return {
     runs,

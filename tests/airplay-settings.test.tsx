@@ -23,7 +23,7 @@ function render(client: QueryClient, administrator: boolean) {
         connected
         administrator={administrator}
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
 

@@ -82,7 +82,13 @@ mock.module("@avoid.quest/ui/video", () => ({
   VolumeControl: () => null,
   usePictureKey: () => () => false,
   useVideoPlayer: () => ({
-    state: { paused: state.player.status === "paused", currentTime: 20, play, pause, seek },
+    state: {
+      paused: state.player.status === "paused",
+      currentTime: 20,
+      play,
+      pause,
+      seek,
+    },
   }),
 }));
 const held: unknown[][] = [];
@@ -96,13 +102,16 @@ const { PlayButton, PlaybackVolume, StopPlayback } =
   await import("../src/client/components/PlaybackTransport");
 const { CouchPlayer } = await import("../src/client/components/CouchPlayer");
 const { CouchMedia } = await import("../src/client/session/couch-media");
-const { ListenButton } = await import("../src/client/sections/live/ListenButton");
+const { ListenButton } =
+  await import("../src/client/sections/live/ListenButton");
 const { listeningNow, listeningWords, useListening } =
   await import("../src/client/sections/live/useListening");
 const { StopButton } = await import("../src/client/components/StopButton");
-const { KeyboardShortcuts } = await import("../src/client/sections/shell/KeyboardShortcuts");
+const { KeyboardShortcuts } =
+  await import("../src/client/sections/shell/KeyboardShortcuts");
 const { useMediaSession } = await import("../src/client/session/media-session");
-const { useLiveSourceHits } = await import("../src/client/sections/find/useLiveSourceHits");
+const { useLiveSourceHits } =
+  await import("../src/client/sections/find/useLiveSourceHits");
 
 function fixture(): ClientSessionState {
   const outputs = [{ deviceId: here, picture: false, sound: true }];
@@ -154,7 +163,12 @@ function fixture(): ClientSessionState {
         liveSourceId: "source",
         endless: true,
       },
-      { id: "next", title: "Next", source: "web:https://example.com/movie", duration: 300 },
+      {
+        id: "next",
+        title: "Next",
+        source: "web:https://example.com/movie",
+        duration: 300,
+      },
     ],
     currentEntryId: "entry",
     player: {
@@ -190,7 +204,9 @@ type Props = {
   onMutedChange?: (isMuted: boolean) => void;
   [key: string]: unknown;
 };
-const elements = (node: ReactNode): { type: unknown; key: string | null; props: Props }[] =>
+const elements = (
+  node: ReactNode
+): { type: unknown; key: string | null; props: Props }[] =>
   Array.isArray(node)
     ? node.flatMap(elements)
     : isValidElement<Props>(node)
@@ -202,12 +218,14 @@ function read<T>(render: () => T): T {
     createElement(function Read() {
       result = render();
       return null;
-    }),
+    })
   );
   return result!;
 }
 const buttons = (node: ReactNode) =>
-  elements(node).filter((element) => typeof element.props.onClick === "function");
+  elements(node).filter(
+    (element) => typeof element.props.onClick === "function"
+  );
 
 test("Play/Pause can pause a started programme while it buffers", async () => {
   for (const status of ["playing", "loading", "paused"] as const) {
@@ -216,14 +234,22 @@ test("Play/Pause can pause a started programme while it buffers", async () => {
       controls: undefined,
       playbacks: [],
       liveSources: [],
-      queue: [{ id: "entry", title: "Film", source: "web:https://example.com/movie" }],
+      queue: [
+        { id: "entry", title: "Film", source: "web:https://example.com/movie" },
+      ],
       player: { ...fixture().player, status, buffering: status === "loading" },
     };
     sent.length = 0;
-    const [button] = elements(read(() => PlayButton({ state, connected: true })));
+    const [button] = elements(
+      read(() => PlayButton({ state, connected: true }))
+    );
     expect(button!.props.disabled).toBe(false);
     read(() =>
-      KeyboardShortcuts({ open: false, onOpenChange: () => {}, openerRef: { current: null } }),
+      KeyboardShortcuts({
+        open: false,
+        onOpenChange: () => {},
+        openerRef: { current: null },
+      })
     );
     for (const key of ["K", "Space"]) {
       const shortcut = bindings.find((binding) => binding.hotkey === key)!;
@@ -238,7 +264,11 @@ test("Play/Pause can pause a started programme while it buffers", async () => {
 
 test("Stop's question is about what is in view: something else there closes it", () => {
   const stopIn = (playback: string) => {
-    const outputs = [here, "tv"].map((deviceId) => ({ deviceId, picture: false, sound: true }));
+    const outputs = [here, "tv"].map((deviceId) => ({
+      deviceId,
+      picture: false,
+      sound: true,
+    }));
     state = {
       ...fixture(),
       controls: undefined,
@@ -248,7 +278,7 @@ test("Stop's question is about what is in view: something else there closes it",
       outputs,
     };
     return elements(StopPlayback({ state, connected: true, run })).find(
-      (element) => element.type === StopButton,
+      (element) => element.type === StopButton
     )!;
   };
   expect(stopIn("film").props.here).not.toBeNull();
@@ -260,9 +290,16 @@ test("a page's first key never lands on Stop, also while Pause waits for what lo
   state.playbacks![0]!.mode = "direct";
   state.liveSources = [];
   state.controls = { ...audience, programme: true, queue: true };
-  state.player = { ...state.player, status: "loading", buffering: false, seekable: false };
+  state.player = {
+    ...state.player,
+    status: "loading",
+    buffering: false,
+    seekable: false,
+  };
   const firsts = [
-    ...elements(read(() => PlayButton({ state, connected: true, pageFirst: true }))),
+    ...elements(
+      read(() => PlayButton({ state, connected: true, pageFirst: true }))
+    ),
     ...elements(StopPlayback({ state, connected: true, run })),
   ].filter(({ props }) => props["data-page-first"]);
   expect(firsts).toEqual([]);
@@ -278,11 +315,17 @@ test("player seek keys remain available during a stall or a group's seek and wai
       ...fixture(),
       controls: undefined,
       playbacks: [],
-      queue: [{ id: "entry", title: "Film", source: "web:https://example.com/movie" }],
+      queue: [
+        { id: "entry", title: "Film", source: "web:https://example.com/movie" },
+      ],
       player: { ...fixture().player, status: "loading", buffering, seekable },
     };
     read(() =>
-      KeyboardShortcuts({ open: false, onOpenChange: () => {}, openerRef: { current: null } }),
+      KeyboardShortcuts({
+        open: false,
+        onOpenChange: () => {},
+        openerRef: { current: null },
+      })
     );
     const forward = bindings.find((binding) => binding.hotkey === "L")!;
     expect(forward.enabled).toBe(enabled);
@@ -302,17 +345,23 @@ test("Join always targets this listener even while its browser controls a TV", a
   };
   sent.length = 0;
   const tree = read(() =>
-    ListenButton({ listening: useListening({ state, connected: true, run }) }),
+    ListenButton({ listening: useListening({ state, connected: true, run }) })
   );
   expect(buttons(tree)[0]!.props.disabled).toBe(false);
   await buttons(tree)[0]!.props.onClick!();
-  expect(sent).toEqual([{ type: "playLive", sourceId: "source", deviceId: here }]);
+  expect(sent).toEqual([
+    { type: "playLive", sourceId: "source", deviceId: here },
+  ]);
   let hits: ReturnType<typeof useLiveSourceHits> = [];
   read(() => {
     hits = useLiveSourceHits("");
   });
   hits[0]!.primary.run();
-  expect(sent.at(-1)).toEqual({ type: "playLive", sourceId: "source", deviceId: here });
+  expect(sent.at(-1)).toEqual({
+    type: "playLive",
+    sourceId: "source",
+    deviceId: here,
+  });
 });
 
 test("Join is heard on a muted device, from the bar, the page and Search, and only once it is in", async () => {
@@ -331,13 +380,17 @@ test("Join is heard on a muted device, from the bar, the page and Search, and on
   const press = async (answer: typeof run) => {
     sent.length = 0;
     const tree = read(() =>
-      ListenButton({ listening: useListening({ state, connected: true, run: answer }) }),
+      ListenButton({
+        listening: useListening({ state, connected: true, run: answer }),
+      })
     );
     await buttons(tree)[0]!.props.onClick!();
     return [...sent];
   };
   expect(await press(run)).toEqual(joined);
-  expect(await press(async (action) => !sent.push(action))).toEqual(joined.slice(0, 1));
+  expect(await press(async (action) => !sent.push(action))).toEqual(
+    joined.slice(0, 1)
+  );
   sent.length = 0;
   let hits: ReturnType<typeof useLiveSourceHits> = [];
   read(() => {
@@ -361,11 +414,15 @@ test("a listener is listening only once its own player has sound, though the Liv
   expect(now({ receiver: "joining" })).toBe("joining");
   expect(now({ receiver: "joining", isBlocked: true })).toBe("joining");
   expect(now({ isBlocked: true })).toBe("waiting");
-  expect(now({ player: { status: "playing", buffering: true } })).toBe("waiting");
+  expect(now({ player: { status: "playing", buffering: true } })).toBe(
+    "waiting"
+  );
   expect(now({ player: { status: "loading" } })).toBe("waiting");
   expect(now({ connected: false, receiver: "joining" })).toBe("reconnecting");
   state = fixture();
-  state.outputs = [{ deviceId: here, picture: false, sound: true, state: "joining" }];
+  state.outputs = [
+    { deviceId: here, picture: false, sound: true, state: "joining" },
+  ];
   let word = "";
   read(() => {
     word = useListening({ state, connected: true, run }).word;
@@ -377,7 +434,7 @@ test("Leave leaves only what this device listens to", async () => {
   state = fixture();
   sent.length = 0;
   const tree = read(() =>
-    ListenButton({ listening: useListening({ state, connected: true, run }) }),
+    ListenButton({ listening: useListening({ state, connected: true, run }) })
   );
   await buttons(tree)[0]!.props.onClick!();
   expect(sent).toEqual([{ type: "leave", playbackId: "load-generation" }]);
@@ -386,8 +443,13 @@ test("Leave leaves only what this device listens to", async () => {
 const volumeOf = (targetDeviceId?: string) => {
   renderToStaticMarkup(
     <CouchPlayer state={state} run={run}>
-      <PlaybackVolume state={state} connected run={run} targetDeviceId={targetDeviceId} />
-    </CouchPlayer>,
+      <PlaybackVolume
+        state={state}
+        connected
+        run={run}
+        targetDeviceId={targetDeviceId}
+      />
+    </CouchPlayer>
   );
   if (!(steered instanceof CouchMedia)) throw new Error("No media");
   return steered;
@@ -413,9 +475,23 @@ test("audience volume and mute read and change only its own device; Remote can n
 });
 
 test("turning up what is muted lets it be heard, for one device as for all of them", async () => {
-  const outputs = [here, "tv"].map((deviceId) => ({ deviceId, picture: false, sound: true }));
-  const devices = fixture().devices!.map((device) => ({ ...device, muted: true }));
-  state = { ...fixture(), controls: undefined, playbacks: [], liveSources: [], outputs, devices };
+  const outputs = [here, "tv"].map((deviceId) => ({
+    deviceId,
+    picture: false,
+    sound: true,
+  }));
+  const devices = fixture().devices!.map((device) => ({
+    ...device,
+    muted: true,
+  }));
+  state = {
+    ...fixture(),
+    controls: undefined,
+    playbacks: [],
+    liveSources: [],
+    outputs,
+    devices,
+  };
   const turn = async (volume: number, targetDeviceId?: string) => {
     sent.length = 0;
     volumeOf(targetDeviceId).volume = volume;
@@ -434,7 +510,10 @@ test("turning up what is muted lets it be heard, for one device as for all of th
 });
 
 test("the page holds its place for Live and for a Playback that sounds here, and tells whether it's quiet", () => {
-  Object.defineProperty(globalThis, "navigator", { configurable: true, value: {} });
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: {},
+  });
   const hold = (next: ClientSessionState) => {
     state = next;
     held.length = 0;
@@ -445,14 +524,34 @@ test("the page holds its place for Live and for a Playback that sounds here, and
   effects.length = 0;
   const live = fixture();
   const here_ = (change: object) =>
-    live.devices!.map((device) => (device.id === here ? { ...device, ...change } : device));
+    live.devices!.map((device) =>
+      device.id === here ? { ...device, ...change } : device
+    );
   expect(hold(live)).toEqual(["playing", false]);
-  expect(hold({ ...live, player: { ...live.player, status: "idle" } })).toEqual(["playing", false]);
-  expect(hold({ ...live, devices: here_({ muted: true }) })).toEqual(["playing", true]);
-  expect(hold({ ...live, devices: here_({ volume: 0 }) })).toEqual(["playing", true]);
+  expect(hold({ ...live, player: { ...live.player, status: "idle" } })).toEqual(
+    ["playing", false]
+  );
+  expect(hold({ ...live, devices: here_({ muted: true }) })).toEqual([
+    "playing",
+    true,
+  ]);
+  expect(hold({ ...live, devices: here_({ volume: 0 }) })).toEqual([
+    "playing",
+    true,
+  ]);
   expect(hold({ ...live, devices: [] })).toEqual(["playing", undefined]);
-  const film = { id: "entry", source: "web:https://example.com/movie", title: "Film" };
-  const group = { ...live, controls: undefined, playbacks: [], liveSources: [], queue: [film] };
+  const film = {
+    id: "entry",
+    source: "web:https://example.com/movie",
+    title: "Film",
+  };
+  const group = {
+    ...live,
+    controls: undefined,
+    playbacks: [],
+    liveSources: [],
+    queue: [film],
+  };
   expect(hold(group)).toEqual(["playing", false]);
 });
 
@@ -462,13 +561,18 @@ test("Live owns Media Session without a queued item, its controls do nothing, an
     metadata: null as MediaMetadata | null,
     playbackState: "none",
     position: undefined as MediaPositionState | undefined,
-    setActionHandler: (action: string, callback: MediaSessionActionHandler | null) =>
-      handlers.set(action, callback),
+    setActionHandler: (
+      action: string,
+      callback: MediaSessionActionHandler | null
+    ) => handlers.set(action, callback),
     setPositionState(position?: MediaPositionState) {
       this.position = position;
     },
   };
-  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { mediaSession } });
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { mediaSession },
+  });
   Object.assign(globalThis, {
     MediaMetadata: class {
       constructor(metadata: MediaMetadataInit) {
@@ -488,10 +592,12 @@ test("Live owns Media Session without a queued item, its controls do nothing, an
   expect(mediaSession.playbackState).toBe("playing");
   for (const action of ["nexttrack", "seekto", "seekbackward", "seekforward"])
     expect(handlers.get(action)).toBeNull();
-  for (const action of ["play", "pause", "stop"] as const) handlers.get(action)!({ action });
+  for (const action of ["play", "pause", "stop"] as const)
+    handlers.get(action)!({ action });
   connected = false;
   session(state);
-  for (const action of ["play", "pause", "stop"] as const) handlers.get(action)!({ action });
+  for (const action of ["play", "pause", "stop"] as const)
+    handlers.get(action)!({ action });
   connected = true;
   session({
     ...state,
@@ -499,7 +605,8 @@ test("Live owns Media Session without a queued item, its controls do nothing, an
     controls: undefined,
     player: { ...state.player, playbackId: null, status: "idle" },
   });
-  for (const action of ["play", "pause", "stop"] as const) handlers.get(action)!({ action });
+  for (const action of ["play", "pause", "stop"] as const)
+    handlers.get(action)!({ action });
   session({ ...fixture(), queue: [], currentEntryId: null });
   expect(sent).toEqual([]);
   session({
@@ -519,23 +626,50 @@ test("Live owns Media Session without a queued item, its controls do nothing, an
     liveSources: [],
     player: { ...fixture().player, status: "paused" },
     queue: [
-      { id: "entry", source: "web:https://example.com/movie", title: "Film", duration: 300 },
+      {
+        id: "entry",
+        source: "web:https://example.com/movie",
+        title: "Film",
+        duration: 300,
+      },
       { id: "next", source: "web:https://example.com/next", title: "Next" },
     ],
   });
   expect(mediaSession.metadata?.title).toBe("Film");
   expect(mediaSession.playbackState).toBe("paused");
-  session({ ...state, player: { ...state.player, status: "loading", buffering: true } });
+  session({
+    ...state,
+    player: { ...state.player, status: "loading", buffering: true },
+  });
   expect(mediaSession.playbackState).toBe("playing");
   handlers.get("pause")!({ action: "pause" });
-  expect(sent.at(-1)).toEqual({ type: "pause", playbackId: "load-generation", paused: true });
+  expect(sent.at(-1)).toEqual({
+    type: "pause",
+    playbackId: "load-generation",
+    paused: true,
+  });
   handlers.get("seekforward")!({ action: "seekforward" });
   handlers.get("seekforward")!({ action: "seekforward", seekOffset: 15 });
   handlers.get("seekbackward")!({ action: "seekbackward", seekOffset: 5 });
   expect(sent.slice(-3)).toEqual([
-    { type: "seek", playbackId: "load-generation", position: 10, relative: true },
-    { type: "seek", playbackId: "load-generation", position: 15, relative: true },
-    { type: "seek", playbackId: "load-generation", position: -5, relative: true },
+    {
+      type: "seek",
+      playbackId: "load-generation",
+      position: 10,
+      relative: true,
+    },
+    {
+      type: "seek",
+      playbackId: "load-generation",
+      position: 15,
+      relative: true,
+    },
+    {
+      type: "seek",
+      playbackId: "load-generation",
+      position: -5,
+      relative: true,
+    },
   ]);
   handlers.get("stop")!({ action: "stop" });
   expect(sent.at(-1)).toEqual({ type: "stop", playbackId: "load-generation" });
@@ -543,7 +677,10 @@ test("Live owns Media Session without a queued item, its controls do nothing, an
     ...fixture(),
     controls: { ...audience, leave: false },
     outputs: [],
-    playbacks: fixture().playbacks!.map((playback) => ({ ...playback, outputs: [] })),
+    playbacks: fixture().playbacks!.map((playback) => ({
+      ...playback,
+      outputs: [],
+    })),
     queue: [],
     currentEntryId: null,
     player: { ...fixture().player, playbackId: null, status: "idle" },

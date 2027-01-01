@@ -20,7 +20,8 @@ export function formatSeen(at: number, now = Date.now()) {
   const midnight = (time: number) => new Date(time).setHours(0, 0, 0, 0);
   const days = Math.round((midnight(now) - midnight(at)) / 86_400_000);
   const hours = Math.floor(minutes / 60);
-  if (days === 0 || hours < 6) return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
+  if (days === 0 || hours < 6)
+    return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
   if (days === 1) return "yesterday";
   const date = new Date(at);
   return days < 7
@@ -28,7 +29,9 @@ export function formatSeen(at: number, now = Date.now()) {
     : date.toLocaleDateString(language, {
         month: "short",
         day: "numeric",
-        ...(date.getFullYear() === new Date(now).getFullYear() ? {} : { year: "numeric" }),
+        ...(date.getFullYear() === new Date(now).getFullYear()
+          ? {}
+          : { year: "numeric" }),
       });
 }
 
@@ -46,7 +49,9 @@ export const formatDay = (day: string | number) => {
 };
 
 export function knownLength(entry: QueueEntry): number | null {
-  return entry.endless || entry.duration == null || !Number.isFinite(entry.duration)
+  return entry.endless ||
+    entry.duration == null ||
+    !Number.isFinite(entry.duration)
     ? null
     : Math.max(0, entry.duration);
 }

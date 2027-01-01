@@ -6,7 +6,10 @@ import type { LiveSignalMessage } from "../shared/live-input";
 
 type Signal = LiveSignalMessage["signal"];
 type Ice = { urls: string[]; username?: string; credential?: string };
-type Helper = { child: ChildProcessByStdio<Writable, Readable, null>; peers: Set<string> };
+type Helper = {
+  child: ChildProcessByStdio<Writable, Readable, null>;
+  peers: Set<string>;
+};
 
 export function createForwarder(options: {
   executable?: string;
@@ -20,7 +23,9 @@ export function createForwarder(options: {
     options.iceServers().map((server) => ({
       urls: [server.urls].flat(),
       ...(server.username ? { username: server.username } : {}),
-      ...(typeof server.credential === "string" ? { credential: server.credential } : {}),
+      ...(typeof server.credential === "string"
+        ? { credential: server.credential }
+        : {}),
     }));
   const start = (): Helper => {
     const child = spawn(options.executable!, ["forward"], {
@@ -39,18 +44,27 @@ export function createForwarder(options: {
       current.peers.clear();
     });
     createInterface({ input: child.stdout }).on("line", (line) => {
-      let event: { op?: unknown; peer?: unknown; signal?: Signal; error?: unknown };
+      let event: {
+        op?: unknown;
+        peer?: unknown;
+        signal?: Signal;
+        error?: unknown;
+      };
       try {
         event = JSON.parse(line);
       } catch {
         return;
       }
-      if (typeof event.peer !== "string" || !current.peers.has(event.peer)) return;
-      if (event.op === "signal" && event.signal) options.signal(event.peer, event.signal);
+      if (typeof event.peer !== "string" || !current.peers.has(event.peer))
+        return;
+      if (event.op === "signal" && event.signal)
+        options.signal(event.peer, event.signal);
       else if (event.op === "failed")
         options.failed(
           event.peer,
-          typeof event.error === "string" ? event.error : "The connection through Couch failed.",
+          typeof event.error === "string"
+            ? event.error
+            : "The connection through Couch failed."
         );
     });
     return current;
@@ -67,11 +81,17 @@ export function createForwarder(options: {
     uplink(peerId: string, sourceId: string, picture: boolean, sound: boolean) {
       open({ op: "uplink", peer: peerId, source: sourceId, picture, sound });
     },
-    downlink(peerId: string, sourceId: string, picture: boolean, sound: boolean) {
+    downlink(
+      peerId: string,
+      sourceId: string,
+      picture: boolean,
+      sound: boolean
+    ) {
       open({ op: "downlink", peer: peerId, source: sourceId, picture, sound });
     },
     signal(peerId: string, signal: Signal) {
-      if (helper?.peers.has(peerId)) send({ op: "signal", peer: peerId, signal });
+      if (helper?.peers.has(peerId))
+        send({ op: "signal", peer: peerId, signal });
     },
     close(peerId: string) {
       if (!helper?.peers.delete(peerId)) return;

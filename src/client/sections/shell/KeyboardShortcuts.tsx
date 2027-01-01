@@ -12,7 +12,9 @@ import { LoadBoundary } from "@/components/LoadBoundary";
 import { failed } from "@/toasts";
 import { useShell } from "./shell-context";
 
-const KeyboardShortcutsDialog = lazyPart(() => import("./KeyboardShortcutsDialog"));
+const KeyboardShortcutsDialog = lazyPart(
+  () => import("./KeyboardShortcutsDialog")
+);
 
 const digits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 
@@ -45,12 +47,16 @@ export function KeyboardShortcuts({
   } = playbackCapabilities(state, connected);
   const live = livePlayback(state);
   const seek = transportReady && seekable && !live;
-  const seekBy = (seconds: number) => store.state.seek(store.state.currentTime + seconds);
-  const toggle = () => (store.state.paused ? store.state.play() : store.state.pause());
+  const seekBy = (seconds: number) =>
+    store.state.seek(store.state.currentTime + seconds);
+  const toggle = () =>
+    store.state.paused ? store.state.play() : store.state.pause();
   const onPicture = (key: string, elsewhere: () => void) => () => {
     if (section !== "Now" || live || !pressOnPicture(key)) elsewhere();
   };
-  const own = live ? state?.devices?.find((device) => device.id === deviceId()) : undefined;
+  const own = live
+    ? state?.devices?.find((device) => device.id === deviceId())
+    : undefined;
   const canVolume = live ? connected && !!own?.online : available && audioReady;
   const liveArrows = section === "Now" && live && canVolume;
   const liveVolume = (delta: number) =>
@@ -60,10 +66,15 @@ export function KeyboardShortcuts({
       volume: Math.max(0, Math.min(100, (own?.volume ?? 0) + delta)),
     });
   useCouchHotkeys([
-    { hotkey: "K", enabled: canTogglePaused && !live, action: onPicture("k", toggle) },
+    {
+      hotkey: "K",
+      enabled: canTogglePaused && !live,
+      action: onPicture("k", toggle),
+    },
     {
       hotkey: "Space",
-      enabled: canTogglePaused && !live && !(section === "Now" && isTvPresentation()),
+      enabled:
+        canTogglePaused && !live && !(section === "Now" && isTvPresentation()),
       backgroundOnly: true,
       action: onPicture(" ", toggle),
     },
@@ -90,8 +101,8 @@ export function KeyboardShortcuts({
           void run(
             live
               ? { type: "mute", deviceId: deviceId(), muted: !own?.muted }
-              : { type: "mute", muted: !muted(state) },
-          ),
+              : { type: "mute", muted: !muted(state) }
+          )
       ),
     },
     {
@@ -107,14 +118,16 @@ export function KeyboardShortcuts({
       hotkey,
       enabled: seek,
       action: onPicture(hotkey, () => {
-        if (store.state.duration > 0) store.state.seek((store.state.duration * digit) / 10);
+        if (store.state.duration > 0)
+          store.state.seek((store.state.duration * digit) / 10);
       }),
     })),
     {
       hotkey: "Shift+N",
       enabled: nextReady && hasNext,
       action: () => {
-        if (player?.playbackId) void run({ type: "next", playbackId: player.playbackId });
+        if (player?.playbackId)
+          void run({ type: "next", playbackId: player.playbackId });
       },
     },
     { hotkey: "H", action: () => shell.changeSection("Home") },
@@ -122,12 +135,18 @@ export function KeyboardShortcuts({
     { hotkey: "/", action: shell.focusSearch },
     { hotkey: ",", action: () => shell.changeSection("Settings") },
     { hotkey: "P", enabled: !!current, action: () => shell.openPlayer() },
-    { hotkey: "Q", enabled: hasUpNext(state), action: () => shell.openPlayer("queue") },
+    {
+      hotkey: "Q",
+      enabled: hasUpNext(state),
+      action: () => shell.openPlayer("queue"),
+    },
     {
       hotkey: "?",
       action: () => {
         openerRef.current =
-          document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
         onOpenChange(true);
       },
     },
@@ -147,7 +166,11 @@ export function KeyboardShortcuts({
         });
       }}
     >
-      <KeyboardShortcutsDialog open={open} onOpenChange={onOpenChange} openerRef={openerRef} />
+      <KeyboardShortcutsDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        openerRef={openerRef}
+      />
     </LoadBoundary>
   );
 }

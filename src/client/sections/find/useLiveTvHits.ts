@@ -3,7 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { iptvGuideQuery, iptvSourcesQuery } from "@/api/iptv";
 import { errorText } from "@/error-text";
 import { metaLine } from "@/media-caption";
-import { channelMeta, useChannelActions } from "@/sections/home/live-tv-channels";
+import {
+  channelMeta,
+  useChannelActions,
+} from "@/sections/home/live-tv-channels";
 import { useSessionGate } from "@/session/session-context";
 import type { SearchHit, SearchResultSummary } from "./SearchOnlineResults";
 
@@ -44,4 +47,11 @@ export function useLiveTvHits(query: string): SearchResultSummary | undefined {
     };
   }, [sources.data, guide.data, guide.isLoading, guide.error, canPlay]);
 }
-const noChannel = { id: "", sourceId: "", tvgId: "", name: "", group: "", hasLogo: false };
+const noChannel = {
+  id: "",
+  sourceId: "",
+  tvgId: "",
+  name: "",
+  group: "",
+  hasLogo: false,
+};

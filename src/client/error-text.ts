@@ -6,8 +6,10 @@ export const UNEXPLAINED = "Couch ran into a problem.";
 const TOO_LONG = "Couch took too long to answer.";
 const NO_ANSWER = "Couch didn't answer.";
 const UNKNOWN = "Something went wrong.";
-const NOT_LOADED = "This didn't load. Check that you're on the same Wi-Fi, then try again.";
-export const isGeneric = (why: string) => [UNEXPLAINED, TOO_LONG, NO_ANSWER, UNKNOWN].includes(why);
+const NOT_LOADED =
+  "This didn't load. Check that you're on the same Wi-Fi, then try again.";
+export const isGeneric = (why: string) =>
+  [UNEXPLAINED, TOO_LONG, NO_ANSWER, UNKNOWN].includes(why);
 
 export function errorText(error: unknown): string {
   if (typeof error === "string") return error;
@@ -19,7 +21,8 @@ export function errorText(error: unknown): string {
     console.warn(error);
   }
   if (error.name === "TimeoutError") return TOO_LONG;
-  if (/failed to fetch|load failed|networkerror/i.test(error.message)) return NO_ANSWER;
+  if (/failed to fetch|load failed|networkerror/i.test(error.message))
+    return NO_ANSWER;
   return UNKNOWN;
 }
 

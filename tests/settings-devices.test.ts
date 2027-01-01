@@ -6,7 +6,7 @@ test("An offline device named like a newer one is a duplicate left behind", () =
     id: string,
     name: string,
     lastSeenAt: number | null,
-    role: "host" | "controller" | "administrator" = "controller",
+    role: "host" | "controller" | "administrator" = "controller"
   ) => ({ id, name, role, createdAt: null, lastSeenAt });
   const devices = [
     device("a", "Living room TV", 1),
@@ -16,6 +16,12 @@ test("An offline device named like a newer one is a duplicate left behind", () =
     device("host", "Living room TV", 9, "host"),
     device("me", "Phone", 0),
   ];
-  expect(staleDuplicates(devices, new Set()).map((item) => item.id)).toEqual(["a", "c", "me"]);
-  expect(staleDuplicates(devices, new Set(["a"]), "me").map((item) => item.id)).toEqual(["b", "c"]);
+  expect(staleDuplicates(devices, new Set()).map((item) => item.id)).toEqual([
+    "a",
+    "c",
+    "me",
+  ]);
+  expect(
+    staleDuplicates(devices, new Set(["a"]), "me").map((item) => item.id)
+  ).toEqual(["b", "c"]);
 });

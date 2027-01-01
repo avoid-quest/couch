@@ -25,20 +25,27 @@ export function ApproveTv() {
   const { identity } = useSessionGate();
   const navigate = useNavigate();
   const [code, setCode] = useState(
-    () => /^\d{6}$/.exec(new URLSearchParams(location.search).get("code") ?? "")?.[0] ?? "",
+    () =>
+      /^\d{6}$/.exec(
+        new URLSearchParams(location.search).get("code") ?? ""
+      )?.[0] ?? ""
   );
-  const ready = !!identity && identity.authority !== "controller" && code.length === 6;
+  const ready =
+    !!identity && identity.authority !== "controller" && code.length === 6;
   const request = useQuery({
     queryKey: ["tv-pairing", code],
     queryFn: ({ signal }) =>
-      apiJson<{ name: string }>(credentials, `/api/pair/tv/${code}`, { signal }),
+      apiJson<{ name: string }>(credentials, `/api/pair/tv/${code}`, {
+        signal,
+      }),
     enabled: ready,
     retry: false,
     staleTime: Infinity,
   });
   const leave = () => void navigate({ to: "/", replace: true });
   const pair = useMutation({
-    mutationFn: () => apiSend<{ device: Device }>(credentials, `/api/pair/tv/${code}`),
+    mutationFn: () =>
+      apiSend<{ device: Device }>(credentials, `/api/pair/tv/${code}`),
     onSuccess: ({ device }) => {
       notice(`${device.name} paired`);
       leave();
@@ -46,14 +53,21 @@ export function ApproveTv() {
   });
   const name = request.data?.name;
   const error = pair.error ?? (request.isError ? request.error : null);
-  if (identity?.authority === "controller" || (error instanceof ApiError && error.status === 403))
+  if (
+    identity?.authority === "controller" ||
+    (error instanceof ApiError && error.status === 403)
+  )
     return (
       <Onboarding
         embedded
         title="Pair a TV"
         description="Only an admin can pair a TV. Ask one to scan the code it shows."
       >
-        <Button variant="secondary" className="justify-self-start" onClick={leave}>
+        <Button
+          variant="secondary"
+          className="justify-self-start"
+          onClick={leave}
+        >
           Cancel
         </Button>
       </Onboarding>
@@ -66,13 +80,20 @@ export function ApproveTv() {
         description={
           <>
             Check that the TV shows{" "}
-            <span className="text-foreground tabular-nums">{groupedCode(code)}</span>.
+            <span className="text-foreground tabular-nums">
+              {groupedCode(code)}
+            </span>
+            .
           </>
         }
       >
         <Problem what="Couldn't pair the TV." error={pair.error} />
         <div className="grid grid-cols-2 gap-3 sm:flex">
-          <Button data-page-first disabled={pair.isPending} onClick={() => pair.mutate()}>
+          <Button
+            data-page-first
+            disabled={pair.isPending}
+            onClick={() => pair.mutate()}
+          >
             {pair.isPending ? "Pairing…" : "Pair"}
           </Button>
           <Button variant="secondary" disabled={pair.isPending} onClick={leave}>
@@ -82,7 +103,11 @@ export function ApproveTv() {
       </Onboarding>
     );
   return (
-    <Onboarding embedded title="Pair a TV" description="Enter the code your TV shows.">
+    <Onboarding
+      embedded
+      title="Pair a TV"
+      description="Enter the code your TV shows."
+    >
       {!request.isFetching && (
         <InputOTP
           aria-label="TV code"
@@ -110,13 +135,24 @@ export function ApproveTv() {
         </InputOTP>
       )}
       {request.isFetching && (
-        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />
+        <p
+          role="status"
+          className="flex items-center gap-2 text-sm text-muted-foreground"
+        >
+          <Spinner
+            role="presentation"
+            aria-hidden="true"
+            aria-label={undefined}
+          />
           Finding the TV…
         </p>
       )}
       <Problem id="tv-code-error" error={error} />
-      <Button variant="secondary" className="justify-self-start" onClick={leave}>
+      <Button
+        variant="secondary"
+        className="justify-self-start"
+        onClick={leave}
+      >
         Cancel
       </Button>
     </Onboarding>

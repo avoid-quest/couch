@@ -8,7 +8,13 @@ import {
   type ProviderPage,
 } from "../../shared/providers";
 import { runtime } from "../runtime";
-import { label, ProviderError, providerItemId, withDeadline, withProviderItem } from "./http";
+import {
+  label,
+  ProviderError,
+  providerItemId,
+  withDeadline,
+  withProviderItem,
+} from "./http";
 import { browseLists, cover, providerFailure } from "./source";
 
 export type Target = { url: string; kind: "track" | "album"; host: string };
@@ -16,10 +22,13 @@ export type Target = { url: string; kind: "track" | "album"; host: string };
 const maxTracks = 500;
 const maxSearchResults = 50;
 const albumTime = 30_000;
-export const invalidCatalogMessage = "Bandcamp sent something Couch can't read. Try again.";
+export const invalidCatalogMessage =
+  "Bandcamp sent something Couch can't read. Try again.";
 const invalidCatalog = () => new ProviderError(invalidCatalogMessage);
 const noStream = () =>
-  new ProviderError("This track plays only with a Bandcamp account, so Couch can't play it.");
+  new ProviderError(
+    "This track plays only with a Bandcamp account, so Couch can't play it."
+  );
 const validDuration = (value: number | undefined) =>
   typeof value === "number" &&
   Number.isFinite(value) &&
@@ -32,13 +41,17 @@ export function target(value: unknown): Target {
   const invalid = () =>
     new ProviderError(
       "Enter a public Bandcamp track or album link, such as https://artist.bandcamp.com/album/title.",
-      400,
+      400
     );
-  if (typeof value !== "string" || value.length > 2_048 || /[\u0000-\u0020\u007f\\]/.test(value))
+  if (
+    typeof value !== "string" ||
+    value.length > 2_048 ||
+    /[\u0000-\u0020\u007f\\]/.test(value)
+  )
     throw invalid();
   const match =
     /^https?:\/\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.bandcamp\.com)\/(track|album)\/([a-z0-9_-]+)\/?(?:[?#].*)?$/i.exec(
-      value,
+      value
     );
   if (!match || /^(?:www|daily|api|m)\./i.test(match[1]!)) throw invalid();
   return {
@@ -56,17 +69,21 @@ function sameTarget(value: string, expected: Target): boolean {
   }
 }
 function bcbitsImage(value: unknown): string | undefined {
-  if (typeof value !== "string" || value.length > 2_048 || /[\u0000-\u0020\u007f\\]/.test(value))
+  if (
+    typeof value !== "string" ||
+    value.length > 2_048 ||
+    /[\u0000-\u0020\u007f\\]/.test(value)
+  )
     return;
   const match =
     /^(?:https?:)?\/\/(f\d+\.bcbits\.com)(\/img\/[a-z0-9_-]+\.(?:jpe?g|png|webp|gif))(?:[?#].*)?$/i.exec(
-      value,
+      value
     );
   if (match) return `https://${match[1]!.toLowerCase()}${match[2]}`;
 }
 
 export function bandcampCover(
-  item: Pick<SourceItem, "images">,
+  item: Pick<SourceItem, "images">
 ): Pick<ProviderItem, "thumbnail" | "images"> {
   const thumbnail = bcbitsImage(item.images?.[0]?.url);
   return thumbnail ? { ...cover(item), thumbnail } : {};
@@ -77,7 +94,7 @@ export function mapAlbumTracks(
   entries: readonly SourceItem[] | undefined,
   albumTitle: string,
   image: Pick<ProviderItem, "thumbnail" | "images">,
-  albumArtist: string | undefined,
+  albumArtist: string | undefined
 ): ProviderItem[] {
   const seen = new Set<string>();
   const items: ProviderItem[] = [];
@@ -90,7 +107,12 @@ export function mapAlbumTracks(
       continue;
     }
     const trackTitle = label(entry.title);
-    if (!trackTitle || track.kind !== "track" || track.host !== source.host || seen.has(track.url))
+    if (
+      !trackTitle ||
+      track.kind !== "track" ||
+      track.host !== source.host ||
+      seen.has(track.url)
+    )
       continue;
     seen.add(track.url);
     const trackArtist = label(entry.creator?.name) ?? albumArtist;
@@ -102,7 +124,10 @@ export function mapAlbumTracks(
       title: trackTitle,
       url: track.url,
       ...(trackArtist
-        ? { creator: { title: trackArtist, url: `https://${source.host}/` }, subtitle: trackArtist }
+        ? {
+            creator: { title: trackArtist, url: `https://${source.host}/` },
+            subtitle: trackArtist,
+          }
         : {}),
       ...image,
       ...(duration !== undefined ? { duration } : {}),
@@ -113,12 +138,22 @@ export function mapAlbumTracks(
   return items;
 }
 
-async function search(query: string, signal?: AbortSignal): Promise<ProviderPage> {
+async function search(
+  query: string,
+  signal?: AbortSignal
+): Promise<ProviderPage> {
   if (query.length > 200)
-    throw new ProviderError("Enter a Bandcamp search of at most 200 characters.", 400);
-  const unavailable = new ProviderError("Bandcamp's search didn't answer. Try again shortly.");
+    throw new ProviderError(
+      "Enter a Bandcamp search of at most 200 characters.",
+      400
+    );
+  const unavailable = new ProviderError(
+    "Bandcamp's search didn't answer. Try again shortly."
+  );
   const read = Bandcamp.search(query).pipe(Effect.mapError(() => unavailable));
-  const results = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
+  const results = await runtime
+    .runPromise(read, { signal })
+    .catch(providerFailure(signal));
   const seen = new Set<string>();
   const items: ProviderItem[] = [];
   for (const entry of results.items) {
@@ -133,7 +168,8 @@ async function search(query: string, signal?: AbortSignal): Promise<ProviderPage
     if (!title || seen.has(source.url) || source.kind !== entry.kind) continue;
     seen.add(source.url);
     const artist =
-      label(entry.creator?.name) ?? (entry.kind === "album" ? label(entry.subtitle) : undefined);
+      label(entry.creator?.name) ??
+      (entry.kind === "album" ? label(entry.subtitle) : undefined);
     const image = bandcampCover(entry);
     items.push({
       id: providerItemId("bandcamp", source.url),
@@ -142,7 +178,10 @@ async function search(query: string, signal?: AbortSignal): Promise<ProviderPage
       title,
       url: source.url,
       ...(artist
-        ? { subtitle: artist, creator: { title: artist, url: `https://${source.host}/` } }
+        ? {
+            subtitle: artist,
+            creator: { title: artist, url: `https://${source.host}/` },
+          }
         : {}),
       ...image,
     });
@@ -151,12 +190,18 @@ async function search(query: string, signal?: AbortSignal): Promise<ProviderPage
   return { title: "Bandcamp", items };
 }
 
-export async function loadBandcampAlbum(url: string, signal?: AbortSignal): Promise<ProviderPage> {
+export async function loadBandcampAlbum(
+  url: string,
+  signal?: AbortSignal
+): Promise<ProviderPage> {
   signal?.throwIfAborted();
   const cancellation = withDeadline(signal, albumTime);
   const source = target(url);
   if (source.kind !== "album")
-    throw new ProviderError("Choose a Bandcamp album link to queue its tracks.", 400);
+    throw new ProviderError(
+      "Choose a Bandcamp album link to queue its tracks.",
+      400
+    );
   const read = Bandcamp.get(source.url);
   const info = await runtime
     .runPromise(read, { signal: cancellation })
@@ -174,7 +219,8 @@ export async function loadBandcampAlbum(url: string, signal?: AbortSignal): Prom
   const subtitle = label(info.creator?.name) ?? label(info.subtitle);
   const description = label(info.description, 2000);
   const items = mapAlbumTracks(source, info.items, title, image, subtitle);
-  if (!items.length) throw new ProviderError("This Bandcamp album has no public tracks.");
+  if (!items.length)
+    throw new ProviderError("This Bandcamp album has no public tracks.");
   const count = items.length;
   return withProviderItem("bandcamp", source.url, "collection", {
     title,
@@ -186,9 +232,12 @@ export async function loadBandcampAlbum(url: string, signal?: AbortSignal): Prom
   });
 }
 
-async function track(source: Target, signal?: AbortSignal): Promise<ProviderPage> {
+async function track(
+  source: Target,
+  signal?: AbortSignal
+): Promise<ProviderPage> {
   const read = Bandcamp.getMedia(source.url).pipe(
-    Effect.catchTags({ PlaybackUnavailable: () => Effect.succeed(null) }),
+    Effect.catchTags({ PlaybackUnavailable: () => Effect.succeed(null) })
   );
   const delivery = await runtime
     .runPromise(read, { signal })
@@ -209,7 +258,10 @@ async function track(source: Target, signal?: AbortSignal): Promise<ProviderPage
     title,
     url: source.url,
     ...(artist
-      ? { creator: { title: artist, url: `https://${source.host}/` }, subtitle: artist }
+      ? {
+          creator: { title: artist, url: `https://${source.host}/` },
+          subtitle: artist,
+        }
       : {}),
     ...image,
     ...(description ? { description } : {}),
@@ -220,25 +272,36 @@ async function track(source: Target, signal?: AbortSignal): Promise<ProviderPage
 
 export async function browseBandcamp(
   request: BrowseRequest,
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ): Promise<ProviderPage> {
   signal?.throwIfAborted();
   const artist = request.url && listsPageUrl(request.url);
-  if (artist) return browseLists("bandcamp", Bandcamp, artist, request.cursor, signal);
+  if (artist)
+    return browseLists("bandcamp", Bandcamp, artist, request.cursor, signal);
   if (request.cursor !== undefined)
-    throw new ProviderError("Start a new Bandcamp search or open an album link.", 400);
+    throw new ProviderError(
+      "Start a new Bandcamp search or open an album link.",
+      400
+    );
   if (
     request.query !== undefined &&
     (typeof request.query !== "string" ||
       request.query.length > 2_048 ||
       /[\u0000-\u001f\u007f]/.test(request.query))
   )
-    throw new ProviderError("Enter a public Bandcamp track or album link.", 400);
+    throw new ProviderError(
+      "Enter a public Bandcamp track or album link.",
+      400
+    );
   if (request.url !== undefined && typeof request.url !== "string")
-    throw new ProviderError("Enter a public Bandcamp track or album link.", 400);
+    throw new ProviderError(
+      "Enter a public Bandcamp track or album link.",
+      400
+    );
   const value = request.url || request.query?.trim();
   if (!value) return { title: "Bandcamp", items: [] };
-  if (!request.url && !/^https?:\/\//i.test(value)) return search(value, signal);
+  if (!request.url && !/^https?:\/\//i.test(value))
+    return search(value, signal);
   const source = target(value);
   if (source.kind === "album") return loadBandcampAlbum(source.url, signal);
   return track(source, signal);

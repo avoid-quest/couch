@@ -24,7 +24,9 @@ const master = [
   "",
 ].join("\n");
 const manifest = (text: string) =>
-  new Response(text, { headers: { "Content-Type": "application/vnd.apple.mpegurl" } });
+  new Response(text, {
+    headers: { "Content-Type": "application/vnd.apple.mpegurl" },
+  });
 
 test("sound-only preparation and protected delivery never fetch a separate video rendition", async () => {
   const media = {
@@ -43,17 +45,24 @@ test("sound-only preparation and protected delivery never fetch a separate video
   const routed = await relay.prepare(
     "playing",
     selected,
-    { authorization: "Bearer video-only", referer: "https://player.example/watch" },
+    {
+      authorization: "Bearer video-only",
+      referer: "https://player.example/watch",
+    },
     { origin: "https://couch.example", userAgent: "Couch", relay: true },
-    signal(),
+    signal()
   );
   expect(routed.audioSource).toBeUndefined();
-  expect(new URL(routed.source).searchParams.get("url")).toBe(media.audioSource);
+  expect(new URL(routed.source).searchParams.get("url")).toBe(
+    media.audioSource
+  );
   await relay.serve(new Request(routed.source));
   expect(fetched.every((url) => url === media.audioSource)).toBe(true);
   expect(sent.at(-1)!.has("authorization")).toBe(false);
   expect(request).not.toHaveBeenCalled();
-  expect(await prepareSource(media, { picture: true, sound: true }, signal())).toBe(media);
+  expect(
+    await prepareSource(media, { picture: true, sound: true }, signal())
+  ).toBe(media);
   await relay.close();
 });
 
@@ -66,7 +75,7 @@ test("YouTube sound-only keeps its checked original audio instead of reopening t
   const selected = await prepareSource(
     { source: "https://manifest.example/master.m3u8", hls: true, hlsSelection },
     channels,
-    signal(),
+    signal()
   );
   expect(selected).toMatchObject({
     source: hlsSelection.audio,
@@ -80,8 +89,8 @@ test("HLS sound-only selects its single audio rendition with one manifest read a
   request.mockResolvedValue(
     new Response(
       '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Main",DEFAULT=YES,URI="main.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=900000,AUDIO="audio",CODECS="avc1.640028,mp4a.40.2"\nvideo.m3u8\n',
-      { headers: { "Content-Type": "application/vnd.apple.mpegurl" } },
-    ),
+      { headers: { "Content-Type": "application/vnd.apple.mpegurl" } }
+    )
   );
   const media = { source: "https://media.example/master.m3u8", hls: true };
   const selected = await prepareSource(media, channels, signal());
@@ -93,20 +102,26 @@ test("HLS sound-only selects its single audio rendition with one manifest read a
 test("audio-only HLS retains the language choices and classifies only audio without replacing the cached master", async () => {
   const source = "https://media.example/master.m3u8";
   request.mockImplementation(async (url) =>
-    manifest(String(url) === source ? master : "#EXTM3U\n#EXTINF:2,\naudio.aac\n"),
+    manifest(
+      String(url) === source ? master : "#EXTM3U\n#EXTINF:2,\naudio.aac\n"
+    )
   );
   const preparation = createSourcePreparation(signal());
   const selected = await preparation.select({ source }, channels);
   expect(selected.source).toBe(source);
   expect(
-    selected.audioManifest?.text.split("\n").filter((line) => line.startsWith("#EXT-X-MEDIA:")),
+    selected.audioManifest?.text
+      .split("\n")
+      .filter((line) => line.startsWith("#EXT-X-MEDIA:"))
   ).toEqual(audioChoices);
-  expect(selected.audioManifest?.text).toContain('CODECS="mp4a.40.2",AUDIO="aac"');
+  expect(selected.audioManifest?.text).toContain(
+    'CODECS="mp4a.40.2",AUDIO="aac"'
+  );
   expect(selected.audioManifest?.text).not.toMatch(/video|avc1|RESOLUTION/);
   expect(await preparation.live(selected.source, selected)).toBe(true);
-  expect((await preparation.select({ source }, channels)).audioManifest).toEqual(
-    selected.audioManifest,
-  );
+  expect(
+    (await preparation.select({ source }, channels)).audioManifest
+  ).toEqual(selected.audioManifest);
   expect(await preparation.live(selected.source, selected)).toBe(true);
   expect(request.mock.calls.map((call) => String(call[0]))).toEqual([
     source,
@@ -121,7 +136,7 @@ test("mixed in-band and separate audio keeps its master and language menu", asyn
   const selected = await prepareSource(
     { source: "https://media.example/master.m3u8" },
     channels,
-    signal(),
+    signal()
   );
   expect(selected.source).toBe("https://media.example/master.m3u8");
   expect(selected.audioManifest).toBeUndefined();
@@ -132,15 +147,21 @@ test("synthetic classification uses redirected audio destinations without granti
     effective = "https://redirected.example/path/master.m3u8";
   request.mockImplementation(async (url) => {
     const result = manifest(
-      String(url) === source ? master : "#EXTM3U\n#EXTINF:2,\naudio.aac\n#EXT-X-ENDLIST\n",
+      String(url) === source
+        ? master
+        : "#EXTM3U\n#EXTINF:2,\naudio.aac\n#EXT-X-ENDLIST\n"
     );
-    if (String(url) === source) Object.defineProperty(result, "url", { value: effective });
+    if (String(url) === source)
+      Object.defineProperty(result, "url", { value: effective });
     return result;
   });
   const preparation = createSourcePreparation(signal());
   const selected = await preparation.select(
-    { source, headers: { authorization: "Bearer source-fixture", cookie: "fixture=1" } },
-    channels,
+    {
+      source,
+      headers: { authorization: "Bearer source-fixture", cookie: "fixture=1" },
+    },
+    channels
   );
   expect(selected.audioManifest?.url).toBe(effective);
   expect(await preparation.live(selected.source, selected)).toBe(false);
@@ -161,7 +182,10 @@ test("synthetic HLS protects every audio choice and child with playback signatur
   request.mockRejectedValue(new Error("Protected media used raw fetch."));
   const fetched: Array<{ url: string; headers: Headers }> = [];
   let active = true;
-  const relay = createPassThrough((id) => active && id === "playing", (async (url, init) => {
+  const relay = createPassThrough((id) => active && id === "playing", (async (
+    url,
+    init
+  ) => {
     fetched.push({ url: String(url), headers: new Headers(init?.headers) });
     if (String(url).endsWith(".m3u8"))
       return manifest("#EXTM3U\n#EXTINF:2,\nsegment.aac\n#EXT-X-ENDLIST\n");
@@ -180,7 +204,7 @@ test("synthetic HLS protects every audio choice and child with playback signatur
         referer: "https://player.example/watch",
       },
       { origin: "https://couch.example", userAgent: "Couch", relay: true },
-      signal(),
+      signal()
     );
     expect(routed.audioManifest).toBeUndefined();
     expect(fetched).toHaveLength(0);
@@ -188,13 +212,17 @@ test("synthetic HLS protects every audio choice and child with playback signatur
     expect(response.status).toBe(200);
     const text = await response.text();
     expect(text).not.toContain("video");
-    const choices = [...text.matchAll(/URI="([^"]+)"/g)].map((match) => match[1]!);
+    const choices = [...text.matchAll(/URI="([^"]+)"/g)].map(
+      (match) => match[1]!
+    );
     expect(choices).toHaveLength(2);
     expect(choices.map((uri) => new URL(uri).searchParams.get("url"))).toEqual([
       "https://media.example/en.m3u8",
       "https://audio.example/it.m3u8",
     ]);
-    expect(text.split("\n").find((line) => line && !line.startsWith("#"))).toBe(choices[0]);
+    expect(text.split("\n").find((line) => line && !line.startsWith("#"))).toBe(
+      choices[0]
+    );
     for (const [index, choice] of choices.entries()) {
       expect(new URL(choice).origin).toBe("https://couch.example");
       const child = await relay.serve(new Request(choice));
@@ -226,12 +254,15 @@ test("classification keeps selected-rendition credentials on their original orig
   request.mockResolvedValue(
     new Response("#EXTM3U\n#EXTINF:2,\naudio.aac\n", {
       headers: { "Content-Type": "application/vnd.apple.mpegurl" },
-    }),
+    })
   );
   const source = {
     source: "https://video.example/movie",
     audioSource: "https://audio.example/live",
-    headers: { authorization: "Bearer video-only", referer: "https://player.example/" },
+    headers: {
+      authorization: "Bearer video-only",
+      referer: "https://player.example/",
+    },
   };
   const preparation = createSourcePreparation(signal());
   const selected = await preparation.select(source, channels);
@@ -242,15 +273,22 @@ test("classification keeps selected-rendition credentials on their original orig
 });
 
 test("a selected HLS rendition cannot introduce a non-HTTP source or embedded credentials", async () => {
-  for (const uri of ["file:///private", "https://user:password@media.example/audio.m3u8"]) {
+  for (const uri of [
+    "file:///private",
+    "https://user:password@media.example/audio.m3u8",
+  ]) {
     request.mockResolvedValueOnce(
       new Response(
         `#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",URI="${uri}"\n#EXT-X-STREAM-INF:BANDWIDTH=100,AUDIO="a"\nvideo.m3u8\n`,
-        { headers: { "Content-Type": "application/vnd.apple.mpegurl" } },
-      ),
+        { headers: { "Content-Type": "application/vnd.apple.mpegurl" } }
+      )
     );
     await expect(
-      prepareSource({ source: "https://media.example/master.m3u8" }, channels, signal()),
+      prepareSource(
+        { source: "https://media.example/master.m3u8" },
+        channels,
+        signal()
+      )
     ).rejects.toThrow("unsupported destination");
   }
 });
@@ -277,10 +315,12 @@ for (const [selection, language, stream] of [
       false,
       true,
       undefined,
-      selection,
+      selection
     );
     expect(selected.source).toBe(
-      language === "it" ? "https://audio.example/it.m3u8" : "https://media.example/en.m3u8",
+      language === "it"
+        ? "https://audio.example/it.m3u8"
+        : "https://media.example/en.m3u8"
     );
     expect(selected.audioStream).toBe(stream);
     expect(selected.audioSelection).toEqual({
@@ -292,7 +332,9 @@ for (const [selection, language, stream] of [
   });
 
 test("muxed ordinary input retains the selected audio ordinal instead of always decoding its first stream", async () => {
-  request.mockResolvedValue(new Response("media", { headers: { "Content-Type": "video/mp4" } }));
+  request.mockResolvedValue(
+    new Response("media", { headers: { "Content-Type": "video/mp4" } })
+  );
   const audioSelection = { index: 1, label: "Italian", language: "it" };
   const selected = await audioInput(
     "https://media.example/movie.mp4",
@@ -301,7 +343,7 @@ test("muxed ordinary input retains the selected audio ordinal instead of always 
     false,
     true,
     undefined,
-    { audioSelection, audioLanguage: "en" },
+    { audioSelection, audioLanguage: "en" }
   );
   expect(selected.source).toBe("https://media.example/movie.mp4");
   expect(selected.audioStream).toBe(1);
@@ -314,17 +356,23 @@ test("playlist sniffing retains its size limit and public destination guard", as
     new Response(
       new ReadableStream({
         start(controller) {
-          controller.enqueue(new TextEncoder().encode("#EXTM3U\n" + "a".repeat(playlistLimit)));
+          controller.enqueue(
+            new TextEncoder().encode("#EXTM3U\n" + "a".repeat(playlistLimit))
+          );
         },
         cancel() {
           cancelled = true;
         },
       }),
-      { headers: { "Content-Type": "application/octet-stream" } },
-    ),
+      { headers: { "Content-Type": "application/octet-stream" } }
+    )
   );
   await expect(
-    prepareSource({ source: "https://media.example/stream" }, channels, signal()),
+    prepareSource(
+      { source: "https://media.example/stream" },
+      channels,
+      signal()
+    )
   ).rejects.toThrow("too big");
   expect(cancelled).toBe(true);
   request.mockClear();
@@ -333,9 +381,9 @@ test("playlist sniffing retains its size limit and public destination guard", as
       await prepareSource(
         { source: "http://127.0.0.1/stream", publicNetwork: true },
         channels,
-        signal(),
+        signal()
       )
-    ).hls,
+    ).hls
   ).toBe(false);
   expect(request).not.toHaveBeenCalled();
 });
@@ -351,17 +399,29 @@ test("an endless media playlist starts its sound where hls.js starts the picture
           `${index}.m4s`,
         ]).flat(),
         "",
-      ].join("\n"),
+      ].join("\n")
     );
   request.mockResolvedValueOnce(playlist(["#EXT-X-TARGETDURATION:6"], 15));
-  expect((await audioInput("https://media.example/audio.m3u8", {}, signal())).pictureStart).toBe(9);
+  expect(
+    (await audioInput("https://media.example/audio.m3u8", {}, signal()))
+      .pictureStart
+  ).toBe(9);
   request.mockResolvedValueOnce(
     playlist(
-      ["#EXT-X-TARGETDURATION:6", "#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,HOLD-BACK=4.0"],
-      15,
-    ),
+      [
+        "#EXT-X-TARGETDURATION:6",
+        "#EXT-X-SERVER-CONTROL:CAN-BLOCK-RELOAD=YES,HOLD-BACK=4.0",
+      ],
+      15
+    )
   );
-  expect((await audioInput("https://media.example/audio.m3u8", {}, signal())).pictureStart).toBe(2);
+  expect(
+    (await audioInput("https://media.example/audio.m3u8", {}, signal()))
+      .pictureStart
+  ).toBe(2);
   request.mockResolvedValueOnce(playlist(["#EXT-X-TARGETDURATION:6"], 3));
-  expect((await audioInput("https://media.example/audio.m3u8", {}, signal())).pictureStart).toBe(2);
+  expect(
+    (await audioInput("https://media.example/audio.m3u8", {}, signal()))
+      .pictureStart
+  ).toBe(2);
 });

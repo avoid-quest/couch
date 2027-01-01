@@ -16,8 +16,14 @@ const options = preview
     ]
   : [];
 const builder = Bun.spawn(
-  ["electron-builder", "--publish", "never", ...options, ...process.argv.slice(2)],
-  { stdio: ["inherit", "inherit", "inherit"] },
+  [
+    "electron-builder",
+    "--publish",
+    "never",
+    ...options,
+    ...process.argv.slice(2),
+  ],
+  { stdio: ["inherit", "inherit", "inherit"] }
 );
 const code = await builder.exited;
 if (code === 0 && process.argv.includes("--win")) await appUpdate();
@@ -34,12 +40,20 @@ async function appUpdate() {
   const files: AppManifest["files"] = {};
   for (const entry of await readdir(unpacked, { recursive: true })) {
     const file = entry.split(sep).join("/");
-    if (file === exe || file === asar || !(await stat(join(unpacked, file))).isFile()) continue;
+    if (
+      file === exe ||
+      file === asar ||
+      !(await stat(join(unpacked, file))).isFile()
+    )
+      continue;
     files[file] = await hash(file);
   }
   const manifest: AppManifest = {
     version,
-    asar: { sha256: await hash(asar), size: (await stat(join(unpacked, asar))).size },
+    asar: {
+      sha256: await hash(asar),
+      size: (await stat(join(unpacked, asar))).size,
+    },
     files,
   };
   const name = join(".artifacts/app", appUpdateName(version));

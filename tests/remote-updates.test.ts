@@ -3,7 +3,10 @@ import { updateSettings } from "../src/server/updates-settings";
 import { createNativeUpdates } from "../src/server/updates-native";
 import type { UpdateAction, UpdateState } from "../src/shared/app-bridge";
 import type { DeviceIdentity } from "../src/shared/devices";
-import { parseUpdateOutcome, UPDATE_INTERRUPTS_PLAYBACK } from "../src/shared/updates";
+import {
+  parseUpdateOutcome,
+  UPDATE_INTERRUPTS_PLAYBACK,
+} from "../src/shared/updates";
 
 const state: UpdateState = {
   version: "0.3.0",
@@ -28,7 +31,7 @@ const request = (path: string, body?: unknown) =>
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
-        },
+        }
   );
 
 test("only paired administrators and the native host can update a selected app", async () => {
@@ -41,7 +44,7 @@ test("only paired administrators and the native host can update a selected app",
     const response = await updateSettings(
       request("/api/updates/install", { version: "0.3.1" }),
       () => caller,
-      invoke,
+      invoke
     );
     expect(response.status).toBe(caller ? 403 : 401);
   }
@@ -50,7 +53,7 @@ test("only paired administrators and the native host can update a selected app",
   const response = await updateSettings(
     request(`/api/updates/install?device=${device}`, { version: "0.3.1" }),
     () => identity("administrator"),
-    invoke,
+    invoke
   );
   expect(response.status).toBe(200);
   expect(response.headers.get("Cache-Control")).toBe("no-store");
@@ -68,7 +71,7 @@ test("playback must be explicitly interrupted at the server install boundary", a
     () => identity("administrator"),
     invoke,
     () => [],
-    { playing: () => true },
+    { playing: () => true }
   );
   expect(blocked.status).toBe(409);
   expect(await blocked.json()).toEqual({
@@ -81,7 +84,7 @@ test("playback must be explicitly interrupted at the server install boundary", a
     () => identity("administrator"),
     invoke,
     () => [],
-    { playing: () => true },
+    { playing: () => true }
   );
   expect(allowed.status).toBe(200);
   expect(calls).toEqual([{ op: "install", version: "0.3.1", interrupt: true }]);
@@ -96,7 +99,10 @@ test("paired controllers can read release notes but cannot maintain media tools"
       return { status: "checking" as const, checkedAt: null, items: [] };
     },
   };
-  const services = { helpers, releases: async () => ({ releases: [], more: false }) };
+  const services = {
+    helpers,
+    releases: async () => ({ releases: [], more: false }),
+  };
   expect(
     (
       await updateSettings(
@@ -104,9 +110,9 @@ test("paired controllers can read release notes but cannot maintain media tools"
         () => identity("controller"),
         undefined,
         undefined,
-        services,
+        services
       )
-    ).status,
+    ).status
   ).toBe(200);
   expect(
     (
@@ -115,9 +121,9 @@ test("paired controllers can read release notes but cannot maintain media tools"
         () => null,
         undefined,
         undefined,
-        services,
+        services
       )
-    ).status,
+    ).status
   ).toBe(401);
   expect(
     (
@@ -126,9 +132,9 @@ test("paired controllers can read release notes but cannot maintain media tools"
         () => identity("controller"),
         undefined,
         undefined,
-        services,
+        services
       )
-    ).status,
+    ).status
   ).toBe(403);
   expect(checks).toBe(0);
   expect(
@@ -138,9 +144,9 @@ test("paired controllers can read release notes but cannot maintain media tools"
         () => identity("administrator"),
         undefined,
         undefined,
-        services,
+        services
       )
-    ).status,
+    ).status
   ).toBe(200);
   expect(checks).toBe(1);
 });
@@ -160,9 +166,9 @@ test("malformed versions and target IDs never reach the native updater", async (
           async () => {
             calls++;
             return state;
-          },
+          }
         )
-      ).status,
+      ).status
     ).toBe(400);
   }
   expect(calls).toBe(0);
@@ -170,8 +176,12 @@ test("malformed versions and target IDs never reach the native updater", async (
 
 test("native replies are correlated and validate untrusted client state", async () => {
   const sent: Array<{ id: string; action: UpdateAction }> = [];
-  const updates = createNativeUpdates((id, action) => sent.push({ id, action }));
-  const first = updates.request({ op: "read" }).catch((error) => error as Error),
+  const updates = createNativeUpdates((id, action) =>
+    sent.push({ id, action })
+  );
+  const first = updates
+      .request({ op: "read" })
+      .catch((error) => error as Error),
     second = updates.request({ op: "check" });
   updates.receive({ requestId: "stale", state });
   updates.receive({ requestId: sent[1]!.id, state });
@@ -180,8 +190,12 @@ test("native replies are correlated and validate untrusted client state", async 
     requestId: sent[0]!.id,
     state: { ...state, version: {} } as unknown as UpdateState,
   });
-  expect((await first).message).toBe("Couch's updater didn't respond. Try again.");
-  const pending = updates.request({ op: "read" }).catch((error) => error as Error);
+  expect((await first).message).toBe(
+    "Couch's updater didn't respond. Try again."
+  );
+  const pending = updates
+    .request({ op: "read" })
+    .catch((error) => error as Error);
   updates.close();
   expect((await pending).message).toBe("Couch is restarting.");
 });
@@ -201,13 +215,23 @@ test("malformed release strings in native replies cannot reach remote settings",
       ...state,
       automatic: {
         installed: true,
-        last: { version: "0.3.1", outcome: "skipped", at: 1, error: null, failed: "garbled" },
+        last: {
+          version: "0.3.1",
+          outcome: "skipped",
+          at: 1,
+          error: null,
+          failed: "garbled",
+        },
       },
     },
   ]) {
-    const result = updates.request({ op: "read" }).catch((error) => error as Error);
+    const result = updates
+      .request({ op: "read" })
+      .catch((error) => error as Error);
     updates.receive({ requestId: id, state: invalid as UpdateState });
-    expect(((await result) as Error).message).toBe("Couch's updater didn't respond. Try again.");
+    expect(((await result) as Error).message).toBe(
+      "Couch's updater didn't respond. Try again."
+    );
   }
 });
 
@@ -249,17 +273,24 @@ test("the TV status file and native reply boundary agree on every recorded outco
     "waiting",
   ]) {
     const last = parseUpdateOutcome(
-      `at=2026-10-06T00:00:00Z\nversion=0.3.1-preview.2\noutcome=${outcome}\nerror=\nfailed=0.3.1-preview.1\n`,
+      `at=2026-10-06T00:00:00Z\nversion=0.3.1-preview.2\noutcome=${outcome}\nerror=\nfailed=0.3.1-preview.1\n`
     );
     expect(last?.outcome).toBe(outcome);
-    const reply = { ...state, automatic: { installed: true, active: true, last } };
+    const reply = {
+      ...state,
+      automatic: { installed: true, active: true, last },
+    };
     const result = updates.request({ op: "read" });
     updates.receive({ requestId: id, state: reply });
     expect(await result).toEqual(reply);
   }
   expect(parseUpdateOutcome("at=garbled\noutcome=waiting")).toBeNull();
-  expect(parseUpdateOutcome("at=2026-10-06T00:00:00Z\noutcome=unknown")).toBeNull();
-  const legacy = parseUpdateOutcome("at=2026-10-06T00:00:00Z\noutcome=waiting\nversion=\n");
+  expect(
+    parseUpdateOutcome("at=2026-10-06T00:00:00Z\noutcome=unknown")
+  ).toBeNull();
+  const legacy = parseUpdateOutcome(
+    "at=2026-10-06T00:00:00Z\noutcome=waiting\nversion=\n"
+  );
   expect(legacy?.version).toBeNull();
   expect(legacy?.failed).toBeNull();
 });

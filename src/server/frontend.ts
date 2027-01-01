@@ -23,14 +23,19 @@ export const isolationHeaders = {
 };
 const hashed = /^\/(?:assets\/[\w.-]+-[\w-]{8}\.\w+|opendaw\/[\da-f]{16}\/.+)$/;
 
-export function createFrontend(root = fileURLToPath(new URL("../dist", import.meta.url))) {
+export function createFrontend(
+  root = fileURLToPath(new URL("../dist", import.meta.url))
+) {
   const files = new Map<string, string>();
   try {
-    for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+    for (const entry of readdirSync(root, {
+      recursive: true,
+      withFileTypes: true,
+    })) {
       if (entry.isFile())
         files.set(
           `/${relative(root, join(entry.parentPath, entry.name)).split(sep).join("/")}`,
-          join(entry.parentPath, entry.name),
+          join(entry.parentPath, entry.name)
         );
     }
   } catch {}
@@ -38,11 +43,16 @@ export function createFrontend(root = fileURLToPath(new URL("../dist", import.me
     if (files.has("/index.html")) files.set(path, files.get("/index.html")!);
   return async (path: string): Promise<Response | null> => {
     const file = files.get(path);
-    if (!file) return frontendPaths.includes(path) ? new Response("Couch media server") : null;
+    if (!file)
+      return frontendPaths.includes(path)
+        ? new Response("Couch media server")
+        : null;
     return new Response(await readFile(file), {
       headers: {
         "Content-Type": types[extname(file)] ?? "application/octet-stream",
-        "Cache-Control": hashed.test(path) ? "public, max-age=31536000, immutable" : "no-cache",
+        "Cache-Control": hashed.test(path)
+          ? "public, max-age=31536000, immutable"
+          : "no-cache",
         ...isolationHeaders,
         ...(path === "/sw.js" ? { "Service-Worker-Allowed": "/" } : {}),
       },

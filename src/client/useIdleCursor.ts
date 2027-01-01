@@ -8,7 +8,10 @@ export function useIdleCursor(enabled: boolean, idleMs = 4_000) {
     const wake = () => {
       clearTimeout(timer);
       root.toggleAttribute("data-cursor-hidden", false);
-      timer = setTimeout(() => root.toggleAttribute("data-cursor-hidden", true), idleMs);
+      timer = setTimeout(
+        () => root.toggleAttribute("data-cursor-hidden", true),
+        idleMs
+      );
     };
     wake();
     window.addEventListener("pointermove", wake);

@@ -1,5 +1,8 @@
 import { sourceItem } from "../src/server/providers/source";
-import { catalogueTransport, providerItemId } from "../src/server/providers/http";
+import {
+  catalogueTransport,
+  providerItemId,
+} from "../src/server/providers/http";
 import { afterEach, expect, test } from "bun:test";
 import { liveTwitchChannels } from "../src/server/providers/twitch";
 import { createProviders } from "../src/server/providers";
@@ -28,7 +31,11 @@ test("saved Twitch channels are asked about in one query and say whether they ar
         users: [
           {
             login: "live",
-            stream: { id: "1", viewersCount: 1204, game: { name: "Just Chatting" } },
+            stream: {
+              id: "1",
+              viewersCount: 1204,
+              game: { name: "Just Chatting" },
+            },
           },
           { login: "asleep", stream: null },
         ],
@@ -39,28 +46,42 @@ test("saved Twitch channels are asked about in one query and say whether they ar
     channel("live"),
     channel("asleep"),
     channel("turbo"),
-    { ...channel("other"), provider: "youtube", url: "https://www.youtube.com/@other" },
+    {
+      ...channel("other"),
+      provider: "youtube",
+      url: "https://www.youtube.com/@other",
+    },
   ]);
   expect(asked).toEqual([{ logins: ["live", "asleep"] }]);
   expect(now.get("https://www.twitch.tv/live")).toEqual({
     live: true,
     subtitle: "Just Chatting · 1,204 viewers",
   });
-  expect(now.get("https://www.twitch.tv/asleep")).toEqual({ live: false, subtitle: "Offline" });
+  expect(now.get("https://www.twitch.tv/asleep")).toEqual({
+    live: false,
+    subtitle: "Offline",
+  });
 });
 
 test("more than 100 saved Twitch channels are asked about 100 at a time", async () => {
   const asked: string[][] = [];
   catalogueTransport.fetch = (async (_url: string, init: RequestInit) => {
-    const { logins } = (await new Request(_url, init).json()).variables as { logins: string[] };
+    const { logins } = (await new Request(_url, init).json()).variables as {
+      logins: string[];
+    };
     asked.push(logins);
-    return Response.json({ data: { users: logins.map((login) => ({ login, stream: null })) } });
+    return Response.json({
+      data: { users: logins.map((login) => ({ login, stream: null })) },
+    });
   }) as typeof fetch;
   const now = await liveTwitchChannels(
-    Array.from({ length: 250 }, (_, index) => channel(`c${index}`)),
+    Array.from({ length: 250 }, (_, index) => channel(`c${index}`))
   );
   expect(asked.map((logins) => logins.length)).toEqual([100, 100, 50]);
-  expect(now.get("https://www.twitch.tv/c249")).toEqual({ live: false, subtitle: "Offline" });
+  expect(now.get("https://www.twitch.tv/c249")).toEqual({
+    live: false,
+    subtitle: "Offline",
+  });
 });
 
 test("saved items keep what they were saved with when Twitch doesn't answer, and Twitch is asked once meanwhile", async () => {
@@ -78,26 +99,29 @@ test("saved items keep what they were saved with when Twitch doesn't answer, and
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ item }),
-      }),
+      })
     );
   const read = async () =>
     (
       (await (
-        await providers.handle(new Request("http://couch/api/providers/favorites"))
+        await providers.handle(
+          new Request("http://couch/api/providers/favorites")
+        )
       ).json()) as { favorites: ProviderItem[] }
     ).favorites;
   await post(channel("asleep"));
   const [favorites] = await Promise.all([read(), read()]);
   await read();
-  expect(favorites.map((item) => [item.title, item.live, item.subtitle])).toEqual([
-    ["asleep", false, "Offline"],
-  ]);
+  expect(
+    favorites.map((item) => [item.title, item.live, item.subtitle])
+  ).toEqual([["asleep", false, "Offline"]]);
   expect(asked).toBe(1);
   providers.close();
 });
 
 test("saved channels don't wait for Twitch, and say who is live once it answers", async () => {
-  const twitch = Promise.withResolvers<Awaited<ReturnType<typeof liveTwitchChannels>>>();
+  const twitch =
+    Promise.withResolvers<Awaited<ReturnType<typeof liveTwitchChannels>>>();
   let changed = Promise.withResolvers<void>();
   const providers = createProviders({
     databasePath: ":memory:",
@@ -105,8 +129,11 @@ test("saved channels don't wait for Twitch, and say who is live once it answers"
     onChange: () => changed.resolve(),
   });
   const read = async () => {
-    const answer = await providers.handle(new Request("http://couch/api/providers/favorites"));
-    return ((await answer.json()) as { favorites: ProviderItem[] }).favorites[0]?.live;
+    const answer = await providers.handle(
+      new Request("http://couch/api/providers/favorites")
+    );
+    return ((await answer.json()) as { favorites: ProviderItem[] }).favorites[0]
+      ?.live;
   };
   const item = { ...channel("someone"), live: false };
   await providers.handle(
@@ -114,7 +141,7 @@ test("saved channels don't wait for Twitch, and say who is live once it answers"
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ item }),
-    }),
+    })
   );
   changed = Promise.withResolvers<void>();
   expect(await read()).toBe(false);
@@ -132,8 +159,14 @@ test("Twitch clips and broadcasts with the same provider ID keep distinct saved 
     title: "Replay",
     id: "12345",
   } as const;
-  const clip = sourceItem("twitch", { ...media, url: "https://clips.twitch.tv/12345" });
-  const broadcast = sourceItem("twitch", { ...media, url: "https://www.twitch.tv/videos/12345" });
+  const clip = sourceItem("twitch", {
+    ...media,
+    url: "https://clips.twitch.tv/12345",
+  });
+  const broadcast = sourceItem("twitch", {
+    ...media,
+    url: "https://www.twitch.tv/videos/12345",
+  });
   expect(broadcast.id).toBe(providerItemId("twitch", broadcast.url));
   expect(clip.id).not.toBe(broadcast.id);
 });

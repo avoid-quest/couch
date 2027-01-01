@@ -7,7 +7,9 @@ const pad = (pressed: number[] = [], axes = [0, 0], mapping = "standard") =>
   ({
     mapping,
     axes,
-    buttons: Array.from({ length: 17 }, (_, index) => ({ pressed: pressed.includes(index) })),
+    buttons: Array.from({ length: 17 }, (_, index) => ({
+      pressed: pressed.includes(index),
+    })),
   }) as unknown as Gamepad;
 
 function controller(wake = () => false) {
@@ -16,7 +18,7 @@ function controller(wake = () => false) {
   const reader = gamepadReader(
     (key) => keys.push(key),
     () => focused,
-    wake,
+    wake
   );
   const read = (pads: Gamepad[], focus: boolean, now: number) => {
     focused = focus;

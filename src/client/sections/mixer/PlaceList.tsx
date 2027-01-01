@@ -20,7 +20,9 @@ export function PlaceList({
   const chosen = state.playsOn?.deviceId ?? deviceId();
   return (
     <div role="group" aria-label="Play on" className="grid">
-      <p className="flex min-h-11 items-center px-1 text-meta text-muted-foreground">Play on</p>
+      <p className="flex min-h-11 items-center px-1 text-meta text-muted-foreground">
+        Play on
+      </p>
       {missing && <p className="px-1 pb-2 text-meta">{missing}</p>}
       <DeviceList rows={rows}>
         {(row) => {
@@ -39,11 +41,15 @@ export function PlaceList({
                   (!mine && !device.sharing?.audio && !device.sharing?.video)
                 }
                 onClick={() =>
-                  void run({ type: "playsOn", deviceId: device.id }).then((ok) => ok && onChosen())
+                  void run({ type: "playsOn", deviceId: device.id }).then(
+                    (ok) => ok && onChosen()
+                  )
                 }
               >
                 <DeviceName {...nameOf(row)} />
-                {isChosen && <Check aria-hidden="true" className="size-5 shrink-0" />}
+                {isChosen && (
+                  <Check aria-hidden="true" className="size-5 shrink-0" />
+                )}
               </Button>
               <RemoteLink device={device} />
             </div>

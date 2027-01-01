@@ -25,7 +25,11 @@ export function onStationSite(link: string, address: string) {
 
 export function archiveLink(value: string): ArchiveLink | undefined {
   const link = Radio.parseUrl(value);
-  if (!link || link.shape === "station" || !isArchiveHost(new URL(link.canonicalUrl).hostname))
+  if (
+    !link ||
+    link.shape === "station" ||
+    !isArchiveHost(new URL(link.canonicalUrl).hostname)
+  )
     return;
   const list = link.kind === "shows" ? "page" : "playlist";
   return {

@@ -17,13 +17,22 @@ export function useSaved() {
   const { connected } = useSessionGate();
   const enabled = { enabled: connected };
   const later = useQuery({ ...forLaterQuery(credentials), ...enabled });
-  const favorites = useQuery({ ...providerFavoritesQuery(credentials), ...enabled });
-  const stations = useQuery({ ...radioFavoritesListQuery(credentials), ...enabled });
+  const favorites = useQuery({
+    ...providerFavoritesQuery(credentials),
+    ...enabled,
+  });
+  const stations = useQuery({
+    ...radioFavoritesListQuery(credentials),
+    ...enabled,
+  });
   const lists = useQuery({ ...playlistsQuery(credentials), ...enabled });
   const reorder = useMutation({
-    mutationFn: (move: SavedMove) => apiSend(credentials, "/api/saved/move", move, "POST", 10_000),
+    mutationFn: (move: SavedMove) =>
+      apiSend(credentials, "/api/saved/move", move, "POST", 10_000),
     onSettled: () =>
-      Promise.all([later, favorites, stations, lists].map((query) => query.refetch())),
+      Promise.all(
+        [later, favorites, stations, lists].map((query) => query.refetch())
+      ),
   });
   const moving = reorder.isPending ? reorder.variables : undefined;
   const saved = useMemo(() => {
@@ -58,7 +67,8 @@ export function useSaved() {
   const move = (kept: Kept, by: -1 | 1, shown = saved) => {
     if (isWatched(kept) || !connected || moving) return;
     const waiting = shown.filter((other) => !isWatched(other));
-    const next = waiting[waiting.findIndex((other) => other.key === kept.key) + by];
+    const next =
+      waiting[waiting.findIndex((other) => other.key === kept.key) + by];
     const item = keptId(kept);
     const past = next && keptId(next);
     if (!item || !past) return;
@@ -83,7 +93,10 @@ export function useKept(tab?: SavedTab) {
   const { connected } = useSessionGate();
   const { saved, queries, ...rest } = useSaved();
   const needsPlayed = tab === "played";
-  const played = useQuery({ ...playedQuery(credentials), enabled: connected && needsPlayed });
+  const played = useQuery({
+    ...playedQuery(credentials),
+    enabled: connected && needsPlayed,
+  });
   const all = useMemo(
     () => [
       ...saved,
@@ -94,13 +107,15 @@ export function useKept(tab?: SavedTab) {
         place: -(item.lastPlayedAt ?? 0),
       })),
     ],
-    [saved, needsPlayed, played.data],
+    [saved, needsPlayed, played.data]
   );
   const named = needsPlayed ? [{ what: "Played", query: played }] : queries;
   return {
     ...rest,
     all,
-    savedCount: queries.some(({ query }) => query.isPending) ? undefined : saved.length,
+    savedCount: queries.some(({ query }) => query.isPending)
+      ? undefined
+      : saved.length,
     isPending: named.some(({ query }) => query.isPending),
     failed: named.filter(({ query }) => query.error && !query.data),
   };

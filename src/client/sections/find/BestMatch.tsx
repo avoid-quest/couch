@@ -25,7 +25,9 @@ export const BestMatch = memo(function BestMatch({ hit }: { hit: SearchHit }) {
   const ways = plays ? waysOf(hit.actions) : [];
   const related = useRelatedMenu(hitRelated(hit));
   const rest = useItemMenu([
-    ...hit.actions.filter((action) => action.label !== main.label && !ways.includes(action)),
+    ...hit.actions.filter(
+      (action) => action.label !== main.label && !ways.includes(action)
+    ),
     ...related,
   ]);
   const level = useLevel(hitSources(hit));
@@ -44,10 +46,18 @@ export const BestMatch = memo(function BestMatch({ hit }: { hit: SearchHit }) {
         <HitArt hit={hit} />
         <ArtLevel level={level} />
       </CoverFrame>
-      <div className={cn("grid min-w-0 content-center gap-1.5 md:self-end", phoneText)}>
+      <div
+        className={cn(
+          "grid min-w-0 content-center gap-1.5 md:self-end",
+          phoneText
+        )}
+      >
         <h2 className="line-clamp-2 md:line-clamp-3 text-heading leading-tight font-semibold break-words md:text-page">
           {main.href ? (
-            <ContentLink href={main.href} className="no-underline hover:underline">
+            <ContentLink
+              href={main.href}
+              className="no-underline hover:underline"
+            >
               {hit.title}
             </ContentLink>
           ) : (
@@ -64,7 +74,7 @@ export const BestMatch = memo(function BestMatch({ hit }: { hit: SearchHit }) {
           "col-span-2 min-w-0 md:col-span-1 md:col-start-2 md:self-start",
           verbRow,
           plays &&
-            "max-md:[&>[data-row-options]]:ml-0! max-md:[&>[data-slot=button-group]]:flex-1 max-md:[&>p]:order-last",
+            "max-md:[&>[data-row-options]]:ml-0! max-md:[&>[data-slot=button-group]]:flex-1 max-md:[&>p]:order-last"
         )}
       >
         {plays ? (
@@ -86,11 +96,21 @@ export const BestMatch = memo(function BestMatch({ hit }: { hit: SearchHit }) {
             {main.label}
           </ButtonLink>
         ) : (
-          <Button data-page-first data-play disabled={main.disabled} onClick={main.run}>
+          <Button
+            data-page-first
+            data-play
+            disabled={main.disabled}
+            onClick={main.run}
+          >
             {main.label}
           </Button>
         )}
-        <ItemMenu menu={rest} size="icon" title={hit.title} className="opacity-100" />
+        <ItemMenu
+          menu={rest}
+          size="icon"
+          title={hit.title}
+          className="opacity-100"
+        />
       </div>
     </section>
   );
@@ -99,7 +119,10 @@ export const BestMatch = memo(function BestMatch({ hit }: { hit: SearchHit }) {
 export function BestMatchSkeleton({ searching }: { searching?: string }) {
   return (
     <div className={layout}>
-      <Skeleton aria-hidden="true" className="size-24 rounded-md md:row-span-2 md:size-52" />
+      <Skeleton
+        aria-hidden="true"
+        className="size-24 rounded-md md:row-span-2 md:size-52"
+      />
       <div className={cn("grid content-center gap-3 md:self-end", phoneText)}>
         <Skeleton aria-hidden="true" className="h-7 w-4/5 max-w-80 md:h-9" />
         {searching ? (

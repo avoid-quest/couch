@@ -1,6 +1,11 @@
 import { useRef, useState } from "react";
 import { ChevronDown, Play, X } from "lucide-react";
-import { Button, ButtonGroup, ButtonGroupSeparator, lazyPart } from "@avoid.quest/ui";
+import {
+  Button,
+  ButtonGroup,
+  ButtonGroupSeparator,
+  lazyPart,
+} from "@avoid.quest/ui";
 import { isTouch, isTvPresentation } from "@/session/presentation";
 import { failed } from "@/toasts";
 import { LoadBoundary } from "./LoadBoundary";
@@ -31,7 +36,9 @@ export function PlayButton({
   const [mounted, setMounted] = useState(false);
   const waysTrigger = useRef<HTMLButtonElement>(null);
   const ways = waysOf(actions).filter((way) =>
-    way.playOn ? devices.length > 0 : way.label.startsWith("Play from") || queueAllowed !== false,
+    way.playOn
+      ? devices.length > 0
+      : way.label.startsWith("Play from") || queueAllowed !== false
   );
   const sheet = isTouch() && !isTvPresentation();
   const openWays = () => {
@@ -52,7 +59,9 @@ export function PlayButton({
           <Play aria-hidden="true" className="fill-current" />
           <span className="truncate">{on(label)}</span>
         </Button>
-        {ways.length > 0 && <ButtonGroupSeparator className="bg-primary-foreground/20" />}
+        {ways.length > 0 && (
+          <ButtonGroupSeparator className="bg-primary-foreground/20" />
+        )}
         {ways.length > 0 && (
           <Button
             ref={waysTrigger}
@@ -67,7 +76,11 @@ export function PlayButton({
             onFocus={PlayButtonMenu.preload}
             onClick={() => (open ? setOpen(false) : openWays())}
             onKeyDown={(event) => {
-              if (!sheet && !open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+              if (
+                !sheet &&
+                !open &&
+                (event.key === "ArrowDown" || event.key === "ArrowUp")
+              ) {
                 event.preventDefault();
                 openWays();
               }

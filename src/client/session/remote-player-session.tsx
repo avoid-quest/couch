@@ -8,14 +8,19 @@ export function RemotePlayerSession({ children }: PropsWithChildren) {
   const session = useSessionGate();
   const { pathname, search } = useLocation();
   const { targetDeviceId } = readPlayerSearch(search);
-  const remote = pathname === "/remote" || (pathname === "/now" && !!targetDeviceId);
+  const remote =
+    pathname === "/remote" || (pathname === "/now" && !!targetDeviceId);
   const { command, connected } = session;
   useEffect(() => {
-    if (remote) return () => void command({ type: "control", deviceId: null }).catch(() => {});
+    if (remote)
+      return () =>
+        void command({ type: "control", deviceId: null }).catch(() => {});
   }, [remote, command]);
   useEffect(() => {
     if (pathname === "/now" && targetDeviceId && connected)
-      void command({ type: "control", deviceId: targetDeviceId }).catch(() => {});
+      void command({ type: "control", deviceId: targetDeviceId }).catch(
+        () => {}
+      );
   }, [pathname, targetDeviceId, connected, command]);
   return (
     <SessionGateContext.Provider

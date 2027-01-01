@@ -60,22 +60,30 @@ async function readDetails(
   credentials: ApiCredentials,
   kind: Exclude<ItemKind, "queue">,
   id: string,
-  signal: AbortSignal,
+  signal: AbortSignal
 ): Promise<ItemDetails> {
   const read = <T,>(path: string) => apiJson<T>(credentials, path, { signal });
   const encoded = encodeURIComponent(id);
   switch (kind) {
     case "history":
-      return { kind, item: (await read<{ item: HistoryItem }>(`/api/progress/${encoded}`)).item };
+      return {
+        kind,
+        item: (await read<{ item: HistoryItem }>(`/api/progress/${encoded}`))
+          .item,
+      };
     case "radio":
       return {
         kind,
-        item: (await read<{ station: RadioStation }>(`/api/radio/stations/${encoded}`)).station,
+        item: (
+          await read<{ station: RadioStation }>(
+            `/api/radio/stations/${encoded}`
+          )
+        ).station,
       };
     case "saved": {
-      const item = (await read<{ items: ForLaterItem[] }>("/api/for-later")).items.find(
-        (item) => item.id === id,
-      );
+      const item = (
+        await read<{ items: ForLaterItem[] }>("/api/for-later")
+      ).items.find((item) => item.id === id);
       if (!item) throw new ApiError("It's no longer in Saved.", 404);
       return { kind, item };
     }
@@ -99,19 +107,31 @@ export function ItemPage() {
   );
 }
 
-export function ItemNotFound({ title = "This isn't here anymore" }: { title?: string }) {
+export function ItemNotFound({
+  title = "This isn't here anymore",
+}: {
+  title?: string;
+}) {
   const { focusSearch, section, sectionUrl } = useShell();
   const { history } = useRouter();
   return (
     <>
-      <PageHeader breadcrumb={<ContentBreadcrumb />} title={title} className="mb-6" />
+      <PageHeader
+        breadcrumb={<ContentBreadcrumb />}
+        title={title}
+        className="mb-6"
+      />
       <div data-nav-row className="flex flex-wrap gap-2">
         <Button data-page-first onClick={focusSearch}>
           Search
         </Button>
         <Button
           variant="ghost"
-          onClick={() => (history.canGoBack() ? history.back() : history.push(sectionUrl(section)))}
+          onClick={() =>
+            history.canGoBack()
+              ? history.back()
+              : history.push(sectionUrl(section))
+          }
         >
           Back
         </Button>
@@ -120,30 +140,44 @@ export function ItemNotFound({ title = "This isn't here anymore" }: { title?: st
   );
 }
 
-function LoadedItem({ kind, id }: { kind: Exclude<ItemKind, "queue">; id: string }) {
+function LoadedItem({
+  kind,
+  id,
+}: {
+  kind: Exclude<ItemKind, "queue">;
+  id: string;
+}) {
   const { credentials } = useShell();
   const { connected } = useSessionGate();
   const client = useQueryClient();
   const cached =
     kind === "saved"
-      ? client.getQueryState<{ items: ForLaterItem[] }>(forLaterQuery(credentials).queryKey)
+      ? client.getQueryState<{ items: ForLaterItem[] }>(
+          forLaterQuery(credentials).queryKey
+        )
       : kind === "history"
-        ? client.getQueryState<{ items: HistoryItem[] }>(["progress", "history", "all"])
+        ? client.getQueryState<{ items: HistoryItem[] }>([
+            "progress",
+            "history",
+            "all",
+          ])
         : undefined;
   const initial =
     kind === "saved"
       ? (cached?.data as { items: ForLaterItem[] } | undefined)?.items.find(
-          (item) => item.id === id,
+          (item) => item.id === id
         )
       : kind === "history"
         ? (cached?.data as { items: HistoryItem[] } | undefined)?.items.find(
-            (item) => item.mediaId === id,
+            (item) => item.mediaId === id
           )
         : (client
             .getQueryData(radioFavoritesListQuery(credentials).queryKey)
             ?.favorites.find((item) => item.id === id) ??
           client
-            .getQueryData(radioSearchQuery(credentials, "avoid radio", "").queryKey)
+            .getQueryData(
+              radioSearchQuery(credentials, "avoid radio", "").queryKey
+            )
             ?.stations.find((item) => item.id === id));
   const query = useQuery({
     initialData: initial ? ({ kind, item: initial } as ItemDetails) : undefined,
@@ -159,7 +193,8 @@ function LoadedItem({ kind, id }: { kind: Exclude<ItemKind, "queue">; id: string
     retry: false,
   });
   const gone =
-    query.error instanceof ApiError && (query.error.status === 404 || query.error.status === 400);
+    query.error instanceof ApiError &&
+    (query.error.status === 404 || query.error.status === 400);
   if (!query.data || gone)
     return (
       <>
@@ -168,12 +203,20 @@ function LoadedItem({ kind, id }: { kind: Exclude<ItemKind, "queue">; id: string
         ) : query.error ? (
           <ContentBreadcrumb />
         ) : connected ? (
-          <BigPictureSkeleton low above={<ContentBreadcrumb radio={kind === "radio"} />} />
+          <BigPictureSkeleton
+            low
+            above={<ContentBreadcrumb radio={kind === "radio"} />}
+          />
         ) : (
           <PageHeader breadcrumb={<ContentBreadcrumb />} title="Details" />
         )}
         {query.error && !gone ? (
-          <DidntLoad page title="This didn't load" error={query.error} onRetry={query.refetch} />
+          <DidntLoad
+            page
+            title="This didn't load"
+            error={query.error}
+            onRetry={query.refetch}
+          />
         ) : (
           !connected && (
             <p role="status" className="text-sm text-muted-foreground">
@@ -198,14 +241,23 @@ function DetailLayout({
   collection,
   radio,
   ...header
-}: ComponentProps<typeof DetailHeader> & { collection?: PlaybackCollection; radio?: boolean }) {
+}: ComponentProps<typeof DetailHeader> & {
+  collection?: PlaybackCollection;
+  radio?: boolean;
+}) {
   const { title, lead } = mediaCaption({ title: header.title, collection });
   return (
     <DetailHeader
       {...header}
       title={title}
       meta={metaLine(lead, header.meta)}
-      trail={<ContentBreadcrumb title={header.title} collection={collection} radio={radio} />}
+      trail={
+        <ContentBreadcrumb
+          title={header.title}
+          collection={collection}
+          radio={radio}
+        />
+      }
     />
   );
 }
@@ -233,7 +285,9 @@ function QueueDetails({ id }: { id: string }) {
     ) : (
       <>
         <PageHeader breadcrumb={<ContentBreadcrumb />} title="Details" />
-        <p className="text-sm text-muted-foreground">Connect to Couch to load this item.</p>
+        <p className="text-sm text-muted-foreground">
+          Connect to Couch to load this item.
+        </p>
       </>
     );
   const radio = isRadio(item);
@@ -246,21 +300,30 @@ function QueueDetails({ id }: { id: string }) {
         radio={radio}
         thumbnail={item.thumbnail}
         images={item.images}
-        shape={radio ? "square" : itemShape(sourceLabel(item.source), !!item.collection)}
+        shape={
+          radio
+            ? "square"
+            : itemShape(sourceLabel(item.source), !!item.collection)
+        }
         duration={item.endless ? undefined : item.duration}
-        meta={[mediaSubtitle(item), sourceLabel(item.source)].filter(Boolean).join(" · ")}
+        meta={[mediaSubtitle(item), sourceLabel(item.source)]
+          .filter(Boolean)
+          .join(" · ")}
         description={item.description}
         play={{
           label: "Play",
           disabled: !shell.available || action.isPending,
-          run: () => action.mutate(() => run({ type: "play", entryId: item.id })),
+          run: () =>
+            action.mutate(() => run({ type: "play", entryId: item.id })),
         }}
         save={save({ kind: "queued", item })}
         more={browserActions(queuePageUrl(item))}
       />
       {radio ? (
         <RelatedRadio
-          stationId={item.source.startsWith("radio:") ? item.source.slice(6) : undefined}
+          stationId={
+            item.source.startsWith("radio:") ? item.source.slice(6) : undefined
+          }
         />
       ) : (
         <RelatedCollection
@@ -288,11 +351,15 @@ function HistoryDetails({ item }: { item: HistoryItem }) {
   const queue = (placement?: "next") =>
     action.mutate(() =>
       session.queue(() =>
-        apiSend(shell.credentials, `/api/progress/${encodeURIComponent(item.mediaId)}/queue`, {
-          profileId: session.state?.activeProfile.id,
-          placement,
-        }),
-      ),
+        apiSend(
+          shell.credentials,
+          `/api/progress/${encodeURIComponent(item.mediaId)}/queue`,
+          {
+            profileId: session.state?.activeProfile.id,
+            placement,
+          }
+        )
+      )
     );
   return (
     <>
@@ -305,7 +372,9 @@ function HistoryDetails({ item }: { item: HistoryItem }) {
         shape={itemShape(item.sourceLabel, !!item.collection)}
         duration={item.duration}
         position={item.position}
-        meta={[mediaSubtitle(item), item.sourceLabel].filter(Boolean).join(" · ")}
+        meta={[mediaSubtitle(item), item.sourceLabel]
+          .filter(Boolean)
+          .join(" · ")}
         description={item.description}
         play={{
           label: item.position > 0 ? "Continue" : "Play",
@@ -317,7 +386,9 @@ function HistoryDetails({ item }: { item: HistoryItem }) {
             ? {
                 disabled: blocked || !playable,
                 run: () =>
-                  action.mutate(() => play(() => shell.playHistory(item, { fromStart: true }))),
+                  action.mutate(() =>
+                    play(() => shell.playHistory(item, { fromStart: true }))
+                  ),
               }
             : undefined
         }
@@ -360,15 +431,20 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
   const action = useDetailAction();
   const { play } = usePlayOn();
   const { saved, move } = useSaved();
-  const kept = saved.find((other) => other.kind === "later" && other.item.id === item.id);
+  const kept = saved.find(
+    (other) => other.kind === "later" && other.item.id === item.id
+  );
   const [up, down] = ([-1, 1] as const).map((by) => kept && move(kept, by));
   const remove = async () => {
-    if (await removals.fromSaved([{ kind: "later", item }])) navigation.back("/saved");
+    if (await removals.fromSaved([{ kind: "later", item }]))
+      navigation.back("/saved");
   };
   const load = async (mode: "play" | "append" | "next", on?: PlayOutput[]) => {
     const send = () => loadForLater(shell.credentials, item.id, mode, on);
     await (mode === "play" ? send() : queue(send));
-    await client.invalidateQueries({ queryKey: forLaterQuery(shell.credentials).queryKey });
+    await client.invalidateQueries({
+      queryKey: forLaterQuery(shell.credentials).queryKey,
+    });
   };
   return (
     <>
@@ -380,7 +456,9 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
         images={item.images}
         shape={itemShape(savedSourceLabel(item), !!item.collection)}
         duration={item.endless ? undefined : item.duration}
-        meta={[mediaSubtitle(item), savedSourceLabel(item)].filter(Boolean).join(" · ")}
+        meta={[mediaSubtitle(item), savedSourceLabel(item)]
+          .filter(Boolean)
+          .join(" · ")}
         description={item.description}
         play={{
           label: "Play",
@@ -447,7 +525,11 @@ function RadioDetails({ item }: { item: RadioStation }) {
   const names = radioShowNames(programme);
   const archive = useShowArchive(programme);
   const details =
-    programme && metaLine(programme.album, !!programme.bitrate && `${programme.bitrate} kbps`);
+    programme &&
+    metaLine(
+      programme.album,
+      !!programme.bitrate && `${programme.bitrate} kbps`
+    );
   return (
     <>
       <DetailLayout
@@ -461,7 +543,10 @@ function RadioDetails({ item }: { item: RadioStation }) {
         meta={
           programme
             ? undefined
-            : metaLine(...(item.tags ?? []), item.groupTitle || item.countryCode)
+            : metaLine(
+                ...(item.tags ?? []),
+                item.groupTitle || item.countryCode
+              )
         }
         context={
           programme && (
@@ -487,7 +572,10 @@ function RadioDetails({ item }: { item: RadioStation }) {
         }}
         next={{
           disabled: !connected || action.isPending,
-          run: () => action.mutate(() => shell.enqueueRadio(item, false, { placement: "next" })),
+          run: () =>
+            action.mutate(() =>
+              shell.enqueueRadio(item, false, { placement: "next" })
+            ),
         }}
         queue={{
           label: "Queue",
@@ -499,14 +587,19 @@ function RadioDetails({ item }: { item: RadioStation }) {
           disabled: !connected || !shell.available || action.isPending,
           soundOnly: true,
           run: (on) =>
-            action.mutate(() => play((on) => shell.enqueueRadio(item, true, { on }), on)),
+            action.mutate(() =>
+              play((on) => shell.enqueueRadio(item, true, { on }), on)
+            ),
         }}
         more={browserActions(programme?.programmeUrl ?? item.homepage)}
       >
         <RadioNext show={next} className="mt-2" />
       </DetailLayout>
       {archive?.collection && (
-        <RelatedCollection collection={archive.collection} currentUrl={programme?.programmeUrl} />
+        <RelatedCollection
+          collection={archive.collection}
+          currentUrl={programme?.programmeUrl}
+        />
       )}
       <RelatedRadio station={item} />
     </>

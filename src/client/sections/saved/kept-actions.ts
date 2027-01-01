@@ -28,41 +28,56 @@ const isSoundOnly = (kept: Kept) => {
   if (kept.kind === "list") return false;
   if (kept.kind === "later") return hasOnlySound(savedSourceLabel(kept.item));
   return hasOnlySound(
-    kept.kind === "played" ? kept.item.sourceLabel : providerNames[kept.item.provider],
+    kept.kind === "played"
+      ? kept.item.sourceLabel
+      : providerNames[kept.item.provider]
   );
 };
 
 export function useKeptActions(onOpenList: (id: string) => void) {
-  const { credentials, available, openProvider, enqueueProvider, enqueueRadio, playHistory } =
-    useShell();
-  const { state, connected, command, queue, videoQualityPreference } = useSessionGate();
+  const {
+    credentials,
+    available,
+    openProvider,
+    enqueueProvider,
+    enqueueRadio,
+    playHistory,
+  } = useShell();
+  const { state, connected, command, queue, videoQualityPreference } =
+    useSessionGate();
   const { play: playOn } = usePlayOn();
   const details = useDetailNavigation();
   const removals = useRemovals(credentials);
   const homeVerb = useHomeVerb();
   const canPlay = (kept: Kept) =>
     available &&
-    (kept.kind === "played" ? !!(kept.item.playable || kept.item.queueEntryId) : true) &&
+    (kept.kind === "played"
+      ? !!(kept.item.playable || kept.item.queueEntryId)
+      : true) &&
     (kept.kind === "list" ? kept.item.entryCount > 0 : true);
 
   const loadList = (
     { id, revision }: { id: string; revision: number },
     mode: "play" | "append" | "next",
-    on?: PlayOutput[],
+    on?: PlayOutput[]
   ) =>
     apiSend(
       credentials,
       `/api/playlists/${encodeURIComponent(id)}/load${playOnQuery(on)}`,
       { revision, mode },
       "POST",
-      30_000,
+      30_000
     );
   const play = (kept: Kept, on?: PlayOutput[]): Promise<unknown> =>
     playOn(async (on) => {
-      if (kept.kind === "provider") return enqueueProvider(kept.item, true, { on });
+      if (kept.kind === "provider")
+        return enqueueProvider(kept.item, true, { on });
       if (kept.kind === "radio") return enqueueRadio(kept.item, true, { on });
       if (kept.kind === "played")
-        return playHistory(kept.item, { fromStart: kept.item.position === 0, on });
+        return playHistory(kept.item, {
+          fromStart: kept.item.position === 0,
+          on,
+        });
       try {
         await (kept.kind === "list"
           ? loadList(kept.item, "play", on)
@@ -79,16 +94,23 @@ export function useKeptActions(onOpenList: (id: string) => void) {
     if (kept.kind === "provider") {
       const { quality, own } = videoQualityPreference;
       const action = providerAction(kept.item, false, { placement }, quality);
-      return command(forItsScreen(action, { usual: quality, own }, state, deviceId()));
+      return command(
+        forItsScreen(action, { usual: quality, own }, state, deviceId())
+      );
     }
-    if (kept.kind === "radio") return command(radioAction(kept.item, false, { placement }));
+    if (kept.kind === "radio")
+      return command(radioAction(kept.item, false, { placement }));
     if (kept.kind === "list") return loadList(kept.item, placement ?? "append");
     if (kept.kind === "later")
       return loadForLater(credentials, kept.item.id, placement ?? "append");
-    return apiSend(credentials, `/api/progress/${encodeURIComponent(kept.item.mediaId)}/queue`, {
-      profileId: state?.activeProfile.id,
-      placement,
-    });
+    return apiSend(
+      credentials,
+      `/api/progress/${encodeURIComponent(kept.item.mediaId)}/queue`,
+      {
+        profileId: state?.activeProfile.id,
+        placement,
+      }
+    );
   };
   const enqueue = (all: Kept[], placement?: "next") => {
     const left = placement ? all.toReversed() : [...all];
@@ -101,7 +123,7 @@ export function useKeptActions(onOpenList: (id: string) => void) {
       }).catch((reason) =>
         failed("Couldn't queue", reason, {
           retry: wasAnswered(reason) ? () => void send() : undefined,
-        }),
+        })
       );
     return send();
   };
@@ -114,17 +136,31 @@ export function useKeptActions(onOpenList: (id: string) => void) {
           : itemLocation("history", kept.item.mediaId);
       return { label: "Details", href, onClick: () => details.open(href) };
     }
-    if (kept.kind === "list") return { label: "Open", onClick: () => onOpenList(kept.item.id) };
+    if (kept.kind === "list")
+      return { label: "Open", onClick: () => onOpenList(kept.item.id) };
     if (kept.kind === "provider" && kept.item.kind !== "media")
-      return { label: "Open", disabled: !connected, onClick: () => openProvider(kept.item) };
-    return { label: "Play", disabled: !canPlay(kept), onClick: () => void play(kept) };
+      return {
+        label: "Open",
+        disabled: !connected,
+        onClick: () => openProvider(kept.item),
+      };
+    return {
+      label: "Play",
+      disabled: !canPlay(kept),
+      onClick: () => void play(kept),
+    };
   };
   const menu = (kept: Kept, moves: MenuAction[]): MenuAction[] => {
     const { kind, item } = kept;
     const isPlayable = canPlay(kept);
     return [
       ...(kind === "radio"
-        ? [{ label: "Details", run: () => details.open(itemLocation("radio", item.id)) }]
+        ? [
+            {
+              label: "Details",
+              run: () => details.open(itemLocation("radio", item.id)),
+            },
+          ]
         : []),
       {
         label: kind === "played" && item.position > 0 ? "Continue" : "Play",
@@ -158,7 +194,8 @@ export function useKeptActions(onOpenList: (id: string) => void) {
     menu,
     playAll: async (all: Kept[]) => {
       const [first, ...rest] = all;
-      if (first && (await play(first)) !== false && rest.length) await enqueue(rest);
+      if (first && (await play(first)) !== false && rest.length)
+        await enqueue(rest);
     },
     enqueue,
     remove: removals.fromSaved,

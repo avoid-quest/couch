@@ -18,7 +18,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { useAudioTrackOptions, useCaptionsOptions, usePlaybackRateOptions } from "@videojs/react";
+import {
+  useAudioTrackOptions,
+  useCaptionsOptions,
+  usePlaybackRateOptions,
+} from "@videojs/react";
 import { Button, ButtonGroup, Input } from "@avoid.quest/ui";
 import { playbackMenuRow } from "@/components/PlaybackGear";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
@@ -31,7 +35,10 @@ import type {
 } from "../../shared/protocol";
 import type { ClientPlayerState, Credentials } from "@/session/session";
 import { apiJson } from "@/api/client";
-import { playbackDefault, type PlaybackDefaultSetting } from "../../shared/playback-default";
+import {
+  playbackDefault,
+  type PlaybackDefaultSetting,
+} from "../../shared/playback-default";
 import { supportsCurrentVideoQuality } from "../../shared/video-quality";
 import { videoQualityOffers } from "@/video-quality";
 
@@ -92,12 +99,16 @@ function SubtitleUpload({
     setPending(true);
     try {
       const query = new URLSearchParams({ playbackId, name: file.name });
-      const result = await apiJson<{ ok?: boolean }>(credentials, `/api/subtitles?${query}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/octet-stream" },
-        body: file,
-        signal: controller.signal,
-      });
+      const result = await apiJson<{ ok?: boolean }>(
+        credentials,
+        `/api/subtitles?${query}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: file,
+          signal: controller.signal,
+        }
+      );
       if (result.ok !== true) throw new Error("Couldn't add subtitles.");
       if (!controller.signal.aborted) setNotice("Subtitles added.");
     } catch (reason) {
@@ -174,7 +185,9 @@ function Stepper({
         >
           <Minus aria-hidden="true" />
         </Button>
-        <span className="w-16 self-center text-center tabular-nums">{value}</span>
+        <span className="w-16 self-center text-center tabular-nums">
+          {value}
+        </span>
         <Button
           variant="ghost"
           size="icon"
@@ -191,7 +204,8 @@ function Stepper({
 
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
-const seconds = (value: number) => `${value > 0 ? "+" : ""}${value.toFixed(1)} s`;
+const seconds = (value: number) =>
+  `${value > 0 ? "+" : ""}${value.toFixed(1)} s`;
 const speedLabel = (speed: number) => `${speed}×`;
 
 function usePlaybackCommands({
@@ -205,7 +219,10 @@ function usePlaybackCommands({
 }: PlaybackSettingsProps) {
   const [pending, setPending] = useState(false);
   const commandPending = useRef(false);
-  const focusRequest = useRef<{ trigger: HTMLButtonElement; cancel: () => void } | null>(null);
+  const focusRequest = useRef<{
+    trigger: HTMLButtonElement;
+    cancel: () => void;
+  } | null>(null);
   useEffect(() => {
     if (!ready || pending || !focusRequest.current) return;
     const frame = requestAnimationFrame(() => {
@@ -226,14 +243,16 @@ function usePlaybackCommands({
   }, [ready, pending, player.playbackId, player.seekable, player.tracks]);
   useEffect(
     () => () => focusRequest.current?.cancel(),
-    [entry?.id, profile.id, credentials.origin, credentials.token],
+    [entry?.id, profile.id, credentials.origin, credentials.token]
   );
   const disabled = !ready || pending;
   const run = async (action: Action) => {
     if (commandPending.current) return false;
     commandPending.current = true;
     const trigger =
-      document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
+      document.activeElement instanceof HTMLButtonElement
+        ? document.activeElement
+        : null;
     focusRequest.current?.cancel();
     const cancelFocus = () => {
       document.removeEventListener("keydown", cancelFocus, true);
@@ -261,7 +280,8 @@ function usePlaybackCommands({
     const saved =
       patch &&
       Object.entries(patch).every(
-        ([key, value]) => preferences.profile[key as keyof typeof preferences.profile] === value,
+        ([key, value]) =>
+          preferences.profile[key as keyof typeof preferences.profile] === value
       );
     return (
       patch &&
@@ -295,10 +315,22 @@ function usePlaybackCommands({
       <Problem error={player.subtitleError} />
     </div>
   );
-  return { disabled, idle: disabled || !player.playbackId, command, saveDefault, messages };
+  return {
+    disabled,
+    idle: disabled || !player.playbackId,
+    command,
+    saveDefault,
+    messages,
+  };
 }
 
-export type PlaybackView = "subtitles" | "audio" | "speed" | "quality" | "chapters" | "audioDelay";
+export type PlaybackView =
+  | "subtitles"
+  | "audio"
+  | "speed"
+  | "quality"
+  | "chapters"
+  | "audioDelay";
 const viewTitles: Record<PlaybackView, string> = {
   subtitles: "Subtitles",
   audio: "Audio",
@@ -332,18 +364,26 @@ export function PlaybackMenu({
   const { entry, player, credentials, connected } = props;
   const controls = playbackControls({ controls: props.controls });
   const playbackClock = usePlaybackClock();
-  const { disabled, idle, command, saveDefault, messages } = usePlaybackCommands(props);
+  const { disabled, idle, command, saveDefault, messages } =
+    usePlaybackCommands(props);
   const sound = useAudioTrackOptions({ disabled });
   const captions = useCaptionsOptions({ disabled });
-  const rate = usePlaybackRateOptions({ disabled: idle, formatRate: speedLabel });
+  const rate = usePlaybackRateOptions({
+    disabled: idle,
+    formatRate: speedLabel,
+  });
   const content = useRef<HTMLDivElement>(null);
   const opener = useRef<PlaybackView | null>(null);
   useEffect(() => {
     const menu = content.current;
     if (!menu || !opener.current) return;
     (view
-      ? (menu.querySelector<HTMLElement>('[data-view-body] [aria-pressed="true"]') ??
-        menu.querySelector<HTMLElement>("[data-view-body] button:not(:disabled)"))
+      ? (menu.querySelector<HTMLElement>(
+          '[data-view-body] [aria-pressed="true"]'
+        ) ??
+        menu.querySelector<HTMLElement>(
+          "[data-view-body] button:not(:disabled)"
+        ))
       : menu.querySelector<HTMLElement>(`[data-view="${opener.current}"]`)
     )?.focus({ preventScroll: true });
   }, [view]);
@@ -351,17 +391,33 @@ export function PlaybackMenu({
   const subtitles = tracks.filter((track) => track.kind === "subtitle");
   const chapters = player.chapters ?? [];
   const chapter = chapterAt(chapters, playbackClock.position);
-  const qualityAvailable = supportsCurrentVideoQuality(entry, player) && !!props.videoQualities;
-  const quality = videoQualityOffers(props.videoQualities ?? {}, entry?.quality);
+  const qualityAvailable =
+    supportsCurrentVideoQuality(entry, player) && !!props.videoQualities;
+  const quality = videoQualityOffers(
+    props.videoQualities ?? {},
+    entry?.quality
+  );
   const rows: { view: PlaybackView; value: string }[] = [
     ...(controls.programme && showTracks
-      ? [{ view: "subtitles" as const, value: captions?.selectedLabel ?? "Off" }]
+      ? [
+          {
+            view: "subtitles" as const,
+            value: captions?.selectedLabel ?? "Off",
+          },
+        ]
       : []),
-    ...(controls.programme && showTracks && sound?.state.availability === "available"
+    ...(controls.programme &&
+    showTracks &&
+    sound?.state.availability === "available"
       ? [{ view: "audio" as const, value: sound.selectedLabel }]
       : []),
     ...(controls.speed && player.seekable && !entry?.endless
-      ? [{ view: "speed" as const, value: rate?.selectedLabel ?? speedLabel(player.speed ?? 1) }]
+      ? [
+          {
+            view: "speed" as const,
+            value: rate?.selectedLabel ?? speedLabel(player.speed ?? 1),
+          },
+        ]
       : []),
     ...(controls.programme && qualityAvailable
       ? [{ view: "quality" as const, value: quality.label }]
@@ -375,10 +431,16 @@ export function PlaybackMenu({
         ]
       : []),
     ...(controls.audioDelay && player.audioDelay !== undefined
-      ? [{ view: "audioDelay" as const, value: seconds(player.audioDelay ?? 0) }]
+      ? [
+          {
+            view: "audioDelay" as const,
+            value: seconds(player.audioDelay ?? 0),
+          },
+        ]
       : []),
   ];
-  const permittedView = view && rows.some((row) => row.view === view) ? view : null;
+  const permittedView =
+    view && rows.some((row) => row.view === view) ? view : null;
   const body =
     permittedView === "subtitles" ? (
       <>
@@ -414,7 +476,10 @@ export function PlaybackMenu({
                 command((playbackId) => ({
                   type: "subtitleDelay",
                   playbackId,
-                  delay: Math.round(((player.subtitleDelay ?? 0) + direction * 0.1) * 10) / 10,
+                  delay:
+                    Math.round(
+                      ((player.subtitleDelay ?? 0) + direction * 0.1) * 10
+                    ) / 10,
                 }))
               }
             />
@@ -447,7 +512,10 @@ export function PlaybackMenu({
             disabled={rate.disabled}
             value={rate.value}
             onValueChange={rate.setValue}
-            options={rate.options.map((option) => ({ value: option.value, label: option.label }))}
+            options={rate.options.map((option) => ({
+              value: option.value,
+              label: option.label,
+            }))}
           />
         )}
         {saveDefault("speed", "speed")}
@@ -459,7 +527,11 @@ export function PlaybackMenu({
         disabled={idle || !qualityAvailable}
         value={quality.value}
         onValueChange={(choice) =>
-          command((playbackId) => ({ type: "videoQuality", playbackId, quality: choice }))
+          command((playbackId) => ({
+            type: "videoQuality",
+            playbackId,
+            quality: choice,
+          }))
         }
         options={quality.options}
       />
@@ -472,11 +544,17 @@ export function PlaybackMenu({
         onValueChange={(value) => {
           const chapter = chapters[Number(value)];
           if (chapter)
-            command((playbackId) => ({ type: "seek", playbackId, position: chapter.startSec }));
+            command((playbackId) => ({
+              type: "seek",
+              playbackId,
+              position: chapter.startSec,
+            }));
         }}
         options={chapters.map((chapter, index) => ({
           value: String(index),
-          label: <span className="truncate">{chapterName(chapters, index)}</span>,
+          label: (
+            <span className="truncate">{chapterName(chapters, index)}</span>
+          ),
           count: clock(chapter.startSec),
         }))}
       />
@@ -489,7 +567,9 @@ export function PlaybackMenu({
           command((playbackId) => ({
             type: "audioDelay",
             playbackId,
-            delay: Math.round(((player.audioDelay ?? 0) + direction * 0.1) * 10) / 10,
+            delay:
+              Math.round(((player.audioDelay ?? 0) + direction * 0.1) * 10) /
+              10,
           }))
         }
       />
@@ -532,7 +612,9 @@ export function PlaybackMenu({
               >
                 <Sign aria-hidden="true" className="mr-1" />
                 {viewTitles[item.view]}
-                <span className="ml-auto min-w-0 truncate text-muted-foreground">{item.value}</span>
+                <span className="ml-auto min-w-0 truncate text-muted-foreground">
+                  {item.value}
+                </span>
                 <ChevronRight aria-hidden="true" className="-mr-1" />
               </Button>
             );

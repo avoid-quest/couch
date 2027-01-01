@@ -5,7 +5,12 @@ import type { PlaybackActor } from "../shared/protocol";
 import { openDatabase } from "./sqlite";
 import type { DeviceIdentity } from "../shared/devices";
 import { json } from "./devices";
-import type { GuideChannel, GuidePage, GuideProgram, GuideSource } from "../shared/iptv";
+import type {
+  GuideChannel,
+  GuidePage,
+  GuideProgram,
+  GuideSource,
+} from "../shared/iptv";
 import {
   boundedBytes,
   GuideError,
@@ -27,7 +32,7 @@ const linux = process.platform === "linux";
 async function transport(
   url: string,
   signal: AbortSignal,
-  hevc: boolean,
+  hevc: boolean
 ): Promise<{ mpegts?: true; mpv?: true; hostMpv?: true }> {
   const ffmpeg = await useHelper("ffmpeg");
   const probe = await new Promise<string>((resolve) => {
@@ -47,7 +52,7 @@ async function transport(
           url,
         ],
         { timeout: 10_000, signal },
-        (_error, _stdout, stderr) => resolve(String(stderr)),
+        (_error, _stdout, stderr) => resolve(String(stderr))
       ).once("close", ffmpeg.release);
     } catch (error) {
       ffmpeg.release();
@@ -58,15 +63,23 @@ async function transport(
   if (!/^Input #0, mpegts\b/m.test(probe)) return {};
   const hostMpv = linux && /Stream #.*: Video: hevc\b/.test(probe);
   const mpv =
-    /Stream #.*: (?:Video: mpeg[12]video|Audio: (?:ac3|eac3|mp2)\b)/.test(probe) ||
+    /Stream #.*: (?:Video: mpeg[12]video|Audio: (?:ac3|eac3|mp2)\b)/.test(
+      probe
+    ) ||
     (hevc && hostMpv);
-  return { mpegts: true, ...(mpv ? { mpv: true } : {}), ...(hostMpv ? { hostMpv: true } : {}) };
+  return {
+    mpegts: true,
+    ...(mpv ? { mpv: true } : {}),
+    ...(hostMpv ? { hostMpv: true } : {}),
+  };
 }
 
 export function mpvPlaylist(text: string, hevc = linux) {
   const manifest = parseHlsManifest(text);
   const variants =
-    manifest.kind === "master" ? manifest.variants.map(({ codecs }) => codecs?.toLowerCase()) : [];
+    manifest.kind === "master"
+      ? manifest.variants.map(({ codecs }) => codecs?.toLowerCase())
+      : [];
   return (
     variants.length > 0 &&
     variants.every(
@@ -74,14 +87,20 @@ export function mpvPlaylist(text: string, hevc = linux) {
         codecs !== undefined &&
         (/\bmp4v\.6[0-5a]\b/.test(codecs) ||
           (/\b[ae]c-3\b/.test(codecs) && !/\bmp4a\./.test(codecs)) ||
-          (hevc && /\b(?:hvc1|hev1)\./.test(codecs))),
+          (hevc && /\b(?:hvc1|hev1)\./.test(codecs)))
     )
   );
 }
 
-type Definition = { id: string; name: string; playlistUrl: string; guideUrl: string };
+type Definition = {
+  id: string;
+  name: string;
+  playlistUrl: string;
+  guideUrl: string;
+};
 type Identity = () => DeviceIdentity | null;
-const methods = (allow: string) => new Response(null, { status: 405, headers: { Allow: allow } });
+const methods = (allow: string) =>
+  new Response(null, { status: 405, headers: { Allow: allow } });
 const publicChannel = ({
   streamUrl: _stream,
   logoUrl: _logo,
@@ -104,7 +123,7 @@ export function createGuide({
     playNow: boolean,
     authorize: () => void,
     playedBy?: PlaybackActor,
-    placement?: "next",
+    placement?: "next"
   ) => void;
 }) {
   const db = openDatabase(databasePath, { timeout: 2_000 });
@@ -137,7 +156,7 @@ export function createGuide({
   const definition = (id: string) => {
     const source = db
       .query<Definition, [string]>(
-        "SELECT id, name, playlist_url AS playlistUrl, guide_url AS guideUrl FROM iptv_sources WHERE id = ?",
+        "SELECT id, name, playlist_url AS playlistUrl, guide_url AS guideUrl FROM iptv_sources WHERE id = ?"
       )
       .get(id);
     if (!source) throw new GuideError("That source is gone.", 404);
@@ -146,9 +165,12 @@ export function createGuide({
   const channel = (id: string): PrivateChannel => {
     assertOpen();
     const row = db
-      .query<{ data: string }, [string]>("SELECT data FROM iptv_channels WHERE id = ?")
+      .query<{ data: string }, [string]>(
+        "SELECT data FROM iptv_channels WHERE id = ?"
+      )
       .get(id);
-    if (!row) throw new GuideError("This channel is no longer in the guide.", 404);
+    if (!row)
+      throw new GuideError("This channel is no longer in the guide.", 404);
     return JSON.parse(row.data);
   };
   const programSelect =
@@ -164,7 +186,7 @@ export function createGuide({
     source: Definition,
     guard: () => void,
     signal: AbortSignal,
-    replacing = false,
+    replacing = false
   ) {
     assertOpen();
     guard();
@@ -183,51 +205,80 @@ export function createGuide({
         source.playlistUrl,
         guideLimits.playlistBytes,
         request,
-        combined,
+        combined
       );
       const parsed = parseGuideChannels(
           Buffer.from(playlist.bytes).toString("utf8"),
           source.id,
-          playlist.url,
+          playlist.url
         ),
         channels = parsed.channels;
       skipped = parsed.skipped;
       const guide = source.guideUrl
-        ? await guideFetch(source.guideUrl, guideLimits.xmlBytes, request, combined)
+        ? await guideFetch(
+            source.guideUrl,
+            guideLimits.xmlBytes,
+            request,
+            combined
+          )
         : null;
       const programs = guide
-        ? parseGuidePrograms(Buffer.from(guide.bytes).toString("utf8"), channels)
+        ? parseGuidePrograms(
+            Buffer.from(guide.bytes).toString("utf8"),
+            channels
+          )
         : [];
       assertOpen();
       combined.throwIfAborted();
       guard();
       const previous = db
-        .query<{ data: string }, [string]>("SELECT data FROM iptv_channels WHERE source_id = ?")
+        .query<{ data: string }, [string]>(
+          "SELECT data FROM iptv_channels WHERE source_id = ?"
+        )
         .all(source.id)
         .map((row) => JSON.parse(row.data) as PrivateChannel);
-      const currentUrls = new Map(channels.map((item) => [item.id, item.streamUrl]));
+      const currentUrls = new Map(
+        channels.map((item) => [item.id, item.streamUrl])
+      );
       changed = previous
         .filter((item) => currentUrls.get(item.id) !== item.streamUrl)
         .map((item) => item.id);
       db.transaction(() => {
         guard();
         if (
-          !db.query("SELECT id FROM iptv_sources WHERE id = ?").get(source.id) &&
+          !db
+            .query("SELECT id FROM iptv_sources WHERE id = ?")
+            .get(source.id) &&
           sources().length >= guideLimits.sources
         )
-          throw new GuideError("Up to eight sources fit. Remove one first.", 409);
+          throw new GuideError(
+            "Up to eight sources fit. Remove one first.",
+            409
+          );
         db.query(
-          "INSERT INTO iptv_sources VALUES (?, ?, ?, ?, ?, NULL) ON CONFLICT(id) DO UPDATE SET name=excluded.name, playlist_url=excluded.playlist_url, guide_url=excluded.guide_url, updated_at=excluded.updated_at, error=NULL",
-        ).run(source.id, source.name, source.playlistUrl, source.guideUrl, Date.now());
-        db.query(
-          "DELETE FROM iptv_programs WHERE channel_id IN (SELECT id FROM iptv_channels WHERE source_id = ?)",
-        ).run(source.id);
-        db.query("DELETE FROM iptv_channels WHERE source_id = ?").run(source.id);
-        const insertChannel = db.query("INSERT INTO iptv_channels VALUES (?, ?, ?, ?)");
-        channels.forEach((item, index) =>
-          insertChannel.run(item.id, source.id, index, JSON.stringify(item)),
+          "INSERT INTO iptv_sources VALUES (?, ?, ?, ?, ?, NULL) ON CONFLICT(id) DO UPDATE SET name=excluded.name, playlist_url=excluded.playlist_url, guide_url=excluded.guide_url, updated_at=excluded.updated_at, error=NULL"
+        ).run(
+          source.id,
+          source.name,
+          source.playlistUrl,
+          source.guideUrl,
+          Date.now()
         );
-        const insertProgram = db.query("INSERT INTO iptv_programs VALUES (?, ?, ?, ?, ?, ?)");
+        db.query(
+          "DELETE FROM iptv_programs WHERE channel_id IN (SELECT id FROM iptv_channels WHERE source_id = ?)"
+        ).run(source.id);
+        db.query("DELETE FROM iptv_channels WHERE source_id = ?").run(
+          source.id
+        );
+        const insertChannel = db.query(
+          "INSERT INTO iptv_channels VALUES (?, ?, ?, ?)"
+        );
+        channels.forEach((item, index) =>
+          insertChannel.run(item.id, source.id, index, JSON.stringify(item))
+        );
+        const insertProgram = db.query(
+          "INSERT INTO iptv_programs VALUES (?, ?, ?, ?, ?, ?)"
+        );
         for (const item of programs)
           insertProgram.run(
             item.id,
@@ -235,10 +286,10 @@ export function createGuide({
             item.start,
             item.end,
             item.title,
-            item.description,
+            item.description
           );
         db.exec(
-          "DELETE FROM iptv_logos WHERE NOT EXISTS (SELECT 1 FROM iptv_channels c WHERE c.id = iptv_logos.id AND json_extract(c.data, '$.logoUrl') = iptv_logos.url)",
+          "DELETE FROM iptv_logos WHERE NOT EXISTS (SELECT 1 FROM iptv_channels c WHERE c.id = iptv_logos.id AND json_extract(c.data, '$.logoUrl') = iptv_logos.url)"
         );
       })();
     } catch (error) {
@@ -253,7 +304,10 @@ export function createGuide({
         : "";
       const message = `${error instanceof GuideError ? error.message : "Couldn't load this list."}${kept}`;
       if (!replacing) {
-        db.query("UPDATE iptv_sources SET error = ? WHERE id = ?").run(message, source.id);
+        db.query("UPDATE iptv_sources SET error = ? WHERE id = ?").run(
+          message,
+          source.id
+        );
         onChange();
       }
       if (error instanceof GuideError && error.status === 409) throw error;
@@ -262,16 +316,26 @@ export function createGuide({
       if (refreshes.get(source.id) === controller) refreshes.delete(source.id);
     }
     publishSourcesChanged(changed);
-    return { source: sources().find((item) => item.id === source.id)!, skipped };
+    return {
+      source: sources().find((item) => item.id === source.id)!,
+      skipped,
+    };
   }
 
   async function body(req: Request): Promise<Record<string, unknown>> {
-    if (req.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
+    if (
+      req.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !==
+      "application/json"
+    )
       throw new GuideError("Send a JSON object.", 415);
     const bytes = await boundedBytes(
       new Response(req.body, { headers: req.headers }),
       12_000,
-      AbortSignal.any([req.signal, shutdown.signal, AbortSignal.timeout(10_000)]),
+      AbortSignal.any([
+        req.signal,
+        shutdown.signal,
+        AbortSignal.timeout(10_000),
+      ])
     );
     let value: unknown;
     try {
@@ -286,49 +350,53 @@ export function createGuide({
   async function logo(item: PrivateChannel) {
     const cached = db
       .query<{ type: string; data: Uint8Array }, [string, string]>(
-        "SELECT type, data FROM iptv_logos WHERE id = ? AND url = ?",
+        "SELECT type, data FROM iptv_logos WHERE id = ? AND url = ?"
       )
       .get(item.id, item.logoUrl!);
     if (cached) return cached;
     let pending = logos.get(item.id);
     if (!pending) {
-      if (logos.size >= 8) throw new GuideError("Artwork is busy. Try again shortly.", 503);
+      if (logos.size >= 8)
+        throw new GuideError("Artwork is busy. Try again shortly.", 503);
       pending = (async () => {
         const { bytes } = await guideFetch(
           item.logoUrl!,
           256 * 1024,
           request,
-          AbortSignal.any([shutdown.signal, AbortSignal.timeout(5_000)]),
+          AbortSignal.any([shutdown.signal, AbortSignal.timeout(5_000)])
         );
         const data = Buffer.from(bytes);
-        const type = data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+        const type = data
+          .subarray(0, 8)
+          .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
           ? "image/png"
           : data[0] === 255 && data[1] === 216 && data[2] === 255
             ? "image/jpeg"
-            : data.toString("ascii", 0, 4) === "RIFF" && data.toString("ascii", 8, 12) === "WEBP"
+            : data.toString("ascii", 0, 4) === "RIFF" &&
+                data.toString("ascii", 8, 12) === "WEBP"
               ? "image/webp"
               : null;
-        if (!type) throw new GuideError("This logo is not a supported raster image.", 415);
+        if (!type)
+          throw new GuideError(
+            "This logo is not a supported raster image.",
+            415
+          );
         assertOpen();
         if (channel(item.id).logoUrl !== item.logoUrl)
           throw new GuideError("The channel changed.", 409);
-        db.query("INSERT OR REPLACE INTO iptv_logos VALUES (?, ?, ?, ?, ?)").run(
-          item.id,
-          item.logoUrl!,
-          type,
-          data,
-          Date.now(),
-        );
+        db.query(
+          "INSERT OR REPLACE INTO iptv_logos VALUES (?, ?, ?, ?, ?)"
+        ).run(item.id, item.logoUrl!, type, data, Date.now());
         while (
           db
             .query<{ size: number }, []>(
-              "SELECT COALESCE(SUM(length(data)), 0) AS size FROM iptv_logos",
+              "SELECT COALESCE(SUM(length(data)), 0) AS size FROM iptv_logos"
             )
             .get()!.size >
           16 * 1024 * 1024
         )
           db.exec(
-            "DELETE FROM iptv_logos WHERE id = (SELECT id FROM iptv_logos ORDER BY updated_at LIMIT 1)",
+            "DELETE FROM iptv_logos WHERE id = (SELECT id FROM iptv_logos ORDER BY updated_at LIMIT 1)"
           );
         return { type, data };
       })().finally(() => {
@@ -344,12 +412,12 @@ export function createGuide({
     programmeAt(id: string, at = Date.now()) {
       const now = db
         .query<GuideProgram, [string, number, number]>(
-          `${programSelect} WHERE channel_id = ? AND start <= ? AND end > ? ORDER BY start DESC LIMIT 1`,
+          `${programSelect} WHERE channel_id = ? AND start <= ? AND end > ? ORDER BY start DESC LIMIT 1`
         )
         .get(id, at, at);
       const next = db
         .query<{ start: number }, [string, number]>(
-          "SELECT start FROM iptv_programs WHERE channel_id = ? AND start > ? ORDER BY start LIMIT 1",
+          "SELECT start FROM iptv_programs WHERE channel_id = ? AND start > ? ORDER BY start LIMIT 1"
         )
         .get(id, at);
       return { now, nextStart: next?.start };
@@ -363,7 +431,7 @@ export function createGuide({
           ...(await transport(
             item.streamUrl,
             AbortSignal.any([signal, shutdown.signal]),
-            linux && hostOutput,
+            linux && hostOutput
           )),
         };
       let eventStart = false,
@@ -375,12 +443,13 @@ export function createGuide({
           item.streamUrl,
           512 * 1024,
           request,
-          AbortSignal.any([signal, shutdown.signal, AbortSignal.timeout(5_000)]),
+          AbortSignal.any([signal, shutdown.signal, AbortSignal.timeout(5_000)])
         );
         const text = Buffer.from(media.bytes).toString("utf8");
         preview = hlsPreview(media.url, text);
         eventStart =
-          liveHlsPlaylist(text, media.url) && /^#EXT-X-PLAYLIST-TYPE:EVENT\r?$/m.test(text);
+          liveHlsPlaylist(text, media.url) &&
+          /^#EXT-X-PLAYLIST-TYPE:EVENT\r?$/m.test(text);
         mpv = mpvPlaylist(text, linux && hostOutput);
         hostMpv = linux && mpvPlaylist(text, true);
       } catch {}
@@ -396,7 +465,11 @@ export function createGuide({
         ...(hostMpv ? { hostMpv: true } : {}),
       };
     },
-    async handle(req: Request, identity: Identity, playedBy?: PlaybackActor): Promise<Response> {
+    async handle(
+      req: Request,
+      identity: Identity,
+      playedBy?: PlaybackActor
+    ): Promise<Response> {
       const caller = () => {
         assertOpen();
         const value = identity();
@@ -404,7 +477,8 @@ export function createGuide({
         return value;
       };
       const administrator = () => {
-        if (caller().authority === "controller") throw new GuideError(ADMIN_ONLY, 403);
+        if (caller().authority === "controller")
+          throw new GuideError(ADMIN_ONLY, 403);
       };
       try {
         caller();
@@ -416,43 +490,60 @@ export function createGuide({
           const value = await body(req);
           administrator();
           if (sources().length >= guideLimits.sources)
-            throw new GuideError("Up to eight sources fit. Remove one first.", 409);
+            throw new GuideError(
+              "Up to eight sources fit. Remove one first.",
+              409
+            );
           const source = {
             id: SecureRandom.uuidV4Unsafe(),
             name: guideText(value.name, 100),
             playlistUrl: guideUrl(value.playlistUrl),
             guideUrl:
-              value.guideUrl === undefined || value.guideUrl === "" ? "" : guideUrl(value.guideUrl),
+              value.guideUrl === undefined || value.guideUrl === ""
+                ? ""
+                : guideUrl(value.guideUrl),
           };
-          return json(await refresh(source, administrator, req.signal, true), 201);
+          return json(
+            await refresh(source, administrator, req.signal, true),
+            201
+          );
         }
-        const sourcePath = /^\/api\/iptv\/sources\/([\w-]{1,80})(\/refresh)?$/.exec(path);
+        const sourcePath =
+          /^\/api\/iptv\/sources\/([\w-]{1,80})(\/refresh)?$/.exec(path);
         if (sourcePath) {
-          if (!["POST", "DELETE"].includes(req.method) || (sourcePath[2] && req.method !== "POST"))
+          if (
+            !["POST", "DELETE"].includes(req.method) ||
+            (sourcePath[2] && req.method !== "POST")
+          )
             return methods(sourcePath[2] ? "POST" : "POST, DELETE");
           administrator();
           const source = definition(sourcePath[1]!);
           if (req.method === "DELETE") {
             refreshes.get(source.id)?.abort();
             const removed = db
-              .query<{ id: string }, [string]>("SELECT id FROM iptv_channels WHERE source_id = ?")
+              .query<{ id: string }, [string]>(
+                "SELECT id FROM iptv_channels WHERE source_id = ?"
+              )
               .all(source.id)
               .map((item) => item.id);
             db.transaction(() => {
               administrator();
               db.query(
-                "DELETE FROM iptv_programs WHERE channel_id IN (SELECT id FROM iptv_channels WHERE source_id = ?)",
+                "DELETE FROM iptv_programs WHERE channel_id IN (SELECT id FROM iptv_channels WHERE source_id = ?)"
               ).run(source.id);
               db.query(
-                "DELETE FROM iptv_logos WHERE id IN (SELECT id FROM iptv_channels WHERE source_id = ?)",
+                "DELETE FROM iptv_logos WHERE id IN (SELECT id FROM iptv_channels WHERE source_id = ?)"
               ).run(source.id);
-              db.query("DELETE FROM iptv_channels WHERE source_id = ?").run(source.id);
+              db.query("DELETE FROM iptv_channels WHERE source_id = ?").run(
+                source.id
+              );
               db.query("DELETE FROM iptv_sources WHERE id = ?").run(source.id);
             })();
             publishSourcesChanged(removed);
             return new Response(null, { status: 204 });
           }
-          if (sourcePath[2]) return json(await refresh(source, administrator, req.signal));
+          if (sourcePath[2])
+            return json(await refresh(source, administrator, req.signal));
           const value = await body(req);
           administrator();
           definition(source.id);
@@ -474,13 +565,17 @@ export function createGuide({
               },
               administrator,
               req.signal,
-              true,
-            ),
+              true
+            )
           );
         }
         if (path === "/api/iptv/guide") {
           if (req.method !== "GET") return methods("GET");
-          const q = guideText(query.get("q") ?? "", 100, true).toLocaleLowerCase();
+          const q = guideText(
+            query.get("q") ?? "",
+            100,
+            true
+          ).toLocaleLowerCase();
           const group = guideText(query.get("group") ?? "", 200, true);
           const offset = Number(query.get("offset") ?? 0);
           if (
@@ -492,39 +587,42 @@ export function createGuide({
           const at = Date.now();
           const all = db
             .query<{ data: string }, []>(
-              "SELECT c.data FROM iptv_channels c JOIN iptv_sources s ON c.source_id = s.id ORDER BY s.name COLLATE NOCASE, s.id, c.position",
+              "SELECT c.data FROM iptv_channels c JOIN iptv_sources s ON c.source_id = s.id ORDER BY s.name COLLATE NOCASE, s.id, c.position"
             )
             .all()
             .map((row) => publicChannel(JSON.parse(row.data)));
           const filtered = all.filter(
             (item) =>
               (!group || item.group === group) &&
-              (!q || `${item.name} ${item.group}`.toLocaleLowerCase().includes(q)),
+              (!q ||
+                `${item.name} ${item.group}`.toLocaleLowerCase().includes(q))
           );
           const channels = filtered.slice(offset, offset + 50).map((item) => ({
             ...item,
             now: db
               .query<GuideProgram, [string, number, number]>(
-                `${programSelect} WHERE channel_id = ? AND start <= ? AND end > ? ORDER BY start DESC LIMIT 1`,
+                `${programSelect} WHERE channel_id = ? AND start <= ? AND end > ? ORDER BY start DESC LIMIT 1`
               )
               .get(item.id, at, at),
             next: db
               .query<GuideProgram, [string, number]>(
-                `${programSelect} WHERE channel_id = ? AND start > ? ORDER BY start LIMIT 1`,
+                `${programSelect} WHERE channel_id = ? AND start > ? ORDER BY start LIMIT 1`
               )
               .get(item.id, at),
           }));
           return json({
             channels,
             total: filtered.length,
-            groups: [...new Set(all.map((item) => item.group).filter(Boolean))].sort(),
+            groups: [
+              ...new Set(all.map((item) => item.group).filter(Boolean)),
+            ].sort(),
             sources: sources(),
             at,
           } satisfies GuidePage);
         }
         const channelPath =
           /^\/api\/iptv\/channels\/([a-f0-9]{64})\/(programs|play|queue|next|logo|capabilities)$/.exec(
-            path,
+            path
           );
         if (channelPath) {
           const item = channel(channelPath[1]!);
@@ -537,7 +635,7 @@ export function createGuide({
               channelPath[2] === "play",
               caller,
               playedBy,
-              channelPath[2] === "next" ? "next" : undefined,
+              channelPath[2] === "next" ? "next" : undefined
             );
             return json({ ok: true });
           }
@@ -549,10 +647,17 @@ export function createGuide({
                 item.streamUrl,
                 512 * 1024,
                 request,
-                AbortSignal.any([req.signal, shutdown.signal, AbortSignal.timeout(5_000)]),
+                AbortSignal.any([
+                  req.signal,
+                  shutdown.signal,
+                  AbortSignal.timeout(5_000),
+                ])
               );
               const text = Buffer.from(media.bytes).toString("utf8");
-              if (liveHlsPlaylist(text, media.url) && channel(item.id).streamUrl === item.streamUrl)
+              if (
+                liveHlsPlaylist(text, media.url) &&
+                channel(item.id).streamUrl === item.streamUrl
+              )
                 liveEdge = "reload";
             } catch {}
             caller();
@@ -567,10 +672,12 @@ export function createGuide({
               end <= start ||
               end - start > 7 * 24 * 60 * 60_000
             )
-              throw new GuideError("Choose a guide range of at most seven days.");
+              throw new GuideError(
+                "Choose a guide range of at most seven days."
+              );
             const programs = db
               .query<GuideProgram, [string, number, number]>(
-                `${programSelect} WHERE channel_id = ? AND start < ? AND end > ? ORDER BY start LIMIT 501`,
+                `${programSelect} WHERE channel_id = ? AND start < ? AND end > ? ORDER BY start LIMIT 501`
               )
               .all(item.id, end, start);
             return json({
@@ -579,7 +686,8 @@ export function createGuide({
               truncated: programs.length > 500,
             });
           }
-          if (!item.logoUrl) throw new GuideError("This channel has no logo.", 404);
+          if (!item.logoUrl)
+            throw new GuideError("This channel has no logo.", 404);
           const image = await logo(item);
           caller();
           return new Response(Buffer.from(image.data), {
@@ -595,9 +703,11 @@ export function createGuide({
         return json(
           {
             error:
-              error instanceof GuideError ? error.message : "Couch couldn't do that. Try again.",
+              error instanceof GuideError
+                ? error.message
+                : "Couch couldn't do that. Try again.",
           },
-          error instanceof GuideError ? error.status : 500,
+          error instanceof GuideError ? error.status : 500
         );
       }
     },

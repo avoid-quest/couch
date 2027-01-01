@@ -19,7 +19,8 @@ import { physical } from "../packaging/tv/evidence.js";
 import { writeEvidence } from "./evidence";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
-const available = spawnSync(ffmpeg, ["-version"], { stdio: "ignore" }).status === 0;
+const available =
+  spawnSync(ffmpeg, ["-version"], { stdio: "ignore" }).status === 0;
 async function until(predicate: () => boolean, label: string) {
   const deadline = Date.now() + 6_000;
   while (!predicate()) {
@@ -33,7 +34,9 @@ for (const silent of [false, true])
     `live HLS ${silent ? "silence" : "sound"} starts where its pictures start, on both speakers`,
     {
       timeout: 15_000,
-      skip: !available && "Set COUCH_TEST_FFMPEG to run real-media latency coverage.",
+      skip:
+        !available &&
+        "Set COUCH_TEST_FFMPEG to run real-media latency coverage.",
     },
     async (t) => {
       const directory = mkdtempSync(join(tmpdir(), "couch-live-latency-"));
@@ -49,7 +52,9 @@ for (const silent of [false, true])
       let began = Date.now();
       const latest = () => 13 + Math.floor((Date.now() - began) / 1000);
       const server = createServer((request, response) => {
-        const file = new URL(request.url!, "http://localhost").pathname.slice(1);
+        const file = new URL(request.url!, "http://localhost").pathname.slice(
+          1
+        );
         if (file === "stream") {
           const end = latest();
           response.setHeader("Content-Type", "application/vnd.apple.mpegurl");
@@ -57,8 +62,9 @@ for (const silent of [false, true])
             `#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:${end - 7}\n#EXT-X-INDEPENDENT-SEGMENTS\n` +
               Array.from(
                 { length: 8 },
-                (_, index) => `#EXTINF:1.000000,\nsegment${end - 7 + index}.ts\n`,
-              ).join(""),
+                (_, index) =>
+                  `#EXTINF:1.000000,\nsegment${end - 7 + index}.ts\n`
+              ).join("")
           );
         } else if (/^segment\d+\.ts$/.test(file)) {
           response.setHeader("Content-Type", "video/mp2t");
@@ -66,7 +72,9 @@ for (const silent of [false, true])
         } else response.writeHead(404).end();
       });
       const sockets = new WebSocketServer({ server, path: "/sendspin" });
-      sockets.on("connection", (socket, request) => core.accept(socket, request));
+      sockets.on("connection", (socket, request) =>
+        core.accept(socket, request)
+      );
       t.after(async () => {
         group.close();
         core.close();
@@ -89,7 +97,9 @@ for (const silent of [false, true])
           "-f",
           "lavfi",
           "-i",
-          silent ? "anullsrc=r=48000:cl=stereo" : "sine=frequency=440:sample_rate=48000",
+          silent
+            ? "anullsrc=r=48000:cl=stereo"
+            : "sine=frequency=440:sample_rate=48000",
           "-t",
           "30",
           "-c:v",
@@ -114,7 +124,7 @@ for (const silent of [false, true])
           join(directory, "segment%d.ts"),
           join(directory, "source.m3u8"),
         ],
-        { stdio: "pipe" },
+        { stdio: "pipe" }
       );
       const probe = spawnSync(
         ffmpeg,
@@ -133,13 +143,18 @@ for (const silent of [false, true])
           "null",
           "-",
         ],
-        { encoding: "utf8" },
+        { encoding: "utf8" }
       );
       assert.equal(probe.status, 0, probe.stderr);
-      const pts = /Parsed_showinfo.*?\bn:\s*0\s.*?pts_time:([\d.]+)/.exec(probe.stderr);
+      const pts = /Parsed_showinfo.*?\bn:\s*0\s.*?pts_time:([\d.]+)/.exec(
+        probe.stderr
+      );
       assert.ok(pts);
-      const capturePosition = () => Number(pts[1]) + 14 + (Date.now() - began) / 1000;
-      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      const capturePosition = () =>
+        Number(pts[1]) + 14 + (Date.now() - began) / 1000;
+      await new Promise<void>((resolve) =>
+        server.listen(0, "127.0.0.1", resolve)
+      );
       const address = server.address();
       assert.ok(address && typeof address === "object");
       const origin = `http://127.0.0.1:${address.port}`;
@@ -159,12 +174,17 @@ for (const silent of [false, true])
             {
               playerSupport: {
                 supported_formats: [
-                  { codec: AudioCodec.OPUS, sample_rate: 48_000, channels: 2, bit_depth: 16 },
+                  {
+                    codec: AudioCodec.OPUS,
+                    sample_rate: 48_000,
+                    channels: 2,
+                    bit_depth: 16,
+                  },
                 ],
                 buffer_capacity: 2_000_000,
                 supported_commands: [],
               },
-            },
+            }
           );
           clients.push(client);
           client.addAudioChunkListener((timestamp, data) =>
@@ -173,14 +193,16 @@ for (const silent of [false, true])
               received: serverNowUs(),
               capturePosition: capturePosition(),
               data: Buffer.from(data),
-            }),
+            })
           );
           client.addMetadataListener((payload) => {
             if (payload.metadata) metadata.push(payload.metadata);
           });
-          await client.connect(origin.replace("http:", "ws:") + "/sendspin", { timeoutMs: 3_000 });
+          await client.connect(origin.replace("http:", "ws:") + "/sendspin", {
+            timeoutMs: 3_000,
+          });
           return { frames, metadata };
-        }),
+        })
       );
       group.members(keys.map((key) => ({ deviceId: key.peerId, level: 100 })));
       group.screens(keys.map((key) => key.peerId));
@@ -196,33 +218,45 @@ for (const silent of [false, true])
           receivers.every(
             (receiver) =>
               receiver.frames.length >= 10 &&
-              receiver.metadata.some((item) => item.progress?.playback_speed === 1000),
+              receiver.metadata.some(
+                (item) => item.progress?.playback_speed === 1000
+              )
           ),
-        "Live audio and its clock did not start",
+        "Live audio and its clock did not start"
       );
       const [first, second] = receivers;
-      const original = new Map(first!.frames.map((frame) => [frame.timestamp, frame.data]));
-      const common = second!.frames.filter((frame) => original.has(frame.timestamp));
+      const original = new Map(
+        first!.frames.map((frame) => [frame.timestamp, frame.data])
+      );
+      const common = second!.frames.filter((frame) =>
+        original.has(frame.timestamp)
+      );
       assert.ok(common.length >= 10, "receivers must share packet timestamps");
       for (const frame of common)
         assert.deepEqual(
           original.get(frame.timestamp),
           frame.data,
-          "receivers must get identical packets on the shared clock",
+          "receivers must get identical packets on the shared clock"
         );
       for (let index = 1; index < first!.frames.length; index++)
         assert.equal(
           first!.frames[index]!.timestamp - first!.frames[index - 1]!.timestamp,
           60_000,
-          "the audio clock must remain continuous",
+          "the audio clock must remain continuous"
         );
       const frame = first!.frames[0]!,
-        point = first!.metadata.find((item) => item.progress?.playback_speed === 1000)!;
+        point = first!.metadata.find(
+          (item) => item.progress?.playback_speed === 1000
+        )!;
       const sourcePosition =
-        point.progress!.track_progress / 1000 + (frame.timestamp - point.timestamp) / 1e6;
-      const age = frame.capturePosition + (frame.timestamp - frame.received) / 1e6 - sourcePosition;
+        point.progress!.track_progress / 1000 +
+        (frame.timestamp - point.timestamp) / 1e6;
+      const age =
+        frame.capturePosition +
+        (frame.timestamp - frame.received) / 1e6 -
+        sourcePosition;
       t.diagnostic(
-        `Capture age at scheduled playback: ${age.toFixed(3)}s; ${common.length} matching shared packets.`,
+        `Capture age at scheduled playback: ${age.toFixed(3)}s; ${common.length} matching shared packets.`
       );
       await writeEvidence(`live-latency-${silent ? "silence" : "sound"}`, {
         input: `FFmpeg ${execFileSync(ffmpeg, ["-version"], { encoding: "utf8" }).split("\n")[0]!.split(" ")[2]} live HLS over loopback to two Node Sendspin receivers; first packet at startup`,
@@ -236,7 +270,7 @@ for (const silent of [false, true])
       });
       assert.ok(
         age >= 3 && age < 5,
-        `Live audio is ${age.toFixed(2)}s old when scheduled; expected 3 to 5s.`,
+        `Live audio is ${age.toFixed(2)}s old when scheduled; expected 3 to 5s.`
       );
-    },
+    }
   );

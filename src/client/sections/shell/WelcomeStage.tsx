@@ -52,11 +52,18 @@ export function Artwork({
   className,
   ...artwork
 }: ReturnType<typeof useWhatPlays>["artwork"] & { className: string }) {
-  const [ref, ratio] = useArtRatio(artwork.thumbnail, shapeRatio.square, artwork.images);
+  const [ref, ratio] = useArtRatio(
+    artwork.thumbnail,
+    shapeRatio.square,
+    artwork.images
+  );
   return (
     <div
       ref={ref}
-      style={{ aspectRatio: ratio, width: `calc(var(--art-height) * ${ratio})` }}
+      style={{
+        aspectRatio: ratio,
+        width: `calc(var(--art-height) * ${ratio})`,
+      }}
       className={cn("shrink-0 overflow-hidden", className)}
     >
       <MediaArtwork {...artwork} priority className="aspect-auto size-full" />
@@ -69,9 +76,15 @@ export function useShownItem(playback: PlaybackSummary | null | undefined) {
   const { current } = useShell();
   const { title, artwork, station } = useWhatPlays();
   if (playback && playback.id === state?.playback && current)
-    return { title, artwork, from: station?.title ?? current.creator?.title ?? current.subtitle };
+    return {
+      title,
+      artwork,
+      from: station?.title ?? current.creator?.title ?? current.subtitle,
+    };
   const name = playback?.title ?? "";
-  const share = state?.liveSources?.find((source) => source.id === playback?.liveSourceId);
+  const share = state?.liveSources?.find(
+    (source) => source.id === playback?.liveSourceId
+  );
   return {
     title: name,
     artwork: {

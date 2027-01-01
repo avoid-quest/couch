@@ -26,7 +26,11 @@ export function SharingPill({
     <div
       data-live-sharing
       data-tv-local-only
-      className={cn("glass flex min-w-0 items-center", isWide && "w-full", className)}
+      className={cn(
+        "glass flex min-w-0 items-center",
+        isWide && "w-full",
+        className
+      )}
     >
       <Pane
         data-tv-local-only
@@ -43,7 +47,10 @@ export function SharingPill({
           >
             <Preview
               sharing={sharing}
-              className={cn("h-8 shrink-0", sharing.source.video && "rounded-md")}
+              className={cn(
+                "h-8 shrink-0",
+                sharing.source.video && "rounded-md"
+              )}
             />
             <span
               data-share-title
@@ -58,7 +65,9 @@ export function SharingPill({
           </button>
         }
       >
-        {open && <RunningShare shared={shared} onClose={() => setOpen(false)} />}
+        {open && (
+          <RunningShare shared={shared} onClose={() => setOpen(false)} />
+        )}
       </Pane>
       <Button
         variant="ghost"

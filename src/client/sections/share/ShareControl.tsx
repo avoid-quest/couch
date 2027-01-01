@@ -1,5 +1,11 @@
 import { MonitorUp } from "lucide-react";
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { Button, useIsDesktop } from "@avoid.quest/ui";
 import { loadShare, usePart } from "@/session/parts";
 import { useSessionGate } from "@/session/session-context";
@@ -11,7 +17,9 @@ import { useShowShare } from "./show-share";
 function useSharing() {
   const { state, localLiveSourceId, liveSharing, endLive } = useSessionGate();
   const [isStopping, setIsStopping] = useState(false);
-  const source = state?.liveSources?.find((item) => item.id === localLiveSourceId);
+  const source = state?.liveSources?.find(
+    (item) => item.id === localLiveSourceId
+  );
   const sharing = source ? liveSharing.current() : null;
   if (!source || !sharing) return null;
   const stop = async () => {
@@ -58,7 +66,10 @@ export function ShareControl() {
   useStillSharing(shared);
   if (shared)
     return isInHeader ? (
-      <Pill shared={shared} className="@max-[70rem]/header:[&_[data-share-title]]:sr-only" />
+      <Pill
+        shared={shared}
+        className="@max-[70rem]/header:[&_[data-share-title]]:sr-only"
+      />
     ) : null;
   if (!shown || !mayShare()) return null;
   return (
@@ -80,10 +91,18 @@ export function SharingLine({ className }: { className?: string }) {
 
 export function SharingInPlayer() {
   const shared = useSharing();
-  return shared && <Pill shared={shared} className="max-sm:[&_[data-share-title]]:sr-only" />;
+  return (
+    shared && (
+      <Pill shared={shared} className="max-sm:[&_[data-share-title]]:sr-only" />
+    )
+  );
 }
 
-function Pill(props: { shared: Sharing; isWide?: boolean; className?: string }) {
+function Pill(props: {
+  shared: Sharing;
+  isWide?: boolean;
+  className?: string;
+}) {
   const [share, askForShare] = usePart(loadShare);
   useEffect(askForShare, []);
   return share ? <share.SharingPill {...props} /> : null;

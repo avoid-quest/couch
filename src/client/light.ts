@@ -46,4 +46,7 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 export const useLitBy = () =>
-  useSyncExternalStore(subscribe, () => pointed ?? pages.findLast((page) => page.picture)?.picture);
+  useSyncExternalStore(
+    subscribe,
+    () => pointed ?? pages.findLast((page) => page.picture)?.picture
+  );

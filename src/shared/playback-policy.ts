@@ -1,5 +1,10 @@
 import type { LiveSource } from "./live-input";
-import type { Action, Output, PlaybackControls, PlaybackSummary } from "./protocol";
+import type {
+  Action,
+  Output,
+  PlaybackControls,
+  PlaybackSummary,
+} from "./protocol";
 
 export function playbackDelivery({
   source,
@@ -13,11 +18,16 @@ export function playbackDelivery({
   mpv?: boolean;
 }): NonNullable<PlaybackSummary["delivery"]> {
   if (mpv) return "mpv";
-  if (source?.intent === "live" || (source?.audioDelivery === "pcm" && !source.video))
+  if (
+    source?.intent === "live" ||
+    (source?.audioDelivery === "pcm" && !source.video)
+  )
     return "scheduled";
   const spans =
     new Set(
-      outputs.filter((output) => output.picture || output.sound).map((output) => output.deviceId),
+      outputs
+        .filter((output) => output.picture || output.sound)
+        .map((output) => output.deviceId)
     ).size > 1;
   if (source) return spans && inSync ? "scheduled" : "webrtc";
   return spans ? "scheduled" : "direct";
@@ -48,13 +58,17 @@ export function playbackControls({
     queue: programme,
     seek: programme && !!seekable,
     speed: programme && !capture,
-    audioDelay: programme && audioDelay !== undefined && !scheduled && !mpv && !capture,
+    audioDelay:
+      programme && audioDelay !== undefined && !scheduled && !mpv && !capture,
     subtitleDelay: programme && !mpv && !capture,
     leave: receiving,
   };
 }
 
-export function playbackActionAllowed(action: Action, controls: PlaybackControls) {
+export function playbackActionAllowed(
+  action: Action,
+  controls: PlaybackControls
+) {
   switch (action.type) {
     case "leave":
       return controls.leave;

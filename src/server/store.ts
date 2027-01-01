@@ -19,8 +19,17 @@ import type {
   ProfilePlaybackPreferences,
   QueueEntry,
 } from "../shared/protocol";
-import { continueFrom, type HistoryItem, type WatchingProfile } from "../shared/viewing";
-import { defaultDeviceName, isDeviceId, UNNAMED_COUCH, type Device } from "../shared/devices";
+import {
+  continueFrom,
+  type HistoryItem,
+  type WatchingProfile,
+} from "../shared/viewing";
+import {
+  defaultDeviceName,
+  isDeviceId,
+  UNNAMED_COUCH,
+  type Device,
+} from "../shared/devices";
 import { ControllerError, deviceName } from "./devices";
 import { playbackMediaId, ViewingError } from "./progress";
 import { isInterfaceSize, type InterfaceSize } from "../shared/appearance";
@@ -44,14 +53,19 @@ type ProgressRow = Omit<HistoryItem, "watched" | "playedBy"> & {
 export type ProgressSnapshot = Array<ProgressRow & { profileId: string }>;
 const maxGroups = 20;
 type SavedSound = { volume: number; muted: number } & Tone;
-const progressView = ({ playedBy, continueAt: _continueAt, ...row }: ProgressRow): HistoryItem => ({
+const progressView = ({
+  playedBy,
+  continueAt: _continueAt,
+  ...row
+}: ProgressRow): HistoryItem => ({
   ...row,
   watched: !!row.watched && row.position < continueFrom,
   ...(playedBy ? { playedBy: JSON.parse(playedBy) } : {}),
 });
 
 function profileName(value: unknown) {
-  if (typeof value !== "string") throw new ViewingError("Enter a watching profile name.");
+  if (typeof value !== "string")
+    throw new ViewingError("Enter a watching profile name.");
   const name = value.trim();
   if (!name || name.length > 60 || /[\u0000-\u001f\u007f]/.test(name))
     throw new ViewingError("Use a profile name with 1 to 60 characters.");
@@ -98,7 +112,9 @@ export function openStore(path: string, remoteControlEnabled = false) {
       .all()
       .some((column) => column.name === "confirmedName")
   ) {
-    db.exec("ALTER TABLE watching_profiles ADD COLUMN confirmedName INTEGER NOT NULL DEFAULT 0");
+    db.exec(
+      "ALTER TABLE watching_profiles ADD COLUMN confirmedName INTEGER NOT NULL DEFAULT 0"
+    );
   }
   if (
     !db
@@ -138,16 +154,22 @@ export function openStore(path: string, remoteControlEnabled = false) {
         role TEXT NOT NULL CHECK (role IN ('controller', 'administrator')), createdAt INTEGER, lastSeenAt INTEGER
       )`);
       const devices = db
-        .query<{ token_hash: string }, []>("SELECT token_hash FROM devices ORDER BY rowid")
+        .query<{ token_hash: string }, []>(
+          "SELECT token_hash FROM devices ORDER BY rowid"
+        )
         .all();
       legacyPairedInstallation = devices.length > 0;
       for (const [index, device] of devices.entries())
-        db.query("INSERT INTO devices_named VALUES (?, ?, ?, 'controller', NULL, NULL)").run(
+        db.query(
+          "INSERT INTO devices_named VALUES (?, ?, ?, 'controller', NULL, NULL)"
+        ).run(
           device.token_hash,
           SecureRandom.uuidV4Unsafe(),
-          `Remote ${index + 1}`,
+          `Remote ${index + 1}`
         );
-      db.exec("DROP TABLE devices; ALTER TABLE devices_named RENAME TO devices;");
+      db.exec(
+        "DROP TABLE devices; ALTER TABLE devices_named RENAME TO devices;"
+      );
     }).immediate();
   }
   db.exec(`
@@ -176,14 +198,23 @@ export function openStore(path: string, remoteControlEnabled = false) {
     CREATE TABLE IF NOT EXISTS device_groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, outputs TEXT NOT NULL);
   `);
 
-  if (!db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'playback'").get())
+  if (
+    !db
+      .query(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'playback'"
+      )
+      .get()
+  )
     db.transaction(() => {
       db.exec(
-        "CREATE TABLE playback (id TEXT PRIMARY KEY, queue TEXT NOT NULL, cursor TEXT, continuation TEXT)",
+        "CREATE TABLE playback (id TEXT PRIMARY KEY, queue TEXT NOT NULL, cursor TEXT, continuation TEXT)"
       );
       const legacy = db
-        .query<{ queue: string; cursor: string | null; context: string | null }, []>(
-          "SELECT s.queue, q.entryId AS cursor, c.context FROM session s, queue_position q, playback_continuation c",
+        .query<
+          { queue: string; cursor: string | null; context: string | null },
+          []
+        >(
+          "SELECT s.queue, q.entryId AS cursor, c.context FROM session s, queue_position q, playback_continuation c"
         )
         .get();
       if (legacy && legacy.queue !== "[]")
@@ -191,7 +222,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
           SecureRandom.uuidV4Unsafe(),
           legacy.queue,
           legacy.cursor,
-          legacy.context,
+          legacy.context
         );
     }).immediate();
   if (
@@ -200,7 +231,9 @@ export function openStore(path: string, remoteControlEnabled = false) {
       .all()
       .some((column) => column.name === "mixTrim")
   )
-    db.exec("ALTER TABLE playback ADD COLUMN mixTrim INTEGER NOT NULL DEFAULT 100");
+    db.exec(
+      "ALTER TABLE playback ADD COLUMN mixTrim INTEGER NOT NULL DEFAULT 100"
+    );
   if (
     !db
       .query<{ name: string }, []>("PRAGMA table_info(playback)")
@@ -214,7 +247,9 @@ export function openStore(path: string, remoteControlEnabled = false) {
       .all()
       .some((column) => column.name === "inSync")
   )
-    db.exec("ALTER TABLE playback ADD COLUMN inSync INTEGER NOT NULL DEFAULT 0");
+    db.exec(
+      "ALTER TABLE playback ADD COLUMN inSync INTEGER NOT NULL DEFAULT 0"
+    );
   if (
     !db
       .query<{ name: string }, []>("PRAGMA table_info(playback)")
@@ -223,16 +258,17 @@ export function openStore(path: string, remoteControlEnabled = false) {
   )
     db.exec("ALTER TABLE playback ADD COLUMN fx TEXT");
   db.exec(
-    `UPDATE playback SET queue = replace(queue, '"live":true', '"endless":true') WHERE queue LIKE '%"live":true%'`,
+    `UPDATE playback SET queue = replace(queue, '"live":true', '"endless":true') WHERE queue LIKE '%"live":true%'`
   );
   db.query("INSERT OR IGNORE INTO installation_identity VALUES (1, ?)").run(
-    SecureRandom.uuidV4Unsafe(),
+    SecureRandom.uuidV4Unsafe()
   );
   db.query("INSERT OR IGNORE INTO installation_sharing VALUES (1, ?)").run(
-    Number(remoteControlEnabled),
+    Number(remoteControlEnabled)
   );
 
-  const hash = (token: string) => createHash("sha256").update(token).digest("hex");
+  const hash = (token: string) =>
+    createHash("sha256").update(token).digest("hex");
   if (
     !db
       .query<{ name: string }, []>("PRAGMA table_info(installation)")
@@ -249,10 +285,12 @@ export function openStore(path: string, remoteControlEnabled = false) {
         .some((column) => column.name === "volume")
     ) {
       const { volume } = db
-        .query<{ volume: number }, []>("SELECT volume FROM session WHERE id = 1")
+        .query<{ volume: number }, []>(
+          "SELECT volume FROM session WHERE id = 1"
+        )
         .get()!;
       db.exec(
-        `ALTER TABLE ${table} ADD COLUMN volume REAL NOT NULL DEFAULT ${Number(volume)}; ALTER TABLE ${table} ADD COLUMN muted INTEGER NOT NULL DEFAULT 0`,
+        `ALTER TABLE ${table} ADD COLUMN volume REAL NOT NULL DEFAULT ${Number(volume)}; ALTER TABLE ${table} ADD COLUMN muted INTEGER NOT NULL DEFAULT 0`
       );
     }
   for (const table of ["devices", "installation"])
@@ -263,7 +301,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
         .some((column) => column.name === "bass")
     )
       db.exec(
-        `ALTER TABLE ${table} ADD COLUMN bass INTEGER NOT NULL DEFAULT 0; ALTER TABLE ${table} ADD COLUMN treble INTEGER NOT NULL DEFAULT 0`,
+        `ALTER TABLE ${table} ADD COLUMN bass INTEGER NOT NULL DEFAULT 0; ALTER TABLE ${table} ADD COLUMN treble INTEGER NOT NULL DEFAULT 0`
       );
   for (const table of ["devices", "installation"])
     if (
@@ -274,19 +312,22 @@ export function openStore(path: string, remoteControlEnabled = false) {
     )
       db.exec(`ALTER TABLE ${table} ADD COLUMN tv INTEGER NOT NULL DEFAULT 0`);
   let paired:
-    | Map<string, { device: Device; tokenHash: string; tv: number } & SavedSound>
+    | Map<
+        string,
+        { device: Device; tokenHash: string; tv: number } & SavedSound
+      >
     | undefined;
   const pairedDevices = () =>
     (paired ??= new Map(
       db
         .query<Device & { tokenHash: string; tv: number } & SavedSound, []>(
-          "SELECT id, name, role, createdAt, lastSeenAt, token_hash AS tokenHash, volume, muted, bass, treble, tv FROM devices ORDER BY createdAt, id",
+          "SELECT id, name, role, createdAt, lastSeenAt, token_hash AS tokenHash, volume, muted, bass, treble, tv FROM devices ORDER BY createdAt, id"
         )
         .all()
         .map(({ tokenHash, volume, muted, bass, treble, tv, ...device }) => [
           device.id,
           { device, tokenHash, volume, muted, bass, treble, tv },
-        ]),
+        ])
     ));
   const writeDevices = (sql: string) => {
     paired = undefined;
@@ -297,7 +338,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
   const installation = () =>
     (installed ??= db
       .query<{ name: string; deviceId: string | null }, []>(
-        "SELECT name, deviceId FROM installation WHERE id = 1",
+        "SELECT name, deviceId FROM installation WHERE id = 1"
       )
       .get()!);
   const hostDevice = (): Device | null => {
@@ -306,26 +347,37 @@ export function openStore(path: string, remoteControlEnabled = false) {
       ? { id: deviceId, name, role: "host", createdAt: null, lastSeenAt: null }
       : null;
   };
-  const device = (id: string) => (hostDevice()?.id === id ? hostDevice() : pairedDevice(id));
+  const device = (id: string) =>
+    hostDevice()?.id === id ? hostDevice() : pairedDevice(id);
   const deviceForToken = (token: string) => {
     if (token.length > 128) return null;
     const tokenHash = hash(token);
-    return [...pairedDevices().values()].find((row) => row.tokenHash === tokenHash)?.device ?? null;
+    return (
+      [...pairedDevices().values()].find((row) => row.tokenHash === tokenHash)
+        ?.device ?? null
+    );
   };
   const administratorExists = () =>
-    [...pairedDevices().values()].some(({ device }) => device.role === "administrator");
+    [...pairedDevices().values()].some(
+      ({ device }) => device.role === "administrator"
+    );
   const requireDevice = (id: string) => {
     const found = pairedDevice(id);
-    if (!found) throw new ControllerError("This device is no longer paired.", 404);
+    if (!found)
+      throw new ControllerError("This device is no longer paired.", 404);
     return found;
   };
   const groups = (): DeviceGroup[] =>
     db
       .query<{ id: string; name: string; outputs: string }, []>(
-        "SELECT id, name, outputs FROM device_groups ORDER BY rowid",
+        "SELECT id, name, outputs FROM device_groups ORDER BY rowid"
       )
       .all()
-      .map(({ id, name, outputs }): DeviceGroup => ({ id, name, outputs: JSON.parse(outputs) }))
+      .map(({ id, name, outputs }): DeviceGroup => ({
+        id,
+        name,
+        outputs: JSON.parse(outputs),
+      }))
       .map((group) => ({
         ...group,
         outputs: group.outputs.filter(({ deviceId }) => device(deviceId)),
@@ -334,25 +386,34 @@ export function openStore(path: string, remoteControlEnabled = false) {
   const writeGroup = ({ id, name, outputs }: DeviceGroup) =>
     db
       .query(
-        "INSERT INTO device_groups VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, outputs = excluded.outputs",
+        "INSERT INTO device_groups VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, outputs = excluded.outputs"
       )
       .run(id, name, JSON.stringify(outputs));
-  const removeGroup = (id: string) => db.query("DELETE FROM device_groups WHERE id = ?").run(id);
+  const removeGroup = (id: string) =>
+    db.query("DELETE FROM device_groups WHERE id = ?").run(id);
   const regroup = (from: string, to: string) =>
-    db.query("UPDATE device_groups SET outputs = replace(outputs, ?, ?)").run(from, to);
+    db
+      .query("UPDATE device_groups SET outputs = replace(outputs, ?, ?)")
+      .run(from, to);
   db.exec(
-    "CREATE TABLE IF NOT EXISTS installation_setup (id INTEGER PRIMARY KEY CHECK (id = 1), step TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS installation_setup (id INTEGER PRIMARY KEY CHECK (id = 1), step TEXT NOT NULL)"
   );
   db.query("INSERT OR IGNORE INTO installation_setup VALUES (1, ?)").run(
-    administratorExists() || legacyPairedInstallation ? "complete" : "general",
+    administratorExists() || legacyPairedInstallation ? "complete" : "general"
   );
   const setupStep = () =>
-    db.query<{ step: SetupStep }, []>("SELECT step FROM installation_setup WHERE id = 1").get()!
-      .step;
+    db
+      .query<{ step: SetupStep }, []>(
+        "SELECT step FROM installation_setup WHERE id = 1"
+      )
+      .get()!.step;
   const claimRow = (code: string) =>
     db
-      .query<{ recovery: number; expiresAt: number; consumed: number }, [string]>(
-        "SELECT recovery, expiresAt, consumed FROM controller_claims WHERE code_hash = ?",
+      .query<
+        { recovery: number; expiresAt: number; consumed: number },
+        [string]
+      >(
+        "SELECT recovery, expiresAt, consumed FROM controller_claims WHERE code_hash = ?"
       )
       .get(hash(code));
   const progressColumns =
@@ -360,72 +421,85 @@ export function openStore(path: string, remoteControlEnabled = false) {
   const latestProgress = (mediaId: string) =>
     db
       .query<ProgressRow & { profileId: string }, [string]>(
-        `SELECT profileId, ${progressColumns} FROM viewing_progress WHERE mediaId = ? ORDER BY lastPlayedAt DESC, rowid DESC LIMIT 1`,
+        `SELECT profileId, ${progressColumns} FROM viewing_progress WHERE mediaId = ? ORDER BY lastPlayedAt DESC, rowid DESC LIMIT 1`
       )
       .get(mediaId);
-  const waitInContinue = (next: QueueEntry, at: number, profileId: string | null) => {
+  const waitInContinue = (
+    next: QueueEntry,
+    at: number,
+    profileId: string | null
+  ) => {
     const mediaId = playbackMediaId(next);
     if (!mediaId) return;
     db.query(
       `INSERT INTO viewing_progress (profileId, mediaId, title, duration, continueAt) VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT(profileId, mediaId) DO UPDATE SET continueAt = excluded.continueAt`,
+      ON CONFLICT(profileId, mediaId) DO UPDATE SET continueAt = excluded.continueAt`
     ).run(
       latestProgress(mediaId)?.profileId ?? profileId ?? activeProfile().id,
       mediaId,
       next.title,
       next.duration ?? null,
-      at,
+      at
     );
     db.query("INSERT OR IGNORE INTO history_sources VALUES (?, ?)").run(
       mediaId,
-      JSON.stringify(next),
+      JSON.stringify(next)
     );
   };
   const activeProfile = () =>
     profileView(
       db
         .query<WatchingProfile & { confirmedName: number }, []>(
-          "SELECT p.id, p.name, p.confirmedName FROM watching_profiles p JOIN watching_state s ON s.profileId = p.id WHERE s.id = 1",
+          "SELECT p.id, p.name, p.confirmedName FROM watching_profiles p JOIN watching_state s ON s.profileId = p.id WHERE s.id = 1"
         )
-        .get()!,
+        .get()!
     );
   const availableProfileName = (value: unknown, id = "") => {
     const name = profileName(value);
-    if (db.query("SELECT 1 FROM watching_profiles WHERE name = ? AND id != ?").get(name, id))
+    if (
+      db
+        .query("SELECT 1 FROM watching_profiles WHERE name = ? AND id != ?")
+        .get(name, id)
+    )
       throw new ViewingError("A watching profile already has that name.");
     return name;
   };
   const unchangedProfile = (id: string, expectedName: string) => {
     const profile = db
-      .query<WatchingProfile, [string]>("SELECT id, name FROM watching_profiles WHERE id = ?")
+      .query<WatchingProfile, [string]>(
+        "SELECT id, name FROM watching_profiles WHERE id = ?"
+      )
       .get(id);
     if (!profile)
       throw new ViewingError(
         "Watching profile not found. It may have been removed on another device.",
-        404,
+        404
       );
-    if (profile.name !== expectedName) throw new ViewingError(CHANGED_ELSEWHERE, 409);
+    if (profile.name !== expectedName)
+      throw new ViewingError(CHANGED_ELSEWHERE, 409);
     return profile;
   };
 
   const airPlayAlphabet = "abcdefghjkmnpqrstuvwxyz23456789";
   const airPlayCode = () =>
     Array.from({ length: 3 }, () =>
-      Array.from({ length: 4 }, () => airPlayAlphabet[randomInt(airPlayAlphabet.length)]).join(""),
+      Array.from(
+        { length: 4 },
+        () => airPlayAlphabet[randomInt(airPlayAlphabet.length)]
+      ).join("")
     ).join("-");
   const airplayIdentity = () => {
     const address = randomBytes(6);
     address[0] = (address[0]! & 0xfc) | 0x02;
-    db.query("INSERT OR IGNORE INTO installation_airplay VALUES (1, 0, ?, ?)").run(
-      airPlayCode(),
-      Hex.encode(address).replace(/..(?!$)/g, "$&:"),
-    );
-    db.query("UPDATE installation_airplay SET code = ? WHERE id = 1 AND length(code) < 14").run(
-      airPlayCode(),
-    );
+    db.query(
+      "INSERT OR IGNORE INTO installation_airplay VALUES (1, 0, ?, ?)"
+    ).run(airPlayCode(), Hex.encode(address).replace(/..(?!$)/g, "$&:"));
+    db.query(
+      "UPDATE installation_airplay SET code = ? WHERE id = 1 AND length(code) < 14"
+    ).run(airPlayCode());
     const { askCode, ...saved } = db
       .query<{ code: string; deviceId: string; askCode: number }, []>(
-        "SELECT code, deviceId, coalesce(ask.enabled, 1) AS askCode FROM installation_airplay LEFT JOIN installation_airplay_ask_code AS ask USING (id) WHERE id = 1",
+        "SELECT code, deviceId, coalesce(ask.enabled, 1) AS askCode FROM installation_airplay LEFT JOIN installation_airplay_ask_code AS ask USING (id) WHERE id = 1"
       )
       .get()!;
     return { ...saved, askCode: !!askCode };
@@ -434,13 +508,15 @@ export function openStore(path: string, remoteControlEnabled = false) {
     installationId() {
       return db
         .query<{ installationId: string }, []>(
-          "SELECT installationId FROM installation_identity WHERE id = 1",
+          "SELECT installationId FROM installation_identity WHERE id = 1"
         )
         .get()!.installationId;
     },
     sendspinPrivateKey() {
       const saved = db
-        .query<{ key: string }, []>("SELECT key FROM sendspin_identity WHERE id = 1")
+        .query<{ key: string }, []>(
+          "SELECT key FROM sendspin_identity WHERE id = 1"
+        )
         .get();
       if (saved) return saved.key;
       const value = Identity.generate().privateB64u;
@@ -450,120 +526,140 @@ export function openStore(path: string, remoteControlEnabled = false) {
     liveAudioSettings(): LiveAudioSettings {
       const saved = db
         .query<{ settings: string }, []>(
-          "SELECT settings FROM installation_live_audio WHERE id = 1",
+          "SELECT settings FROM installation_live_audio WHERE id = 1"
         )
         .get()?.settings;
       const value = saved ? JSON.parse(saved) : null;
-      return isLiveAudioSettings(value) ? { codec: value.codec } : defaultLiveAudioSettings;
+      return isLiveAudioSettings(value)
+        ? { codec: value.codec }
+        : defaultLiveAudioSettings;
     },
     saveLiveAudioSettings(value: unknown) {
-      if (!isLiveAudioSettings(value)) throw new ControllerError("Choose Automatic, PCM or Opus.");
+      if (!isLiveAudioSettings(value))
+        throw new ControllerError("Choose Automatic, PCM or Opus.");
       db.query(
-        "INSERT INTO installation_live_audio VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET settings = excluded.settings",
+        "INSERT INTO installation_live_audio VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET settings = excluded.settings"
       ).run(JSON.stringify({ codec: value.codec }));
     },
     askEveryDevice() {
       return !!db
         .query<{ enabled: number }, []>(
-          "SELECT enabled FROM installation_live_chooser WHERE id = 1",
+          "SELECT enabled FROM installation_live_chooser WHERE id = 1"
         )
         .get()?.enabled;
     },
     saveAskEveryDevice(enabled: boolean) {
       db.query(
-        "INSERT INTO installation_live_chooser VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled",
+        "INSERT INTO installation_live_chooser VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled"
       ).run(Number(enabled));
     },
     localRelayEnabled() {
       return !!db
-        .query<{ enabled: number }, []>("SELECT enabled FROM installation_local_relay WHERE id = 1")
+        .query<{ enabled: number }, []>(
+          "SELECT enabled FROM installation_local_relay WHERE id = 1"
+        )
         .get()?.enabled;
     },
     saveLocalRelayEnabled(enabled: boolean) {
       db.query(
-        "INSERT INTO installation_local_relay VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled",
+        "INSERT INTO installation_local_relay VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled"
       ).run(Number(enabled));
     },
     airplayEnabled() {
       return !!db
-        .query<{ enabled: number }, []>("SELECT enabled FROM installation_airplay WHERE id = 1")
+        .query<{ enabled: number }, []>(
+          "SELECT enabled FROM installation_airplay WHERE id = 1"
+        )
         .get()?.enabled;
     },
     saveAirPlayEnabled(enabled: boolean) {
       airplayIdentity();
-      db.query("UPDATE installation_airplay SET enabled = ? WHERE id = 1").run(Number(enabled));
+      db.query("UPDATE installation_airplay SET enabled = ? WHERE id = 1").run(
+        Number(enabled)
+      );
     },
     airplayIdentity,
     saveAirPlayAskCode(askCode: boolean) {
       db.query(
-        "INSERT INTO installation_airplay_ask_code VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled",
+        "INSERT INTO installation_airplay_ask_code VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled"
       ).run(Number(askCode));
     },
     newAirPlayCode() {
       airplayIdentity();
-      db.query("UPDATE installation_airplay SET code = ? WHERE id = 1").run(airPlayCode());
+      db.query("UPDATE installation_airplay SET code = ? WHERE id = 1").run(
+        airPlayCode()
+      );
     },
     liveRelay(): LiveRelay | null | undefined {
       const row = db
         .query<{ relay: string | null }, []>(
-          "SELECT relay FROM installation_live_relay WHERE id = 1",
+          "SELECT relay FROM installation_live_relay WHERE id = 1"
         )
         .get();
       return row ? (row.relay ? JSON.parse(row.relay) : null) : undefined;
     },
     saveLiveRelay(relay: LiveRelay | null) {
       db.query(
-        "INSERT INTO installation_live_relay VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET relay = excluded.relay",
+        "INSERT INTO installation_live_relay VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET relay = excluded.relay"
       ).run(relay ? JSON.stringify(relay) : null);
     },
     allowLanHttp() {
       const row = db
-        .query<{ enabled: number }, []>("SELECT enabled FROM installation_http WHERE id = 1")
+        .query<{ enabled: number }, []>(
+          "SELECT enabled FROM installation_http WHERE id = 1"
+        )
         .get();
       return row ? !!row.enabled : null;
     },
     saveAllowLanHttp(enabled: boolean) {
       db.query(
-        "INSERT INTO installation_http VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled",
+        "INSERT INTO installation_http VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled"
       ).run(Number(enabled));
     },
     remoteControlEnabled() {
       return !!db
-        .query<{ enabled: number }, []>("SELECT enabled FROM installation_sharing WHERE id = 1")
+        .query<{ enabled: number }, []>(
+          "SELECT enabled FROM installation_sharing WHERE id = 1"
+        )
         .get()!.enabled;
     },
     saveRemoteControlEnabled(enabled: boolean) {
       db.query(
-        "INSERT INTO installation_sharing VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled",
+        "INSERT INTO installation_sharing VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled"
       ).run(Number(enabled));
     },
     originDomain() {
       return (
         db
           .query<{ domain: string }, []>(
-            "SELECT domain FROM installation_origin_domain WHERE id = 1",
+            "SELECT domain FROM installation_origin_domain WHERE id = 1"
           )
           .get()?.domain ?? ""
       );
     },
     saveOriginDomain(domain: string) {
       db.query(
-        "INSERT INTO installation_origin_domain VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET domain = excluded.domain",
+        "INSERT INTO installation_origin_domain VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET domain = excluded.domain"
       ).run(domain);
     },
     streamingCommunityOrigin: () =>
       db
-        .query<{ origin: string }, []>("SELECT origin FROM streamingcommunity_origin WHERE id = 1")
+        .query<{ origin: string }, []>(
+          "SELECT origin FROM streamingcommunity_origin WHERE id = 1"
+        )
         .get()?.origin ?? streamingCommunityOrigin,
     saveStreamingCommunityOrigin: (origin: string) => {
       db.query(
-        "INSERT INTO streamingcommunity_origin VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET origin = excluded.origin",
+        "INSERT INTO streamingcommunity_origin VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET origin = excluded.origin"
       ).run(origin);
     },
     audioOutput() {
       return (
-        db.query<{ name: string }, []>("SELECT name FROM audio_output WHERE id = 1").get()?.name ??
-        null
+        db
+          .query<{ name: string }, []>(
+            "SELECT name FROM audio_output WHERE id = 1"
+          )
+          .get()?.name ?? null
       );
     },
     setupStep,
@@ -572,9 +668,14 @@ export function openStore(path: string, remoteControlEnabled = false) {
         .transaction(() => {
           const current = setupStep();
           if (expected !== current || current === "complete")
-            throw new ControllerError("Something changed meanwhile. Try again.", 409);
+            throw new ControllerError(
+              "Something changed meanwhile. Try again.",
+              409
+            );
           const next = setupSteps[setupSteps.indexOf(current) + 1]!;
-          db.query("UPDATE installation_setup SET step = ? WHERE id = 1").run(next);
+          db.query("UPDATE installation_setup SET step = ? WHERE id = 1").run(
+            next
+          );
           return next;
         })
         .immediate();
@@ -582,11 +683,13 @@ export function openStore(path: string, remoteControlEnabled = false) {
     audioProfile() {
       const value = db
         .query<{ card: string | null; profile: string | null }, []>(
-          "SELECT card, profile FROM audio_output WHERE id = 1",
+          "SELECT card, profile FROM audio_output WHERE id = 1"
         )
         .get();
       const bluetooth = db
-        .query<{ address: string }, []>("SELECT address FROM bluetooth_output WHERE id = 1")
+        .query<{ address: string }, []>(
+          "SELECT address FROM bluetooth_output WHERE id = 1"
+        )
         .get();
       return value?.card && value.profile
         ? {
@@ -599,11 +702,11 @@ export function openStore(path: string, remoteControlEnabled = false) {
     saveAudioOutput(name: string, profile?: SavedSoundProfile | null) {
       db.transaction(() => {
         db.query(
-          "INSERT INTO audio_output VALUES (1, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,card=excluded.card,profile=excluded.profile",
+          "INSERT INTO audio_output VALUES (1, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,card=excluded.card,profile=excluded.profile"
         ).run(name, profile?.card ?? null, profile?.profile ?? null);
         if (profile?.bluetoothAddress)
           db.query(
-            "INSERT INTO bluetooth_output VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET address=excluded.address",
+            "INSERT INTO bluetooth_output VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET address=excluded.address"
           ).run(profile.bluetoothAddress);
         else db.exec("DELETE FROM bluetooth_output");
       })();
@@ -611,13 +714,16 @@ export function openStore(path: string, remoteControlEnabled = false) {
     tvInterfaceSize(): InterfaceSize {
       return db
         .query<{ scale: InterfaceSize }, []>(
-          "SELECT scale FROM installation_appearance WHERE id = 1",
+          "SELECT scale FROM installation_appearance WHERE id = 1"
         )
         .get()!.scale;
     },
     saveTvInterfaceSize(size: InterfaceSize) {
-      if (!isInterfaceSize(size)) throw new ControllerError("Choose a supported interface size.");
-      db.query("UPDATE installation_appearance SET scale = ? WHERE id = 1").run(size);
+      if (!isInterfaceSize(size))
+        throw new ControllerError("Choose a supported interface size.");
+      db.query("UPDATE installation_appearance SET scale = ? WHERE id = 1").run(
+        size
+      );
     },
     playbackIds() {
       return db
@@ -643,15 +749,27 @@ export function openStore(path: string, remoteControlEnabled = false) {
             },
             [string]
           >(
-            "SELECT queue, cursor, continuation, mixTrim, compressor, fx, inSync FROM playback WHERE id = ?",
+            "SELECT queue, cursor, continuation, mixTrim, compressor, fx, inSync FROM playback WHERE id = ?"
           )
           .get(id);
       const save = (
-        column: "queue" | "cursor" | "continuation" | "mixTrim" | "compressor" | "fx" | "inSync",
-        value: string | number | null,
+        column:
+          | "queue"
+          | "cursor"
+          | "continuation"
+          | "mixTrim"
+          | "compressor"
+          | "fx"
+          | "inSync",
+        value: string | number | null
       ) => {
-        db.query("INSERT OR IGNORE INTO playback (id, queue) VALUES (?, '[]')").run(id);
-        db.query(`UPDATE playback SET ${column} = ? WHERE id = ?`).run(value, id);
+        db.query(
+          "INSERT OR IGNORE INTO playback (id, queue) VALUES (?, '[]')"
+        ).run(id);
+        db.query(`UPDATE playback SET ${column} = ? WHERE id = ?`).run(
+          value,
+          id
+        );
       };
       return {
         queue: JSON.parse(row()?.queue ?? "[]") as QueueEntry[],
@@ -677,7 +795,10 @@ export function openStore(path: string, remoteControlEnabled = false) {
         compressor(): CompressorSettings {
           try {
             const value: unknown = JSON.parse(row()?.compressor ?? "null");
-            return { ...DEFAULT_COMPRESSOR_SETTINGS, ...(isCompressorPatch(value) ? value : {}) };
+            return {
+              ...DEFAULT_COMPRESSOR_SETTINGS,
+              ...(isCompressorPatch(value) ? value : {}),
+            };
           } catch {
             return { ...DEFAULT_COMPRESSOR_SETTINGS };
           }
@@ -708,18 +829,28 @@ export function openStore(path: string, remoteControlEnabled = false) {
             if (current?.cursor === entryId) {
               const queue = JSON.parse(current.queue) as QueueEntry[];
               if (!queue.some((entry) => entry.id === entryId))
-                save("cursor", queue.some((entry) => entry.id === previous) ? previous : null);
+                save(
+                  "cursor",
+                  queue.some((entry) => entry.id === previous) ? previous : null
+                );
             }
           })();
         },
-        saveQueue(queue: readonly QueueEntry[], cursorEntryId: string | null = null) {
+        saveQueue(
+          queue: readonly QueueEntry[],
+          cursorEntryId: string | null = null
+        ) {
           db.transaction(() => {
             const retained = queue.filter((entry) => !entry.liveSourceId);
-            const cursor = queue.findIndex((entry) => entry.id === cursorEntryId);
+            const cursor = queue.findIndex(
+              (entry) => entry.id === cursorEntryId
+            );
             save("queue", JSON.stringify(retained));
             save(
               "cursor",
-              queue.slice(0, cursor + 1).findLast((entry) => !entry.liveSourceId)?.id ?? null,
+              queue
+                .slice(0, cursor + 1)
+                .findLast((entry) => !entry.liveSourceId)?.id ?? null
             );
           })();
         },
@@ -728,7 +859,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
     profiles() {
       return db
         .query<WatchingProfile & { confirmedName: number }, []>(
-          "SELECT id, name, confirmedName FROM watching_profiles ORDER BY name COLLATE NOCASE, id",
+          "SELECT id, name, confirmedName FROM watching_profiles ORDER BY name COLLATE NOCASE, id"
         )
         .all()
         .map(profileView);
@@ -737,24 +868,36 @@ export function openStore(path: string, remoteControlEnabled = false) {
     playbackPreferences(profileId: string): PlaybackPreferences {
       const row = db
         .query<{ preferences: string }, [string]>(
-          "SELECT preferences FROM watching_preferences WHERE profileId = ?",
+          "SELECT preferences FROM watching_preferences WHERE profileId = ?"
         )
         .get(profileId);
       const device = db
-        .query<{ audioDelay: number }, []>("SELECT audioDelay FROM playback_device WHERE id = 1")
+        .query<{ audioDelay: number }, []>(
+          "SELECT audioDelay FROM playback_device WHERE id = 1"
+        )
         .get()!;
       const { replayGain: _replayGain, ...profile } = row
         ? JSON.parse(row.preferences)
-        : { audioLanguage: "", subtitleLanguage: "", subtitles: "auto", speed: 1 };
+        : {
+            audioLanguage: "",
+            subtitleLanguage: "",
+            subtitles: "auto",
+            speed: 1,
+          };
       return { profile, device };
     },
-    saveProfilePreferences(profileId: string, preferences: ProfilePlaybackPreferences) {
+    saveProfilePreferences(
+      profileId: string,
+      preferences: ProfilePlaybackPreferences
+    ) {
       db.query(
-        "INSERT INTO watching_preferences VALUES (?, ?) ON CONFLICT(profileId) DO UPDATE SET preferences=excluded.preferences",
+        "INSERT INTO watching_preferences VALUES (?, ?) ON CONFLICT(profileId) DO UPDATE SET preferences=excluded.preferences"
       ).run(profileId, JSON.stringify(preferences));
     },
     saveAudioDelay(delay: number) {
-      db.query("UPDATE playback_device SET audioDelay = ? WHERE id = 1").run(delay);
+      db.query("UPDATE playback_device SET audioDelay = ? WHERE id = 1").run(
+        delay
+      );
     },
     createProfile(value: unknown) {
       return db
@@ -762,15 +905,18 @@ export function openStore(path: string, remoteControlEnabled = false) {
           const name = availableProfileName(value);
           if (
             db
-              .query<{ count: number }, []>("SELECT COUNT(*) AS count FROM watching_profiles")
+              .query<{ count: number }, []>(
+                "SELECT COUNT(*) AS count FROM watching_profiles"
+              )
               .get()!.count >= 20
           )
-            throw new ViewingError("You can create up to 20 watching profiles.");
+            throw new ViewingError(
+              "You can create up to 20 watching profiles."
+            );
           const profile = { id: SecureRandom.uuidV4Unsafe(), name };
-          db.query("INSERT INTO watching_profiles (id, name) VALUES (?, ?)").run(
-            profile.id,
-            profile.name,
-          );
+          db.query(
+            "INSERT INTO watching_profiles (id, name) VALUES (?, ?)"
+          ).run(profile.id, profile.name);
           return profile;
         })
         .immediate();
@@ -780,10 +926,9 @@ export function openStore(path: string, remoteControlEnabled = false) {
         .transaction(() => {
           unchangedProfile(id, expectedName);
           const name = availableProfileName(value, id);
-          db.query("UPDATE watching_profiles SET name = ?, confirmedName = 0 WHERE id = ?").run(
-            name,
-            id,
-          );
+          db.query(
+            "UPDATE watching_profiles SET name = ?, confirmedName = 0 WHERE id = ?"
+          ).run(name, id);
           return { id, name };
         })
         .immediate();
@@ -800,12 +945,19 @@ export function openStore(path: string, remoteControlEnabled = false) {
           )
             throw new ViewingError("Enter your name using 1 to 60 characters.");
           const name = value.trim();
-          if (db.query("SELECT 1 FROM watching_profiles WHERE name = ? AND id != ?").get(name, id))
-            throw new ViewingError("Name taken. Pick it from Existing histories.");
-          db.query("UPDATE watching_profiles SET name = ?, confirmedName = 1 WHERE id = ?").run(
-            name,
-            id,
-          );
+          if (
+            db
+              .query(
+                "SELECT 1 FROM watching_profiles WHERE name = ? AND id != ?"
+              )
+              .get(name, id)
+          )
+            throw new ViewingError(
+              "Name taken. Pick it from Existing histories."
+            );
+          db.query(
+            "UPDATE watching_profiles SET name = ?, confirmedName = 1 WHERE id = ?"
+          ).run(name, id);
           return { id, name, personName: name };
         })
         .immediate();
@@ -815,11 +967,19 @@ export function openStore(path: string, remoteControlEnabled = false) {
         .transaction(() => {
           unchangedProfile(id, expectedName);
           if (id === "household")
-            throw new ViewingError("The shared default watching profile cannot be removed.", 409);
-          if (activeProfile().id === id) db.exec("UPDATE playback SET continuation = NULL");
-          db.query("UPDATE watching_state SET profileId = 'household' WHERE profileId = ?").run(id);
+            throw new ViewingError(
+              "The shared default watching profile cannot be removed.",
+              409
+            );
+          if (activeProfile().id === id)
+            db.exec("UPDATE playback SET continuation = NULL");
+          db.query(
+            "UPDATE watching_state SET profileId = 'household' WHERE profileId = ?"
+          ).run(id);
           db.query("DELETE FROM viewing_progress WHERE profileId = ?").run(id);
-          db.query("DELETE FROM watching_preferences WHERE profileId = ?").run(id);
+          db.query("DELETE FROM watching_preferences WHERE profileId = ?").run(
+            id
+          );
           db.query("DELETE FROM watching_profiles WHERE id = ?").run(id);
           return activeProfile();
         })
@@ -828,20 +988,22 @@ export function openStore(path: string, remoteControlEnabled = false) {
     selectProfile(id: string) {
       const profile = db
         .query<WatchingProfile & { confirmedName: number }, [string]>(
-          "SELECT id, name, confirmedName FROM watching_profiles WHERE id = ?",
+          "SELECT id, name, confirmedName FROM watching_profiles WHERE id = ?"
         )
         .get(id);
       if (!profile) throw new ViewingError("Watching profile not found.", 404);
       db.transaction(() => {
         db.exec("UPDATE playback SET continuation = NULL");
-        db.query("UPDATE watching_state SET profileId = ? WHERE id = 1").run(id);
+        db.query("UPDATE watching_state SET profileId = ? WHERE id = 1").run(
+          id
+        );
       }).immediate();
       return profileView(profile);
     },
     progress(profileId: string, mediaId: string) {
       const row = db
         .query<ProgressRow, [string, string]>(
-          `SELECT ${progressColumns} FROM viewing_progress WHERE profileId = ? AND mediaId = ?`,
+          `SELECT ${progressColumns} FROM viewing_progress WHERE profileId = ? AND mediaId = ?`
         )
         .get(profileId, mediaId);
       return row ? progressView(row) : null;
@@ -849,7 +1011,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
     history(profileId: string, limit = 40): HistoryItem[] {
       return db
         .query<ProgressRow, [string, number]>(
-          `SELECT ${progressColumns} FROM viewing_progress WHERE profileId = ? AND lastPlayedAt IS NOT NULL ORDER BY lastPlayedAt DESC, mediaId LIMIT ?`,
+          `SELECT ${progressColumns} FROM viewing_progress WHERE profileId = ? AND lastPlayedAt IS NOT NULL ORDER BY lastPlayedAt DESC, mediaId LIMIT ?`
         )
         .all(profileId, Math.max(1, Math.min(100, Math.floor(limit) || 40)))
         .map(progressView);
@@ -866,14 +1028,20 @@ export function openStore(path: string, remoteControlEnabled = false) {
     sharedProgressRows(mediaId: string): ProgressSnapshot {
       return db
         .query<ProgressRow & { profileId: string }, [string]>(
-          `SELECT profileId, ${progressColumns} FROM viewing_progress WHERE mediaId = ? ORDER BY profileId`,
+          `SELECT profileId, ${progressColumns} FROM viewing_progress WHERE mediaId = ? ORDER BY profileId`
         )
         .all(mediaId);
     },
-    sharedHistory(limit = 40, include: (mediaId: string) => boolean = () => true): HistoryItem[] {
+    sharedHistory(
+      limit = 40,
+      include: (mediaId: string) => boolean = () => true
+    ): HistoryItem[] {
       const items: HistoryItem[] = [];
       const maximum = Math.max(1, Math.min(100, Math.floor(limit) || 40));
-      const statement = db.query<ProgressRow, []>(`SELECT ${progressColumns} FROM (
+      const statement = db.query<
+        ProgressRow,
+        []
+      >(`SELECT ${progressColumns} FROM (
         SELECT ${progressColumns}, ROW_NUMBER() OVER (PARTITION BY mediaId ORDER BY lastPlayedAt DESC, rowid DESC) AS latest
         FROM viewing_progress WHERE lastPlayedAt IS NOT NULL
       ) WHERE latest = 1 ORDER BY lastPlayedAt DESC, mediaId`);
@@ -891,7 +1059,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
           WHERE ((position >= ? AND lastPlayedAt IS NOT NULL) OR continueAt IS NOT NULL) AND NOT EXISTS (
             SELECT 1 FROM viewing_progress AS newer WHERE newer.mediaId = play.mediaId AND
               (newer.lastPlayedAt > play.lastPlayedAt OR (newer.lastPlayedAt = play.lastPlayedAt AND newer.rowid > play.rowid))
-          ) ORDER BY at DESC, mediaId LIMIT ?`,
+          ) ORDER BY at DESC, mediaId LIMIT ?`
         )
         .all(continueFrom, limit)
         .map(({ at, ...row }) => ({ item: progressView(row), at }));
@@ -900,7 +1068,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
     waitingEpisodes: () =>
       db
         .query<{ mediaId: string; continueAt: number }, []>(
-          "SELECT mediaId, continueAt FROM viewing_progress WHERE continueAt IS NOT NULL",
+          "SELECT mediaId, continueAt FROM viewing_progress WHERE continueAt IS NOT NULL"
         )
         .all(),
     isContinueFilled: () => !!db.query("SELECT 1 FROM continue_filled").get(),
@@ -910,17 +1078,24 @@ export function openStore(path: string, remoteControlEnabled = false) {
     playedSince(time: number, after: number) {
       return db
         .query<
-          { row: number; mediaId: string; lastPlayedAt: number; isSkipped: number },
+          {
+            row: number;
+            mediaId: string;
+            lastPlayedAt: number;
+            isSkipped: number;
+          },
           [number, number, number]
         >(
           `SELECT rowid AS row, mediaId, lastPlayedAt, position > 0 AND position < ? AS isSkipped
-          FROM viewing_progress WHERE rowid > ? AND lastPlayedAt > ? ORDER BY rowid LIMIT 500`,
+          FROM viewing_progress WHERE rowid > ? AND lastPlayedAt > ? ORDER BY rowid LIMIT 500`
         )
         .all(continueFrom, after, time);
     },
     historySource(mediaId: string): QueueEntry | null {
       const row = db
-        .query<{ entry: string }, [string]>("SELECT entry FROM history_sources WHERE mediaId = ?")
+        .query<{ entry: string }, [string]>(
+          "SELECT entry FROM history_sources WHERE mediaId = ?"
+        )
         .get(mediaId);
       return row ? JSON.parse(row.entry) : null;
     },
@@ -929,12 +1104,17 @@ export function openStore(path: string, remoteControlEnabled = false) {
       source: string,
       metadata: Pick<
         QueueEntry,
-        "thumbnail" | "images" | "subtitle" | "description" | "collection" | "creator"
-      >,
+        | "thumbnail"
+        | "images"
+        | "subtitle"
+        | "description"
+        | "collection"
+        | "creator"
+      >
     ) {
       const row = db
         .query<{ entry: string }, [string]>(
-          "SELECT entry FROM history_sources WHERE mediaId = ? AND EXISTS (SELECT 1 FROM viewing_progress WHERE mediaId = history_sources.mediaId)",
+          "SELECT entry FROM history_sources WHERE mediaId = ? AND EXISTS (SELECT 1 FROM viewing_progress WHERE mediaId = history_sources.mediaId)"
         )
         .get(mediaId);
       if (!row) return false;
@@ -946,14 +1126,17 @@ export function openStore(path: string, remoteControlEnabled = false) {
         ...(entry.collection ? { collection: entry.collection } : {}),
       });
       if (next === row.entry) return false;
-      db.query("UPDATE history_sources SET entry = ? WHERE mediaId = ? AND entry = ?").run(
-        next,
-        mediaId,
-        row.entry,
-      );
+      db.query(
+        "UPDATE history_sources SET entry = ? WHERE mediaId = ? AND entry = ?"
+      ).run(next, mediaId, row.entry);
       return true;
     },
-    saveProgress(profileId: string, item: HistoryItem, entry?: QueueEntry, next?: QueueEntry) {
+    saveProgress(
+      profileId: string,
+      item: HistoryItem,
+      entry?: QueueEntry,
+      next?: QueueEntry
+    ) {
       return db.transaction(() => {
         db.query(`INSERT INTO viewing_progress (profileId, mediaId, title, position, duration, watched, lastPlayedAt, playedBy)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(profileId, mediaId) DO UPDATE SET
@@ -967,37 +1150,50 @@ export function openStore(path: string, remoteControlEnabled = false) {
           item.duration,
           Number(item.watched),
           item.lastPlayedAt,
-          item.playedBy ? JSON.stringify(item.playedBy) : null,
+          item.playedBy ? JSON.stringify(item.playedBy) : null
         );
         if (entry) {
           const saved = db
             .query<{ entry: string }, [string]>(
-              "SELECT entry FROM history_sources WHERE mediaId = ?",
+              "SELECT entry FROM history_sources WHERE mediaId = ?"
             )
             .get(item.mediaId);
-          const previous: QueueEntry | undefined = saved ? JSON.parse(saved.entry) : undefined;
+          const previous: QueueEntry | undefined = saved
+            ? JSON.parse(saved.entry)
+            : undefined;
           const metadata =
             previous?.source === entry.source
               ? Object.fromEntries(
-                  (["subtitle", "description", "thumbnail", "images", "creator"] as const).flatMap(
-                    (key) => (previous[key] ? [[key, previous[key]]] : []),
-                  ),
+                  (
+                    [
+                      "subtitle",
+                      "description",
+                      "thumbnail",
+                      "images",
+                      "creator",
+                    ] as const
+                  ).flatMap((key) =>
+                    previous[key] ? [[key, previous[key]]] : []
+                  )
                 )
               : {};
           db.query(
-            "INSERT INTO history_sources VALUES (?, ?) ON CONFLICT(mediaId) DO UPDATE SET entry=excluded.entry WHERE history_sources.entry != excluded.entry",
+            "INSERT INTO history_sources VALUES (?, ?) ON CONFLICT(mediaId) DO UPDATE SET entry=excluded.entry WHERE history_sources.entry != excluded.entry"
           ).run(
             item.mediaId,
             JSON.stringify({
               ...entry,
               ...metadata,
-              ...(!entry.collection && previous?.id === entry.id && previous.collection
+              ...(!entry.collection &&
+              previous?.id === entry.id &&
+              previous.collection
                 ? { collection: previous.collection }
                 : {}),
-            }),
+            })
           );
         }
-        if (next && item.lastPlayedAt) waitInContinue(next, item.lastPlayedAt, profileId);
+        if (next && item.lastPlayedAt)
+          waitInContinue(next, item.lastPlayedAt, profileId);
         if (!item.watched || !entry) return false;
         return markWatched(db, {
           ...entry,
@@ -1006,42 +1202,58 @@ export function openStore(path: string, remoteControlEnabled = false) {
       })();
     },
     clearResume(mediaId: string) {
-      db.query("UPDATE viewing_progress SET position = 0, continueAt = NULL WHERE mediaId = ?").run(
-        mediaId,
-      );
+      db.query(
+        "UPDATE viewing_progress SET position = 0, continueAt = NULL WHERE mediaId = ?"
+      ).run(mediaId);
     },
     takeSharedProgress(mediaId: string): ProgressSnapshot {
       return db
         .transaction(() => {
           const rows = db
             .query<ProgressRow & { profileId: string }, [string]>(
-              `SELECT profileId, ${progressColumns} FROM viewing_progress WHERE mediaId = ? ORDER BY profileId`,
+              `SELECT profileId, ${progressColumns} FROM viewing_progress WHERE mediaId = ? ORDER BY profileId`
             )
             .all(mediaId);
-          if (rows.length) db.query("DELETE FROM viewing_progress WHERE mediaId = ?").run(mediaId);
+          if (rows.length)
+            db.query("DELETE FROM viewing_progress WHERE mediaId = ?").run(
+              mediaId
+            );
           return rows;
         })
         .immediate();
     },
-    restoreSharedProgress(rows: ProgressSnapshot, expected: ProgressSnapshot = []) {
+    restoreSharedProgress(
+      rows: ProgressSnapshot,
+      expected: ProgressSnapshot = []
+    ) {
       db.transaction(() => {
-        if (!rows.length) throw new ViewingError("It's too late to undo this.", 410);
+        if (!rows.length)
+          throw new ViewingError("It's too late to undo this.", 410);
         const current = db
           .query<ProgressRow & { profileId: string }, [string]>(
-            `SELECT profileId, ${progressColumns} FROM viewing_progress WHERE mediaId = ? ORDER BY profileId`,
+            `SELECT profileId, ${progressColumns} FROM viewing_progress WHERE mediaId = ? ORDER BY profileId`
           )
           .all(rows[0]!.mediaId);
         if (JSON.stringify(current) !== JSON.stringify(expected))
-          throw new ViewingError("It changed meanwhile, so Undo can't bring it back.", 409);
-        db.query("DELETE FROM viewing_progress WHERE mediaId = ?").run(rows[0]!.mediaId);
+          throw new ViewingError(
+            "It changed meanwhile, so Undo can't bring it back.",
+            409
+          );
+        db.query("DELETE FROM viewing_progress WHERE mediaId = ?").run(
+          rows[0]!.mediaId
+        );
         const restore = db.query(
-          `INSERT INTO viewing_progress (profileId, mediaId, title, position, duration, watched, lastPlayedAt, playedBy, continueAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO viewing_progress (profileId, mediaId, title, position, duration, watched, lastPlayedAt, playedBy, continueAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
         );
         for (const row of rows) {
-          if (!db.query("SELECT 1 FROM watching_profiles WHERE id = ?").get(row.profileId))
+          if (
+            !db
+              .query("SELECT 1 FROM watching_profiles WHERE id = ?")
+              .get(row.profileId)
+          )
             throw new ViewingError(
               "A watching profile changed after removal. Check the current history.",
-              409,
+              409
             );
           restore.run(
             row.profileId,
@@ -1052,7 +1264,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
             row.watched,
             row.lastPlayedAt,
             row.playedBy,
-            row.continueAt,
+            row.continueAt
           );
         }
       }).immediate();
@@ -1062,16 +1274,20 @@ export function openStore(path: string, remoteControlEnabled = false) {
         id === (installation().deviceId ?? "host")
           ? db
               .query<SavedSound, []>(
-                "SELECT volume, muted, bass, treble FROM installation WHERE id = 1",
+                "SELECT volume, muted, bass, treble FROM installation WHERE id = 1"
               )
               .get()
           : pairedDevices().get(id);
       const { volume = 0, muted, bass = 0, treble = 0 } = row ?? {};
-      return { volume, muted: !!muted, ...(bass || treble ? { tone: { bass, treble } } : {}) };
+      return {
+        volume,
+        muted: !!muted,
+        ...(bass || treble ? { tone: { bass, treble } } : {}),
+      };
     },
     saveDeviceSound(
       id: string,
-      { volume, muted, tone }: { volume?: number; muted?: boolean; tone?: Tone },
+      { volume, muted, tone }: { volume?: number; muted?: boolean; tone?: Tone }
     ) {
       const sql =
         "SET volume = coalesce(?, volume), muted = coalesce(?, muted), bass = coalesce(?, bass), treble = coalesce(?, treble)";
@@ -1083,12 +1299,17 @@ export function openStore(path: string, remoteControlEnabled = false) {
       ];
       if (id === (installation().deviceId ?? "host"))
         db.query(`UPDATE installation ${sql} WHERE id = 1`).run(...values);
-      else writeDevices(`UPDATE devices ${sql} WHERE id = ?`).run(...values, id);
+      else
+        writeDevices(`UPDATE devices ${sql} WHERE id = ?`).run(...values, id);
     },
     deviceTv(id: string) {
       const row =
         id === (installation().deviceId ?? "host")
-          ? db.query<{ tv: number }, []>("SELECT tv FROM installation WHERE id = 1").get()
+          ? db
+              .query<{ tv: number }, []>(
+                "SELECT tv FROM installation WHERE id = 1"
+              )
+              .get()
           : pairedDevices().get(id);
       return !!row?.tv;
     },
@@ -1096,33 +1317,45 @@ export function openStore(path: string, remoteControlEnabled = false) {
       if (id === (installation().deviceId ?? "host"))
         db.query("UPDATE installation SET tv = ? WHERE id = 1").run(Number(tv));
       else if (pairedDevices().get(id)?.tv !== Number(tv))
-        writeDevices("UPDATE devices SET tv = ? WHERE id = ?").run(Number(tv), id);
+        writeDevices("UPDATE devices SET tv = ? WHERE id = ?").run(
+          Number(tv),
+          id
+        );
     },
     deviceSyncDelay: (id: string) =>
       db
-        .query<{ delay: number }, [string]>("SELECT delay FROM device_sync_delay WHERE id = ?")
+        .query<{ delay: number }, [string]>(
+          "SELECT delay FROM device_sync_delay WHERE id = ?"
+        )
         .get(id)?.delay,
     saveDeviceSyncDelay(id: string, delay: number) {
       db.query(
-        "INSERT INTO device_sync_delay VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET delay = excluded.delay",
+        "INSERT INTO device_sync_delay VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET delay = excluded.delay"
       ).run(id, delay);
     },
     playsOn: () =>
       new Map(
         db
-          .query<{ id: string; playsOn: string }, []>("SELECT id, playsOn FROM device_plays_on")
+          .query<{ id: string; playsOn: string }, []>(
+            "SELECT id, playsOn FROM device_plays_on"
+          )
           .all()
-          .map((row) => [row.id, row.playsOn]),
+          .map((row) => [row.id, row.playsOn])
       ),
     savePlaysOn(id: string, playsOn: string | null) {
-      if (playsOn === null) db.query("DELETE FROM device_plays_on WHERE id = ?").run(id);
+      if (playsOn === null)
+        db.query("DELETE FROM device_plays_on WHERE id = ?").run(id);
       else
         db.query(
-          "INSERT INTO device_plays_on VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET playsOn = excluded.playsOn",
+          "INSERT INTO device_plays_on VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET playsOn = excluded.playsOn"
         ).run(id, playsOn);
     },
     groups,
-    saveGroup({ id, name, outputs }: Extract<Action, { type: "saveGroup" }>["group"]) {
+    saveGroup({
+      id,
+      name,
+      outputs,
+    }: Extract<Action, { type: "saveGroup" }>["group"]) {
       const all = groups();
       const before = all.find((group) => group.id === id);
       const group = {
@@ -1130,33 +1363,46 @@ export function openStore(path: string, remoteControlEnabled = false) {
         outputs: outputs ?? before?.outputs,
       };
       if (!group.name || !group.outputs)
-        throw new ControllerError("Somebody removed this group meanwhile.", 404);
+        throw new ControllerError(
+          "Somebody removed this group meanwhile.",
+          404
+        );
       if (outputs?.some(({ deviceId }) => !device(deviceId)))
-        throw new ControllerError("One of these devices was removed. Choose again.", 404);
+        throw new ControllerError(
+          "One of these devices was removed. Choose again.",
+          404
+        );
       if (!before && all.length >= maxGroups)
-        throw new ControllerError(`Couch holds ${maxGroups} groups. Remove one first.`);
+        throw new ControllerError(
+          `Couch holds ${maxGroups} groups. Remove one first.`
+        );
       writeGroup({ id, name: group.name, outputs: group.outputs });
     },
     removeGroup,
     pair(id: unknown, name?: unknown) {
       if (!isDeviceId(id))
-        throw new ControllerError("Update Couch on this device, then pair again.");
+        throw new ControllerError(
+          "Update Couch on this device, then pair again."
+        );
       if (id === installation().deviceId)
         throw new ControllerError("This device already runs this Couch.", 409);
-      const label = name === undefined || name === "" ? defaultDeviceName(id) : deviceName(name);
+      const label =
+        name === undefined || name === ""
+          ? defaultDeviceName(id)
+          : deviceName(name);
       const token = SecureRandom.uuidV4Unsafe() + SecureRandom.uuidV4Unsafe();
       const now = Date.now();
       db.transaction(() => {
         if (pairedDevice(id))
           writeDevices(
-            "UPDATE devices SET token_hash = ?, name = ?, role = 'controller', lastSeenAt = ? WHERE id = ?",
+            "UPDATE devices SET token_hash = ?, name = ?, role = 'controller', lastSeenAt = ? WHERE id = ?"
           ).run(hash(token), label, now, id);
         else {
           const role = db.query("SELECT 1 FROM devices LIMIT 1").get()
             ? "controller"
             : "administrator";
           writeDevices(
-            "INSERT INTO devices (token_hash, id, name, role, createdAt, lastSeenAt) VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO devices (token_hash, id, name, role, createdAt, lastSeenAt) VALUES (?, ?, ?, ?, ?, ?)"
           ).run(hash(token), id, label, role, now, now);
         }
       }).immediate();
@@ -1174,7 +1420,10 @@ export function openStore(path: string, remoteControlEnabled = false) {
       }
       const current = deviceForToken(token);
       if (!current || current.id === id || device(id)) return false;
-      writeDevices("UPDATE devices SET id = ? WHERE id = ?").run(id, current.id);
+      writeDevices("UPDATE devices SET id = ? WHERE id = ?").run(
+        id,
+        current.id
+      );
       regroup(current.id, id);
       return true;
     },
@@ -1206,7 +1455,9 @@ export function openStore(path: string, remoteControlEnabled = false) {
       db.transaction(() => {
         requireDevice(id);
         for (const group of groups()) {
-          const outputs = group.outputs.filter(({ deviceId }) => deviceId !== id);
+          const outputs = group.outputs.filter(
+            ({ deviceId }) => deviceId !== id
+          );
           if (outputs.length === group.outputs.length) continue;
           if (outputs.length > 1) writeGroup({ ...group, outputs });
           else removeGroup(group.id);
@@ -1221,22 +1472,27 @@ export function openStore(path: string, remoteControlEnabled = false) {
       const now = Date.now(),
         device = pairedDevice(id);
       if (device && (device.lastSeenAt ?? 0) <= now - 60_000)
-        writeDevices("UPDATE devices SET lastSeenAt = ? WHERE id = ?").run(now, id);
+        writeDevices("UPDATE devices SET lastSeenAt = ? WHERE id = ?").run(
+          now,
+          id
+        );
     },
     administratorExists,
     controllerClaim(code: string) {
       const row = claimRow(code);
-      return row ? { expiresAt: row.expiresAt, consumed: !!row.consumed } : null;
+      return row
+        ? { expiresAt: row.expiresAt, consumed: !!row.consumed }
+        : null;
     },
     createControllerClaim(code: string, recovery: boolean) {
       return db
         .transaction(() => {
           if (!recovery)
             db.query(
-              "DELETE FROM controller_claims WHERE recovery = 0 AND consumed = 0 AND code_hash != ?",
+              "DELETE FROM controller_claims WHERE recovery = 0 AND consumed = 0 AND code_hash != ?"
             ).run(hash(code));
           db.query(
-            "INSERT OR IGNORE INTO controller_claims (code_hash, recovery, expiresAt) VALUES (?, ?, ?)",
+            "INSERT OR IGNORE INTO controller_claims (code_hash, recovery, expiresAt) VALUES (?, ?, ?)"
           ).run(hash(code), Number(recovery), Date.now() + 600_000);
           const row = claimRow(code)!;
           return { expiresAt: row.expiresAt, consumed: !!row.consumed };
@@ -1246,25 +1502,33 @@ export function openStore(path: string, remoteControlEnabled = false) {
     consumeControllerClaim(id: string, code: string): Device {
       db.transaction(() => {
         const claimant = pairedDevice(id);
-        if (!claimant) throw new ControllerError("Pair this device first.", 401);
+        if (!claimant)
+          throw new ControllerError("Pair this device first.", 401);
         if (claimant.role !== "controller")
           throw new ControllerError("This device is already an admin.", 409);
         const claim = claimRow(code);
         if (!claim || claim.consumed || claim.expiresAt <= Date.now())
           throw new ControllerError(
             "That code is wrong or too old. Enter the one Couch shows now.",
-            401,
+            401
           );
         if (!claim.recovery && administratorExists())
           throw new ControllerError("This Couch already has an admin.", 409);
-        writeDevices("UPDATE devices SET role = 'administrator' WHERE id = ?").run(id);
-        db.query("UPDATE controller_claims SET consumed = 1 WHERE code_hash = ?").run(hash(code));
+        writeDevices(
+          "UPDATE devices SET role = 'administrator' WHERE id = ?"
+        ).run(id);
+        db.query(
+          "UPDATE controller_claims SET consumed = 1 WHERE code_hash = ?"
+        ).run(hash(code));
       }).immediate();
       return pairedDevice(id)!;
     },
     installationName() {
-      return db.query<{ name: string }, []>("SELECT name FROM installation WHERE id = 1").get()!
-        .name;
+      return db
+        .query<{ name: string }, []>(
+          "SELECT name FROM installation WHERE id = 1"
+        )
+        .get()!.name;
     },
     renameInstallation(value: unknown) {
       const name = deviceName(value);

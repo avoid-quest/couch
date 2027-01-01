@@ -4,7 +4,11 @@ import { createSession } from "../src/server/session";
 import { openStore } from "../src/server/store";
 
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
-const entry = (id: string) => ({ id, title: id, source: `web:https://media.example/${id}.mp4` });
+const entry = (id: string) => ({
+  id,
+  title: id,
+  source: `web:https://media.example/${id}.mp4`,
+});
 
 test("playing an Autoplay pick keeps queued items and continues after the chosen pick", async () => {
   const store = openStore(":memory:");
@@ -22,7 +26,7 @@ test("playing an Autoplay pick keeps queued items and continues after the chosen
         title: "Series",
         entries: [entry("one"), entry("two"), entry("three")],
       }),
-    },
+    }
   );
   try {
     session.command({ type: "enqueue", entry: entry("pilot"), playNow: true });
@@ -34,7 +38,7 @@ test("playing an Autoplay pick keeps queued items and continues after the chosen
         session.command({ type: "play", entryId: "two" }, () => {
           throw new Error("Not authorized");
         }),
-      /Not authorized/,
+      /Not authorized/
     );
     assert.deepEqual(session.state, before);
     session.command({
@@ -42,7 +46,10 @@ test("playing an Autoplay pick keeps queued items and continues after the chosen
       profileId: session.state.activeProfile.id,
       preferences: { autoplay: false },
     });
-    assert.throws(() => session.command({ type: "play", entryId: "two" }), /no longer in Up next/);
+    assert.throws(
+      () => session.command({ type: "play", entryId: "two" }),
+      /no longer in Up next/
+    );
     session.command({
       type: "preferences",
       profileId: session.state.activeProfile.id,
@@ -52,25 +59,37 @@ test("playing an Autoplay pick keeps queued items and continues after the chosen
     assert.equal(session.state.currentEntryId, "two");
     assert.deepEqual(
       session.state.queue.map((item) => item.id),
-      ["pilot", "two", "manually-queued"],
+      ["pilot", "two", "manually-queued"]
     );
     assert.deepEqual(
       session.state.autoplay?.upcoming.map((item) => item.id),
-      ["three"],
+      ["three"]
     );
     assert.deepEqual(
       playback.playbackContinuation()?.entries.map((item) => item.id),
-      ["three"],
+      ["three"]
     );
     assert.equal(loads.at(-1), "https://media.example/two.mp4");
 
-    session.command({ type: "next", playbackId: session.state.player.playbackId! });
+    session.command({
+      type: "next",
+      playbackId: session.state.player.playbackId!,
+    });
     assert.equal(session.state.currentEntryId, "manually-queued");
-    session.command({ type: "next", playbackId: session.state.player.playbackId! });
+    session.command({
+      type: "next",
+      playbackId: session.state.player.playbackId!,
+    });
     assert.equal(session.state.currentEntryId, "three");
     assert.equal(loads.at(-1), "https://media.example/three.mp4");
-    assert.equal(session.state.queue.filter((item) => item.id === "two").length, 1);
-    assert.throws(() => session.command({ type: "play", entryId: "one" }), /no longer in Up next/);
+    assert.equal(
+      session.state.queue.filter((item) => item.id === "two").length,
+      1
+    );
+    assert.throws(
+      () => session.command({ type: "play", entryId: "one" }),
+      /no longer in Up next/
+    );
   } finally {
     session.close();
     store.close();
@@ -85,20 +104,23 @@ test("playing an Autoplay pick cannot evict a waiting entry from a full queue", 
     () => {},
     {
       resolveSource: (item) => ({ source: item.source }),
-      resolveContinuation: () => ({ title: "Series", entries: [entry("suggestion")] }),
-    },
+      resolveContinuation: () => ({
+        title: "Series",
+        entries: [entry("suggestion")],
+      }),
+    }
   );
   try {
     session.command({ type: "enqueue", entry: entry("pilot"), playNow: true });
     await flush();
     session.loadQueue(
       Array.from({ length: 499 }, (_, index) => entry(`waiting-${index}`)),
-      "append",
+      "append"
     );
     const before = session.state;
     assert.throws(
       () => session.command({ type: "play", entryId: "suggestion" }),
-      /Up next is full/,
+      /Up next is full/
     );
     assert.deepEqual(session.state, before);
   } finally {
@@ -120,31 +142,34 @@ test("playing an Autoplay pick makes room in a full queue by retiring only playe
         title: "Series",
         entries: [entry("suggestion"), entry("following")],
       }),
-    },
+    }
   );
   try {
     session.loadQueue(
       Array.from({ length: 500 }, (_, index) => entry(`episode-${index}`)),
-      "replace",
+      "replace"
     );
     const queue = session.state.queue;
     session.command({ type: "play", entryId: queue[0]!.id });
-    session.command({ type: "next", playbackId: session.state.player.playbackId! });
+    session.command({
+      type: "next",
+      playbackId: session.state.player.playbackId!,
+    });
     await flush();
     session.command({ type: "play", entryId: "suggestion" });
     assert.equal(session.state.currentEntryId, "suggestion");
     assert.equal(session.state.queue.length, 500);
     assert.deepEqual(
       session.state.queue.map((item) => item.id),
-      [queue[1]!.id, "suggestion", ...queue.slice(2).map((item) => item.id)],
+      [queue[1]!.id, "suggestion", ...queue.slice(2).map((item) => item.id)]
     );
     assert.deepEqual(
       store.playback("autoplay").queue.map((item) => item.id),
-      session.state.queue.map((item) => item.id),
+      session.state.queue.map((item) => item.id)
     );
     assert.deepEqual(
       session.state.autoplay?.upcoming.map((item) => item.id),
-      ["following"],
+      ["following"]
     );
   } finally {
     session.close();
@@ -163,19 +188,25 @@ test("Up next pages through the whole Autoplay list, and any of it plays", async
       resolveSource: (item) => ({ source: item.source.replace(/^web:/, "") }),
       resolveContinuation: () => ({
         title: "Playlist",
-        entries: Array.from({ length: 60 }, (_, index) => entry(`track-${index}`)),
+        entries: Array.from({ length: 60 }, (_, index) =>
+          entry(`track-${index}`)
+        ),
       }),
-    },
+    }
   );
   try {
-    session.command({ type: "enqueue", entry: entry("opening"), playNow: true });
+    session.command({
+      type: "enqueue",
+      entry: entry("opening"),
+      playNow: true,
+    });
     await flush();
     assert.equal(session.state.autoplay?.upcoming.length, 10);
     assert.equal(session.state.autoplay?.total, 60);
     const page = session.autoplayPage(50);
     assert.deepEqual(
       page.entries.map((item) => item.id),
-      Array.from({ length: 10 }, (_, index) => `track-${50 + index}`),
+      Array.from({ length: 10 }, (_, index) => `track-${50 + index}`)
     );
     assert.equal(page.total, 60);
     session.command({ type: "play", entryId: "track-55" });
@@ -204,14 +235,24 @@ test("an item that breaks off before its end goes on to Autoplay's next one only
       comesNext: ({ source }) => {
         if (isReady) session.prepared("following", { source });
       },
-    },
+    }
   );
   const breaksOff = async (id: string) => {
     if (id !== session.state.currentEntryId)
       session.command({ type: "enqueue", entry: entry(id), playNow: true });
     await flush();
-    session.observe({ ...session.state.player, status: "playing", position: 85, duration: 100 });
-    session.observe({ ...session.state.player, status: "ended", position: 90, duration: 100 });
+    session.observe({
+      ...session.state.player,
+      status: "playing",
+      position: 85,
+      duration: 100,
+    });
+    session.observe({
+      ...session.state.player,
+      status: "ended",
+      position: 90,
+      duration: 100,
+    });
   };
   try {
     await breaksOff("first");
@@ -231,20 +272,34 @@ test("an item that breaks off before its end goes on to Autoplay's next one only
 test("a Play waiting for its list outlasts Autoplay moving on, and Stop or Next cancels it", async () => {
   const store = openStore(":memory:");
   const playback = store.playback("reserved");
-  let state = undefined as ReturnType<typeof createSession>["state"] | undefined;
+  let state = undefined as
+    | ReturnType<typeof createSession>["state"]
+    | undefined;
   const session = createSession(
     { ...store, ...playback },
     () => {},
     (next) => (state = next),
     {
       resolveSource: (item) => ({ source: item.source.replace(/^web:/, "") }),
-      resolveContinuation: () => ({ title: "Collection", entries: [entry("following")] }),
-    },
+      resolveContinuation: () => ({
+        title: "Collection",
+        entries: [entry("following")],
+      }),
+    }
   );
   const ended = () =>
-    session.observe({ ...state!.player, status: "ended", position: 100, duration: 100 });
+    session.observe({
+      ...state!.player,
+      status: "ended",
+      position: 100,
+      duration: 100,
+    });
   try {
-    session.command({ type: "enqueue", entry: entry("playing"), playNow: true });
+    session.command({
+      type: "enqueue",
+      entry: entry("playing"),
+      playNow: true,
+    });
     await flush();
     const intent = session.reservePlay();
     ended();
@@ -256,20 +311,20 @@ test("a Play waiting for its list outlasts Autoplay moving on, and Stop or Next 
     session.command({ type: "stop" });
     assert.throws(
       () => session.playNewEntries([entry("late")], { intent: stopped }),
-      /something else started/,
+      /something else started/
     );
     const reset = session.reservePlay();
     session.viewing(state!.activeProfile, state!.preferences, true);
     assert.throws(
       () => session.playNewEntries([entry("late")], { intent: reset }),
-      /something else started/,
+      /something else started/
     );
     session.command({ type: "enqueue", entry: entry("again"), playNow: true });
     const skipped = session.reservePlay();
     session.command({ type: "next", playbackId: state!.player.playbackId! });
     assert.throws(
       () => session.playNewEntries([entry("late")], { intent: skipped }),
-      /something else started/,
+      /something else started/
     );
   } finally {
     session.close();
@@ -284,30 +339,36 @@ test("a list read in parts extends the Autoplay it started, and nothing that rep
     { ...store, ...playback },
     () => {},
     () => {},
-    { resolveSource: (item) => ({ source: item.source.replace(/^web:/, "") }) },
+    { resolveSource: (item) => ({ source: item.source.replace(/^web:/, "") }) }
   );
   try {
     session.playNewEntries([entry("first")], {
       continuation: { title: "Collection", entries: [entry("second")] },
     });
     assert.equal(
-      await session.extendContinuation("second", Promise.resolve([entry("third")])),
-      true,
+      await session.extendContinuation(
+        "second",
+        Promise.resolve([entry("third")])
+      ),
+      true
     );
     assert.deepEqual(
       playback.playbackContinuation()?.entries.map((item) => item.id),
-      ["second", "third"],
+      ["second", "third"]
     );
     session.playNewEntries([entry("other")], {
       continuation: { title: "Other", entries: [entry("after")] },
     });
     assert.equal(
-      await session.extendContinuation("third", Promise.resolve([entry("late")])),
-      false,
+      await session.extendContinuation(
+        "third",
+        Promise.resolve([entry("late")])
+      ),
+      false
     );
     assert.deepEqual(
       session.state.autoplay?.upcoming.map((item) => item.id),
-      ["after"],
+      ["after"]
     );
   } finally {
     session.close();
@@ -318,12 +379,14 @@ test("a list read in parts extends the Autoplay it started, and nothing that rep
 test("a list whose first part ends, or is skipped past, before its later part comes plays on with it", async () => {
   const store = openStore(":memory:");
   const playback = store.playback("late-part");
-  let state = undefined as ReturnType<typeof createSession>["state"] | undefined;
+  let state = undefined as
+    | ReturnType<typeof createSession>["state"]
+    | undefined;
   const session = createSession(
     { ...store, ...playback },
     () => {},
     (next) => (state = next),
-    { resolveSource: (item) => ({ source: item.source.replace(/^web:/, "") }) },
+    { resolveSource: (item) => ({ source: item.source.replace(/^web:/, "") }) }
   );
   const ended = () =>
     session.observe({
@@ -335,7 +398,9 @@ test("a list whose first part ends, or is skipped past, before its later part co
   const part = () => {
     let deliver!: (entries: ReturnType<typeof entry>[]) => void;
     return {
-      later: new Promise<ReturnType<typeof entry>[]>((done) => (deliver = done)),
+      later: new Promise<ReturnType<typeof entry>[]>(
+        (done) => (deliver = done)
+      ),
       deliver,
     };
   };
@@ -372,22 +437,32 @@ test("a list whose first part ends, or is skipped past, before its later part co
 test("a queued item played after a list's last loaded item keeps the list's later part", async () => {
   const store = openStore(":memory:");
   const playback = store.playback("queued-part");
-  let state = undefined as ReturnType<typeof createSession>["state"] | undefined;
+  let state = undefined as
+    | ReturnType<typeof createSession>["state"]
+    | undefined;
   const session = createSession(
     { ...store, ...playback },
     () => {},
     (next) => (state = next),
-    { resolveSource: (item) => ({ source: item.source.replace(/^web:/, "") }) },
+    { resolveSource: (item) => ({ source: item.source.replace(/^web:/, "") }) }
   );
   const ended = () =>
-    session.observe({ ...state!.player, status: "ended", position: 100, duration: 100 });
+    session.observe({
+      ...state!.player,
+      status: "ended",
+      position: 100,
+      duration: 100,
+    });
   try {
     session.playNewEntries([entry("first")], {
       continuation: { title: "Collection", entries: [entry("second")] },
     });
     await flush();
     let deliver!: (entries: ReturnType<typeof entry>[]) => void;
-    const extended = session.extendContinuation("second", new Promise((done) => (deliver = done)));
+    const extended = session.extendContinuation(
+      "second",
+      new Promise((done) => (deliver = done))
+    );
     ended();
     assert.equal(state!.currentEntryId, "second");
     session.command({ type: "enqueue", entry: entry("queued") });
@@ -397,7 +472,7 @@ test("a queued item played after a list's last loaded item keeps the list's late
     assert.equal(await extended, true);
     assert.deepEqual(
       state!.autoplay?.upcoming.map((item) => item.id),
-      ["third"],
+      ["third"]
     );
     ended();
     assert.equal(state!.currentEntryId, "third");
@@ -420,11 +495,17 @@ test("Pause and Play pressed while the next item is resolved hold for it", async
     () => {},
     {
       resolveSource: ({ id }) =>
-        new Promise((resolve) => resolving.set(id, () => resolve({ source: id }))),
-    },
+        new Promise((resolve) =>
+          resolving.set(id, () => resolve({ source: id }))
+        ),
+    }
   );
   const press = (paused: boolean) =>
-    session.command({ type: "pause", playbackId: session.state.player.playbackId!, paused });
+    session.command({
+      type: "pause",
+      playbackId: session.state.player.playbackId!,
+      paused,
+    });
   const playOut = async () => {
     resolving.get(session.state.currentEntryId!)!();
     await flush();
@@ -444,7 +525,10 @@ test("Pause and Play pressed while the next item is resolved hold for it", async
     await playOut();
     press(true);
     for (let i = 0; i < 2; i++)
-      session.command({ type: "next", playbackId: session.state.player.playbackId! });
+      session.command({
+        type: "next",
+        playbackId: session.state.player.playbackId!,
+      });
     resolving.get("four")!();
     resolving.get("five")!();
     await playOut();
@@ -468,18 +552,33 @@ test("what is told to come next, in an item's last seconds, is what plays after 
     () => {},
     () => {},
     {
-      resolveSource: ({ source }) => ({ source, metadata: { endless: source.includes("live") } }),
+      resolveSource: ({ source }) => ({
+        source,
+        metadata: { endless: source.includes("live") },
+      }),
       resolveContinuation: ({ id }) =>
-        id === "one" ? { title: "Album", entries: [entry("pick"), entry("last")] } : null,
+        id === "one"
+          ? { title: "Album", entries: [entry("pick"), entry("last")] }
+          : null,
       comesNext: ({ id }) => told.push(id),
-    },
+    }
   );
   const plays = (position: number, duration: number | null = 100) => {
-    session.observe({ ...session.state.player, status: "playing", position, duration });
+    session.observe({
+      ...session.state.player,
+      status: "playing",
+      position,
+      duration,
+    });
     return told.splice(0).join();
   };
   const ends = () =>
-    session.observe({ ...session.state.player, status: "ended", position: 100, duration: 100 });
+    session.observe({
+      ...session.state.player,
+      status: "ended",
+      position: 100,
+      duration: 100,
+    });
   try {
     session.command({ type: "enqueue", entry: entry("one"), playNow: true });
     await flush();

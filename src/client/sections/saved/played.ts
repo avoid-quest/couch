@@ -19,7 +19,10 @@ export function playedOnce(items: HistoryItem[]): Played[] {
     const identity = item.url ? identityOf(item.url) : item.mediaId;
     if (seen.has(identity)) continue;
     seen.add(identity);
-    const series = programmeOf(item) ?? seriesOf(item.url ?? "", item.collection) ?? identity;
+    const series =
+      programmeOf(item) ??
+      seriesOf(item.url ?? "", item.collection) ??
+      identity;
     const group = groups.get(series);
     if (group) group.push(item);
     else groups.set(series, [item]);
@@ -27,7 +30,8 @@ export function playedOnce(items: HistoryItem[]): Played[] {
   return [...groups.values()];
 }
 
-const byLatest = (a: HistoryItem, b: HistoryItem) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0);
+const byLatest = (a: HistoryItem, b: HistoryItem) =>
+  (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0);
 const midnight = (time: number) => new Date(time).setHours(0, 0, 0, 0);
 function stretchOf(at: number, now = Date.now()) {
   const days = Math.round((midnight(now) - midnight(at)) / 86_400_000);
@@ -35,7 +39,10 @@ function stretchOf(at: number, now = Date.now()) {
   if (days === 1) return "Yesterday";
   if (days < 7) return "Last 7 days";
   if (days < 30) return "Last 30 days";
-  return new Date(at).toLocaleDateString(language, { month: "long", year: "numeric" });
+  return new Date(at).toLocaleDateString(language, {
+    month: "long",
+    year: "numeric",
+  });
 }
 
 export function playedCaption([item, ...more]: Played, stretch?: string) {
@@ -43,35 +50,53 @@ export function playedCaption([item, ...more]: Played, stretch?: string) {
   const left =
     !item.watched && item.position > 0 && item.duration
       ? `${formatRuntime(item.duration - item.position)} left`
-      : stretch && item.lastPlayedAt && !["Today", "Yesterday"].includes(stretch)
+      : stretch &&
+          item.lastPlayedAt &&
+          !["Today", "Yesterday"].includes(stretch)
         ? formatSeen(item.lastPlayedAt)
         : undefined;
   if (lead) {
     const episodes = [item, ...more]
       .map(({ title }) => /^S(\d+)E(\d+)/.exec(title))
       .filter((found) => !!found)
-      .map(([, season, episode]) => ({ season: Number(season), episode: Number(episode) }))
+      .map(([, season, episode]) => ({
+        season: Number(season),
+        episode: Number(episode),
+      }))
       .toSorted((a, b) => a.season - b.season || a.episode - b.episode);
     const said = episodes.map(({ season, episode }, index) =>
-      season === episodes[index - 1]?.season ? `E${episode}` : `S${season} E${episode}`,
+      season === episodes[index - 1]?.season
+        ? `E${episode}`
+        : `S${season} E${episode}`
     );
-    return { title, meta: metaLine(more.length ? said.join(", ") : lead, left) };
+    return {
+      title,
+      meta: metaLine(more.length ? said.join(", ") : lead, left),
+    };
   }
   const whole = item.subtitle;
   if (whole && title.toLowerCase().startsWith(`${whole.toLowerCase()} - `))
     return {
       title: whole,
       meta: metaLine(
-        more.length ? `${more.length + 1} episodes` : title.slice(whole.length + 3),
-        left,
+        more.length
+          ? `${more.length + 1} episodes`
+          : title.slice(whole.length + 3),
+        left
       ),
     };
   const series = item.collection?.parent ?? item.collection;
   if (more.length && series)
-    return { title: series.title, meta: metaLine(`${more.length + 1} episodes`, left) };
+    return {
+      title: series.title,
+      meta: metaLine(`${more.length + 1} episodes`, left),
+    };
   return {
     title,
-    meta: metaLine(item.creator?.title ?? item.collection?.title ?? item.sourceLabel, left),
+    meta: metaLine(
+      item.creator?.title ?? item.collection?.title ?? item.sourceLabel,
+      left
+    ),
   };
 }
 
@@ -82,5 +107,8 @@ export function playedIn(items: HistoryItem[], now = Date.now()) {
     const stretch = stretchOf(item.lastPlayedAt ?? 0, now);
     stretches.set(stretch, [...(stretches.get(stretch) ?? []), item]);
   }
-  return [...stretches].map(([stretch, all]) => ({ stretch, played: playedOnce(all) }));
+  return [...stretches].map(([stretch, all]) => ({
+    stretch,
+    played: playedOnce(all),
+  }));
 }

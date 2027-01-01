@@ -15,12 +15,19 @@ import { PlayingNow } from "@/sections/shell/PlayingNow";
 import { SessionGateContext } from "@/session/gate-context";
 import { isTvPresentation } from "@/session/presentation";
 import type { ClientSessionState } from "@/session/session";
-import { chooserFor, chooserRequest, choosesPlace, reopens } from "@/session/where-it-plays";
+import {
+  chooserFor,
+  chooserRequest,
+  choosesPlace,
+  reopens,
+} from "@/session/where-it-plays";
 import { useWideDesktop } from "@/useRoom";
 import type { Action } from "../../../shared/protocol";
 import { parentOf, type View } from "./parts";
 
-const Mixer = lazyPart(() => import("./Mixer").then((loaded) => ({ default: loaded.Mixer })));
+const Mixer = lazyPart(() =>
+  import("./Mixer").then((loaded) => ({ default: loaded.Mixer }))
+);
 
 type Props = {
   state: ClientSessionState;
@@ -57,7 +64,7 @@ function Panel({
   const requested = chooserFor(
     chooserRequest(state),
     state.playback ?? null,
-    gate?.requestedChooser,
+    gate?.requestedChooser
   );
   const open = opened || reopens(gate?.dismissedChooser ?? null, requested);
   const [view, setView] = useState<View>("devices");
@@ -73,14 +80,20 @@ function Panel({
     setView("devices");
   };
   const { id, name: place } = shownPlace(state);
-  const isPlaying = state.queue.some((entry) => entry.id === state.currentEntryId);
+  const isPlaying = state.queue.some(
+    (entry) => entry.id === state.currentEntryId
+  );
   const isSign = !label && (isPlaying || named);
   const trigger = (
     <Button
       ref={button}
       variant={label ? "secondary" : "ghost"}
       size={isSign ? "icon" : "default"}
-      className={cn("min-w-0", !label && !isSign && "max-w-52 px-2.5", className)}
+      className={cn(
+        "min-w-0",
+        !label && !isSign && "max-w-52 px-2.5",
+        className
+      )}
       aria-label={`Devices: ${place}`}
       title={`Devices: ${place}`}
       onPointerEnter={Mixer.preload}
@@ -89,12 +102,17 @@ function Panel({
       {isSign ? (
         <SlidersVertical aria-hidden="true" />
       ) : (
-        <DeviceIcon device={state.devices?.find((device) => device.id === id)} />
+        <DeviceIcon
+          device={state.devices?.find((device) => device.id === id)}
+        />
       )}
       {!isSign && <span className="truncate">{label ?? place}</span>}
     </Button>
   );
-  const onOpenChange = (next: boolean, details: { reason: string; cancel: () => void }) => {
+  const onOpenChange = (
+    next: boolean,
+    details: { reason: string; cancel: () => void }
+  ) => {
     if (!next && view !== "devices" && details.reason === "escape-key") {
       details.cancel();
       setView(parentOf(view));
@@ -103,7 +121,11 @@ function Panel({
   const initialFocus = () => {
     const slider = panel.current?.querySelector<HTMLElement>(sliders);
     if (tv && slider?.closest("[data-volume]")) adjust(slider);
-    return slider ?? panel.current?.querySelector<HTMLElement>("[data-chosen]") ?? true;
+    return (
+      slider ??
+      panel.current?.querySelector<HTMLElement>("[data-chosen]") ??
+      true
+    );
   };
   const mixer = (volume: boolean) => (
     <LoadBoundary title="Devices didn't load">
@@ -164,16 +186,30 @@ function Playing({
   run,
   place,
   asksHere,
-}: Pick<Props, "state" | "connected" | "run"> & { place: string; asksHere: boolean }) {
+}: Pick<Props, "state" | "connected" | "run"> & {
+  place: string;
+  asksHere: boolean;
+}) {
   const { title, artwork } = useWhatPlays();
   return (
     <div data-nav-row className="flex min-h-14 items-center gap-3 pt-3 pb-1">
-      <MediaArtwork {...artwork} whole className="aspect-square w-11 rounded-sm" />
+      <MediaArtwork
+        {...artwork}
+        whole
+        className="aspect-square w-11 rounded-sm"
+      />
       <span className="grid min-w-0 flex-1">
         <span className="truncate text-body font-medium">{title}</span>
-        <span className="truncate text-meta text-muted-foreground">{place}</span>
+        <span className="truncate text-meta text-muted-foreground">
+          {place}
+        </span>
       </span>
-      <PlaybackTransport state={state} connected={connected} run={run} asksHere={asksHere} />
+      <PlaybackTransport
+        state={state}
+        connected={connected}
+        run={run}
+        asksHere={asksHere}
+      />
       <SheetClose
         render={<Button variant="ghost" size="icon" className="-mr-2.5" />}
         aria-label="Close"

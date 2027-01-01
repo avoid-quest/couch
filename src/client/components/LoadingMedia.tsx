@@ -18,10 +18,19 @@ export function MediaRowsSkeleton({
   label?: string;
 }) {
   return (
-    <div role="status" aria-label={label} className={rowList} data-loading="rows">
+    <div
+      role="status"
+      aria-label={label}
+      className={rowList}
+      data-loading="rows"
+    >
       <span className="sr-only">{label}</span>
       {Array.from({ length: count }, (_, index) => (
-        <div key={index} aria-hidden="true" className="flex min-h-15 items-center gap-4 px-3">
+        <div
+          key={index}
+          aria-hidden="true"
+          className="flex min-h-15 items-center gap-4 px-3"
+        >
           <Skeleton data-row-art />
           <div className="flex-1">
             {line("h-[1.375rem]", "h-4 w-3/5 max-w-96")}

@@ -3,10 +3,17 @@ import type { UpdateState } from "../../../shared/updates";
 import { language } from "@/time-format";
 import type { HelperUpdate } from "../../../shared/helper-updates";
 
-export function mediaToolVersion({ name, version }: Pick<HelperUpdate, "name" | "version">) {
+export function mediaToolVersion({
+  name,
+  version,
+}: Pick<HelperUpdate, "name" | "version">) {
   const value = version?.trim();
   const banner =
-    name === "ffmpeg" ? /^ffmpeg version\s+(\S+)/ : name === "mpv" ? /^mpv\s+(\S+)/ : null;
+    name === "ffmpeg"
+      ? /^ffmpeg version\s+(\S+)/
+      : name === "mpv"
+        ? /^mpv\s+(\S+)/
+        : null;
   return value ? (banner?.exec(value)?.[1] ?? value) : null;
 }
 
@@ -21,8 +28,10 @@ export const updateStatuses: Record<UpdateState["status"], string> = {
 };
 export const updateBusy = (state?: UpdateState) =>
   !!state && ["checking", "downloading", "installing"].includes(state.status);
-export const updateReady = (state?: UpdateState) => state?.status === "ready" && !!state.available;
-const activePlayback = (status: string) => ["loading", "playing", "paused"].includes(status);
+export const updateReady = (state?: UpdateState) =>
+  state?.status === "ready" && !!state.available;
+const activePlayback = (status: string) =>
+  ["loading", "playing", "paused"].includes(status);
 
 export function updateInterrupts(
   state:
@@ -33,29 +42,43 @@ export function updateInterrupts(
     | undefined,
   ids: string[],
   viewer: string,
-  localHost = false,
+  localHost = false
 ) {
   if (!state) return false;
   if (!ids.length) return false;
   const all = ids.includes("host") || (localHost && ids.includes("app"));
   const devices = ids.map((id) => (id === "app" ? viewer : id));
-  if (state.liveSources?.some((source) => all || devices.includes(source.deviceId))) return true;
-  const playbacks = state.playbacks ?? [{ status: state.player.status, outputs: state.outputs }];
+  if (
+    state.liveSources?.some(
+      (source) => all || devices.includes(source.deviceId)
+    )
+  )
+    return true;
+  const playbacks = state.playbacks ?? [
+    { status: state.player.status, outputs: state.outputs },
+  ];
   return playbacks.some(
     (playback) =>
       activePlayback(playback.status) &&
       (all ||
         !playback.outputs ||
-        playback.outputs.some((output) => devices.includes(output.deviceId))),
+        playback.outputs.some((output) => devices.includes(output.deviceId)))
   );
 }
 
 const when = (time: number) =>
-  new Date(time).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" });
+  new Date(time).toLocaleString(language, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
 
-export function automaticUpdateStatus({ version, automatic }: UpdateState): string | null {
+export function automaticUpdateStatus({
+  version,
+  automatic,
+}: UpdateState): string | null {
   if (!automatic) return null;
-  if (!automatic.installed) return "Run sudo couch-setup --tv once to turn on automatic updates.";
+  if (!automatic.installed)
+    return "Run sudo couch-setup --tv once to turn on automatic updates.";
   if (automatic.active === false)
     return "Automatic updates are off. You can still update and restart here.";
   const last = automatic.last;
@@ -75,7 +98,10 @@ export function automaticUpdateStatus({ version, automatic }: UpdateState): stri
             : `Up to date. Checked ${when(last.at)}`;
 }
 
-export function updateInstallHint(state: UpdateState, local: boolean): string | null {
+export function updateInstallHint(
+  state: UpdateState,
+  local: boolean
+): string | null {
   if (state.status !== "ready" || !local) return null;
   return `Couch ${state.available} ${
     !state.automatic

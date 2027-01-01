@@ -5,7 +5,8 @@ import { Effect } from "effect";
 
 type Peak = [band: number, pass: number, magnitude: number, bin: number];
 
-const signatureOf = (pcm: Buffer) => Effect.runPromise(generateShazamSignature(pcm));
+const signatureOf = (pcm: Buffer) =>
+  Effect.runPromise(generateShazamSignature(pcm));
 
 function syntheticPcm() {
   const pcm = Buffer.alloc(4 * 16000 * 2);
@@ -42,7 +43,12 @@ function decode(uri: string) {
         continue;
       }
       pass += delta;
-      peaks.push([band, pass, binary.readUInt16LE(offset), binary.readUInt16LE(offset + 2)]);
+      peaks.push([
+        band,
+        pass,
+        binary.readUInt16LE(offset),
+        binary.readUInt16LE(offset + 2),
+      ]);
       offset += 4;
     }
     offset = end + ((4 - (length % 4)) % 4);
@@ -124,9 +130,14 @@ test("a long silent lead-in preserves peaks beyond the one-byte time-delta range
   const pcm = syntheticPcm();
   const original = decode((await signatureOf(pcm)).uri).peaks;
   const delayed = decode(
-    (await signatureOf(Buffer.concat([Buffer.alloc(3 * 16000 * 2), pcm]))).uri,
+    (await signatureOf(Buffer.concat([Buffer.alloc(3 * 16000 * 2), pcm]))).uri
   ).peaks;
   expect(delayed).toEqual(
-    original.map(([band, pass, magnitude, bin]) => [band, pass + 375, magnitude, bin]),
+    original.map(([band, pass, magnitude, bin]) => [
+      band,
+      pass + 375,
+      magnitude,
+      bin,
+    ])
   );
 });

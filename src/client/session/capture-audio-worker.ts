@@ -14,7 +14,10 @@ const sequencer = createAudioDataSequencer();
 const fail = (reason: unknown) => {
   if (!stopped)
     postMessage({
-      error: reason instanceof Error ? reason.message : "Timestamped audio capture failed.",
+      error:
+        reason instanceof Error
+          ? reason.message
+          : "Timestamped audio capture failed.",
     });
   stopped = true;
   socket?.close();
@@ -25,9 +28,14 @@ self.onmessage = async (event) => {
     try {
       if (stopped || socket?.readyState !== WebSocket.OPEN) return;
       const connection = socket;
-      const timestamp = rebaseAudioDataTimestamp(frame.timestamp, event.data.timeOrigin);
+      const timestamp = rebaseAudioDataTimestamp(
+        frame.timestamp,
+        event.data.timeOrigin
+      );
       if (!isCaptureClockTimestamp(timestamp))
-        throw new Error("Capture timestamps do not use this browser's monotonic clock.");
+        throw new Error(
+          "Capture timestamps do not use this browser's monotonic clock."
+        );
       const step = sequencer.next({
         timestamp,
         sampleRate: frame.sampleRate,
@@ -38,7 +46,7 @@ self.onmessage = async (event) => {
         throw new Error(
           step.reason === "FORMAT_CHANGED"
             ? "The capture format changed. Start sharing again."
-            : "The audio input's capture clock was interrupted.",
+            : "The audio input's capture clock was interrupted."
         );
       const rate = step.format.sampleRate;
       const { channels: sent, samples } = interleaveAudioData(frame, 2);
@@ -53,16 +61,25 @@ self.onmessage = async (event) => {
         view.setUint32(8, rate, true);
         view.setUint32(12, sequence++, true);
         view.setBigUint64(16, BigInt(step.position + start), true);
-        view.setBigInt64(24, BigInt(Math.round(step.timestamp + (start / rate) * 1e6)), true);
+        view.setBigInt64(
+          24,
+          BigInt(Math.round(step.timestamp + (start / rate) * 1e6)),
+          true
+        );
         view.setUint32(32, frames, true);
-        new Float32Array(buffer, 40).set(samples.subarray(start * sent, (start + frames) * sent));
-        if (connection.bufferedAmount + buffer.byteLength <= 192_000) connection.send(buffer);
+        new Float32Array(buffer, 40).set(
+          samples.subarray(start * sent, (start + frames) * sent)
+        );
+        if (connection.bufferedAmount + buffer.byteLength <= 192_000)
+          connection.send(buffer);
         else {
           const now = performance.now();
           if (now - lostAt > 4000) troubleAt = now;
           lostAt = now;
           if (now - troubleAt > 4000)
-            throw new Error("The connection cannot keep up with audio capture.");
+            throw new Error(
+              "The connection cannot keep up with audio capture."
+            );
         }
       }
       postMessage({ consumed: true });
@@ -78,38 +95,49 @@ self.onmessage = async (event) => {
     const connection = socket;
     await new Promise<void>((resolve, reject) => {
       connection.onopen = () => resolve();
-      connection.onerror = () => reject(new Error("The capture upload could not connect."));
+      connection.onerror = () =>
+        reject(new Error("The capture upload could not connect."));
     });
     let best = { rttUs: Infinity, offsetUs: 0 };
     for (let i = 0; i < 5; i++) {
       const clientUs = Math.round(performance.now() * 1000);
-      const sample = await new Promise<{ serverUs: number }>((resolve, reject) => {
-        const timer = setTimeout(
-          () => reject(new Error("The capture clock exchange timed out.")),
-          2000,
-        );
-        connection.onmessage = (event) => {
-          try {
-            const reply = JSON.parse(event.data);
-            if (reply.type === "error") throw new Error(reply.error);
-            if (reply.type !== "clock" || reply.clientUs !== clientUs) return;
-            clearTimeout(timer);
-            resolve(reply);
-          } catch (error) {
-            clearTimeout(timer);
-            reject(error);
-          }
-        };
-        connection.send(JSON.stringify({ type: "clock", clientUs }));
-      });
+      const sample = await new Promise<{ serverUs: number }>(
+        (resolve, reject) => {
+          const timer = setTimeout(
+            () => reject(new Error("The capture clock exchange timed out.")),
+            2000
+          );
+          connection.onmessage = (event) => {
+            try {
+              const reply = JSON.parse(event.data);
+              if (reply.type === "error") throw new Error(reply.error);
+              if (reply.type !== "clock" || reply.clientUs !== clientUs) return;
+              clearTimeout(timer);
+              resolve(reply);
+            } catch (error) {
+              clearTimeout(timer);
+              reject(error);
+            }
+          };
+          connection.send(JSON.stringify({ type: "clock", clientUs }));
+        }
+      );
       const now = Math.round(performance.now() * 1000),
         rttUs = now - clientUs;
       if (rttUs < best.rttUs)
-        best = { rttUs, offsetUs: Math.round(sample.serverUs - (now + clientUs) / 2) };
+        best = {
+          rttUs,
+          offsetUs: Math.round(sample.serverUs - (now + clientUs) / 2),
+        };
     }
-    if (best.rttUs > 100_000) throw new Error("The capture connection is too slow to synchronize.");
+    if (best.rttUs > 100_000)
+      throw new Error("The capture connection is too slow to synchronize.");
     connection.send(
-      JSON.stringify({ type: "start", generation: SecureRandom.uuidV4Unsafe(), ...best }),
+      JSON.stringify({
+        type: "start",
+        generation: SecureRandom.uuidV4Unsafe(),
+        ...best,
+      })
     );
     connection.onmessage = (event) => {
       try {
@@ -119,8 +147,10 @@ self.onmessage = async (event) => {
         fail(error);
       }
     };
-    connection.onerror = () => fail(new Error("The capture upload disconnected."));
-    connection.onclose = () => fail(new Error("Couch stopped the capture upload."));
+    connection.onerror = () =>
+      fail(new Error("The capture upload disconnected."));
+    connection.onclose = () =>
+      fail(new Error("Couch stopped the capture upload."));
     postMessage({ ready: true });
   } catch (error) {
     fail(error);

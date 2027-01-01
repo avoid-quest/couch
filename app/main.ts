@@ -18,9 +18,20 @@ import {
   type UtilityProcess,
 } from "electron";
 import { desktopNavigation, loadCouch } from "./navigation";
-import { createHash, randomBytes, randomUUID, X509Certificate } from "node:crypto";
+import {
+  createHash,
+  randomBytes,
+  randomUUID,
+  X509Certificate,
+} from "node:crypto";
 import { lookup } from "node:dns/promises";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { isIP } from "node:net";
 import { homedir } from "node:os";
 import { connect as connectTls } from "node:tls";
@@ -31,7 +42,10 @@ import type { AppMode } from "../src/shared/app-bridge";
 import type { AppMessage, CoreMessage } from "../src/shared/protocol";
 import { startUpdates } from "./update";
 import { readDeviceName, saveDeviceName } from "./device-name";
-import { defaultDeviceSharing, isDeviceSharing } from "../src/shared/device-sharing";
+import {
+  defaultDeviceSharing,
+  isDeviceSharing,
+} from "../src/shared/device-sharing";
 import { appDiagnostic, diagnosticHost, logAppError } from "./diagnostics";
 import { createCapture } from "./capture";
 import { createLiveAudio } from "./live-audio";
@@ -53,11 +67,11 @@ if (process.platform !== "win32")
       "AudioOutputControllerRequestBeforeRead",
     ]
       .filter(Boolean)
-      .join(","),
+      .join(",")
   );
 
 const { identifier, icon: appIcon = "packaging/icons/icon.png" } = JSON.parse(
-  readFileSync(join(app.getAppPath(), "package.json"), "utf8"),
+  readFileSync(join(app.getAppPath(), "package.json"), "utf8")
 ) as { identifier: string; icon?: string };
 if (process.platform === "win32") app.setAppUserModelId(identifier);
 const base =
@@ -67,7 +81,8 @@ const base =
       : join(homedir(), ".local/share")
     : app.getPath("appData");
 const dataDir = resolve(
-  process.env.COUCH_DATA_DIR ?? (app.isPackaged ? join(base, identifier) : ".data"),
+  process.env.COUCH_DATA_DIR ??
+    (app.isPackaged ? join(base, identifier) : ".data")
 );
 mkdirSync(dataDir, { recursive: true, mode: 0o700 });
 app.setPath("userData", join(dataDir, "app"));
@@ -81,16 +96,20 @@ const log = !primary
       logPath,
       5_000_000,
       (file) =>
-        `${new Date().toISOString()} main info: Couch ${app.getVersion()} run ${run} pid ${process.pid} log ${file}\n`,
+        `${new Date().toISOString()} main info: Couch ${app.getVersion()} run ${run} pid ${process.pid} log ${file}\n`
     );
 for (const stream of [process.stdout, process.stderr]) {
-  const write = stream.write.bind(stream) as (chunk: unknown, ...rest: unknown[]) => boolean;
+  const write = stream.write.bind(stream) as (
+    chunk: unknown,
+    ...rest: unknown[]
+  ) => boolean;
   stream.write = ((chunk: unknown, ...rest: unknown[]) => {
     log(chunk);
     return write(chunk, ...rest);
   }) as typeof stream.write;
 }
-const liveOutput = process.platform === "linux" ? createLiveOutput(app.commandLine) : undefined;
+const liveOutput =
+  process.platform === "linux" ? createLiveOutput(app.commandLine) : undefined;
 if (liveOutput) process.env.ELECTRON_PA_APP_NAME = app.getName();
 const appliance = process.env.COUCH_TV_PRESENTATION === "1";
 const port = Number(process.env.COUCH_PORT ?? 4100);
@@ -133,12 +152,16 @@ let choice: Choice = {
 const tv = appliance || choice.tvPresentation === true;
 const renderer = !primary
   ? null
-  : rendererStatus(join(dataDir, "renderer-status.json"), { run, version: app.getVersion() }, () =>
-      choice.mode === "remote" ? "remote" : "local",
+  : rendererStatus(
+      join(dataDir, "renderer-status.json"),
+      { run, version: app.getVersion() },
+      () => (choice.mode === "remote" ? "remote" : "local")
     );
 const macChrome = process.platform === "darwin" && !tv;
 const save = (next: Choice) => {
-  next.targets = [...new Set([...next.targets, ...(next.address ? [next.address] : [])])];
+  next.targets = [
+    ...new Set([...next.targets, ...(next.address ? [next.address] : [])]),
+  ];
   write(modePath, JSON.stringify(next));
   return (choice = next);
 };
@@ -147,7 +170,7 @@ let window: BrowserWindow | null = null;
 const capture = createCapture(
   () => window?.webContents ?? null,
   () => (choice.mode === "remote" ? choice.address : localOrigin),
-  localOrigin,
+  localOrigin
 );
 const liveAudio = createLiveAudio(
   () => window?.webContents ?? null,
@@ -158,9 +181,9 @@ const liveAudio = createLiveAudio(
     ? join(
         app.isPackaged ? process.resourcesPath : import.meta.dirname,
         "live-audio",
-        "couch-capture",
+        "couch-capture"
       )
-    : undefined,
+    : undefined
 );
 let tray: ReturnType<typeof createTray> | null = null;
 let quitting = false;
@@ -169,7 +192,10 @@ let stopped = false;
 let updatePlayback = "unavailable";
 const reportPlayback = () => {
   if (appliance)
-    write(join(dataDir, "update-playback"), `${Math.floor(Date.now() / 1000)} ${updatePlayback}\n`);
+    write(
+      join(dataDir, "update-playback"),
+      `${Math.floor(Date.now() / 1000)} ${updatePlayback}\n`
+    );
 };
 
 type Ready = Extract<CoreMessage, { type: "ready" }>;
@@ -193,12 +219,12 @@ function startCore() {
       COUCH_RELAY_PATH: join(
         app.isPackaged ? process.resourcesPath : import.meta.dirname,
         "live-relay",
-        process.platform === "win32" ? "couch-relay.exe" : "couch-relay",
+        process.platform === "win32" ? "couch-relay.exe" : "couch-relay"
       ),
       COUCH_AIRPLAY_PATH: join(
         app.isPackaged ? process.resourcesPath : import.meta.dirname,
         "airplay",
-        "uxplay",
+        "uxplay"
       ),
       COUCH_HOST_TOKEN: token,
       UV_THREADPOOL_SIZE: "8",
@@ -235,7 +261,7 @@ function startCore() {
                 type: "display",
                 requestId: message.requestId,
                 error: error.message,
-              } satisfies AppMessage),
+              } satisfies AppMessage)
           );
         else if (message.type === "updates")
           void updates.action(message.action, 250).then(
@@ -250,7 +276,7 @@ function startCore() {
                 type: "updates",
                 requestId: message.requestId,
                 error: error.message,
-              } satisfies AppMessage),
+              } satisfies AppMessage)
           );
         else if (message.type === "tvMode") {
           try {
@@ -277,7 +303,7 @@ function startCore() {
           if (!tv)
             dialog.showErrorBox(
               "Couch stopped",
-              `Couch stopped unexpectedly (code ${code}). Open Couch again.`,
+              `Couch stopped unexpectedly (code ${code}). Open Couch again.`
             );
           app.exit(1);
         });
@@ -290,10 +316,13 @@ function startCore() {
 
 let restarting = false;
 function setTvPresentation(enabled: unknown) {
-  if (choice.mode !== "local") throw new Error("Change TV mode on the Couch this computer hosts.");
-  if (typeof enabled !== "boolean") throw new Error("Choose whether to use TV mode.");
+  if (choice.mode !== "local")
+    throw new Error("Change TV mode on the Couch this computer hosts.");
+  if (typeof enabled !== "boolean")
+    throw new Error("Choose whether to use TV mode.");
   if (appliance) throw new Error("TV mode is set by this app's launcher.");
-  if (restarting || quitting) throw new Error("Couch is restarting or closing.");
+  if (restarting || quitting)
+    throw new Error("Couch is restarting or closing.");
   if (enabled === tv) return;
   save({ ...choice, tvPresentation: enabled });
   restarting = true;
@@ -316,9 +345,17 @@ async function stopCore() {
 async function interruption() {
   if (!core) return null;
   const details = (await (
-    await fetch(`http://127.0.0.1:${port}/api/connection`, { signal: AbortSignal.timeout(3_000) })
+    await fetch(`http://127.0.0.1:${port}/api/connection`, {
+      signal: AbortSignal.timeout(3_000),
+    })
   ).json()) as { player: string; remoteControlEnabled: boolean };
-  const playing = !["idle", "stopped", "ended", "error", "unavailable"].includes(details.player);
+  const playing = ![
+    "idle",
+    "stopped",
+    "ended",
+    "error",
+    "unavailable",
+  ].includes(details.player);
   return playing && details.remoteControlEnabled
     ? "playback,sharing"
     : playing
@@ -330,7 +367,7 @@ async function interruption() {
 
 const lan = (ip: string) =>
   /^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(
-    ip.replace(/^::ffff:/i, ""),
+    ip.replace(/^::ffff:/i, "")
   ) || /^(::1$|f[cd]|fe[89ab])/i.test(ip);
 async function lanOrigin(input: unknown) {
   const text = typeof input === "string" ? input.trim() : "";
@@ -354,12 +391,17 @@ async function lanOrigin(input: unknown) {
   const addresses = isIP(host)
     ? [host]
     : await Promise.race([
-        lookup(host, { all: true }).then((found) => found.map((entry) => entry.address)),
+        lookup(host, { all: true }).then((found) =>
+          found.map((entry) => entry.address)
+        ),
         sleep(4_000).then(() => null),
       ]).catch(() => {
-        throw new Error("Can't find that address. Check the current address on that Couch.");
+        throw new Error(
+          "Can't find that address. Check the current address on that Couch."
+        );
       });
-  if (!addresses) throw new Error("That Couch didn't answer. Check the address.");
+  if (!addresses)
+    throw new Error("That Couch didn't answer. Check the address.");
   if (!addresses.length || !addresses.every(lan))
     throw new Error("The app joins only a Couch on your own network.");
   return url.origin;
@@ -384,12 +426,14 @@ function served(origin: string) {
       () => {
         resolve(spki(socket.getPeerX509Certificate()!));
         socket.end();
-      },
+      }
     );
     socket
       .once("error", reject)
       .once("timeout", () =>
-        socket.destroy(new Error("That Couch didn't answer. Check the address.")),
+        socket.destroy(
+          new Error("That Couch didn't answer. Check the address.")
+        )
       );
   });
 }
@@ -397,19 +441,29 @@ async function trust(address: string, again: boolean) {
   let origin = address;
   if (address.startsWith("http:")) {
     const location = (
-      await fetch(address, { redirect: "manual", signal: AbortSignal.timeout(4_000) })
+      await fetch(address, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(4_000),
+      })
     ).headers.get("location");
     origin = new URL(
-      location?.startsWith("https://") ? location : address.replace(/^http:/, "https:"),
+      location?.startsWith("https://")
+        ? location
+        : address.replace(/^http:/, "https:")
     ).origin;
   }
   const { hostname } = new URL(origin);
-  const pin = again || !choice.pins?.[hostname] ? await served(origin) : choice.pins[hostname]!;
+  const pin =
+    again || !choice.pins?.[hostname]
+      ? await served(origin)
+      : choice.pins[hostname]!;
   if (origin !== address || pin !== choice.pins?.[hostname])
     save({
       ...choice,
       address: choice.address === address ? origin : choice.address,
-      targets: choice.targets.map((target) => (target === address ? origin : target)),
+      targets: choice.targets.map((target) =>
+        target === address ? origin : target
+      ),
       pins: { ...choice.pins, [hostname]: pin },
     });
   return origin;
@@ -420,7 +474,7 @@ async function load(newConnection = false) {
   if (choice.mode !== "remote") {
     if (!(await startCore().catch(() => null))) return;
     await loadCouch(window, `${localOrigin}/`, newConnection).catch((error) =>
-      logAppError("main", `Couldn't load Couch: ${error.message}`),
+      logAppError("main", `Couldn't load Couch: ${error.message}`)
     );
     return;
   }
@@ -428,16 +482,21 @@ async function load(newConnection = false) {
   let address = choice.address!;
   for (;;) {
     try {
-      return void (await loadCouch(window, (address = await trust(address, false)), newConnection));
+      return void (await loadCouch(
+        window,
+        (address = await trust(address, false)),
+        newConnection
+      ));
     } catch (error) {
-      if (!window || choice.address !== address || choice.mode !== "remote") return;
+      if (!window || choice.address !== address || choice.mode !== "remote")
+        return;
       renderer?.unreachable();
       console.error(
         appDiagnostic(
           "main",
           "error",
-          `Couldn't reach Couch host=${diagnosticHost(address)}: ${error instanceof Error ? error.message : error}`,
-        ),
+          `Couldn't reach Couch host=${diagnosticHost(address)}: ${error instanceof Error ? error.message : error}`
+        )
       );
       const reachable = new AbortController();
       let answered = false;
@@ -450,11 +509,11 @@ async function load(newConnection = false) {
               .then((origin) =>
                 net.fetch(new URL("/api/connection", origin).href, {
                   signal: AbortSignal.timeout(3_000),
-                }),
+                })
               )
               .then(
                 (response) => response.ok,
-                () => false,
+                () => false
               ))
           )
             return reachable.abort();
@@ -509,7 +568,11 @@ async function display(action: DisplayAction): Promise<DisplayState> {
   if (!tv || !window) throw new Error("Only in Couch's TV presentation.");
   if (action.op === "preview") {
     if (preview) throw new Error("Finish the current display preview first.");
-    if (!screen.getAllDisplays().some((display) => String(display.id) === action.output))
+    if (
+      !screen
+        .getAllDisplays()
+        .some((display) => String(display.id) === action.output)
+    )
       throw new Error("That screen is disconnected or disabled.");
     const previous = currentDisplay();
     preview = {
@@ -542,7 +605,9 @@ async function display(action: DisplayAction): Promise<DisplayState> {
       height: Math.round(display.size.height * display.scaleFactor),
       x: display.bounds.x,
       y: display.bounds.y,
-      refresh: display.displayFrequency ? Math.round(display.displayFrequency) : null,
+      refresh: display.displayFrequency
+        ? Math.round(display.displayFrequency)
+        : null,
     })),
     saved: readText(displayPath),
     current: currentDisplay(),
@@ -556,9 +621,17 @@ function savedBounds(): Rectangle | undefined {
   const saved = readJson(statePath).main as Rectangle | undefined;
   if (!saved?.width || !saved.height) return;
   for (const display of screen.getAllDisplays()) {
-    const [x, y, width, height] = [saved.x, saved.y, saved.width, saved.height].map((value) =>
-      Math.round(value / display.scaleFactor),
-    ) as [number, number, number, number];
+    const [x, y, width, height] = [
+      saved.x,
+      saved.y,
+      saved.width,
+      saved.height,
+    ].map((value) => Math.round(value / display.scaleFactor)) as [
+      number,
+      number,
+      number,
+      number,
+    ];
     const { bounds } = display;
     if (
       x >= bounds.x &&
@@ -578,11 +651,14 @@ function saveBounds() {
     JSON.stringify({
       main: {
         ...Object.fromEntries(
-          Object.entries(bounds).map(([key, value]) => [key, Math.round(value * scale)]),
+          Object.entries(bounds).map(([key, value]) => [
+            key,
+            Math.round(value * scale),
+          ])
         ),
         maximized: window.isMaximized(),
       },
-    }),
+    })
   );
 }
 
@@ -596,18 +672,27 @@ function show() {
 const interfaceSizePath = join(dataDir, "desktop-interface-size");
 const interfaceSizes = [1, 1.15, 1.3];
 const interfaceSize = () =>
-  interfaceSizes.find((value) => value === Number(readText(interfaceSizePath))) ?? 1;
-const controlsPosition = () => ({ x: 16, y: Math.round(28 * interfaceSize() - 7) });
+  interfaceSizes.find(
+    (value) => value === Number(readText(interfaceSizePath))
+  ) ?? 1;
+const controlsPosition = () => ({
+  x: 16,
+  y: Math.round(28 * interfaceSize() - 7),
+});
 const titleBarOverlay = { color: "#01000000", symbolColor: "#ffffff" };
 
 function createWindow() {
   window = new BrowserWindow({
-    ...(tv ? { fullscreen: true, frame: false } : { width: 1280, height: 800, ...savedBounds() }),
+    ...(tv
+      ? { fullscreen: true, frame: false }
+      : { width: 1280, height: 800, ...savedBounds() }),
     ...(tv
       ? {}
       : {
           titleBarStyle: "hidden",
-          ...(macChrome ? { trafficLightPosition: controlsPosition() } : { titleBarOverlay }),
+          ...(macChrome
+            ? { trafficLightPosition: controlsPosition() }
+            : { titleBarOverlay }),
         }),
     minWidth: 800,
     minHeight: 600,
@@ -619,7 +704,9 @@ function createWindow() {
       ? {
           icon: join(
             app.getAppPath(),
-            process.platform === "win32" ? appIcon.replace(/\.png$/, ".ico") : appIcon,
+            process.platform === "win32"
+              ? appIcon.replace(/\.png$/, ".ico")
+              : appIcon
           ),
         }
       : {}),
@@ -641,7 +728,8 @@ function createWindow() {
     if (tv) window?.setFullScreen(true);
   });
   if (!tv) {
-    const fullScreen = () => window?.webContents.send("couch:full-screen", window.isFullScreen());
+    const fullScreen = () =>
+      window?.webContents.send("couch:full-screen", window.isFullScreen());
     window.on("enter-full-screen", fullScreen);
     window.on("leave-full-screen", () => {
       pageFullScreen = false;
@@ -676,7 +764,10 @@ function createWindow() {
   });
   contents.on("console-message", (details) => {
     if (details.level === "error" && details.frame === contents.mainFrame) {
-      logAppError("renderer", `host=${diagnosticHost(contents.mainFrame.url)}: ${details.message}`);
+      logAppError(
+        "renderer",
+        `host=${diagnosticHost(contents.mainFrame.url)}: ${details.message}`
+      );
     }
   });
   let gone: number[] = [];
@@ -687,10 +778,14 @@ function createWindow() {
       (reason === "killed" && !quitting)
     )
       logAppError("main", `Couch's page stopped: ${reason}`);
-    else console.error(appDiagnostic("main", "error", `Couch's page stopped: ${reason}`));
+    else
+      console.error(
+        appDiagnostic("main", "error", `Couch's page stopped: ${reason}`)
+      );
     gone = [...gone.filter((at) => Date.now() - at < 60_000), Date.now()];
     const died =
-      ["crashed", "oom", "abnormal-exit"].includes(reason) || (reason === "killed" && !quitting);
+      ["crashed", "oom", "abnormal-exit"].includes(reason) ||
+      (reason === "killed" && !quitting);
     if (died && gone.length <= 3) void load();
   });
   contents.on("will-navigate", (event, url) => {
@@ -706,7 +801,10 @@ function createWindow() {
   void load();
 }
 
-function handle(name: string, run: (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown) {
+function handle(
+  name: string,
+  run: (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown
+) {
   ipcMain.handle(`couch:${name}`, async (event, ...args) => {
     try {
       if (
@@ -736,7 +834,8 @@ handle("prepare-capture", (_event, selection) => capture.prepare(selection));
 handle("live-audio", (_event, action) => liveAudio.action(action));
 handle("native-audio-inputs", () => liveAudio.inputs());
 handle("live-output", (event, open) => {
-  if (!liveOutput) throw new Error("This computer's sound can't be any quicker.");
+  if (!liveOutput)
+    throw new Error("This computer's sound can't be any quicker.");
   const page = event.sender.getOSProcessId();
   return open ? liveOutput.stays(page) : liveOutput.opens(page);
 });
@@ -745,30 +844,41 @@ handle("capture-settings", (_event, kind) => capture.openSettings(kind));
 handle("device-name", (_event, name) => {
   if (name === undefined) return readDeviceName(join(dataDir, "couch.sqlite"));
   const saved = saveDeviceName(join(dataDir, "couch.sqlite"), name);
-  if (core && !core.stopping) core.child.postMessage({ type: "renamed" } satisfies AppMessage);
+  if (core && !core.stopping)
+    core.child.postMessage({ type: "renamed" } satisfies AppMessage);
   return saved;
 });
 handle("error-reporting", (event, enabled) => {
   if (enabled === undefined) return errorReporting;
-  if (typeof enabled !== "boolean") throw new Error("Choose whether to send error reports.");
+  if (typeof enabled !== "boolean")
+    throw new Error("Choose whether to send error reports.");
   if (
     enabled &&
-    (choice.mode === "remote" || new URL(event.senderFrame!.url).origin !== localOrigin)
+    (choice.mode === "remote" ||
+      new URL(event.senderFrame!.url).origin !== localOrigin)
   )
-    throw new Error("To turn on error reports, choose This computer under Couch.");
+    throw new Error(
+      "To turn on error reports, choose This computer under Couch."
+    );
   write(reportingPath, JSON.stringify(enabled));
   errorReporting = enabled;
   setDesktopReporting(enabled);
-  core?.child.postMessage({ type: "errorReporting", enabled } satisfies AppMessage);
+  core?.child.postMessage({
+    type: "errorReporting",
+    enabled,
+  } satisfies AppMessage);
   return enabled;
 });
 const sharingPath = join(dataDir, "device-sharing.json");
 handle("device-sharing", (_event, sharing) => {
   if (sharing === undefined) {
     const saved: unknown = readJson(sharingPath);
-    return isDeviceSharing(saved) ? saved : { ...defaultDeviceSharing, chosen: false };
+    return isDeviceSharing(saved)
+      ? saved
+      : { ...defaultDeviceSharing, chosen: false };
   }
-  if (!isDeviceSharing(sharing)) throw new Error("Choose which outputs to share.");
+  if (!isDeviceSharing(sharing))
+    throw new Error("Choose which outputs to share.");
   write(sharingPath, JSON.stringify(sharing));
   return sharing;
 });
@@ -780,7 +890,9 @@ handle("choose", async (event, mode, address, confirm) => {
     const secured = await trust(origin, true).catch(() => origin);
     save({ ...choice, mode, address: secured });
   } else if (mode === "local") {
-    const here = choice.mode !== "remote" && new URL(event.senderFrame!.url).origin === localOrigin;
+    const here =
+      choice.mode !== "remote" &&
+      new URL(event.senderFrame!.url).origin === localOrigin;
     save({ ...choice, mode });
     if (here) return choice;
   } else throw new Error("Choose This computer or another Couch.");
@@ -795,7 +907,9 @@ handle("forget", async (_event, address) => {
     ...choice,
     pins,
     targets: choice.targets.filter((target) => target !== address),
-    ...(current ? { address: null, mode: choice.mode === "remote" ? null : choice.mode } : {}),
+    ...(current
+      ? { address: null, mode: choice.mode === "remote" ? null : choice.mode }
+      : {}),
   });
   await session.defaultSession
     .clearStorageData({ origin: address, storages: ["localstorage"] })
@@ -809,21 +923,34 @@ handle("complete-local-setup", () => {
   return save({ ...choice, localSetupComplete: true });
 });
 handle("connection", async (event) => {
-  if (choice.mode === "remote" || new URL(event.senderFrame!.url).origin !== localOrigin)
+  if (
+    choice.mode === "remote" ||
+    new URL(event.senderFrame!.url).origin !== localOrigin
+  )
     throw new Error("Only this computer's Couch can connect as its host.");
   const ready = await startCore();
-  return { origin: localOrigin, token: core!.token, pairingCode: ready.pairingCode, urls };
+  return {
+    origin: localOrigin,
+    token: core!.token,
+    pairingCode: ready.pairingCode,
+    urls,
+  };
 });
 let updates: ReturnType<typeof startUpdates>;
 handle("updates", () => updates.state());
 handle("update-action", (_event, action) => updates.action(action, 250));
 handle("check-for-updates", () => updates.check());
-handle("set-update-channel", (_event, channel) => updates.action({ op: "channel", channel }));
+handle("set-update-channel", (_event, channel) =>
+  updates.action({ op: "channel", channel })
+);
 handle("install-update", (_event, version) =>
   updates.action(
-    { op: "install", version: version === undefined ? updates.state().available : version },
-    250,
-  ),
+    {
+      op: "install",
+      version: version === undefined ? updates.state().available : version,
+    },
+    250
+  )
 );
 handle("show-logs", () => shell.showItemInFolder(logPath));
 handle("shell-ready", () => renderer?.acknowledge() ?? false);
@@ -837,7 +964,15 @@ handle("quit", () => {
 handle("update-playback", (_event, status) => {
   if (
     typeof status !== "string" ||
-    !["unavailable", "idle", "loading", "playing", "paused", "ended", "error"].includes(status)
+    ![
+      "unavailable",
+      "idle",
+      "loading",
+      "playing",
+      "paused",
+      "ended",
+      "error",
+    ].includes(status)
   )
     throw new Error("Invalid playback status.");
   if (updatePlayback !== status) {
@@ -886,7 +1021,13 @@ else {
           : Menu.buildFromTemplate([
               {
                 label: "File",
-                submenu: [{ role: "quit", label: "Quit Couch", accelerator: "Control+Q" }],
+                submenu: [
+                  {
+                    role: "quit",
+                    label: "Quit Couch",
+                    accelerator: "Control+Q",
+                  },
+                ],
               },
               { role: "editMenu" },
             ])
@@ -917,10 +1058,14 @@ else {
       if (tv && !preview) present();
     });
     capture.install();
-    session.defaultSession.setCertificateVerifyProc(({ hostname, certificate }, callback) => {
-      const pin = choice.pins?.[hostname];
-      callback(pin && pin === spki(new X509Certificate(certificate.data)) ? 0 : -3);
-    });
+    session.defaultSession.setCertificateVerifyProc(
+      ({ hostname, certificate }, callback) => {
+        const pin = choice.pins?.[hostname];
+        callback(
+          pin && pin === spki(new X509Certificate(certificate.data)) ? 0 : -3
+        );
+      }
+    );
     const googlevideo = { urls: ["https://*.googlevideo.com/*"] };
     session.defaultSession.webRequest.onBeforeSendHeaders(
       googlevideo,
@@ -930,20 +1075,25 @@ else {
           requestHeaders:
             start === undefined
               ? requestHeaders
-              : { ...requestHeaders, Range: `bytes=${start}-${Number(start) + 10_485_759}` },
+              : {
+                  ...requestHeaders,
+                  Range: `bytes=${start}-${Number(start) + 10_485_759}`,
+                },
         });
-      },
+      }
     );
     session.defaultSession.webRequest.onHeadersReceived(
       googlevideo,
       ({ responseHeaders = {} }, callback) => {
         const headers = Object.fromEntries(
           Object.entries(responseHeaders).filter(
-            ([name]) => !/^access-control-allow-origin$/i.test(name),
-          ),
+            ([name]) => !/^access-control-allow-origin$/i.test(name)
+          )
         );
-        callback({ responseHeaders: { ...headers, "Access-Control-Allow-Origin": ["*"] } });
-      },
+        callback({
+          responseHeaders: { ...headers, "Access-Control-Allow-Origin": ["*"] },
+        });
+      }
     );
     createWindow();
     if (!tv) menu?.insert(2, new MenuItem(desktopNavigation(window!)));
@@ -955,7 +1105,7 @@ else {
         } catch (error) {
           logAppError(
             "main",
-            `Couldn't report playback for updates: ${error instanceof Error ? error.message : error}`,
+            `Couldn't report playback for updates: ${error instanceof Error ? error.message : error}`
           );
         }
       }, 5_000).unref();
@@ -973,9 +1123,12 @@ else {
     if (!tv) {
       const icon =
         process.platform === "darwin"
-          ? nativeImage.createFromBuffer(readFileSync(join(icons, "tray-template.png")), {
-              scaleFactor: 2,
-            })
+          ? nativeImage.createFromBuffer(
+              readFileSync(join(icons, "tray-template.png")),
+              {
+                scaleFactor: 2,
+              }
+            )
           : nativeImage
               .createFromPath(join(app.getAppPath(), appIcon))
               .resize({ width: 32, height: 32 });

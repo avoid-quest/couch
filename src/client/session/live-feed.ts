@@ -29,7 +29,9 @@ class LiveCore extends SendspinCore {
     if (!this.onLive) this.received.set(serverTimeUs, view.getUint32(9) / 1000);
     else if (this.currentFormat?.codec === "opus" && this.opus !== null) {
       const samples = this.opus?.decode(new Uint8Array(data, 13));
-      return samples && this.onLive({ serverTimeUs, samples, sampleRate: 48_000 });
+      return (
+        samples && this.onLive({ serverTimeUs, samples, sampleRate: 48_000 })
+      );
     }
     super.handleBinaryMessage(data);
   }
@@ -43,7 +45,12 @@ type State = Parameters<NonNullable<SendspinCoreConfig["onStateChange"]>>[0];
 export type FeedConfig = Omit<SendspinCoreConfig, "storage" | "onStateChange">;
 export type FeedMessage =
   | { type: "ready" }
-  | { type: "start"; config: FeedConfig; stored: [string, string][]; isLive: boolean }
+  | {
+      type: "start";
+      config: FeedConfig;
+      stored: [string, string][];
+      isLive: boolean;
+    }
   | { type: "connect" }
   | { type: "need"; ms: number }
   | { type: "delay"; ms: number }
@@ -102,7 +109,7 @@ export class LiveFeed {
     stored: [string, string][],
     pageMs: number,
     private isLive: boolean,
-    private post: (message: FromFeed) => void,
+    private post: (message: FromFeed) => void
   ) {
     this.page.saw(pageMs);
     const values = new Map(stored);
@@ -122,7 +129,8 @@ export class LiveFeed {
       },
     });
     const { core } = this;
-    core.onAudioData = (chunk) => (isLive ? this.pass(chunk) : this.play(chunk));
+    core.onAudioData = (chunk) =>
+      isLive ? this.pass(chunk) : this.play(chunk);
     if (isLive) {
       core.onLive = (chunk) => this.pass(chunk);
       loadOpusDecoder().then(
@@ -130,7 +138,7 @@ export class LiveFeed {
         (error: unknown) => {
           console.error("Couch live feed: libopus didn't load.", error);
           core.opus = null;
-        },
+        }
       );
     }
     this.core.onStreamStart = (_format, update) => {
@@ -162,7 +170,8 @@ export class LiveFeed {
       case "connect":
         return void this.core.connect().then(
           () => this.post({ type: "connected" }),
-          (reason: unknown) => this.post({ type: "connected", error: String(reason) }),
+          (reason: unknown) =>
+            this.post({ type: "connected", error: String(reason) })
         );
       case "need":
         this.core.setRequiredLeadTimeMs(message.ms);
@@ -172,13 +181,16 @@ export class LiveFeed {
       case "port":
         this.port = message.port;
         this.write = message.ring && liveRingWriter(message.ring);
-        this.port.onmessage = ({ data }: MessageEvent<{ epoch: number; stats: LiveStats }>) => {
+        this.port.onmessage = ({
+          data,
+        }: MessageEvent<{ epoch: number; stats: LiveStats }>) => {
           if (data.epoch === this.epoch) addStats(this.stats, data.stats);
         };
         return this.send({ type: "reset", epoch: this.epoch });
       case "clock": {
         const moved = (message.clock?.offset ?? 0) - (this.clock?.offset ?? 0);
-        if (this.clock && message.clock && Math.abs(moved) >= movedSec) this.reset();
+        if (this.clock && message.clock && Math.abs(moved) >= movedSec)
+          this.reset();
         this.clock = message.clock;
         return this.handOver();
       }
@@ -240,7 +252,11 @@ export class LiveFeed {
     core.received.delete(chunk.serverTimeUs);
     if (sendAheadMs !== undefined && core.timeSyncInfo.synced)
       this.arrivals.push(
-        arrivalLateMs(sendAheadMs, chunk.serverTimeUs, core.getCurrentServerTimeUs()),
+        arrivalLateMs(
+          sendAheadMs,
+          chunk.serverTimeUs,
+          core.getCurrentServerTimeUs()
+        )
       );
     this.firstUs ??= chunk.serverTimeUs;
     this.kept.push(chunk);
@@ -258,16 +274,26 @@ export class LiveFeed {
       frame = (this.follows?.frame ?? 0) + left;
     this.send(
       { type: "chunk", chunk: { frame, stampUs, channels }, offset: 0 },
-      this.write ? undefined : channels.map(({ buffer }) => buffer as ArrayBuffer),
+      this.write
+        ? undefined
+        : channels.map(({ buffer }) => buffer as ArrayBuffer)
     );
-    this.follows = { frame: frame + length, stampUs: stampUs + (length / sampleRate) * 1e6 };
+    this.follows = {
+      frame: frame + length,
+      stampUs: stampUs + (length / sampleRate) * 1e6,
+    };
   }
 
   private progress() {
     const { progress, timestamp = 0 } = this.told ?? {};
     if (!progress) return null;
-    const { track_progress: at, track_duration: durationMs, playback_speed: speed } = progress,
-      positionMs = at + ((this.core.getCurrentServerTimeUs() - timestamp) * speed) / 1e6;
+    const {
+        track_progress: at,
+        track_duration: durationMs,
+        playback_speed: speed,
+      } = progress,
+      positionMs =
+        at + ((this.core.getCurrentServerTimeUs() - timestamp) * speed) / 1e6;
     return { positionMs, durationMs, playbackSpeed: speed / 1000 };
   }
 
@@ -276,10 +302,15 @@ export class LiveFeed {
     if (!core.timeSyncInfo.synced) return;
     const nowUs = core.getCurrentServerTimeUs(),
       delayMs = core.getSyncDelayMs();
-    const dueMs = (chunk: DecodedAudioChunk) => (chunk.serverTimeUs - nowUs) / 1000 - delayMs;
+    const dueMs = (chunk: DecodedAudioChunk) =>
+      (chunk.serverTimeUs - nowUs) / 1000 - delayMs;
     const canPlay = this.port && clock;
     let passed = 0;
-    while (passed < kept.length && dueMs(kept[passed]!) + chunkMs(kept[passed]!) <= 0) passed++;
+    while (
+      passed < kept.length &&
+      dueMs(kept[passed]!) + chunkMs(kept[passed]!) <= 0
+    )
+      passed++;
     kept.splice(0, passed);
     const lost = canPlay ? Math.max(0, passed - this.given) : 0;
     this.stats.chunks += lost;
@@ -287,7 +318,8 @@ export class LiveFeed {
     this.given = Math.max(0, this.given - passed);
     if (!canPlay) return;
     const { sampleRate } = clock,
-      frameOf = (stampUs: number) => ((stampUs - this.firstUs!) * sampleRate) / 1e6,
+      frameOf = (stampUs: number) =>
+        ((stampUs - this.firstUs!) * sampleRate) / 1e6,
       heard = contextFrame(clock, this.page.pageMs() - delayMs),
       offset = Math.round(heard - frameOf(nowUs));
     for (let chunk = kept[this.given]; chunk; chunk = kept[++this.given]) {

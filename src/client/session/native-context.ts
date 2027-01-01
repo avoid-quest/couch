@@ -7,5 +7,6 @@ declare global {
   }
 }
 
-export const couchApp = typeof window === "undefined" ? undefined : window.couchApp;
+export const couchApp =
+  typeof window === "undefined" ? undefined : window.couchApp;
 export const isNativeHost = () => !!couchApp;

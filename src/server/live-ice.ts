@@ -18,12 +18,16 @@ export function parseLiveRelay(value: unknown): LiveRelay | null {
     !credential ||
     credential.length > 1024
   ) {
-    throw new ControllerError("Enter a turn: or turns: address and a username and password.");
+    throw new ControllerError(
+      "Enter a turn: or turns: address and a username and password."
+    );
   }
   return { urls, username, credential };
 }
 
-export function liveTurnFromEnvironment(environment: NodeJS.ProcessEnv): RTCIceServer | undefined {
+export function liveTurnFromEnvironment(
+  environment: NodeJS.ProcessEnv
+): RTCIceServer | undefined {
   const urls = environment.COUCH_LIVE_TURN_URL,
     username = environment.COUCH_LIVE_TURN_USERNAME,
     credential = environment.COUCH_LIVE_TURN_CREDENTIAL;
@@ -38,7 +42,7 @@ export function liveTurnFromEnvironment(environment: NodeJS.ProcessEnv): RTCIceS
     credential.length > 1024
   ) {
     throw new Error(
-      "Set COUCH_LIVE_TURN_URL to a turn: or turns: URL and provide COUCH_LIVE_TURN_USERNAME and COUCH_LIVE_TURN_CREDENTIAL.",
+      "Set COUCH_LIVE_TURN_URL to a turn: or turns: URL and provide COUCH_LIVE_TURN_USERNAME and COUCH_LIVE_TURN_CREDENTIAL."
     );
   }
   return { urls, username, credential };

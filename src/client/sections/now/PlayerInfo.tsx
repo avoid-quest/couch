@@ -15,14 +15,17 @@ function useDescription(archive: ReturnType<typeof usePlayerCopy>["archive"]) {
   const { credentials, connected, current, show } = usePlaying();
   const url = current && queuePageUrl(current);
   const provider = url ? providerForUrl(url) : undefined;
-  const known = show?.description ?? archive?.description ?? current?.description;
+  const known =
+    show?.description ?? archive?.description ?? current?.description;
   const page = useQuery({
     ...providerPageQuery(credentials, provider ?? "youtube", { url }),
     enabled: connected && !!provider && !known,
   });
   if (known) return { text: known };
   return {
-    text: page.data?.description ?? page.data?.items.find((item) => item.url === url)?.description,
+    text:
+      page.data?.description ??
+      page.data?.items.find((item) => item.url === url)?.description,
     isLoading: page.isLoading,
   };
 }
@@ -32,7 +35,9 @@ export function InfoText() {
   const { text, isLoading } = useDescription(archive);
   return (
     <>
-      {byline && <p className="text-sm text-pretty text-muted-foreground">{byline}</p>}
+      {byline && (
+        <p className="text-sm text-pretty text-muted-foreground">{byline}</p>
+      )}
       <Description text={text} />
       {!text && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -79,7 +84,10 @@ export function PlayerInfo({
           Close
         </Button>
         {detailHref && (
-          <Button variant="secondary" onClick={() => detailNavigation.open(detailHref)}>
+          <Button
+            variant="secondary"
+            onClick={() => detailNavigation.open(detailHref)}
+          >
             Details
           </Button>
         )}

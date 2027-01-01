@@ -42,7 +42,11 @@ import { PlayingNowButton } from "./PlayingNow";
 import { CouchPlayer } from "@/components/CouchPlayer";
 import { KeyboardShortcuts } from "./KeyboardShortcuts";
 import { HeaderSearch } from "./HeaderSearch";
-import { readSearchState, searchLocation, type SearchRouteState } from "@/search-route";
+import {
+  readSearchState,
+  searchLocation,
+  type SearchRouteState,
+} from "@/search-route";
 import type { SearchScope } from "@/search-scope";
 import { providerAction, radioAction } from "@/session/enqueue";
 import {
@@ -87,15 +91,23 @@ import { deviceId, showsPicture } from "@/session/device-id";
 import { heardOrSeen, pictureFollows } from "./picture-follows";
 
 const DigitalClock = lazyPart(() =>
-  import("@/components/DigitalClock").then((loaded) => ({ default: loaded.DigitalClock })),
+  import("@/components/DigitalClock").then((loaded) => ({
+    default: loaded.DigitalClock,
+  }))
 );
 const FirstRun = lazyPart(() =>
-  import("@/sections/shell/FirstRun").then((loaded) => ({ default: loaded.FirstRun })),
+  import("@/sections/shell/FirstRun").then((loaded) => ({
+    default: loaded.FirstRun,
+  }))
 );
 const TvAppearancePreview = lazyPart(() =>
-  import("./TvAppearancePreview").then((loaded) => ({ default: loaded.TvAppearancePreview })),
+  import("./TvAppearancePreview").then((loaded) => ({
+    default: loaded.TvAppearancePreview,
+  }))
 );
-const TvRest = lazyPart(() => import("./TvRest").then((loaded) => ({ default: loaded.TvRest })));
+const TvRest = lazyPart(() =>
+  import("./TvRest").then((loaded) => ({ default: loaded.TvRest }))
+);
 const PairingPage = lazyPart(() => import("./PairingPage"));
 
 const sections = ["Home", "Saved", "Remote", "Settings"];
@@ -122,13 +134,18 @@ function useShellValue() {
   const router = useRouter();
   const detailNavigation = useDetailNavigation();
   const location = useLocation();
-  const section = sectionForPath(location.pathname, location.searchStr) ?? "Home";
+  const section =
+    sectionForPath(location.pathname, location.searchStr) ?? "Home";
   const settingsSection = settingsPageForPath(location.pathname);
-  const rememberedSearch = useRef<SearchRouteState>({ query: "", source: "All" });
+  const rememberedSearch = useRef<SearchRouteState>({
+    query: "",
+    source: "All",
+  });
   if (location.pathname === "/search")
     rememberedSearch.current = readSearchState(location.searchStr);
   const lastBrowsePath = useRef("/");
-  if (section !== "Now") lastBrowsePath.current = location.pathname + location.searchStr;
+  if (section !== "Now")
+    lastBrowsePath.current = location.pathname + location.searchStr;
   useEffect(() => {
     if (
       section === "Now" &&
@@ -170,17 +187,27 @@ function useShellValue() {
 
   const at = location.pathname + location.searchStr;
   const changePage = (name: string) => {
-    const to = name === "Search" ? searchLocation(rememberedSearch.current) : pathForSection(name);
+    const to =
+      name === "Search"
+        ? searchLocation(rememberedSearch.current)
+        : pathForSection(name);
     if (to !== at) {
       if (name === "Now") {
         if (section === "Now")
-          void router.navigate({ href: to, replace: true, state: (previous) => previous });
+          void router.navigate({
+            href: to,
+            replace: true,
+            state: (previous) => previous,
+          });
         else detailNavigation.open(to);
       } else router.history.push(to);
     }
   };
   const changeSection = changePage;
-  const openPlayer = (panel?: "queue" | "info", targetDeviceId = playerTarget?.id) => {
+  const openPlayer = (
+    panel?: "queue" | "info",
+    targetDeviceId = playerTarget?.id
+  ) => {
     const href = `/now${defaultStringifySearch({ queue: panel === "queue" || undefined, targetDeviceId })}`;
     if (playerTarget && targetDeviceId === playerTarget.id)
       void router.navigate({ href, replace: true, state: location.state });
@@ -189,25 +216,36 @@ function useShellValue() {
         href,
         section === "Remote" && panel === "queue"
           ? '[data-remote-page] button[aria-label="Up next"]'
-          : undefined,
+          : undefined
       );
     else if (section === "Now")
-      void router.navigate({ href, replace: true, state: (previous) => previous });
+      void router.navigate({
+        href,
+        replace: true,
+        state: (previous) => previous,
+      });
     else
-      detailNavigation.open(href, undefined, panel === "info" ? { playerInfo: true } : undefined);
+      detailNavigation.open(
+        href,
+        undefined,
+        panel === "info" ? { playerInfo: true } : undefined
+      );
   };
   const picture = showsPicture(state) ? state?.playback : null;
   const pickedPicture = useRef<string | null>(null);
   const selectPlayback = async (id: string) => {
     const picked = state?.playbacks?.find((playback) => playback.id === id);
-    pickedPicture.current = id !== state?.playback && showsPicture(picked) ? id : null;
+    pickedPicture.current =
+      id !== state?.playback && showsPicture(picked) ? id : null;
     if (!(await run({ type: "selectPlayback", playbackId: id }))) {
       if (pickedPicture.current === id) pickedPicture.current = null;
       return;
     }
     if (playerTarget) changePage("Now");
   };
-  const playback = state?.playbacks?.find((playback) => playback.id === state.playback);
+  const playback = state?.playbacks?.find(
+    (playback) => playback.id === state.playback
+  );
   const pictured = !!picture && !playback?.audioOnly;
   const presentation = state?.presentationId;
   const shownPicture = useRef<{
@@ -226,7 +264,11 @@ function useShellValue() {
       return;
     }
     if (before.presentation !== presentation)
-      shownPicture.current = { picture: before.picture, presentation, settled: !presentation };
+      shownPicture.current = {
+        picture: before.picture,
+        presentation,
+        settled: !presentation,
+      };
     const current = shownPicture.current!;
     const newlySelected = picture && picture !== current.picture;
     const picked = picture && picture === pickedPicture.current;
@@ -242,7 +284,9 @@ function useShellValue() {
       (tvPresentation || location.pathname !== welcomePath)
     ) {
       const from = router.latestLocation.href;
-      whenIdle(() => router.latestLocation.href === from && openPlayer(), { timeout: 50 });
+      whenIdle(() => router.latestLocation.href === from && openPlayer(), {
+        timeout: 50,
+      });
     }
     current.picture = picture;
   }, [picture, presentation, pictured, !!state?.playedBy, !!state]);
@@ -250,17 +294,23 @@ function useShellValue() {
   const isByHand = !!state?.playedBy;
   const playsAs = heardOrSeen(state?.player, playback, !!picture);
   useEffect(() => {
-    const next = pictureFollows(wasHeard.current, playsAs, { isTv: tvPresentation, isByHand });
+    const next = pictureFollows(wasHeard.current, playsAs, {
+      isTv: tvPresentation,
+      isByHand,
+    });
     wasHeard.current = next.wasHeard;
     if (next.opens && section !== "Now") openPlayer();
   }, [playsAs, isByHand]);
   const focusSearch = () => {
     const focus = () => {
-      const field = document.getElementById("media-search") as HTMLInputElement | null;
+      const field = document.getElementById(
+        "media-search"
+      ) as HTMLInputElement | null;
       field?.focus();
       field?.select();
     };
-    if (section === "Now") void router.navigate({ href: lastBrowsePath.current }).then(focus);
+    if (section === "Now")
+      void router.navigate({ href: lastBrowsePath.current }).then(focus);
     else focus();
   };
   const [searchScope, setSearchScope] = useState<SearchScope | null>(null);
@@ -292,9 +342,13 @@ function useShellValue() {
     item: ProviderItem,
     playNow: boolean,
     how: PlayHow = {},
-    quality = videoQualityPreference.quality,
+    quality = videoQualityPreference.quality
   ) => run(providerAction(item, playNow, how, quality));
-  const enqueueRadio = (station: RadioStation, playNow: boolean, how: PlayHow = {}) => {
+  const enqueueRadio = (
+    station: RadioStation,
+    playNow: boolean,
+    how: PlayHow = {}
+  ) => {
     const owner = installationId;
     const result = run(radioAction(station, playNow, how));
     if (playNow)
@@ -317,7 +371,7 @@ function useShellValue() {
   const openProvider = useCallback(
     (item: ProviderItem, focusSelector?: string) =>
       detailNavigation.open(collectionLocation(item), focusSelector),
-    [detailNavigation],
+    [detailNavigation]
   );
 
   const { mutateAsync: playProgress } = useMutation({
@@ -338,7 +392,7 @@ function useShellValue() {
         `/api/progress/${encodeURIComponent(mediaId)}/play${playOnQuery(on)}`,
         body,
         "POST",
-        35_000,
+        35_000
       ),
   });
   const profileId = state?.activeProfile.id;
@@ -357,17 +411,23 @@ function useShellValue() {
           return true;
         } catch (reason) {
           failed("Couldn't play", reason, {
-            retry: wasAnswered(reason) ? () => void playHistory(item, options) : undefined,
+            retry: wasAnswered(reason)
+              ? () => void playHistory(item, options)
+              : undefined,
           });
           return false;
         }
       }
       if (item.queueEntryId)
-        return run({ type: "play", entryId: item.queueEntryId, fromStart: options.fromStart });
+        return run({
+          type: "play",
+          entryId: item.queueEntryId,
+          fromStart: options.fromStart,
+        });
       failed("Can't play this anymore");
       return Promise.resolve(false);
     },
-    [credentials, profileId, playProgress, run],
+    [credentials, profileId, playProgress, run]
   );
 
   const player = state?.player;
@@ -376,15 +436,20 @@ function useShellValue() {
     connected && freshRadioProgramme(state?.radioProgramme, metadataNow)
       ? state?.radioProgramme
       : null;
-  const current = state?.queue.find((entry) => entry.id === state.currentEntryId);
+  const current = state?.queue.find(
+    (entry) => entry.id === state.currentEntryId
+  );
   const available = connected && !!player && player.status !== "unavailable";
-  const active = !!player?.playbackId && ["loading", "playing", "paused"].includes(player.status);
+  const active =
+    !!player?.playbackId &&
+    ["loading", "playing", "paused"].includes(player.status);
   const statusLabel = booting
     ? "Starting"
     : {
         connecting: "Connecting",
         syncing: "Syncing",
-        connected: player?.status === "unavailable" ? "Can't play" : "Connected",
+        connected:
+          player?.status === "unavailable" ? "Can't play" : "Connected",
         reconnecting: "Reconnecting",
         "server-unavailable": "Can't reach Couch",
         "pairing-required": credentials ? "Pairing required" : "Not paired",
@@ -402,8 +467,11 @@ function useShellValue() {
     programme,
     current,
     playerBackLabel:
-      sectionForPath(...(lastBrowsePath.current.split("?") as [string, string?])) ?? "Home",
-    recentRadio: recentRadio.installationId === installationId ? recentRadio.stations : [],
+      sectionForPath(
+        ...(lastBrowsePath.current.split("?") as [string, string?])
+      ) ?? "Home",
+    recentRadio:
+      recentRadio.installationId === installationId ? recentRadio.stations : [],
     changeSection,
     selectPlayback,
     openPlayer,
@@ -419,11 +487,16 @@ function useShellValue() {
     enqueueRadio,
     playHistory,
     sectionUrl: (name: string) =>
-      name === "Search" ? searchLocation(rememberedSearch.current) : pathForSection(name),
+      name === "Search"
+        ? searchLocation(rememberedSearch.current)
+        : pathForSection(name),
   };
 }
 
-class ShellErrorBoundary extends Component<PropsWithChildren, { error: Error | null }> {
+class ShellErrorBoundary extends Component<
+  PropsWithChildren,
+  { error: Error | null }
+> {
   override state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) {
     return { error };
@@ -454,7 +527,10 @@ export function AppShell() {
       <DetailFocusRestoration />
       <ShellContext.Provider value={shell}>
         <ShellLight />
-        <CouchPlayer state={shell.section === "Remote" ? null : state} run={run}>
+        <CouchPlayer
+          state={shell.section === "Remote" ? null : state}
+          run={run}
+        >
           <ShellChrome>
             <Outlet />
           </ShellChrome>
@@ -478,7 +554,9 @@ function MediaSessionBridge() {
 
 function useTapToHear() {
   const { state } = useSessionGate();
-  const isAtWelcome = useLocation({ select: ({ pathname }) => pathname === welcomePath });
+  const isAtWelcome = useLocation({
+    select: ({ pathname }) => pathname === welcomePath,
+  });
   const isWelcome = isAtWelcome && !livePlayback(state);
   useEffect(() => {
     if (isWelcome) return;
@@ -494,17 +572,30 @@ function useTapToHear() {
 }
 
 function ConnectionStatus() {
-  const { nativeHost, localHost, state, status, details, credentials, connected } =
-    useSessionGate();
+  const {
+    nativeHost,
+    localHost,
+    state,
+    status,
+    details,
+    credentials,
+    connected,
+  } = useSessionGate();
   const device = usePlaybackDevice();
   const remoteApp = nativeHost && !localHost;
   const name = deviceName(
     state?.installationName ??
       details?.name ??
-      (remoteApp && device?.address ? device.address.replace(/^https?:\/\//i, "") : undefined),
+      (remoteApp && device?.address
+        ? device.address.replace(/^https?:\/\//i, "")
+        : undefined)
   );
   if (status === "connection-rejected")
-    return <Problem error={`${name} doesn't open at this address. Use the address it shows.`} />;
+    return (
+      <Problem
+        error={`${name} doesn't open at this address. Use the address it shows.`}
+      />
+    );
   if (!credentials || status === "pairing-required") return null;
   if (!connected) return null;
   if (state?.player.status === "unavailable" && state.player.error)
@@ -566,9 +657,13 @@ function ShellChrome({ children }: PropsWithChildren) {
     (active || player?.status === "error" || player?.status === "ended") &&
     !playerVisible &&
     !remoteVisible;
-  const playsElsewhere = !!state?.playsOn && state.playsOn.deviceId !== deviceId();
+  const playsElsewhere =
+    !!state?.playsOn && state.playsOn.deviceId !== deviceId();
   const showsPlace =
-    !nowPlaying && !playerVisible && !remoteVisible && (playsElsewhere || !!current);
+    !nowPlaying &&
+    !playerVisible &&
+    !remoteVisible &&
+    (playsElsewhere || !!current);
   const footer = useRef<HTMLDivElement>(null);
   const hasFooter = paired && !setupPending && !onPlayer && !isWelcome;
   useBottomBar(footer, hasFooter, nowPlaying);
@@ -577,7 +672,8 @@ function ShellChrome({ children }: PropsWithChildren) {
 
   const line = useLine();
   const status = <ConnectionStatus />;
-  if (tvPresentation && state?.appearance?.preview && !previewMounted) setPreviewMounted(true);
+  if (tvPresentation && state?.appearance?.preview && !previewMounted)
+    setPreviewMounted(true);
 
   if (credentials && setupPending)
     return (
@@ -594,13 +690,17 @@ function ShellChrome({ children }: PropsWithChildren) {
       className={cn(
         "app-shell flex flex-col",
         tvPresentation && "tv-shell",
-        !paired && "drag-region",
+        !paired && "drag-region"
       )}
     >
       <main id="main" className="flex flex-1 flex-col">
         {tvPresentation && paired && (
           <LoadBoundary title="Rest screen didn't load" onError={() => {}}>
-            <TvRest playing={player?.status === "playing" || player?.status === "loading"} />
+            <TvRest
+              playing={
+                player?.status === "playing" || player?.status === "loading"
+              }
+            />
           </LoadBoundary>
         )}
         {tvPresentation && previewMounted && state?.appearance && (
@@ -676,12 +776,14 @@ function ShellChrome({ children }: PropsWithChildren) {
                 data-app-status
                 className="flex flex-wrap items-center gap-2 px-(--gutter) pb-3 empty:hidden"
               >
-                {!["updates", "device-updates"].includes(settingsPageForPath(pathname) ?? "") && (
-                  <UpdateCue />
-                )}
+                {!["updates", "device-updates"].includes(
+                  settingsPageForPath(pathname) ?? ""
+                ) && <UpdateCue />}
               </div>
               {!onPlayer && (
-                <div className="grid gap-3 px-(--gutter) pb-3 empty:hidden">{status}</div>
+                <div className="grid gap-3 px-(--gutter) pb-3 empty:hidden">
+                  {status}
+                </div>
               )}
             </header>
           )}
@@ -702,7 +804,9 @@ function ShellChrome({ children }: PropsWithChildren) {
                 <div
                   className={cn(
                     "isolate min-w-0 flex-1",
-                    isWelcome ? "flex flex-col" : !onPlayer && "px-(--gutter) pt-8 pb-12",
+                    isWelcome
+                      ? "flex flex-col"
+                      : !onPlayer && "px-(--gutter) pt-8 pb-12"
                   )}
                 >
                   {children}
@@ -711,8 +815,14 @@ function ShellChrome({ children }: PropsWithChildren) {
             )}
           </AppPage>
           {paired && (
-            <div ref={footer} className="app-footer" hidden={onPlayer || isWelcome}>
-              {hasFooter && <NoticeAlone line={line} at={nowPlaying ? "inside" : "bar"} />}
+            <div
+              ref={footer}
+              className="app-footer"
+              hidden={onPlayer || isWelcome}
+            >
+              {hasFooter && (
+                <NoticeAlone line={line} at={nowPlaying ? "inside" : "bar"} />
+              )}
               {hasFooter && <SharingLine />}
               {nowPlaying && !isWelcome && state && (
                 <NowPlayingBar
@@ -723,7 +833,9 @@ function ShellChrome({ children }: PropsWithChildren) {
                   onOpen={shell.openPlayer}
                 />
               )}
-              {showsPlace && state && <PlaceBar state={state} connected={connected} run={run} />}
+              {showsPlace && state && (
+                <PlaceBar state={state} connected={connected} run={run} />
+              )}
               <SectionTabs className="hidden touch:flex tv:hidden" />
             </div>
           )}
@@ -758,7 +870,8 @@ function useTopBar(ref: RefObject<HTMLElement | null>, shown: boolean) {
     const element = ref.current;
     if (!element || !shown) return;
     const root = document.documentElement.style;
-    const publish = () => root.setProperty("--top-bar", `${element.offsetHeight}px`);
+    const publish = () =>
+      root.setProperty("--top-bar", `${element.offsetHeight}px`);
     publish();
     const observer = new ResizeObserver(publish);
     observer.observe(element, { box: "border-box" });
@@ -772,9 +885,14 @@ function useTopBar(ref: RefObject<HTMLElement | null>, shown: boolean) {
 function SectionTabs({ className }: { className: string }) {
   const { section, sectionUrl } = useShell();
   const { tvPresentation, state } = useSessionGate();
-  const remote = !tvPresentation && !!state?.devices?.some((device) => device.tv);
+  const remote =
+    !tvPresentation && !!state?.devices?.some((device) => device.tv);
   return (
-    <nav data-app-nav aria-label="Main navigation" className={cn("tabs", className)}>
+    <nav
+      data-app-nav
+      aria-label="Main navigation"
+      className={cn("tabs", className)}
+    >
       {sections
         .filter((name) => name !== "Remote" || remote)
         .map((name) => (

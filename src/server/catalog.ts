@@ -1,7 +1,11 @@
 import { setImmediate } from "node:timers/promises";
 import { Predicate } from "effect";
 import { providerForUrl, providerNames } from "../shared/providers";
-import type { PlaybackActor, QueueEntry, SessionState } from "../shared/protocol";
+import type {
+  PlaybackActor,
+  QueueEntry,
+  SessionState,
+} from "../shared/protocol";
 import {
   continueShown,
   type HistoryItem,
@@ -38,9 +42,16 @@ type Services = {
   };
 };
 export type Viewing = {
-  readonly state: Pick<SessionState, "activeProfile" | "queue" | "currentEntryId">;
+  readonly state: Pick<
+    SessionState,
+    "activeProfile" | "queue" | "currentEntryId"
+  >;
   createProfile(name: unknown): WatchingProfile;
-  renameProfile(id: string, name: unknown, expectedName: string): WatchingProfile;
+  renameProfile(
+    id: string,
+    name: unknown,
+    expectedName: string
+  ): WatchingProfile;
   namePerson(id: string, name: unknown, expectedName: string): WatchingProfile;
   removeProfile(id: string, expectedName: string): WatchingProfile;
   selectProfile(id: string): WatchingProfile;
@@ -49,14 +60,14 @@ export type Viewing = {
     mode: "append" | "replace" | "play",
     authorize: () => void,
     playedBy?: PlaybackActor,
-    placement?: "next",
+    placement?: "next"
   ): void;
   playHistory(
     mediaId: string,
     startAt: number | undefined,
     authorize: () => void,
     playedBy?: PlaybackActor,
-    selection?: HistorySelection,
+    selection?: HistorySelection
   ): void;
 };
 
@@ -67,13 +78,14 @@ class RequestError extends StatusError {}
 function methodNotAllowed(methods: string) {
   return Response.json(
     { error: "Method not allowed." },
-    { status: 405, headers: { Allow: methods } },
+    { status: 405, headers: { Allow: methods } }
   );
 }
 
 async function body(request: Request): Promise<Record<string, unknown>> {
   if (
-    request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() !== "application/json"
+    request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() !==
+    "application/json"
   ) {
     throw new RequestError("Send a JSON object.");
   }
@@ -96,17 +108,25 @@ function queryInteger(
   key: string,
   fallback: number,
   minimum: number,
-  maximum: number,
+  maximum: number
 ) {
   const value = params.get(key);
   if (value === null) return fallback;
-  if (!/^\d+$/.test(value) || Number(value) < minimum || Number(value) > maximum)
+  if (
+    !/^\d+$/.test(value) ||
+    Number(value) < minimum ||
+    Number(value) > maximum
+  )
     throw new RequestError(`Invalid ${key} query.`);
   return Number(value);
 }
 
 export function createCatalog({ radio, viewing }: Services) {
-  const searchHistory = async (query: string, limit: number, signal: AbortSignal) => {
+  const searchHistory = async (
+    query: string,
+    limit: number,
+    signal: AbortSignal
+  ) => {
     const { store } = viewing!;
     const answers = howItAnswers(query);
     const latest = new Map<string, number>();
@@ -144,7 +164,8 @@ export function createCatalog({ radio, viewing }: Services) {
     const { queue, currentEntryId } = viewing!.session.state;
     const queueEntry =
       queue.find(
-        (entry) => entry.id === currentEntryId && playbackMediaId(entry) === item.mediaId,
+        (entry) =>
+          entry.id === currentEntryId && playbackMediaId(entry) === item.mediaId
       ) ?? queue.findLast((entry) => playbackMediaId(entry) === item.mediaId);
     const saved = viewing!.store.historySource(item.mediaId);
     const source = queueEntry
@@ -164,7 +185,8 @@ export function createCatalog({ radio, viewing }: Services) {
             : {}),
         }
       : saved;
-    const provider = source && providerForUrl(source.source.replace(/^web:/, ""));
+    const provider =
+      source && providerForUrl(source.source.replace(/^web:/, ""));
     const sourceLabel = provider ? providerNames[provider] : "Online";
     const url = source && publicPage(source);
     return {
@@ -190,7 +212,7 @@ export function createCatalog({ radio, viewing }: Services) {
       request: Request,
       _trusted: boolean,
       authorize = () => {},
-      playedBy?: PlaybackActor,
+      playedBy?: PlaybackActor
     ): Promise<Response> {
       const { pathname, searchParams } = new URL(request.url);
       try {
@@ -203,16 +225,23 @@ export function createCatalog({ radio, viewing }: Services) {
           if (request.method !== "POST") return methodNotAllowed("GET, POST");
           const { name } = await body(request);
           authorize();
-          return Response.json({ profile: viewing.session.createProfile(name) }, { status: 201 });
+          return Response.json(
+            { profile: viewing.session.createProfile(name) },
+            { status: 201 }
+          );
         }
-        const profileEdit = /^\/api\/profiles\/([\w-]{1,80})\/(rename|remove|person-name)$/.exec(
-          pathname,
-        );
+        const profileEdit =
+          /^\/api\/profiles\/([\w-]{1,80})\/(rename|remove|person-name)$/.exec(
+            pathname
+          );
         if (viewing && profileEdit) {
           if (request.method !== "POST") return methodNotAllowed("POST");
           const changes = await body(request);
           authorize();
-          const allowed = profileEdit[2] !== "remove" ? ["name", "expectedName"] : ["expectedName"];
+          const allowed =
+            profileEdit[2] !== "remove"
+              ? ["name", "expectedName"]
+              : ["expectedName"];
           if (Object.keys(changes).some((key) => !allowed.includes(key)))
             throw new RequestError("Send only the watching profile change.");
           if (
@@ -227,7 +256,7 @@ export function createCatalog({ radio, viewing }: Services) {
                 profile: viewing.session.namePerson(
                   profileEdit[1]!,
                   changes.name,
-                  changes.expectedName,
+                  changes.expectedName
                 ),
               })
             : profileEdit[2] === "rename"
@@ -235,25 +264,31 @@ export function createCatalog({ radio, viewing }: Services) {
                   profile: viewing.session.renameProfile(
                     profileEdit[1]!,
                     changes.name,
-                    changes.expectedName,
+                    changes.expectedName
                   ),
                 })
               : Response.json({
                   activeProfile: viewing.session.removeProfile(
                     profileEdit[1]!,
-                    changes.expectedName,
+                    changes.expectedName
                   ),
                 });
         }
-        const profileSelection = /^\/api\/profiles\/([\w-]{1,80})\/select$/.exec(pathname);
+        const profileSelection =
+          /^\/api\/profiles\/([\w-]{1,80})\/select$/.exec(pathname);
         if (viewing && profileSelection) {
           if (request.method !== "POST") return methodNotAllowed("POST");
-          return Response.json({ profile: viewing.session.selectProfile(profileSelection[1]!) });
+          return Response.json({
+            profile: viewing.session.selectProfile(profileSelection[1]!),
+          });
         }
         if (viewing && pathname === "/api/progress/history") {
           if (request.method !== "GET") return methodNotAllowed("GET");
-          const { activeProfile, queue, currentEntryId } = viewing.session.state;
-          const queued = new Map(queue.map((entry) => [playbackMediaId(entry), entry]));
+          const { activeProfile, queue, currentEntryId } =
+            viewing.session.state;
+          const queued = new Map(
+            queue.map((entry) => [playbackMediaId(entry), entry])
+          );
           const current = queue.find((entry) => entry.id === currentEntryId);
           if (current) queued.set(playbackMediaId(current), current);
           const provider = searchParams.get("provider");
@@ -277,7 +312,9 @@ export function createCatalog({ radio, viewing }: Services) {
             throw new RequestError("Invalid provider.");
           const limit = queryInteger(searchParams, "limit", 40, 1, 100);
           if (searchParams.has("unfinished")) {
-            const items = (await viewing.continuing.unfinished(limit)).map(historyView);
+            const items = (await viewing.continuing.unfinished(limit)).map(
+              historyView
+            );
             viewing.refreshHistory?.(items.slice(0, continueShown));
             return Response.json({ items, profile: activeProfile });
           }
@@ -286,12 +323,16 @@ export function createCatalog({ radio, viewing }: Services) {
             if (!query || query.length > 200)
               throw new RequestError("Search with up to 200 letters.");
             const found = await searchHistory(query, limit, request.signal);
-            return Response.json({ items: found.map(historyView), profile: activeProfile });
+            return Response.json({
+              items: found.map(historyView),
+              profile: activeProfile,
+            });
           }
           const items = viewing.store
             .sharedHistory(limit, (mediaId) => {
               if (!provider) return true;
-              const source = queued.get(mediaId) ?? viewing.store.historySource(mediaId);
+              const source =
+                queued.get(mediaId) ?? viewing.store.historySource(mediaId);
               return (
                 !!source &&
                 source.kind !== "radio" &&
@@ -308,28 +349,44 @@ export function createCatalog({ radio, viewing }: Services) {
           const changes = await body(request);
           authorize();
           if (
-            Object.keys(changes).some((key) => !["profileId", "placement"].includes(key)) ||
+            Object.keys(changes).some(
+              (key) => !["profileId", "placement"].includes(key)
+            ) ||
             typeof changes.profileId !== "string" ||
             (changes.placement !== undefined && changes.placement !== "next")
           )
             throw new RequestError("Choose the current watching profile.");
           if (changes.profileId !== viewing.session.state.activeProfile.id)
-            throw new RequestError("Something changed meanwhile. Try again.", 409);
+            throw new RequestError(
+              "Something changed meanwhile. Try again.",
+              409
+            );
           let mediaId: string;
           try {
             mediaId = decodeURIComponent(historyQueue[1]!);
           } catch {
             throw new RequestError("Invalid media identity.");
           }
-          if (!progressIdentity.test(mediaId)) throw new RequestError("Invalid media identity.");
+          if (!progressIdentity.test(mediaId))
+            throw new RequestError("Invalid media identity.");
           if (!viewing.store.sharedProgress(mediaId))
             throw new RequestError("It's no longer in Played.", 404);
           const saved =
-            viewing.session.state.queue.find((entry) => playbackMediaId(entry) === mediaId) ??
-            viewing.store.historySource(mediaId);
+            viewing.session.state.queue.find(
+              (entry) => playbackMediaId(entry) === mediaId
+            ) ?? viewing.store.historySource(mediaId);
           if (!saved || playbackMediaId(saved) !== mediaId)
-            throw new RequestError("Couch doesn't know this anymore. Search for it again.", 409);
-          viewing.session.loadQueue([saved], "append", authorize, playedBy, changes.placement);
+            throw new RequestError(
+              "Couch doesn't know this anymore. Search for it again.",
+              409
+            );
+          viewing.session.loadQueue(
+            [saved],
+            "append",
+            authorize,
+            playedBy,
+            changes.placement
+          );
           return Response.json({ ok: true });
         }
         const historyPlay = /^\/api\/progress\/([^/]+)\/play$/.exec(pathname);
@@ -339,18 +396,27 @@ export function createCatalog({ radio, viewing }: Services) {
           authorize();
           if (
             Object.keys(changes).some(
-              (key) => !["fromStart", "position", "profileId", "selection"].includes(key),
+              (key) =>
+                !["fromStart", "position", "profileId", "selection"].includes(
+                  key
+                )
             ) ||
             typeof changes.profileId !== "string" ||
-            (changes.fromStart !== undefined && typeof changes.fromStart !== "boolean") ||
+            (changes.fromStart !== undefined &&
+              typeof changes.fromStart !== "boolean") ||
             (changes.position !== undefined &&
               !(typeof changes.position === "number" && changes.position >= 0))
           )
-            throw new RequestError("Choose resume, play from start or a position.");
+            throw new RequestError(
+              "Choose resume, play from start or a position."
+            );
           const unchangedSettings = () => {
             authorize();
             if (changes.profileId !== viewing.session.state.activeProfile.id)
-              throw new RequestError("Something changed meanwhile. Try again.", 409);
+              throw new RequestError(
+                "Something changed meanwhile. Try again.",
+                409
+              );
           };
           unchangedSettings();
           let mediaId: string;
@@ -359,7 +425,8 @@ export function createCatalog({ radio, viewing }: Services) {
           } catch {
             throw new RequestError("Invalid media identity.");
           }
-          if (!progressIdentity.test(mediaId)) throw new RequestError("Invalid media identity.");
+          if (!progressIdentity.test(mediaId))
+            throw new RequestError("Invalid media identity.");
           let selection: HistorySelection | undefined;
           if (changes.selection !== undefined) {
             const item = viewing.store.sharedProgress(mediaId);
@@ -369,22 +436,37 @@ export function createCatalog({ radio, viewing }: Services) {
             if (
               !url ||
               !Predicate.isObject(value) ||
-              Object.keys(value).some((key) => !["collection", "quality"].includes(key)) ||
+              Object.keys(value).some(
+                (key) => !["collection", "quality"].includes(key)
+              ) ||
               !validProviderCollection(value.collection, providerForUrl(url)) ||
               (value.quality !== undefined &&
                 (typeof value.quality !== "string" ||
-                  !["auto", "best", "1080p", "720p", "480p"].includes(value.quality)))
+                  !["auto", "best", "1080p", "720p", "480p"].includes(
+                    value.quality
+                  )))
             )
-              throw new RequestError("Choose a collection from this item's source.");
-            const { title, url: collectionUrl, index, parent } = value.collection;
+              throw new RequestError(
+                "Choose a collection from this item's source."
+              );
+            const {
+              title,
+              url: collectionUrl,
+              index,
+              parent,
+            } = value.collection;
             selection = {
               collection: {
                 title,
                 url: collectionUrl,
                 ...(index === undefined ? {} : { index }),
-                ...(parent ? { parent: { title: parent.title, url: parent.url } } : {}),
+                ...(parent
+                  ? { parent: { title: parent.title, url: parent.url } }
+                  : {}),
               },
-              ...(value.quality === undefined ? {} : { quality: value.quality as VideoQuality }),
+              ...(value.quality === undefined
+                ? {}
+                : { quality: value.quality as VideoQuality }),
             };
           }
           viewing.session.playHistory(
@@ -392,7 +474,7 @@ export function createCatalog({ radio, viewing }: Services) {
             changes.fromStart ? 0 : (changes.position as number | undefined),
             unchangedSettings,
             playedBy,
-            selection,
+            selection
           );
           return Response.json({ ok: true });
         }
@@ -400,16 +482,20 @@ export function createCatalog({ radio, viewing }: Services) {
           if (request.method !== "GET") return methodNotAllowed("GET");
           let mediaId: string;
           try {
-            mediaId = decodeURIComponent(pathname.slice("/api/progress/".length));
+            mediaId = decodeURIComponent(
+              pathname.slice("/api/progress/".length)
+            );
           } catch {
             throw new RequestError("Invalid media identity.");
           }
-          if (!progressIdentity.test(mediaId)) throw new RequestError("Invalid media identity.");
+          if (!progressIdentity.test(mediaId))
+            throw new RequestError("Invalid media identity.");
           const item = viewing.store.sharedProgress(mediaId);
           if (!item) throw new RequestError("It's no longer in Played.", 404);
           return Response.json({ item: historyView(item) });
         }
-        const playlist = /^\/api\/radio\/playlists\/([\w-]{1,80})\/stations$/.exec(pathname);
+        const playlist =
+          /^\/api\/radio\/playlists\/([\w-]{1,80})\/stations$/.exec(pathname);
         if (playlist) {
           if (request.method !== "GET") return methodNotAllowed("GET");
           return Response.json({
@@ -428,7 +514,9 @@ export function createCatalog({ radio, viewing }: Services) {
             }),
           });
         }
-        const radioStation = /^\/api\/radio\/stations\/([\w-]{1,80})$/.exec(pathname);
+        const radioStation = /^\/api\/radio\/stations\/([\w-]{1,80})$/.exec(
+          pathname
+        );
         if (radioStation) {
           if (request.method !== "GET") return methodNotAllowed("GET");
           const station = await radio.getStation(radioStation[1]!);
@@ -446,7 +534,9 @@ export function createCatalog({ radio, viewing }: Services) {
           authorize();
           return Response.json(radio.saveFavorite(input.station));
         }
-        const favorite = /^\/api\/radio\/favorites\/([\w-]{1,80})$/.exec(pathname);
+        const favorite = /^\/api\/radio\/favorites\/([\w-]{1,80})$/.exec(
+          pathname
+        );
         if (favorite) {
           if (request.method !== "DELETE") return methodNotAllowed("DELETE");
           radio.removeFavorite(favorite[1]!);
@@ -460,8 +550,14 @@ export function createCatalog({ radio, viewing }: Services) {
           error instanceof ViewingError ||
           error instanceof ControllerError
         )
-          return Response.json({ error: error.message }, { status: error.status });
-        return Response.json({ error: "Couch couldn't load this. Try again." }, { status: 500 });
+          return Response.json(
+            { error: error.message },
+            { status: error.status }
+          );
+        return Response.json(
+          { error: "Couch couldn't load this. Try again." },
+          { status: 500 }
+        );
       }
     },
   };

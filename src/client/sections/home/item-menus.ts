@@ -39,10 +39,17 @@ export function useHistoryActions() {
     available && !start.isPending && !!(item.playable || item.queueEntryId);
   const resume = (item: HistoryItem, on?: PlayOutput[]) =>
     start.mutate({ item, fromStart: item.position === 0, on });
-  const openDetails = (item: HistoryItem) => details.open(itemLocation("history", item.mediaId));
+  const openDetails = (item: HistoryItem) =>
+    details.open(itemLocation("history", item.mediaId));
   const menu = (item: HistoryItem, isInContinue: boolean): MenuAction[] => [
-    { label: resumeVerb(item), disabled: !canPlay(item), run: () => resume(item) },
-    ...(isInContinue ? [{ label: "Details", run: () => openDetails(item) }] : []),
+    {
+      label: resumeVerb(item),
+      disabled: !canPlay(item),
+      run: () => resume(item),
+    },
+    ...(isInContinue
+      ? [{ label: "Details", run: () => openDetails(item) }]
+      : []),
     ...(item.position > 0
       ? [
           {
@@ -75,7 +82,13 @@ export function useHistoryActions() {
         ]
       : []),
   ];
-  return { canPlay, resume, openDetails, removeFromContinue: removals.fromContinue, menu };
+  return {
+    canPlay,
+    resume,
+    openDetails,
+    removeFromContinue: removals.fromContinue,
+    menu,
+  };
 }
 
 export function useFoundActions() {
@@ -94,7 +107,11 @@ export function useFoundActions() {
       disabled: !connected,
       run: () => void enqueueProvider(item, false, { placement: "next" }),
     },
-    { label: "Queue", disabled: !connected, run: () => void enqueueProvider(item, false) },
+    {
+      label: "Queue",
+      disabled: !connected,
+      run: () => void enqueueProvider(item, false),
+    },
     save({ kind: "found", item }),
     ...browserActions(item.url),
     { label: "Hide", disabled: !connected, run: () => void hide(item) },

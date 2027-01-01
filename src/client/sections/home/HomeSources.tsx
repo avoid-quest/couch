@@ -1,5 +1,10 @@
 import { DidntLoad } from "@/components/Problem";
-import { memo, type HTMLAttributes, useCallback, useSyncExternalStore } from "react";
+import {
+  memo,
+  type HTMLAttributes,
+  useCallback,
+  useSyncExternalStore,
+} from "react";
 import {
   notifyManager,
   type QueryCacheNotifyEvent,
@@ -34,7 +39,11 @@ import {
 } from "../../../shared/providers";
 import { homeRowLabels, useHomeVerb } from "./home-rows";
 import { RowPlace } from "./RowPlace";
-import { channelMeta, useChannelActions, useChannelLogo } from "./live-tv-channels";
+import {
+  channelMeta,
+  useChannelActions,
+  useChannelLogo,
+} from "./live-tv-channels";
 
 export const shelfLength = 12;
 export const sourceHomes = [
@@ -64,7 +73,13 @@ export const LiveTvRow = memo(function LiveTvRow() {
   const actions = useChannelActions();
   const failed = [guide, lists].find((query) => query.error);
   if (failed && failed.data === undefined)
-    return <DidntLoadShelf title={title} error={failed.error} onRetry={failed.refetch} />;
+    return (
+      <DidntLoadShelf
+        title={title}
+        error={failed.error}
+        onRetry={failed.refetch}
+      />
+    );
   const channels = guide.data?.channels.slice(0, shelfLength) ?? [];
   return (
     <RowPlace
@@ -121,7 +136,8 @@ function ChannelTile({
   );
 }
 
-export const isLiveNow = (item: ProviderItem) => !!item.live && !pageSection(item);
+export const isLiveNow = (item: ProviderItem) =>
+  !!item.live && !pageSection(item);
 
 export const SavedSourceRow = memo(function SavedSourceRow({
   provider,
@@ -137,7 +153,9 @@ export const SavedSourceRow = memo(function SavedSourceRow({
     ...providerFavoritesQuery(credentials),
     enabled: connected,
     select: (saved) =>
-      saved.favorites.filter((item) => item.provider === provider && isLiveNow(item)),
+      saved.favorites.filter(
+        (item) => item.provider === provider && isLiveNow(item)
+      ),
   });
   const name = providerNames[provider];
   const items = favorites.data ?? [];
@@ -186,10 +204,14 @@ export const SavedSourceRow = memo(function SavedSourceRow({
 
 function affectsFailingSources(event: QueryCacheNotifyEvent): boolean {
   const [root, kind] = event.query.queryKey;
-  if (root !== "search" || (kind !== "provider-page" && kind !== "providers")) return false;
+  if (root !== "search" || (kind !== "provider-page" && kind !== "providers"))
+    return false;
   if (event.type === "removed") return true;
   if (event.type === "added") {
-    return event.query.state.dataUpdatedAt > 0 || event.query.state.errorUpdatedAt > 0;
+    return (
+      event.query.state.dataUpdatedAt > 0 ||
+      event.query.state.errorUpdatedAt > 0
+    );
   }
   if (event.type === "updated") {
     const action = event.action.type;
@@ -228,7 +250,7 @@ function useFailingSources() {
         if (affectsFailingSources(event)) batched();
       });
     },
-    [client],
+    [client]
   );
   const failing = useSyncExternalStore(subscribe, read, read);
   return (provider: ProviderId) => failing.split(" ").includes(provider);
@@ -254,7 +276,9 @@ export function SourcesLine() {
             failing={failing(provider)}
             aria-label={`Open ${providerNames[provider]}`}
             href={collectionLocation({ provider, url: "" })}
-            onClick={() => details.open(collectionLocation({ provider, url: "" }))}
+            onClick={() =>
+              details.open(collectionLocation({ provider, url: "" }))
+            }
           />
         ))}
         {searches.map((provider) => (
@@ -286,11 +310,15 @@ function SourceChip({
   const body = (
     <>
       <span className={cn(failing && "text-muted-foreground")}>{title}</span>
-      {failing && <span className="font-normal text-muted-foreground">Couldn't load</span>}
+      {failing && (
+        <span className="font-normal text-muted-foreground">Couldn't load</span>
+      )}
     </>
   );
   const label =
-    props["aria-label"] && failing ? `${props["aria-label"]}, couldn't load` : props["aria-label"];
+    props["aria-label"] && failing
+      ? `${props["aria-label"]}, couldn't load`
+      : props["aria-label"];
   const press = {
     variant: "secondary",
     ...props,
@@ -299,7 +327,11 @@ function SourceChip({
   return (
     <li className="relative flex min-w-0 max-w-full">
       {href ? (
-        <ButtonLink {...press} href={detailHref(href)} onClick={plainClick(onClick)}>
+        <ButtonLink
+          {...press}
+          href={detailHref(href)}
+          onClick={plainClick(onClick)}
+        >
           {body}
         </ButtonLink>
       ) : (
@@ -323,7 +355,12 @@ export function DidntLoadShelf({
   return (
     <section aria-label={title} className="grid min-w-0">
       <ShelfHeading title={title} />
-      <DidntLoad first title={`${title} didn't load`} error={error} onRetry={onRetry} />
+      <DidntLoad
+        first
+        title={`${title} didn't load`}
+        error={error}
+        onRetry={onRetry}
+      />
     </section>
   );
 }

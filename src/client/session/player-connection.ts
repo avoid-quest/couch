@@ -1,5 +1,9 @@
 import type { LiveSelection } from "../../shared/live-input";
-import type { PlaybackCommand, PlayerState, ServerMessage } from "../../shared/protocol";
+import type {
+  PlaybackCommand,
+  PlayerState,
+  ServerMessage,
+} from "../../shared/protocol";
 import { localDeviceName } from "./device-id";
 import type { createLiveSession } from "./live";
 import { loadPlayer } from "./parts";
@@ -29,7 +33,10 @@ export function connectPlayer(options: {
   let disconnect: (() => void) | undefined;
   let playbackId: string | null = null;
   let last = Promise.resolve();
-  const inTurn = (work: () => Promise<void>, failed: (error: unknown) => void) => {
+  const inTurn = (
+    work: () => Promise<void>,
+    failed: (error: unknown) => void
+  ) => {
     last = last.then(async () => {
       if (!closed) await work().catch(failed);
     });
@@ -37,7 +44,11 @@ export function connectPlayer(options: {
   let held: ReturnType<typeof setTimeout> | undefined;
   const report = (state: PlayerState) => {
     clearTimeout(held);
-    if (state.status === "error" && "GestureEvent" in globalThis && !document.hidden)
+    if (
+      state.status === "error" &&
+      "GestureEvent" in globalThis &&
+      !document.hidden
+    )
       held = setTimeout(() => options.report(state), LEAVING_MS);
     else options.report(state);
   };
@@ -47,7 +58,8 @@ export function connectPlayer(options: {
       if (command.type === "load") {
         ({ playbackId } = command);
         const { startPosition: position = 0 } = command;
-        if (!disconnect) report({ ...nothing, playbackId, status: "loading", position });
+        if (!disconnect)
+          report({ ...nothing, playbackId, status: "loading", position });
       }
       if (!playbackId) return;
       inTurn(
@@ -62,7 +74,12 @@ export function connectPlayer(options: {
           disconnect ??= renderer.connectRenderer(report);
         },
         () => {
-          if (closed || command.type !== "load" || command.playbackId !== playbackId) return;
+          if (
+            closed ||
+            command.type !== "load" ||
+            command.playbackId !== playbackId
+          )
+            return;
           report({
             ...nothing,
             playbackId,
@@ -70,7 +87,7 @@ export function connectPlayer(options: {
             position: command.startPosition ?? 0,
             error: `${localDeviceName() ?? "This device"} couldn't get ready to play. Try again.`,
           });
-        },
+        }
       );
     },
     receive(message: LiveMessage) {
@@ -79,7 +96,7 @@ export function connectPlayer(options: {
           const live = await options.openLive();
           live.receive(message);
         },
-        () => {},
+        () => {}
       );
     },
     close() {

@@ -41,25 +41,38 @@ export function CompressorControls({
   const id = useId();
   const [open, setOpen] = useState(false),
     [pending, setPending] = useState(false);
-  const [draft, setDraft] = useState<Partial<Record<CompressorParameter, string>>>({});
-  const value = (name: CompressorParameter) => draft[name] ?? String(settings[name]);
+  const [draft, setDraft] = useState<
+    Partial<Record<CompressorParameter, string>>
+  >({});
+  const value = (name: CompressorParameter) =>
+    draft[name] ?? String(settings[name]);
   const valid = (name: CompressorParameter) =>
     value(name).trim() !== "" &&
     Number.isFinite(Number(value(name))) &&
     Number(value(name)) >= COMPRESSOR_PARAMETERS[name].min &&
     Number(value(name)) <= COMPRESSOR_PARAMETERS[name].max;
   const dirty = parameters.flatMap(([name]) =>
-    draft[name] !== undefined && Number(draft[name]) !== settings[name] ? [name] : [],
+    draft[name] !== undefined && Number(draft[name]) !== settings[name]
+      ? [name]
+      : []
   );
   const disabled = !!unavailable || pending;
   const save = async (patch: Partial<CompressorSettings>, applied = false) => {
     setPending(true);
-    if ((await run({ type: "compressor", playbackId, settings: patch })) && applied) setDraft({});
+    if (
+      (await run({ type: "compressor", playbackId, settings: patch })) &&
+      applied
+    )
+      setDraft({});
     setPending(false);
   };
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="px-1">
-      <div data-nav-row className="flex min-h-11 items-center gap-2" title={unavailable}>
+      <div
+        data-nav-row
+        className="flex min-h-11 items-center gap-2"
+        title={unavailable}
+      >
         <Label htmlFor={id} className="flex-1 text-sm font-normal">
           Softer loud parts
         </Label>
@@ -67,7 +80,11 @@ export function CompressorControls({
           render={<Button variant="ghost" />}
           aria-label="Advanced settings of Softer loud parts"
         >
-          Advanced <ChevronDown aria-hidden="true" className={open ? "rotate-180" : undefined} />
+          Advanced{" "}
+          <ChevronDown
+            aria-hidden="true"
+            className={open ? "rotate-180" : undefined}
+          />
         </CollapsibleTrigger>
         <Switch
           id={id}
@@ -118,7 +135,9 @@ export function CompressorControls({
                 onChange={(knob) =>
                   setDraft((current) => ({
                     ...current,
-                    [name]: String(Number((Math.round(knob / step) * step).toFixed(1))),
+                    [name]: String(
+                      Number((Math.round(knob / step) * step).toFixed(1))
+                    ),
                   }))
                 }
                 className="justify-self-center"
@@ -135,7 +154,10 @@ export function CompressorControls({
                 aria-invalid={!valid(name)}
                 aria-label={`${label} value`}
                 onChange={(event) =>
-                  setDraft((current) => ({ ...current, [name]: event.target.value }))
+                  setDraft((current) => ({
+                    ...current,
+                    [name]: event.target.value,
+                  }))
                 }
                 className="px-2 text-right tabular-nums"
               />
@@ -143,24 +165,39 @@ export function CompressorControls({
             </div>
           );
         })}
-        <div data-nav-row className="flex items-center justify-between gap-2 pt-1">
+        <div
+          data-nav-row
+          className="flex items-center justify-between gap-2 pt-1"
+        >
           <Button
             variant="ghost"
             disabled={disabled}
             onClick={() =>
               setDraft(
                 Object.fromEntries(
-                  parameters.map(([name]) => [name, String(DEFAULT_COMPRESSOR_SETTINGS[name])]),
-                ),
+                  parameters.map(([name]) => [
+                    name,
+                    String(DEFAULT_COMPRESSOR_SETTINGS[name]),
+                  ])
+                )
               )
             }
           >
             Reset to default
           </Button>
           <Button
-            disabled={disabled || !dirty.length || !parameters.every(([name]) => valid(name))}
+            disabled={
+              disabled ||
+              !dirty.length ||
+              !parameters.every(([name]) => valid(name))
+            }
             onClick={() =>
-              void save(Object.fromEntries(dirty.map((name) => [name, Number(value(name))])), true)
+              void save(
+                Object.fromEntries(
+                  dirty.map((name) => [name, Number(value(name))])
+                ),
+                true
+              )
             }
           >
             {pending ? "Applying…" : "Apply"}

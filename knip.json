@@ -15,7 +15,12 @@
         "tests/*.browser.{ts,tsx}",
         "tests/fixtures/*.ts"
       ],
-      "project": ["src/**/*.{ts,tsx}", "app/**/*.ts", "scripts/**/*.ts", "tests/**/*.{ts,tsx}"],
+      "project": [
+        "src/**/*.{ts,tsx}",
+        "app/**/*.ts",
+        "scripts/**/*.ts",
+        "tests/**/*.{ts,tsx}"
+      ],
       "ignoreBinaries": ["go", "setpriv", "ss", "unshare"]
     },
     "apps/web": {

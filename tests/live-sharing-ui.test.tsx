@@ -13,7 +13,8 @@ mock.module("../src/client/session/session-context", () => ({
     liveSharing: { setCaptureInput: async () => {} },
     setError() {},
   }),
-  errorText: (error: unknown) => (error instanceof Error ? error.message : String(error)),
+  errorText: (error: unknown) =>
+    error instanceof Error ? error.message : String(error),
 }));
 const preference = { save() {}, error: undefined };
 mock.module("../src/client/audio-settings", () => ({
@@ -26,7 +27,12 @@ const query = {
   isFetching: false,
   refetch: async () => {},
 };
-const save = { isPending: false, error: null, variables: undefined, mutate() {} };
+const save = {
+  isPending: false,
+  error: null,
+  variables: undefined,
+  mutate() {},
+};
 const realQuery = await import("@tanstack/react-query");
 let mutationOptions:
     | { mutationFn: (change: Partial<LiveAudioSettings>) => Promise<unknown> }
@@ -51,13 +57,19 @@ mock.module("@tanstack/react-query", () => ({
   useQueryClient: () => ({ setQueryData() {}, getQueryData: () => cached }),
 }));
 const { LiveSettings } = await import("../src/client/sections/share/LiveInput");
-const { withoutRenaming } = await import("../src/client/sections/share/LiveMetadata");
+const { withoutRenaming } =
+  await import("../src/client/sections/share/LiveMetadata");
 const sharing = {
   source: { id: "concert" },
   captureFormat: {
     sampleRate: 48000,
     channels: 2,
-    native: { requestedFrames: 120, reportedFrames: 120, inputChannels: 4, channelMap: [0, 1] },
+    native: {
+      requestedFrames: 120,
+      reportedFrames: 120,
+      inputChannels: 4,
+      channelMap: [0, 1],
+    },
   },
 } as LiveSharing;
 
@@ -66,7 +78,7 @@ test("a settings save sends only its change, merged into the settings current wh
     createElement(function Read() {
       LiveSettings({ sharing });
       return null;
-    }),
+    })
   );
   cached = { codec: "pcm" };
   await mutationOptions!.mutationFn({ codec: "opus" });
@@ -75,7 +87,9 @@ test("a settings save sends only its change, merged into the settings current wh
 
 test("a title that was typed and given up doesn't go out with the next Now playing", () => {
   const sent = { title: "Evening at the Loft", description: "Rita" };
-  expect(withoutRenaming({ title: "Eveni", description: "Second set" }, sent)).toEqual({
+  expect(
+    withoutRenaming({ title: "Eveni", description: "Second set" }, sent)
+  ).toEqual({
     title: "Evening at the Loft",
     description: "Second set",
   });

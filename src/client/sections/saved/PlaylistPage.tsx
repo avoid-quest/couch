@@ -1,7 +1,11 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Input, Label, Confirm } from "@avoid.quest/ui";
-import { SortableHandle, SortableItem, SortableList } from "@avoid.quest/ui/sortable";
+import {
+  SortableHandle,
+  SortableItem,
+  SortableList,
+} from "@avoid.quest/ui/sortable";
 import { ApiError, apiSend } from "@/api/client";
 import { playlistQuery } from "@/api/playlists";
 import { MediaList, MediaRow } from "@/components/MediaRow";
@@ -14,7 +18,10 @@ import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import { formatRuntime } from "@/time-format";
 import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
-import type { PlaylistLoadMode, SavedPlaylist } from "../../../shared/playlists";
+import type {
+  PlaylistLoadMode,
+  SavedPlaylist,
+} from "../../../shared/playlists";
 import { upcomingQueue } from "../../../shared/queue";
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { SavedEmpty } from "./SavedStatus";
@@ -22,7 +29,13 @@ import { useRemovals } from "./removals";
 
 const listPath = (id: string) => `/api/playlists/${encodeURIComponent(id)}`;
 
-export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void }) {
+export function PlaylistPage({
+  id,
+  onBack,
+}: {
+  id: string;
+  onBack: () => void;
+}) {
   const { credentials, available: canPlay } = useShell();
   const { state, connected, queue } = useSessionGate();
   const upNextCount = upcomingQueue(state).length;
@@ -31,19 +44,32 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
   const [rename, setRename] = useState<string | null>(null);
   const [replacing, setReplacing] = useState(false);
   const section = useRef<HTMLElement>(null);
-  const detail = useQuery({ ...playlistQuery(credentials, id), enabled: connected });
-  const isGone = detail.error instanceof ApiError && detail.error.status === 404;
+  const detail = useQuery({
+    ...playlistQuery(credentials, id),
+    enabled: connected,
+  });
+  const isGone =
+    detail.error instanceof ApiError && detail.error.status === 404;
   const playlist = isGone ? null : (detail.data?.playlist ?? null);
   const loading = connected && detail.isPending;
   const loadError = connected && !playlist ? detail.error : null;
   const mutation = useMutation({
     mutationFn: ({ path, body }: { path: string; body: unknown }) =>
-      apiSend<{ playlist?: SavedPlaylist } | undefined>(credentials, path, body, "POST", 30_000),
+      apiSend<{ playlist?: SavedPlaylist } | undefined>(
+        credentials,
+        path,
+        body,
+        "POST",
+        30_000
+      ),
     onSuccess: (result) => {
       if (result?.playlist)
-        queryClient.setQueryData(playlistQuery(credentials, result.playlist.id).queryKey, {
-          playlist: result.playlist,
-        });
+        queryClient.setQueryData(
+          playlistQuery(credentials, result.playlist.id).queryKey,
+          {
+            playlist: result.playlist,
+          }
+        );
     },
   });
   const pending = mutation.isPending;
@@ -63,9 +89,16 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
       }
     });
   const { play } = usePlayOn();
-  const load = async (target: SavedPlaylist, mode: PlaylistLoadMode, on?: PlayOutput[]) => {
+  const load = async (
+    target: SavedPlaylist,
+    mode: PlaylistLoadMode,
+    on?: PlayOutput[]
+  ) => {
     const send = (on?: PlayOutput[]) =>
-      write(`${listPath(target.id)}/load${playOnQuery(on)}`, { revision: target.revision, mode });
+      write(`${listPath(target.id)}/load${playOnQuery(on)}`, {
+        revision: target.revision,
+        mode,
+      });
     await (mode === "play" ? play(send, on) : queue(send));
   };
   const ways = (target: SavedPlaylist, count: number): MenuAction[] => [
@@ -79,7 +112,11 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
       disabled: disabled || !count,
       run: () => void load(target, "next"),
     },
-    { label: "Queue", disabled: disabled || !count, run: () => void load(target, "append") },
+    {
+      label: "Queue",
+      disabled: disabled || !count,
+      run: () => void load(target, "append"),
+    },
   ];
   const deleteList = async (target: SavedPlaylist) => {
     const { id, name, revision, updatedAt, source, entries } = target;
@@ -138,7 +175,11 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
                   });
                 }}
               />
-              <Button variant="ghost" disabled={disabled} onClick={() => void deleteList(playlist)}>
+              <Button
+                variant="ghost"
+                disabled={disabled}
+                onClick={() => void deleteList(playlist)}
+              >
                 Remove from Saved
               </Button>
             </>
@@ -159,7 +200,9 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
         error={connected && mutation.error}
       />
       {playlist && !playlist.entries.length && (
-        <SavedEmpty>This list is empty. Use Update from Up next to fill it.</SavedEmpty>
+        <SavedEmpty>
+          This list is empty. Use Update from Up next to fill it.
+        </SavedEmpty>
       )}
       {!!playlist?.entries.length && (
         <SortableList
@@ -183,7 +226,10 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
                   disabled={!connected}
                   render={
                     <MediaRow
-                      related={{ collection: entry.collection, creator: entry.creator }}
+                      related={{
+                        collection: entry.collection,
+                        creator: entry.creator,
+                      }}
                       title={entry.title}
                       meta={
                         !entry.endless && entry.duration != null
@@ -205,7 +251,7 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
                                 if (ok)
                                   focus(
                                     `[aria-label="List items"] > li:nth-child(${Math.min(index + 1, playlist.entries.length - 1)}) button:not(:disabled)`,
-                                    "[data-back]",
+                                    "[data-back]"
                                   );
                               })
                             }
@@ -253,7 +299,11 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
           <Button
             variant="outline"
             type="submit"
-            disabled={disabled || !(rename ?? "").trim() || rename?.trim() === playlist.name}
+            disabled={
+              disabled ||
+              !(rename ?? "").trim() ||
+              rename?.trim() === playlist.name
+            }
           >
             Rename
           </Button>

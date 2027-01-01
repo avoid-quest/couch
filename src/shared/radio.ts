@@ -27,10 +27,14 @@ export interface RadioPlaylist {
   discoveredGuideUrl?: string | null;
 }
 
-export type RadioPlaylistSummary = Omit<RadioPlaylist, "url" | "guideUrl" | "discoveredGuideUrl">;
+export type RadioPlaylistSummary = Omit<
+  RadioPlaylist,
+  "url" | "guideUrl" | "discoveredGuideUrl"
+>;
 
-export const isRadio = (entry: { kind?: string; source: string } | null | undefined) =>
-  entry?.kind === "radio" || !!entry?.source.startsWith("radio:");
+export const isRadio = (
+  entry: { kind?: string; source: string } | null | undefined
+) => entry?.kind === "radio" || !!entry?.source.startsWith("radio:");
 
 export const stationSources = (station: Pick<RadioStation, "id" | "url">) =>
   [`radio:${station.id}`, station.url] as const;
@@ -66,7 +70,10 @@ export type RadioScheduleEntry = {
   images?: CoverSizes;
   categories?: string[];
 };
-export type RadioGuide = { programmes: RadioScheduleEntry[]; live: RadioProgrammeDetails | null };
+export type RadioGuide = {
+  programmes: RadioScheduleEntry[];
+  live: RadioProgrammeDetails | null;
+};
 
 export function radioLabels(values: readonly string[]): string[] {
   const labels = new Map<string, string>();
@@ -85,7 +92,7 @@ export function radioLabels(values: readonly string[]): string[] {
 
 export const freshRadioProgramme = (
   value: RadioProgrammeDetails | null | undefined,
-  now = Date.now(),
+  now = Date.now()
 ) =>
   value &&
   value.expiresAt > now &&
@@ -97,7 +104,7 @@ export const freshRadioProgramme = (
 export function radioNow(
   guide: RadioGuide | undefined,
   stationId: string,
-  now = Date.now(),
+  now = Date.now()
 ): RadioProgrammeDetails | null {
   const scheduled = guide?.programmes
     .filter((item) => item.start <= now && now < item.end)
@@ -106,17 +113,27 @@ export function radioNow(
   const nextStart = radioNext(guide, now)?.start ?? Infinity;
   if (!scheduled) {
     const ended =
-      live && guide?.programmes.some((item) => live.sampledAt < item.end && item.end <= now);
-    return ended || !live ? null : { ...live, expiresAt: Math.min(live.expiresAt, nextStart) };
+      live &&
+      guide?.programmes.some(
+        (item) => live.sampledAt < item.end && item.end <= now
+      );
+    return ended || !live
+      ? null
+      : { ...live, expiresAt: Math.min(live.expiresAt, nextStart) };
   }
   const observed =
-    live && live.sampledAt >= scheduled.start && live.sampledAt < scheduled.end ? live : null;
+    live && live.sampledAt >= scheduled.start && live.sampledAt < scheduled.end
+      ? live
+      : null;
   if (
     observed &&
     radioLabels([observed.title])[0]?.toLowerCase() !==
       radioLabels([scheduled.title])[0]?.toLowerCase()
   ) {
-    return { ...observed, expiresAt: Math.min(observed.expiresAt, scheduled.end, nextStart) };
+    return {
+      ...observed,
+      expiresAt: Math.min(observed.expiresAt, scheduled.end, nextStart),
+    };
   }
   const matching = observed;
   return {
@@ -125,15 +142,25 @@ export function radioNow(
     stationId,
     provider: "xmltv",
     sampledAt: matching?.sampledAt ?? scheduled.start,
-    expiresAt: Math.min(scheduled.end, nextStart, matching?.expiresAt ?? scheduled.end),
+    expiresAt: Math.min(
+      scheduled.end,
+      nextStart,
+      matching?.expiresAt ?? scheduled.end
+    ),
     description: scheduled.description || matching?.description,
     artworkUrl: scheduled.artworkUrl || matching?.artworkUrl,
     images: scheduled.images ?? matching?.images,
-    categories: radioShowLabels({ categories: scheduled.categories, genre: matching?.genre }),
+    categories: radioShowLabels({
+      categories: scheduled.categories,
+      genre: matching?.genre,
+    }),
   };
 }
 
-export function radioShows(guides: Record<string, RadioGuide>, now = Date.now()) {
+export function radioShows(
+  guides: Record<string, RadioGuide>,
+  now = Date.now()
+) {
   const shows = Object.fromEntries(
     Object.entries(guides).map(([id, { programmes, live }]) => {
       const latest = live && { ...live, expiresAt: Infinity };
@@ -147,19 +174,24 @@ export function radioShows(guides: Record<string, RadioGuide>, now = Date.now())
         ...shown
       } = show;
       return [id, { ...shown, sampledAt: 0, expiresAt: Infinity }];
-    }),
+    })
   );
   const next = Object.values(guides)
     .flatMap(({ programmes }) => programmes)
     .flatMap(({ start, end }) => [start, end])
-    .reduce((soonest, time) => (time > now ? Math.min(soonest, time) : soonest), Infinity);
+    .reduce(
+      (soonest, time) => (time > now ? Math.min(soonest, time) : soonest),
+      Infinity
+    );
   return { shows, next };
 }
 
 export const radioNext = (guide: RadioGuide | undefined, now = Date.now()) =>
-  guide?.programmes.filter((item) => item.start > now).sort((a, b) => a.start - b.start)[0];
+  guide?.programmes
+    .filter((item) => item.start > now)
+    .sort((a, b) => a.start - b.start)[0];
 export function radioShowLabels(
-  show: Pick<RadioProgrammeDetails, "categories" | "genre"> | null | undefined,
+  show: Pick<RadioProgrammeDetails, "categories" | "genre"> | null | undefined
 ) {
   const categories = radioLabels(show?.categories ?? []);
   const genre = radioLabels(show?.genre ? [show.genre] : [])[0] ?? "";
@@ -167,24 +199,27 @@ export function radioShowLabels(
   for (const category of categories.toSorted((a, b) => b.length - a.length)) {
     unmatched = unmatched.replace(
       new RegExp(`(^|,\\s*)${RegExp.escape(category)}(?=\\s*(?:,|$))`, "giu"),
-      "$1",
+      "$1"
     );
   }
   const repeated = unmatched !== genre && /^[\s,]*$/.test(unmatched);
   return radioLabels([...categories, repeated ? "" : genre]);
 }
 const radioHost = (show: RadioProgrammeDetails | null | undefined) =>
-  show?.artist && show.artist.localeCompare(show.title, undefined, { sensitivity: "base" })
+  show?.artist &&
+  show.artist.localeCompare(show.title, undefined, { sensitivity: "base" })
     ? show.artist
     : undefined;
-export const radioShowNames = (show: RadioProgrammeDetails | null | undefined) => {
+export const radioShowNames = (
+  show: RadioProgrammeDetails | null | undefined
+) => {
   const host = radioHost(show);
   return [...radioShowLabels(show), ...(host ? [host] : [])];
 };
 export function radioMatches(
   station: RadioStation,
   query: string,
-  show?: RadioProgrammeDetails | null,
+  show?: RadioProgrammeDetails | null
 ) {
   const text = searchWords(
     [
@@ -196,7 +231,7 @@ export function radioMatches(
       ...radioShowLabels(show),
     ]
       .filter(Boolean)
-      .join(" "),
+      .join(" ")
   ).join(" ");
   return searchWords(query).every((word) => text.includes(word));
 }

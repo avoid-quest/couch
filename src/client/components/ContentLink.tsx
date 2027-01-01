@@ -16,7 +16,7 @@ export function ContentLink({
       href={detailHref(href)}
       className={cn(
         "rounded-sm underline decoration-foreground/30 underline-offset-4 hover:text-foreground hover:decoration-foreground",
-        className,
+        className
       )}
       onClick={(event) => {
         onClick?.(event);

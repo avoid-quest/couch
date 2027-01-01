@@ -74,18 +74,20 @@ type SessionOptions = {
   resolveSource?: (
     entry: QueueEntry,
     playbackId: string,
-    signal: AbortSignal,
+    signal: AbortSignal
   ) => MediaSource | Promise<MediaSource>;
   prepareRecoveredSource?: (
     media: WebMediaSource,
     playbackId: string,
-    signal: AbortSignal,
+    signal: AbortSignal
   ) => Promise<MediaSource>;
   observe?: (player: PlayerState) => void;
   stopped?: (pendingPlaybackId: string | null) => void;
   invalidate?: (...domains: Domain[]) => void;
   comesNext?: (entry: QueueEntry) => void;
-  takeNext?: (entry: QueueEntry) => { playbackId: string; media: MediaSource } | undefined;
+  takeNext?: (
+    entry: QueueEntry
+  ) => { playbackId: string; media: MediaSource } | undefined;
   moved?: (from: string | null, to: string) => void;
   entered?: () => void;
   now?: () => number;
@@ -93,7 +95,7 @@ type SessionOptions = {
   prepareAudio?: (entry?: QueueEntry) => string;
   resolveContinuation?: (
     entry: QueueEntry,
-    signal: AbortSignal,
+    signal: AbortSignal
   ) => PlaybackContinuation | null | Promise<PlaybackContinuation | null>;
 };
 
@@ -114,7 +116,7 @@ export function createSession(
   store: PlaybackStore,
   sendPlayer: (command: PlaybackCommand) => void,
   publish: (state: SessionState, clock?: PlaybackClock) => void,
-  options: SessionOptions = {},
+  options: SessionOptions = {}
 ) {
   const removedEntries = new Map<
     string,
@@ -136,7 +138,11 @@ export function createSession(
   let pendingPause: boolean | null = null;
   let loadsPaused = false;
   let pauses = 0;
-  let pendingSeek: { playbackId: string; position: number; from: number } | null = null;
+  let pendingSeek: {
+    playbackId: string;
+    position: number;
+    from: number;
+  } | null = null;
   let stopped:
     | {
         entryId: string;
@@ -156,8 +162,10 @@ export function createSession(
   let continuationResolution: AbortController | null = null;
   let listPart: AbortController | null = null;
   let continuationManualSources: string[] = [];
-  let awaitingContinuation: "ended" | { authorize: () => void; playedBy?: PlaybackActor } | false =
-    false;
+  let awaitingContinuation:
+    | "ended"
+    | { authorize: () => void; playedBy?: PlaybackActor }
+    | false = false;
   const admitted = () => !quiescing;
   const assertAdmitted = () => {
     if (!admitted()) throw new ViewingError("Couch is closing.", 503);
@@ -165,7 +173,9 @@ export function createSession(
   const radioRetry = createRadioRetry(options.now);
   const activeProfile = store.activeProfile();
   const savedPlace = store.queueCursorEntryId();
-  const savedEntries = [...new Map(store.queue.map((entry) => [entry.id, entry])).values()];
+  const savedEntries = [
+    ...new Map(store.queue.map((entry) => [entry.id, entry])).values(),
+  ];
   let queue: Queue.Queue<QueueEntry> = {
     ...Queue.emptyQueue,
     entries: savedEntries,
@@ -179,7 +189,8 @@ export function createSession(
     activeProfile,
     preferences: store.playbackPreferences(activeProfile.id),
     autoplay: {
-      enabled: store.playbackPreferences(activeProfile.id).profile.autoplay !== false,
+      enabled:
+        store.playbackPreferences(activeProfile.id).profile.autoplay !== false,
       contextTitle: continuation?.title ?? null,
       upcoming: continuation?.entries.slice(0, AUTOPLAY_PREVIEW) ?? [],
       total: continuation?.entries.length ?? 0,
@@ -207,11 +218,20 @@ export function createSession(
       published &&
       playerDetails === publishedPlayer &&
       Object.keys({ ...published, ...rest }).every(
-        (key) => Reflect.get(published!, key) === Reflect.get(rest, key),
+        (key) => Reflect.get(published!, key) === Reflect.get(rest, key)
       );
     const at = (options.now ?? Date.now)(),
-      rate = player.status === "playing" && !player.buffering ? (player.speed ?? 1) : 0;
-    const clock = { playbackId: player.playbackId, position, duration, at, rate };
+      rate =
+        player.status === "playing" && !player.buffering
+          ? (player.speed ?? 1)
+          : 0;
+    const clock = {
+      playbackId: player.playbackId,
+      position,
+      duration,
+      at,
+      rate,
+    };
     if (position !== reported.position) reported = { position, at };
     const holds =
       !!publishedClock &&
@@ -221,7 +241,9 @@ export function createSession(
       Math.abs(
         position -
           publishedClock.position -
-          ((Math.max(reported.at, publishedClock.at) - publishedClock.at) / 1000) * rate,
+          ((Math.max(reported.at, publishedClock.at) - publishedClock.at) /
+            1000) *
+            rate
       ) < clockTolerance;
     if (clockOnly && (suppressClock || holds)) return;
     published = rest;
@@ -283,7 +305,9 @@ export function createSession(
     },
     options.now,
     (finished) =>
-      isEpisode(finished) && finished.id === listEntryId ? continuation?.entries[0] : undefined,
+      isEpisode(finished) && finished.id === listEntryId
+        ? continuation?.entries[0]
+        : undefined
   );
   const persistProgress = (save: () => void, required = false) => {
     try {
@@ -332,12 +356,13 @@ export function createSession(
     entryId: string,
     next: Queue.Queue<QueueEntry>,
     context: PlaybackContinuation | null,
-    beforeCommit: () => void,
+    beforeCommit: () => void
   ) => {
     let completingProgress = false;
     try {
       store.saveQueueCursor(entryId, () => {
-        if (next.entries !== queue.entries) store.saveQueue(next.entries, entryId);
+        if (next.entries !== queue.entries)
+          store.saveQueue(next.entries, entryId);
         if (context !== continuation) store.savePlaybackContinuation(context);
         completingProgress = true;
         beforeCommit();
@@ -355,8 +380,12 @@ export function createSession(
   };
   const extendWith = (lastEntryId: string, entries: QueueEntry[]) => {
     if (!continuation) return false;
-    if ((continuation.entries.at(-1)?.id ?? lastEntryId) !== lastEntryId) return false;
-    const extended = { ...continuation, entries: [...continuation.entries, ...entries] };
+    if ((continuation.entries.at(-1)?.id ?? lastEntryId) !== lastEntryId)
+      return false;
+    const extended = {
+      ...continuation,
+      entries: [...continuation.entries, ...entries],
+    };
     try {
       store.savePlaybackContinuation(extended);
     } catch {
@@ -373,7 +402,12 @@ export function createSession(
   const listEnd = (list: PlaybackContinuation | null, current: string | null) =>
     list ? (list.entries.at(-1)?.id ?? current) : undefined;
   const cancelContinuation = (keepPart = false) => {
-    if (keepPart && continuationResolution && continuationResolution === listPart) return;
+    if (
+      keepPart &&
+      continuationResolution &&
+      continuationResolution === listPart
+    )
+      return;
     continuationResolution?.abort();
     continuationResolution = null;
     continuationManualSources = [];
@@ -392,20 +426,27 @@ export function createSession(
         return options.resolveContinuation!(entry, controller.signal);
       })
       .then((context) => {
-        if (!admitted() || controller.signal.aborted || continuationResolution !== controller)
+        if (
+          !admitted() ||
+          controller.signal.aborted ||
+          continuationResolution !== controller
+        )
           return;
         let consumed = 0;
         for (const source of manualSources)
           if (context?.entries[consumed]?.source === source) consumed++;
         const remaining =
-          context && consumed ? { ...context, entries: context.entries.slice(consumed) } : context;
+          context && consumed
+            ? { ...context, entries: context.entries.slice(consumed) }
+            : context;
         store.savePlaybackContinuation(remaining);
         continuation = remaining;
         continuationResolution = null;
         const advance = awaitingContinuation;
         awaitingContinuation = false;
         broadcast();
-        if (advance === "ended" && state.player.status === "ended") advanceNext();
+        if (advance === "ended" && state.player.status === "ended")
+          advanceNext();
         else if (
           advance &&
           typeof advance === "object" &&
@@ -434,23 +475,38 @@ export function createSession(
         broadcast();
       });
   };
-  const enrichEntry = (entryId: string, source: string, metadata: Metadata, catalogue = false) => {
+  const enrichEntry = (
+    entryId: string,
+    source: string,
+    metadata: Metadata,
+    catalogue = false
+  ) => {
     assertAdmitted();
-    const entry = state.queue.find((entry) => entry.id === entryId && entry.source === source);
+    const entry = state.queue.find(
+      (entry) => entry.id === entryId && entry.source === source
+    );
     if (!entry) return;
     const { title, ...details } = metadata;
-    if (details.collection && entry.collection) details.collection = entry.collection;
+    if (details.collection && entry.collection)
+      details.collection = entry.collection;
     const mediaId = playbackMediaId(entry);
-    if (mediaId && (catalogue || details.subtitle || details.description || details.creator))
+    if (
+      mediaId &&
+      (catalogue || details.subtitle || details.description || details.creator)
+    )
       persistProgress(() => {
         if (
           store.enrichHistorySource(mediaId, source, {
             ...(details.creator ? { creator: details.creator } : {}),
             ...(details.subtitle ? { subtitle: details.subtitle } : {}),
-            ...(details.description ? { description: details.description } : {}),
+            ...(details.description
+              ? { description: details.description }
+              : {}),
             ...(details.thumbnail ? { thumbnail: details.thumbnail } : {}),
             ...(details.images ? { images: details.images } : {}),
-            ...(catalogue && details.collection ? { collection: details.collection } : {}),
+            ...(catalogue && details.collection
+              ? { collection: details.collection }
+              : {}),
           })
         )
           invalidate("progress");
@@ -464,7 +520,9 @@ export function createSession(
       ...(entry.automaticTitle && title ? { title } : {}),
     };
     if (JSON.stringify(next) === JSON.stringify(entry)) return;
-    saveQueue(Queue.update(queue, (entry) => (entry.id === entryId ? next : entry)));
+    saveQueue(
+      Queue.update(queue, (entry) => (entry.id === entryId ? next : entry))
+    );
     persistProgress(() => progress.enrichEntry(next));
     broadcast();
   };
@@ -475,7 +533,8 @@ export function createSession(
   };
   const currentPlayback = (playbackId: string) => {
     available();
-    if (playbackId !== state.player.playbackId) throw new Error("This isn't playing anymore.");
+    if (playbackId !== state.player.playbackId)
+      throw new Error("This isn't playing anymore.");
   };
   let rate: { playbackId: string; speed: number; holds: number } | undefined;
   const chosenPlayer = () =>
@@ -483,7 +542,9 @@ export function createSession(
       ? { ...state.player, speed: rate.speed }
       : state.player;
   let loaded: Extract<PlaybackCommand, { type: "load" }> | null = null;
-  let progressContext: { profileId: string; playedBy?: PlaybackActor } | undefined;
+  let progressContext:
+    | { profileId: string; playedBy?: PlaybackActor }
+    | undefined;
   const takeChapters = (chapters: MediaSource["chapters"]) => {
     if (!chapters || state.player.chapters?.length) return;
     if (typeof chapters === "function") {
@@ -494,13 +555,16 @@ export function createSession(
           takeChapters(found);
           broadcast();
         },
-        () => {},
+        () => {}
       );
       return;
     }
     const entry = state.queue.find((item) => item.id === state.currentEntryId);
     const end = entry?.duration || state.player.duration || Infinity;
-    state.player = { ...state.player, chapters: chapters.filter(({ startSec }) => startSec < end) };
+    state.player = {
+      ...state.player,
+      chapters: chapters.filter(({ startSec }) => startSec < end),
+    };
   };
   const onWire = (command: Extract<PlaybackCommand, { type: "load" }>) => {
     const {
@@ -521,7 +585,10 @@ export function createSession(
       mimeType,
       ...wire
     } = command as typeof command &
-      MediaSource & { headers?: Record<string, string>; audioSelection?: AudioSelection };
+      MediaSource & {
+        headers?: Record<string, string>;
+        audioSelection?: AudioSelection;
+      };
     return { wire, mimeType };
   };
   let isNextReady = false;
@@ -530,9 +597,15 @@ export function createSession(
     if (command.type === "load") {
       const { wire, mimeType } = onWire(command);
       command = wire;
-      const entry = state.queue.find((item) => item.id === state.currentEntryId);
+      const entry = state.queue.find(
+        (item) => item.id === state.currentEntryId
+      );
       if (entry?.endless || isRadio(entry) || command.radio)
-        command = { ...command, mimeType, preferences: { ...command.preferences!, speed: 1 } };
+        command = {
+          ...command,
+          mimeType,
+          preferences: { ...command.preferences!, speed: 1 },
+        };
       loaded = command;
     }
     try {
@@ -547,7 +620,9 @@ export function createSession(
       finishProgress();
       state.playedBy = undefined;
       const message =
-        error instanceof Error ? error.message : "The device playing this disconnected.";
+        error instanceof Error
+          ? error.message
+          : "The device playing this disconnected.";
       state.player = {
         ...state.player,
         lasting: undefined,
@@ -595,7 +670,8 @@ export function createSession(
     if (loadingNative) send({ type: "stop" });
   };
   const recoverWeb = (failure: PlayerState) => {
-    if (!expiry || Date.now() < expiry.at || activePlayIntent !== playIntent) return false;
+    if (!expiry || Date.now() < expiry.at || activePlayIntent !== playIntent)
+      return false;
     const recover = expiry.recover;
     expiry = undefined;
     const previous = chosenPlayer();
@@ -609,7 +685,13 @@ export function createSession(
     if (pendingSeek?.playbackId === previous.playbackId)
       pendingSeek = { ...pendingSeek, playbackId };
     state.webRetry = { paused: recovery.paused };
-    state.player = { ...previous, playbackId, status: "loading", buffering: false, error: null };
+    state.player = {
+      ...previous,
+      playbackId,
+      status: "loading",
+      buffering: false,
+      error: null,
+    };
     options.moved?.(previous.playbackId, playbackId);
     const current = () =>
       admitted() &&
@@ -625,7 +707,9 @@ export function createSession(
         lasting: error instanceof UnavailableError || undefined,
         status: "error",
         error:
-          error instanceof Error ? error.message : "The website stopped sending this. Try again.",
+          error instanceof Error
+            ? error.message
+            : "The website stopped sending this. Try again.",
       };
       broadcast();
     };
@@ -644,13 +728,19 @@ export function createSession(
         !current()
           ? null
           : fresh && options.prepareRecoveredSource
-            ? options.prepareRecoveredSource(fresh, playbackId, controller.signal)
-            : fresh,
+            ? options.prepareRecoveredSource(
+                fresh,
+                playbackId,
+                controller.signal
+              )
+            : fresh
       )
       .then((fresh) => {
         if (!current()) return;
         if (!fresh)
-          throw new Error(failure.error || "The website stopped sending this. Try again.");
+          throw new Error(
+            failure.error || "The website stopped sending this. Try again."
+          );
         const {
           metadata: _metadata,
           expiry: _expiry,
@@ -670,7 +760,8 @@ export function createSession(
           playbackId,
           ...media,
           startPosition:
-            pendingSeek && [previous.playbackId, playbackId].includes(pendingSeek.playbackId)
+            pendingSeek &&
+            [previous.playbackId, playbackId].includes(pendingSeek.playbackId)
               ? pendingSeek.position
               : previous.position,
           paused: recovery.paused,
@@ -688,9 +779,15 @@ export function createSession(
       .catch(failed);
     return true;
   };
-  const failRadio = (error: string, _authorize = () => {}, playedBy = state.playedBy) => {
+  const failRadio = (
+    error: string,
+    _authorize = () => {},
+    playedBy = state.playedBy
+  ) => {
     if (!admitted()) return false;
-    const entry = state.queue.find((entry) => entry.id === state.currentEntryId);
+    const entry = state.queue.find(
+      (entry) => entry.id === state.currentEntryId
+    );
     if (!isRadio(entry)) return false;
     resolution?.abort();
     qualityResolution?.abort();
@@ -738,31 +835,40 @@ export function createSession(
     selectedEntryIds: string[] = [],
     proposedQueue = queue,
     context?: PlaybackContinuation | null,
-    preserveContext = false,
+    preserveContext = false
   ) => {
     authorize();
     available();
     audioInterrupted = false;
-    const playing = checked(Queue.playNow(proposedQueue, entryId, selectedEntryIds));
+    const playing = checked(
+      Queue.playNow(proposedQueue, entryId, selectedEntryIds)
+    );
     const entry = Queue.current(playing)!;
     options.prepareAudio?.(entry);
     const endedAt = listEnd(continuation, state.currentEntryId);
-    const isOfList = !preserveContext || (context !== undefined && context !== continuation);
+    const isOfList =
+      !preserveContext || (context !== undefined && context !== continuation);
     audioOnly = false;
     progress.finish(true, (save) =>
       saveQueueCursor(
         entry.id,
         playing,
-        preserveContext && context === undefined ? continuation : (context ?? null),
-        () => persistProgress(save, true),
-      ),
+        preserveContext && context === undefined
+          ? continuation
+          : (context ?? null),
+        () => persistProgress(save, true)
+      )
     );
     if (isOfList) listEntryId = entry.id;
     awaitingContinuation = false;
-    if (preserveContext && continuationResolution) continuationManualSources.push(entry.source);
+    if (preserveContext && continuationResolution)
+      continuationManualSources.push(entry.source);
     if (!preserveContext)
-      cancelContinuation(endedAt !== undefined && listEnd(continuation, entry.id) === endedAt);
-    if (reason === "retry") state.radioRetry = { ...state.radioRetry!, retryAt: null };
+      cancelContinuation(
+        endedAt !== undefined && listEnd(continuation, entry.id) === endedAt
+      );
+    if (reason === "retry")
+      state.radioRetry = { ...state.radioRetry!, retryAt: null };
     else cancelRadioRetry(entry.id === state.currentEntryId);
     if (reason === "play" || reason === "undoStop") reservation++;
     activePlayIntent = ++playIntent;
@@ -788,7 +894,8 @@ export function createSession(
     const resume = reason === "undoStop" ? stopped?.player : undefined;
     forgetStop();
     const hadPlayback = state.player.status !== "idle";
-    state.presentationId = reason === "play" || reason === "undoStop" ? playbackId : null;
+    state.presentationId =
+      reason === "play" || reason === "undoStop" ? playbackId : null;
     state.player = {
       ...state.player,
       lasting: undefined,
@@ -809,10 +916,12 @@ export function createSession(
     };
     options.entered?.();
     broadcast();
-    if (!preserveContext && context === undefined && reason !== "retry") resolveContinuation(entry);
+    if (!preserveContext && context === undefined && reason !== "retry")
+      resolveContinuation(entry);
     const failed = (error: unknown) => {
       if (!admitted() || state.player.playbackId !== playbackId) return;
-      const message = error instanceof Error ? error.message : "Couch couldn't open this.";
+      const message =
+        error instanceof Error ? error.message : "Couch couldn't open this.";
       try {
         authorize();
         if (failRadio(message, authorize, playedBy)) return;
@@ -837,7 +946,9 @@ export function createSession(
     };
     try {
       const source = ready?.media ??
-        options.resolveSource?.(entry, playbackId, resolution.signal) ?? { source: entry.source };
+        options.resolveSource?.(entry, playbackId, resolution.signal) ?? {
+          source: entry.source,
+        };
       const load = ({
         audioOnly: sourceAudioOnly,
         metadata,
@@ -858,20 +969,30 @@ export function createSession(
             ...metadata,
             ...(radio ? { kind: "radio", endless: true } : {}),
           });
-        const currentEntry = state.queue.find((candidate) => candidate.id === entry.id)!;
+        const currentEntry = state.queue.find(
+          (candidate) => candidate.id === entry.id
+        )!;
         const mediaId = playbackMediaId(currentEntry);
-        const position = startAt ?? (mediaId ? store.sharedProgress(mediaId)?.position : undefined);
-        if (media.startPosition === undefined && position !== undefined && position > 0)
+        const position =
+          startAt ??
+          (mediaId ? store.sharedProgress(mediaId)?.position : undefined);
+        if (
+          media.startPosition === undefined &&
+          position !== undefined &&
+          position > 0
+        )
           media.startPosition = position;
         progressContext = {
-          profileId: mediaId ? (store.progressOwner(mediaId) ?? profileId) : profileId,
+          profileId: mediaId
+            ? (store.progressOwner(mediaId) ?? profileId)
+            : profileId,
           playedBy: playedBy ? { ...playedBy } : undefined,
         };
         progress.begin(
           currentEntry,
           playbackId,
           progressContext.profileId,
-          progressContext.playedBy,
+          progressContext.playedBy
         );
         options.prepareAudio?.(currentEntry);
         send({
@@ -879,11 +1000,16 @@ export function createSession(
           playbackId,
           ...media,
           ...(resume?.seekable ? { startPosition: resume.position } : {}),
-          ...((pendingPause ?? resume?.status === "paused") ? { paused: true } : {}),
+          ...((pendingPause ?? resume?.status === "paused")
+            ? { paused: true }
+            : {}),
           ...(isRadio(currentEntry) ? { radio: true } : {}),
           preferences: { ...preferences, ...state.preferences!.device },
         });
-        state.player = { ...state.player, position: loaded?.startPosition ?? 0 };
+        state.player = {
+          ...state.player,
+          position: loaded?.startPosition ?? 0,
+        };
         takeChapters(media.chapters);
         state.playedBy = playedBy ? { ...playedBy } : undefined;
         broadcast();
@@ -898,8 +1024,10 @@ export function createSession(
     }
   };
   const carried = (player: PlayerState) => {
-    const audio = player.tracks?.filter((track) => track.kind === "audio") ?? [];
-    const subtitles = player.tracks?.filter((track) => track.kind === "subtitle") ?? [];
+    const audio =
+      player.tracks?.filter((track) => track.kind === "audio") ?? [];
+    const subtitles =
+      player.tracks?.filter((track) => track.kind === "subtitle") ?? [];
     return {
       ...(audioSelection
         ? { audioTrack: audioSelection.index }
@@ -907,14 +1035,19 @@ export function createSession(
           ? { audioTrack: audio.find((track) => track.selected)?.index ?? 0 }
           : {}),
       ...(subtitles.length
-        ? { subtitleTrack: subtitles.find((track) => track.selected)?.index ?? -1 }
+        ? {
+            subtitleTrack:
+              subtitles.find((track) => track.selected)?.index ?? -1,
+          }
         : {}),
       ...(player.subtitleDelay ? { subtitleDelay: player.subtitleDelay } : {}),
     };
   };
   const withAdded = (subtitles: ExternalSubtitle[] = []) => [
     ...subtitles,
-    ...addedSubtitles.filter((file) => !subtitles.some((item) => item.source === file.source)),
+    ...addedSubtitles.filter(
+      (file) => !subtitles.some((item) => item.source === file.source)
+    ),
   ];
   const started = () =>
     ["playing", "paused"].includes(state.player.status) ||
@@ -922,11 +1055,14 @@ export function createSession(
   const reopen = async (
     entry: QueueEntry,
     authorize: () => void,
-    switchOver: (fresh: MediaSource) => void,
+    switchOver: (fresh: MediaSource) => void
   ) => {
     qualityResolution?.abort();
     const controller = (qualityResolution = new AbortController());
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]);
+    const signal = AbortSignal.any([
+      controller.signal,
+      AbortSignal.timeout(30_000),
+    ]);
     const intent = playIntent;
     const previousId = state.player.playbackId;
     const playbackId = SecureRandom.uuidV4Unsafe();
@@ -939,14 +1075,17 @@ export function createSession(
       started();
     try {
       const fresh = await options.resolveSource!(entry, playbackId, signal);
-      if (!current()) throw new Error("What plays changed meanwhile. Try again.");
+      if (!current())
+        throw new Error("What plays changed meanwhile. Try again.");
       authorize();
       options.prepareAudio?.(entry);
       switchOver(fresh);
       const previous = chosenPlayer();
       const paused = pendingPause ?? previous.status === "paused";
       const position =
-        pendingSeek?.playbackId === previous.playbackId ? pendingSeek.position : positionNow();
+        pendingSeek?.playbackId === previous.playbackId
+          ? pendingSeek.position
+          : positionNow();
       const {
         audioOnly: _audioOnly,
         metadata: _metadata,
@@ -980,7 +1119,7 @@ export function createSession(
       progress.replaceTransport(
         previous.playbackId,
         playbackId,
-        state.queue.find((item) => item.id === entry.id),
+        state.queue.find((item) => item.id === entry.id)
       );
       options.moved?.(previous.playbackId, playbackId);
       send({
@@ -990,7 +1129,9 @@ export function createSession(
         subtitles: withAdded(media.subtitles),
         paused,
         ...carried(previous),
-        ...(entry.endless || fresh.metadata?.endless ? {} : { startPosition: position }),
+        ...(entry.endless || fresh.metadata?.endless
+          ? {}
+          : { startPosition: position }),
         ...(isRadio(entry) ? { radio: true } : {}),
         preferences: {
           ...state.preferences!.profile,
@@ -1006,18 +1147,25 @@ export function createSession(
   };
   const changeVideoQuality = async (
     action: Extract<Action, { type: "videoQuality" }>,
-    authorize: () => void,
+    authorize: () => void
   ) => {
     currentPlayback(action.playbackId);
-    const entry = state.queue.find((entry) => entry.id === state.currentEntryId);
-    if (audioOnly || !supportsCurrentVideoQuality(entry, state.player) || !options.resolveSource)
+    const entry = state.queue.find(
+      (entry) => entry.id === state.currentEntryId
+    );
+    if (
+      audioOnly ||
+      !supportsCurrentVideoQuality(entry, state.player) ||
+      !options.resolveSource
+    )
       throw new Error("This has only one quality.");
     await reopen({ ...entry!, quality: action.quality }, authorize, (fresh) => {
-      if (fresh.audioOnly || fresh.radio) throw new Error("This has only one quality.");
+      if (fresh.audioOnly || fresh.radio)
+        throw new Error("This has only one quality.");
       saveQueue(
         Queue.update(queue, (item) =>
-          item.id === entry!.id ? { ...item, quality: action.quality } : item,
-        ),
+          item.id === entry!.id ? { ...item, quality: action.quality } : item
+        )
       );
     });
   };
@@ -1073,7 +1221,9 @@ export function createSession(
   const withAutoplay = () => ({
     ...queue,
     autoplay:
-      state.preferences?.profile.autoplay !== false ? (continuation ?? undefined) : undefined,
+      state.preferences?.profile.autoplay !== false
+        ? (continuation ?? undefined)
+        : undefined,
   });
   const upNext = () => {
     const after = Queue.next(withAutoplay());
@@ -1093,15 +1243,20 @@ export function createSession(
       playedBy,
       [],
       following,
-      manual ? afterManualEntry(entry) : { ...continuation!, entries: autoplay!.entries },
-      manual,
+      manual
+        ? afterManualEntry(entry)
+        : { ...continuation!, entries: autoplay!.entries },
+      manual
     );
     return true;
   };
   const next = (authorize = () => {}, playedBy?: PlaybackActor) => {
     reservation++;
     if (!advanceNext(authorize, playedBy)) {
-      if (continuationResolution && state.preferences?.profile.autoplay !== false)
+      if (
+        continuationResolution &&
+        state.preferences?.profile.autoplay !== false
+      )
         awaitingContinuation = { authorize, playedBy };
       else stop();
     }
@@ -1135,7 +1290,7 @@ export function createSession(
       authorize?: () => void;
       playedBy?: PlaybackActor;
       continuation?: PlaybackContinuation | null;
-    } = {},
+    } = {}
   ) => {
     assertAdmitted();
     authorize();
@@ -1153,7 +1308,7 @@ export function createSession(
       playedBy,
       added.map((entry) => entry.id),
       checked(Queue.add(queue, added)),
-      context,
+      context
     );
     return added;
   };
@@ -1165,7 +1320,10 @@ export function createSession(
     ],
     autoplayPage(offset: number) {
       const entries = continuation?.entries ?? [];
-      return { entries: entries.slice(offset, offset + AUTOPLAY_PAGE), total: entries.length };
+      return {
+        entries: entries.slice(offset, offset + AUTOPLAY_PAGE),
+        total: entries.length,
+      };
     },
     audioSelection: () => audioSelection,
     updateSystemAudio(audio: SoundRouteState) {
@@ -1176,9 +1334,19 @@ export function createSession(
     },
     saveAudioDelay(delay: number) {
       store.saveAudioDelay(delay);
-      state.preferences = { ...state.preferences!, device: { audioDelay: delay } };
-      if (state.player.playbackId && ["loading", "playing", "paused"].includes(state.player.status))
-        send({ type: "audioDelay", playbackId: state.player.playbackId, delay });
+      state.preferences = {
+        ...state.preferences!,
+        device: { audioDelay: delay },
+      };
+      if (
+        state.player.playbackId &&
+        ["loading", "playing", "paused"].includes(state.player.status)
+      )
+        send({
+          type: "audioDelay",
+          playbackId: state.player.playbackId,
+          delay,
+        });
       broadcast();
     },
     audioLost(error: string) {
@@ -1197,7 +1365,12 @@ export function createSession(
       finishProgress();
       if (state.player.playbackId && state.player.seekable && started()) {
         send({ type: "audioPause" });
-        state.player = { ...state.player, status: "paused", buffering: false, error };
+        state.player = {
+          ...state.player,
+          status: "paused",
+          buffering: false,
+          error,
+        };
       } else {
         state.player = {
           ...state.player,
@@ -1222,10 +1395,19 @@ export function createSession(
       state.radioProgramme = programme;
       broadcast();
     },
-    pictureQualities(playbackId: string, labels: MediaSource["videoQualities"]) {
-      const quality = state.queue.find((item) => item.id === state.currentEntryId)?.quality;
+    pictureQualities(
+      playbackId: string,
+      labels: MediaSource["videoQualities"]
+    ) {
+      const quality = state.queue.find(
+        (item) => item.id === state.currentEntryId
+      )?.quality;
       const current = !quality || quality === "auto" ? "1080p" : quality;
-      if (!labels || state.player.playbackId !== playbackId || state.videoQualities?.[current])
+      if (
+        !labels ||
+        state.player.playbackId !== playbackId ||
+        state.videoQualities?.[current]
+      )
         return false;
       state.videoQualities = labels;
       return true;
@@ -1233,29 +1415,43 @@ export function createSession(
     reload(
       media?: Pick<
         MediaSource,
-        "source" | "mimeType" | "audioSource" | "hls" | "mpegts" | "mpv" | "videoQualities"
+        | "source"
+        | "mimeType"
+        | "audioSource"
+        | "hls"
+        | "mpegts"
+        | "mpv"
+        | "videoQualities"
       >,
       retry = false,
-      held?: { paused: boolean; pauses: number; position: number },
+      held?: { paused: boolean; pauses: number; position: number }
     ) {
       const { playbackId, status } = state.player;
-      const speed = rate?.playbackId === playbackId && rate.holds ? 2 : chosenPlayer().speed;
+      const speed =
+        rate?.playbackId === playbackId && rate.holds
+          ? 2
+          : chosenPlayer().speed;
       if (
         !loaded ||
         loaded.playbackId !== playbackId ||
-        (!["loading", "playing", "paused"].includes(status) && !(retry && status === "error"))
+        (!["loading", "playing", "paused"].includes(status) &&
+          !(retry && status === "error"))
       )
         return;
-      const entry = state.queue.find((entry) => entry.id === state.currentEntryId);
+      const entry = state.queue.find(
+        (entry) => entry.id === state.currentEntryId
+      );
       const live = loaded.radio || entry?.endless;
       if (retry && status === "error" && entry && progressContext) {
         progress.begin(
           entry,
           loaded.playbackId,
           progressContext.profileId,
-          progressContext.playedBy,
+          progressContext.playedBy
         );
-        state.playedBy = progressContext.playedBy ? { ...progressContext.playedBy } : undefined;
+        state.playedBy = progressContext.playedBy
+          ? { ...progressContext.playedBy }
+          : undefined;
       }
       if (media) state.videoQualities = media.videoQualities ?? null;
       const {
@@ -1276,7 +1472,9 @@ export function createSession(
                   ? pendingSeek.position
                   : (held?.position ?? positionNow()),
             }),
-        paused: pendingPause ?? (held?.pauses === pauses ? held.paused : status === "paused"),
+        paused:
+          pendingPause ??
+          (held?.pauses === pauses ? held.paused : status === "paused"),
         subtitles: withAdded(command.subtitles),
         ...carried(state.player),
         ...(speed ? { preferences: { ...command.preferences!, speed } } : {}),
@@ -1284,7 +1482,10 @@ export function createSession(
     },
     wait(message: string, brokeOff = false) {
       const { status } = state.player;
-      if (!["loading", "playing", "paused"].includes(status) && !(brokeOff && status === "error"))
+      if (
+        !["loading", "playing", "paused"].includes(status) &&
+        !(brokeOff && status === "error")
+      )
         return;
       pendingPause = null;
       loadsPaused = false;
@@ -1298,7 +1499,9 @@ export function createSession(
     },
     async move(switchOver: () => void, authorize = () => {}) {
       assertAdmitted();
-      const entry = state.queue.find((item) => item.id === state.currentEntryId);
+      const entry = state.queue.find(
+        (item) => item.id === state.currentEntryId
+      );
       if (entry && state.player.status === "loading" && !started())
         throw new Error("Wait until it plays here, then play it there.");
       const opened = loaded?.playbackId === state.player.playbackId;
@@ -1309,7 +1512,11 @@ export function createSession(
       }
       await reopen(entry, authorize, switchOver);
     },
-    viewing(profile: WatchingProfile, preferences: SessionState["preferences"], reset = false) {
+    viewing(
+      profile: WatchingProfile,
+      preferences: SessionState["preferences"],
+      reset = false
+    ) {
       state.activeProfile = profile;
       state.preferences = preferences;
       if (reset) {
@@ -1328,12 +1535,19 @@ export function createSession(
         return name && name !== actor.name ? { ...actor, name } : actor;
       };
       if (state.playedBy) state.playedBy = renamed(state.playedBy);
-      if (progressContext?.playedBy) progressContext.playedBy = renamed(progressContext.playedBy);
-      if (state.queue.some((entry) => entry.addedBy && renamed(entry.addedBy) !== entry.addedBy)) {
+      if (progressContext?.playedBy)
+        progressContext.playedBy = renamed(progressContext.playedBy);
+      if (
+        state.queue.some(
+          (entry) => entry.addedBy && renamed(entry.addedBy) !== entry.addedBy
+        )
+      ) {
         show(
           Queue.update(queue, (entry) =>
-            entry.addedBy ? { ...entry, addedBy: renamed(entry.addedBy) } : entry,
-          ),
+            entry.addedBy
+              ? { ...entry, addedBy: renamed(entry.addedBy) }
+              : entry
+          )
         );
         try {
           store.saveQueue(state.queue, state.queueCursorEntryId);
@@ -1358,7 +1572,7 @@ export function createSession(
       actor: PlaybackActor,
       text: string,
       kind?: NonNullable<SessionState["activity"]>["kind"],
-      target?: string,
+      target?: string
     ) {
       const activity = (state.activity = {
         id: SecureRandom.uuidV4Unsafe(),
@@ -1375,45 +1589,68 @@ export function createSession(
     endSource(sourceId: string) {
       let changed = false;
       for (const [token, { removed, timer }] of removedEntries)
-        if (removed.entries.some(({ entry }) => entry.liveSourceId === sourceId)) {
+        if (
+          removed.entries.some(({ entry }) => entry.liveSourceId === sourceId)
+        ) {
           clearTimeout(timer);
           removedEntries.delete(token);
-          if (state.queueRemoval?.token === token) state.queueRemoval = undefined;
+          if (state.queueRemoval?.token === token)
+            state.queueRemoval = undefined;
           changed = true;
         }
-      const ended = state.queue.filter((entry) => entry.liveSourceId === sourceId);
+      const ended = state.queue.filter(
+        (entry) => entry.liveSourceId === sourceId
+      );
       if (!ended.length) {
         if (changed) broadcast();
         return;
       }
       const current =
-        state.queue.find((entry) => entry.id === state.currentEntryId)?.liveSourceId === sourceId;
+        state.queue.find((entry) => entry.id === state.currentEntryId)
+          ?.liveSourceId === sourceId;
       saveQueue(
         checked(
           Queue.remove(
             queue,
-            ended.map((entry) => entry.id),
-          ),
+            ended.map((entry) => entry.id)
+          )
         ).queue,
-        current,
+        current
       );
       if (current) stop();
       else broadcast();
     },
     holdSpeed(playbackId: string) {
       currentPlayback(playbackId);
-      const entry = state.queue.find((item) => item.id === state.currentEntryId);
+      const entry = state.queue.find(
+        (item) => item.id === state.currentEntryId
+      );
       const speed = chosenPlayer().speed ?? 1;
-      if (!entry || entry.endless || isRadio(entry) || !state.player.seekable || speed >= 2) return;
+      if (
+        !entry ||
+        entry.endless ||
+        isRadio(entry) ||
+        !state.player.seekable ||
+        speed >= 2
+      )
+        return;
       if (!started() || state.player.status === "paused") return;
-      const hold = rate?.playbackId === playbackId ? rate : { playbackId, speed, holds: 0 };
+      const hold =
+        rate?.playbackId === playbackId
+          ? rate
+          : { playbackId, speed, holds: 0 };
       rate = hold;
       if (hold.holds++ === 0) send({ type: "speed", playbackId, speed: 2 });
       return {
         playbackId,
         release() {
           hold.holds--;
-          if (rate !== hold || hold.holds || !admitted() || state.player.playbackId !== playbackId)
+          if (
+            rate !== hold ||
+            hold.holds ||
+            !admitted() ||
+            state.player.playbackId !== playbackId
+          )
             return;
           send({ type: "speed", playbackId, speed: hold.speed });
         },
@@ -1454,7 +1691,10 @@ export function createSession(
     },
     enrichEntry,
     prepared(playbackId: string, media: MediaSource) {
-      const preferences = { ...state.preferences!.profile, ...state.preferences!.device };
+      const preferences = {
+        ...state.preferences!.profile,
+        ...state.preferences!.device,
+      };
       sendPlayer({
         type: "next",
         load: onWire({ type: "load", playbackId, ...media, preferences }).wire,
@@ -1467,7 +1707,7 @@ export function createSession(
       authorize = () => {},
       playedBy?: PlaybackActor,
       placement?: "next",
-      contextTitle = "Playlist",
+      contextTitle = "Playlist"
     ) {
       assertAdmitted();
       authorize();
@@ -1491,15 +1731,18 @@ export function createSession(
             continuation: { title: contextTitle, entries: added.slice(1) },
           });
         } catch (error) {
-          if (state.currentEntryId === added[0]!.id && !state.radioRetry) stop();
+          if (state.currentEntryId === added[0]!.id && !state.radioRetry)
+            stop();
           throw error;
         }
       } else {
         if (mode === "replace") persistProgress(progress.checkpoint, true);
         saveQueue(
           checked(
-            mode === "append" ? Queue.add(queue, added, placement) : Queue.createQueue(added),
-          ),
+            mode === "append"
+              ? Queue.add(queue, added, placement)
+              : Queue.createQueue(added)
+          )
         );
         if (mode === "replace") stop();
         else broadcast();
@@ -1508,7 +1751,7 @@ export function createSession(
     },
     addSubtitle(
       playbackId: string,
-      subtitle: { source: string; title: string; language?: string },
+      subtitle: { source: string; title: string; language?: string }
     ) {
       currentPlayback(playbackId);
       if (!["playing", "paused"].includes(state.player.status))
@@ -1517,7 +1760,10 @@ export function createSession(
       send({ type: "addSubtitle", playbackId, ...subtitle });
     },
     playNewEntries,
-    async extendContinuation(lastEntryId: string, later: Promise<QueueEntry[]>) {
+    async extendContinuation(
+      lastEntryId: string,
+      later: Promise<QueueEntry[]>
+    ) {
       continuationResolution?.abort();
       const controller = new AbortController();
       continuationResolution = controller;
@@ -1561,7 +1807,7 @@ export function createSession(
       startAt?: number,
       authorize = () => {},
       playedBy?: PlaybackActor,
-      selectedEntryIds: string[] = [],
+      selectedEntryIds: string[] = []
     ) {
       assertCurrentPlay(intent);
       play(entryId, startAt, "play", authorize, playedBy, selectedEntryIds);
@@ -1571,11 +1817,12 @@ export function createSession(
       startAt?: number,
       authorize = () => {},
       playedBy?: PlaybackActor,
-      selection?: HistorySelection,
+      selection?: HistorySelection
     ) {
       authorize();
       available();
-      if (!store.sharedProgress(mediaId)) throw new ViewingError("It's no longer in Played.", 404);
+      if (!store.sharedProgress(mediaId))
+        throw new ViewingError("It's no longer in Played.", 404);
       const place = Queue.current(queue);
       const atPlace = !!place && playbackMediaId(place) === mediaId;
       const existing = atPlace
@@ -1583,7 +1830,10 @@ export function createSession(
         : state.queue.find((entry) => playbackMediaId(entry) === mediaId);
       const saved = existing ?? store.historySource(mediaId);
       if (!saved || playbackMediaId(saved) !== mediaId)
-        throw new ViewingError("Couch doesn't know this anymore. Search for it again.", 409);
+        throw new ViewingError(
+          "Couch doesn't know this anymore. Search for it again.",
+          409
+        );
       if ((!existing || selection) && state.queue.length >= 500)
         throw new ViewingError(QUEUE_FULL, 409);
       const entry =
@@ -1595,7 +1845,9 @@ export function createSession(
               ...(selection
                 ? {
                     collection: selection.collection,
-                    ...(selection.quality ? { quality: selection.quality } : {}),
+                    ...(selection.quality
+                      ? { quality: selection.quality }
+                      : {}),
                   }
                 : {}),
             };
@@ -1608,7 +1860,7 @@ export function createSession(
           playedBy,
           [],
           queue,
-          (atPlace && continuation) || undefined,
+          (atPlace && continuation) || undefined
         );
       else playNewEntries([entry], { startAt, authorize, playedBy });
     },
@@ -1627,14 +1879,17 @@ export function createSession(
             title: action.entry.title.trim(),
             addedBy: playedBy ? { ...playedBy } : undefined,
           };
-          if (action.playNow) playNewEntries([entry], { startAt: 0, authorize, playedBy });
+          if (action.playNow)
+            playNewEntries([entry], { startAt: 0, authorize, playedBy });
           else {
             saveQueue(checked(Queue.add(queue, [entry], action.placement)));
             broadcast();
           }
           break;
         case "remove": {
-          const { queue: rest, removed } = checked(Queue.remove(queue, [action.entryId]));
+          const { queue: rest, removed } = checked(
+            Queue.remove(queue, [action.entryId])
+          );
           saveQueue(rest);
           offerUndo(action.entryId, removed);
           if (state.currentEntryId === action.entryId) stop();
@@ -1644,7 +1899,9 @@ export function createSession(
         case "clearUpNext": {
           const waiting = Queue.upNext(queue).map((entry) => entry.id);
           if (!waiting.length) break;
-          const { queue: rest, removed } = checked(Queue.remove(queue, waiting));
+          const { queue: rest, removed } = checked(
+            Queue.remove(queue, waiting)
+          );
           saveQueue(rest);
           offerUndo(waiting[0]!, removed);
           broadcast();
@@ -1671,7 +1928,8 @@ export function createSession(
         }
         case "move": {
           const moved = Queue.move(queue, action.entryId, action.beforeEntryId);
-          if (Result.isFailure(moved)) throw new Error("Up next changed. Try the move again.");
+          if (Result.isFailure(moved))
+            throw new Error("Up next changed. Try the move again.");
           saveQueue(moved.success);
           broadcast();
           break;
@@ -1679,8 +1937,12 @@ export function createSession(
         case "videoQuality":
           return changeVideoQuality(action, authorize);
         case "play": {
-          const { autoplay, ...playing } = checked(Queue.playNow(withAutoplay(), action.entryId));
-          const picked = !queue.entries.some((entry) => entry.id === action.entryId);
+          const { autoplay, ...playing } = checked(
+            Queue.playNow(withAutoplay(), action.entryId)
+          );
+          const picked = !queue.entries.some(
+            (entry) => entry.id === action.entryId
+          );
           play(
             action.entryId,
             action.fromStart ? 0 : undefined,
@@ -1689,7 +1951,9 @@ export function createSession(
             playedBy,
             [],
             playing,
-            picked ? { ...continuation!, entries: autoplay!.entries } : undefined,
+            picked
+              ? { ...continuation!, entries: autoplay!.entries }
+              : undefined
           );
           break;
         }
@@ -1697,7 +1961,8 @@ export function createSession(
         case "savePlaybackDefault": {
           if (action.profileId !== state.activeProfile.id)
             throw new Error("Something changed meanwhile. Try again.");
-          if (action.type === "savePlaybackDefault") currentPlayback(action.playbackId);
+          if (action.type === "savePlaybackDefault")
+            currentPlayback(action.playbackId);
           const patch =
             action.type === "preferences"
               ? action.preferences
@@ -1712,7 +1977,10 @@ export function createSession(
         case "audioDelay":
           currentPlayback(action.playbackId);
           store.saveAudioDelay(action.delay);
-          state.preferences = { ...state.preferences!, device: { audioDelay: action.delay } };
+          state.preferences = {
+            ...state.preferences!,
+            device: { audioDelay: action.delay },
+          };
           broadcast();
           send(action);
           break;
@@ -1731,7 +1999,11 @@ export function createSession(
           }
           if (webRecovery) webRecovery.paused = action.paused;
           else {
-            if (!action.paused && loadsPaused && state.player.status === "paused") {
+            if (
+              !action.paused &&
+              loadsPaused &&
+              state.player.status === "paused"
+            ) {
               state.player = { ...state.player, status: "loading" };
               broadcast();
             }
@@ -1740,7 +2012,11 @@ export function createSession(
           break;
         case "speed":
           currentPlayback(action.playbackId);
-          rate = { playbackId: action.playbackId, speed: action.speed, holds: 0 };
+          rate = {
+            playbackId: action.playbackId,
+            speed: action.speed,
+            holds: 0,
+          };
           send(action);
           break;
         case "subtitleDelay":
@@ -1752,22 +2028,28 @@ export function createSession(
           if (
             !(action.kind === "subtitle" && action.index === -1) &&
             !state.player.tracks?.some(
-              (track) => track.kind === action.kind && track.index === action.index,
+              (track) =>
+                track.kind === action.kind && track.index === action.index
             )
           )
             throw new Error("This doesn't have that audio or subtitle.");
           send(action);
           if (action.kind === "audio") {
             const track = state.player.tracks!.find(
-              (track) => track.kind === "audio" && track.index === action.index,
+              (track) => track.kind === "audio" && track.index === action.index
             )!;
-            audioSelection = { index: track.index, language: track.language, label: track.label };
+            audioSelection = {
+              index: track.index,
+              language: track.language,
+              label: track.label,
+            };
             pendingAudioSelection = true;
           }
           break;
         case "seek":
           currentPlayback(action.playbackId);
-          if (!state.player.seekable) throw new Error("You can't skip in this one.");
+          if (!state.player.seekable)
+            throw new Error("You can't skip in this one.");
           const from =
             pendingSeek?.playbackId === action.playbackId
               ? pendingSeek.position
@@ -1776,13 +2058,18 @@ export function createSession(
             0,
             Math.min(
               action.position + (action.relative ? from : 0),
-              state.player.duration ?? Infinity,
-            ),
+              state.player.duration ?? Infinity
+            )
           );
           send({ type: "seek", playbackId: action.playbackId, position });
           pendingSeek =
-            position !== state.player.position || pendingSeek?.playbackId === action.playbackId
-              ? { playbackId: action.playbackId, position, from: state.player.position }
+            position !== state.player.position ||
+            pendingSeek?.playbackId === action.playbackId
+              ? {
+                  playbackId: action.playbackId,
+                  position,
+                  from: state.player.position,
+                }
               : null;
           progress.seek(position);
           break;
@@ -1793,7 +2080,8 @@ export function createSession(
           next(authorize, playedBy);
           break;
         case "stop": {
-          if (action.playbackId !== undefined) currentPlayback(action.playbackId);
+          if (action.playbackId !== undefined)
+            currentPlayback(action.playbackId);
           const { currentEntryId } = state;
           const player = chosenPlayer();
           stop();
@@ -1807,14 +2095,20 @@ export function createSession(
           break;
         }
         case "undoStop": {
-          if (!stopped || stopped.changed || stopped.player.playbackId !== action.stoppedId)
+          if (
+            !stopped ||
+            stopped.changed ||
+            stopped.player.playbackId !== action.stoppedId
+          )
             throw new Error(TOO_LATE);
           play(stopped.entryId, undefined, "undoStop", authorize, playedBy);
           break;
         }
         case "enqueueRadio":
         case "enqueueWeb":
-          throw new Error("Resolve this catalog item before adding it to the queue.");
+          throw new Error(
+            "Resolve this catalog item before adding it to the queue."
+          );
       }
     },
     observe(player: PlayerState) {
@@ -1825,11 +2119,14 @@ export function createSession(
         options.stopped?.(
           ["loading", "playing", "paused"].includes(state.player.status)
             ? state.player.playbackId
-            : null,
+            : null
         );
       if (player.status === "unavailable") audioInterrupted = false;
       if (audioInterrupted) {
-        if (player.playbackId === state.player.playbackId && player.status === "paused") {
+        if (
+          player.playbackId === state.player.playbackId &&
+          player.status === "paused"
+        ) {
           const paused = { ...player, volume: state.player.volume };
           state.player = { ...paused, error: state.player.error };
           publishState(true);
@@ -1838,7 +2135,11 @@ export function createSession(
         }
         return;
       }
-      if (player.status !== "unavailable" && player.playbackId !== state.player.playbackId) return;
+      if (
+        player.status !== "unavailable" &&
+        player.playbackId !== state.player.playbackId
+      )
+        return;
       loadsPaused =
         player.status === "loading" &&
         !player.buffering &&
@@ -1847,11 +2148,13 @@ export function createSession(
       if (loadsPaused) player = { ...state.player, error: null };
       if (
         rate &&
-        (rate.playbackId !== player.playbackId || (!rate.holds && rate.speed === player.speed))
+        (rate.playbackId !== player.playbackId ||
+          (!rate.holds && rate.speed === player.speed))
       )
         rate = undefined;
       const requestedAudio = pendingAudioSelection ? audioSelection : null;
-      const audio = player.tracks?.filter((track) => track.kind === "audio") ?? [],
+      const audio =
+          player.tracks?.filter((track) => track.kind === "audio") ?? [],
         selected = audio.find((track) => track.selected);
       if (
         ["error", "unavailable", "idle", "ended"].includes(player.status) ||
@@ -1888,7 +2191,8 @@ export function createSession(
         player.duration !== null &&
         player.position + 2 < player.duration;
       if (earlyEnd && webRetried) player = { ...player, status: "error" };
-      const ended = player.status === "ended" && state.player.status !== "ended";
+      const ended =
+        player.status === "ended" && state.player.status !== "ended";
       if ((player.status === "error" || earlyEnd) && recoverWeb(player)) {
         if (requestedAudio) {
           audioSelection = requestedAudio;
@@ -1915,7 +2219,8 @@ export function createSession(
           ...player,
           error: "The website stopped sending this. Try again.",
         };
-      if (["error", "unavailable", "idle", "ended"].includes(player.status)) state.webRetry = null;
+      if (["error", "unavailable", "idle", "ended"].includes(player.status))
+        state.webRetry = null;
       if (
         (player.status === "error" || ended) &&
         isRadio(state.queue.find((entry) => entry.id === state.currentEntryId))
@@ -1937,12 +2242,16 @@ export function createSession(
       if (["unavailable", "error", "idle"].includes(player.status)) {
         state.playedBy = undefined;
         if (player.broken)
-          persistProgress(() => progress.stepBack(loaded?.startPosition ?? 0, player.duration));
+          persistProgress(() =>
+            progress.stepBack(loaded?.startPosition ?? 0, player.duration)
+          );
         finishProgress();
       }
       radioRetry.observe(player);
       if (player.status === "playing") state.radioRetry = null;
-      const current = state.queue.find((entry) => entry.id === state.currentEntryId);
+      const current = state.queue.find(
+        (entry) => entry.id === state.currentEntryId
+      );
       const suppressClock =
         (isRadio(current) || current?.endless === true) &&
         ["playing", "paused"].includes(player.status);
@@ -1955,17 +2264,29 @@ export function createSession(
         ...(["unavailable", "error", "idle", "ended"].includes(player.status)
           ? { nowPlaying: null }
           : {}),
-        ...(subtitleWarning ? { subtitleError: player.subtitleError || subtitleWarning } : {}),
+        ...(subtitleWarning
+          ? { subtitleError: player.subtitleError || subtitleWarning }
+          : {}),
       };
-      const resumed = state.queue.find((entry) => entry.id === state.currentEntryId);
-      if (recovered && !progress.mediaId && progressContext && resumed && player.playbackId) {
+      const resumed = state.queue.find(
+        (entry) => entry.id === state.currentEntryId
+      );
+      if (
+        recovered &&
+        !progress.mediaId &&
+        progressContext &&
+        resumed &&
+        player.playbackId
+      ) {
         progress.begin(
           resumed,
           player.playbackId,
           progressContext.profileId,
-          progressContext.playedBy,
+          progressContext.playedBy
         );
-        state.playedBy = progressContext.playedBy ? { ...progressContext.playedBy } : undefined;
+        state.playedBy = progressContext.playedBy
+          ? { ...progressContext.playedBy }
+          : undefined;
       }
       try {
         progress.observe(player);
@@ -1973,13 +2294,19 @@ export function createSession(
         state.progressError = STORAGE_ERROR("your progress");
       }
       options.observe?.(state.player);
-      const left = suppressClock ? Infinity : (player.duration ?? Infinity) - player.position,
+      const left = suppressClock
+          ? Infinity
+          : (player.duration ?? Infinity) - player.position,
         entry = player.status === "playing" && left < aheadSeconds && upNext();
       if (entry) options.comesNext?.(entry);
       broadcast(true, suppressClock);
       if (ended) {
         const manual =
-          state.queue[state.queue.findIndex((entry) => entry.id === state.currentEntryId) + 1];
+          state.queue[
+            state.queue.findIndex(
+              (entry) => entry.id === state.currentEntryId
+            ) + 1
+          ];
         try {
           if (manual || !earlyEnd || isNextReady) {
             if (

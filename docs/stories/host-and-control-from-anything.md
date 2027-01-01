@@ -2,12 +2,7 @@
 
 Status: wip
 
-Pietro installs Couch on the old laptop by the stereo, names it Living room and
-scans its QR code. From the sofa, his phone and Elena's laptop control it; on the laptop she presses **Space** to pause and holds it to
-watch at **2×**. Closing the window leaves Couch playing for everyone; Couch's
-icon in the menu bar or tray opens it, pairs a device, stops sharing and
-updates, and **Quit Couch** stops it. At a friend's flat, Elena chooses
-**Another Couch** and her laptop joins theirs instead.
+Pietro installs Couch on the old laptop by the stereo, names it Living room and scans its QR code. From the sofa, his phone and Elena's laptop control it; on the laptop she presses **Space** to pause and holds it to watch at **2×**. Closing the window leaves Couch playing for everyone; Couch's icon in the menu bar or tray opens it, pairs a device, stops sharing and updates, and **Quit Couch** stops it. At a friend's flat, Elena chooses **Another Couch** and her laptop joins theirs instead.
 
 ## Good to know
 

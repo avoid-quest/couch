@@ -51,20 +51,27 @@ export function usePlayerKeys({
   const shell = useShell();
   const pressOnPicture = usePictureKey();
   const { state, connected, run, tvPresentation, player, osd } = usePlaying();
-  const { transportReady, pausable, seekable, canTogglePaused, programme } = playbackCapabilities(
-    state,
-    connected,
-  );
+  const { transportReady, pausable, seekable, canTogglePaused, programme } =
+    playbackCapabilities(state, connected);
   const canQueue = hasUpNext(state);
   const playing = player?.status === "playing";
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
-      if (event.key === "Escape" || (tvPresentation && event.key === "BrowserBack")) {
+      if (
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey
+      )
+        return;
+      if (
+        event.key === "Escape" ||
+        (tvPresentation && event.key === "BrowserBack")
+      ) {
         if (
           event.target instanceof Element &&
           event.target.closest(
-            ':is([data-slot="slider"], [data-slot="slider-control"], [data-slot="seek-bar"])[data-dragging]',
+            ':is([data-slot="slider"], [data-slot="slider-control"], [data-slot="seek-bar"])[data-dragging]'
           )
         )
           return;
@@ -87,24 +94,35 @@ export function usePlayerKeys({
         return;
       }
       const inPlayer =
-        root.current?.contains(document.activeElement) || document.activeElement === document.body;
+        root.current?.contains(document.activeElement) ||
+        document.activeElement === document.body;
       const isOk = event.key === "Enter" || event.key === " ";
       const toControls = (
-        others = '[data-player-band] button:not(:disabled, [aria-label="Stop"])',
+        others = '[data-player-band] button:not(:disabled, [aria-label="Stop"])'
       ) => {
         event.preventDefault();
         event.stopImmediatePropagation();
         wake(true);
         requestAnimationFrame(() =>
-          (firstTransport() ?? root.current?.querySelector<HTMLElement>(others))?.focus(),
+          (
+            firstTransport() ?? root.current?.querySelector<HTMLElement>(others)
+          )?.focus()
         );
       };
       const at = document.activeElement;
       const onPicture =
         at === surface() ||
         at === document.body ||
-        (["ArrowUp", "ArrowDown"].includes(event.key) && !!at?.closest("[data-player-status]"));
-      if (tvPresentation && osd && !panel && !queueOpen && !infoOverPicture && onPicture) {
+        (["ArrowUp", "ArrowDown"].includes(event.key) &&
+          !!at?.closest("[data-player-status]"));
+      if (
+        tvPresentation &&
+        osd &&
+        !panel &&
+        !queueOpen &&
+        !infoOverPicture &&
+        onPicture
+      ) {
         const isSeek = event.key === "ArrowLeft" || event.key === "ArrowRight";
         if (event.key === "ArrowDown" && canQueue) {
           event.preventDefault();
@@ -112,7 +130,10 @@ export function usePlayerKeys({
           openQueue();
           return;
         }
-        if (["ArrowUp", "ArrowDown", "Tab"].includes(event.key) || (isOk && !programme)) {
+        if (
+          ["ArrowUp", "ArrowDown", "Tab"].includes(event.key) ||
+          (isOk && !programme)
+        ) {
           toControls();
           return;
         }
@@ -123,7 +144,9 @@ export function usePlayerKeys({
         event.preventDefault();
         event.stopImmediatePropagation();
         if (acts) pressOnPicture(event.key);
-        const wayOn = acts ? null : root.current?.querySelector<HTMLElement>(wayOnButton);
+        const wayOn = acts
+          ? null
+          : root.current?.querySelector<HTMLElement>(wayOnButton);
         (wayOn ?? surface())?.focus({ preventScroll: true });
         return;
       }
@@ -134,7 +157,10 @@ export function usePlayerKeys({
         !osd &&
         (!shown || document.activeElement === surface()) &&
         inPlayer &&
-        (isOk || ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"].includes(event.key))
+        (isOk ||
+          ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"].includes(
+            event.key
+          ))
       ) {
         toControls(isOk ? wayOnButton : undefined);
         return;
@@ -146,14 +172,20 @@ export function usePlayerKeys({
         inPlayer &&
         !(
           event.target instanceof HTMLElement &&
-          event.target.closest('button, a, input, select, textarea, [role="slider"]')
+          event.target.closest(
+            'button, a, input, select, textarea, [role="slider"]'
+          )
         ) &&
         transportReady &&
         pausable &&
         player?.playbackId
       ) {
         event.preventDefault();
-        void run({ type: "pause", playbackId: player.playbackId, paused: playing });
+        void run({
+          type: "pause",
+          playbackId: player.playbackId,
+          paused: playing,
+        });
       }
       if (inPlayer) {
         if (event.key === "Tab" && !shown) flushSync(() => wake());

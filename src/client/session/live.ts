@@ -1,14 +1,25 @@
 import { holdAudioSession } from "@avoid.quest/media/playback";
 import { SecureRandom } from "effect/crypto";
 import { Hex } from "effect/encoding";
-import type { AudioInput, AudioCaptureFormat, LiveAudioAction } from "../../shared/capture";
-import { readCaptureRatePreference, readNativeInputBufferPreference } from "../audio-settings";
+import type {
+  AudioInput,
+  AudioCaptureFormat,
+  LiveAudioAction,
+} from "../../shared/capture";
+import {
+  readCaptureRatePreference,
+  readNativeInputBufferPreference,
+} from "../audio-settings";
 import {
   captureSampleRate,
   liveCaptureConstraints,
   nativeInputBufferFrames,
 } from "../../shared/audio-settings";
-import type { Action, PlaybackCommand, ServerMessage } from "../../shared/protocol";
+import type {
+  Action,
+  PlaybackCommand,
+  ServerMessage,
+} from "../../shared/protocol";
 import {
   defaultLiveFrameRate,
   type LiveFailedMessage,
@@ -83,10 +94,11 @@ type Receiver = {
   pacerController?: AbortController;
   timeout?: ReturnType<typeof setTimeout>;
 };
-const stopTracks = (stream: MediaStream) => stream.getTracks().forEach((track) => track.stop());
+const stopTracks = (stream: MediaStream) =>
+  stream.getTracks().forEach((track) => track.stop());
 const pictureConstraints = (
   quality: LiveVideoQuality,
-  frameRate: LiveVideoFrameRate,
+  frameRate: LiveVideoFrameRate
 ): MediaTrackConstraints => ({
   ...(quality === "original"
     ? {}
@@ -108,13 +120,13 @@ const captureError = (reason: unknown, kind: LiveSelection["kind"]) => {
     return new Error(
       kind === "microphone"
         ? `${what} wasn't allowed. Allow it, then try again.`
-        : `${what} wasn't allowed. Choose a screen or window and allow it, then try again.`,
+        : `${what} wasn't allowed. Choose a screen or window and allow it, then try again.`
     );
   if (name === "NotFoundError")
     return new Error(
       kind === "microphone"
         ? "No microphone or line-in found. Connect one, then try again."
-        : "No screen or window was found to share.",
+        : "No screen or window was found to share."
     );
   if (name === "NotReadableError" || name === "AbortError")
     return new Error(`${what} couldn't start. Another app may be using it.`);
@@ -123,7 +135,9 @@ const captureError = (reason: unknown, kind: LiveSelection["kind"]) => {
 
 export function createLiveSession(options: {
   iceServers: RTCIceServer[];
-  send: (message: LiveSignalMessage | LiveFailedMessage | LiveUploadFailedMessage) => void;
+  send: (
+    message: LiveSignalMessage | LiveFailedMessage | LiveUploadFailedMessage
+  ) => void;
   command: (action: Action) => Promise<void>;
   upload: (sourceId: string, key: string) => WebSocket;
   uploadUrl?: (sourceId: string, key: string, uploadId: string) => string;
@@ -140,10 +154,14 @@ export function createLiveSession(options: {
   const waiting = new Map<string, LivePeer>();
   let negotiating = 0;
   let negotiationTimer: ReturnType<typeof setTimeout> | undefined;
-  const setPicture = (choice: Partial<Pick<Publication, "quality" | "frameRate">>) => {
+  const setPicture = (
+    choice: Partial<Pick<Publication, "quality" | "frameRate">>
+  ) => {
     const current = publication;
     const track =
-      current?.source.kind === "screen" ? current.stream.getVideoTracks()[0] : undefined;
+      current?.source.kind === "screen"
+        ? current.stream.getVideoTracks()[0]
+        : undefined;
     if (!current || !track) return Promise.resolve();
     return (current.pictureWork = (current.pictureWork ?? Promise.resolve())
       .catch(() => {})
@@ -158,14 +176,15 @@ export function createLiveSession(options: {
           await Promise.all(
             [...publishers].map(([id, peer]) => {
               const work = peer.work.then(async () => {
-                if (publication !== current || publishers.get(id) !== peer) return;
+                if (publication !== current || publishers.get(id) !== peer)
+                  return;
                 for (const sender of peer.connection.getSenders())
                   if (sender.track?.kind === "video")
                     await configureLiveVideo(sender, quality, frameRate);
               });
               peer.work = work.catch(() => {});
               return work;
-            }),
+            })
           );
         } catch (cause) {
           throw new Error("Try a lower quality.", { cause });
@@ -187,7 +206,11 @@ export function createLiveSession(options: {
   const failReceiver = (current: Receiver, reason: unknown) => {
     if (receiver !== current) return;
     closeReceiver();
-    options.send({ type: "liveFailed", peerId: current.peerId, error: errorOf(reason) });
+    options.send({
+      type: "liveFailed",
+      peerId: current.peerId,
+      error: errorOf(reason),
+    });
   };
   const failPublisher = (peerId: string, peer: Peer, reason: unknown) => {
     if (closed || publishers.get(peerId) !== peer) return;
@@ -196,16 +219,24 @@ export function createLiveSession(options: {
     options.send({ type: "liveFailed", peerId, error: errorOf(reason) });
   };
   const makePeer = (peerId: string): Peer => {
-    const connection = new RTCPeerConnection({ iceServers: options.iceServers });
+    const connection = new RTCPeerConnection({
+      iceServers: options.iceServers,
+    });
     const peer: Peer = { connection, candidates: [], work: Promise.resolve() };
     connection.onicecandidate = (event) => {
-      if (!closed && (receiver?.peer === peer || publishers.get(peerId) === peer))
+      if (
+        !closed &&
+        (receiver?.peer === peer || publishers.get(peerId) === peer)
+      )
         options.send({
           type: "liveSignal",
           peerId,
           signal: {
             candidate: event.candidate
-              ? { ...event.candidate.toJSON(), candidate: event.candidate.candidate }
+              ? {
+                  ...event.candidate.toJSON(),
+                  candidate: event.candidate.candidate,
+                }
               : null,
           },
         });
@@ -217,7 +248,8 @@ export function createLiveSession(options: {
     const peer = current?.peer ?? publishers.get(message.peerId);
     if (!peer) return;
     const active = () =>
-      !closed && (receiver?.peer === peer || publishers.get(message.peerId) === peer);
+      !closed &&
+      (receiver?.peer === peer || publishers.get(message.peerId) === peer);
     peer.work = peer.work
       .then(async () => {
         if (!active()) return;
@@ -238,12 +270,16 @@ export function createLiveSession(options: {
                 type: "liveSignal",
                 peerId: message.peerId,
                 signal: {
-                  description: { type: "answer", sdp: peer.connection.localDescription!.sdp },
+                  description: {
+                    type: "answer",
+                    sdp: peer.connection.localDescription!.sdp,
+                  },
                 },
               });
           }
         } else if (candidate) {
-          if (peer.connection.remoteDescription) await peer.connection.addIceCandidate(candidate);
+          if (peer.connection.remoteDescription)
+            await peer.connection.addIceCandidate(candidate);
           else if (peer.candidates.length < 64) peer.candidates.push(candidate);
         }
       })
@@ -259,24 +295,35 @@ export function createLiveSession(options: {
     try {
       peer = makePeer(target.peerId);
     } catch (reason) {
-      options.send({ type: "liveFailed", peerId: target.peerId, error: errorOf(reason) });
+      options.send({
+        type: "liveFailed",
+        peerId: target.peerId,
+        error: errorOf(reason),
+      });
       return;
     }
     peer.deviceId = target.deviceId;
     publishers.set(target.peerId, peer);
-    const active = () => publication === current && publishers.get(target.peerId) === peer;
+    const active = () =>
+      publication === current && publishers.get(target.peerId) === peer;
     await (peer.work = peer.work.then(async () => {
       try {
         for (const track of current.stream.getTracks())
           if (track.kind === "video" ? target.picture : target.sound) {
             const sender = peer.connection.addTrack(track, current.stream);
             if (track.kind === "video") {
-              await configureLiveVideo(sender, current.quality, current.frameRate);
+              await configureLiveVideo(
+                sender,
+                current.quality,
+                current.frameRate
+              );
               if (!active()) return;
               await preferLiveVideoCodec(
-                peer.connection.getTransceivers().find((item) => item.sender === sender)!,
+                peer.connection
+                  .getTransceivers()
+                  .find((item) => item.sender === sender)!,
                 current.quality,
-                current.frameRate,
+                current.frameRate
               );
               if (!active()) return;
             }
@@ -288,7 +335,12 @@ export function createLiveSession(options: {
           options.send({
             type: "liveSignal",
             peerId: target.peerId,
-            signal: { description: { type: "offer", sdp: peer.connection.localDescription!.sdp } },
+            signal: {
+              description: {
+                type: "offer",
+                sdp: peer.connection.localDescription!.sdp,
+              },
+            },
           });
       } catch (reason) {
         if (active()) failPublisher(target.peerId, peer, reason);
@@ -312,7 +364,9 @@ export function createLiveSession(options: {
   const closePublication = () => {
     generation++;
     if (preparingNativeId) {
-      void couchApp?.liveAudio?.({ op: "stop", id: preparingNativeId }).catch(() => {});
+      void couchApp
+        ?.liveAudio?.({ op: "stop", id: preparingNativeId })
+        .catch(() => {});
       preparingNativeId = undefined;
     }
     const current = publication;
@@ -323,7 +377,9 @@ export function createLiveSession(options: {
     for (const peer of publishers.values()) peer.connection.close();
     publishers.clear();
     if (current?.nativeAudioId)
-      void couchApp?.liveAudio?.({ op: "stop", id: current.nativeAudioId }).catch(() => {});
+      void couchApp
+        ?.liveAudio?.({ op: "stop", id: current.nativeAudioId })
+        .catch(() => {});
     if (current) {
       stopUpload(current);
       void current.audioFrames?.cancel().catch(() => {});
@@ -374,7 +430,9 @@ export function createLiveSession(options: {
         const id = current.nativeAudioId,
           uploadId = current.uploadId;
         current.stopAudio = () => {
-          void couchApp!.liveAudio!({ op: "stop-upload", id, uploadId }).catch(() => {});
+          void couchApp!.liveAudio!({ op: "stop-upload", id, uploadId }).catch(
+            () => {}
+          );
         };
         void couchApp!.liveAudio!({
           op: "upload",
@@ -383,14 +441,22 @@ export function createLiveSession(options: {
           url: options.uploadUrl(current.source.id, current.key, uploadId),
         })
           .then((format) => {
-            if (format && publication === current && current.uploadId === uploadId) {
-              if (current.captureFormat) Object.assign(current.captureFormat, format);
+            if (
+              format &&
+              publication === current &&
+              current.uploadId === uploadId
+            ) {
+              if (current.captureFormat)
+                Object.assign(current.captureFormat, format);
               else current.captureFormat = format;
             }
           })
           .catch((error) => {
             if (publication === current && current.uploadId === uploadId)
-              stopUpload(current, error instanceof Error ? error : new Error(SOUND_STOPPED));
+              stopUpload(
+                current,
+                error instanceof Error ? error : new Error(SOUND_STOPPED)
+              );
           });
         return;
       }
@@ -406,35 +472,52 @@ export function createLiveSession(options: {
           (error) => {
             if (publication === current && current.uploadId === uploadId)
               stopUpload(current, error);
-          },
+          }
         );
         return;
       }
       if (typeof MediaRecorder === "undefined")
-        throw new Error("This browser can't share to some of these devices. Try the Couch app.");
+        throw new Error(
+          "This browser can't share to some of these devices. Try the Couch app."
+        );
       const types = current.source.video
         ? ["video/webm;codecs=vp8,opus", "video/webm", "video/mp4"]
         : ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
-      const mimeType = types.find((type) => MediaRecorder.isTypeSupported(type));
+      const mimeType = types.find((type) =>
+        MediaRecorder.isTypeSupported(type)
+      );
       if (!mimeType)
-        throw new Error("This browser can't share to some of these devices. Try the Couch app.");
+        throw new Error(
+          "This browser can't share to some of these devices. Try the Couch app."
+        );
       const recording = {
         mimeType,
         audioBitsPerSecond: 192_000,
         videoBitsPerSecond: 5_000_000,
         videoKeyFrameIntervalDuration: 1000,
       };
-      const recorder = (current.recorder = new MediaRecorder(current.stream, recording));
-      const socket = (current.socket = options.upload(current.source.id, current.key));
+      const recorder = (current.recorder = new MediaRecorder(
+        current.stream,
+        recording
+      ));
+      const socket = (current.socket = options.upload(
+        current.source.id,
+        current.key
+      ));
       const active = () => current.socket === socket;
       recorder.ondataavailable = (event) => {
-        if (!event.data.size || !active() || socket.readyState !== WebSocket.OPEN) return;
+        if (
+          !event.data.size ||
+          !active() ||
+          socket.readyState !== WebSocket.OPEN
+        )
+          return;
         if (socket.bufferedAmount + event.data.size > 4 * 1024 * 1024) {
           stopUpload(
             current,
             new Error(
-              "Some devices can't get what you share. This connection is too slow for them, so share at a lower quality.",
-            ),
+              "Some devices can't get what you share. This connection is too slow for them, so share at a lower quality."
+            )
           );
           return;
         }
@@ -445,7 +528,9 @@ export function createLiveSession(options: {
         if (active())
           stopUpload(
             current,
-            new Error("Some devices can't get what you share. Share it again if they should."),
+            new Error(
+              "Some devices can't get what you share. Share it again if they should."
+            )
           );
       };
       socket.onopen = () => {
@@ -455,7 +540,9 @@ export function createLiveSession(options: {
         } catch {
           stopUpload(
             current,
-            new Error("Some devices can't get what you share. Share it again if they should."),
+            new Error(
+              "Some devices can't get what you share. Share it again if they should."
+            )
           );
         }
       };
@@ -469,13 +556,15 @@ export function createLiveSession(options: {
               new Error(
                 typeof message.error === "string"
                   ? message.error
-                  : "Some devices can't get what you share. Share it again if they should.",
-              ),
+                  : "Some devices can't get what you share. Share it again if they should."
+              )
             );
         } catch {
           stopUpload(
             current,
-            new Error("Some devices can't get what you share. Share it again if they should."),
+            new Error(
+              "Some devices can't get what you share. Share it again if they should."
+            )
           );
         }
       };
@@ -483,7 +572,9 @@ export function createLiveSession(options: {
         if (active())
           stopUpload(
             current,
-            new Error("Some devices can't get what you share. Share it again if they should."),
+            new Error(
+              "Some devices can't get what you share. Share it again if they should."
+            )
           );
       };
       socket.onclose = () => {
@@ -494,7 +585,9 @@ export function createLiveSession(options: {
         current,
         reason instanceof Error
           ? reason
-          : new Error("Some devices can't get what you share. Share it again if they should."),
+          : new Error(
+              "Some devices can't get what you share. Share it again if they should."
+            )
       );
     }
   };
@@ -502,7 +595,8 @@ export function createLiveSession(options: {
     const current = publication;
     if (!current || current.nativeAudioId !== error.id) return;
     if (error.uploadId) {
-      if (current.uploadId === error.uploadId) stopUpload(current, new Error(error.error));
+      if (current.uploadId === error.uploadId)
+        stopUpload(current, new Error(error.error));
     } else {
       void end().catch(() => {});
       options.failed(new Error(error.error));
@@ -510,7 +604,10 @@ export function createLiveSession(options: {
   });
   return {
     receive(
-      message: Extract<ServerMessage, { type: "livePeers" | "liveSignal" | "liveIceServers" }>,
+      message: Extract<
+        ServerMessage,
+        { type: "livePeers" | "liveSignal" | "liveIceServers" }
+      >
     ) {
       if (closed) return;
       if (message.type === "liveIceServers") {
@@ -544,9 +641,14 @@ export function createLiveSession(options: {
       if (command.type === "stop") closeReceiver();
       if (command.type !== "load") return false;
       closeReceiver();
-      if (!command.liveSourceId || !command.livePeerId || !command.liveOutput) return false;
+      if (!command.liveSourceId || !command.livePeerId || !command.liveOutput)
+        return false;
       const stream = new MediaStream();
-      const current: Receiver = { peerId: command.livePeerId, load: command, stream };
+      const current: Receiver = {
+        peerId: command.livePeerId,
+        load: command,
+        stream,
+      };
       receiver = current;
       attachStream(command, stream);
       try {
@@ -557,7 +659,11 @@ export function createLiveSession(options: {
             return;
           }
           const { picture, sound } = command.liveOutput!;
-          if (!(event.track.kind === "video" ? picture : event.track.kind === "audio" && sound)) {
+          if (
+            !(event.track.kind === "video"
+              ? picture
+              : event.track.kind === "audio" && sound)
+          ) {
             event.track.stop();
             return;
           }
@@ -583,7 +689,7 @@ export function createLiveSession(options: {
                     }
                     attach(original);
                   },
-                  (current.pacerController ??= new AbortController()).signal,
+                  (current.pacerController ??= new AbortController()).signal
                 )
               : undefined;
           if (pending)
@@ -602,19 +708,21 @@ export function createLiveSession(options: {
                 (current.pacers ??= new Set()).add(pacer);
                 attach(pacer.track);
               },
-              () => attach(original),
+              () => attach(original)
             );
           else attach(original);
         };
         peer.connection.onconnectionstatechange = () => {
           if (receiver !== current) return;
-          if (peer.connection.connectionState === "connected") clearTimeout(current.timeout);
+          if (peer.connection.connectionState === "connected")
+            clearTimeout(current.timeout);
           if (peer.connection.connectionState === "failed")
             failReceiver(current, new Error("The devices couldn't connect."));
         };
         current.timeout = setTimeout(
-          () => failReceiver(current, new Error("The devices couldn't connect.")),
-          10_000,
+          () =>
+            failReceiver(current, new Error("The devices couldn't connect.")),
+          10_000
         );
       } catch (reason) {
         failReceiver(current, reason);
@@ -630,29 +738,40 @@ export function createLiveSession(options: {
       let probe: MediaStream | undefined;
       try {
         await couchApp?.prepareCapture?.({ kind: "microphone" });
-        if (closed || attempt !== generation) throw new Error("Input selection was canceled.");
-        const native = live ? ((await couchApp?.nativeAudioInputs?.()) ?? []) : [];
+        if (closed || attempt !== generation)
+          throw new Error("Input selection was canceled.");
+        const native = live
+          ? ((await couchApp?.nativeAudioInputs?.()) ?? [])
+          : [];
         let inputs: MediaDeviceInfo[] = [];
         try {
           const known = await navigator.mediaDevices.enumerateDevices();
-          if (attempt === generation && !known.some((it) => it.kind === "audioinput" && it.label))
+          if (
+            attempt === generation &&
+            !known.some((it) => it.kind === "audioinput" && it.label)
+          )
             probe = await navigator.mediaDevices
               .getUserMedia({ audio: true, video: false })
               .catch((reason) => {
                 throw captureError(reason, "microphone");
               });
-          inputs = probe ? await navigator.mediaDevices.enumerateDevices() : known;
+          inputs = probe
+            ? await navigator.mediaDevices.enumerateDevices()
+            : known;
         } catch (error) {
           if (!native.length) throw error;
         }
-        if (closed || attempt !== generation) throw new Error("Input selection was canceled.");
+        if (closed || attempt !== generation)
+          throw new Error("Input selection was canceled.");
         return [
           ...native.map((input) => ({
             deviceId: `native:${input.uid}`,
             label: `${input.name} · Native`,
             nativeChannels: input.channels,
           })),
-          ...inputs.filter((input) => input.kind === "audioinput" && input.deviceId),
+          ...inputs.filter(
+            (input) => input.kind === "audioinput" && input.deviceId
+          ),
         ];
       } finally {
         if (probe) stopTracks(probe);
@@ -662,10 +781,15 @@ export function createLiveSession(options: {
       }
     },
     async start(selection: LiveSelection): Promise<LiveSource> {
-      if (closed) throw new Error("Couch isn't connected. Try again when it's back.");
-      if (publication) throw new Error("This device already shares something. Stop that first.");
+      if (closed)
+        throw new Error("Couch isn't connected. Try again when it's back.");
+      if (publication)
+        throw new Error(
+          "This device already shares something. Stop that first."
+        );
       if (starting) throw new Error("Capture is already starting.");
-      if (!navigator.mediaDevices) throw new Error("Live capture needs a secure Couch connection.");
+      if (!navigator.mediaDevices)
+        throw new Error("Live capture needs a secure Couch connection.");
       starting = true;
       const attempt = ++generation;
       let capture: MediaStream | undefined,
@@ -677,13 +801,17 @@ export function createLiveSession(options: {
           : undefined;
       const sourceId = SecureRandom.uuidV4Unsafe();
       const nativeAudioId =
-        selection.intent === "live" && selection.kind === "microphone" && couchApp?.liveAudio
+        selection.intent === "live" &&
+        selection.kind === "microphone" &&
+        couchApp?.liveAudio
           ? sourceId
           : undefined;
       try {
-        const sound = selection.kind !== "screen" || selection.includeAudio !== false;
+        const sound =
+          selection.kind !== "screen" || selection.includeAudio !== false;
         if (nativeAudioId) {
-          if (!selection.audioDeviceId) throw new Error("Choose a microphone or line-in first.");
+          if (!selection.audioDeviceId)
+            throw new Error("Choose a microphone or line-in first.");
           preparingNativeId = nativeAudioId;
           captureFormat = await couchApp!.liveAudio!({
             op: "prepare",
@@ -692,20 +820,28 @@ export function createLiveSession(options: {
             sampleRate: requestedRate,
             ...(selection.audioDeviceId.startsWith("native:")
               ? {
-                  bufferFrames: nativeInputBufferFrames(readNativeInputBufferPreference()),
+                  bufferFrames: nativeInputBufferFrames(
+                    readNativeInputBufferPreference()
+                  ),
                   channelMap: selection.nativeChannelMap,
                 }
               : {}),
           });
-          if (requestedRate !== undefined && captureFormat?.sampleRate !== requestedRate)
-            throw new Error("This sample rate doesn't work here. Choose Automatic.");
+          if (
+            requestedRate !== undefined &&
+            captureFormat?.sampleRate !== requestedRate
+          )
+            throw new Error(
+              "This sample rate doesn't work here. Choose Automatic."
+            );
         } else if (couchApp?.prepareCapture)
           await couchApp.prepareCapture({
             kind: selection.kind,
             sourceId: selection.sourceId,
             audio: sound,
           });
-        if (closed || attempt !== generation) throw new Error("Capture was canceled.");
+        if (closed || attempt !== generation)
+          throw new Error("Capture was canceled.");
         const quality = selection.videoQuality ?? "1080p";
         const frameRate = selection.videoFrameRate ?? defaultLiveFrameRate;
         const audio =
@@ -716,17 +852,27 @@ export function createLiveSession(options: {
                 noiseSuppression: false,
                 autoGainControl: false,
                 ...(selection.kind !== "screen"
-                  ? { channelCount: { ideal: 2 }, sampleRate: { ideal: 48_000 } }
+                  ? {
+                      channelCount: { ideal: 2 },
+                      sampleRate: { ideal: 48_000 },
+                    }
                   : {}),
               };
         const video: MediaTrackConstraints =
           selection.kind === "system-audio"
-            ? { width: { max: 320 }, height: { max: 180 }, frameRate: { max: 1 } }
+            ? {
+                width: { max: 320 },
+                height: { max: 180 },
+                frameRate: { max: 1 },
+              }
             : {
                 ...pictureConstraints(quality, frameRate),
-                ...(selection.surface ? { displaySurface: selection.surface } : {}),
+                ...(selection.surface
+                  ? { displaySurface: selection.surface }
+                  : {}),
               };
-        if (selection.kind === "microphone") release = holdAudioSession("capture");
+        if (selection.kind === "microphone")
+          release = holdAudioSession("capture");
         capture = nativeAudioId
           ? new MediaStream()
           : await (
@@ -740,22 +886,40 @@ export function createLiveSession(options: {
                     },
                     video: false,
                   })
-                : navigator.mediaDevices.getDisplayMedia({ video, audio: sound && audio })
+                : navigator.mediaDevices.getDisplayMedia({
+                    video,
+                    audio: sound && audio,
+                  })
             ).catch((reason) => {
               throw captureError(reason, selection.kind);
             });
-        if (closed || attempt !== generation) throw new Error("Capture was canceled.");
+        if (closed || attempt !== generation)
+          throw new Error("Capture was canceled.");
         const audioTracks = capture.getAudioTracks(),
-          videoTracks = selection.kind === "screen" ? capture.getVideoTracks() : [];
-        if (!nativeAudioId && selection.kind !== "screen" && !audioTracks.length)
+          videoTracks =
+            selection.kind === "screen" ? capture.getVideoTracks() : [];
+        if (
+          !nativeAudioId &&
+          selection.kind !== "screen" &&
+          !audioTracks.length
+        )
           throw new Error(
-            "There's no sound in what you chose. Choose something else, or allow Couch to hear this computer.",
+            "There's no sound in what you chose. Choose something else, or allow Couch to hear this computer."
           );
         if (selection.kind === "screen" && !videoTracks.length)
-          throw new Error("There's no picture in what you chose. Choose something else.");
+          throw new Error(
+            "There's no picture in what you chose. Choose something else."
+          );
         for (const track of videoTracks) track.contentHint = "detail";
-        let audioFrames: Awaited<ReturnType<typeof prepareCaptureAudio>> | undefined;
-        if (!videoTracks.length && audioTracks.length && canCaptureAudio() && options.uploadUrl) {
+        let audioFrames:
+          | Awaited<ReturnType<typeof prepareCaptureAudio>>
+          | undefined;
+        if (
+          !videoTracks.length &&
+          audioTracks.length &&
+          canCaptureAudio() &&
+          options.uploadUrl
+        ) {
           try {
             audioFrames = await prepareCaptureAudio(
               audioTracks[0]!,
@@ -763,7 +927,7 @@ export function createLiveSession(options: {
               requestedRate,
               (value) => {
                 captureFormat = value;
-              },
+              }
             );
           } catch (error) {
             if (selection.intent === "live") throw error;
@@ -774,7 +938,9 @@ export function createLiveSession(options: {
           throw new Error("Capture was canceled.");
         }
         if (selection.intent === "live" && !audioFrames && !nativeAudioId)
-          throw new Error("Live audio needs timestamped stereo capture on the Couch computer.");
+          throw new Error(
+            "Live audio needs timestamped stereo capture on the Couch computer."
+          );
         const label =
           selection.kind === "microphone"
             ? "Audio input"
@@ -789,10 +955,16 @@ export function createLiveSession(options: {
           audio: !!nativeAudioId || !!audioTracks.length,
           video: !!videoTracks.length,
           intent: selection.intent,
-          ...(selection.intent === "live" ? { metadata: selection.metadata } : {}),
-          ...(audioFrames || nativeAudioId ? { audioDelivery: "pcm" as const } : {}),
+          ...(selection.intent === "live"
+            ? { metadata: selection.metadata }
+            : {}),
+          ...(audioFrames || nativeAudioId
+            ? { audioDelivery: "pcm" as const }
+            : {}),
         };
-        const uploadToken = Hex.encode(crypto.getRandomValues(new Uint8Array(32)));
+        const uploadToken = Hex.encode(
+          crypto.getRandomValues(new Uint8Array(32))
+        );
         const current: Publication = {
           captureFormat,
           nativeAudioId,
@@ -818,7 +990,7 @@ export function createLiveSession(options: {
             () => {
               if (publication === current) void end().catch(() => {});
             },
-            { once: true },
+            { once: true }
           );
         await options.command({
           type: "publishLive",
@@ -838,11 +1010,14 @@ export function createLiveSession(options: {
         options.published(source);
         return source;
       } catch (reason) {
-        const sourceId = attempt === generation ? publication?.source.id : undefined;
+        const sourceId =
+          attempt === generation ? publication?.source.id : undefined;
         if (capture) stopTracks(capture);
         release?.();
         if (nativeAudioId)
-          void couchApp!.liveAudio!({ op: "stop", id: nativeAudioId }).catch(() => {});
+          void couchApp!.liveAudio!({ op: "stop", id: nativeAudioId }).catch(
+            () => {}
+          );
         if (attempt === generation) closePublication();
         if (sourceId && !closed)
           void options.command({ type: "endLive", sourceId }).catch(() => {});
@@ -865,7 +1040,7 @@ export function createLiveSession(options: {
         surface: current.surface,
         since: current.since,
         relay: options.iceServers.some((server) =>
-          [server.urls].flat().some((url) => /^turns?:/.test(url)),
+          [server.urls].flat().some((url) => /^turns?:/.test(url))
         ),
         muted: current.nativeAudioId
           ? !!current.nativeMuted
@@ -878,12 +1053,15 @@ export function createLiveSession(options: {
     async setCaptureInput(
       action:
         | Omit<Extract<LiveAudioAction, { op: "buffer" }>, "id">
-        | Omit<Extract<LiveAudioAction, { op: "channels" }>, "id">,
+        | Omit<Extract<LiveAudioAction, { op: "channels" }>, "id">
     ) {
       const current = publication;
       if (!current?.nativeAudioId) return;
       try {
-        const format = await couchApp!.liveAudio!({ ...action, id: current.nativeAudioId });
+        const format = await couchApp!.liveAudio!({
+          ...action,
+          id: current.nativeAudioId,
+        });
         if (format && publication === current) current.captureFormat = format;
       } catch (error) {
         if (publication !== current) return;
@@ -891,7 +1069,9 @@ export function createLiveSession(options: {
         options.failed(
           error instanceof Error
             ? error
-            : new Error("The microphone or line-in didn't start again. Start sharing again."),
+            : new Error(
+                "The microphone or line-in didn't start again. Start sharing again."
+              )
         );
       }
     },
@@ -899,19 +1079,24 @@ export function createLiveSession(options: {
       const current = publication;
       if (current?.nativeAudioId) {
         current.nativeMuted = muted;
-        void couchApp!.liveAudio!({ op: "mute", id: current.nativeAudioId, muted }).catch(
-          (error) => {
-            if (publication !== current) return;
-            void end().catch(() => {});
-            options.failed(
-              error instanceof Error
-                ? error
-                : new Error("Sharing stopped. Couch couldn't mute the microphone."),
-            );
-          },
-        );
+        void couchApp!.liveAudio!({
+          op: "mute",
+          id: current.nativeAudioId,
+          muted,
+        }).catch((error) => {
+          if (publication !== current) return;
+          void end().catch(() => {});
+          options.failed(
+            error instanceof Error
+              ? error
+              : new Error(
+                  "Sharing stopped. Couch couldn't mute the microphone."
+                )
+          );
+        });
       } else if (current?.source.kind === "microphone")
-        for (const track of current.stream.getAudioTracks()) track.enabled = !muted;
+        for (const track of current.stream.getAudioTracks())
+          track.enabled = !muted;
     },
     async routes(): Promise<Record<string, LiveRoute>> {
       const routes: Record<string, LiveRoute> = {};
@@ -919,15 +1104,21 @@ export function createLiveSession(options: {
         [...publishers.values()].map(async (peer) => {
           const route =
             peer.deviceId && peer.connection.connectionState === "connected"
-              ? routeOf(await peer.connection.getStats().catch(() => new Map() as RTCStatsReport))
+              ? routeOf(
+                  await peer.connection
+                    .getStats()
+                    .catch(() => new Map() as RTCStatsReport)
+                )
               : undefined;
           if (route && peer.deviceId) routes[peer.deviceId] = route;
-        }),
+        })
       );
       return routes;
     },
     observe(sources: LiveSource[]) {
-      const source = sources.find((source) => source.id === publication?.source.id);
+      const source = sources.find(
+        (source) => source.id === publication?.source.id
+      );
       if (source && publication) publication.source = source;
       if (publication?.published && !source) {
         if (!starting && !publication.uploadFailed)

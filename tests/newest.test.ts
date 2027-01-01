@@ -24,12 +24,15 @@ const track = (name: string, daysAgo: number): ProviderItem => ({
   publishedAt: new Date(today - daysAgo * day).toISOString(),
 });
 
-const undated = (name: string): ProviderItem => ({ ...track(name, 0), publishedAt: undefined });
+const undated = (name: string): ProviderItem => ({
+  ...track(name, 0),
+  publishedAt: undefined,
+});
 
 function couch(
   follows: string[],
   answers: Record<string, ProviderItem[] | Error>,
-  isWhole = false,
+  isWhole = false
 ) {
   const asked: string[] = [];
   let time = today;
@@ -47,8 +50,13 @@ function couch(
     now: () => time,
   });
   const look = async () => {
-    const answer = await (await newest.handle(new Request("http://couch.test/api/new"))).json();
-    const { items, isReading } = answer as { items: ProviderItem[]; isReading: boolean };
+    const answer = await (
+      await newest.handle(new Request("http://couch.test/api/new"))
+    ).json();
+    const { items, isReading } = answer as {
+      items: ProviderItem[];
+      isReading: boolean;
+    };
     return {
       titles: items.map((item) => item.title),
       dates: items.map((item) => item.publishedAt),
@@ -73,7 +81,11 @@ function couch(
 test("New has the latest from everything followed, and no channel fills it by itself", async () => {
   const { look, lookTwice, close } = couch(["busy", "calm", "gone"], {
     busy: [1, 2, 3, 4, 5].map((days) => track(`busy-${days}`, days / 10)),
-    calm: [track("calm-old", 200), track("calm-new", 2), track("calm-planned", -1)],
+    calm: [
+      track("calm-old", 200),
+      track("calm-new", 2),
+      track("calm-planned", -1),
+    ],
     gone: [track("gone-long-ago", 400)],
   });
   expect(await look()).toMatchObject({ titles: [], isReading: true });
@@ -142,12 +154,23 @@ test("without dates the first read remembers, a later one shows what appeared, a
   expect(await lookTwice()).toMatchObject({ titles: [], isReading: false });
   pass(hour);
   answers.channel = ["e", "d", "c", "b"].map(undated);
-  expect(await lookTwice()).toMatchObject({ titles: ["e", "d"], dates: [undefined, undefined] });
+  expect(await lookTwice()).toMatchObject({
+    titles: ["e", "d"],
+    dates: [undefined, undefined],
+  });
   pass(hour);
-  answers.channel = [track("e", 1), track("d", 90), track("c", 2), track("b", 50)];
+  answers.channel = [
+    track("e", 1),
+    track("d", 90),
+    track("c", 2),
+    track("b", 50),
+  ];
   const dated = await lookTwice();
   expect(dated.titles).toEqual(["e", "c"]);
-  expect(dated.dates).toEqual([track("e", 1).publishedAt, track("c", 2).publishedAt]);
+  expect(dated.dates).toEqual([
+    track("e", 1).publishedAt,
+    track("c", 2).publishedAt,
+  ]);
   pass(hour);
   answers.channel = ["f", "e", "d", "c", "b"].map(undated);
   const again = await lookTwice();
@@ -175,7 +198,9 @@ test("an old one that moves up into a list that goes on isn't new; in a whole on
 });
 
 test("a label's new release is new though it has hundreds, and what it has isn't new again", async () => {
-  const old = Array.from({ length: 500 }, (_, index) => undated(`old-${index}`));
+  const old = Array.from({ length: 500 }, (_, index) =>
+    undated(`old-${index}`)
+  );
   const answers = { label: old };
   const { lookTwice, pass, close } = couch(["label"], answers, true);
   await lookTwice();
@@ -211,7 +236,9 @@ test("a page taken out of Saved and put back within the hour keeps its news, als
 });
 
 test("an item twice in one answer is new once, with the date one of them has", async () => {
-  const { lookTwice, close } = couch(["page"], { page: [track("video", 1), undated("video")] });
+  const { lookTwice, close } = couch(["page"], {
+    page: [track("video", 1), undated("video")],
+  });
   const { titles, dates } = await lookTwice();
   expect(titles).toEqual(["video"]);
   expect(dates).toEqual([track("video", 1).publishedAt]);
@@ -219,13 +246,22 @@ test("an item twice in one answer is new once, with the date one of them has", a
 });
 
 test("a series is new once, at its newest episode, whichever season it is in", async () => {
-  const episode = (title: string, number: number, show: number, daysAgo: number): ProviderItem => ({
+  const episode = (
+    title: string,
+    number: number,
+    show: number,
+    daysAgo: number
+  ): ProviderItem => ({
     ...track(title, daysAgo),
     provider: "streamingcommunity",
     url: `https://streamingcommunityz.rip/it/watch/${show}?e=${number}`,
   });
   const { lookTwice, close } = couch(["show", "other"], {
-    show: [episode("S01E09", 1, 42, 3), episode("S02E01", 2, 42, 2), episode("S02E02", 3, 42, 1)],
+    show: [
+      episode("S01E09", 1, 42, 3),
+      episode("S02E01", 2, 42, 2),
+      episode("S02E02", 3, 42, 1),
+    ],
     other: [episode("S05E01", 4, 7, 2.5)],
   });
   expect((await lookTwice()).titles).toEqual(["S02E02", "S05E01"]);
@@ -233,7 +269,9 @@ test("a series is new once, at its newest episode, whichever season it is in", a
 });
 
 test("a page that fails at first remembers at its first answer", async () => {
-  const answers: Record<string, ProviderItem[] | Error> = { page: new Error("503") };
+  const answers: Record<string, ProviderItem[] | Error> = {
+    page: new Error("503"),
+  };
   const { lookTwice, pass, close } = couch(["page"], answers, true);
   await lookTwice();
   pass(hour);
@@ -248,15 +286,21 @@ afterEach(() => {
 });
 test("a YouTube channel's feed gives its videos with their dates, without Shorts", async () => {
   const asked: string[] = [];
-  const feed = await Bun.file(`${import.meta.dir}/fixtures/youtube-channel-feed.xml`).text();
+  const feed = await Bun.file(
+    `${import.meta.dir}/fixtures/youtube-channel-feed.xml`
+  ).text();
   catalogueTransport.fetch = Object.assign(
     async (input: string | URL | Request) => {
       asked.push(input instanceof Request ? input.url : String(input));
-      return new Response(feed, { headers: { "Content-Type": "text/xml; charset=UTF-8" } });
+      return new Response(feed, {
+        headers: { "Content-Type": "text/xml; charset=UTF-8" },
+      });
     },
-    { preconnect: () => {} },
+    { preconnect: () => {} }
   );
-  const items = await newestYouTube("https://www.youtube.com/channel/UC3I2GFN_F8WudD_2jUZbojA");
+  const items = await newestYouTube(
+    "https://www.youtube.com/channel/UC3I2GFN_F8WudD_2jUZbojA"
+  );
   expect(asked).toEqual([
     "https://www.youtube.com/feeds/videos.xml?channel_id=UC3I2GFN_F8WudD_2jUZbojA",
   ]);
@@ -278,12 +322,14 @@ test("with YouTube's feeds down a channel's Videos are read, and no other channe
       feeds.push(input instanceof Request ? input.url : String(input));
       return new Response("Error 503", { status: 503 });
     },
-    { preconnect: () => {} },
+    { preconnect: () => {} }
   );
   const video = { ...track("video", 0), publishedAt: undefined };
   const list = async ({ url = "" }) => {
     lists.push(url);
-    return { items: [video, { ...video, id: "playlist", kind: "collection" as const }] };
+    return {
+      items: [video, { ...video, id: "playlist", kind: "collection" as const }],
+    };
   };
   const providers = createProviders({
     databasePath: ":memory:",
@@ -304,19 +350,28 @@ test("with YouTube's feeds down a channel's Videos are read, and no other channe
   });
   const signal = new AbortController().signal;
   const urls = ["UC3I2GFN_F8WudD_2jUZbojA", "UC4eYXhJI4-7wSWc8UNRwD4A"].map(
-    (id) => `https://www.youtube.com/channel/${id}`,
+    (id) => `https://www.youtube.com/channel/${id}`
   );
   for (const url of urls) {
     const page = { ...channel(url), provider: "youtube" as const, url };
-    expect(await providers.latest(page, signal)).toEqual({ items: [video], isWhole: false });
+    expect(await providers.latest(page, signal)).toEqual({
+      items: [video],
+      isWhole: false,
+    });
   }
   expect(lists).toEqual(urls.map((url) => `${url}/videos`));
   expect(new Set(feeds).size).toBe(1);
   providers.close();
 });
 
-async function latestOf(page: ProviderItem, pages: Record<string, ProviderItem[]>) {
-  const read = async ({ url = "" }) => ({ item: { ...page, url }, items: pages[url] ?? [] });
+async function latestOf(
+  page: ProviderItem,
+  pages: Record<string, ProviderItem[]>
+) {
+  const read = async ({ url = "" }) => ({
+    item: { ...page, url },
+    items: pages[url] ?? [],
+  });
   const providers = createProviders({
     databasePath: ":memory:",
     browse: {
@@ -342,7 +397,11 @@ async function latestOf(page: ProviderItem, pages: Record<string, ProviderItem[]
 test("a StreamingCommunity series' news are in its latest season, the last episode first, the same after its site moved", async () => {
   const read = (origin: string) => {
     const url = `${origin}/it/titles/42-show`;
-    const series = { ...channel("show"), provider: "streamingcommunity" as const, url };
+    const series = {
+      ...channel("show"),
+      provider: "streamingcommunity" as const,
+      url,
+    };
     const season = (number: number): ProviderItem => ({
       ...series,
       id: `season-${number}`,
@@ -355,7 +414,10 @@ test("a StreamingCommunity series' news are in its latest season, the last episo
       url: `${origin}/it/watch/42?e=20${number}`,
       id: `${origin} ${number}`,
     }));
-    return latestOf(series, { [url]: [season(1), season(2)], [season(2).url]: episodes });
+    return latestOf(series, {
+      [url]: [season(1), season(2)],
+      [season(2).url]: episodes,
+    });
   };
   const before = await read("https://streamingcommunityz.rip");
   expect(before.map(({ title }) => title)).toEqual(["S02E02", "S02E01"]);
@@ -366,6 +428,8 @@ test("a StreamingCommunity series' news are in its latest season, the last episo
 test("a Twitch channel's recordings are new, not what it streams now", async () => {
   const page = { ...channel("streamer"), provider: "twitch" as const };
   const live = { ...track("live", 0), live: true };
-  const items = await latestOf(page, { [page.url]: [live, track("recording", 1)] });
+  const items = await latestOf(page, {
+    [page.url]: [live, track("recording", 1)],
+  });
   expect(items.map(({ title }) => title)).toEqual(["recording"]);
 });

@@ -7,7 +7,11 @@ import { tmpdir } from "node:os";
 
 export const coreBundle = "build/core.mjs";
 
-async function bunBundleText(result: Bun.BuildOutput, output: string, project: string) {
+async function bunBundleText(
+  result: Bun.BuildOutput,
+  output: string,
+  project: string
+) {
   const bundle = await result.outputs[0]!.text();
   const map = result.outputs.find((file) => file.kind === "sourcemap");
   if (!map) return bundle;
@@ -34,16 +38,22 @@ export async function buildCore(identity?: string) {
       target: "node",
       format: "esm",
       naming: basename(output),
-      sourcemap: identity && output === coreBundle && uploadSourceMaps ? "linked" : "none",
+      sourcemap:
+        identity && output === coreBundle && uploadSourceMaps
+          ? "linked"
+          : "none",
       define: {
         ...sentryDefines("core", identity ? "production" : "development"),
         ...(identity ? { COUCH_BUILD_INFO: JSON.stringify(identity) } : {}),
       },
     });
-    if (!result.success) throw new AggregateError(result.logs, `${entry} build failed`);
+    if (!result.success)
+      throw new AggregateError(result.logs, `${entry} build failed`);
     const bundle = await bunBundleText(result, output, "couch-core");
-    const changed = bundle !== (await readFile(output, "utf8").catch(() => null));
-    if (changed || (output === coreBundle && workerChanged)) await Bun.write(output, bundle);
+    const changed =
+      bundle !== (await readFile(output, "utf8").catch(() => null));
+    if (changed || (output === coreBundle && workerChanged))
+      await Bun.write(output, bundle);
     if (output !== coreBundle) workerChanged = changed;
   }
 }
@@ -59,12 +69,17 @@ export async function buildApp() {
       target: "node",
       format,
       naming: basename(output),
-      sourcemap: entry === "app/main.ts" && uploadSourceMaps ? "linked" : "none",
+      sourcemap:
+        entry === "app/main.ts" && uploadSourceMaps ? "linked" : "none",
       external: ["electron"],
       define: sentryDefines("desktop", "production"),
     });
-    if (!result.success) throw new AggregateError(result.logs, `${entry} build failed`);
-    await Bun.write(output, await bunBundleText(result, output, "couch-desktop"));
+    if (!result.success)
+      throw new AggregateError(result.logs, `${entry} build failed`);
+    await Bun.write(
+      output,
+      await bunBundleText(result, output, "couch-desktop")
+    );
   }
 }
 
@@ -72,7 +87,10 @@ export function watchCore() {
   let timer: ReturnType<typeof setTimeout> | undefined;
   watch("src", { recursive: true }, () => {
     clearTimeout(timer);
-    timer = setTimeout(() => buildCore().catch((error) => console.error(error)), 100);
+    timer = setTimeout(
+      () => buildCore().catch((error) => console.error(error)),
+      100
+    );
   });
 }
 

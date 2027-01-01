@@ -18,8 +18,9 @@ function useSound({ credentials, connected }: SoundProps) {
     mutationFn: ({ path, body }: { path: string; body: unknown }) =>
       apiSend<SoundState>(credentials, `/api/sound/${path}`, body),
     onSuccess: (result) =>
-      queryClient.setQueryData<SoundView>(soundQuery(credentials).queryKey, (previous) =>
-        soundView(previous, result),
+      queryClient.setQueryData<SoundView>(
+        soundQuery(credentials).queryKey,
+        (previous) => soundView(previous, result)
       ),
   });
   const state = connected ? (sound.data ?? null) : null;
@@ -33,7 +34,7 @@ function useSound({ credentials, connected }: SoundProps) {
     connected && !pending
       ? mutation.mutateAsync({ path, body }).then(
           () => true,
-          () => false,
+          () => false
         )
       : Promise.resolve(false);
   return { sound, state, mutation, pending, problem, change };
@@ -44,15 +45,21 @@ export function SoundSettings({
   connected,
   hostName,
 }: SoundProps & { hostName: string }) {
-  const { sound, state, mutation, pending, problem, change } = useSound({ credentials, connected });
-  const active = state?.test && ["starting", "playing"].includes(state.test.status);
+  const { sound, state, mutation, pending, problem, change } = useSound({
+    credentials,
+    connected,
+  });
+  const active =
+    state?.test && ["starting", "playing"].includes(state.test.status);
   const selected = state?.routing?.selectedOutput;
   const selectedChoice = state?.choices.find(
-    (choice) => "output" in choice && choice.output.id === selected,
+    (choice) => "output" in choice && choice.output.id === selected
   );
-  const selectedOutput = state?.outputs.find((output) => output.id === selected);
+  const selectedOutput = state?.outputs.find(
+    (output) => output.id === selected
+  );
   const observedOutput = state?.outputs.find(
-    (output) => output.id === state.routing?.observedOutput,
+    (output) => output.id === state.routing?.observedOutput
   );
   const unavailableSelected = selected && !selectedChoice;
   const playing =
@@ -85,25 +92,40 @@ export function SoundSettings({
       <ChoiceRow
         label="Sound output"
         description={
-          state.choices.length ? playing || undefined : "No speakers found. Add some in Bluetooth."
+          state.choices.length
+            ? playing || undefined
+            : "No speakers found. Add some in Bluetooth."
         }
         value={selectedChoice?.key ?? null}
         placeholder={
-          unavailableSelected ? `${selectedOutput?.name ?? "Output"}, unavailable` : "Choose"
+          unavailableSelected
+            ? `${selectedOutput?.name ?? "Output"}, unavailable`
+            : "Choose"
         }
         options={state.choices.map((choice) => ({
           value: choice.key,
           label:
-            "output" in choice ? choice.output.name : `${choice.profile.name}, pauses what plays`,
+            "output" in choice
+              ? choice.output.name
+              : `${choice.profile.name}, pauses what plays`,
         }))}
-        disabled={!connected || pending || !!active || !state.routing || !state.choices.length}
+        disabled={
+          !connected ||
+          pending ||
+          !!active ||
+          !state.routing ||
+          !state.choices.length
+        }
         onValueChange={(key) => {
           const choice = state.choices.find((item) => item.key === key);
           if (choice)
             void ("output" in choice
               ? change("output", { output: choice.output.id })
               : change("profile", {
-                  profile: { card: choice.profile.card, profile: choice.profile.id },
+                  profile: {
+                    card: choice.profile.card,
+                    profile: choice.profile.id,
+                  },
                 }));
         }}
         problem={
@@ -153,7 +175,10 @@ export function SoundSettings({
 }
 
 export function SoundDelay({ credentials, connected }: SoundProps) {
-  const { state, pending, change, problem } = useSound({ credentials, connected });
+  const { state, pending, change, problem } = useSound({
+    credentials,
+    connected,
+  });
   if (state?.audioDelay === undefined) return null;
   return (
     <SettingsRow

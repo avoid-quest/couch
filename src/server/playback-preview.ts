@@ -53,11 +53,17 @@ export function createPreviewImages(fetcher: typeof fetch = publicFetch) {
         if (running >= 4) throw new Error("Preview downloads are busy.");
         running++;
         try {
-          const signal = AbortSignal.any([cancellation, AbortSignal.timeout(5000)]);
+          const signal = AbortSignal.any([
+            cancellation,
+            AbortSignal.timeout(5000),
+          ]);
           const response = await fetcher(url, {
             signal,
             credentials: "omit",
-            headers: { "user-agent": "Couch", accept: "image/jpeg, image/webp, image/png" },
+            headers: {
+              "user-agent": "Couch",
+              accept: "image/jpeg, image/webp, image/png",
+            },
           });
           if (!response.ok) {
             await response.body?.cancel();
@@ -70,7 +76,7 @@ export function createPreviewImages(fetcher: typeof fetch = publicFetch) {
           running--;
         }
       },
-      signal,
+      signal
     );
 }
 const images = createPreviewImages();
@@ -81,7 +87,7 @@ export async function playbackPreviewResponse(
   source: () => Promise<PreviewInput | undefined>,
   authorize: () => void,
   readImage = images,
-  resolve = resolvePreview,
+  resolve = resolvePreview
 ): Promise<Response> {
   if (request.method !== "GET")
     return new Response(null, { status: 405, headers: { Allow: "GET" } });
@@ -99,10 +105,16 @@ export async function playbackPreviewResponse(
       preview = await resolve(supplied, request.signal);
     } catch {
       check();
-      return new Response(null, { status: 503, headers: { ...headers, "Retry-After": "1" } });
+      return new Response(null, {
+        status: 503,
+        headers: { ...headers, "Retry-After": "1" },
+      });
     }
     check();
-    if (!preview || (preview.expiresAt !== undefined && preview.expiresAt <= Date.now()))
+    if (
+      !preview ||
+      (preview.expiresAt !== undefined && preview.expiresAt <= Date.now())
+    )
       return new Response(null, { status: 204, headers });
     const image = new URL(request.url).searchParams.get("image");
     if (image === null) return Response.json(preview.metadata, { headers });
@@ -113,10 +125,16 @@ export async function playbackPreviewResponse(
       picture = await readImage(preview.images[Number(image)]!, request.signal);
     } catch {
       check();
-      return new Response(null, { status: 503, headers: { ...headers, "Retry-After": "1" } });
+      return new Response(null, {
+        status: 503,
+        headers: { ...headers, "Retry-After": "1" },
+      });
     }
     check();
-    if (!picture || (preview.expiresAt !== undefined && preview.expiresAt <= Date.now()))
+    if (
+      !picture ||
+      (preview.expiresAt !== undefined && preview.expiresAt <= Date.now())
+    )
       return new Response(null, { status: 204, headers });
     const size = dimensions(picture.bytes),
       metadata = preview.metadata,
@@ -131,14 +149,16 @@ export async function playbackPreviewResponse(
               Math.ceil(
                 Math.min(
                   metadata.columns * metadata.rows,
-                  (metadata.count ?? Infinity) - index * metadata.columns * metadata.rows,
-                ) / metadata.columns,
+                  (metadata.count ?? Infinity) -
+                    index * metadata.columns * metadata.rows
+                ) / metadata.columns
               )
         : metadata.cues.every(
             (cue) =>
               cue.url !== image ||
               cue.x === undefined ||
-              (cue.x + cue.width! <= size.width && cue.y! + cue.height! <= size.height),
+              (cue.x + cue.width! <= size.width &&
+                cue.y! + cue.height! <= size.height)
           );
     if (!fits) return new Response(null, { status: 204, headers });
     return new Response(Buffer.from(picture.bytes), {

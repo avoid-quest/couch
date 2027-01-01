@@ -13,16 +13,23 @@ import { DeviceList } from "./DeviceList";
 import { Device, Here, InSync } from "./DeviceRow";
 import { Groups } from "./Groups";
 import { PlaceList } from "./PlaceList";
-import { pageLine, parentOf, rowName, type MixerProps, type View } from "./parts";
+import {
+  pageLine,
+  parentOf,
+  rowName,
+  type MixerProps,
+  type View,
+} from "./parts";
 
 const SoundPage = lazyPart(() =>
-  import("./SoundPage").then((loaded) => ({ default: loaded.SoundPage })),
+  import("./SoundPage").then((loaded) => ({ default: loaded.SoundPage }))
 );
 const DevicePage = lazyPart(() =>
-  import("./SoundPage").then((loaded) => ({ default: loaded.DevicePage })),
+  import("./SoundPage").then((loaded) => ({ default: loaded.DevicePage }))
 );
 
-const depthOf = (view: View): number => (view === "devices" ? 0 : 1 + depthOf(parentOf(view)));
+const depthOf = (view: View): number =>
+  view === "devices" ? 0 : 1 + depthOf(parentOf(view));
 
 function usePages(view: View) {
   const mixer = useRef<HTMLDivElement>(null);
@@ -35,12 +42,16 @@ function usePages(view: View) {
       mixer.current
         ?.closest('[data-slot="popover-content"], [data-slot="sheet-content"]')
         ?.scrollTo(0, 0);
-      mixer.current?.querySelector<HTMLElement>("[data-page-back]")?.focus({ preventScroll: true });
+      mixer.current
+        ?.querySelector<HTMLElement>("[data-page-back]")
+        ?.focus({ preventScroll: true });
       return;
     }
     const opened = typeof before === "object" ? before.device : before;
     mixer.current
-      ?.querySelector<HTMLElement>(`[data-page-at]:not([hidden]) [data-opens="${opened}"]`)
+      ?.querySelector<HTMLElement>(
+        `[data-page-at]:not([hidden]) [data-opens="${opened}"]`
+      )
       ?.focus();
   }, [view]);
   return mixer;
@@ -70,26 +81,28 @@ export function Mixer({
           action.type === "arrange" ||
           action.type === "inSync")
         ? { ...action, playbackId: state.playback }
-        : action,
+        : action
     );
   const props = { state, connected, run };
   const pages = usePages(view);
   useEffect(() => {
     const panel = pages.current?.closest<HTMLElement>(
-      '[data-slot="popover-content"], [data-slot="sheet-content"]',
+      '[data-slot="popover-content"], [data-slot="sheet-content"]'
     );
     if (!panel || document.activeElement !== panel) return;
     const frame = requestAnimationFrame(() => {
       const slider = panel.querySelector<HTMLElement>(sliders);
-      if (isTvPresentation() && slider?.closest("[data-volume]")) adjust(slider);
-      const target = slider ?? panel.querySelector<HTMLElement>("[data-chosen]");
+      if (isTvPresentation() && slider?.closest("[data-volume]"))
+        adjust(slider);
+      const target =
+        slider ?? panel.querySelector<HTMLElement>("[data-chosen]");
       target?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
   }, []);
   const { choose, inSync, rows } = picker(
     choosesPlace ? { ...state, playback: null, outputs: [] } : state,
-    { here: deviceId() },
+    { here: deviceId() }
   );
   if (choosesPlace)
     return (
@@ -98,7 +111,9 @@ export function Mixer({
       </div>
     );
   const row =
-    typeof view === "object" ? rows.find((item) => item.device.id === view.device) : undefined;
+    typeof view === "object"
+      ? rows.find((item) => item.device.id === view.device)
+      : undefined;
   const sounding = rows.filter((item) => item.output && item.level.sound);
   const ids = (state.outputs ?? []).map((output) => output.deviceId);
   const playsInGroup = !!groupAmong(state, ids);
@@ -106,10 +121,18 @@ export function Mixer({
   return (
     <div ref={pages} className="grid">
       <div data-page-at hidden={!isList} onPointerEnter={DevicePage.preload}>
-        {choose && <p className="px-1 py-2 text-body [overflow-wrap:anywhere]">{choose}</p>}
+        {choose && (
+          <p className="px-1 py-2 text-body [overflow-wrap:anywhere]">
+            {choose}
+          </p>
+        )}
         {volume && sounding.length > 1 && !playsInGroup && (
           <div data-nav-row>
-            <PlaybackVolume {...props} showValue={false} className="-ml-1.5 pr-1" />
+            <PlaybackVolume
+              {...props}
+              showValue={false}
+              className="-ml-1.5 pr-1"
+            />
           </div>
         )}
         <Groups {...props} />
@@ -133,9 +156,15 @@ export function Mixer({
             onFocus={SoundPage.preload}
             onClick={() => onView("sound")}
           >
-            <SlidersHorizontal aria-hidden="true" className="size-5 text-muted-foreground" />
+            <SlidersHorizontal
+              aria-hidden="true"
+              className="size-5 text-muted-foreground"
+            />
             <span className="flex-1">Sound</span>
-            <ChevronRight aria-hidden="true" className="size-4.5 text-muted-foreground" />
+            <ChevronRight
+              aria-hidden="true"
+              className="size-4.5 text-muted-foreground"
+            />
           </Button>
         </div>
       </div>

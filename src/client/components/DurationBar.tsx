@@ -31,7 +31,7 @@ export function useDurationClock(enabled = true) {
   return useSyncExternalStore(
     enabled ? subscribe : inactive,
     enabled ? snapshot : inactiveSnapshot,
-    enabled ? snapshot : inactiveSnapshot,
+    enabled ? snapshot : inactiveSnapshot
   );
 }
 
@@ -50,7 +50,7 @@ export function ProgressLine({
     <div
       className={cn(
         "flex w-full max-w-md items-center gap-4 text-sm text-muted-foreground tabular-nums",
-        className,
+        className
       )}
     >
       <Progress

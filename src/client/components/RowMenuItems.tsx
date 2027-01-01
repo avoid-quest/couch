@@ -1,5 +1,9 @@
 import { useRef, type RefObject } from "react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@avoid.quest/ui";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 import { isByKeys } from "@/navigation";
 import { isTouch } from "@/session/presentation";
@@ -33,7 +37,8 @@ export default function RowMenuItems({
 }) {
   const outside = useRef(false);
   const ways = waysOf(actions);
-  const named = (labels: string[]) => actions.filter((action) => labels.includes(action.label));
+  const named = (labels: string[]) =>
+    actions.filter((action) => labels.includes(action.label));
   const play = named([...playVerbs, ...liveVerbs]),
     keep = [...named(["Save", "Remove from Saved"]), ...named(["Details"])],
     first = [...play, ...ways, ...keep];
@@ -78,7 +83,10 @@ export default function RowMenuItems({
             act={select}
             menu={{
               before: play.map(item),
-              after: [...keep, ...actions.filter((action) => !first.includes(action))].map(item),
+              after: [
+                ...keep,
+                ...actions.filter((action) => !first.includes(action)),
+              ].map(item),
             }}
           />
         </MenuLines>

@@ -7,13 +7,19 @@ test("what changes a paired device is read back at once", () => {
     tablet = "t".repeat(43),
     renewed = "n".repeat(43);
   const first = store.pair(phone, "Phone");
-  expect(store.device(phone)).toMatchObject({ name: "Phone", role: "administrator" });
+  expect(store.device(phone)).toMatchObject({
+    name: "Phone",
+    role: "administrator",
+  });
   const token = store.pair(tablet, "Tablet");
   expect(store.devices().map(({ name }) => name)).toEqual(["Phone", "Tablet"]);
 
   store.renameDevice(tablet, "Kitchen");
   store.setDeviceRole(tablet, "administrator");
-  expect(store.deviceForToken(token)).toMatchObject({ name: "Kitchen", role: "administrator" });
+  expect(store.deviceForToken(token)).toMatchObject({
+    name: "Kitchen",
+    role: "administrator",
+  });
   store.saveDeviceSound(tablet, { volume: 40 });
   store.saveDeviceSound(tablet, { muted: true });
   expect(store.deviceSound(tablet)).toEqual({ volume: 40, muted: true });

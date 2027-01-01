@@ -14,24 +14,34 @@ export type Latest = { items: ProviderItem[]; isWhole: boolean };
 type Seen = { at: number; publishedAt?: string };
 type Fresh = { item: ProviderItem; at: number };
 
-const placeOf = ({ id, url, collection }: ProviderItem) => seriesOf(url, collection) ?? id;
-const dateOf = ({ publishedAt }: { publishedAt?: string }) => Date.parse(publishedAt ?? "") || 0;
+const placeOf = ({ id, url, collection }: ProviderItem) =>
+  seriesOf(url, collection) ?? id;
+const dateOf = ({ publishedAt }: { publishedAt?: string }) =>
+  Date.parse(publishedAt ?? "") || 0;
 
 function remember(
   known: Record<string, Seen> | undefined,
   { items, isWhole }: Latest,
-  now: number,
+  now: number
 ): Record<string, Seen> {
   const lastKnown = known ? items.findLastIndex((item) => known[item.id]) : -1;
   const seen = items.map((item, index): [string, Seen] => {
     const old = known?.[item.id];
     const isNew = !!known && (isWhole || index < lastKnown);
     const publishedAt = dateOf(item) ? item.publishedAt : old?.publishedAt;
-    return [item.id, { at: old?.at ?? (isNew ? now : 0), ...(publishedAt ? { publishedAt } : {}) }];
+    return [
+      item.id,
+      {
+        at: old?.at ?? (isNew ? now : 0),
+        ...(publishedAt ? { publishedAt } : {}),
+      },
+    ];
   });
   const listed = new Set(items.map((item) => item.id));
   const gone = Object.entries(known ?? {}).filter(([id]) => !listed.has(id));
-  return Object.fromEntries([...gone, ...seen].slice(-Math.max(remembered, seen.length)));
+  return Object.fromEntries(
+    [...gone, ...seen].slice(-Math.max(remembered, seen.length))
+  );
 }
 
 function once(items: ProviderItem[]) {
@@ -43,11 +53,18 @@ function once(items: ProviderItem[]) {
   return [...all.values()];
 }
 
-function freshIn({ items }: Latest, seen: Record<string, Seen>, now: number): Fresh[] {
+function freshIn(
+  { items }: Latest,
+  seen: Record<string, Seen>,
+  now: number
+): Fresh[] {
   return items
     .map((item) => {
       const { at = 0, publishedAt } = seen[item.id] ?? {};
-      return { item: { ...item, publishedAt }, at: dateOf({ publishedAt }) || Math.min(at, now) };
+      return {
+        item: { ...item, publishedAt },
+        at: dateOf({ publishedAt }) || Math.min(at, now),
+      };
     })
     .filter(({ at }) => at > now - freshFor && at <= now)
     .toSorted((a, b) => b.at - a.at)
@@ -69,7 +86,7 @@ export function createNewest({
 }) {
   const db = openDatabase(databasePath);
   db.exec(
-    "CREATE TABLE IF NOT EXISTS newest (id TEXT PRIMARY KEY, fresh TEXT NOT NULL, seen TEXT, readAt INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS newest (id TEXT PRIMARY KEY, fresh TEXT NOT NULL, seen TEXT, readAt INTEGER NOT NULL)"
   );
   const shutdown = new AbortController();
   let reading: Promise<void> | undefined;
@@ -78,33 +95,40 @@ export function createNewest({
     new Map(
       db
         .query<{ id: string; fresh: string; readAt: number }, []>(
-          "SELECT id, fresh, readAt FROM newest",
+          "SELECT id, fresh, readAt FROM newest"
         )
         .all()
-        .map((row) => [row.id, row]),
+        .map((row) => [row.id, row])
     );
   const refresh = async (page: ProviderItem) => {
     const before = db
       .query<{ fresh: string; seen: string | null }, [string]>(
-        "SELECT fresh, seen FROM newest WHERE id = ?",
+        "SELECT fresh, seen FROM newest WHERE id = ?"
       )
       .get(page.id);
     const answer = await read(page, shutdown.signal).then(
       (latest) => ({ ...latest, items: once(latest.items) }),
-      () => undefined,
+      () => undefined
     );
     if (shutdown.signal.aborted) return false;
-    const known: Record<string, Seen> | undefined = JSON.parse(before?.seen ?? "null") ?? undefined;
+    const known: Record<string, Seen> | undefined =
+      JSON.parse(before?.seen ?? "null") ?? undefined;
     const seen = answer ? remember(known, answer, now()) : known;
-    const fresh = answer && seen ? JSON.stringify(freshIn(answer, seen, now())) : before?.fresh;
+    const fresh =
+      answer && seen
+        ? JSON.stringify(freshIn(answer, seen, now()))
+        : before?.fresh;
     db.query(
-      "INSERT INTO newest VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET fresh = excluded.fresh, seen = excluded.seen, readAt = excluded.readAt",
+      "INSERT INTO newest VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET fresh = excluded.fresh, seen = excluded.seen, readAt = excluded.readAt"
     ).run(page.id, fresh ?? "[]", seen ? JSON.stringify(seen) : null, now());
     return !before || fresh !== before.fresh;
   };
   const isDue = (readAt?: number) =>
     readAt === undefined || readAt > now() || now() - readAt >= hour;
-  const refreshAll = async (followed: ProviderItem[], known: ReturnType<typeof pages>) => {
+  const refreshAll = async (
+    followed: ProviderItem[],
+    known: ReturnType<typeof pages>
+  ) => {
     for (const id of known.keys()) {
       const since = left.get(id) ?? now();
       if (followed.some((page) => page.id === id)) left.delete(id);
@@ -114,8 +138,14 @@ export function createNewest({
       } else left.set(id, since);
     }
     const due = followed.filter((page) => isDue(known.get(page.id)?.readAt));
-    for (let start = 0; start < due.length && !shutdown.signal.aborted; start += atOnce) {
-      const changed = await Promise.all(due.slice(start, start + atOnce).map(refresh));
+    for (
+      let start = 0;
+      start < due.length && !shutdown.signal.aborted;
+      start += atOnce
+    ) {
+      const changed = await Promise.all(
+        due.slice(start, start + atOnce).map(refresh)
+      );
       if (changed.includes(true) && !shutdown.signal.aborted) onChange();
     }
   };

@@ -15,8 +15,15 @@ import { usePlaying } from "./usePlaying";
 
 const target = "shrink-0";
 
-export function PlayingMenu({ infoShown, onInfo }: { infoShown: boolean; onInfo: () => void }) {
-  const { credentials, current, title, station, connected, osd, canIdentify } = usePlaying();
+export function PlayingMenu({
+  infoShown,
+  onInfo,
+}: {
+  infoShown: boolean;
+  onInfo: () => void;
+}) {
+  const { credentials, current, title, station, connected, osd, canIdentify } =
+    usePlaying();
   const { page, stationInfo } = usePlayerCopy();
   const homeVerb = useHomeVerb();
   const save = useSave(credentials);
@@ -30,7 +37,11 @@ export function PlayingMenu({ infoShown, onInfo }: { infoShown: boolean; onInfo:
   });
   const keep =
     current &&
-    save(stationInfo ? { kind: "station", item: stationInfo } : { kind: "queued", item: current });
+    save(
+      stationInfo
+        ? { kind: "station", item: stationInfo }
+        : { kind: "queued", item: current }
+    );
   const actions: MenuAction[] = [
     ...(hasSign || !keep ? [] : [keep]),
     ...(hasSign || !canIdentify
@@ -39,10 +50,18 @@ export function PlayingMenu({ infoShown, onInfo }: { infoShown: boolean; onInfo:
           {
             label: "Identify song",
             run: () =>
-              document.querySelector<HTMLElement>("[data-identify-song-controls] button")?.click(),
+              document
+                .querySelector<HTMLElement>(
+                  "[data-identify-song-controls] button"
+                )
+                ?.click(),
           },
         ]),
-    { label: "Add to a list", disabled: !connected, run: () => setListing(current ?? null) },
+    {
+      label: "Add to a list",
+      disabled: !connected,
+      run: () => setListing(current ?? null),
+    },
     { label: infoShown ? "Hide info" : "Info", run: onInfo },
     ...(page ? homeVerb(page) : []),
     ...(current ? browserActions(queuePageUrl(current)) : []),
@@ -62,7 +81,10 @@ export function PlayingMenu({ infoShown, onInfo }: { infoShown: boolean; onInfo:
           disabled={keep.disabled}
           onClick={keep.run}
         >
-          <BookmarkIcon aria-hidden="true" className={cn(keep.saved && "fill-current")} />
+          <BookmarkIcon
+            aria-hidden="true"
+            className={cn(keep.saved && "fill-current")}
+          />
         </Button>
       )}
       <ItemMenu
@@ -72,7 +94,11 @@ export function PlayingMenu({ infoShown, onInfo }: { infoShown: boolean; onInfo:
         size="icon"
         className={target}
       />
-      <AddToList place={place} entry={listing} onClose={() => setListing(null)} />
+      <AddToList
+        place={place}
+        entry={listing}
+        onClose={() => setListing(null)}
+      />
     </span>
   );
 }

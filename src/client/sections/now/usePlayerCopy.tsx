@@ -1,5 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { radioFavoritesListQuery, radioProgrammesQuery, radioStationQuery } from "@/api/radio";
+import {
+  radioFavoritesListQuery,
+  radioProgrammesQuery,
+  radioStationQuery,
+} from "@/api/radio";
 import { collectionLinks } from "@/collection-target";
 import { ContentLink } from "@/components/ContentLink";
 import { MediaContext, mediaSubtitle } from "@/components/MediaContext";
@@ -13,8 +17,17 @@ import { radioShowNames } from "../../../shared/radio";
 import { usePlaying } from "./usePlaying";
 
 export function usePlayerCopy() {
-  const { credentials, connected, current, show, title, episode, station, radio, artworkStage } =
-    usePlaying();
+  const {
+    credentials,
+    connected,
+    current,
+    show,
+    title,
+    episode,
+    station,
+    radio,
+    artworkStage,
+  } = usePlaying();
   const radioGuides = useQuery({
     ...radioProgrammesQuery(credentials),
     enabled: connected && radio,
@@ -26,12 +39,15 @@ export function usePlayerCopy() {
   });
   const stationId = current?.source.startsWith("radio:")
     ? current.source.slice(6)
-    : (radioFavorites.data?.favorites.find((station) => station.url === current?.source)?.id ?? "");
+    : (radioFavorites.data?.favorites.find(
+        (station) => station.url === current?.source
+      )?.id ?? "");
   const stationDetails = useQuery({
     ...radioStationQuery(credentials, stationId),
     enabled: connected && !!stationId,
   });
-  const detailHref = current && !current.liveSourceId ? queueItemLocation(current) : undefined;
+  const detailHref =
+    current && !current.liveSourceId ? queueItemLocation(current) : undefined;
   const source = current ? sourceLabel(current.source) : "";
   const stationTags = radio ? (stationDetails.data?.tags ?? []) : [];
   const showNames = radioShowNames(show);
@@ -49,7 +65,9 @@ export function usePlayerCopy() {
     (linkTarget(current?.creator?.url ?? "") ? current?.creator : undefined);
   const context = current && (
     <span className="flex min-w-0 items-center gap-1">
-      {show && !radio && <span className="text-base text-muted-foreground">{current.title}</span>}
+      {show && !radio && (
+        <span className="text-base text-muted-foreground">{current.title}</span>
+      )}
       {episode ? (
         <span className="text-base text-muted-foreground">{episode}</span>
       ) : (

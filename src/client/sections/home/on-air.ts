@@ -1,7 +1,11 @@
 import { playbackStatus } from "@/playback-status";
 import { browserActions } from "@/original-page";
 import { useQuery } from "@tanstack/react-query";
-import { radioFavoritesListQuery, radioProgrammesQuery, radioSearchQuery } from "@/api/radio";
+import {
+  radioFavoritesListQuery,
+  radioProgrammesQuery,
+  radioSearchQuery,
+} from "@/api/radio";
 import { useRadioBoundaryClock } from "@/radio-clock";
 import { usePlayOn } from "@/components/PlayOn";
 import type { MenuAction } from "@/components/RowMenu";
@@ -33,7 +37,8 @@ export function useOnAir(enabled = true, recent: RadioStation[] = []) {
   });
   const once = (stations: RadioStation[]) =>
     stations.filter(
-      (station, index, all) => all.findIndex((other) => other.id === station.id) === index,
+      (station, index, all) =>
+        all.findIndex((other) => other.id === station.id) === index
     );
   const stations = once([
     ...(favorites.data?.favorites ?? []),
@@ -47,13 +52,21 @@ export function useOnAir(enabled = true, recent: RadioStation[] = []) {
     enabled: programmesShown,
     refetchInterval: 60_000,
     select: (guides) =>
-      radioShows(Object.fromEntries(Object.entries(guides).filter(([id]) => shownIds.has(id)))),
+      radioShows(
+        Object.fromEntries(
+          Object.entries(guides).filter(([id]) => shownIds.has(id))
+        )
+      ),
   });
-  useRadioBoundaryClock([], programmes.data && { expiresAt: programmes.data.next });
+  useRadioBoundaryClock(
+    [],
+    programmes.data && { expiresAt: programmes.data.next }
+  );
   const show = (id: string) => programmes.data?.shows[id] ?? null;
   const playing = (station: RadioStation) =>
     current?.kind === "radio" &&
-    (current.source === `radio:${station.id}` || current.source === station.url);
+    (current.source === `radio:${station.id}` ||
+      current.source === station.url);
   return {
     stations,
     show,
@@ -62,14 +75,16 @@ export function useOnAir(enabled = true, recent: RadioStation[] = []) {
     builtIn,
     pending:
       enabled &&
-      (favorites.isPending || builtIn.isPending || (programmesShown && programmes.isPending)),
+      (favorites.isPending ||
+        builtIn.isPending ||
+        (programmesShown && programmes.isPending)),
     loading: enabled && (favorites.isPending || builtIn.isPending),
     meta: (station: RadioStation, on = show(station.id)) =>
       metaLine(
         playing(station) && playbackStatus(state, connected).label,
         ...(on
           ? [on.title, ...radioShowLabels(on).slice(0, 2)]
-          : (station.tags?.slice(0, 2) ?? [])),
+          : (station.tags?.slice(0, 2) ?? []))
       ),
   };
 }
@@ -82,21 +97,33 @@ export function useStationMenu() {
   const save = useSave(credentials);
   return (station: RadioStation): MenuAction[] => {
     return [
-      { label: "Play", disabled: !available, run: () => void enqueueRadio(station, true) },
-      { label: "Details", run: () => details.open(itemLocation("radio", station.id)) },
+      {
+        label: "Play",
+        disabled: !available,
+        run: () => void enqueueRadio(station, true),
+      },
+      {
+        label: "Details",
+        run: () => details.open(itemLocation("radio", station.id)),
+      },
       {
         label: "Play next",
         disabled: !connected,
         run: () => void enqueueRadio(station, false, { placement: "next" }),
       },
-      { label: "Queue", disabled: !connected, run: () => void enqueueRadio(station, false) },
+      {
+        label: "Queue",
+        disabled: !connected,
+        run: () => void enqueueRadio(station, false),
+      },
       save({ kind: "station", item: station }),
       ...browserActions(station.homepage),
       {
         label: "Play on",
         disabled: !available,
         soundOnly: true,
-        playOn: (on) => void play((on) => enqueueRadio(station, true, { on }), on),
+        playOn: (on) =>
+          void play((on) => enqueueRadio(station, true, { on }), on),
       },
     ];
   };
@@ -106,14 +133,19 @@ export function useStationShow(): RadioProgrammeDetails | null {
   const { credentials, current, programme } = useShell();
   const { connected, state } = useSessionGate();
   const station =
-    isRadio(current) && current?.source.startsWith("radio:") ? current.source.slice(6) : null;
+    isRadio(current) && current?.source.startsWith("radio:")
+      ? current.source.slice(6)
+      : null;
   const programmes = useQuery({
     ...radioProgrammesQuery(credentials),
     enabled: connected && !!station,
     refetchInterval: 60_000,
     select: (guides) => (station ? guides[station] : undefined),
   });
-  const now = useRadioBoundaryClock(programmes.data && [programmes.data], programme);
+  const now = useRadioBoundaryClock(
+    programmes.data && [programmes.data],
+    programme
+  );
   if (
     programme &&
     programme.playbackId === state?.player.playbackId &&

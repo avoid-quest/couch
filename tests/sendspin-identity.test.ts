@@ -15,7 +15,9 @@ test("the Sendspin server keeps its SDK identity when Couch restarts", () => {
     const publicId = Identity.fromPrivateB64u(key).peerId;
     first.close();
     const next = openStore(path);
-    expect(Identity.fromPrivateB64u(next.sendspinPrivateKey()).peerId).toBe(publicId);
+    expect(Identity.fromPrivateB64u(next.sendspinPrivateKey()).peerId).toBe(
+      publicId
+    );
     next.close();
   } finally {
     rmSync(directory, { recursive: true, force: true });

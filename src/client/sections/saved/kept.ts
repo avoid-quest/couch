@@ -6,7 +6,12 @@ import {
   type ArtShape,
 } from "@/art-shape";
 import { mediaSubtitle } from "@/components/MediaContext";
-import { collectionSubtitle, historyCaption, mediaCaption, metaLine } from "@/media-caption";
+import {
+  collectionSubtitle,
+  historyCaption,
+  mediaCaption,
+  metaLine,
+} from "@/media-caption";
 import { savedSourceLabel } from "@/saved-source";
 import { collectionLabel } from "@/sections/find/collection-label";
 import { formatRuntime } from "@/time-format";
@@ -45,8 +50,11 @@ const isChannel = (item: ProviderItem) =>
   item.kind === "channel" ||
   item.provider === "archives" ||
   (item.provider === "spotify" && spotifyLink(item.url)?.kind === "artist") ||
-  (item.provider === "soundcloud" && !!soundCloudListUrl(item.url) && !item.url.includes("/sets/"));
-const artistLabel = (item: ProviderItem) => (item.provider === "archives" ? "Show" : "Artist");
+  (item.provider === "soundcloud" &&
+    !!soundCloudListUrl(item.url) &&
+    !item.url.includes("/sets/"));
+const artistLabel = (item: ProviderItem) =>
+  item.provider === "archives" ? "Show" : "Artist";
 
 const partOf = /^(?:(?:Season|Stagione) \d+|Puntate|Episodi)$/;
 function wholeName({ title, url, collection }: ProviderItem) {
@@ -55,7 +63,9 @@ function wholeName({ title, url, collection }: ProviderItem) {
   const whole =
     collection?.parent?.title ??
     collection?.title ??
-    (slug?.[1] ?? slug?.[2])?.replace(/-/g, " ").replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase());
+    (slug?.[1] ?? slug?.[2])
+      ?.replace(/-/g, " ")
+      .replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase());
   return whole && whole !== title ? { title: whole, part: title } : { title };
 }
 
@@ -71,9 +81,14 @@ export function factsOf(kept: KeptItem): Facts {
           caption.lead,
           item.creator?.title ?? caption.subtitle,
           source,
-          !item.endless && item.duration != null && formatRuntime(item.duration),
+          !item.endless && item.duration != null && formatRuntime(item.duration)
         ),
-        tab: item.kind === "radio" ? "channels" : hasOnlySound(source) ? "music" : "videos",
+        tab:
+          item.kind === "radio"
+            ? "channels"
+            : hasOnlySound(source)
+              ? "music"
+              : "videos",
         shape: savedShape(item),
         duration: item.endless ? undefined : item.duration,
       };
@@ -82,7 +97,8 @@ export function factsOf(kept: KeptItem): Facts {
       const { item } = kept;
       const source = providerNames[item.provider];
       const label = collectionLabel(item);
-      const type = isChannel(item) && label === "List" ? artistLabel(item) : label;
+      const type =
+        isChannel(item) && label === "List" ? artistLabel(item) : label;
       const whole = wholeName(item);
       return {
         title: whole.title,
@@ -93,11 +109,15 @@ export function factsOf(kept: KeptItem): Facts {
           collectionSubtitle(
             item.subtitle === item.title ? undefined : mediaSubtitle(item),
             label,
-            source,
+            source
           ),
-          item.duration != null && !item.live && formatRuntime(item.duration),
+          item.duration != null && !item.live && formatRuntime(item.duration)
         ),
-        tab: isChannel(item) ? "channels" : hasOnlySound(source) ? "music" : "videos",
+        tab: isChannel(item)
+          ? "channels"
+          : hasOnlySound(source)
+            ? "music"
+            : "videos",
         shape: providerItemShape(source, item),
         duration: item.duration,
       };
@@ -117,7 +137,7 @@ export function factsOf(kept: KeptItem): Facts {
           "List",
           source && providerNames[source.provider],
           `${entryCount} ${entryCount === 1 ? "item" : "items"}`,
-          totalDuration != null && formatRuntime(totalDuration),
+          totalDuration != null && formatRuntime(totalDuration)
         ),
         tab: "lists",
         shape: "square",
@@ -134,7 +154,7 @@ export function factsOf(kept: KeptItem): Facts {
           item.duration != null &&
             (item.position > 0
               ? `${formatRuntime(Math.max(0, item.duration - item.position))} left`
-              : formatRuntime(item.duration)),
+              : formatRuntime(item.duration))
         ),
         tab: "played",
         shape: historyShape(item),
@@ -144,7 +164,8 @@ export function factsOf(kept: KeptItem): Facts {
   }
 }
 
-const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+const plain = (text: string) =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
 
 export function hasWords(text: string, search: string) {
   const within = plain(text);
@@ -156,23 +177,33 @@ export function hasWords(text: string, search: string) {
 export const keptId = (kept: Kept): KeptId | undefined =>
   kept.kind === "played" ? undefined : { kind: kept.kind, id: kept.item.id };
 
-export const isWatched = (kept: KeptItem) => kept.kind === "later" && !!kept.item.watched;
+export const isWatched = (kept: KeptItem) =>
+  kept.kind === "later" && !!kept.item.watched;
 
 export const isOnHome = (kept: KeptItem) =>
   factsOf(kept).tab !== "channels" &&
   !(kept.kind === "later" && kept.item.endless) &&
   !isWatched(kept);
 
-export function keptFor(all: Kept[], tab: SavedTab | undefined, sort: SavedSort, search: string) {
+export function keptFor(
+  all: Kept[],
+  tab: SavedTab | undefined,
+  sort: SavedSort,
+  search: string
+) {
   const found = all
     .map((kept) => ({ kept, facts: factsOf(kept) }))
     .filter(({ facts }) => {
       if (tab ? facts.tab !== tab : facts.tab === "played") return false;
       return hasWords(`${facts.title} ${facts.meta}`, search);
     });
-  if (sort === "name") found.sort((a, b) => a.facts.title.localeCompare(b.facts.title));
+  if (sort === "name")
+    found.sort((a, b) => a.facts.title.localeCompare(b.facts.title));
   if (sort === "shortest")
-    found.sort((a, b) => (a.facts.duration ?? Infinity) - (b.facts.duration ?? Infinity) || 0);
+    found.sort(
+      (a, b) =>
+        (a.facts.duration ?? Infinity) - (b.facts.duration ?? Infinity) || 0
+    );
   found.sort((a, b) => Number(isWatched(a.kept)) - Number(isWatched(b.kept)));
   return found.map(({ kept }) => kept);
 }

@@ -15,7 +15,11 @@ test("SoundCloud details reuse fresh search metadata without resolving again", a
     title: "Track",
     permalink_url: trackUrl,
     duration: 42_000,
-    user: { id: 7, username: "Artist", permalink_url: "https://soundcloud.com/artist" },
+    user: {
+      id: 7,
+      username: "Artist",
+      permalink_url: "https://soundcloud.com/artist",
+    },
     media: {
       transcodings: [
         {
@@ -29,7 +33,7 @@ test("SoundCloud details reuse fresh search metadata without resolving again", a
     const url = new URL(input instanceof Request ? input.url : String(input));
     if (url.href === "https://soundcloud.com/")
       return new Response(
-        '<script crossorigin src="https://a-v2.sndcdn.com/assets/app.js"></script>',
+        '<script crossorigin src="https://a-v2.sndcdn.com/assets/app.js"></script>'
       );
     if (url.href === "https://a-v2.sndcdn.com/assets/app.js")
       return new Response('var cfg={client_id:"cid_integration"};');
@@ -37,30 +41,43 @@ test("SoundCloud details reuse fresh search metadata without resolving again", a
       apiCalls++;
       if (url.pathname === "/search/tracks")
         return Response.json({ collection: [track], total_results: 1 });
-      if (url.pathname === "/resolve" && url.searchParams.get("url") === trackUrl)
+      if (
+        url.pathname === "/resolve" &&
+        url.searchParams.get("url") === trackUrl
+      )
         return Response.json(track);
     }
     return new Response("Not found", { status: 404 });
   }) as typeof fetch;
   const providers = createProviders({
     databasePath: ":memory:",
-    browse: { soundcloud: browseSoundCloud } as Parameters<typeof createProviders>[0]["browse"],
+    browse: { soundcloud: browseSoundCloud } as Parameters<
+      typeof createProviders
+    >[0]["browse"],
   });
   const details = () =>
     providers.handle(
       new Request(
-        `http://localhost/api/providers/soundcloud/items?url=${encodeURIComponent(trackUrl)}`,
-      ),
+        `http://localhost/api/providers/soundcloud/items?url=${encodeURIComponent(trackUrl)}`
+      )
     );
   try {
     const search = await (
       await providers.handle(
-        new Request("http://localhost/api/providers/soundcloud/items?q=artist"),
+        new Request("http://localhost/api/providers/soundcloud/items?q=artist")
       )
     ).json();
     const page = await (await details()).json();
-    assert.deepEqual(page, { title: "Track", item: search.items[0], items: search.items });
-    assert.equal(apiCalls, 1, "Opening a search result must not resolve the track again");
+    assert.deepEqual(page, {
+      title: "Track",
+      item: search.items[0],
+      items: search.items,
+    });
+    assert.equal(
+      apiCalls,
+      1,
+      "Opening a search result must not resolve the track again"
+    );
     now += 60_001;
     assert.equal((await details()).status, 200);
     assert.equal(apiCalls, 2, "Expired metadata must still be refreshed");

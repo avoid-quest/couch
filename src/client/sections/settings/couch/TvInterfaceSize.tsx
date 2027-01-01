@@ -50,19 +50,32 @@ export function TvInterfaceSize({
       <SettingsRow
         data-tv-local-only={native ? "" : undefined}
         label={label}
-        description={previewOnly ? undefined : "Try a size, then confirm within 20 seconds."}
+        description={
+          previewOnly
+            ? undefined
+            : "Try a size, then confirm within 20 seconds."
+        }
         problem={
-          !previewing && <Problem what="Couldn't change the text size." error={mutation.error} />
+          !previewing && (
+            <Problem
+              what="Couldn't change the text size."
+              error={mutation.error}
+            />
+          )
         }
       >
         <ChoiceGroup
           label="TV interface size"
           value={String(
-            seconds || !appearance.preview ? appearance.size : appearance.confirmedSize,
+            seconds || !appearance.preview
+              ? appearance.size
+              : appearance.confirmedSize
           )}
           options={sizeChoices}
           disabled={!canWrite}
-          onValueChange={(size) => change("", { size: Number(size) as InterfaceSize })}
+          onValueChange={(size) =>
+            change("", { size: Number(size) as InterfaceSize })
+          }
         />
       </SettingsRow>
       {previewing && (
@@ -70,19 +83,25 @@ export function TvInterfaceSize({
           role="status"
           label={previewOnly ? countdown : "Keep this size?"}
           description={previewOnly ? undefined : countdown}
-          problem={<Problem what="Couldn't save this size." error={mutation.error} />}
+          problem={
+            <Problem what="Couldn't save this size." error={mutation.error} />
+          }
           data-tv-local-only={native ? "" : undefined}
         >
           <Button
             disabled={!canWrite}
-            onClick={() => change("/confirm", { previewId: appearance.preview!.id })}
+            onClick={() =>
+              change("/confirm", { previewId: appearance.preview!.id })
+            }
           >
             Keep
           </Button>
           <Button
             variant="secondary"
             disabled={!canWrite}
-            onClick={() => change("/cancel", { previewId: appearance.preview!.id })}
+            onClick={() =>
+              change("/cancel", { previewId: appearance.preview!.id })
+            }
           >
             Revert
           </Button>

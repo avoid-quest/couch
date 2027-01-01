@@ -17,7 +17,8 @@ import { createSendspin } from "../src/server/sendspin";
 import { sendspinGroup } from "../src/server/sendspin-group";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
-const available = spawnSync(ffmpeg, ["-version"], { stdio: "ignore" }).status === 0;
+const available =
+  spawnSync(ffmpeg, ["-version"], { stdio: "ignore" }).status === 0;
 async function until(predicate: () => boolean, message: string) {
   const deadline = Date.now() + 5_000;
   while (!predicate()) {
@@ -31,7 +32,8 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
     `live ${codec} shares audio timestamps and picture PTS across joins`,
     {
       timeout: 20_000,
-      skip: !available && "Set COUCH_TEST_FFMPEG to run the real-media clock test.",
+      skip:
+        !available && "Set COUCH_TEST_FFMPEG to run the real-media clock test.",
     },
     async (t) => {
       const directory = mkdtempSync(join(tmpdir(), "couch-live-clock-"));
@@ -45,19 +47,23 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
       });
       const group = core.group("live-clock", () => {});
       const server = createServer((request, response) => {
-        const name = new URL(request.url!, "http://localhost").pathname.slice(1);
+        const name = new URL(request.url!, "http://localhost").pathname.slice(
+          1
+        );
         if (!/^(?:index\.m3u8|segment\d+\.ts)$/.test(name)) {
           response.writeHead(404).end();
           return;
         }
         response.setHeader(
           "Content-Type",
-          name.endsWith("m3u8") ? "application/vnd.apple.mpegurl" : "video/mp2t",
+          name.endsWith("m3u8") ? "application/vnd.apple.mpegurl" : "video/mp2t"
         );
         response.end(readFileSync(join(directory, name)));
       });
       const sockets = new WebSocketServer({ server, path: "/sendspin" });
-      sockets.on("connection", (socket, request) => core.accept(socket, request));
+      sockets.on("connection", (socket, request) =>
+        core.accept(socket, request)
+      );
       t.after(async () => {
         group.close();
         core.close();
@@ -107,7 +113,7 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
           join(directory, "segment%d.ts"),
           join(directory, "index.m3u8"),
         ],
-        { stdio: "pipe" },
+        { stdio: "pipe" }
       );
       const firstPts = (filter: "showinfo" | "ashowinfo") => {
         const stream = filter === "showinfo" ? "v" : "a";
@@ -128,12 +134,12 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
             "null",
             "-",
           ],
-          { encoding: "utf8" },
+          { encoding: "utf8" }
         );
         assert.equal(probe.status, 0, probe.stderr);
-        const match = new RegExp(`Parsed_${filter}.*?\\bn:\\s*0\\s.*?pts_time:([\\d.]+)`).exec(
-          probe.stderr,
-        );
+        const match = new RegExp(
+          `Parsed_${filter}.*?\\bn:\\s*0\\s.*?pts_time:([\\d.]+)`
+        ).exec(probe.stderr);
         assert.ok(match, `Missing ${filter} source timestamp`);
         return Number(match[1]);
       };
@@ -141,9 +147,11 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
         videoPts = firstPts("showinfo");
       assert.ok(
         audioPts > 7 && Math.abs(videoPts - audioPts) < 0.05,
-        "fixture audio/video must share a nonzero presentation clock",
+        "fixture audio/video must share a nonzero presentation clock"
       );
-      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      await new Promise<void>((resolve) =>
+        server.listen(0, "127.0.0.1", resolve)
+      );
       const address = server.address();
       assert.ok(address && typeof address === "object");
       const origin = `http://127.0.0.1:${address.port}`;
@@ -161,15 +169,17 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
           [Roles.PLAYER, Roles.METADATA],
           {
             playerSupport: {
-              supported_formats: [{ codec, channels: 2, sample_rate: 48_000, bit_depth: 16 }],
+              supported_formats: [
+                { codec, channels: 2, sample_rate: 48_000, bit_depth: 16 },
+              ],
               buffer_capacity: 2_000_000,
               supported_commands: [],
             },
-          },
+          }
         );
         clients.push(client);
         client.addAudioChunkListener((timestamp, bytes) =>
-          frames.push({ timestamp, bytes: Buffer.from(bytes) }),
+          frames.push({ timestamp, bytes: Buffer.from(bytes) })
         );
         client.addMetadataListener((payload) => {
           if (payload.metadata) metadata.push(payload.metadata);
@@ -180,7 +190,9 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
         client.addStreamStartListener(() => starts++);
         client.addStreamEndListener(() => ends++);
         client.addStreamClearListener(() => clears++);
-        await client.connect(`${origin.replace("http:", "ws:")}/sendspin`, { timeoutMs: 3_000 });
+        await client.connect(`${origin.replace("http:", "ws:")}/sendspin`, {
+          timeoutMs: 3_000,
+        });
         return {
           id: key.peerId,
           frames,
@@ -206,10 +218,13 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
         source: `${origin}/index.m3u8`,
         live: true,
       });
-      await until(() => first.frames.length >= 15, "First receiver received no decoded audio");
+      await until(
+        () => first.frames.length >= 15,
+        "First receiver received no decoded audio"
+      );
       assert.ok(
         first.frames.some((frame) => frame.bytes.some((byte) => byte !== 0)),
-        "real fixture must contain audible samples",
+        "real fixture must contain audible samples"
       );
       const second = await receiver(1);
       const both = [
@@ -223,60 +238,81 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
           second.frames.length >= 8 &&
           first.frames.at(-1)!.timestamp >= second.frames.at(-1)!.timestamp &&
           [first, second].every((receiver) =>
-            receiver.metadata.some((item) => item.progress?.playback_speed === 1000),
+            receiver.metadata.some(
+              (item) => item.progress?.playback_speed === 1000
+            )
           ),
-        "Late receiver did not join the live clock",
+        "Late receiver did not join the live clock"
       );
       const assertShared = () => {
-        const original = new Map(first.frames.map((frame) => [frame.timestamp, frame.bytes]));
+        const original = new Map(
+          first.frames.map((frame) => [frame.timestamp, frame.bytes])
+        );
         for (const frame of second.frames)
           assert.deepEqual(
             original.get(frame.timestamp),
             frame.bytes,
-            "both devices must receive identical samples with identical play times",
+            "both devices must receive identical samples with identical play times"
           );
         assert.equal(first.groups.at(-1), sendspinGroup("live-clock"));
         assert.equal(second.groups.at(-1), sendspinGroup("live-clock"));
       };
       assertShared();
       for (const receiver of [first, second]) {
-        const point = receiver.metadata.findLast((item) => item.progress?.playback_speed === 1000)!;
-        const expectedPts = audioPts + (point.timestamp - first.frames[0]!.timestamp) / 1_000_000;
+        const point = receiver.metadata.findLast(
+          (item) => item.progress?.playback_speed === 1000
+        )!;
+        const expectedPts =
+          audioPts + (point.timestamp - first.frames[0]!.timestamp) / 1_000_000;
         assert.ok(
           Math.abs(point.progress!.track_progress / 1000 - expectedPts) < 0.03,
-          "picture metadata must track source PTS on the shared audio clock",
+          "picture metadata must track source PTS on the shared audio clock"
         );
       }
       group.members(both.slice(0, 1));
       await until(() => second.ends === 1, "Leaving receiver was not stopped");
       const leftAt = second.frames.length;
       await new Promise((resolve) => setTimeout(resolve, 500));
-      assert.equal(first.ends, 0, "Remaining receiver stopped when another left");
+      assert.equal(
+        first.ends,
+        0,
+        "Remaining receiver stopped when another left"
+      );
       assert.equal(second.frames.length, leftAt);
       group.members(both);
       await until(
         () =>
           second.frames.length >= leftAt + 5 &&
           first.frames.at(-1)!.timestamp >= second.frames.at(-1)!.timestamp,
-        "Returning receiver did not rejoin",
+        "Returning receiver did not rejoin"
       );
       assertShared();
-      assert.equal(first.starts, 1, "membership changes must not restart existing sound");
-      assert.equal(first.clears, 0, "membership changes must not reset the shared clock");
+      assert.equal(
+        first.starts,
+        1,
+        "membership changes must not restart existing sound"
+      );
+      assert.equal(
+        first.clears,
+        0,
+        "membership changes must not reset the shared clock"
+      );
       assert.equal(second.starts, 2);
       const interval = codec === AudioCodec.PCM ? 100_000 : 60_000;
       for (let index = 1; index < first.frames.length; index++)
         assert.equal(
           first.frames[index]!.timestamp - first.frames[index - 1]!.timestamp,
           interval,
-          "the existing receiver's clock must remain continuous across joins",
+          "the existing receiver's clock must remain continuous across joins"
         );
       const pictureBefore = first.metadata.at(-1)!.progress!.track_progress;
       const metadataBefore = first.metadata.length;
       group.members([]);
       await until(
-        () => (first.metadata.at(-1)?.progress?.track_progress ?? 0) > pictureBefore + 100,
-        "Pictures lost their timeline when all speakers left",
+        () =>
+          (first.metadata.at(-1)?.progress?.track_progress ?? 0) >
+          pictureBefore + 100,
+        "Pictures lost their timeline when all speakers left"
       );
       assert.equal(first.metadata.at(-1)!.progress!.playback_speed, 1000);
       assert.ok(
@@ -284,12 +320,12 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
           .slice(metadataBefore)
           .filter((item) => item.progress)
           .every((item) => item.progress!.playback_speed === 1000),
-        "removing the last speaker must not pause the pictures' running clock",
+        "removing the last speaker must not pause the pictures' running clock"
       );
       t.diagnostic(
-        `${codec}: ${first.frames.length} original / ${second.frames.length} joined packets matched; source audio PTS ${audioPts}s, video PTS ${videoPts}s; shared metadata stayed within 30 ms.`,
+        `${codec}: ${first.frames.length} original / ${second.frames.length} joined packets matched; source audio PTS ${audioPts}s, video PTS ${videoPts}s; shared metadata stayed within 30 ms.`
       );
-    },
+    }
   );
 
 async function heard(t: TestContext, directory: string, seconds: number) {
@@ -313,15 +349,25 @@ async function heard(t: TestContext, directory: string, seconds: number) {
   sockets.on("connection", (socket, request) => core.accept(socket, request));
   const frames: { timestamp: number; bytes: Buffer }[] = [];
   const metadata: SessionUpdateMetadata[] = [];
-  const client = new SendspinClient(key.peerId, "Receiver", [Roles.PLAYER, Roles.METADATA], {
-    playerSupport: {
-      supported_formats: [
-        { codec: AudioCodec.PCM, channels: 2, sample_rate: 48_000, bit_depth: 16 },
-      ],
-      buffer_capacity: 2_000_000,
-      supported_commands: [],
-    },
-  });
+  const client = new SendspinClient(
+    key.peerId,
+    "Receiver",
+    [Roles.PLAYER, Roles.METADATA],
+    {
+      playerSupport: {
+        supported_formats: [
+          {
+            codec: AudioCodec.PCM,
+            channels: 2,
+            sample_rate: 48_000,
+            bit_depth: 16,
+          },
+        ],
+        buffer_capacity: 2_000_000,
+        supported_commands: [],
+      },
+    }
+  );
   t.after(async () => {
     group.close();
     core.close();
@@ -335,12 +381,14 @@ async function heard(t: TestContext, directory: string, seconds: number) {
   const address = server.address();
   assert.ok(address && typeof address === "object");
   client.addAudioChunkListener((timestamp, bytes) =>
-    frames.push({ timestamp, bytes: Buffer.from(bytes) }),
+    frames.push({ timestamp, bytes: Buffer.from(bytes) })
   );
   client.addMetadataListener((payload) => {
     if (payload.metadata) metadata.push(payload.metadata);
   });
-  await client.connect(`ws://127.0.0.1:${address.port}/sendspin`, { timeoutMs: 3_000 });
+  await client.connect(`ws://127.0.0.1:${address.port}/sendspin`, {
+    timeoutMs: 3_000,
+  });
   group.members([{ deviceId: key.peerId, level: 100 }]);
   group.screens([key.peerId]);
   group.send({
@@ -350,47 +398,78 @@ async function heard(t: TestContext, directory: string, seconds: number) {
     live: true,
   });
   await until(
-    () => frames.length >= 2 && frames.at(-1)!.timestamp - frames[0]!.timestamp >= seconds * 1e6,
-    "The stream's last segment never played",
+    () =>
+      frames.length >= 2 &&
+      frames.at(-1)!.timestamp - frames[0]!.timestamp >= seconds * 1e6,
+    "The stream's last segment never played"
   );
   const audible = (second: number) =>
     frames
       .find(
         (frame) =>
           frame.timestamp - frames[0]!.timestamp <= second * 1e6 &&
-          frame.timestamp - frames[0]!.timestamp + 100_000 > second * 1e6,
+          frame.timestamp - frames[0]!.timestamp + 100_000 > second * 1e6
       )!
       .bytes.some((byte) => byte !== 0);
   return { audible, metadata };
 }
-const tone = (directory: string, name: string, frequency: number, offset: number, fmp4: boolean) =>
+const tone = (
+  directory: string,
+  name: string,
+  frequency: number,
+  offset: number,
+  fmp4: boolean
+) =>
   execFileSync(
     ffmpeg,
     [
       ...["-hide_banner", "-loglevel", "error", "-f", "lavfi"],
-      ...["-i", `sine=frequency=${frequency}:sample_rate=48000:duration=${fmp4 ? 6 : 2}`],
+      ...[
+        "-i",
+        `sine=frequency=${frequency}:sample_rate=48000:duration=${fmp4 ? 6 : 2}`,
+      ],
       ...["-c:a", "aac", "-ac", "2", "-output_ts_offset", String(offset)],
       ...(fmp4
         ? [
-            ...["-f", "hls", "-hls_time", "2", "-hls_segment_type", "fmp4", "-hls_list_size", "0"],
+            ...[
+              "-f",
+              "hls",
+              "-hls_time",
+              "2",
+              "-hls_segment_type",
+              "fmp4",
+              "-hls_list_size",
+              "0",
+            ],
             ...["-hls_segment_filename", join(directory, `${name}%d.m4s`)],
-            ...["-hls_fmp4_init_filename", `${name}-init.mp4`, join(directory, `${name}.m3u8`)],
+            ...[
+              "-hls_fmp4_init_filename",
+              `${name}-init.mp4`,
+              join(directory, `${name}.m3u8`),
+            ],
           ]
         : ["-f", "mpegts", join(directory, `${name}.ts`)]),
     ],
-    { stdio: "pipe" },
+    { stdio: "pipe" }
   );
 const playlist = (directory: string, lines: string[]) =>
   writeFileSync(
     join(directory, "index.m3u8"),
-    ["#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-TARGETDURATION:2", ...lines, ""].join("\n"),
+    [
+      "#EXTM3U",
+      "#EXT-X-VERSION:7",
+      "#EXT-X-TARGETDURATION:2",
+      ...lines,
+      "",
+    ].join("\n")
   );
 
 test(
   "an endless stream keeps the source's time across an ad FFmpeg drops",
   {
     timeout: 20_000,
-    skip: !available && "Set COUCH_TEST_FFMPEG to run the real-media clock test.",
+    skip:
+      !available && "Set COUCH_TEST_FFMPEG to run the real-media clock test.",
   },
   async (t) => {
     const directory = mkdtempSync(join(tmpdir(), "couch-stream-ad-"));
@@ -399,22 +478,35 @@ test(
     playlist(directory, [
       '#EXT-X-MAP:URI="programme-init.mp4"',
       ...["#EXTINF:2.0,", "programme0.m4s", "#EXT-X-DISCONTINUITY"],
-      ...['#EXT-X-MAP:URI="ad-init.mp4"', "#EXTINF:2.0,", "ad0.m4s", "#EXT-X-DISCONTINUITY"],
-      ...['#EXT-X-MAP:URI="programme-init.mp4"', "#EXTINF:2.0,", "programme2.m4s"],
+      ...[
+        '#EXT-X-MAP:URI="ad-init.mp4"',
+        "#EXTINF:2.0,",
+        "ad0.m4s",
+        "#EXT-X-DISCONTINUITY",
+      ],
+      ...[
+        '#EXT-X-MAP:URI="programme-init.mp4"',
+        "#EXTINF:2.0,",
+        "programme2.m4s",
+      ],
       "#EXT-X-ENDLIST",
     ]);
     const { audible } = await heard(t, directory, 5.8);
     assert.ok(audible(1), "the programme plays before the ad");
     assert.ok(!audible(3), "the ad's time is silence");
-    assert.ok(audible(5), "the programme returns at its own time, two seconds later");
-  },
+    assert.ok(
+      audible(5),
+      "the programme returns at its own time, two seconds later"
+    );
+  }
 );
 
 test(
   "an endless stream whose timestamps go back keeps all of its sound and later gaps",
   {
     timeout: 20_000,
-    skip: !available && "Set COUCH_TEST_FFMPEG to run the real-media clock test.",
+    skip:
+      !available && "Set COUCH_TEST_FFMPEG to run the real-media clock test.",
   },
   async (t) => {
     const directory = mkdtempSync(join(tmpdir(), "couch-stream-restart-"));
@@ -427,16 +519,21 @@ test(
       "#EXT-X-ENDLIST",
     ]);
     const { audible } = await heard(t, directory, 7.8);
-    for (const second of [1, 3, 7]) assert.ok(audible(second), `silence at ${second}s`);
-    assert.ok(!audible(5), "the two seconds missing after the restart are silence");
-  },
+    for (const second of [1, 3, 7])
+      assert.ok(audible(second), `silence at ${second}s`);
+    assert.ok(
+      !audible(5),
+      "the two seconds missing after the restart are silence"
+    );
+  }
 );
 
 test(
   "an endless stream's clock isn't capped by the length its recording has so far",
   {
     timeout: 20_000,
-    skip: !available && "Set COUCH_TEST_FFMPEG to run the real-media clock test.",
+    skip:
+      !available && "Set COUCH_TEST_FFMPEG to run the real-media clock test.",
   },
   async (t) => {
     const directory = mkdtempSync(join(tmpdir(), "couch-stream-recording-"));
@@ -448,11 +545,16 @@ test(
     ]);
     const { metadata } = await heard(t, directory, 3.8);
     const latest = () =>
-      metadata.findLast((item) => item.progress?.playback_speed === 1000)?.progress;
+      metadata.findLast((item) => item.progress?.playback_speed === 1000)
+        ?.progress;
     await until(
       () => (latest()?.track_progress ?? 0) > 11_000,
-      `The clock stopped at ${latest()?.track_progress} ms`,
+      `The clock stopped at ${latest()?.track_progress} ms`
     );
-    assert.equal(latest()!.track_duration, 0, "a recording still in progress has no length");
-  },
+    assert.equal(
+      latest()!.track_duration,
+      0,
+      "a recording still in progress has no length"
+    );
+  }
 );

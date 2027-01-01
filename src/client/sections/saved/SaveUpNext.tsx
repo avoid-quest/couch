@@ -23,7 +23,9 @@ export function SaveUpNext({ listCount }: { listCount: number }) {
         Save Up next
       </Button>
       {isFull && (
-        <p className="text-meta text-muted-foreground">{maxLists}-list limit. Remove one first.</p>
+        <p className="text-meta text-muted-foreground">
+          {maxLists}-list limit. Remove one first.
+        </p>
       )}
     </div>
   );

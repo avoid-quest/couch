@@ -18,11 +18,22 @@ export const homeRowIds = [
 ] as const;
 export type HomeRowId = (typeof homeRowIds)[number];
 export type HomePageId = `https://${string}`;
-export type HomeRow = { id: HomeRowId | HomePageId; shown: boolean; name?: string };
-export const isHomeRowId = (id: unknown): id is HomeRowId => homeRowIds.some((own) => own === id);
+export type HomeRow = {
+  id: HomeRowId | HomePageId;
+  shown: boolean;
+  name?: string;
+};
+export const isHomeRowId = (id: unknown): id is HomeRowId =>
+  homeRowIds.some((own) => own === id);
 export const isHomePage = (id: unknown): id is HomePageId =>
-  typeof id === "string" && id.startsWith("https://") && !id.includes("#") && !!providerForUrl(id);
-export const defaultHomeRows: HomeRow[] = homeRowIds.map((id) => ({ id, shown: id !== "upNext" }));
+  typeof id === "string" &&
+  id.startsWith("https://") &&
+  !id.includes("#") &&
+  !!providerForUrl(id);
+export const defaultHomeRows: HomeRow[] = homeRowIds.map((id) => ({
+  id,
+  shown: id !== "upNext",
+}));
 
 export type HomeChange =
   | { id: string; shown: boolean }
@@ -37,11 +48,19 @@ export type Home = {
   removed: string[];
   from: "nobody" | "default" | "device" | "house";
 };
-export const newHome: Home = { rows: defaultHomeRows, removed: [], from: "nobody" };
+export const newHome: Home = {
+  rows: defaultHomeRows,
+  removed: [],
+  from: "nobody",
+};
 
 function place(rows: HomeRow[], row: HomeRow, after: string[]): HomeRow[] {
   const above = after.find((id) => rows.some((other) => other.id === id));
-  return rows.toSpliced(rows.findIndex((other) => other.id === above) + 1, 0, row);
+  return rows.toSpliced(
+    rows.findIndex((other) => other.id === above) + 1,
+    0,
+    row
+  );
 }
 export const above = (rows: HomeRow[], id: string) =>
   rows
@@ -49,22 +68,24 @@ export const above = (rows: HomeRow[], id: string) =>
       0,
       Math.max(
         0,
-        rows.findIndex((row) => row.id === id),
-      ),
+        rows.findIndex((row) => row.id === id)
+      )
     )
     .map((row) => row.id)
     .toReversed();
 const join = (rows: HomeRow[], more: HomeRow[]): HomeRow[] =>
   more.reduce(
     (all, row) =>
-      all.some((other) => other.id === row.id) ? all : place(all, row, above(more, row.id)),
-    rows,
+      all.some((other) => other.id === row.id)
+        ? all
+        : place(all, row, above(more, row.id)),
+    rows
   );
 
 export const homeRows = ({ rows, removed }: Home) =>
   join(
     rows,
-    defaultHomeRows.filter(({ id }) => !removed.includes(id)),
+    defaultHomeRows.filter(({ id }) => !removed.includes(id))
   );
 
 function isMoved(rows: HomeRow[], id: string, was: string[] = []) {
@@ -95,9 +116,10 @@ export function changeRows(rows: HomeRow[], change: HomeChange): HomeRow[] {
       : place(
           rows.filter((other) => other !== row),
           row,
-          change.after,
+          change.after
         );
-  if ("name" in change && change.was !== undefined && change.was !== row.name) return rows;
+  if ("name" in change && change.was !== undefined && change.was !== row.name)
+    return rows;
   const { id: _id, was: _was, ...changed } = { was: undefined, ...change };
   return rows.map((other) => (other === row ? { ...row, ...changed } : other));
 }
@@ -105,7 +127,12 @@ export function changeRows(rows: HomeRow[], change: HomeChange): HomeRow[] {
 function reverse(rows: HomeRow[], change: HomeChange): HomeChange[] {
   const was = changeRows(rows, change).map((row) => row.id);
   if ("order" in change) return [{ order: rows.map((row) => row.id), was }];
-  const id = "add" in change ? change.add.id : "remove" in change ? change.remove : change.id;
+  const id =
+    "add" in change
+      ? change.add.id
+      : "remove" in change
+        ? change.remove
+        : change.id;
   const row = rows.find((other) => other.id === id);
   if ("add" in change) return row ? [] : [{ remove: id, undo: true }];
   if (!row) return [];
@@ -128,18 +155,27 @@ export function undoOf(rows: HomeRow[], changes: HomeChange[]): HomeChange[] {
 
 export function changeHome(home: Home, change: HomeChange): Home {
   const rows = changeRows(homeRows(home), change);
-  const takesOff = "remove" in change && !change.undo && !home.removed.includes(change.remove);
+  const takesOff =
+    "remove" in change && !change.undo && !home.removed.includes(change.remove);
   const removed = takesOff ? [...home.removed, change.remove] : home.removed;
-  const comesOrGoes = "add" in change ? change.add.id : "remove" in change && change.remove;
+  const comesOrGoes =
+    "add" in change ? change.add.id : "remove" in change && change.remove;
   return { rows, removed, from: isHomePage(comesOrGoes) ? home.from : "house" };
 }
 
-export function bringHome(home: Home, own: { rows: HomeRow[]; arranged: boolean }): Home {
-  const brought = { ...own, rows: own.rows.filter(({ id }) => !home.removed.includes(id)) };
+export function bringHome(
+  home: Home,
+  own: { rows: HomeRow[]; arranged: boolean }
+): Home {
+  const brought = {
+    ...own,
+    rows: own.rows.filter(({ id }) => !home.removed.includes(id)),
+  };
   const pages = brought.rows.filter((row) => isHomePage(row.id));
   if (home.from === "house") {
     const missing = brought.rows.filter(
-      (row) => pages.includes(row) || home.rows.some((other) => other.id === row.id),
+      (row) =>
+        pages.includes(row) || home.rows.some((other) => other.id === row.id)
     );
     return { ...home, rows: join(home.rows, missing) };
   }
@@ -152,7 +188,9 @@ export function bringHome(home: Home, own: { rows: HomeRow[]; arranged: boolean 
   const isShown = (id: string) =>
     [...home.rows, ...brought.rows].some((row) => row.id === id && row.shown);
   const leads = brought.arranged && home.from === "default";
-  const rows = leads ? join(brought.rows, home.rows) : join(home.rows, brought.rows);
+  const rows = leads
+    ? join(brought.rows, home.rows)
+    : join(home.rows, brought.rows);
   return {
     ...home,
     rows: rows.map((row) => ({ ...row, shown: isShown(row.id) })),

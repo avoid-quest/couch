@@ -65,7 +65,9 @@ export function BrowsePagination({
               aria-label="Page"
               className="w-auto border-0 bg-transparent text-muted-foreground shadow-none dark:bg-transparent"
             >
-              <SelectValue>{pages ? `Page ${page} of ${pages}` : `Page ${page}`}</SelectValue>
+              <SelectValue>
+                {pages ? `Page ${page} of ${pages}` : `Page ${page}`}
+              </SelectValue>
             </SelectTrigger>
             <SelectList>
               {Array.from({ length: pages ?? page }, (_, index) => (

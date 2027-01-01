@@ -2,11 +2,22 @@ import { shareSign } from "@/components/share-sign";
 import { cn } from "@/lib/utils";
 import type { LiveSharing } from "@/session/live";
 
-export function Preview({ sharing, className }: { sharing: LiveSharing; className?: string }) {
+export function Preview({
+  sharing,
+  className,
+}: {
+  sharing: LiveSharing;
+  className?: string;
+}) {
   if (!sharing.stream.getVideoTracks().length) {
     const Icon = shareSign(sharing.source);
     return (
-      <span className={cn("grid aspect-square place-items-center rounded-md", className)}>
+      <span
+        className={cn(
+          "grid aspect-square place-items-center rounded-md",
+          className
+        )}
+      >
         <Icon aria-hidden="true" className="size-4.5" />
       </span>
     );
@@ -18,7 +29,8 @@ export function Preview({ sharing, className }: { sharing: LiveSharing; classNam
       playsInline
       aria-hidden="true"
       ref={(video) => {
-        if (video && video.srcObject !== sharing.stream) video.srcObject = sharing.stream;
+        if (video && video.srcObject !== sharing.stream)
+          video.srcObject = sharing.stream;
       }}
       className={cn("aspect-video bg-muted object-contain", className)}
     />

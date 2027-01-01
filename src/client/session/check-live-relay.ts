@@ -1,6 +1,9 @@
 import type { LiveRelay } from "../../shared/live-relay";
 
-export async function checkLiveRelay(relay: LiveRelay, signal?: AbortSignal): Promise<void> {
+export async function checkLiveRelay(
+  relay: LiveRelay,
+  signal?: AbortSignal
+): Promise<void> {
   const connection = new RTCPeerConnection({ iceServers: [relay] });
   try {
     await new Promise<void>((resolve, reject) => {
@@ -15,8 +18,8 @@ export async function checkLiveRelay(relay: LiveRelay, signal?: AbortSignal): Pr
       const unavailable = () =>
         finish(
           new Error(
-            "Couldn't reach the relay with these credentials. Check its address, username, password and network access.",
-          ),
+            "Couldn't reach the relay with these credentials. Check its address, username, password and network access."
+          )
         );
       const timeout = setTimeout(unavailable, 10_000);
       signal?.addEventListener("abort", abort, { once: true });

@@ -11,7 +11,11 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronDown } from "lucide-react";
 import { collectionLinks } from "@/collection-target";
-import { collectionLocation, keepSection, useDetailNavigation } from "@/detail-navigation";
+import {
+  collectionLocation,
+  keepSection,
+  useDetailNavigation,
+} from "@/detail-navigation";
 import { useShell } from "@/sections/shell/shell-context";
 import { cn } from "@/lib/utils";
 import type { MediaCollection } from "../../shared/media";
@@ -67,7 +71,8 @@ export function ContentBreadcrumb({
   const client = useQueryClient();
   const router = useRouter();
   const navigation = useDetailNavigation();
-  const source = provider ?? (collection ? providerForUrl(collection.url) : undefined);
+  const source =
+    provider ?? (collection ? providerForUrl(collection.url) : undefined);
   const holders = collectionLinks(collection);
   const at = player ? undefined : section;
   const crumbs: Crumb[] = [
@@ -78,7 +83,10 @@ export function ContentBreadcrumb({
         ? [
             {
               label: providerNames[source],
-              to: keepSection(collectionLocation({ provider: source, url: "" }), at),
+              to: keepSection(
+                collectionLocation({ provider: source, url: "" }),
+                at
+              ),
             },
           ]
         : []),
@@ -91,9 +99,15 @@ export function ContentBreadcrumb({
   const children = (parent: Crumb, child: string | undefined) => {
     if (!source || !parent.url || !child) return undefined;
     const items = client
-      .getQueryData<ProviderPage>(["search", "provider-page", source, { url: parent.url }])
+      .getQueryData<ProviderPage>([
+        "search",
+        "provider-page",
+        source,
+        { url: parent.url },
+      ])
       ?.items.filter((item) => item.kind === "collection");
-    if (!items || items.length < 2 || !items.some((item) => item.url === child)) return undefined;
+    if (!items || items.length < 2 || !items.some((item) => item.url === child))
+      return undefined;
     return {
       parent: parent.label,
       items: items.map((item) => ({
@@ -106,7 +120,11 @@ export function ContentBreadcrumb({
   crumbs.forEach((crumb, index) => {
     crumb.children = children(
       crumb,
-      index < crumbs.length - 1 ? crumbs[index + 1]!.url : player ? undefined : url,
+      index < crumbs.length - 1
+        ? crumbs[index + 1]!.url
+        : player
+          ? undefined
+          : url
     );
   });
   const middle = crumbs.length > 2 ? crumbs.slice(1, -1) : [];
@@ -120,10 +138,15 @@ export function ContentBreadcrumb({
     const element = nav.current;
     const squeezed =
       (!!element && element.scrollWidth > element.clientWidth + 1) ||
-      [...(element?.querySelectorAll<HTMLElement>("[data-crumb-text]") ?? [])].some(
+      [
+        ...(element?.querySelectorAll<HTMLElement>("[data-crumb-text]") ?? []),
+      ].some(
         (text) =>
           text.clientWidth + 1 <
-          Math.min(text.scrollWidth, parseFloat(getComputedStyle(text).maxWidth)),
+          Math.min(
+            text.scrollWidth,
+            parseFloat(getComputedStyle(text).maxWidth)
+          )
       );
     if (squeezed && hidden < middle.length) setHidden(hidden + 1);
   });
@@ -140,17 +163,32 @@ export function ContentBreadcrumb({
     return () => observer.disconnect();
   }, []);
   if (!crumbs.length || (player && !holders.length)) return null;
-  const open = (event: MouseEvent<HTMLAnchorElement>, to: string, menu?: string) => {
-    if (!player || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+  const open = (
+    event: MouseEvent<HTMLAnchorElement>,
+    to: string,
+    menu?: string
+  ) => {
+    if (
+      !player ||
+      event.button ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
       return;
     event.preventDefault();
     navigation.open(
       to,
-      menu && !event.detail ? `[data-page="Now"] button[aria-label${menu}]` : undefined,
+      menu && !event.detail
+        ? `[data-page="Now"] button[aria-label${menu}]`
+        : undefined
     );
   };
   const collapsed = middle.slice(0, hidden);
-  const shown = collapsed.length ? [crumbs[0]!, ...crumbs.slice(1 + collapsed.length)] : crumbs;
+  const shown = collapsed.length
+    ? [crumbs[0]!, ...crumbs.slice(1 + collapsed.length)]
+    : crumbs;
   const leading = "leading-8 touch:leading-11";
   return (
     <Breadcrumb
@@ -166,7 +204,9 @@ export function ContentBreadcrumb({
           aria-label="Back"
           title="Back"
           onClick={() =>
-            router.history.canGoBack() ? router.history.back() : router.navigate({ to: "/" })
+            router.history.canGoBack()
+              ? router.history.back()
+              : router.navigate({ to: "/" })
           }
         >
           <ArrowLeft aria-hidden="true" />
@@ -181,7 +221,10 @@ export function ContentBreadcrumb({
                 <BreadcrumbItem className="shrink-0">
                   <DropdownMenu loopFocus={false}>
                     <DropdownMenuTrigger
-                      className={cn("flex items-center rounded-sm hover:text-foreground", leading)}
+                      className={cn(
+                        "flex items-center rounded-sm hover:text-foreground",
+                        leading
+                      )}
                       aria-label={`Show ${collapsed.length} more in the path`}
                     >
                       <BreadcrumbEllipsis className="h-8 w-6 touch:size-11" />
@@ -194,7 +237,9 @@ export function ContentBreadcrumb({
                           render={
                             <Link
                               to={item.to}
-                              onClick={(event) => open(event, item.to, '$=" more in the path"')}
+                              onClick={(event) =>
+                                open(event, item.to, '$=" more in the path"')
+                              }
                             />
                           }
                         >
@@ -210,7 +255,11 @@ export function ContentBreadcrumb({
             <BreadcrumbItem className={floor(crumb.label, !!crumb.children)}>
               <CrumbName label={crumb.label}>
                 <BreadcrumbLink
-                  className={cn("block min-w-0 truncate rounded-sm", cap, leading)}
+                  className={cn(
+                    "block min-w-0 truncate rounded-sm",
+                    cap,
+                    leading
+                  )}
                   render={
                     <Link
                       data-crumb-text
@@ -241,7 +290,13 @@ const floor = (label: string, menu: boolean) =>
       ? "min-w-[calc(6ch+1.75rem)] touch:min-w-[calc(6ch+3rem)]"
       : "min-w-[6ch]";
 
-function CrumbName({ label, children }: { label: string; children: ReactElement }) {
+function CrumbName({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactElement;
+}) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLElement>(null);
   return (
@@ -249,7 +304,9 @@ function CrumbName({ label, children }: { label: string; children: ReactElement 
       open={open}
       onOpenChange={(next) =>
         setOpen(
-          next && !!trigger.current && trigger.current.scrollWidth > trigger.current.clientWidth,
+          next &&
+            !!trigger.current &&
+            trigger.current.scrollWidth > trigger.current.clientWidth
         )
       }
     >
@@ -259,7 +316,11 @@ function CrumbName({ label, children }: { label: string; children: ReactElement 
         }}
         render={children}
       />
-      <TooltipContent side="bottom" align="start" className="max-w-[min(24rem,90vw)]">
+      <TooltipContent
+        side="bottom"
+        align="start"
+        className="max-w-[min(24rem,90vw)]"
+      >
         {label}
       </TooltipContent>
     </Tooltip>
@@ -273,7 +334,11 @@ function Children({
 }: {
   parent: string;
   items: Sibling[];
-  open: (event: MouseEvent<HTMLAnchorElement>, to: string, menu?: string) => void;
+  open: (
+    event: MouseEvent<HTMLAnchorElement>,
+    to: string,
+    menu?: string
+  ) => void;
 }) {
   return (
     <DropdownMenu loopFocus={false}>
@@ -292,7 +357,9 @@ function Children({
             render={
               <Link
                 to={item.to}
-                onClick={(event) => open(event, item.to, `="${CSS.escape(`More in ${parent}`)}"`)}
+                onClick={(event) =>
+                  open(event, item.to, `="${CSS.escape(`More in ${parent}`)}"`)
+                }
               />
             }
           >

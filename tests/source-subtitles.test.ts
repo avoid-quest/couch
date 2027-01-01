@@ -1,5 +1,9 @@
 import { afterEach, expect, mock, test } from "bun:test";
-import { createSubtitles, sourceSubtitle, subtitleSizeLimit } from "../src/server/subtitles";
+import {
+  createSubtitles,
+  sourceSubtitle,
+  subtitleSizeLimit,
+} from "../src/server/subtitles";
 
 const upstream = "https://subtitles.example/captions.srt";
 const address = () => new URL(sourceSubtitle(upstream), "http://couch.local");
@@ -7,7 +11,7 @@ const request = mock<typeof fetch>();
 const subtitles = createSubtitles(
   () => undefined,
   () => {},
-  request,
+  request
 );
 afterEach(() => request.mockReset());
 const cue = "1\n00:00:00,000 --> 00:00:01,000\nCiao\n";
@@ -26,7 +30,7 @@ test("source subtitles convert SRT and reject a changed signed URL before fetchi
 test("source subtitles reject a local upstream before contacting its redirect server", async () => {
   const protectedSubtitles = createSubtitles(
     () => undefined,
-    () => {},
+    () => {}
   );
   let sourceRequests = 0,
     destinationRequests = 0;
@@ -43,12 +47,15 @@ test("source subtitles reject a local upstream before contacting its redirect se
     port: 0,
     fetch() {
       sourceRequests++;
-      return new Response(null, { status: 302, headers: { Location: destination.url.href } });
+      return new Response(null, {
+        status: 302,
+        headers: { Location: destination.url.href },
+      });
     },
   });
   try {
     const response = await protectedSubtitles.serve(
-      new URL(sourceSubtitle(source.url.href), "http://couch.local"),
+      new URL(sourceSubtitle(source.url.href), "http://couch.local")
     );
     expect(response.status).toBe(502);
     expect(sourceRequests).toBe(0);
@@ -73,8 +80,8 @@ test("source subtitles stop a chunked download at the byte limit before decoding
         cancel() {
           canceled = true;
         },
-      }),
-    ),
+      })
+    )
   );
   expect((await subtitles.serve(address())).status).toBe(502);
   expect(canceled).toBe(true);

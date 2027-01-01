@@ -17,7 +17,12 @@ import {
   streamingCommunityOrigin,
   validStreamingCommunityOrigin,
 } from "../shared/streamingcommunity";
-import { ProviderError, providerItemId, withDeadline, withProviderItem } from "./providers/http";
+import {
+  ProviderError,
+  providerItemId,
+  withDeadline,
+  withProviderItem,
+} from "./providers/http";
 
 const SC_MOVED =
   "StreamingCommunity moved and Couch couldn't find its new address. Set it in Settings → Sources.";
@@ -25,21 +30,25 @@ const locale = "it";
 
 export function streamingCommunityLink(
   source: string,
-  origin = streamingCommunityOrigin,
+  origin = streamingCommunityOrigin
 ): string | undefined {
   const url = new URL(source);
   if (!/stream\w*unity/i.test(url.hostname)) return;
   if (!validStreamingCommunityOrigin(origin))
-    throw new Error("StreamingCommunity needs a valid site address in Settings → Sources.");
+    throw new Error(
+      "StreamingCommunity needs a valid site address in Settings → Sources."
+    );
   if (
     url.username ||
     url.password ||
     url.hash ||
-    !/^\/(?:[a-z]{2}\/)?(?:watch\/\d+|titles\/\d+(?:-[\w-]+)?)$/.test(url.pathname) ||
+    !/^\/(?:[a-z]{2}\/)?(?:watch\/\d+|titles\/\d+(?:-[\w-]+)?)$/.test(
+      url.pathname
+    ) ||
     (url.search && !/^\?e=\d+$/.test(url.search))
   )
     throw new Error(
-      "Paste a StreamingCommunity film or episode link. Browsing, series and season links are not supported.",
+      "Paste a StreamingCommunity film or episode link. Browsing, series and season links are not supported."
     );
   return origin + url.pathname + url.search;
 }
@@ -48,7 +57,9 @@ let checked = { origin: "", at: 0 };
 const healing = new WeakMap<object, Promise<string>>();
 
 const integer = (value: unknown): number | undefined =>
-  typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : undefined;
+  typeof value === "number" && Number.isSafeInteger(value) && value > 0
+    ? value
+    : undefined;
 const clean = (value: unknown, limit = 300) =>
   typeof value === "string"
     ? value
@@ -63,11 +74,14 @@ const previewFailure =
     signal?.throwIfAborted();
     if (isSourceError(error)) {
       if (error._tag === "NotFound" && error.status === 404)
-        throw new ProviderError("StreamingCommunity does not have this page.", 404);
+        throw new ProviderError(
+          "StreamingCommunity does not have this page.",
+          404
+        );
       if (error._tag === "Upstream" && error.maxBytes !== undefined)
         throw new ProviderError(
           "StreamingCommunity sent something Couch can't read. Try again.",
-          502,
+          502
         );
       if (
         error._tag === "RateLimited" ||
@@ -77,36 +91,47 @@ const previewFailure =
       )
         throw new ProviderError(
           "StreamingCommunity didn't load this page. Check its site address in Settings → Sources.",
-          502,
+          502
         );
     }
     throw changed();
   };
 const needsOrigin = () =>
-  new ProviderError("StreamingCommunity needs a valid site address in Settings → Sources.", 502);
+  new ProviderError(
+    "StreamingCommunity needs a valid site address in Settings → Sources.",
+    502
+  );
 
 export async function healStreamingCommunityOrigin(
-  store: { streamingCommunityOrigin(): string; saveStreamingCommunityOrigin(origin: string): void },
+  store: {
+    streamingCommunityOrigin(): string;
+    saveStreamingCommunityOrigin(origin: string): void;
+  },
   signal?: AbortSignal,
-  request: typeof fetch = publicFetch,
+  request: typeof fetch = publicFetch
 ): Promise<string> {
   signal?.throwIfAborted();
   const stored = store.streamingCommunityOrigin();
-  if (checked.origin === stored && Date.now() - checked.at < 600_000) return stored;
+  if (checked.origin === stored && Date.now() - checked.at < 600_000)
+    return stored;
   const pending = healing.get(store);
   if (pending) return pending;
   const origin = StreamingCommunity.origin({ servers: [stored] });
   const check = runtime
-    .runPromise(Effect.provideService(origin, FetchHttpClient.Fetch, request), { signal })
+    .runPromise(Effect.provideService(origin, FetchHttpClient.Fetch, request), {
+      signal,
+    })
     .then(
       (found) => (validStreamingCommunityOrigin(found) ? found : stored),
-      () => stored,
+      () => stored
     )
     .then((found) => {
       signal?.throwIfAborted();
       if (found !== stored) {
         store.saveStreamingCommunityOrigin(found);
-        console.error(`Couch: StreamingCommunity moved from ${stored} to ${found}.`);
+        console.error(
+          `Couch: StreamingCommunity moved from ${stored} to ${found}.`
+        );
       }
       checked = { origin: found, at: Date.now() };
       return found;
@@ -119,14 +144,21 @@ export async function healStreamingCommunityOrigin(
 }
 
 const activeOriginFor = (origin: string) =>
-  checked.origin && validStreamingCommunityOrigin(checked.origin) ? checked.origin : origin;
+  checked.origin && validStreamingCommunityOrigin(checked.origin)
+    ? checked.origin
+    : origin;
 
 function rewriteOrigin(url: string, targetOrigin: string): string {
   const parsed = new URL(url);
-  return parsed.origin === targetOrigin ? url : targetOrigin + parsed.pathname + parsed.search;
+  return parsed.origin === targetOrigin
+    ? url
+    : targetOrigin + parsed.pathname + parsed.search;
 }
 
-function rewriteItemOrigin(item: ProviderItem, targetOrigin: string): ProviderItem {
+function rewriteItemOrigin(
+  item: ProviderItem,
+  targetOrigin: string
+): ProviderItem {
   const url = rewriteOrigin(item.url, targetOrigin);
   return {
     ...item,
@@ -141,7 +173,10 @@ function rewriteItemOrigin(item: ProviderItem, targetOrigin: string): ProviderIt
               ? {
                   parent: {
                     ...item.collection.parent,
-                    url: rewriteOrigin(item.collection.parent.url, targetOrigin),
+                    url: rewriteOrigin(
+                      item.collection.parent.url,
+                      targetOrigin
+                    ),
                   },
                 }
               : {}),
@@ -151,13 +186,22 @@ function rewriteItemOrigin(item: ProviderItem, targetOrigin: string): ProviderIt
   };
 }
 
-function mapSeasonCollection(season: Collection, publicOrigin: string): ProviderPage {
+function mapSeasonCollection(
+  season: Collection,
+  publicOrigin: string
+): ProviderPage {
   const seasonUrl = rewriteOrigin(season.url, publicOrigin);
   const parent = season.parent?.title
-    ? { title: season.parent.title, url: rewriteOrigin(season.parent.url, publicOrigin) }
+    ? {
+        title: season.parent.title,
+        url: rewriteOrigin(season.parent.url, publicOrigin),
+      }
     : undefined;
   const items = (season.items ?? []).map((entry) => {
-    const mapped = rewriteItemOrigin(sourceItem("streamingcommunity", entry), publicOrigin);
+    const mapped = rewriteItemOrigin(
+      sourceItem("streamingcommunity", entry),
+      publicOrigin
+    );
     return {
       ...mapped,
       collection: {
@@ -177,9 +221,15 @@ function mapSeasonCollection(season: Collection, publicOrigin: string): Provider
   };
 }
 
-function mapTitleOrSeason(resolved: SourceItem, publicOrigin: string): ProviderPage {
+function mapTitleOrSeason(
+  resolved: SourceItem,
+  publicOrigin: string
+): ProviderPage {
   if (resolved.type === "media") {
-    const movie = rewriteItemOrigin(sourceItem("streamingcommunity", resolved), publicOrigin);
+    const movie = rewriteItemOrigin(
+      sourceItem("streamingcommunity", resolved),
+      publicOrigin
+    );
     return withProviderItem("streamingcommunity", movie.url, "media", {
       title: movie.title,
       items: [movie],
@@ -191,12 +241,12 @@ function mapTitleOrSeason(resolved: SourceItem, publicOrigin: string): ProviderP
       "streamingcommunity",
       rewriteOrigin(resolved.url, publicOrigin),
       "collection",
-      page,
+      page
     );
   }
   const baseUrl = rewriteOrigin(resolved.url, publicOrigin);
   const items = (resolved.items ?? []).map((entry) =>
-    rewriteItemOrigin(sourceItem("streamingcommunity", entry), publicOrigin),
+    rewriteItemOrigin(sourceItem("streamingcommunity", entry), publicOrigin)
   );
   return withProviderItem("streamingcommunity", baseUrl, "collection", {
     title: resolved.title,
@@ -209,8 +259,13 @@ function mapTitleOrSeason(resolved: SourceItem, publicOrigin: string): ProviderP
 
 export async function streamingCommunityWatchContext(
   value: string,
-  signal?: AbortSignal,
-): Promise<{ title: string; titleUrl: string; seasonUrl?: string; episodeId?: number }> {
+  signal?: AbortSignal
+): Promise<{
+  title: string;
+  titleUrl: string;
+  seasonUrl?: string;
+  episodeId?: number;
+}> {
   signal?.throwIfAborted();
   let url: URL;
   try {
@@ -229,21 +284,31 @@ export async function streamingCommunityWatchContext(
     (url.search && !/^\?e=\d+$/.test(url.search))
   )
     throw new ProviderError("Choose a StreamingCommunity watch link.", 400);
-  const read = StreamingCommunity.get(url.href, { servers: [activeOriginFor(url.origin)], locale });
+  const read = StreamingCommunity.get(url.href, {
+    servers: [activeOriginFor(url.origin)],
+    locale,
+  });
   const resolved = await runtime
     .runPromise(read, { signal })
     .catch(providerFailure(signal, SC_MOVED));
   if (resolved.type !== "media") throw changed();
   if (resolved.kind === "movie") {
-    const titleUrl = resolved.parent?.url ? rewriteOrigin(resolved.parent.url, url.origin) : "";
+    const titleUrl = resolved.parent?.url
+      ? rewriteOrigin(resolved.parent.url, url.origin)
+      : "";
     if (!titleUrl) throw changed();
     return { title: resolved.title, titleUrl };
   }
-  const episodeId = integer(Number(new URL(resolved.url).searchParams.get("e")));
-  const seasonUrl = resolved.parent?.url ? rewriteOrigin(resolved.parent.url, url.origin) : "";
+  const episodeId = integer(
+    Number(new URL(resolved.url).searchParams.get("e"))
+  );
+  const seasonUrl = resolved.parent?.url
+    ? rewriteOrigin(resolved.parent.url, url.origin)
+    : "";
   const titleUrl = seasonUrl.replace(/\/season-\d+$/, "");
   const title = resolved.subtitle || resolved.title;
-  if (!episodeId || !seasonUrl || titleUrl === seasonUrl || !title) throw changed();
+  if (!episodeId || !seasonUrl || titleUrl === seasonUrl || !title)
+    throw changed();
   return { title, titleUrl, seasonUrl, episodeId };
 }
 
@@ -259,7 +324,10 @@ function catalogueTarget(value: string, cursor?: string): URL {
   try {
     url = new URL(value);
   } catch {
-    throw new ProviderError("Use a StreamingCommunity catalogue or title link.", 400);
+    throw new ProviderError(
+      "Use a StreamingCommunity catalogue or title link.",
+      400
+    );
   }
   if (
     url.protocol !== "https:" ||
@@ -270,14 +338,23 @@ function catalogueTarget(value: string, cursor?: string): URL {
     /[\u0000-\u001f\u007f]/.test(value) ||
     !cataloguePath.test(url.pathname)
   )
-    throw new ProviderError("Use a StreamingCommunity catalogue or title link.", 400);
+    throw new ProviderError(
+      "Use a StreamingCommunity catalogue or title link.",
+      400
+    );
   const page = cursor === undefined ? 1 : integer(Number(cursor) || 0);
-  if (page === undefined || page > 9999) throw new ProviderError("There are no more pages.", 400);
+  if (page === undefined || page > 9999)
+    throw new ProviderError("There are no more pages.", 400);
   const archive = url.pathname.endsWith("/archive");
   const query = new URLSearchParams();
   for (const [key, entry] of url.searchParams.entries()) {
     if (archive && !archiveFilter.test(key)) continue;
-    if (key === "page" || !allowedParameter.test(key) || key.length + entry.length > 300) continue;
+    if (
+      key === "page" ||
+      !allowedParameter.test(key) ||
+      key.length + entry.length > 300
+    )
+      continue;
     if (archive && key.endsWith("[]")) query.append(key, entry);
     else query.set(key, entry);
   }
@@ -289,7 +366,7 @@ function catalogueTarget(value: string, cursor?: string): URL {
 export async function streamingCommunityBrowse(
   request: BrowseRequest,
   origin = streamingCommunityOrigin,
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ): Promise<ProviderPage> {
   signal?.throwIfAborted();
   if (!validStreamingCommunityOrigin(origin)) throw needsOrigin();
@@ -297,7 +374,10 @@ export async function streamingCommunityBrowse(
   if (!request.url && request.query !== undefined && !query)
     throw new ProviderError("Search StreamingCommunity with some text.", 400);
   if (!request.url || listPath.test(URL.parse(request.url)?.pathname ?? "")) {
-    const target = catalogueTarget(request.url ?? `${origin}/${locale}/archive`, request.cursor);
+    const target = catalogueTarget(
+      request.url ?? `${origin}/${locale}/archive`,
+      request.cursor
+    );
     const search = target.pathname.endsWith("/search")
       ? clean(target.searchParams.get("q"), 200)
       : query;
@@ -320,7 +400,12 @@ export async function streamingCommunityBrowse(
     target.searchParams.delete("page");
     target.hash = "";
     return request.url
-      ? withProviderItem("streamingcommunity", target.href, "collection", result)
+      ? withProviderItem(
+          "streamingcommunity",
+          target.href,
+          "collection",
+          result
+        )
       : result;
   }
   if (/^https:\/\/[^/]+\/(?:[a-z]{2}\/)?watch\/\d+/.test(request.url)) {
@@ -328,11 +413,13 @@ export async function streamingCommunityBrowse(
     const page = await streamingCommunityBrowse(
       { url: context.seasonUrl ?? context.titleUrl },
       origin,
-      signal,
+      signal
     );
     const item = context.episodeId
       ? page.items.find(
-          (entry) => new URL(entry.url).searchParams.get("e") === String(context.episodeId),
+          (entry) =>
+            new URL(entry.url).searchParams.get("e") ===
+            String(context.episodeId)
         )
       : page.item;
     if (!item || item.kind !== "media")
@@ -348,7 +435,10 @@ export async function streamingCommunityBrowse(
     };
   }
   const target = catalogueTarget(request.url, request.cursor);
-  const read = StreamingCommunity.get(target.href, { servers: [origin], locale });
+  const read = StreamingCommunity.get(target.href, {
+    servers: [origin],
+    locale,
+  });
   const resolved = await runtime
     .runPromise(read, { signal })
     .catch(providerFailure(signal, SC_MOVED));
@@ -358,7 +448,7 @@ export async function streamingCommunityBrowse(
 export async function streamingCommunityPreview(
   id: number,
   origin = streamingCommunityOrigin,
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ): Promise<StreamingCommunityPreview> {
   signal?.throwIfAborted();
   if (!Number.isSafeInteger(id) || id <= 0 || id > 99999999)
@@ -371,9 +461,18 @@ export async function streamingCommunityPreview(
     Effect.updateService(SourceRequestConfig, (config) => ({
       ...config,
       maxBytes: 2 * 1024 * 1024,
-    })),
+    }))
   );
-  const { kind, genres, year, quality, runtimeMin, seasonsCount, plot, thumbnail } = await runtime
+  const {
+    kind,
+    genres,
+    year,
+    quality,
+    runtimeMin,
+    seasonsCount,
+    plot,
+    thumbnail,
+  } = await runtime
     .runPromise(read, { signal: withDeadline(signal, 15_000) })
     .catch(previewFailure(signal));
   return {
@@ -391,19 +490,25 @@ export async function streamingCommunityPreview(
 
 export async function streamingCommunityList(
   value: string,
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ): Promise<ProviderPage> {
   signal?.throwIfAborted();
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    throw new ProviderError("Choose a StreamingCommunity film, series or season to save.", 400);
+    throw new ProviderError(
+      "Choose a StreamingCommunity film, series or season to save.",
+      400
+    );
   }
-  const season = /^\/(?:[a-z]{2}\/)?titles\/(\d+)(?:-[\w-]*)?\/season-(\d{1,3})$/.exec(
-    url.pathname,
+  const season =
+    /^\/(?:[a-z]{2}\/)?titles\/(\d+)(?:-[\w-]*)?\/season-(\d{1,3})$/.exec(
+      url.pathname
+    );
+  const title = /^\/(?:[a-z]{2}\/)?titles\/(\d+)(?:-[\w-]*)?$/.exec(
+    url.pathname
   );
-  const title = /^\/(?:[a-z]{2}\/)?titles\/(\d+)(?:-[\w-]*)?$/.exec(url.pathname);
   if (
     url.protocol !== "https:" ||
     !isStreamingCommunityHost(url.hostname) ||
@@ -412,7 +517,10 @@ export async function streamingCommunityList(
     value.length > 2048 ||
     (!season && !title)
   )
-    throw new ProviderError("Choose a StreamingCommunity film, series or season to save.", 400);
+    throw new ProviderError(
+      "Choose a StreamingCommunity film, series or season to save.",
+      400
+    );
   const server = activeOriginFor(url.origin);
   const read = StreamingCommunity.get(catalogueTarget(url.href).href, {
     servers: [server],
@@ -424,15 +532,19 @@ export async function streamingCommunityList(
   if (resolved.type === "media") {
     const movie = rewriteItemOrigin(
       sourceItem("streamingcommunity", resolved as Media),
-      url.origin,
+      url.origin
     );
     return { title: movie.title, items: [movie] };
   }
-  if (season || resolved.kind === "season") return mapSeasonCollection(resolved, url.origin);
+  if (season || resolved.kind === "season")
+    return mapSeasonCollection(resolved, url.origin);
   const items: ProviderItem[] = [];
   for (const entry of resolved.items ?? []) {
     signal?.throwIfAborted();
-    const read = StreamingCommunity.get(entry.url, { servers: [server], locale });
+    const read = StreamingCommunity.get(entry.url, {
+      servers: [server],
+      locale,
+    });
     const seasonResolved = await runtime
       .runPromise(read, { signal })
       .catch(providerFailure(signal, SC_MOVED));
@@ -441,13 +553,13 @@ export async function streamingCommunityList(
     if (items.length > 500)
       throw new ProviderError(
         "This series has more than 500 episodes. Save one season at a time instead.",
-        400,
+        400
       );
   }
   if (!items.length)
     throw new ProviderError(
       "This series has no playable episodes. Open it in StreamingCommunity to check availability.",
-      404,
+      404
     );
   return { title: resolved.title, items };
 }

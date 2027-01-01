@@ -5,14 +5,15 @@ import { focusPageControl } from "@/navigation";
 const bars = new Map<HTMLElement, number>();
 function publishBars() {
   const height = Math.max(0, ...bars.values());
-  if (height) document.documentElement.style.setProperty("--bottom-bar", `${height}px`);
+  if (height)
+    document.documentElement.style.setProperty("--bottom-bar", `${height}px`);
   else document.documentElement.style.removeProperty("--bottom-bar");
 }
 
 export function useBottomBar(
   ref: RefObject<HTMLElement | null>,
   shown = true,
-  contentKey?: boolean,
+  contentKey?: boolean
 ) {
   useLayoutEffect(() => {
     const element = ref.current;
@@ -41,7 +42,8 @@ function recoverPageFocus(page: HTMLElement, router: AnyRouter) {
   const restore = () => {
     if (
       !page.isConnected ||
-      (document.activeElement !== document.body && document.activeElement !== provisional)
+      (document.activeElement !== document.body &&
+        document.activeElement !== provisional)
     ) {
       stop();
       return;

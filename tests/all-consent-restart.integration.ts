@@ -14,7 +14,11 @@ import {
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
 import { streamingCommunityOrigin } from "../src/shared/streamingcommunity";
-import type { Action, ServerMessage, SessionState } from "../src/shared/protocol";
+import type {
+  Action,
+  ServerMessage,
+  SessionState,
+} from "../src/shared/protocol";
 import { sendspinVolume } from "../src/shared/volume";
 import { withState } from "./whole-state.fixture";
 
@@ -23,9 +27,11 @@ before(() => {
   globalThis.fetch = (async (input, init) => {
     if (String(input) === streamingCommunityOrigin) {
       const response = new Response(
-        '<div data-page="{&quot;component&quot;:&quot;Home&quot;,&quot;props&quot;:{}}"></div>',
+        '<div data-page="{&quot;component&quot;:&quot;Home&quot;,&quot;props&quot;:{}}"></div>'
       );
-      Object.defineProperty(response, "url", { value: streamingCommunityOrigin });
+      Object.defineProperty(response, "url", {
+        value: streamingCommunityOrigin,
+      });
       return response;
     }
     return originalFetch(input, init);
@@ -53,17 +59,23 @@ async function fixture() {
   const connect = async (identity: (typeof identities)[number]) => {
     const socket = new WebSocket(
       `${hub.origin.replace("http:", "ws:")}/api/ws?token=${identity.token}&device=${identity.id}&audio=1&video=1`,
-      { headers: { Origin: hub.origin } },
+      { headers: { Origin: hub.origin } }
     );
     sockets.push(socket);
     const messages: ServerMessage[] = [],
-      pending = new Map<string, (message: Extract<ServerMessage, { type: "result" }>) => void>();
+      pending = new Map<
+        string,
+        (message: Extract<ServerMessage, { type: "result" }>) => void
+      >();
     let state: SessionState | undefined,
       sequence = 0;
     await new Promise<void>((resolve, reject) => {
       socket.once("error", reject);
       socket.onmessage = (event) => {
-        const message = withState(socket, JSON.parse(String(event.data)) as ServerMessage);
+        const message = withState(
+          socket,
+          JSON.parse(String(event.data)) as ServerMessage
+        );
         messages.push(message);
         if (message.type === "state") {
           state = message.state;
@@ -86,7 +98,7 @@ async function fixture() {
         new Promise<void>((resolve, reject) => {
           const requestId = String(++sequence);
           pending.set(requestId, (result) =>
-            result.ok ? resolve() : reject(new Error(result.error)),
+            result.ok ? resolve() : reject(new Error(result.error))
           );
           socket.send(JSON.stringify({ type: "command", requestId, action }));
         }),
@@ -102,7 +114,9 @@ async function fixture() {
     return Promise.all(identities.map(connect));
   };
   const stop = async () => {
-    await Promise.all(speakers.splice(0).map((speaker) => speaker.disconnect()));
+    await Promise.all(
+      speakers.splice(0).map((speaker) => speaker.disconnect())
+    );
     for (const socket of sockets.splice(0)) socket.terminate();
     await hub.close();
   };
@@ -117,22 +131,33 @@ async function fixture() {
     speaker: async (index: number) => {
       const identity = identities[index]!,
         levels: number[] = [];
-      const client = new SendspinClient(identity.id, "Test speaker", [Roles.PLAYER], {
-        playerSupport: {
-          supported_formats: [
-            { codec: AudioCodec.PCM, channels: 2, sample_rate: 48_000, bit_depth: 16 },
-          ],
-          buffer_capacity: 512 * 1024,
-          supported_commands: [PlayerCommand.VOLUME],
-        },
-      });
+      const client = new SendspinClient(
+        identity.id,
+        "Test speaker",
+        [Roles.PLAYER],
+        {
+          playerSupport: {
+            supported_formats: [
+              {
+                codec: AudioCodec.PCM,
+                channels: 2,
+                sample_rate: 48_000,
+                bit_depth: 16,
+              },
+            ],
+            buffer_capacity: 512 * 1024,
+            supported_commands: [PlayerCommand.VOLUME],
+          },
+        }
+      );
       speakers.push(client);
       client.addServerCommandListener((command) => {
-        if (command.player?.command === PlayerCommand.VOLUME) levels.push(command.player.volume!);
+        if (command.player?.command === PlayerCommand.VOLUME)
+          levels.push(command.player.volume!);
       });
       await client.connect(
         `${hub.origin.replace("http:", "ws:")}/api/audio/${identity.token}/sendspin`,
-        { timeoutMs: 3_000 },
+        { timeoutMs: 3_000 }
       );
       return levels;
     },
@@ -150,23 +175,28 @@ async function fixture() {
 async function until(predicate: () => boolean) {
   const deadline = Date.now() + 3_000;
   while (!predicate()) {
-    if (Date.now() > deadline) throw new Error("Expected wire state was not published.");
+    if (Date.now() > deadline)
+      throw new Error("Expected wire state was not published.");
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
 
 const directLevel = (messages: ServerMessage[]) => {
   const message = messages.findLast(
-    (message) => message.type === "player" && message.command.type === "volume",
+    (message) => message.type === "player" && message.command.type === "volume"
   );
   return message?.type === "player" && message.command.type === "volume"
     ? message.command.volume
     : undefined;
 };
 
-async function pause(device: Awaited<ReturnType<typeof fixture>>["devices"][number]) {
+async function pause(
+  device: Awaited<ReturnType<typeof fixture>>["devices"][number]
+) {
   await until(() =>
-    device.messages.some((message) => message.type === "player" && message.command.type === "load"),
+    device.messages.some(
+      (message) => message.type === "player" && message.command.type === "load"
+    )
   );
   device.socket.send(
     JSON.stringify({
@@ -179,7 +209,7 @@ async function pause(device: Awaited<ReturnType<typeof fixture>>["devices"][numb
         speed: 1,
         buffering: false,
       },
-    }),
+    })
   );
   await until(() => device.state.player.status === "paused");
 }
@@ -196,7 +226,10 @@ test(
       const [a, b] = await f.restart();
       await a!.command({ type: "play", entryId: "saved" });
       await until(() => directLevel(a!.messages) === 14);
-      await b!.command({ type: "sharing", sharing: { audio: false, video: false } });
+      await b!.command({
+        type: "sharing",
+        sharing: { audio: false, video: false },
+      });
       await b!.command(f.queue("next", a!.id));
       await pause(a!);
       await b!.command({ type: "output", deviceId: b!.id, level: 40 });
@@ -208,5 +241,5 @@ test(
     } finally {
       await f.close();
     }
-  },
+  }
 );

@@ -1,11 +1,18 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MediaArtwork, useArtRatio } from "../src/client/components/MediaArtwork";
+import {
+  MediaArtwork,
+  useArtRatio,
+} from "../src/client/components/MediaArtwork";
 
 test("a row's cover without a picture holds a letter, not a title nobody can read", () => {
-  const markup = renderToStaticMarkup(<MediaArtwork title="A song with a long name" />);
+  const markup = renderToStaticMarkup(
+    <MediaArtwork title="A song with a long name" />
+  );
   const row = (3 * 16) / 9;
-  const letterBelow = [...markup.matchAll(/@max-\[(\d+)rem\]/g)].map(([, rem]) => Number(rem));
+  const letterBelow = [...markup.matchAll(/@max-\[(\d+)rem\]/g)].map(
+    ([, rem]) => Number(rem)
+  );
   expect(letterBelow).toHaveLength(2);
   for (const rem of letterBelow) expect(rem).toBeGreaterThan(row);
 });
@@ -20,8 +27,10 @@ test("a cover has its own shape before it loads, when its source says its size",
     ratio([
       { url: thumbnail, width: 1600 },
       { url: "https://img.example/wide-800.jpg", width: 800, height: 450 },
-    ]),
+    ])
   ).toBeCloseTo(16 / 9);
   expect(ratio()).toBe(1);
-  expect(ratio([{ url: "https://img.example/list.jpg", width: 800, height: 450 }])).toBe(1);
+  expect(
+    ratio([{ url: "https://img.example/list.jpg", width: 800, height: 450 }])
+  ).toBe(1);
 });

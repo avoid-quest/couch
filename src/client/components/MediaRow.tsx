@@ -14,7 +14,14 @@ export const rowList = "-mx-3 grid content-start gap-0.5";
 
 export function MediaList({ className, ...props }: ComponentProps<"ul">) {
   return (
-    <ul className={cn(rowList, isTvPresentation() && "row-menus-always", className)} {...props} />
+    <ul
+      className={cn(
+        rowList,
+        isTvPresentation() && "row-menus-always",
+        className
+      )}
+      {...props}
+    />
   );
 }
 
@@ -23,12 +30,20 @@ type Props = {
   meta?: ReactNode;
   value?: ReactNode;
   art?: ReactNode;
-  cover?: Pick<ComponentProps<typeof CoverFrame>, "shape" | "thumbnail" | "images">;
+  cover?: Pick<
+    ComponentProps<typeof CoverFrame>,
+    "shape" | "thumbnail" | "images"
+  >;
   logo?: boolean;
   number?: number;
   related?: Related;
   children?: ReactNode;
-  primary?: { label: string; onClick: () => void; disabled?: boolean; href?: string };
+  primary?: {
+    label: string;
+    onClick: () => void;
+    disabled?: boolean;
+    href?: string;
+  };
   menu?: MenuAction[];
   actions?: ReactNode;
   pageFirst?: boolean;
@@ -57,7 +72,8 @@ export function MediaRow({
   const level = useLevel(source);
   const { on } = usePlayOn();
   const what = primary && `${primary.label} ${title}`;
-  const label = primary && /^(Play|Continue)$/.test(primary.label) ? on(what!) : what;
+  const label =
+    primary && /^(Play|Continue)$/.test(primary.label) ? on(what!) : what;
   const press = {
     "data-play": "",
     "data-page-first": pageFirst || undefined,
@@ -75,7 +91,11 @@ export function MediaRow({
         lights(pictureIn(event.currentTarget)).onPointerMove();
       }}
       onFocus={(event) => lights(pictureIn(event.currentTarget)).onFocus()}
-      className={cn("min-h-15 px-3 pointer-coarse:min-h-15", options.item.className, className)}
+      className={cn(
+        "min-h-15 px-3 pointer-coarse:min-h-15",
+        options.item.className,
+        className
+      )}
       title={title}
       subtitle={meta}
       meta={value}
@@ -99,12 +119,18 @@ export function MediaRow({
       render={
         primary &&
         (primary.href && !primary.disabled ? (
-          <a {...press} href={detailHref(primary.href)} onClick={plainClick(primary.onClick)} />
+          <a
+            {...press}
+            href={detailHref(primary.href)}
+            onClick={plainClick(primary.onClick)}
+          />
         ) : (
           <button type="button" {...press} onClick={primary.onClick} />
         ))
       }
-      menu={options.shown.length > 0 && <ItemMenu menu={options} title={title} />}
+      menu={
+        options.shown.length > 0 && <ItemMenu menu={options} title={title} />
+      }
       actions={actions}
     >
       {children}
@@ -113,4 +139,5 @@ export function MediaRow({
 }
 
 const pictureIn = (row: HTMLElement) =>
-  [...row.querySelectorAll<HTMLImageElement>("[data-row-art] img")].at(-1)?.src || undefined;
+  [...row.querySelectorAll<HTMLImageElement>("[data-row-art] img")].at(-1)
+    ?.src || undefined;

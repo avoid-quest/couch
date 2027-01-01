@@ -58,7 +58,11 @@ class FixtureScheduler {
   sdk?: () => void;
   starts: { when: number; speed: number; frames: number }[] = [];
   unreportedOutputLatencySec = 0;
-  constructor(readonly context: Omit<BaseAudioContext, "currentTime"> & { currentTime: number }) {}
+  constructor(
+    readonly context: Omit<BaseAudioContext, "currentTime"> & {
+      currentTime: number;
+    }
+  ) {}
   initAudioContext() {}
   getAudioContext() {
     return this.context;
@@ -90,9 +94,9 @@ class FixtureScheduler {
         played = this.context.createBuffer(2, 961, 48_000);
         played.getChannelData(0).set(buffer.getChannelData(0));
       }
-      Object.assign(new AudioBufferSourceNode(this.context), { buffer: played }).start(
-        (stampUs - outputUs) / 1e6,
-      );
+      Object.assign(new AudioBufferSourceNode(this.context), {
+        buffer: played,
+      }).start((stampUs - outputUs) / 1e6);
     }
   }
 }
@@ -116,7 +120,12 @@ class Context extends EventTarget {
     return new FixtureBuffer(length);
   }
   createConstantSource() {
-    const silence = { offset: { value: 1 }, connect() {}, start() {}, stop() {} };
+    const silence = {
+      offset: { value: 1 },
+      connect() {},
+      start() {},
+      stop() {},
+    };
     this.silences.push(silence);
     return silence;
   }
@@ -141,7 +150,8 @@ class FixtureSource {
   playbackRate = Object.defineProperty(
     {
       cancelScheduledValues: () => (this.speeds = []),
-      setValueAtTime: (speed: number, _at: number) => this.speeds.push(Math.fround(speed)),
+      setValueAtTime: (speed: number, _at: number) =>
+        this.speeds.push(Math.fround(speed)),
     } as unknown as AudioParam,
     "value",
     {
@@ -149,13 +159,19 @@ class FixtureSource {
       set: (speed) => {
         this.speeds.push(Math.fround(speed));
       },
-    },
+    }
   );
   constructor(readonly context: Context) {}
   start(when = 0, offset = 0) {
     const [firstSpeed = 1] = this.speeds;
     const { value: speed } = this.playbackRate;
-    played.push({ when, offset, frames: this.buffer?.length ?? 0, speed, firstSpeed });
+    played.push({
+      when,
+      offset,
+      frames: this.buffer?.length ?? 0,
+      speed,
+      firstSpeed,
+    });
   }
 }
 class PageContext extends Context {}
@@ -179,7 +195,9 @@ mock.module("@sendspin/sendspin-js", () => ({
   AudioScheduler: FixtureScheduler,
   SendspinCore: FixtureCore,
 }));
-mock.module("../src/client/session/live-player", () => ({ LivePlayer: FixtureLivePlayer }));
+mock.module("../src/client/session/live-player", () => ({
+  LivePlayer: FixtureLivePlayer,
+}));
 let requested = (_requests: object[]) => {};
 class FixtureObserver {
   constructor(told: (list: { getEntries: () => object[] }) => void) {
@@ -192,7 +210,9 @@ Object.assign(globalThis, {
   PerformanceObserver: FixtureObserver,
 });
 mock.module("../src/client/toasts", () => ({ failed: () => {} }));
-mock.module("../src/client/session/tap-to-hear", () => ({ waitForTap: () => {} }));
+mock.module("../src/client/session/tap-to-hear", () => ({
+  waitForTap: () => {},
+}));
 let soundBehind = false;
 mock.module("../src/client/session/behind", () => ({
   reportBehind: ({ sound }: { sound?: boolean }) => {
@@ -201,7 +221,10 @@ mock.module("../src/client/session/behind", () => ({
 }));
 const stored = new Map<string, string>();
 mock.module("../src/client/session/device-id", () => ({
-  storage: { getItem: (key: string) => stored.get(key) ?? null, setItem: stored.set.bind(stored) },
+  storage: {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: stored.set.bind(stored),
+  },
   deviceId: () => "opaque-device",
 }));
 const { listen } = await import("../src/client/session/sendspin");
@@ -213,15 +236,24 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const live = () => players.at(-1) as FixtureLivePlayer;
 const userAgent = navigator.userAgent;
 let agent = userAgent;
-Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => agent });
+Object.defineProperty(navigator, "userAgent", {
+  configurable: true,
+  get: () => agent,
+});
 const onAndroid = () => {
-  agent = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/158.0 Mobile";
+  agent =
+    "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/158.0 Mobile";
 };
 const { platform } = navigator;
 let system = platform;
-Object.defineProperty(navigator, "platform", { configurable: true, get: () => system });
+Object.defineProperty(navigator, "platform", {
+  configurable: true,
+  get: () => system,
+});
 let maxTouchPoints = 0;
-Object.defineProperty(navigator, "maxTouchPoints", { get: () => maxTouchPoints });
+Object.defineProperty(navigator, "maxTouchPoints", {
+  get: () => maxTouchPoints,
+});
 afterEach(async () => {
   listen(false, false, credentials, "Fixture");
   await settle();
@@ -253,7 +285,8 @@ test("Couch's player plays all sound, except a group's on phones and on a page t
   mayRunWorklets(true);
   onAndroid();
   await plays(false);
-  agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/158.0.0.0 Safari/537.36";
+  agent =
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/158.0.0.0 Safari/537.36";
   await plays(true);
   system = "Linux armv81";
   await plays(false);
@@ -272,7 +305,11 @@ test("Couch's player plays all sound, except a group's on phones and on a page t
 function strays(correctionThresholds: unknown, frames: number) {
   const from = performance.now() * 1000 + 300_000;
   const scheduler = new AudioScheduler({
-    stateManager: { isPlaying: true, isChunkLive: () => true, resetStreamAnchors() {} },
+    stateManager: {
+      isPlaying: true,
+      isChunkLive: () => true,
+      resetStreamAnchors() {},
+    },
     timeFilter: {
       is_synchronized: true,
       error: 0,
@@ -282,8 +319,15 @@ function strays(correctionThresholds: unknown, frames: number) {
     correctionThresholds,
   } as never);
   const speeds: number[] = [];
-  const createBuffer = (channels: number, length: number, sampleRate: number) => {
-    const data = Array.from({ length: channels }, () => new Float32Array(length));
+  const createBuffer = (
+    channels: number,
+    length: number,
+    sampleRate: number
+  ) => {
+    const data = Array.from(
+      { length: channels },
+      () => new Float32Array(length)
+    );
     const getChannelData = (channel: number) => data[channel];
     return {
       numberOfChannels: channels,
@@ -303,13 +347,19 @@ function strays(correctionThresholds: unknown, frames: number) {
     },
   });
   Object.assign(scheduler, {
-    audioContext: { state: "running", currentTime: 0, createBuffer, createBufferSource },
+    audioContext: {
+      state: "running",
+      currentTime: 0,
+      createBuffer,
+      createBufferSource,
+    },
     gainNode: {},
   });
   for (let i = 0; i * frames < 96_000; i++)
     scheduler.handleDecodedChunk({
       generation: 1,
-      serverTimeUs: Math.round(from + (i * frames * 1e6) / 48_000) + (i < 20 ? 0 : 5000),
+      serverTimeUs:
+        Math.round(from + (i * frames * 1e6) / 48_000) + (i < 20 ? 0 : 5000),
       sampleRate: 48_000,
       samples: [new Float32Array(frames), new Float32Array(frames)],
     });
@@ -320,8 +370,12 @@ function strays(correctionThresholds: unknown, frames: number) {
     ...speeds
       .slice(window)
       .map((_, i) =>
-        Math.abs(speeds.slice(i, i + window).reduce((sum, speed) => sum + speed, 0) / window - 1),
-      ),
+        Math.abs(
+          speeds.slice(i, i + window).reduce((sum, speed) => sum + speed, 0) /
+            window -
+            1
+        )
+      )
   );
 }
 test("the SDK's player stays within the 0.5 % Sendspin lets a player stray from normal speed", async () => {
@@ -337,7 +391,9 @@ test("the SDK's player stays within the 0.5 % Sendspin lets a player stray from 
   mayRunWorklets(false);
   listen(true, false, credentials, "Fixture");
   await settle();
-  expect(players.at(-1)!.options.correctionThresholds).toEqual(correctionThresholds);
+  expect(players.at(-1)!.options.correctionThresholds).toEqual(
+    correctionThresholds
+  );
 });
 
 const clockSteps = (scheduler: FixtureScheduler) => {
@@ -353,11 +409,17 @@ test("the SDK's player starts each chunk on the frame after the last one, howeve
   listen(true, false, credentials, "Fixture");
   await settle();
   for (const frames of [2880, 4800, 240, 128]) {
-    const scheduler = new FixtureScheduler(new Context() as unknown as BaseAudioContext),
+    const scheduler = new FixtureScheduler(
+        new Context() as unknown as BaseAudioContext
+      ),
       speeds = [1, 1.003, 1.003, 1, 0.997, 0.997, 0.997, 1.003, 1, 1];
     let when = 0.0101;
     const asked = Array.from({ length: 400 }, (_, i) => {
-      const chunk = { when, speed: speeds[Math.floor(i / 7) % speeds.length]!, frames };
+      const chunk = {
+        when,
+        speed: speeds[Math.floor(i / 7) % speeds.length]!,
+        frames,
+      };
       when += frames / 48_000 / chunk.speed;
       return chunk;
     });
@@ -372,7 +434,10 @@ test("the SDK's player starts each chunk on the frame after the last one, howeve
       expect(Math.abs(from - asked[i]!.when * 48_000)).toBeLessThan(1);
       expect(chunk.firstSpeed).toBe(chunk.speed);
       const next = played[i + 1];
-      if (next) expect(Math.ceil(frames / chunk.speed)).toBe(Math.round(next.when * 48_000 - from));
+      if (next)
+        expect(Math.ceil(frames / chunk.speed)).toBe(
+          Math.round(next.when * 48_000 - from)
+        );
     }
   }
   const other = new FixtureSource(new Context());
@@ -392,7 +457,11 @@ test("a chunk of which a new Sync delay leaves less than a frame is left out, wi
       batch = new FixtureScheduler(context as unknown as BaseAudioContext);
     let laterUs = 0;
     const sdk = new AudioScheduler({
-      stateManager: { isPlaying: true, isChunkLive: () => true, resetStreamAnchors() {} },
+      stateManager: {
+        isPlaying: true,
+        isChunkLive: () => true,
+        resetStreamAnchors() {},
+      },
       timeFilter: {
         is_synchronized: true,
         error: 0,
@@ -408,11 +477,17 @@ test("a chunk of which a new Sync delay leaves less than a frame is left out, wi
     });
     const createBufferSource = () =>
       Object.assign(new FixtureSource(context), { connect() {}, stop() {} });
-    Object.assign(sdk, { audioContext: Object.assign(context, { createBufferSource }) });
+    Object.assign(sdk, {
+      audioContext: Object.assign(context, { createBufferSource }),
+    });
     Object.assign(sdk, { gainNode: {}, emitStatusLog() {} });
     for (let i = 0; i < 32; i++) {
       const buffer = new FixtureBuffer(2880) as unknown as AudioBuffer;
-      sdk["audioBufferQueue"].push({ serverTime: 1_070_000 + i * 60_000, buffer, generation: 1 });
+      sdk["audioBufferQueue"].push({
+        serverTime: 1_070_000 + i * 60_000,
+        buffer,
+        generation: 1,
+      });
     }
     clockSteps(batch);
     batch.sdk = () => sdk["processAudioQueue"]();
@@ -499,13 +574,18 @@ test("a Firefox that can freeze over it is never asked how late its sound is", a
     }
     Object.assign(globalThis, { AudioContext: Asked });
     agent = `Mozilla/5.0 (${system}; rv:${version}.0) Gecko/20100101 Firefox/${version}.0`;
-    await import(`${import.meta.dir}/../src/client/session/sendspin?${encodeURIComponent(agent)}`);
+    await import(
+      `${import.meta.dir}/../src/client/session/sendspin?${encodeURIComponent(agent)}`
+    );
     const context = new AudioContext();
     context.getOutputTimestamp?.();
     return context.outputLatency;
   };
   try {
-    for (const system of ["X11; Linux x86_64", "Macintosh; Intel Mac OS X 10.15"])
+    for (const system of [
+      "X11; Linux x86_64",
+      "Macintosh; Intel Mac OS X 10.15",
+    ])
       expect(await load(system, 163)).toBe(0.04);
     expect(asked).toBe(0);
     expect(await load("X11; Linux x86_64", 164)).toBe(0.03);
@@ -533,7 +613,7 @@ test("on Automatic Couch's Live player offers PCM first only when Core has answe
         requestStart: 100,
         transferSize: 300,
         ...request,
-      })),
+      }))
     );
     listen(false, false, credentials, "Fixture");
     listen(true, false, credentials, "Fixture", { codec: "auto" });
@@ -549,9 +629,13 @@ test("on Automatic Couch's Live player offers PCM first only when Core has answe
     expect(await offers({ responseStart: 112 }, far)).toEqual(opus);
     expect(await offers({ ...near, transferSize: 0 })).toEqual(opus);
     expect(await offers({ ...near, responseStatus: 503 })).toEqual(opus);
-    expect(await offers({ ...near, name: `${credentials.origin}/index.js` })).toEqual(opus);
+    expect(
+      await offers({ ...near, name: `${credentials.origin}/index.js` })
+    ).toEqual(opus);
     expect(await offers()).toEqual(opus);
-    expect(await offers({ ...near, startTime: performance.now() - 1000 })).toEqual(opus);
+    expect(
+      await offers({ ...near, startTime: performance.now() - 1000 })
+    ).toEqual(opus);
     mayRunWorklets(false);
     expect(await offers(near)).toBeUndefined();
     mayRunWorklets(true);
@@ -579,10 +663,12 @@ test("clock-only watch reuses the player, and a codec change replaces it", async
   expect(players.at(-1)!.options.codecs).toEqual(["opus", "pcm"]);
 });
 
-let interval: ReturnType<typeof spyOn<typeof globalThis, "setInterval">> | undefined;
+let interval:
+  | ReturnType<typeof spyOn<typeof globalThis, "setInterval">>
+  | undefined;
 async function sampling(run: () => Promise<void>) {
   interval ??= spyOn(globalThis, "setInterval").mockImplementation(
-    (() => 0) as unknown as typeof setInterval,
+    (() => 0) as unknown as typeof setInterval
   );
   await run();
   const tick = interval.mock.calls.at(-1)![0] as () => void;
@@ -610,7 +696,10 @@ test("a room declares what it measured from a packet to its sound, also the next
   await settle();
   listen(true, false, credentials, "Fixture");
   await settle();
-  expect(players.at(-1)!.options).toMatchObject({ requiredLeadTimeMs: 227, minBufferMs: 227 });
+  expect(players.at(-1)!.options).toMatchObject({
+    requiredLeadTimeMs: 227,
+    minBufferMs: 227,
+  });
 });
 
 test("a room's need follows its own arrivals, not another tab's or an old one's, and never passes Sendspin's 5 s", async () => {
@@ -628,7 +717,10 @@ test("a room's need follows its own arrivals, not another tab's or an old one's,
   listen(false, false, credentials, "Fixture");
   await settle();
   const next = await open();
-  expect(next.room.options).toMatchObject({ requiredLeadTimeMs: 1000, minBufferMs: 1000 });
+  expect(next.room.options).toMatchObject({
+    requiredLeadTimeMs: 1000,
+    minBufferMs: 1000,
+  });
   next.room.arrival = () => 3;
   stored.set("couch.sound-need", "30");
   next.tick(5);
@@ -643,7 +735,10 @@ async function openPhone(live?: { codec: "pcm" }, play = listen) {
     await settle();
   });
   const phone = players.at(-1)!,
-    context = Object.assign(new Context(), { baseLatency: 1024 / 48_000, outputLatency: 0.2067 }),
+    context = Object.assign(new Context(), {
+      baseLatency: 1024 / 48_000,
+      outputLatency: 0.2067,
+    }),
     scheduler = new FixtureScheduler(context as unknown as BaseAudioContext),
     core = new FixtureCore();
   scheduler.holds = true;
@@ -664,7 +759,8 @@ async function openPhone(live?: { codec: "pcm" }, play = listen) {
   };
   return { phone, context, scheduler, arrives, second };
 }
-const phoneNeed = (lateMs: number) => Math.ceil(228 + 1000 * (1152 / 48_000) + 15 + lateMs);
+const phoneNeed = (lateMs: number) =>
+  Math.ceil(228 + 1000 * (1152 / 48_000) + 15 + lateMs);
 
 test("an Earlier counts for the output it was set on, and comes back with it", async () => {
   const earlier = () => Number(stored.get("sendspin-static-delay-ms-v2") ?? 0);
@@ -695,7 +791,12 @@ test("an Earlier counts for the output it was set on, and comes back with it", a
       headphones: [208, 200, 208],
       other: [120],
     },
-    { isPhone: true, wired: [200, 208, 192, 208], headphones: [368, 352, 376], other: [40] },
+    {
+      isPhone: true,
+      wired: [200, 208, 192, 208],
+      headphones: [368, 352, 376],
+      other: [40],
+    },
   ]) {
     stored.clear();
     stored.set("sendspin-static-delay-ms-v2", "40");
@@ -850,7 +951,10 @@ test("a codec change keeps the Media Session that Couch set when a player's dest
     mediaSession.metadata = null;
     mediaSession.playbackState = "none";
   };
-  Object.defineProperty(navigator, "mediaSession", { configurable: true, value: mediaSession });
+  Object.defineProperty(navigator, "mediaSession", {
+    configurable: true,
+    value: mediaSession,
+  });
   try {
     listen(true, false, credentials, "Fixture", { codec: "pcm" });
     await settle();
@@ -908,18 +1012,25 @@ test("a phone needs longer for a group's start on a new output, and not where th
     { need: 240, joins: true },
   ]) {
     if (need) stored.set("couch.sound-need", String(need));
-    const { phone, context, second } = await openPhone(undefined, (on, watch, core, name, live) =>
-      page.listen(on, watch, core, name, live, joins),
+    const { phone, context, second } = await openPhone(
+      undefined,
+      (on, watch, core, name, live) =>
+        page.listen(on, watch, core, name, live, joins)
     );
     try {
-      expect(phone.options.requiredLeadTimeMs).toBe(joins ? need : (need ?? 250) + 300);
+      expect(phone.options.requiredLeadTimeMs).toBe(
+        joins ? need : (need ?? 250) + 300
+      );
       expect(phone.options.minBufferMs).toBe(need);
       context.outputLatency = 0;
       second(5);
       expect(phone.leads).toEqual([]);
       context.outputLatency = 0.2067;
       for (let i = 0; i < 6; i++) second(5);
-      expect(phone.leads).toEqual([...(need && !joins ? [need] : []), phoneNeed(5)]);
+      expect(phone.leads).toEqual([
+        ...(need && !joins ? [need] : []),
+        phoneNeed(5),
+      ]);
       expect(phone.buffers).toEqual([phoneNeed(5)]);
     } finally {
       page.listen(false, false, credentials, "Fixture");
@@ -942,7 +1053,9 @@ test("a phone starts what was queued before the tap, and keeps looking at its cl
   const open = (state: string) => {
     const context = Object.assign(new Context(), { state }),
       scheduler = new FixtureScheduler(context as unknown as BaseAudioContext);
-    Object.assign(scheduler, { clockSource: { getEstimatedTime: (timeSec: number) => timeSec } });
+    Object.assign(scheduler, {
+      clockSource: { getEstimatedTime: (timeSec: number) => timeSec },
+    });
     scheduler.handleDecodedChunk({ serverTimeUs: serverNowUs + 1_000_000 });
     return { context, scheduler };
   };
@@ -995,7 +1108,9 @@ test("a phone in a group goes by the highest reading of its output's clock, whic
   await settle();
   const context = new Context(),
     scheduler = new FixtureScheduler(context as unknown as BaseAudioContext),
-    clockSource = { getEstimatedTime: (timeSec: number, _nowMs: number) => timeSec };
+    clockSource = {
+      getEstimatedTime: (timeSec: number, _nowMs: number) => timeSec,
+    };
   Object.assign(scheduler, { clockSource });
   const now = spyOn(performance, "now");
   const runs = (fromMs: number, toMs: number, clockMs: number) => {
@@ -1003,17 +1118,25 @@ test("a phone in a group goes by the highest reading of its output's clock, whic
       told: number[] = [];
     for (let at = fromMs, due = fromMs, taken = 0; at < toMs; at++) {
       const before = taken;
-      for (; due <= at; taken++) due = fromMs + (taken + 1) * (1024 / 48) - (taken % 2 ? 0 : 9);
+      for (; due <= at; taken++)
+        due = fromMs + (taken + 1) * (1024 / 48) - (taken % 2 ? 0 : 9);
       context.currentTime = (clockMs + taken * (1024 / 48)) / 1000;
       now.mockReturnValue(at);
-      if (taken > before) for (const { onended } of context.silences.splice(0)) onended?.();
+      if (taken > before)
+        for (const { onended } of context.silences.splice(0)) onended?.();
       if ((at - fromMs) % 50) continue;
       scheduler.processAudioQueue();
       read.push(context.currentTime * 1000 - at);
-      told.push(clockSource.getEstimatedTime(context.currentTime, at) * 1000 - at);
+      told.push(
+        clockSource.getEstimatedTime(context.currentTime, at) * 1000 - at
+      );
     }
     const spread = (leads: number[]) => Math.max(...leads) - Math.min(...leads);
-    return { read: spread(read.slice(-40)), told: spread(told.slice(-40)), leads: told };
+    return {
+      read: spread(read.slice(-40)),
+      told: spread(told.slice(-40)),
+      leads: told,
+    };
   };
   try {
     const first = runs(0, 5000, 0);

@@ -2,7 +2,14 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import childProcess from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -19,7 +26,8 @@ after(() => {
   Object.defineProperty(process, "platform", platform);
   Object.defineProperty(process, "arch", arch);
 });
-const { helper, startHelpers, updateHelper } = await import("../src/server/helpers");
+const { helper, startHelpers, updateHelper } =
+  await import("../src/server/helpers");
 const { readStatus } = await import("../src/server/helper-status");
 const program = (version: string) => `#!/bin/sh\nprintf '%s\\n' '${version}'\n`;
 
@@ -57,8 +65,16 @@ const scenarios: Array<{
     brokenCache: true,
     expected: "blocked",
   },
-  { name: "an unreadable OS version cannot authorize the download", os: "", expected: "blocked" },
-  { name: "macOS 15 automatically installs verified Intel mpv", os: "15.0", expected: "download" },
+  {
+    name: "an unreadable OS version cannot authorize the download",
+    os: "",
+    expected: "blocked",
+  },
+  {
+    name: "macOS 15 automatically installs verified Intel mpv",
+    os: "15.0",
+    expected: "download",
+  },
 ];
 
 for (const scenario of scenarios)
@@ -66,14 +82,21 @@ for (const scenario of scenarios)
     const directory = mkdtempSync(join(tmpdir(), "couch-intel-mpv-"));
     const bin = join(directory, "bin"),
       helpers = join(directory, "helpers");
-    const original = { PATH: process.env.PATH, SSL_CERT_FILE: process.env.SSL_CERT_FILE };
+    const original = {
+      PATH: process.env.PATH,
+      SSL_CERT_FILE: process.env.SSL_CERT_FILE,
+    };
     const timers: ReturnType<typeof setInterval>[] = [],
       interval = globalThis.setInterval;
-    t.mock.method(globalThis, "setInterval", (...args: Parameters<typeof setInterval>) => {
-      const timer = interval(...args);
-      timers.push(timer);
-      return timer;
-    });
+    t.mock.method(
+      globalThis,
+      "setInterval",
+      (...args: Parameters<typeof setInterval>) => {
+        const timer = interval(...args);
+        timers.push(timer);
+        return timer;
+      }
+    );
     t.after(() => {
       timers.forEach(clearInterval);
       t.mock.restoreAll();
@@ -86,20 +109,37 @@ for (const scenario of scenarios)
     });
     const executable = (path: string, version: string, broken = false) => {
       mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(path, broken ? "#!/bin/sh\nexit 1\n" : program(version), { mode: 0o755 });
+      writeFileSync(path, broken ? "#!/bin/sh\nexit 1\n" : program(version), {
+        mode: 0o755,
+      });
     };
     executable(join(bin, "ffmpeg"), "ffmpeg version 9.0.2");
     if (scenario.system)
-      executable(join(bin, "mpv"), scenario.system, scenario.system === "broken");
-    const cached = join(helpers, "mpv", "v0.40.0", "mpv.app/Contents/MacOS/mpv");
-    if (scenario.cached) executable(cached, scenario.cached, scenario.brokenCache);
+      executable(
+        join(bin, "mpv"),
+        scenario.system,
+        scenario.system === "broken"
+      );
+    const cached = join(
+      helpers,
+      "mpv",
+      "v0.40.0",
+      "mpv.app/Contents/MacOS/mpv"
+    );
+    if (scenario.cached)
+      executable(cached, scenario.cached, scenario.brokenCache);
     process.env.PATH = bin;
     const exec = childProcess.execFile;
     t.mock.method(childProcess, "execFile", (path, args, options, callback) => {
-      if (path !== "/usr/bin/sw_vers") return exec(path, args, options, callback);
+      if (path !== "/usr/bin/sw_vers")
+        return exec(path, args, options, callback);
       assert.deepEqual(args, ["-productVersion"]);
       queueMicrotask(() =>
-        callback(scenario.os ? null : new Error("sw_vers unavailable"), scenario.os, ""),
+        callback(
+          scenario.os ? null : new Error("sw_vers unavailable"),
+          scenario.os,
+          ""
+        )
       );
       return {} as childProcess.ChildProcess;
     });
@@ -108,10 +148,14 @@ for (const scenario of scenarios)
     const requests: string[] = [];
     const asset = "mpv-v0.41.0-macos-15-intel.zip";
     const url = `https://github.com/mpv-player/mpv/releases/download/v0.41.0/${asset}`;
-    const data = zipSync({ "mpv.app/Contents/MacOS/mpv": strToU8(program("mpv 0.41.0")) });
+    const data = zipSync({
+      "mpv.app/Contents/MacOS/mpv": strToU8(program("mpv 0.41.0")),
+    });
     t.mock.method(globalThis, "fetch", async (input: string) => {
       requests.push(input);
-      if (input === "https://api.github.com/repos/mpv-player/mpv/releases/latest")
+      if (
+        input === "https://api.github.com/repos/mpv-player/mpv/releases/latest"
+      )
         return Response.json({
           tag_name: "v0.41.0",
           assets: [
@@ -131,20 +175,20 @@ for (const scenario of scenarios)
     assert.equal(
       (await readStatus(helpers)).selected.mpv,
       undefined,
-      "startup does not require the optional native player",
+      "startup does not require the optional native player"
     );
     assert.deepEqual(requests, []);
     if (scenario.expected === "blocked") {
       await assert.rejects(
         helper("mpv"),
-        /This channel needs mpv.*Automatic Intel mpv downloads require macOS 15.*Install a compatible mpv 0\.35/,
+        /This channel needs mpv.*Automatic Intel mpv downloads require macOS 15.*Install a compatible mpv 0\.35/
       );
       assert.deepEqual(requests, []);
       if (scenario.brokenCache) assert.equal(existsSync(cached), false);
       assert.equal(
         await helper("ffmpeg"),
         join(bin, "ffmpeg"),
-        "ordinary media helpers remain available",
+        "ordinary media helpers remain available"
       );
     } else {
       const expected =
@@ -157,7 +201,7 @@ for (const scenario of scenarios)
       assert.equal(
         (await updateHelper(helpers, "mpv")).error,
         null,
-        "manual checks keep a compatible local copy usable",
+        "manual checks keep a compatible local copy usable"
       );
       if (scenario.expected === "download") {
         assert.ok(requests.includes(url));

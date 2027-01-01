@@ -27,30 +27,58 @@ test("clients own their name, and administrators name only the host", async () =
           const device = store.deviceForToken(token)!;
           return {
             device,
-            authority: device.role === "administrator" ? "administrator" : "controller",
+            authority:
+              device.role === "administrator" ? "administrator" : "controller",
             claimAvailable: false,
           };
-        },
+        }
       );
-    assert.equal((await send("/api/settings", "Denied", clientToken)).status, 403);
-    assert.equal((await send("/api/settings", "Headless Couch", adminToken)).status, 200);
+    assert.equal(
+      (await send("/api/settings", "Denied", clientToken)).status,
+      403
+    );
+    assert.equal(
+      (await send("/api/settings", "Headless Couch", adminToken)).status,
+      200
+    );
     assert.equal(store.installationName(), "Headless Couch");
     store.identify(null, "h".repeat(43));
     assert.equal(store.hostDevice()?.name, "Headless Couch");
     assert.equal(
-      (await send(`/api/devices/${"c".repeat(43)}/name`, "Per-server alias", adminToken)).status,
-      403,
+      (
+        await send(
+          `/api/devices/${"c".repeat(43)}/name`,
+          "Per-server alias",
+          adminToken
+        )
+      ).status,
+      403
     );
     assert.equal(
-      (await send(`/api/devices/${"h".repeat(43)}/name`, "Second route", adminToken)).status,
-      403,
+      (
+        await send(
+          `/api/devices/${"h".repeat(43)}/name`,
+          "Second route",
+          adminToken
+        )
+      ).status,
+      403
     );
     assert.equal(
-      (await send(`/api/devices/${"c".repeat(43)}/name`, "Office laptop", clientToken)).status,
-      200,
+      (
+        await send(
+          `/api/devices/${"c".repeat(43)}/name`,
+          "Office laptop",
+          clientToken
+        )
+      ).status,
+      200
     );
     assert.equal(store.deviceForToken(clientToken)?.name, "Office laptop");
-    assert.equal(readDeviceName(join(directory, "couch.sqlite")), "Headless Couch");
+    assert.equal(
+      readDeviceName(join(directory, "couch.sqlite")),
+      "Headless Couch"
+    );
   } finally {
     store.close();
     rmSync(directory, { recursive: true, force: true });

@@ -19,7 +19,12 @@ export async function runPlayerPerformance({
   clockMs = 250,
   audioUrl,
   navigation = "player",
-}: { rounds?: number; clockMs?: number; audioUrl?: string; navigation?: "player" | "shell" } = {}) {
+}: {
+  rounds?: number;
+  clockMs?: number;
+  audioUrl?: string;
+  navigation?: "player" | "shell";
+} = {}) {
   const audio = audioUrl ? new Audio(audioUrl) : undefined;
   if (audio) {
     audio.loop = true;
@@ -33,7 +38,8 @@ export async function runPlayerPerformance({
       ? fixtureFetch("/icons/pwa-512.png")
       : fixtureFetch(input, init);
   const original = document.startViewTransition.bind(document);
-  const transitions: { started: number; ready: number; finished: number }[] = [];
+  const transitions: { started: number; ready: number; finished: number }[] =
+    [];
   const errors: string[] = [];
   const frames: { gap: number; time: number; phase: string }[] = [];
   const ready: { phase: string; ms: number }[] = [];
@@ -45,11 +51,12 @@ export async function runPlayerPerformance({
   let clockTimer: ReturnType<typeof setInterval> | undefined;
   let latest: ViewTransition | undefined;
   const tasks = new PerformanceObserver((list) =>
-    longTasks.push(...list.getEntries().map((entry) => entry.duration)),
+    longTasks.push(...list.getEntries().map((entry) => entry.duration))
   );
   tasks.observe({ type: "longtask" });
   const tick = (time: number) => {
-    if (previous) frames.push({ gap: time - previous, time: performance.now(), phase });
+    if (previous)
+      frames.push({ gap: time - previous, time: performance.now(), phase });
     previous = time;
     frame = requestAnimationFrame(tick);
   };
@@ -61,7 +68,7 @@ export async function runPlayerPerformance({
       () => {
         sample.ready = performance.now() - sample.started;
       },
-      (error) => errors.push(String(error)),
+      (error) => errors.push(String(error))
     );
     latest.finished.then(() => {
       sample.finished = performance.now() - sample.started;
@@ -76,19 +83,27 @@ export async function runPlayerPerformance({
           { name: "Remote", target: "[data-remote-page]" },
         ]
       : [{ name: "Now", target: "[data-player-band]" }];
-  const travel = async (open: boolean, cold: boolean, page: (typeof destinations)[number]) => {
+  const travel = async (
+    open: boolean,
+    cold: boolean,
+    page: (typeof destinations)[number]
+  ) => {
     phase = `${cold ? "cold" : "warm"}-${open ? "open" : "back"}-${page.name}`;
     performance.mark(`player-${phase}`);
     latest = undefined;
     const button =
       navigation === "shell"
-        ? [...document.querySelectorAll<HTMLAnchorElement>("[data-app-nav] a")].find(
-            (link) => link.textContent === (open ? page.name : "Home") && link.checkVisibility(),
+        ? [
+            ...document.querySelectorAll<HTMLAnchorElement>("[data-app-nav] a"),
+          ].find(
+            (link) =>
+              link.textContent === (open ? page.name : "Home") &&
+              link.checkVisibility()
           )
         : document.querySelector<HTMLButtonElement>(
             open
               ? '[data-now-playing] button[aria-label^="Open player"]'
-              : '[data-player-top] button[aria-label^="Back to"]',
+              : '[data-player-top] button[aria-label^="Back to"]'
           );
     if (!button) throw new Error(`Missing ${phase} button`);
     const target = open
@@ -98,14 +113,19 @@ export async function runPlayerPerformance({
         : "[data-now-playing]";
     let committed = 0;
     const observer = new MutationObserver(() => {
-      if (!committed && document.querySelector(target)) committed = performance.now();
+      if (!committed && document.querySelector(target))
+        committed = performance.now();
     });
-    observer.observe(document.getElementById("fixture")!, { childList: true, subtree: true });
+    observer.observe(document.getElementById("fixture")!, {
+      childList: true,
+      subtree: true,
+    });
     const started = performance.now();
     try {
       button.click();
       while (!committed) {
-        if (performance.now() - started > 3000) throw new Error(`${phase} did not commit`);
+        if (performance.now() - started > 3000)
+          throw new Error(`${phase} did not commit`);
         await wait(1);
       }
       ready.push({ phase, ms: committed - started });
@@ -132,13 +152,14 @@ export async function runPlayerPerformance({
         devices:
           navigation === "shell"
             ? gate.state!.devices.map((device) =>
-                device.id === "audit-tv" ? { ...device, tv: true } : device,
+                device.id === "audit-tv" ? { ...device, tv: true } : device
               )
             : gate.state!.devices,
         radioProgramme: {
           playbackId: "p",
           stationId: "audit-radio",
-          title: "Evening radio session — independent music and conversations from the studio",
+          title:
+            "Evening radio session — independent music and conversations from the studio",
           artworkUrl: artwork,
           expiresAt: Date.now() + 3600000,
         },
@@ -168,16 +189,27 @@ export async function runPlayerPerformance({
       await travel(false, false, page);
     }
     performance.mark("player-measure-end");
-    const warm = frames.filter((frame) => frame.phase.startsWith("warm")).map((frame) => frame.gap);
+    const warm = frames
+      .filter((frame) => frame.phase.startsWith("warm"))
+      .map((frame) => frame.gap);
     const cold = summarize(
-      frames.filter((frame) => frame.phase.startsWith("cold")).map((frame) => frame.gap),
+      frames
+        .filter((frame) => frame.phase.startsWith("cold"))
+        .map((frame) => frame.gap)
     );
     const steady = summarize(warm);
     const budget120 = 1000 / 120;
     const decoding = audio
-      ? { currentTime: audio.currentTime, paused: audio.paused, readyState: audio.readyState }
+      ? {
+          currentTime: audio.currentTime,
+          paused: audio.paused,
+          readyState: audio.readyState,
+        }
       : undefined;
-    if (decoding && (decoding.paused || decoding.readyState < 3 || !decoding.currentTime))
+    if (
+      decoding &&
+      (decoding.paused || decoding.readyState < 3 || !decoding.currentTime)
+    )
       errors.push("Audio did not keep playing");
     return {
       environment: {
@@ -193,25 +225,32 @@ export async function runPlayerPerformance({
       clockTicks,
       decoding,
       cold,
-      idle: summarize(frames.filter((frame) => frame.phase === "idle").map((frame) => frame.gap)),
+      idle: summarize(
+        frames
+          .filter((frame) => frame.phase === "idle")
+          .map((frame) => frame.gap)
+      ),
       frames: warm.length,
       frameMs: { median: steady.median, p95: steady.p95, max: steady.max },
       over60HzFloor: steady.over60HzFloor,
       meets60HzFloor:
-        !!warm.length && !cold.over60HzFloor && !steady.over60HzFloor && !errors.length,
+        !!warm.length &&
+        !cold.over60HzFloor &&
+        !steady.over60HzFloor &&
+        !errors.length,
       over120HzBudget: warm.filter((gap) => gap > budget120 * 1.5).length,
       estimatedMissedFrames: warm.reduce(
         (sum, gap) => sum + Math.max(0, Math.round(gap / budget120) - 1),
-        0,
+        0
       ),
       readyMs: {
         median: percentile(
           ready.map((t) => t.ms),
-          0.5,
+          0.5
         ),
         p95: percentile(
           ready.map((t) => t.ms),
-          0.95,
+          0.95
         ),
         max: Math.max(...ready.map((t) => t.ms)),
       },
@@ -267,7 +306,9 @@ export async function prepareSeekPerformance(audioUrl?: string) {
   Element.prototype.getBoundingClientRect = function () {
     if (
       this === watched ||
-      (watched && watched.dataset.slot !== "seek-bar" && this === watched.parentElement)
+      (watched &&
+        watched.dataset.slot !== "seek-bar" &&
+        this === watched.parentElement)
     )
       geometry[phase] = (geometry[phase] ?? 0) + 1;
     return originalRect.call(this);
@@ -289,18 +330,24 @@ export async function prepareSeekPerformance(audioUrl?: string) {
       y: e.clientY,
     });
   };
-  for (const name of ["pointerdown", "pointerup", "gotpointercapture", "lostpointercapture"])
+  for (const name of [
+    "pointerdown",
+    "pointerup",
+    "gotpointercapture",
+    "lostpointercapture",
+  ])
     document.addEventListener(name, capture);
   const onMove = () => {
     moves++;
   };
   document.addEventListener("pointermove", onMove);
   const tasks = new PerformanceObserver((list) =>
-    longTasks.push(...list.getEntries().map((entry) => entry.duration)),
+    longTasks.push(...list.getEntries().map((entry) => entry.duration))
   );
   tasks.observe({ type: "longtask" });
   const tick = (time: number) => {
-    if (previous && phase !== "setup") frames.push({ phase, gap: time - previous });
+    if (previous && phase !== "setup")
+      frames.push({ phase, gap: time - previous });
     previous = time;
     frame = requestAnimationFrame(tick);
   };
@@ -334,7 +381,9 @@ export async function prepareSeekPerformance(audioUrl?: string) {
       }));
       await document.fonts.ready;
       await wait(250);
-      const thumb = document.querySelector<HTMLElement>('input[aria-label="Playback position"]')!;
+      const thumb = document.querySelector<HTMLElement>(
+        'input[aria-label="Playback position"]'
+      )!;
       watched = thumb.closest('[data-slot="seek-bar"]')!;
       const rect = watched.getBoundingClientRect();
       return { x: rect.left, y: rect.top + rect.height / 2, width: rect.width };
@@ -343,26 +392,41 @@ export async function prepareSeekPerformance(audioUrl?: string) {
       phase = `${surface}-${kind}`;
       performance.mark(`seek-${phase}`);
       if (kind === "drag")
-        beforeDrag = audit.actions.filter((action) => action.type === "seek").length;
+        beforeDrag = audit.actions.filter(
+          (action) => action.type === "seek"
+        ).length;
     },
     beforeRelease() {
-      if (audit.actions.filter((action) => action.type === "seek").length !== beforeDrag)
+      if (
+        audit.actions.filter((action) => action.type === "seek").length !==
+        beforeDrag
+      )
         errors.push("Drag sent seek commands before release");
       const value = Number(watched?.querySelector("input")?.value);
       if (Math.abs(value - 765) > 4)
-        errors.push(`${surface}: drag preview ended at ${value}, expected about 765`);
+        errors.push(
+          `${surface}: drag preview ended at ${value}, expected about 765`
+        );
     },
     async afterRelease() {
       await wait(100);
       const seeks = audit.actions.filter((action) => action.type === "seek");
-      if (seeks.length !== beforeDrag + 1 || Math.abs((seeks.at(-1)?.position ?? 0) - 765) > 4)
+      if (
+        seeks.length !== beforeDrag + 1 ||
+        Math.abs((seeks.at(-1)?.position ?? 0) - 765) > 4
+      )
         errors.push("Release did not send exactly one seek to the drag target");
     },
     finish() {
       clearInterval(clock);
       cancelAnimationFrame(frame);
       tasks.disconnect();
-      for (const name of ["pointerdown", "pointerup", "gotpointercapture", "lostpointercapture"])
+      for (const name of [
+        "pointerdown",
+        "pointerup",
+        "gotpointercapture",
+        "lostpointercapture",
+      ])
         document.removeEventListener(name, capture);
       document.removeEventListener("pointermove", onMove);
       Element.prototype.getBoundingClientRect = originalRect;
@@ -380,7 +444,11 @@ export async function prepareSeekPerformance(audioUrl?: string) {
         [...new Set(frames.map((frame) => frame.phase))].map((name) => [
           name,
           {
-            ...stats(frames.filter((frame) => frame.phase === name).map((frame) => frame.gap)),
+            ...stats(
+              frames
+                .filter((frame) => frame.phase === name)
+                .map((frame) => frame.gap)
+            ),
             chapterReads: chapters[name] ?? 0,
             geometryReads: geometry[name] ?? 0,
             commits: renders[name]?.length ?? 0,
@@ -389,12 +457,19 @@ export async function prepareSeekPerformance(audioUrl?: string) {
               p95: percentile(renders[name] ?? [], 0.95),
             },
           },
-        ]),
+        ])
       );
       const decoding = audio
-        ? { currentTime: audio.currentTime, paused: audio.paused, readyState: audio.readyState }
+        ? {
+            currentTime: audio.currentTime,
+            paused: audio.paused,
+            readyState: audio.readyState,
+          }
         : undefined;
-      if (decoding && (decoding.paused || decoding.readyState < 3 || !decoding.currentTime))
+      if (
+        decoding &&
+        (decoding.paused || decoding.readyState < 3 || !decoding.currentTime)
+      )
         errors.push("Audio did not keep playing");
       audit.close();
       setBuffered(null);
@@ -404,7 +479,11 @@ export async function prepareSeekPerformance(audioUrl?: string) {
         audio.load();
       }
       return {
-        environment: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio },
+        environment: {
+          width: innerWidth,
+          height: innerHeight,
+          dpr: devicePixelRatio,
+        },
         phases,
         moves,
         pointerEvents,
@@ -412,9 +491,12 @@ export async function prepareSeekPerformance(audioUrl?: string) {
         decoding,
         frameMs: { median: all.median, p95: all.p95, max: all.max },
         over60HzFloor: all.over60HzFloor,
-        meets60HzFloor: frames.length > 0 && !all.over60HzFloor && !errors.length,
+        meets60HzFloor:
+          frames.length > 0 && !all.over60HzFloor && !errors.length,
         meets120HzBudget:
-          frames.length > 0 && frames.every((frame) => frame.gap <= 12.5) && !errors.length,
+          frames.length > 0 &&
+          frames.every((frame) => frame.gap <= 12.5) &&
+          !errors.length,
         errors,
         longTasks,
         slowFrames: frames.filter((frame) => frame.gap > 12.5),

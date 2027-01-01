@@ -31,9 +31,11 @@ export function DevicesPage({
   onPairingShown: () => void;
 }) {
   const { credentials } = useShell();
-  const { connected, details, host, identity, remoteControlEnabled, state } = useSessionGate();
+  const { connected, details, host, identity, remoteControlEnabled, state } =
+    useSessionGate();
   const scope = useSettingsScope();
-  const urls = host?.urls ?? details?.urls ?? (credentials ? [credentials.origin] : []);
+  const urls =
+    host?.urls ?? details?.urls ?? (credentials ? [credentials.origin] : []);
   return (
     <SettingsLayout section="devices">
       {identity && credentials && (
@@ -47,9 +49,19 @@ export function DevicesPage({
           administratorClaimed={state?.administratorClaimed !== false}
           hostName={scope.couch}
           online={
-            new Set(state?.devices?.filter((device) => device.online).map((device) => device.id))
+            new Set(
+              state?.devices
+                ?.filter((device) => device.online)
+                .map((device) => device.id)
+            )
           }
-          tvs={new Set(state?.devices?.filter((device) => device.tv).map((device) => device.id))}
+          tvs={
+            new Set(
+              state?.devices
+                ?.filter((device) => device.tv)
+                .map((device) => device.id)
+            )
+          }
           hostTv={!!(details?.tvAppliance ?? details?.tvPresentation)}
           pairing={pairing}
           onPairingShown={onPairingShown}
@@ -63,7 +75,8 @@ export function NetworkPage() {
   const { credentials } = useShell();
   const { connected, details, host, remoteControlEnabled } = useSessionGate();
   const scope = useSettingsScope();
-  const urls = host?.urls ?? details?.urls ?? (credentials ? [credentials.origin] : []);
+  const urls =
+    host?.urls ?? details?.urls ?? (credentials ? [credentials.origin] : []);
   return (
     <SettingsLayout section="network">
       {credentials && (
@@ -85,7 +98,8 @@ export function NetworkPage() {
 
 export function PlaybackPage() {
   const { credentials } = useShell();
-  const { connected, state, run, command, videoQualityPreference } = useSessionGate();
+  const { connected, state, run, command, videoQualityPreference } =
+    useSessionGate();
   const { administrator } = useSettingsScope();
   const profile = state?.activeProfile;
   const preferences = state?.preferences;
@@ -107,7 +121,11 @@ export function PlaybackPage() {
               <SwitchRow
                 label="Ask every device where a shared source plays"
                 description="Off: only the device that pressed Play asks."
-                checked={chooser.isPending ? chooser.variables : (state?.askEveryDevice ?? false)}
+                checked={
+                  chooser.isPending
+                    ? chooser.variables
+                    : (state?.askEveryDevice ?? false)
+                }
                 disabled={!connected || chooser.isPending}
                 onCheckedChange={(enabled) => chooser.mutate(enabled)}
               />
@@ -132,7 +150,9 @@ export function SourcesPage({ section }: { section: SettingsPage }) {
   const { credentials } = useShell();
   const { connected } = useSessionGate();
   const { administrator } = useSettingsScope();
-  const source = section.startsWith("source-") ? (section.slice(7) as SourceKind) : undefined;
+  const source = section.startsWith("source-")
+    ? (section.slice(7) as SourceKind)
+    : undefined;
   return (
     <SettingsLayout section={section}>
       <SettingsSources
@@ -150,14 +170,19 @@ export function TvAndSoundPage() {
   const { connected, details, state, tvPresentation } = useSessionGate();
   const { couch } = useSettingsScope();
   const hasTv = useHasTv();
-  if (!credentials || !details) return <SettingsLayout section="tv">{null}</SettingsLayout>;
+  if (!credentials || !details)
+    return <SettingsLayout section="tv">{null}</SettingsLayout>;
   const isTv = !!details.tvPresentation;
   const isAppliance = details.tvAppliance ?? isTv;
   return (
     <SettingsLayout section="tv">
       {details.systemAudio && (
         <>
-          <SoundSettings credentials={credentials} connected={connected} hostName={couch} />
+          <SoundSettings
+            credentials={credentials}
+            connected={connected}
+            hostName={couch}
+          />
           <BluetoothSettings credentials={credentials} connected={connected} />
         </>
       )}
@@ -196,10 +221,17 @@ export function TvAndSoundPage() {
               {details.systemAudio && (
                 <SoundDelay credentials={credentials} connected={connected} />
               )}
-              {isAppliance && <StartupSettings credentials={credentials} connected={connected} />}
+              {isAppliance && (
+                <StartupSettings
+                  credentials={credentials}
+                  connected={connected}
+                />
+              )}
             </SettingsSection>
           )}
-          {isTv && <DisplaySettings credentials={credentials} connected={connected} />}
+          {isTv && (
+            <DisplaySettings credentials={credentials} connected={connected} />
+          )}
         </Advanced>
       )}
     </SettingsLayout>

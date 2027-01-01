@@ -7,7 +7,11 @@ export function readDeviceName(path: string) {
   const db = new Database(path, { readOnly: true, timeout: 5_000 });
   try {
     if (
-      !db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'installation'").get()
+      !db
+        .query(
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'installation'"
+        )
+        .get()
     )
       return null;
     const name = db
@@ -24,10 +28,10 @@ export function saveDeviceName(path: string, value: unknown) {
   const db = new Database(path, { timeout: 5_000 });
   try {
     db.exec(
-      "CREATE TABLE IF NOT EXISTS installation (id INTEGER PRIMARY KEY CHECK (id = 1), name TEXT NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS installation (id INTEGER PRIMARY KEY CHECK (id = 1), name TEXT NOT NULL)"
     );
     db.query(
-      "INSERT INTO installation (id, name) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name",
+      "INSERT INTO installation (id, name) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name"
     ).run(name);
   } finally {
     db.close();

@@ -1,6 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { useSettingsScope } from "@/sections/settings/settings-scope";
-import { ButtonLink, Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@avoid.quest/ui";
+import {
+  ButtonLink,
+  Empty,
+  EmptyContent,
+  EmptyHeader,
+  EmptyTitle,
+} from "@avoid.quest/ui";
 
 export function NoPlaylists({
   what,

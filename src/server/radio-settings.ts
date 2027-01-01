@@ -14,10 +14,13 @@ export function createRadioSettings(
     | "avoid"
     | "avoidProgrammes"
     | "programmes"
-  >,
+  >
 ) {
   return {
-    async handle(request: Request, identity: () => DeviceIdentity | null): Promise<Response> {
+    async handle(
+      request: Request,
+      identity: () => DeviceIdentity | null
+    ): Promise<Response> {
       const path = new URL(request.url).pathname;
       const browsing =
         [
@@ -30,7 +33,8 @@ export function createRadioSettings(
       const methods = (allow: string) =>
         new Response(null, { status: 405, headers: { Allow: allow } });
       try {
-        if (!identity()) throw new ControllerError("Pair this device first.", 401);
+        if (!identity())
+          throw new ControllerError("Pair this device first.", 401);
         if (
           path === "/api/radio/avoid" ||
           path === "/api/radio/avoid/programmes" ||
@@ -43,8 +47,11 @@ export function createRadioSettings(
                   ? radio.programmes(request.signal)
                   : radio.avoidProgrammes(request.signal)),
               }
-            : await radio.avoid(new URL(request.url).searchParams.get("refresh") === "true");
-          if (!identity()) throw new ControllerError("Pair this device first.", 401);
+            : await radio.avoid(
+                new URL(request.url).searchParams.get("refresh") === "true"
+              );
+          if (!identity())
+            throw new ControllerError("Pair this device first.", 401);
           return Response.json(result);
         }
         if (browsing) {
@@ -69,8 +76,11 @@ export function createRadioSettings(
         if (path === "/api/radio/playlists") {
           if (request.method !== "POST") return methods("GET, POST");
           if (
-            request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() !==
-            "application/json"
+            request.headers
+              .get("Content-Type")
+              ?.split(";")[0]
+              ?.trim()
+              .toLowerCase() !== "application/json"
           )
             throw new RadioError("Send a JSON object.", 415);
           const value: unknown = await request.json().catch(() => {
@@ -80,7 +90,7 @@ export function createRadioSettings(
           if (
             !Predicate.isObject(value) ||
             Object.keys(value).some(
-              (key) => key !== "name" && key !== "url" && key !== "guideUrl",
+              (key) => key !== "name" && key !== "url" && key !== "guideUrl"
             ) ||
             !("name" in value) ||
             typeof value.name !== "string" ||
@@ -92,15 +102,19 @@ export function createRadioSettings(
             {
               name: value.name,
               url: value.url,
-              ...("guideUrl" in value ? { guideUrl: value.guideUrl as string | null } : {}),
+              ...("guideUrl" in value
+                ? { guideUrl: value.guideUrl as string | null }
+                : {}),
             },
-            authorize,
+            authorize
           );
           authorize();
           return Response.json({ playlist }, { status: 201 });
         }
-        const match = /^\/api\/radio\/playlists\/([\w-]{1,80})(\/refresh)?$/.exec(path);
-        if (!match) return Response.json({ error: "Not found." }, { status: 404 });
+        const match =
+          /^\/api\/radio\/playlists\/([\w-]{1,80})(\/refresh)?$/.exec(path);
+        if (!match)
+          return Response.json({ error: "Not found." }, { status: 404 });
         if (match[2]) {
           if (request.method !== "POST") return methods("POST");
           const playlist = await radio.refreshPlaylist(match[1]!, authorize);
@@ -120,10 +134,13 @@ export function createRadioSettings(
           }
         }
         if (error instanceof ControllerError || error instanceof RadioError)
-          return Response.json({ error: error.message }, { status: error.status });
+          return Response.json(
+            { error: error.message },
+            { status: error.status }
+          );
         return Response.json(
           { error: "Couldn't save your radio lists. Try again." },
-          { status: 500 },
+          { status: 500 }
         );
       }
     },

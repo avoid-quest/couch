@@ -8,17 +8,34 @@ import { Radio } from "@avoid.quest/sources/radio";
 import type { Chapter } from "@avoid.quest/sources";
 import { Effect, Result } from "effect";
 import { inspectKitVideo, resolveKitVideo } from "./kit-video";
-import { INSPECT_TIMEOUT_MS, playbackFailure, RESOLVE_TIMEOUT_MS } from "./kit-video-transport";
-import { buildKitWebMedia, mediaUrl, normalizeQuality, sourceMetadata } from "./kit-video-media";
+import {
+  INSPECT_TIMEOUT_MS,
+  playbackFailure,
+  RESOLVE_TIMEOUT_MS,
+} from "./kit-video-transport";
+import {
+  buildKitWebMedia,
+  mediaUrl,
+  normalizeQuality,
+  sourceMetadata,
+} from "./kit-video-media";
 import { resolveYouTube, inspectYouTube } from "./youtube-playback";
 import { ExtractionError } from "./media-errors";
-import type { ExternalSubtitle, VideoQuality, VideoQualityLabels } from "../shared/protocol";
+import type {
+  ExternalSubtitle,
+  VideoQuality,
+  VideoQualityLabels,
+} from "../shared/protocol";
 import type { PreviewInput } from "./preview-manifest";
 import { providerForUrl, publicProviderMediaUrl } from "../shared/providers";
 import { isMovies123Host } from "../shared/movies123";
 import { isAnimeSaturnHost } from "../shared/animesaturn";
 import { isAnimeUnityHost } from "../shared/animeunity";
-import { animeSaturnTitle, animeUnityTitle, movies123Title } from "./providers/video";
+import {
+  animeSaturnTitle,
+  animeUnityTitle,
+  movies123Title,
+} from "./providers/video";
 import { archiveLink, isArchiveHost } from "../shared/archives";
 import { archiveEpisode } from "./providers/archives";
 import type { SelectedChannels } from "./source-preparation";
@@ -45,10 +62,15 @@ export type WebMediaSource = {
   audioOnly?: boolean;
   hls?: boolean;
   subtitles?: ExternalSubtitle[];
-  chapters?: readonly Chapter[] | ((signal: AbortSignal) => Promise<readonly Chapter[]>);
+  chapters?:
+    | readonly Chapter[]
+    | ((signal: AbortSignal) => Promise<readonly Chapter[]>);
   headers?: Record<string, string>;
   metadata?: WebMediaMetadata;
-  expiry?: { at: number; recover: (signal: AbortSignal) => Promise<WebMediaSource | null> };
+  expiry?: {
+    at: number;
+    recover: (signal: AbortSignal) => Promise<WebMediaSource | null>;
+  };
   renewal?: {
     current: Pick<WebMediaSource, "source" | "audioSource" | "hlsSelection">;
     renew: (signal: AbortSignal) => Promise<WebMediaSource>;
@@ -63,12 +85,16 @@ export type WebMediaSource = {
 };
 
 async function spotifyMatch(source: string, signal?: AbortSignal) {
-  const { url, item } = await matchSpotifyTrack(source, signal).catch((error: unknown) => {
-    signal?.throwIfAborted();
-    throw new ExtractionError(
-      error instanceof Error ? error.message : "Couch found no YouTube upload of this track.",
-    );
-  });
+  const { url, item } = await matchSpotifyTrack(source, signal).catch(
+    (error: unknown) => {
+      signal?.throwIfAborted();
+      throw new ExtractionError(
+        error instanceof Error
+          ? error.message
+          : "Couch found no YouTube upload of this track."
+      );
+    }
+  );
   const metadata: WebMediaMetadata = {
     title: item.title,
     subtitle: item.subtitle,
@@ -99,14 +125,16 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
     subtitleLanguage = "",
     playbackId?: string,
     output?: SelectedChannels,
-    playlist?: boolean,
+    playlist?: boolean
   ): Promise<WebMediaSource> {
     const source = mediaUrl(url);
 
     signal?.throwIfAborted();
     normalizeQuality(quality);
     const deadline = AbortSignal.timeout(options.timeoutMs ?? 30_000);
-    const cancellation = signal ? AbortSignal.any([signal, deadline]) : deadline;
+    const cancellation = signal
+      ? AbortSignal.any([signal, deadline])
+      : deadline;
     const settings = {
       signal: cancellation,
       quality,
@@ -120,17 +148,24 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
     const host = new URL(source).hostname;
     const archive = archiveLink(source);
     const direct =
-      host === "open.spotify.com" ? await spotifyMatch(source, cancellation) : undefined;
+      host === "open.spotify.com"
+        ? await spotifyMatch(source, cancellation)
+        : undefined;
     const target = mediaUrl(direct?.url ?? source);
     const music = musicProvider(target);
     let media: WebMediaSource;
     if (archive) {
-      if (archive.shape !== "atom") throw new ExtractionError("Choose an episode before playing.");
+      if (archive.shape !== "atom")
+        throw new ExtractionError("Choose an episode before playing.");
       const read = Effect.gen(function* () {
         const item = yield* Radio.get(archive.url);
         const mediaResult = yield* Effect.result(Radio.getMedia(archive.url));
         if (Result.isSuccess(mediaResult)) {
-          return { kind: "direct" as const, item, delivery: mediaResult.success };
+          return {
+            kind: "direct" as const,
+            item,
+            delivery: mediaResult.success,
+          };
         }
         const youtubeUrl =
           item.type === "media" &&
@@ -139,9 +174,13 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
             mediaResult.failure.reason === "no-recording")
             ? item.copies
                 ?.map((copy) =>
-                  providerForUrl(copy) === "youtube" ? publicProviderMediaUrl(copy) : undefined,
+                  providerForUrl(copy) === "youtube"
+                    ? publicProviderMediaUrl(copy)
+                    : undefined
                 )
-                .find((candidate): candidate is string => candidate !== undefined)
+                .find(
+                  (candidate): candidate is string => candidate !== undefined
+                )
             : undefined;
         if (youtubeUrl) return { kind: "youtube" as const, item, youtubeUrl };
         return yield* mediaResult.failure;
@@ -151,7 +190,10 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
         .catch(playbackFailure(cancellation));
       if (resolved.kind === "youtube") {
         media = await resolveYouTube(resolved.youtubeUrl, settings);
-        media.metadata = { ...media.metadata, ...sourceMetadata(resolved.item) };
+        media.metadata = {
+          ...media.metadata,
+          ...sourceMetadata(resolved.item),
+        };
       } else {
         if (!resolved.delivery.primary) {
           throw new ExtractionError("This episode can't be played.");
@@ -166,11 +208,14 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
         media.audioOnly = true;
       }
     } else if (music) {
-      const read = music.getMedia(target).pipe(Effect.timeout(RESOLVE_TIMEOUT_MS));
+      const read = music
+        .getMedia(target)
+        .pipe(Effect.timeout(RESOLVE_TIMEOUT_MS));
       const value = await runtime
         .runPromise(read, { signal: cancellation })
         .catch(playbackFailure(cancellation));
-      if (!value.primary) throw new ExtractionError("This track can't be played.");
+      if (!value.primary)
+        throw new ExtractionError("This track can't be played.");
       media = buildKitWebMedia({
         ...settings,
         extractor: value.source,
@@ -193,11 +238,18 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
           }
         : await resolveYouTube(target, settings);
     } else if (direct) {
-      media = { source: target, audioOnly: true, headers: direct.headers, publicNetwork: true };
+      media = {
+        source: target,
+        audioOnly: true,
+        headers: direct.headers,
+        publicNetwork: true,
+      };
     } else {
       media =
         (await resolveKitVideo(target, settings)) ??
-        (await (await import("./other-sites")).resolveOtherSite(target, settings));
+        (await (
+          await import("./other-sites")
+        ).resolveOtherSite(target, settings));
     }
     if (direct) media.metadata = { ...media.metadata, ...direct.metadata };
     signal?.throwIfAborted();
@@ -217,7 +269,7 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
           subtitleLanguage,
           playbackId,
           output,
-          media.hls,
+          media.hls
         ),
     };
     const transport = new URL(media.source);
@@ -242,7 +294,10 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
             .fetch(media.source, {
               headers: { ...media.headers, Range: "bytes=0-0" },
               redirect: "error",
-              signal: AbortSignal.any([cancellation, AbortSignal.timeout(5000)]),
+              signal: AbortSignal.any([
+                cancellation,
+                AbortSignal.timeout(5000),
+              ]),
             })
             .catch(() => {
               throw new Error("The website stopped sending this. Try again.");
@@ -258,7 +313,7 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
             vp9,
             subtitleLanguage,
             playbackId,
-            output,
+            output
           );
           const replacement = new URL(fresh.source);
           if (
@@ -282,7 +337,7 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
 export async function inspectWebMedia(
   url: string,
   signal?: AbortSignal,
-  streamingCommunityOrigin?: string,
+  streamingCommunityOrigin?: string
 ): Promise<WebMediaMetadata> {
   const source = mediaUrl(url);
   const host = new URL(source).hostname;
@@ -296,13 +351,14 @@ export async function inspectWebMedia(
           ? spotifyTitle
           : undefined;
   if (inspectTitle) {
-    const { title, thumbnail, duration } = (await inspectTitle(source, signal)).item;
+    const { title, thumbnail, duration } = (await inspectTitle(source, signal))
+      .item;
     return { title, thumbnail, duration };
   }
   if (isArchiveHost(host)) {
     const { title, thumbnail, duration, creator } = await archiveEpisode(
       source,
-      signal ?? AbortSignal.timeout(25_000),
+      signal ?? AbortSignal.timeout(25_000)
     );
     return { title, thumbnail, duration, creator };
   }
@@ -310,10 +366,13 @@ export async function inspectWebMedia(
   const music = musicProvider(source);
   if (music) {
     const read = music.get(source).pipe(Effect.timeout(INSPECT_TIMEOUT_MS));
-    const value = await runtime.runPromise(read, { signal }).catch(playbackFailure(signal));
+    const value = await runtime
+      .runPromise(read, { signal })
+      .catch(playbackFailure(signal));
     return sourceMetadata(value);
   }
-  if (providerForUrl(source) === "youtube") return inspectYouTube(source, signal);
+  if (providerForUrl(source) === "youtube")
+    return inspectYouTube(source, signal);
   return (
     (await inspectKitVideo(source, { signal, streamingCommunityOrigin })) ??
     (await import("./other-sites")).inspectOtherSite(source, signal)

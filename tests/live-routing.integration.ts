@@ -24,24 +24,41 @@ test(
     try {
       const f = (fixture = await liveFixture());
       await f.publish("event", "microphone");
-      await f.receiver.command({ type: "sharing", sharing: { audio: true, video: true } });
-      assert.equal((await f.receiver.command({ type: "playLive", sourceId: "event" })).ok, true);
+      await f.receiver.command({
+        type: "sharing",
+        sharing: { audio: true, video: true },
+      });
+      assert.equal(
+        (await f.receiver.command({ type: "playLive", sourceId: "event" })).ok,
+        true
+      );
       await until(() => !!f.receiver.load()?.livePeerId);
       const before = f.receiver.messages.length,
         original = f.receiver.load()!.livePeerId;
       const other = await f.connect(2, "&audio=1&video=1");
-      assert.equal((await other.command({ type: "playLive", sourceId: "event" })).ok, true);
+      assert.equal(
+        (await other.command({ type: "playLive", sourceId: "event" })).ok,
+        true
+      );
       await until(() => f.receiver.state.outputs?.length === 2);
       assert.equal(f.receiver.load()!.livePeerId, original);
       assert.deepEqual(
-        f.receiver.messages.slice(before).filter((message) => message.type === "player"),
-        [],
+        f.receiver.messages
+          .slice(before)
+          .filter((message) => message.type === "player"),
+        []
       );
       for (const volume of [37, 0, 62]) {
         const after = f.receiver.messages.length;
         assert.equal(
-          (await f.publisher.command({ type: "volume", deviceId: f.receiver.id, volume })).ok,
-          true,
+          (
+            await f.publisher.command({
+              type: "volume",
+              deviceId: f.receiver.id,
+              volume,
+            })
+          ).ok,
+          true
         );
         await until(() =>
           f.receiver.messages
@@ -50,8 +67,8 @@ test(
               (message) =>
                 message.type === "player" &&
                 message.command.type === "volume" &&
-                message.command.volume === volume,
-            ),
+                message.command.volume === volume
+            )
         );
         assert.equal(f.receiver.load()!.livePeerId, original);
       }
@@ -66,7 +83,7 @@ test(
         rmSync(directory, { recursive: true, force: true });
       }
     }
-  },
+  }
 );
 
 const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
@@ -114,7 +131,10 @@ test("ending or replacing a publication cancels queued lists and keeps current u
     publish();
     live.route("programme", "event", load, [receiver("one")]);
     live.upload("event", true);
-    assert.throws(() => live.end("stranger", "event"), /Only the window that shares this/);
+    assert.throws(
+      () => live.end("stranger", "event"),
+      /Only the window that shares this/
+    );
     live.end("publisher", "event");
     assert.deepEqual(
       notices().map((message) => ({
@@ -122,13 +142,16 @@ test("ending or replacing a publication cancels queued lists and keeps current u
         peers: message.peers,
         upload: message.upload,
       })),
-      [{ owner: "publisher", peers: [], upload: false }],
+      [{ owner: "publisher", peers: [], upload: false }]
     );
     messages.length = 0;
     publish("replacement", "b".repeat(64));
-    live.route("programme", "event", { ...load, playbackId: "replacement-item" }, [
-      receiver("new"),
-    ]);
+    live.route(
+      "programme",
+      "event",
+      { ...load, playbackId: "replacement-item" },
+      [receiver("new")]
+    );
     live.upload("event", true);
     await turn();
     assert.equal(notices().length, 1);
@@ -136,28 +159,47 @@ test("ending or replacing a publication cancels queued lists and keeps current u
     assert.equal(current.socket, "replacement");
     assert.deepEqual(
       current.peers.map((peer) => peer.deviceId),
-      ["new"],
+      ["new"]
     );
     assert.ok(current.uploadId);
-    assert.equal(live.acceptsUpload("event", "publisher", "a".repeat(64), current.uploadId), false);
     assert.equal(
-      live.acceptsUpload("event", "replacement", "b".repeat(64), current.uploadId),
-      true,
+      live.acceptsUpload(
+        "event",
+        "publisher",
+        "a".repeat(64),
+        current.uploadId
+      ),
+      false
+    );
+    assert.equal(
+      live.acceptsUpload(
+        "event",
+        "replacement",
+        "b".repeat(64),
+        current.uploadId
+      ),
+      true
     );
     const candidate = {
       type: "liveSignal",
       peerId: current.peers[0]!.peerId,
       signal: { candidate: null },
     } as const;
-    assert.throws(() => live.receive("publisher", candidate), /no live peer permission/);
+    assert.throws(
+      () => live.receive("publisher", candidate),
+      /no live peer permission/
+    );
     messages.length = 0;
     live.upload("event", false);
     live.close();
     await turn();
     assert.deepEqual(
-      notices().map((message) => ({ peers: message.peers, upload: message.upload })),
+      notices().map((message) => ({
+        peers: message.peers,
+        upload: message.upload,
+      })),
       [{ peers: [], upload: false }],
-      "close cannot leave a stale announcement",
+      "close cannot leave a stale announcement"
     );
   } finally {
     live.close();

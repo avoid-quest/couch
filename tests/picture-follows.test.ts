@@ -1,10 +1,17 @@
 import { expect, test } from "bun:test";
-import { heardOrSeen, pictureFollows } from "../src/client/sections/shell/picture-follows";
+import {
+  heardOrSeen,
+  pictureFollows,
+} from "../src/client/sections/shell/picture-follows";
 import type { MediaTrack, PlaybackSummary } from "../src/shared/protocol";
 
-const track = (kind: "audio" | "video") => ({ kind, selected: true }) as MediaTrack;
+const track = (kind: "audio" | "video") =>
+  ({ kind, selected: true }) as MediaTrack;
 const song = { status: "playing", tracks: [track("audio")] } as const;
-const film = { status: "playing", tracks: [track("audio"), track("video")] } as const;
+const film = {
+  status: "playing",
+  tracks: [track("audio"), track("video")],
+} as const;
 const loading = { status: "loading", tracks: [] } as const;
 const playback = {} as PlaybackSummary;
 
@@ -38,5 +45,7 @@ test("a film started by hand after a song doesn't pull back who left it, nor doe
 
 test("a device that only plays the sound opens nothing", () => {
   expect(heardOrSeen(film, playback, false)).toBeUndefined();
-  expect(heardOrSeen(film, { ...playback, audioOnly: true }, true)).toBe("heard");
+  expect(heardOrSeen(film, { ...playback, audioOnly: true }, true)).toBe(
+    "heard"
+  );
 });

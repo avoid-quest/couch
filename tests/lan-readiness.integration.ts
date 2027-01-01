@@ -39,7 +39,7 @@ async function fixture(
     available?: boolean;
     automatic?: boolean;
     beforeStart?: () => Promise<void>;
-  } = {},
+  } = {}
 ) {
   const [name, entries] = candidate!;
   const network = selectLan({ [name]: entries }, name);
@@ -80,7 +80,7 @@ async function fixture(
     while (!lan.server && performance.now() < deadline) await sleep(20);
     assert.ok(
       lan.server,
-      "DHCP is ready, but the LAN listener still has no socket after 2.5 seconds",
+      "DHCP is ready, but the LAN listener still has no socket after 2.5 seconds"
     );
     await new Promise<void>((resolve, reject) => {
       const request = https.get(
@@ -102,9 +102,11 @@ async function fixture(
               reject(error);
             }
           });
-        },
+        }
       );
-      request.setTimeout(1_000, () => request.destroy(new Error("TLS API response timed out")));
+      request.setTimeout(1_000, () =>
+        request.destroy(new Error("TLS API response timed out"))
+      );
       request.once("error", reject);
     });
   };
@@ -140,9 +142,13 @@ test(
     const server = f.lan.server;
     f.addNetwork();
     await assert.doesNotReject(f.lan.refresh());
-    assert.equal(f.lan.server, server, "an unrelated interface restarted the active listener");
+    assert.equal(
+      f.lan.server,
+      server,
+      "an unrelated interface restarted the active listener"
+    );
     await f.ready();
-  },
+  }
 );
 
 test(
@@ -153,7 +159,7 @@ test(
     await assert.rejects(f.lan.refresh(), /isn't on (that|a home) network/);
     f.arrive();
     await f.ready();
-  },
+  }
 );
 
 for (const automatic of [false, true])
@@ -166,18 +172,22 @@ for (const automatic of [false, true])
       f.depart();
       const deadline = performance.now() + 2_500;
       while (f.lan.server && performance.now() < deadline) await sleep(20);
-      assert.equal(f.lan.server, null, "LAN access survived the loss of its selected address");
+      assert.equal(
+        f.lan.server,
+        null,
+        "LAN access survived the loss of its selected address"
+      );
       const blocker = createServer();
       await new Promise<void>((resolve, reject) => {
         blocker.once("error", reject);
         blocker.listen(port, f.network.address, resolve);
       });
       await new Promise<void>((resolve, reject) =>
-        blocker.close((error) => (error ? reject(error) : resolve())),
+        blocker.close((error) => (error ? reject(error) : resolve()))
       );
       f.arrive();
       await f.ready();
-    },
+    }
   );
 
 test(
@@ -197,10 +207,10 @@ test(
     const f = await fixture(t, { available: true });
     await assert.rejects(f.lan.refresh(), /can't use port/);
     await new Promise<void>((resolve, reject) =>
-      blocker.close((error) => (error ? reject(error) : resolve())),
+      blocker.close((error) => (error ? reject(error) : resolve()))
     );
     await f.ready();
-  },
+  }
 );
 
 test(
@@ -219,8 +229,12 @@ test(
     await f.lan.close();
     const reads = f.reads();
     await sleep(1_200);
-    assert.equal(f.reads(), reads, "closed listener still polls the OS inventory");
-  },
+    assert.equal(
+      f.reads(),
+      reads,
+      "closed listener still polls the OS inventory"
+    );
+  }
 );
 
 test(
@@ -250,7 +264,7 @@ test(
     assert.equal(
       f.lan.server,
       null,
-      "a pending bind exposed LAN access after sharing was disabled",
+      "a pending bind exposed LAN access after sharing was disabled"
     );
-  },
+  }
 );

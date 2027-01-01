@@ -26,21 +26,30 @@ export function Onboarding({
       className={cn(
         "relative isolate flex w-full flex-1 flex-col justify-center py-12",
         !embedded && "px-(--gutter)",
-        className,
+        className
       )}
       {...props}
     >
       <div
         className={cn(
           "mx-auto grid w-full items-center gap-x-[8vw] gap-y-10",
-          embedded ? "max-w-xl" : "max-w-6xl lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]",
-          objectBeside && "max-lg:flex-1 max-lg:items-stretch",
+          embedded
+            ? "max-w-xl"
+            : "max-w-6xl lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]",
+          objectBeside && "max-lg:flex-1 max-lg:items-stretch"
         )}
       >
-        <div className={cn("@container min-w-0 gap-8", objectBeside ? "flex flex-col" : "grid")}>
+        <div
+          className={cn(
+            "@container min-w-0 gap-8",
+            objectBeside ? "flex flex-col" : "grid"
+          )}
+        >
           <div className="grid w-full justify-items-start gap-4">
             {(embedded || (!object && !objectBeside)) && (
-              <CouchMark className={cn("mb-2 size-10", !embedded && "lg:hidden")} />
+              <CouchMark
+                className={cn("mb-2 size-10", !embedded && "lg:hidden")}
+              />
             )}
             <BigTitle id={id} title={title} />
             {description && (
@@ -55,7 +64,9 @@ export function Onboarding({
           <div
             className={cn(
               "flex justify-center",
-              object && !objectBeside ? "max-lg:row-start-1 max-lg:justify-start" : "max-lg:hidden",
+              object && !objectBeside
+                ? "max-lg:row-start-1 max-lg:justify-start"
+                : "max-lg:hidden"
             )}
           >
             {object ?? <CouchMark className="size-[min(22vw,15rem)]" />}

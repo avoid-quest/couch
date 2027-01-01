@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
 import { canIdentify } from "../src/shared/identified-song";
-import { recognizeSong, SongRecognitionError } from "../src/server/song-recognition";
+import {
+  recognizeSong,
+  SongRecognitionError,
+} from "../src/server/song-recognition";
 
 function audio(silence = false) {
   const pcm = Buffer.alloc(3 * 16000 * 2);
@@ -10,9 +13,9 @@ function audio(silence = false) {
       pcm.writeInt16LE(
         Math.round(
           12000 * Math.sin(2 * Math.PI * (440 * t + 180 * t * t)) +
-            5000 * Math.sin(2 * Math.PI * 1700 * t),
+            5000 * Math.sin(2 * Math.PI * 1700 * t)
         ),
-        index * 2,
+        index * 2
       );
     }
   return pcm;
@@ -34,7 +37,9 @@ test("one request sends a fingerprint, duration and empty location, returning on
   let calls = 0;
   const track = await recognizeSong(sample, signal(), async (url, options) => {
     calls++;
-    expect(url).toStartWith("https://amp.shazam.com/discovery/v5/en-US/US/iphone/-/tag/");
+    expect(url).toStartWith(
+      "https://amp.shazam.com/discovery/v5/en-US/US/iphone/-/tag/"
+    );
     expect(options.redirect).toBe("manual");
     const body = JSON.parse(String(options.body));
     expect(Object.keys(body).sort()).toEqual([
@@ -72,7 +77,7 @@ test("authorization is checked again after fingerprinting yields and before cont
     },
     () => {
       if (!allowed) throw reason;
-    },
+    }
   );
   allowed = false;
   await expect(result).rejects.toBe(reason);
@@ -94,9 +99,9 @@ test("provider bodies are bounded and private errors are kept out of responses",
             cancel() {
               canceled = true;
             },
-          }),
-        ),
-    ),
+          })
+        )
+    )
   ).rejects.toMatchObject({ status: 502 });
   expect(canceled).toBe(true);
   for (const request of [
@@ -123,7 +128,7 @@ test("unsafe or unrelated service links are not exposed", async () => {
     "http://www.shazam.com/track/1",
   ]) {
     const track = await recognizeSong(sample, signal(), async () =>
-      Response.json({ ...match, track: { ...match.track, url } }),
+      Response.json({ ...match, track: { ...match.track, url } })
     );
     expect(track?.url).toBeUndefined();
   }
@@ -137,17 +142,34 @@ test("everything that plays can be identified, except a track that says which so
     ...more,
   });
   for (const [known, playing] of [
-    [true, entry("web:https://c418.bandcamp.com/track/sweden", { duration: 215 })],
+    [
+      true,
+      entry("web:https://c418.bandcamp.com/track/sweden", { duration: 215 }),
+    ],
     [
       true,
       entry("web:https://www.youtube.com/watch?v=sWcLccMuCA8", {
         duration: 294,
-        creator: { title: "Aphex Twin - Topic", url: "https://www.youtube.com/channel/x" },
+        creator: {
+          title: "Aphex Twin - Topic",
+          url: "https://www.youtube.com/channel/x",
+        },
       }),
     ],
-    [false, entry("web:https://soundcloud.com/a/a-long-mix", { duration: 6630 })],
-    [false, entry("web:https://radioblackout.org/podcast/arsider-maranzato/", { duration: 600 })],
-    [false, entry("radio:01234567-89ab-4cde-8fab-0123456789ab", { endless: true })],
+    [
+      false,
+      entry("web:https://soundcloud.com/a/a-long-mix", { duration: 6630 }),
+    ],
+    [
+      false,
+      entry("web:https://radioblackout.org/podcast/arsider-maranzato/", {
+        duration: 600,
+      }),
+    ],
+    [
+      false,
+      entry("radio:01234567-89ab-4cde-8fab-0123456789ab", { endless: true }),
+    ],
     [false, entry("web:https://files.example/song.mp3", { duration: 200 })],
   ] as const)
     expect(canIdentify(playing), playing.source).toBe(!known);

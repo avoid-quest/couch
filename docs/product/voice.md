@@ -1,22 +1,15 @@
 # Voice and words
 
-For anyone writing about Couch: the website, README, release notes, docs and
-the app's own copy. The app's interface rules live in
-[design → Copy](../design.md#copy); this page is for explaining Couch.
+For anyone writing about Couch: the website, README, release notes, docs and the app's own copy. The app's interface rules live in [design → Copy](../design.md#copy); this page is for explaining Couch.
 
 ## Voice
 
-Couch talks like the friend who set up the TV: plain, warm, a little dry, and
-specific. It describes what people do, not what the software is.
+Couch talks like the friend who set up the TV: plain, warm, a little dry, and specific. It describes what people do, not what the software is.
 
-- **Scenes before features.** "The kitchen laptop plays the sound" beats
-  "multi-device audio output".
-- **Verbs people use.** Join, choose, play, queue, share, hear. Not leverage,
-  seamless, empower, experience, solution, unlock.
-- **Ambitious, then exact.** Say what we're building in a concrete scene, then
-  say how far along it is. Never let a superlative do the work of a scene.
-- **One joke at most**, and never at the reader's expense. The site's sofa that
-  runs from the pointer is the joke; the copy doesn't need another.
+- **Scenes before features.** "The kitchen laptop plays the sound" beats "multi-device audio output".
+- **Verbs people use.** Join, choose, play, queue, share, hear. Not leverage, seamless, empower, experience, solution, unlock.
+- **Ambitious, then exact.** Say what we're building in a concrete scene, then say how far along it is. Never let a superlative do the work of a scene.
+- **One joke at most**, and never at the reader's expense. The site's sofa that runs from the pointer is the joke; the copy doesn't need another.
 - **Sentence case**, short sentences, commas not middle dots.
 
 ## The three ideas
@@ -50,31 +43,26 @@ Keep these apart everywhere. Mixing them is the most common way to overclaim.
 | **admin** | The one who looks after a Couch | "owner", "root" |
 | **preview** | Every current download | "beta", "stable", "release" |
 
-Protocols, codecs, clocks and buffer sizes belong in the docs a curious reader
-reaches second (architecture, live-inputs), never in a headline. Say
-"fast" or "a few seconds behind"; link to how.
+Protocols, codecs, clocks and buffer sizes belong in the docs a curious reader reaches second (architecture, live-inputs), never in a headline. Say "fast" or "a few seconds behind"; link to how.
 
 ## When something happened or failed
 
-- **What happened first**, the title after it: "Removed from Continue", then "M83, full performance". Never a sentence
-  with a whole title in it.
-- **Why in plain words, then a way on**: "Couch didn't answer", **Try again**. No address, no code, no "Request failed".
-  What only we need to know goes to the log.
+- **What happened first**, the title after it: "Removed from Continue", then "M83, full performance". Never a sentence with a whole title in it.
+- **Why in plain words, then a way on**: "Couch didn't answer", **Try again**. No address, no code, no "Request failed". What only we need to know goes to the log.
 - **Silence is fine.** What one can see needs no words.
 - **A button says what it does**: **Remove**, not OK.
 
-| Say | Avoid |
-| --- | --- |
-| "Something else is playing now." | "Playback changed." |
-| "Kitchen doesn't let others play there." | "is not sharing its outputs" |
-| "These speakers are gone." | "The output is unavailable." |
-| "The website refused to send this." | "HTTP 403", "stream", "provider" |
-| "It's too late to undo this." | "Undo expired." |
+| Say                                      | Avoid                            |
+| ---------------------------------------- | -------------------------------- |
+| "Something else is playing now."         | "Playback changed."              |
+| "Kitchen doesn't let others play there." | "is not sharing its outputs"     |
+| "These speakers are gone."               | "The output is unavailable."     |
+| "The website refused to send this."      | "HTTP 403", "stream", "provider" |
+| "It's too late to undo this."            | "Undo expired."                  |
 
 ## Checks before publishing
 
 1. Does a [story](../stories/README.md) or a doc say that every capability works today?
 2. Is anything not yet in a preview labelled as where Couch is going?
-3. Would someone who has never heard of Couch know it's a media player after
-   the first sentence?
+3. Would someone who has never heard of Couch know it's a media player after the first sentence?
 4. Could a sound engineer read the live sound copy without wincing?

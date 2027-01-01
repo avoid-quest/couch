@@ -33,7 +33,11 @@ const episodes: ProviderPage = {
       kind: "media",
       title: "S01E01",
       url: "https://streamingcommunityz.pictures/it/watch/42?e=10",
-      collection: { title: "Season 1", url: season, parent: { title: "The show", url: series } },
+      collection: {
+        title: "Season 1",
+        url: season,
+        parent: { title: "The show", url: series },
+      },
     },
   ],
 };
@@ -57,12 +61,18 @@ test("opened sole season displays episodes under the original series without los
       items: [{ ...item, id: "season-1", title: "Season 1", url: season }],
     });
   }) as typeof fetch);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
   try {
     const page = await client.fetchQuery(
-      providerPageQuery({ origin: "http://couch.local", token: "test" }, "streamingcommunity", {
-        url: series,
-      }),
+      providerPageQuery(
+        { origin: "http://couch.local", token: "test" },
+        "streamingcommunity",
+        {
+          url: series,
+        }
+      )
     );
     expect(page.title).toBe("The show");
     expect(page.description).toBe("Known synopsis");
@@ -86,19 +96,28 @@ test("a one-letter search doesn't ask the sites that refuse it, and still finds 
   request.mockImplementation((async (input) => {
     const { pathname, searchParams } = new URL(String(input));
     requests.push(pathname);
-    if (searchParams.get("q")) return Response.json({ error: "Too short." }, { status: 400 });
+    if (searchParams.get("q"))
+      return Response.json({ error: "Too short." }, { status: 400 });
     return Response.json({ items: [channel] });
   }) as typeof fetch);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
   const search = (provider: ProviderId, query: string) =>
     client.fetchQuery(
-      providerPageQuery({ origin: "http://couch.local", token: "test" }, provider, { query }),
+      providerPageQuery(
+        { origin: "http://couch.local", token: "test" },
+        provider,
+        { query }
+      )
     );
   try {
     for (const provider of ["movies123", "animesaturn", "animeunity"] as const)
       expect(await search(provider, "4")).toEqual({ items: [] });
     expect(requests).toEqual([]);
-    expect((await search("raiplay", "4")).items.map((each) => each.title)).toEqual(["Rai 4"]);
+    expect(
+      (await search("raiplay", "4")).items.map((each) => each.title)
+    ).toEqual(["Rai 4"]);
     expect(await search("raiplay", "x")).toEqual({ items: [] });
   } finally {
     client.clear();
@@ -119,34 +138,51 @@ test("domain healing, canonical SC title/watch links and changed slugs keep exac
   };
   expect(progressFor(film, [progress])).toBe(progress);
   expect(
-    progressFor({ ...film, url: "https://streamingcommunityz.rip/it/titles/42-renamed" }, [
-      progress,
-    ]),
+    progressFor(
+      { ...film, url: "https://streamingcommunityz.rip/it/titles/42-renamed" },
+      [progress]
+    )
   ).toBe(progress);
   expect(
-    progressFor({ ...film, url: "https://streamingcommunityz.rip/it/watch/42?e=10" }, [progress]),
+    progressFor(
+      { ...film, url: "https://streamingcommunityz.rip/it/watch/42?e=10" },
+      [progress]
+    )
   ).toBeUndefined();
   expect(
     progressFor(film, [
-      { ...progress, url: "https://streamingcommunityz.rip/it/watch/43", title: film.title },
-    ]),
+      {
+        ...progress,
+        url: "https://streamingcommunityz.rip/it/watch/43",
+        title: film.title,
+      },
+    ])
   ).toBeUndefined();
   expect(progressFor(film, [{ ...progress, url: undefined }])).toBeUndefined();
   expect(progressFor({ ...film, live: true }, [progress])).toBeUndefined();
 });
 
 test("a link shared with extras plays the same media; another clip with the same title does not", () => {
-  const playing = (link: string) => mediaIdentity(providerMediaPage(link) ?? "");
+  const playing = (link: string) =>
+    mediaIdentity(providerMediaPage(link) ?? "");
   const clip = playing("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
   expect(clip).toBeDefined();
-  expect(playing("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42&si=share")).toBe(clip);
+  expect(
+    playing("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42&si=share")
+  ).toBe(clip);
   expect(playing("https://youtu.be/dQw4w9WgXcQ?si=share")).toBe(clip);
   expect(playing("https://www.youtube.com/watch?v=9bZkp7q19f0")).not.toBe(clip);
   expect(
-    providerMediaPage("https://soundcloud.com/artist/track?secret_token=s-example"),
+    providerMediaPage(
+      "https://soundcloud.com/artist/track?secret_token=s-example"
+    )
   ).toBeUndefined();
-  expect(providerMediaPage("https://www.youtube.com/watch?v=dQw4w9WgXcQ&token=x")).toBeUndefined();
-  expect(providerMediaPage("https://www.youtube.com/watch?v=dQw4w9WgXcQ#x")).toBeUndefined();
+  expect(
+    providerMediaPage("https://www.youtube.com/watch?v=dQw4w9WgXcQ&token=x")
+  ).toBeUndefined();
+  expect(
+    providerMediaPage("https://www.youtube.com/watch?v=dQw4w9WgXcQ#x")
+  ).toBeUndefined();
   expect(playing("https://example.com/trailer.mp4")).toBeUndefined();
 });
 
@@ -185,16 +221,30 @@ test("series starts with its latest unfinished episode, otherwise the first unwa
   expect(
     nextEpisode(
       [first, second],
-      history.map((item) => ({ ...item, watched: true })),
-    ),
+      history.map((item) => ({ ...item, watched: true }))
+    )
   ).toBe(first);
-  const third = { ...first, id: "third", url: "https://streamingcommunityz.rip/it/watch/42?e=12" };
-  expect(nextEpisode([first, second, third], history, mediaIdentity(second.url))).toBe(third);
-  expect(nextEpisode([first, second], [], mediaIdentity(first.url))).toBe(second);
+  const third = {
+    ...first,
+    id: "third",
+    url: "https://streamingcommunityz.rip/it/watch/42?e=12",
+  };
   expect(
-    nextEpisode([first, second, third], history.slice(1), mediaIdentity(third.url)),
+    nextEpisode([first, second, third], history, mediaIdentity(second.url))
+  ).toBe(third);
+  expect(nextEpisode([first, second], [], mediaIdentity(first.url))).toBe(
+    second
+  );
+  expect(
+    nextEpisode(
+      [first, second, third],
+      history.slice(1),
+      mediaIdentity(third.url)
+    )
   ).toBeUndefined();
-  expect(listsPlaying([first, second, third], mediaIdentity(third.url))).toBe(true);
+  expect(listsPlaying([first, second, third], mediaIdentity(third.url))).toBe(
+    true
+  );
   expect(listsPlaying([first, second], mediaIdentity(third.url))).toBe(false);
 });
 
@@ -214,7 +264,10 @@ test("multi-season series resumes only its known unfinished episode across heale
       parent: { title: item.title, url: series },
     },
   };
-  const healed = { ...item, url: "https://streamingcommunityz.rip/en/titles/42-new-slug" };
+  const healed = {
+    ...item,
+    url: "https://streamingcommunityz.rip/en/titles/42-new-slug",
+  };
   expect(seriesResumeFor(healed, [progress])).toBe(progress);
   const legacy = {
     ...progress,
@@ -232,8 +285,9 @@ test("multi-season series resumes only its known unfinished episode across heale
   ])
     expect(seriesResumeFor(healed, [invalid])).toBeUndefined();
   expect(
-    seriesResumeFor({ ...item, url: "https://streamingcommunityz.rip/it/titles/43-other" }, [
-      progress,
-    ]),
+    seriesResumeFor(
+      { ...item, url: "https://streamingcommunityz.rip/it/titles/43-other" },
+      [progress]
+    )
   ).toBeUndefined();
 });

@@ -106,10 +106,16 @@ export function createLiveHider() {
     }
     air.late = last;
     air.soon = first;
-    furthest = Math.max(mostDelay, Math.min(furthest, air.late - air.soon + uneven));
+    furthest = Math.max(
+      mostDelay,
+      Math.min(furthest, air.late - air.soon + uneven)
+    );
   };
   const need = () =>
-    Math.max(air.late + Math.min(mostSpare, (air.late - air.soon) / 2), air.soon + leastInHand);
+    Math.max(
+      air.late + Math.min(mostSpare, (air.late - air.soon) / 2),
+      air.soon + leastInHand
+    );
 
   const isBack = (now: number) => now - seenAt < returns;
 
@@ -119,7 +125,8 @@ export function createLiveHider() {
     const isStray = late > known + stray,
       isLong = late > soon + furthest,
       since = now - (isLong ? stalledBefore : strayAt),
-      isSame = (isBack(now) && stalls < holds) || (!isLong && since < sameStall);
+      isSame =
+        (isBack(now) && stalls < holds) || (!isLong && since < sameStall);
     if (!isLearning && isStray && (isSame || since > memory * partFrames)) {
       isLearning = true;
       stalls++;
@@ -127,7 +134,8 @@ export function createLiveHider() {
       else if (!isSame) strayAt = now;
     }
     if (isLearning && isStray) {
-      if (late < learned.soon - stray) Object.assign(learned, { frames: 0, late, soon: late });
+      if (late < learned.soon - stray)
+        Object.assign(learned, { frames: 0, late, soon: late });
       learned.late = Math.max(learned.late, late);
       learned.frames += frames;
       if (learned.frames < learns) return;
@@ -170,7 +178,11 @@ export function createLiveHider() {
     for (let value = from; value <= to; value += 6) look(value, 10);
     const near = stretch;
     fit = -2;
-    for (let value = Math.max(from, near - 5); value <= Math.min(to, near + 5); value++)
+    for (
+      let value = Math.max(from, near - 5);
+      value <= Math.min(to, near + 5);
+      value++
+    )
       look(value, 3);
     found.stretch = stretch;
     found.fit = fit;
@@ -178,13 +190,18 @@ export function createLiveHider() {
 
   const read = (from: Float32Array, at: number) => {
     const value = from[at & mask]!;
-    return place.part ? value + (from[(at + 1) & mask]! - value) * place.part : value;
+    return place.part
+      ? value + (from[(at + 1) & mask]! - value) * place.part
+      : value;
   };
   const loudest = (from: number, length: number, other: number) => {
     const first = Math.floor(from / loose);
     let most = 0;
     for (let i = 0; i * loose <= length && most < other; i++)
-      most = Math.max(most, peaks[(first + i) & 127]! * (1 - (i * loose) / (fadeOut + 2 * loose)));
+      most = Math.max(
+        most,
+        peaks[(first + i) & 127]! * (1 - (i * loose) / (fadeOut + 2 * loose))
+      );
     return most;
   };
   const left = () => end - ahead - place.next;
@@ -242,9 +259,19 @@ export function createLiveHider() {
       beyond = Math.ceil(now - place.next - air.soon - furthest);
     if (over < farTooMuch) place.since = -1;
     else if (place.since < 0) place.since = now;
-    if (isFar(now) && !place.change && spare >= least && there - overlap >= beyond) {
+    if (
+      isFar(now) &&
+      !place.change &&
+      spare >= least &&
+      there - overlap >= beyond
+    ) {
       place.lookedAt = now;
-      search(place.next, Math.max(least, beyond), Math.min(mostLeftOut, spare), false);
+      search(
+        place.next,
+        Math.max(least, beyond),
+        Math.min(mostLeftOut, spare),
+        false
+      );
       if (found.fit >= fits || now - place.since > patience || beyond > 0) {
         place.leaves = found.stretch;
         place.next += found.stretch;
@@ -254,7 +281,8 @@ export function createLiveHider() {
     }
     return over > ms && there > 2 ? speed : over < -ms ? -speed : 0;
   };
-  const isFar = (now: number) => place.since >= 0 && now - place.lookedAt >= pause;
+  const isFar = (now: number) =>
+    place.since >= 0 && now - place.lookedAt >= pause;
 
   return {
     length: 0,
@@ -286,7 +314,8 @@ export function createLiveHider() {
         sum[at] = left + right;
         loud = Math.max(loud, Math.abs(left), Math.abs(right));
         if (i + 1 < length && frame + i + 1 < (slot + 1) * loose) continue;
-        while (newest < slot) peaks[(newest = Math.max(newest + 1, slot - 127)) & 127] = 0;
+        while (newest < slot)
+          peaks[(newest = Math.max(newest + 1, slot - 127)) & 127] = 0;
         peaks[slot & 127] = Math.max(peaks[slot & 127]!, loud);
         slot++;
         loud = 0;
@@ -316,12 +345,17 @@ export function createLiveHider() {
               there = Math.min(furthestBack, place.next - begin);
             let calmest = fadeOut + loose,
               softest = Infinity;
-            for (let back = calmest; back <= there && softest > before; back += loose) {
+            for (
+              let back = calmest;
+              back <= there && softest > before;
+              back += loose
+            ) {
               const loud = loudest(place.next - back, fadeOut + loose, softest);
               if (loud < softest) [calmest, softest] = [back, loud];
             }
             goBack(calmest - loose, calmest);
-          } else goBack(from, Math.min(room, place.stretch ? from + most : most));
+          } else
+            goBack(from, Math.min(room, place.stretch ? from + most : most));
         }
         const rest = settle();
         if (place.isSilent) {
@@ -333,7 +367,9 @@ export function createLiveHider() {
         let value0 = read(sound[0]!, place.next),
           value1 = read(sound[1]!, place.next);
         if (place.change) {
-          const old = 0.5 - 0.5 * Math.cos((Math.PI * (place.change - 0.5)) / place.length),
+          const old =
+              0.5 -
+              0.5 * Math.cos((Math.PI * (place.change - 0.5)) / place.length),
             at = place.next - place.leaves;
           value0 += (read(sound[0]!, at) - value0) * old;
           value1 += (read(sound[1]!, at) - value1) * old;

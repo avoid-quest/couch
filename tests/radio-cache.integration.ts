@@ -10,7 +10,9 @@ test("configured playlist rows take precedence over fresh directory search metad
     servers: ["https://fixture.api.radio-browser.info"],
     fetch: async (input) => {
       if (String(input) === "https://playlist.example/radio.m3u")
-        return new Response("#EXTM3U\n#EXTINF:-1,Playlist FM\nhttps://audio.example/fm\n");
+        return new Response(
+          "#EXTM3U\n#EXTINF:-1,Playlist FM\nhttps://audio.example/fm\n"
+        );
       directoryCalls++;
       return Response.json([
         {
@@ -105,15 +107,18 @@ test("a directory search finds stations by name, then by genre, each once", asyn
     servers: ["https://fixture.api.radio-browser.info"],
     fetch: async (input) => {
       const { searchParams } = new URL(String(input));
-      if (searchParams.get("tag") === "jazz" && !genres) return new Response(null, { status: 500 });
+      if (searchParams.get("tag") === "jazz" && !genres)
+        return new Response(null, { status: 500 });
       if (searchParams.get("tag") === "jazz")
         return Response.json([station(1, "KEXP"), station(2, "Jazz FM")]);
-      if (searchParams.get("name") === "jazz") return Response.json([station(2, "Jazz FM")]);
+      if (searchParams.get("name") === "jazz")
+        return Response.json([station(2, "Jazz FM")]);
       return Response.json([]);
     },
   });
   try {
-    const names = async () => (await radio.search({ q: "jazz" })).map(({ name }) => name);
+    const names = async () =>
+      (await radio.search({ q: "jazz" })).map(({ name }) => name);
     assert.deepEqual(await names(), ["Jazz FM"]);
     genres = true;
     assert.deepEqual(await names(), ["Jazz FM", "KEXP"]);
@@ -128,7 +133,9 @@ test("a silent Radio Browser mirror is given up after main's 3 s", async () => {
     servers: ["https://silent.api.radio-browser.info"],
     fetch: (_input, init) =>
       new Promise((_resolve, reject) =>
-        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason)),
+        init?.signal?.addEventListener("abort", () =>
+          reject(init.signal?.reason)
+        )
       ),
   });
   try {

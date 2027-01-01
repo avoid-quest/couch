@@ -1,9 +1,18 @@
 import { expect, test } from "bun:test";
 import { ApiError } from "../src/client/api/client";
-import { canRepeat, sameItem, Unanswered, wasAnswered } from "../src/client/session/what-failed";
+import {
+  canRepeat,
+  sameItem,
+  Unanswered,
+  wasAnswered,
+} from "../src/client/session/what-failed";
 import type { Action, QueueEntry, SessionState } from "../src/shared/protocol";
 
-const entry = (id: string): QueueEntry => ({ id, title: id, source: `https://example.com/${id}` });
+const entry = (id: string): QueueEntry => ({
+  id,
+  title: id,
+  source: `https://example.com/${id}`,
+});
 const state = (playbackId: string, current = "film") =>
   ({
     queue: [entry("film"), entry("song")],
@@ -26,10 +35,22 @@ test("Try again stands only where a second time is right, or harmless when the f
   expect(canRepeat(list, refused, state("a"))).toBe(true);
   expect(canRepeat(list, silent, state("a"))).toBe(false);
   expect(canRepeat({ type: "clearUpNext" }, silent, state("a"))).toBe(false);
-  expect(canRepeat({ type: "enqueue", entry: entry("new") }, silent, state("a"))).toBe(true);
-  expect(canRepeat({ type: "seek", playbackId: "a", position: 5 }, silent, state("a"))).toBe(true);
   expect(
-    canRepeat({ type: "seek", playbackId: "a", position: 5, relative: true }, silent, state("a")),
+    canRepeat({ type: "enqueue", entry: entry("new") }, silent, state("a"))
+  ).toBe(true);
+  expect(
+    canRepeat(
+      { type: "seek", playbackId: "a", position: 5 },
+      silent,
+      state("a")
+    )
+  ).toBe(true);
+  expect(
+    canRepeat(
+      { type: "seek", playbackId: "a", position: 5, relative: true },
+      silent,
+      state("a")
+    )
   ).toBe(false);
 });
 
@@ -43,12 +64,17 @@ test("Try again never reaches what plays by now instead of what was meant", () =
     expect(canRepeat(action, refused, state("another"))).toBe(false);
     expect(canRepeat(action, silent, state("another"))).toBe(false);
   }
-  expect(canRepeat({ type: "stop", playbackId: "room" }, silent, state("another"))).toBe(true);
+  expect(
+    canRepeat({ type: "stop", playbackId: "room" }, silent, state("another"))
+  ).toBe(true);
 });
 
 test("Try again on another device's Pause means its song, and goes once the next one plays there", () => {
   const kitchen = (playing: string) =>
-    ({ ...state("a"), playbacks: [{ id: "kitchen", playing }] }) as unknown as SessionState;
+    ({
+      ...state("a"),
+      playbacks: [{ id: "kitchen", playing }],
+    }) as unknown as SessionState;
   for (const action of [
     { type: "pause", playbackId: "kitchen", paused: true },
     { type: "next", playbackId: "kitchen" },
@@ -66,5 +92,7 @@ test("a request without an answer may have happened, one Core refused didn't", (
   expect(wasAnswered(refused)).toBe(true);
   expect(wasAnswered(silent)).toBe(false);
   expect(wasAnswered(new TypeError("Failed to fetch"))).toBe(false);
-  expect(wasAnswered(new DOMException("timed out", "TimeoutError"))).toBe(false);
+  expect(wasAnswered(new DOMException("timed out", "TimeoutError"))).toBe(
+    false
+  );
 });

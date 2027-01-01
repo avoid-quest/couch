@@ -21,11 +21,30 @@ test("a native input's blocks fill Live's 5 ms Opus frame exactly, also where 12
 });
 
 test("native inputs offer adjacent stereo pairs and individual mono channels", () => {
-  expect(nativeInputChannelOptions(4)).toEqual(["1/2", "3/4", "1", "2", "3", "4"]);
+  expect(nativeInputChannelOptions(4)).toEqual([
+    "1/2",
+    "3/4",
+    "1",
+    "2",
+    "3",
+    "4",
+  ]);
   expect(nativeInputChannelOptions(3)).toEqual(["1/2", "1", "2", "3"]);
   expect(nativeInputChannelMap("3/4")).toEqual([2, 3]);
   expect(nativeInputChannelMap("2")).toEqual([1]);
-  for (const value of ["0", "01", "1/02", "2/3", "1/1", "1/3", "1/2/3", "-1", "NaN", "1.5", ""])
+  for (const value of [
+    "0",
+    "01",
+    "1/02",
+    "2/3",
+    "1/1",
+    "1/3",
+    "1/2/3",
+    "-1",
+    "NaN",
+    "1.5",
+    "",
+  ])
     expect(isNativeInputChannelPreference(value)).toBe(false);
   expect(isNativeChannelMap([2, 3], 3)).toBe(false);
   expect(isNativeChannelMap([1], 2)).toBe(false);
@@ -35,7 +54,10 @@ test("native inputs offer adjacent stereo pairs and individual mono channels", (
 });
 
 test("a browser ignoring the requested rate fails before upload and closes the probe", async () => {
-  const original = Object.getOwnPropertyDescriptor(globalThis, "MediaStreamTrackProcessor");
+  const original = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "MediaStreamTrackProcessor"
+  );
   const observed = { closed: 0, canceled: 0 };
   Object.defineProperty(globalThis, "MediaStreamTrackProcessor", {
     configurable: true,
@@ -59,24 +81,32 @@ test("a browser ignoring the requested rate fails before upload and closes the p
     },
   });
   try {
-    await expect(prepareCaptureAudio({} as MediaStreamTrack, true, 44100)).rejects.toThrow(
-      "48000 Hz instead of 44100 Hz",
-    );
+    await expect(
+      prepareCaptureAudio({} as MediaStreamTrack, true, 44100)
+    ).rejects.toThrow("48000 Hz instead of 44100 Hz");
     expect(observed.closed).toBe(1);
     expect(observed.canceled).toBe(1);
   } finally {
-    if (original) Object.defineProperty(globalThis, "MediaStreamTrackProcessor", original);
+    if (original)
+      Object.defineProperty(globalThis, "MediaStreamTrackProcessor", original);
     else Reflect.deleteProperty(globalThis, "MediaStreamTrackProcessor");
   }
 });
 
 test("what a browser throws while it captures goes to the log, and a person reads a sentence", async () => {
-  const globals = globalThis as { MediaStreamTrackProcessor?: unknown; Worker: unknown };
+  const globals = globalThis as {
+    MediaStreamTrackProcessor?: unknown;
+    Worker: unknown;
+  };
   const { MediaStreamTrackProcessor, Worker } = globals;
   const log = spyOn(console, "warn").mockImplementation(() => {});
-  const thrown = new DOMException("The track is not live.", "InvalidStateError");
-  const frames = (start: (controller: ReadableStreamDefaultController) => void) =>
-    new ReadableStream<AudioData>({ start });
+  const thrown = new DOMException(
+    "The track is not live.",
+    "InvalidStateError"
+  );
+  const frames = (
+    start: (controller: ReadableStreamDefaultController) => void
+  ) => new ReadableStream<AudioData>({ start });
   try {
     for (const processor of [
       class {
@@ -89,14 +119,16 @@ test("what a browser throws while it captures goes to the log, and a person read
       },
     ]) {
       globals.MediaStreamTrackProcessor = processor;
-      await expect(prepareCaptureAudio({} as MediaStreamTrack, true)).rejects.toThrow(
-        new Error("The sound couldn't start. Try again."),
-      );
+      await expect(
+        prepareCaptureAudio({} as MediaStreamTrack, true)
+      ).rejects.toThrow(new Error("The sound couldn't start. Try again."));
     }
     globals.Worker = class extends EventTarget {
       postMessage() {
         queueMicrotask(() =>
-          this.dispatchEvent(new MessageEvent("message", { data: { ready: true } })),
+          this.dispatchEvent(
+            new MessageEvent("message", { data: { ready: true } })
+          )
         );
       }
       terminate() {}
@@ -105,12 +137,14 @@ test("what a browser throws while it captures goes to the log, and a person read
       uploadCaptureAudio(
         frames((controller) => controller.error(thrown)),
         "ws://couch",
-        resolve,
-      ),
+        resolve
+      )
     );
     expect((await failed).message).toBe(SOUND_STOPPED);
     expect(log.mock.calls.flat()).toEqual(
-      Array.from({ length: 3 }, () => expect.stringContaining("The track is not live.")),
+      Array.from({ length: 3 }, () =>
+        expect.stringContaining("The track is not live.")
+      )
     );
   } finally {
     log.mockRestore();
@@ -121,7 +155,10 @@ test("what a browser throws while it captures goes to the log, and a person read
 test("an input that can't do the chosen rate says so, where the browser gives no reason", async () => {
   const globals = globalThis as { window?: unknown };
   const { window } = globals;
-  const mediaDevices = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
+  const mediaDevices = Object.getOwnPropertyDescriptor(
+    navigator,
+    "mediaDevices"
+  );
   let refused = new DOMException("", "OverconstrainedError");
   let ask!: (command: object) => void;
   let answer: (value: { error?: string }) => void = () => {};
@@ -148,7 +185,8 @@ test("an input that can't do the chosen rate says so, where the browser gives no
     expect(await prepare(44100)).toBe("Permission denied");
   } finally {
     globals.window = window;
-    if (mediaDevices) Object.defineProperty(navigator, "mediaDevices", mediaDevices);
+    if (mediaDevices)
+      Object.defineProperty(navigator, "mediaDevices", mediaDevices);
     else Reflect.deleteProperty(navigator, "mediaDevices");
   }
 });

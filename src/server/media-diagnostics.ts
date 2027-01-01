@@ -4,7 +4,9 @@ import { isIP } from "node:net";
 
 const key = randomBytes(32);
 const fingerprint = (value: string | null) =>
-  value ? createHmac("sha256", key).update(value).digest("hex").slice(0, 12) : null;
+  value
+    ? createHmac("sha256", key).update(value).digest("hex").slice(0, 12)
+    : null;
 const googlevideoClients = new Set([
   "WEB",
   "WEB_EMBEDDED_PLAYER",
@@ -32,13 +34,16 @@ export function mediaAddress(source: string) {
       ? url.searchParams.get("itag")
       : null,
     client:
-      (url.hostname === "googlevideo.com" || url.hostname.endsWith(".googlevideo.com")) &&
+      (url.hostname === "googlevideo.com" ||
+        url.hostname.endsWith(".googlevideo.com")) &&
       client &&
       googlevideoClients.has(client)
         ? client
         : null,
     expiresInSeconds:
-      Number.isSafeInteger(expires) && expires > 0 ? Math.round(expires - Date.now() / 1000) : null,
+      Number.isSafeInteger(expires) && expires > 0
+        ? Math.round(expires - Date.now() / 1000)
+        : null,
     ipFamily: ip ? isIP(ip) : 0,
     ip: fingerprint(ip),
     n: url.searchParams.has("n"),
@@ -57,12 +62,20 @@ export function mediaHeaders(value: unknown) {
   const agent = /\b(Chrome|Chromium|Firefox|Version)\//.exec(ua)?.[1];
   return {
     agent:
-      agent === "Version" ? "Safari" : (agent ?? (ua === "Couch" ? "Couch" : ua ? "other" : null)),
-    platform: /Windows|Android|iPhone|iPad|Macintosh|Linux/.exec(ua)?.[0] ?? null,
+      agent === "Version"
+        ? "Safari"
+        : (agent ?? (ua === "Couch" ? "Couch" : ua ? "other" : null)),
+    platform:
+      /Windows|Android|iPhone|iPad|Macintosh|Linux/.exec(ua)?.[0] ?? null,
     context: Object.fromEntries(
-      ["user-agent", "referer", "origin", "accept", "accept-language", "sec-fetch-mode"].map(
-        (name) => [name, fingerprint(fields[name] ?? null)],
-      ),
+      [
+        "user-agent",
+        "referer",
+        "origin",
+        "accept",
+        "accept-language",
+        "sec-fetch-mode",
+      ].map((name) => [name, fingerprint(fields[name] ?? null)])
     ),
     cookie: !!fields.cookie,
     authorization: !!fields.authorization,
@@ -75,8 +88,12 @@ export function mediaHeaders(value: unknown) {
   };
 }
 
-export function logMediaDiagnostic(event: string, attempt: string | undefined, detail: object) {
+export function logMediaDiagnostic(
+  event: string,
+  attempt: string | undefined,
+  detail: object
+) {
   console.log(
-    `${new Date().toISOString()} media ${event} ${attempt?.slice(0, 8) ?? "unknown"} ${JSON.stringify(detail)}`,
+    `${new Date().toISOString()} media ${event} ${attempt?.slice(0, 8) ?? "unknown"} ${JSON.stringify(detail)}`
   );
 }

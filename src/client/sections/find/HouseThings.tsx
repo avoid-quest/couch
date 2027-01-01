@@ -14,7 +14,9 @@ import { choosesPlace, type Row } from "@/session/where-it-plays";
 import { settingsPages } from "../../../shared/settings-pages";
 
 const DevicePage = lazyPart(() =>
-  import("@/sections/mixer/SoundPage").then((loaded) => ({ default: loaded.DevicePage })),
+  import("@/sections/mixer/SoundPage").then((loaded) => ({
+    default: loaded.DevicePage,
+  }))
 );
 
 export function FoundDevices({ rows }: { rows: Row[] }) {
@@ -35,7 +37,9 @@ export function FoundDevices({ rows }: { rows: Row[] }) {
                 <Device
                   {...props}
                   row={row}
-                  onOpen={() => setOpened(opened === row.device.id ? null : row.device.id)}
+                  onOpen={() =>
+                    setOpened(opened === row.device.id ? null : row.device.id)
+                  }
                 />
                 {opened === row.device.id && (
                   <div className="grid gap-1 pl-6">
@@ -75,7 +79,10 @@ export function FoundSettings({ settings }: { settings: Setting[] }) {
             meta={settingPlace(setting)}
             primary={{
               label: "Open",
-              href: setting.page === "home" ? "/?edit=true" : settingsPages[setting.page].path,
+              href:
+                setting.page === "home"
+                  ? "/?edit=true"
+                  : settingsPages[setting.page].path,
               onClick: () => open(setting),
             }}
           />

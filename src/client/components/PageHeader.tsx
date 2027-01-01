@@ -26,7 +26,7 @@ export function PageHeader({
           ? "sr-only"
           : cn(
               "min-w-0 flex-1 basis-48 text-page font-semibold break-words outline-none",
-              hidden && "md:sr-only",
+              hidden && "md:sr-only"
             )
       }
     >
@@ -50,7 +50,11 @@ export function PageHeader({
       {breadcrumb}
       <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3">
         {heading}
-        {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
+        {actions && (
+          <div className="flex max-w-full flex-wrap items-center gap-2">
+            {actions}
+          </div>
+        )}
       </div>
     </header>
   );

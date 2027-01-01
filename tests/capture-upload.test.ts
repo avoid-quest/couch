@@ -6,7 +6,11 @@ const scope = globalThis as unknown as {
   postMessage: (message: (typeof posted)[number]) => void;
   WebSocket: unknown;
 };
-const real = { self: scope.self, postMessage: scope.postMessage, WebSocket: scope.WebSocket };
+const real = {
+  self: scope.self,
+  postMessage: scope.postMessage,
+  WebSocket: scope.WebSocket,
+};
 let connection: Connection;
 class Connection {
   static OPEN = 1;
@@ -24,7 +28,9 @@ class Connection {
     const { type, clientUs } = JSON.parse(data);
     if (type === "clock")
       queueMicrotask(() =>
-        this.onmessage?.({ data: JSON.stringify({ type: "clock", clientUs, serverUs: clientUs }) }),
+        this.onmessage?.({
+          data: JSON.stringify({ type: "clock", clientUs, serverUs: clientUs }),
+        })
       );
   }
   close() {}
@@ -65,7 +71,9 @@ test("a connection that takes nothing for a moment costs only that sound; one th
     };
     const errors = () => posted.flatMap(({ error }) => error ?? []);
     const starts = () =>
-      connection.sent.map((packet) => Number(new DataView(packet).getBigUint64(16, true)) / 480);
+      connection.sent.map(
+        (packet) => Number(new DataView(packet).getBigUint64(16, true)) / 480
+      );
     await share(1);
     for (let i = 0; i < 2; i++) {
       connection.bufferedAmount = 192_000;
@@ -76,7 +84,9 @@ test("a connection that takes nothing for a moment costs only that sound; one th
     expect(errors()).toEqual([]);
     expect(starts()).toEqual([
       ...Array.from({ length: 100 }, (_, i) => i),
-      ...[400, 1200].flatMap((from) => Array.from({ length: 500 }, (_, i) => from + i)),
+      ...[400, 1200].flatMap((from) =>
+        Array.from({ length: 500 }, (_, i) => from + i)
+      ),
     ]);
     for (let i = 0; i < 6; i++) {
       connection.bufferedAmount = i % 2 ? 0 : 192_000;
@@ -85,7 +95,9 @@ test("a connection that takes nothing for a moment costs only that sound; one th
     expect(errors()).toEqual([]);
     connection.bufferedAmount = 192_000;
     await share(0.01);
-    expect(errors()).toEqual(["The connection cannot keep up with audio capture."]);
+    expect(errors()).toEqual([
+      "The connection cannot keep up with audio capture.",
+    ]);
   } finally {
     clock.mockRestore();
   }

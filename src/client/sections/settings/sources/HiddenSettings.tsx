@@ -11,7 +11,9 @@ import { Advanced } from "../Advanced";
 import type { SourceSettingsProps } from "@/components/sourceTypes";
 
 const sourceOf = (rule: HiddenRule) =>
-  Object.entries(providerNames).find(([id]) => id === rule.value.split(":", 1)[0])?.[1];
+  Object.entries(providerNames).find(
+    ([id]) => id === rule.value.split(":", 1)[0]
+  )?.[1];
 
 export function HiddenSettings({
   credentials,
@@ -27,7 +29,8 @@ export function HiddenSettings({
   const [word, setWord] = useState("");
   const refresh = () => client.invalidateQueries({ queryKey: query.queryKey });
   const add = useMutation({
-    mutationFn: (value: string) => addHidden(credentials!, { kind: "word", value, label: value }),
+    mutationFn: (value: string) =>
+      addHidden(credentials!, { kind: "word", value, label: value }),
     onSuccess: () => {
       setWord("");
       return refresh();
@@ -59,7 +62,11 @@ export function HiddenSettings({
           description="From Search and every source, for everyone."
           problem={
             add.error ? (
-              <Problem id="hidden-word-problem" what="Couldn't hide this." error={add.error} />
+              <Problem
+                id="hidden-word-problem"
+                what="Couldn't hide this."
+                error={add.error}
+              />
             ) : (
               notRemoved(words)
             )

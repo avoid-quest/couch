@@ -20,7 +20,7 @@ async function bounded<T>(promise: Promise<T>, label: string): Promise<T> {
       new Promise<never>((_, reject) => {
         timer = setTimeout(
           () => reject(new Error(`${label} did not complete within 1000ms`)),
-          1000,
+          1000
         );
       }),
     ]);
@@ -32,8 +32,9 @@ async function bounded<T>(promise: Promise<T>, label: string): Promise<T> {
 async function fixture(
   t: TestContext,
   mode: Mode,
-  fetch: Parameters<typeof serve<string>>[0]["fetch"] = async () => new Response("ok"),
-  hostname = "127.0.0.1",
+  fetch: Parameters<typeof serve<string>>[0]["fetch"] = async () =>
+    new Response("ok"),
+  hostname = "127.0.0.1"
 ) {
   const directory = await mkdtemp(join(tmpdir(), "couch-http-shutdown-"));
   const tls = await certificate(directory, ["localhost", "127.0.0.1"]);
@@ -84,26 +85,35 @@ async function fixture(
       : connect(listener.port, host);
     clients.push(socket);
     socket.on("error", () => {});
-    await bounded(once(socket, secure ? "secureConnect" : "connect"), "client connection");
+    await bounded(
+      once(socket, secure ? "secureConnect" : "connect"),
+      "client connection"
+    );
     if (secure) assert.equal((socket as TLSSocket).authorized, true);
     return socket;
   }
   async function ws(path: string) {
     const socket = new WebSocket(
       `${mode === "shared-https" ? "wss" : "ws"}://127.0.0.1:${listener.port}${path}`,
-      { ca: tls.cert, allowPartialTrustChain: true, rejectUnauthorized: true },
+      { ca: tls.cert, allowPartialTrustChain: true, rejectUnauthorized: true }
     );
     clients.push(socket);
     socket.on("error", () => {});
     await bounded(once(socket, "open"), "WebSocket upgrade");
     return socket;
   }
-  return { listener, client, ws, generic, genericClosed: genericClosed.promise };
+  return {
+    listener,
+    client,
+    ws,
+    generic,
+    genericClosed: genericClosed.promise,
+  };
 }
 
 function request(socket: Socket, path = "/", extra = "", method = "GET") {
   socket.write(
-    `${method} ${path} HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n${extra}\r\n`,
+    `${method} ${path} HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n${extra}\r\n`
   );
 }
 function dataUntil(socket: Socket, predicate: (text: string) => boolean) {
@@ -128,12 +138,18 @@ function dataUntil(socket: Socket, predicate: (text: string) => boolean) {
       socket.on("data", data);
       socket.once("close", close);
     }),
-    "response",
+    "response"
   );
 }
-async function stopped(listener: Awaited<ReturnType<typeof serve>>, socket: Socket) {
+async function stopped(
+  listener: Awaited<ReturnType<typeof serve>>,
+  socket: Socket
+) {
   const closed = once(socket, "close");
-  await bounded(Promise.all([listener.stop(), closed]), "stop and client close");
+  await bounded(
+    Promise.all([listener.stop(), closed]),
+    "stop and client close"
+  );
   assert.equal(socket.destroyed, true);
 }
 
@@ -145,13 +161,18 @@ for (const mode of modes) {
       const f = await fixture(t, mode);
       const socket = await f.client();
       for (let i = 0; i < 2; i++) {
-        const response = dataUntil(socket, (text) => text.endsWith("0\r\n\r\n"));
+        const response = dataUntil(socket, (text) =>
+          text.endsWith("0\r\n\r\n")
+        );
         request(socket);
         assert.match(await response, /^HTTP\/1.1 200/);
         assert.equal(socket.destroyed, false);
       }
       const closed = once(socket, "close");
-      await bounded(Promise.all([f.listener.stop(), f.listener.stop(), closed]), "concurrent stop");
+      await bounded(
+        Promise.all([f.listener.stop(), f.listener.stop(), closed]),
+        "concurrent stop"
+      );
       await bounded(f.listener.stop(), "repeated stop");
       assert.equal(socket.destroyed, true);
       const probe = connect(f.listener.port, "127.0.0.1");
@@ -162,24 +183,30 @@ for (const mode of modes) {
       } finally {
         probe.destroy();
       }
-    },
+    }
   );
 
-  test(`${mode}: stop aborts an in-flight handler`, { timeout: 5000 }, async (t) => {
-    const entered = Promise.withResolvers<void>(),
-      aborted = Promise.withResolvers<void>();
-    const f = await fixture(t, mode, async (request) => {
-      request.signal.addEventListener("abort", () => aborted.resolve(), { once: true });
-      entered.resolve();
-      await aborted.promise;
-      return new Response("aborted");
-    });
-    const socket = await f.client();
-    request(socket);
-    await bounded(entered.promise, "handler entry");
-    await stopped(f.listener, socket);
-    await bounded(aborted.promise, "request cancellation");
-  });
+  test(
+    `${mode}: stop aborts an in-flight handler`,
+    { timeout: 5000 },
+    async (t) => {
+      const entered = Promise.withResolvers<void>(),
+        aborted = Promise.withResolvers<void>();
+      const f = await fixture(t, mode, async (request) => {
+        request.signal.addEventListener("abort", () => aborted.resolve(), {
+          once: true,
+        });
+        entered.resolve();
+        await aborted.promise;
+        return new Response("aborted");
+      });
+      const socket = await f.client();
+      request(socket);
+      await bounded(entered.promise, "handler entry");
+      await stopped(f.listener, socket);
+      await bounded(aborted.promise, "request cancellation");
+    }
+  );
 
   test(
     `${mode}: what waits for an answer runs when its page has left`,
@@ -199,7 +226,7 @@ for (const mode of modes) {
       await bounded(entered.promise, "handler entry");
       socket.destroy();
       await bounded(ran.promise, "what waited");
-    },
+    }
   );
 
   test(
@@ -227,16 +254,24 @@ for (const mode of modes) {
       assert.equal(String((await bounded(echo, "generic echo"))[0]), "hello");
       const customEcho = once(custom, "message");
       custom.send("hello");
-      assert.equal(String((await bounded(customEcho, "custom echo"))[0]), "custom:hello");
+      assert.equal(
+        String((await bounded(customEcho, "custom echo"))[0]),
+        "custom:hello"
+      );
       assert.equal(f.generic.opens, 1);
       const closes = [once(generic, "close"), once(custom, "close")];
       await bounded(
-        Promise.all([f.listener.stop(), ...closes, f.genericClosed, customClosed.promise]),
-        "WebSocket shutdown",
+        Promise.all([
+          f.listener.stop(),
+          ...closes,
+          f.genericClosed,
+          customClosed.promise,
+        ]),
+        "WebSocket shutdown"
       );
       assert.equal(f.generic.closes, 1);
       assert.equal(customCloses, 1);
-    },
+    }
   );
 
   test(
@@ -245,16 +280,32 @@ for (const mode of modes) {
     async (t) => {
       const f = await fixture(t, mode, async (request) => {
         const path = new URL(request.url).pathname;
-        assert.equal(new URL(request.url).protocol, mode === "shared-https" ? "https:" : "http:");
+        assert.equal(
+          new URL(request.url).protocol,
+          mode === "shared-https" ? "https:" : "http:"
+        );
         if (path === "/upgrade")
-          return new Response("denied", { status: 403, headers: { "X-Reason": "fixture" } });
+          return new Response("denied", {
+            status: 403,
+            headers: { "X-Reason": "fixture" },
+          });
         if (path === "/missing") return undefined;
         if (path === "/error") throw new Error("fixture");
-        if (path === "/head") return new Response("hidden", { headers: { "X-Fixture": "head" } });
-        return new Response(await request.text(), { headers: { "Content-Type": "text/plain" } });
+        if (path === "/head")
+          return new Response("hidden", { headers: { "X-Fixture": "head" } });
+        return new Response(await request.text(), {
+          headers: { "Content-Type": "text/plain" },
+        });
       });
       for (const [path, method, extra, body, status, expected] of [
-        ["/", "POST", "Content-Length: 3\r\nX-Fixture: one\r\n", "abc", 200, "abc"],
+        [
+          "/",
+          "POST",
+          "Content-Length: 3\r\nX-Fixture: one\r\n",
+          "abc",
+          200,
+          "abc",
+        ],
         ["/head", "HEAD", "", "", 200, ""],
         ["/", "POST", "Content-Length: 9\r\n", "123456789", 413, ""],
         ["/missing", "GET", "", "", 404, ""],
@@ -271,7 +322,8 @@ for (const mode of modes) {
         const socket = await f.client();
         const response = dataUntil(
           socket,
-          (text) => text.includes("\r\n\r\n") && (!expected || text.includes(expected)),
+          (text) =>
+            text.includes("\r\n\r\n") && (!expected || text.includes(expected))
         );
         request(socket, path, extra, method);
         if (body) socket.write(body);
@@ -280,7 +332,7 @@ for (const mode of modes) {
         if (method === "HEAD") assert.equal(text.split("\r\n\r\n")[1], "");
         socket.destroy();
       }
-    },
+    }
   );
 }
 
@@ -299,12 +351,12 @@ test(
         calls++;
         return new Response("unexpected");
       },
-      "0.0.0.0",
+      "0.0.0.0"
     );
     const socket = await f.client(false, lanAddress),
       response = dataUntil(socket, (text) => text.includes("\r\n\r\n"));
     socket.write(
-      "GET /a?b=c HTTP/1.1\r\nHost: couch.example:1234\r\nConnection: keep-alive\r\n\r\n",
+      "GET /a?b=c HTTP/1.1\r\nHost: couch.example:1234\r\nConnection: keep-alive\r\n\r\n"
     );
     const text = await response;
     assert.match(text, /^HTTP\/1.1 308/);
@@ -314,9 +366,9 @@ test(
     request(
       upgrade,
       "/",
-      "Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n",
+      "Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
     );
     await bounded(closed, "insecure upgrade refusal");
     assert.equal(calls, 0);
-  },
+  }
 );

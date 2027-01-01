@@ -1,9 +1,17 @@
 import { Session } from "@avoid.quest/sources";
-import { parseRaiPlayUrl, RaiPlay, type RaiPlayRef } from "@avoid.quest/sources/raiplay";
+import {
+  parseRaiPlayUrl,
+  RaiPlay,
+  type RaiPlayRef,
+} from "@avoid.quest/sources/raiplay";
 import { Effect, Option } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { ExtractionError, UnavailableError } from "./media-errors";
-import { buildKitWebMedia, mediaUrl, sanitizeMetadata } from "./kit-video-media";
+import {
+  buildKitWebMedia,
+  mediaUrl,
+  sanitizeMetadata,
+} from "./kit-video-media";
 import {
   createGuardedFetch,
   isCleanHttps,
@@ -22,12 +30,17 @@ const RAI_HOST_RE = /^(?:[a-z\d-]+\.)*(?:raiplay\.it|rai\.it|rai\.tv)$/i;
 const RAI_CDN_RE =
   /^(?:(?:rai[a-z\d-]*-live|[a-z\d-]+-rai-it|creativemedia)\.akamaized\.net|rai-vod\d+\.cdn\.netrw\.it)$/i;
 
-function parseRaiPlayTarget(source: string): Extract<RaiPlayRef, { kind: "video" | "channel" }> {
+function parseRaiPlayTarget(
+  source: string
+): Extract<RaiPlayRef, { kind: "video" | "channel" }> {
   const parsed = new URL(source);
-  if (parsed.port) throw new ExtractionError("Open a specific RaiPlay video or live channel.");
+  if (parsed.port)
+    throw new ExtractionError("Open a specific RaiPlay video or live channel.");
   if (
     ["raiplay.it", "www.raiplay.it"].includes(parsed.hostname.toLowerCase()) &&
-    (/^\/video\/\d{4}\/\d{2}\/[a-z0-9_%.-]+\.(?:html|json)$/i.test(parsed.pathname) ||
+    (/^\/video\/\d{4}\/\d{2}\/[a-z0-9_%.-]+\.(?:html|json)$/i.test(
+      parsed.pathname
+    ) ||
       /^\/dirette\/[a-z0-9]+(?:\.json)?\/?$/i.test(parsed.pathname))
   ) {
     if (parsed.search !== "?json") parsed.search = "";
@@ -56,13 +69,14 @@ function upgradeRaiHttp(url: URL): URL {
 
 export async function resolveRaiPlay(
   source: string,
-  options: KitVideoOptions,
+  options: KitVideoOptions
 ): Promise<WebMediaSource> {
   const ref = parseRaiPlayTarget(source);
   let relinkerReached = false;
   const allowed = (url: URL) =>
     isCleanHttps(url) &&
-    (RAI_HOST_RE.test(url.hostname) || (relinkerReached && RAI_CDN_RE.test(url.hostname)));
+    (RAI_HOST_RE.test(url.hostname) ||
+      (relinkerReached && RAI_CDN_RE.test(url.hostname)));
   const guarded = createGuardedFetch({
     maxRedirects: 5,
     transformUrl: upgradeRaiHttp,
@@ -70,7 +84,8 @@ export async function resolveRaiPlay(
     allow: (url, method) => method === "GET" && allowed(url),
     sanitizeHeaders(url, headers) {
       if (!RAI_HOST_RE.test(url.hostname)) {
-        for (const key of [...headers.keys()]) if (key !== "accept") headers.delete(key);
+        for (const key of [...headers.keys()])
+          if (key !== "accept") headers.delete(key);
       }
     },
   });
@@ -86,27 +101,32 @@ export async function resolveRaiPlay(
         relinkerReached = true;
       return response;
     },
-    { preconnect: () => {} },
+    { preconnect: () => {} }
   );
 
   const deadline = AbortSignal.timeout(RESOLVE_TIMEOUT_MS);
-  const cancellation = AbortSignal.any([...(options.signal ? [options.signal] : []), deadline]);
+  const cancellation = AbortSignal.any([
+    ...(options.signal ? [options.signal] : []),
+    deadline,
+  ]);
   const read = Effect.all([
     RaiPlay.get(ref.url).pipe(Effect.option),
     RaiPlay.getMedia(ref.url),
   ]).pipe(
     withPageCache,
     Effect.provide(Session.layer),
-    Effect.provideService(FetchHttpClient.Fetch, marking),
+    Effect.provideService(FetchHttpClient.Fetch, marking)
   );
   const [maybeItem, delivery] = await runtime
     .runPromise(read, { signal: cancellation })
     .catch(playbackFailure(options.signal, deadline));
   const item = Option.getOrUndefined(maybeItem);
   const primary = delivery.primary;
-  if (!primary) throw new UnavailableError("This video is unavailable or was removed.");
+  if (!primary)
+    throw new UnavailableError("This video is unavailable or was removed.");
   const streamUrl = upgradeRaiHttp(new URL(mediaUrl(primary.url)));
-  if (!allowed(streamUrl)) throw new ExtractionError("RaiPlay doesn't offer this to play.");
+  if (!allowed(streamUrl))
+    throw new ExtractionError("RaiPlay doesn't offer this to play.");
 
   const endless = ref.kind === "channel" || delivery.live === true;
   const manifest =
@@ -137,7 +157,7 @@ export async function resolveRaiPlay(
 
 export async function inspectRaiPlay(
   source: string,
-  options: KitInspectOptions,
+  options: KitInspectOptions
 ): Promise<WebMediaMetadata> {
   const ref = parseRaiPlayTarget(source);
   const guarded = createGuardedFetch({
@@ -150,7 +170,7 @@ export async function inspectRaiPlay(
   });
   const read = RaiPlay.get(ref.url).pipe(
     Effect.timeout(INSPECT_TIMEOUT_MS),
-    Effect.provideService(FetchHttpClient.Fetch, guarded),
+    Effect.provideService(FetchHttpClient.Fetch, guarded)
   );
   const item = await runtime
     .runPromise(read, { signal: options.signal })

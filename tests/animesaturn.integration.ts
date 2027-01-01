@@ -5,18 +5,25 @@ import {
   animesaturnOrigin,
   isAnimeSaturnHost,
 } from "../src/shared/animesaturn";
-import { animeSaturnTitle, browseAnimeSaturn, loadAnimeSaturnList } from "./kit-video.fixture";
+import {
+  animeSaturnTitle,
+  browseAnimeSaturn,
+  loadAnimeSaturnList,
+} from "./kit-video.fixture";
 
 const origin = animesaturnOrigin;
 const titleUrl = `${origin}/anime/one-piece/`;
-const episodeUrl = (number: number) => `${origin}/one-piece-episodio-${number}-streaming-sub-ita/`;
+const episodeUrl = (number: number) =>
+  `${origin}/one-piece-episodio-${number}-streaming-sub-ita/`;
 const image = `${origin}/wp-content/uploads/2026/04/OnePieceElbafPic-1.png`;
 const row = (number: number) =>
   `<li><a href="${episodeUrl(number)}" title="One Piece Episodio ${number} Streaming Sub ITA"><div class="epl-num">${number}</div><div class="epl-title">One Piece Episodio ${number} Streaming Sub ITA</div><div class="epl-sub"></div><div class="epl-date">April 16, 2026</div></a></li>`;
 const rows = (start: number, end: number) =>
-  Array.from({ length: end - start + 1 }, (_, index) => row(start + index)).join("");
+  Array.from({ length: end - start + 1 }, (_, index) =>
+    row(start + index)
+  ).join("");
 const title = (
-  total: number,
+  total: number
 ) => `<meta property="og:image" content="${image}"><h1 class="entry-title" itemprop="name">One Piece Sub ITA</h1>
 <div class="spe"><span><b>Durata:</b> 24 min</span></div><div class="desc"><p>A pirate&#8217;s story.</p></div>
 <div class="bixbox bxcl epcheck" id="episodes" data-series="70221" data-pages="${Math.max(1, Math.ceil(total / 50))}" data-total="${total}"><div class="eplister"><ul class="ep-page" data-eppage="0">${rows(1, Math.min(total, 50))}</ul></div></div><script>var nonce = '6fa8057845';</script>`;
@@ -26,7 +33,7 @@ const catalogue = `<div class="postbody"><div class="listupd">${card}</div><a cl
 
 const fixture = (
   route: string | ((url: string, init?: RequestInit) => string | Response),
-  requests: { url: string; init?: RequestInit }[] = [],
+  requests: { url: string; init?: RequestInit }[] = []
 ) =>
   (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -48,7 +55,7 @@ test("AnimeSaturn page references canonicalize public anime and episode paths", 
   ]) {
     assert.equal(
       animeSaturnPageUrl(`http://www.animesaturn.ro/${path}`)?.href,
-      `${origin}/${path}/`,
+      `${origin}/${path}/`
     );
   }
   for (const url of [
@@ -69,27 +76,44 @@ test("AnimeSaturn page references canonicalize public anime and episode paths", 
 
 test("catalogue and search retain only title cards in the main content", async () => {
   const requests: { url: string; init?: RequestInit }[] = [];
-  const page = await browseAnimeSaturn({}, undefined, fixture(catalogue, requests));
+  const page = await browseAnimeSaturn(
+    {},
+    undefined,
+    fixture(catalogue, requests)
+  );
   assert.deepEqual(
     page.items.map((item) => [item.kind, item.title, item.url]),
-    [["collection", "One Piece Sub ITA", titleUrl]],
+    [["collection", "One Piece Sub ITA", titleUrl]]
   );
   assert.equal(page.item, undefined);
   assert.equal(page.nextCursor, "2");
-  await browseAnimeSaturn({ cursor: page.nextCursor }, undefined, fixture(catalogue, requests));
+  await browseAnimeSaturn(
+    { cursor: page.nextCursor },
+    undefined,
+    fixture(catalogue, requests)
+  );
   assert.deepEqual(
     requests.map((request) => request.url),
-    [`${origin}/anime/`, `${origin}/anime/page/2/`],
+    [`${origin}/anime/`, `${origin}/anime/page/2/`]
   );
-  const search = catalogue.replace(`${origin}/anime/page/2/`, `${origin}/page/2/?s=One+Piece`);
+  const search = catalogue.replace(
+    `${origin}/anime/page/2/`,
+    `${origin}/page/2/?s=One+Piece`
+  );
   assert.equal(
-    (await browseAnimeSaturn({ query: "One Piece" }, undefined, fixture(search))).nextCursor,
-    "2",
+    (
+      await browseAnimeSaturn(
+        { query: "One Piece" },
+        undefined,
+        fixture(search)
+      )
+    ).nextCursor,
+    "2"
   );
   await browseAnimeSaturn(
     { query: "One Piece", cursor: "2" },
     undefined,
-    fixture(search, requests),
+    fixture(search, requests)
   );
   assert.equal(requests.at(-1)?.url, `${origin}/page/2/?s=One+Piece`);
   assert.equal(
@@ -98,38 +122,57 @@ test("catalogue and search retain only title cards in the main content", async (
         {},
         undefined,
         fixture(
-          catalogue.replace(`${origin}/anime/page/2/`, "https://private.example/anime/page/2/"),
-        ),
+          catalogue.replace(
+            `${origin}/anime/page/2/`,
+            "https://private.example/anime/page/2/"
+          )
+        )
       )
     ).nextCursor,
-    undefined,
+    undefined
   );
   const empty = `<div class="postbody"><div class="listupd"><center><h3>Non trovato</h3></center></div></div><div id="sidebar">${card}</div>`;
   assert.deepEqual(
-    (await browseAnimeSaturn({ query: "nothing" }, undefined, fixture(empty))).items,
-    [],
+    (await browseAnimeSaturn({ query: "nothing" }, undefined, fixture(empty)))
+      .items,
+    []
   );
 });
 
 test("title lists expose ordered episodes with exact collection positions", async () => {
-  const page = await loadAnimeSaturnList(titleUrl, undefined, fixture(title(2)));
+  const page = await loadAnimeSaturnList(
+    titleUrl,
+    undefined,
+    fixture(title(2))
+  );
   assert.equal(page.item?.kind, "collection");
   assert.equal(page.description, "A pirate’s story.");
   assert.equal(page.item?.duration, 1440);
   assert.deepEqual(
     page.items.map((item) => item.url),
-    [episodeUrl(1), episodeUrl(2)],
+    [episodeUrl(1), episodeUrl(2)]
   );
   assert.deepEqual(page.items[1]?.collection, {
     title: "One Piece Sub ITA",
     url: titleUrl,
     index: 1,
   });
-  assert.ok(page.items.every((item) => item.kind === "media" && item.thumbnail === image));
-  const direct = await browseAnimeSaturn({ url: episodeUrl(2) }, undefined, fixture(episode));
+  assert.ok(
+    page.items.every(
+      (item) => item.kind === "media" && item.thumbnail === image
+    )
+  );
+  const direct = await browseAnimeSaturn(
+    { url: episodeUrl(2) },
+    undefined,
+    fixture(episode)
+  );
   assert.equal(direct.item?.kind, "media");
   assert.deepEqual(direct.items, [direct.item]);
-  assert.deepEqual(direct.parent, { title: "One Piece Sub ITA", url: titleUrl });
+  assert.deepEqual(direct.parent, {
+    title: "One Piece Sub ITA",
+    url: titleUrl,
+  });
 });
 
 test("large titles browse bounded public chunks, while queue loading enforces 500 entries", async () => {
@@ -143,19 +186,23 @@ test("large titles browse bounded public chunks, while queue loading enforces 50
         new URLSearchParams(
           init?.body instanceof Uint8Array
             ? new TextDecoder().decode(init.body)
-            : String(init?.body),
-        ),
+            : String(init?.body)
+        )
       ),
       {
         action: "miruro_load_eplchunk",
         nonce: "6fa8057845",
         series: "70221",
         page: "23",
-      },
+      }
     );
     return JSON.stringify({ success: true, data: { html: rows(1151, 1180) } });
   };
-  const first = await browseAnimeSaturn({ url: titleUrl }, undefined, fixture(route, requests));
+  const first = await browseAnimeSaturn(
+    { url: titleUrl },
+    undefined,
+    fixture(route, requests)
+  );
   assert.equal(first.items.length, 50);
   assert.equal(first.nextCursor, "1");
   assert.equal(first.lastCursor, "23");
@@ -163,7 +210,7 @@ test("large titles browse bounded public chunks, while queue loading enforces 50
   const last = await browseAnimeSaturn(
     { url: titleUrl, cursor: first.lastCursor },
     undefined,
-    fixture(route, requests),
+    fixture(route, requests)
   );
   assert.equal(last.items.length, 30);
   assert.equal(last.items[0]?.collection?.index, 1150);
@@ -172,7 +219,7 @@ test("large titles browse bounded public chunks, while queue loading enforces 50
   const before = requests.length;
   await assert.rejects(
     () => loadAnimeSaturnList(titleUrl, undefined, fixture(route, requests)),
-    /more than 500 episodes/,
+    /more than 500 episodes/
   );
   assert.equal(requests.length, before + 1);
 });
@@ -191,7 +238,9 @@ test("invalid inputs and upstream changes cannot become unrelated queue entries"
     { cursor: "0" },
   ])
     await assert.rejects(() => browseAnimeSaturn(input, undefined, never));
-  await assert.rejects(() => loadAnimeSaturnList(`${origin}/anime/`, undefined, never));
+  await assert.rejects(() =>
+    loadAnimeSaturnList(`${origin}/anime/`, undefined, never)
+  );
   assert.equal(calls, 0);
   for (const html of [
     "<html>Challenge page</html>",
@@ -200,19 +249,25 @@ test("invalid inputs and upstream changes cannot become unrelated queue entries"
   ])
     await assert.rejects(
       () => loadAnimeSaturnList(titleUrl, undefined, fixture(html)),
-      /website changed/,
+      /website changed/
     );
   await assert.rejects(
     () =>
       animeSaturnTitle(
         episodeUrl(2),
         undefined,
-        fixture(episode.replace("http://schema.org/Episode", "http://schema.org/WebPage")),
+        fixture(
+          episode.replace(
+            "http://schema.org/Episode",
+            "http://schema.org/WebPage"
+          )
+        )
       ),
-    /website changed/,
+    /website changed/
   );
   await assert.rejects(
-    () => browseAnimeSaturn({}, undefined, fixture("<html>Challenge page</html>")),
-    /website changed/,
+    () =>
+      browseAnimeSaturn({}, undefined, fixture("<html>Challenge page</html>")),
+    /website changed/
   );
 });

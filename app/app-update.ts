@@ -8,7 +8,9 @@ import { appUpdateName, type AppManifest } from "../src/shared/updates";
 
 const releases = "https://github.com/avoid-quest/couch/releases/download";
 const release = (file: string) =>
-  session.fromPartition("couch-updates", { cache: false }).fetch(`${releases}/${file}`);
+  session
+    .fromPartition("couch-updates", { cache: false })
+    .fetch(`${releases}/${file}`);
 const next = () => join(process.resourcesPath, "app.next");
 
 const sha256 = async (path: string) => {
@@ -17,12 +19,16 @@ const sha256 = async (path: string) => {
   return hash.digest("hex");
 };
 
-export async function findAppUpdate(version: string): Promise<AppManifest | null> {
+export async function findAppUpdate(
+  version: string
+): Promise<AppManifest | null> {
   const response = await release(`v${version}/${appUpdateName(version)}.json`);
   if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`Couldn't read the update manifest (${response.status}).`);
+  if (!response.ok)
+    throw new Error(`Couldn't read the update manifest (${response.status}).`);
   const manifest = (await response.json()) as AppManifest;
-  if (manifest.version !== version) throw new Error("The update manifest names another version.");
+  if (manifest.version !== version)
+    throw new Error("The update manifest names another version.");
   const installed = dirname(process.execPath);
   for (const [file, hash] of Object.entries(manifest.files)) {
     const path = join(installed, file);
@@ -33,9 +39,13 @@ export async function findAppUpdate(version: string): Promise<AppManifest | null
 
 export async function downloadAppUpdate({ version, asar }: AppManifest) {
   const response = await release(`v${version}/${appUpdateName(version)}.asar`);
-  if (!response.ok) throw new Error(`Couldn't download the update (${response.status}).`);
+  if (!response.ok)
+    throw new Error(`Couldn't download the update (${response.status}).`);
   const data = Buffer.from(await response.arrayBuffer());
-  if (data.length !== asar.size || createHash("sha256").update(data).digest("hex") !== asar.sha256)
+  if (
+    data.length !== asar.size ||
+    createHash("sha256").update(data).digest("hex") !== asar.sha256
+  )
     throw new Error("The downloaded update is damaged.");
   writeFileSync(next(), data, { flush: true });
 }
@@ -77,7 +87,7 @@ export async function swapAppOnExit(relaunch: boolean) {
       detached: true,
       stdio: "ignore",
       windowsHide: true,
-    },
+    }
   );
   helper.unref();
   return new Promise<void>((resolve, reject) => {

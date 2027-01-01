@@ -24,16 +24,20 @@ export function PlayerSummary({
   info: boolean;
   infoRegion: RefObject<HTMLDivElement | null>;
 }) {
-  const { current, player, show, title, artwork, separate, soundOnly, byline } = usePlaying();
+  const { current, player, show, title, artwork, separate, soundOnly, byline } =
+    usePlaying();
   const { context, detailHref, linkedTitle, stationTags } = usePlayerCopy();
   const detailNavigation = useDetailNavigation();
   const [artFrame, artRatio] = useArtRatio(artwork.thumbnail, 1);
   if (!current) return null;
   const Sign = artwork.sign ?? (soundOnly ? Music2 : MonitorIcon);
-  const separateWindow = separate && ["playing", "paused"].includes(player?.status ?? "");
+  const separateWindow =
+    separate && ["playing", "paused"].includes(player?.status ?? "");
   const nowPlaying =
     player?.nowPlaying &&
-    [player.nowPlaying.artist, player.nowPlaying.title].filter(Boolean).join(" — ");
+    [player.nowPlaying.artist, player.nowPlaying.title]
+      .filter(Boolean)
+      .join(" — ");
   const copyContext =
     show && stationTags.length ? (
       <RadioStationLine station={context} tags={info ? stationTags : []} />
@@ -46,20 +50,32 @@ export function PlayerSummary({
       className="player-summary"
       style={{ "--art-ratio": artRatio } as CSSProperties}
     >
-      <div ref={artFrame} data-player-art aria-hidden="true" className="player-art">
+      <div
+        ref={artFrame}
+        data-player-art
+        aria-hidden="true"
+        className="player-art"
+      >
         {artwork.thumbnail ? (
           <MediaArtwork priority {...artwork} />
         ) : (
           <Sign className="size-12 text-muted-foreground" />
         )}
       </div>
-      <div data-player-audio-copy className="grid min-w-0 gap-3 [&_[data-media-context]]:text-base">
+      <div
+        data-player-audio-copy
+        className="grid min-w-0 gap-3 [&_[data-media-context]]:text-base"
+      >
         {title && <BigTitle title={title}>{linkedTitle}</BigTitle>}
         {byline && (
-          <p className="text-base text-muted-foreground [overflow-wrap:anywhere]">{byline}</p>
+          <p className="text-base text-muted-foreground [overflow-wrap:anywhere]">
+            {byline}
+          </p>
         )}
         {copyContext}
-        {separateWindow && <p className="text-sm text-muted-foreground">In a separate window</p>}
+        {separateWindow && (
+          <p className="text-sm text-muted-foreground">In a separate window</p>
+        )}
         <div
           ref={infoRegion}
           id="player-info"
@@ -80,7 +96,10 @@ export function PlayerSummary({
           )}
         </div>
         {nowPlaying && (
-          <p role="status" className="text-sm text-pretty text-muted-foreground">
+          <p
+            role="status"
+            className="text-sm text-pretty text-muted-foreground"
+          >
             {nowPlaying}
           </p>
         )}

@@ -20,18 +20,28 @@ export const hiddenQuery = (credentials: ApiCredentials) =>
 
 export const addHidden = (
   credentials: ApiCredentials,
-  rule: Pick<HiddenRule, "kind" | "value" | "label">,
+  rule: Pick<HiddenRule, "kind" | "value" | "label">
 ) => apiSend<{ rule: HiddenRule }>(credentials, "/api/hidden", { rule });
 export const removeHidden = (credentials: ApiCredentials, id: string) =>
-  apiSend(credentials, `/api/hidden/${encodeURIComponent(id)}`, undefined, "DELETE");
+  apiSend(
+    credentials,
+    `/api/hidden/${encodeURIComponent(id)}`,
+    undefined,
+    "DELETE"
+  );
 
 const none: HiddenRule[] = [];
 
 export function useHidden(credentials: ApiCredentials, connected: boolean) {
   const client = useQueryClient();
   const query = hiddenQuery(credentials);
-  const rules = useQuery({ ...query, enabled: connected, retry: false }).data?.rules ?? none;
-  const isHidden = useCallback((item: HiddenCandidate) => matchesHidden(rules, item), [rules]);
+  const rules =
+    useQuery({ ...query, enabled: connected, retry: false }).data?.rules ??
+    none;
+  const isHidden = useCallback(
+    (item: HiddenCandidate) => matchesHidden(rules, item),
+    [rules]
+  );
   const hide = useCallback(
     async function hide(item: HiddenCandidate): Promise<void> {
       const pending: HiddenRule = {
@@ -54,24 +64,33 @@ export function useHidden(credentials: ApiCredentials, connected: boolean) {
           client.setQueryData(
             query.queryKey,
             (current) =>
-              current && { rules: current.rules.filter((other) => other.id !== rule.id) },
+              current && {
+                rules: current.rules.filter((other) => other.id !== rule.id),
+              }
           );
           void removeHidden(credentials, rule.id)
-            .catch((reason) => failed("Couldn't show it again", reason, { retry: show }))
-            .finally(() => client.invalidateQueries({ queryKey: query.queryKey }));
+            .catch((reason) =>
+              failed("Couldn't show it again", reason, { retry: show })
+            )
+            .finally(() =>
+              client.invalidateQueries({ queryKey: query.queryKey })
+            );
         };
         undoable("Hidden", show);
       } catch (reason) {
         client.setQueryData(
           query.queryKey,
-          (current) => current && { rules: current.rules.filter((rule) => rule.id !== pending.id) },
+          (current) =>
+            current && {
+              rules: current.rules.filter((rule) => rule.id !== pending.id),
+            }
         );
         failed("Couldn't hide it", reason, { retry: () => void hide(item) });
       } finally {
         await client.invalidateQueries({ queryKey: query.queryKey });
       }
     },
-    [client, credentials.origin, credentials.token],
+    [client, credentials.origin, credentials.token]
   );
   return { rules, isHidden, hide };
 }

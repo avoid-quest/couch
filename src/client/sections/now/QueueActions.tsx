@@ -21,12 +21,26 @@ export function useQueueActions(props?: QueueActionsProps): MenuAction[] {
   const details = useDetailNavigation();
   const session = useOptionalSessionGate();
   if (!props || !playbackControls(session?.state).queue) return [];
-  const { save, entry, index, queue, connected, run, firstUpcomingIndex, lastUpcomingIndex } =
-    props;
-  const upcoming = index >= firstUpcomingIndex && firstUpcomingIndex < lastUpcomingIndex;
+  const {
+    save,
+    entry,
+    index,
+    queue,
+    connected,
+    run,
+    firstUpcomingIndex,
+    lastUpcomingIndex,
+  } = props;
+  const upcoming =
+    index >= firstUpcomingIndex && firstUpcomingIndex < lastUpcomingIndex;
   return [
     ...(!entry.liveSourceId
-      ? [{ label: "Details", run: () => details.open(queueItemLocation(entry)) }]
+      ? [
+          {
+            label: "Details",
+            run: () => details.open(queueItemLocation(entry)),
+          },
+        ]
       : []),
     ...(upcoming && index > firstUpcomingIndex
       ? [
@@ -44,7 +58,11 @@ export function useQueueActions(props?: QueueActionsProps): MenuAction[] {
             label: "Earlier",
             disabled: !connected,
             run: () =>
-              void run({ type: "move", entryId: entry.id, beforeEntryId: queue[index - 1]!.id }),
+              void run({
+                type: "move",
+                entryId: entry.id,
+                beforeEntryId: queue[index - 1]!.id,
+              }),
           },
         ]
       : []),

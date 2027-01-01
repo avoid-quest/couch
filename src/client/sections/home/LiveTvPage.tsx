@@ -3,7 +3,11 @@ import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useEffect } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { defaultStringifySearch, useLocation, useNavigate } from "@tanstack/react-router";
+import {
+  defaultStringifySearch,
+  useLocation,
+  useNavigate,
+} from "@tanstack/react-router";
 import { iptvGuideQuery } from "@/api/iptv";
 import { providerPageSize } from "../../../shared/providers";
 import { BrowsePagination } from "@/components/BrowsePagination";
@@ -12,17 +16,31 @@ import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { NoPlaylists } from "@/components/NoPlaylists";
 import { PageHeader } from "@/components/PageHeader";
-import { Button, Empty, EmptyContent, EmptyDescription, EmptyHeader } from "@avoid.quest/ui";
+import {
+  Button,
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+} from "@avoid.quest/ui";
 import { Strip } from "@/components/ContentFilters";
 import { FilterSelect } from "@/components/FilterSelect";
 import { SearchHere } from "@/page-field";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import type { GuideChannel } from "../../../shared/iptv";
-import { channelMeta, useChannelActions, useChannelLogo } from "./live-tv-channels";
+import {
+  channelMeta,
+  useChannelActions,
+  useChannelLogo,
+} from "./live-tv-channels";
 
 type LiveTvSearch = { page?: number; filter?: string; group?: string };
-const liveTvLocation = ({ page = 1, filter = "", group = "" }: LiveTvSearch = {}) =>
+const liveTvLocation = ({
+  page = 1,
+  filter = "",
+  group = "",
+}: LiveTvSearch = {}) =>
   `/live-tv${defaultStringifySearch({ group: group || undefined, page: page > 1 ? page : undefined, filter: filter || undefined })}`;
 const allGroups = "\u0000";
 export function LiveTvPage() {
@@ -30,11 +48,15 @@ export function LiveTvPage() {
   const { connected } = useSessionGate();
   const search: Record<string, unknown> = useLocation().search;
   const navigate = useNavigate();
-  const filter = typeof search.filter === "string" ? search.filter.slice(0, 100) : "";
+  const filter =
+    typeof search.filter === "string" ? search.filter.slice(0, 100) : "";
   const [queryFilter] = useDebouncedValue(filter.trim(), { wait: 200 });
-  const group = typeof search.group === "string" ? search.group.slice(0, 200) : "";
+  const group =
+    typeof search.group === "string" ? search.group.slice(0, 200) : "";
   const requested =
-    typeof search.page === "number" && Number.isSafeInteger(search.page) && search.page > 0
+    typeof search.page === "number" &&
+    Number.isSafeInteger(search.page) &&
+    search.page > 0
       ? search.page
       : 1;
   const guide = useQuery({
@@ -60,7 +82,8 @@ export function LiveTvPage() {
       });
   }, [guide.data, updating, requested, pages, filter, group, navigate]);
   const actions = useChannelActions();
-  const none = !!guide.data && !updating && !guide.error && !total && !filter && !group;
+  const none =
+    !!guide.data && !updating && !guide.error && !total && !filter && !group;
   const go = (next: LiveTvSearch, replace = false) =>
     navigate({
       href: liveTvLocation({ page: requested, filter, group, ...next }),
@@ -76,7 +99,10 @@ export function LiveTvPage() {
     <section data-page="Live TV" className="min-w-0 space-y-item">
       <PageHeader breadcrumb={<ContentBreadcrumb />} title="Live TV" />
       {none ? (
-        <NoPlaylists what="channels" settings="/settings/couch/sources/live-tv" />
+        <NoPlaylists
+          what="channels"
+          settings="/settings/couch/sources/live-tv"
+        />
       ) : (
         guide.data && (
           <>
@@ -89,12 +115,17 @@ export function LiveTvPage() {
               <FilterSelect
                 label="Group"
                 value={group || allGroups}
-                onChange={(value) => go({ page: 1, group: value === allGroups ? "" : value }, true)}
+                onChange={(value) =>
+                  go({ page: 1, group: value === allGroups ? "" : value }, true)
+                }
                 options={[
                   { value: allGroups, label: "All groups" },
-                  ...[...new Set([...(guide.data?.groups ?? []), ...(group ? [group] : [])])].map(
-                    (name) => ({ value: name, label: name }),
-                  ),
+                  ...[
+                    ...new Set([
+                      ...(guide.data?.groups ?? []),
+                      ...(group ? [group] : []),
+                    ]),
+                  ].map((name) => ({ value: name, label: name })),
                 ]}
               />
             </Strip>
@@ -102,10 +133,17 @@ export function LiveTvPage() {
         )
       )}
       <p id="live-tv-channels" tabIndex={-1} role="status" className="sr-only">
-        {guide.data && !updating ? `${total} ${total === 1 ? "channel" : "channels"}` : ""}
+        {guide.data && !updating
+          ? `${total} ${total === 1 ? "channel" : "channels"}`
+          : ""}
       </p>
       {guide.error && (
-        <DidntLoad first title="Live TV didn't load" error={guide.error} onRetry={guide.refetch} />
+        <DidntLoad
+          first
+          title="Live TV didn't load"
+          error={guide.error}
+          onRetry={guide.refetch}
+        />
       )}
       {guide.isLoading && <MediaRowsSkeleton label="Loading channels…" />}
       {!!channels.length && (
@@ -136,15 +174,23 @@ export function LiveTvPage() {
         page={requested}
         pages={pages}
         previous={
-          requested > 1 ? liveTvLocation({ page: requested - 1, filter, group }) : undefined
+          requested > 1
+            ? liveTvLocation({ page: requested - 1, filter, group })
+            : undefined
         }
         next={
-          requested < pages ? liveTvLocation({ page: requested + 1, filter, group }) : undefined
+          requested < pages
+            ? liveTvLocation({ page: requested + 1, filter, group })
+            : undefined
         }
         disabled={!connected || guide.isFetching || updating}
         onSelectPage={(page) => go({ page })}
         onNavigate={(href) => {
-          go({ page: Number(new URL(href, location.origin).searchParams.get("page") ?? 1) });
+          go({
+            page: Number(
+              new URL(href, location.origin).searchParams.get("page") ?? 1
+            ),
+          });
         }}
       />
       {!none &&
@@ -155,14 +201,18 @@ export function LiveTvPage() {
         !channels.length && (
           <Empty>
             <EmptyHeader>
-              <EmptyDescription>No channels match. Try another name or group.</EmptyDescription>
+              <EmptyDescription>
+                No channels match. Try another name or group.
+              </EmptyDescription>
             </EmptyHeader>
             {(filter || group) && (
               <EmptyContent>
                 <Button
                   variant="ghost"
                   onClick={() =>
-                    void go({ page: 1, filter: "", group: "" }, true).then(focusSearch)
+                    void go({ page: 1, filter: "", group: "" }, true).then(
+                      focusSearch
+                    )
                   }
                 >
                   Clear filters
@@ -176,5 +226,7 @@ export function LiveTvPage() {
 }
 
 function ChannelLogo({ channel }: { channel: GuideChannel }) {
-  return <MediaArtwork thumbnail={useChannelLogo(channel)} title={channel.name} />;
+  return (
+    <MediaArtwork thumbnail={useChannelLogo(channel)} title={channel.name} />
+  );
 }

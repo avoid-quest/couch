@@ -86,12 +86,20 @@ function Choices({
 }) {
   const { credentials } = useShell();
   const { connected } = useSessionGate();
-  const saved = useQuery({ ...providerFavoritesQuery(credentials), enabled: connected });
+  const saved = useQuery({
+    ...providerFavoritesQuery(credentials),
+    enabled: connected,
+  });
   const own = homeRowIds.map((id): HomeRow => ({ id, shown: true }));
-  const pages = (saved.data?.favorites ?? []).flatMap(({ kind, url, title }): HomeRow[] =>
-    kind !== "media" && isHomePage(url) ? [{ id: url, shown: true, name: title }] : [],
+  const pages = (saved.data?.favorites ?? []).flatMap(
+    ({ kind, url, title }): HomeRow[] =>
+      kind !== "media" && isHomePage(url)
+        ? [{ id: url, shown: true, name: title }]
+        : []
   );
-  const left = [...own, ...pages].filter((row) => !rows.some((other) => other.id === row.id));
+  const left = [...own, ...pages].filter(
+    (row) => !rows.some((other) => other.id === row.id)
+  );
   return (
     <>
       <ul data-nav-row className="grid grid-cols-2 gap-2 md:grid-cols-3">

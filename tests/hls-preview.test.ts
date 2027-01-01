@@ -17,7 +17,7 @@ const playlist = (body: string, images = true) =>
   `#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-PLAYLIST-TYPE:VOD\n${images ? "#EXT-X-IMAGES-ONLY\n" : ""}${body}#EXT-X-ENDLIST\n`;
 const video = playlist("#EXTINF:30.030,\nvideo.ts\n", false);
 const images = playlist(
-  "#EXTINF:6.006,\none.jpg\n#EXTINF:9.009,\n#EXT-X-TILES:RESOLUTION=160x90,LAYOUT=2x2,DURATION=2.002\ntwo.jpg\n#EXT-X-GAP\n#EXTINF:3.003,\nmissing.jpg\n#EXTINF:3.003,\n#EXT-X-TILES:RESOLUTION=160x90,LAYOUT=2x2,DURATION=2.002\nthree.jpg\n",
+  "#EXTINF:6.006,\none.jpg\n#EXTINF:9.009,\n#EXT-X-TILES:RESOLUTION=160x90,LAYOUT=2x2,DURATION=2.002\ntwo.jpg\n#EXT-X-GAP\n#EXTINF:3.003,\nmissing.jpg\n#EXTINF:3.003,\n#EXT-X-TILES:RESOLUTION=160x90,LAYOUT=2x2,DURATION=2.002\nthree.jpg\n"
 );
 const signal = () => new AbortController().signal;
 
@@ -29,16 +29,22 @@ test("declared JPEG tracks alone are eligible; quality selection and redirected 
   });
   expect(
     hlsImageTrack(
-      master + declaration.replace("320x180", "160x90").replace("images/index", "smaller"),
-      base,
-    )?.image.width,
+      master +
+        declaration
+          .replace("320x180", "160x90")
+          .replace("images/index", "smaller"),
+      base
+    )?.image.width
   ).toBe(160);
   for (const body of [
     master.replace("IMAGE-STREAM", "I-FRAME-STREAM"),
     master.replace('CODECS="jpeg"', 'CODECS="jpeg,png"'),
     master.replace("jpeg", "avc1"),
     master.replace("images/index.m3u8", "file:///private"),
-    master.replace("images/index.m3u8", "https://user:password@media.example/private"),
+    master.replace(
+      "images/index.m3u8",
+      "https://user:password@media.example/private"
+    ),
     master.replace("images/index.m3u8", "{$path}/index.m3u8"),
   ])
     expect(hlsImageTrack(body, base)).toBeUndefined();
@@ -47,7 +53,9 @@ test("declared JPEG tracks alone are eligible; quality selection and redirected 
 test("single images and row-major tiles preserve fractions, clamp EXTINF, hold the last tile, and keep gaps", () => {
   const source = parseHlsImages(images, track)!;
   expect(source.images).toEqual(
-    ["one.jpg", "two.jpg", "three.jpg"].map((name) => `https://media.example/path/images/${name}`),
+    ["one.jpg", "two.jpg", "three.jpg"].map(
+      (name) => `https://media.example/path/images/${name}`
+    )
   );
   expect(source.metadata.kind).toBe("cues");
   if (source.metadata.kind !== "cues") throw new Error();
@@ -69,7 +77,10 @@ test("unmapped live, sliding, EVENT, discontinuities and unsupported image archi
     images.replace("#EXTINF:6.006,", "#EXT-X-DISCONTINUITY\n#EXTINF:6.006,"),
     images.replace("#EXT-X-IMAGES-ONLY\n", ""),
     images.replace("#EXTINF:6.006,", "#EXT-X-BYTERANGE:200@0\n#EXTINF:6.006,"),
-    images.replace("#EXTINF:6.006,", '#EXT-X-KEY:METHOD=AES-128,URI="key"\n#EXTINF:6.006,'),
+    images.replace(
+      "#EXTINF:6.006,",
+      '#EXT-X-KEY:METHOD=AES-128,URI="key"\n#EXTINF:6.006,'
+    ),
   ])
     expect(parseHlsImages(body, track)).toBeUndefined();
   for (const body of [
@@ -99,7 +110,10 @@ test("lazy chains use relative final redirect bases, one track, no credentials, 
     calls.push(url);
     expect(init?.credentials).toBe("omit");
     expect(init?.redirect).toBe("manual");
-    expect([...new Headers(init?.headers).keys()].sort()).toEqual(["accept", "user-agent"]);
+    expect([...new Headers(init?.headers).keys()].sort()).toEqual([
+      "accept",
+      "user-agent",
+    ]);
     if (url === base)
       return new Response(null, {
         status: 302,
@@ -108,7 +122,10 @@ test("lazy chains use relative final redirect bases, one track, no credentials, 
     if (url.endsWith("master.m3u8")) return new Response(master);
     if (url.endsWith("video.m3u8")) return new Response(video);
     if (url.endsWith("index.m3u8"))
-      return new Response(null, { status: 307, headers: { location: "../final/images.m3u8" } });
+      return new Response(null, {
+        status: 307,
+        headers: { location: "../final/images.m3u8" },
+      });
     return new Response(images);
   }) as typeof fetch);
   const descriptor = hlsPreview(base)!;
@@ -128,6 +145,8 @@ test("all redirects share a three-hop bound", async () => {
     calls++;
     return new Response(null, { status: 302, headers: { location: base } });
   }) as typeof fetch);
-  await expect(redirect(hlsPreview(base), signal())).rejects.toThrow("redirected");
+  await expect(redirect(hlsPreview(base), signal())).rejects.toThrow(
+    "redirected"
+  );
   expect(calls).toBe(4);
 });

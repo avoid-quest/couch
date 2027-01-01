@@ -11,7 +11,8 @@ const overlays =
 const controls =
   'button, a, input, select, textarea, video, audio, [tabindex]:not([tabindex="-1"]), [role="slider"], [role="button"]';
 
-const isBackground = (target: Element | null | undefined) => !target?.closest(controls);
+const isBackground = (target: Element | null | undefined) =>
+  !target?.closest(controls);
 
 export function useCouchHotkeys(shortcuts: Shortcut[]) {
   const active = shortcuts.filter(({ enabled }) => enabled !== false);
@@ -19,24 +20,28 @@ export function useCouchHotkeys(shortcuts: Shortcut[]) {
     active.map(({ hotkey, action, backgroundOnly }) => ({
       hotkey,
       callback: (event) => {
-        const target = event.target instanceof HTMLElement ? event.target : document.activeElement;
+        const target =
+          event.target instanceof HTMLElement
+            ? event.target
+            : document.activeElement;
         if (event.defaultPrevented || event.isComposing || event.repeat) return;
         if (hotkey === "," && event.key !== ",") return;
         if (
           target?.closest(
-            '[contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="combobox"]',
+            '[contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="combobox"]'
           )
         )
           return;
         if (
           [...document.querySelectorAll(overlays)].some(
-            (element) => !element.closest("[hidden], [data-closed]"),
+            (element) => !element.closest("[hidden], [data-closed]")
           )
         )
           return;
         if (
           backgroundOnly &&
-          (!isBackground(target) || window.getSelection()?.isCollapsed === false)
+          (!isBackground(target) ||
+            window.getSelection()?.isCollapsed === false)
         )
           return;
         if (
@@ -49,6 +54,6 @@ export function useCouchHotkeys(shortcuts: Shortcut[]) {
         action();
       },
     })),
-    { ignoreInputs: true, preventDefault: false, stopPropagation: false },
+    { ignoreInputs: true, preventDefault: false, stopPropagation: false }
   );
 }

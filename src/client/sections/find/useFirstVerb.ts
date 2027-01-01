@@ -1,7 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { isTvPresentation } from "@/session/presentation";
 
-export function useFirstVerb(page: RefObject<HTMLElement | null>, ready: boolean, shows: string) {
+export function useFirstVerb(
+  page: RefObject<HTMLElement | null>,
+  ready: boolean,
+  shows: string
+) {
   const pressed = useRef(false);
   useLayoutEffect(() => {
     pressed.current = false;
@@ -19,6 +23,8 @@ export function useFirstVerb(page: RefObject<HTMLElement | null>, ready: boolean
   }, []);
   useLayoutEffect(() => {
     if (!ready || pressed.current || !isTvPresentation()) return;
-    page.current?.querySelector<HTMLElement>("[data-page-first]")?.focus({ preventScroll: true });
+    page.current
+      ?.querySelector<HTMLElement>("[data-page-first]")
+      ?.focus({ preventScroll: true });
   }, [ready]);
 }

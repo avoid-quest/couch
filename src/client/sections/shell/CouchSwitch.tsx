@@ -20,10 +20,12 @@ import { failed } from "@/toasts";
 const CouchChoice = lazyPart(() =>
   import("@/sections/settings/this-device/CouchChoice").then((loaded) => ({
     default: loaded.CouchChoice,
-  })),
+  }))
 );
 const PairingDialog = lazyPart(() =>
-  import("@/components/PairingDialog").then((loaded) => ({ default: loaded.PairingDialog })),
+  import("@/components/PairingDialog").then((loaded) => ({
+    default: loaded.PairingDialog,
+  }))
 );
 
 export function CouchSwitch({
@@ -91,7 +93,10 @@ export function CouchSwitch({
         >
           {open && (
             <LoadBoundary title="Couch options didn't load">
-              <CouchChoice credentials={credentials} installationName={installationName} />
+              <CouchChoice
+                credentials={credentials}
+                installationName={installationName}
+              />
             </LoadBoundary>
           )}
           {!inline && !isDesktop && mayShare() && (

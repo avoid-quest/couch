@@ -1,10 +1,14 @@
 import { createSessionParts } from "../src/shared/session-parts";
-import type { Output, ServerMessage, SessionState } from "../src/shared/protocol";
+import type {
+  Output,
+  ServerMessage,
+  SessionState,
+} from "../src/shared/protocol";
 
 const parts = new WeakMap<object, ReturnType<typeof createSessionParts>>();
 export function withState(
   socket: object,
-  message: ServerMessage,
+  message: ServerMessage
 ): ServerMessage | { type: "state"; state: SessionState } {
   if (!parts.has(socket)) parts.set(socket, createSessionParts());
   const state = parts.get(socket)!(message);

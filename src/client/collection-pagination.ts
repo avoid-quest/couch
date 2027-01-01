@@ -9,7 +9,10 @@ import type { CollectionLink, MediaCollection } from "../shared/media";
 import { readFrom } from "../shared/page-paths";
 
 export function readCollectionSearch(search: Record<string, unknown>) {
-  const url = typeof search.url === "string" && search.url.length <= 4096 ? search.url : undefined;
+  const url =
+    typeof search.url === "string" && search.url.length <= 4096
+      ? search.url
+      : undefined;
   const provider =
     [
       "youtube",
@@ -34,7 +37,8 @@ export function readCollectionSearch(search: Record<string, unknown>) {
     Array.isArray(search.cursors) &&
     search.cursors.length <= 100 &&
     search.cursors.every(
-      (cursor) => typeof cursor === "string" && cursor.length > 0 && cursor.length <= 4096,
+      (cursor) =>
+        typeof cursor === "string" && cursor.length > 0 && cursor.length <= 4096
     )
       ? (search.cursors as string[])
       : [];
@@ -45,7 +49,8 @@ export function readCollectionSearch(search: Record<string, unknown>) {
     search.page <= 10000
       ? search.page
       : 1;
-  const filter = typeof search.filter === "string" ? search.filter.slice(0, 200) : "";
+  const filter =
+    typeof search.filter === "string" ? search.filter.slice(0, 200) : "";
   const part = typeof search.part === "string" ? search.part.slice(0, 300) : "";
   const validLink = (link: unknown): link is CollectionLink =>
     Predicate.isObjectOrArray(link) &&
@@ -64,7 +69,9 @@ export function readCollectionSearch(search: Record<string, unknown>) {
     ? {
         title: value.title,
         url: value.url,
-        ...("parent" in value && validLink(value.parent) ? { parent: value.parent } : {}),
+        ...("parent" in value && validLink(value.parent)
+          ? { parent: value.parent }
+          : {}),
         ...("index" in value &&
         typeof value.index === "number" &&
         Number.isSafeInteger(value.index) &&
@@ -89,13 +96,17 @@ export function readCollectionSearch(search: Record<string, unknown>) {
 
 function remotePageSize(provider: ProviderId, url: string) {
   if (provider === "animesaturn") return 50;
-  if (provider === "archives") return new URL(url).hostname === "www.nts.live" ? 12 : undefined;
+  if (provider === "archives")
+    return new URL(url).hostname === "www.nts.live" ? 12 : undefined;
   return ["youtube", "raiplay", "mixcloud", "soundcloud"].includes(provider)
     ? providerPageSize
     : undefined;
 }
 
-export function providerCollectionCursor(provider: ProviderId, collection: MediaCollection) {
+export function providerCollectionCursor(
+  provider: ProviderId,
+  collection: MediaCollection
+) {
   const size = remotePageSize(provider, collection.url);
   if (!size || collection.index == null || collection.index < size) return;
   const page = Math.floor(collection.index / size);
@@ -106,10 +117,12 @@ export function collectionPagination(
   count: number,
   requested: number,
   cursors: string[],
-  nextCursor?: string,
+  nextCursor?: string
 ) {
   const remote = cursors.length > 0 || !!nextCursor;
-  const pages = remote ? undefined : Math.max(1, Math.ceil(count / providerPageSize));
+  const pages = remote
+    ? undefined
+    : Math.max(1, Math.ceil(count / providerPageSize));
   const page = remote ? cursors.length + 1 : Math.min(requested, pages!);
   return {
     remote,

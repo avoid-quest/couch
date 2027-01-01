@@ -17,18 +17,20 @@ export type HlsPreviewManifest = {
 };
 const limits = () => ({ maxManifestBytes: previewManifestLimit });
 
-export const hlsImageTrack = (text: string, base: string) => parseImageTrack(text, base, limits());
+export const hlsImageTrack = (text: string, base: string) =>
+  parseImageTrack(text, base, limits());
 
 export function hlsPreview(
   value: unknown,
   text?: string,
-  media?: HlsPreviewManifest["media"],
+  media?: HlsPreviewManifest["media"]
 ): HlsPreviewManifest | undefined {
   try {
     const url = guideUrl(value);
     if (
       (text !== undefined && !hlsImageTrack(text, url)) ||
-      Buffer.byteLength(text ?? "") + Buffer.byteLength(media?.text ?? "") > previewManifestLimit
+      Buffer.byteLength(text ?? "") + Buffer.byteLength(media?.text ?? "") >
+        previewManifestLimit
     )
       return;
     return {
@@ -46,7 +48,7 @@ export const hlsPreviewVod = (text: string) => isPreviewVod(text, limits());
 
 export function parseHlsImages(
   text: string,
-  track: HlsPreviewImageTrack,
+  track: HlsPreviewImageTrack
 ): PreviewSource | undefined {
   const parsed = parseImages(text, track, limits());
   if (!parsed) return;

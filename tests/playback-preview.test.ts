@@ -19,24 +19,33 @@ const source = (): PreviewSource => ({
     url: "0",
   },
   images: [0, 1, 2, 3, 4, 5].map(
-    (sheet) => `https://i.ytimg.com/sb/vWLJeqLPfSU/storyboard3_L2/M${sheet}.jpg?sigh=fixture`,
+    (sheet) =>
+      `https://i.ytimg.com/sb/vWLJeqLPfSU/storyboard3_L2/M${sheet}.jpg?sigh=fixture`
   ),
 });
 const request = (image?: string) =>
   new Request(
-    `https://couch.test/api/playback-preview?playbackId=one${image === undefined ? "" : `&image=${image}`}`,
+    `https://couch.test/api/playback-preview?playbackId=one${image === undefined ? "" : `&image=${image}`}`
   );
 const paired = () => {};
-const sheet = readFileSync(new URL("./fixtures/preview-sheet.png", import.meta.url));
-const picture = () => new Response(sheet, { headers: { "content-type": "image/png" } });
+const sheet = readFileSync(
+  new URL("./fixtures/preview-sheet.png", import.meta.url)
+);
+const picture = () =>
+  new Response(sheet, { headers: { "content-type": "image/png" } });
 
 test("metadata hides private descriptors; absent or unauthorized sources do no image work", async () => {
-  const response = await playbackPreviewResponse(request(), async () => source(), paired);
+  const response = await playbackPreviewResponse(
+    request(),
+    async () => source(),
+    paired
+  );
   expect(await response.json()).toEqual(source().metadata);
   expect(response.headers.get("cache-control")).toBe("private, no-store");
-  expect((await playbackPreviewResponse(request(), async () => undefined, paired)).status).toBe(
-    204,
-  );
+  expect(
+    (await playbackPreviewResponse(request(), async () => undefined, paired))
+      .status
+  ).toBe(204);
   let read = false;
   const denied = () => {
     throw new Error("No permission");
@@ -49,14 +58,15 @@ test("metadata hides private descriptors; absent or unauthorized sources do no i
           read = true;
           return source();
         },
-        denied,
+        denied
       )
-    ).status,
+    ).status
   ).toBe(404);
   expect(read).toBe(false);
-  expect((await playbackPreviewResponse(request("99"), async () => source(), paired)).status).toBe(
-    404,
-  );
+  expect(
+    (await playbackPreviewResponse(request("99"), async () => source(), paired))
+      .status
+  ).toBe(404);
 });
 
 test("image reads deduplicate and enforce byte, raster dimension and signature limits", async () => {
@@ -65,10 +75,20 @@ test("image reads deduplicate and enforce byte, raster dimension and signature l
     calls++;
     return picture();
   }) as typeof fetch);
-  const a = await playbackPreviewResponse(request("0"), async () => source(), paired, read);
+  const a = await playbackPreviewResponse(
+    request("0"),
+    async () => source(),
+    paired,
+    read
+  );
   expect(a.status).toBe(200);
   expect(a.headers.get("content-type")).toBe("image/png");
-  await playbackPreviewResponse(request("0"), async () => source(), paired, read);
+  await playbackPreviewResponse(
+    request("0"),
+    async () => source(),
+    paired,
+    read
+  );
   expect(calls).toBe(1);
   const large = Buffer.from(sheet);
   large.writeUInt32BE(8192, 16);
@@ -80,10 +100,20 @@ test("image reads deduplicate and enforce byte, raster dimension and signature l
     ["image/jpeg", new TextEncoder().encode("NOT AN IMAGE")],
   ] as const) {
     const read = createPreviewImages(
-      (async () => new Response(bytes, { headers: { "content-type": type } })) as typeof fetch,
+      (async () =>
+        new Response(bytes, {
+          headers: { "content-type": type },
+        })) as typeof fetch
     );
     expect(
-      (await playbackPreviewResponse(request("0"), async () => source(), paired, read)).status,
+      (
+        await playbackPreviewResponse(
+          request("0"),
+          async () => source(),
+          paired,
+          read
+        )
+      ).status
     ).not.toBe(200);
   }
 });

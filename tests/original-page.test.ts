@@ -26,17 +26,21 @@ test("missing pages, files, streams and unsafe links have no browser action dest
     "https://cdn.example/stream",
     "live:input",
   ]) {
-    expect(queuePageUrl({ id: "entry", title: "Content", source })).toBeUndefined();
+    expect(
+      queuePageUrl({ id: "entry", title: "Content", source })
+    ).toBeUndefined();
   }
   const page = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
-  expect(queuePageUrl({ id: "entry", title: "Video", source: `web:${page}` })).toBe(page);
+  expect(
+    queuePageUrl({ id: "entry", title: "Video", source: `web:${page}` })
+  ).toBe(page);
   expect(
     queuePageUrl({
       id: "entry",
       title: "Shared input",
       source: `web:${page}`,
       liveSourceId: "input",
-    }),
+    })
   ).toBeUndefined();
 });
 
@@ -45,11 +49,15 @@ test("AnimeUnity opens the current site while saved page identities remain canon
   const canonical = `https://www.animeunity.so${path}`;
   const current = `https://www.animeunity.to${path}`;
   expect(animeUnityPageUrl(current)?.href).toBe(canonical);
-  expect(queuePageUrl({ id: "episode", title: "Episode", source: `web:${canonical}` })).toBe(
-    canonical,
-  );
+  expect(
+    queuePageUrl({
+      id: "episode",
+      title: "Episode",
+      source: `web:${canonical}`,
+    })
+  ).toBe(canonical);
   expect(originalPageUrl(canonical)).toBe(current);
-  expect(originalPageUrl(`http://animeunity.so${path}?view=episodes#player`)).toBe(
-    `${current}?view=episodes#player`,
-  );
+  expect(
+    originalPageUrl(`http://animeunity.so${path}?view=episodes#player`)
+  ).toBe(`${current}?view=episodes#player`);
 });

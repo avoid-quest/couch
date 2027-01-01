@@ -34,7 +34,9 @@ export function LiveBar({
       news={news}
       onOpen={onOpen}
       title={title}
-      picture={<LiveMark className="h-12 rounded-sm @xl/now-playing-bar:h-14" />}
+      picture={
+        <LiveMark className="h-12 rounded-sm @xl/now-playing-bar:h-14" />
+      }
       subtitle={
         <span className="flex min-w-0">
           {isFine && (

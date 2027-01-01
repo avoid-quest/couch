@@ -19,17 +19,29 @@ import {
   type LinkVerb,
 } from "@/pasted-link";
 import type { PlayOutput } from "../../../shared/play-on";
-import { linkTarget, providerNames, type VideoQuality } from "../../../shared/providers";
+import {
+  linkTarget,
+  providerNames,
+  type VideoQuality,
+} from "../../../shared/providers";
 import { BestMatchSkeleton } from "./BestMatch";
 import { HitList, HitTile, SourcesUnanswered } from "./Hits";
 import { pressPlays } from "./search-hits";
-import { SearchOnlineResults, type SearchResultSummary } from "./SearchOnlineResults";
+import {
+  SearchOnlineResults,
+  type SearchResultSummary,
+} from "./SearchOnlineResults";
 import type { Props } from "./SearchPanel";
 import { useFirstVerb } from "./useFirstVerb";
 
 function ListSkeleton() {
   return (
-    <div role="status" aria-label="Loading this list…" data-loading="search" className="space-y-8">
+    <div
+      role="status"
+      aria-label="Loading this list…"
+      data-loading="search"
+      className="space-y-8"
+    >
       <BestMatchSkeleton />
       <div aria-hidden="true" className="grid gap-3">
         <div className="flex min-h-11 items-center">
@@ -53,7 +65,10 @@ export function PastedList({
   const credentials = props.origin && props.token ? props : null;
   const list = usePastedList(credentials, url, target);
   const [summary, setSummary] = useState<SearchResultSummary>();
-  const onResults = useCallback((_: string, next: SearchResultSummary) => setSummary(next), []);
+  const onResults = useCallback(
+    (_: string, next: SearchResultSummary) => setSummary(next),
+    []
+  );
   const [pending, setPending] = useState(false);
   const navigation = useDetailNavigation();
   const page = summary?.page;
@@ -69,7 +84,7 @@ export function PastedList({
       : [];
   const meta = metaLine(
     page?.subtitle,
-    list.count !== undefined && listUnit(target.provider, list.count),
+    list.count !== undefined && listUnit(target.provider, list.count)
   );
   const listCommand = useListCommand(props.onCommand);
   const lifetime = useRef<AbortController | null>(null);
@@ -84,7 +99,10 @@ export function PastedList({
     const signal = lifetime.current.signal;
     setPending(true);
     try {
-      const ok = await listCommand(linkAction(url, target, verb, quality, list, on), list);
+      const ok = await listCommand(
+        linkAction(url, target, verb, quality, list, on),
+        list
+      );
       if (ok && !signal.aborted) onDone();
     } finally {
       if (!signal.aborted) setPending(false);
@@ -98,7 +116,9 @@ export function PastedList({
     <section ref={root} aria-label={title} className="space-y-8">
       <div className="grid gap-4">
         <BigTitle title={title} />
-        {meta && <p className="text-meta text-muted-foreground tabular-nums">{meta}</p>}
+        {meta && (
+          <p className="text-meta text-muted-foreground tabular-nums">{meta}</p>
+        )}
         <div data-nav-row className={verbRow}>
           <PlayButton
             pageFirst
@@ -106,11 +126,19 @@ export function PastedList({
             label={listLabel("Play all", list.count)}
             disabled={disabled || !props.canPlay}
             onPlay={() => void send("play")}
-            actions={linkWays(target, send, { disabled, canPlay: props.canPlay, whole: true })}
+            actions={linkWays(target, send, {
+              disabled,
+              canPlay: props.canPlay,
+              whole: true,
+            })}
           />
           <Button
             variant="ghost"
-            onClick={() => navigation.open(collectionLocation({ provider: target.provider, url }))}
+            onClick={() =>
+              navigation.open(
+                collectionLocation({ provider: target.provider, url })
+              )
+            }
           >
             Open
           </Button>
@@ -127,15 +155,27 @@ export function PastedList({
             <Shelf
               key={show?.url ?? ""}
               title={show?.title ?? title}
-              href={show && collectionLocation({ provider: target.provider, url: show.url })}
+              href={
+                show &&
+                collectionLocation({ provider: target.provider, url: show.url })
+              }
             >
               {episodes.map((hit) => (
-                <HitTile key={hit.id} hit={hit} showSource={false} pageFirst={false} />
+                <HitTile
+                  key={hit.id}
+                  hit={hit}
+                  showSource={false}
+                  pageFirst={false}
+                />
               ))}
             </Shelf>
           ))
-        : hits.length > 0 && <HitList hits={hits} label={title} showSource={false} />}
-      <SourcesUnanswered summaries={summary ? [[providerNames[target.provider], summary]] : []} />
+        : hits.length > 0 && (
+            <HitList hits={hits} label={title} showSource={false} />
+          )}
+      <SourcesUnanswered
+        summaries={summary ? [[providerNames[target.provider], summary]] : []}
+      />
       <SearchOnlineResults
         {...props}
         onResults={onResults}

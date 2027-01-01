@@ -1,10 +1,19 @@
 import * as Sentry from "@sentry/node";
-import { sentryDsn, sentryOptions, setReportingEnabled, tracedApiPaths } from "../shared/sentry";
+import {
+  sentryDsn,
+  sentryOptions,
+  setReportingEnabled,
+  tracedApiPaths,
+} from "../shared/sentry";
 
-export function reportPlaybackFailure(where: string, host: string, message: string) {
+export function reportPlaybackFailure(
+  where: string,
+  host: string,
+  message: string
+) {
   const text = message.replace(
     /^.* can't play this format\./s,
-    "This device can't play this format.",
+    "This device can't play this format."
   );
   Sentry.captureMessage(text, {
     level: "error",
@@ -28,7 +37,11 @@ function startCoreMonitoring() {
     integrations: (defaults) => [
       ...defaults.filter((i) => i.name !== "ProcessSession"),
       Sentry.rewriteFramesIntegration(),
-      Sentry.nodeContextIntegration({ device: false, culture: false, cloudResource: false }),
+      Sentry.nodeContextIntegration({
+        device: false,
+        culture: false,
+        cloudResource: false,
+      }),
       Sentry.onUnhandledRejectionIntegration({ mode: "strict" }),
       Sentry.nativeNodeFetchIntegration({ ignoreOutgoingRequests: () => true }),
       Sentry.httpIntegration({

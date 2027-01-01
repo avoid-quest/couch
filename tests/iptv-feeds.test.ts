@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
-import { guideFetch, parseGuideChannels, parseGuidePrograms } from "../src/server/iptv-feeds";
+import {
+  guideFetch,
+  parseGuideChannels,
+  parseGuidePrograms,
+} from "../src/server/iptv-feeds";
 
 test("a channel list keeps playable channels and counts those needing headers or repeating a tvg-id", () => {
   const list = [
@@ -14,11 +18,17 @@ test("a channel list keeps playable channels and counts those needing headers or
     '#EXTINF:-1 tvg-id="three" tvg-name="News, TV",',
     "relative/three.m3u8",
   ].join("\n");
-  const { channels, skipped } = parseGuideChannels(list, "source", "https://example.com/list.m3u");
-  expect(channels.map((channel) => [channel.tvgId, channel.streamUrl])).toEqual([
-    ["one", "https://example.com/one.m3u8"],
-    ["three", "https://example.com/relative/three.m3u8"],
-  ]);
+  const { channels, skipped } = parseGuideChannels(
+    list,
+    "source",
+    "https://example.com/list.m3u"
+  );
+  expect(channels.map((channel) => [channel.tvgId, channel.streamUrl])).toEqual(
+    [
+      ["one", "https://example.com/one.m3u8"],
+      ["three", "https://example.com/relative/three.m3u8"],
+    ]
+  );
   expect(channels[1]?.name).toBe("News, TV");
   expect(skipped).toEqual({ headers: 1, duplicates: 1 });
 });
@@ -30,39 +40,48 @@ test("optional malformed categories do not discard radio or television programme
     <programme channel="one" start="20261023100000 +0000" stop="20261023110000 +0000"><title>Next</title>${invalid}</programme>
   </tv>`;
   for (const partial of [false, true]) {
-    const programmes = parseGuidePrograms(xml, [{ id: "station", tvgId: "one" }], { partial });
-    expect(programmes.map((programme) => programme.title)).toEqual(["Morning", "Next"]);
+    const programmes = parseGuidePrograms(
+      xml,
+      [{ id: "station", tvgId: "one" }],
+      { partial }
+    );
+    expect(programmes.map((programme) => programme.title)).toEqual([
+      "Morning",
+      "Next",
+    ]);
     expect(programmes[0]!.categories).toEqual(["Jazz", "Experimental"]);
     expect(programmes[1]!.categories).toBeUndefined();
   }
   expect(() =>
     parseGuidePrograms(xml.replace("<title>Morning</title>", ""), [
       { id: "station", tvgId: "one" },
-    ]),
+    ])
   ).toThrow("can't read this guide");
 });
 
 test("what is wrong with a guide or a list is named, not the person's own link", () => {
   const guide = (rows: string) => () =>
-    parseGuidePrograms(`<tv><channel id="one"/>${rows}</tv>`, [{ id: "station", tvgId: "one" }]);
+    parseGuidePrograms(`<tv><channel id="one"/>${rows}</tv>`, [
+      { id: "station", tvgId: "one" },
+    ]);
   expect(
     guide(
-      '<programme channel="one" start="20261323100000 +0000" stop="20261323110000 +0000"><title>Bad</title></programme>',
-    ),
+      '<programme channel="one" start="20261323100000 +0000" stop="20261323110000 +0000"><title>Bad</title></programme>'
+    )
   ).toThrow("one of its times is wrong");
   expect(guide('<channel id="one"/>')).toThrow("two channels have the same id");
   expect(() =>
     parseGuidePrograms('<tv><channel id="one"/></tv>', [
       { id: "station", tvgId: "one" },
       { id: "other", tvgId: "two" },
-    ]),
+    ])
   ).toThrow("Some of these channels are missing");
   expect(() =>
     parseGuideChannels(
       '#EXTM3U\n#EXTINF:-1 tvg-id="one",One\nrtmp://tv.example/one',
       "list",
-      "https://tv.example/list.m3u",
-    ),
+      "https://tv.example/list.m3u"
+    )
   ).toThrow("This list has a channel");
 });
 
@@ -70,24 +89,29 @@ test("a discovered guide stays on its playlist's origin and a redirect loop stop
   const signal = new AbortController().signal;
   const moved = (location: string) =>
     (async () =>
-      new Response(null, { status: 302, headers: { Location: location } })) as typeof fetch;
+      new Response(null, {
+        status: 302,
+        headers: { Location: location },
+      })) as typeof fetch;
   await expect(
     guideFetch(
       "https://tv.example/guide.xml",
       1024,
       moved("https://other.example/guide.xml"),
       signal,
-      "https://tv.example",
-    ),
-  ).rejects.toThrow("The guide is on another website. Enter its link yourself.");
+      "https://tv.example"
+    )
+  ).rejects.toThrow(
+    "The guide is on another website. Enter its link yourself."
+  );
   await expect(
     guideFetch(
       "https://tv.example/guide.xml",
       1024,
       moved("/again.xml"),
       signal,
-      "https://tv.example",
-    ),
+      "https://tv.example"
+    )
   ).rejects.toThrow("This link leads nowhere. Check it.");
   const { url } = await guideFetch(
     "https://tv.example/guide.xml",
@@ -97,7 +121,7 @@ test("a discovered guide stays on its playlist's origin and a redirect loop stop
         ? new Response(null, { status: 301, headers: { Location: "/epg.xml" } })
         : new Response("<tv></tv>")) as typeof fetch,
     signal,
-    "https://tv.example",
+    "https://tv.example"
   );
   expect(url).toBe("https://tv.example/epg.xml");
 });

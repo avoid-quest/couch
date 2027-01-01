@@ -58,14 +58,20 @@ export function PaletteLink({
     <CommandItem
       value="link:open"
       className={cn(shape === "page" && !live && lead)}
-      onSelect={() => onOpen(collectionLocation({ provider: target.provider, url }))}
+      onSelect={() =>
+        onOpen(collectionLocation({ provider: target.provider, url }))
+      }
     >
       <span className="shrink-0">Open</span>
       {shape === "page" && !live && (
-        <span className="min-w-0 truncate font-normal text-muted-foreground">{where}</span>
+        <span className="min-w-0 truncate font-normal text-muted-foreground">
+          {where}
+        </span>
       )}
       {live === false && (
-        <span className="ml-auto shrink-0 font-normal text-muted-foreground">Offline</span>
+        <span className="ml-auto shrink-0 font-normal text-muted-foreground">
+          Offline
+        </span>
       )}
     </CommandItem>
   );
@@ -82,11 +88,12 @@ export function PaletteLink({
           {list.title ?? where}
         </span>
       )}
-      {shape === "playlist" && listLimit(list.count, value === "play" ? 0 : list.queued) && (
-        <span className="ml-auto shrink-0 font-normal text-muted-foreground">
-          {listLimit(list.count, value === "play" ? 0 : list.queued)}
-        </span>
-      )}
+      {shape === "playlist" &&
+        listLimit(list.count, value === "play" ? 0 : list.queued) && (
+          <span className="ml-auto shrink-0 font-normal text-muted-foreground">
+            {listLimit(list.count, value === "play" ? 0 : list.queued)}
+          </span>
+        )}
     </CommandItem>
   );
   const home =
@@ -94,7 +101,11 @@ export function PaletteLink({
     list.url &&
     list.title &&
     homeVerb({ url: list.url, title: list.title }).map(({ label, run }) => (
-      <CommandItem key="home" value="link:home" onSelect={() => run && onHome(run)}>
+      <CommandItem
+        key="home"
+        value="link:home"
+        onSelect={() => run && onHome(run)}
+      >
         {label}
       </CommandItem>
     ));
@@ -139,7 +150,9 @@ export function PaletteLink({
             className={lead}
           >
             <span className="shrink-0">Open in browser</span>
-            <span className="min-w-0 truncate font-normal text-muted-foreground">{where}</span>
+            <span className="min-w-0 truncate font-normal text-muted-foreground">
+              {where}
+            </span>
           </CommandItem>
         )}
         {choose}
@@ -155,7 +168,8 @@ export function PaletteLink({
         </>
       ) : (
         <>
-          {plays && verb("play", "Play", shape === "page" && !live ? undefined : lead)}
+          {plays &&
+            verb("play", "Play", shape === "page" && !live ? undefined : lead)}
           {shape !== "page" && verb("queue", "Queue")}
         </>
       )}

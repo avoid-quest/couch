@@ -12,7 +12,8 @@ import { volumeFor } from "../shared/volume";
 
 let nextSocketId = 0;
 const mpvVolume = (volume: number) => volumeFor(3, volume);
-const logMpv = (detail: string) => console.warn(`${new Date().toISOString()} mpv: ${detail}`);
+const logMpv = (detail: string) =>
+  console.warn(`${new Date().toISOString()} mpv: ${detail}`);
 
 export function createMpv(report: (state: PlayerState) => void) {
   let child: ChildProcess | null = null;
@@ -26,11 +27,15 @@ export function createMpv(report: (state: PlayerState) => void) {
     resuming = false;
   const audioFilter = () =>
     [
-      ...(compressor?.enabled ? [`@couch-compressor:lavfi=[${compressorFilter(compressor)}]`] : []),
+      ...(compressor?.enabled
+        ? [`@couch-compressor:lavfi=[${compressorFilter(compressor)}]`]
+        : []),
       ...(tone ? [`@couch-tone:lavfi=[${toneFilter(tone)}]`] : []),
     ].join(",");
   const applyFilters = () =>
-    socket?.write(`${JSON.stringify({ command: ["af", "set", audioFilter()], request_id: 1 })}\n`);
+    socket?.write(
+      `${JSON.stringify({ command: ["af", "set", audioFilter()], request_id: 1 })}\n`
+    );
   let state: PlayerState = {
     playbackId: null,
     status: "idle",
@@ -58,7 +63,8 @@ export function createMpv(report: (state: PlayerState) => void) {
     if (paused) return "paused";
     return buffering ? "loading" : "playing";
   };
-  const command = (...args: unknown[]) => socket?.write(`${JSON.stringify({ command: args })}\n`);
+  const command = (...args: unknown[]) =>
+    socket?.write(`${JSON.stringify({ command: args })}\n`);
   const quit = () => {
     generation++;
     const current = child;
@@ -67,15 +73,24 @@ export function createMpv(report: (state: PlayerState) => void) {
     socket = null;
     current?.kill();
   };
-  const attach = (process: ChildProcess, source: string, ipc: string, attempt = 0) => {
+  const attach = (
+    process: ChildProcess,
+    source: string,
+    ipc: string,
+    attempt = 0
+  ) => {
     if (child !== process) return;
     const connection = connect(ipc);
     connection.once("error", () => {
       if (child !== process) return;
-      if (attempt < 50) setTimeout(() => attach(process, source, ipc, attempt + 1), 100);
+      if (attempt < 50)
+        setTimeout(() => attach(process, source, ipc, attempt + 1), 100);
       else {
         quit();
-        publish({ status: "error", error: "This channel's player didn't start. Try again." });
+        publish({
+          status: "error",
+          error: "This channel's player didn't start. Try again.",
+        });
       }
     });
     connection.once("connect", () => {
@@ -99,7 +114,10 @@ export function createMpv(report: (state: PlayerState) => void) {
       messages.on("error", () => {
         if (child !== process || finished) return;
         quit();
-        publish({ status: "error", error: "This channel's player stopped. Try again." });
+        publish({
+          status: "error",
+          error: "This channel's player stopped. Try again.",
+        });
       });
       messages.on("line", (line) => {
         let message: {
@@ -149,15 +167,17 @@ export function createMpv(report: (state: PlayerState) => void) {
               : {
                   status: "error",
                   error: "This channel can't play right now. Try again.",
-                },
+                }
           );
         } else if (message.event === "property-change") {
           const { name, data } = message;
-          if (name === "time-pos" && typeof data === "number") publish({ position: data }, false);
+          if (name === "time-pos" && typeof data === "number")
+            publish({ position: data }, false);
           else if (name === "duration")
             publish({ duration: typeof data === "number" ? data : null });
           else if (name === "seekable") publish({ seekable: data === true });
-          else if (name === "speed" && typeof data === "number") publish({ speed: data });
+          else if (name === "speed" && typeof data === "number")
+            publish({ speed: data });
           else if (name === "pause") {
             paused = data === true;
             publish({ status: status() });
@@ -184,7 +204,9 @@ export function createMpv(report: (state: PlayerState) => void) {
           const attempt = generation;
           const name = `couch-mpv-${process.pid}-${++nextSocketId}`;
           const ipc =
-            process.platform === "win32" ? `\\\\.\\pipe\\${name}` : join(tmpdir(), `${name}.sock`);
+            process.platform === "win32"
+              ? `\\\\.\\pipe\\${name}`
+              : join(tmpdir(), `${name}.sock`);
           liveInput = !!message.liveSourceId;
           compressor = liveInput ? undefined : message.compressor;
           tone = message.tone;
@@ -206,7 +228,8 @@ export function createMpv(report: (state: PlayerState) => void) {
           const { playbackId } = message;
           void helper("mpv").then(
             (path) => {
-              if (generation !== attempt || state.playbackId !== playbackId) return;
+              if (generation !== attempt || state.playbackId !== playbackId)
+                return;
               const process = spawn(
                 path,
                 [
@@ -225,9 +248,11 @@ export function createMpv(report: (state: PlayerState) => void) {
                   `--speed=${speed}`,
                   ...(audioFilter() ? [`--af=${audioFilter()}`] : []),
                   ...(message.paused ? ["--pause"] : []),
-                  ...(message.startPosition ? [`--start=${message.startPosition}`] : []),
+                  ...(message.startPosition
+                    ? [`--start=${message.startPosition}`]
+                    : []),
                 ],
-                { stdio: "ignore" },
+                { stdio: "ignore" }
               );
               child = process;
               process.once("error", (error) => {
@@ -244,7 +269,10 @@ export function createMpv(report: (state: PlayerState) => void) {
                   socket?.destroy();
                   socket = null;
                   if (!finished)
-                    publish({ status: "error", error: "This channel's window was closed." });
+                    publish({
+                      status: "error",
+                      error: "This channel's window was closed.",
+                    });
                 }
               });
               attach(process, message.source, ipc);
@@ -252,15 +280,20 @@ export function createMpv(report: (state: PlayerState) => void) {
             (error: Error) => {
               if (generation === attempt && state.playbackId === playbackId)
                 publish({ status: "error", error: error.message });
-            },
+            }
           );
           break;
         }
         case "pause":
-          resuming = !message.paused && paused && !liveInput && loaded && state.duration === null;
+          resuming =
+            !message.paused &&
+            paused &&
+            !liveInput &&
+            loaded &&
+            state.duration === null;
           if (resuming)
             socket?.write(
-              `${JSON.stringify({ command: ["get_property", "duration"], request_id: 2 })}\n`,
+              `${JSON.stringify({ command: ["get_property", "duration"], request_id: 2 })}\n`
             );
           else command("set_property", "pause", message.paused);
           break;

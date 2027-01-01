@@ -11,9 +11,11 @@ const rtp = (
   timestamp: number,
   samples: number,
   value: number,
-  { ssrc = 0x1234, payloadType = 96, padding = 0, csrc = 0, extension = 0 } = {},
+  { ssrc = 0x1234, payloadType = 96, padding = 0, csrc = 0, extension = 0 } = {}
 ) => {
-  const header = Buffer.alloc(12 + csrc * 4 + (extension ? 4 + extension * 4 : 0));
+  const header = Buffer.alloc(
+    12 + csrc * 4 + (extension ? 4 + extension * 4 : 0)
+  );
   header[0] = 0x80 | (padding ? 0x20 : 0) | (extension ? 0x10 : 0) | csrc;
   header[1] = payloadType;
   header.writeUInt16BE(sequence & 0xffff, 2);
@@ -21,7 +23,8 @@ const rtp = (
   header.writeUInt32BE(ssrc, 8);
   if (extension) header.writeUInt16BE(extension, 12 + csrc * 4 + 2);
   const payload = Buffer.alloc(samples * bytesPerSample);
-  for (let offset = 0; offset < payload.length; offset += 2) payload.writeInt16BE(value, offset);
+  for (let offset = 0; offset < payload.length; offset += 2)
+    payload.writeInt16BE(value, offset);
   const pad = padding
     ? Buffer.concat([Buffer.alloc(padding - 1), Buffer.from([padding])])
     : Buffer.alloc(0);
@@ -34,7 +37,7 @@ const framed = (packet: Buffer) => {
 };
 const values = (pcm: Buffer) =>
   Array.from({ length: pcm.length / bytesPerSample }, (_, index) =>
-    pcm.readInt16BE(index * bytesPerSample),
+    pcm.readInt16BE(index * bytesPerSample)
   );
 const clock = () => {
   let time = 0;
@@ -49,7 +52,10 @@ const packet = 441;
 
 test("parses RTP L16 with CSRCs, an extension and padding, and refuses anything else", () => {
   expect(
-    values(parseRtp(rtp(7, 100, 2, 5, { csrc: 2, extension: 1, padding: 4 }))!.payload),
+    values(
+      parseRtp(rtp(7, 100, 2, 5, { csrc: 2, extension: 1, padding: 4 }))!
+        .payload
+    )
   ).toEqual([5, 5]);
   expect(parseRtp(rtp(7, 100, 2, 5))).toMatchObject({
     sequence: 7,
@@ -57,9 +63,13 @@ test("parses RTP L16 with CSRCs, an extension and padding, and refuses anything 
     ssrc: 0x1234,
     timed: false,
   });
-  expect(parseRtp(rtp(7, 100, 2, 5, { payloadType: 97 }))).toMatchObject({ timed: true });
+  expect(parseRtp(rtp(7, 100, 2, 5, { payloadType: 97 }))).toMatchObject({
+    timed: true,
+  });
   expect(parseRtp(rtp(7, 100, 2, 5, { payloadType: 98 }))).toBeNull();
-  expect(parseRtp(Buffer.concat([rtp(7, 100, 2, 5), Buffer.from([1, 2])]))).toBeNull();
+  expect(
+    parseRtp(Buffer.concat([rtp(7, 100, 2, 5), Buffer.from([1, 2])]))
+  ).toBeNull();
   const version = rtp(7, 100, 2, 5);
   version[0] = 0x40;
   expect(parseRtp(version)).toBeNull();
@@ -69,7 +79,10 @@ test("parses RTP L16 with CSRCs, an extension and padding, and refuses anything 
 test("reads frames in any chunking and rejects broken framing without buffering it", () => {
   const time = clock(),
     ingress = createAudioIngress({ now: time.now });
-  const bytes = Buffer.concat([framed(rtp(0, 0, packet, 1)), framed(rtp(1, packet, packet, 2))]);
+  const bytes = Buffer.concat([
+    framed(rtp(0, 0, packet, 1)),
+    framed(rtp(1, packet, packet, 2)),
+  ]);
   ingress.tick();
   for (let offset = 0; offset < bytes.length; offset += 7)
     expect(ingress.push(bytes.subarray(offset, offset + 7))).toBe(true);
@@ -103,7 +116,8 @@ test("emits exactly the elapsed samples, filling loss and pauses with silence", 
   let emitted = 0,
     nonzero = 0;
   for (let index = 0; index < 100; index++) {
-    if (index % 10 !== 3) ingress.push(framed(rtp(index, index * packet, packet, 1000)));
+    if (index % 10 !== 3)
+      ingress.push(framed(rtp(index, index * packet, packet, 1000)));
     time.advance(10);
     const { pcm } = ingress.tick();
     emitted += pcm.length / bytesPerSample;
@@ -148,7 +162,8 @@ const wallClock = (wallAtZero: number) => {
   const time = clock();
   return { ...time, wall: () => wallAtZero + time.now() };
 };
-const senderTime = (wallMs: number) => Math.round((wallMs * sampleRate) / 1000) % 2 ** 32;
+const senderTime = (wallMs: number) =>
+  Math.round((wallMs * sampleRate) / 1000) % 2 ** 32;
 const end = ({ pcm, at }: { pcm: Buffer; at: number }) =>
   at + (pcm.length / bytesPerSample / sampleRate) * 1000;
 
@@ -158,7 +173,9 @@ test("hands a sender-timed stream on as it arrives, stamped when the sender mean
   const first = senderTime(time.wall() + 1750);
   const starts = [0, packet - 1, 2 * packet, 4 * packet, 5 * packet + 1];
   starts.forEach((start, index) =>
-    ingress.push(framed(rtp(index, first + start, packet, 1000, { payloadType: 97 }))),
+    ingress.push(
+      framed(rtp(index, first + start, packet, 1000, { payloadType: 97 }))
+    )
   );
   expect(ingress.timed()).toBe(true);
   const heard = ingress.tick();
@@ -166,19 +183,25 @@ test("hands a sender-timed stream on as it arrives, stamped when the sender mean
   const samples = values(heard.pcm);
   expect(samples.length).toBe(6 * packet);
   expect(samples.filter((value) => value === 0).length).toBe(packet);
-  expect(samples.slice(3 * packet, 4 * packet).every((value) => value === 0)).toBe(true);
+  expect(
+    samples.slice(3 * packet, 4 * packet).every((value) => value === 0)
+  ).toBe(true);
   time.advance(1000);
   const quiet = ingress.tick();
   expect(values(quiet.pcm).every((value) => value === 0)).toBe(true);
   expect(quiet.at).toBeCloseTo(end(heard), 1);
   expect(end(quiet)).toBeCloseTo(2000, 0);
-  ingress.push(framed(rtp(9, senderTime(time.wall() + 1750), packet, 7, { payloadType: 97 })));
+  ingress.push(
+    framed(
+      rtp(9, senderTime(time.wall() + 1750), packet, 7, { payloadType: 97 })
+    )
+  );
   const resumed = ingress.tick();
   expect(resumed.at).toBeCloseTo(end(quiet), 1);
   expect(
     values(resumed.pcm)
       .slice(-packet)
-      .every((value) => value === 7),
+      .every((value) => value === 7)
   ).toBe(true);
   expect(end(resumed)).toBeCloseTo(2750 + (packet * 1000) / sampleRate, 0);
 });
@@ -188,10 +211,15 @@ test("places a sender-timed timestamp at the time nearest now, across the 32-bit
     ingress = createAudioIngress(time);
   const first = (senderTime(time.wall() + 1750) - 50 + 2 ** 32) % 2 ** 32;
   ingress.push(framed(rtp(0, first, packet, 3, { payloadType: 97 })));
-  ingress.push(framed(rtp(1, (first + packet) % 2 ** 32, packet, 4, { payloadType: 97 })));
+  ingress.push(
+    framed(rtp(1, (first + packet) % 2 ** 32, packet, 4, { payloadType: 97 }))
+  );
   const { pcm, at } = ingress.tick();
   expect(at).toBeCloseTo(1750 - (50 * 1000) / sampleRate, 1);
-  expect(values(pcm)).toEqual([...Array(packet).fill(3), ...Array(packet).fill(4)]);
+  expect(values(pcm)).toEqual([
+    ...Array(packet).fill(3),
+    ...Array(packet).fill(4),
+  ]);
 });
 
 test("never covers a sender-timed stream that keeps arriving with silence, at the least lead it may have", () => {
@@ -200,7 +228,9 @@ test("never covers a sender-timed stream that keeps arriving with silence, at th
   const first = senderTime(time.wall() + 1010);
   let nonzero = 0;
   for (let index = 0; index < 100; index++) {
-    ingress.push(framed(rtp(index, first + index * packet, packet, 1, { payloadType: 97 })));
+    ingress.push(
+      framed(rtp(index, first + index * packet, packet, 1, { payloadType: 97 }))
+    );
     time.advance(10);
     nonzero += values(ingress.tick().pcm).filter((value) => value !== 0).length;
   }
@@ -217,7 +247,9 @@ const sources = (time: ReturnType<typeof wallClock>) => {
     current: () => list.at(-1)!,
     send(ms: number, value: number, samples = packet) {
       const parsed = parseRtp(
-        rtp(sequence++, senderTime(time.wall() + ms), samples, value, { payloadType: 97 }),
+        rtp(sequence++, senderTime(time.wall() + ms), samples, value, {
+          payloadType: 97,
+        })
       )!;
       if (list.at(-1)!.place(parsed)) return;
       list.push(createAudioIngress(time));
@@ -234,8 +266,10 @@ test("plays a sender whose time isn't ahead by what a sender's is by its arrival
     const ingress = createAudioIngress(time);
     expect(
       ingress.place(
-        parseRtp(rtp(0, senderTime(time.wall() + ms), packet, 1, { payloadType: 97 }))!,
-      ),
+        parseRtp(
+          rtp(0, senderTime(time.wall() + ms), packet, 1, { payloadType: 97 })
+        )!
+      )
     ).toBe(true);
     expect(ingress.timed()).toBe(false);
     ingress.tick();
@@ -245,7 +279,7 @@ test("plays a sender whose time isn't ahead by what a sender's is by its arrival
     expect(
       values(pcm)
         .slice(-packet)
-        .every((value) => value === 1),
+        .every((value) => value === 1)
     ).toBe(true);
   }
   stream.send(0, 1);
@@ -280,7 +314,9 @@ test("a far-future sender time neither silences the sender, nor holds its sound,
     steady.send(3_600_000, 3);
     time.advance(10);
     emitted += steady.current().tick().pcm.length / bytesPerSample;
-    expect(steady.current().buffered()).toBeLessThanOrEqual(sampleRate / 4 + packet);
+    expect(steady.current().buffered()).toBeLessThanOrEqual(
+      sampleRate / 4 + packet
+    );
   }
   expect(steady.list.length).toBe(1);
   expect(emitted).toBe(300 * packet);
@@ -293,9 +329,12 @@ test("a far-future sender time neither silences the sender, nor holds its sound,
     racing.send(ahead, 4, 10);
     ahead += 1990 - 20;
     time.advance(20);
-    for (const ingress of racing.list) out += ingress.tick().pcm.length / bytesPerSample;
+    for (const ingress of racing.list)
+      out += ingress.tick().pcm.length / bytesPerSample;
   }
-  expect(out).toBeLessThanOrEqual(((time.now() - started + 3000) * sampleRate) / 1000);
+  expect(out).toBeLessThanOrEqual(
+    ((time.now() - started + 3000) * sampleRate) / 1000
+  );
 });
 
 test("a sender clock that steps back plays on without a gap, at the sender's time", () => {
@@ -335,7 +374,9 @@ test("a sender clock that steps back plays on without a gap, at the sender's tim
   for (let index = 0; index < 50; index++) {
     stream.send(1250 - 30_000, 3);
     time.advance(10);
-    heard += values(stream.current().tick().pcm).filter((value) => value === 3).length;
+    heard += values(stream.current().tick().pcm).filter(
+      (value) => value === 3
+    ).length;
   }
   expect(heard).toBe((50 - 25) * packet);
 });
@@ -357,7 +398,9 @@ test("a sender-timed stream drops what arrives late after a stall and plays on a
   for (let index = 0; index < 300; index++) {
     stream.send(1750, 3);
     time.advance(10);
-    heard += values(stream.current().tick().pcm).filter((value) => value === 3).length;
+    heard += values(stream.current().tick().pcm).filter(
+      (value) => value === 3
+    ).length;
   }
   expect(stream.list.length).toBe(1);
   expect(stream.current().timed()).toBe(true);

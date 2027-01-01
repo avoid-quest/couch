@@ -66,7 +66,7 @@ export function RemotePad({
       onClick={() => navigate(direction)}
       className={cn(
         "absolute rounded-none p-[9%] dark:active:bg-foreground/15 [&_svg:not([class*='size-'])]:size-7",
-        quarters[direction],
+        quarters[direction]
       )}
     >
       {icon}
@@ -108,7 +108,8 @@ export function RemotePad({
           aria-label="TV OK"
           disabled={!connected}
           onPointerDown={(event) => {
-            if (event.button === 0) ok.current = startHold(() => navigate("menu"));
+            if (event.button === 0)
+              ok.current = startHold(() => navigate("menu"));
           }}
           onPointerCancel={() => {
             ok.current?.release();

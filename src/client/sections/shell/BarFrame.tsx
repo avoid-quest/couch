@@ -1,4 +1,9 @@
-import { useLayoutEffect, useRef, type ComponentProps, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { useRouter } from "@tanstack/react-router";
 import { NowPlayingBar } from "@avoid.quest/ui";
 import { returnLostFocus } from "./bottom-bar";
@@ -10,7 +15,10 @@ export function BarFrame({
   title,
   children,
   ...props
-}: Omit<ComponentProps<typeof NowPlayingBar>, "notice" | "render" | "children"> & {
+}: Omit<
+  ComponentProps<typeof NowPlayingBar>,
+  "notice" | "render" | "children"
+> & {
   children?: ReactNode;
   news?: Shown;
   onOpen: () => void;
@@ -22,7 +30,7 @@ export function BarFrame({
     () => () => {
       if (focusWithin.current) returnLostFocus(router);
     },
-    [router],
+    [router]
   );
   return (
     <NowPlayingBar
@@ -31,7 +39,13 @@ export function BarFrame({
       className="px-(--gutter)"
       title={title}
       notice={notice}
-      render={<button type="button" aria-label={`Open player: ${title}`} onClick={onOpen} />}
+      render={
+        <button
+          type="button"
+          aria-label={`Open player: ${title}`}
+          onClick={onOpen}
+        />
+      }
       onFocusCapture={() => void (focusWithin.current = true)}
       onBlurCapture={() => void (focusWithin.current = false)}
     >

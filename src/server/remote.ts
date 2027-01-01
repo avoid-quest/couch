@@ -1,5 +1,9 @@
 import { SecureRandom } from "effect/crypto";
-import { isRemoteField, remoteFields, type RemoteTextField } from "../shared/remote";
+import {
+  isRemoteField,
+  remoteFields,
+  type RemoteTextField,
+} from "../shared/remote";
 import type { ServerMessage } from "../shared/protocol";
 
 export function createTvRemote<Socket>({
@@ -12,7 +16,10 @@ export function createTvRemote<Socket>({
   changed: () => void;
 }) {
   const fields = new Map<Socket, RemoteTextField>();
-  const requests = new Map<string, { socket: Socket; finish: (error?: string) => void }>();
+  const requests = new Map<
+    string,
+    { socket: Socket; finish: (error?: string) => void }
+  >();
   const field = (socket: Socket | undefined) =>
     socket && current(socket) ? (fields.get(socket) ?? null) : null;
   return {
@@ -34,7 +41,8 @@ export function createTvRemote<Socket>({
           typeof focus.token === "string" &&
           /^[\w-]{1,80}$/.test(focus.token) &&
           typeof focus.value === "string" &&
-          focus.value.length <= remoteFields[kind as keyof typeof remoteFields].maxLength &&
+          focus.value.length <=
+            remoteFields[kind as keyof typeof remoteFields].maxLength &&
           !/[\u0000-\u001f\u007f]/.test(focus.value);
         if (valid)
           fields.set(socket, {
@@ -53,7 +61,7 @@ export function createTvRemote<Socket>({
           request.finish(
             current(socket) && value.ok === true
               ? undefined
-              : "The TV moved on. Choose the field on it again.",
+              : "The TV moved on. Choose the field on it again."
           );
         return true;
       }
@@ -62,10 +70,14 @@ export function createTvRemote<Socket>({
     text(socket: Socket, token: string, text: string, submit: boolean) {
       const focused = field(socket);
       if (!focused || token !== focused.token)
-        return Promise.reject(new Error("The TV moved on. Choose the field on it again."));
+        return Promise.reject(
+          new Error("The TV moved on. Choose the field on it again.")
+        );
       if (text.length > focused.maxLength || (submit && !focused.submit))
         return Promise.reject(
-          new Error(`Use at most ${focused.maxLength} characters for ${focused.label}.`),
+          new Error(
+            `Use at most ${focused.maxLength} characters for ${focused.label}.`
+          )
         );
       return new Promise<void>((resolve, reject) => {
         const requestId = SecureRandom.uuidV4Unsafe();
@@ -76,8 +88,11 @@ export function createTvRemote<Socket>({
           else resolve();
         };
         const timer = setTimeout(
-          () => finish("The TV didn't answer. Look at what it shows, then try again."),
-          3000,
+          () =>
+            finish(
+              "The TV didn't answer. Look at what it shows, then try again."
+            ),
+          3000
         );
         requests.set(requestId, { socket, finish });
         try {
@@ -92,7 +107,9 @@ export function createTvRemote<Socket>({
       if (!socket) fields.clear();
       for (const request of [...requests.values()])
         if (!socket || request.socket === socket)
-          request.finish("The TV isn't connected. When it's back, choose the field again.");
+          request.finish(
+            "The TV isn't connected. When it's back, choose the field again."
+          );
       if (focused) changed();
     },
   };

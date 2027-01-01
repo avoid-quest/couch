@@ -20,7 +20,9 @@ function readBrowserPreference() {
   }
 }
 
-export const canSetReporting = couchApp ? !!couchApp.errorReporting : !!sentryDsn;
+export const canSetReporting = couchApp
+  ? !!couchApp.errorReporting
+  : !!sentryDsn;
 const answered = couchApp
   ?.errorReporting?.()
   .then(applyReporting)
@@ -28,13 +30,15 @@ const answered = couchApp
 if (!couchApp && typeof window !== "undefined") {
   applyReporting(readBrowserPreference());
   window.addEventListener("storage", (event) => {
-    if (event.key === key || event.key === null) applyReporting(readBrowserPreference());
+    if (event.key === key || event.key === null)
+      applyReporting(readBrowserPreference());
   });
 }
 
 export async function saveReporting(value: boolean) {
   if (couchApp) {
-    if (couchApp.errorReporting) applyReporting(await couchApp.errorReporting(value));
+    if (couchApp.errorReporting)
+      applyReporting(await couchApp.errorReporting(value));
   } else {
     localStorage.setItem(key, String(value));
     applyReporting(value);

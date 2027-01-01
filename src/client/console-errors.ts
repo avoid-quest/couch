@@ -6,8 +6,11 @@ if (couchApp) {
     error(
       ...values.map((value) => {
         if (!(value instanceof DOMException)) return value;
-        const stack = "stack" in value && typeof value.stack === "string" ? `\n${value.stack}` : "";
+        const stack =
+          "stack" in value && typeof value.stack === "string"
+            ? `\n${value.stack}`
+            : "";
         return `${value.name}: ${value.message}${stack}`;
-      }),
+      })
     );
 }

@@ -5,8 +5,15 @@ import { answering, foldCopies, searchRelevance } from "../src/client/search";
 import { houseSource, linkOf, typedRow } from "../src/client/search-route";
 import { completeScope } from "../src/client/search-scope";
 import answers from "./fixtures/search-answers.json";
-import { providerNames, type ProviderId, type ProviderItem } from "../src/shared/providers";
-import { collectionLabel, type SearchHit } from "../src/client/sections/find/SearchOnlineResults";
+import {
+  providerNames,
+  type ProviderId,
+  type ProviderItem,
+} from "../src/shared/providers";
+import {
+  collectionLabel,
+  type SearchHit,
+} from "../src/client/sections/find/SearchOnlineResults";
 import {
   bestMatch,
   groupHits,
@@ -26,22 +33,40 @@ test("one-character words participate in close and strong matches", () => {
   expect(x.strong({ title: "X" })).toBe(true);
   const query = searchRelevance("a b", true);
   expect(query.strong({ title: "A beautiful day" })).toBe(true);
-  expect(searchRelevance("a b").strong({ title: "A beautiful day" })).toBe(false);
+  expect(searchRelevance("a b").strong({ title: "A beautiful day" })).toBe(
+    false
+  );
   expect(query.close({ title: "Radio", meta: "NTS" })).toBe(false);
-  expect(searchRelevance("nts").close({ title: "Quints", meta: "" })).toBe(false);
+  expect(searchRelevance("nts").close({ title: "Quints", meta: "" })).toBe(
+    false
+  );
   expect(searchRelevance("café").strong({ title: "Café live" })).toBe(true);
 });
 
 test("a Radio search finds a station by part of its name, while other hits still need whole words", () => {
-  expect(searchRelevance("cashm").close({ title: "Cashmere Radio", meta: "", kind: "Radio" })).toBe(
-    true,
-  );
   expect(
-    searchRelevance("radio cashm").close({ title: "Cashmere Radio", meta: "", kind: "Radio" }),
+    searchRelevance("cashm").close({
+      title: "Cashmere Radio",
+      meta: "",
+      kind: "Radio",
+    })
   ).toBe(true);
-  expect(searchRelevance("cashm").close({ title: "Cashmere Radio", meta: "" })).toBe(false);
   expect(
-    searchRelevance("northw").close({ title: "Cashmere Radio", meta: "", kind: "Radio" }),
+    searchRelevance("radio cashm").close({
+      title: "Cashmere Radio",
+      meta: "",
+      kind: "Radio",
+    })
+  ).toBe(true);
+  expect(
+    searchRelevance("cashm").close({ title: "Cashmere Radio", meta: "" })
+  ).toBe(false);
+  expect(
+    searchRelevance("northw").close({
+      title: "Cashmere Radio",
+      meta: "",
+      kind: "Radio",
+    })
   ).toBe(false);
 });
 
@@ -73,9 +98,13 @@ test("case and accents fold, so a plain query finds an accented title", () => {
 });
 
 test("a word of a script without spaces is found inside a name", () => {
-  expect(searchRelevance("掘").close({ title: "Diggin掘 w/ Kun", meta: "HKCR" })).toBe(true);
+  expect(
+    searchRelevance("掘").close({ title: "Diggin掘 w/ Kun", meta: "HKCR" })
+  ).toBe(true);
   expect(searchRelevance("丛林").strength("北京丛林探险队 P.J.E.T.")).toBe(2);
-  expect(searchRelevance("掘").close({ title: "Museifu Dystopia", meta: "HKCR" })).toBe(false);
+  expect(
+    searchRelevance("掘").close({ title: "Museifu Dystopia", meta: "HKCR" })
+  ).toBe(false);
 });
 
 test("what the sources found shows when no hit has every word, once all of them have answered", () => {
@@ -94,8 +123,12 @@ test("title strength: the query itself, then every word, then some word", () => 
   expect(strength("DJ Alé")).toBe(3);
   expect(strength("DJ Alé (One Off Lyon)")).toBe(2);
   expect(strength("Alessandro's DJ set")).toBe(1);
-  expect(searchRelevance("dj ale", true).strength("Alessandro's DJ set")).toBe(2);
-  expect(searchRelevance("ale dj", true).strength("Alessandro's DJ set")).toBe(1);
+  expect(searchRelevance("dj ale", true).strength("Alessandro's DJ set")).toBe(
+    2
+  );
+  expect(searchRelevance("ale dj", true).strength("Alessandro's DJ set")).toBe(
+    1
+  );
   expect(strength("DJ Spel")).toBe(1);
   expect(strength("Ghettology")).toBe(0);
 });
@@ -128,31 +161,51 @@ test("the same recording from several sources shows once, with the others in its
     duration: 3630,
     creator: { title: "DJ Ale - Topic", url: "https://www.youtube.com/@djale" },
   };
-  const other = { ...hit("YouTube", "DJ Alé"), url: "https://youtu.be/y", duration: 1800 };
-  const folded = foldCopies([{ ...episode, ...by }, mixcloud, soundcloud, upload, other]);
+  const other = {
+    ...hit("YouTube", "DJ Alé"),
+    url: "https://youtu.be/y",
+    duration: 1800,
+  };
+  const folded = foldCopies([
+    { ...episode, ...by },
+    mixcloud,
+    soundcloud,
+    upload,
+    other,
+  ]);
   expect(folded.map((each) => [each.source, each.also])).toEqual([
     ["Radio archives", ["Mixcloud", "SoundCloud", "YouTube"]],
     ["YouTube", undefined],
   ]);
   expect(folded[1]!.url).toBe("https://youtu.be/y");
   expect(
-    foldCopies([mixcloud, episode, soundcloud]).map((each) => [each.source, each.also]),
+    foldCopies([mixcloud, episode, soundcloud]).map((each) => [
+      each.source,
+      each.also,
+    ])
   ).toEqual([["Radio archives", ["Mixcloud", "SoundCloud"]]]);
   expect(
-    foldCopies([mixcloud, soundcloud, episode]).map((each) => [each.source, each.also]),
+    foldCopies([mixcloud, soundcloud, episode]).map((each) => [
+      each.source,
+      each.also,
+    ])
   ).toEqual([["Radio archives", ["Mixcloud", "SoundCloud"]]]);
-  const named = { ...episode, copies: ["https://www.youtube.com/watch?v=aaaaaaaaaaa"] };
+  const named = {
+    ...episode,
+    copies: ["https://www.youtube.com/watch?v=aaaaaaaaaaa"],
+  };
   const watch = (id: string) => ({
     ...hit("YouTube", `Upload ${id}`),
     url: `https://www.youtube.com/watch?v=${id}`,
   });
   expect(
-    foldCopies([named, watch("aaaaaaaaaaa"), watch("bbbbbbbbbbb")]).map((each) => each.source),
+    foldCopies([named, watch("aaaaaaaaaaa"), watch("bbbbbbbbbbb")]).map(
+      (each) => each.source
+    )
   ).toEqual(["Radio archives", "YouTube"]);
-  expect(foldCopies([named, watch("aaaaaaaaaaA")]).map((each) => each.source)).toEqual([
-    "Radio archives",
-    "YouTube",
-  ]);
+  expect(
+    foldCopies([named, watch("aaaaaaaaaaA")]).map((each) => each.source)
+  ).toEqual(["Radio archives", "YouTube"]);
 });
 
 test("only a certain copy folds: the same title, artist and length", () => {
@@ -162,25 +215,49 @@ test("only a certain copy folds: the same title, artist and length", () => {
     duration,
   });
   const rows = (...hits: ReturnType<typeof song>[]) => foldCopies(hits).length;
-  expect(rows(song("SoundCloud", "Arsider", 252.84), song("Spotify", "Arsider", 252.81))).toBe(1);
-  expect(rows(song("SoundCloud", "Arsider", 45), song("Bandcamp", "Sensato", 45))).toBe(2);
-  expect(rows(song("SoundCloud", "Arsider", 111), song("Spotify", "Arsider", 116.6))).toBe(2);
-  expect(rows(song("SoundCloud", "Arsider", 45), song("YouTube", "", 45))).toBe(2);
+  expect(
+    rows(
+      song("SoundCloud", "Arsider", 252.84),
+      song("Spotify", "Arsider", 252.81)
+    )
+  ).toBe(1);
+  expect(
+    rows(song("SoundCloud", "Arsider", 45), song("Bandcamp", "Sensato", 45))
+  ).toBe(2);
+  expect(
+    rows(song("SoundCloud", "Arsider", 111), song("Spotify", "Arsider", 116.6))
+  ).toBe(2);
+  expect(rows(song("SoundCloud", "Arsider", 45), song("YouTube", "", 45))).toBe(
+    2
+  );
 });
 
 const summariesOf = (...hits: SearchHit[]) =>
   Object.fromEntries(
     [...new Set(hits.map((each) => each.source))].map((source) => {
       const own = hits.filter((each) => each.source === source);
-      return [source, { count: own.length, hits: own, loading: false, error: false }];
-    }),
+      return [
+        source,
+        { count: own.length, hits: own, loading: false, error: false },
+      ];
+    })
   );
 const everything = { source: "All" };
 
 test("a copy out of the chosen kind never folds away the one in it", () => {
   const by = { title: "Kavinsky", url: "https://example.com/kavinsky" };
-  const film = { ...hit("YouTube", "Night Drive"), kind: "Video", duration: 540, creator: by };
-  const mix = { ...hit("SoundCloud", "Night Drive"), kind: "Music", duration: 541, creator: by };
+  const film = {
+    ...hit("YouTube", "Night Drive"),
+    kind: "Video",
+    duration: 540,
+    creator: by,
+  };
+  const mix = {
+    ...hit("SoundCloud", "Night Drive"),
+    kind: "Music",
+    duration: 541,
+    creator: by,
+  };
   const shown = (kind?: "mixes") =>
     groupHits(summariesOf(film as SearchHit, mix as SearchHit), {
       query: "night drive",
@@ -211,10 +288,14 @@ test("a kind holds its best answers first, whoever they came from, and what show
       .groups.find(({ id }) => id === "albums")
       ?.hits.map(({ title }) => title);
   expect(titles()).toEqual(["Mordechai", "Ali", "Khruangbin covers"]);
-  expect(titles(["Bandcamp:Khruangbin covers"])).toEqual(["Khruangbin covers", "Mordechai", "Ali"]);
-  expect(groupHits(summariesOf(...hits), search).loose.map(({ title }) => title)).toEqual([
-    "Kind of Blue",
+  expect(titles(["Bandcamp:Khruangbin covers"])).toEqual([
+    "Khruangbin covers",
+    "Mordechai",
+    "Ali",
   ]);
+  expect(
+    groupHits(summariesOf(...hits), search).loose.map(({ title }) => title)
+  ).toEqual(["Kind of Blue"]);
 });
 
 test("a mistyped word still finds the song, behind what was typed right", () => {
@@ -222,16 +303,26 @@ test("a mistyped word still finds the song, behind what was typed right", () => 
   const song = { title: "Texas Sun", meta: "Khruangbin, Leon Bridges" };
   expect(close(song)).toBe(true);
   expect(match(song)).toBeGreaterThan(0);
-  expect(match(song)).toBeLessThan(match({ title: "Texas Sunn", meta: "Khruangbin covers" }));
+  expect(match(song)).toBeLessThan(
+    match({ title: "Texas Sunn", meta: "Khruangbin covers" })
+  );
   expect(searchRelevance("nts").close({ title: "NTX" })).toBe(false);
-  expect(searchRelevance("khruangbin").close({ title: "Khruangbin2" })).toBe(false);
+  expect(searchRelevance("khruangbin").close({ title: "Khruangbin2" })).toBe(
+    false
+  );
   const found = (query: string, ...titles: string[]) =>
-    groupHits(summariesOf(...titles.map((title) => hit("StreamingCommunity", title))), {
-      query,
-      scope: everything,
-    }).groups.flatMap(({ hits }) => hits.map((each) => each.title));
+    groupHits(
+      summariesOf(...titles.map((title) => hit("StreamingCommunity", title))),
+      {
+        query,
+        scope: everything,
+      }
+    ).groups.flatMap(({ hits }) => hits.map((each) => each.title));
   expect(found("blender", "Fender Bender", "Blender")).toEqual(["Blender"]);
-  expect(found("kruangbin", "Khruangbin", "Kruangbin")).toEqual(["Kruangbin", "Khruangbin"]);
+  expect(found("kruangbin", "Khruangbin", "Kruangbin")).toEqual([
+    "Kruangbin",
+    "Khruangbin",
+  ]);
 });
 
 test("kinds show from the top down, and a slow source holds up only its own kind", () => {
@@ -239,7 +330,8 @@ test("kinds show from the top down, and a slow source holds up only its own kind
     id,
     hits: titles.map((title) => hit("Any", title)),
   });
-  const ids = (...args: Parameters<typeof readyGroups>) => readyGroups(...args).map(({ id }) => id);
+  const ids = (...args: Parameters<typeof readyGroups>) =>
+    readyGroups(...args).map(({ id }) => id);
   const groups = [of("songs", "a"), of("videos"), of("mixes", "b")];
   expect(ids(groups, ["YouTube"], 700)).toEqual(["songs"]);
   expect(ids(groups, [], 0)).toEqual(["songs", "mixes"]);
@@ -252,12 +344,24 @@ test("kinds show from the top down, and a slow source holds up only its own kind
   expect(ids(films, ["StreamingCommunity"], 0)).toEqual(["songs"]);
   expect(ids(films, ["StreamingCommunity"], 700)).toEqual(["songs", "mixes"]);
   const late = [of("songs", "a"), of("videos", "c"), of("mixes", "b")];
-  expect(ids(late, [], 1500, ["songs", "mixes"])).toEqual(["songs", "mixes", "videos"]);
+  expect(ids(late, [], 1500, ["songs", "mixes"])).toEqual([
+    "songs",
+    "mixes",
+    "videos",
+  ]);
 });
 
 test("a station matches every word of the query in any order, accents folded", () => {
-  const station = { id: "lyl", name: "Lyl Radio", url: "https://example.com/live" } as RadioStation;
-  const show = { title: "DJ Alé", artist: "DJ Alé", categories: ["Baile Funk"] };
+  const station = {
+    id: "lyl",
+    name: "Lyl Radio",
+    url: "https://example.com/live",
+  } as RadioStation;
+  const show = {
+    title: "DJ Alé",
+    artist: "DJ Alé",
+    categories: ["Baile Funk"],
+  };
   expect(radioMatches(station, "dj ale", show)).toBe(true);
   expect(radioMatches(station, "ale lyl", show)).toBe(true);
   expect(radioMatches(station, "funk ALÉ", show)).toBe(true);
@@ -270,49 +374,72 @@ test("a hit by the searched artist or from the searched album counts as close", 
   expect(
     close({
       title: "Verme",
-      creator: { title: "Devi Tensione", url: "https://open.spotify.com/artist/x" },
-    }),
+      creator: {
+        title: "Devi Tensione",
+        url: "https://open.spotify.com/artist/x",
+      },
+    })
   ).toBe(true);
   expect(
     close({
       title: "Tendo #1",
       context: { title: "Devi Tensione Live", url: "https://example.com/a" },
-    }),
+    })
   ).toBe(true);
   expect(close({ title: "Verme" })).toBe(false);
-  expect(searchRelevance("dj ale").close({ title: "Voices In My Head w/ DJ Alex" })).toBe(false);
-  expect(searchRelevance("dj ale", true).close({ title: "Dj Alexis" })).toBe(true);
-  expect(searchRelevance("DJ alé ", true).close({ title: "Dj Alexis" })).toBe(false);
+  expect(
+    searchRelevance("dj ale").close({ title: "Voices In My Head w/ DJ Alex" })
+  ).toBe(false);
+  expect(searchRelevance("dj ale", true).close({ title: "Dj Alexis" })).toBe(
+    true
+  );
+  expect(searchRelevance("DJ alé ", true).close({ title: "Dj Alexis" })).toBe(
+    false
+  );
   expect(close({ title: "Aisha Devi", meta: "NTS" })).toBe(false);
   expect(
     close({
       title: "Alta Tensione",
-      creator: { title: "Ultima Frontiera", url: "https://open.spotify.com/artist/y" },
-    }),
+      creator: {
+        title: "Ultima Frontiera",
+        url: "https://open.spotify.com/artist/y",
+      },
+    })
   ).toBe(false);
 });
 
 test("the searched artist's own album is credited, and their name alone or someone else's playlist isn't", () => {
   const { credited } = searchRelevance("miles davis kind of blue");
-  const miles = { title: "Miles Davis", url: "https://open.spotify.com/artist/m" };
+  const miles = {
+    title: "Miles Davis",
+    url: "https://open.spotify.com/artist/m",
+  };
   expect(credited({ title: "Kind Of Blue", creator: miles })).toBe(true);
   expect(credited({ title: "Kind of Blue", meta: "Miles Davis" })).toBe(true);
   expect(
     credited({
       title: "Miles Davis - Kind Of Blue",
       creator: { title: "aliocha", url: "https://open.spotify.com/user/a" },
-    }),
+    })
   ).toBe(false);
-  expect(searchRelevance("miles davis").credited({ title: "So What", creator: miles })).toBe(false);
+  expect(
+    searchRelevance("miles davis").credited({
+      title: "So What",
+      creator: miles,
+    })
+  ).toBe(false);
   expect(
     searchRelevance("dj ale").credited({
       title: "Set De Afro Dj Ale Para Malandros Y Fresas",
       creator: { title: "Ale", url: "https://soundcloud.com/ale" },
-    }),
+    })
   ).toBe(false);
   const band = { title: "The Band", url: "https://open.spotify.com/artist/b" };
   expect(
-    searchRelevance("the band the weight").credited({ title: "The Weight", creator: band }),
+    searchRelevance("the band the weight").credited({
+      title: "The Weight",
+      creator: band,
+    })
   ).toBe(true);
 });
 
@@ -327,22 +454,33 @@ test("a known host pasted without its scheme is its https link, and words never 
   ])
     expect(linkOf(link)).toBe(`https://${link}`);
   expect(linkOf("https://example.com/a")).toBe("https://example.com/a");
-  for (const words of ["devi tensione", "dj.ale", "example.com/a", "soundcloud"])
+  for (const words of [
+    "devi tensione",
+    "dj.ale",
+    "example.com/a",
+    "soundcloud",
+  ])
     expect(linkOf(words)).toBeUndefined();
 });
 
 test("an artist's name in another order still credits their release", () => {
   const { credited } = searchRelevance("Davis, Miles Kind of Blue");
   expect(credited({ title: "Kind Of Blue", meta: "Miles Davis" })).toBe(true);
-  expect(credited({ title: "Kind of Blue (Side Two)", meta: "someone" })).toBe(false);
+  expect(credited({ title: "Kind of Blue (Side Two)", meta: "someone" })).toBe(
+    false
+  );
 });
 
 test("Enter in Search opens the results for what was typed, and does a pasted link's first verb", () => {
   for (const typed of ["nts", "dj ale ", "Cashmere Radio"])
     expect(typedRow(typed, true)).toBeUndefined();
-  expect(typedRow("https://www.youtube.com/watch?v=dQw4w9WgXcQ", true)).toBe("link:play");
+  expect(typedRow("https://www.youtube.com/watch?v=dQw4w9WgXcQ", true)).toBe(
+    "link:play"
+  );
   expect(typedRow(" https://www.youtube.com/@couch ", true)).toBe("link:open");
-  expect(typedRow("https://www.youtube.com/watch?v=dQw4w9WgXcQ", false)).toBeUndefined();
+  expect(
+    typedRow("https://www.youtube.com/watch?v=dQw4w9WgXcQ", false)
+  ).toBeUndefined();
 });
 
 test("an artist search leads with the artist, not a radio archive's episode named after them", () => {
@@ -427,7 +565,10 @@ test("the same hits lead with the same one whoever answered first, and the one s
   expect(leads(channel, artist)).toEqual([artist, artist]);
   expect(leads(live, artist)).toEqual([artist, artist]);
   expect(leads(artist, album)).toEqual([album, album]);
-  expect(leads(artist, album, song, { ...song, id: "2" })).toEqual([artist, artist]);
+  expect(leads(artist, album, song, { ...song, id: "2" })).toEqual([
+    artist,
+    artist,
+  ]);
   expect(leads(channel, episode)).toEqual([episode, episode]);
   expect(leads(channel, playlist)).toEqual([channel, channel]);
 });
@@ -447,35 +588,45 @@ function recordedHits(query: string, without: string[] = []) {
   const hits = Object.entries(recorded[query] ?? {})
     .filter(([id]) => !without.includes(id))
     .flatMap(([id, found]) =>
-      found.map(([title, url, kind = "media", creator, subtitle, duration, live], index) => {
-        const base = { id: `${id}:${index}`, title, url };
-        if (id === "avoid" || id === "directory") {
-          const source = id === "avoid" ? "avoid radio" : "Radio directory";
-          return { ...base, source, meta: source, kind: "Radio", live: true };
+      found.map(
+        (
+          [title, url, kind = "media", creator, subtitle, duration, live],
+          index
+        ) => {
+          const base = { id: `${id}:${index}`, title, url };
+          if (id === "avoid" || id === "directory") {
+            const source = id === "avoid" ? "avoid radio" : "Radio directory";
+            return { ...base, source, meta: source, kind: "Radio", live: true };
+          }
+          const provider = id as ProviderId;
+          const source = providerNames[provider];
+          return {
+            ...base,
+            source,
+            meta: [subtitle, source].filter(Boolean).join(" · "),
+            kind: music.includes(id)
+              ? "Music"
+              : kind !== "media"
+                ? "Channels"
+                : live
+                  ? "Stream"
+                  : "Video",
+            collection: collectionLabel({
+              provider,
+              kind,
+              url,
+            } as ProviderItem),
+            creator: creator ? { title: creator, url } : undefined,
+            duration,
+            live,
+          };
         }
-        const provider = id as ProviderId;
-        const source = providerNames[provider];
-        return {
-          ...base,
-          source,
-          meta: [subtitle, source].filter(Boolean).join(" · "),
-          kind: music.includes(id)
-            ? "Music"
-            : kind !== "media"
-              ? "Channels"
-              : live
-                ? "Stream"
-                : "Video",
-          collection: collectionLabel({ provider, kind, url } as ProviderItem),
-          creator: creator ? { title: creator, url } : undefined,
-          duration,
-          live,
-        };
-      }),
+      )
     ) as SearchHit[];
-  return groupHits(summariesOf(...hits), { query, scope: everything }).groups.flatMap(
-    (group) => group.hits,
-  );
+  return groupHits(summariesOf(...hits), {
+    query,
+    scope: everything,
+  }).groups.flatMap((group) => group.hits);
 }
 const leadOf = (query: string, without?: string[]) => {
   const lead = leadingHit(recordedHits(query, without), query);
@@ -483,7 +634,11 @@ const leadOf = (query: string, without?: string[]) => {
 };
 
 test("what leads is what people mean, on what the sources really answered", () => {
-  expect(Object.fromEntries(Object.keys(recorded).map((query) => [query, leadOf(query)]))).toEqual({
+  expect(
+    Object.fromEntries(
+      Object.keys(recorded).map((query) => [query, leadOf(query)])
+    )
+  ).toEqual({
     "1979": "1979, Bandcamp",
     radiohead: "Radiohead, Spotify",
     "paranoid android": "Paranoid Android, Bandcamp",
@@ -506,18 +661,26 @@ test("what leads is what people mean, on what the sources really answered", () =
     "soundcloud.com/lyl_radio": undefined,
     nts: "NTS Radio | Channel 1, avoid radio",
   });
-  expect(leadingHit(recordedHits("paranoid android"), "paranoid android")?.creator?.title).toBe(
-    "Radiohead",
-  );
+  expect(
+    leadingHit(recordedHits("paranoid android"), "paranoid android")?.creator
+      ?.title
+  ).toBe("Radiohead");
 });
 
 test("the slowest sources don't change what leads", () => {
   for (const query of Object.keys(recorded).filter((query) => query !== "u"))
-    expect([query, leadOf(query, ["youtube", "archives"])]).toEqual([query, leadOf(query)]);
+    expect([query, leadOf(query, ["youtube", "archives"])]).toEqual([
+      query,
+      leadOf(query),
+    ]);
 });
 
 test("the best match waits for artists and films, and then stays for the search", () => {
-  const song = { ...hit("SoundCloud", "Radiohead"), kind: "Music", duration: 200 } as SearchHit;
+  const song = {
+    ...hit("SoundCloud", "Radiohead"),
+    kind: "Music",
+    duration: 200,
+  } as SearchHit;
   const artist = {
     ...hit("Spotify", "Radiohead"),
     kind: "Music",
@@ -526,17 +689,33 @@ test("the best match waits for artists and films, and then stays for the search"
   } as SearchHit;
   const works = ["Creep", "Karma Police"].map(
     (title) =>
-      ({ ...hit("Spotify", title), kind: "Music", meta: "Radiohead · Spotify" }) as SearchHit,
+      ({
+        ...hit("Spotify", title),
+        kind: "Music",
+        meta: "Radiohead · Spotify",
+      }) as SearchHit
   );
   const all = [song, artist, ...works];
   const query = "radiohead";
-  expect(bestMatch([song], { query, asking: ["Spotify"], elapsed: 700 })).toBeUndefined();
-  expect(bestMatch(all, { query, asking: ["YouTube"], elapsed: 700 })).toBe(artist);
-  expect(bestMatch([song], { query, asking: ["Spotify"], elapsed: 1500 })).toBeUndefined();
-  expect(bestMatch([song], { query, asking: ["Spotify"], elapsed: 3000 })).toBe(song);
+  expect(
+    bestMatch([song], { query, asking: ["Spotify"], elapsed: 700 })
+  ).toBeUndefined();
+  expect(bestMatch(all, { query, asking: ["YouTube"], elapsed: 700 })).toBe(
+    artist
+  );
+  expect(
+    bestMatch([song], { query, asking: ["Spotify"], elapsed: 1500 })
+  ).toBeUndefined();
+  expect(bestMatch([song], { query, asking: ["Spotify"], elapsed: 3000 })).toBe(
+    song
+  );
   const before = { best: song, isHeld: true };
-  expect(bestMatch(all, { query, before, asking: [], elapsed: 1500 })).toBe(song);
-  expect(bestMatch(all, { query, before: { best: song }, asking: [], elapsed: 1500 })).toBe(artist);
+  expect(bestMatch(all, { query, before, asking: [], elapsed: 1500 })).toBe(
+    song
+  );
+  expect(
+    bestMatch(all, { query, before: { best: song }, asking: [], elapsed: 1500 })
+  ).toBe(artist);
 });
 
 const spotifyArtist = (title: string) =>
@@ -558,12 +737,18 @@ const film = (title: string) =>
 
 test("each rule of what leads holds against what the next ones would say", () => {
   const release = spotifySong("Glory Box", "Portishead");
-  expect(leadingHit([film("Portishead Glory Box"), release], "portishead glory box")).toBe(release);
+  expect(
+    leadingHit([film("Portishead Glory Box"), release], "portishead glory box")
+  ).toBe(release);
   const band = spotifyArtist("Twin Peaks");
-  const byThem = ["Making Breakfast", "Flavor"].map((title) => spotifySong(title, "Twin Peaks"));
+  const byThem = ["Making Breakfast", "Flavor"].map((title) =>
+    spotifySong(title, "Twin Peaks")
+  );
   const series = film("Twin Peaks");
   expect(leadingHit([series, band, ...byThem], "twin peaks")).toBe(band);
-  expect(leadingHit([series, band, ...byThem.slice(1)], "twin peaks")).toBe(series);
+  expect(leadingHit([series, band, ...byThem.slice(1)], "twin peaks")).toBe(
+    series
+  );
   const heart = [
     spotifyArtist("Heart"),
     ...["Alone", "Barracuda"].map((t) => spotifySong(t, "Heart")),
@@ -573,14 +758,24 @@ test("each rule of what leads holds against what the next ones would say", () =>
 });
 
 test("the best match waits for the house's own lists, and not for a film site that hangs", () => {
-  const song = { ...hit("SoundCloud", "NTS 2"), kind: "Music", duration: 200 } as SearchHit;
+  const song = {
+    ...hit("SoundCloud", "NTS 2"),
+    kind: "Music",
+    duration: 200,
+  } as SearchHit;
   const query = "nts 2";
   for (const source of ["avoid radio", "Radio playlists", "Live TV"])
-    expect(bestMatch([song], { query, asking: [source], elapsed: 700 })).toBeUndefined();
+    expect(
+      bestMatch([song], { query, asking: [source], elapsed: 700 })
+    ).toBeUndefined();
   const hangs = { asking: ["StreamingCommunity"], elapsed: 700 };
   const band = spotifyArtist("Twin Peaks");
-  const byThem = ["Making Breakfast", "Flavor"].map((title) => spotifySong(title, "Twin Peaks"));
-  expect(bestMatch([band, ...byThem], { query: "twin peaks", ...hangs })).toBe(band);
+  const byThem = ["Making Breakfast", "Flavor"].map((title) =>
+    spotifySong(title, "Twin Peaks")
+  );
+  expect(bestMatch([band, ...byThem], { query: "twin peaks", ...hangs })).toBe(
+    band
+  );
   expect(bestMatch([film("Heat")], { query: "heat", ...hangs })).toBeDefined();
   expect(bestMatch([song], { query, ...hangs })).toBeUndefined();
 });
@@ -592,11 +787,13 @@ test("what only the end of an address names is told apart", () => {
     url: "https://www.nts.live/shows/a",
     copies: [copy],
   });
-  const rows = (copy: string, url: string) => foldCopies([show(copy), upload(url)]).length;
+  const rows = (copy: string, url: string) =>
+    foldCopies([show(copy), upload(url)]).length;
   const list = (id: string) => `https://www.youtube.com/playlist?list=${id}`;
   expect(rows(list("PLa"), list("PLb"))).toBe(2);
   expect(rows(list("PLa"), `${list("PLa")}&si=shared`)).toBe(1);
-  const styles = (name: string) => `https://lyl.live/shows/residents?styles=${name}`;
+  const styles = (name: string) =>
+    `https://lyl.live/shows/residents?styles=${name}`;
   expect(rows(styles("Ambient"), styles("Jazz"))).toBe(2);
   expect(rows(styles("Ambient"), `${styles("Ambient")}&utm_source=x`)).toBe(1);
   const video = "https://www.youtube.com/watch?v=aaaaaaaaaaa";
@@ -613,27 +810,56 @@ test("what the house has comes first and once, and leads by its whole name", () 
     duration: 252,
     actions: [verb("Play"), verb("Hide")],
   } as SearchHit;
-  const own = { ...online, id: "played:1", held: true, actions: [verb("Continue")] } as SearchHit;
-  const other = { ...own, id: "played:2", title: "Jazz", url: `${url}-2` } as SearchHit;
+  const own = {
+    ...online,
+    id: "played:1",
+    held: true,
+    actions: [verb("Continue")],
+  } as SearchHit;
+  const other = {
+    ...own,
+    id: "played:2",
+    title: "Jazz",
+    url: `${url}-2`,
+  } as SearchHit;
   const search = { query: "texas sun", scope: everything };
-  const { groups, loose } = groupHits(summariesOf(online), search, [own, other]);
-  const shown = groups.flatMap(({ id, hits }) => hits.map((each) => [id, each.id]));
+  const { groups, loose } = groupHits(summariesOf(online), search, [
+    own,
+    other,
+  ]);
+  const shown = groups.flatMap(({ id, hits }) =>
+    hits.map((each) => [id, each.id])
+  );
   expect(shown).toEqual([["house", "played:1"]]);
   expect(loose).toEqual([]);
-  expect(groups[1]?.hits[0]?.actions.map(({ label }) => label)).toEqual(["Continue", "Hide"]);
+  expect(groups[1]?.hits[0]?.actions.map(({ label }) => label)).toEqual([
+    "Continue",
+    "Hide",
+  ]);
   expect(
-    groupHits({}, { query: "blender", scope: everything }, [own], [], true).groups.flatMap(
-      ({ hits }) => hits,
-    ),
+    groupHits(
+      {},
+      { query: "blender", scope: everything },
+      [own],
+      [],
+      true
+    ).groups.flatMap(({ hits }) => hits)
   ).toEqual([]);
   expect(leadingHit([online, own], "texas sun")).toBe(own);
-  const ofKind = groupHits({}, { query: "texas sun", scope: { source: "All", kind: "songs" } }, [
-    own,
-  ]);
+  const ofKind = groupHits(
+    {},
+    { query: "texas sun", scope: { source: "All", kind: "songs" } },
+    [own]
+  );
   expect(ofKind.groups.find(({ id }) => id === "songs")?.hits).toHaveLength(1);
 });
 
-const playable = (id: string, title: string, url: string, more: Partial<SearchHit> = {}) =>
+const playable = (
+  id: string,
+  title: string,
+  url: string,
+  more: Partial<SearchHit> = {}
+) =>
   ({
     ...hit("StreamingCommunity", title),
     id,
@@ -643,14 +869,23 @@ const playable = (id: string, title: string, url: string, more: Partial<SearchHi
     ...more,
   }) as SearchHit;
 const shownIds = (found: ReturnType<typeof groupHits>) =>
-  found.groups.flatMap(({ id, hits }) => hits.map((each) => `${id} ${each.id}`));
+  found.groups.flatMap(({ id, hits }) =>
+    hits.map((each) => `${id} ${each.id}`)
+  );
 
 test("each played episode is its own, and a played film or a saved station stands once", () => {
   const site = "https://streamingcommunityz.tours/it";
   const episodes = [1, 2].map((number) =>
-    playable(`played:${number}`, "The Bear", `${site}/watch/5669?e=90${number}`, { held: true }),
+    playable(
+      `played:${number}`,
+      "The Bear",
+      `${site}/watch/5669?e=90${number}`,
+      { held: true }
+    )
   );
-  const film = playable("played:film", "The Bear", `${site}/watch/112`, { held: true });
+  const film = playable("played:film", "The Bear", `${site}/watch/112`, {
+    held: true,
+  });
   const online = playable("sc:112", "The Bear", `${site}/titles/112-the-bear`);
   const radio = { id: "nts-1", title: "NTS", url: "https://example.com/live" };
   const station = playable("station:1", "The Bear FM", "", {
@@ -664,11 +899,11 @@ test("each played episode is its own, and a played film or a saved station stand
     radio,
     source: "avoid radio",
   });
-  const found = groupHits(summariesOf(online, same), { query: "the bear", scope: everything }, [
-    ...episodes,
-    film,
-    station,
-  ]);
+  const found = groupHits(
+    summariesOf(online, same),
+    { query: "the bear", scope: everything },
+    [...episodes, film, station]
+  );
   expect(shownIds(found).toSorted()).toEqual([
     "house played:1",
     "house played:2",
@@ -686,21 +921,36 @@ test("a song Couch identified isn't a result of its own search, and never leads 
     identified: true,
     creator: { title: "Khruangbin", url: "" },
   } as SearchHit;
-  const song = { ...hit("SoundCloud", "Texas Sun"), kind: "Music", duration: 252 } as SearchHit;
+  const song = {
+    ...hit("SoundCloud", "Texas Sun"),
+    kind: "Music",
+    duration: 252,
+  } as SearchHit;
   const search = (query: string) =>
     groupHits(summariesOf(song), { query, scope: everything }, [identified]);
   expect(shownIds(search("texas sun"))).toContain("house identified:1");
-  expect(shownIds(search("khruangbin texas sun"))).not.toContain("house identified:1");
+  expect(shownIds(search("khruangbin texas sun"))).not.toContain(
+    "house identified:1"
+  );
   expect(leadingHit([identified, song], "texas sun")).toBe(song);
 });
 
 test("what the house played leads by its name, before a film and an artist of that name", () => {
-  const own = playable("played:1", "Heat", "https://soundcloud.com/somebody/heat", {
-    held: true,
-    source: "SoundCloud",
-    kind: "Music",
-  });
-  const film = playable("sc:1", "Heat", "https://streamingcommunityz.tours/it/titles/7-heat");
+  const own = playable(
+    "played:1",
+    "Heat",
+    "https://soundcloud.com/somebody/heat",
+    {
+      held: true,
+      source: "SoundCloud",
+      kind: "Music",
+    }
+  );
+  const film = playable(
+    "sc:1",
+    "Heat",
+    "https://streamingcommunityz.tours/it/titles/7-heat"
+  );
   expect(leadingHit([film, own], "heat")).toBe(own);
   const station = playable("station:1", "NTS Radio | Channel 2", "", {
     held: true,
@@ -708,9 +958,15 @@ test("what the house played leads by its name, before a film and an artist of th
     kind: "Radio",
     live: true,
   });
-  const song = { ...hit("Spotify", "NTS 2"), kind: "Music", duration: 200 } as SearchHit;
+  const song = {
+    ...hit("Spotify", "NTS 2"),
+    kind: "Music",
+    duration: 200,
+  } as SearchHit;
   expect(leadingHit([song, station], "nts 2")).toBe(station);
-  expect(bestMatch([own], { query: "heat", asking: ["Spotify"], elapsed: 0 })).toBe(own);
+  expect(
+    bestMatch([own], { query: "heat", asking: ["Spotify"], elapsed: 0 })
+  ).toBe(own);
 });
 
 test("a series leads before an episode left halfway, whoever answered first", () => {
@@ -719,18 +975,26 @@ test("a series leads before an episode left halfway, whoever answered first", ()
     held: true,
     isEpisode: true,
   });
-  const series = playable("sc:7", "Harbour", `${site}/titles/7-harbour`, { collection: "List" });
+  const series = playable("sc:7", "Harbour", `${site}/titles/7-harbour`, {
+    collection: "List",
+  });
   const query = "harbour";
   const source = "StreamingCommunity";
-  expect(bestMatch([episode], { query, asking: [source], elapsed: 0 })).toBeUndefined();
-  expect(bestMatch([series], { query, asking: [houseSource], elapsed: 700 })).toBeUndefined();
+  expect(
+    bestMatch([episode], { query, asking: [source], elapsed: 0 })
+  ).toBeUndefined();
+  expect(
+    bestMatch([series], { query, asking: [houseSource], elapsed: 700 })
+  ).toBeUndefined();
   for (const hits of [
     [episode, series],
     [series, episode],
   ])
     expect(bestMatch(hits, { query, asking: [], elapsed: 300 })).toBe(series);
   const saved = { ...series, id: "saved:7", held: true };
-  expect(bestMatch([episode, saved], { query, asking: [source], elapsed: 0 })).toBe(saved);
+  expect(
+    bestMatch([episode, saved], { query, asking: [source], elapsed: 0 })
+  ).toBe(saved);
 });
 
 test("the house's own lists decide together what leads, not the first of them to be read", () => {
@@ -739,18 +1003,33 @@ test("the house's own lists decide together what leads, not the first of them to
     source: "Radio",
     kind: "Radio",
   });
-  const song = playable("played:2", "Harbour", "https://soundcloud.com/somebody/harbour", {
-    held: true,
-    source: "SoundCloud",
-    kind: "Music",
-  });
+  const song = playable(
+    "played:2",
+    "Harbour",
+    "https://soundcloud.com/somebody/harbour",
+    {
+      held: true,
+      source: "SoundCloud",
+      kind: "Music",
+    }
+  );
   const query = "harbour";
-  expect(bestMatch([station], { query, asking: [houseSource], elapsed: 0 })).toBeUndefined();
-  const lead = bestMatch([song, station], { query, asking: ["Spotify"], elapsed: 0 });
+  expect(
+    bestMatch([station], { query, asking: [houseSource], elapsed: 0 })
+  ).toBeUndefined();
+  const lead = bestMatch([song, station], {
+    query,
+    asking: ["Spotify"],
+    elapsed: 0,
+  });
   expect(lead).toBeDefined();
-  expect(bestMatch([station, song], { query, asking: ["Spotify"], elapsed: 0 })).toBe(lead);
+  expect(
+    bestMatch([station, song], { query, asking: ["Spotify"], elapsed: 0 })
+  ).toBe(lead);
   const before = { best: lead, isHeld: true };
-  expect(bestMatch([station, song], { query, before, asking: [], elapsed: 900 })).toBe(lead);
+  expect(
+    bestMatch([station, song], { query, before, asking: [], elapsed: 900 })
+  ).toBe(lead);
 });
 
 function firstDraw(options: Partial<Parameters<typeof useSearchGroups>[0]>) {
@@ -774,19 +1053,33 @@ function firstDraw(options: Partial<Parameters<typeof useSearchGroups>[0]>) {
   };
 }
 const harbour = (id: string, more: Partial<SearchHit> = {}) =>
-  playable(id, "Harbour", `https://streamingcommunityz.tours/it/watch/${id.length}`, more);
+  playable(
+    id,
+    "Harbour",
+    `https://streamingcommunityz.tours/it/watch/${id.length}`,
+    more
+  );
 
 test("what the house has of that name leads at every letter, while the history is read again", () => {
   const house = [harbour("saved", { held: true })];
   const asking = [houseSource, "StreamingCommunity"];
-  expect(firstDraw({ house, asking, typing: true })).toEqual({ best: "saved", below: [] });
+  expect(firstDraw({ house, asking, typing: true })).toEqual({
+    best: "saved",
+    below: [],
+  });
   expect(firstDraw({ house, asking })).toEqual({ best: undefined, below: [] });
-  expect(firstDraw({ house, asking: asking.slice(1) })).toEqual({ best: "saved", below: [] });
+  expect(firstDraw({ house, asking: asking.slice(1) })).toEqual({
+    best: "saved",
+    below: [],
+  });
 });
 
 test("an episode left halfway never leads, whoever answered first", () => {
   const house = [harbour("episode", { held: true, isEpisode: true })];
-  const other = { ...hit("YouTube", "Harbour at night"), kind: "Video" } as SearchHit;
+  const other = {
+    ...hit("YouTube", "Harbour at night"),
+    kind: "Video",
+  } as SearchHit;
   expect(firstDraw({ house })).toEqual({ best: undefined, below: ["episode"] });
   expect(firstDraw({ house, summaries: summariesOf(other) })).toEqual({
     best: other.id,
@@ -794,17 +1087,24 @@ test("an episode left halfway never leads, whoever answered first", () => {
   });
   const before = { ids: ["episode"], groups: [] };
   const query = "harbour";
-  expect(whoMayLead([...house, other], { query, before }).candidates).toEqual([other]);
+  expect(whoMayLead([...house, other], { query, before }).candidates).toEqual([
+    other,
+  ]);
 });
 
 test("what leads still does once somebody saves it", () => {
   const query = "harbour";
   const online = { ...harbour("sc:7"), title: "Harbour Lights" };
   const saved = { ...online, id: "saved:7", held: true };
-  const other = { ...hit("YouTube", "Harbour Lights live"), kind: "Video" } as SearchHit;
+  const other = {
+    ...hit("YouTube", "Harbour Lights live"),
+    kind: "Video",
+  } as SearchHit;
   const before = { ids: [], best: online, isHeld: true };
   const { candidates } = whoMayLead([saved, other], { query, before });
-  expect(bestMatch(candidates, { query, before, asking: [], elapsed: 900 })).toBe(saved);
+  expect(
+    bestMatch(candidates, { query, before, asking: [], elapsed: 900 })
+  ).toBe(saved);
 });
 
 test("hiding a film reaches it at the address it was played from, and a word everything", () => {
@@ -819,7 +1119,9 @@ test("hiding a film reaches it at the address it was played from, and a word eve
   };
   const hidden = `streamingcommunity:${site}/titles/112-interstellar`;
   expect(matchesHidden(rule("item", hidden), played)).toBe(true);
-  expect(matchesHidden(rule("item", hidden), { ...played, url: `${site}/watch/113` })).toBe(false);
+  expect(
+    matchesHidden(rule("item", hidden), { ...played, url: `${site}/watch/113` })
+  ).toBe(false);
   expect(matchesHidden(rule("word", "stellar"), played)).toBe(true);
 });
 
@@ -836,10 +1138,16 @@ test("a saved playlist takes only itself out of the others, and only its own ver
   const found = groupHits(
     summariesOf(list("PLa"), list("PLb"), list("PLc")),
     { query: "jazz", scope: everything },
-    [saved],
+    [saved]
   );
-  expect(shownIds(found)).toEqual(["house kept:PLa", "videos PLb", "videos PLc"]);
-  expect(found.groups[1]?.hits[0]?.actions.map(({ label }) => label)).toEqual(["Hide PLa"]);
+  expect(shownIds(found)).toEqual([
+    "house kept:PLa",
+    "videos PLb",
+    "videos PLc",
+  ]);
+  expect(found.groups[1]?.hits[0]?.actions.map(({ label }) => label)).toEqual([
+    "Hide PLa",
+  ]);
 });
 
 test("a saved station leads at once by the words of its name, before it could show below", () => {
@@ -850,7 +1158,11 @@ test("a saved station leads at once by the words of its name, before it could sh
     live: true,
   });
   const song = spotifySong("NTS 2", "A stranger");
-  const waiting = { query: "nts 2", asking: ["Spotify", "avoid radio"], elapsed: 0 };
+  const waiting = {
+    query: "nts 2",
+    asking: ["Spotify", "avoid radio"],
+    elapsed: 0,
+  };
   expect(bestMatch([station], waiting)).toBe(station);
   expect(bestMatch([song, station], waiting)).toBe(station);
 });
@@ -861,12 +1173,16 @@ test("a TV channel of the house leads by the words of its name", () => {
     kind: "Stream",
     live: true,
   } as SearchHit;
-  expect(leadingHit([...recordedHits("rai 1"), channel], "rai 1")).toBe(channel);
+  expect(leadingHit([...recordedHits("rai 1"), channel], "rai 1")).toBe(
+    channel
+  );
 });
 
 test("only a setting's or a device's own name leads, not a word people look for it with", () => {
   expect(isCalled("text size", ["Text size"])).toBe(true);
-  expect(isCalled("sleep", ["Keep the screen awake while playing"])).toBe(false);
+  expect(isCalled("sleep", ["Keep the screen awake while playing"])).toBe(
+    false
+  );
   expect(isCalled("screan", ["Screen"])).toBe(false);
   expect(isCalled("kitchen", ["Kitchen speaker", "Kitchen "])).toBe(true);
 });

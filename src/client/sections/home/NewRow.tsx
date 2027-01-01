@@ -25,11 +25,17 @@ export const NewRow = memo(function NewRow() {
   const items = useKeptOrder(
     newest.data?.items.filter((item) => !isHidden(item)) ?? [],
     (item) => item.id,
-    !isReading,
+    !isReading
   ).slice(0, shelfLength);
   const title = homeRowLabels.new;
   if (newest.error && !newest.data)
-    return <DidntLoadShelf title={title} error={newest.error} onRetry={newest.refetch} />;
+    return (
+      <DidntLoadShelf
+        title={title}
+        error={newest.error}
+        onRetry={newest.refetch}
+      />
+    );
   return (
     <RowPlace
       id="new"
@@ -51,7 +57,7 @@ export const NewRow = memo(function NewRow() {
                 title={title}
                 meta={metaLine(
                   lead ?? item.creator?.title,
-                  !!item.publishedAt && formatSeen(Date.parse(item.publishedAt)),
+                  !!item.publishedAt && formatSeen(Date.parse(item.publishedAt))
                 )}
                 thumbnail={item.thumbnail}
                 images={item.images}

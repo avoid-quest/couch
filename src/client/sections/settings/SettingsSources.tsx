@@ -23,12 +23,17 @@ export function SettingsSources({
   ...props
 }: SourceSettingsProps & { source?: SourceKind }) {
   if (source === "radio") return <RadioSettings {...props} />;
-  if (source === "streaming-community") return <StreamingCommunitySettings {...props} />;
+  if (source === "streaming-community")
+    return <StreamingCommunitySettings {...props} />;
   if (source === "iptv") return <IptvSettings {...props} />;
   return <SourcesOverview {...props} />;
 }
 
-function SourcesOverview({ credentials, connected, canManage }: SourceSettingsProps) {
+function SourcesOverview({
+  credentials,
+  connected,
+  canManage,
+}: SourceSettingsProps) {
   const available = connected && !!credentials;
   const empty = { origin: "", token: "" };
   const iptv = useQuery({
@@ -43,10 +48,13 @@ function SourcesOverview({ credentials, connected, canManage }: SourceSettingsPr
     ...streamingCommunityQuery(credentials ?? empty),
     enabled: available && canManage,
   });
-  const radioSources = radio.data?.sources.filter((item) => item.id !== avoidRadioPlaylistId);
+  const radioSources = radio.data?.sources.filter(
+    (item) => item.id !== avoidRadioPlaylistId
+  );
   const failed = [iptv, radio, streaming].filter((query) => query.isError);
   const lists = iptv.data?.sources;
-  const channels = lists?.reduce((total, item) => total + item.channelCount, 0) ?? 0;
+  const channels =
+    lists?.reduce((total, item) => total + item.channelCount, 0) ?? 0;
   return (
     <>
       {canManage && (
@@ -64,14 +72,18 @@ function SourcesOverview({ credentials, connected, canManage }: SourceSettingsPr
             page="source-radio"
             status={
               radioSources &&
-              (radioSources.length ? plural(radioSources.length, "list") : "avoid radio")
+              (radioSources.length
+                ? plural(radioSources.length, "list")
+                : "avoid radio")
             }
           />
           {failed.length > 0 && (
             <DidntLoad
               title="Some of this didn't load"
               error={failed[0]?.error}
-              onRetry={() => Promise.all(failed.map((query) => query.refetch()))}
+              onRetry={() =>
+                Promise.all(failed.map((query) => query.refetch()))
+              }
             />
           )}
         </SettingsSection>
@@ -82,7 +94,10 @@ function SourcesOverview({ credentials, connected, canManage }: SourceSettingsPr
         advanced={
           canManage && (
             <SettingsSection>
-              <SourceLink page="source-streaming-community" status={streaming.data?.origin} />
+              <SourceLink
+                page="source-streaming-community"
+                status={streaming.data?.origin}
+              />
             </SettingsSection>
           )
         }
@@ -106,10 +121,17 @@ function SourceLink({
       to={settingsPages[page].path}
     >
       <span className="grid min-w-0 flex-1 gap-0.5 [overflow-wrap:anywhere]">
-        <span className="text-body font-medium">{settingsPages[page].label}</span>
-        {status && <span className="text-meta text-muted-foreground">{status}</span>}
+        <span className="text-body font-medium">
+          {settingsPages[page].label}
+        </span>
+        {status && (
+          <span className="text-meta text-muted-foreground">{status}</span>
+        )}
       </span>
-      <ChevronRight aria-hidden="true" className="size-4.5 text-muted-foreground" />
+      <ChevronRight
+        aria-hidden="true"
+        className="size-4.5 text-muted-foreground"
+      />
     </Link>
   );
 }

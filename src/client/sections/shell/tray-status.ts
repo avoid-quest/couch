@@ -5,7 +5,11 @@ import { couchApp } from "@/session/native-context";
 import { useSessionGate } from "@/session/session-context";
 import { useSettingsScope } from "@/sections/settings/settings-scope";
 import { sharedWhat, viewersOf } from "@/sections/share/share";
-import { trayLabelLength, type TrayAction, type TrayStatus } from "../../../shared/app-bridge";
+import {
+  trayLabelLength,
+  type TrayAction,
+  type TrayStatus,
+} from "../../../shared/app-bridge";
 import { settingsPages } from "../../../shared/settings-pages";
 
 const sharingLabel = (what: string, where: string[]) => {
@@ -17,11 +21,16 @@ const sharingLabel = (what: string, where: string[]) => {
 };
 
 export function useTrayStatus(connection: string) {
-  const { state, localLiveSourceId, remoteControlEnabled, endLive } = useSessionGate();
+  const { state, localLiveSourceId, remoteControlEnabled, endLive } =
+    useSessionGate();
   const { couch, administrator } = useSettingsScope();
   const router = useRouter();
-  const source = state?.liveSources?.find((item) => item.id === localLiveSourceId);
-  const where = source ? viewersOf(state, source.id).map((viewer) => viewer.device.name) : [];
+  const source = state?.liveSources?.find(
+    (item) => item.id === localLiveSourceId
+  );
+  const where = source
+    ? viewersOf(state, source.id).map((viewer) => viewer.device.name)
+    : [];
   const status: TrayStatus = {
     couch,
     connection,
@@ -39,7 +48,10 @@ export function useTrayStatus(connection: string) {
       return;
     }
     if (action === "pair")
-      void router.navigate({ to: settingsPages.devices.path, search: { pair: true } });
+      void router.navigate({
+        to: settingsPages.devices.path,
+        search: { pair: true },
+      });
     else
       void router.navigate({
         to: action === "updates" ? settingsPages.updates.path : "/settings",

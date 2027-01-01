@@ -6,17 +6,24 @@ import { LoadBoundary } from "@/components/LoadBoundary";
 import type { PlaybackView } from "@/components/PlaybackSettings";
 import { playbackCapabilities } from "@/components/PlaybackTransport";
 import { Pane } from "@/components/Pane";
-import { detailHref, queueItemLocation, useDetailNavigation } from "@/detail-navigation";
+import {
+  detailHref,
+  queueItemLocation,
+  useDetailNavigation,
+} from "@/detail-navigation";
 import { isAudioOnly } from "@/sections/now/player-presentation";
 import { useShell } from "@/sections/shell/shell-context";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
 import type { Action } from "../../shared/protocol";
 
-export const playbackMenuRow = "h-11 w-full justify-start gap-3 px-2 font-normal";
+export const playbackMenuRow =
+  "h-11 w-full justify-start gap-3 px-2 font-normal";
 
 const PlaybackMenu = lazyPart(() =>
-  import("@/components/PlaybackSettings").then((loaded) => ({ default: loaded.PlaybackMenu })),
+  import("@/components/PlaybackSettings").then((loaded) => ({
+    default: loaded.PlaybackMenu,
+  }))
 );
 
 export function PlaybackGear({
@@ -47,7 +54,14 @@ export function PlaybackGear({
   const details = queueItemLocation(current);
   const openDetails = (event: MouseEvent<HTMLAnchorElement>) => {
     onOpenChange(false);
-    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (
+      event.button ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
     event.preventDefault();
     detailNavigation.open(details, detailsFocus?.(event));
   };
@@ -60,7 +74,11 @@ export function PlaybackGear({
       title="Options"
       open={open}
       onOpenChange={(next, { reason, cancel }) => {
-        if (!next && view && (reason === "escape-key" || reason === "imperative-action")) {
+        if (
+          !next &&
+          view &&
+          (reason === "escape-key" || reason === "imperative-action")
+        ) {
           cancel();
           setView(null);
           return;

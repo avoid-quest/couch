@@ -12,7 +12,10 @@ export function LiveListeners({ viewers }: { viewers: Viewer[] }) {
   const [removing, setRemoving] = useState<string | null>(null);
   if (!viewers.length)
     return (
-      <p role="status" className="flex min-h-11 items-center px-1 text-body text-muted-foreground">
+      <p
+        role="status"
+        className="flex min-h-11 items-center px-1 text-body text-muted-foreground"
+      >
         Nobody listens yet
       </p>
     );
@@ -38,7 +41,11 @@ export function LiveListeners({ viewers }: { viewers: Viewer[] }) {
           const { id, name } = viewer.device;
           const line = receiverStatus(viewer);
           return (
-            <li key={id} data-nav-row className="flex min-h-11 items-center gap-2 pl-1">
+            <li
+              key={id}
+              data-nav-row
+              className="flex min-h-11 items-center gap-2 pl-1"
+            >
               <span className="grid min-w-0 flex-1 text-body wrap-anywhere">
                 {name}
                 {line && (

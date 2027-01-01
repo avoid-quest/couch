@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { Eye, EyeOff, Pencil, Trash2, Undo2 } from "lucide-react";
 import {
   Button,
@@ -8,7 +14,11 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@avoid.quest/ui";
-import { SortableHandle, SortableItem, SortableList } from "@avoid.quest/ui/sortable";
+import {
+  SortableHandle,
+  SortableItem,
+  SortableList,
+} from "@avoid.quest/ui/sortable";
 import { useChangeHome } from "@/api/home";
 import { cn } from "@/lib/utils";
 import { useShell } from "@/sections/shell/shell-context";
@@ -53,7 +63,7 @@ export default function EditHome({
   useEffect(() => {
     if (!focused) return;
     const row = [...(list.current?.children ?? [])].find(
-      (child) => child instanceof HTMLElement && child.dataset.row === focused,
+      (child) => child instanceof HTMLElement && child.dataset.row === focused
     );
     if (!row) return;
     setFocused(undefined);
@@ -73,13 +83,16 @@ export default function EditHome({
         if (!row) return [{ add: { id, shown }, after: [] }];
         return row.shown === shown ? [] : [{ id, shown }];
       }),
-      { order: next.map((row) => row.id) },
+      { order: next.map((row) => row.id) }
     );
   };
 
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
-      <header data-nav-row className="strip flex items-center gap-1 max-md:px-(--gutter)">
+      <header
+        data-nav-row
+        className="strip flex items-center gap-1 max-md:px-(--gutter)"
+      >
         <h1 className="mr-auto min-w-0 truncate text-heading font-semibold">
           {carriedByKeys ? "Up or down, then OK" : "Edit Home"}
         </h1>
@@ -107,7 +120,9 @@ export default function EditHome({
         items={rows}
         nameOf={rowName}
         onCarry={(by) => setCarriedByKeys(by === "keys")}
-        onMove={({ id, ids }) => change({ id, after: ids.slice(0, ids.indexOf(id)).toReversed() })}
+        onMove={({ id, ids }) =>
+          change({ id, after: ids.slice(0, ids.indexOf(id)).toReversed() })
+        }
       >
         {(ordered) => (
           <ol
@@ -131,7 +146,11 @@ export default function EditHome({
           </ol>
         )}
       </SortableList>
-      <Button variant="secondary" className="justify-self-start" onClick={reset}>
+      <Button
+        variant="secondary"
+        className="justify-self-start"
+        onClick={reset}
+      >
         Reset to default
       </Button>
     </div>
@@ -168,7 +187,7 @@ function EditedRow({
           className={cn(
             "grid min-h-15 min-w-0 items-center gap-x-3 rounded-md px-3 py-2",
             "grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_11rem_minmax(0,1fr)_auto]",
-            "data-dragging:bg-solid data-dragging:shadow-2xl",
+            "data-dragging:bg-solid data-dragging:shadow-2xl"
           )}
         >
           <SortableHandle
@@ -186,7 +205,7 @@ function EditedRow({
           <RowPreview
             className={cn(
               "max-h-24 max-md:col-span-2 max-md:col-start-2 max-md:row-start-2 max-md:max-h-20",
-              state && "opacity-35",
+              state && "opacity-35"
             )}
           >
             {children}
@@ -222,7 +241,13 @@ function EditedRow({
   );
 }
 
-function Rename({ name, onRename }: { name: string; onRename: (name: string) => void }) {
+function Rename({
+  name,
+  onRename,
+}: {
+  name: string;
+  onRename: (name: string) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(name);
   const next = draft.trim();
@@ -240,7 +265,14 @@ function Rename({ name, onRename }: { name: string; onRename: (name: string) => 
       }}
     >
       <PopoverTrigger
-        render={<Button variant="ghost" size="icon" aria-label={`Rename ${name}`} title="Rename" />}
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`Rename ${name}`}
+            title="Rename"
+          />
+        }
       >
         <Pencil aria-hidden="true" />
       </PopoverTrigger>

@@ -10,13 +10,29 @@ import {
 import { Search, Settings } from "lucide-react";
 import { Kbd, Skeleton } from "@avoid.quest/ui";
 import { DeviceName } from "@/components/DeviceName";
-import { Command, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
+import {
+  Command,
+  CommandGroup,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
 import { metaLine } from "@/media-caption";
-import { linkAction, useChannelLive, useListCommand, type LinkVerb } from "@/pasted-link";
+import {
+  linkAction,
+  useChannelLive,
+  useListCommand,
+  type LinkVerb,
+} from "@/pasted-link";
 import { searchRelevance } from "@/search";
 import { suggest } from "@/search-palette";
 import { typedRow } from "@/search-route";
-import { chipScopes, hasScope, isChosen, type Scope, type SearchScope } from "@/search-scope";
+import {
+  chipScopes,
+  hasScope,
+  isChosen,
+  type Scope,
+  type SearchScope,
+} from "@/search-scope";
 import { ScopeChips } from "@/sections/find/ScopeChips";
 import type { SearchHit } from "@/sections/find/SearchOnlineResults";
 import { groupLabels, type Group } from "@/sections/find/search-groups";
@@ -28,13 +44,21 @@ import { useSessionGate } from "@/session/session-context";
 import { linkTarget } from "../../../shared/providers";
 import type { RadioStation } from "../../../shared/radio";
 import { PaletteLink } from "./PaletteLink";
-import { HitRow, PaletteFoot, TopHero, rowMenu, usePaletteHits } from "./PaletteResults";
+import {
+  HitRow,
+  PaletteFoot,
+  TopHero,
+  rowMenu,
+  usePaletteHits,
+} from "./PaletteResults";
 import { PaletteStart } from "./PaletteStart";
 
 export type RowKeys = {
   queue: (value: string) => boolean;
   menu: (value: string, open: boolean) => boolean;
-  hint: (value: string) => { enter: string; queue?: string; menu: boolean } | undefined;
+  hint: (
+    value: string
+  ) => { enter: string; queue?: string; menu: boolean } | undefined;
 };
 
 const none = "none";
@@ -101,16 +125,21 @@ export default function HeaderSearchPalette({
   const { credentials, run, videoQualityPreference } = useSessionGate();
   const listCommand = useListCommand(run);
   const [menu, setMenu] = useState<string | null>(null);
-  const live = useChannelLive(credentials, url ?? "", url ? linkTarget(url) : undefined);
+  const live = useChannelLive(
+    credentials,
+    url ?? "",
+    url ? linkTarget(url) : undefined
+  );
   useLayoutEffect(() => {
     if (!link || moved.current) return;
     const base = typedRow(value, connected) ?? none;
     const preferred = live && base === "link:open" ? "link:play" : base;
     const next = listRef.current?.querySelector(
-      `[cmdk-item][data-value="${CSS.escape(preferred)}"]`,
+      `[cmdk-item][data-value="${CSS.escape(preferred)}"]`
     )
       ? preferred
-      : listRef.current?.querySelector<HTMLElement>("[cmdk-item]")?.dataset.value;
+      : listRef.current?.querySelector<HTMLElement>("[cmdk-item]")?.dataset
+          .value;
     if (next && next !== selected) onSelectRow(next);
   });
   useLayoutEffect(() => {
@@ -120,8 +149,9 @@ export default function HeaderSearchPalette({
       active:
         selected === none
           ? undefined
-          : list?.querySelector<HTMLElement>(`[cmdk-item][data-value="${CSS.escape(selected)}"]`)
-              ?.id,
+          : list?.querySelector<HTMLElement>(
+              `[cmdk-item][data-value="${CSS.escape(selected)}"]`
+            )?.id,
     });
   });
   const chipActions = useRef({ onRescope, onChoose });
@@ -133,7 +163,8 @@ export default function HeaderSearchPalette({
       {
         label: "All",
         checked: !hasScope(scope),
-        onPress: () => chipActions.current.onRescope({ kind: undefined, source: "All" }),
+        onPress: () =>
+          chipActions.current.onRescope({ kind: undefined, source: "All" }),
       },
       ...chipScopes(scope).map((item) => ({
         label: item.label,
@@ -146,9 +177,12 @@ export default function HeaderSearchPalette({
         onPress: () => chipActions.current.onChoose(item),
       })),
     ],
-    [scope.kind, scope.source, completed],
+    [scope.kind, scope.source, completed]
   );
-  const onMoreChip = useCallback((label: string) => onSelectRow(`chip:${label}`), [onSelectRow]);
+  const onMoreChip = useCallback(
+    (label: string) => onSelectRow(`chip:${label}`),
+    [onSelectRow]
+  );
   useEffect(() => () => onIds({}), [onIds]);
   return (
     <Command
@@ -207,9 +241,9 @@ export default function HeaderSearchPalette({
                     linkTarget(url),
                     verb,
                     videoQualityPreference?.quality ?? "auto",
-                    list,
+                    list
                   ),
-                  list,
+                  list
                 ).then((ok) => {
                   if (ok) onClearDraftIfSame(submitted);
                 });
@@ -286,10 +320,14 @@ function Typed({
   const rowOf = (value: string): SearchHit | undefined =>
     value.startsWith("top:")
       ? top
-      : remote.hits.find((hit) => value === `hit:${hit.id}` || value.startsWith(`menu:${hit.id}:`));
+      : remote.hits.find(
+          (hit) =>
+            value === `hit:${hit.id}` || value.startsWith(`menu:${hit.id}:`)
+        );
   const queueOf = (hit?: SearchHit) =>
     hit?.actions.find(
-      (action) => action.label.startsWith("Queue") && action.run && !action.disabled,
+      (action) =>
+        action.label.startsWith("Queue") && action.run && !action.disabled
     );
   const keys: RowKeys = {
     queue: (value) => {
@@ -300,13 +338,15 @@ function Typed({
     },
     menu: (value, open) => {
       const hit = rowOf(value);
-      if (!hit || !rowMenu(hit).length || open === (opened === hit.id)) return false;
+      if (!hit || !rowMenu(hit).length || open === (opened === hit.id))
+        return false;
       setMenu(open ? { query: remote.query, id: hit.id } : null);
       if (!open) onSelectRow(hit === top && tv ? "top:more" : `hit:${hit.id}`);
       return true;
     },
     hint: (value) => {
-      if (value === "query" || value === none) return { enter: "See all", menu: false };
+      if (value === "query" || value === none)
+        return { enter: "See all", menu: false };
       const hit = rowOf(value);
       if (!hit || value.startsWith("menu:")) return;
       return {
@@ -322,12 +362,18 @@ function Typed({
       rowKeys.current = null;
     };
   });
-  const relevance = useMemo(() => searchRelevance(remote.query), [remote.query]);
+  const relevance = useMemo(
+    () => searchRelevance(remote.query),
+    [remote.query]
+  );
   const playedRef = useRef({ onPlayed, query: remote.query });
   useLayoutEffect(() => {
     playedRef.current = { onPlayed, query: remote.query };
   });
-  const rememberedHits = useMemo(() => new WeakMap<SearchHit, SearchHit>(), [relevance]);
+  const rememberedHits = useMemo(
+    () => new WeakMap<SearchHit, SearchHit>(),
+    [relevance]
+  );
   const remembering = (hit: SearchHit): SearchHit => {
     const cached = rememberedHits.get(hit);
     if (cached) return cached;
@@ -335,9 +381,12 @@ function Typed({
       rememberedHits.set(hit, hit);
       return hit;
     }
-    const verb = <V extends { label: string; run?: () => void }>(each: V): V => {
+    const verb = <V extends { label: string; run?: () => void }>(
+      each: V
+    ): V => {
       const { label, run } = each;
-      if (!run || !["Play", "Play all", "Continue"].includes(label)) return each;
+      if (!run || !["Play", "Play all", "Continue"].includes(label))
+        return each;
       return {
         ...each,
         run: () => {
@@ -346,7 +395,11 @@ function Typed({
         },
       };
     };
-    const wrapped = { ...hit, primary: verb(hit.primary), actions: hit.actions.map(verb) };
+    const wrapped = {
+      ...hit,
+      primary: verb(hit.primary),
+      actions: hit.actions.map(verb),
+    };
     rememberedHits.set(hit, wrapped);
     return wrapped;
   };
@@ -354,14 +407,17 @@ function Typed({
     setMenu((current) =>
       current?.query === playedRef.current.query && current.id === id
         ? null
-        : { query: playedRef.current.query, id },
+        : { query: playedRef.current.query, id }
     );
   }, []);
   const onRunRef = useRef(onRun);
   useLayoutEffect(() => {
     onRunRef.current = onRun;
   });
-  const stableOnRun = useCallback((action: () => void) => onRunRef.current(action), []);
+  const stableOnRun = useCallback(
+    (action: () => void) => onRunRef.current(action),
+    []
+  );
   const found = useMemo(() => suggest(text, recents), [text, recents]);
   const openSetting = useOpenSetting();
   if (link)
@@ -398,7 +454,10 @@ function Typed({
           value={`setting:${setting.page}:${setting.label}`}
           onSelect={() => onRun(() => openSetting(setting))}
         >
-          <Settings aria-hidden="true" className="size-5 text-muted-foreground" />
+          <Settings
+            aria-hidden="true"
+            className="size-5 text-muted-foreground"
+          />
           <span className="grid min-w-0 flex-1">
             <span className="truncate">{setting.label}</span>
             <span className="truncate text-meta text-muted-foreground tv:text-sm">
@@ -422,7 +481,9 @@ function Typed({
       ))}
     </CommandGroup>
   );
-  const ofTheHouse = remote.groups.filter(({ id }) => id === "shared" || id === "house");
+  const ofTheHouse = remote.groups.filter(
+    ({ id }) => id === "shared" || id === "house"
+  );
   return (
     <>
       {devices.isNamed && deviceRows}
@@ -447,7 +508,10 @@ function Typed({
           </CommandGroup>
         ))}
       {remote.awaitsTop && (
-        <div aria-hidden="true" className="flex items-center gap-3 px-2.5 py-2 tv:px-2 tv:pb-4">
+        <div
+          aria-hidden="true"
+          className="flex items-center gap-3 px-2.5 py-2 tv:px-2 tv:pb-4"
+        >
           <Skeleton className="size-14 tv:size-48" />
           <div className="grid gap-2">
             <Skeleton className="h-4 w-48 tv:h-8 tv:w-96" />
@@ -458,7 +522,11 @@ function Typed({
       {found.length > 0 && (
         <CommandGroup heading="Recent searches" data-search-recents>
           {found.map((query) => (
-            <CommandItem key={query} value={`recent:${query}`} onSelect={() => onRecent(query)}>
+            <CommandItem
+              key={query}
+              value={`recent:${query}`}
+              onSelect={() => onRecent(query)}
+            >
               <span className="truncate">{query}</span>
             </CommandItem>
           ))}
@@ -471,7 +539,9 @@ function Typed({
       <CommandGroup>
         <CommandItem value="query" onSelect={onSearch}>
           <Search aria-hidden="true" className="text-muted-foreground" />
-          <span className="min-w-0 truncate">See all results for “{text.trim()}”</span>
+          <span className="min-w-0 truncate">
+            See all results for “{text.trim()}”
+          </span>
           {labels.length > 0 && (
             <span className="max-w-1/2 shrink-0 truncate text-muted-foreground">
               in {labels.join(", ")}
@@ -484,7 +554,11 @@ function Typed({
           )}
         </CommandItem>
       </CommandGroup>
-      <PaletteFoot asking={remote.asking} failed={remote.failed} keys={keys.hint(selected)} />
+      <PaletteFoot
+        asking={remote.asking}
+        failed={remote.failed}
+        keys={keys.hint(selected)}
+      />
     </>
   );
 }

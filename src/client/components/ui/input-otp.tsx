@@ -16,7 +16,7 @@ function InputOTP({
       data-slot="input-otp"
       containerClassName={cn(
         "flex items-center gap-2 has-disabled:opacity-50 has-[:enabled]:not-focus-within:hover:[&_[data-slot=input-otp-slot]]:border-foreground/50",
-        containerClassName,
+        containerClassName
       )}
       className={cn("disabled:cursor-not-allowed", className)}
       {...props}
@@ -26,7 +26,11 @@ function InputOTP({
 
 function InputOTPGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div data-slot="input-otp-group" className={cn("flex items-center", className)} {...props} />
+    <div
+      data-slot="input-otp-group"
+      className={cn("flex items-center", className)}
+      {...props}
+    />
   );
 }
 
@@ -46,7 +50,7 @@ function InputOTPSlot({
       data-active={isActive}
       className={cn(
         "border-input data-[active=true]:outline-2 data-[active=true]:-outline-offset-1 data-[active=true]:outline-ring relative flex h-12 w-12 items-center justify-center border-y border-r text-base shadow-none motion-safe:transition-colors first:rounded-l-md first:border-l last:rounded-r-md data-[active=true]:z-10",
-        className,
+        className
       )}
       {...props}
     >

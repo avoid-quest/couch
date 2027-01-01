@@ -42,7 +42,10 @@ export function Pictures({
         value={value}
         disabled={disabled}
         onValueChange={onValueChange}
-        options={sources.map((source) => ({ value: source.id, label: source.name }))}
+        options={sources.map((source) => ({
+          value: source.id,
+          label: source.name,
+        }))}
       />
     );
   return (
@@ -65,15 +68,22 @@ export function Pictures({
           <span
             className={cn(
               "grid aspect-video place-items-center overflow-hidden rounded-md bg-muted outline-2 outline-offset-2 outline-transparent group-focus-visible/picture:outline-foreground",
-              source.id === value && "outline-foreground",
+              source.id === value && "outline-foreground"
             )}
           >
             {source.thumbnail && (
-              <img src={source.thumbnail} alt="" className="size-full object-contain" />
+              <img
+                src={source.thumbnail}
+                alt=""
+                className="size-full object-contain"
+              />
             )}
           </span>
           <span
-            className={cn("truncate text-meta", source.id !== value && "text-muted-foreground")}
+            className={cn(
+              "truncate text-meta",
+              source.id !== value && "text-muted-foreground"
+            )}
           >
             {source.name}
           </span>

@@ -17,13 +17,20 @@ import { ListenButton } from "./ListenButton";
 import { LiveMark } from "./LiveMark";
 import { useListening } from "./useListening";
 
-export function LivePage({ state, onBack }: { state: ClientSessionState; onBack?: () => void }) {
+export function LivePage({
+  state,
+  onBack,
+}: {
+  state: ClientSessionState;
+  onBack?: () => void;
+}) {
   const { connected, run, tvPresentation } = useSessionGate();
   const { leavePlayer, playerBackLabel } = useShell();
   const top = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const root = document.documentElement.style;
-    if (top.current) root.setProperty("--player-top", `${top.current.offsetHeight}px`);
+    if (top.current)
+      root.setProperty("--player-top", `${top.current.offsetHeight}px`);
     return () => void root.removeProperty("--player-top");
   }, []);
   const back = onBack ?? leavePlayer;
@@ -33,7 +40,9 @@ export function LivePage({ state, onBack }: { state: ClientSessionState; onBack?
   const { exit } = fullscreen;
   const canFullscreen = fullscreen.supported && !tvPresentation;
   useEffect(() => () => void exit(), [exit]);
-  useCouchHotkeys([{ hotkey: "F", enabled: canFullscreen, action: fullscreen.toggle }]);
+  useCouchHotkeys([
+    { hotkey: "F", enabled: canFullscreen, action: fullscreen.toggle },
+  ]);
   if (!source) return null;
   const title = liveTitle(source),
     now = source.metadata?.description;
@@ -61,7 +70,12 @@ export function LivePage({ state, onBack }: { state: ClientSessionState; onBack?
         </Button>
         <div className="-mr-2.5 ml-auto flex items-center gap-1">
           <SharingInPlayer />
-          {canFullscreen && <FullscreenButton className="max-sm:hidden" fullscreen={fullscreen} />}
+          {canFullscreen && (
+            <FullscreenButton
+              className="max-sm:hidden"
+              fullscreen={fullscreen}
+            />
+          )}
         </div>
       </header>
       <div className="m-auto grid w-full max-w-4xl items-center gap-8 px-(--gutter) py-8 sm:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] sm:gap-14 [@media(max-height:500px)]:grid-cols-[minmax(0,8rem)_minmax(0,1fr)] [@media(max-height:500px)]:gap-8 [@media(max-height:500px)]:py-2">
@@ -74,7 +88,9 @@ export function LivePage({ state, onBack }: { state: ClientSessionState; onBack?
             >
               {title}
             </h1>
-            {now && <p className="text-body text-pretty wrap-anywhere">{now}</p>}
+            {now && (
+              <p className="text-body text-pretty wrap-anywhere">{now}</p>
+            )}
             <p className="flex flex-wrap gap-x-3 text-body text-muted-foreground">
               <LiveClock startedAt={source.startedAt} />
               <span role="status">{word}</span>
@@ -83,7 +99,10 @@ export function LivePage({ state, onBack }: { state: ClientSessionState; onBack?
           </div>
           {isListening && (
             <div data-nav-row className="grid">
-              <span aria-hidden="true" className="text-meta text-muted-foreground">
+              <span
+                aria-hidden="true"
+                className="text-meta text-muted-foreground"
+              >
                 Your volume
               </span>
               <PlaybackVolume

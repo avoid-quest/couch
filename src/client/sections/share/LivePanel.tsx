@@ -16,7 +16,11 @@ export function LivePanel({ shared }: { shared: Sharing }) {
   const { source, captureFormat: format } = sharing;
   return (
     <>
-      <LiveDetails key={source.id} source={source} title={shareTitle(sharing)} />
+      <LiveDetails
+        key={source.id}
+        source={source}
+        title={shareTitle(sharing)}
+      />
       <div className="grid">
         <LiveListeners viewers={shared.viewers} />
         {source.kind === "microphone" && <Mute onChange={refreshed} />}

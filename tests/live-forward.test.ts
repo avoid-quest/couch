@@ -1,5 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runHelperScript } from "./helper-script.fixture";
@@ -25,7 +31,7 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
   if (command.op === "downlink" && command.peer === "failing")
     console.log(JSON.stringify({ op: "failed", peer: command.peer, error: "refused" }));
 });
-`,
+`
   );
   const commands = () =>
     existsSync(log)
@@ -53,7 +59,11 @@ test("a peer the helper fails is closed in the helper when Core drops it", async
   forwarder.uplink("uplink", "share", true, true);
   forwarder.downlink("staying", "share", true, true);
   forwarder.downlink("failing", "share", true, true);
-  for (let tries = 0; tries < 200 && !commands().some(({ op }) => op === "close"); tries++)
+  for (
+    let tries = 0;
+    tries < 200 && !commands().some(({ op }) => op === "close");
+    tries++
+  )
     await Bun.sleep(10);
   forwarder.stop();
   expect(failed).toEqual(["failing"]);

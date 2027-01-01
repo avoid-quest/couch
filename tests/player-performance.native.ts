@@ -9,11 +9,20 @@ const trace = process.argv.includes("--trace");
 const seek = process.argv.includes("--seek");
 const profile = process.argv.includes("--profile");
 const argument = (name: string, fallback: number) =>
-  Number(process.argv.find((value) => value.startsWith(`--${name}=`))?.split("=")[1] ?? fallback);
-const assertBudget = argument("assert-budget", process.argv.includes("--assert-budget") ? 120 : 0);
+  Number(
+    process.argv
+      .find((value) => value.startsWith(`--${name}=`))
+      ?.split("=")[1] ?? fallback
+  );
+const assertBudget = argument(
+  "assert-budget",
+  process.argv.includes("--assert-budget") ? 120 : 0
+);
 const rounds = argument("rounds", seek ? 3 : 40);
 const clockMs = argument("clock-ms", 250);
-const navigation = process.argv.includes("--shell-navigation") ? "shell" : "player";
+const navigation = process.argv.includes("--shell-navigation")
+  ? "shell"
+  : "player";
 const audioPath = process.env.COUCH_PERF_AUDIO;
 const entry = resolve(`src/client/__player-performance-${process.pid}.html`);
 const outDir = join(directory, "dist");
@@ -25,15 +34,17 @@ import './index.css';
 import { prepareSeekPerformance, runPlayerPerformance } from '../../tests/player-performance.browser';
 window.prepareSeek = () => prepareSeekPerformance(${JSON.stringify(audioPath ? "/benchmark.mp3" : undefined)});
 window.runFixture = () => runPlayerPerformance(${JSON.stringify({ rounds, clockMs, navigation, audioUrl: audioPath ? "/benchmark.mp3" : undefined })});
-</script></body></html>`,
+</script></body></html>`
 );
 try {
   await build(
     mergeConfig(config({ command: "build", mode: "production" }), {
-      resolve: { alias: profile ? { "react-dom/client": "react-dom/profiling" } : {} },
+      resolve: {
+        alias: profile ? { "react-dom/client": "react-dom/profiling" } : {},
+      },
       build: { outDir, rollupOptions: { input: entry } },
       logLevel: "error",
-    }),
+    })
   );
 } finally {
   rmSync(entry);
@@ -46,9 +57,12 @@ const server = Bun.serve({
   async fetch(request) {
     const pathname = decodeURIComponent(new URL(request.url).pathname);
     const path = resolve(outDir, "." + pathname);
-    if (!path.startsWith(outDir + sep)) return new Response(null, { status: 404 });
+    if (!path.startsWith(outDir + sep))
+      return new Response(null, { status: 404 });
     const file = Bun.file(path);
-    return (await file.exists()) ? new Response(file) : new Response(null, { status: 404 });
+    return (await file.exists())
+      ? new Response(file)
+      : new Response(null, { status: 404 });
   },
 });
 const probe = join(directory, "probe.cjs");
@@ -110,7 +124,7 @@ app.whenReady().then(async () => {
   } catch (error) { console.error(error); code = 1; }
   app.exit(code);
 });
-`,
+`
 );
 const env = {
   ...process.env,
@@ -118,13 +132,17 @@ const env = {
   COUCH_PORT: String(server.port),
 };
 delete env.ELECTRON_RUN_AS_NODE;
-const child = Bun.spawn([electron, probe], { env, stdout: "inherit", stderr: "inherit" });
+const child = Bun.spawn([electron, probe], {
+  env,
+  stdout: "inherit",
+  stderr: "inherit",
+});
 const timeout = setTimeout(
   () => {
     console.error("Renderer fixture timed out");
     child.kill();
   },
-  Math.max(60_000, rounds * (seek ? 20_000 : 1200) + 20_000),
+  Math.max(60_000, rounds * (seek ? 20_000 : 1200) + 20_000)
 );
 try {
   process.exitCode = await child.exited;

@@ -1,4 +1,11 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createHash } from "node:crypto";
 import { cpus, release } from "node:os";
 import { basename, extname, join, resolve, sep } from "node:path";
@@ -9,20 +16,34 @@ import config from "../vite.config";
 const directory = resolve(process.argv[2] ?? ".artifacts/video"),
   outDir = join(directory, "dist");
 if (existsSync(join(directory, "result.json")))
-  throw new Error("Choose a fresh evidence directory; previous runs must be retained");
+  throw new Error(
+    "Choose a fresh evidence directory; previous runs must be retained"
+  );
 const argument = (name: string, fallback: number) =>
-  Number(process.argv.find((value) => value.startsWith(`--${name}=`))?.split("=")[1] ?? fallback);
+  Number(
+    process.argv
+      .find((value) => value.startsWith(`--${name}=`))
+      ?.split("=")[1] ?? fallback
+  );
 const seconds = argument("seconds", 10),
   warmup = argument("warmup", 3),
   rounds = argument("rounds", 3),
   assertFps = argument("assert-fps", 0);
 const maxDropped = argument("max-dropped", assertFps ? 1 : 100);
 const frameRate = argument("fps", 60);
-if (![30, 60, 120].includes(frameRate)) throw new Error("Choose --fps=30, 60 or 120");
-const quality = process.argv.find((value) => value.startsWith("--quality="))?.slice(10) ?? "1080p";
-if (!["720p", "1080p", "original"].includes(quality)) throw new Error("Unknown capture quality");
-const codec = process.argv.find((value) => value.startsWith("--codec="))?.slice(8);
-const hint = process.argv.find((value) => value.startsWith("--hint="))?.slice(7);
+if (![30, 60, 120].includes(frameRate))
+  throw new Error("Choose --fps=30, 60 or 120");
+const quality =
+  process.argv.find((value) => value.startsWith("--quality="))?.slice(10) ??
+  "1080p";
+if (!["720p", "1080p", "original"].includes(quality))
+  throw new Error("Unknown capture quality");
+const codec = process.argv
+  .find((value) => value.startsWith("--codec="))
+  ?.slice(8);
+const hint = process.argv
+  .find((value) => value.startsWith("--hint="))
+  ?.slice(7);
 const bitrate = argument("bitrate", 0);
 const jitter = argument("jitter", 0);
 const sound = process.argv.includes("--sound");
@@ -34,7 +55,8 @@ if (![1, 2].includes(receivers)) throw new Error("Choose --receivers=1 or 2");
 const diagnostics = process.argv.includes("--diagnostics"),
   bitrateAtOffer = process.argv.includes("--bitrate-at-offer");
 const modes = (
-  process.argv.find((value) => value.startsWith("--modes="))?.slice(8) ?? "playback,controls,live"
+  process.argv.find((value) => value.startsWith("--modes="))?.slice(8) ??
+  "playback,controls,live"
 ).split(",");
 if (modes.some((mode) => !["playback", "controls", "live"].includes(mode)))
   throw new Error("Unknown video mode");
@@ -52,18 +74,21 @@ const sourceHashes = Object.fromEntries(
     "src/client/session/live-video-pacer-worker.ts",
     "tests/video-performance.browser.ts",
     "tests/video-performance.native.ts",
-  ].map((path) => [path, createHash("sha256").update(readFileSync(path)).digest("hex")]),
+  ].map((path) => [
+    path,
+    createHash("sha256").update(readFileSync(path)).digest("hex"),
+  ])
 );
 writeFileSync(
   entry,
-  `<!doctype html><html lang="en" class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="fixture"></div><script type="module">import './index.css'; window.nativePresentation = ${process.argv.includes("--native-presentation")}; window.probeFrames = ${process.argv.includes("--frames")}; import { prepareVideo } from '../../tests/video-performance.browser'; window.prepareVideo = mode => prepareVideo(mode, ${fixtureArguments}, ${receivers}); window.prepareVideoReceiver = bridge => prepareVideo('live', ${fixtureArguments}, 1, bridge);</script></body></html>`,
+  `<!doctype html><html lang="en" class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="fixture"></div><script type="module">import './index.css'; window.nativePresentation = ${process.argv.includes("--native-presentation")}; window.probeFrames = ${process.argv.includes("--frames")}; import { prepareVideo } from '../../tests/video-performance.browser'; window.prepareVideo = mode => prepareVideo(mode, ${fixtureArguments}, ${receivers}); window.prepareVideoReceiver = bridge => prepareVideo('live', ${fixtureArguments}, 1, bridge);</script></body></html>`
 );
 try {
   await build(
     mergeConfig(config({ command: "build", mode: "production" }), {
       build: { outDir, rollupOptions: { input: entry } },
       logLevel: "error",
-    }),
+    })
   );
 } finally {
   rmSync(entry);
@@ -82,16 +107,22 @@ video.requestVideoFrameCallback(frame);
 window.sourceProbe = { prepare() { preWarmup = health(); }, begin() { before = health(); sampling = true; }, finish() { sampling = false; return { preWarmup, before, after: health(), timings, dimensions: [...dimensions], timingTruncated: timings.length === 4096 }; } };
 </script>`
       : ""
-  }`,
+  }`
 );
 const server = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,
   async fetch(request) {
-    const path = resolve(outDir, "." + decodeURIComponent(new URL(request.url).pathname));
-    if (!path.startsWith(outDir + sep)) return new Response(null, { status: 404 });
+    const path = resolve(
+      outDir,
+      "." + decodeURIComponent(new URL(request.url).pathname)
+    );
+    if (!path.startsWith(outDir + sep))
+      return new Response(null, { status: 404 });
     const file = Bun.file(path);
-    return (await file.exists()) ? new Response(file) : new Response(null, { status: 404 });
+    return (await file.exists())
+      ? new Response(file)
+      : new Response(null, { status: 404 });
   },
 });
 const origin = `http://127.0.0.1:${server.port}`;
@@ -217,7 +248,7 @@ app.whenReady().then(async () => {
   writeFileSync(${JSON.stringify(join(directory, "result.json"))}, JSON.stringify(result, null, 2));
   app.exit(code);
 });
-`,
+`
 );
 const env = {
   ...process.env,
@@ -225,14 +256,18 @@ const env = {
   COUCH_PORT: String(server.port),
 };
 delete env.ELECTRON_RUN_AS_NODE;
-const child = Bun.spawn([electron, probe], { env, stdout: "inherit", stderr: "inherit" });
+const child = Bun.spawn([electron, probe], {
+  env,
+  stdout: "inherit",
+  stderr: "inherit",
+});
 writeFileSync(join(directory, "launched-pid"), String(child.pid));
 const timeout = setTimeout(
   () => {
     console.error("Video benchmark timed out");
     child.kill();
   },
-  60_000 + rounds * modes.length * (warmup + seconds + 20) * 1000,
+  60_000 + rounds * modes.length * (warmup + seconds + 20) * 1000
 );
 try {
   process.exitCode = await child.exited;

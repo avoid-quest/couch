@@ -17,7 +17,7 @@ const spotifyPage = (entity: unknown) =>
   new Response(
     `<html><script id="__NEXT_DATA__" type="application/json">${JSON.stringify({
       props: { pageProps: { state: { data: { entity } } } },
-    })}</script></html>`,
+    })}</script></html>`
   );
 const spotifyAlbum = "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy";
 const albumEntity = {
@@ -69,7 +69,9 @@ test("Spotify reads a list's tracks from its public embed page and keeps their S
     return spotifyPage(albumEntity);
   }) as typeof fetch);
   const page = await catalog.browse({ url: `${spotifyAlbum}?si=share` });
-  expect(urls).toEqual(["https://open.spotify.com/embed/album/4aawyAB9vmqN3uQ7FjRGTy"]);
+  expect(urls).toEqual([
+    "https://open.spotify.com/embed/album/4aawyAB9vmqN3uQ7FjRGTy",
+  ]);
   expect(page.item).toMatchObject({
     provider: "spotify",
     kind: "collection",
@@ -83,10 +85,17 @@ test("Spotify reads a list's tracks from its public embed page and keeps their S
       title: "Global Warming (feat. Sensato)",
       url: "https://open.spotify.com/track/6OmhkSOpvYBokMKQxpIGx2",
       subtitle: "Pitbull, Sensato, plays from YouTube",
-      thumbnail: "https://image-cdn-ak.spotifycdn.com/image/ab67616d0000b273bbbb",
+      thumbnail:
+        "https://image-cdn-ak.spotifycdn.com/image/ab67616d0000b273bbbb",
       images: [
-        { url: "https://image-cdn-ak.spotifycdn.com/image/ab67616d0000b273bbbb", width: 640 },
-        { url: "https://image-cdn-ak.spotifycdn.com/image/ab67616d00004851aaaa", width: 64 },
+        {
+          url: "https://image-cdn-ak.spotifycdn.com/image/ab67616d0000b273bbbb",
+          width: 640,
+        },
+        {
+          url: "https://image-cdn-ak.spotifycdn.com/image/ab67616d00004851aaaa",
+          width: 64,
+        },
       ],
       collection: { title: "Global Warming", url: spotifyAlbum, index: 0 },
       duration: 85.4,
@@ -98,9 +107,11 @@ test("Spotify reads a list's tracks from its public embed page and keeps their S
     '<script id="__NEXT_DATA__" type="application/json">{</script>',
   ])
     await expect(
-      createSpotifyCatalog((async () => new Response(body)) as typeof fetch).browse({
+      createSpotifyCatalog(
+        (async () => new Response(body)) as typeof fetch
+      ).browse({
         url: spotifyAlbum,
-      }),
+      })
     ).rejects.toThrow("The website changed, or this page was removed.");
   await expect(
     createSpotifyCatalog((async () =>
@@ -109,7 +120,7 @@ test("Spotify reads a list's tracks from its public embed page and keeps their S
         id: "0000000000000000000000",
       })) as typeof fetch).browse({
       url: spotifyAlbum,
-    }),
+    })
   ).rejects.toThrow("The website changed, or this page was removed.");
 });
 
@@ -132,8 +143,8 @@ test("A Spotify artist's top tracks play in embed order from either share link",
     expect(page.items).toHaveLength(10);
     expect(page.items.map((track) => track.url)).toEqual(
       spotifyArtist.trackList.map(({ uri }) =>
-        uri.replace("spotify:track:", "https://open.spotify.com/track/"),
-      ),
+        uri.replace("spotify:track:", "https://open.spotify.com/track/")
+      )
     );
     expect(page.items[0]).toMatchObject({
       title: "Quanto basta",
@@ -145,39 +156,49 @@ test("A Spotify artist's top tracks play in embed order from either share link",
 
 test("A Spotify track plays its YouTube upload, and nothing that is live or another song", async () => {
   const queries: string[] = [];
-  const catalog = (...uploads: [title: string, channel: string, durationSec?: number][]) =>
-    createSpotifyCatalog((async () => spotifyPage(trackEntity)) as typeof fetch, {
-      id: "youtube",
-      search: (query) => {
-        queries.push(query);
-        return Effect.succeed({
-          items: uploads.map(([title, name, durationSec], index) => ({
-            type: "media" as const,
-            kind: "video" as const,
-            id: `video${index}`,
-            source: "youtube",
-            url: `https://www.youtube.com/watch?v=video${index}`,
-            title,
-            creator: { name },
-            durationSec,
-          })),
-        });
-      },
-    });
+  const catalog = (
+    ...uploads: [title: string, channel: string, durationSec?: number][]
+  ) =>
+    createSpotifyCatalog(
+      (async () => spotifyPage(trackEntity)) as typeof fetch,
+      {
+        id: "youtube",
+        search: (query) => {
+          queries.push(query);
+          return Effect.succeed({
+            items: uploads.map(([title, name, durationSec], index) => ({
+              type: "media" as const,
+              kind: "video" as const,
+              id: `video${index}`,
+              source: "youtube",
+              url: `https://www.youtube.com/watch?v=video${index}`,
+              title,
+              creator: { name },
+              durationSec,
+            })),
+          });
+        },
+      }
+    );
   const track = "https://open.spotify.com/track/6OmhkSOpvYBokMKQxpIGx2";
   const { url, item } = await catalog(
     ["Global Warming (cover)", "Garage Singer", 85],
     ["Global Warming", "Pitbull"],
     ["Global Warming", "Pitbull", 200],
-    ["Pitbull - Global Warming ft. Sensato (Official Audio)", "Mr305", 86],
+    ["Pitbull - Global Warming ft. Sensato (Official Audio)", "Mr305", 86]
   ).match(track);
   expect(queries).toEqual(["Pitbull Sensato Global Warming"]);
   expect(url).toBe("https://www.youtube.com/watch?v=video3");
   expect(item.url).toBe(track);
   await expect(
-    catalog(["Global Warming", "Pitbull"], ["Pitbull - Global Wars", "Pitbull", 85]).match(track),
+    catalog(
+      ["Global Warming", "Pitbull"],
+      ["Pitbull - Global Wars", "Pitbull", 85]
+    ).match(track)
   ).rejects.toThrow("no YouTube upload");
-  await expect(catalog().match(spotifyAlbum)).rejects.toMatchObject({ status: 400 });
+  await expect(catalog().match(spotifyAlbum)).rejects.toMatchObject({
+    status: 400,
+  });
 });
 
 function spotifyWeb(search: unknown = spotifySearch) {
@@ -187,7 +208,7 @@ function spotifyWeb(search: unknown = spotifySearch) {
     calls.push({ url, init });
     if (url.pathname.startsWith("/embed/"))
       return new Response(
-        `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { state: { settings: { session: { accessToken: "anonymous-fixture" } } } } } })}</script>`,
+        `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { state: { settings: { session: { accessToken: "anonymous-fixture" } } } } } })}</script>`
       );
     if (url.href === "https://api-partner.spotify.com/pathfinder/v2/query")
       return Response.json(search);
@@ -198,11 +219,19 @@ function spotifyWeb(search: unknown = spotifySearch) {
 
 test("a playlist's tracks, which name no cover, show the playlist's in every size", async () => {
   const url = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M";
-  const entity = { ...albumEntity, type: "playlist", id: "37i9dQZF1DXcBWIGoYBM5M" };
-  const catalog = createSpotifyCatalog((async () => spotifyPage(entity)) as typeof fetch);
+  const entity = {
+    ...albumEntity,
+    type: "playlist",
+    id: "37i9dQZF1DXcBWIGoYBM5M",
+  };
+  const catalog = createSpotifyCatalog((async () =>
+    spotifyPage(entity)) as typeof fetch);
   const { item, items } = await catalog.browse({ url });
   expect(item?.images).toHaveLength(2);
-  expect(items[0]).toMatchObject({ thumbnail: item!.thumbnail, images: item!.images });
+  expect(items[0]).toMatchObject({
+    thumbnail: item!.thumbnail,
+    images: item!.images,
+  });
 });
 
 test("Spotify search reads the web player's results with its anonymous token, top result first", async () => {
@@ -211,7 +240,9 @@ test("Spotify search reads the web player's results with its anonymous token, to
   const page = await catalog.browse({ query: "devi tensione" });
   const query = web.calls.at(-1)!;
   expect(query.init?.method).toBe("POST");
-  expect(new Headers(query.init?.headers).get("Authorization")).toBe("Bearer anonymous-fixture");
+  expect(new Headers(query.init?.headers).get("Authorization")).toBe(
+    "Bearer anonymous-fixture"
+  );
   expect(await new Request(query.url, query.init).json()).toMatchObject({
     operationName: "searchDesktop",
     variables: { searchTerm: "devi tensione" },
@@ -232,7 +263,8 @@ test("Spotify search reads the web player's results with its anonymous token, to
   expect(page.items[0]).toMatchObject({
     url: "https://open.spotify.com/artist/2enCZC6FjkZDdEW7rKBfw0",
     subtitle: "Artist",
-    thumbnail: "https://i.scdn.co/image/ab6761610000e5eb14c7a7c6efd54b897a5b9deb",
+    thumbnail:
+      "https://i.scdn.co/image/ab6761610000e5eb14c7a7c6efd54b897a5b9deb",
   });
   expect(page.items[4]).toMatchObject({
     url: "https://open.spotify.com/track/5fFeYjZDOzqTBZVlHHmlpX",
@@ -248,21 +280,31 @@ test("Spotify search reads the web player's results with its anonymous token, to
   const playlists = twin.data.searchV2.playlists.items;
   playlists.push({
     ...playlists[0]!,
-    data: { ...playlists[0]!.data, uri: "spotify:playlist:0000000000000000000000" },
+    data: {
+      ...playlists[0]!.data,
+      uri: "spotify:playlist:0000000000000000000000",
+    },
   });
-  const twins = await createSpotifyCatalog(spotifyWeb(twin).request).browse({ query: "x" });
-  expect(twins.items.filter(({ title }) => title === "depressione serio ♾️💔")).toHaveLength(2);
+  const twins = await createSpotifyCatalog(spotifyWeb(twin).request).browse({
+    query: "x",
+  });
+  expect(
+    twins.items.filter(({ title }) => title === "depressione serio ♾️💔")
+  ).toHaveLength(2);
   await createSpotifyCatalog(web.request).browse({ query: "tanto tempo" });
   const second = web.calls.at(-1)!;
   expect(await new Request(second.url, second.init).json()).toMatchObject({
     variables: { searchTerm: "tanto tempo" },
   });
-  expect(web.calls.filter(({ url }) => url.pathname.startsWith("/embed/"))).toHaveLength(1);
+  expect(
+    web.calls.filter(({ url }) => url.pathname.startsWith("/embed/"))
+  ).toHaveLength(1);
 });
 
 test("Spotify search reports a failed anonymous session without returning upstream details", async () => {
   const catalog = createSpotifyCatalog(
-    (async () => new Response("private response", { status: 403 })) as typeof fetch,
+    (async () =>
+      new Response("private response", { status: 403 })) as typeof fetch
   );
   await expect(catalog.browse({ query: "test" })).rejects.toMatchObject({
     message: "Spotify's search didn't answer. Try again.",

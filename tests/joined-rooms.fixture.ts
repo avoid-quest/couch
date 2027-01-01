@@ -5,7 +5,8 @@ import { liveFixture } from "./live-input.fixture";
 export async function until(predicate: () => boolean) {
   const deadline = Date.now() + 15_000;
   while (!predicate()) {
-    if (Date.now() > deadline) throw new Error("Expected state was not published.");
+    if (Date.now() > deadline)
+      throw new Error("Expected state was not published.");
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
@@ -26,7 +27,7 @@ export const addStation = (f: Awaited<ReturnType<typeof liveFixture>>) => {
     id,
     "test",
     0,
-    JSON.stringify(station),
+    JSON.stringify(station)
   );
   db.close();
   return id;
@@ -41,7 +42,7 @@ export const joined = async (
     picture = false,
     source = `${f.hub.origin}/api/health`,
     station = false,
-  } = {},
+  } = {}
 ) => {
   const tv = await f.connect(2, "&video=1&audio=1");
   await f.speaker(1);
@@ -49,8 +50,17 @@ export const joined = async (
   const item = { playNow: true, deviceId: tv.id };
   await f.receiver.command(
     station
-      ? { type: "enqueueRadio", entryId: "station", stationId: addStation(f), ...item }
-      : { type: "enqueue", entry: { id: "film", title: "Film", source }, ...item },
+      ? {
+          type: "enqueueRadio",
+          entryId: "station",
+          stationId: addStation(f),
+          ...item,
+        }
+      : {
+          type: "enqueue",
+          entry: { id: "film", title: "Film", source },
+          ...item,
+        }
   );
   await until(() => !!tv.load());
   const { playbackId } = tv.load()!;
@@ -61,11 +71,19 @@ export const joined = async (
   await until(() => f.receiver.state.player.status === "playing");
   if (speed !== 1) {
     await f.receiver.command({ type: "speed", playbackId, speed });
-    tv.report({ playbackId, position: 10, duration: 100, seekable: true, speed });
+    tv.report({
+      playbackId,
+      position: 10,
+      duration: 100,
+      seekable: true,
+      speed,
+    });
     await until(() => f.receiver.state.player.speed === speed);
   }
   const told = (from: number) =>
-    tv.messages.slice(from).flatMap((m) => (m.type === "player" ? [m.command] : []));
+    tv.messages
+      .slice(from)
+      .flatMap((m) => (m.type === "player" ? [m.command] : []));
   const from = tv.messages.length;
   const adding = addedBy === "tv" ? tv : f.receiver;
   await adding.command({
@@ -74,11 +92,16 @@ export const joined = async (
     level: 50,
     ...(picture ? { picture } : {}),
   });
-  await until(() => !!f.receiver.state.playbacks?.some((p) => p.mode === "relaxed"));
+  await until(
+    () => !!f.receiver.state.playbacks?.some((p) => p.mode === "relaxed")
+  );
   return { tv, playbackId, told, from, played };
 };
 
-export const loadsSince = (client: { messages: ServerMessage[] }, from: number) =>
+export const loadsSince = (
+  client: { messages: ServerMessage[] },
+  from: number
+) =>
   client.messages
     .slice(from)
     .filter(
@@ -86,5 +109,5 @@ export const loadsSince = (client: { messages: ServerMessage[] }, from: number) 
         type === "player" &&
         "command" in message &&
         message.command.type === "load" &&
-        message.command.output?.sound,
+        message.command.output?.sound
     ).length;

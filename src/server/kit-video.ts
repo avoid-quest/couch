@@ -2,7 +2,11 @@ import { isAnimeSaturnHost } from "../shared/animesaturn";
 import { isAnimeUnityHost } from "../shared/animeunity";
 import { isMovies123Host } from "../shared/movies123";
 import { providerForUrl } from "../shared/providers";
-import { mediaUrl, normalizeQuality, resolveVideoDelivery } from "./kit-video-media";
+import {
+  mediaUrl,
+  normalizeQuality,
+  resolveVideoDelivery,
+} from "./kit-video-media";
 import type { KitVideoOptions, KitInspectOptions } from "./kit-video-transport";
 import {
   resolveAnimeSaturnLink,
@@ -20,7 +24,7 @@ import type { WebMediaMetadata, WebMediaSource } from "./web-media";
 
 export async function resolveKitVideo(
   url: string,
-  options: KitVideoOptions = {},
+  options: KitVideoOptions = {}
 ): Promise<WebMediaSource | undefined> {
   options.signal?.throwIfAborted();
   const source = mediaUrl(url);
@@ -35,11 +39,18 @@ export async function resolveKitVideo(
         ? resolveAnimeUnityLink
         : undefined;
   if (resolve) {
-    const direct = await resolve(source, options.signal, options.subtitleLanguage);
+    const direct = await resolve(
+      source,
+      options.signal,
+      options.subtitleLanguage
+    );
     return resolveVideoDelivery(direct, options);
   }
 
-  const scTarget = streamingCommunityLink(source, options.streamingCommunityOrigin);
+  const scTarget = streamingCommunityLink(
+    source,
+    options.streamingCommunityOrigin
+  );
   if (scTarget) return resolveStreamingCommunity(scTarget, options);
 
   const provider = providerForUrl(source);
@@ -50,12 +61,15 @@ export async function resolveKitVideo(
 
 export async function inspectKitVideo(
   url: string,
-  options: KitInspectOptions = {},
+  options: KitInspectOptions = {}
 ): Promise<WebMediaMetadata | undefined> {
   options.signal?.throwIfAborted();
   const source = mediaUrl(url);
 
-  const scTarget = streamingCommunityLink(source, options.streamingCommunityOrigin);
+  const scTarget = streamingCommunityLink(
+    source,
+    options.streamingCommunityOrigin
+  );
   if (scTarget) return inspectStreamingCommunity(scTarget, options);
 
   const provider = providerForUrl(source);

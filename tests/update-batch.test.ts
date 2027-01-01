@@ -26,7 +26,7 @@ const planned = () =>
     ["app", "host", "tv", "laptop"],
     true,
     false,
-    10,
+    10
   );
 
 function harness(initial = planned()) {
@@ -48,7 +48,9 @@ function harness(initial = planned()) {
     },
     install: async (item: UpdateBatch["items"][number], interrupt: boolean) => {
       const persisted = restoreUpdateBatch(saved, 20)!;
-      expect(persisted.items.find((value) => value.id === item.id)?.status).toBe("installing");
+      expect(
+        persisted.items.find((value) => value.id === item.id)?.status
+      ).toBe("installing");
       expect(interrupt).toBe(initial.interrupt === true);
       events.push(`install ${item.id}`);
     },
@@ -56,7 +58,13 @@ function harness(initial = planned()) {
       events.push(`confirm ${item.id}`);
     },
   };
-  return { actions, controller, events, current: () => current, saved: () => saved };
+  return {
+    actions,
+    controller,
+    events,
+    current: () => current,
+    saved: () => saved,
+  };
 }
 
 test("only selected ready apps are planned, without duplicates, preserving each offered version", () => {
@@ -69,7 +77,7 @@ test("only selected ready apps are planned, without duplicates, preserving each 
       { ...target("other"), state: { ...ready, available: "0.5.0-preview.2" } },
     ],
     ["app", "tv", "host", "tv", "other"],
-    true,
+    true
   );
   expect(batch.items.map((item) => [item.id, item.version])).toEqual([
     ["tv", "0.4.1"],
@@ -81,17 +89,21 @@ test("only selected ready apps are planned, without duplicates, preserving each 
 
 test("unavailable selected targets cannot silently become a successful dependency-only batch", () => {
   expect(() => createUpdateBatch([target("app")], ["missing"], true)).toThrow(
-    "isn't ready to update",
+    "isn't ready to update"
   );
   expect(() =>
-    createUpdateBatch([{ id: "offline", name: "Living room" }], ["offline"], true),
+    createUpdateBatch(
+      [{ id: "offline", name: "Living room" }],
+      ["offline"],
+      true
+    )
   ).toThrow("Living room isn't ready");
   expect(() =>
     createUpdateBatch(
       [{ ...target("host"), state: { ...ready, status: "up-to-date" } }],
       ["host"],
-      true,
-    ),
+      true
+    )
   ).toThrow("isn't ready to update");
 });
 
@@ -109,7 +121,9 @@ test("maintenance precedes clients, then host, then local app; each restart wait
     "install app",
     "confirm app",
   ]);
-  expect(run.current().items.every((item) => item.status === "updated")).toBe(true);
+  expect(run.current().items.every((item) => item.status === "updated")).toBe(
+    true
+  );
   expect(batchActive(run.current())).toBe(false);
 });
 
@@ -145,7 +159,7 @@ test("partial failure keeps successful results and stops dependent host and app 
     ["laptop"],
     true,
     false,
-    30,
+    30
   );
   expect(retry.items.map((item) => item.id)).toEqual(["laptop"]);
 });
@@ -219,7 +233,7 @@ test("playback rejection remains a failed step and is returned for explicit conf
     run
       .current()
       .items.slice(1)
-      .every((item) => item.status === "waiting"),
+      .every((item) => item.status === "waiting")
   ).toBe(true);
 });
 
@@ -234,7 +248,7 @@ test("blocked or silently discarded storage prevents any disruptive action", asy
     { getItem: () => null, setItem: () => {} },
   ]) {
     expect(() => saveUpdateBatch(storage, "batch", planned())).toThrow(
-      "can't keep track of the update",
+      "can't keep track of the update"
     );
     const run = harness();
     run.actions.save = (next) => saveUpdateBatch(storage, "batch", next);
@@ -272,22 +286,33 @@ test("a suspended page cannot use old interruption permission for a later restar
 });
 
 test("restore rejects expired, malformed, duplicate and reordered intent", () => {
-  expect(restoreUpdateBatch(JSON.stringify(planned()), 10 + batchLifetime + 1)).toBeNull();
+  expect(
+    restoreUpdateBatch(JSON.stringify(planned()), 10 + batchLifetime + 1)
+  ).toBeNull();
   expect(restoreUpdateBatch("{")).toBeNull();
   expect(
     restoreUpdateBatch(
-      JSON.stringify({ ...planned(), items: [planned().items[0], planned().items[0]] }),
-      20,
-    ),
-  ).toBeNull();
-  expect(
-    restoreUpdateBatch(JSON.stringify({ ...planned(), items: [...planned().items].reverse() }), 20),
+      JSON.stringify({
+        ...planned(),
+        items: [planned().items[0], planned().items[0]],
+      }),
+      20
+    )
   ).toBeNull();
   expect(
     restoreUpdateBatch(
-      JSON.stringify({ ...planned(), items: [{ ...planned().items[0], status: "installing" }] }),
-      20,
-    ),
+      JSON.stringify({ ...planned(), items: [...planned().items].reverse() }),
+      20
+    )
+  ).toBeNull();
+  expect(
+    restoreUpdateBatch(
+      JSON.stringify({
+        ...planned(),
+        items: [{ ...planned().items[0], status: "installing" }],
+      }),
+      20
+    )
   ).toBeNull();
   expect(restoreUpdateBatch(JSON.stringify(planned()), 20)).toEqual(planned());
 });
@@ -303,19 +328,30 @@ test("settled results survive expiry without reviving restart intent", async () 
     ...batch,
     helpers: "updated",
     items: batch.items.map((item, index) =>
-      index === 0 ? { ...item, status: "failed", error: "Could not reconnect" } : item,
+      index === 0
+        ? { ...item, status: "failed", error: "Could not reconnect" }
+        : item
     ),
   };
-  const helpers: UpdateBatch = { ...batch, helpers: "failed", helperError: "Download failed" };
+  const helpers: UpdateBatch = {
+    ...batch,
+    helpers: "failed",
+    helperError: "Download failed",
+  };
   for (const result of [completed, failed, helpers]) {
     const restored = restoreUpdateBatch(
       JSON.stringify(result),
-      batch.createdAt + batchLifetime + 1,
+      batch.createdAt + batchLifetime + 1
     );
     expect(restored).toEqual(result);
     const run = harness(restored!);
     await runUpdateBatch(restored!, run.actions);
     expect(run.events).toEqual([]);
   }
-  expect(restoreUpdateBatch(JSON.stringify(batch), batch.createdAt + batchLifetime + 1)).toBeNull();
+  expect(
+    restoreUpdateBatch(
+      JSON.stringify(batch),
+      batch.createdAt + batchLifetime + 1
+    )
+  ).toBeNull();
 });

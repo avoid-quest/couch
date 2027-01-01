@@ -11,5 +11,8 @@ export function useOpenSetting() {
   return ({ label, page, advanced }: Setting) =>
     void (page === "home"
       ? navigate({ to: "/", search: { edit: true } })
-      : navigate({ to: settingsPages[page].path, state: { setting: { label, advanced } } }));
+      : navigate({
+          to: settingsPages[page].path,
+          state: { setting: { label, advanced } },
+        }));
 }

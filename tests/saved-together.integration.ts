@@ -27,8 +27,17 @@ test("everything Select can hold goes with one request and comes back with one U
       source: `web:https://soundcloud.com/artist/played-${number}`,
     };
     const mediaId = playbackMediaId(entry)!;
-    const progress = { position: 70, duration: 900, watched: false, lastPlayedAt: number + 1 };
-    store.saveProgress("household", { mediaId, title: entry.title, ...progress }, entry);
+    const progress = {
+      position: 70,
+      duration: 900,
+      watched: false,
+      lastPlayedAt: number + 1,
+    };
+    store.saveProgress(
+      "household",
+      { mediaId, title: entry.title, ...progress },
+      entry
+    );
   }
   store.close();
   for (const number of numbers) {
@@ -50,17 +59,25 @@ test("everything Select can hold goes with one request and comes back with one U
   }
   const all = async () => {
     const lists = await Promise.all(
-      ["/api/for-later", "/api/providers/favorites", "/api/progress/history?limit=100"].map(
-        async (path) => (await ask(path)).body,
-      ),
+      [
+        "/api/for-later",
+        "/api/providers/favorites",
+        "/api/progress/history?limit=100",
+      ].map(async (path) => (await ask(path)).body)
     );
     return { later: lists[0], favorites: lists[1], played: lists[2] };
   };
   const before = await all();
   assert.equal(before.played.items.length, count);
   const items = [
-    ...before.later.items.map(({ id }: { id: string }) => ({ kind: "later", id })),
-    ...before.favorites.favorites.map(({ id }: { id: string }) => ({ kind: "provider", id })),
+    ...before.later.items.map(({ id }: { id: string }) => ({
+      kind: "later",
+      id,
+    })),
+    ...before.favorites.favorites.map(({ id }: { id: string }) => ({
+      kind: "provider",
+      id,
+    })),
     ...before.played.items.map(({ mediaId }: { mediaId: string }) => ({
       kind: "played",
       id: mediaId,
@@ -68,7 +85,9 @@ test("everything Select can hold goes with one request and comes back with one U
   ];
   const twice = crypto.randomUUID();
   const both = await Promise.all(
-    [1, 2].map(() => ask("/api/saved/remove", { items: items.slice(0, 1), token: twice })),
+    [1, 2].map(() =>
+      ask("/api/saved/remove", { items: items.slice(0, 1), token: twice })
+    )
   );
   assert.deepEqual(both, Array(2).fill({ status: 200, body: { removed: 1 } }));
   await ask("/api/saved/restore", { token: twice });
@@ -78,37 +97,69 @@ test("everything Select can hold goes with one request and comes back with one U
   assert.equal(removal.body.removed, half.length);
   const left = await all();
   assert.equal(
-    left.later.items.length + left.favorites.favorites.length + left.played.items.length,
-    items.length - half.length,
+    left.later.items.length +
+      left.favorites.favorites.length +
+      left.played.items.length,
+    items.length - half.length
   );
-  assert.deepEqual(await ask("/api/saved/remove", { items: half, token }), removal);
+  assert.deepEqual(
+    await ask("/api/saved/remove", { items: half, token }),
+    removal
+  );
   for (const _ of [1, 2]) {
     assert.equal((await ask("/api/saved/restore", { token })).status, 200);
     assert.deepEqual(await all(), before);
   }
-  assert.deepEqual(await ask("/api/saved/remove", { items: half, token }), removal);
+  assert.deepEqual(
+    await ask("/api/saved/remove", { items: half, token }),
+    removal
+  );
   assert.deepEqual(await all(), before);
-  const unknown = await ask("/api/saved/restore", { token: crypto.randomUUID() });
+  const unknown = await ask("/api/saved/restore", {
+    token: crypto.randomUUID(),
+  });
   assert.equal(unknown.status, 410);
 
   const [first, second, third] = before.later.items;
   const again = crypto.randomUUID();
-  await ask("/api/saved/remove", { items: [{ kind: "later", id: second.id }], token: again });
+  await ask("/api/saved/remove", {
+    items: [{ kind: "later", id: second.id }],
+    token: again,
+  });
   await ask("/api/for-later", {
     reference: { kind: "web", url: second.url, title: "Saved again" },
   });
   const kept = ({ id }: { id: string }) => ({ kind: "later", id });
-  await ask("/api/saved/move", { item: kept(third), past: kept(first), by: -1 });
+  await ask("/api/saved/move", {
+    item: kept(third),
+    past: kept(first),
+    by: -1,
+  });
   await ask("/api/saved/restore", { token: again });
-  const titles = (await all()).later.items.map(({ title }: { title: string }) => title);
-  assert.equal(titles.filter((title: string) => title === "Saved again").length, 1);
+  const titles = (await all()).later.items.map(
+    ({ title }: { title: string }) => title
+  );
+  assert.equal(
+    titles.filter((title: string) => title === "Saved again").length,
+    1
+  );
   assert.ok(!titles.includes(second.title));
   assert.ok(titles.indexOf(third.title) < titles.indexOf(first.title));
 
-  for (const wrong of [[], [{ kind: "nothing", id: "x" }], [{ kind: "list", id: "x" }], "all"])
+  for (const wrong of [
+    [],
+    [{ kind: "nothing", id: "x" }],
+    [{ kind: "list", id: "x" }],
+    "all",
+  ])
     assert.equal(
-      (await ask("/api/saved/remove", { items: wrong, token: crypto.randomUUID() })).status,
-      400,
+      (
+        await ask("/api/saved/remove", {
+          items: wrong,
+          token: crypto.randomUUID(),
+        })
+      ).status,
+      400
     );
 });
 
@@ -121,13 +172,17 @@ test("a list whose name was taken since comes back beside it, with everything re
   const save = (id: string, name: string) =>
     db
       .query(
-        "INSERT INTO saved_playlists (id, name, name_key, revision, updatedAt, entries) VALUES (?, ?, ?, 1, 1, '[]')",
+        "INSERT INTO saved_playlists (id, name, name_key, revision, updatedAt, entries) VALUES (?, ?, ?, 1, 1, '[]')"
       )
       .run(id, name, name.toLowerCase());
   save("mine", "Party");
   save("other", "Quiet");
   const token = crypto.randomUUID();
-  const items = ["mine", "other"].map((id) => ({ kind: "list", id, revision: 1 }));
+  const items = ["mine", "other"].map((id) => ({
+    kind: "list",
+    id,
+    revision: 1,
+  }));
   assert.equal((await ask("/api/saved/remove", { items, token })).removed, 2);
   save("theirs", "PARTY");
   save("third", "Party 2");
@@ -141,7 +196,7 @@ test("a list whose name was taken since comes back beside it, with everything re
       ["third", "Party 2"],
       ["mine", "Party 3"],
       ["other", "Quiet"],
-    ],
+    ]
   );
 });
 
@@ -151,28 +206,45 @@ test("what leaves Continue stays in Played, and Undo brings back where it was le
   const ask = async (path: string, body?: unknown) =>
     (await couch.api(path, couch.devices[1]!.token, body)).json();
   const store = openStore(couch.databasePath);
-  const entry = { id: "film", title: "Film", source: "web:https://soundcloud.com/artist/film" };
+  const entry = {
+    id: "film",
+    title: "Film",
+    source: "web:https://soundcloud.com/artist/film",
+  };
   const mediaId = playbackMediaId(entry)!;
-  const progress = { position: 700, duration: 900, watched: false, lastPlayedAt: 5 };
-  store.saveProgress("household", { mediaId, title: "Film", ...progress }, entry);
+  const progress = {
+    position: 700,
+    duration: 900,
+    watched: false,
+    lastPlayedAt: 5,
+  };
+  store.saveProgress(
+    "household",
+    { mediaId, title: "Film", ...progress },
+    entry
+  );
   store.close();
   const held = async () =>
     (await ask("/api/progress/history?unfinished")).items.map(
-      ({ position }: { position: number }) => position,
+      ({ position }: { position: number }) => position
     );
   const token = crypto.randomUUID();
   const items = [{ kind: "continue", id: mediaId }];
-  assert.deepEqual(await ask("/api/saved/remove", { items, token }), { removed: 1 });
+  assert.deepEqual(await ask("/api/saved/remove", { items, token }), {
+    removed: 1,
+  });
   assert.deepEqual(await held(), []);
   assert.equal((await ask("/api/progress/history")).items.length, 1);
   await ask("/api/saved/restore", { token });
   assert.deepEqual(await held(), [700]);
 });
 
-const video = (id: string) => `https://www.youtube.com/watch?v=${id.padStart(11, "x")}`;
+const video = (id: string) =>
+  `https://www.youtube.com/watch?v=${id.padStart(11, "x")}`;
 
 async function savedNames(couch: Awaited<ReturnType<typeof authorityFixture>>) {
-  const read = async (path: string) => (await couch.api(path, couch.devices[1]!.token)).json();
+  const read = async (path: string) =>
+    (await couch.api(path, couch.devices[1]!.token)).json();
   const lists = [
     await read("/api/for-later"),
     await read("/api/providers/favorites"),
@@ -185,15 +257,17 @@ async function savedNames(couch: Awaited<ReturnType<typeof authorityFixture>>) {
         (item: { id: string; title?: string; name?: string }) => ({
           name: item.title ?? item.name,
           place: places[item.id],
-        }),
-      ),
+        })
+      )
     )
     .toSorted((a, b) => a.place - b.place)
     .map(({ name }) => name);
 }
 
 test("lists that each had an order of their own become one, and keep it", async (t) => {
-  const directory = mkdtempSync(join(process.env.COUCH_DATA_DIR ?? tmpdir(), "older-"));
+  const directory = mkdtempSync(
+    join(process.env.COUCH_DATA_DIR ?? tmpdir(), "older-")
+  );
   const databasePath = join(directory, "couch.sqlite");
   const db = openDatabase(databasePath);
   db.exec(`
@@ -205,7 +279,13 @@ test("lists that each had an order of their own become one, and keep it", async 
   const film = (title: string, savedAt: number, position: number) =>
     db
       .query("INSERT INTO for_later VALUES (?, ?, ?, ?, ?)")
-      .run(title, title, JSON.stringify({ id: title, title, source: title }), savedAt, position);
+      .run(
+        title,
+        title,
+        JSON.stringify({ id: title, title, source: title }),
+        savedAt,
+        position
+      );
   film("Old film", 10, -2);
   film("New film", 50, -1);
   film("Older film", 20, 1);
@@ -215,22 +295,29 @@ test("lists that each had an order of their own become one, and keep it", async 
     db.query("INSERT INTO provider_favorites VALUES (?, ?, ?)").run(
       name,
       JSON.stringify({ ...item, id: name }),
-      position,
+      position
     );
   };
   channel("Second", 2);
   channel("First", 1);
-  const station = (id: string, name: string, position: number, savedAt: number) =>
+  const station = (
+    id: string,
+    name: string,
+    position: number,
+    savedAt: number
+  ) =>
     db
       .query("INSERT INTO radio_favorites VALUES (?, ?, ?, ?)")
-      .run(id, JSON.stringify({ id, name, url: `https://radio.example/${id}` }), position, savedAt);
+      .run(
+        id,
+        JSON.stringify({ id, name, url: `https://radio.example/${id}` }),
+        position,
+        savedAt
+      );
   station("11111111-1111-4111-8111-111111111111", "Radio", 0, 30);
-  db.query("INSERT INTO saved_playlists VALUES (?, ?, ?, 1, ?, '[]', NULL)").run(
-    "list",
-    "List",
-    "list",
-    40,
-  );
+  db.query(
+    "INSERT INTO saved_playlists VALUES (?, ?, ?, 1, ?, '[]', NULL)"
+  ).run("list", "List", "list", 40);
   db.close();
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const order = () => {
@@ -240,13 +327,21 @@ test("lists that each had an order of their own become one, and keep it", async 
         `SELECT json_extract(entry, '$.title') AS name, position FROM for_later
         UNION ALL SELECT json_extract(item, '$.title'), position FROM provider_favorites
         UNION ALL SELECT json_extract(station, '$.name'), position FROM radio_favorites
-        UNION ALL SELECT name, position FROM saved_playlists JOIN saved_list_places USING (id) ORDER BY position`,
+        UNION ALL SELECT name, position FROM saved_playlists JOIN saved_list_places USING (id) ORDER BY position`
       )
       .all();
     db.close();
     return rows.map(({ name }) => name);
   };
-  const merged = ["Old film", "New film", "List", "Radio", "Older film", "First", "Second"];
+  const merged = [
+    "Old film",
+    "New film",
+    "List",
+    "Radio",
+    "Older film",
+    "First",
+    "Second",
+  ];
   assert.deepEqual(order(), merged);
   assert.deepEqual(order(), merged, "It is merged once.");
 
@@ -257,11 +352,17 @@ test("lists that each had an order of their own become one, and keep it", async 
       .query("INSERT INTO saved_playlists VALUES (?, ?, ?, ?, ?, ?, ?)")
       .run(name, name, name.toLowerCase(), 1, 60 + index, "[]", null);
   older.close();
-  assert.deepEqual(order(), ["Newer", "Older", ...merged.filter((name) => name !== "List")]);
+  assert.deepEqual(order(), [
+    "Newer",
+    "Older",
+    ...merged.filter((name) => name !== "List"),
+  ]);
 });
 
 test("a station nobody can read doesn't keep Core from starting", (t) => {
-  const directory = mkdtempSync(join(process.env.COUCH_DATA_DIR ?? tmpdir(), "older-"));
+  const directory = mkdtempSync(
+    join(process.env.COUCH_DATA_DIR ?? tmpdir(), "older-")
+  );
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const databasePath = join(directory, "couch.sqlite");
   const db = openDatabase(databasePath);
@@ -272,7 +373,9 @@ test("a station nobody can read doesn't keep Core from starting", (t) => {
   db.close();
   const saved = openSaved(databasePath);
   const ids = saved
-    .query<{ id: string }, []>("SELECT id FROM radio_favorites ORDER BY position")
+    .query<{ id: string }, []>(
+      "SELECT id FROM radio_favorites ORDER BY position"
+    )
     .all()
     .map(({ id }) => id);
   saved.close();
@@ -288,17 +391,26 @@ test("new things stand on top, moves go past every kind, and Undo brings each ba
     return answer.json();
   };
   const db = openDatabase(couch.databasePath);
-  db.query("INSERT INTO saved_playlists VALUES ('list', 'List', 'list', 1, 1, '[]', NULL)").run();
+  db.query(
+    "INSERT INTO saved_playlists VALUES ('list', 'List', 'list', 1, 1, '[]', NULL)"
+  ).run();
   db.query("INSERT INTO saved_list_places VALUES ('list', 1)").run();
   db.close();
   const film = async (title: string) => {
     const url = `https://soundcloud.com/artist/${title.toLowerCase()}`;
-    const { item } = await ask("/api/for-later", { reference: { kind: "web", url, title } });
+    const { item } = await ask("/api/for-later", {
+      reference: { kind: "web", url, title },
+    });
     return { kind: "later", id: item.id };
   };
   const a = await film("A");
   const { item } = await ask("/api/providers/favorites", {
-    item: { provider: "youtube", kind: "channel", title: "B", url: "https://www.youtube.com/@b" },
+    item: {
+      provider: "youtube",
+      kind: "channel",
+      title: "B",
+      url: "https://www.youtube.com/@b",
+    },
   });
   const b = { kind: "provider", id: item.id };
   const id = "11111111-1111-4111-8111-111111111111";
@@ -324,7 +436,10 @@ test("new things stand on top, moves go past every kind, and Undo brings each ba
   assert.deepEqual(await savedNames(couch), ["List", "B", "A", "C"]);
 
   const token = crypto.randomUUID();
-  await ask("/api/saved/remove", { items: [{ ...list, revision: 1 }, a], token });
+  await ask("/api/saved/remove", {
+    items: [{ ...list, revision: 1 }, a],
+    token,
+  });
   await film("D");
   await ask("/api/saved/move", { item: c, past: b, by: -1 });
   assert.deepEqual(await savedNames(couch), ["D", "C", "B"]);
@@ -339,7 +454,11 @@ test("new things stand on top, moves go past every kind, and Undo brings each ba
   await ask("/api/saved/restore", { token: again });
   assert.deepEqual(await savedNames(couch), ["C", "E", "D", "List", "A", "B"]);
 
-  const { error } = await ask("/api/saved/move", { item: { ...a, id: "gone" }, past: b, by: 1 });
+  const { error } = await ask("/api/saved/move", {
+    item: { ...a, id: "gone" },
+    past: b,
+    by: 1,
+  });
   assert.equal(error, "Somebody removed it meanwhile.");
 });
 
@@ -358,14 +477,32 @@ test("a film seen to the end after it was saved is watched; one saved once it wa
       .filter((item: { watched?: true }) => item.watched)
       .map(({ title }: { title: string }) => title);
   const order = async () =>
-    (await ask("/api/for-later")).items.map(({ title }: { title: string }) => title);
-  const see = (title: string, page = video(title), duration = 600, by?: string) => {
+    (await ask("/api/for-later")).items.map(
+      ({ title }: { title: string }) => title
+    );
+  const see = (
+    title: string,
+    page = video(title),
+    duration = 600,
+    by?: string
+  ) => {
     const store = openStore(couch.databasePath);
-    const creator = by ? { creator: { title: by, url: "https://www.youtube.com/@by" } } : {};
+    const creator = by
+      ? { creator: { title: by, url: "https://www.youtube.com/@by" } }
+      : {};
     const entry = { id: title, title, source: `web:${page}`, ...creator };
     const mediaId = playbackMediaId(entry)!;
-    const progress = { position: 0, duration, watched: true, lastPlayedAt: Date.now() };
-    const isWatched = store.saveProgress("household", { mediaId, title, ...progress }, entry);
+    const progress = {
+      position: 0,
+      duration,
+      watched: true,
+      lastPlayedAt: Date.now(),
+    };
+    const isWatched = store.saveProgress(
+      "household",
+      { mediaId, title, ...progress },
+      entry
+    );
     store.close();
     return isWatched;
   };
@@ -379,10 +516,13 @@ test("a film seen to the end after it was saved is watched; one saved once it wa
   assert.deepEqual(await watched(), ["first"]);
 
   const [first] = (await ask("/api/for-later")).items.filter(
-    (item: { watched?: true }) => item.watched,
+    (item: { watched?: true }) => item.watched
   );
   const token = crypto.randomUUID();
-  await ask("/api/saved/remove", { items: [{ kind: "later", id: first.id }], token });
+  await ask("/api/saved/remove", {
+    items: [{ kind: "later", id: first.id }],
+    token,
+  });
   assert.deepEqual(await watched(), []);
   await ask("/api/saved/restore", { token });
   assert.deepEqual(await watched(), ["first"]);
@@ -390,11 +530,23 @@ test("a film seen to the end after it was saved is watched; one saved once it wa
 
   const minute = 60;
   for (const [title, page, duration, by, isWatched] of [
-    ["track", "https://soundcloud.com/artist/song", 4 * minute, "Artist", false],
+    [
+      "track",
+      "https://soundcloud.com/artist/song",
+      4 * minute,
+      "Artist",
+      false,
+    ],
     ["song", video("song"), 4 * minute, "M83 - Topic", false],
     ["link", "https://example.org/episode.mp3", 40 * minute, undefined, false],
     ["concert", video("concert"), 90 * minute, "KEXP", true],
-    ["film", "https://www.raiplay.it/video/2024/01/film.html", 90 * minute, undefined, true],
+    [
+      "film",
+      "https://www.raiplay.it/video/2024/01/film.html",
+      90 * minute,
+      undefined,
+      true,
+    ],
   ] as const) {
     await save(title, page);
     assert.equal(see(title, page, duration, by), isWatched, title);
@@ -411,12 +563,16 @@ test("a film that plays as somebody saves it stays where it is; one that waited 
     resultOk(await phone.command({ type: "enqueue", entry }));
   };
   const save = async (id: string) => {
-    const answer = await couch.api("/api/for-later", token, { reference: { kind: "queue", id } });
+    const answer = await couch.api("/api/for-later", token, {
+      reference: { kind: "queue", id },
+    });
     assert.equal(answer.status, 201, await answer.text());
   };
   const watch = async (id: string, meanwhile = async () => {}) => {
     resultOk(await phone.command({ type: "play", entryId: id }));
-    await until(() => phone.state.currentEntryId === id && !!phone.state.player.playbackId);
+    await until(
+      () => phone.state.currentEntryId === id && !!phone.state.player.playbackId
+    );
     const { playbackId } = phone.state.player;
     phone.report({ playbackId, status: "playing", position: 30 });
     await until(() => phone.state.player.status === "playing");
@@ -424,7 +580,9 @@ test("a film that plays as somebody saves it stays where it is; one that waited 
     const { "for-later": before } = phone.state.versions ?? {};
     phone.report({ playbackId, status: "ended", position: 60 });
     await until(
-      () => phone.state.player.playbackId !== playbackId || phone.state.player.status !== "playing",
+      () =>
+        phone.state.player.playbackId !== playbackId ||
+        phone.state.player.status !== "playing"
     );
     return before;
   };
@@ -436,11 +594,14 @@ test("a film that plays as somebody saves it stays where it is; one that waited 
   await watch("playing", () => save("playing"));
   const { items } = await (await couch.api("/api/for-later", token)).json();
   assert.deepEqual(
-    items.map(({ title, watched }: { title: string; watched?: true }) => [title, !!watched]),
+    items.map(({ title, watched }: { title: string; watched?: true }) => [
+      title,
+      !!watched,
+    ]),
     [
       ["playing", false],
       ["waited", true],
-    ],
+    ]
   );
 });
 
@@ -453,7 +614,7 @@ test("one saved thing that can't be read doesn't hide the others, and a list say
   const list = (id: string, entries: string) =>
     db
       .query(
-        "INSERT INTO saved_playlists (id, name, name_key, revision, updatedAt, entries) VALUES (?, ?, ?, 1, 1, ?)",
+        "INSERT INTO saved_playlists (id, name, name_key, revision, updatedAt, entries) VALUES (?, ?, ?, 1, 1, ?)"
       )
       .run(id, id, id, entries);
   const song = (id: string) => ({
@@ -466,7 +627,9 @@ test("one saved thing that can't be read doesn't hide the others, and a list say
   list("whole", JSON.stringify([song("one"), song("two")]));
   const film = (id: string, entry: string) =>
     db
-      .query("INSERT INTO for_later (id, source, entry, savedAt) VALUES (?, ?, ?, 1)")
+      .query(
+        "INSERT INTO for_later (id, source, entry, savedAt) VALUES (?, ?, ?, 1)"
+      )
       .run(id, id, entry);
   film("broken", "{");
   film("film", JSON.stringify(song("film")));
@@ -477,14 +640,18 @@ test("one saved thing that can't be read doesn't hide the others, and a list say
         id,
         entryCount,
         totalDuration,
-      ],
+      ]
     );
   assert.deepEqual(await lists(), [["whole", 2, 120]]);
-  await ask("/api/playlists/whole", { revision: 1, operation: "remove", entryId: "one" });
+  await ask("/api/playlists/whole", {
+    revision: 1,
+    operation: "remove",
+    entryId: "one",
+  });
   assert.deepEqual(await lists(), [["whole", 1, 60]]);
   const { items } = await ask("/api/for-later");
   assert.deepEqual(
     items.map(({ id }: { id: string }) => id),
-    ["film"],
+    ["film"]
   );
 });

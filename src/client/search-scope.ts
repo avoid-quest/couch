@@ -1,5 +1,10 @@
 import { searchWords } from "@avoid.quest/sources";
-import { canReturn, houseSource, type SearchKind, type SearchRouteState } from "./search-route";
+import {
+  canReturn,
+  houseSource,
+  type SearchKind,
+  type SearchRouteState,
+} from "./search-route";
 
 export type SearchScope = Pick<SearchRouteState, "kind" | "source">;
 export type Scope = {
@@ -22,19 +27,40 @@ const kindLabels: Record<SearchKind, string> = {
   live: "Streams",
 };
 const scopes: Scope[] = [
-  { kind: "songs", label: kindLabels.songs, words: ["song", "tracks", "track"] },
+  {
+    kind: "songs",
+    label: kindLabels.songs,
+    words: ["song", "tracks", "track"],
+  },
   { kind: "albums", label: kindLabels.albums, words: ["album"] },
-  { kind: "films", label: kindLabels.films, words: ["film", "movies", "movie", "series", "shows"] },
+  {
+    kind: "films",
+    label: kindLabels.films,
+    words: ["film", "movies", "movie", "series", "shows"],
+  },
   { kind: "videos", label: kindLabels.videos, words: ["video"] },
   { kind: "mixes", label: kindLabels.mixes, words: ["mix"] },
   { kind: "stations", label: kindLabels.stations, words: ["station", "fm"] },
-  { kind: "channels", label: kindLabels.channels, words: ["channel", "artists", "artist"] },
+  {
+    kind: "channels",
+    label: kindLabels.channels,
+    words: ["channel", "artists", "artist"],
+  },
   { kind: "music", label: kindLabels.music, words: [], typed: true },
   { kind: "audio", label: kindLabels.audio, words: [], typed: true },
   { kind: "radio", label: kindLabels.radio, words: [], typed: true },
-  { kind: "live", label: kindLabels.live, words: ["streams", "stream"], typed: true },
+  {
+    kind: "live",
+    label: kindLabels.live,
+    words: ["streams", "stream"],
+    typed: true,
+  },
   { source: houseSource, label: houseSource, words: ["saved", "played"] },
-  { source: "Radio archives", label: "Radio archives", words: ["archives", "lyl", "nts"] },
+  {
+    source: "Radio archives",
+    label: "Radio archives",
+    words: ["archives", "lyl", "nts"],
+  },
   { source: "Mixcloud", label: "Mixcloud", words: ["mc"] },
   { source: "SoundCloud", label: "SoundCloud", words: ["sc"] },
   { source: "Bandcamp", label: "Bandcamp", words: ["bc"] },
@@ -62,15 +88,19 @@ function matchScopes(text: string): Scope[] {
     ...scopes.filter((scope) => names(scope).includes(typed)),
     ...scopes.filter(
       (scope) =>
-        !names(scope).includes(typed) && names(scope).some((name) => name.startsWith(typed)),
+        !names(scope).includes(typed) &&
+        names(scope).some((name) => name.startsWith(typed))
     ),
   ];
 }
-export const completeScope = (text: string): Scope | undefined => matchScopes(text)[0];
+export const completeScope = (text: string): Scope | undefined =>
+  matchScopes(text)[0];
 
 export const chipScopes = (current: SearchScope) =>
   scopes.filter((scope) =>
-    scope.kind ? !scope.typed || isChosen(current, scope) : canReturn(scope.source, current.kind),
+    scope.kind
+      ? !scope.typed || isChosen(current, scope)
+      : canReturn(scope.source, current.kind)
   );
 
 export const isChosen = (current: SearchScope, scope: Scope) =>
@@ -98,4 +128,5 @@ export const scopeLabels = (current: SearchScope) => [
   ...(current.kind ? [kindLabels[current.kind]] : []),
   ...(current.source !== "All" ? [current.source] : []),
 ];
-export const hasScope = (current: SearchScope) => !!current.kind || current.source !== "All";
+export const hasScope = (current: SearchScope) =>
+  !!current.kind || current.source !== "All";

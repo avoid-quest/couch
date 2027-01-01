@@ -17,7 +17,8 @@ const scope = { id: "first-run" };
 
 export function FirstRun({ credentials }: { credentials: Credentials }) {
   const device = usePlaybackDevice()!;
-  const { host, state, details, connected, remoteControlEnabled } = useSessionGate();
+  const { host, state, details, connected, remoteControlEnabled } =
+    useSessionGate();
   const saveShared = (enabled: boolean) =>
     apiSend(credentials, "/api/settings/sharing", { enabled }, "POST", 10_000);
   const finish = useMutation({ mutationFn: () => device.completeLocalSetup() });
@@ -38,7 +39,13 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
   const busy = finish.isPending || leave.isPending;
   const isShared = details?.remoteControlEnabled;
   useEffect(() => {
-    if (device.isNew && connected && isShared === false && share.isIdle && leave.isIdle)
+    if (
+      device.isNew &&
+      connected &&
+      isShared === false &&
+      share.isIdle &&
+      leave.isIdle
+    )
       share.mutate();
   }, [connected, isShared]);
   useEffect(() => {
@@ -53,7 +60,8 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
   }, [isUnnamed]);
   const joined = state?.devices?.findLast((item) => item.id !== deviceId());
   const isPlayingHere = !!state?.playbacks?.some(
-    ({ running, outputs }) => running && outputs.some((output) => output.deviceId === deviceId()),
+    ({ running, outputs }) =>
+      running && outputs.some((output) => output.deviceId === deviceId())
   );
   useEffect(() => {
     if (isPlayingHere && finish.isIdle) finish.mutate();
@@ -87,7 +95,10 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
     );
   const others = (
     <div className="-ml-3.5 flex flex-wrap gap-2">
-      <Small disabled={busy} onClick={() => leave.mutate(device.completeLocalSetup)}>
+      <Small
+        disabled={busy}
+        onClick={() => leave.mutate(device.completeLocalSetup)}
+      >
         Only this computer
       </Small>
       <Small disabled={busy} onClick={() => leave.mutate(device.chooseAgain)}>
@@ -97,7 +108,9 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
   );
   const url =
     remoteControlEnabled &&
-    host?.urls.find((value) => !["127.0.0.1", "localhost"].includes(new URL(value).hostname));
+    host?.urls.find(
+      (value) => !["127.0.0.1", "localhost"].includes(new URL(value).hostname)
+    );
   if (!device.isNew && isShared === false && share.isIdle)
     return (
       <Onboarding
@@ -123,7 +136,9 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
     <Onboarding
       key="scan"
       title="Scan with your phone"
-      description={<p>No app, no account. Everyone on this Wi-Fi can join the same way.</p>}
+      description={
+        <p>No app, no account. Everyone on this Wi-Fi can join the same way.</p>
+      }
       object={
         url ? (
           <SetupQr url={url} credentials={credentials} address />
@@ -141,8 +156,8 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
       {failure}
       {url && url.startsWith("https:") && (
         <p className="max-w-prose text-meta text-muted-foreground">
-          If your phone warns that the connection isn't private, continue: Couch makes its own
-          certificate.
+          If your phone warns that the connection isn't private, continue: Couch
+          makes its own certificate.
         </p>
       )}
       {others}
@@ -150,16 +165,29 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
   );
 }
 
-function Small(props: { disabled: boolean; onClick: () => void; children: ReactNode }) {
-  return <Button variant="ghost" className="text-muted-foreground" {...props} />;
+function Small(props: {
+  disabled: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Button variant="ghost" className="text-muted-foreground" {...props} />
+  );
 }
 
-function CouchName({ name, onSave }: { name: string; onSave: (name: string) => Promise<unknown> }) {
+function CouchName({
+  name,
+  onSave,
+}: {
+  name: string;
+  onSave: (name: string) => Promise<unknown>;
+}) {
   const [draft, setDraft] = useState(name);
   useEffect(() => setDraft(name), [name]);
   const save = () => {
     if (!draft.trim()) setDraft(name);
-    else if (draft.trim() !== name) void onSave(draft).catch(() => setDraft(name));
+    else if (draft.trim() !== name)
+      void onSave(draft).catch(() => setDraft(name));
   };
   return (
     <form

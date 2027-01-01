@@ -3,9 +3,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { NotSaved, Problem } from "@/components/Problem";
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { airplayQuery } from "@/api/settings";
-import { SettingsRow, SettingsSection, SwitchRow } from "@/components/SettingsRow";
+import {
+  SettingsRow,
+  SettingsSection,
+  SwitchRow,
+} from "@/components/SettingsRow";
 import { Button, Confirm } from "@avoid.quest/ui";
-import type { AirPlayAvailability, AirPlayState } from "../../../../shared/airplay";
+import type {
+  AirPlayAvailability,
+  AirPlayState,
+} from "../../../../shared/airplay";
 
 export function AirPlaySettings({
   availability,
@@ -18,7 +25,12 @@ export function AirPlaySettings({
   connected: boolean;
   administrator: boolean;
 }) {
-  if (!availability || availability === "unsupported" || !administrator || !credentials)
+  if (
+    !availability ||
+    availability === "unsupported" ||
+    !administrator ||
+    !credentials
+  )
     return null;
   return <AirPlayControls credentials={credentials} connected={connected} />;
 }
@@ -41,16 +53,20 @@ function AirPlayControls({
   });
   const askCode = useMutation({
     mutationFn: (enabled: boolean) =>
-      apiSend<AirPlayState>(credentials, "/api/settings/airplay/ask-code", { enabled }),
+      apiSend<AirPlayState>(credentials, "/api/settings/airplay/ask-code", {
+        enabled,
+      }),
     onSuccess: saved,
   });
   const [renewing, setRenewing] = useState(false);
   const renew = useMutation({
-    mutationFn: () => apiSend<AirPlayState>(credentials, "/api/settings/airplay/code", {}),
+    mutationFn: () =>
+      apiSend<AirPlayState>(credentials, "/api/settings/airplay/code", {}),
     onSuccess: saved,
   });
   const state = query.data;
-  const usable = !!state && state.status !== "unsupported" && state.status !== "unavailable";
+  const usable =
+    !!state && state.status !== "unsupported" && state.status !== "unavailable";
   const status = !state
     ? null
     : state.status === "receiving"
@@ -75,19 +91,26 @@ function AirPlayControls({
         label="Receive AirPlay"
         description={
           <span role="status">
-            {status ?? "Sound from an iPhone, iPad or Mac plays here, a few seconds later."}
+            {status ??
+              "Sound from an iPhone, iPad or Mac plays here, a few seconds later."}
           </span>
         }
         problem={
           toggle.error ? (
             <NotSaved save={toggle} />
           ) : query.error ? (
-            <Problem what="AirPlay didn't load." error={query.error} onRetry={query.refetch} />
+            <Problem
+              what="AirPlay didn't load."
+              error={query.error}
+              onRetry={query.refetch}
+            />
           ) : (
             <Problem error={state?.error} />
           )
         }
-        checked={toggle.isPending ? toggle.variables : (state?.enabled ?? false)}
+        checked={
+          toggle.isPending ? toggle.variables : (state?.enabled ?? false)
+        }
         disabled={
           !connected ||
           !state ||
@@ -104,7 +127,12 @@ function AirPlayControls({
           description="Off: anyone on your network can play here."
           problem={<NotSaved save={askCode} />}
           checked={askCode.isPending ? askCode.variables : state.askCode}
-          disabled={!connected || toggle.isPending || askCode.isPending || renew.isPending}
+          disabled={
+            !connected ||
+            toggle.isPending ||
+            askCode.isPending ||
+            renew.isPending
+          }
           onCheckedChange={(enabled) => askCode.mutate(enabled)}
         />
       )}
@@ -112,7 +140,9 @@ function AirPlayControls({
         <SettingsRow
           label="Code"
           description="A device asks for it the first time it plays here."
-          problem={<Problem what="Couldn't change the code." error={renew.error} />}
+          problem={
+            <Problem what="Couldn't change the code." error={renew.error} />
+          }
         >
           <span className="text-body tabular-nums">{state.code}</span>
           <Button

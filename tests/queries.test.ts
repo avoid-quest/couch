@@ -12,7 +12,7 @@ test("a page out of sight reads what changed once it's looked at, and nothing el
     new QueryObserver(client, {
       queryKey: [domain, "list"],
       queryFn: () => ++read[domain],
-    }).subscribe(() => {}),
+    }).subscribe(() => {})
   );
   const settled = () => Bun.sleep(5);
   await settled();

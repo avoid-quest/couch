@@ -13,7 +13,10 @@ import {
 import type { LiveSource } from "../src/shared/live-input";
 import type { DeviceSummary, PlaybackSummary } from "../src/shared/protocol";
 
-const device = (id: string, extra: Partial<DeviceSummary> = {}): DeviceSummary => ({
+const device = (
+  id: string,
+  extra: Partial<DeviceSummary> = {}
+): DeviceSummary => ({
   id,
   name: id,
   online: true,
@@ -34,7 +37,10 @@ describe("Play on", () => {
         device("speaker", { sharing: { audio: true, video: false } }),
       ],
     } as ClientSessionState;
-    expect(shareTargets(state, "here").map((item) => item.id)).toEqual(["tv", "speaker"]);
+    expect(shareTargets(state, "here").map((item) => item.id)).toEqual([
+      "tv",
+      "speaker",
+    ]);
   });
 });
 
@@ -42,16 +48,24 @@ describe("Play on, before anybody chooses", () => {
   const [screen, , sound] = shareKinds;
   const tv = device("tv", { tv: true });
   const home = (extra: Partial<ClientSessionState>) => ({
-    ...({ devices: [device("here"), device("kitchen"), tv] } as ClientSessionState),
+    ...({
+      devices: [device("here"), device("kitchen"), tv],
+    } as ClientSessionState),
     ...extra,
   });
   const plays = (running?: true) =>
     ({
       playbacks: [
-        { id: "film", running, outputs: [{ deviceId: "tv", picture: true, sound: true }] },
+        {
+          id: "film",
+          running,
+          outputs: [{ deviceId: "tv", picture: true, sound: true }],
+        },
       ],
     }) as Partial<ClientSessionState>;
-  const kitchen = { playsOn: { deviceId: "kitchen" } } as Partial<ClientSessionState>;
+  const kitchen = {
+    playsOn: { deviceId: "kitchen" },
+  } as Partial<ClientSessionState>;
 
   test("is where Play goes", () => {
     expect(firstTargets(home(kitchen), screen!, "here")).toEqual(["kitchen"]);
@@ -63,14 +77,22 @@ describe("Play on, before anybody chooses", () => {
     expect(firstTargets(home({}), sound!, "here")).toEqual([]);
     expect(firstTargets(home(plays()), screen!, "here")).toEqual(["tv"]);
     expect(firstTargets(home(plays(true)), screen!, "here")).toEqual([]);
-    const busy = { ...plays(true), playsOn: { deviceId: "tv" } } as Partial<ClientSessionState>;
+    const busy = {
+      ...plays(true),
+      playsOn: { deviceId: "tv" },
+    } as Partial<ClientSessionState>;
     expect(firstTargets(home(busy), screen!, "here")).toEqual([]);
   });
 });
 
 describe("who's watching", () => {
   const state = {
-    devices: [device("here"), device("tv"), device("kitchen"), device("bedroom")],
+    devices: [
+      device("here"),
+      device("tv"),
+      device("kitchen"),
+      device("bedroom"),
+    ],
     playbacks: [
       {
         id: "a",
@@ -87,7 +109,14 @@ describe("who's watching", () => {
         title: null,
         status: "playing",
         liveSourceId: "s",
-        outputs: [{ deviceId: "bedroom", picture: true, sound: false, state: "relayed" }],
+        outputs: [
+          {
+            deviceId: "bedroom",
+            picture: true,
+            sound: false,
+            state: "relayed",
+          },
+        ],
       },
       {
         id: "c",
@@ -109,20 +138,36 @@ describe("who's watching", () => {
   test("leaves out an offline device whose output stays in the playback", () => {
     const away = {
       ...state,
-      devices: state.devices.map((item) => (item.id === "tv" ? { ...item, online: false } : item)),
+      devices: state.devices.map((item) =>
+        item.id === "tv" ? { ...item, online: false } : item
+      ),
     } as ClientSessionState;
-    expect(viewersOf(away, "s").map((viewer) => viewer.device.id)).toEqual(["kitchen", "bedroom"]);
+    expect(viewersOf(away, "s").map((viewer) => viewer.device.id)).toEqual([
+      "kitchen",
+      "bedroom",
+    ]);
   });
 
   test("counts only the channels the capture carries", () => {
     const silent = {
       ...state,
       liveSources: [
-        { id: "s", deviceId: "here", name: "Screen", kind: "screen", audio: false, video: true },
+        {
+          id: "s",
+          deviceId: "here",
+          name: "Screen",
+          kind: "screen",
+          audio: false,
+          video: true,
+        },
       ],
     } as ClientSessionState;
     expect(
-      viewersOf(silent, "s").map((viewer) => [viewer.device.id, viewer.picture, viewer.sound]),
+      viewersOf(silent, "s").map((viewer) => [
+        viewer.device.id,
+        viewer.picture,
+        viewer.sound,
+      ])
     ).toEqual([
       ["tv", true, false],
       ["bedroom", true, false],
@@ -143,7 +188,7 @@ describe("the devices of a running share", () => {
   const shared = (
     id: string,
     outputs: PlaybackSummary["outputs"],
-    extra = {},
+    extra = {}
   ): PlaybackSummary => ({
     id,
     status: "playing",
@@ -156,9 +201,12 @@ describe("the devices of a running share", () => {
   const film = { ...shared("film", [on("kitchen")]), liveSourceId: undefined };
   const house = (playbacks: PlaybackSummary[], devices: DeviceSummary[] = []) =>
     ({
-      devices: [device("here"), device("tv"), device("kitchen"), device("phone")].map(
-        (item) => devices.find(({ id }) => id === item.id) ?? item,
-      ),
+      devices: [
+        device("here"),
+        device("tv"),
+        device("kitchen"),
+        device("phone"),
+      ].map((item) => devices.find(({ id }) => id === item.id) ?? item),
       playback: "film",
       outputs: film.outputs,
       queue: [],
@@ -166,13 +214,16 @@ describe("the devices of a running share", () => {
       playbacks: [film, ...playbacks],
     }) as unknown as ClientSessionState;
   const switches = (state: ClientSessionState) =>
-    shareRows(state, source, "here").rows.map((row) => [row.device.id, row.plays.on]);
+    shareRows(state, source, "here").rows.map((row) => [
+      row.device.id,
+      row.plays.on,
+    ]);
   const press = (state: ClientSessionState, id: string) => {
     const { rows, playbacks } = shareRows(state, source, "here");
     return switchActions(
       rows.find((row) => row.device.id === id)!,
       playbacks.get(id),
-      source,
+      source
     );
   };
 
@@ -182,33 +233,54 @@ describe("the devices of a running share", () => {
       ["kitchen", false],
       ["phone", false],
     ]);
-    expect(press(house([]), "tv")).toEqual([{ type: "playLive", sourceId: "s", deviceId: "tv" }]);
+    expect(press(house([]), "tv")).toEqual([
+      { type: "playLive", sourceId: "s", deviceId: "tv" },
+    ]);
   });
 
   test("are on in every playback that plays it, and leave the one they are in", () => {
-    const state = house([shared("one", [on("tv")]), shared("two", [on("phone")])]);
-    expect(Object.fromEntries(switches(state))).toEqual({ tv: true, kitchen: false, phone: true });
+    const state = house([
+      shared("one", [on("tv")]),
+      shared("two", [on("phone")]),
+    ]);
+    expect(Object.fromEntries(switches(state))).toEqual({
+      tv: true,
+      kitchen: false,
+      phone: true,
+    });
     expect(press(state, "phone")).toEqual([
-      { type: "output", deviceId: "phone", playbackId: "two", picture: false, level: 0 },
+      {
+        type: "output",
+        deviceId: "phone",
+        playbackId: "two",
+        picture: false,
+        level: 0,
+      },
     ]);
     expect(press(state, "kitchen")).toMatchObject([{ playbackId: "one" }]);
   });
 
   test("play on once one is back after the last one left, since Core paused it", () => {
-    expect(press(house([shared("share", [], { status: "paused" })]), "tv").at(-1)).toEqual({
+    expect(
+      press(house([shared("share", [], { status: "paused" })]), "tv").at(-1)
+    ).toEqual({
       type: "pause",
       playbackId: "share",
       paused: false,
     });
     const paused = house([shared("share", [on("tv")], { status: "paused" })]);
-    expect(press(paused, "phone").map((action) => action.type)).toEqual(["output"]);
+    expect(press(paused, "phone").map((action) => action.type)).toEqual([
+      "output",
+    ]);
   });
 
   test("are heard when they join muted", () => {
     const muted = device("tv", { muted: true });
     const unmute = { type: "mute", deviceId: "tv", muted: false };
     expect(press(house([], [muted]), "tv")).toContainEqual(unmute);
-    expect(press(house([shared("share", [on("phone")])], [muted]), "tv")).toContainEqual(unmute);
+    expect(
+      press(house([shared("share", [on("phone")])], [muted]), "tv")
+    ).toContainEqual(unmute);
   });
 
   test("can't join one that somebody plays privately", () => {
@@ -216,9 +288,11 @@ describe("the devices of a running share", () => {
     const { rows } = shareRows(
       house([shared("share", [on("tv")], { private: true })], [closed]),
       source,
-      "here",
+      "here"
     );
-    expect(rows.map((row) => [row.device.id, row.plays.enabled, row.status])).toEqual([
+    expect(
+      rows.map((row) => [row.device.id, row.plays.enabled, row.status])
+    ).toEqual([
       ["tv", false, "Private"],
       ["kitchen", false, "Private"],
       ["phone", false, "Private"],
@@ -235,7 +309,10 @@ test("a private viewer locks only its own switch, also after the last other one 
     audio: true,
     video: true,
   };
-  const shared = (id: string, extra: Partial<PlaybackSummary>): PlaybackSummary => ({
+  const shared = (
+    id: string,
+    extra: Partial<PlaybackSummary>
+  ): PlaybackSummary => ({
     id,
     status: "playing",
     mode: "direct",
@@ -261,7 +338,9 @@ test("a private viewer locks only its own switch, also after the last other one 
     ],
   } as unknown as ClientSessionState;
   const { rows, playbacks } = shareRows(state, source, "here");
-  expect(Object.fromEntries(rows.map((row) => [row.device.id, row.plays.enabled]))).toEqual({
+  expect(
+    Object.fromEntries(rows.map((row) => [row.device.id, row.plays.enabled]))
+  ).toEqual({
     phone: false,
     tv: true,
   });
@@ -290,7 +369,7 @@ test("before anybody plays a share, only a device that can take it is offered it
       shareRows(state, source, "here").rows.map((row) => [
         row.device.id,
         row.plays.enabled || row.status,
-      ]),
+      ])
     );
   };
   expect(offered(false, true)).toEqual({ speaker: "Private", screen: true });
@@ -315,28 +394,36 @@ test("a share is named by what was picked, not by what was asked for", () => {
 describe("routes", () => {
   const report = (entries: Record<string, object>) =>
     new Map(
-      Object.entries(entries).map(([id, value]) => [id, { id, ...value }]),
+      Object.entries(entries).map(([id, value]) => [id, { id, ...value }])
     ) as unknown as RTCStatsReport;
   test("read the selected candidate pair: relayed when either end's candidate is the relay's", () => {
     expect(
       routeOf(
         report({
           t: { type: "transport", selectedCandidatePairId: "p" },
-          p: { type: "candidate-pair", localCandidateId: "l", remoteCandidateId: "r" },
+          p: {
+            type: "candidate-pair",
+            localCandidateId: "l",
+            remoteCandidateId: "r",
+          },
           l: { candidateType: "host" },
           r: { candidateType: "srflx" },
-        }),
-      ),
+        })
+      )
     ).toBe("direct");
     expect(
       routeOf(
         report({
           t: { type: "transport", selectedCandidatePairId: "p" },
-          p: { type: "candidate-pair", localCandidateId: "l", remoteCandidateId: "r" },
+          p: {
+            type: "candidate-pair",
+            localCandidateId: "l",
+            remoteCandidateId: "r",
+          },
           l: { candidateType: "host" },
           r: { candidateType: "relay" },
-        }),
-      ),
+        })
+      )
     ).toBe("relay");
     expect(
       routeOf(
@@ -350,13 +437,19 @@ describe("routes", () => {
           },
           l: { candidateType: "relay" },
           r: { candidateType: "host" },
-        }),
-      ),
+        })
+      )
     ).toBe("relay");
     expect(
       routeOf(
-        report({ p: { type: "candidate-pair", state: "in-progress", localCandidateId: "l" } }),
-      ),
+        report({
+          p: {
+            type: "candidate-pair",
+            state: "in-progress",
+            localCandidateId: "l",
+          },
+        })
+      )
     ).toBeUndefined();
   });
 });

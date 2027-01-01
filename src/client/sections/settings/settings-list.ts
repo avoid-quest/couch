@@ -5,7 +5,12 @@ import { canSetReporting } from "@/error-reporting";
 import { couchApp } from "@/session/native-context";
 import type { ConnectionDetails } from "../../../shared/devices";
 import type { SettingPlace } from "../../../shared/settings-pages";
-import { pageLabel, useCanOpen, useHasTv, useSettingsScope } from "./settings-scope";
+import {
+  pageLabel,
+  useCanOpen,
+  useHasTv,
+  useSettingsScope,
+} from "./settings-scope";
 
 type Viewer = {
   administrator: boolean;
@@ -62,7 +67,12 @@ export const settings: Setting[] = [
       "connection switch another join forget leave unpair sign log out host this computer server address",
   },
   { label: "Version", page: "device", words: "about number" },
-  { label: "Quit Couch", page: "device", words: "close exit stop", has: () => !!couchApp?.quit },
+  {
+    label: "Quit Couch",
+    page: "device",
+    words: "close exit stop",
+    has: () => !!couchApp?.quit,
+  },
   {
     label: "Show Share in the header",
     page: "device",
@@ -91,7 +101,11 @@ export const settings: Setting[] = [
     advanced: true,
     has: ({ tv }) => inApp && !tv,
   },
-  { label: "Edit Home", page: "home", words: "rows shelves order hide show move sections" },
+  {
+    label: "Edit Home",
+    page: "home",
+    words: "rows shelves order hide show move sections",
+  },
   {
     label: "Pair a device",
     page: "devices",
@@ -115,11 +129,32 @@ export const settings: Setting[] = [
     words: "become recovery claim",
     has: ({ canClaim }) => canClaim,
   },
-  { label: "Subtitles", page: "playback", words: "captions cc language translate" },
-  { label: "Audio language", page: "playback", words: "spoken dub voice translate track" },
-  { label: "Video quality", page: "playback", words: "resolution 4k hd 1080p 720p data picture" },
-  { label: "Autoplay", page: "playback", words: "continue next automatic series album" },
-  { label: "Speed", page: "playback", words: "faster slower rate", advanced: true },
+  {
+    label: "Subtitles",
+    page: "playback",
+    words: "captions cc language translate",
+  },
+  {
+    label: "Audio language",
+    page: "playback",
+    words: "spoken dub voice translate track",
+  },
+  {
+    label: "Video quality",
+    page: "playback",
+    words: "resolution 4k hd 1080p 720p data picture",
+  },
+  {
+    label: "Autoplay",
+    page: "playback",
+    words: "continue next automatic series album",
+  },
+  {
+    label: "Speed",
+    page: "playback",
+    words: "faster slower rate",
+    advanced: true,
+  },
   {
     label: "Ask every device where a shared source plays",
     page: "playback",
@@ -133,7 +168,12 @@ export const settings: Setting[] = [
     words: "iptv channels m3u list guide xmltv epg",
     has: admin,
   },
-  { label: "Radio playlists", page: "sources", words: "stations m3u list guide", has: admin },
+  {
+    label: "Radio playlists",
+    page: "sources",
+    words: "stations m3u list guide",
+    has: admin,
+  },
   {
     label: "Hide titles with these words",
     page: "sources",
@@ -198,7 +238,11 @@ export const settings: Setting[] = [
     advanced: true,
     has: ({ couch }) => !!couch?.tvPresentation,
   },
-  { label: "Share on network", page: "network", words: "wifi lan home ip address" },
+  {
+    label: "Share on network",
+    page: "network",
+    words: "wifi lan home ip address",
+  },
   {
     label: "Network address",
     page: "network",
@@ -213,7 +257,12 @@ export const settings: Setting[] = [
     advanced: true,
     has: managed,
   },
-  { label: "Relay", page: "network", words: "turn webrtc external live", advanced: true },
+  {
+    label: "Relay",
+    page: "network",
+    words: "turn webrtc external live",
+    advanced: true,
+  },
   {
     label: "Update Couch",
     page: "updates",
@@ -236,10 +285,13 @@ const wordsIn = (text: string) =>
     .filter(Boolean);
 
 function begin(typed: string[], words: string[], nearly = false): boolean {
-  const known = [...words, ...words.slice(1).map((word, index) => `${words[index]}${word}`)];
+  const known = [
+    ...words,
+    ...words.slice(1).map((word, index) => `${words[index]}${word}`),
+  ];
   const isKnown = (part: string) =>
     [part, part.replace(/(?<=.{3})s$/u, "")].some((form) =>
-      known.some((word) => word.startsWith(form)),
+      known.some((word) => word.startsWith(form))
     ) ||
     (nearly && part.length > 5 && known.some((word) => isMistyped(part, word)));
   return (
@@ -248,7 +300,7 @@ function begin(typed: string[], words: string[], nearly = false): boolean {
       (count) =>
         count <= typed.length &&
         isKnown(typed.slice(0, count).join("")) &&
-        begin(typed.slice(count), words, nearly),
+        begin(typed.slice(count), words, nearly)
     )
   );
 }
@@ -256,21 +308,25 @@ function begin(typed: string[], words: string[], nearly = false): boolean {
 export function findSettings(
   all: Setting[],
   text: string,
-  pageName: (page: SettingPlace) => string,
+  pageName: (page: SettingPlace) => string
 ) {
   const typed = wordsIn(text);
   if (!typed.length) return [];
   const search = (nearly: boolean) => {
     const place = ({ label, words, page }: Setting) =>
-      [label, `${label} ${words}`, `${label} ${words} ${pageName(page)}`].findIndex((within) =>
-        begin(typed, wordsIn(within), nearly),
-      );
+      [
+        label,
+        `${label} ${words}`,
+        `${label} ${words} ${pageName(page)}`,
+      ].findIndex((within) => begin(typed, wordsIn(within), nearly));
     const ranked: { setting: Setting; rank: number }[] = [];
     for (const setting of all) {
       const rank = place(setting);
       if (rank >= 0) ranked.push({ setting, rank });
     }
-    return ranked.toSorted((a, b) => a.rank - b.rank).map(({ setting }) => setting);
+    return ranked
+      .toSorted((a, b) => a.rank - b.rank)
+      .map(({ setting }) => setting);
   };
   const found = search(false);
   return found.length ? found : search(true);
@@ -290,9 +346,11 @@ export function useSettingsSearch(text: string) {
     hasTv,
     couch: details,
   };
-  const here = settings.filter(({ page, has }) => canOpen(page) && (has?.(viewer) ?? true));
+  const here = settings.filter(
+    ({ page, has }) => canOpen(page) && (has?.(viewer) ?? true)
+  );
   return useMemo(
     () => findSettings(here, text, pageLabel),
-    [text, here.map(({ page, label }) => `${page} ${label}`).join()],
+    [text, here.map(({ page, label }) => `${page} ${label}`).join()]
   );
 }

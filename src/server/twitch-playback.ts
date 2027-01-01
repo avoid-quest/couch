@@ -3,7 +3,12 @@ import { Twitch } from "@avoid.quest/sources/twitch";
 import { Effect, Option } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { ExtractionError, UnavailableError } from "./media-errors";
-import { buildKitWebMedia, mediaUrl, sanitizeMetadata, sourceMetadata } from "./kit-video-media";
+import {
+  buildKitWebMedia,
+  mediaUrl,
+  sanitizeMetadata,
+  sourceMetadata,
+} from "./kit-video-media";
 import {
   createGuardedFetch,
   isCleanHttps,
@@ -26,12 +31,18 @@ type TwitchTarget =
 
 function parseTwitchTarget(source: string): TwitchTarget {
   const parsed = new URL(source);
-  if (parsed.port) throw new ExtractionError("Open a specific Twitch channel, video or clip.");
+  if (parsed.port)
+    throw new ExtractionError("Open a specific Twitch channel, video or clip.");
   const ref = Twitch.parseUrl(source);
   if (ref?.kind === "video" && ref.id)
     return { kind: ref.kind, id: ref.id, canonicalUrl: ref.canonicalUrl };
-  if (ref?.kind === "clip") return { kind: ref.kind, canonicalUrl: ref.canonicalUrl };
-  if (ref?.kind === "channel" && ref.id && parsed.pathname.split("/").filter(Boolean).length === 1)
+  if (ref?.kind === "clip")
+    return { kind: ref.kind, canonicalUrl: ref.canonicalUrl };
+  if (
+    ref?.kind === "channel" &&
+    ref.id &&
+    parsed.pathname.split("/").filter(Boolean).length === 1
+  )
     return { kind: "channel", login: ref.id, canonicalUrl: ref.canonicalUrl };
   throw new ExtractionError("Open a specific Twitch channel, video or clip.");
 }
@@ -46,7 +57,11 @@ function createTwitchFetch(target: TwitchTarget): typeof fetch {
       if (!isCleanHttps(url)) return false;
       if (url.origin === "https://gql.twitch.tv")
         return (
-          hop === 0 && method === "POST" && url.pathname === "/gql" && !url.search && !url.hash
+          hop === 0 &&
+          method === "POST" &&
+          url.pathname === "/gql" &&
+          !url.search &&
+          !url.hash
         );
       if (method !== "GET") return false;
       if (url.origin === "https://usher.ttvnw.net")
@@ -57,7 +72,9 @@ function createTwitchFetch(target: TwitchTarget): typeof fetch {
         /^d[a-z0-9]+\.cloudfront\.net$/.test(url.hostname)
       )
         return (
-          url.pathname.endsWith(`/storyboards/${target.id}-info.json`) && !url.search && !url.hash
+          url.pathname.endsWith(`/storyboards/${target.id}-info.json`) &&
+          !url.search &&
+          !url.hash
         );
       return TWITCH_MEDIA_HOST_RE.test(url.hostname);
     },
@@ -67,12 +84,15 @@ function createTwitchFetch(target: TwitchTarget): typeof fetch {
   });
 }
 
-const twitchItemMetadata = (item: SourceItem | undefined, fallbackTitle?: string) =>
+const twitchItemMetadata = (
+  item: SourceItem | undefined,
+  fallbackTitle?: string
+) =>
   sourceMetadata(item, { title: item?.title ?? fallbackTitle, endless: false });
 
 export async function resolveTwitch(
   source: string,
-  options: KitVideoOptions,
+  options: KitVideoOptions
 ): Promise<WebMediaSource> {
   const target = parseTwitchTarget(source);
   const guarded = createTwitchFetch(target);
@@ -83,7 +103,7 @@ export async function resolveTwitch(
           Twitch.getLiveStatus(target.login).pipe(Effect.option),
           Twitch.getMedia(target.canonicalUrl),
         ],
-        { concurrency: 2 },
+        { concurrency: 2 }
       );
       const liveStatus = Option.getOrUndefined(status) ?? undefined;
       return {
@@ -92,27 +112,43 @@ export async function resolveTwitch(
           title: liveStatus?.title || delivery.title || liveStatus?.channelName,
           thumbnail: liveStatus?.images?.[0]?.url,
           creator: liveStatus?.channelUrl
-            ? { title: liveStatus.channelName ?? target.login, url: liveStatus.channelUrl }
+            ? {
+                title: liveStatus.channelName ?? target.login,
+                url: liveStatus.channelUrl,
+              }
             : undefined,
           endless: true,
         }),
       };
     }
     const [item, delivery] = yield* Effect.all(
-      [Twitch.get(target.canonicalUrl).pipe(Effect.option), Twitch.getMedia(target.canonicalUrl)],
-      { concurrency: 2 },
+      [
+        Twitch.get(target.canonicalUrl).pipe(Effect.option),
+        Twitch.getMedia(target.canonicalUrl),
+      ],
+      { concurrency: 2 }
     );
-    return { delivery, metadata: twitchItemMetadata(Option.getOrUndefined(item), delivery.title) };
+    return {
+      delivery,
+      metadata: twitchItemMetadata(Option.getOrUndefined(item), delivery.title),
+    };
   });
   const deadline = AbortSignal.timeout(RESOLVE_TIMEOUT_MS);
-  const cancellation = AbortSignal.any([...(options.signal ? [options.signal] : []), deadline]);
+  const cancellation = AbortSignal.any([
+    ...(options.signal ? [options.signal] : []),
+    deadline,
+  ]);
   const { delivery, metadata } = await runtime
-    .runPromise(effect.pipe(Effect.provideService(FetchHttpClient.Fetch, guarded)), {
-      signal: cancellation,
-    })
+    .runPromise(
+      effect.pipe(Effect.provideService(FetchHttpClient.Fetch, guarded)),
+      {
+        signal: cancellation,
+      }
+    )
     .catch(playbackFailure(options.signal, deadline));
   const primary = delivery.primary;
-  if (!primary) throw new UnavailableError("This video is unavailable or was removed.");
+  if (!primary)
+    throw new UnavailableError("This video is unavailable or was removed.");
   let primaryUrl: URL;
   try {
     primaryUrl = new URL(mediaUrl(primary.url));
@@ -131,7 +167,7 @@ export async function resolveTwitch(
       primary.requiredHeaders ?? {},
       guarded,
       cancellation,
-      live,
+      live
     );
   } else {
     const safeVideos = (delivery.video ?? []).filter((format) => {
@@ -141,7 +177,8 @@ export async function resolveTwitch(
         return false;
       }
     });
-    if (!safeVideos.length) throw new ExtractionError("Twitch doesn't offer this to play.");
+    if (!safeVideos.length)
+      throw new ExtractionError("Twitch doesn't offer this to play.");
     filtered = { ...delivery, primary: safeVideos[0], video: safeVideos };
   }
   return buildKitWebMedia({
@@ -159,7 +196,7 @@ export async function resolveTwitch(
 
 export async function inspectTwitch(
   source: string,
-  options: KitInspectOptions,
+  options: KitInspectOptions
 ): Promise<WebMediaMetadata> {
   const target = parseTwitchTarget(source);
   const read = Effect.gen(function* () {
@@ -172,18 +209,22 @@ export async function inspectTwitch(
         title: status.title || status.channelName,
         thumbnail: status.images?.[0]?.url,
         creator: status.channelUrl
-          ? { title: status.channelName ?? target.login, url: status.channelUrl }
+          ? {
+              title: status.channelName ?? target.login,
+              url: status.channelUrl,
+            }
           : undefined,
         endless: status.isLive,
       })
     );
   }).pipe(
     Effect.timeout(INSPECT_TIMEOUT_MS),
-    Effect.provideService(FetchHttpClient.Fetch, createTwitchFetch(target)),
+    Effect.provideService(FetchHttpClient.Fetch, createTwitchFetch(target))
   );
   const metadata = await runtime
     .runPromise(read, { signal: options.signal })
     .catch(playbackFailure(options.signal));
-  if (!metadata) throw new UnavailableError("This video is unavailable or was removed.");
+  if (!metadata)
+    throw new UnavailableError("This video is unavailable or was removed.");
   return metadata;
 }

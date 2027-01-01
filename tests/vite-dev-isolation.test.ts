@@ -11,15 +11,27 @@ test("the dev server serves openDAW's worklets and workers typed and cross-origi
     await server.listen();
     const origin = server.resolvedUrls?.local[0]?.replace(/\/$/, "");
     expect(origin).toBeDefined();
-    for (const path of ["/opendaw/processors.js", "/opendaw/wasm-offline-worker.js", "/"]) {
+    for (const path of [
+      "/opendaw/processors.js",
+      "/opendaw/wasm-offline-worker.js",
+      "/",
+    ]) {
       const response = await fetch(`${origin}${path}`);
       await response.arrayBuffer();
       expect(response.status, path).toBe(200);
       if (path !== "/")
-        expect(response.headers.get("Content-Type"), path).toBe("application/javascript");
-      expect(response.headers.get("Cross-Origin-Opener-Policy"), path).toBe("same-origin");
-      expect(response.headers.get("Cross-Origin-Embedder-Policy"), path).toBe("credentialless");
-      expect(response.headers.get("Cross-Origin-Resource-Policy"), path).toBe("same-origin");
+        expect(response.headers.get("Content-Type"), path).toBe(
+          "application/javascript"
+        );
+      expect(response.headers.get("Cross-Origin-Opener-Policy"), path).toBe(
+        "same-origin"
+      );
+      expect(response.headers.get("Cross-Origin-Embedder-Policy"), path).toBe(
+        "credentialless"
+      );
+      expect(response.headers.get("Cross-Origin-Resource-Policy"), path).toBe(
+        "same-origin"
+      );
     }
   } finally {
     await server.close();

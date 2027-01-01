@@ -11,7 +11,11 @@ import { createProviders } from "../src/server/providers";
 import type { ProviderId, ProviderItem } from "../src/shared/providers";
 import { moved } from "../src/shared/saved";
 
-const page = (provider: ProviderId, kind: ProviderItem["kind"], url: string): Kept => ({
+const page = (
+  provider: ProviderId,
+  kind: ProviderItem["kind"],
+  url: string
+): Kept => ({
   key: url,
   kind: "provider",
   item: { id: url, provider, kind, title: url.split("/").at(-1) ?? "", url },
@@ -25,11 +29,23 @@ const later = (title: string, url: string, duration?: number): Kept => ({
 });
 const all: Kept[] = [
   later("Così fan tutte", "https://www.youtube.com/watch?v=abcdefghijk", 7200),
-  later("Texas Sun", "https://open.spotify.com/track/24ntSW3QVJzR79lHAAOTaY", 250),
+  later(
+    "Texas Sun",
+    "https://open.spotify.com/track/24ntSW3QVJzR79lHAAOTaY",
+    250
+  ),
   page("youtube", "channel", "https://www.youtube.com/@kexp"),
   page("soundcloud", "collection", "https://soundcloud.com/floatingpoints"),
-  page("bandcamp", "collection", "https://khruangbin.bandcamp.com/album/mordechai"),
-  page("animeunity", "collection", "https://www.animeunity.so/anime/12-one-piece"),
+  page(
+    "bandcamp",
+    "collection",
+    "https://khruangbin.bandcamp.com/album/mordechai"
+  ),
+  page(
+    "animeunity",
+    "collection",
+    "https://www.animeunity.so/anime/12-one-piece"
+  ),
   {
     key: "list",
     kind: "list",
@@ -58,9 +74,15 @@ const all: Kept[] = [
     place: -99,
   },
 ];
-const keys = (...how: [Parameters<typeof keptFor>[1], Parameters<typeof keptFor>[2], string?]) =>
+const keys = (
+  ...how: [
+    Parameters<typeof keptFor>[1],
+    Parameters<typeof keptFor>[2],
+    string?,
+  ]
+) =>
   keptFor(all, how[0], how[1], how[2] ?? "").map((kept) =>
-    kept.key.split("/").at(-1)?.replace("watch?v=", ""),
+    kept.key.split("/").at(-1)?.replace("watch?v=", "")
   );
 
 test("each thing in Saved has one filter, and All holds everything but what was only played", () => {
@@ -88,7 +110,9 @@ test("Home's Saved row has what one plays, without channels, stations and stream
     item: { id: "stream", title: "Stream", endless: true },
     place: 0,
   };
-  expect([...all.slice(0, -1), stream].filter(isOnHome).map((kept) => kept.key)).toEqual([
+  expect(
+    [...all.slice(0, -1), stream].filter(isOnHome).map((kept) => kept.key)
+  ).toEqual([
     "Così fan tutte",
     "Texas Sun",
     "https://khruangbin.bandcamp.com/album/mordechai",
@@ -105,7 +129,9 @@ test("what was watched stands last, however it is sorted, and leaves Home", () =
     place: -1,
   };
   for (const sort of savedSorts)
-    expect(keptFor([seen, ...all], undefined, sort, "").at(-1)?.key).toBe("Seen");
+    expect(keptFor([seen, ...all], undefined, sort, "").at(-1)?.key).toBe(
+      "Seen"
+    );
   expect(isOnHome(seen)).toBe(false);
 });
 
@@ -123,7 +149,8 @@ test("identified songs are searched like the rest", () => {
 test("two people who move things at once each keep theirs", () => {
   const [film, song, channel, artist] = all;
   const list = all.at(-2);
-  if (!film || !song || !channel || !artist || !list) throw new Error("Five things are saved.");
+  if (!film || !song || !channel || !artist || !list)
+    throw new Error("Five things are saved.");
   const id = (kept: Kept) => keptId(kept) ?? { kind: "later" as const, id: "" };
   const order = [film, song, channel, artist, list];
   const up = { item: id(list), past: id(channel), by: -1 } as const;
@@ -133,7 +160,9 @@ test("two people who move things at once each keep theirs", () => {
   const both = moved(once, top, keptId) ?? [];
   expect(both[0]).toBe(list);
   expect(moved(both, up, keptId)).toEqual(both);
-  expect(moved(both, { item: id(list), past: id(song), by: 1 }, keptId)?.[2]).toBe(list);
+  expect(
+    moved(both, { item: id(list), past: id(song), by: 1 }, keptId)?.[2]
+  ).toBe(list);
   expect(moved([film, song], up, keptId)).toBeUndefined();
 });
 
@@ -147,12 +176,18 @@ test("a channel that is saved again keeps its place, and Core says that it was t
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ item }),
-      }),
+      })
     );
     return ((await answer.json()) as { isNew: boolean }).isNew;
   };
-  expect([await save("kexp"), await save("npr"), await save("kexp")]).toEqual([true, true, false]);
-  const answer = await providers.handle(new Request("http://couch/api/providers/favorites"));
+  expect([await save("kexp"), await save("npr"), await save("kexp")]).toEqual([
+    true,
+    true,
+    false,
+  ]);
+  const answer = await providers.handle(
+    new Request("http://couch/api/providers/favorites")
+  );
   const { favorites } = (await answer.json()) as { favorites: ProviderItem[] };
   expect(favorites.map(({ title }) => title)).toEqual(["npr", "kexp"]);
   providers.close();

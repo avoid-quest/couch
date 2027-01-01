@@ -7,7 +7,12 @@ import { ItemMenu, useItemMenu } from "@/components/RowMenu";
 import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
 import { SessionGateContext } from "@/session/gate-context";
-import { deviceLabel, groupAmong, groupOutputs, isNewGroup } from "@/session/play-ways";
+import {
+  deviceLabel,
+  groupAmong,
+  groupOutputs,
+  isNewGroup,
+} from "@/session/play-ways";
 import { thisDevice } from "@/session/presentation";
 import type { Action, DeviceGroup } from "../../../shared/protocol";
 import { pageLine, type MixerProps } from "./parts";
@@ -22,7 +27,9 @@ export function Groups({ state, connected, run }: MixerProps) {
   const canSave = isNewGroup(state, playing);
   const grown = current && [
     ...current.outputs,
-    ...outputs.filter(({ deviceId: id }) => !current.outputs.some((own) => own.deviceId === id)),
+    ...outputs.filter(
+      ({ deviceId: id }) => !current.outputs.some((own) => own.deviceId === id)
+    ),
   ];
   const [naming, setNaming] = useState<{ id: string; isNew?: boolean }>();
   const list = useRef<HTMLElement>(null);
@@ -31,10 +38,12 @@ export function Groups({ state, connected, run }: MixerProps) {
   useLayoutEffect(() => {
     if (!named.current || naming) return;
     const row =
-      list.current?.querySelector<HTMLElement>(`[data-group="${named.current}"] button`) ??
-      list.current?.querySelector<HTMLElement>("[data-new-group]");
+      list.current?.querySelector<HTMLElement>(
+        `[data-group="${named.current}"] button`
+      ) ?? list.current?.querySelector<HTMLElement>("[data-new-group]");
     row?.focus();
-    if (row?.closest("[data-group]") || !isSaved.current) named.current = undefined;
+    if (row?.closest("[data-group]") || !isSaved.current)
+      named.current = undefined;
   });
   const field = (group: SaveGroup, name: string, action: string) => (
     <NameField
@@ -71,7 +80,12 @@ export function Groups({ state, connected, run }: MixerProps) {
             )}
             {isCurrent && (
               <div data-nav-row className="pr-1 pl-7">
-                <PlaybackVolume state={state} connected={connected} run={run} showValue={false} />
+                <PlaybackVolume
+                  state={state}
+                  connected={connected}
+                  run={run}
+                  showValue={false}
+                />
               </div>
             )}
           </div>
@@ -118,18 +132,24 @@ function GroupRow({
   });
   const outputs = groupOutputs(
     group,
-    devices.filter((device) => device.online),
+    devices.filter((device) => device.online)
   );
   const remove = async () => {
     if (await run({ type: "removeGroup", id: group.id }))
-      gate?.offerUndo("Group removed", () => gate.command({ type: "saveGroup", group }));
+      gate?.offerUndo("Group removed", () =>
+        gate.command({ type: "saveGroup", group })
+      );
   };
   const menu = useItemMenu([
     ...(grown
       ? [
           {
             label: `Save with these ${grown.length} devices`,
-            run: () => void run({ type: "saveGroup", group: { id: group.id, outputs: grown } }),
+            run: () =>
+              void run({
+                type: "saveGroup",
+                group: { id: group.id, outputs: grown },
+              }),
           },
         ]
       : []),
@@ -143,7 +163,7 @@ function GroupRow({
         aria-pressed={isCurrent}
         className={cn(
           pageLine,
-          "min-w-0 flex-1 py-1.5 whitespace-normal aria-pressed:bg-transparent",
+          "min-w-0 flex-1 py-1.5 whitespace-normal aria-pressed:bg-transparent"
         )}
         disabled={!connected || !outputs.length || !state.outputs?.length}
         onClick={() => void run({ type: "arrange", outputs })}
@@ -185,7 +205,10 @@ function NameField({
     setIsPending(true);
     setError(undefined);
     try {
-      await gate.command({ type: "saveGroup", group: { ...group, name: next } });
+      await gate.command({
+        type: "saveGroup",
+        group: { ...group, name: next },
+      });
       onClose(true);
     } catch (reason) {
       setError(reason);

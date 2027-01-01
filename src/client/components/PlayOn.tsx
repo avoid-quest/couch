@@ -1,6 +1,11 @@
 import type { MenuAction } from "./RowMenu";
 import { deviceId } from "@/session/device-id";
-import { missingPlace, placeName, playDevices, playPlace } from "@/session/play-ways";
+import {
+  missingPlace,
+  placeName,
+  playDevices,
+  playPlace,
+} from "@/session/play-ways";
 import { thisDevice } from "@/session/presentation";
 import { useOptionalSessionGate } from "@/session/session-context";
 import { playbackControls } from "@/session/playback-controls";
@@ -27,7 +32,10 @@ export function usePlayOn() {
         ? () => void session.run({ type: "playsOn", deviceId: null })
         : undefined,
     on,
-    play: async <T,>(work: (on?: PlayOutput[]) => Promise<T>, on?: PlayOutput[]) => {
+    play: async <T,>(
+      work: (on?: PlayOutput[]) => Promise<T>,
+      on?: PlayOutput[]
+    ) => {
       const result = await work(on);
       return result;
     },
@@ -38,5 +46,7 @@ export const FROM_START = "Play from the start";
 const wayVerbs = [FROM_START, "Play next", "Queue", "Queue all"];
 export const waysOf = (actions: MenuAction[]) => [
   ...actions.filter((action) => action.playOn),
-  ...wayVerbs.flatMap((verb) => actions.filter((action) => action.label === verb)),
+  ...wayVerbs.flatMap((verb) =>
+    actions.filter((action) => action.label === verb)
+  ),
 ];

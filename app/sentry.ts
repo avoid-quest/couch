@@ -1,10 +1,14 @@
 import { app } from "electron";
 import * as Sentry from "@sentry/electron/main";
-import { sentryDsn, sentryOptions, setReportingEnabled } from "../src/shared/sentry";
+import {
+  sentryDsn,
+  sentryOptions,
+  setReportingEnabled,
+} from "../src/shared/sentry";
 import { reportAppErrors } from "./diagnostics";
 
 reportAppErrors((component, message) =>
-  Sentry.captureMessage(message, { level: "error", tags: { component } }),
+  Sentry.captureMessage(message, { level: "error", tags: { component } })
 );
 
 export const flushReports = () => Sentry.flush(2000);
@@ -33,19 +37,26 @@ function startDesktopMonitoring() {
             "AdditionalContext",
             "GpuContext",
             "MainProcessSession",
-          ].includes(i.name),
+          ].includes(i.name)
       ),
-      Sentry.nodeContextIntegration({ device: false, culture: false, cloudResource: false }),
+      Sentry.nodeContextIntegration({
+        device: false,
+        culture: false,
+        cloudResource: false,
+      }),
       Sentry.dedupeIntegration(),
     ],
   });
   if (features)
     app.commandLine.appendSwitch(
       "enable-features",
-      `${features},${app.commandLine.getSwitchValue("enable-features")}`,
+      `${features},${app.commandLine.getSwitchValue("enable-features")}`
     );
   if (app.isReady()) return;
-  const startup = Sentry.startInactiveSpan({ name: "Couch desktop ready", op: "app.start" });
+  const startup = Sentry.startInactiveSpan({
+    name: "Couch desktop ready",
+    op: "app.start",
+  });
   app.once("ready", () => {
     startup.end();
     Sentry.logger.info("Couch desktop ready");

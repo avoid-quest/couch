@@ -27,14 +27,18 @@ export function createUpdateBatch(
   ids: string[],
   helpers: boolean,
   interrupt = false,
-  now = Date.now(),
+  now = Date.now()
 ): UpdateBatch {
   const selected = new Set(ids);
   for (const id of selected) {
     const target = targets.find((target) => target.id === id);
-    if (!target?.state || target.state.status !== "ready" || !target.state.available)
+    if (
+      !target?.state ||
+      target.state.status !== "ready" ||
+      !target.state.available
+    )
       throw new Error(
-        `${target?.name ?? "The selected app"} isn't ready to update. Check for updates again.`,
+        `${target?.name ?? "The selected app"} isn't ready to update. Check for updates again.`
       );
   }
   return {
@@ -44,7 +48,9 @@ export function createUpdateBatch(
     items: targets
       .filter(
         (target) =>
-          selected.delete(target.id) && target.state?.status === "ready" && target.state.available,
+          selected.delete(target.id) &&
+          target.state?.status === "ready" &&
+          target.state.available
       )
       .sort((a, b) => rank(a.id) - rank(b.id))
       .map((target) => ({
@@ -56,8 +62,11 @@ export function createUpdateBatch(
   };
 }
 
-export const updateBatchKey = (origin: string, installation: string, viewer: string) =>
-  `couch.update-batch:${JSON.stringify([origin, installation, viewer])}`;
+export const updateBatchKey = (
+  origin: string,
+  installation: string,
+  viewer: string
+) => `couch.update-batch:${JSON.stringify([origin, installation, viewer])}`;
 const helpersFinished = (batch: UpdateBatch) =>
   batch.helpers === "updated" || batch.helpers === "skipped";
 export const batchActive = (batch: UpdateBatch | null) =>
@@ -65,19 +74,28 @@ export const batchActive = (batch: UpdateBatch | null) =>
   batch.helpers !== "failed" &&
   !batch.items.some((item) => item.status === "failed") &&
   (!helpersFinished(batch) ||
-    batch.items.some((item) => item.status === "waiting" || item.status === "installing"));
+    batch.items.some(
+      (item) => item.status === "waiting" || item.status === "installing"
+    ));
 
-export function restoreUpdateBatch(text: string | null, now = Date.now()): UpdateBatch | null {
+export function restoreUpdateBatch(
+  text: string | null,
+  now = Date.now()
+): UpdateBatch | null {
   try {
     const value = JSON.parse(text ?? "null") as UpdateBatch | null;
     if (
       !value ||
       !Number.isFinite(value.createdAt) ||
       value.createdAt > now ||
-      !["waiting", "checking", "updated", "skipped", "failed"].includes(value.helpers) ||
+      !["waiting", "checking", "updated", "skipped", "failed"].includes(
+        value.helpers
+      ) ||
       (value.interrupt !== undefined && typeof value.interrupt !== "boolean") ||
-      (value.helperError !== undefined && typeof value.helperError !== "string") ||
-      (value.helperStartedAt !== undefined && !Number.isFinite(value.helperStartedAt)) ||
+      (value.helperError !== undefined &&
+        typeof value.helperError !== "string") ||
+      (value.helperStartedAt !== undefined &&
+        !Number.isFinite(value.helperStartedAt)) ||
       (value.helperCheckedAt !== undefined &&
         value.helperCheckedAt !== null &&
         !Number.isFinite(value.helperCheckedAt)) ||
@@ -107,11 +125,13 @@ export function restoreUpdateBatch(text: string | null, now = Date.now()): Updat
     }
     if (
       value.items.some(
-        (item, index) => index > 0 && rank(item.id) < rank(value.items[index - 1]!.id),
+        (item, index) =>
+          index > 0 && rank(item.id) < rank(value.items[index - 1]!.id)
       )
     )
       return null;
-    if (now - value.createdAt > batchLifetime && batchActive(value)) return null;
+    if (now - value.createdAt > batchLifetime && batchActive(value))
+      return null;
     return value;
   } catch {
     return null;
@@ -121,15 +141,16 @@ export function restoreUpdateBatch(text: string | null, now = Date.now()): Updat
 export function saveUpdateBatch(
   storage: Pick<Storage, "setItem" | "getItem">,
   key: string,
-  batch: UpdateBatch,
+  batch: UpdateBatch
 ) {
   try {
     const text = JSON.stringify(batch);
     storage.setItem(key, text);
-    if (storage.getItem(key) !== text) throw new Error("This browser didn't keep the update.");
+    if (storage.getItem(key) !== text)
+      throw new Error("This browser didn't keep the update.");
   } catch {
     throw new Error(
-      "This browser can't keep track of the update. Allow this page to store data first.",
+      "This browser can't keep track of the update. Allow this page to store data first."
     );
   }
 }
@@ -145,7 +166,10 @@ type BatchActions = {
   now?: () => number;
 };
 
-export async function runUpdateBatch(initial: UpdateBatch, actions: BatchActions) {
+export async function runUpdateBatch(
+  initial: UpdateBatch,
+  actions: BatchActions
+) {
   let batch = initial;
   let active: string | undefined;
   const now = actions.now ?? Date.now;
@@ -157,18 +181,26 @@ export async function runUpdateBatch(initial: UpdateBatch, actions: BatchActions
   };
   const itemState = (id: string, patch: Partial<BatchItem>) => ({
     ...batch,
-    items: batch.items.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    items: batch.items.map((item) =>
+      item.id === id ? { ...item, ...patch } : item
+    ),
   });
   const fresh = () => {
     if (now() - batch.createdAt > batchLifetime)
-      throw new Error("The update took too long. Look at the apps that are left, then try again.");
+      throw new Error(
+        "The update took too long. Look at the apps that are left, then try again."
+      );
   };
   if (!batchActive(batch)) return;
   try {
     if (!helpersFinished(batch)) {
       fresh();
       const resume = batch.helpers === "checking";
-      save({ ...batch, helpers: "checking", helperStartedAt: batch.helperStartedAt ?? now() });
+      save({
+        ...batch,
+        helpers: "checking",
+        helperStartedAt: batch.helperStartedAt ?? now(),
+      });
       await actions.helpers(resume, batch.helperStartedAt!);
       save({ ...batch, helpers: "updated", helperError: undefined });
     }
@@ -178,10 +210,16 @@ export async function runUpdateBatch(initial: UpdateBatch, actions: BatchActions
       active = planned.id;
       if (planned.status === "waiting") {
         fresh();
-        save(itemState(planned.id, { status: "installing", startedAt: now(), error: undefined }));
+        save(
+          itemState(planned.id, {
+            status: "installing",
+            startedAt: now(),
+            error: undefined,
+          })
+        );
         await actions.install(
           batch.items.find((item) => item.id === active)!,
-          batch.interrupt === true,
+          batch.interrupt === true
         );
       }
       actions.signal.throwIfAborted();

@@ -3,7 +3,13 @@ import { cn } from "@/lib/utils";
 import { levelOf } from "@/playback-status";
 import { SessionGateContext } from "@/session/gate-context";
 
-export function Level({ moving, className }: { moving: boolean; className?: string }) {
+export function Level({
+  moving,
+  className,
+}: {
+  moving: boolean;
+  className?: string;
+}) {
   return (
     <span
       aria-hidden="true"
@@ -17,10 +23,16 @@ export function Level({ moving, className }: { moving: boolean; className?: stri
   );
 }
 
-export function useLevel(sources: string | readonly (string | undefined)[] | undefined) {
+export function useLevel(
+  sources: string | readonly (string | undefined)[] | undefined
+) {
   const gate = useContext(SessionGateContext);
   if (!sources || !gate) return null;
-  return levelOf(gate.state, gate.connected, typeof sources === "string" ? [sources] : sources);
+  return levelOf(
+    gate.state,
+    gate.connected,
+    typeof sources === "string" ? [sources] : sources
+  );
 }
 
 export function ArtLevel({ level }: { level: "moving" | "flat" | null }) {

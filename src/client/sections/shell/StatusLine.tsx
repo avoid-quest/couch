@@ -1,7 +1,13 @@
 import type { ReactNode } from "react";
 import { Spinner } from "@avoid.quest/ui";
 
-export function StatusLine({ busy = false, children }: { busy?: boolean; children: ReactNode }) {
+export function StatusLine({
+  busy = false,
+  children,
+}: {
+  busy?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div
       role="status"
@@ -16,7 +22,10 @@ export function StatusLine({ busy = false, children }: { busy?: boolean; childre
           className="size-3.5"
         />
       ) : (
-        <span aria-hidden="true" className="size-2 shrink-0 rounded-xs border border-current" />
+        <span
+          aria-hidden="true"
+          className="size-2 shrink-0 rounded-xs border border-current"
+        />
       )}
       <span className="min-w-0">{children}</span>
     </div>

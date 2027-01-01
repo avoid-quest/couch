@@ -24,18 +24,26 @@ type Options = {
     mode: PlaylistLoadMode,
     authorize?: () => void,
     playedBy?: PlaybackActor,
-    contextTitle?: string,
+    contextTitle?: string
   ) => void;
-  resolveSource?: (source: PlaylistSource) => Promise<{ name: string; entries: QueueEntry[] }>;
+  resolveSource?: (
+    source: PlaylistSource
+  ) => Promise<{ name: string; entries: QueueEntry[] }>;
 };
-type Row = Omit<SavedPlaylist, "entries" | "source"> & { entries: string; source: string | null };
+type Row = Omit<SavedPlaylist, "entries" | "source"> & {
+  entries: string;
+  source: string | null;
+};
 
 class PlaylistError extends StatusError {}
 
 const identifier = (value: unknown): value is string =>
   typeof value === "string" && /^[\w-]{1,80}$/.test(value);
 const methods = (allow: string) =>
-  Response.json({ error: "Method not allowed." }, { status: 405, headers: { Allow: allow } });
+  Response.json(
+    { error: "Method not allowed." },
+    { status: 405, headers: { Allow: allow } }
+  );
 const columns = "id, name, revision, updatedAt, source, entries";
 const sourceProviders = [
   "youtube",
@@ -52,11 +60,15 @@ function playlistName(value: unknown) {
   if (typeof value !== "string" || /[\u0000-\u001f\u007f]/.test(value))
     throw new PlaylistError("Use a name with 1 to 80 characters.");
   const name = value.trim().normalize("NFC");
-  if (!name || name.length > 80) throw new PlaylistError("Use a name with 1 to 80 characters.");
+  if (!name || name.length > 80)
+    throw new PlaylistError("Use a name with 1 to 80 characters.");
   return name;
 }
 
-const eveningDay = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" });
+const eveningDay = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "long",
+});
 eveningDay.format();
 function eveningName(now: Date) {
   const began = new Date(now);
@@ -66,7 +78,8 @@ function eveningName(now: Date) {
 
 async function body(request: Request) {
   if (
-    request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() !== "application/json"
+    request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() !==
+    "application/json"
   )
     throw new PlaylistError("Send a JSON object.");
   if (Number(request.headers.get("Content-Length")) > 8192)
@@ -74,14 +87,16 @@ async function body(request: Request) {
   const text = await request.text().catch(() => {
     throw new PlaylistError("Couldn't read the playlist command.");
   });
-  if (text.length > 8192) throw new PlaylistError("The playlist command is too large.", 413);
+  if (text.length > 8192)
+    throw new PlaylistError("The playlist command is too large.", 413);
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch {
     throw new PlaylistError("Invalid JSON body.");
   }
-  if (!Predicate.isObject(value)) throw new PlaylistError("Send a JSON object.");
+  if (!Predicate.isObject(value))
+    throw new PlaylistError("Send a JSON object.");
   return value;
 }
 
@@ -91,11 +106,19 @@ function fields(value: Record<string, unknown>, allowed: string[]) {
 }
 
 function httpUrl(value: unknown): value is string {
-  if (typeof value !== "string" || value.length > 8192 || /[\u0000-\u0020\u007f\\]/.test(value))
+  if (
+    typeof value !== "string" ||
+    value.length > 8192 ||
+    /[\u0000-\u0020\u007f\\]/.test(value)
+  )
     return false;
   try {
     const url = new URL(value);
-    return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password;
+    return (
+      ["http:", "https:"].includes(url.protocol) &&
+      !url.username &&
+      !url.password
+    );
   } catch {
     return false;
   }
@@ -119,36 +142,43 @@ function playlistSource(value: unknown): PlaylistSource {
     value.url.length > 2048
   ) {
     throw new PlaylistError(
-      "Choose a YouTube playlist, RaiPlay programme, StreamingCommunity film or series, 123MoviesFree film or season, AnimeSaturn or AnimeUnity anime, Bandcamp album, or SoundCloud set or profile to save.",
+      "Choose a YouTube playlist, RaiPlay programme, StreamingCommunity film or series, 123MoviesFree film or season, AnimeSaturn or AnimeUnity anime, Bandcamp album, or SoundCloud set or profile to save."
     );
   }
   fields(value, ["provider", "url"]);
-  return { provider: value.provider as PlaylistSource["provider"], url: value.url };
+  return {
+    provider: value.provider as PlaylistSource["provider"],
+    url: value.url,
+  };
 }
 
 function resolvedSource(
   resolve: Options["resolveSource"],
-  source: PlaylistSource,
+  source: PlaylistSource
 ): Promise<{ name: string; entries: QueueEntry[] }> {
   if (!resolve)
     return Promise.reject(
-      new PlaylistError("Saving from sources is not available on this TV.", 503),
+      new PlaylistError("Saving from sources is not available on this TV.", 503)
     );
   return resolve(source).catch((reason) => {
     if (reason instanceof PlaylistError) throw reason;
-    if (reason instanceof ProviderError) throw new PlaylistError(reason.message, reason.status);
+    if (reason instanceof ProviderError)
+      throw new PlaylistError(reason.message, reason.status);
     throw new PlaylistError(
       reason instanceof Error && reason.message
         ? reason.message
         : "Couldn't read this list. Try again.",
-      502,
+      502
     );
   });
 }
 
-export function capturePlaylistEntries(queue: readonly QueueEntry[]): QueueEntry[] {
+export function capturePlaylistEntries(
+  queue: readonly QueueEntry[]
+): QueueEntry[] {
   queue = queue.filter((entry) => !entry.liveSourceId);
-  if (!queue.length) throw new PlaylistError("Up next is empty. Add something first.");
+  if (!queue.length)
+    throw new PlaylistError("Up next is empty. Add something first.");
   if (queue.length > 500) throw new PlaylistError("A list holds up to 500.");
   const ids = new Set<string>();
   return queue.map((entry) => {
@@ -160,7 +190,9 @@ export function capturePlaylistEntries(queue: readonly QueueEntry[]): QueueEntry
       entry.title.length > 300 ||
       !originalSource(entry.source)
     )
-      throw new PlaylistError("Something in Up next can't be saved. Queue it again.");
+      throw new PlaylistError(
+        "Something in Up next can't be saved. Queue it again."
+      );
     ids.add(entry.id);
     return {
       id: entry.id,
@@ -177,26 +209,40 @@ export function capturePlaylistEntries(queue: readonly QueueEntry[]): QueueEntry
       ...(typeof entry.station?.id === "string" &&
       /^[\w-]{1,80}$/.test(entry.station.id) &&
       typeof entry.station.name === "string"
-        ? { station: { id: entry.station.id, name: entry.station.name.slice(0, 300) } }
+        ? {
+            station: {
+              id: entry.station.id,
+              name: entry.station.name.slice(0, 300),
+            },
+          }
         : {}),
-      ...(entry.quality && ["auto", "best", "1080p", "720p", "480p"].includes(entry.quality)
+      ...(entry.quality &&
+      ["auto", "best", "1080p", "720p", "480p"].includes(entry.quality)
         ? { quality: entry.quality }
         : {}),
       ...(typeof entry.automaticTitle === "boolean"
         ? { automaticTitle: entry.automaticTitle }
         : {}),
-      ...(typeof entry.subtitle === "string" ? { subtitle: entry.subtitle.slice(0, 300) } : {}),
+      ...(typeof entry.subtitle === "string"
+        ? { subtitle: entry.subtitle.slice(0, 300) }
+        : {}),
       ...(typeof entry.description === "string"
         ? { description: entry.description.slice(0, 2000) }
         : {}),
-      ...(entry.creator ? { creator: { title: entry.creator.title, url: entry.creator.url } } : {}),
+      ...(entry.creator
+        ? { creator: { title: entry.creator.title, url: entry.creator.url } }
+        : {}),
       ...(entry.collection
         ? {
             collection: {
               title: entry.collection.title,
               url: entry.collection.url,
-              ...(entry.collection.parent ? { parent: { ...entry.collection.parent } } : {}),
-              ...(entry.collection.index === undefined ? {} : { index: entry.collection.index }),
+              ...(entry.collection.parent
+                ? { parent: { ...entry.collection.parent } }
+                : {}),
+              ...(entry.collection.index === undefined
+                ? {}
+                : { index: entry.collection.index }),
             },
           }
         : {}),
@@ -213,7 +259,9 @@ function view(row: Row): SavedPlaylist {
   return {
     ...row,
     source: sourceOf(row.source),
-    entries: entries.map(({ source: _source, automaticTitle: _automaticTitle, ...entry }) => entry),
+    entries: entries.map(
+      ({ source: _source, automaticTitle: _automaticTitle, ...entry }) => entry
+    ),
   };
 }
 
@@ -228,33 +276,41 @@ export function createPlaylists({
 }: Options) {
   const db = openSaved(databasePath);
   db.exec(
-    `UPDATE saved_playlists SET entries = replace(entries, '"live":true', '"endless":true') WHERE entries LIKE '%"live":true%'`,
+    `UPDATE saved_playlists SET entries = replace(entries, '"live":true', '"endless":true') WHERE entries LIKE '%"live":true%'`
   );
   const get = (id: string) => {
     const row = db
-      .query<Row, [string]>(`SELECT ${columns} FROM saved_playlists WHERE id = ?`)
+      .query<Row, [string]>(
+        `SELECT ${columns} FROM saved_playlists WHERE id = ?`
+      )
       .get(id);
     if (!row) throw new PlaylistError("That list is gone.", 404);
     return row;
   };
   const requireRevision = (row: Row, revision: unknown) => {
     if (!Number.isSafeInteger(revision) || Number(revision) < 1)
-      throw new PlaylistError("Somebody changed this list meanwhile. Try again.");
-    if (row.revision !== revision) throw new PlaylistError(CHANGED_ELSEWHERE, 409);
+      throw new PlaylistError(
+        "Somebody changed this list meanwhile. Try again."
+      );
+    if (row.revision !== revision)
+      throw new PlaylistError(CHANGED_ELSEWHERE, 409);
   };
   const isTaken = (name: string, id = "") =>
     !!db
       .query("SELECT 1 FROM saved_playlists WHERE name_key = ? AND id != ?")
       .get(name.toLowerCase(), id);
   const uniqueName = (name: string, id?: string) => {
-    if (isTaken(name, id)) throw new PlaylistError("Another list has that name.", 409);
+    if (isTaken(name, id))
+      throw new PlaylistError("Another list has that name.", 409);
   };
   type Size = Pick<SavedPlaylistSummary, "entryCount" | "totalDuration">;
   const sizeOf = (id: string): Size => {
     const items = JSON.parse(get(id).entries) as QueueEntry[];
     return {
       entryCount: items.length,
-      totalDuration: items.every((item) => !item.endless && Number.isFinite(item.duration))
+      totalDuration: items.every(
+        (item) => !item.endless && Number.isFinite(item.duration)
+      )
         ? items.reduce((total, item) => total + item.duration!, 0)
         : null,
     };
@@ -264,7 +320,7 @@ export function createPlaylists({
     const known = new Map<string, Size>();
     const lists = db
       .query<Omit<Row, "entries">, []>(
-        "SELECT id, name, revision, updatedAt, source FROM saved_playlists ORDER BY name_key, id",
+        "SELECT id, name, revision, updatedAt, source FROM saved_playlists ORDER BY name_key, id"
       )
       .all()
       .flatMap(({ source, ...list }): SavedPlaylistSummary[] => {
@@ -282,7 +338,8 @@ export function createPlaylists({
   };
   const freeName = (wanted: string) => {
     let name = wanted;
-    for (let number = 2; isTaken(name); number++) name = `${wanted.slice(0, 75)} ${number}`;
+    for (let number = 2; isTaken(name); number++)
+      name = `${wanted.slice(0, 75)} ${number}`;
     return name;
   };
   const selectedQueue = (scope: unknown, playedBy?: PlaybackActor) => {
@@ -292,14 +349,19 @@ export function createPlaylists({
       return evening(playedBy)
         .filter((entry) => !entry.liveSourceId)
         .slice(0, 500);
-    if (!upNext) throw new PlaylistError("Up next is not available on this TV.", 503);
+    if (!upNext)
+      throw new PlaylistError("Up next is not available on this TV.", 503);
     return upNext(playedBy);
   };
 
-  const queuedEntry = (entryId: unknown, playedBy?: PlaybackActor): QueueEntry => {
+  const queuedEntry = (
+    entryId: unknown,
+    playedBy?: PlaybackActor
+  ): QueueEntry => {
     const entry = queue(playedBy).find(({ id }) => id === entryId);
     if (!entry) throw new PlaylistError("This isn't playing anymore.", 404);
-    if (entry.liveSourceId) throw new PlaylistError("What a device shares can't be saved.");
+    if (entry.liveSourceId)
+      throw new PlaylistError("What a device shares can't be saved.");
     return { ...entry, id: SecureRandom.uuidV4Unsafe() };
   };
 
@@ -322,19 +384,32 @@ export function createPlaylists({
     async handle(
       request: Request,
       authorize = () => {},
-      playedBy?: PlaybackActor,
+      playedBy?: PlaybackActor
     ): Promise<Response> {
       const { pathname } = new URL(request.url);
       try {
         if (pathname === "/api/playlists") {
           if (request.method === "GET")
-            return Response.json({ playlists: summaries(), places: placesIn(db, "list") });
+            return Response.json({
+              playlists: summaries(),
+              places: placesIn(db, "list"),
+            });
           if (request.method !== "POST") return methods("GET, POST");
           const input = await body(request);
           authorize();
-          const source = input.source === undefined ? undefined : playlistSource(input.source);
+          const source =
+            input.source === undefined
+              ? undefined
+              : playlistSource(input.source);
           const starts = input.entryId !== undefined;
-          fields(input, source ? ["source"] : starts ? ["name", "entryId"] : ["name", "scope"]);
+          fields(
+            input,
+            source
+              ? ["source"]
+              : starts
+                ? ["name", "entryId"]
+                : ["name", "scope"]
+          );
           const resolution = source
             ? await resolvedSource(resolveSource, source)
             : {
@@ -345,21 +420,31 @@ export function createPlaylists({
               };
           if (source) authorize();
           const chosen =
-            source || input.name !== undefined ? playlistName(resolution.name) : undefined;
-          const entries = JSON.stringify(capturePlaylistEntries(resolution.entries));
+            source || input.name !== undefined
+              ? playlistName(resolution.name)
+              : undefined;
+          const entries = JSON.stringify(
+            capturePlaylistEntries(resolution.entries)
+          );
           const row = db.transaction(() => {
             const same =
               !chosen &&
               db
-                .query<Row, [string]>(`SELECT ${columns} FROM saved_playlists WHERE entries = ?`)
+                .query<Row, [string]>(
+                  `SELECT ${columns} FROM saved_playlists WHERE entries = ?`
+                )
                 .get(entries);
             if (same) return same;
             if (
               db
-                .query<{ count: number }, []>("SELECT COUNT(*) AS count FROM saved_playlists")
+                .query<{ count: number }, []>(
+                  "SELECT COUNT(*) AS count FROM saved_playlists"
+                )
                 .get()!.count >= 100
             )
-              throw new PlaylistError("Couch keeps up to 100 lists. Remove one first.");
+              throw new PlaylistError(
+                "Couch keeps up to 100 lists. Remove one first."
+              );
             if (chosen) uniqueName(chosen);
             const name = chosen ?? freeName(eveningName(new Date()));
             const saved: Row = {
@@ -370,14 +455,16 @@ export function createPlaylists({
               entries,
               source: source ? JSON.stringify(source) : null,
             };
-            db.query("INSERT INTO saved_playlists VALUES (?, ?, ?, ?, ?, ?, ?)").run(
+            db.query(
+              "INSERT INTO saved_playlists VALUES (?, ?, ?, ?, ?, ?, ?)"
+            ).run(
               saved.id,
               name,
               name.toLowerCase(),
               saved.revision,
               saved.updatedAt,
               saved.entries,
-              saved.source,
+              saved.source
             );
             placeList(db, saved.id);
             return saved;
@@ -385,8 +472,11 @@ export function createPlaylists({
           onChange();
           return Response.json({ playlist: view(row) }, { status: 201 });
         }
-        const match = /^\/api\/playlists\/([\w-]{1,80})(?:\/(load))?$/.exec(pathname);
-        if (!match) throw new PlaylistError("Playlist endpoint not found.", 404);
+        const match = /^\/api\/playlists\/([\w-]{1,80})(?:\/(load))?$/.exec(
+          pathname
+        );
+        if (!match)
+          throw new PlaylistError("Playlist endpoint not found.", 404);
         const id = match[1]!;
         if (match[2]) {
           if (request.method !== "POST") return methods("POST");
@@ -397,7 +487,9 @@ export function createPlaylists({
             typeof input.mode !== "string" ||
             !["append", "next", "replace", "play"].includes(input.mode)
           )
-            throw new PlaylistError("Choose whether to add, replace or play the playlist.");
+            throw new PlaylistError(
+              "Choose whether to add, replace or play the playlist."
+            );
           const row = get(id);
           requireRevision(row, input.revision);
           const entries = JSON.parse(row.entries) as QueueEntry[];
@@ -407,11 +499,19 @@ export function createPlaylists({
             queue(playedBy).length + entries.length > 500
           )
             throw new PlaylistError(QUEUE_FULL);
-          loadQueue(entries, input.mode as PlaylistLoadMode, authorize, playedBy, row.name);
+          loadQueue(
+            entries,
+            input.mode as PlaylistLoadMode,
+            authorize,
+            playedBy,
+            row.name
+          );
           return Response.json({ ok: true });
         }
-        if (request.method === "GET") return Response.json({ playlist: view(get(id)) });
-        if (!["POST", "DELETE"].includes(request.method)) return methods("GET, POST, DELETE");
+        if (request.method === "GET")
+          return Response.json({ playlist: view(get(id)) });
+        if (!["POST", "DELETE"].includes(request.method))
+          return methods("GET, POST, DELETE");
         const input = await body(request);
         authorize();
         const result = db.transaction(() => {
@@ -432,7 +532,7 @@ export function createPlaylists({
             case "saveQueue":
               fields(input, ["revision", "operation", "scope"]);
               row.entries = JSON.stringify(
-                capturePlaylistEntries(selectedQueue(input.scope, playedBy)),
+                capturePlaylistEntries(selectedQueue(input.scope, playedBy))
               );
               break;
             case "add": {
@@ -440,7 +540,9 @@ export function createPlaylists({
               const added = queuedEntry(input.entryId, playedBy);
               if (entries.some((entry) => entry.source === added.source))
                 throw new PlaylistError("It's already in this list.", 409);
-              row.entries = JSON.stringify(capturePlaylistEntries([...entries, added]));
+              row.entries = JSON.stringify(
+                capturePlaylistEntries([...entries, added])
+              );
               break;
             }
             case "remove":
@@ -449,19 +551,29 @@ export function createPlaylists({
                 input,
                 input.operation === "remove"
                   ? ["revision", "operation", "entryId"]
-                  : ["revision", "operation", "entryId", "beforeEntryId"],
+                  : ["revision", "operation", "entryId", "beforeEntryId"]
               );
-              if (!identifier(input.entryId)) throw new PlaylistError("Choose a playlist entry.");
-              const index = entries.findIndex((entry) => entry.id === input.entryId);
-              if (index < 0) throw new PlaylistError("It's no longer in this list.", 404);
+              if (!identifier(input.entryId))
+                throw new PlaylistError("Choose a playlist entry.");
+              const index = entries.findIndex(
+                (entry) => entry.id === input.entryId
+              );
+              if (index < 0)
+                throw new PlaylistError("It's no longer in this list.", 404);
               if (input.operation === "move") {
-                if (input.beforeEntryId !== null && !identifier(input.beforeEntryId))
+                if (
+                  input.beforeEntryId !== null &&
+                  !identifier(input.beforeEntryId)
+                )
                   throw new PlaylistError("Choose a valid playlist position.");
                 if (
                   input.beforeEntryId !== null &&
                   !entries.some((entry) => entry.id === input.beforeEntryId)
                 )
-                  throw new PlaylistError("This list changed. Try the move again.", 404);
+                  throw new PlaylistError(
+                    "This list changed. Try the move again.",
+                    404
+                  );
                 if (input.entryId === input.beforeEntryId) break;
               }
               const [entry] = entries.splice(index, 1);
@@ -469,9 +581,11 @@ export function createPlaylists({
                 entries.splice(
                   input.beforeEntryId === null
                     ? entries.length
-                    : entries.findIndex((entry) => entry.id === input.beforeEntryId),
+                    : entries.findIndex(
+                        (entry) => entry.id === input.beforeEntryId
+                      ),
                   0,
-                  entry!,
+                  entry!
                 );
               row.entries = JSON.stringify(entries);
               break;
@@ -485,12 +599,21 @@ export function createPlaylists({
           row.revision++;
           row.updatedAt = Date.now();
           db.query(
-            "UPDATE saved_playlists SET name = ?, name_key = ?, revision = ?, updatedAt = ?, entries = ? WHERE id = ?",
-          ).run(row.name, row.name.toLowerCase(), row.revision, row.updatedAt, row.entries, id);
+            "UPDATE saved_playlists SET name = ?, name_key = ?, revision = ?, updatedAt = ?, entries = ? WHERE id = ?"
+          ).run(
+            row.name,
+            row.name.toLowerCase(),
+            row.revision,
+            row.updatedAt,
+            row.entries,
+            id
+          );
           return { changed: true, playlist: view(row) };
         })();
         if (result.changed) onChange();
-        return Response.json(result.playlist ? { playlist: result.playlist } : { ok: true });
+        return Response.json(
+          result.playlist ? { playlist: result.playlist } : { ok: true }
+        );
       } catch (error) {
         return Response.json(
           {
@@ -504,7 +627,7 @@ export function createPlaylists({
               error instanceof PlaylistError || error instanceof ControllerError
                 ? error.status
                 : 500,
-          },
+          }
         );
       }
     },

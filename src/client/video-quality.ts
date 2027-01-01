@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { VideoQuality } from "../shared/providers";
 import { playsVp9 } from "@avoid.quest/media/video";
-import type { Action, DeviceSummary, SessionState, VideoQualityLabels } from "../shared/protocol";
+import type {
+  Action,
+  DeviceSummary,
+  SessionState,
+  VideoQualityLabels,
+} from "../shared/protocol";
 import { isTvPresentation } from "./session/presentation";
 export { supportsWebVideoQuality } from "../shared/video-quality";
 
@@ -14,15 +19,21 @@ const videoQualityLabels: Record<VideoQuality, string> = {
 };
 const videoQualityChoice = (value: VideoQuality): VideoQuality =>
   value === "1080p" ? "auto" : value;
-export const videoQualityOptions = (["best", "auto", "720p", "480p"] as const).map((value) => ({
+export const videoQualityOptions = (
+  ["best", "auto", "720p", "480p"] as const
+).map((value) => ({
   value,
   label: videoQualityLabels[value],
 }));
 const choices = ["best", "1080p", "720p", "480p"] as const;
-export function videoQualityOffers(labels: VideoQualityLabels, quality: VideoQuality = "auto") {
+export function videoQualityOffers(
+  labels: VideoQualityLabels,
+  quality: VideoQuality = "auto"
+) {
   const options = choices.flatMap((value, index) => {
     const label = labels[value];
-    return label && !choices.slice(index + 1).some((other) => labels[other] === label)
+    return label &&
+      !choices.slice(index + 1).some((other) => labels[other] === label)
       ? [{ value, label }]
       : [];
   });
@@ -40,25 +51,35 @@ export const usualQuality = (
   isTv: boolean,
   { width, height }: Pick<Screen, "width" | "height">,
   density: number,
-  smooth4k: boolean,
+  smooth4k: boolean
 ): VideoQuality =>
-  isTv && smooth4k && Math.round(Math.min(width, height) * density) >= 2160 ? "best" : "auto";
+  isTv && smooth4k && Math.round(Math.min(width, height) * density) >= 2160
+    ? "best"
+    : "auto";
 
 let smooth4k: Promise<boolean> | undefined;
 const plays4kSmoothly = () =>
   (smooth4k ??= (async () => {
-    const video = { width: 3840, height: 2160, framerate: 60, bitrate: 26_000_000 };
+    const video = {
+      width: 3840,
+      height: 2160,
+      framerate: 60,
+      bitrate: 26_000_000,
+    };
     const contentType = playsVp9()
       ? 'video/webm; codecs="vp09.00.51.08"'
       : 'video/mp4; codecs="avc1.640034"';
-    const { smooth, powerEfficient } = await navigator.mediaCapabilities.decodingInfo({
-      type: "media-source",
-      video: { ...video, contentType },
-    });
+    const { smooth, powerEfficient } =
+      await navigator.mediaCapabilities.decodingInfo({
+        type: "media-source",
+        video: { ...video, contentType },
+      });
     return smooth && powerEfficient;
   })().catch(() => false));
 
-function readVideoQuality(storage?: Pick<Storage, "getItem">): VideoQuality | null {
+function readVideoQuality(
+  storage?: Pick<Storage, "getItem">
+): VideoQuality | null {
   try {
     const value = (storage ?? localStorage).getItem(storageKey);
     return value && Object.hasOwn(videoQualityLabels, value)
@@ -73,24 +94,38 @@ export const qualityOn = (
   devices: DeviceSummary[] | undefined,
   id: string,
   here: string,
-  own: VideoQuality,
+  own: VideoQuality
 ): VideoQuality =>
-  id === here ? own : (devices?.find((device) => device.id === id)?.quality ?? "auto");
+  id === here
+    ? own
+    : (devices?.find((device) => device.id === id)?.quality ?? "auto");
 
-type Places = Pick<SessionState, "devices" | "outputs" | "playback" | "playbacks" | "playsOn">;
+type Places = Pick<
+  SessionState,
+  "devices" | "outputs" | "playback" | "playbacks" | "playsOn"
+>;
 
-export function screenFor(state: Places | null | undefined, here: string, isNow: boolean): string {
+export function screenFor(
+  state: Places | null | undefined,
+  here: string,
+  isNow: boolean
+): string {
   const place = state?.playsOn?.deviceId ?? here;
   const device = (id: string) => state?.devices?.find((item) => item.id === id);
   const goesOn = state?.playbacks?.find(
     ({ mode, outputs, held }) =>
       !(mode === "live" && place === here) &&
-      [...outputs, ...(held ? [held] : [])].some((output) => output.deviceId === place),
+      [...outputs, ...(held ? [held] : [])].some(
+        (output) => output.deviceId === place
+      )
   );
   const outputs = isNow ? goesOn?.outputs : state?.outputs;
-  const shows = outputs?.find((output) => output.picture && device(output.deviceId)?.online);
+  const shows = outputs?.find(
+    (output) => output.picture && device(output.deviceId)?.online
+  );
   if (shows) return shows.deviceId;
-  if (isNow || state?.playback || place !== here || device(here)?.tv) return place;
+  if (isNow || state?.playback || place !== here || device(here)?.tv)
+    return place;
   const host = state?.devices?.find((item) => item.host && item.online);
   return host && (host.sharing?.video || host.sharing?.audio) ? host.id : place;
 }
@@ -99,18 +134,26 @@ export function forItsScreen(
   action: Action,
   { usual, own }: { usual: VideoQuality; own: VideoQuality },
   state: Places | null | undefined,
-  here: string,
+  here: string
 ): Action {
-  if (action.type !== "enqueueProvider" && action.type !== "enqueueWeb") return action;
+  if (action.type !== "enqueueProvider" && action.type !== "enqueueWeb")
+    return action;
   if (action.quality !== usual) return action;
-  const named = action.outputs?.find((output) => output.picture !== false) ?? action.outputs?.[0];
+  const named =
+    action.outputs?.find((output) => output.picture !== false) ??
+    action.outputs?.[0];
   const isShown = action.type === "enqueueProvider" && !!action.playbackId;
   const screen =
-    named?.deviceId ?? action.deviceId ?? screenFor(state, here, !!action.playNow && !isShown);
+    named?.deviceId ??
+    action.deviceId ??
+    screenFor(state, here, !!action.playNow && !isShown);
   return { ...action, quality: qualityOn(state?.devices, screen, here, own) };
 }
 
-function saveVideoQuality(value: VideoQuality, storage?: Pick<Storage, "setItem">) {
+function saveVideoQuality(
+  value: VideoQuality,
+  storage?: Pick<Storage, "setItem">
+) {
   (storage ?? localStorage).setItem(storageKey, value);
 }
 
@@ -119,7 +162,11 @@ export function useVideoQualityPreference() {
   const [usual, setUsual] = useState<VideoQuality>("auto");
   const quality = chosen ?? usual;
   useEffect(() => {
-    if (usualQuality(isTvPresentation(), screen, devicePixelRatio, true) === "auto") return;
+    if (
+      usualQuality(isTvPresentation(), screen, devicePixelRatio, true) ===
+      "auto"
+    )
+      return;
     void plays4kSmoothly().then((smooth) => smooth && setUsual("best"));
   }, []);
   const [error, setError] = useState<string | null>(null);
@@ -139,20 +186,25 @@ export function useVideoQualityPreference() {
       setChosen(value);
       setError(null);
     } catch {
-      setError("This browser didn't keep it. Allow this page to store data, then try again.");
+      setError(
+        "This browser didn't keep it. Allow this page to store data, then try again."
+      );
     }
   }, []);
   return useMemo(() => ({ quality, save, error }), [quality, save, error]);
 }
 
 export function useEnqueueVideoQuality(defaultQuality: VideoQuality) {
-  const [override, setOverride] = useState<{ base: VideoQuality; quality: VideoQuality } | null>(
-    null,
-  );
-  const quality = override?.base === defaultQuality ? override.quality : defaultQuality;
+  const [override, setOverride] = useState<{
+    base: VideoQuality;
+    quality: VideoQuality;
+  } | null>(null);
+  const quality =
+    override?.base === defaultQuality ? override.quality : defaultQuality;
   return [
     quality,
-    (value: VideoQuality) => setOverride({ base: defaultQuality, quality: value }),
+    (value: VideoQuality) =>
+      setOverride({ base: defaultQuality, quality: value }),
     () => setOverride(null),
   ] as const;
 }

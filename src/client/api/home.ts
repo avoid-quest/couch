@@ -1,4 +1,8 @@
-import { queryOptions, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { useCallback } from "react";
 import { storage } from "@/session/device-id";
 import { failed } from "@/toasts";
@@ -11,7 +15,9 @@ const path = "/api/home";
 
 const waiting: HomeChange[][] = [];
 let last: Promise<unknown> = Promise.resolve();
-const withWaiting = ({ rows }: Rows): Rows => ({ rows: waiting.flat().reduce(changeRows, rows) });
+const withWaiting = ({ rows }: Rows): Rows => ({
+  rows: waiting.flat().reduce(changeRows, rows),
+});
 
 export const homeQuery = (credentials: ApiCredentials) =>
   queryOptions({
@@ -21,7 +27,9 @@ export const homeQuery = (credentials: ApiCredentials) =>
       const own = ownHome(storage);
       if (own)
         try {
-          const rows = await apiSend<Rows>(credentials, `${path}/bring`, { home: own });
+          const rows = await apiSend<Rows>(credentials, `${path}/bring`, {
+            home: own,
+          });
           ownHomeMoved(storage);
           return withWaiting(rows);
         } catch (error) {
@@ -35,13 +43,20 @@ export function useChangeHome(credentials: ApiCredentials) {
   const client = useQueryClient();
   return useCallback(
     (changes: HomeChange[]) => changeHome(client, credentials, changes),
-    [client, credentials.origin, credentials.token],
+    [client, credentials.origin, credentials.token]
   );
 }
-function changeHome(client: QueryClient, credentials: ApiCredentials, changes: HomeChange[]) {
+function changeHome(
+  client: QueryClient,
+  credentials: ApiCredentials,
+  changes: HomeChange[]
+) {
   const { queryKey } = homeQuery(credentials);
   waiting.push(changes);
-  client.setQueryData(queryKey, (now) => now && { rows: changes.reduce(changeRows, now.rows) });
+  client.setQueryData(
+    queryKey,
+    (now) => now && { rows: changes.reduce(changeRows, now.rows) }
+  );
   const send = async () => {
     try {
       const answer = await apiSend<Rows>(credentials, path, { changes });

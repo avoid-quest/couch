@@ -37,7 +37,9 @@ export function IdentifiedSongItem({
         >
           {title}
         </span>
-        {track?.artist && <span className="text-sm text-muted-foreground">{track.artist}</span>}
+        {track?.artist && (
+          <span className="text-sm text-muted-foreground">{track.artist}</span>
+        )}
         {history && track?.album && (
           <span className="text-sm text-muted-foreground">{track.album}</span>
         )}
@@ -51,7 +53,10 @@ export function IdentifiedSongItem({
             `Identified ${isToday(entry.sampledAt) ? "" : `on ${formatDay(entry.sampledAt)} `}at `}
           <time dateTime={time.toISOString()}>
             {history
-              ? time.toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })
+              ? time.toLocaleString(language, {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })
               : formatClock(time.getTime())}
           </time>
         </span>

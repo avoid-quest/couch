@@ -2,14 +2,17 @@ import { useEffect, useState } from "react";
 import type { RadioGuide, RadioProgrammeDetails } from "../shared/radio";
 import { useDurationClock } from "./components/DurationBar";
 
-export function useRadioClock(guides: RadioGuide[] = [], programme?: RadioProgrammeDetails | null) {
+export function useRadioClock(
+  guides: RadioGuide[] = [],
+  programme?: RadioProgrammeDetails | null
+) {
   const progressNow = useDurationClock(!!programme || guides.length > 0);
   return Math.max(progressNow, useRadioBoundaryClock(guides, programme));
 }
 
 export function useRadioBoundaryClock(
   guides: RadioGuide[] = [],
-  programme?: Pick<RadioProgrammeDetails, "start" | "end" | "expiresAt"> | null,
+  programme?: Pick<RadioProgrammeDetails, "start" | "end" | "expiresAt"> | null
 ) {
   const [boundaryNow, tick] = useState(Date.now);
   const now = Date.now();
@@ -31,11 +34,12 @@ export function useRadioBoundaryClock(
     }
   }
   useEffect(() => {
-    if (previous > boundaryNow || boundaryNow >= next) tick(Math.max(Date.now(), previous));
+    if (previous > boundaryNow || boundaryNow >= next)
+      tick(Math.max(Date.now(), previous));
     if (!Number.isFinite(next)) return;
     const timer = setTimeout(
       () => tick(Math.max(Date.now(), next)),
-      Math.max(1, next - Date.now()),
+      Math.max(1, next - Date.now())
     );
     return () => clearTimeout(timer);
   }, [next, previous]);

@@ -17,7 +17,9 @@ export function NextUp({
 }) {
   const playbackClock = usePlaybackClock();
   const player = state.player;
-  const current = state.queue.find((entry) => entry.id === state.currentEntryId);
+  const current = state.queue.find(
+    (entry) => entry.id === state.currentEntryId
+  );
   const next = comesNext(state);
   const length = playbackClock.duration || current?.duration || 0;
   const remaining = (length - playbackClock.position) / (player.speed || 1);
@@ -42,7 +44,8 @@ export function NextUp({
       aria-label={`Next: ${next.title}`}
       className="player-next-up h-auto text-foreground w-[min(22rem,calc(100%-2*var(--gutter)))] justify-start gap-3 rounded-md p-2 text-left font-normal whitespace-normal"
       onClick={() => {
-        if (player.playbackId) void run({ type: "next", playbackId: player.playbackId });
+        if (player.playbackId)
+          void run({ type: "next", playbackId: player.playbackId });
       }}
     >
       <CoverFrame
@@ -52,11 +55,17 @@ export function NextUp({
         aria-hidden="true"
         className="[--cover-h:4rem] [--cover-w:7rem]"
       >
-        <MediaArtwork thumbnail={next.thumbnail} images={next.images} title={next.title} />
+        <MediaArtwork
+          thumbnail={next.thumbnail}
+          images={next.images}
+          title={next.title}
+        />
       </CoverFrame>
       <span className="grid min-w-0 gap-0.5">
         <span className="text-sm text-muted-foreground">Next</span>
-        <span className="line-clamp-2 font-medium break-words">{next.title}</span>
+        <span className="line-clamp-2 font-medium break-words">
+          {next.title}
+        </span>
       </span>
     </Button>
   );

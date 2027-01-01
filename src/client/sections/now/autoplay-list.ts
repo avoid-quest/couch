@@ -7,26 +7,37 @@ type Page = { entries: QueueEntry[]; total: number };
 export function useAutoplayList(
   credentials: ApiCredentials,
   playbackId: string | null | undefined,
-  autoplay: SessionState["autoplay"],
+  autoplay: SessionState["autoplay"]
 ) {
   const upcoming = autoplay?.enabled ? autoplay.upcoming : [];
   const total = autoplay?.enabled ? (autoplay.total ?? upcoming.length) : 0;
   const pages = useInfiniteQuery({
-    queryKey: ["autoplay", credentials.origin, playbackId, upcoming[0]?.id, total],
+    queryKey: [
+      "autoplay",
+      credentials.origin,
+      playbackId,
+      upcoming[0]?.id,
+      total,
+    ],
     queryFn: ({ pageParam, signal }) =>
       apiJson<Page>(
         credentials,
         `/api/autoplay?playback=${encodeURIComponent(playbackId ?? "")}&offset=${pageParam}`,
-        { signal },
+        { signal }
       ),
     initialPageParam: upcoming.length,
     getNextPageParam: (last, all) => {
-      const loaded = upcoming.length + all.reduce((count, page) => count + page.entries.length, 0);
+      const loaded =
+        upcoming.length +
+        all.reduce((count, page) => count + page.entries.length, 0);
       return last.entries.length && loaded < last.total ? loaded : undefined;
     },
     enabled: false,
   });
-  const entries = [...upcoming, ...(pages.data?.pages.flatMap((page) => page.entries) ?? [])];
+  const entries = [
+    ...upcoming,
+    ...(pages.data?.pages.flatMap((page) => page.entries) ?? []),
+  ];
   const hasMore = !!playbackId && entries.length < total && !pages.isError;
   return {
     entries,

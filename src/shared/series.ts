@@ -8,14 +8,18 @@ const seriesSources: (ProviderId | undefined)[] = [
   "animeunity",
   "raiplay",
 ];
-export const isEpisodePage = (url: string) => seriesSources.includes(providerForUrl(url));
+export const isEpisodePage = (url: string) =>
+  seriesSources.includes(providerForUrl(url));
 
-export const seriesPage = (url: string) => url.replace(/\/(?:season-\d+|ContentSet-[^/]+)$/, "");
+export const seriesPage = (url: string) =>
+  url.replace(/\/(?:season-\d+|ContentSet-[^/]+)$/, "");
 
 export function seriesOf(url: string, collection?: MediaCollection | null) {
   if (!isEpisodePage(url)) return;
   if (providerForUrl(url) === "streamingcommunity")
     return /^(streamingcommunity:\d+):\d+$/.exec(mediaIdentity(url) ?? "")?.[1];
   const page = collection?.parent ?? collection;
-  return page && !page.url.includes("/collezioni/") ? seriesPage(page.url) : undefined;
+  return page && !page.url.includes("/collezioni/")
+    ? seriesPage(page.url)
+    : undefined;
 }

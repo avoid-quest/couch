@@ -30,10 +30,15 @@ export function DeviceName({
               "text-meta",
               failed
                 ? "flex items-start gap-1 text-foreground [overflow-wrap:anywhere]"
-                : "truncate text-muted-foreground in-data-highlighted:text-accent-foreground",
+                : "truncate text-muted-foreground in-data-highlighted:text-accent-foreground"
             )}
           >
-            {failed && <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />}
+            {failed && (
+              <TriangleAlert
+                aria-hidden="true"
+                className="mt-0.5 size-3.5 shrink-0"
+              />
+            )}
             {status}
           </span>
         )}

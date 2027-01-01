@@ -5,8 +5,10 @@ import { ExtractionError, UnavailableError } from "../src/server/media-errors";
 describe("RaiPlay playback and inspect", () => {
   const vodPage = "https://www.raiplay.it/video/2026/02/test-episode.html";
   const vodJson = "https://www.raiplay.it/video/2026/02/test-episode.json";
-  const relinker = "https://mediapolisvod.rai.it/relinker/relinkerServlet.htm?cont=123";
-  const vttRelinker = "https://mediapolisvod.rai.it/relinker/relinkerServlet.htm?cont=vtt";
+  const relinker =
+    "https://mediapolisvod.rai.it/relinker/relinkerServlet.htm?cont=123";
+  const vttRelinker =
+    "https://mediapolisvod.rai.it/relinker/relinkerServlet.htm?cont=vtt";
   const vttFinal = "https://creativemedia.akamaized.net/thumbs/preview.vtt";
   const vodMasterUrl =
     "https://vod1-rai-it.akamaized.net/episode/playlist.m3u8?hdnea=exp=1797414595";
@@ -32,21 +34,24 @@ describe("RaiPlay playback and inspect", () => {
       if (url === `${relinker}&output=64`) {
         expect(ua).toBe("Rai");
         return new Response(
-          `<Mediapolis><url type="content"><![CDATA[${vodMasterUrl}]]></url><is_live>N</is_live><vtt_poster_thumbs_url><![CDATA[${vttRelinker}]]></vtt_poster_thumbs_url></Mediapolis>`,
+          `<Mediapolis><url type="content"><![CDATA[${vodMasterUrl}]]></url><is_live>N</is_live><vtt_poster_thumbs_url><![CDATA[${vttRelinker}]]></vtt_poster_thumbs_url></Mediapolis>`
         );
       }
       if (url === vttRelinker) {
         expect(ua).toBe("Couch");
-        return new Response(null, { status: 302, headers: { Location: vttFinal } });
+        return new Response(null, {
+          status: 302,
+          headers: { Location: vttFinal },
+        });
       }
       if (url === vttFinal) {
         return new Response(
-          "WEBVTT\n\n00:00:00.000 --> 00:00:10.000\nsprite.jpg#xywh=0,0,144,81\n",
+          "WEBVTT\n\n00:00:00.000 --> 00:00:10.000\nsprite.jpg#xywh=0,0,144,81\n"
         );
       }
       if (url === vodMasterUrl) {
         return new Response(
-          "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2400000,RESOLUTION=1280x720\n720.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=1200000,RESOLUTION=1024x576\n576.m3u8\n",
+          "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2400000,RESOLUTION=1280x720\n720.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=1200000,RESOLUTION=1024x576\n576.m3u8\n"
         );
       }
       throw new Error(`Unexpected RaiPlay fetch: ${url}`);
@@ -65,7 +70,9 @@ describe("RaiPlay playback and inspect", () => {
       "720p": "Up to 720p",
       "480p": "Up to 576p",
     });
-    expect(media!.subtitles?.map((track) => [track.title, track.language])).toEqual([
+    expect(
+      media!.subtitles?.map((track) => [track.title, track.language])
+    ).toEqual([
       ["Italiano", "it"],
       ["English", "en"],
     ]);
@@ -80,19 +87,26 @@ describe("RaiPlay playback and inspect", () => {
   });
 
   test("keeps multi-audio live master URL (no session-bound child URI) and enforces relinker allowlist", async () => {
-    const liveMaster = "https://raiuno1-live.akamaized.net/hls/live/playlist_ma.m3u8?hdnea=1";
+    const liveMaster =
+      "https://raiuno1-live.akamaized.net/hls/live/playlist_ma.m3u8?hdnea=1";
     const fetchImpl = (async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url === "https://www.raiplay.it/dirette/rai1.json") {
         return Response.json({
           name: "Rai 1",
           images: { landscape: "/dl/img/rai1.jpg" },
-          video: { content_url: "http://mediapolis.rai.it/relinker/relinkerServlet.htm?cont=rai1" },
+          video: {
+            content_url:
+              "http://mediapolis.rai.it/relinker/relinkerServlet.htm?cont=rai1",
+          },
         });
       }
-      if (url === "https://mediapolis.rai.it/relinker/relinkerServlet.htm?cont=rai1&output=64") {
+      if (
+        url ===
+        "https://mediapolis.rai.it/relinker/relinkerServlet.htm?cont=rai1&output=64"
+      ) {
         return new Response(
-          `<Mediapolis><url type="content"><![CDATA[${liveMaster}]]></url><is_live>Y</is_live></Mediapolis>`,
+          `<Mediapolis><url type="content"><![CDATA[${liveMaster}]]></url><is_live>Y</is_live></Mediapolis>`
         );
       }
       if (url === liveMaster) {
@@ -103,16 +117,19 @@ describe("RaiPlay playback and inspect", () => {
             '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aac",LANGUAGE="V.O",NAME="Originale",DEFAULT=NO,URI="https://raiuno1-live.akamaized.net/vo.m3u8?aka_me_session_id=SECRET"',
             '#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720,AUDIO="aac"',
             "https://raiuno1-live.akamaized.net/720.m3u8?aka_me_session_id=SECRET",
-          ].join("\n"),
+          ].join("\n")
         );
       }
       throw new Error(`Unexpected RaiPlay live fetch: ${url}`);
     }) as typeof fetch;
 
-    const soundOnly = await resolveKitVideo("https://www.raiplay.it/dirette/rai1", {
-      output: { picture: false, sound: true },
-      fetch: fetchImpl,
-    });
+    const soundOnly = await resolveKitVideo(
+      "https://www.raiplay.it/dirette/rai1",
+      {
+        output: { picture: false, sound: true },
+        fetch: fetchImpl,
+      }
+    );
     expect(soundOnly!.source).toBe(liveMaster);
     expect(soundOnly!.hls).toBe(true);
     expect(soundOnly!.preview).toBeUndefined();
@@ -129,7 +146,7 @@ describe("RaiPlay playback and inspect", () => {
             video: { content_url: "https://evil.example/relinker?cont=1" },
           });
         }) as typeof fetch,
-      }),
+      })
     ).rejects.toBeInstanceOf(ExtractionError);
     expect(seen).toEqual([vodJson]);
 
@@ -139,18 +156,22 @@ describe("RaiPlay playback and inspect", () => {
         resolveKitVideo(vodPage, {
           fetch: (async (input: RequestInfo | URL) => {
             const url = String(input);
-            const foreign = "https://vod1-rai-it.akamaized.net.evil.example/video.m3u8";
+            const foreign =
+              "https://vod1-rai-it.akamaized.net.evil.example/video.m3u8";
             if (url === vodJson)
-              return Response.json({ name: "Bad", video: { content_url: relinker } });
+              return Response.json({
+                name: "Bad",
+                video: { content_url: relinker },
+              });
             if (url === relinker + "&output=64")
               return new Response(
-                `<Mediapolis><url>${redirect ? vodMasterUrl : foreign}</url></Mediapolis>`,
+                `<Mediapolis><url>${redirect ? vodMasterUrl : foreign}</url></Mediapolis>`
               );
             if (url === vodMasterUrl) return Response.redirect(foreign);
             contacted.push(url);
             return new Response("#EXTM3U\n");
           }) as typeof fetch,
-        }),
+        })
       ).rejects.toBeInstanceOf(ExtractionError);
       expect(contacted).toEqual([]);
     }
@@ -160,16 +181,21 @@ describe("RaiPlay playback and inspect", () => {
         fetch: (async (input: RequestInfo | URL) => {
           const url = String(input);
           if (url === vodJson)
-            return Response.json({ name: "Geo", video: { content_url: relinker } });
+            return Response.json({
+              name: "Geo",
+              video: { content_url: relinker },
+            });
           return new Response(
-            "<Mediapolis><url>https://media.rai.it/video_no_available.mp4</url><geoprotection>Y</geoprotection></Mediapolis>",
+            "<Mediapolis><url>https://media.rai.it/video_no_available.mp4</url><geoprotection>Y</geoprotection></Mediapolis>"
           );
         }) as typeof fetch,
-      }),
+      })
     ).rejects.toBeInstanceOf(UnavailableError);
 
     expect(
-      await inspectKitVideo("https://www.raiplay.it/dirette/rai1", { fetch: fetchImpl }),
+      await inspectKitVideo("https://www.raiplay.it/dirette/rai1", {
+        fetch: fetchImpl,
+      })
     ).toEqual({
       title: "Rai 1",
       thumbnail: "https://www.raiplay.it/dl/img/rai1.jpg",

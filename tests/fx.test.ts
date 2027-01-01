@@ -15,11 +15,23 @@ import { createFrontend } from "../src/server/frontend";
 import { parseFxSettings, readFxSettings } from "../src/server/fx";
 import { openStore } from "../src/server/store";
 import { parseCommand } from "../src/server/validation";
-import { DEFAULT_FX_SETTINGS, MAX_FX_EFFECTS, type FxSettings } from "../src/shared/fx";
-import { FX_EFFECTS, isBandOff, OFFERED_FX_EFFECTS, turnKnob } from "../src/shared/fx-effects";
+import {
+  DEFAULT_FX_SETTINGS,
+  MAX_FX_EFFECTS,
+  type FxSettings,
+} from "../src/shared/fx";
+import {
+  FX_EFFECTS,
+  isBandOff,
+  OFFERED_FX_EFFECTS,
+  turnKnob,
+} from "../src/shared/fx-effects";
 
 const delay = effect("Delay", "delay-1");
-const reverb = effect("DattorroReverb", "reverb-1", { enabled: false, order: 1 });
+const reverb = effect("DattorroReverb", "reverb-1", {
+  enabled: false,
+  order: 1,
+});
 const command = (settings: unknown) =>
   JSON.stringify({
     type: "command",
@@ -48,7 +60,11 @@ test("FX commands admit complete chains of offered effects and refuse anything t
     chain([{ ...delay, feedback: Number.NaN }]),
     chain([{ ...delay, feedback: "0.5" }]),
     chain([{ ...delay, unknown: 1 }]),
-    chain([Object.fromEntries(Object.entries(delay).filter(([key]) => key !== "feedback"))]),
+    chain([
+      Object.fromEntries(
+        Object.entries(delay).filter(([key]) => key !== "feedback")
+      ),
+    ]),
     chain([{ ...delay, id: "../escape" }]),
     chain([delay, { ...reverb, id: delay.id }]),
     chain([effect("Werkstatt", "code")]),
@@ -70,7 +86,7 @@ test("FX commands admit complete chains of offered effects and refuse anything t
         ...delay,
         id: `delay-${order}`,
         order,
-      })),
+      }))
     ),
   ]) {
     expect(() => parseCommand(command(settings))).toThrow();
@@ -97,7 +113,9 @@ test("older queues migrate with FX off, and corrupt saved chains cannot reach op
     };
     expect(read("not JSON")).toEqual(DEFAULT_FX_SETTINGS);
     for (const bad of [{ feedback: 9 }, { feedback: null }, { unknown: 1 }])
-      expect(read(JSON.stringify({ enabled: true, effects: [{ ...delay, ...bad }] }))).toEqual({
+      expect(
+        read(JSON.stringify({ enabled: true, effects: [{ ...delay, ...bad }] }))
+      ).toEqual({
         enabled: true,
         effects: [delay],
       });
@@ -120,7 +138,7 @@ test("Core serves its pages cross-origin isolated and openDAW's engine as WebAss
     writeFileSync(join(directory, "opendaw", "processors.js"), "");
     writeFileSync(
       join(directory, "opendaw", "wasm", "engine.wasm"),
-      new Uint8Array([0, 97, 115, 109]),
+      new Uint8Array([0, 97, 115, 109])
     );
     const frontend = createFrontend(directory);
     for (const [path, type] of [
@@ -130,8 +148,12 @@ test("Core serves its pages cross-origin isolated and openDAW's engine as WebAss
     ]) {
       const response = await frontend(path);
       expect(response?.headers.get("Content-Type")).toBe(type);
-      expect(response?.headers.get("Cross-Origin-Opener-Policy")).toBe("same-origin");
-      expect(response?.headers.get("Cross-Origin-Embedder-Policy")).toBe("credentialless");
+      expect(response?.headers.get("Cross-Origin-Opener-Policy")).toBe(
+        "same-origin"
+      );
+      expect(response?.headers.get("Cross-Origin-Embedder-Policy")).toBe(
+        "credentialless"
+      );
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -140,8 +162,17 @@ test("Core serves its pages cross-origin isolated and openDAW's engine as WebAss
 
 test("Core lets a browser keep only files that are named after their content", async () => {
   const directory = mkdtempSync(join(tmpdir(), "couch-frontend-cache-"));
-  const kept = ["/assets/index-Bq3GnX_T.js", "/opendaw/3f9c0b7a12de4856/wasm/engine.wasm"];
-  const asked = ["/index.html", "/", "/sw.js", "/assets/plain.wasm", "/opendaw/wasm/engine.wasm"];
+  const kept = [
+    "/assets/index-Bq3GnX_T.js",
+    "/opendaw/3f9c0b7a12de4856/wasm/engine.wasm",
+  ];
+  const asked = [
+    "/index.html",
+    "/",
+    "/sw.js",
+    "/assets/plain.wasm",
+    "/opendaw/wasm/engine.wasm",
+  ];
   try {
     for (const path of [...kept, ...asked.filter((path) => path !== "/")]) {
       mkdirSync(dirname(join(directory, path)), { recursive: true });
@@ -149,9 +180,14 @@ test("Core lets a browser keep only files that are named after their content", a
     }
     const frontend = createFrontend(directory);
     for (const path of [...kept, ...asked])
-      expect([path, (await frontend(path))?.headers.get("Cache-Control")]).toEqual([
+      expect([
         path,
-        kept.includes(path) ? "public, max-age=31536000, immutable" : "no-cache",
+        (await frontend(path))?.headers.get("Cache-Control"),
+      ]).toEqual([
+        path,
+        kept.includes(path)
+          ? "public, max-age=31536000, immutable"
+          : "no-cache",
       ]);
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -164,13 +200,16 @@ test("FX settings come back rebuilt from checked fields, never as the object tha
   expect(parsed).toEqual(input);
   expect(parsed).not.toBe(input);
   expect(parsed?.effects[0]).not.toBe(delay);
-  expect(parseCommand(command(input)).action).not.toHaveProperty("settings", input.effects);
+  expect(parseCommand(command(input)).action).not.toHaveProperty(
+    "settings",
+    input.effects
+  );
 });
 
 test("FX offers all that openDAW has, but what stands in fx-effects.ts with its reason", () => {
   const offered = OFFERED_FX_EFFECTS.map(({ type }) => type);
   const missing = OPENDAW_EFFECTS.map(({ type }) => type).filter(
-    (type) => !offered.includes(type) && !isContainerType(type),
+    (type) => !offered.includes(type) && !isContainerType(type)
   );
   expect(missing.toSorted()).toEqual([
     "Autotune",
@@ -204,14 +243,26 @@ test("turning the gain of a band that openDAW starts off switches it on, and Cor
   const turned = turnKnob(eq, gain, 3);
   expect(turned).toEqual({ ...eq, "midBell.gain": 3, "midBell.enabled": true });
   expect(isBandOff(turned, gain)).toBe(false);
-  expect(parseFxSettings({ enabled: true, effects: [turned] })?.effects).toEqual([turned]);
+  expect(
+    parseFxSettings({ enabled: true, effects: [turned] })?.effects
+  ).toEqual([turned]);
   for (const name of ["midBell.frequency", "midBell.q", "lowPass.q"])
     expect(turnKnob(eq, knob("Revamp", name), 2)).toEqual({ ...eq, [name]: 2 });
-  expect(turnKnob(turned, knob("Revamp", "midBell.q"), 2)).toEqual({ ...turned, "midBell.q": 2 });
+  expect(turnKnob(turned, knob("Revamp", "midBell.q"), 2)).toEqual({
+    ...turned,
+    "midBell.q": 2,
+  });
   const cut = turnKnob(eq, knob("Revamp", "lowPass.frequency"), 900);
-  expect(cut).toEqual({ ...eq, "lowPass.frequency": 900, "lowPass.enabled": true });
+  expect(cut).toEqual({
+    ...eq,
+    "lowPass.frequency": 900,
+    "lowPass.enabled": true,
+  });
   expect(isBandOff(eq, knob("Revamp", "dryWet"))).toBe(false);
-  expect(turnKnob(eq, knob("Revamp", "dryWet"), 0.4)).toEqual({ ...eq, dryWet: 0.4 });
+  expect(turnKnob(eq, knob("Revamp", "dryWet"), 0.4)).toEqual({
+    ...eq,
+    dryWet: 0.4,
+  });
   const bits = turnKnob(effect("Crusher", "c"), knob("Crusher", "bits"), 7.6);
   expect(bits).toMatchObject({ bits: 8 });
 });
@@ -221,7 +272,10 @@ test("Core takes every setting of every offered effect at its ends and choices, 
     const started = effect(type, "fx-1");
     for (const parameter of [...parameters, ...WRAPPER_PARAMETERS]) {
       const accepts = (value: unknown) => {
-        const settings = { enabled: true, effects: [{ ...started, [parameter.key]: value }] };
+        const settings = {
+          enabled: true,
+          effects: [{ ...started, [parameter.key]: value }],
+        };
         const parsed = parseFxSettings(settings);
         if (parsed) expect(parsed).toEqual(settings as FxSettings);
         return parsed !== undefined;
@@ -232,12 +286,15 @@ test("Core takes every setting of every offered effect at its ends and choices, 
           : parameter.kind === "choice"
             ? parameter.options.map(({ value }) => value)
             : [true, false];
-      expect([type, parameter.key, right.filter((value) => !accepts(value))]).toEqual([
+      expect([
         type,
         parameter.key,
-        [],
-      ]);
-      const wrong = parameter.kind === "number" ? [parameter.min - 100, parameter.max + 100] : [];
+        right.filter((value) => !accepts(value)),
+      ]).toEqual([type, parameter.key, []]);
+      const wrong =
+        parameter.kind === "number"
+          ? [parameter.min - 100, parameter.max + 100]
+          : [];
       expect([null, "x", ...wrong].filter(accepts)).toEqual([]);
     }
   }
@@ -375,8 +432,20 @@ test("a chain saved under kit's own names opens under openDAW's, as loud and as 
   };
   const read = readFxSettings(saved);
   expect(read?.effects).toMatchObject([
-    { type: "DattorroReverb", wet: 12, dry: -6, excursionDepth: 2, preDelay: 40 },
-    { type: "Delay", wet: 6, delayMillis: 250, delayMusical: 14, preSyncTimeLeft: 8 },
+    {
+      type: "DattorroReverb",
+      wet: 12,
+      dry: -6,
+      excursionDepth: 2,
+      preDelay: 40,
+    },
+    {
+      type: "Delay",
+      wet: 6,
+      delayMillis: 250,
+      delayMusical: 14,
+      preSyncTimeLeft: 8,
+    },
     {
       type: "Revamp",
       "midBell.gain": 36,
@@ -394,7 +463,9 @@ test("a chain saved under kit's own names opens under openDAW's, as loud and as 
   expect(readFxSettings(read)).toEqual(read);
   expect(parseFxSettings(read)).toEqual(read);
   const [reverb] = read?.effects ?? [];
-  expect(parseFxSettings({ enabled: true, effects: [{ ...reverb, wet: 13 }] })).toBeUndefined();
+  expect(
+    parseFxSettings({ enabled: true, effects: [{ ...reverb, wet: 13 }] })
+  ).toBeUndefined();
 });
 
 const saving = () => {

@@ -1,7 +1,10 @@
 import { SourceRequestConfig, type SourceItem } from "@avoid.quest/sources";
 import { Feeds } from "@avoid.quest/sources/feeds";
 import { parseYouTubeUrl } from "@avoid.quest/sources/youtube";
-import { type DirectPage, YouTubeDirect } from "@avoid.quest/sources/youtube-direct";
+import {
+  type DirectPage,
+  YouTubeDirect,
+} from "@avoid.quest/sources/youtube-direct";
 import { runInNewContext } from "node:vm";
 import { Effect } from "effect";
 import { Log, Platform } from "youtubei.js";
@@ -12,8 +15,18 @@ import {
   providerPageSize as pageSize,
   youtubeMaxOffset as maxOffset,
 } from "../../shared/providers";
-import type { BrowseRequest, ProviderItem, ProviderPage } from "../../shared/providers";
-import { label, ProviderError, providerItemId, withDeadline, withProviderItem } from "./http";
+import type {
+  BrowseRequest,
+  ProviderItem,
+  ProviderPage,
+} from "../../shared/providers";
+import {
+  label,
+  ProviderError,
+  providerItemId,
+  withDeadline,
+  withProviderItem,
+} from "./http";
 
 const hosts = new Set([
   "youtube.com",
@@ -32,7 +45,8 @@ export function youtubeChannelTitle(
   ...titles: (string | undefined)[]
 ): string {
   const addresses = (typeof url === "string" ? [url] : url).map((url) => {
-    const address = new URL(url).pathname.split("/").filter(Boolean).at(-1) ?? "YouTube";
+    const address =
+      new URL(url).pathname.split("/").filter(Boolean).at(-1) ?? "YouTube";
     try {
       return decodeURIComponent(address);
     } catch {
@@ -44,8 +58,9 @@ export function youtubeChannelTitle(
       (title) =>
         title &&
         !addresses.some(
-          (address) => title === address && /^(?:UC[A-Za-z0-9_-]{22}|@.+)$/.test(address),
-        ),
+          (address) =>
+            title === address && /^(?:UC[A-Za-z0-9_-]{22}|@.+)$/.test(address)
+        )
     ) ??
     titles.find((title) => !!title) ??
     label(addresses[0]) ??
@@ -69,7 +84,10 @@ export function youtubeThumbnail(item?: SourceItem): string | undefined {
 }
 
 function youtubeItem(value: SourceItem) {
-  return { ...sourceItem("youtube", value), thumbnail: youtubeThumbnail(value) };
+  return {
+    ...sourceItem("youtube", value),
+    thumbnail: youtubeThumbnail(value),
+  };
 }
 
 function searchUrl(query: string): string {
@@ -77,8 +95,13 @@ function searchUrl(query: string): string {
 }
 
 function target(value: string): Target {
-  const invalid = () => new ProviderError("Enter a YouTube video, channel, or playlist URL.", 400);
-  if (value.length > 2_048 || !/^https?:\/\//i.test(value) || /[\u0000-\u0020\u007f\\]/.test(value))
+  const invalid = () =>
+    new ProviderError("Enter a YouTube video, channel, or playlist URL.", 400);
+  if (
+    value.length > 2_048 ||
+    !/^https?:\/\//i.test(value) ||
+    /[\u0000-\u0020\u007f\\]/.test(value)
+  )
     throw invalid();
   let parsed: URL;
   try {
@@ -86,7 +109,12 @@ function target(value: string): Target {
   } catch {
     throw invalid();
   }
-  if (!hosts.has(parsed.hostname) || parsed.username || parsed.password || parsed.port)
+  if (
+    !hosts.has(parsed.hostname) ||
+    parsed.username ||
+    parsed.password ||
+    parsed.port
+  )
     throw invalid();
   const path = parsed.pathname.replace(/\/$/, "");
   try {
@@ -95,14 +123,25 @@ function target(value: string): Target {
     throw invalid();
   }
   const ref = parseYouTubeUrl(parsed.href);
-  if (ref?.kind === "playlist" || (ref?.kind === "video" && ref.playlistId && path === "/watch"))
-    return { url: `https://www.youtube.com/playlist?list=${ref.playlistId}`, kind: "collection" };
+  if (
+    ref?.kind === "playlist" ||
+    (ref?.kind === "video" && ref.playlistId && path === "/watch")
+  )
+    return {
+      url: `https://www.youtube.com/playlist?list=${ref.playlistId}`,
+      kind: "collection",
+    };
   if (ref?.kind === "video")
-    return { url: `https://www.youtube.com/watch?v=${ref.videoId}`, kind: "media" };
+    return {
+      url: `https://www.youtube.com/watch?v=${ref.videoId}`,
+      kind: "media",
+    };
   if (ref?.kind === "channel")
     return {
       url: ref.url,
-      kind: /\/(?:videos|shorts|streams|playlists)$/.test(path) ? "collection" : "channel",
+      kind: /\/(?:videos|shorts|streams|playlists)$/.test(path)
+        ? "collection"
+        : "channel",
     };
   const query = parsed.searchParams.get("search_query");
   if (
@@ -111,7 +150,11 @@ function target(value: string): Target {
     query.length <= 200 &&
     !/[\u0000-\u001f\u007f]/.test(query)
   )
-    return { url: searchUrl(query.trim()), kind: "search", query: query.trim() };
+    return {
+      url: searchUrl(query.trim()),
+      kind: "search",
+      query: query.trim(),
+    };
   throw invalid();
 }
 
@@ -120,25 +163,30 @@ Platform.shim.eval = (data) => {
   const result: unknown = runInNewContext(
     `(function () {\n${data.output}\n})()`,
     Object.create(null),
-    { microtaskMode: "afterEvaluate", timeout: 2000 },
+    { microtaskMode: "afterEvaluate", timeout: 2000 }
   );
-  return typeof result === "object" && result !== null ? { ...result } : undefined;
+  return typeof result === "object" && result !== null
+    ? { ...result }
+    : undefined;
 };
 
 async function read(
   source: Target,
   offset: number,
   limit: number,
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ): Promise<DirectPage> {
   const cancellation = withDeadline(signal, 30_000);
   const input = source.kind === "search" ? { query: source.query } : source.url;
   return runtime
     .runPromise(
       YouTubeDirect.browse(input, { cursor: String(offset), limit }).pipe(
-        Effect.updateService(SourceRequestConfig, (config) => ({ ...config, timeoutMs: 30_000 })),
+        Effect.updateService(SourceRequestConfig, (config) => ({
+          ...config,
+          timeoutMs: 30_000,
+        }))
       ),
-      { signal: cancellation },
+      { signal: cancellation }
     )
     .catch(providerFailure(cancellation));
 }
@@ -146,12 +194,14 @@ async function read(
 async function channelPage(
   source: Target,
   load: typeof read,
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ): Promise<ProviderPage> {
-  const { collection } = await load(source, 0, 1, signal).catch((): DirectPage => {
-    signal?.throwIfAborted();
-    return { items: [] };
-  });
+  const { collection } = await load(source, 0, 1, signal).catch(
+    (): DirectPage => {
+      signal?.throwIfAborted();
+      return { items: [] };
+    }
+  );
   const url = collection?.kind === "channel" ? collection.url : source.url;
   return withProviderItem("youtube", url, "channel", {
     title: youtubeChannelTitle(url, label(collection?.title)),
@@ -175,7 +225,7 @@ async function channelPage(
 export function createYouTubeBrowser(load = read) {
   return async function browseYouTube(
     request: BrowseRequest,
-    signal?: AbortSignal,
+    signal?: AbortSignal
   ): Promise<ProviderPage> {
     signal?.throwIfAborted();
     if (
@@ -184,12 +234,19 @@ export function createYouTubeBrowser(load = read) {
         request.query.length > 200 ||
         /[\u0000-\u001f\u007f]/.test(request.query))
     )
-      throw new ProviderError("Enter a YouTube search of at most 200 characters.", 400);
+      throw new ProviderError(
+        "Enter a YouTube search of at most 200 characters.",
+        400
+      );
     if (request.url !== undefined && typeof request.url !== "string")
-      throw new ProviderError("Enter a YouTube video, channel, or playlist URL.", 400);
+      throw new ProviderError(
+        "Enter a YouTube video, channel, or playlist URL.",
+        400
+      );
     if (
       request.cursor !== undefined &&
-      (typeof request.cursor !== "string" || !/^(?:0|[1-9]\d{0,3})$/.test(request.cursor))
+      (typeof request.cursor !== "string" ||
+        !/^(?:0|[1-9]\d{0,3})$/.test(request.cursor))
     )
       throw new ProviderError("This page is too old. Search again.", 400);
     const offset = Number(request.cursor ?? "0");
@@ -197,7 +254,8 @@ export function createYouTubeBrowser(load = read) {
       throw new ProviderError("This page is too old. Search again.", 400);
     const query = request.query?.trim() ?? "";
     if (!request.url && !query) {
-      if (offset) throw new ProviderError("This page is too old. Search again.", 400);
+      if (offset)
+        throw new ProviderError("This page is too old. Search again.", 400);
       return { title: "YouTube", items: [] };
     }
     const source = target(
@@ -206,10 +264,14 @@ export function createYouTubeBrowser(load = read) {
           ? query
           : query.startsWith("@")
             ? `https://www.youtube.com/${encodeURIComponent(query).replace(/^%40/, "@")}`
-            : searchUrl(query)),
+            : searchUrl(query))
     );
     if (source.kind === "channel") {
-      if (offset) throw new ProviderError("This page is too old. Open the channel again.", 400);
+      if (offset)
+        throw new ProviderError(
+          "This page is too old. Open the channel again.",
+          400
+        );
       return channelPage(source, load, signal);
     }
     if (source.kind === "media" && offset)
@@ -218,10 +280,17 @@ export function createYouTubeBrowser(load = read) {
     signal?.throwIfAborted();
     const parent = result.collection;
     const items = result.items.map(youtubeItem);
-    const title = source.kind === "search" ? source.query : label(parent?.title);
+    const title =
+      source.kind === "search" ? source.query : label(parent?.title);
     const page: ProviderPage = {
-      title: title ?? (source.kind === "media" ? items[0]?.title : undefined) ?? "YouTube",
-      parent: parent?.kind === "channel" ? { title: parent.title, url: parent.url } : undefined,
+      title:
+        title ??
+        (source.kind === "media" ? items[0]?.title : undefined) ??
+        "YouTube",
+      parent:
+        parent?.kind === "channel"
+          ? { title: parent.title, url: parent.url }
+          : undefined,
       thumbnail: youtubeThumbnail(parent),
       images: parent?.images,
       subtitle: label(parent?.subtitle),
@@ -247,17 +316,28 @@ export function createYouTubePlaylistLoader(load = read) {
       source.kind === "collection" &&
       /\/(?:videos|shorts|streams)$/.test(new URL(source.url).pathname);
     if (!isYouTubePlaylistUrl(source.url) && !section)
-      throw new ProviderError("Choose a YouTube playlist or channel list link.", 400);
-    const { collection, items: rows, total } = await load(source, 0, 500, signal);
+      throw new ProviderError(
+        "Choose a YouTube playlist or channel list link.",
+        400
+      );
+    const {
+      collection,
+      items: rows,
+      total,
+    } = await load(source, 0, 500, signal);
     signal?.throwIfAborted();
     if (!section && collection?.url !== source.url)
       throw new ProviderError("YouTube sent another list. Try again.");
     const items = rows
       .filter((item) => item.type === "media")
-      .map((item, index) => (item.parent ? { ...item, parent: { ...item.parent, index } } : item));
+      .map((item, index) =>
+        item.parent ? { ...item, parent: { ...item.parent, index } } : item
+      );
     if (!items.length) throw new ProviderError("This playlist is empty.");
     return {
-      title: label(collection?.title) ?? (section ? "YouTube channel" : "YouTube playlist"),
+      title:
+        label(collection?.title) ??
+        (section ? "YouTube channel" : "YouTube playlist"),
       count: total,
       items: items.slice(0, 500).map(youtubeItem),
     };
@@ -266,12 +346,22 @@ export function createYouTubePlaylistLoader(load = read) {
 
 export const loadYouTubePlaylist = createYouTubePlaylistLoader();
 
-const channelId = (url?: string) => /\/channel\/(UC[\w-]{22})(?:\/|$)/.exec(url ?? "")?.[1];
-export async function newestYouTube(url: string, signal?: AbortSignal): Promise<ProviderItem[]> {
-  const id = channelId(url) ?? channelId((await browseYouTube({ url }, signal)).item?.url);
+const channelId = (url?: string) =>
+  /\/channel\/(UC[\w-]{22})(?:\/|$)/.exec(url ?? "")?.[1];
+export async function newestYouTube(
+  url: string,
+  signal?: AbortSignal
+): Promise<ProviderItem[]> {
+  const id =
+    channelId(url) ??
+    channelId((await browseYouTube({ url }, signal)).item?.url);
   if (!id) return [];
-  const read = Feeds.list(`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`);
-  const page = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
+  const read = Feeds.list(
+    `https://www.youtube.com/feeds/videos.xml?channel_id=${id}`
+  );
+  const page = await runtime
+    .runPromise(read, { signal })
+    .catch(providerFailure(signal));
   return page.items
     .filter((item) => !item.url.includes("/shorts/"))
     .map(({ parent: _feed, ...item }) => youtubeItem(item));

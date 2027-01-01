@@ -52,10 +52,11 @@ if (
   history.replaceState(
     history.state,
     "",
-    location.pathname + location.search + (fragment.size ? `#${fragment}` : ""),
+    location.pathname + location.search + (fragment.size ? `#${fragment}` : "")
   );
 }
-export const deviceNameHash = () => (name ? `#device-name=${encodeURIComponent(name)}` : "");
+export const deviceNameHash = () =>
+  name ? `#device-name=${encodeURIComponent(name)}` : "";
 const sharingKey = "couch.device-sharing";
 const readSharing = (key = sharingKey): DeviceSharing => {
   try {
@@ -100,12 +101,17 @@ const announceSharing = (next: DeviceSharing) => {
 export async function loadLocalDeviceSharing() {
   if (!couchApp?.deviceSharing) return;
   const { audio, video, chosen } = await couchApp.deviceSharing();
-  announceSharing(chosen === false && read(pairedKey) ? readSharing(pairedKey) : { audio, video });
+  announceSharing(
+    chosen === false && read(pairedKey)
+      ? readSharing(pairedKey)
+      : { audio, video }
+  );
 }
 
 export const localDeviceSharing = () => sharing;
 export async function saveLocalDeviceSharing(value: DeviceSharing) {
-  if (!isDeviceSharing(value)) throw new Error("Choose which outputs to share.");
+  if (!isDeviceSharing(value))
+    throw new Error("Choose which outputs to share.");
   if (couchApp?.deviceSharing) {
     const { chosen } = await couchApp.deviceSharing();
     if (chosen === false && read(pairedKey) && (value.audio || value.video))
@@ -124,8 +130,11 @@ export async function shareOncePaired() {
 
 export const subscribeDeviceIdentity = (listener: () => void) => {
   const update = (event: StorageEvent) => {
-    const named = !couchApp?.deviceName && (event.key === nameKey || event.key === null),
-      shared = !couchApp?.deviceSharing && (event.key === sharingKey || event.key === null);
+    const named =
+        !couchApp?.deviceName && (event.key === nameKey || event.key === null),
+      shared =
+        !couchApp?.deviceSharing &&
+        (event.key === sharingKey || event.key === null);
     if (!named && !shared) return;
     if (event.key === null) memory.clear();
     else memory.delete(event.key);
@@ -143,7 +152,11 @@ export const subscribeDeviceIdentity = (listener: () => void) => {
 export const useLocalDeviceName = () =>
   useSyncExternalStore(subscribeDeviceIdentity, localDeviceName, () => null);
 export const useLocalDeviceSharing = () =>
-  useSyncExternalStore(subscribeDeviceIdentity, localDeviceSharing, () => defaultDeviceSharing);
+  useSyncExternalStore(
+    subscribeDeviceIdentity,
+    localDeviceSharing,
+    () => defaultDeviceSharing
+  );
 
 const idKey = "couch.device-id",
   secretKey = "sendspin-identity-sk";
@@ -163,5 +176,9 @@ export function deviceId() {
   return id;
 }
 
-export const showsPicture = (state: Pick<SessionState, "outputs"> | null | undefined) =>
-  !!state?.outputs?.some((output) => output.deviceId === deviceId() && output.picture);
+export const showsPicture = (
+  state: Pick<SessionState, "outputs"> | null | undefined
+) =>
+  !!state?.outputs?.some(
+    (output) => output.deviceId === deviceId() && output.picture
+  );

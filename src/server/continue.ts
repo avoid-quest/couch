@@ -29,7 +29,10 @@ export function createContinue({
   nextEpisode?: (finished: QueueEntry) => Promise<QueueEntry | undefined>;
   onChange?: () => void;
 }) {
-  const known = new Map<string, { identity?: string; series?: string; readAt: number }>();
+  const known = new Map<
+    string,
+    { identity?: string; series?: string; readAt: number }
+  >();
   const about = (mediaId: string, playedAt: number) => {
     const kept = known.get(mediaId);
     if (kept && (kept.series || kept.readAt >= playedAt)) return kept;
@@ -51,7 +54,8 @@ export function createContinue({
         if (!known.has(mediaId) && ++read % atOnce === 0) await setImmediate();
         const { identity, series } = about(mediaId, at);
         for (const key of [identity, isSkipped ? undefined : series])
-          if (key && at > (latest.get(key)?.at ?? 0)) latest.set(key, { mediaId, at });
+          if (key && at > (latest.get(key)?.at ?? 0))
+            latest.set(key, { mediaId, at });
       }
     return latest;
   };
@@ -62,7 +66,10 @@ export function createContinue({
     const shown = new Set<string>();
     return held.flatMap(({ item, at }) => {
       const { identity, series } = about(item.mediaId, item.lastPlayedAt ?? 0);
-      if ([identity, series].some((key) => key && (latest.get(key)?.at ?? 0) > at)) return [];
+      if (
+        [identity, series].some((key) => key && (latest.get(key)?.at ?? 0) > at)
+      )
+        return [];
       if (series && shown.has(series)) return [];
       if (series) shown.add(series);
       return [item];
@@ -72,14 +79,23 @@ export function createContinue({
     try {
       const next = await nextEpisode?.(finished);
       const mediaId = next && playbackMediaId(next);
-      const wasThere = isLate && !!mediaId && store.sharedProgress(mediaId)?.lastPlayedAt === null;
+      const wasThere =
+        isLate &&
+        !!mediaId &&
+        store.sharedProgress(mediaId)?.lastPlayedAt === null;
       if (next && !wasThere) {
-        store.waitInContinue(next, at, store.progressOwner(playbackMediaId(finished) ?? ""));
+        store.waitInContinue(
+          next,
+          at,
+          store.progressOwner(playbackMediaId(finished) ?? "")
+        );
         onChange();
       }
       return true;
     } catch (error) {
-      return error instanceof ProviderError && [400, 404].includes(error.status);
+      return (
+        error instanceof ProviderError && [400, 404].includes(error.status)
+      );
     }
   };
   const fill = async () => {
@@ -89,7 +105,8 @@ export function createContinue({
     for (const { mediaId, continueAt } of store.waitingEpisodes()) {
       if (++read % atOnce === 0) await setImmediate();
       const { series } = about(mediaId, 0);
-      if (series) waiting.set(series, Math.max(continueAt, waiting.get(series) ?? 0));
+      if (series)
+        waiting.set(series, Math.max(continueAt, waiting.get(series) ?? 0));
     }
     const last = [...(await latestSince(0))]
       .filter(([key, { mediaId, at }]) => {
@@ -101,11 +118,13 @@ export function createContinue({
     for (const [, { mediaId, at }] of last) {
       if (finished.length === continueShown) break;
       if (++read % atOnce === 0) await setImmediate();
-      const entry = store.sharedProgress(mediaId)?.watched && store.historySource(mediaId);
+      const entry =
+        store.sharedProgress(mediaId)?.watched && store.historySource(mediaId);
       if (entry) finished.push({ entry, at });
     }
     let isWhole = true;
-    for (const { entry, at } of finished) if (!(await follow(entry, at, true))) isWhole = false;
+    for (const { entry, at } of finished)
+      if (!(await follow(entry, at, true))) isWhole = false;
     if (isWhole) store.saveContinueFilled();
   };
   let filling: Promise<void> | undefined;
@@ -116,7 +135,9 @@ export function createContinue({
         const held = store.unfinishedHistory(count);
         const items = await withoutOld(held);
         if (items.length < limit && held.length === count) continue;
-        filling ??= fill().catch((error) => console.error("Continue couldn't be filled", error));
+        filling ??= fill().catch((error) =>
+          console.error("Continue couldn't be filled", error)
+        );
         return items.slice(0, limit);
       }
     },

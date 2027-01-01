@@ -10,25 +10,45 @@ import type { HistoryItem } from "../../../shared/viewing";
 import { collectionLinks } from "../../collection-target";
 
 export function progressFor(item: ProviderItem, history: HistoryItem[]) {
-  const key = item.kind === "media" && !item.live ? mediaIdentity(item.url) : undefined;
+  const key =
+    item.kind === "media" && !item.live ? mediaIdentity(item.url) : undefined;
   return key
-    ? history.find((progress) => progress.url && mediaIdentity(progress.url) === key)
+    ? history.find(
+        (progress) => progress.url && mediaIdentity(progress.url) === key
+      )
     : undefined;
 }
 
 export const listsPlaying = (items: ProviderItem[], playing?: string) =>
-  !!playing && items.some((item) => item.kind === "media" && mediaIdentity(item.url) === playing);
+  !!playing &&
+  items.some(
+    (item) => item.kind === "media" && mediaIdentity(item.url) === playing
+  );
 
-export function nextEpisode(items: ProviderItem[], history: HistoryItem[], playing?: string) {
+export function nextEpisode(
+  items: ProviderItem[],
+  history: HistoryItem[],
+  playing?: string
+) {
   const episodes = items.filter((item) => item.kind === "media");
   if (listsPlaying(episodes, playing))
-    return episodes[episodes.findIndex((item) => mediaIdentity(item.url) === playing) + 1];
+    return episodes[
+      episodes.findIndex((item) => mediaIdentity(item.url) === playing) + 1
+    ];
   const unfinished = episodes
     .map((item) => ({ item, progress: progressFor(item, history) }))
-    .filter(({ progress }) => progress?.playable && !progress.watched && progress.position > 0)
-    .sort((a, b) => (b.progress!.lastPlayedAt ?? 0) - (a.progress!.lastPlayedAt ?? 0))[0];
+    .filter(
+      ({ progress }) =>
+        progress?.playable && !progress.watched && progress.position > 0
+    )
+    .sort(
+      (a, b) =>
+        (b.progress!.lastPlayedAt ?? 0) - (a.progress!.lastPlayedAt ?? 0)
+    )[0];
   return (
-    unfinished?.item ?? episodes.find((item) => !progressFor(item, history)?.watched) ?? episodes[0]
+    unfinished?.item ??
+    episodes.find((item) => !progressFor(item, history)?.watched) ??
+    episodes[0]
   );
 }
 
@@ -40,9 +60,12 @@ export function seriesResumeFor(series: ProviderItem, history: HistoryItem[]) {
         : series.provider === "animeunity"
           ? animeUnityPageUrl(value)
           : undefined;
-    return url && /^\/anime\/[^/]+\/?$/.test(url.pathname) ? url.href : undefined;
+    return url && /^\/anime\/[^/]+\/?$/.test(url.pathname)
+      ? url.href
+      : undefined;
   };
-  const anime = series.kind === "collection" ? animeCollection(series.url) : undefined;
+  const anime =
+    series.kind === "collection" ? animeCollection(series.url) : undefined;
   if (anime)
     return history
       .filter(
@@ -54,7 +77,7 @@ export function seriesResumeFor(series: ProviderItem, history: HistoryItem[]) {
           providerForUrl(progress.url) === series.provider &&
           !!publicProviderMediaUrl(progress.url) &&
           progress.collection &&
-          animeCollection(progress.collection.url) === anime,
+          animeCollection(progress.collection.url) === anime
       )
       .sort((a, b) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0))[0];
   const key =
@@ -73,7 +96,7 @@ export function seriesResumeFor(series: ProviderItem, history: HistoryItem[]) {
           episode !== key &&
           episode.startsWith(episodePrefix!) &&
           collectionLinks(progress.collection).some(
-            (collection) => mediaIdentity(collection.url) === key,
+            (collection) => mediaIdentity(collection.url) === key
           )
         );
       })
