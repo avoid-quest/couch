@@ -11,6 +11,7 @@ import {
   type HomeChange,
   type HomeRow,
 } from "../shared/home";
+import { oneOf } from "../shared/one-of";
 import { ControllerError, failure, settingField } from "./devices";
 import { openDatabase } from "./sqlite";
 
@@ -67,6 +68,24 @@ function change(value: unknown): HomeChange {
   return { id, name: name.trim(), ...(was === undefined ? {} : { was }) };
 }
 
+const isSavedRow = (value: unknown): value is HomeRow =>
+  Predicate.isObject(value) &&
+  typeof value.id === "string" &&
+  typeof value.shown === "boolean" &&
+  (value.name === undefined || typeof value.name === "string");
+const isHome = (value: unknown): value is Home =>
+  Predicate.isObject(value) &&
+  Array.isArray(value.rows) &&
+  value.rows.every(isSavedRow) &&
+  Array.isArray(value.removed) &&
+  value.removed.every((id) => typeof id === "string") &&
+  oneOf(["nobody", "default", "device", "house"])(value.from);
+function savedHome(text: string): Home {
+  const value: unknown = JSON.parse(text);
+  if (!isHome(value)) throw new Error("Couch's Home can't be read.");
+  return value;
+}
+
 export function createHome({
   databasePath,
   onChange,
@@ -91,11 +110,11 @@ export function createHome({
     if (!row) throw new Error("Couch's Home is missing from its database.");
     return row;
   };
-  const read = (): Home => JSON.parse(stored().home);
+  const read = () => savedHome(stored().home);
   const write = (edit: (home: Home) => Home) => {
     const changed = db.transaction(() => {
       const before = stored().home;
-      const home = edit(JSON.parse(before));
+      const home = edit(savedHome(before));
       if (home.rows.length > maxRows)
         throw new ControllerError(
           `Home holds ${maxRows} rows. Remove one first.`

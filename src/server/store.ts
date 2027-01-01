@@ -6,6 +6,7 @@ import {
   type CompressorSettings,
 } from "@avoid.quest/media/effects";
 import { Identity } from "@sonn-audio/node-sendspin";
+import { Predicate } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { Hex } from "effect/encoding";
 
@@ -23,6 +24,8 @@ import {
 } from "../shared/devices";
 import { DEFAULT_FX_SETTINGS, type FxSettings } from "../shared/fx";
 import type { LiveRelay } from "../shared/live-relay";
+import { oneOf } from "../shared/one-of";
+import { isPlayOutput } from "../shared/play-on";
 import type {
   Action,
   DeviceGroup,
@@ -44,6 +47,7 @@ import { ControllerError, deviceName } from "./devices";
 import { readFxSettings } from "./fx";
 import { CHANGED_ELSEWHERE } from "./messages";
 import { playbackMediaId, ViewingError } from "./progress";
+import { entriesIn, isActor, savedEntries, savedEntry } from "./saved-entry";
 import { openSaved } from "./saved-order";
 import { markWatched } from "./watched";
 
@@ -59,11 +63,36 @@ const progressView = ({
   playedBy,
   continueAt: _continueAt,
   ...row
-}: ProgressRow): HistoryItem => ({
-  ...row,
-  watched: !!row.watched && row.position < continueFrom,
-  ...(playedBy ? { playedBy: JSON.parse(playedBy) } : {}),
-});
+}: ProgressRow): HistoryItem => {
+  const actor: unknown = playedBy ? JSON.parse(playedBy) : null;
+  return {
+    ...row,
+    watched: !!row.watched && row.position < continueFrom,
+    ...(isActor(actor) ? { playedBy: actor } : {}),
+  };
+};
+const isLiveRelay = (value: unknown): value is LiveRelay =>
+  Predicate.isObject(value) &&
+  typeof value.urls === "string" &&
+  typeof value.username === "string" &&
+  typeof value.credential === "string";
+const isSubtitleChoice = oneOf(["auto", "off"]);
+function savedPreferences(text: string): Partial<ProfilePlaybackPreferences> {
+  const value: unknown = JSON.parse(text);
+  if (!Predicate.isObject(value)) return {};
+  const { audioLanguage, subtitleLanguage, subtitles, speed, autoplay } = value;
+  return {
+    ...(typeof audioLanguage === "string" ? { audioLanguage } : {}),
+    ...(typeof subtitleLanguage === "string" ? { subtitleLanguage } : {}),
+    ...(isSubtitleChoice(subtitles) ? { subtitles } : {}),
+    ...(typeof speed === "number" ? { speed } : {}),
+    ...(typeof autoplay === "boolean" ? { autoplay } : {}),
+  };
+}
+function savedOutputs(text: string) {
+  const value: unknown = JSON.parse(text);
+  return Array.isArray(value) ? value.filter(isPlayOutput) : [];
+}
 
 function profileName(value: unknown) {
   if (typeof value !== "string")
@@ -378,7 +407,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
       .map(({ id, name, outputs }): DeviceGroup => ({
         id,
         name,
-        outputs: JSON.parse(outputs),
+        outputs: savedOutputs(outputs),
       }))
       .map((group) => ({
         ...group,
@@ -531,7 +560,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
           "SELECT settings FROM installation_live_audio WHERE id = 1"
         )
         .get()?.settings;
-      const value = saved ? JSON.parse(saved) : null;
+      const value: unknown = saved ? JSON.parse(saved) : null;
       return isLiveAudioSettings(value)
         ? { codec: value.codec }
         : defaultLiveAudioSettings;
@@ -598,7 +627,9 @@ export function openStore(path: string, remoteControlEnabled = false) {
           "SELECT relay FROM installation_live_relay WHERE id = 1"
         )
         .get();
-      return row ? (row.relay ? JSON.parse(row.relay) : null) : undefined;
+      if (!row) return undefined;
+      const relay: unknown = row.relay ? JSON.parse(row.relay) : null;
+      return isLiveRelay(relay) ? relay : null;
     },
     saveLiveRelay(relay: LiveRelay | null) {
       db.query(
@@ -774,13 +805,15 @@ export function openStore(path: string, remoteControlEnabled = false) {
         );
       };
       return {
-        queue: JSON.parse(row()?.queue ?? "[]") as QueueEntry[],
+        queue: savedEntries(row()?.queue ?? "[]"),
         queueCursorEntryId() {
           return row()?.cursor ?? null;
         },
         playbackContinuation(): PlaybackContinuation | null {
-          const value = row()?.continuation;
-          return value ? JSON.parse(value) : null;
+          const value: unknown = JSON.parse(row()?.continuation ?? "null");
+          return Predicate.isObject(value) && typeof value.title === "string"
+            ? { title: value.title, entries: entriesIn(value.entries) }
+            : null;
         },
         mixTrim() {
           return row()?.mixTrim ?? 100;
@@ -829,7 +862,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
             beforeCommit?.();
             const current = row();
             if (current?.cursor === entryId) {
-              const queue = JSON.parse(current.queue) as QueueEntry[];
+              const queue = savedEntries(current.queue);
               if (!queue.some((entry) => entry.id === entryId))
                 save(
                   "cursor",
@@ -878,15 +911,16 @@ export function openStore(path: string, remoteControlEnabled = false) {
           "SELECT audioDelay FROM playback_device WHERE id = 1"
         )
         .get()!;
-      const { replayGain: _replayGain, ...profile } = row
-        ? JSON.parse(row.preferences)
-        : {
-            audioLanguage: "",
-            subtitleLanguage: "",
-            subtitles: "auto",
-            speed: 1,
-          };
-      return { profile, device };
+      return {
+        profile: {
+          audioLanguage: "",
+          subtitleLanguage: "",
+          subtitles: "auto",
+          speed: 1,
+          ...(row ? savedPreferences(row.preferences) : {}),
+        },
+        device,
+      };
     },
     saveProfilePreferences(
       profileId: string,
@@ -1099,7 +1133,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
           "SELECT entry FROM history_sources WHERE mediaId = ?"
         )
         .get(mediaId);
-      return row ? JSON.parse(row.entry) : null;
+      return row ? savedEntry(row.entry) : null;
     },
     enrichHistorySource(
       mediaId: string,
@@ -1120,8 +1154,8 @@ export function openStore(path: string, remoteControlEnabled = false) {
         )
         .get(mediaId);
       if (!row) return false;
-      const entry: QueueEntry = JSON.parse(row.entry);
-      if (entry.source !== source) return false;
+      const entry = savedEntry(row.entry);
+      if (entry?.source !== source) return false;
       const next = JSON.stringify({
         ...entry,
         ...metadata,
@@ -1160,9 +1194,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
               "SELECT entry FROM history_sources WHERE mediaId = ?"
             )
             .get(item.mediaId);
-          const previous: QueueEntry | undefined = saved
-            ? JSON.parse(saved.entry)
-            : undefined;
+          const previous = saved ? savedEntry(saved.entry) : null;
           const metadata =
             previous?.source === entry.source
               ? Object.fromEntries(

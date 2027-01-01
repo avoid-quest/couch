@@ -1,3 +1,5 @@
+import { Predicate } from "effect";
+
 import type { ProviderItem } from "../shared/providers";
 import { seriesOf } from "../shared/series";
 import { openDatabase } from "./sqlite";
@@ -13,6 +15,29 @@ const remembered = 200;
 export type Latest = { items: ProviderItem[]; isWhole: boolean };
 type Seen = { at: number; publishedAt?: string };
 type Fresh = { item: ProviderItem; at: number };
+
+const isSeen = (value: unknown): value is Seen =>
+  Predicate.isObject(value) && typeof value.at === "number";
+const isFresh = (value: unknown): value is Fresh =>
+  Predicate.isObject(value) &&
+  typeof value.at === "number" &&
+  Predicate.isObject(value.item) &&
+  typeof value.item.id === "string" &&
+  typeof value.item.url === "string";
+
+function savedSeen(text: string): Record<string, Seen> {
+  const value: unknown = JSON.parse(text);
+  return Object.fromEntries(
+    Object.entries(Predicate.isObject(value) ? value : {}).flatMap(
+      ([id, seen]) => (isSeen(seen) ? [[id, seen]] : [])
+    )
+  );
+}
+
+function savedFresh(text: string): Fresh[] {
+  const value: unknown = JSON.parse(text);
+  return Array.isArray(value) ? value.filter(isFresh) : [];
+}
 
 const placeOf = ({ id, url, collection }: ProviderItem) =>
   seriesOf(url, collection) ?? id;
@@ -111,8 +136,7 @@ export function createNewest({
       () => undefined
     );
     if (shutdown.signal.aborted) return false;
-    const known: Record<string, Seen> | undefined =
-      JSON.parse(before?.seen ?? "null") ?? undefined;
+    const known = before?.seen ? savedSeen(before.seen) : undefined;
     const seen = answer ? remember(known, answer, now()) : known;
     const fresh =
       answer && seen
@@ -163,8 +187,7 @@ export function createNewest({
         .finally(() => (reading = undefined));
       const newest = follows
         .flatMap(({ id, title, url }) => {
-          const fresh: Fresh[] = JSON.parse(known.get(id)?.fresh ?? "[]");
-          return fresh
+          return savedFresh(known.get(id)?.fresh ?? "[]")
             .filter(({ at }) => at > now() - freshFor)
             .map(({ item, at }) => ({
               item: { ...item, creator: item.creator ?? { title, url } },

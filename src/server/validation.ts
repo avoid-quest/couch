@@ -9,7 +9,7 @@ import type {
 } from "../shared/live-input";
 import type { MediaCollection } from "../shared/media";
 import { oneOf } from "../shared/one-of";
-import { isPlayOn, type PlayOutput } from "../shared/play-on";
+import { isPlayOn, isPlayOutput, type PlayOutput } from "../shared/play-on";
 import type {
   Action,
   BehindMessage,
@@ -53,11 +53,7 @@ const mediaShape = oneOf(["atom", "playlist"]);
 const videoQuality = (value: unknown) =>
   value === undefined || isVideoQuality(value);
 const playOutput = (value: unknown): value is PlayOutput =>
-  Predicate.isObject(value) &&
-  id(value.deviceId) &&
-  [value.picture, value.sound].every(
-    (channel) => channel === undefined || typeof channel === "boolean"
-  );
+  isPlayOutput(value) && id(value.deviceId);
 const playOutputs = (value: unknown): value is PlayOutput[] =>
   Array.isArray(value) && value.every(playOutput) && isPlayOn(value);
 const playOptions = (value: Record<string, unknown>) =>

@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import {
   hasWords,
@@ -9,6 +12,8 @@ import {
   type Kept,
 } from "../src/client/sections/saved/kept";
 import { createProviders } from "../src/server/providers";
+import { openDatabase } from "../src/server/sqlite";
+import { openStore } from "../src/server/store";
 import type { ProviderId, ProviderItem } from "../src/shared/providers";
 import { moved } from "../src/shared/saved";
 
@@ -192,4 +197,53 @@ test("a channel that is saved again keeps its place, and Core says that it was t
   const { favorites } = (await answer.json()) as { favorites: ProviderItem[] };
   expect(favorites.map(({ title }) => title)).toEqual(["npr", "kexp"]);
   providers.close();
+});
+
+test("what an older Couch saved still loads, and one damaged entry doesn't take the rest along", () => {
+  const directory = mkdtempSync(join(tmpdir(), "couch-saved-"));
+  const path = join(directory, "couch.sqlite");
+  const film = {
+    id: "one",
+    title: "A film",
+    source: "web:https://www.youtube.com/watch?v=abcdefghijk",
+  };
+  const station = {
+    id: "two",
+    title: "A station",
+    source: "radio:11111111-1111-4111-8111-111111111111",
+    kind: "radio",
+  };
+  const old = openDatabase(path);
+  old.exec(`
+    CREATE TABLE session (id INTEGER PRIMARY KEY CHECK (id = 1), queue TEXT NOT NULL, volume REAL NOT NULL);
+    CREATE TABLE queue_position (id INTEGER PRIMARY KEY CHECK (id = 1), entryId TEXT);
+    INSERT INTO queue_position VALUES (1, 'two');
+    CREATE TABLE watching_preferences (profileId TEXT PRIMARY KEY, preferences TEXT NOT NULL);
+  `);
+  old
+    .query("INSERT INTO session VALUES (1, ?, 80)")
+    .run(JSON.stringify([film, { id: "lost" }, { ...station, live: true }]));
+  old.query("INSERT INTO watching_preferences VALUES ('household', ?)").run(
+    JSON.stringify({
+      audioLanguage: "it",
+      subtitleLanguage: "en",
+      subtitles: "off",
+      speed: 1.25,
+      replayGain: "track",
+    })
+  );
+  old.close();
+  const store = openStore(path);
+  const [id = ""] = store.playbackIds();
+  const playback = store.playback(id);
+  expect(playback.queue).toEqual([film, { ...station, endless: true }]);
+  expect(playback.queueCursorEntryId()).toBe("two");
+  expect(store.playbackPreferences("household").profile).toEqual({
+    audioLanguage: "it",
+    subtitleLanguage: "en",
+    subtitles: "off",
+    speed: 1.25,
+  });
+  store.close();
+  rmSync(directory, { recursive: true });
 });

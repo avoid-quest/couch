@@ -14,6 +14,7 @@ import { ControllerError } from "./devices";
 import { CHANGED_ELSEWHERE, QUEUE_FULL, StatusError } from "./messages";
 import { ProviderError } from "./providers/http";
 import { takeRows, type Take } from "./saved";
+import { savedEntries } from "./saved-entry";
 import { openSaved, placeList, placesIn } from "./saved-order";
 
 type Options = {
@@ -257,15 +258,19 @@ export function capturePlaylistEntries(
 }
 
 function sourceOf(value: string | null): PlaylistSource | null {
-  return value ? (JSON.parse(value) as PlaylistSource) : null;
+  const source: unknown = value ? JSON.parse(value) : null;
+  return Predicate.isObject(source) &&
+    isSourceProvider(source.provider) &&
+    typeof source.url === "string"
+    ? { provider: source.provider, url: source.url }
+    : null;
 }
 
 function view(row: Row): SavedPlaylist {
-  const entries = JSON.parse(row.entries) as QueueEntry[];
   return {
     ...row,
     source: sourceOf(row.source),
-    entries: entries.map(
+    entries: savedEntries(row.entries).map(
       ({ source: _source, automaticTitle: _automaticTitle, ...entry }) => entry
     ),
   };
@@ -311,7 +316,7 @@ export function createPlaylists({
   };
   type Size = Pick<SavedPlaylistSummary, "entryCount" | "totalDuration">;
   const sizeOf = (id: string): Size => {
-    const items = JSON.parse(get(id).entries) as QueueEntry[];
+    const items = savedEntries(get(id).entries);
     return {
       entryCount: items.length,
       totalDuration: items.every(
@@ -496,7 +501,7 @@ export function createPlaylists({
             );
           const row = get(id);
           requireRevision(row, input.revision);
-          const entries = JSON.parse(row.entries) as QueueEntry[];
+          const entries = savedEntries(row.entries);
           if (!entries.length) throw new PlaylistError("This list is empty.");
           if (
             (mode === "append" || mode === "next") &&
@@ -520,7 +525,7 @@ export function createPlaylists({
             db.query("DELETE FROM saved_playlists WHERE id = ?").run(id);
             return { changed: true, playlist: null };
           }
-          const entries = JSON.parse(row.entries) as QueueEntry[];
+          const entries = savedEntries(row.entries);
           switch (input.operation) {
             case "rename":
               fields(input, ["revision", "operation", "name"]);

@@ -9,6 +9,7 @@ import { ControllerError, json } from "./devices";
 import { useHelper } from "./helpers";
 import { orAborted } from "./or-aborted";
 import { createPublicMediaProxy } from "./public-media-proxy";
+import { isActor } from "./saved-entry";
 import { recognizeSong, SongRecognitionError } from "./song-recognition";
 import { openDatabase } from "./sqlite";
 
@@ -178,10 +179,17 @@ export function createSongIdentification({
     ...place,
     station: { id: "", name: title },
   });
+  const isKept = (value: unknown): value is ReturnType<typeof kept> =>
+    Predicate.isObject(value) &&
+    typeof value.id === "string" &&
+    typeof value.sampledAt === "number" &&
+    Predicate.isObject(value.station) &&
+    typeof value.station.name === "string" &&
+    isActor(value.requestedBy);
   const read = (row: string): IdentifiedSong => {
-    const { station, programme, mediaId, position, ...found } = JSON.parse(
-      row
-    ) as ReturnType<typeof kept>;
+    const value: unknown = JSON.parse(row);
+    if (!isKept(value)) throw new Error("It isn't a song Couch identified.");
+    const { station, programme, mediaId, position, ...found } = value;
     return {
       ...found,
       heardIn: { title: station.name, programme, mediaId, position },
