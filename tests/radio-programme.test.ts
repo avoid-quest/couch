@@ -10,6 +10,7 @@ import { act, createElement } from "react";
 import {
   radioFavoritesListQuery,
   radioProgrammesQuery,
+  radioSearchQuery,
 } from "../src/client/api/radio";
 import { useRadioBoundaryClock } from "../src/client/radio-clock";
 import { useOnAir } from "../src/client/sections/home/on-air";
@@ -165,6 +166,7 @@ test("the show after next comes up too when a timer runs a moment early", () => 
     now = useRadioBoundaryClock([guide]);
   }, undefined);
   clock.pass(60_000, 59_990);
+  expect(now).toBe(0);
   clock.pass(10, 60_000);
   expect(now).toBe(60_000);
   clock.pass(60_000, 120_005);
@@ -206,6 +208,10 @@ test("Home shows what is on now, also when a timer runs a moment early", () => {
     favorites: [standIn<RadioStation>({ id: "one", name: "One" })],
     places: {},
   });
+  client.setQueryData(
+    radioSearchQuery(credentials, "avoid radio", "").queryKey,
+    { stations: [] }
+  );
   client.setQueryData(radioProgrammesQuery(credentials).queryKey, {
     one: { programmes: shows([0, 30_000], 30_000), live: null },
   });
