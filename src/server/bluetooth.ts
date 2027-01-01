@@ -2,8 +2,19 @@ import { Predicate } from "effect";
 
 import type { BluetoothAction, BluetoothState } from "../shared/bluetooth";
 import type { DeviceIdentity } from "../shared/devices";
+import { oneOf } from "../shared/one-of";
 import { ControllerError, json, settingField, errorAnswer } from "./devices";
 import { ADMIN_ONLY } from "./messages";
+
+const isRequestedAction = oneOf([
+  "scan",
+  "power",
+  "pair",
+  "connect",
+  "disconnect",
+  "forget",
+  "cancel",
+]);
 
 export async function bluetoothSettings(
   request: Request,
@@ -27,24 +38,13 @@ export async function bluetoothSettings(
     if (path === "/api/bluetooth" && request.method === "GET")
       action = { op: "read", owner };
     else if (path === "/api/bluetooth" && request.method === "POST") {
-      const value = await settingField(request, "action");
+      const input = await settingField(request, "action");
       authorize();
-      if (!Predicate.isObjectOrArray(value) || !("op" in value))
+      if (!Predicate.isObject(input) || !("op" in input))
         throw new ControllerError("Choose a Bluetooth action.", 400);
-      const input = value as Record<string, unknown>;
-      if (
-        ![
-          "scan",
-          "power",
-          "pair",
-          "connect",
-          "disconnect",
-          "forget",
-          "cancel",
-        ].includes(String(input.op))
-      )
+      if (!isRequestedAction(input.op))
         throw new ControllerError("Unknown Bluetooth action.", 400);
-      action = { op: input.op as BluetoothAction["op"], owner };
+      action = { op: input.op, owner };
       for (const field of ["device", "token"] as const) {
         if (input[field] !== undefined) {
           if (typeof input[field] !== "string" || input[field].length > 64)

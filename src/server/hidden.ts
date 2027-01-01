@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import { SecureRandom } from "effect/crypto";
 
 import type { HiddenRule } from "../shared/hidden";
@@ -40,23 +41,21 @@ export function createHidden({
               status: 405,
               headers: { Allow: "GET, POST" },
             });
-          const rule = (await settingField(
-            request,
-            "rule"
-          )) as Partial<HiddenRule> | null;
+          const asked = await settingField(request, "rule");
           authorize();
-          const kind = rule?.kind;
+          const rule = Predicate.isObject(asked) ? asked : {};
+          const { kind } = rule;
           const value =
             kind === "word"
-              ? text(rule?.value, 100).toLowerCase()
-              : text(rule?.value, 2100);
+              ? text(rule.value, 100).toLowerCase()
+              : text(rule.value, 2100);
           if ((kind !== "item" && kind !== "word") || !value)
             throw new ControllerError(
               kind === "word"
                 ? "Enter a word to hide."
                 : "Choose something to hide."
             );
-          const label = text(rule?.label, 300) || value;
+          const label = text(rule.label, 300) || value;
           const result = db.transaction(() => {
             const existing = db
               .query<HiddenRule, [string, string]>(

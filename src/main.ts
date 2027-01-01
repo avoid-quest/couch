@@ -26,8 +26,8 @@ type ParentPort = {
   postMessage(message: CoreMessage): void;
   on(event: "message", listener: (event: { data: AppMessage }) => void): void;
 };
-const app = (process as NodeJS.Process & { parentPort?: ParentPort })
-  .parentPort;
+const host: { pid: number; parentPort?: ParentPort } = process;
+const app = host.parentPort;
 const native = !!app;
 setCoreReporting(native && process.env.COUCH_ERROR_REPORTING === "1");
 const allowLanHttp = process.env.COUCH_ALLOW_HTTP === "1";

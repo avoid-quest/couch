@@ -8,6 +8,7 @@ import type {
   LiveUploadFailedMessage,
 } from "../shared/live-input";
 import type { MediaCollection } from "../shared/media";
+import { oneOf } from "../shared/one-of";
 import { isPlayOn, type PlayOutput } from "../shared/play-on";
 import type {
   Action,
@@ -18,11 +19,12 @@ import type {
   QueueEntry,
 } from "../shared/protocol";
 import {
+  isProviderId,
   maxCollectionIndex,
   providerForUrl,
-  providerNames,
 } from "../shared/providers";
 import { MAX_TONE } from "../shared/tone";
+import { isVideoQuality } from "../shared/video-quality";
 import { parseFxSettings } from "./fx";
 import { safePlaybackError } from "./playback-log";
 
@@ -30,7 +32,9 @@ const id = (value: unknown): value is string =>
   typeof value === "string" && /^[\w-]{1,80}$/.test(value);
 const optionalId = (value: unknown) => value === undefined || id(value);
 const toneStep = (value: unknown) =>
-  Number.isInteger(value) && Math.abs(value as number) <= MAX_TONE;
+  typeof value === "number" &&
+  Number.isInteger(value) &&
+  Math.abs(value) <= MAX_TONE;
 const number = (value: unknown, max: number): value is number =>
   typeof value === "number" &&
   Number.isFinite(value) &&
@@ -45,22 +49,17 @@ const liveMetadata = (value: unknown) =>
       text.length <= 200 &&
       !/[\u0000-\u001f\u007f]/.test(text)
   );
-const providerIds = new Set(Object.keys(providerNames));
-const mediaShapes = new Set(["atom", "playlist"]);
+const mediaShape = oneOf(["atom", "playlist"]);
 const videoQuality = (value: unknown) =>
-  value === undefined ||
-  ["auto", "best", "1080p", "720p", "480p"].includes(String(value));
+  value === undefined || isVideoQuality(value);
+const playOutput = (value: unknown): value is PlayOutput =>
+  Predicate.isObject(value) &&
+  id(value.deviceId) &&
+  [value.picture, value.sound].every(
+    (channel) => channel === undefined || typeof channel === "boolean"
+  );
 const playOutputs = (value: unknown): value is PlayOutput[] =>
-  Array.isArray(value) &&
-  value.every(
-    (output) =>
-      Predicate.isObject(output) &&
-      id(output.deviceId) &&
-      [output.picture, output.sound].every(
-        (channel) => channel === undefined || typeof channel === "boolean"
-      )
-  ) &&
-  isPlayOn(value);
+  Array.isArray(value) && value.every(playOutput) && isPlayOn(value);
 const playOptions = (value: Record<string, unknown>) =>
   (value.playNow === undefined || typeof value.playNow === "boolean") &&
   (value.fromStart === undefined ||
@@ -246,8 +245,8 @@ function validAction(value: unknown): value is Action {
       return id(value.stationId) && id(value.entryId) && playOptions(value);
     case "enqueueProvider":
       return (
-        providerIds.has(String(value.provider)) &&
-        mediaShapes.has(String(value.shape)) &&
+        isProviderId(value.provider) &&
+        mediaShape(value.shape) &&
         httpUrl(value.url) &&
         playOptions(value) &&
         (value.playbackId === undefined ||
@@ -274,10 +273,7 @@ function validAction(value: unknown): value is Action {
             value.title.length <= 200 &&
             !/[\u0000-\u001f\u007f]/.test(value.title))) &&
         (value.thumbnail === undefined || httpUrl(value.thumbnail)) &&
-        (value.quality === undefined ||
-          ["auto", "best", "1080p", "720p", "480p"].includes(
-            String(value.quality)
-          ))
+        videoQuality(value.quality)
       );
     case "remove":
       return id(value.entryId);
@@ -392,11 +388,7 @@ function validAction(value: unknown): value is Action {
         Math.abs(value.delay) <= 60
       );
     case "videoQuality":
-      return (
-        id(value.playbackId) &&
-        typeof value.quality === "string" &&
-        ["auto", "best", "1080p", "720p", "480p"].includes(value.quality)
-      );
+      return id(value.playbackId) && isVideoQuality(value.quality);
     case "next":
       return id(value.playbackId);
     case "stop":
@@ -429,6 +421,48 @@ function validAction(value: unknown): value is Action {
   }
 }
 
+type Description = NonNullable<LiveSignalMessage["signal"]["description"]>;
+type Candidate = NonNullable<LiveSignalMessage["signal"]["candidate"]>;
+const liveDescription = (value: unknown): value is Description =>
+  Predicate.isObject(value) &&
+  (value.type === "offer" || value.type === "answer") &&
+  typeof value.sdp === "string" &&
+  value.sdp.length <= 32_768;
+const candidateText = (value: unknown) =>
+  value === undefined ||
+  value === null ||
+  (typeof value === "string" && value.length <= 256);
+const liveCandidate = (value: unknown): value is Candidate =>
+  Predicate.isObject(value) &&
+  typeof value.candidate === "string" &&
+  value.candidate.length <= 4096 &&
+  candidateText(value.sdpMid) &&
+  (value.sdpMLineIndex === undefined ||
+    value.sdpMLineIndex === null ||
+    (number(value.sdpMLineIndex, 255) &&
+      Number.isInteger(value.sdpMLineIndex))) &&
+  candidateText(value.usernameFragment);
+
+function liveSignal(value: unknown): LiveSignalMessage["signal"] | null {
+  if (!Predicate.isObject(value)) return null;
+  const { description, candidate } = value;
+  if (description !== undefined)
+    return candidate === undefined && liveDescription(description)
+      ? { description: { type: description.type, sdp: description.sdp } }
+      : null;
+  if (candidate === null) return { candidate };
+  if (!liveCandidate(candidate)) return null;
+  const { sdpMid, sdpMLineIndex, usernameFragment } = candidate;
+  return {
+    candidate: {
+      candidate: candidate.candidate,
+      ...(sdpMid === undefined ? {} : { sdpMid }),
+      ...(sdpMLineIndex === undefined ? {} : { sdpMLineIndex }),
+      ...(usernameFragment === undefined ? {} : { usernameFragment }),
+    },
+  };
+}
+
 export function parseLiveSignal(message: string): LiveSignalMessage | null {
   let value: unknown;
   try {
@@ -439,75 +473,11 @@ export function parseLiveSignal(message: string): LiveSignalMessage | null {
   if (
     !Predicate.isObject(value) ||
     value.type !== "liveSignal" ||
-    !id(value.peerId) ||
-    !Predicate.isObject(value.signal)
+    !id(value.peerId)
   )
     return null;
-  const { description, candidate } = value.signal;
-  if ((description === undefined) === (candidate === undefined)) return null;
-  if (
-    description !== undefined &&
-    (!Predicate.isObject(description) ||
-      typeof description.type !== "string" ||
-      !["offer", "answer"].includes(description.type) ||
-      typeof description.sdp !== "string" ||
-      description.sdp.length > 32_768)
-  )
-    return null;
-  if (
-    candidate !== undefined &&
-    candidate !== null &&
-    (!Predicate.isObject(candidate) ||
-      typeof candidate.candidate !== "string" ||
-      candidate.candidate.length > 4096 ||
-      (candidate.sdpMid !== undefined &&
-        candidate.sdpMid !== null &&
-        (typeof candidate.sdpMid !== "string" ||
-          candidate.sdpMid.length > 256)) ||
-      (candidate.sdpMLineIndex !== undefined &&
-        candidate.sdpMLineIndex !== null &&
-        (!number(candidate.sdpMLineIndex, 255) ||
-          !Number.isInteger(candidate.sdpMLineIndex))) ||
-      (candidate.usernameFragment !== undefined &&
-        candidate.usernameFragment !== null &&
-        (typeof candidate.usernameFragment !== "string" ||
-          candidate.usernameFragment.length > 256)))
-  )
-    return null;
-  const signal =
-    description !== undefined
-      ? {
-          description: {
-            type: description.type as "offer" | "answer",
-            sdp: description.sdp as string,
-          },
-        }
-      : {
-          candidate:
-            candidate === null
-              ? null
-              : {
-                  candidate: candidate!.candidate as string,
-                  ...(candidate!.sdpMid !== undefined
-                    ? { sdpMid: candidate!.sdpMid as string | null }
-                    : {}),
-                  ...(candidate!.sdpMLineIndex !== undefined
-                    ? {
-                        sdpMLineIndex: candidate!.sdpMLineIndex as
-                          | number
-                          | null,
-                      }
-                    : {}),
-                  ...(candidate!.usernameFragment !== undefined
-                    ? {
-                        usernameFragment: candidate!.usernameFragment as
-                          | string
-                          | null,
-                      }
-                    : {}),
-                },
-        };
-  return { type: "liveSignal", peerId: value.peerId, signal };
+  const signal = liveSignal(value.signal);
+  return signal && { type: "liveSignal", peerId: value.peerId, signal };
 }
 
 export function parseLiveFailed(message: string): LiveFailedMessage | null {
@@ -575,19 +545,26 @@ export function parseBehind(message: string): BehindMessage | null {
 
 const finite = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
-const playerStatuses = [
+const playerStatus = oneOf([
   "idle",
   "loading",
   "playing",
   "paused",
   "ended",
   "error",
-];
+]);
+const trackKind = oneOf(["video", "audio", "subtitle"]);
+const playerTimeline = (
+  value: unknown
+): value is NonNullable<PlayerState["timeline"]> =>
+  Predicate.isObject(value) &&
+  oneOf(["hls", "media", "unavailable"])(value.mapping) &&
+  (value.error === undefined || typeof value.error === "string");
 const mediaTrack = (value: unknown): value is MediaTrack =>
   Predicate.isObject(value) &&
   id(value.id) &&
   Number.isInteger(value.index) &&
-  ["video", "audio", "subtitle"].includes(value.kind as string) &&
+  trackKind(value.kind) &&
   typeof value.label === "string" &&
   typeof value.language === "string" &&
   typeof value.selected === "boolean";
@@ -623,7 +600,7 @@ export function parsePlayer(message: string): PlayerState | null {
   } = value.state;
   if (
     !(playbackId === null || id(playbackId)) ||
-    !playerStatuses.includes(status as string) ||
+    !playerStatus(status) ||
     typeof buffering !== "boolean" ||
     !finite(position) ||
     !(duration === null || finite(duration)) ||
@@ -637,15 +614,12 @@ export function parsePlayer(message: string): PlayerState | null {
       (!Array.isArray(tracks) ||
         tracks.length > 64 ||
         !tracks.every(mediaTrack))) ||
-    (timeline !== undefined &&
-      (!Predicate.isObject(timeline) ||
-        !["hls", "media", "unavailable"].includes(String(timeline.mapping)) ||
-        (timeline.error !== undefined && typeof timeline.error !== "string")))
+    (timeline !== undefined && !playerTimeline(timeline))
   )
     return null;
   return {
     playbackId,
-    status: status as PlayerState["status"],
+    status,
     buffering,
     position,
     duration,
@@ -669,12 +643,10 @@ export function parsePlayer(message: string): PlayerState | null {
       ? {}
       : {
           timeline: {
-            mapping: timeline.mapping as NonNullable<
-              PlayerState["timeline"]
-            >["mapping"],
-            ...(typeof timeline.error === "string"
-              ? { error: safePlaybackError(timeline.error) }
-              : {}),
+            mapping: timeline.mapping,
+            ...(timeline.error === undefined
+              ? {}
+              : { error: safePlaybackError(timeline.error) }),
           },
         }),
   };
@@ -773,7 +745,7 @@ export function parseCommand(message: string): ClientMessage {
       ...guard,
       action: {
         type: "enqueueProvider",
-        provider: provider as typeof provider,
+        provider,
         url,
         shape,
         ...(title === undefined ? {} : { title }),
@@ -864,5 +836,10 @@ export function parseCommand(message: string): ClientMessage {
       action: { type: "savePlaybackDefault", profileId, playbackId, setting },
     };
   }
-  return value as ClientMessage;
+  return {
+    type: "command",
+    requestId: value.requestId,
+    ...guard,
+    action: value.action,
+  };
 }

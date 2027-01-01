@@ -240,13 +240,17 @@ void test("history selection validates context and preserves profile, authorizat
           body: JSON.stringify({
             profileId: store.activeProfile().id,
             ...changes,
-          }),
+          }).replace('"endless"', "1e400"),
         }
       ),
       false,
       authorize
     );
   try {
+    for (const position of [-1, "45", "endless"]) {
+      const { status } = await request({ position });
+      assert.equal(status, 400, `a position of ${position} is refused`);
+    }
     for (const selection of [
       null,
       [],

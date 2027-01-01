@@ -6,10 +6,13 @@ import { archiveLink } from "../../shared/archives";
 import { mixcloudLink } from "../../shared/mixcloud";
 import { movies123PageUrl } from "../../shared/movies123";
 import { newestPart } from "../../shared/newest-list";
+import { oneOf } from "../../shared/one-of";
 import {
+  isProviderId,
   mediaIdentity,
   publishes,
   providerForUrl,
+  providerNames,
   type BrowseRequest,
   type ProviderId,
   type ProviderItem,
@@ -84,8 +87,8 @@ const adapters = (
   archives: browseArchives,
   spotify: browseSpotify,
 });
-const providerIds = new Set(Object.keys(adapters(() => Promise.resolve(""))));
-const maxReads = providerIds.size + 1;
+const isItemKind = oneOf(["media", "collection", "channel"]);
+const maxReads = Object.keys(providerNames).length + 1;
 const newestTime = 15_000;
 
 function publicUrl(value: unknown, provider?: ProviderId): string {
@@ -126,20 +129,20 @@ function publicUrl(value: unknown, provider?: ProviderId): string {
 function savedItem(value: unknown): ProviderItem {
   if (
     !Predicate.isObject(value) ||
-    !providerIds.has(String(value.provider)) ||
-    !["media", "collection", "channel"].includes(String(value.kind)) ||
+    !isProviderId(value.provider) ||
+    !isItemKind(value.kind) ||
     typeof value.title !== "string" ||
     !value.title.trim() ||
     value.title.length > 200 ||
     /[\u0000-\u001f\u007f]/.test(value.title)
   )
     throw new ProviderError("Invalid saved item.", 400);
-  const provider = value.provider as ProviderId;
+  const { provider, kind } = value;
   const url = publicUrl(value.url, provider);
   const item: ProviderItem = {
     id: providerItemId(provider, url),
     provider,
-    kind: value.kind as ProviderItem["kind"],
+    kind,
     title: value.title.trim(),
     url,
   };
@@ -150,11 +153,14 @@ function savedItem(value: unknown): ProviderItem {
       throw new ProviderError("Invalid saved item metadata.", 400);
     const pixels = (size: unknown) =>
       Number.isSafeInteger(size) ? Number(size) : undefined;
-    item.images = value.images.map((image) => ({
-      url: publicUrl(image?.url),
-      width: pixels(image?.width),
-      height: pixels(image?.height),
-    }));
+    item.images = value.images.map((image: unknown) => {
+      const { url, width, height } = Predicate.isObject(image) ? image : {};
+      return {
+        url: publicUrl(url),
+        width: pixels(width),
+        height: pixels(height),
+      };
+    });
   }
   for (const key of ["description", "subtitle"] as const) {
     if (value[key] === undefined) continue;
@@ -552,14 +558,10 @@ export function createProviders({
             )
           );
         }
-        const match =
-          /^\/api\/providers\/(youtube|twitch|raiplay|bandcamp|soundcloud|streamingcommunity|movies123|animesaturn|animeunity|mixcloud|archives|spotify)\/items$/.exec(
-            pathname
-          );
-        if (!match)
+        const provider = /^\/api\/providers\/(\w+)\/items$/.exec(pathname)?.[1];
+        if (!isProviderId(provider))
           return Response.json({ error: "Not found." }, { status: 404 });
         if (request.method !== "GET") return wrongMethod("GET");
-        const provider = match[1] as ProviderId;
         const query = searchParams.get("q")?.trim() ?? "";
         const url = searchParams.get("url")?.trim() ?? "";
         const cursor = searchParams.get("cursor") ?? "";

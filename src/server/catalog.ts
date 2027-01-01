@@ -8,8 +8,8 @@ import type {
   SessionState,
 } from "../shared/protocol";
 import { providerForUrl, providerNames } from "../shared/providers";
-import type { VideoQuality } from "../shared/providers";
 import { howItAnswers } from "../shared/search-words";
+import { isVideoQuality } from "../shared/video-quality";
 import {
   continueShown,
   type HistoryItem,
@@ -73,6 +73,9 @@ export type Viewing = {
   ): void;
 };
 
+const isPosition = (value: unknown): value is number | undefined =>
+  value === undefined ||
+  (typeof value === "number" && Number.isFinite(value) && value >= 0);
 const progressIdentity = /^media:[a-f0-9]{64}$/;
 
 class RequestError extends StatusError {
@@ -409,8 +412,7 @@ export function createCatalog({ radio, viewing }: Services) {
             typeof changes.profileId !== "string" ||
             (changes.fromStart !== undefined &&
               typeof changes.fromStart !== "boolean") ||
-            (changes.position !== undefined &&
-              !(typeof changes.position === "number" && changes.position >= 0))
+            !isPosition(changes.position)
           )
             throw new RequestError(
               "Choose resume, play from start or a position."
@@ -437,7 +439,7 @@ export function createCatalog({ radio, viewing }: Services) {
             const item = viewing.store.sharedProgress(mediaId);
             if (!item) throw new ViewingError("It's no longer in Played.", 404);
             const url = historyView(item).url;
-            const value = changes.selection as Record<string, unknown> | null;
+            const value = changes.selection;
             if (
               !url ||
               !Predicate.isObject(value) ||
@@ -445,11 +447,7 @@ export function createCatalog({ radio, viewing }: Services) {
                 (key) => !["collection", "quality"].includes(key)
               ) ||
               !validProviderCollection(value.collection, providerForUrl(url)) ||
-              (value.quality !== undefined &&
-                (typeof value.quality !== "string" ||
-                  !["auto", "best", "1080p", "720p", "480p"].includes(
-                    value.quality
-                  )))
+              !(value.quality === undefined || isVideoQuality(value.quality))
             )
               throw new RequestError(
                 "Choose a collection from this item's source."
@@ -471,12 +469,12 @@ export function createCatalog({ radio, viewing }: Services) {
               },
               ...(value.quality === undefined
                 ? {}
-                : { quality: value.quality as VideoQuality }),
+                : { quality: value.quality }),
             };
           }
           viewing.session.playHistory(
             mediaId,
-            changes.fromStart ? 0 : (changes.position as number | undefined),
+            changes.fromStart ? 0 : changes.position,
             unchangedSettings,
             playedBy,
             selection

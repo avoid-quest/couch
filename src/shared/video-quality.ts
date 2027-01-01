@@ -1,6 +1,9 @@
 import { audioExtensions } from "./media";
+import { oneOf } from "./one-of";
 import type { PlayerState, QueueEntry } from "./protocol";
 import { providerForUrl, type ProviderId } from "./providers";
+
+export const isVideoQuality = oneOf(["auto", "best", "1080p", "720p", "480p"]);
 
 const soundOnly: ProviderId[] = [
   "bandcamp",
