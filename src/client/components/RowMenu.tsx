@@ -114,11 +114,11 @@ export function useItemMenu(actions: MenuAction[]) {
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
       held.current = false;
       if (event.pointerType !== "touch" || !own(event)) return;
-      const { currentTarget: item, target } = event;
+      const { currentTarget: element, target } = event;
       press.current = {
         ...startHold(() => {
           held.current = true;
-          openFrom(item, target);
+          openFrom(element, target);
         }),
         x: event.clientX,
         y: event.clientY,

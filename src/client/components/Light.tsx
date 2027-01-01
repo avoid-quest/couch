@@ -15,8 +15,8 @@ export function useArtwork(picture: string | undefined) {
     if (!src || cachedArt(src)) return;
     let live = true;
     const release = holdPicture(src);
-    void readArt(src, credentials).then((art) => {
-      if (live) setArt({ src, art });
+    void readArt(src, credentials).then((found) => {
+      if (live) setArt({ src, art: found });
     });
     return () => {
       live = false;

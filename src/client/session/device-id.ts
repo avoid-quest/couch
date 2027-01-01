@@ -135,14 +135,14 @@ export const subscribeDeviceIdentity = (listener: () => void) => {
   const update = (event: StorageEvent) => {
     const named =
         !couchApp?.deviceName && (event.key === nameKey || event.key === null),
-      shared =
+      isShared =
         !couchApp?.deviceSharing &&
         (event.key === sharingKey || event.key === null);
-    if (!named && !shared) return;
+    if (!named && !isShared) return;
     if (event.key === null) memory.clear();
     else memory.delete(event.key);
     if (named) name = validName(read(nameKey));
-    if (shared) sharing = readSharing();
+    if (isShared) sharing = readSharing();
     listener();
   };
   window.addEventListener("storage", update);

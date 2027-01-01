@@ -18,7 +18,7 @@ export function DeviceTextSize() {
   const size = useRemoteInterfaceSize();
   const [unsaved, setUnsaved] = useState(false);
   const change = async (value: string) => {
-    const next = interfaceSizes.find((size) => String(size.value) === value);
+    const next = interfaceSizes.find((other) => String(other.value) === value);
     if (next) setUnsaved(!(await saveRemoteInterfaceSize(next.value)));
   };
   return (

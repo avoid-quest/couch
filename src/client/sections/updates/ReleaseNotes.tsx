@@ -89,8 +89,8 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
     )
   );
   const target =
-    choices.find((target) => target.id === selected) ??
-    choices.find((target) => target.state?.available) ??
+    choices.find((choice) => choice.id === selected) ??
+    choices.find((choice) => choice.state?.available) ??
     choices[0];
   const channel = target?.state?.channel ?? "latest";
   const query = useInfiniteQuery({

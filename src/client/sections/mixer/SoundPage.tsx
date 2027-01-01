@@ -14,8 +14,8 @@ import { RemoteLink } from "./DeviceRow";
 import { pageLine, rowName, type MixerProps } from "./parts";
 
 const FxControls = lazy(() =>
-  import("@/components/FxControls").then(({ FxControls }) => ({
-    default: FxControls,
+  import("@/components/FxControls").then(({ FxControls: loaded }) => ({
+    default: loaded,
   }))
 );
 

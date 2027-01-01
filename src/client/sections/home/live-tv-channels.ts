@@ -40,10 +40,10 @@ export function useChannelActions() {
     }) =>
       how === "play"
         ? play(
-            (on) =>
+            (where) =>
               apiSend(
                 credentials,
-                `/api/iptv/channels/${channel.id}/play${playOnQuery(on)}`
+                `/api/iptv/channels/${channel.id}/play${playOnQuery(where)}`
               ),
             on
           )
@@ -64,13 +64,14 @@ export function useChannelActions() {
       channel: GuideChannel
     ): { disabled: boolean; play: () => void; menu: MenuAction[] } => {
       const disabled = !available || isPending;
-      const play = (on?: PlayOutput[]) => mutate({ channel, how: "play", on });
+      const playChannel = (on?: PlayOutput[]) =>
+        mutate({ channel, how: "play", on });
       return {
         disabled,
-        play: () => play(),
+        play: () => playChannel(),
         menu: [
-          { label: "Play", disabled, run: () => play() },
-          { label: "Play on", disabled, playOn: play },
+          { label: "Play", disabled, run: () => playChannel() },
+          { label: "Play on", disabled, playOn: playChannel },
           {
             label: "Play next",
             disabled: !connected || isPending,

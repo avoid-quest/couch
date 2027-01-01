@@ -35,7 +35,8 @@ export function useHistoryActions() {
       item: HistoryItem;
       fromStart: boolean;
       on?: PlayOutput[];
-    }) => play((on) => shell.playHistory(item, { fromStart, on }), on),
+    }) =>
+      play((where) => shell.playHistory(item, { fromStart, on: where }), on),
   });
   const canPlay = (item: HistoryItem) =>
     available && !start.isPending && !!(item.playable || item.queueEntryId);
@@ -100,7 +101,7 @@ export function useFoundActions() {
   const { isHidden, hide } = useHidden(credentials, connected);
   const save = useSave(credentials);
   const play = (item: ProviderItem, on?: PlayOutput[]) =>
-    void playOn((on) => enqueueProvider(item, true, { on }), on);
+    void playOn((where) => enqueueProvider(item, true, { on: where }), on);
   const menu = (item: ProviderItem): MenuAction[] => [
     { label: "Play", disabled: !available, run: () => play(item) },
     { label: "Details", run: () => openProvider(item) },

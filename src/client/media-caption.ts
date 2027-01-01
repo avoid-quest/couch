@@ -101,8 +101,8 @@ export const isChannelTab = (title: string) => channelTab.test(title);
 export function episodeRow(title: string): { title: string; lead?: string } {
   const episode = episodeTitle.exec(title);
   if (!episode) return { title };
-  const label = `S${Number(episode[1])} E${Number(episode[2])}`;
-  return episode[3] ? { title: episode[3], lead: label } : { title: label };
+  const short = `S${Number(episode[1])} E${Number(episode[2])}`;
+  return episode[3] ? { title: episode[3], lead: short } : { title: short };
 }
 
 export function episodeLabel({

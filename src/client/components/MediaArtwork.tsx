@@ -177,14 +177,15 @@ export function useArtRatio(
       if (!element) return;
       const read = () => {
         const own = [...element.querySelectorAll("img")].find(
-          ({ src }) => !!url && (src === url || src === pictureRead(url))
+          ({ src: theirs }) =>
+            !!url && (theirs === url || theirs === pictureRead(url))
         );
         if (!own?.complete || !own.naturalWidth || !own.naturalHeight) return;
-        const ratio = own.naturalWidth / own.naturalHeight;
-        shown.set(url, ratio);
-        if (ratio !== natural) setMeasured({ src: url, ratio });
-        const isTold = Math.abs(ratio - (untold.get(url) ?? told)) < 0.02;
-        if (!isTold && !letterboxed.test(url)) remember(url, ratio);
+        const drawn = own.naturalWidth / own.naturalHeight;
+        shown.set(url, drawn);
+        if (drawn !== natural) setMeasured({ src: url, ratio: drawn });
+        const isTold = Math.abs(drawn - (untold.get(url) ?? told)) < 0.02;
+        if (!isTold && !letterboxed.test(url)) remember(url, drawn);
       };
       element.addEventListener("load", read, true);
       read();

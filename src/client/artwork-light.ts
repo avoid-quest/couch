@@ -215,10 +215,10 @@ export const readPicture = (src: string, credentials: ApiCredentials) => {
   if (!url) {
     url = picture(src, credentials)
       .then((bytes) => {
-        const url = URL.createObjectURL(bytes);
-        pictures.set(src, url);
+        const objectUrl = URL.createObjectURL(bytes);
+        pictures.set(src, objectUrl);
         trim();
-        return url;
+        return objectUrl;
       })
       .finally(() => reading.delete(src));
     reading.set(src, url);

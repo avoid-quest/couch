@@ -97,8 +97,8 @@ export function PlaylistPage({
     mode: PlaylistLoadMode,
     on?: PlayOutput[]
   ) => {
-    const send = (on?: PlayOutput[]) =>
-      write(`${listPath(target.id)}/load${playOnQuery(on)}`, {
+    const send = (where?: PlayOutput[]) =>
+      write(`${listPath(target.id)}/load${playOnQuery(where)}`, {
         revision: target.revision,
         mode,
       });
@@ -122,9 +122,9 @@ export function PlaylistPage({
     },
   ];
   const deleteList = async (target: SavedPlaylist) => {
-    const { id, name, revision, updatedAt, source, entries } = target;
+    const { id: listId, name, revision, updatedAt, source, entries } = target;
     const item = {
-      id,
+      id: listId,
       name,
       revision,
       updatedAt,
@@ -211,11 +211,11 @@ export function PlaylistPage({
         <SortableList
           items={playlist.entries}
           nameOf={(entry) => entry.title}
-          onMove={({ id, beforeId }) =>
+          onMove={({ id: entryId, beforeId }) =>
             write(listPath(playlist.id), {
               revision: playlist.revision,
               operation: "move",
-              entryId: id,
+              entryId,
               beforeEntryId: beforeId,
             })
           }

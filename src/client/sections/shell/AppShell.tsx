@@ -204,8 +204,8 @@ function useShellValue() {
     }
   };
   const changeSection = changePage;
-  const openPlayer = (panel?: "queue" | "info", deviceId?: string) => {
-    const targetDeviceId = deviceId ?? playerTarget?.id;
+  const openPlayer = (panel?: "queue" | "info", onDevice?: string) => {
+    const targetDeviceId = onDevice ?? playerTarget?.id;
     const href = `/now${defaultStringifySearch({ queue: panel === "queue" || undefined, targetDeviceId })}`;
     if (playerTarget && targetDeviceId === playerTarget.id)
       void router.navigate({ href, replace: true, state: location.state });
@@ -241,9 +241,7 @@ function useShellValue() {
     }
     if (playerTarget) changePage("Now");
   };
-  const playback = state?.playbacks?.find(
-    (playback) => playback.id === state.playback
-  );
+  const playback = state?.playbacks?.find((item) => item.id === state.playback);
   const pictured = !!picture && !playback?.audioOnly;
   const presentation = state?.presentationId;
   const shownPicture = useRef<{
@@ -329,8 +327,8 @@ function useShellValue() {
     const to = settingsPagePath(page);
     if (to !== location.pathname) router.history.push(to);
   };
-  const changeSearch = (state: SearchRouteState) => {
-    const to = searchLocation(state);
+  const changeSearch = (next: SearchRouteState) => {
+    const to = searchLocation(next);
     if (to !== at) router.history.replace(to);
   };
   useNavigation(() => {

@@ -71,23 +71,24 @@ export function useKeptActions(onOpenList: (id: string) => void) {
       30_000
     );
   const play = (kept: Kept, on?: PlayOutput[]): Promise<unknown> =>
-    playOn(async (on) => {
+    playOn(async (where) => {
       if (kept.kind === "provider")
-        return enqueueProvider(kept.item, true, { on });
-      if (kept.kind === "radio") return enqueueRadio(kept.item, true, { on });
+        return enqueueProvider(kept.item, true, { on: where });
+      if (kept.kind === "radio")
+        return enqueueRadio(kept.item, true, { on: where });
       if (kept.kind === "played")
         return playHistory(kept.item, {
           fromStart: kept.item.position === 0,
-          on,
+          on: where,
         });
       try {
         await (kept.kind === "list"
-          ? loadList(kept.item, "play", on)
-          : loadForLater(credentials, kept.item.id, "play", on));
+          ? loadList(kept.item, "play", where)
+          : loadForLater(credentials, kept.item.id, "play", where));
         return true;
       } catch (reason) {
         failed("Couldn't play", reason, {
-          retry: wasAnswered(reason) ? () => void play(kept, on) : undefined,
+          retry: wasAnswered(reason) ? () => void play(kept, where) : undefined,
         });
         return false;
       }

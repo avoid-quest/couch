@@ -358,9 +358,7 @@ export function SessionGate({ children }: PropsWithChildren) {
     }
   }, [connected, screenQuality, command]);
   const localName = useLocalDeviceName();
-  const ownName = state?.devices?.find(
-    (device) => device.id === deviceId()
-  )?.name;
+  const ownName = state?.devices?.find((item) => item.id === deviceId())?.name;
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core and this device's storage know the same name.
   useEffect(() => {
     if (!connected || !credentials || !ownName) return;
@@ -573,17 +571,17 @@ export function SessionGate({ children }: PropsWithChildren) {
             `${after.playback}:here:${++chooserRequests.current}`
           );
         if (before && current() && attempt === commandAttempt.current) {
-          const undoable =
+          const canUndo =
             action.type === "remove" ||
             action.type === "clearUpNext" ||
             (!!before.currentEntryId && action.type === "stop");
           const isLast = () => current() && attempt === commandAttempt.current;
-          const [plan] = undoable
+          const [plan] = canUndo
             ? await untilFound(() => {
-                const after = readObservation();
+                const now = readObservation();
                 const found =
-                  after &&
-                  undoPlan(action, before, emptied(before, after, removal));
+                  now &&
+                  undoPlan(action, before, emptied(before, now, removal));
                 return found ? [found] : [];
               }, isLast)
             : [];
@@ -593,8 +591,8 @@ export function SessionGate({ children }: PropsWithChildren) {
               () =>
                 applyUndo(
                   plan,
-                  (action) =>
-                    command(action, plan.resume ? targetDeviceId : undefined),
+                  (step) =>
+                    command(step, plan.resume ? targetDeviceId : undefined),
                   readObservation
                 ),
               {

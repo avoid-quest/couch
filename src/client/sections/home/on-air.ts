@@ -149,7 +149,7 @@ export function useStationMenu() {
         disabled: !available,
         soundOnly: true,
         playOn: (on) =>
-          void play((on) => enqueueRadio(station, true, { on }), on),
+          void play((where) => enqueueRadio(station, true, { on: where }), on),
       },
     ];
   };

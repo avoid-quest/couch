@@ -42,7 +42,7 @@ export function usePlayerCopy() {
   const stationId = current?.source.startsWith("radio:")
     ? current.source.slice(6)
     : (radioFavorites.data?.favorites.find(
-        (station) => station.url === current?.source
+        (favorite) => favorite.url === current?.source
       )?.id ?? "");
   const stationDetails = useQuery({
     ...radioStationQuery(credentials, stationId),

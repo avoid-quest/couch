@@ -248,10 +248,10 @@ export const RecentRow = memo(function RecentRow({ holds }: { holds: Holds }) {
     >
       {!!items.length && (
         <Shelf title={title} href="/saved?tab=played">
-          {items.map((played, index) => (
+          {items.map((one, index) => (
             <PlayedTile
-              key={played[0].mediaId}
-              played={played}
+              key={one[0].mediaId}
+              played={one}
               pageFirst={index === 0}
             />
           ))}

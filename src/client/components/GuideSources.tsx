@@ -76,9 +76,9 @@ async function tellLeftOut(response: Response) {
   const { source, skipped } = await answerOf<Added>(response).catch(
     (): Added => ({})
   );
-  const count = skipped ? skipped.headers + skipped.duplicates : 0;
-  if (!source || !skipped || !count) return null;
-  const channels = `${count} channel${count === 1 ? "" : "s"}`;
+  const leftOut = skipped ? skipped.headers + skipped.duplicates : 0;
+  if (!source || !skipped || !leftOut) return null;
+  const channels = `${leftOut} channel${leftOut === 1 ? "" : "s"}`;
   notice(
     !skipped.duplicates
       ? `Left out ${channels}, protected in a way Couch can't play`

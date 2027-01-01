@@ -16,7 +16,7 @@ import { useSessionGate } from "@/session/session-context";
 
 import type { ProviderItem } from "../../../shared/providers";
 
-const channels: Omit<ProviderItem, "id">[] = [
+const firstChannels: Omit<ProviderItem, "id">[] = [
   {
     provider: "youtube",
     kind: "channel",
@@ -100,7 +100,7 @@ export function useNothingYet() {
 export function ChannelsRow() {
   return (
     <Shelf title="Channels">
-      {channels.map((channel) => (
+      {firstChannels.map((channel) => (
         <Channel key={channel.url} channel={channel} />
       ))}
     </Shelf>

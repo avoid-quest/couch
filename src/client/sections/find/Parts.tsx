@@ -73,14 +73,14 @@ export function Parts({
         <SearchHere
           label={title}
           value={filter}
-          onChange={(filter) => onChange({ filter })}
+          onChange={(next) => onChange({ filter: next })}
         />
       )}
       <Strip label={label}>
         <FilterChoice
           label={label}
           value={url ?? ""}
-          onChange={(url) => onChange({ part: pathOf(url), filter: "" })}
+          onChange={(next) => onChange({ part: pathOf(next), filter: "" })}
           options={parts.map((part) => ({
             value: part.url,
             label: part.title,
