@@ -38,12 +38,13 @@ const validDuration = (value: number | undefined) =>
     ? value
     : undefined;
 
+const invalid = () =>
+  new ProviderError(
+    "Enter a public Bandcamp track or album link, such as https://artist.bandcamp.com/album/title.",
+    400
+  );
+
 export function target(value: unknown): Target {
-  const invalid = () =>
-    new ProviderError(
-      "Enter a public Bandcamp track or album link, such as https://artist.bandcamp.com/album/title.",
-      400
-    );
   if (
     typeof value !== "string" ||
     value.length > 2_048 ||

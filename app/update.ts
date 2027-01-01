@@ -45,6 +45,14 @@ type Options = {
   playing?: () => boolean | Promise<boolean>;
 };
 
+function lastOutcome(): UpdateOutcome | null {
+  try {
+    return parseUpdateOutcome(readFileSync(statusPath, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
 export function startUpdates({ channelPath, tv, onState, playing }: Options) {
   const { autoUpdater } = updater;
   autoUpdater.logger = {
@@ -226,50 +234,6 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
       if (staged && autoUpdater.autoInstallOnAppQuit) remember(staged);
     });
 
-  async function install(expected: string, delay: number, interrupt = false) {
-    if (state.status !== "ready" || state.available !== expected)
-      throw new Error("The available update changed. Check again.");
-    if (tv) installing = Math.floor(Date.now() / 1000) * 1000;
-    set({ status: "installing", error: null });
-    try {
-      if (!interrupt && (await playing?.()))
-        throw new Error(UPDATE_INTERRUPTS_PLAYBACK);
-    } catch (error) {
-      set({
-        status: "ready",
-        error:
-          error instanceof Error
-            ? error.message
-            : "Couldn't check playback. Try again.",
-      });
-      throw error;
-    }
-    void installNow(expected, delay, interrupt);
-  }
-
-  async function installNow(
-    version: string,
-    delay: number,
-    interrupt: boolean
-  ) {
-    try {
-      await finishInstall(version, delay, interrupt);
-    } catch (error) {
-      const message = messageOf(error);
-      set({
-        status: "ready",
-        error:
-          error instanceof Error
-            ? message
-            : "Couldn't install the update. Try again later.",
-      });
-      const failure = `Couldn't install the update: ${message}`;
-      if (message === UPDATE_INTERRUPTS_PLAYBACK || isReported(error))
-        printDiagnostic("update", "error", failure);
-      else logAppError("update", failure);
-    }
-  }
-
   async function finishInstall(
     version: string,
     delay: number,
@@ -306,6 +270,50 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
           "This TV can't install updates yet. Run sudo couch-setup --tv once.",
       });
     });
+  }
+
+  async function installNow(
+    version: string,
+    delay: number,
+    interrupt: boolean
+  ) {
+    try {
+      await finishInstall(version, delay, interrupt);
+    } catch (error) {
+      const message = messageOf(error);
+      set({
+        status: "ready",
+        error:
+          error instanceof Error
+            ? message
+            : "Couldn't install the update. Try again later.",
+      });
+      const failure = `Couldn't install the update: ${message}`;
+      if (message === UPDATE_INTERRUPTS_PLAYBACK || isReported(error))
+        printDiagnostic("update", "error", failure);
+      else logAppError("update", failure);
+    }
+  }
+
+  async function install(expected: string, delay: number, interrupt = false) {
+    if (state.status !== "ready" || state.available !== expected)
+      throw new Error("The available update changed. Check again.");
+    if (tv) installing = Math.floor(Date.now() / 1000) * 1000;
+    set({ status: "installing", error: null });
+    try {
+      if (!interrupt && (await playing?.()))
+        throw new Error(UPDATE_INTERRUPTS_PLAYBACK);
+    } catch (error) {
+      set({
+        status: "ready",
+        error:
+          error instanceof Error
+            ? error.message
+            : "Couldn't check playback. Try again.",
+      });
+      throw error;
+    }
+    void installNow(expected, delay, interrupt);
   }
 
   async function run() {
@@ -422,11 +430,3 @@ const noRelease = (error: unknown) =>
   /LATEST_VERSION_NOT_FOUND|NO_PUBLISHED_VERSIONS|CHANNEL_FILE_NOT_FOUND/.test(
     error.code
   );
-
-function lastOutcome(): UpdateOutcome | null {
-  try {
-    return parseUpdateOutcome(readFileSync(statusPath, "utf8"));
-  } catch {
-    return null;
-  }
-}

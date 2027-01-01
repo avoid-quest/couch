@@ -7,6 +7,8 @@ export const isUnspaced = (word: string) => unspaced.test(word);
 export function howItAnswers(query: string) {
   const asked = searchWords(query);
   const askedUnspaced = asked.map(isUnspaced);
+  const begins = (word: string, part: string, index: number) =>
+    part.startsWith(word) || (!!askedUnspaced[index] && part.includes(word));
   return (text: string) => {
     const words = searchWords(text);
     const has = (
@@ -15,8 +17,6 @@ export function howItAnswers(query: string) {
       asked.every((word, index) =>
         words.some((part) => matches(word, part, index))
       );
-    const begins = (word: string, part: string, index: number) =>
-      part.startsWith(word) || (!!askedUnspaced[index] && part.includes(word));
     if (has((word, part) => word === part)) return 3;
     if (has(begins)) return 2;
     return has(

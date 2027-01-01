@@ -174,6 +174,13 @@ const uniqueStations = (stations: (RadioStation | null)[]) => [
   ).values(),
 ];
 
+const unavailable = (cause: unknown) =>
+  new RadioError(
+    "The Radio directory didn't answer. Try again shortly. Your saved stations still work.",
+    503,
+    { cause }
+  );
+
 export function createRadio({
   databasePath,
   fetch: given,
@@ -186,12 +193,6 @@ export function createRadio({
   onChange?: () => void;
 }) {
   const request = given ?? globalThis.fetch;
-  const unavailable = (cause: unknown) =>
-    new RadioError(
-      "The Radio directory didn't answer. Try again shortly. Your saved stations still work.",
-      503,
-      { cause }
-    );
   const kit = <A>(
     read: Effect.Effect<A, SourceError, SourceServices>,
     timeoutMs: number,

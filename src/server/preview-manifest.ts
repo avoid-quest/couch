@@ -28,9 +28,7 @@ export function vttPreview(
 ): PreviewManifest | undefined {
   try {
     return { kind: "vtt", url: guideUrl(value, base) };
-  } catch {
-    return;
-  }
+  } catch {}
 }
 
 const MAX_PREVIEW_IMAGES = 128;

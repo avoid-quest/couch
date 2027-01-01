@@ -3,18 +3,18 @@ import { messageOf } from "../shared/message-of";
 import { helpers, readStatus } from "./helper-status";
 import { helpersToUpdate, updateHelper, type Helper } from "./helpers";
 
+const checking = (name: Helper): HelperUpdate => ({
+  name,
+  version: null,
+  origin: null,
+  status: "checking",
+  error: null,
+});
+
 export function createHelperUpdates(directory: string) {
   let state: HelperUpdates = { status: "idle", checkedAt: null, items: [] };
   let running: Promise<void> | null = null;
   const snapshot = () => structuredClone(state);
-  const pending = (name: Helper): HelperUpdate => ({
-    name,
-    version: null,
-    origin: null,
-    status: "checking",
-    error: null,
-  });
-
   async function read(): Promise<HelperUpdates> {
     if (state.status !== "idle") return snapshot();
     const { selected } = await readStatus(directory);
@@ -51,7 +51,7 @@ export function createHelperUpdates(directory: string) {
   async function update() {
     try {
       const names = await helpersToUpdate(directory);
-      state.items = names.map(pending);
+      state.items = names.map(checking);
       await Promise.all(
         names.map(async (name, index) => {
           state.items[index] = await updateHelper(directory, name);
@@ -75,7 +75,7 @@ export function createHelperUpdates(directory: string) {
     state = {
       ...state,
       status: "checking",
-      items: [pending("ffmpeg")],
+      items: [checking("ffmpeg")],
     };
     running = update();
     return Promise.resolve(snapshot());

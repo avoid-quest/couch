@@ -65,6 +65,28 @@ const blocked = () => {
   }
 };
 
+const perform = async (action: BluetoothAction, signal: AbortSignal) => {
+  const { device = "" } = action;
+  if (action.op === "power") await run(["power", "on"], 10_000, signal);
+  else if (action.op === "scan")
+    await run(["--timeout", "30", "scan", "on"], 35_000, signal).catch(
+      (error: unknown) => {
+        if (!signal.aborted) throw error;
+      }
+    );
+  else if (action.op === "pair") {
+    await run(["--agent", "NoInputNoOutput", "pair", device], limit, signal);
+    await run(["trust", device], 10_000, signal);
+    await run(["connect", device], limit, signal);
+  } else if (action.op === "connect" || action.op === "reconnect")
+    await run(["connect", device], limit, signal);
+  else if (action.op === "disconnect")
+    await run(["disconnect", device], 10_000, signal);
+  else if (action.op === "forget")
+    await run(["remove", device], 10_000, signal);
+  else throw new Error("Unknown Bluetooth action.");
+};
+
 export function linuxBluetooth() {
   let owner = "";
   let operation: BluetoothOperation | null = null;
@@ -76,27 +98,6 @@ export function linuxBluetooth() {
   ) => {
     if (operation?.id === id && operation.status === "running")
       operation = { ...operation, status, message };
-  };
-  const perform = async (action: BluetoothAction, signal: AbortSignal) => {
-    const { device = "" } = action;
-    if (action.op === "power") await run(["power", "on"], 10_000, signal);
-    else if (action.op === "scan")
-      await run(["--timeout", "30", "scan", "on"], 35_000, signal).catch(
-        (error: unknown) => {
-          if (!signal.aborted) throw error;
-        }
-      );
-    else if (action.op === "pair") {
-      await run(["--agent", "NoInputNoOutput", "pair", device], limit, signal);
-      await run(["trust", device], 10_000, signal);
-      await run(["connect", device], limit, signal);
-    } else if (action.op === "connect" || action.op === "reconnect")
-      await run(["connect", device], limit, signal);
-    else if (action.op === "disconnect")
-      await run(["disconnect", device], 10_000, signal);
-    else if (action.op === "forget")
-      await run(["remove", device], 10_000, signal);
-    else throw new Error("Unknown Bluetooth action.");
   };
   const operate = async (
     id: string,

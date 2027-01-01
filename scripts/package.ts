@@ -27,9 +27,6 @@ const builder = Bun.spawn(
   { stdio: ["inherit", "inherit", "inherit"] }
 );
 const code = await builder.exited;
-if (code === 0 && process.argv.includes("--win")) await appUpdate();
-process.exit(code);
-
 async function appUpdate() {
   const unpacked = ".artifacts/app/win-unpacked";
   const exe = `${preview ? "Couch Preview" : "Couch"}.exe`;
@@ -60,3 +57,6 @@ async function appUpdate() {
   await Bun.write(`${name}.asar`, Bun.file(join(unpacked, asar)));
   await Bun.write(`${name}.json`, JSON.stringify(manifest, null, 2));
 }
+
+if (code === 0 && process.argv.includes("--win")) await appUpdate();
+process.exit(code);

@@ -154,8 +154,7 @@
     "src/server/sound-routing.ts"
   ],
   "import/no-duplicates": [
-    "app/main.ts",
-    "src/server/providers/index.ts"
+    "app/main.ts"
   ],
   "no-await-in-loop": [
     "app/live-output.ts",
@@ -261,12 +260,6 @@
   ],
   "no-use-before-define": [
     "app/main.ts",
-    "app/preload.ts",
-    "app/sentry.ts",
-    "app/tray.ts",
-    "app/update.ts",
-    "packaging/tv/diagnose.js",
-    "scripts/package.ts",
     "src/client/api/home.ts",
     "src/client/api/providers.ts",
     "src/client/components/BigPicture.tsx",
@@ -329,25 +322,12 @@
     "src/client/session/update-center.tsx",
     "src/client/toasts.ts",
     "src/server/airplay.ts",
-    "src/server/devices.ts",
     "src/server/hub.ts",
     "src/server/pass-through.ts",
-    "src/server/providers/source.ts",
-    "src/server/sentry.ts",
-    "src/server/source-preparation.ts",
-    "src/server/web-media.ts",
-    "src/shared/providers.ts",
-    "src/shared/radio.ts"
+    "src/server/source-preparation.ts"
   ],
   "no-useless-return": [
-    "src/client/session/live-feed.ts",
-    "src/server/hls-preview.ts",
-    "src/server/preview-manifest.ts",
-    "src/server/providers/soundcloud.ts",
-    "src/shared/animesaturn.ts",
-    "src/shared/animeunity.ts",
-    "src/shared/movies123.ts",
-    "src/shared/providers.ts"
+    "src/client/session/live-feed.ts"
   ],
   "prefer-const": [
     "src/server/hub.ts",
@@ -1259,36 +1239,14 @@
   ],
   "unicorn/consistent-function-scoping": [
     "app/capture.ts",
-    "app/tray.ts",
     "src/client/session/live.ts",
-    "src/server/artwork.ts",
     "src/server/audio-packets.ts",
-    "src/server/bluetooth-linux.ts",
-    "src/server/helper-updates.ts",
     "src/server/helpers.ts",
-    "src/server/home.ts",
     "src/server/hub.ts",
-    "src/server/identify-song.ts",
-    "src/server/kit-video-transport.ts",
-    "src/server/lan-interfaces.ts",
-    "src/server/lan-name.ts",
     "src/server/pass-through.ts",
-    "src/server/playlists.ts",
-    "src/server/providers/bandcamp.ts",
-    "src/server/providers/index.ts",
-    "src/server/providers/spotify.ts",
-    "src/server/providers/youtube.ts",
-    "src/server/radio-settings.ts",
-    "src/server/radio.ts",
-    "src/server/saved.ts",
     "src/server/scheduled-audio.ts",
     "src/server/scheduled-capture.ts",
     "src/server/session.ts",
-    "src/server/store.ts",
-    "src/server/subtitles.ts",
-    "src/shared/app-bridge.ts",
-    "src/shared/releases.ts",
-    "src/shared/search-words.ts",
     "tests/airplay.integration.ts",
     "tests/artwork-light.test.ts",
     "tests/artwork-route.test.ts",

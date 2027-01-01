@@ -31,7 +31,5 @@ export function movies123PageUrl(value: string): URL | undefined {
     )
       return;
     return new URL(`/${kind}/${slug}/${url.search}`, movies123Origin);
-  } catch {
-    return;
-  }
+  } catch {}
 }

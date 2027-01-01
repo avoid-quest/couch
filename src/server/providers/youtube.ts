@@ -96,9 +96,10 @@ function searchUrl(query: string): string {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
 }
 
+const invalid = () =>
+  new ProviderError("Enter a YouTube video, channel, or playlist URL.", 400);
+
 function target(value: string): Target {
-  const invalid = () =>
-    new ProviderError("Enter a YouTube video, channel, or playlist URL.", 400);
   if (
     value.length > 2_048 ||
     !/^https?:\/\//i.test(value) ||

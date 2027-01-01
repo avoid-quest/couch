@@ -158,9 +158,31 @@ export function providerForUrl(value: string): ProviderId | undefined {
   if (!value) return;
   try {
     return providerForParsedUrl(new URL(value));
-  } catch {
-    return;
-  }
+  } catch {}
+}
+
+export function spotifyLink(
+  value: string
+): { url: string; kind: SpotifyKind; id: string } | undefined {
+  if (value.length > 2048 || /[\u0000-\u0020\u007f\\]/.test(value)) return;
+  try {
+    const url = new URL(value);
+    if (
+      !["http:", "https:"].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      url.port ||
+      url.hostname !== "open.spotify.com"
+    )
+      return;
+    const [, name, id] =
+      /^(?:\/intl-[a-z]{2}(?:-[a-z]{2})?)?\/(track|album|playlist|artist)\/([A-Za-z0-9]{22})\/?$/i.exec(
+        url.pathname
+      ) ?? [];
+    const kind = spotifyKinds.find((own) => own === name?.toLowerCase());
+    if (!kind || !id) return;
+    return { url: `https://open.spotify.com/${kind}/${id}`, kind, id };
+  } catch {}
 }
 
 function publicProviderMedia(
@@ -288,9 +310,7 @@ export function providerMediaPage(value: string): string | undefined {
     url.searchParams.delete("si");
     url.searchParams.delete("t");
     return publicProviderMediaUrl(url.href);
-  } catch {
-    return;
-  }
+  } catch {}
 }
 
 const mediaIdentityCache = new Map<string, string | undefined>();
@@ -399,9 +419,7 @@ export function soundCloudListUrl(value: string): string | undefined {
     const user = soundCloudList.exec(path)?.[1];
     if (!user || soundCloudPages.test(user)) return;
     return `https://soundcloud.com${path}`;
-  } catch {
-    return;
-  }
+  } catch {}
 }
 
 const bandcampPages =
@@ -430,9 +448,7 @@ export function bandcampFanUrl(
       fan,
       list: wishlist ? "wishlist" : "collection",
     };
-  } catch {
-    return;
-  }
+  } catch {}
 }
 
 export function listsPageUrl(value: string): string | undefined {
@@ -445,32 +461,6 @@ export function listsPageUrl(value: string): string | undefined {
 
 const spotifyKinds = ["track", "album", "playlist", "artist"] as const;
 type SpotifyKind = (typeof spotifyKinds)[number];
-
-export function spotifyLink(
-  value: string
-): { url: string; kind: SpotifyKind; id: string } | undefined {
-  if (value.length > 2048 || /[\u0000-\u0020\u007f\\]/.test(value)) return;
-  try {
-    const url = new URL(value);
-    if (
-      !["http:", "https:"].includes(url.protocol) ||
-      url.username ||
-      url.password ||
-      url.port ||
-      url.hostname !== "open.spotify.com"
-    )
-      return;
-    const [, name, id] =
-      /^(?:\/intl-[a-z]{2}(?:-[a-z]{2})?)?\/(track|album|playlist|artist)\/([A-Za-z0-9]{22})\/?$/i.exec(
-        url.pathname
-      ) ?? [];
-    const kind = spotifyKinds.find((own) => own === name?.toLowerCase());
-    if (!kind || !id) return;
-    return { url: `https://open.spotify.com/${kind}/${id}`, kind, id };
-  } catch {
-    return;
-  }
-}
 
 export type LinkTarget = {
   provider: ProviderId;
@@ -512,9 +502,7 @@ export function twitchChannelLogin(value: string) {
       !twitchPages.includes(login.toLowerCase())
       ? login.toLowerCase()
       : undefined;
-  } catch {
-    return;
-  }
+  } catch {}
 }
 
 export const liveOnPage = (page: Pick<ProviderPage, "items">) =>
@@ -585,9 +573,7 @@ export function linkTarget(value: string): LinkTarget | undefined {
       url.password
     )
       return;
-  } catch {
-    return;
-  }
+  } catch {}
   for (const classify of linkClassifiers) {
     const target = classify(value);
     if (target) return target;

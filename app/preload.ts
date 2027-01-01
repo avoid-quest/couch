@@ -27,6 +27,10 @@ type WindowControls = {
 const captureId = process.argv
   .find((value) => value.startsWith("--couch-audio-capture="))
   ?.slice("--couch-audio-capture=".length);
+function update(action: UpdateAction) {
+  return call<UpdateState>("update-action", action);
+}
+
 if (captureId) {
   if (!process.isMainFrame)
     throw new Error("Audio capture requires its own main frame.");
@@ -246,8 +250,4 @@ if (captureId) {
       };
     },
   } satisfies CouchApp);
-}
-
-function update(action: UpdateAction) {
-  return call<UpdateState>("update-action", action);
 }

@@ -40,9 +40,7 @@ export function hlsPreview(
       ...(text === undefined ? {} : { text }),
       ...(media ? { media: { ...media, url: guideUrl(media.url) } } : {}),
     };
-  } catch {
-    return;
-  }
+  } catch {}
 }
 
 export const hlsPreviewVod = (text: string) => isPreviewVod(text, limits());

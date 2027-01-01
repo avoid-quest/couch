@@ -112,113 +112,6 @@ const observeMain = async (timeout, read) => {
   return observe(timeout, () => read(main));
 };
 
-const observations = {
-  environment: observe(limit, () => environment(root)),
-  package: observe(limit, async () => ({
-    version: word(
-      (await run("dpkg-query", ["-W", "-f=${Version}", "couch"])).trim()
-    ),
-  })),
-  service,
-  health: observeMain(10_000, async (main) => {
-    if (!main) throw new Error("The TV service has no Couch process.");
-    const output = await run(
-      process.execPath,
-      [
-        new URL("./check-health.js", import.meta.url).pathname,
-        String(main),
-        data,
-      ],
-      { timeout: 10_500, env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } }
-    ).then(
-      (stdout) => JSON.parse(stdout),
-      (error) => ({ error: error.message })
-    );
-    return output.error
-      ? { ok: false, error: output.error }
-      : { ok: true, mode: word(output.mode), core: !!output.corePid };
-  }),
-  window: observeMain(limit, async (main) => {
-    const status = await jsonFile(`${data}/renderer-status.json`);
-    const running = main ? await processIdentity(main).catch(() => null) : null;
-    return {
-      state: word(status.state),
-      page: word(status.page),
-      navigation: Number.isInteger(status.navigation)
-        ? status.navigation
-        : null,
-      reason: status.reason ? redact(status.reason, 80) : null,
-      run: word(status.run),
-      version: word(status.version),
-      startedAt: time(status.startedAt),
-      at: time(status.at),
-      current:
-        main === null
-          ? null
-          : !main || status.pid !== main
-            ? false
-            : !running ||
-                typeof status.bootId !== "string" ||
-                !Number.isSafeInteger(status.processStart)
-              ? null
-              : status.bootId === running.bootId &&
-                status.processStart === running.processStart,
-    };
-  }),
-  mode: observe(limit, async () => {
-    const choice = await jsonFile(`${data}/operating-mode.json`);
-    return {
-      mode: ["local", "remote"].includes(choice.mode) ? choice.mode : null,
-      tvPresentation: choice.tvPresentation === true,
-    };
-  }),
-  helpers: observe(limit, () => helpers(`${data}/helpers`)),
-  update: observe(limit, async () => {
-    const status = properties(
-      await text(`${root}/var/lib/couch-update/status`, 4096)
-    );
-    return {
-      at: time(status.at),
-      mode: word(status.mode),
-      version: word(status.version),
-      outcome: word(status.outcome),
-      error: status.error ? redact(status.error, 200) : null,
-      failed: word(status.failed),
-      rollback: word(status.rollback),
-      setup: word(status.setup),
-    };
-  }),
-  timer: observe(limit, async () => ({
-    state: word(
-      (
-        await run("systemctl", ["is-enabled", "couch-update.timer"], {
-          anyExit: true,
-        })
-      ).trim()
-    ),
-  })),
-  display: observe(limit, display),
-  audio: observe(limit, async () => {
-    const [sink, sinks] = await Promise.all([
-      run("pactl", ["get-default-sink"]),
-      run("pactl", ["list", "short", "sinks"]),
-    ]);
-    return {
-      defaultSink: redact(sink.trim(), 120),
-      sinks: sinks
-        .trim()
-        .split("\n")
-        .filter(Boolean)
-        .slice(0, 16)
-        .map((line) => {
-          const [, name, , , state] = line.split("\t");
-          return { name: redact(name ?? "", 120), state: word(state) };
-        }),
-    };
-  }),
-  log: observe(limit, () => log(`${data}/logs/couch.log`)),
-};
-
 async function processIdentity(id) {
   const stat = await readFile(`/proc/${id}/stat`, "utf8");
   const processStart = Number(
@@ -389,6 +282,113 @@ async function log(path) {
     })),
   };
 }
+
+const observations = {
+  environment: observe(limit, () => environment(root)),
+  package: observe(limit, async () => ({
+    version: word(
+      (await run("dpkg-query", ["-W", "-f=${Version}", "couch"])).trim()
+    ),
+  })),
+  service,
+  health: observeMain(10_000, async (main) => {
+    if (!main) throw new Error("The TV service has no Couch process.");
+    const output = await run(
+      process.execPath,
+      [
+        new URL("./check-health.js", import.meta.url).pathname,
+        String(main),
+        data,
+      ],
+      { timeout: 10_500, env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } }
+    ).then(
+      (stdout) => JSON.parse(stdout),
+      (error) => ({ error: error.message })
+    );
+    return output.error
+      ? { ok: false, error: output.error }
+      : { ok: true, mode: word(output.mode), core: !!output.corePid };
+  }),
+  window: observeMain(limit, async (main) => {
+    const status = await jsonFile(`${data}/renderer-status.json`);
+    const running = main ? await processIdentity(main).catch(() => null) : null;
+    return {
+      state: word(status.state),
+      page: word(status.page),
+      navigation: Number.isInteger(status.navigation)
+        ? status.navigation
+        : null,
+      reason: status.reason ? redact(status.reason, 80) : null,
+      run: word(status.run),
+      version: word(status.version),
+      startedAt: time(status.startedAt),
+      at: time(status.at),
+      current:
+        main === null
+          ? null
+          : !main || status.pid !== main
+            ? false
+            : !running ||
+                typeof status.bootId !== "string" ||
+                !Number.isSafeInteger(status.processStart)
+              ? null
+              : status.bootId === running.bootId &&
+                status.processStart === running.processStart,
+    };
+  }),
+  mode: observe(limit, async () => {
+    const choice = await jsonFile(`${data}/operating-mode.json`);
+    return {
+      mode: ["local", "remote"].includes(choice.mode) ? choice.mode : null,
+      tvPresentation: choice.tvPresentation === true,
+    };
+  }),
+  helpers: observe(limit, () => helpers(`${data}/helpers`)),
+  update: observe(limit, async () => {
+    const status = properties(
+      await text(`${root}/var/lib/couch-update/status`, 4096)
+    );
+    return {
+      at: time(status.at),
+      mode: word(status.mode),
+      version: word(status.version),
+      outcome: word(status.outcome),
+      error: status.error ? redact(status.error, 200) : null,
+      failed: word(status.failed),
+      rollback: word(status.rollback),
+      setup: word(status.setup),
+    };
+  }),
+  timer: observe(limit, async () => ({
+    state: word(
+      (
+        await run("systemctl", ["is-enabled", "couch-update.timer"], {
+          anyExit: true,
+        })
+      ).trim()
+    ),
+  })),
+  display: observe(limit, display),
+  audio: observe(limit, async () => {
+    const [sink, sinks] = await Promise.all([
+      run("pactl", ["get-default-sink"]),
+      run("pactl", ["list", "short", "sinks"]),
+    ]);
+    return {
+      defaultSink: redact(sink.trim(), 120),
+      sinks: sinks
+        .trim()
+        .split("\n")
+        .filter(Boolean)
+        .slice(0, 16)
+        .map((line) => {
+          const [, name, , , state] = line.split("\t");
+          return { name: redact(name ?? "", 120), state: word(state) };
+        }),
+    };
+  }),
+  log: observe(limit, () => log(`${data}/logs/couch.log`)),
+};
 
 const results = Object.fromEntries(
   await Promise.all(

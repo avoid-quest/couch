@@ -334,6 +334,12 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
   };
 }
 
+async function spotifyTitle(url: string, signal?: AbortSignal) {
+  const { item } = await browseSpotify({ url }, signal);
+  if (!item) throw new ExtractionError("Couch can't play this page.");
+  return { item };
+}
+
 export async function inspectWebMedia(
   url: string,
   signal?: AbortSignal,
@@ -378,10 +384,4 @@ export async function inspectWebMedia(
     (await import("./other-sites")).inspectOtherSite(source, signal)
   );
 }
-async function spotifyTitle(url: string, signal?: AbortSignal) {
-  const { item } = await browseSpotify({ url }, signal);
-  if (!item) throw new ExtractionError("Couch can't play this page.");
-  return { item };
-}
-
 export const resolveWebMedia = createWebMediaResolver();

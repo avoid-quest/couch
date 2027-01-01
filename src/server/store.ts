@@ -88,6 +88,19 @@ function profileName(value: unknown) {
   return name;
 }
 
+const profileView = ({
+  id,
+  name,
+  confirmedName,
+}: WatchingProfile & { confirmedName: number }): WatchingProfile => ({
+  id,
+  name,
+  ...(confirmedName ? { personName: name } : {}),
+});
+
+const hash = (token: string) =>
+  createHash("sha256").update(token).digest("hex");
+
 export function openStore(path: string, remoteControlEnabled = false) {
   const db = openSaved(path, 5_000);
   db.exec(`
@@ -147,16 +160,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
       .some((column) => column.name === "continueAt")
   )
     db.exec("ALTER TABLE viewing_progress ADD COLUMN continueAt INTEGER");
-  const profileView = ({
-    id,
-    name,
-    confirmedName,
-  }: WatchingProfile & { confirmedName: number }): WatchingProfile => ({
-    id,
-    name,
-    ...(confirmedName ? { personName: name } : {}),
-  });
-
   let legacyPairedInstallation = false;
   if (
     !db
@@ -283,8 +286,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
     Number(remoteControlEnabled)
   );
 
-  const hash = (token: string) =>
-    createHash("sha256").update(token).digest("hex");
   if (
     !db
       .query<{ name: string }, []>("PRAGMA table_info(installation)")

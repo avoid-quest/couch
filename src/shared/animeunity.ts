@@ -27,7 +27,5 @@ export function animeUnityPageUrl(value: string): URL | undefined {
       `/anime/${match[1]}${match[2] ? `/${match[2]}` : ""}`,
       animeUnityOrigin
     );
-  } catch {
-    return;
-  }
+  } catch {}
 }

@@ -26,7 +26,5 @@ export function animeSaturnPageUrl(value: string): URL | undefined {
     )
       return;
     return new URL(`${path}/`, animesaturnOrigin);
-  } catch {
-    return;
-  }
+  } catch {}
 }

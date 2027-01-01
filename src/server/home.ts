@@ -93,6 +93,12 @@ function savedHome(text: string): Home {
   };
 }
 
+const askedList = (value: unknown): unknown[] => {
+  if (!Array.isArray(value) || !value.length || value.length > 2 * maxRows)
+    throw new ControllerError("Choose what to change on Home.");
+  return value;
+};
+
 export function createHome({
   databasePath,
   onChange,
@@ -132,11 +138,6 @@ export function createHome({
     })();
     if (changed) onChange();
   };
-  const list = (value: unknown): unknown[] => {
-    if (!Array.isArray(value) || !value.length || value.length > 2 * maxRows)
-      throw new ControllerError("Choose what to change on Home.");
-    return value;
-  };
   return {
     async handle(
       request: Request,
@@ -154,7 +155,7 @@ export function createHome({
             headers: { Allow: "GET, POST" },
           });
         if (path === "/api/home") {
-          const changes = list(
+          const changes = askedList(
             await settingField(request, "changes", maxBytes)
           ).map(change);
           authorize();
@@ -167,7 +168,7 @@ export function createHome({
             typeof brought.arranged !== "boolean"
           )
             throw new ControllerError("Choose the Home to bring.");
-          const rows = list(brought.rows).flatMap((value) => {
+          const rows = askedList(brought.rows).flatMap((value) => {
             try {
               return [row(value)];
             } catch {

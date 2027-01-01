@@ -102,6 +102,22 @@ export const freshRadioProgramme = (
     ? value
     : null;
 
+export function radioShowLabels(
+  show: Pick<RadioProgrammeDetails, "categories" | "genre"> | null | undefined
+) {
+  const categories = radioLabels(show?.categories ?? []);
+  const genre = radioLabels(show?.genre ? [show.genre] : [])[0] ?? "";
+  let unmatched = genre;
+  for (const category of categories.toSorted((a, b) => b.length - a.length)) {
+    unmatched = unmatched.replace(
+      new RegExp(`(^|,\\s*)${RegExp.escape(category)}(?=\\s*(?:,|$))`, "giu"),
+      "$1"
+    );
+  }
+  const repeated = unmatched !== genre && /^[\s,]*$/.test(unmatched);
+  return radioLabels([...categories, repeated ? "" : genre]);
+}
+
 export function radioNow(
   guide: RadioGuide | undefined,
   stationId: string,
@@ -191,21 +207,6 @@ export const radioNext = (guide: RadioGuide | undefined, now = Date.now()) =>
   guide?.programmes
     .filter((item) => item.start > now)
     .sort((a, b) => a.start - b.start)[0];
-export function radioShowLabels(
-  show: Pick<RadioProgrammeDetails, "categories" | "genre"> | null | undefined
-) {
-  const categories = radioLabels(show?.categories ?? []);
-  const genre = radioLabels(show?.genre ? [show.genre] : [])[0] ?? "";
-  let unmatched = genre;
-  for (const category of categories.toSorted((a, b) => b.length - a.length)) {
-    unmatched = unmatched.replace(
-      new RegExp(`(^|,\\s*)${RegExp.escape(category)}(?=\\s*(?:,|$))`, "giu"),
-      "$1"
-    );
-  }
-  const repeated = unmatched !== genre && /^[\s,]*$/.test(unmatched);
-  return radioLabels([...categories, repeated ? "" : genre]);
-}
 const radioHost = (show: RadioProgrammeDetails | null | undefined) =>
   show?.artist &&
   show.artist.localeCompare(show.title, undefined, { sensitivity: "base" })

@@ -59,9 +59,7 @@ function trackUrl(value: unknown): string | undefined {
     url.search = "";
     url.hash = "";
     return publicProviderMediaUrl(url.href);
-  } catch {
-    return;
-  }
+  } catch {}
 }
 
 function safeThumb(value: string | undefined): string | undefined {

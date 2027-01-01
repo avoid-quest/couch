@@ -9,6 +9,7 @@ import { movies123PageUrl } from "../../shared/movies123";
 import { newestPart } from "../../shared/newest-list";
 import { oneOf } from "../../shared/one-of";
 import {
+  bandcampFanUrl,
   isProviderId,
   mediaIdentity,
   publishes,
@@ -19,7 +20,6 @@ import {
   type ProviderItem,
   type ProviderPage,
 } from "../../shared/providers";
-import { bandcampFanUrl } from "../../shared/providers";
 import { streamingCommunityOrigin as defaultStreamingCommunityOrigin } from "../../shared/streamingcommunity";
 import { ControllerError } from "../devices";
 import { makeRoom } from "../make-room";
@@ -34,8 +34,7 @@ import {
   streamingCommunityPreview,
 } from "../streamingcommunity";
 import { browseArchives, loadArchiveList } from "./archives";
-import { browseBandcamp } from "./bandcamp";
-import { loadBandcampAlbum } from "./bandcamp";
+import { browseBandcamp, loadBandcampAlbum } from "./bandcamp";
 import {
   browseBandcampFan,
   loadBandcampFan,
@@ -49,8 +48,7 @@ import {
   withDeadline,
 } from "./http";
 import { browseMixcloud, loadMixcloudList } from "./mixcloud";
-import { browseRaiPlay } from "./raiplay";
-import { loadRaiPlayProgramme } from "./raiplay";
+import { browseRaiPlay, loadRaiPlayProgramme } from "./raiplay";
 import { browseSoundCloud, loadSoundCloudList } from "./soundcloud";
 import { browseSpotify, loadSpotifyList } from "./spotify";
 import { browseTwitch, liveTwitchChannels } from "./twitch";
@@ -62,8 +60,12 @@ import {
   loadAnimeUnityList,
   loadMovies123List,
 } from "./video";
-import { browseYouTube, newestYouTube, youtubeChannelTitle } from "./youtube";
-import { loadYouTubePlaylist } from "./youtube";
+import {
+  browseYouTube,
+  loadYouTubePlaylist,
+  newestYouTube,
+  youtubeChannelTitle,
+} from "./youtube";
 
 type Adapter = (
   request: BrowseRequest,
@@ -128,6 +130,9 @@ function publicUrl(value: unknown, provider?: ProviderId): string {
   return url.href;
 }
 
+const savedLength = (size: unknown) =>
+  Number.isSafeInteger(size) ? Number(size) : undefined;
+
 function savedItem(value: unknown): ProviderItem {
   if (
     !Predicate.isObject(value) ||
@@ -153,8 +158,6 @@ function savedItem(value: unknown): ProviderItem {
   if (value.images !== undefined) {
     if (!Array.isArray(value.images) || value.images.length > 16)
       throw new ProviderError("Invalid saved item metadata.", 400);
-    const pixels = (size: unknown) =>
-      Number.isSafeInteger(size) ? Number(size) : undefined;
     item.images = value.images.map((image: unknown) => {
       const {
         url: link,
@@ -163,8 +166,8 @@ function savedItem(value: unknown): ProviderItem {
       } = Predicate.isObject(image) ? image : {};
       return {
         url: publicUrl(link),
-        width: pixels(width),
-        height: pixels(height),
+        width: savedLength(width),
+        height: savedLength(height),
       };
     });
   }
@@ -237,6 +240,15 @@ export function startProviderList(
     return startBandcampFan(url, signal);
   return loadProviderList(provider, url, signal);
 }
+
+const wrongMethod = (allow: string) =>
+  Response.json(
+    { error: "Method not allowed." },
+    { status: 405, headers: { Allow: allow } }
+  );
+
+const finishedMedia = (items: ProviderItem[]) =>
+  items.filter((item) => item.kind === "media" && !item.live);
 
 export function createProviders({
   databasePath,
@@ -313,11 +325,6 @@ export function createProviders({
     if (next) next();
     else active--;
   }
-  const wrongMethod = (allow: string) =>
-    Response.json(
-      { error: "Method not allowed." },
-      { status: 405, headers: { Allow: allow } }
-    );
   function cachedItem(
     url: string,
     collection?: Pick<NonNullable<ProviderItem["collection"]>, "url" | "index">
@@ -458,14 +465,12 @@ export function createProviders({
     ): Promise<Latest> {
       const page = (address: string) =>
         browse[provider]({ url: address }, withDeadline(signal, newestTime));
-      const media = (items: ProviderItem[]) =>
-        items.filter((item) => item.kind === "media" && !item.live);
       if (provider === "youtube") {
         const dated =
           feedsRestUntil > Date.now() ? [] : await feed(url, signal);
         const items = dated.length
           ? dated
-          : media((await page(`${url}/videos`)).items);
+          : finishedMedia((await page(`${url}/videos`)).items);
         return { items, isWhole: false };
       }
       const all = await page(url);
@@ -480,7 +485,7 @@ export function createProviders({
               withDeadline(signal, newestTime)
             ).catch(() => list)
           : list;
-      const latest = provider === "bandcamp" ? items : media(items);
+      const latest = provider === "bandcamp" ? items : finishedMedia(items);
       return {
         items:
           provider === "streamingcommunity"
