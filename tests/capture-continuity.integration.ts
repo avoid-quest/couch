@@ -9,8 +9,8 @@ import { WebSocketServer } from "ws";
 import { acceptCaptureUpload } from "../src/server/capture-ingest";
 import { createScheduledCapture } from "../src/server/scheduled-capture";
 
-const until = async (check: () => boolean) => {
-  const end = Date.now() + 10_000;
+const until = async (check: () => boolean, ms = 10_000) => {
+  const end = Date.now() + ms;
   while (!check()) {
     if (Date.now() > end) throw new Error("Capture output did not arrive");
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -414,6 +414,52 @@ test(
     assert.ok(performance.now() - from > 4000, "but not over a busy moment");
   },
 );
+
+test("a share goes on while FFmpeg downloads, and Opus listeners hear it from then on", async (t) => {
+  const errors: string[] = [],
+    chunks: { wire: string; at: number; end: number }[] = [];
+  const source = createScheduledCapture(
+    async () => {
+      await new Promise((resolve) => setTimeout(resolve, 7000));
+      return process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
+    },
+    (error) => errors.push(error),
+  );
+  source.subscribe(
+    (event) => {
+      if (event.type === "chunk") chunks.push({ ...event, end: event.at + event.duration });
+    },
+    () => 200_000,
+  );
+  const from = serverNowUs();
+  let sequence = 0;
+  const timer = setInterval(() => {
+    for (; from + sequence * 10_000 <= serverNowUs(); sequence++)
+      source.write({
+        generation: "early",
+        sequence,
+        samplePosition: sequence * 480,
+        capturedAtUs: from + sequence * 10_000,
+        sampleRate: 48_000,
+        channels: 2,
+        pcm: new Float32Array(960),
+      });
+  }, 10);
+  t.after(() => {
+    clearInterval(timer);
+    source.close();
+  });
+  const wire = (name: string) => chunks.filter((chunk) => chunk.wire === name);
+  await until(() => !!errors.length || wire("opus").length > 200, 15_000);
+  assert.deepEqual(errors, []);
+  assert.ok(wire("opus")[0]!.at > from + 6_500_000, "sound too old to be heard isn't encoded");
+  for (const name of ["opus", "pcm"])
+    assert.ok(
+      wire(name).every(({ at }, i, all) => !i || Math.abs(at - all[i - 1]!.end) < 1000),
+      `${name} has no hole`,
+    );
+  assert.ok(Math.abs(wire("pcm")[0]!.at - from) < 1000, "PCM needs no encoder");
+});
 
 for (const [when, sampleRate, atStart, twice] of [
   ["for a moment", 48_000, false, false],

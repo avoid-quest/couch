@@ -132,8 +132,9 @@ export function createScheduledCapture(
   // too old once the encoder has worked through what it held, it can't keep up, and all it gave would come just too late:
   // then all but the newest goes. PCM that needs no encoder goes on. An encoder that gives nothing back ends the share.
   const feed = () => {
-    if (waiting.length && performance.now() - movedAt > stuckMs)
-      return fail(`The capture encoder ${child ? "cannot keep up with audio" : "did not start"}.`);
+    // Only one that runs can be stuck: on a new Couch FFmpeg may still be downloading.
+    if (child && waiting.length && performance.now() - movedAt > stuckMs)
+      return fail("The capture encoder cannot keep up with audio.");
     const us = 1e6 / format!.sampleRate,
       encoded: Wire[] = passesPcm() ? ["opus"] : ["opus", "pcm"],
       latestUs = Math.max(...[...listeners.values()].flatMap((playsUs) => encoded.map(playsUs))),
@@ -317,6 +318,7 @@ export function createScheduledCapture(
         if (child === process) fail(`The capture encoder stopped. ${diagnostic.trim()}`);
       });
       process.stdin!.write(captureWaveHeader(input.sampleRate, input.channels));
+      movedAt = performance.now();
       feed();
     } catch (reason) {
       if (generation === attempt)
