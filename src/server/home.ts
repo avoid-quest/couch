@@ -27,7 +27,7 @@ function row(value: unknown): HomeRow {
   if (
     !Predicate.isObject(value) ||
     typeof value.shown !== "boolean" ||
-    !isText(value.id, 2048)
+    !isId(value.id)
   )
     throw new ControllerError("Choose a row of Home.");
   const { id, shown, name } = value;
@@ -47,14 +47,14 @@ function change(value: unknown): HomeChange {
   const { id, name, shown, was } = value;
   const left = () => (was === undefined ? {} : { was: ids(was) });
   if (value.order !== undefined) return { order: ids(value.order), ...left() };
-  if (isText(value.remove, 2048))
+  if (isId(value.remove))
     return {
       remove: value.remove,
       ...(value.undo === true ? { undo: true } : {}),
     };
   if (value.add !== undefined)
     return { add: row(value.add), after: ids(value.after) };
-  if (!isText(id, 2048)) throw new ControllerError("Choose a row of Home.");
+  if (!isId(id)) throw new ControllerError("Choose a row of Home.");
   if (value.after !== undefined)
     return { id, after: ids(value.after), ...left() };
   if (typeof shown === "boolean") return { id, shown };

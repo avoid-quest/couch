@@ -74,7 +74,8 @@ export type Viewing = {
 };
 
 const isPosition = (value: unknown): value is number | undefined =>
-  value === undefined || (typeof value === "number" && value >= 0);
+  value === undefined ||
+  (typeof value === "number" && Number.isFinite(value) && value >= 0);
 const progressIdentity = /^media:[a-f0-9]{64}$/;
 
 class RequestError extends StatusError {
