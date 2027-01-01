@@ -142,8 +142,8 @@ function press(key: string) {
       fullscreen: {
         supported: false,
         fullscreen: false,
-        toggle: async () => {},
-        exit: async () => {},
+        toggle: () => Promise.resolve(),
+        exit: () => Promise.resolve(),
       },
     });
     return null;

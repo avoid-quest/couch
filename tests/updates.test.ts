@@ -447,7 +447,7 @@ const windows = async (
     appUpdateConfigPath: join(temporary, "app-update.yml"),
     userDataPath: temporary,
     baseCachePath: temporary,
-    whenReady: async () => {},
+    whenReady: () => Promise.resolve(),
     relaunch() {},
     quit() {
       quits++;

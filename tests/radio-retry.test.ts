@@ -99,7 +99,7 @@ const enqueue = (id: string) =>
   }) as const;
 
 test("each try knows that the station has played", async () => {
-  expect(await broken(async () => {})).toBe(17);
+  expect(await broken(() => Promise.resolve())).toBe(17);
 });
 
 test("Try again goes on for as long, and another station has to play first", async () => {

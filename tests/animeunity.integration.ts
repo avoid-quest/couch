@@ -628,7 +628,7 @@ void test("existing AnimeUnity saves match browsed identities and toggle without
     databasePath: ":memory:",
     onChange() {},
     lookup: () => Promise.reject(new Error("unused")),
-    prepare: async () => {},
+    prepare: () => Promise.resolve(),
     reservePlay: () => 0,
     enqueue() {},
   });

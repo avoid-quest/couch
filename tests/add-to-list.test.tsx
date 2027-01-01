@@ -19,7 +19,7 @@ void mock.module("@tanstack/react-query", () => ({
     return { isPending: false, reset() {} };
   },
   useQuery: () => ({ data: { playlists: [] } }),
-  useQueryClient: () => ({ invalidateQueries: async () => {} }),
+  useQueryClient: () => ({ invalidateQueries: () => Promise.resolve() }),
 }));
 void mock.module("../src/client/components/ToolPanel", () => ({
   ToolPanel: () => null,

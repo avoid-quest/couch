@@ -96,7 +96,7 @@ void test("automatic names need exact LAN DNS, recover after DNS repair, and yie
         },
       ],
     }),
-    start: () => Promise.resolve({ stop: async () => {} }),
+    start: () => Promise.resolve({ stop: () => Promise.resolve() }),
     changed: (next, error, name) => {
       urls = next;
       warning = error;

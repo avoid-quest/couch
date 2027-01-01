@@ -217,7 +217,7 @@ export async function prepareVideo(
     if (mode === "live") {
       const options = {
         iceServers: [],
-        command: async () => {},
+        command: () => Promise.resolve(),
         upload: () => {
           throw new Error("Unexpected buffered fallback");
         },
@@ -287,8 +287,8 @@ export async function prepareVideo(
         await until(() => !!other.receiveVideo);
         secondary = {
           receive: (message) => present(other.receiveVideo)(message),
-          begin: async () => {},
-          finish: async () => {},
+          begin: () => Promise.resolve(),
+          finish: () => Promise.resolve(),
           close() {},
         };
         publisher!.receive({

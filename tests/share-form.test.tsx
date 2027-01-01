@@ -45,7 +45,7 @@ void mock.module("../src/client/session/session-context", () => ({
     connected: true,
     localHost: false,
     startLive: () => Promise.resolve({ id: "share", audio: true, video: true }),
-    endLive: async () => {},
+    endLive: () => Promise.resolve(),
     liveAudioInputs: () => Promise.resolve([]),
     liveSharing: { current: () => null },
     run: (action: Action) => Promise.resolve(!!sent.push(action)),

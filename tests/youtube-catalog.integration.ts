@@ -112,7 +112,7 @@ function forLater(providers: ReturnType<typeof createProviders>) {
     databasePath: ":memory:",
     onChange() {},
     lookup: () => Promise.reject(new Error("unused")),
-    prepare: async () => {},
+    prepare: () => Promise.resolve(),
     reservePlay: () => 0,
     enqueue() {},
     webMetadata: (url, collection) =>

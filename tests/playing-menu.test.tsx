@@ -23,7 +23,7 @@ void mock.module("@tanstack/react-query", () => ({
     return { isPending: false, mutate };
   },
   useQuery: () => ({ data: { items: [] } }),
-  useQueryClient: () => ({ invalidateQueries: async () => {} }),
+  useQueryClient: () => ({ invalidateQueries: () => Promise.resolve() }),
 }));
 const song = (id: string): QueueEntry => ({
   id,

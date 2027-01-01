@@ -34,7 +34,7 @@ function harness() {
     send: () => {},
   });
   const calls = { consumed: 0, spawned: 0, stopped: 0, commands: 0 };
-  let grant = async () => {};
+  let grant = () => Promise.resolve();
   let signal: AbortSignal | undefined;
   const module = { exports: {} as typeof import("../app/live-audio") };
   runInNewContext(code, {
@@ -128,7 +128,7 @@ test("native preparation requires microphone authority and consumes it before sp
   await expect(h.live.action(selection)).rejects.toThrow("Microphone denied");
   expect(h.calls.spawned).toBe(0);
   expect(h.calls.consumed).toBe(0);
-  h.grant(async () => {});
+  h.grant(() => Promise.resolve());
   expect(await h.live.action(selection)).toEqual(format);
   expect(h.calls.consumed).toBe(1);
   expect(h.calls.spawned).toBe(1);

@@ -589,7 +589,7 @@ void test("a film that plays as somebody saves it stays where it is; one that wa
     });
     assert.equal(answer.status, 201, await answer.text());
   };
-  const watch = async (id: string, meanwhile = async () => {}) => {
+  const watch = async (id: string, meanwhile = () => Promise.resolve()) => {
     resultOk(await phone.command({ type: "play", entryId: id }));
     await until(
       () => phone.state.currentEntryId === id && !!phone.state.player.playbackId

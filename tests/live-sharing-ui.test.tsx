@@ -12,7 +12,7 @@ void mock.module("../src/client/session/session-context", () => ({
     state: undefined,
     run: () => Promise.resolve(true),
     credentials: { origin: "http://couch", token: "test" },
-    liveSharing: { setCaptureInput: async () => {} },
+    liveSharing: { setCaptureInput: () => Promise.resolve() },
     setError() {},
   }),
   errorText: (error: unknown) =>
@@ -27,7 +27,7 @@ const query = {
   data: { codec: "auto" } as LiveAudioSettings,
   error: null,
   isFetching: false,
-  refetch: async () => {},
+  refetch: () => Promise.resolve(),
 };
 const save = {
   isPending: false,
