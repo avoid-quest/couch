@@ -46,6 +46,7 @@ import {
 import { useShell } from "@/sections/shell/shell-context";
 import { isTouch, isTvPresentation } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
+import { useStateFor } from "@/state-for";
 
 import type { RowKeys } from "./HeaderSearchPalette";
 import { HereSearch } from "./HereSearch";
@@ -128,13 +129,18 @@ function SearchEverywhere({
   const { pathname, searchStr } = useLocation();
   const { connected, credentials } = useSessionGate();
   const shell = useShell();
+  const { searchScope } = shell;
   const details = useDetailNavigation();
   const installationId = credentials?.installationId ?? "";
   const results = pathname === "/search";
   const route = results ? readSearchState(searchStr) : null;
   const routeQuery = route?.query ?? "";
   const routeKey = `${pathname}?${routeQuery}`;
-  const [draft, setDraft] = useState({ route: routeKey, value: routeQuery });
+  const first = (next: string) => typedRow(next, connected) ?? none;
+  const [draft, setDraft] = useState({
+    route: routeKey,
+    value: typed || routeQuery,
+  });
   if (draft.route !== routeKey)
     setDraft({ route: routeKey, value: routeQuery });
   const value = draft.value;
@@ -143,8 +149,8 @@ function SearchEverywhere({
   const url = linkOf(text);
   const link = !!url;
   const busy = useHasFetchingProviders(connected && results);
-  const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState(none);
+  const [open, setOpen] = useState(!!typed);
+  const [selected, setSelected] = useState(() => (typed ? first(typed) : none));
   const [ariaIds, setAriaIds] = useState<{ list?: string; active?: string }>(
     {}
   );
@@ -155,12 +161,11 @@ function SearchEverywhere({
         : next
     );
   }, []);
-  const moved = useRef(false);
+  const [moved, setMoved] = useState(false);
   const rowKeys = useRef<RowKeys | null>(null);
-  const first = (next: string) => typedRow(next, connected) ?? none;
   const type = (next: string) => {
     if (next.trim() !== value.trim() || !next.trim()) {
-      moved.current = false;
+      setMoved(false);
       setSelected(first(next));
     }
     setDraft((current) => ({ ...current, value: next }));
@@ -174,34 +179,34 @@ function SearchEverywhere({
   };
   const composing = useRef(false);
   const input = useRef<HTMLInputElement>(null);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The focus goes from a page's own field to the one for everything.
   useEffect(() => {
-    if (typed === undefined) return;
-    input.current?.focus();
-    if (typed) type(typed);
-  }, []);
+    if (typed !== undefined) input.current?.focus();
+  }, [typed]);
   const scope: SearchScope = route
     ? { kind: route.kind, source: route.source }
-    : (shell.searchScope ?? { source: "All" });
+    : (searchScope ?? { source: "All" });
   const rescope = (next: SearchScope) =>
     route
       ? shell.changeSearch({ ...route, kind: next.kind, source: next.source })
       : shell.setSearchScope(hasScope(next) ? next : null);
+  const showForScope = useEffectEvent(() => {
+    if (!open && document.activeElement === input.current) show();
+  });
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Another page chooses where to search, and the field may have the focus already.
   useEffect(() => {
-    if (results) shell.setSearchScope(null);
-  }, [results]);
-  useEffect(() => {
-    if (shell.searchScope) HeaderSearchPalette.preload();
-    if (shell.searchScope && !open && document.activeElement === input.current)
-      show();
-  }, [shell.searchScope]);
+    if (!searchScope) return;
+    HeaderSearchPalette.preload();
+    showForScope();
+  }, [searchScope]);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Suggestions stay over the next page only while the field has the focus, which the document knows.
   useEffect(() => {
     if (pathname === "/now" || document.activeElement !== input.current)
       setOpen(false);
   }, [pathname]);
-  const [recents, setRecents] = useState<string[]>([]);
-  useEffect(() => {
-    setRecents(installationId ? readSearchRecents(installationId) : []);
-  }, [installationId]);
+  const [recents, setRecents] = useStateFor(installationId, () =>
+    installationId ? readSearchRecents(installationId) : []
+  );
   const remember = (query: string) => {
     if (query && !isLink(query) && installationId)
       setRecents(rememberSearch(installationId, query));
@@ -283,6 +288,7 @@ function SearchEverywhere({
     type(`${value}${event.key}`);
     event.preventDefault();
   });
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- What somebody types on the page of results goes to the field.
   useEffect(() => {
     if (!results) return;
     const onKeyDown = (event: KeyboardEvent) => typeToSearch(event);
@@ -504,7 +510,7 @@ function SearchEverywhere({
                 !event.ctrlKey &&
                 !event.metaKey &&
                 !event.altKey;
-              if (event.key.startsWith("Arrow")) moved.current = true;
+              if (event.key.startsWith("Arrow")) setMoved(true);
               const rows = open && text && !link ? rowKeys.current : null;
               const atEnd = event.currentTarget.selectionStart === value.length;
               const onHero = selected.startsWith("top:");
@@ -633,7 +639,7 @@ function SearchEverywhere({
                 className={cn(paletteSurface, "touch:block tv:block hidden")}
               />
             }
-            wrapError={(content) => (
+            renderError={(content) => (
               <div
                 onPointerDown={(event) => event.preventDefault()}
                 className={paletteSurface}
@@ -654,6 +660,7 @@ function SearchEverywhere({
               connected={connected}
               selected={selected}
               moved={moved}
+              onMoved={() => setMoved(true)}
               rowKeys={rowKeys}
               listRef={list}
               surfaceClassName={paletteSurface}

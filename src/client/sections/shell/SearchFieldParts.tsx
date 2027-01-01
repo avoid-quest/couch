@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 
 export function SearchToken({
   label,
-  hint = `Remove ${label}`,
+  hint,
   isReached = false,
   onRemove,
 }: {
@@ -17,8 +17,8 @@ export function SearchToken({
       type="button"
       tabIndex={isReached ? 0 : -1}
       data-search-token
-      aria-label={hint}
-      title={hint}
+      aria-label={hint ?? `Remove ${label}`}
+      title={hint ?? `Remove ${label}`}
       onPointerDown={(event) => event.preventDefault()}
       onClick={onRemove}
       className="text-body relative h-8 max-w-32 min-w-11 shrink-0 cursor-pointer rounded-sm bg-white/17 px-2.5 text-white after:absolute after:-inset-1.5 hover:bg-white/25"

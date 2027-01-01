@@ -88,7 +88,6 @@
     "src/client/main.tsx",
     "src/client/native-window-title.ts",
     "src/client/navigation.ts",
-    "src/client/page-field.ts",
     "src/client/pasted-link.ts",
     "src/client/radio-clock.ts",
     "src/client/routes/__root.tsx",
@@ -135,9 +134,6 @@
     "src/client/sections/share/ShareControl.tsx",
     "src/client/sections/share/ShareForm.tsx",
     "src/client/sections/share/StartShare.tsx",
-    "src/client/sections/shell/HeaderSearch.tsx",
-    "src/client/sections/shell/HeaderSearchPalette.tsx",
-    "src/client/sections/shell/PaletteLink.tsx",
     "src/client/sections/updates/UpdateCue.tsx",
     "src/client/sections/updates/UpdateReview.tsx",
     "src/client/session/media-session.ts",
@@ -1340,8 +1336,6 @@
     "src/client/sections/settings/sources/IptvSettings.tsx",
     "src/client/sections/share/ShareControl.tsx",
     "src/client/sections/share/ShareForm.tsx",
-    "src/client/sections/shell/HeaderSearch.tsx",
-    "src/client/sections/shell/PaletteLink.tsx",
     "src/client/session/media-session.ts",
     "src/client/session/playback-clock.ts",
     "src/client/session/session-context.tsx",
@@ -1364,8 +1358,7 @@
     "src/client/sections/find/ScopeChips.tsx",
     "src/client/sections/home/UpNextRow.tsx",
     "src/client/sections/now/PlayerBand.tsx",
-    "src/client/sections/now/QueuePanel.tsx",
-    "src/client/sections/shell/HeaderSearchPalette.tsx"
+    "src/client/sections/now/QueuePanel.tsx"
   ],
   "react/jsx-no-useless-fragment": [
     "src/client/sections/find/ProviderPage.tsx",
@@ -1383,7 +1376,6 @@
     "src/client/sections/home/continue.ts",
     "src/client/sections/saved/save.ts",
     "src/client/sections/settings/settings-list.ts",
-    "src/client/sections/shell/HeaderSearchPalette.tsx",
     "src/client/session/session.ts"
   ],
   "react/no-array-index-key": [
@@ -1402,8 +1394,7 @@
   ],
   "react/no-unstable-nested-components": [
     "src/client/components/PlaybackTransport.tsx",
-    "src/client/sections/share/StartShare.tsx",
-    "src/client/sections/shell/HeaderSearch.tsx"
+    "src/client/sections/share/StartShare.tsx"
   ],
   "react/purity": [
     "src/client/interface-size.ts",
@@ -1424,7 +1415,6 @@
     "src/client/sections/saved/save.ts",
     "src/client/sections/settings/couch/BluetoothSettings.tsx",
     "src/client/sections/share/ShareForm.tsx",
-    "src/client/sections/shell/HeaderSearchPalette.tsx",
     "src/client/session/session-context.tsx",
     "src/client/session/session.ts"
   ],
@@ -1457,8 +1447,6 @@
     "src/client/sections/settings/Advanced.tsx",
     "src/client/sections/settings/couch/DevicesSettings.tsx",
     "src/client/sections/settings/couch/DisplaySettings.tsx",
-    "src/client/sections/shell/HeaderSearch.tsx",
-    "src/client/sections/shell/PaletteLink.tsx",
     "src/client/session/session-context.tsx",
     "src/client/session/session.ts",
     "src/client/session/update-center.tsx"
@@ -1471,7 +1459,6 @@
     "src/client/components/DelayControl.tsx",
     "src/client/components/DurationBar.tsx",
     "src/client/components/GuideSources.tsx",
-    "src/client/components/LoadBoundary.tsx",
     "src/client/components/PlaybackSettings.tsx",
     "src/client/components/useIdentifySong.ts",
     "src/client/detail-navigation.ts",
@@ -1484,7 +1471,6 @@
     "src/client/sections/share/LiveMetadata.tsx",
     "src/client/sections/share/ShareControl.tsx",
     "src/client/sections/share/ShareForm.tsx",
-    "src/client/sections/shell/SearchFieldParts.tsx",
     "src/client/sections/updates/UpdateReview.tsx",
     "src/client/session/session-context.tsx",
     "src/client/session/session.ts",
@@ -2360,7 +2346,6 @@
     "src/client/sections/share/LiveInput.tsx",
     "src/client/sections/shell/AppShell.tsx",
     "src/client/sections/shell/FirstRun.tsx",
-    "src/client/sections/shell/PaletteResults.tsx",
     "src/client/sections/shell/PlayingOn.tsx",
     "src/client/sections/shell/WelcomePage.tsx",
     "src/client/sections/shell/bottom-bar.ts",

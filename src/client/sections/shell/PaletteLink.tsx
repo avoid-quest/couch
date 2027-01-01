@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { collectionLocation } from "@/detail-navigation";
@@ -44,14 +44,17 @@ export function PaletteLink({
   const plays = linkPlays(target, live);
   const [waitingFor, setWaitingFor] = useState<string | null>(null);
   const waiting = waitingFor === url;
-  useEffect(() => {
-    if (waitingFor && waitingFor !== url) setWaitingFor(null);
-  }, [url]);
+  if (waitingFor && waitingFor !== url) setWaitingFor(null);
+  const openFound = useEffectEvent((found: RadioStation | null) => {
+    setWaitingFor(null);
+    if (found) onPlayStation(found);
+    else window.open(url, "_blank", "noopener,noreferrer");
+  });
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A station that somebody already pressed plays once its source answers.
   useEffect(() => {
     if (!waiting || station === undefined) return;
-    setWaitingFor(null);
-    if (station) onPlayStation(station);
-    else window.open(url, "_blank", "noopener,noreferrer");
+    // oxlint-disable-next-line react/set-state-in-effect -- One press gets one answer, also when the source is asked again.
+    openFound(station);
   }, [waiting, station]);
   const where = url.replace(/^https?:\/\//i, "");
   const shape = target?.shape ?? "atom";

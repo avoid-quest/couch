@@ -3,9 +3,9 @@ import { Search, Settings } from "lucide-react";
 import {
   useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
-  useRef,
   useState,
   type RefObject,
 } from "react";
@@ -17,6 +17,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { useLatest } from "@/latest";
 import { metaLine } from "@/media-caption";
 import {
   linkAction,
@@ -77,6 +78,7 @@ export default function HeaderSearchPalette({
   connected,
   selected,
   moved,
+  onMoved,
   rowKeys,
   listRef,
   surfaceClassName,
@@ -105,7 +107,8 @@ export default function HeaderSearchPalette({
   recents: string[];
   connected: boolean;
   selected: string;
-  moved: RefObject<boolean>;
+  moved: boolean;
+  onMoved: () => void;
   rowKeys: RefObject<RowKeys | null>;
   listRef: RefObject<HTMLDivElement | null>;
   surfaceClassName: string;
@@ -132,8 +135,9 @@ export default function HeaderSearchPalette({
     url ?? "",
     url ? linkTarget(url) : undefined
   );
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The list decides which rows a link has, and the page tells which are there.
   useLayoutEffect(() => {
-    if (!link || moved.current) return;
+    if (!link || moved) return;
     const base = typedRow(value, connected) ?? none;
     const preferred = live && base === "link:open" ? "link:play" : base;
     const next = listRef.current?.querySelector(
@@ -144,6 +148,7 @@ export default function HeaderSearchPalette({
           .value;
     if (next && next !== selected) onSelectRow(next);
   });
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The list makes its ids, and the field beside it names them for screen readers.
   useLayoutEffect(() => {
     const list = listRef.current;
     onIds({
@@ -156,21 +161,19 @@ export default function HeaderSearchPalette({
             )?.id,
     });
   });
-  const chipActions = useRef({ onRescope, onChoose });
-  useLayoutEffect(() => {
-    chipActions.current = { onRescope, onChoose };
-  });
+  const chipActions = useLatest({ onRescope, onChoose });
+  const { kind, source } = scope;
   const scopeChips = useMemo(
     () => [
       {
         label: "All",
-        checked: !hasScope(scope),
+        checked: !hasScope({ kind, source }),
         onPress: () =>
           chipActions.current.onRescope({ kind: undefined, source: "All" }),
       },
-      ...chipScopes(scope).map((item) => ({
+      ...chipScopes({ kind, source }).map((item) => ({
         label: item.label,
-        checked: isChosen(scope, item),
+        checked: isChosen({ kind, source }, item),
         hint: completed === item && (
           <Kbd aria-hidden="true" className="tv:hidden pointer-coarse:hidden">
             Tab
@@ -179,12 +182,13 @@ export default function HeaderSearchPalette({
         onPress: () => chipActions.current.onChoose(item),
       })),
     ],
-    [scope.kind, scope.source, completed]
+    [kind, source, completed, chipActions]
   );
   const onMoreChip = useCallback(
     (label: string) => onSelectRow(`chip:${label}`),
     [onSelectRow]
   );
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The ids go with the list.
   useEffect(() => () => onIds({}), [onIds]);
   return (
     <Command
@@ -202,7 +206,7 @@ export default function HeaderSearchPalette({
         onPointerDown={(event) => event.preventDefault()}
         onPointerMove={(event) => {
           if (event.pointerType === "mouse" && !isTvPresentation()) {
-            moved.current = true;
+            onMoved();
             event.currentTarget.setAttribute("data-pointer", "");
           }
         }}
@@ -224,7 +228,7 @@ export default function HeaderSearchPalette({
             recents={recents}
             connected={connected}
             selected={selected}
-            moved={moved.current}
+            moved={moved}
             rowKeys={rowKeys}
             onSelectRow={onSelectRow}
             onRun={onRun}
@@ -358,67 +362,33 @@ function Typed({
       };
     },
   };
-  useLayoutEffect(() => {
-    rowKeys.current = keys;
-    return () => {
-      rowKeys.current = null;
-    };
-  });
-  const relevance = useMemo(
-    () => searchRelevance(remote.query),
-    [remote.query]
+  useImperativeHandle(rowKeys, () => keys);
+  const latest = useLatest({ onPlayed, onRun, query: remote.query });
+  const onToggleMenu = useCallback(
+    (id: string) => {
+      const { query } = latest.current;
+      setMenu((current) =>
+        current?.query === query && current.id === id ? null : { query, id }
+      );
+    },
+    [latest]
   );
-  const playedRef = useRef({ onPlayed, query: remote.query });
-  useLayoutEffect(() => {
-    playedRef.current = { onPlayed, query: remote.query };
-  });
-  const rememberedHits = useMemo(
-    () => new WeakMap<SearchHit, SearchHit>(),
-    [relevance]
-  );
-  const remembering = (hit: SearchHit): SearchHit => {
-    const cached = rememberedHits.get(hit);
-    if (cached) return cached;
-    if (!relevance.close(hit)) {
-      rememberedHits.set(hit, hit);
-      return hit;
-    }
-    const verb = <V extends { label: string; run?: () => void }>(
-      each: V
-    ): V => {
-      const { label, run } = each;
-      if (!run || !["Play", "Play all", "Continue"].includes(label))
-        return each;
-      return {
-        ...each,
-        run: () => {
-          playedRef.current.onPlayed(playedRef.current.query);
-          run();
-        },
-      };
-    };
-    const wrapped = {
-      ...hit,
-      primary: verb(hit.primary),
-      actions: hit.actions.map(verb),
-    };
-    rememberedHits.set(hit, wrapped);
-    return wrapped;
-  };
-  const onToggleMenu = useCallback((id: string) => {
-    setMenu((current) =>
-      current?.query === playedRef.current.query && current.id === id
-        ? null
-        : { query: playedRef.current.query, id }
-    );
-  }, []);
-  const onRunRef = useRef(onRun);
-  useLayoutEffect(() => {
-    onRunRef.current = onRun;
-  });
-  const stableOnRun = useCallback(
-    (action: () => void) => onRunRef.current(action),
-    []
+  const onRunHit = useCallback(
+    (
+      hit: SearchHit,
+      { label, run: act }: { label: string; run?: () => void }
+    ) => {
+      const now = latest.current;
+      now.onRun(() => {
+        if (
+          ["Play", "Play all", "Continue"].includes(label) &&
+          searchRelevance(now.query).close(hit)
+        )
+          now.onPlayed(now.query);
+        act?.();
+      });
+    },
+    [latest]
   );
   const found = useMemo(() => suggest(text, recents), [text, recents]);
   const openSetting = useOpenSetting();
@@ -475,10 +445,10 @@ function Typed({
       {group.hits.map((hit) => (
         <HitRow
           key={hit.id}
-          hit={remembering(hit)}
+          hit={hit}
           menu={opened === hit.id}
           onMenu={onToggleMenu}
-          onRun={stableOnRun}
+          onRun={onRunHit}
         />
       ))}
     </CommandGroup>
@@ -493,19 +463,19 @@ function Typed({
       {top &&
         (tv ? (
           <TopHero
-            hit={remembering(top)}
+            hit={top}
             menu={opened === top.id}
             onMenu={() => onToggleMenu(top.id)}
-            onRun={stableOnRun}
+            onRun={onRunHit}
           />
         ) : (
           <CommandGroup>
             <HitRow
-              hit={remembering(top)}
+              hit={top}
               large
               menu={opened === top.id}
               onMenu={onToggleMenu}
-              onRun={stableOnRun}
+              onRun={onRunHit}
             />
           </CommandGroup>
         ))}

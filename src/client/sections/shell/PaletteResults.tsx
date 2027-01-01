@@ -111,6 +111,11 @@ function MoreButton({
   );
 }
 
+type RunHit = (
+  hit: SearchHit,
+  action: { label: string; run?: () => void }
+) => void;
+
 function MenuRows({
   hit,
   indent,
@@ -118,7 +123,7 @@ function MenuRows({
 }: {
   hit: SearchHit;
   indent: string;
-  onRun: (run: () => void) => void;
+  onRun: RunHit;
 }) {
   const { on } = usePlayOn();
   return rowMenu(hit).map((action) => (
@@ -126,7 +131,7 @@ function MenuRows({
       key={action.label}
       value={`menu:${hit.id}:${action.label}`}
       disabled={action.disabled}
-      onSelect={() => onRun(action.run!)}
+      onSelect={() => onRun(hit, action)}
       className={indent}
     >
       {action.label === "Play" ? on("Play") : action.label}
@@ -199,7 +204,7 @@ export const HitRow = memo(function HitRow({
   large?: boolean;
   menu: boolean;
   onMenu: (id: string) => void;
-  onRun: (run: () => void) => void;
+  onRun: RunHit;
 }) {
   const toggle = () => onMenu(hit.id);
   const { className, ...hold } = useRowHold(toggle);
@@ -211,7 +216,7 @@ export const HitRow = memo(function HitRow({
         value={`hit:${hit.id}`}
         disabled={unavailable && !menuable}
         onSelect={() => {
-          if (!unavailable) onRun(hit.primary.run);
+          if (!unavailable) onRun(hit, hit.primary);
         }}
         {...(menuable ? hold : {})}
         className={cn("gap-3", large && "py-2", menuable && className)}
@@ -263,7 +268,7 @@ export function TopHero({
   hit: SearchHit;
   menu: boolean;
   onMenu: () => void;
-  onRun: (run: () => void) => void;
+  onRun: RunHit;
 }) {
   const { on } = usePlayOn();
   const queue = hit.actions.find(
@@ -281,7 +286,7 @@ export function TopHero({
             <CommandItem
               value="top:main"
               disabled={hit.primary.disabled}
-              onSelect={() => onRun(hit.primary.run)}
+              onSelect={() => onRun(hit, hit.primary)}
               className={cn(verb, "bg-secondary")}
             >
               {hit.primary.label === "Play" ? on("Play") : hit.primary.label}
@@ -290,7 +295,7 @@ export function TopHero({
               <CommandItem
                 value="top:queue"
                 disabled={queue.disabled}
-                onSelect={() => onRun(queue.run!)}
+                onSelect={() => onRun(hit, queue)}
                 className={verb}
               >
                 {queue.label}

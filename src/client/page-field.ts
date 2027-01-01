@@ -1,9 +1,6 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useSyncExternalStore } from "react";
+
+import { useLatest } from "./latest";
 
 export type PageField = {
   label: string;
@@ -41,10 +38,8 @@ export function searchEverywhere(text = shown.page?.value) {
 
 export function SearchHere(props: PageField) {
   const { label, value } = props;
-  const latest = useRef(props);
-  useLayoutEffect(() => {
-    latest.current = props;
-  });
+  const latest = useLatest(props);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The field in the header belongs to the page that is open.
   useEffect(
     () =>
       showPageField({
@@ -53,8 +48,9 @@ export function SearchHere(props: PageField) {
         onChange: (next) => latest.current.onChange(next),
         onEnter: () => latest.current.onEnter?.(),
       }),
-    [label, value]
+    [label, value, latest]
   );
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The field in the header goes back to everything with the page.
   useEffect(() => closePageField, []);
   return null;
 }
