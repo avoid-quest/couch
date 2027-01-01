@@ -228,7 +228,7 @@ export function videoResolver(site: VideoSite) {
         ...(duration ? { duration } : {}),
       },
       subtitles,
-      preview: preview ?? previewFromStoryboard(media.previews, duration),
+      preview: preview ?? previewFromStoryboard(media.previews),
       delivery: safeDelivery,
       manifest: media.manifest,
     };

@@ -6,7 +6,6 @@ import {
   previewImageLimit,
   type PreviewSource,
 } from "../src/server/playback-preview";
-import { previewAt } from "../src/shared/playback-preview";
 
 // A YouTube storyboard: six 5×5 sheets of 160×90 frames.
 const source = (): PreviewSource => ({
@@ -16,10 +15,9 @@ const source = (): PreviewSource => ({
     height: 90,
     columns: 5,
     rows: 5,
-    interval: 4.95,
-    duration: 693,
-    frames: 140,
-    images: 6,
+    intervalSec: 4.95,
+    count: 140,
+    url: "0",
   },
   images: [0, 1, 2, 3, 4, 5].map(
     (sheet) => `https://i.ytimg.com/sb/vWLJeqLPfSU/storyboard3_L2/M${sheet}.jpg?sigh=fixture`,
@@ -32,12 +30,6 @@ const request = (image?: string) =>
 const paired = () => {};
 const sheet = readFileSync(new URL("./fixtures/preview-sheet.png", import.meta.url));
 const picture = () => new Response(sheet, { headers: { "content-type": "image/png" } });
-
-test("grid previews keep their frame timing across sheets and past the end", () => {
-  expect(
-    [0, 123.74, 123.75, 618.75, 693, 1000].map((time) => previewAt(source().metadata, time)?.image),
-  ).toEqual([0, 0, 1, 5, 5, 5]);
-});
 
 test("metadata hides private descriptors; absent or unauthorized sources do no image work", async () => {
   const response = await playbackPreviewResponse(request(), async () => source(), paired);

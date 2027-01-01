@@ -436,7 +436,7 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
   const preview: PreviewInput | undefined = endless
     ? undefined
     : (input.preview ??
-      previewFromStoryboard(delivery?.previews, metadata.duration) ??
+      previewFromStoryboard(delivery?.previews) ??
       (hls && source === fallbackUrl
         ? hlsPreview(input.manifest?.url ?? source, input.manifest?.text)
         : undefined));

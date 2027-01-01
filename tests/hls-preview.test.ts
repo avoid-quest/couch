@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { previewAt } from "@avoid.quest/sources";
 import {
   hlsImageTrack,
   hlsPreview,
@@ -6,7 +7,6 @@ import {
   parseHlsImages,
 } from "../src/server/hls-preview";
 import { createPreviewResolver } from "../src/server/preview-manifest";
-import { previewAt } from "../src/shared/playback-preview";
 
 const base = "https://media.example/path/master.m3u8";
 const declaration =
@@ -53,11 +53,11 @@ test("single images and row-major tiles preserve fractions, clamp EXTINF, hold t
   if (source.metadata.kind !== "cues") throw new Error();
   const cues = source.metadata.cues;
   expect(cues).toHaveLength(7);
-  expect(cues[0]).toEqual({ image: 0, startTime: 0, endTime: 6.006 });
-  expect(cues[3]?.coords).toEqual({ x: 0, y: 90 });
-  expect(cues[4]?.endTime).toBe(6.006 + 9.009); // last tile holds for 3.003, not 2.002
-  expect(previewAt(source.metadata, 16)).toBeNull();
-  expect(cues[6]?.endTime).toBe(source.metadata.duration); // partially occupied last grid
+  expect(cues[0]).toEqual({ url: "0", startSec: 0, endSec: 6.006 });
+  expect(cues[3]).toMatchObject({ x: 0, y: 90 });
+  expect(cues[4]?.endSec).toBe(6.006 + 9.009); // last tile holds for 3.003, not 2.002
+  expect(previewAt(source.metadata, 16)).toBeUndefined();
+  expect(cues[6]?.endSec).toBe(6.006 + 9.009 + 3.003 + 3.003); // partially occupied last grid
   expect(hlsPreviewVod(video)).toBe(true);
 });
 
