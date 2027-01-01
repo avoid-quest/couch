@@ -2,12 +2,12 @@ import { test, expect } from "bun:test";
 
 import { catalogueTransport } from "../src/server/providers/http";
 import { streamingCommunityBrowse } from "../src/server/streamingcommunity";
-import { present } from "./values.fixture";
+import { urlOf, present } from "./values.fixture";
 
 function catalog(total?: number) {
-  return ((input: RequestInfo | URL) =>
+  return (input: RequestInfo | URL) =>
     Promise.try(() => {
-      const page = Number(new URL(String(input)).searchParams.get("page") ?? 1);
+      const page = Number(new URL(urlOf(input)).searchParams.get("page") ?? 1);
       const count =
         total === undefined
           ? 60
@@ -30,7 +30,7 @@ function catalog(total?: number) {
       return new Response(
         `<div data-page="${JSON.stringify(data).replaceAll('"', "&quot;")}"></div>`
       );
-    })) as typeof fetch;
+    });
 }
 
 test("root catalog advances to its cursor and returns to page one", async () => {
@@ -61,10 +61,10 @@ test.each([
 
 test("text search still sends query and cursor", async () => {
   let target: URL | undefined;
-  catalogueTransport.fetch = (async (input: RequestInfo | URL) => {
-    target = new URL(String(input));
+  catalogueTransport.fetch = async (input: RequestInfo | URL) => {
+    target = new URL(urlOf(input));
     return catalog(121)(input);
-  }) as typeof fetch;
+  };
   const page = await streamingCommunityBrowse({
     query: "Breaking Bad",
     cursor: "2",
@@ -79,10 +79,10 @@ test("a saved archive preserves filters on the current origin and pages independ
     "https://streamingcommunityz.pictures/it/archive?type=tv&year=2020&score=7&country%5B%5D=11&country%5B%5D=14";
   const origin = "https://streamingcommunityz.place";
   let requested: URL | undefined;
-  catalogueTransport.fetch = (async (input: RequestInfo | URL) => {
-    requested = new URL(String(input));
+  catalogueTransport.fetch = async (input: RequestInfo | URL) => {
+    requested = new URL(urlOf(input));
     return catalog(121)(input);
-  }) as typeof fetch;
+  };
   const page = await streamingCommunityBrowse(
     { url: url + "&page=9&token=private", cursor: "2" },
     origin
@@ -98,10 +98,10 @@ test("a saved archive preserves filters on the current origin and pages independ
 
 test("a pasted search stays saveable and loads the requested page once", async () => {
   const calls: string[] = [];
-  catalogueTransport.fetch = (async (input: RequestInfo | URL) => {
-    calls.push(String(input));
+  catalogueTransport.fetch = async (input: RequestInfo | URL) => {
+    calls.push(urlOf(input));
     return catalog(121)(input);
-  }) as typeof fetch;
+  };
   const page = await streamingCommunityBrowse({
     url: "https://streamingcommunityz.pictures/it/search?q=Test&g=drama",
     cursor: "2",

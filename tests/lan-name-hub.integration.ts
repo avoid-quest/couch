@@ -10,7 +10,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
-import { present } from "./values.fixture";
+import { urlOf, present } from "./values.fixture";
 
 const candidate = Object.entries(networkInterfaces()).find(
   ([name, entries]) => {
@@ -48,7 +48,7 @@ void test(
       globalThis,
       "fetch",
       (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
-        new URL(String(input)).hostname === "127.0.0.1"
+        new URL(urlOf(input)).hostname === "127.0.0.1"
           ? fetchLocal(input, init)
           : Promise.resolve(new Response(""))
     );

@@ -42,7 +42,7 @@ const state = (changes: Partial<ClientSessionState> = {}) =>
       },
     ],
     ...changes,
-  }) as unknown as ClientSessionState;
+  }) as ClientSessionState;
 
 test("Play starts on every Device that plays along where it goes, that one first", () => {
   expect(playPlace(state({ playsOn: { deviceId: "phone" } }), "phone")).toEqual(
@@ -72,7 +72,7 @@ test("a Live source's audience isn't where Play starts", () => {
           sound: true,
         })),
       },
-    ] as unknown as ClientSessionState["playbacks"],
+    ] as ClientSessionState["playbacks"],
   });
   expect(playPlace(live, "phone")).toEqual(["phone"]);
 });

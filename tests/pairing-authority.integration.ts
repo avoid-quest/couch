@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { saveDeviceName } from "../app/device-name";
 import { openStore } from "../src/server/store";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
-import { present, statusOf } from "./values.fixture";
+import { bodyOf, present, statusOf } from "./values.fixture";
 
 void test(
   "code-authorized re-pair replaces the token without inheriting administrator authority",
@@ -17,10 +17,11 @@ void test(
     const connected = await f.connect(admin);
     const listed = await f.api("/api/devices", controller.token);
     assert.equal(listed.status, 200);
+    const { devices } = await bodyOf<{
+      devices: { id: string; role: string }[];
+    }>(listed);
     const visible = present(
-      (
-        (await listed.json()) as { devices: { id: string; role: string }[] }
-      ).devices.find((device) => device.role === "administrator")
+      devices.find((device) => device.role === "administrator")
     );
     assert.equal(visible.id, admin.id);
     const pair = await f.api("/api/pair", controller.token, {
@@ -33,10 +34,10 @@ void test(
       200,
       "a valid pairing code intentionally permits token replacement"
     );
-    const replacement = (await pair.json()) as {
+    const replacement = await bodyOf<{
       token: string;
       device: { role: string };
-    };
+    }>(pair);
     assert.equal(
       await statusOf(f.api("/api/devices/me", admin.token)),
       401,
@@ -70,7 +71,7 @@ void test(
     );
     const setup = await f.api("/api/devices/claim-code");
     assert.equal(setup.status, 200);
-    const { code } = (await setup.json()) as { code: string };
+    const { code } = await bodyOf<{ code: string }>(setup);
     assert.equal(
       await statusOf(f.api("/api/devices/claim", replacement.token, { code })),
       200,
@@ -148,20 +149,20 @@ void test(
       name: "First",
     });
     assert.equal(first.status, 200);
-    const initial = (await first.json()) as {
+    const initial = await bodyOf<{
       token: string;
       device: { role: string };
-    };
+    }>(first);
     assert.equal(initial.device.role, "administrator");
     const later = await f.api("/api/pair", f.host.token, {
       code: f.hub.pairingCode,
       id: "s".repeat(43),
       name: "Second",
     });
-    const second = (await later.json()) as {
+    const second = await bodyOf<{
       token: string;
       device: { role: string };
-    };
+    }>(later);
     assert.equal(second.device.role, "controller");
     assert.equal(
       await statusOf(
@@ -180,7 +181,7 @@ void test(
       id: "r".repeat(43),
       name: "Third",
     });
-    const third = (await thirdPair.json()) as { token: string };
+    const third = await bodyOf<{ token: string }>(thirdPair);
     assert.equal(
       await statusOf(
         f.api("/api/devices/claim", third.token, { code: recoveryCode })
@@ -200,7 +201,7 @@ void test("a TV that shares from its own pairing on answers the admin's Remote a
     id,
     name: "Bedroom TV",
   });
-  const asked = (await response.json()) as { code: string; secret: string };
+  const asked = await bodyOf<{ code: string; secret: string }>(response);
   assert.equal(
     await statusOf(
       f.api(`/api/pair/tv/${asked.code}`, present(f.devices[0]).token, {})
@@ -208,9 +209,9 @@ void test("a TV that shares from its own pairing on answers the admin's Remote a
     200
   );
   const answer = await f.api("/api/pair/tv/poll", undefined, asked);
-  const { token } = (await answer.json()) as {
+  const { token } = await bodyOf<{
     token: string;
-  };
+  }>(answer);
   const control = () => admin.command({ type: "control", deviceId: id });
   const tv = await f.connect({ id, token }, "&tv=1");
   const { ok } = await control();

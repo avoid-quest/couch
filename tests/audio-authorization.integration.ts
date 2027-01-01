@@ -16,7 +16,7 @@ import { WebSocket } from "ws";
 
 import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
-import { present, answerTo, statusOf, firstOf } from "./values.fixture";
+import { textIn, present, answerTo, statusOf, firstOf } from "./values.fixture";
 
 void test(
   "rebinding a paired ID refuses its old control and capture upload while host windows stay connected",
@@ -368,7 +368,7 @@ void test(
     });
     await once(socket, "open");
     const received: string[] = [];
-    socket.on("message", (data) => received.push(String(data)));
+    socket.on("message", (data) => received.push(textIn(data)));
     socket.send(
       JSON.stringify({
         type: "client/hello",

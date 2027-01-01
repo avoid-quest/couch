@@ -137,8 +137,8 @@ test("saved channels don't wait for Twitch, and say who is live once it answers"
     const answer = await providers.handle(
       new Request("http://couch/api/providers/favorites")
     );
-    return ((await answer.json()) as { favorites: ProviderItem[] }).favorites[0]
-      ?.live;
+    const { favorites } = await bodyOf<{ favorites: ProviderItem[] }>(answer);
+    return favorites[0]?.live;
   };
   const item = { ...channel("someone"), live: false };
   await providers.handle(

@@ -38,7 +38,14 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { resultRefused, resultOk } from "./hub-authority.fixture";
-import { present, never, statusOf, bodyOf } from "./values.fixture";
+import {
+  urlOf,
+  textIn,
+  present,
+  never,
+  statusOf,
+  bodyOf,
+} from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
@@ -190,7 +197,7 @@ async function fixture(
 ) {
   const fetchLocal = globalThis.fetch;
   globalThis.fetch = ((input, init) =>
-    /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/u.test(String(input))
+    /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/u.test(urlOf(input))
       ? fetchLocal(input, init)
       : Promise.resolve(new Response(""))) as typeof fetch;
   const directory = await mkdtemp(join(tmpdir(), "couch-airplay-")),
@@ -301,7 +308,7 @@ async function fixture(
     socket.on("message", (data) => {
       const message = withState(
         socket,
-        JSON.parse(String(data)) as ServerMessage
+        JSON.parse(textIn(data)) as ServerMessage
       );
       messages.push(message);
       if (message.type === "state") state = message.state;

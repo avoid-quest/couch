@@ -12,7 +12,7 @@ import {
   loadMovies123List,
   movies123Title,
 } from "./kit-video.fixture";
-import { present } from "./values.fixture";
+import { urlOf, present } from "./values.fixture";
 
 const origin = "https://ww8.123moviesfree.net";
 const site = "https://ww9.123moviesfree.net";
@@ -30,18 +30,16 @@ const catalog = `<main><div class="row list-movie"><a href=${movie.replace(origi
 <a href=https://123moviesfree.net.evil.example/movie/foreign-999/ class=poster><h2>Foreign</h2></a><a href=${origin}/hls/private/master.m3u8 class=poster><h2>Stream</h2></a></div>
 <a href=/movies//2/ aria-label=Next class=page-link>Next</a></main>`;
 
-const fixture = (
-  body: string | ((url: string) => string),
-  requests: string[] = []
-) =>
-  ((input: RequestInfo | URL, init?: RequestInit) =>
+const fixture =
+  (body: string | ((url: string) => string), requests: string[] = []) =>
+  (input: RequestInfo | URL, init?: RequestInit) =>
     Promise.try(() => {
-      const url = String(input);
+      const url = urlOf(input);
       requests.push(url);
       assert.equal(init?.redirect, "error");
       assert.equal(init?.credentials, "omit");
       return new Response(typeof body === "function" ? body(url) : body);
-    })) as typeof fetch;
+    });
 
 void test("public source references keep distinct film, season and episode identities", () => {
   assert.equal(providerForUrl(movie), "movies123");
@@ -201,11 +199,11 @@ void test("season lists contain ordered playable episodes and direct episode rea
 
 void test("invalid targets and changed upstream markup fail without queueing unrelated items", async () => {
   let requests = 0;
-  const never = (() =>
+  const never = () =>
     Promise.try(() => {
       requests++;
       throw new Error("unexpected request");
-    })) as typeof fetch;
+    });
   for (const request of [
     { url: "https://example.com/movies/" },
     { url: `${origin}/get/private` },

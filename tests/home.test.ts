@@ -14,7 +14,7 @@ import {
   type HomeChange,
   type HomeRow,
 } from "../src/shared/home";
-import { present, statusOf } from "./values.fixture";
+import { bodyOf, present, statusOf } from "./values.fixture";
 
 const blob = {
   id: "https://www.raiplay.it/programmi/blob",
@@ -44,7 +44,7 @@ function house() {
       undefined,
       pairedAt
     );
-    const { rows = [] } = (await answer.json()) as { rows?: HomeRow[] };
+    const { rows = [] } = await bodyOf<{ rows?: HomeRow[] }>(answer);
     return { status: answer.status, rows };
   };
   return {

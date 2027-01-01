@@ -22,7 +22,7 @@ import {
   resultOk,
   resultRefused,
 } from "./hub-authority.fixture";
-import { present, closed, listening, statusOf } from "./values.fixture";
+import { textIn, present, closed, listening, statusOf } from "./values.fixture";
 import { routes, withState, type WholeMessage } from "./whole-state.fixture";
 
 async function fixture() {
@@ -59,7 +59,7 @@ async function fixture() {
     socket.onmessage = (event) => {
       const message = withState(
         socket,
-        JSON.parse(String(event.data)) as ServerMessage
+        JSON.parse(textIn(event.data)) as ServerMessage
       );
       messages.push(message);
       if (message.type === "state") {

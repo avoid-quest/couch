@@ -41,7 +41,7 @@ const found = (
     playback: "mine",
     playbacks,
     liveSources,
-  } as unknown as ClientSessionState;
+  } as ClientSessionState;
   const { playbacks: others, shares } = playingElsewhere(state, "here");
   return [
     ...others.map(({ playback }) => playback.id),
@@ -106,7 +106,7 @@ test("a group has one name, in the bar as on Play: this device's, else where Pla
       })),
       playsOn: { deviceId: playsOn },
       playbacks: [{ id: "film", mode: "relaxed", status: "playing", outputs }],
-    } as unknown as ClientSessionState;
+    } as ClientSessionState;
     const name = (ids: string[]) => placeName(state, ids, "here", "this phone");
     return {
       bar: name(placeOf(state, { outputs }, "here")),

@@ -16,6 +16,7 @@ import { openDatabase } from "../src/server/sqlite";
 import { openStore } from "../src/server/store";
 import type { ProviderId, ProviderItem } from "../src/shared/providers";
 import { moved } from "../src/shared/saved";
+import { bodyOf } from "./values.fixture";
 
 const page = (
   provider: ProviderId,
@@ -184,7 +185,8 @@ test("a channel that is saved again keeps its place, and Core says that it was t
         body: JSON.stringify({ item }),
       })
     );
-    return ((await answer.json()) as { isNew: boolean }).isNew;
+    const { isNew } = await bodyOf<{ isNew: boolean }>(answer);
+    return isNew;
   };
   expect([await save("kexp"), await save("npr"), await save("kexp")]).toEqual([
     true,
@@ -194,7 +196,7 @@ test("a channel that is saved again keeps its place, and Core says that it was t
   const answer = await providers.handle(
     new Request("http://couch/api/providers/favorites")
   );
-  const { favorites } = (await answer.json()) as { favorites: ProviderItem[] };
+  const { favorites } = await bodyOf<{ favorites: ProviderItem[] }>(answer);
   expect(favorites.map(({ title }) => title)).toEqual(["npr", "kexp"]);
   providers.close();
 });

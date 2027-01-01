@@ -100,7 +100,7 @@ function session({
       error: null,
     },
     ...rest,
-  } as unknown as ClientSessionState;
+  } as ClientSessionState;
 }
 const rows = (state: ClientSessionState) => picker(state, { here }).rows;
 const row = (state: ClientSessionState, id: string) =>

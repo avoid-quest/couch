@@ -19,7 +19,7 @@ import type {
 } from "../src/shared/protocol";
 import { resultOk, resultRefused } from "./hub-authority.fixture";
 import { publicSite } from "./public-site.fixture";
-import { present, statusOf } from "./values.fixture";
+import { textIn, present, statusOf } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const until = async (check: () => boolean) => {
@@ -133,7 +133,7 @@ void test("hls: a controller without media reads the current preview; private, r
     socket.on("message", (data) => {
       const message = withState(
         socket,
-        JSON.parse(String(data)) as ServerMessage
+        JSON.parse(textIn(data)) as ServerMessage
       );
       messages.push(message);
       if (message.type === "state") state = message.state;

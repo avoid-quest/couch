@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { createRadio } from "../src/server/radio";
-import { present } from "./values.fixture";
+import { urlOf, present } from "./values.fixture";
 
 void test("configured playlist rows take precedence over fresh directory search metadata", async () => {
   let stationId = "",
@@ -12,7 +12,7 @@ void test("configured playlist rows take precedence over fresh directory search 
     servers: ["https://fixture.api.radio-browser.info"],
     fetch: (input) =>
       Promise.try(() => {
-        if (String(input) === "https://playlist.example/radio.m3u")
+        if (urlOf(input) === "https://playlist.example/radio.m3u")
           return new Response(
             "#EXTM3U\n#EXTINF:-1,Playlist FM\nhttps://audio.example/fm\n"
           );
@@ -64,7 +64,7 @@ void test("a favorite saved with main's station ID is still found, played and ma
     servers: ["https://fixture.api.radio-browser.info"],
     fetch: (input) =>
       Promise.try(() => {
-        lookups.push(String(input));
+        lookups.push(urlOf(input));
         return Response.json([
           {
             stationuuid: id.toUpperCase(),
@@ -111,7 +111,7 @@ void test("a directory search finds stations by name, then by genre, each once",
     servers: ["https://fixture.api.radio-browser.info"],
     fetch: (input) =>
       Promise.try(() => {
-        const { searchParams } = new URL(String(input));
+        const { searchParams } = new URL(urlOf(input));
         if (searchParams.get("tag") === "jazz" && !genres)
           return new Response(null, { status: 500 });
         if (searchParams.get("tag") === "jazz")

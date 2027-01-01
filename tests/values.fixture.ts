@@ -14,6 +14,7 @@ import type {
   Progress,
   SessionUpdateMetadata,
 } from "@sonn-audio/node-sendspin";
+import type { RawData } from "ws";
 
 export { present } from "./page.fixture";
 
@@ -63,6 +64,15 @@ export async function connects(address: string) {
   } finally {
     socket.destroy();
   }
+}
+
+export const urlOf = (asked: RequestInfo | URL) =>
+  asked instanceof Request ? asked.url : asked.toString();
+
+export function textIn(data: RawData | string) {
+  if (typeof data === "string") return data;
+  if (Array.isArray(data)) return Buffer.concat(data).toString();
+  return Buffer.isBuffer(data) ? data.toString() : Buffer.from(data).toString();
 }
 
 export async function firstOf(event: Promise<unknown[]>) {

@@ -74,7 +74,7 @@ const kitchen = (playing: string) =>
   ({
     ...state("a"),
     playbacks: [{ id: "kitchen", playing }],
-  }) as unknown as SessionState;
+  }) as SessionState;
 test("Try again on another device's Pause means its song, and goes once the next one plays there", () => {
   for (const action of [
     { type: "pause", playbackId: "kitchen", paused: true },

@@ -17,14 +17,14 @@ import type {
 } from "../src/shared/protocol";
 import { resultOk, resultRefused } from "./hub-authority.fixture";
 import { atOnce, liveFixture } from "./live-input.fixture";
-import { present, closed, listening } from "./values.fixture";
+import { urlOf, textIn, present, closed, listening } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const fetchLocal = globalThis.fetch;
-globalThis.fetch = ((input, init) =>
-  /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/u.test(String(input))
+globalThis.fetch = (input, init) =>
+  /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/u.test(urlOf(input))
     ? fetchLocal(input, init)
-    : Promise.resolve(new Response(""))) as typeof fetch;
+    : Promise.resolve(new Response(""));
 
 const hostId = "h".repeat(43),
   phoneId = "p".repeat(43),
@@ -74,7 +74,7 @@ async function fixture() {
     socket.onmessage = (event) => {
       const message = withState(
         socket,
-        JSON.parse(String(event.data)) as ServerMessage
+        JSON.parse(textIn(event.data)) as ServerMessage
       );
       messages.push(message);
       if (message.type === "text")

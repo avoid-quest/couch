@@ -140,8 +140,7 @@ test("the player doesn't load ahead while there is a Live, and does once it has 
   isOffline = false;
 });
 
-const place = () =>
-  ({ shows: 0 }) as unknown as HTMLElement & { shows: number };
+const place = () => ({ shows: 0 }) as HTMLElement & { shows: number };
 test("the picture shows once the player is there, also at a later try, and never where it left", async () => {
   const [first, second, third] = [place(), place(), place()];
   isOffline = true;

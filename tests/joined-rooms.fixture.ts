@@ -41,7 +41,7 @@ export const joined = async (
   {
     loadsForMs = 0,
     speed = 1,
-    addedBy = "receiver" as "receiver" | "tv",
+    addedBy = "receiver",
     picture = false,
     source = `${f.hub.origin}/api/health`,
     station = false,

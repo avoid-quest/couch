@@ -9,7 +9,7 @@ import {
 } from "bun:test";
 
 import { createPassThrough } from "../src/server/pass-through";
-import { present, statusOf, textOf } from "./values.fixture";
+import { urlOf, present, statusOf, textOf } from "./values.fixture";
 
 const sourceOf = async (found: Promise<{ source: string }>) => {
   const { source } = await found;
@@ -56,7 +56,7 @@ function fixture() {
   const probes: Array<{ url: string; headers: Headers }> = [];
   const publicRequest = ((input, init) =>
     Promise.try(() => {
-      const url = String(input);
+      const url = urlOf(input);
       const headers = new Headers(init?.headers);
       (headers.has("origin") ? probes : requests).push({ url, headers });
       return (
@@ -940,7 +940,7 @@ test("a finished playlist's refused segment renews the item and reads its renewe
           f.replies.set(`https://media.example/${index}.ts?sig=old`, (init) =>
             response(String(index), "", {
               status: 403,
-              headers: init?.headers as HeadersInit,
+              headers: init?.headers,
             })
           );
         return { source };

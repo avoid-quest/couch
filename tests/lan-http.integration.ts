@@ -12,7 +12,14 @@ import WebSocket from "ws";
 
 import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
-import { present, answerTo, statusOf, bodyOf } from "./values.fixture";
+import {
+  urlOf,
+  textIn,
+  present,
+  answerTo,
+  statusOf,
+  bodyOf,
+} from "./values.fixture";
 
 async function readConnection(response: Response) {
   const connection = await bodyOf<{
@@ -68,7 +75,7 @@ async function fixture(t: TestContext, allowLanHttp = false) {
     "fetch",
     (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
       ["127.0.0.1", "localhost", address].includes(
-        new URL(String(input)).hostname
+        new URL(urlOf(input)).hostname
       )
         ? fetchLocal(input, init)
         : Promise.resolve(new Response(""))
@@ -236,7 +243,7 @@ void test(
     const socket = f.ws(token);
     const ready = Promise.withResolvers<void>();
     socket.on("message", (data) => {
-      const message: { type: string } = JSON.parse(String(data));
+      const message: { type: string } = JSON.parse(textIn(data));
       if (message.type === "playback") ready.resolve();
     });
     await ready.promise;

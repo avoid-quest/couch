@@ -19,19 +19,18 @@ const item = (
   url: string,
   ago: number,
   rest: Partial<HistoryItem> = {}
-) =>
-  ({
-    mediaId: url,
-    title,
-    url,
-    position: 0,
-    duration: 1800,
-    watched: true,
-    playable: true,
-    lastPlayedAt: now - ago,
-    sourceLabel: "Example",
-    ...rest,
-  }) as HistoryItem;
+) => ({
+  mediaId: url,
+  title,
+  url,
+  position: 0,
+  duration: 1800,
+  watched: true,
+  playable: true,
+  lastPlayedAt: now - ago,
+  sourceLabel: "Example",
+  ...rest,
+});
 const episode = (
   number: number,
   ago: number,

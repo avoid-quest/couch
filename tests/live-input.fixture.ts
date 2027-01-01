@@ -36,7 +36,7 @@ import type {
 import { aliveMessage } from "../src/shared/protocol";
 import { executableName, nodeExecutables } from "./executable.fixture";
 import { resultOk } from "./hub-authority.fixture";
-import { present } from "./values.fixture";
+import { urlOf, textIn, present } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 export async function until(predicate: () => boolean) {
@@ -132,10 +132,10 @@ export async function liveFixture({
     return forced;
   };
   try {
-    globalThis.fetch = ((input, init) =>
-      /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/u.test(String(input))
+    globalThis.fetch = (input, init) =>
+      /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/u.test(urlOf(input))
         ? fetchLocal(input, init)
-        : Promise.resolve(new Response(""))) as typeof fetch;
+        : Promise.resolve(new Response(""));
     writeFileSync(
       executable,
       `#!${process.execPath}
@@ -227,7 +227,7 @@ setInterval(() => {}, 1000);
       socket.onmessage = (event) => {
         const message = withState(
           socket,
-          JSON.parse(String(event.data)) as ServerMessage
+          JSON.parse(textIn(event.data)) as ServerMessage
         );
         messages.push(message);
         if (message.type === "state") {
@@ -300,7 +300,7 @@ setInterval(() => {}, 1000);
     const answerUploads = (client: { socket: WebSocket }, device = 0) => {
       const mine = new Set<WebSocket>();
       client.socket.on("message", (data) => {
-        const message = JSON.parse(String(data)) as ServerMessage;
+        const message = JSON.parse(textIn(data)) as ServerMessage;
         if (message.type !== "livePeers") return;
         const open = uploads.get(message.sourceId);
         if (message.upload && !open) {

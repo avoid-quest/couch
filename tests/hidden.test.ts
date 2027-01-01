@@ -7,7 +7,7 @@ import {
   matchesHidden,
   type HiddenRule,
 } from "../src/shared/hidden";
-import { statusOf } from "./values.fixture";
+import { bodyOf, statusOf } from "./values.fixture";
 
 const request = (path: string, method = "GET", body?: unknown) =>
   new Request(`http://couch.test${path}`, {
@@ -33,7 +33,7 @@ test("Core keeps hidden items and words, once each, until one is removed", async
       })
     );
     expect(word.status).toBe(201);
-    const { rule } = (await word.json()) as { rule: HiddenRule };
+    const { rule } = await bodyOf<{ rule: HiddenRule }>(word);
     expect(rule).toMatchObject({
       kind: "word",
       value: "fiorello",
@@ -45,9 +45,8 @@ test("Core keeps hidden items and words, once each, until one is removed", async
       })
     );
     expect(again.status).toBe(200);
-    expect(((await again.json()) as { rule: HiddenRule }).rule.id).toBe(
-      rule.id
-    );
+    const same = await bodyOf<{ rule: HiddenRule }>(again);
+    expect(same.rule.id).toBe(rule.id);
     await hidden.handle(
       request("/api/hidden", "POST", {
         rule: {
@@ -59,9 +58,9 @@ test("Core keeps hidden items and words, once each, until one is removed", async
     );
     expect(changes).toBe(2);
     const response = await hidden.handle(request("/api/hidden"));
-    const listed = (await response.json()) as {
+    const listed = await bodyOf<{
       rules: HiddenRule[];
-    };
+    }>(response);
     expect(listed.rules.map((item) => item.label).toSorted()).toEqual([
       "Fiorello",
       "Random",
@@ -91,13 +90,10 @@ test("Core keeps hidden items and words, once each, until one is removed", async
     ).toBe(200);
     expect(changes).toBe(3);
     const answer = await hidden.handle(request("/api/hidden"));
-    expect(
-      (
-        (await answer.json()) as {
-          rules: HiddenRule[];
-        }
-      ).rules.map((item) => item.label)
-    ).toEqual(["Random"]);
+    const { rules } = await bodyOf<{
+      rules: HiddenRule[];
+    }>(answer);
+    expect(rules.map((item) => item.label)).toEqual(["Random"]);
   } finally {
     hidden.close();
   }
@@ -166,7 +162,7 @@ test("a word rule matches the same on a device in any locale", async () => {
         rule: { kind: "word", value: "I", label: "I" },
       })
     );
-    const { rule } = (await response.json()) as { rule: HiddenRule };
+    const { rule } = await bodyOf<{ rule: HiddenRule }>(response);
     expect(rule.value).toBe("i");
     expect(
       matchesHidden([rule], {

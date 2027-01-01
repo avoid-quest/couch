@@ -15,7 +15,7 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
-import { present } from "./values.fixture";
+import { textIn, present } from "./values.fixture";
 import { withState } from "./whole-state.fixture";
 
 const until = async (predicate: () => boolean, timeout = 3_000) => {
@@ -56,7 +56,7 @@ void test(
     socket.onmessage = (event) => {
       const message = withState(
         socket,
-        JSON.parse(String(event.data)) as ServerMessage
+        JSON.parse(textIn(event.data)) as ServerMessage
       );
       if (message.type === "state") state = message.state;
       if (message.type === "result") {

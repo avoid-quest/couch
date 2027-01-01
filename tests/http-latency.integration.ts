@@ -17,7 +17,7 @@ import { serve } from "../src/server/http";
 import { createPassThrough } from "../src/server/pass-through";
 import { createSendspin } from "../src/server/sendspin";
 import { percentile, writeEvidence } from "./evidence";
-import { present } from "./values.fixture";
+import { textIn, present } from "./values.fixture";
 
 void test(
   "shared HTTP and HTTPS keep-alive responses retain plain HTTP latency",
@@ -308,7 +308,7 @@ for (const [scheme, stops] of [
       listener.on("message", (data) => {
         const answer =
           /^{"type":"server\/time","payload":{"client_transmitted":"(.*)","server_received":\d+,"server_transmitted":\d+}}$/.exec(
-            String(data)
+            textIn(data)
           );
         if (answer) answered.push(present(answer[1]));
       });

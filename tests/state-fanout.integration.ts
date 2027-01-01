@@ -8,6 +8,7 @@ import { openStore } from "../src/server/store";
 import { aliveMessage } from "../src/shared/protocol";
 import { resultOk, resultRefused } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
+import { textIn } from "./values.fixture";
 
 async function fixture(t: TestContext) {
   const directory = mkdtempSync(join(tmpdir(), "couch-state-fanout-")),
@@ -126,7 +127,7 @@ void test(
     const { first } = await fixture(t);
     const answers: string[] = [];
     first.socket.on("message", (data) => {
-      if (String(data) === aliveMessage) answers.push(String(data));
+      if (textIn(data) === aliveMessage) answers.push(textIn(data));
     });
     first.socket.send(aliveMessage);
     await until(() => answers.length === 1);

@@ -13,7 +13,7 @@ import type {
   UpdateState,
   UpdateTarget,
 } from "../src/shared/app-bridge";
-import { present, statusOf, bodyOf } from "./values.fixture";
+import { textIn, present, statusOf, bodyOf } from "./values.fixture";
 
 void test(
   "a phone administrator updates a Client TV through its paired WebSocket",
@@ -70,7 +70,7 @@ void test(
         { headers: { Origin: hub.origin } }
       );
       socket.onmessage = (event) => {
-        const message = JSON.parse(String(event.data));
+        const message = JSON.parse(textIn(event.data));
         if (message.type !== "updates") return;
         tvActions.push(message.action);
         if (message.action.op === "install")

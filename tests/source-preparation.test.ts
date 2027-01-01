@@ -8,7 +8,7 @@ import {
   prepareSource,
 } from "../src/server/source-preparation";
 import type { WebMediaSource } from "../src/server/web-media";
-import { present, statusOf } from "./values.fixture";
+import { urlOf, present, statusOf } from "./values.fixture";
 
 const request = spyOn(globalThis, "fetch");
 beforeEach(() => request.mockReset());
@@ -44,14 +44,17 @@ test("sound-only preparation and protected delivery never fetch a separate video
   );
   const fetched: string[] = [],
     sent: Headers[] = [];
-  const relay = createPassThrough(() => true, ((url, init) =>
-    Promise.try(() => {
-      fetched.push(String(url));
-      sent.push(new Headers(init?.headers));
-      return new Response("audio", {
-        headers: { "Content-Type": "audio/mp4" },
-      });
-    })) as typeof fetch);
+  const relay = createPassThrough(
+    () => true,
+    (url, init) =>
+      Promise.try(() => {
+        fetched.push(urlOf(url));
+        sent.push(new Headers(init?.headers));
+        return new Response("audio", {
+          headers: { "Content-Type": "audio/mp4" },
+        });
+      })
+  );
   const routed = await relay.prepare(
     "playing",
     selected,
@@ -114,7 +117,7 @@ test("audio-only HLS retains the language choices and classifies only audio with
   request.mockImplementation((url) =>
     Promise.try(() =>
       manifest(
-        String(url) === source ? master : "#EXTM3U\n#EXTINF:2,\naudio.aac\n"
+        urlOf(url) === source ? master : "#EXTM3U\n#EXTINF:2,\naudio.aac\n"
       )
     )
   );
@@ -134,7 +137,7 @@ test("audio-only HLS retains the language choices and classifies only audio with
   const { audioManifest } = await preparation.select({ source }, channels);
   expect(audioManifest).toEqual(selected.audioManifest);
   expect(await preparation.live(selected.source, selected)).toBe(true);
-  expect(request.mock.calls.map((call) => String(call[0]))).toEqual([
+  expect(request.mock.calls.map((call) => urlOf(call[0]))).toEqual([
     source,
     "https://media.example/en.m3u8",
   ]);
@@ -159,11 +162,11 @@ test("synthetic classification uses redirected audio destinations without granti
   request.mockImplementation((url) =>
     Promise.try(() => {
       const result = manifest(
-        String(url) === source
+        urlOf(url) === source
           ? master
           : "#EXTM3U\n#EXTINF:2,\naudio.aac\n#EXT-X-ENDLIST\n"
       );
-      if (String(url) === source)
+      if (urlOf(url) === source)
         Object.defineProperty(result, "url", { value: effective });
       return result;
     })
@@ -178,7 +181,7 @@ test("synthetic classification uses redirected audio destinations without granti
   );
   expect(selected.audioManifest?.url).toBe(effective);
   expect(await preparation.live(selected.source, selected)).toBe(false);
-  expect(request.mock.calls.map((call) => String(call[0]))).toEqual([
+  expect(request.mock.calls.map((call) => urlOf(call[0]))).toEqual([
     source,
     "https://redirected.example/path/en.m3u8",
   ]);
@@ -199,22 +202,22 @@ test("synthetic HLS protects every audio choice and child with playback signatur
   request.mockRejectedValue(new Error("Protected media used raw fetch."));
   const fetched: Array<{ url: string; headers: Headers }> = [];
   let active = true;
-  const relay = createPassThrough((id) => active && id === "playing", ((
-    url,
-    init
-  ) =>
-    Promise.try(() => {
-      fetched.push({ url: String(url), headers: new Headers(init?.headers) });
-      if (String(url).endsWith(".m3u8"))
-        return manifest("#EXTM3U\n#EXTINF:2,\nsegment.aac\n#EXT-X-ENDLIST\n");
-      return new Response("audio", {
-        status: 206,
-        headers: {
-          "Content-Type": "audio/aac",
-          "Content-Range": "bytes 0-4/5",
-        },
-      });
-    })) as typeof fetch);
+  const relay = createPassThrough(
+    (id) => active && id === "playing",
+    (url, init) =>
+      Promise.try(() => {
+        fetched.push({ url: urlOf(url), headers: new Headers(init?.headers) });
+        if (urlOf(url).endsWith(".m3u8"))
+          return manifest("#EXTM3U\n#EXTINF:2,\nsegment.aac\n#EXT-X-ENDLIST\n");
+        return new Response("audio", {
+          status: 206,
+          headers: {
+            "Content-Type": "audio/aac",
+            "Content-Range": "bytes 0-4/5",
+          },
+        });
+      })
+  );
   try {
     const routed = await relay.prepare(
       "playing",

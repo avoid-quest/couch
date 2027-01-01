@@ -36,7 +36,7 @@ function page({ byKeys = true } = {}) {
   const body = new Control();
   const document = {
     body,
-    activeElement: body as Control,
+    activeElement: body,
     documentElement: { hasAttribute: () => byKeys },
   };
   class Observer {

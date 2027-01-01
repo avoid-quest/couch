@@ -13,7 +13,7 @@ import {
 } from "../src/shared/session-parts";
 import { resultRefused, resultOk } from "./hub-authority.fixture";
 import { atOnce, liveFixture, until } from "./live-input.fixture";
-import { present } from "./values.fixture";
+import { textIn, present } from "./values.fixture";
 
 const publication = {
   type: "publishLive",
@@ -548,7 +548,7 @@ void test("a listener who joins costs the others less than one whole list", asyn
     let state: SessionState | undefined,
       bytes = 0;
     page.on("message", (data) => {
-      const text = String(data);
+      const text = textIn(data);
       bytes += text.length;
       state = parts(read(text)) ?? state;
     });
@@ -599,7 +599,7 @@ void test("listeners hear together who else came, joined and went, and whoever j
     await listen(first);
     let heard = 0;
     first.socket.on("message", (data) => {
-      if (String(data).startsWith('{"type":"couch"')) heard++;
+      if (textIn(data).startsWith('{"type":"couch"')) heard++;
     });
     const began = performance.now();
     const others: (typeof first)[] = [];

@@ -22,7 +22,7 @@ import type {
 import { resultOk } from "./hub-authority.fixture";
 import { addStation, joined, until } from "./joined-rooms.fixture";
 import { liveFixture } from "./live-input.fixture";
-import { present, listening } from "./values.fixture";
+import { textIn, present, listening } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const kinds = (tracks: MediaTrack[] | undefined) =>
@@ -66,7 +66,7 @@ void test(
       socket.onmessage = (event) => {
         const message = withState(
           socket,
-          JSON.parse(String(event.data)) as ServerMessage
+          JSON.parse(textIn(event.data)) as ServerMessage
         );
         messages.push(message);
         if (message.type === "state") {

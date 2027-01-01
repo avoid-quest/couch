@@ -9,7 +9,7 @@ import { test, type TestContext } from "node:test";
 import { WebSocket, WebSocketServer } from "ws";
 
 import { createLiveStreams } from "../src/server/live-stream";
-import { present, closed, statusOf, textOf } from "./values.fixture";
+import { textIn, present, closed, statusOf, textOf } from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const hasFfmpeg =
@@ -119,7 +119,7 @@ async function fixture(t: TestContext) {
     const client = new WebSocket(`ws://127.0.0.1:${address.port}`);
     clients.push(client);
     const messages: { type: string; error?: string }[] = [];
-    client.on("message", (data) => messages.push(JSON.parse(String(data))));
+    client.on("message", (data) => messages.push(JSON.parse(textIn(data))));
     await once(client, "open");
     const [socket] = (await connected) as [WebSocket];
     const accepted = streams.accept(sourceId, socket);

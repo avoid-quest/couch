@@ -84,11 +84,12 @@ test("metadata hides private descriptors; absent or unauthorized sources do no i
 
 test("image reads deduplicate and enforce byte, raster dimension and signature limits", async () => {
   let calls = 0;
-  const read = createPreviewImages((() =>
+  const read = createPreviewImages(() =>
     Promise.try(() => {
       calls++;
       return picture();
-    })) as typeof fetch);
+    })
+  );
   const a = await playbackPreviewResponse(
     request("0"),
     () => Promise.try(() => source()),
@@ -113,12 +114,13 @@ test("image reads deduplicate and enforce byte, raster dimension and signature l
     ["image/png", large],
     ["image/jpeg", new TextEncoder().encode("NOT AN IMAGE")],
   ] as const) {
-    const read = createPreviewImages((() =>
+    const read = createPreviewImages(() =>
       Promise.resolve(
         new Response(bytes, {
           headers: { "content-type": type },
         })
-      )) as typeof fetch);
+      )
+    );
     expect(
       await statusOf(
         playbackPreviewResponse(

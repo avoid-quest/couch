@@ -15,7 +15,7 @@ import {
   loadAnimeUnityList,
   resolveAnimeUnityLink,
 } from "./kit-video.fixture";
-import { present, statusOf, bodyOf } from "./values.fixture";
+import { urlOf, present, statusOf, bodyOf } from "./values.fixture";
 
 const transport = "https://animeunity.cv";
 const anime = `${animeUnityOrigin}/anime/12-one-piece`;
@@ -63,13 +63,11 @@ const cookies = {
   "Set-Cookie": "animeunity_session=anonymous; Path=/; HttpOnly",
 };
 type Call = { url: string; init?: RequestInit };
-const fixture = (
-  body: string | ((call: Call) => string | Response),
-  calls: Call[] = []
-) =>
-  ((input: RequestInfo | URL, init?: RequestInit) =>
+const fixture =
+  (body: string | ((call: Call) => string | Response), calls: Call[] = []) =>
+  (input: RequestInfo | URL, init?: RequestInit) =>
     Promise.try(() => {
-      const call = { url: String(input), init };
+      const call = { url: urlOf(input), init };
       calls.push(call);
       assert.equal(init?.credentials, "omit");
       assert.equal(
@@ -80,7 +78,7 @@ const fixture = (
       );
       const result = typeof body === "function" ? body(call) : body;
       return result instanceof Response ? result : new Response(result);
-    })) as typeof fetch;
+    });
 
 void test("AnimeUnity canonical references distinguish title and database episode IDs", () => {
   assert.equal(
@@ -185,17 +183,15 @@ void test("catalogue and search read only public collection metadata", async () 
 });
 
 const moved = "https://www.animeunity.test";
-const recoveryFixture = (
-  handle: (call: Call) => Response | Promise<Response>,
-  calls: Call[] = []
-) =>
-  (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const call = { url: String(input), init };
+const recoveryFixture =
+  (handle: (call: Call) => Response | Promise<Response>, calls: Call[] = []) =>
+  async (input: RequestInfo | URL, init?: RequestInit) => {
+    const call = { url: urlOf(input), init };
     calls.push(call);
     assert.equal(init?.credentials, "omit");
     assert.ok(init?.signal);
     return handle(call);
-  }) as typeof fetch;
+  };
 
 void test("a domain redirect heals browsing, search pagination and saved title requests", async () => {
   const calls: Call[] = [];
@@ -462,11 +458,11 @@ void test("unpublished episodes and malformed title identities cannot enter play
 
 void test("invalid URL targets, cursors and queries fail before requests", async () => {
   let calls = 0;
-  const never = (() =>
+  const never = () =>
     Promise.try(() => {
       calls++;
       throw new Error("Unexpected request");
-    })) as typeof fetch;
+    });
   for (const request of [
     { url: "https://evil.example/archivio" },
     { url: `${animeUnityOrigin}/embed-url/5987` },

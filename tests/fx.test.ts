@@ -276,7 +276,7 @@ test("Core takes every setting of every offered effect at its ends and choices, 
           effects: [{ ...started, [parameter.key]: value }],
         };
         const parsed = parseFxSettings(settings);
-        if (parsed) expect(parsed).toEqual(settings as FxSettings);
+        if (parsed) expect(parsed).toEqual(settings);
         return parsed !== undefined;
       };
       const right =

@@ -12,7 +12,7 @@ import { playbackMediaId } from "../src/server/progress";
 import { createSession } from "../src/server/session";
 import { openStore } from "../src/server/store";
 import type { ServerMessage, SessionState } from "../src/shared/protocol";
-import { present } from "./values.fixture";
+import { textIn, present } from "./values.fixture";
 import { withState } from "./whole-state.fixture";
 
 const entry = (id: string) => ({
@@ -241,7 +241,7 @@ void test(
       socket.onmessage = (event) => {
         const message = withState(
           socket,
-          JSON.parse(String(event.data)) as ServerMessage
+          JSON.parse(textIn(event.data)) as ServerMessage
         );
         if (message.type === "state") window.state = message.state;
       };

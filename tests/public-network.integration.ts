@@ -29,7 +29,7 @@ import {
 } from "../src/server/public-network";
 import { createRadio, RadioError } from "../src/server/radio";
 import { publicSite } from "./public-site.fixture";
-import { present, closed, statusOf } from "./values.fixture";
+import { urlOf, present, closed, statusOf } from "./values.fixture";
 
 const told = (options: LookupOptions) => {
   const { promise, resolve } = Promise.withResolvers<unknown[]>();
@@ -178,7 +178,7 @@ void test("public HLS relay rejects signed private variants, keys and segments b
   const denied: string[] = [];
   for (const manifest of manifests) {
     const request = (async (input, init) => {
-      if (String(input) !== master) return publicFetch(input, init);
+      if (urlOf(input) !== master) return publicFetch(input, init);
       const response = new Response(manifest, {
         headers: { "Content-Type": "application/vnd.apple.mpegurl" },
       });
@@ -228,7 +228,7 @@ void test("Core's media listener is literal loopback, guarded and media-only", a
   const port = (sentinel.address() as AddressInfo).port;
   const master = "https://public-media.test/master.m3u8";
   const request = (async (input, init) => {
-    if (String(input) !== master) return publicFetch(input, init);
+    if (urlOf(input) !== master) return publicFetch(input, init);
     const response = new Response(
       `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\nhttp://127.0.0.1:${port}/private.m3u8\n`,
       { headers: { "Content-Type": "application/vnd.apple.mpegurl" } }

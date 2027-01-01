@@ -49,7 +49,7 @@ test("a film between black bars has the shape of its picture, and a dark one kee
 
 test("a read that failed isn't kept as no light: the next showing reads the picture again", async () => {
   const src = "https://example.test/cover.jpg";
-  const globals = globalThis as unknown as Record<string, unknown>;
+  const globals = globalThis as Record<string, unknown>;
   const saved = {
     fetch: globals.fetch,
     createImageBitmap: globals.createImageBitmap,
@@ -91,7 +91,7 @@ test("a read that failed isn't kept as no light: the next showing reads the pict
 });
 
 test("a picture of a kind Core never reads is asked for once, and has no light", async () => {
-  const globals = globalThis as unknown as Record<string, unknown>;
+  const globals = globalThis as Record<string, unknown>;
   const saved = {
     fetch: globals.fetch,
     createImageBitmap: globals.createImageBitmap,
@@ -134,7 +134,7 @@ test("pictures leave connections to Core for sound while their hosts don't answe
     const { promise, resolve: answer } = Promise.withResolvers<Response>();
     asked.push({ url, answer });
     return promise;
-  }) as unknown as typeof fetch;
+  }) as typeof fetch;
   try {
     const credentials = { origin: "https://couch.test", token: "fixture" };
     const read = (name: number) => {
