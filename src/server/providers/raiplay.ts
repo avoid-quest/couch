@@ -15,7 +15,7 @@ import { providerFailure, sourceItem, withPageCache } from "./source";
 function row(value: SourceItem) {
   const item = sourceItem("raiplay", value);
   if (value.kind === "season")
-    item.title = item.title.replace(/ - Puntate$/i, "");
+    item.title = item.title.replace(/ - Puntate$/iu, "");
   if (item.subtitle) item.subtitle = item.subtitle.replace(raiPlaySeason, "");
   return item;
 }
@@ -24,9 +24,9 @@ export async function browseRaiPlay(
   request: BrowseRequest,
   signal?: AbortSignal
 ): Promise<ProviderPage> {
-  const query = request.query?.trim().replace(/\s+/g, " ");
+  const query = request.query?.trim().replace(/\s+/gu, " ");
   const { cursor } = request;
-  const pagePattern = query ? /^\d{1,4}(?::\d{1,4})?$/ : /^\d{1,4}$/;
+  const pagePattern = query ? /^\d{1,4}(?::\d{1,4})?$/u : /^\d{1,4}$/u;
   if (cursor !== undefined && !pagePattern.test(cursor))
     throw new ProviderError("This page is too old. Search again.", 400);
   if (query && (query.length < 2 || query.length > 200))
@@ -157,7 +157,7 @@ export function createRaiPlayProgrammeLoader(
     const source = new URL(ref.url);
     source.hash = "";
     if (
-      !/^\/(?:programmi|collezioni)\/[a-z0-9_%.-]+(?:\/ContentSet-[a-f0-9-]+\.json)?$/i.test(
+      !/^\/(?:programmi|collezioni)\/[a-z0-9_%.-]+(?:\/ContentSet-[a-f0-9-]+\.json)?$/iu.test(
         source.pathname
       )
     ) {
@@ -175,7 +175,7 @@ export function createRaiPlayProgrammeLoader(
     for (const item of items) {
       if (
         item.kind !== "collection" ||
-        !/\/ContentSet-[a-f0-9-]+\.json$/i.test(new URL(item.url).pathname)
+        !/\/ContentSet-[a-f0-9-]+\.json$/iu.test(new URL(item.url).pathname)
       )
         continue;
       // oxlint-disable-next-line no-await-in-loop -- asks RaiPlay for one set of episodes at a time

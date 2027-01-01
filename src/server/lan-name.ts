@@ -8,20 +8,20 @@ export function resolverSearchDomains(text: string, localDomain?: string) {
   let domains: string[] = [];
   for (const line of text.split("\n")) {
     const [key, ...values] = line
-      .replace(/[;#].*$/, "")
+      .replace(/[;#].*$/u, "")
       .trim()
-      .split(/\s+/);
+      .split(/\s+/u);
     if (key === "search" || key === "domain")
       domains = key === "domain" ? values.slice(0, 1) : values;
   }
-  return localDomain === undefined ? domains : localDomain.trim().split(/\s+/);
+  return localDomain === undefined ? domains : localDomain.trim().split(/\s+/u);
 }
 export function lanNames(host: string, domains: string[]) {
-  const full = host.toLowerCase().replace(/\.$/, "");
+  const full = host.toLowerCase().replace(/\.$/u, "");
   const [short = ""] = full.split(".");
   const names = [
     ...domains.map(
-      (domain) => `${short}.${domain.toLowerCase().replace(/\.$/, "")}`
+      (domain) => `${short}.${domain.toLowerCase().replace(/\.$/u, "")}`
     ),
     ...(full.includes(".") ? [full] : []),
   ];
@@ -34,7 +34,7 @@ export function lanNames(host: string, domains: string[]) {
         .every(
           (label) =>
             label.length <= 63 &&
-            /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)
+            /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/u.test(label)
         )
   );
 }
@@ -49,7 +49,7 @@ export async function systemLanNames() {
     else if (process.platform === "darwin")
       domains = [
         ...(await systemCommand("/usr/sbin/scutil", ["--dns"])).matchAll(
-          /^\s*search domain\[\d+\]\s*:\s*(\S+)/gm
+          /^\s*search domain\[\d+\]\s*:\s*(\S+)/gmu
         ),
       ].flatMap((match) => match[1] ?? []);
     else if (process.platform === "win32") {

@@ -12,10 +12,10 @@ import { readProviderBytes } from "./providers/http";
 import { publicFetch } from "./public-network";
 
 export const subtitleSizeLimit = 2 * 1024 * 1024;
-const cues = /\d{2}:\d{2}[,.]\d{3}\s+-->/;
+const cues = /\d{2}:\d{2}[,.]\d{3}\s+-->/u;
 const webVtt = (content: string, srt: boolean) =>
   srt
-    ? `WEBVTT\n\n${content.replace(/^\uFEFF/, "").replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2")}`
+    ? `WEBVTT\n\n${content.replace(/^\uFEFF/u, "").replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/gu, "$1.$2")}`
     : content;
 
 const key = randomBytes(32);
@@ -61,7 +61,7 @@ export function createSubtitles(
       if (
         !name ||
         name.length > 160 ||
-        /[\\/\u0000-\u001f\u007f]/.test(name) ||
+        /[\\/\u0000-\u001f\u007f]/u.test(name) ||
         ![".srt", ".vtt"].includes(extension)
       )
         return json({ error: "Choose an SRT or WebVTT subtitle file." }, 400);
@@ -149,7 +149,7 @@ export function createSubtitles(
         return new Response("The source's subtitles couldn't be read.", {
           status: 502,
         });
-      return vtt(webVtt(content, !/^\uFEFF?WEBVTT/.test(content)));
+      return vtt(webVtt(content, !/^\uFEFF?WEBVTT/u.test(content)));
     },
     close() {
       closed = true;

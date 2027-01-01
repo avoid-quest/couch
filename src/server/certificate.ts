@@ -28,7 +28,7 @@ const der = (tag: number, ...parts: Buffer[]) => {
 const sequence = (...parts: Buffer[]) => der(0x30, ...parts);
 const oid = (hex: string) => der(0x06, Buffer.from(hex, "hex"));
 const time = (date: Date) =>
-  der(0x17, Buffer.from(date.toISOString().replace(/^\d\d|[-:T]|\.\d+/g, "")));
+  der(0x17, Buffer.from(date.toISOString().replace(/^\d\d|[-:T]|\.\d+/gu, "")));
 const extension = (id: string, critical: boolean, value: Buffer) =>
   sequence(
     oid(id),
@@ -58,7 +58,7 @@ export async function certificate(dir: string, names: string[]) {
     );
   const publicKey = createPublicKey(key);
   const wanted = names.filter(
-    (value) => isIPv4(value) || /^[a-z0-9.-]+$/.test(value)
+    (value) => isIPv4(value) || /^[a-z0-9.-]+$/u.test(value)
   );
   const saved = await readFile(certPath, "utf8").catch(() => "");
   const current = saved ? new X509Certificate(saved) : null;
@@ -108,7 +108,7 @@ export async function certificate(dir: string, names: string[]) {
     ecdsaSha256,
     der(0x03, Buffer.from([0]), sign("sha256", tbs, createPrivateKey(key)))
   );
-  const lines = body.toString("base64").match(/.{1,64}/g) ?? [];
+  const lines = body.toString("base64").match(/.{1,64}/gu) ?? [];
   const cert = `-----BEGIN CERTIFICATE-----\n${lines.join("\n")}\n-----END CERTIFICATE-----\n`;
   await writeFile(certPath, cert);
   return { key, cert };

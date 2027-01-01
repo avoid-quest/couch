@@ -17,7 +17,7 @@ export function onStationSite(link: string, address: string) {
   try {
     const page = new URL(link).hostname;
     const host = new URL(address).hostname;
-    const site = page.replace(/^www\./, "");
+    const site = page.replace(/^www\./u, "");
     return isStationSite(page) && (host === site || host.endsWith(`.${site}`));
   } catch {
     return false;

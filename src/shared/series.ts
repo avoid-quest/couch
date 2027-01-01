@@ -12,12 +12,14 @@ export const isEpisodePage = (url: string) =>
   seriesSources.includes(providerForUrl(url));
 
 export const seriesPage = (url: string) =>
-  url.replace(/\/(?:season-\d+|ContentSet-[^/]+)$/, "");
+  url.replace(/\/(?:season-\d+|ContentSet-[^/]+)$/u, "");
 
 export function seriesOf(url: string, collection?: MediaCollection | null) {
   if (!isEpisodePage(url)) return;
   if (providerForUrl(url) === "streamingcommunity")
-    return /^(streamingcommunity:\d+):\d+$/.exec(mediaIdentity(url) ?? "")?.[1];
+    return /^(streamingcommunity:\d+):\d+$/u.exec(
+      mediaIdentity(url) ?? ""
+    )?.[1];
   const page = collection?.parent ?? collection;
   return page && !page.url.includes("/collezioni/")
     ? seriesPage(page.url)

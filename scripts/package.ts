@@ -5,7 +5,7 @@ import { join, sep } from "node:path";
 import { version } from "../package.json";
 import { appUpdateName, type AppManifest } from "../src/shared/updates";
 
-const preview = /-preview\.\d+$/.test(version);
+const preview = /-preview\.\d+$/u.test(version);
 const options = preview
   ? [
       "-c.productName=Couch Preview",

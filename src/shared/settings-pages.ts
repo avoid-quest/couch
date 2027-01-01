@@ -57,7 +57,8 @@ const isSettingsPage = (page: string): page is SettingsPage =>
 export const settingsPageForPath = (pathname: string): SettingsPage | null =>
   Object.keys(settingsPages)
     .filter(isSettingsPage)
-    .find((page) => settingsPages[page].path === pathname.replace(/\/$/, "")) ??
-  null;
+    .find(
+      (page) => settingsPages[page].path === pathname.replace(/\/$/u, "")
+    ) ?? null;
 export const settingsPagePath = (page: SettingsPage | null) =>
   page ? settingsPages[page].path : "/settings";

@@ -156,7 +156,7 @@ export async function buildLiveAudio(
     ["-l", executable],
     work
   );
-  if (!/\bminos 13\.0(?:\.0)?\s/.test(commands))
+  if (!/\bminos 13\.0(?:\.0)?\s/u.test(commands))
     throw new Error("Capture must target macOS 13.0.");
   const linked = await run(
     "dependencies",
@@ -170,7 +170,7 @@ export async function buildLiveAudio(
       .slice(1)
       .some(
         (line) =>
-          line.trim() && !/^\s*\/(?:System\/Library\/|usr\/lib\/)/.test(line)
+          line.trim() && !/^\s*\/(?:System\/Library\/|usr\/lib\/)/u.test(line)
       )
   )
     throw new Error(

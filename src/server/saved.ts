@@ -156,7 +156,7 @@ export function createSaved({
             maxBytes
           );
           authorize();
-          if (typeof token !== "string" || !/^[\w-]{16,80}$/.test(token))
+          if (typeof token !== "string" || !/^[\w-]{16,80}$/u.test(token))
             throw new ControllerError("Name the removal.");
           const before = removals.get(token);
           if (before) {

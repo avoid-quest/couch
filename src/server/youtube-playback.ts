@@ -89,14 +89,14 @@ export async function selectYouTubeMedia(
   const audios = (delivery.audio ?? []).filter(
     (row) =>
       row.protocol === "progressive" &&
-      (options.vp9 || /^(mp4a|aac)/.test(row.codec ?? ""))
+      (options.vp9 || /^(mp4a|aac)/u.test(row.codec ?? ""))
   );
   const audio = audios[0];
   const formats = (delivery.video ?? []).filter(
     (row) =>
       row.protocol === "progressive" &&
-      (/^(avc1|h264)/.test(row.codec ?? "") ||
-        (options.vp9 && /^vp0?9/.test(row.codec ?? ""))) &&
+      (/^(avc1|h264)/u.test(row.codec ?? "") ||
+        (options.vp9 && /^vp0?9/u.test(row.codec ?? ""))) &&
       (!row.videoOnly || audio || pictureOnly)
   );
   async function fromHls(playlist: StreamFormat) {
@@ -122,7 +122,7 @@ export async function selectYouTubeMedia(
         (r) => r.type === "AUDIO" && r.groupId === group && r.url
       );
       return (
-        tracks.find((r) => /original/i.test(r.name)) ??
+        tracks.find((r) => /original/iu.test(r.name)) ??
         tracks.find((r) => r.isDefault) ??
         tracks[0]
       );
@@ -140,11 +140,11 @@ export async function selectYouTubeMedia(
       (v) =>
         v.resolution &&
         (!v.codecs ||
-          /avc1|h264/.test(v.codecs) ||
-          (options.vp9 && /vp0?9/.test(v.codecs)))
+          /avc1|h264/u.test(v.codecs) ||
+          (options.vp9 && /vp0?9/u.test(v.codecs)))
     );
     const isVp9 = (address: string) =>
-      /vp0?9/.test(variants.find((v) => v.url === address)?.codecs ?? "");
+      /vp0?9/u.test(variants.find((v) => v.url === address)?.codecs ?? "");
     const all = variants.flatMap(
       ({ url: address, resolution, frameRate, bandwidth }) =>
         resolution
@@ -223,7 +223,7 @@ export async function selectYouTubeMedia(
     const matches = pool
       .filter((row) => row.height === chosen.height && row.fps === chosen.fps)
       .map((row) => row.format);
-    return matches.find((row) => /^vp0?9/.test(row.codec ?? "")) ?? matches[0];
+    return matches.find((row) => /^vp0?9/u.test(row.codec ?? "")) ?? matches[0];
   };
 
   if (hls && (delivery.live || !soundOnly || !audio || options.playlist)) {

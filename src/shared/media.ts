@@ -35,7 +35,7 @@ export type MediaCollection = CollectionLink & {
   parent?: CollectionLink;
 };
 
-export const episodeTitle = /^S(\d{1,3})E(\d{1,4})(?: · (.+))?$/;
+export const episodeTitle = /^S(\d{1,3})E(\d{1,4})(?: · (.+))?$/u;
 export const episodeSeries = ({
   title,
   subtitle,

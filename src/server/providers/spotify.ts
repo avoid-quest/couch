@@ -26,7 +26,7 @@ const unavailable = () =>
 const from = "plays from YouTube";
 
 const released = (item: ProviderItem) =>
-  /^https:\/\/open\.spotify\.com\/(track|album)\//.exec(item.url)?.[1];
+  /^https:\/\/open\.spotify\.com\/(track|album)\//u.exec(item.url)?.[1];
 const sameRow = (a: ProviderItem, b: ProviderItem) =>
   a.url === b.url ||
   (!!released(a) &&

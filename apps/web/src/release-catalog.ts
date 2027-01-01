@@ -29,7 +29,7 @@ function installers(release: unknown): Catalog[Channel] {
     !Array.isArray(release.assets)
   )
     throw new Error("GitHub sent a release this site can't read");
-  const version = release.tag_name.replace(/^v/, "");
+  const version = release.tag_name.replace(/^v/u, "");
   const assets = release.assets.filter(isAsset);
   return Object.fromEntries(
     formats.flatMap((format) =>

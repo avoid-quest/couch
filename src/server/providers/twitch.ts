@@ -14,7 +14,7 @@ export async function browseTwitch(
   signal?: AbortSignal
 ): Promise<ProviderPage> {
   const search = request.query?.trim() ?? "";
-  if (search.length > 200 || /[\u0000-\u001f\u007f]/.test(search))
+  if (search.length > 200 || /[\u0000-\u001f\u007f]/u.test(search))
     throw new ProviderError(
       "Use a Twitch search of up to 200 characters.",
       400

@@ -28,7 +28,7 @@ async function command(file: string, args: string[]) {
 
 function startupEnabled(configuration: string): boolean {
   if (
-    /^Failed to (?:load configuration from|open configuration directory) /m.test(
+    /^Failed to (?:load configuration from|open configuration directory) /mu.test(
       configuration
     )
   )
@@ -39,14 +39,14 @@ function startupEnabled(configuration: string): boolean {
   let current: Record<string, string> | undefined;
   for (const line of configuration.split("\n")) {
     if (line === "Sources:") break;
-    const section = /^\s*\[([^\]]+)\]\s*$/.exec(line)?.[1];
+    const section = /^\s*\[([^\]]+)\]\s*$/u.exec(line)?.[1];
     if (section) {
       current = {};
       groups.set(section, current);
       continue;
     }
     const [, key, value = ""] =
-      /^(?:[A-Z]|\d+)?\s+([\w-]+)=(.*)$/.exec(line) ?? [];
+      /^(?:[A-Z]|\d+)?\s+([\w-]+)=(.*)$/u.exec(line) ?? [];
     if (key && current) current[key] = value.trim();
   }
   if (!groups.size)
@@ -58,10 +58,11 @@ function startupEnabled(configuration: string): boolean {
     if (!name.startsWith("Seat:") || name === "Seat:*") continue;
     const pattern = name
       .slice(5)
-      .replace(/[.+^${}()|[\]\\]/g, "\\$&")
-      .replace(/\*/g, ".*")
-      .replace(/\?/g, ".");
-    if (new RegExp(`^${pattern}$`).test("seat0")) Object.assign(seat, values);
+      .replace(/[.+^${}()|[\]\\]/gu, "\\$&")
+      .replace(/\*/gu, ".*")
+      .replace(/\?/gu, ".");
+    if (new RegExp(`^${pattern}$`, "u").test("seat0"))
+      Object.assign(seat, values);
   }
   const user = seat["autologin-user"] || "";
   if (groups.get("LightDM")?.["start-default-seat"] === "false")
@@ -82,7 +83,7 @@ function startupEnabled(configuration: string): boolean {
 function startupBootReady(service: string, target: string, manager: string) {
   return (
     service.split("\n").includes("LoadState=loaded") &&
-    /^(?:UnitFileState=)(?:enabled|indirect)$/m.test(service) &&
+    /^(?:UnitFileState=)(?:enabled|indirect)$/mu.test(service) &&
     target.trim() === "graphical.target" &&
     manager.trim() === "lightdm.service"
   );

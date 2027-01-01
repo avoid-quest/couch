@@ -13,7 +13,7 @@ export function reportPlaybackFailure(
   message: string
 ) {
   const text = message.replace(
-    /^.* can't play this format\./s,
+    /^.* can't play this format\./su,
     "This device can't play this format."
   );
   Sentry.captureMessage(text, {

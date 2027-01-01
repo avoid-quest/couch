@@ -29,7 +29,7 @@ import { parseFxSettings } from "./fx";
 import { safePlaybackError } from "./playback-log";
 
 const isId = (value: unknown): value is string =>
-  typeof value === "string" && /^[\w-]{1,80}$/.test(value);
+  typeof value === "string" && /^[\w-]{1,80}$/u.test(value);
 const optionalId = (value: unknown) => value === undefined || isId(value);
 const toneStep = (value: unknown) =>
   typeof value === "number" &&
@@ -47,7 +47,7 @@ const liveMetadata = (value: unknown) =>
       ["title", "description"].includes(key) &&
       typeof text === "string" &&
       text.length <= 200 &&
-      !/[\u0000-\u001f\u007f]/.test(text)
+      !/[\u0000-\u001f\u007f]/u.test(text)
   );
 const mediaShape = oneOf(["atom", "playlist"]);
 const videoQuality = (value: unknown) =>
@@ -72,7 +72,7 @@ const httpUrl = (value: unknown): value is string => {
   if (
     typeof value !== "string" ||
     value.length > 4096 ||
-    /[\u0000-\u0020\u007f]/.test(value)
+    /[\u0000-\u0020\u007f]/u.test(value)
   )
     return false;
   try {
@@ -93,7 +93,7 @@ const collectionLink = (value: unknown, provider: unknown) =>
   typeof value.title === "string" &&
   value.title.length > 0 &&
   value.title.length <= 300 &&
-  !/[\u0000-\u001f\u007f]/.test(value.title);
+  !/[\u0000-\u001f\u007f]/u.test(value.title);
 
 export const validProviderCollection = (
   value: unknown,
@@ -140,7 +140,7 @@ function validAction(value: unknown): value is Action {
       return (
         isId(value.sourceId) &&
         typeof value.uploadToken === "string" &&
-        /^[a-f0-9]{64}$/.test(value.uploadToken) &&
+        /^[a-f0-9]{64}$/u.test(value.uploadToken) &&
         typeof value.kind === "string" &&
         ["microphone", "system-audio", "screen"].includes(value.kind) &&
         typeof value.audio === "boolean" &&
@@ -165,7 +165,7 @@ function validAction(value: unknown): value is Action {
           (typeof value.name === "string" &&
             value.name.trim().length > 0 &&
             value.name.length <= 200 &&
-            !/[\u0000-\u001f\u007f]/.test(value.name)))
+            !/[\u0000-\u001f\u007f]/u.test(value.name)))
       );
     case "endLive":
       return isId(value.sourceId);
@@ -216,7 +216,7 @@ function validAction(value: unknown): value is Action {
         isId(value.token) &&
         typeof value.text === "string" &&
         value.text.length <= 4096 &&
-        !/[\u0000-\u001f\u007f]/.test(value.text) &&
+        !/[\u0000-\u001f\u007f]/u.test(value.text) &&
         (value.submit === undefined || typeof value.submit === "boolean")
       );
     case "navigate":
@@ -256,7 +256,7 @@ function validAction(value: unknown): value is Action {
         (value.title === undefined ||
           (typeof value.title === "string" &&
             value.title.length <= 200 &&
-            !/[\u0000-\u001f\u007f]/.test(value.title))) &&
+            !/[\u0000-\u001f\u007f]/u.test(value.title))) &&
         (value.thumbnail === undefined || httpUrl(value.thumbnail))
       );
     case "enqueueWeb":
@@ -267,7 +267,7 @@ function validAction(value: unknown): value is Action {
         (value.title === undefined ||
           (typeof value.title === "string" &&
             value.title.length <= 200 &&
-            !/[\u0000-\u001f\u007f]/.test(value.title))) &&
+            !/[\u0000-\u001f\u007f]/u.test(value.title))) &&
         (value.thumbnail === undefined || httpUrl(value.thumbnail)) &&
         videoQuality(value.quality)
       );
@@ -344,7 +344,7 @@ function validAction(value: unknown): value is Action {
           (language) =>
             language === undefined ||
             (typeof language === "string" &&
-              /^(?:[a-z]{2,3})?$/i.test(language))
+              /^(?:[a-zA-Z]{2,3})?$/u.test(language))
         ) &&
         (value.preferences.subtitles === undefined ||
           (typeof value.preferences.subtitles === "string" &&

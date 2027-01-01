@@ -31,7 +31,7 @@ async function run(args: string[], timeout: number, signal?: AbortSignal) {
     (answer) => ({ stdout: answer.stdout, error: undefined }),
     (reason: unknown) => ({ stdout: answerOf(reason), error: reason })
   );
-  const failure = /^.*(?:Failed|not available|No default controller).*$/m
+  const failure = /^.*(?:Failed|not available|No default controller).*$/mu
     .exec(stdout)?.[0]
     ?.trim();
   if (error === undefined && !failure) return stdout;
@@ -45,7 +45,7 @@ async function run(args: string[], timeout: number, signal?: AbortSignal) {
 const devices = async (filter?: string) =>
   new Set(
     (await run(filter ? ["devices", filter] : ["devices"], 4_000))
-      .matchAll(/^Device ((?:[0-9A-F]{2}:){5}[0-9A-F]{2})/gm)
+      .matchAll(/^Device ((?:[0-9A-F]{2}:){5}[0-9A-F]{2})/gmu)
       .map(([, address]) => address)
   );
 const blocked = () => {
@@ -117,7 +117,7 @@ export function linuxBluetooth() {
   };
   const inventory = async (): Promise<BluetoothState> => {
     const controller = await run(["show"], 4_000).catch((error: unknown) => {
-      if (/No default controller/.test(messageOf(error))) return null;
+      if (/No default controller/u.test(messageOf(error))) return null;
       throw error;
     });
     if (!controller) return { adapter: "absent", devices: [], operation };
@@ -129,13 +129,13 @@ export function linuxBluetooth() {
     ]);
     return {
       adapter:
-        blocked() || /PowerState: off-blocked/.test(controller)
+        blocked() || /PowerState: off-blocked/u.test(controller)
           ? "blocked"
-          : /Powered: yes/.test(controller)
+          : /Powered: yes/u.test(controller)
             ? "available"
             : "off",
       devices: [
-        ...all.matchAll(/^Device ((?:[0-9A-F]{2}:){5}[0-9A-F]{2}) ?(.*)$/gm),
+        ...all.matchAll(/^Device ((?:[0-9A-F]{2}:){5}[0-9A-F]{2}) ?(.*)$/gmu),
       ]
         .slice(0, 128)
         .map(([, address = "", name]) => ({

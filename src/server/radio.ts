@@ -45,7 +45,7 @@ import { createTurns } from "./turns";
 
 const SLOW_STATION_MS = 1_000;
 
-const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu;
 
 export class RadioError extends StatusError {
   override name = "RadioError";
@@ -60,7 +60,7 @@ function station(value: unknown): RadioStation {
     !value.name.trim() ||
     value.name.length > 200 ||
     typeof value.countryCode !== "string" ||
-    !/^(?:[A-Z]{2})?$/.test(value.countryCode) ||
+    !/^(?:[A-Z]{2})?$/u.test(value.countryCode) ||
     typeof value.codec !== "string" ||
     value.codec.length > 40 ||
     typeof value.bitrate !== "number" ||
@@ -85,7 +85,7 @@ function station(value: unknown): RadioStation {
     if (
       typeof value[key] !== "string" ||
       value[key].length > 200 ||
-      /[\u0000-\u001f\u007f]/.test(value[key])
+      /[\u0000-\u001f\u007f]/u.test(value[key])
     )
       throw new RadioError("Invalid station metadata.");
     metadata[key] = key === "tvgId" ? value[key] : value[key].trim();
@@ -138,7 +138,7 @@ function directoryStation({
       name: value.name.slice(0, 200),
       url: value.streamUrl,
       homepage: httpUrl(value.homepage),
-      countryCode: /^[A-Z]{2}$/.test(value.countryCode)
+      countryCode: /^[A-Z]{2}$/u.test(value.countryCode)
         ? value.countryCode
         : "",
       codec: value.codec.slice(0, 40),
@@ -577,7 +577,7 @@ export function createRadio({
       assertOpen();
       const q = (asked.q ?? "").trim();
       const countrycode = (asked.countrycode ?? "").trim().toUpperCase();
-      if (q.length > 100 || !/^(?:[A-Z]{2})?$/.test(countrycode))
+      if (q.length > 100 || !/^(?:[A-Z]{2})?$/u.test(countrycode))
         throw new RadioError(
           "Use a station name of up to 100 characters and a two-letter country code."
         );
@@ -687,7 +687,7 @@ export function createRadio({
         typeof name !== "string" ||
         !name.trim() ||
         name.length > 200 ||
-        /[\u0000-\u001f\u007f]/.test(name)
+        /[\u0000-\u001f\u007f]/u.test(name)
       )
         throw new RadioError("Use a name with 1 to 200 characters.");
       const parsed = httpUrl(typeof link === "string" ? link.trim() : link);

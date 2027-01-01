@@ -8,7 +8,7 @@ import {
 } from "../shared/providers";
 import type { Database } from "./sqlite";
 
-const pageOf = (source: string) => source.replace(/^web:/, "");
+const pageOf = (source: string) => source.replace(/^web:/u, "");
 const isFilm = (entry: QueueEntry) => {
   const provider = providerForUrl(pageOf(entry.source));
   return !!provider && !musicProviders.has(provider) && canIdentify(entry);

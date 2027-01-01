@@ -8,7 +8,7 @@ import { openDatabase } from "./sqlite";
 
 const limit = 1000;
 const text = (value: unknown, max: number) =>
-  typeof value === "string" && !/[\u0000-\u001f\u007f]/.test(value)
+  typeof value === "string" && !/[\u0000-\u001f\u007f]/u.test(value)
     ? value.trim().slice(0, max)
     : "";
 
@@ -98,7 +98,7 @@ export function createHidden({
             { status: result.changed ? 201 : 200 }
           );
         }
-        const id = /^\/api\/hidden\/([\w-]{1,80})$/.exec(path)?.[1];
+        const id = /^\/api\/hidden\/([\w-]{1,80})$/u.exec(path)?.[1];
         if (!id) throw new ControllerError("Hidden endpoint not found.", 404);
         if (request.method !== "DELETE")
           return new Response(null, {

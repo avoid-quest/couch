@@ -6,7 +6,7 @@ export type ReleaseNotes = {
 };
 export type ReleaseHistory = { releases: ReleaseNotes[]; more: boolean };
 
-const numbersOf = (value: string) => value.split(/\.|-preview\./).map(Number);
+const numbersOf = (value: string) => value.split(/\.|-preview\./u).map(Number);
 
 export function compareUpdateVersions(a: string, b: string) {
   const left = numbersOf(a),

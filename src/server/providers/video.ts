@@ -56,13 +56,13 @@ function videoCatalogue(provider: VideoSite) {
       query &&
       (query.length < 2 ||
         query.length > 200 ||
-        /[\u0000-\u001f\u007f]/.test(query))
+        /[\u0000-\u001f\u007f]/u.test(query))
     )
       throw new ProviderError(
         `Search ${source.name} with 2 to 200 characters.`,
         400
       );
-    if (cursor !== undefined && !/^(?:0|[1-9]\d{0,5})$/.test(cursor))
+    if (cursor !== undefined && !/^(?:0|[1-9]\d{0,5})$/u.test(cursor))
       throw new ProviderError("This page is too old. Search again.", 400);
     if (!url || query) {
       const params = { ...options, cursor };

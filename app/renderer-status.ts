@@ -121,7 +121,7 @@ export function rendererStatus(
             before = null;
             set(
               "failed",
-              `${code} ${description}`.replace(/[^\w -]/g, "").slice(0, 80)
+              `${code} ${description}`.replace(/[^\w -]/gu, "").slice(0, 80)
             );
           }
         }
@@ -134,7 +134,7 @@ export function rendererStatus(
         (_event, details: { reason: string }) => {
           failed = true;
           before = null;
-          set("gone", details.reason.replace(/[^\w-]/g, "").slice(0, 40));
+          set("gone", details.reason.replace(/[^\w-]/gu, "").slice(0, 40));
         }
       );
       contents.on("unresponsive", () => {

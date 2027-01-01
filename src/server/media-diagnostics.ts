@@ -29,11 +29,11 @@ export function mediaAddress(source: string) {
   if (!url) return { host: "unknown" };
   const expires = Number(url.searchParams.get("expire"));
   const ip = url.searchParams.get("ip");
-  const hostFamily = isIP(url.hostname.replace(/^\[|\]$/g, ""));
+  const hostFamily = isIP(url.hostname.replace(/^\[|\]$/gu, ""));
   const client = url.searchParams.get("c");
   return {
     host: hostFamily ? `IPv${hostFamily}` : url.hostname,
-    itag: /^\d{1,5}$/.test(url.searchParams.get("itag") ?? "")
+    itag: /^\d{1,5}$/u.test(url.searchParams.get("itag") ?? "")
       ? url.searchParams.get("itag")
       : null,
     client:
@@ -63,14 +63,14 @@ export function mediaHeaders(value: unknown) {
   );
   const ua = fields.get("user-agent") ?? "";
   const encoding = fields.get("accept-encoding");
-  const agent = /\b(Chrome|Chromium|Firefox|Version)\//.exec(ua)?.[1];
+  const agent = /\b(Chrome|Chromium|Firefox|Version)\//u.exec(ua)?.[1];
   return {
     agent:
       agent === "Version"
         ? "Safari"
         : (agent ?? (ua === "Couch" ? "Couch" : ua ? "other" : null)),
     platform:
-      /Windows|Android|iPhone|iPad|Macintosh|Linux/.exec(ua)?.[0] ?? null,
+      /Windows|Android|iPhone|iPad|Macintosh|Linux/u.exec(ua)?.[0] ?? null,
     context: Object.fromEntries(
       [
         "user-agent",

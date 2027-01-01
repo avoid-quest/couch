@@ -67,9 +67,9 @@ export type ProviderPage = {
 export type BrowseRequest = { query?: string; url?: string; cursor?: string };
 
 export const pageSection = (item: Pick<ProviderItem, "provider" | "url">) =>
-  item.provider === "raiplay" && /#block=/.test(item.url);
+  item.provider === "raiplay" && /#block=/u.test(item.url);
 
-export const raiPlaySeason = /^St\s+\d+(?:\/\d{2})?(?:\s+Ep\s+\d+)?\s+-\s+/;
+export const raiPlaySeason = /^St\s+\d+(?:\/\d{2})?(?:\s+Ep\s+\d+)?\s+-\s+/u;
 
 export const providerShape = (item: Pick<ProviderItem, "kind">): MediaShape =>
   item.kind === "media" ? "atom" : "playlist";
@@ -99,8 +99,8 @@ export function isYouTubePlaylistUrl(value: string): boolean {
         "m.youtube.com",
         "music.youtube.com",
       ].includes(url.hostname) &&
-      ["/playlist", "/watch"].includes(url.pathname.replace(/\/$/, "")) &&
-      /^[A-Za-z0-9_-]{10,100}$/.test(url.searchParams.get("list") ?? "")
+      ["/playlist", "/watch"].includes(url.pathname.replace(/\/$/u, "")) &&
+      /^[A-Za-z0-9_-]{10,100}$/u.test(url.searchParams.get("list") ?? "")
     );
   } catch {
     return false;
@@ -164,7 +164,7 @@ export function providerForUrl(value: string): ProviderId | undefined {
 export function spotifyLink(
   value: string
 ): { url: string; kind: SpotifyKind; id: string } | undefined {
-  if (value.length > 2048 || /[\u0000-\u0020\u007f\\]/.test(value)) return;
+  if (value.length > 2048 || /[\u0000-\u0020\u007f\\]/u.test(value)) return;
   try {
     const url = new URL(value);
     if (
@@ -176,7 +176,7 @@ export function spotifyLink(
     )
       return;
     const [, name, id] =
-      /^(?:\/intl-[a-z]{2}(?:-[a-z]{2})?)?\/(track|album|playlist|artist)\/([A-Za-z0-9]{22})\/?$/i.exec(
+      /^(?:\/intl-[a-z]{2}(?:-[a-z]{2})?)?\/(track|album|playlist|artist)\/([A-Za-z0-9]{22})\/?$/iu.exec(
         url.pathname
       ) ?? [];
     const kind = spotifyKinds.find((own) => own === name?.toLowerCase());
@@ -188,12 +188,12 @@ export function spotifyLink(
 function publicProviderMedia(
   value: string
 ): { provider: ProviderId; url: string; parsed?: URL } | undefined {
-  if (value.length > 2048 || /[\u0000-\u0020\u007f\\]/.test(value)) return;
+  if (value.length > 2048 || /[\u0000-\u0020\u007f\\]/u.test(value)) return;
   try {
     const url = new URL(value),
       provider = providerForParsedUrl(url);
     if (!provider || url.port || url.hash) return;
-    const path = url.pathname.replace(/\/$/, "");
+    const path = url.pathname.replace(/\/$/u, "");
     if (provider === "mixcloud" || provider === "archives") {
       const link =
         provider === "mixcloud" ? mixcloudLink(value) : archiveLink(value);
@@ -207,7 +207,7 @@ function publicProviderMedia(
     }
     if (provider === "animeunity") {
       const page = animeUnityPageUrl(value);
-      return page && /^\/anime\/[^/]+\/\d+$/.test(page.pathname)
+      return page && /^\/anime\/[^/]+\/\d+$/u.test(page.pathname)
         ? { provider, url: page.href }
         : undefined;
     }
@@ -221,9 +221,9 @@ function publicProviderMedia(
     }
     if (
       provider === "streamingcommunity" &&
-      /^\/(?:[a-z]{2}\/)?(?:titles\/\d+(?:-[\w-]+)?|watch\/\d+)$/.test(path) &&
+      /^\/(?:[a-z]{2}\/)?(?:titles\/\d+(?:-[\w-]+)?|watch\/\d+)$/u.test(path) &&
       (!url.search ||
-        (/^\?e=\d+$/.test(url.search) && /\/watch\/\d+$/.test(path)))
+        (/^\?e=\d+$/u.test(url.search) && /\/watch\/\d+$/u.test(path)))
     )
       return { provider, url: url.href, parsed: url };
     if (provider === "youtube") {
@@ -243,12 +243,12 @@ function publicProviderMedia(
           ? path.slice(1)
           : path === "/watch"
             ? url.searchParams.get("v")
-            : path.match(/^\/(?:shorts|live|embed)\/([^/]+)$/)?.[1];
+            : path.match(/^\/(?:shorts|live|embed)\/([^/]+)$/u)?.[1];
       const publicQuery =
         !short && path === "/watch"
-          ? /^\?v=[A-Za-z0-9_-]{11}$/.test(url.search)
+          ? /^\?v=[A-Za-z0-9_-]{11}$/u.test(url.search)
           : !url.search;
-      if (id && /^[A-Za-z0-9_-]{11}$/.test(id) && publicQuery)
+      if (id && /^[A-Za-z0-9_-]{11}$/u.test(id) && publicQuery)
         return { provider, url: `https://www.youtube.com/watch?v=${id}` };
     }
     if (provider === "spotify") {
@@ -261,30 +261,30 @@ function publicProviderMedia(
       ["soundcloud.com", "www.soundcloud.com", "m.soundcloud.com"].includes(
         url.hostname
       ) &&
-      /^\/[a-z0-9_-]+\/[a-z0-9_-]+$/i.test(path) &&
-      !/^\/(?:search|discover|you|stations|charts|library)\//i.test(path) &&
+      /^\/[a-z0-9_-]+\/[a-z0-9_-]+$/iu.test(path) &&
+      !/^\/(?:search|discover|you|stations|charts|library)\//iu.test(path) &&
       !soundCloudTabs.test(path)
     )
       return { provider, url: `https://soundcloud.com${path}` };
     if (
       provider === "raiplay" &&
       ["raiplay.it", "www.raiplay.it"].includes(url.hostname) &&
-      /^\/video\/\d{4}\/\d{2}\/[a-z0-9_%.-]+\.(?:html|json)$/i.test(path)
+      /^\/video\/\d{4}\/\d{2}\/[a-z0-9_%.-]+\.(?:html|json)$/iu.test(path)
     )
       return {
         provider,
-        url: `https://www.raiplay.it${path.replace(/\.json$/, ".html")}`,
+        url: `https://www.raiplay.it${path.replace(/\.json$/u, ".html")}`,
       };
     if (
       provider === "bandcamp" &&
-      /^[a-z0-9-]+\.bandcamp\.com$/.test(url.hostname) &&
-      /^\/track\/[a-z0-9-]+$/.test(path)
+      /^[a-z0-9-]+\.bandcamp\.com$/u.test(url.hostname) &&
+      /^\/track\/[a-z0-9-]+$/u.test(path)
     )
       return { provider, url: `https://${url.hostname}${path}` };
     if (
       provider === "twitch" &&
       ["twitch.tv", "www.twitch.tv"].includes(url.hostname) &&
-      /^\/videos\/\d+$/.test(path)
+      /^\/videos\/\d+$/u.test(path)
     )
       return { provider, url: `https://www.twitch.tv${path}` };
   } catch {}
@@ -324,7 +324,7 @@ export function mediaIdentity(value: string) {
     if (media.provider === "streamingcommunity") {
       const url = media.parsed ?? new URL(media.url);
       const title = url.pathname.match(
-        /^\/(?:[a-z]{2}\/)?(?:titles|watch)\/(\d+)(?:-[\w-]+)?\/?$/
+        /^\/(?:[a-z]{2}\/)?(?:titles|watch)\/(\d+)(?:-[\w-]+)?\/?$/u
       );
       identity = title
         ? `streamingcommunity:${title[1]}:${url.searchParams.get("e") ?? "film"}`
@@ -385,25 +385,25 @@ const soundCloudHosts = [
   "m.soundcloud.com",
 ];
 const soundCloudPages =
-  /^(?:search|discover|you|stations|charts|library|upload|pages|settings|messages|notifications|feed|people|tags|jobs|imprint|pro|connect|mobile|logout|signin|terms-of-use|popular)$/i;
+  /^(?:search|discover|you|stations|charts|library|upload|pages|settings|messages|notifications|feed|people|tags|jobs|imprint|pro|connect|mobile|logout|signin|terms-of-use|popular)$/iu;
 
 const soundCloudTrackTabs = "tracks|popular-tracks|reposts|likes";
 const soundCloudSetTabs = "sets|albums";
 const soundCloudTabs = new RegExp(
   `/(?:${soundCloudTrackTabs}|${soundCloudSetTabs}|comments|followers|following)$`,
-  "i"
+  "iu"
 );
 const soundCloudList = new RegExp(
   `^/([a-z0-9_-]+)(/sets/[a-z0-9_-]+|/(?:${soundCloudTrackTabs}))?$`,
-  "i"
+  "iu"
 );
 const soundCloudSets = new RegExp(
   `^https://soundcloud\\.com/[^/]+/(?:${soundCloudSetTabs})$`,
-  "i"
+  "iu"
 );
 
 export function soundCloudListUrl(value: string): string | undefined {
-  if (value.length > 2048 || /[\u0000-\u0020\u007f\\]/.test(value)) return;
+  if (value.length > 2048 || /[\u0000-\u0020\u007f\\]/u.test(value)) return;
   try {
     const url = new URL(value);
     if (
@@ -415,7 +415,7 @@ export function soundCloudListUrl(value: string): string | undefined {
       url.searchParams.has("secret_token")
     )
       return;
-    const path = url.pathname.replace(/\/$/, "");
+    const path = url.pathname.replace(/\/$/u, "");
     const user = soundCloudList.exec(path)?.[1];
     if (!user || soundCloudPages.test(user)) return;
     return `https://soundcloud.com${path}`;
@@ -423,12 +423,12 @@ export function soundCloudListUrl(value: string): string | undefined {
 }
 
 const bandcampPages =
-  /^(?:api|search|tag|tags|discover|login|signup|help|about|artists|fans|labels|terms_of_use|privacy|guide|gift_cards|settings|yum|feed|apps|developer|community|daily|EmbeddedPlayer|stream_redirect|download|cart|contact)$/i;
+  /^(?:api|search|tag|tags|discover|login|signup|help|about|artists|fans|labels|terms_of_use|privacy|guide|gift_cards|settings|yum|feed|apps|developer|community|daily|EmbeddedPlayer|stream_redirect|download|cart|contact)$/iu;
 
 export function bandcampFanUrl(
   value: string
 ): { url: string; fan: string; list: "collection" | "wishlist" } | undefined {
-  if (value.length > 2048 || /[\u0000-\u0020\u007f\\]/.test(value)) return;
+  if (value.length > 2048 || /[\u0000-\u0020\u007f\\]/u.test(value)) return;
   try {
     const url = new URL(value);
     if (
@@ -440,7 +440,7 @@ export function bandcampFanUrl(
     )
       return;
     const [, name, wishlist] =
-      /^\/([a-z0-9_]{1,64})(\/wishlist)?\/?$/i.exec(url.pathname) ?? [];
+      /^\/([a-z0-9_]{1,64})(\/wishlist)?\/?$/iu.exec(url.pathname) ?? [];
     if (!name || bandcampPages.test(name)) return;
     const fan = name.toLowerCase();
     return {
@@ -473,7 +473,7 @@ export const pastedPage = (url: string, target: LinkTarget | undefined) => {
   const page = new URL(url);
   if (
     target.provider === "youtube" &&
-    /^[\w-]{11}$/.test(page.searchParams.get("v") ?? "")
+    /^[\w-]{11}$/u.test(page.searchParams.get("v") ?? "")
   ) {
     page.searchParams.delete("list");
     page.searchParams.delete("index");
@@ -497,8 +497,8 @@ export function twitchChannelLogin(value: string) {
     const url = new URL(value);
     if (!["twitch.tv", "www.twitch.tv", "m.twitch.tv"].includes(url.hostname))
       return;
-    const login = decodeURIComponent(url.pathname).replace(/\/$/, "").slice(1);
-    return /^[a-z\d_]{1,25}$/i.test(login) &&
+    const login = decodeURIComponent(url.pathname).replace(/\/$/u, "").slice(1);
+    return /^[a-zA-Z\d_]{1,25}$/u.test(login) &&
       !twitchPages.includes(login.toLowerCase())
       ? login.toLowerCase()
       : undefined;
@@ -511,10 +511,10 @@ export const liveOnPage = (page: Pick<ProviderPage, "items">) =>
 function builtInLink(value: string): LinkTarget | undefined {
   const provider = providerForUrl(value);
   if (!provider) return;
-  const path = new URL(value).pathname.replace(/\/$/, "");
+  const path = new URL(value).pathname.replace(/\/$/u, "");
   if (provider === "twitch")
     return path.startsWith("/videos/") ||
-      /\/clip\//.test(path) ||
+      /\/clip\//u.test(path) ||
       new URL(value).hostname === "clips.twitch.tv"
       ? undefined
       : { provider, shape: "page" };
@@ -541,8 +541,8 @@ function builtInLink(value: string): LinkTarget | undefined {
         ? { provider, shape: "page" }
         : undefined;
   if (provider === "bandcamp")
-    return /^[a-z0-9-]+\.bandcamp\.com$/i.test(new URL(value).hostname) &&
-      /^\/album\/[a-z0-9_-]+$/i.test(path)
+    return /^[a-z0-9-]+\.bandcamp\.com$/iu.test(new URL(value).hostname) &&
+      /^\/album\/[a-z0-9_-]+$/iu.test(path)
       ? { provider, shape: "playlist" }
       : bandcampFanUrl(value)
         ? { provider, shape: "playlist" }

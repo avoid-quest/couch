@@ -38,13 +38,13 @@ export async function lanInterfacePriorities() {
         "-listallhardwareports",
       ]);
       for (const [, port = "", name = ""] of output.matchAll(
-        /Hardware Port: ([^\r\n]+)\r?\nDevice: ([^\s]+)/g
+        /Hardware Port: ([^\r\n]+)\r?\nDevice: ([^\s]+)/gu
       )) {
         priorities.set(
           name,
-          /Wi-Fi|AirPort/i.test(port)
+          /Wi-Fi|AirPort/iu.test(port)
             ? 1
-            : /Ethernet|\bLAN\b/i.test(port)
+            : /Ethernet|\bLAN\b/iu.test(port)
               ? 0
               : 2
         );
@@ -64,11 +64,11 @@ export async function lanInterfacePriorities() {
             ]);
             priorities.set(
               name,
-              wireless || /^DEVTYPE=wlan$/m.test(details)
+              wireless || /^DEVTYPE=wlan$/mu.test(details)
                 ? 1
                 : path.includes("/virtual/")
                   ? 3
-                  : type.trim() === "1" && !/^DEVTYPE=/m.test(details)
+                  : type.trim() === "1" && !/^DEVTYPE=/mu.test(details)
                     ? 0
                     : 2
             );

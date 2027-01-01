@@ -130,7 +130,7 @@ export async function buildAirPlay(
   const libraries = [
     ...(
       await run("readelf", ["--dynamic", join(destination, "uxplay")], work)
-    ).stdout.matchAll(/\(NEEDED\)\s+Shared library: \[(.+)\]/g),
+    ).stdout.matchAll(/\(NEEDED\)\s+Shared library: \[(.+)\]/gu),
   ].flatMap((match) => match[1] ?? []);
   await writeFile(
     join(destination, "NOTICE.txt"),

@@ -30,7 +30,7 @@ export function providerMetadata(
   const result: ProviderMetadata = {};
   for (const key of ["subtitle", "description"] as const) {
     const text = item[key]
-      ?.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ")
+      ?.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/gu, " ")
       .trim()
       .slice(0, key === "subtitle" ? 300 : 2000);
     if (text) result[key] = text;
@@ -77,7 +77,7 @@ export async function resolveProviderMetadata(
   if (provider === "spotify")
     return providerMetadata((await browseSpotify({ url }, signal)).item);
   if (providerForUrl(url) !== "streamingcommunity") return {};
-  const context = /\/titles\/\d+-[\w-]+$/.test(new URL(url).pathname)
+  const context = /\/titles\/\d+-[\w-]+$/u.test(new URL(url).pathname)
     ? { titleUrl: url, seasonUrl: undefined, episodeId: undefined }
     : await streamingCommunityWatchContext(url, signal);
   const page = await streamingCommunityList(

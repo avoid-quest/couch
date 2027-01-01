@@ -22,7 +22,7 @@ const compare = (a: number[], b: number[]) => {
 const releases = git("tag", "--list", "v*")
   .split("\n")
   .flatMap((tag) => {
-    const match = /^v(\d+)\.(\d+)\.(\d+)(?:-preview\.(\d+))?$/.exec(tag);
+    const match = /^v(\d+)\.(\d+)\.(\d+)(?:-preview\.(\d+))?$/u.exec(tag);
     return match
       ? [
           {
@@ -43,7 +43,7 @@ let parts: number[];
 let ref: string;
 let skip = false;
 if (channel === "preview") {
-  if (!/^\d+\.\d+\.\d+$/.test(packageVersion))
+  if (!/^\d+\.\d+\.\d+$/u.test(packageVersion))
     throw new Error(`package.json's version ${packageVersion} should be X.Y.Z`);
   const [major = 0, minor = 0, patch = -1] = productions.at(-1)?.parts ?? [];
   const next = [major, minor, patch + 1];
@@ -59,7 +59,7 @@ if (channel === "preview") {
   ref = git("rev-parse", "HEAD");
   skip = git("tag", "--points-at", "HEAD")
     .split("\n")
-    .some((tag) => /^v\d+\.\d+\.\d+-preview\.\d+$/.test(tag));
+    .some((tag) => /^v\d+\.\d+\.\d+-preview\.\d+$/u.test(tag));
 } else {
   const latest = previews.at(-1);
   if (!latest) throw new Error("No preview to promote");

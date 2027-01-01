@@ -49,7 +49,7 @@ export async function createPublicMediaProxy(
   const local = localRelay ? new URL(localRelay) : undefined;
   const playback =
     local &&
-    /^\/api\/relay\/([\w-]{1,80})\/(?:playlist|bytes)\/[\w-]+(?:\.[a-z0-9]+)?$/.exec(
+    /^\/api\/relay\/([\w-]{1,80})\/(?:playlist|bytes)\/[\w-]+(?:\.[a-z0-9]+)?$/u.exec(
       local.pathname
     )?.[1];
   if (
@@ -89,7 +89,7 @@ export async function createPublicMediaProxy(
   };
   let closed = false;
   async function destination(hostname: string) {
-    const [address] = await lookup(hostname.replace(/^\[|\]$/g, ""));
+    const [address] = await lookup(hostname.replace(/^\[|\]$/gu, ""));
     signal.throwIfAborted();
     if (closed || !address) throw new Error("Extractor proxy closed.");
     return address;
@@ -117,7 +117,7 @@ export async function createPublicMediaProxy(
         target.origin === local.origin &&
         target.pathname.startsWith(`/api/relay/${playback}/`)
           ? {
-              address: local.hostname.replace(/^\[|\]$/g, ""),
+              address: local.hostname.replace(/^\[|\]$/gu, ""),
               family: local.hostname === "127.0.0.1" ? 4 : 6,
             }
           : await destination(target.hostname);

@@ -23,8 +23,8 @@ import { stripCrossOriginHeaders } from "./public-network";
 import { runtime } from "./runtime";
 import type { WebMediaMetadata, WebMediaSource } from "./web-media";
 
-const VIX_EMBED_HOST_RE = /^vix(?:cloud|src)\.[a-z]{2,63}$/i;
-const VIX_CONTENT_HOST_RE = /^[a-z\d-]+\.vix-content\.net$/i;
+const VIX_EMBED_HOST_RE = /^vix(?:cloud|src)\.[a-z]{2,63}$/iu;
+const VIX_CONTENT_HOST_RE = /^[a-z\d-]+\.vix-content\.net$/iu;
 
 const isVixCloudMasterPlaylist = (url: URL, embed: URL) =>
   url.origin === embed.origin &&
@@ -32,8 +32,8 @@ const isVixCloudMasterPlaylist = (url: URL, embed: URL) =>
   [...url.searchParams.keys()].every((key) =>
     ["b", "h", "token", "expires", "asn"].includes(key)
   ) &&
-  /^[a-z\d_-]{16,128}$/i.test(url.searchParams.get("token") ?? "") &&
-  /^[1-9]\d{8,12}$/.test(url.searchParams.get("expires") ?? "");
+  /^[a-zA-Z\d_-]{16,128}$/u.test(url.searchParams.get("token") ?? "") &&
+  /^[1-9]\d{8,12}$/u.test(url.searchParams.get("expires") ?? "");
 
 export async function resolveStreamingCommunity(
   target: string,
@@ -50,7 +50,7 @@ export async function resolveStreamingCommunity(
       if (url.origin === origin) return true;
       if (
         VIX_EMBED_HOST_RE.test(url.hostname) &&
-        /^\/embed\/[1-9]\d*$/.test(url.pathname)
+        /^\/embed\/[1-9]\d*$/u.test(url.pathname)
       ) {
         embed = url;
         return true;

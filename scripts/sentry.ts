@@ -7,7 +7,7 @@ export function sentryDefines(
   environment: string
 ) {
   const channel =
-    environment === "production" && /-preview\.\d+$/.test(manifest.version)
+    environment === "production" && /-preview\.\d+$/u.test(manifest.version)
       ? "preview"
       : environment;
   return {

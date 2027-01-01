@@ -45,7 +45,7 @@ class PlaylistError extends StatusError {
 }
 
 const identifier = (value: unknown): value is string =>
-  typeof value === "string" && /^[\w-]{1,80}$/.test(value);
+  typeof value === "string" && /^[\w-]{1,80}$/u.test(value);
 const methods = (allow: string) =>
   Response.json(
     { error: "Method not allowed." },
@@ -65,7 +65,7 @@ const isSourceProvider = oneOf([
 const isLoadMode = oneOf(["append", "next", "replace", "play"]);
 
 function playlistName(value: unknown) {
-  if (typeof value !== "string" || /[\u0000-\u001f\u007f]/.test(value))
+  if (typeof value !== "string" || /[\u0000-\u001f\u007f]/u.test(value))
     throw new PlaylistError("Use a name with 1 to 80 characters.");
   const name = value.trim().normalize("NFC");
   if (!name || name.length > 80)
@@ -117,7 +117,7 @@ function httpUrl(value: unknown): value is string {
   if (
     typeof value !== "string" ||
     value.length > 8192 ||
-    /[\u0000-\u0020\u007f\\]/.test(value)
+    /[\u0000-\u0020\u007f\\]/u.test(value)
   )
     return false;
   try {
@@ -135,8 +135,8 @@ function httpUrl(value: unknown): value is string {
 function originalSource(value: unknown): value is string {
   if (typeof value !== "string" || value.length > 8192) return false;
   return (
-    /^iptv:[a-f0-9]{64}$/.test(value) ||
-    /^radio:[\w-]{1,80}$/.test(value) ||
+    /^iptv:[a-f0-9]{64}$/u.test(value) ||
+    /^radio:[\w-]{1,80}$/u.test(value) ||
     httpUrl(value.startsWith("web:") ? value.slice(4) : value)
   );
 }
@@ -207,7 +207,7 @@ export function capturePlaylistEntry(entry: QueueEntry): QueueEntry {
     ...(typeof entry.endless === "boolean" ? { endless: entry.endless } : {}),
     ...(entry.kind === "radio" ? { kind: entry.kind } : {}),
     ...(typeof entry.station?.id === "string" &&
-    /^[\w-]{1,80}$/.test(entry.station.id) &&
+    /^[\w-]{1,80}$/u.test(entry.station.id) &&
     typeof entry.station.name === "string"
       ? {
           station: {
@@ -490,7 +490,8 @@ export function createPlaylists({
           return Response.json({ playlist: view(row) }, { status: 201 });
         }
         const [, id, load] =
-          /^\/api\/playlists\/([\w-]{1,80})(?:\/(load))?$/.exec(pathname) ?? [];
+          /^\/api\/playlists\/([\w-]{1,80})(?:\/(load))?$/u.exec(pathname) ??
+          [];
         if (!id) throw new PlaylistError("Playlist endpoint not found.", 404);
         if (load) {
           if (request.method !== "POST") return methods("POST");

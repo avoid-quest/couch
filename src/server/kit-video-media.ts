@@ -62,11 +62,11 @@ type SubtitleInput = {
 
 const QUALITY_CHOICES = ["best", "1080p", "720p", "480p"] as const;
 const MAX_SUBTITLES = 16;
-const AUDIO_CODEC_RE = /^(?:mp4a(?:\.|$)|ac-3$|ec-3$|opus$|flac$|vorbis$)/i;
+const AUDIO_CODEC_RE = /^(?:mp4a(?:\.|$)|ac-3$|ec-3$|opus$|flac$|vorbis$)/iu;
 const cleanText = (value: unknown, limit = 200) =>
   typeof value === "string"
     ? value
-        .replace(/[\u0000-\u001f\u007f]/g, " ")
+        .replace(/[\u0000-\u001f\u007f]/gu, " ")
         .trim()
         .slice(0, limit) || undefined
     : undefined;
@@ -77,8 +77,8 @@ export function mediaUrl(value: unknown): string {
   if (
     typeof value !== "string" ||
     value.length > 8192 ||
-    !/^https?:\/\//i.test(value) ||
-    /[\u0000-\u0020\u007f\\]/.test(value)
+    !/^https?:\/\//iu.test(value) ||
+    /[\u0000-\u0020\u007f\\]/u.test(value)
   )
     throw new Error(INVALID_MEDIA_URL);
   const url = new URL(value);
@@ -217,7 +217,7 @@ function formatSubtitles(
   return dedupeSubtitleTitles(ordered);
 }
 
-const isSessionBoundUri = (url: string) => /[?&]aka_me_session_id=/i.test(url);
+const isSessionBoundUri = (url: string) => /[?&]aka_me_session_id=/iu.test(url);
 
 export const pickForChoice = (
   candidates: readonly SizedCandidate[],
@@ -391,7 +391,7 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
   const isHls =
     primary?.protocol === "hls" ||
     !!input.manifest ||
-    /\.m3u8(?:[?#]|$)/i.test(fallbackUrl);
+    /\.m3u8(?:[?#]|$)/iu.test(fallbackUrl);
   const metadata = sanitizeMetadata({
     ...input.metadata,
     ...(input.metadata?.endless === undefined && delivery?.live !== undefined

@@ -83,7 +83,7 @@ function profileName(value: unknown) {
   if (typeof value !== "string")
     throw new ViewingError("Enter a watching profile name.");
   const name = value.trim();
-  if (!name || name.length > 60 || /[\u0000-\u001f\u007f]/.test(name))
+  if (!name || name.length > 60 || /[\u0000-\u001f\u007f]/u.test(name))
     throw new ViewingError("Use a profile name with 1 to 60 characters.");
   return name;
 }
@@ -510,7 +510,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
     address.writeUInt8((address.readUInt8() & 0xfc) | 0x02);
     db.query(
       "INSERT OR IGNORE INTO installation_airplay VALUES (1, 0, ?, ?)"
-    ).run(airPlayCode(), Hex.encode(address).replace(/..(?!$)/g, "$&:"));
+    ).run(airPlayCode(), Hex.encode(address).replace(/..(?!$)/gu, "$&:"));
     db.query(
       "UPDATE installation_airplay SET code = ? WHERE id = 1 AND length(code) < 14"
     ).run(airPlayCode());
@@ -969,7 +969,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
             typeof value !== "string" ||
             !value.trim() ||
             value.trim().length > 60 ||
-            /[\u0000-\u001f\u007f]/.test(value)
+            /[\u0000-\u001f\u007f]/u.test(value)
           )
             throw new ViewingError("Enter your name using 1 to 60 characters.");
           const name = value.trim();

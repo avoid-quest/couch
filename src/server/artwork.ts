@@ -166,7 +166,7 @@ export async function artworkResponse(
       { status: 400 }
     );
   }
-  if (!/^https?:$/.test(target.protocol) || target.username || target.password)
+  if (!/^https?:$/u.test(target.protocol) || target.username || target.password)
     return Response.json(
       { error: "Send a public web address." },
       { status: 400 }

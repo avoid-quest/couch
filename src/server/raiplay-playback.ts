@@ -28,9 +28,9 @@ import { withPageCache } from "./providers/source";
 import { runtime } from "./runtime";
 import type { WebMediaMetadata, WebMediaSource } from "./web-media";
 
-const RAI_HOST_RE = /^(?:[a-z\d-]+\.)*(?:raiplay\.it|rai\.it|rai\.tv)$/i;
+const RAI_HOST_RE = /^(?:[a-z\d-]+\.)*(?:raiplay\.it|rai\.it|rai\.tv)$/iu;
 const RAI_CDN_RE =
-  /^(?:(?:rai[a-z\d-]*-live|[a-z\d-]+-rai-it|creativemedia)\.akamaized\.net|rai-vod\d+\.cdn\.netrw\.it)$/i;
+  /^(?:(?:rai[a-z\d-]*-live|[a-z\d-]+-rai-it|creativemedia)\.akamaized\.net|rai-vod\d+\.cdn\.netrw\.it)$/iu;
 
 function parseRaiPlayTarget(
   source: string
@@ -40,10 +40,10 @@ function parseRaiPlayTarget(
     throw new ExtractionError("Open a specific RaiPlay video or live channel.");
   if (
     ["raiplay.it", "www.raiplay.it"].includes(parsed.hostname.toLowerCase()) &&
-    (/^\/video\/\d{4}\/\d{2}\/[a-z0-9_%.-]+\.(?:html|json)$/i.test(
+    (/^\/video\/\d{4}\/\d{2}\/[a-z0-9_%.-]+\.(?:html|json)$/iu.test(
       parsed.pathname
     ) ||
-      /^\/dirette\/[a-z0-9]+(?:\.json)?\/?$/i.test(parsed.pathname))
+      /^\/dirette\/[a-z0-9]+(?:\.json)?\/?$/iu.test(parsed.pathname))
   ) {
     if (parsed.search !== "?json") parsed.search = "";
     parsed.hash = "";

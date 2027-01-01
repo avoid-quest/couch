@@ -52,7 +52,7 @@ export type DeviceIdentity = {
 };
 
 export const isDeviceId = (value: unknown): value is string =>
-  typeof value === "string" && /^[\w-]{43}$/.test(value);
+  typeof value === "string" && /^[\w-]{43}$/u.test(value);
 
 const adjectives = [
   "Amber",

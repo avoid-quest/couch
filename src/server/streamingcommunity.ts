@@ -35,7 +35,7 @@ export function streamingCommunityLink(
   origin = streamingCommunityOrigin
 ): string | undefined {
   const url = new URL(source);
-  if (!/stream\w*unity/i.test(url.hostname)) return;
+  if (!/stream\w*unity/iu.test(url.hostname)) return;
   if (!validStreamingCommunityOrigin(origin))
     throw new Error(
       "StreamingCommunity needs a valid site address in Settings → Sources."
@@ -44,10 +44,10 @@ export function streamingCommunityLink(
     url.username ||
     url.password ||
     url.hash ||
-    !/^\/(?:[a-z]{2}\/)?(?:watch\/\d+|titles\/\d+(?:-[\w-]+)?)$/.test(
+    !/^\/(?:[a-z]{2}\/)?(?:watch\/\d+|titles\/\d+(?:-[\w-]+)?)$/u.test(
       url.pathname
     ) ||
-    (url.search && !/^\?e=\d+$/.test(url.search))
+    (url.search && !/^\?e=\d+$/u.test(url.search))
   )
     throw new Error(
       "Paste a StreamingCommunity film or episode link. Browsing, series and season links are not supported."
@@ -65,7 +65,7 @@ const integer = (value: unknown): number | undefined =>
 const clean = (value: unknown, limit = 300) =>
   typeof value === "string"
     ? value
-        .replace(/[\u0000-\u001f\u007f]/g, " ")
+        .replace(/[\u0000-\u001f\u007f]/gu, " ")
         .trim()
         .slice(0, limit)
     : "";
@@ -275,7 +275,7 @@ export async function streamingCommunityWatchContext(
   } catch {
     throw new ProviderError("Choose a StreamingCommunity watch link.", 400);
   }
-  const match = /^\/(?:[a-z]{2}\/)?watch\/(\d+)$/.exec(url.pathname);
+  const match = /^\/(?:[a-z]{2}\/)?watch\/(\d+)$/u.exec(url.pathname);
   if (
     !validStreamingCommunityOrigin(url.origin) ||
     url.username ||
@@ -283,7 +283,7 @@ export async function streamingCommunityWatchContext(
     url.hash ||
     !match ||
     value.length > 2048 ||
-    (url.search && !/^\?e=\d+$/.test(url.search))
+    (url.search && !/^\?e=\d+$/u.test(url.search))
   )
     throw new ProviderError("Choose a StreamingCommunity watch link.", 400);
   const read = StreamingCommunity.get(url.href, {
@@ -307,7 +307,7 @@ export async function streamingCommunityWatchContext(
   const seasonUrl = resolved.parent?.url
     ? rewriteOrigin(resolved.parent.url, url.origin)
     : "";
-  const titleUrl = seasonUrl.replace(/\/season-\d+$/, "");
+  const titleUrl = seasonUrl.replace(/\/season-\d+$/u, "");
   const title = resolved.subtitle || resolved.title;
   if (!episodeId || !seasonUrl || titleUrl === seasonUrl || !title)
     throw changed();
@@ -315,11 +315,11 @@ export async function streamingCommunityWatchContext(
 }
 
 const cataloguePath =
-  /^\/(?:[a-z]{2}\/)?(?:archive|search|browse\/genre|titles\/\d+(?:-[\w-]*)?(?:\/season-\d+)?)$/;
-const listPath = /^\/(?:[a-z]{2}\/)?(?:archive|search|browse\/genre)$/;
-const allowedParameter = /^[a-z_[\]]{1,20}$/;
+  /^\/(?:[a-z]{2}\/)?(?:archive|search|browse\/genre|titles\/\d+(?:-[\w-]*)?(?:\/season-\d+)?)$/u;
+const listPath = /^\/(?:[a-z]{2}\/)?(?:archive|search|browse\/genre)$/u;
+const allowedParameter = /^[a-z_[\]]{1,20}$/u;
 const archiveFilter =
-  /^(?:g|search|sort|order|type|year|score|views|service|quality|age|(?:country|genre)(?:\[\])?)$/;
+  /^(?:g|search|sort|order|type|year|score|views|service|quality|age|(?:country|genre)(?:\[\])?)$/u;
 
 function catalogueTarget(value: string, cursor?: string): URL {
   let url: URL;
@@ -337,7 +337,7 @@ function catalogueTarget(value: string, cursor?: string): URL {
     url.username ||
     url.password ||
     value.length > 2048 ||
-    /[\u0000-\u001f\u007f]/.test(value) ||
+    /[\u0000-\u001f\u007f]/u.test(value) ||
     !cataloguePath.test(url.pathname)
   )
     throw new ProviderError(
@@ -410,7 +410,7 @@ export async function streamingCommunityBrowse(
         )
       : result;
   }
-  if (/^https:\/\/[^/]+\/(?:[a-z]{2}\/)?watch\/\d+/.test(request.url)) {
+  if (/^https:\/\/[^/]+\/(?:[a-z]{2}\/)?watch\/\d+/u.test(request.url)) {
     const context = await streamingCommunityWatchContext(request.url, signal);
     const page = await streamingCommunityBrowse(
       { url: context.seasonUrl ?? context.titleUrl },
@@ -505,10 +505,10 @@ export async function streamingCommunityList(
     );
   }
   const season =
-    /^\/(?:[a-z]{2}\/)?titles\/(\d+)(?:-[\w-]*)?\/season-(\d{1,3})$/.exec(
+    /^\/(?:[a-z]{2}\/)?titles\/(\d+)(?:-[\w-]*)?\/season-(\d{1,3})$/u.exec(
       url.pathname
     );
-  const title = /^\/(?:[a-z]{2}\/)?titles\/(\d+)(?:-[\w-]*)?$/.exec(
+  const title = /^\/(?:[a-z]{2}\/)?titles\/(\d+)(?:-[\w-]*)?$/u.exec(
     url.pathname
   );
   if (

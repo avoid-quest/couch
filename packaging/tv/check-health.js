@@ -2,7 +2,7 @@ import { readFile, readdir, readlink, stat } from "node:fs/promises";
 import process from "node:process";
 const [pid, data] = process.argv.slice(2);
 const app = process.execPath;
-if (!/^[1-9][0-9]*$/.test(pid ?? ""))
+if (!/^[1-9][0-9]*$/u.test(pid ?? ""))
   throw new Error("The TV service has no Couch process.");
 if (
   (await stat(`/proc/${pid}`)).uid !== (await stat("/proc/self")).uid ||
@@ -18,7 +18,7 @@ const children = (
 )
   .join(" ")
   .trim()
-  .split(/\s+/);
+  .split(/\s+/u);
 const child = (
   await Promise.all(
     children.filter(Boolean).map(async (candidate) => {
@@ -63,7 +63,7 @@ const sockets = new Set(
   await Promise.all(
     descriptors.map(async (fd) => {
       try {
-        return (await readlink(fd)).match(/^socket:\[(\d+)\]$/)?.[1];
+        return (await readlink(fd)).match(/^socket:\[(\d+)\]$/u)?.[1];
       } catch {
         return null;
       }
@@ -74,7 +74,7 @@ const listeners = (await readFile(`/proc/${child}/net/tcp`, "utf8"))
   .trim()
   .split("\n")
   .slice(1)
-  .map((line) => line.trim().split(/\s+/))
+  .map((line) => line.trim().split(/\s+/u))
   .filter(
     (fields) =>
       fields[3] === "0A" &&

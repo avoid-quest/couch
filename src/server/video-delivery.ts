@@ -52,7 +52,7 @@ function playerPolicy(site: VideoSite, page: URL) {
         if (!url.pathname.startsWith("/hls/")) return use === "request";
         return (
           !url.search &&
-          /^\/hls\/[\da-f]{16}-[\da-f]{24}-(?:[\da-f]{2}){17,1024}\/master\.m3u8$/i.test(
+          /^\/hls\/[\da-f]{16}-[\da-f]{24}-(?:[\da-f]{2}){17,1024}\/master\.m3u8$/iu.test(
             url.pathname
           )
         );
@@ -60,32 +60,32 @@ function playerPolicy(site: VideoSite, page: URL) {
       return (
         url.hostname === "noisy-king-5904.streamed-7.workers.dev" &&
         !url.search &&
-        /^\/hls\/[\w-]+\/master\.m3u8$/.test(url.pathname)
+        /^\/hls\/[\w-]+\/master\.m3u8$/u.test(url.pathname)
       );
     }
     if (site === "animesaturn") {
       if (url.origin === page.origin) return use === "request";
       if (
-        /^cdn\d{1,3}\.megaplay\.su$/.test(url.hostname) &&
-        /^\/e\/[a-f\d]{16,128}$/.test(url.pathname)
+        /^cdn\d{1,3}\.megaplay\.su$/u.test(url.hostname) &&
+        /^\/e\/[a-f\d]{16,128}$/u.test(url.pathname)
       )
         return (
           use === "request" && (!url.search || url.search === "?autoplay=1")
         );
       return (
-        /^(?:cdn\d{1,3}\.megaplay\.su|srv\d{1,3}\.[a-z\d-]+\.streampeaker\.org)$/.test(
+        /^(?:cdn\d{1,3}\.megaplay\.su|srv\d{1,3}\.[a-z\d-]+\.streampeaker\.org)$/u.test(
           url.hostname
-        ) && /\.(?:m3u8|mp4)$/.test(url.pathname)
+        ) && /\.(?:m3u8|mp4)$/u.test(url.pathname)
       );
     }
     if (
       use === "stream" &&
-      /^(?:[a-z\d-]+\.)*sweetpixel\.org$/i.test(url.hostname)
+      /^(?:[a-z\d-]+\.)*sweetpixel\.org$/iu.test(url.hostname)
     )
-      return /\.mp4$/i.test(url.pathname);
+      return /\.mp4$/iu.test(url.pathname);
     if (isAnimeUnityHost(url.hostname)) return use === "request";
-    if (!/^vixcloud\.[a-z]{2,63}$/.test(url.hostname)) return false;
-    if (/^\/embed\/[1-9]\d*$/.test(url.pathname)) {
+    if (!/^vixcloud\.[a-z]{2,63}$/u.test(url.hostname)) return false;
+    if (/^\/embed\/[1-9]\d*$/u.test(url.pathname)) {
       if (use !== "request") return false;
       embed = url;
       return true;
@@ -97,8 +97,8 @@ function playerPolicy(site: VideoSite, page: URL) {
       [...url.searchParams.keys()].every((key) =>
         ["b", "h", "token", "expires", "asn"].includes(key)
       ) &&
-      /^[a-f\d]{32}$/i.test(url.searchParams.get("token") ?? "") &&
-      /^[1-9]\d{8,12}$/.test(url.searchParams.get("expires") ?? "")
+      /^[a-f\d]{32}$/iu.test(url.searchParams.get("token") ?? "") &&
+      /^[1-9]\d{8,12}$/u.test(url.searchParams.get("expires") ?? "")
     );
   };
 }

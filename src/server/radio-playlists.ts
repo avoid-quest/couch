@@ -14,8 +14,8 @@ export function radioHttpUrl(value: unknown): string | null {
   if (
     typeof value !== "string" ||
     value.length > 4096 ||
-    !/^https?:\/\//i.test(value) ||
-    /[\u0000-\u0020\u007f\\|]/.test(value)
+    !/^https?:\/\//iu.test(value) ||
+    /[\u0000-\u0020\u007f\\|]/u.test(value)
   )
     return null;
   try {
@@ -38,18 +38,18 @@ function resolveUrl(value: string, base: string): string {
   try {
     url = radioHttpUrl(new URL(value, base).href);
   } catch {}
-  if (!url || /[\u0000-\u0020\u007f\\|]/.test(value))
+  if (!url || /[\u0000-\u0020\u007f\\|]/u.test(value))
     throw new Error("Some stations in this list have links Couch can't open.");
   return url;
 }
 
 function parseStations(text: string, sourceId: string, url: string) {
   const lines = text
-    .replace(/^\uFEFF/, "")
-    .replace(/\r\n?/g, "\n")
+    .replace(/^\uFEFF/u, "")
+    .replace(/\r\n?/gu, "\n")
     .split("\n")
     .map((line) => line.trim());
-  if (!/^#EXTM3U(?:\s|$)/.test(lines[0] ?? ""))
+  if (!/^#EXTM3U(?:\s|$)/u.test(lines[0] ?? ""))
     throw new Error(
       "This isn't a list of stations. Enter the link of an M3U list."
     );
@@ -57,13 +57,13 @@ function parseStations(text: string, sourceId: string, url: string) {
   let needsUrl = false;
   for (const [index, line] of lines.entries()) {
     if (!line) continue;
-    if (/^#EXT-X-/i.test(line))
+    if (/^#EXT-X-/iu.test(line))
       throw new Error(
         "This is one station, not a list. Paste its link into Search to play it."
       );
     if (
-      /^#(?:EXTVLCOPT|KODIPROP|EXTHTTP|WEBPROP)(?::|\s)/i.test(line) ||
-      /(?:^|\s)(?:http-)?(?:user-agent|referer|referrer|cookie|authorization)\s*=/i.test(
+      /^#(?:EXTVLCOPT|KODIPROP|EXTHTTP|WEBPROP)(?::|\s)/iu.test(line) ||
+      /(?:^|\s)(?:http-)?(?:user-agent|referer|referrer|cookie|authorization)\s*=/iu.test(
         line
       )
     )
@@ -99,7 +99,7 @@ function parseStations(text: string, sourceId: string, url: string) {
       channel.attributes?.["tvg-name"] ||
       ""
     ).trim();
-    if (!name || name.length > 200 || /[\u0000-\u001f\u007f]/.test(name))
+    if (!name || name.length > 200 || /[\u0000-\u001f\u007f]/u.test(name))
       throw new Error(
         "Some station names in this list are missing or too long."
       );
@@ -109,7 +109,7 @@ function parseStations(text: string, sourceId: string, url: string) {
     if (
       [tvgId, groupTitle].some(
         (value) =>
-          value && (value.length > 200 || /[\u0000-\u001f\u007f]/.test(value))
+          value && (value.length > 200 || /[\u0000-\u001f\u007f]/u.test(value))
       )
     )
       throw new Error(

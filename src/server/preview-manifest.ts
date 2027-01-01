@@ -44,7 +44,7 @@ const isOffset = (value: unknown): value is number =>
 function previewExpiry(url: URL): number | undefined {
   const raw = url.searchParams.get("expire");
   if (raw === null) return undefined;
-  return /^\d+$/.test(raw) && Number.isSafeInteger(Number(raw) * 1000)
+  return /^\d+$/u.test(raw) && Number.isSafeInteger(Number(raw) * 1000)
     ? Number(raw) * 1000
     : NaN;
 }

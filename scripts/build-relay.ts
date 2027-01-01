@@ -25,7 +25,7 @@ async function moduleNotices(entry: string) {
   const files = await readdir(directory, { withFileTypes: true });
   const licenses = files.filter(
     (file) =>
-      file.isFile() && /^(?:licen[sc]e|copying)(?:\..*)?$/i.test(file.name)
+      file.isFile() && /^(?:licen[sc]e|copying)(?:\..*)?$/iu.test(file.name)
   );
   if (!licenses.length)
     throw new Error(`Missing license for bundled relay dependency ${name}.`);
@@ -108,7 +108,7 @@ export async function buildRelay(
       return readFile(join(goroot, "..", "LICENSE"), "utf8");
     }
   );
-  const entries = [...new Set(modules.split(/\r?\n/).filter(Boolean))];
+  const entries = [...new Set(modules.split(/\r?\n/u).filter(Boolean))];
   const notices = [
     `Go runtime\n\n${runtimeLicense}`,
     ...(await Promise.all(entries.map(moduleNotices))).flat(),
