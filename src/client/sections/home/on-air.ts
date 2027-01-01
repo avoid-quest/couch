@@ -101,7 +101,8 @@ export function useFirstStations<Station extends Pick<RadioStation, "id">>({
   stations: Station[];
   show: (id: string) => unknown;
 }) {
-  const [first] = useStateFor(pending, () =>
+  const answered = pending ? undefined : stations.length > 0;
+  const [first] = useStateFor(answered, () =>
     pending
       ? undefined
       : stations
