@@ -177,7 +177,9 @@ export function useMediaSession() {
     }
   );
   const handlers = actions
-    .map((action) => allowed[action] || (inert.has(action) && "inert"))
+    .map((action) =>
+      allowed[action] ? "acts" : inert.has(action) ? "inert" : "off"
+    )
     .join();
   const here =
     listening ||
@@ -207,16 +209,20 @@ export function useMediaSession() {
       ? holdOf({ ownElement, playing: listening || playing, loading })
       : null;
   const quiet = own && (!own.volume || own.muted);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The system shows its media keys for this page while something holds them.
   useEffect(() => holdNowPlaying(hold, quiet), [hold, quiet]);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The system's media keys go with the page.
   useEffect(() => () => holdNowPlaying(null, true), []);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The system's media keys reach the page through these handlers.
   useEffect(() => {
-    for (const action of actions)
+    const ways = handlers.split(",");
+    for (const [index, action] of actions.entries())
       navigator.mediaSession?.setActionHandler(
         action,
-        allowed[action]
+        ways[index] === "acts"
           ? (details) => act(action, details)
-          : inert.has(action)
-            ? () => {}
+          : ways[index] === "inert"
+            ? () => undefined
             : null
       );
     return () => {
@@ -224,6 +230,7 @@ export function useMediaSession() {
         navigator.mediaSession?.setActionHandler(action, null);
     };
   }, [handlers]);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The system shows what plays beside its media keys.
   useEffect(() => {
     if (!navigator.mediaSession) return;
     navigator.mediaSession.metadata = playbackId
@@ -235,6 +242,8 @@ export function useMediaSession() {
         })
       : null;
   }, [playbackId, title, artist, album, artwork]);
+  const speed = player?.speed || 1;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The system shows how far it is beside its media keys.
   useEffect(() => {
     if (!navigator.mediaSession) return;
     navigator.mediaSession.playbackState = !playbackId
@@ -249,20 +258,10 @@ export function useMediaSession() {
           clock.playbackId === playbackId ? positionAt(clock) : 0,
           duration
         ),
-        playbackRate: player?.speed || 1,
+        playbackRate: speed,
       });
     else if (playbackId)
       navigator.mediaSession.setPositionState({ duration: 0, position: 0 });
     else navigator.mediaSession.setPositionState();
-  }, [
-    playbackId,
-    listening,
-    playing,
-    player?.speed,
-    clock.playbackId,
-    clock.position,
-    clock.at,
-    clock.rate,
-    duration,
-  ]);
+  }, [playbackId, listening, playing, speed, clock, duration]);
 }
