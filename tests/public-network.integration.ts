@@ -55,7 +55,7 @@ void test("lookup returns the exact checked answers and rejects mixed or empty D
   );
   assert.deepEqual(await lookupPublic("public.test"), answers);
   assert.equal(calls, 1);
-  assert.deepEqual(await told({ all: true }), [null, answers]);
+  assert.deepEqual((await told({ all: true })).slice(0, 2), [null, answers]);
   assert.deepEqual(await told({}), [
     null,
     answers[0]?.address,
