@@ -94,6 +94,7 @@ export async function buildAirPlay(
     );
   await rm(build, { recursive: true, force: true });
   for (const patch of patches)
+    // oxlint-disable-next-line no-await-in-loop -- the second patch applies on top of the first
     await run("git", ["apply", join(root, "native", "airplay", patch)], source);
   try {
     await run("cmake", ["-S", source, "-B", build, ...cmakeFlags], work);
@@ -123,11 +124,11 @@ export async function buildAirPlay(
     source
   );
   await copyFile(join(source, "LICENSE"), join(destination, "LICENSE"));
-  for (const patch of patches)
-    await copyFile(
-      join(root, "native", "airplay", patch),
-      join(destination, patch)
-    );
+  await Promise.all(
+    patches.map((patch) =>
+      copyFile(join(root, "native", "airplay", patch), join(destination, patch))
+    )
+  );
   const libraries = [
     ...(
       await run("readelf", ["--dynamic", join(destination, "uxplay")], work)

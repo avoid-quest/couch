@@ -107,6 +107,7 @@ export function createSaved({
         const own = asked.filter((item) => item.kind === kind);
         const taken = own.length ? takes[kind](own) : undefined;
         if (taken) back.push(taken);
+        // oxlint-disable-next-line no-await-in-loop -- lets Core answer others between two kinds
         await setImmediate();
       }
     } catch (error) {
@@ -185,6 +186,7 @@ export function createSaved({
         for (let taken = removal.back[0]; taken; taken = removal.back[0]) {
           taken.putBack();
           removal.back.shift();
+          // oxlint-disable-next-line no-await-in-loop -- lets Core answer others between two kinds
           await setImmediate();
         }
         return Response.json({ ok: true });

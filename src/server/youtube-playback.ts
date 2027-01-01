@@ -243,6 +243,7 @@ export async function selectYouTubeMedia(
       primary.videoOnly && !pictureOnly && sound
         ? mediaUrl(sound.url)
         : undefined;
+    // oxlint-disable-next-line no-await-in-loop -- tries the next choice only when this one fails
     const [valid, soundOk] = await Promise.all([
       checkedVideo === source || probe(source, options),
       !audioSource || checkedSound || probe(audioSource, options),
@@ -271,6 +272,7 @@ export async function selectYouTubeMedia(
       checkedSound = false;
       continue;
     }
+    // oxlint-disable-next-line no-await-in-loop -- tries the next choice only when this one fails
     const hlsMedia = await tryHlsFallback();
     if (hlsMedia) return hlsMedia;
     if (audioFailed) {

@@ -8,6 +8,7 @@ import createSentrySDK from "sentry";
 import { sentryDefines, uploadSourceMaps } from "./sentry";
 
 export const coreBundle = "build/core.mjs";
+const workerBundle = "build/audio-worker.mjs";
 
 async function bunBundleText(
   result: Bun.BuildOutput,
@@ -29,61 +30,71 @@ async function bunBundleText(
   }
 }
 
-export async function buildCore(identity?: string) {
-  let workerChanged = false;
-  for (const [entry, output] of [
-    ["src/server/audio-worker.ts", "build/audio-worker.mjs"],
-    ["src/main.ts", coreBundle],
-  ] as const) {
-    const result = await Bun.build({
-      entrypoints: [entry],
-      target: "node",
-      format: "esm",
-      naming: basename(output),
-      sourcemap:
-        identity && output === coreBundle && uploadSourceMaps
-          ? "linked"
-          : "none",
-      define: {
-        ...sentryDefines("core", identity ? "production" : "development"),
-        ...(identity ? { COUCH_BUILD_INFO: JSON.stringify(identity) } : {}),
-      },
-    });
-    if (!result.success)
-      throw new AggregateError(result.logs, `${entry} build failed`);
-    const bundle = await bunBundleText(result, output, "couch-core");
-    const changed =
-      bundle !== (await readFile(output, "utf8").catch(() => null));
-    if (changed || (output === coreBundle && workerChanged))
-      await Bun.write(output, bundle);
-    if (output !== coreBundle) workerChanged = changed;
-  }
+async function coreBundleText(
+  entry: string,
+  output: string,
+  identity: string | undefined
+) {
+  const result = await Bun.build({
+    entrypoints: [entry],
+    target: "node",
+    format: "esm",
+    naming: basename(output),
+    sourcemap:
+      identity && output === coreBundle && uploadSourceMaps ? "linked" : "none",
+    define: {
+      ...sentryDefines("core", identity ? "production" : "development"),
+      ...(identity ? { COUCH_BUILD_INFO: JSON.stringify(identity) } : {}),
+    },
+  });
+  if (!result.success)
+    throw new AggregateError(result.logs, `${entry} build failed`);
+  return bunBundleText(result, output, "couch-core");
 }
 
-export async function buildApp() {
-  for (const [entry, format, output] of [
-    ["app/main.ts", "esm", "build/main.mjs"],
-    ["app/native-input-process.ts", "esm", "build/native-input.mjs"],
-    ["app/preload.ts", "cjs", "build/preload.cjs"],
-  ] as const) {
-    const result = await Bun.build({
-      entrypoints: [entry],
-      target: "node",
-      format,
-      naming: basename(output),
-      sourcemap:
-        entry === "app/main.ts" && uploadSourceMaps ? "linked" : "none",
-      external: ["electron"],
-      define: sentryDefines("desktop", "production"),
-    });
-    if (!result.success)
-      throw new AggregateError(result.logs, `${entry} build failed`);
-    await Bun.write(
-      output,
-      await bunBundleText(result, output, "couch-desktop")
-    );
-  }
+const isBuilt = async (output: string, bundle: string) =>
+  bundle === (await readFile(output, "utf8").catch(() => null));
+
+export async function buildCore(identity?: string) {
+  const [worker, core] = await Promise.all([
+    coreBundleText("src/server/audio-worker.ts", workerBundle, identity),
+    coreBundleText("src/main.ts", coreBundle, identity),
+  ]);
+  const isWorkerBuilt = await isBuilt(workerBundle, worker);
+  if (!isWorkerBuilt) await Bun.write(workerBundle, worker);
+  if (!isWorkerBuilt || !(await isBuilt(coreBundle, core)))
+    await Bun.write(coreBundle, core);
 }
+
+async function buildAppPart(
+  entry: string,
+  format: "esm" | "cjs",
+  output: string
+) {
+  const result = await Bun.build({
+    entrypoints: [entry],
+    target: "node",
+    format,
+    naming: basename(output),
+    sourcemap: entry === "app/main.ts" && uploadSourceMaps ? "linked" : "none",
+    external: ["electron"],
+    define: sentryDefines("desktop", "production"),
+  });
+  if (!result.success)
+    throw new AggregateError(result.logs, `${entry} build failed`);
+  await Bun.write(output, await bunBundleText(result, output, "couch-desktop"));
+}
+
+export const buildApp = () =>
+  Promise.all([
+    buildAppPart("app/main.ts", "esm", "build/main.mjs"),
+    buildAppPart(
+      "app/native-input-process.ts",
+      "esm",
+      "build/native-input.mjs"
+    ),
+    buildAppPart("app/preload.ts", "cjs", "build/preload.cjs"),
+  ]);
 
 export function watchCore() {
   let timer: ReturnType<typeof setTimeout> | undefined;

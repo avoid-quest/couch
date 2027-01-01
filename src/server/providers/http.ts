@@ -76,6 +76,7 @@ export async function catalogueFetch(
   };
   let url = original;
   for (let hop = 0; ; hop++) {
+    // oxlint-disable-next-line no-await-in-loop -- each answer names the next address
     const response = await catalogueTransport.fetch(
       hop === 0 && input instanceof Request ? input : url.href,
       options
@@ -90,6 +91,7 @@ export async function catalogueFetch(
         Object.defineProperty(response, "url", { value: url.href });
       return response;
     }
+    // oxlint-disable-next-line no-await-in-loop -- each answer names the next address
     await response.body?.cancel();
     const origin = hop < 3 ? animeUnityMovedTo(location, url) : undefined;
     if (!origin)
@@ -169,6 +171,7 @@ export async function readProviderBytes(
   try {
     signal.throwIfAborted();
     for (;;) {
+      // oxlint-disable-next-line no-await-in-loop -- a body comes in one part after another
       const { value, done } = await reader.read();
       signal.throwIfAborted();
       if (done) break;

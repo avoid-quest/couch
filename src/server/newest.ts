@@ -143,6 +143,7 @@ export function createNewest({
       start < due.length && !shutdown.signal.aborted;
       start += atOnce
     ) {
+      // oxlint-disable-next-line no-await-in-loop -- reads four pages at a time
       const changed = await Promise.all(
         due.slice(start, start + atOnce).map(refresh)
       );

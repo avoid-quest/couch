@@ -272,6 +272,7 @@ export async function startBandcampFan(
       const after = cursor;
       let page;
       try {
+        // oxlint-disable-next-line no-await-in-loop -- each page names the next
         page = await lane(() => nextPage(fan, after, loadCount, deadline));
       } catch (error) {
         signal?.throwIfAborted();

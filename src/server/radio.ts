@@ -456,9 +456,11 @@ export function createRadio({
           const source = sources[index++]!;
           const stations = sourceStations(source.id);
           if (source.id === avoidRadioPlaylistId) {
+            // oxlint-disable-next-line no-await-in-loop -- reads three lists at a time
             await readAvoidShows(stations, result);
             continue;
           }
+          // oxlint-disable-next-line no-await-in-loop -- reads three lists at a time
           const schedule = await guides.get(source, stations);
           if (closed || signal.aborted) return;
           for (const current of stations) {

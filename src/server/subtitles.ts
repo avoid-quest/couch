@@ -7,6 +7,7 @@ import type { ExternalSubtitle, PlayerState } from "../shared/protocol";
 import { ControllerError } from "./devices";
 import { boundedBytes } from "./iptv-feeds";
 import { STORAGE_ERROR } from "./messages";
+import { readProviderBytes } from "./providers/http";
 import { publicFetch } from "./public-network";
 
 export const subtitleSizeLimit = 2 * 1024 * 1024;
@@ -64,29 +65,13 @@ export function createSubtitles(
         );
       pending++;
       try {
-        if (Number(request.headers.get("content-length")) > subtitleSizeLimit)
-          return json({ error: "Choose a subtitle file up to 2 MiB." }, 413);
-        const reader = request.body?.getReader();
-        const chunks: Uint8Array[] = [];
-        let size = 0;
-        try {
-          while (reader) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            size += value.byteLength;
-            if (size > subtitleSizeLimit) {
-              void reader.cancel().catch(() => {});
-              return json(
-                { error: "Choose a subtitle file up to 2 MiB." },
-                413
-              );
-            }
-            chunks.push(value);
-          }
-        } finally {
-          reader?.releaseLock();
-        }
-        const bytes = Buffer.concat(chunks, size);
+        authorize();
+        const bytes = await readProviderBytes(
+          new Response(request.body, { headers: request.headers }),
+          subtitleSizeLimit,
+          new AbortController().signal,
+          new ControllerError("Choose a subtitle file up to 2 MiB.", 413)
+        );
         authorize();
         if (!bytes.length)
           return json({ error: "Choose a subtitle file up to 2 MiB." }, 413);

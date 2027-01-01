@@ -143,6 +143,7 @@ export function createCatalog({ radio, viewing }: Services) {
     const found: { item: HistoryItem; answer: number }[] = [];
     let sure = 0;
     for (const [index, [mediaId]] of plays.entries()) {
+      // oxlint-disable-next-line no-await-in-loop -- lets Core answer others between two parts of a long history
       if (index && index % 100 === 0) await setImmediate();
       if (signal.aborted || sure === limit) break;
       const item = store.sharedProgress(mediaId),
