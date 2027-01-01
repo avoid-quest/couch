@@ -1,6 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
 
 import { keepFocus, returnFocus } from "../src/client/navigation";
+import { useTvKeys } from "../src/client/sections/shell/tv-keys";
+import { renderHook } from "./hook.fixture";
 
 const {
   document,
@@ -222,4 +224,21 @@ test("a page that opens has the focus to itself, also when its address came befo
   leave("Resume podcast");
   expect(focused()).toBe("body");
   stop();
+});
+
+test("Home on a TV's remote leaves the page somebody is on, not the one they came from", () => {
+  const left: string[] = [];
+  const on = (page: string) => ({
+    onHome: () => void left.push(page),
+    onInfo: () => undefined,
+  });
+  const shell = renderHook(
+    (keys: ReturnType<typeof on>) => useTvKeys(true, keys),
+    on("/")
+  );
+  shell.render(on("/item"));
+  dispatchEvent(new Event("couch-home"));
+  shell.end();
+  dispatchEvent(new Event("couch-home"));
+  expect(left).toEqual(["/item"]);
 });
