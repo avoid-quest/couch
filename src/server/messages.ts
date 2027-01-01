@@ -22,3 +22,8 @@ export const STORAGE_ERROR = (thing: string) =>
 export const PLAY_CANCELED = "This was stopped, or something else started.";
 export const LIVE_AUDIENCE_ONLY =
   "Only the device that shares this controls it. You can join, leave and set your own volume.";
+export const methodNotAllowed = (allow: string) =>
+  Response.json(
+    { error: "Method not allowed." },
+    { status: 405, headers: { Allow: allow } }
+  );

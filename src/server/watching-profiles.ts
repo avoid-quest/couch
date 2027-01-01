@@ -1,9 +1,5 @@
-import {
-  body,
-  methodNotAllowed,
-  RequestError,
-  type Asked,
-} from "./catalog-request";
+import { body, RequestError, type Asked } from "./catalog-request";
+import { methodNotAllowed } from "./messages";
 import type { Viewing, ViewingServices } from "./played";
 
 async function editProfile(

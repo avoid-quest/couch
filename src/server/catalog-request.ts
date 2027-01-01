@@ -15,13 +15,6 @@ export class RequestError extends StatusError {
   override name = "RequestError";
 }
 
-export function methodNotAllowed(methods: string) {
-  return Response.json(
-    { error: "Method not allowed." },
-    { status: 405, headers: { Allow: methods } }
-  );
-}
-
 export async function body(request: Request): Promise<Record<string, unknown>> {
   if (
     request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() !==

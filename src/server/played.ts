@@ -18,12 +18,12 @@ import {
 } from "../shared/viewing";
 import {
   body,
-  methodNotAllowed,
   queryInteger,
   RequestError,
   type Asked,
 } from "./catalog-request";
 import { playsSince, type createContinue } from "./continue";
+import { methodNotAllowed } from "./messages";
 import { playbackMediaId, ViewingError } from "./progress";
 import { publicPage } from "./series";
 import type { Store } from "./store";
