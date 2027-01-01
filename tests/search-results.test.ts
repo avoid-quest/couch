@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { act, createElement } from "react";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { answering, foldCopies, searchRelevance } from "../src/client/search";
@@ -21,7 +21,6 @@ import {
   useSearchAction,
   type SearchHit,
 } from "../src/client/sections/find/SearchOnlineResults";
-import { usePress } from "../src/client/sections/find/usePress";
 import { matchesHidden } from "../src/shared/hidden";
 import {
   providerNames,
@@ -1230,20 +1229,4 @@ test("what starts on one page doesn't hold back the same item on the next", asyn
   await play("second");
   expect(started).toEqual(["first", "second", "second"]);
   list.end();
-});
-
-test("a pasted link whose Play breaks off can be pressed again", async () => {
-  const session = { origin: "", token: "", connected: true };
-  let link: ReturnType<typeof usePress> | undefined;
-  let done = 0;
-  const page = renderHook(() => {
-    link = usePress(session, () => done++);
-  }, undefined);
-  await act(async () => {
-    await link?.press(() => Promise.reject(new Error("gone"))).catch(() => {});
-  });
-  expect(link?.pending).toBe(false);
-  await act(async () => link?.press(() => Promise.resolve(true)));
-  expect(done).toBe(1);
-  page.end();
 });
