@@ -143,7 +143,7 @@ test("title strength: the query itself, then every word, then some word", () => 
 });
 
 const hit = (source: string, title: string) =>
-  ({ id: `${source}:${title}`, source, title }) as unknown as SearchHit;
+  ({ id: `${source}:${title}`, source, title }) as SearchHit;
 
 test("the same recording from several sources shows once, with the others in its meta", () => {
   const episode = {
@@ -515,7 +515,7 @@ test("an artist search leads with the artist, not a radio archive's episode name
   expect(rank(artist)).toBeGreaterThan(rank(episode));
   expect(rank(episode)).toBeGreaterThan(0);
   const show = { ...episode, collection: "Programme" } as SearchHit;
-  expect(rank(show)).toBe(rank({ ...show, source: "Mixcloud" } as SearchHit));
+  expect(rank(show)).toBe(rank({ ...show, source: "Mixcloud" }));
 });
 
 test("a playlist somebody named like the search leads neither a radio episode nor a show of that name", () => {
@@ -572,7 +572,7 @@ test("the same hits lead with the same one whoever answered first, and the one s
     collection: "List",
     url: "https://open.spotify.com/playlist/2enCZC6FjkZDdEW7rKBfw0",
   } as SearchHit;
-  const live = { ...channel, live: true } as SearchHit;
+  const live: SearchHit = { ...channel, live: true };
   const song = {
     ...hit("Spotify", "Friday Morning"),
     kind: "Music",
@@ -838,12 +838,12 @@ test("what the house has comes first and once, and leads by its whole name", () 
     held: true,
     actions: [verb("Continue")],
   } as SearchHit;
-  const other = {
+  const other: SearchHit = {
     ...own,
     id: "played:2",
     title: "Jazz",
     url: `${url}-2`,
-  } as SearchHit;
+  };
   const search = { query: "texas sun", scope: everything };
   const { groups, loose } = groupHits(summariesOf(online), search, [
     own,

@@ -16,7 +16,7 @@ test("a part after a clock message carries the clock's anchor, not the older one
     queueCursorEntryId: null,
     player: { playbackId: "p", status: "playing", position: 10, duration: 100 },
     positionAt: 1_000,
-  } as unknown as Extract<ServerMessage, { type: "playback" }>["playback"];
+  } as Extract<ServerMessage, { type: "playback" }>["playback"];
   parts({
     type: "couch",
     couch: {} as Extract<ServerMessage, { type: "couch" }>["couch"],
@@ -44,7 +44,7 @@ const seen = (state: ReturnType<ReturnType<typeof createSessionParts>>) =>
 test("a queue waits for the Playback that follows it, and stays until another comes", () => {
   type Playback = Extract<ServerMessage, { type: "playback" }>["playback"];
   const at = (currentEntryId: string) =>
-    ({ currentEntryId, player: {} }) as unknown as Playback;
+    ({ currentEntryId, player: {} }) as Playback;
   const parts = createSessionParts();
   parts({
     type: "couch",
@@ -97,7 +97,7 @@ const part = (...names: string[]) =>
   ({
     type: "outputs",
     outputs: names.map((deviceId) => ({ deviceId })),
-  }) as unknown as Extract<ServerMessage, { type: "outputs" }>;
+  }) as Extract<ServerMessage, { type: "outputs" }>;
 const change = (from: ServerMessage, to: ServerMessage) =>
   JSON.stringify({
     type: "edit",

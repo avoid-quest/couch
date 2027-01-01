@@ -44,11 +44,11 @@ void test("startup follows and saves a successful redirect while Core is open", 
   seeded.saveStreamingCommunityOrigin("https://streamingcommunityopen.test");
   seeded.close();
   let release!: (response: Response) => void;
-  const request = (() => {
+  const request = () => {
     const { promise, resolve } = Promise.withResolvers<Response>();
     release = resolve;
     return promise;
-  }) as typeof fetch;
+  };
   const hub = await createHub({
     databasePath,
     hostToken: "h".repeat(64),
@@ -78,14 +78,12 @@ void test("startup follows and saves a successful redirect while Core is open", 
 
 void test("unreachable discovery while active keeps the saved origin", async () => {
   const store = originStore("unreachable");
-  const request = (() =>
-    Promise.reject(new Error("Network unavailable"))) as typeof fetch;
   const origin = store.streamingCommunityOrigin();
   assert.equal(
     await healStreamingCommunityOrigin(
       store,
       new AbortController().signal,
-      request
+      () => Promise.reject(new Error("Network unavailable"))
     ),
     origin
   );

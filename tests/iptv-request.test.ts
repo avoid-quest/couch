@@ -14,10 +14,11 @@ test("client deadline gets source-specific safe copy", async () => {
   timeout = spyOn(AbortSignal, "timeout").mockImplementation(
     () => new AbortController().signal
   );
-  fetchSpy = spyOn(globalThis, "fetch").mockImplementation((() =>
+  fetchSpy = spyOn(globalThis, "fetch").mockImplementation(() =>
     Promise.reject(
       new DOMException("https://private.example/?token=PRIVATE", "TimeoutError")
-    )) as typeof fetch);
+    )
+  );
   await expect(
     iptvRequest(credentials, "sources/one/refresh", { method: "POST" })
   ).rejects.toThrow("This list took too long to answer. Try again.");

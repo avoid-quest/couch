@@ -19,14 +19,22 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { resultOk, resultRefused } from "./hub-authority.fixture";
-import { present, closed, listening, statusOf, bodyOf } from "./values.fixture";
+import {
+  urlOf,
+  textIn,
+  present,
+  closed,
+  listening,
+  statusOf,
+  bodyOf,
+} from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const fetchLocal = globalThis.fetch;
-globalThis.fetch = ((input, init) =>
-  /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/u.test(String(input))
+globalThis.fetch = (input, init) =>
+  /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/u.test(urlOf(input))
     ? fetchLocal(input, init)
-    : Promise.resolve(new Response(""))) as typeof fetch;
+    : Promise.resolve(new Response(""));
 
 const hostId = "h".repeat(43),
   phoneId = "p".repeat(43),
@@ -77,7 +85,7 @@ async function fixture() {
     socket.onmessage = (event) => {
       const message = withState(
         socket,
-        JSON.parse(String(event.data)) as ServerMessage
+        JSON.parse(textIn(event.data)) as ServerMessage
       );
       messages.push(message);
       if (message.type === "text")
@@ -229,7 +237,7 @@ for (const target of [undefined, tvId])
       await choose(f);
       const saved = await api("", { name: "TV collection" });
       assert.equal(saved.status, 201);
-      const { playlist } = (await saved.json()) as { playlist: SavedPlaylist };
+      const { playlist } = await bodyOf<{ playlist: SavedPlaylist }>(saved);
       assert.equal(
         await statusOf(
           api(`/${playlist.id}/load?on=${tvId}`, {
@@ -359,7 +367,7 @@ void test("a window gets the queue as it opens and when it changes, not with Pau
       playNow: true,
     });
     await until(() => f.phone.state.currentEntryId === "now");
-    for (const message of f.phone.messages as ReturnType<typeof withState>[])
+    for (const message of f.phone.messages)
       if (message.type === "state" && message.state.currentEntryId)
         assert.ok(
           queueIds(message.state).includes(message.state.currentEntryId)
@@ -387,7 +395,7 @@ void test("saved lists capture the caller's selected Up next and reject stale re
   const save = async (token: string, name: string, expected: string[]) => {
     const response = await api(token, "", { name, scope: "upNext" });
     assert.equal(response.status, 201);
-    const { playlist } = (await response.json()) as { playlist: SavedPlaylist };
+    const { playlist } = await bodyOf<{ playlist: SavedPlaylist }>(response);
     assert.deepEqual(
       playlist.entries.map((entry) => entry.id),
       expected
@@ -420,7 +428,7 @@ void test("saved lists capture the caller's selected Up next and reject stale re
     await until(() => f.phone.state.currentEntryId === "waiting");
     const replaced = await api(f.phoneToken, `/${playlist.id}`, update);
     assert.equal(replaced.status, 200);
-    ({ playlist } = (await replaced.json()) as { playlist: SavedPlaylist });
+    ({ playlist } = await bodyOf<{ playlist: SavedPlaylist }>(replaced));
     assert.deepEqual(
       playlist.entries.map((entry) => entry.id),
       ["later"]
@@ -438,8 +446,9 @@ void test("saved lists capture the caller's selected Up next and reject stale re
     await save(f.phoneToken, "Stopped", ["later"]);
     const whole = await api(f.phoneToken, "", { name: "Unscoped" });
     assert.equal(whole.status, 201);
-    const wholeList = ((await whole.json()) as { playlist: SavedPlaylist })
-      .playlist;
+    const { playlist: wholeList } = await bodyOf<{ playlist: SavedPlaylist }>(
+      whole
+    );
     assert.deepEqual(
       wholeList.entries.map((entry) => entry.id),
       ["chosen", "waiting", "later"]
@@ -460,14 +469,8 @@ void test("saved lists capture the caller's selected Up next and reject stale re
       401
     );
     const answer = await api(f.phoneToken, `/${playlist.id}`);
-    assert.deepEqual(
-      (
-        (await answer.json()) as {
-          playlist: SavedPlaylist;
-        }
-      ).playlist,
-      playlist
-    );
+    const kept = await bodyOf<{ playlist: SavedPlaylist }>(answer);
+    assert.deepEqual(kept.playlist, playlist);
     assert.equal(f.host.state.currentEntryId, "host-current");
     assert.deepEqual(queueIds(f.host.state), ["host-current", "host-next"]);
     const revoke = await fetchLocal(`${f.hub.origin}/api/devices/${phoneId}`, {

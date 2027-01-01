@@ -26,7 +26,7 @@ import type {
 } from "../src/shared/protocol";
 import { heldBack } from "../src/shared/tone";
 import { sendspinVolume } from "../src/shared/volume";
-import { present } from "./values.fixture";
+import { textIn, present } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 async function fixture() {
@@ -62,7 +62,7 @@ async function fixture() {
     socket.onmessage = (event) => {
       const message = withState(
         socket,
-        JSON.parse(String(event.data)) as ServerMessage
+        JSON.parse(textIn(event.data)) as ServerMessage
       );
       messages.push(message);
       if (message.type === "state") {

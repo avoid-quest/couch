@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { animesaturnOrigin } from "../src/shared/animesaturn";
 import { resolveAnimeSaturnLink } from "./kit-video.fixture";
+import { urlOf } from "./values.fixture";
 
 const origin = animesaturnOrigin;
 const page = `${origin}/one-piece-sub-ita-episode-1180/`;
@@ -26,13 +27,14 @@ const html = `<meta property="og:image" content="${image}"><article itemtype="ht
 const manifest =
   "#EXTM3U\r\n#EXT-X-VERSION:3\r\n#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720\r\n./720p/playlist_720p.m3u8\r\n";
 
-const fixture = (
-  route: (url: string, init?: RequestInit) => string | Response,
-  requests: string[] = []
-) =>
-  ((input: RequestInfo | URL, init?: RequestInit) =>
+const fixture =
+  (
+    route: (url: string, init?: RequestInit) => string | Response,
+    requests: string[] = []
+  ) =>
+  (input: RequestInfo | URL, init?: RequestInit) =>
     Promise.try(() => {
-      const url = String(input);
+      const url = urlOf(input);
       requests.push(url);
       assert.equal(init?.redirect, "error");
       assert.equal(init?.credentials, "omit");
@@ -40,7 +42,7 @@ const fixture = (
       assert.equal(new Headers(init?.headers).get("Referer"), `${origin}/`);
       const body = route(url, init);
       return body instanceof Response ? body : new Response(body);
-    })) as typeof fetch;
+    });
 
 void test("HD extraction reads public literals, validates HLS and preserves page metadata", async () => {
   const requests: string[] = [];

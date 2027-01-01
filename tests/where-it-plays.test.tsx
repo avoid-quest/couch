@@ -80,7 +80,7 @@ test("a closed mixer stays closed when Now Playing replaces the mini player, and
   const mount = (state: ClientSessionState, className?: string) => {
     sheets.length = 0;
     renderToStaticMarkup(
-      <SessionGateContext.Provider value={gate as unknown as SessionGateValue}>
+      <SessionGateContext.Provider value={gate as SessionGateValue}>
         <DevicesButton
           state={state}
           connected
@@ -125,11 +125,11 @@ test("only a successful Play whose destination is the playing source's publisher
       },
     ],
     liveSources: waiting(0).liveSources,
-  } as unknown as ClientSessionState;
-  const before = {
+  } as ClientSessionState;
+  const before: ClientSessionState = {
     ...playing,
     playsOn: { deviceId: "mac" },
-  } as ClientSessionState;
+  };
   const play = { type: "playLive", sourceId: "s" } as const;
   expect(choosesHere({ ...play, deviceId: "mac" }, playing, playing)).toBe(
     true
@@ -147,7 +147,7 @@ test("only a successful Play whose destination is the playing source's publisher
     choosesHere({ ...play, deviceId: "mac" }, before, {
       ...playing,
       playback: "q",
-    } as ClientSessionState)
+    })
   ).toBe(false);
   expect(choosesHere({ ...play, deviceId: "mac" }, before, null)).toBe(false);
 });

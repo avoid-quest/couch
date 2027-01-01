@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { catalogueTransport } from "../src/server/providers/http";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
-import { present, statusOf } from "./values.fixture";
+import { urlOf, present, statusOf } from "./values.fixture";
 
 const listResponse = () =>
   Response.json({
@@ -33,12 +33,12 @@ void test(
       catalogueTransport,
       "fetch",
       (input: RequestInfo | URL, init?: RequestInit) => {
-        if (String(input).includes("raiplay-search-service")) {
+        if (urlOf(input).includes("raiplay-search-service")) {
           browsing.resolve();
           return search.promise;
         }
         if (
-          String(input) === "https://www.raiplay.it/programmi/settlement.json"
+          urlOf(input) === "https://www.raiplay.it/programmi/settlement.json"
         ) {
           loading.resolve();
           return list.promise;

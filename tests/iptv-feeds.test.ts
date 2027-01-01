@@ -5,7 +5,7 @@ import {
   parseGuideChannels,
   parseGuidePrograms,
 } from "../src/server/iptv-feeds";
-import { present } from "./values.fixture";
+import { urlOf, present } from "./values.fixture";
 
 test("a channel list keeps playable channels and counts those needing headers or repeating a tvg-id", () => {
   const list = [
@@ -87,14 +87,13 @@ test("what is wrong with a guide or a list is named, not the person's own link",
   ).toThrow("This list has a channel");
 });
 
-const moved = (location: string) =>
-  (() =>
-    Promise.resolve(
-      new Response(null, {
-        status: 302,
-        headers: { Location: location },
-      })
-    )) as typeof fetch;
+const moved = (location: string) => () =>
+  Promise.resolve(
+    new Response(null, {
+      status: 302,
+      headers: { Location: location },
+    })
+  );
 test("a discovered guide stays on its playlist's origin and a redirect loop stops", async () => {
   const signal = new AbortController().signal;
   await expect(
@@ -120,15 +119,15 @@ test("a discovered guide stays on its playlist's origin and a redirect loop stop
   const { url } = await guideFetch(
     "https://tv.example/guide.xml",
     1024,
-    ((input: RequestInfo | URL) =>
+    (input: RequestInfo | URL) =>
       Promise.try(() =>
-        String(input).endsWith("/guide.xml")
+        urlOf(input).endsWith("/guide.xml")
           ? new Response(null, {
               status: 301,
               headers: { Location: "/epg.xml" },
             })
           : new Response("<tv></tv>")
-      )) as typeof fetch,
+      ),
     signal,
     "https://tv.example"
   );

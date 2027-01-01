@@ -11,6 +11,7 @@ import {
   browseAnimeSaturn,
   loadAnimeSaturnList,
 } from "./kit-video.fixture";
+import { urlOf } from "./values.fixture";
 
 const origin = animesaturnOrigin;
 const titleUrl = `${origin}/anime/one-piece/`;
@@ -32,19 +33,20 @@ const episode = `<meta property="og:image" content="${image}"><article itemtype=
 const card = `<article class="bs" itemtype="http://schema.org/CreativeWork"><div class="bsx"><a href="${titleUrl}" itemprop="url" title="One Piece Sub ITA" class="tip" rel="70221"><div class="limit"><img src="${image}" class="thumb wp-post-image"></div><div class="tt">One Piece Sub ITA<h2 itemprop="headline">One Piece Sub ITA</h2></div></a></div></article>`;
 const catalogue = `<div class="postbody"><div class="listupd">${card}</div><a class="next page-numbers" href="${origin}/anime/page/2/">Next &raquo;</a></div><div id="sidebar">${card.replaceAll("one-piece/", "other-series/")}</div>`;
 
-const fixture = (
-  route: string | ((url: string, init?: RequestInit) => string | Response),
-  requests: { url: string; init?: RequestInit }[] = []
-) =>
-  ((input: RequestInfo | URL, init?: RequestInit) =>
+const fixture =
+  (
+    route: string | ((url: string, init?: RequestInit) => string | Response),
+    requests: { url: string; init?: RequestInit }[] = []
+  ) =>
+  (input: RequestInfo | URL, init?: RequestInit) =>
     Promise.try(() => {
-      const url = String(input);
+      const url = urlOf(input);
       requests.push({ url, init });
       assert.equal(init?.redirect, "error");
       assert.equal(init?.credentials, "omit");
       const body = typeof route === "function" ? route(url, init) : route;
       return body instanceof Response ? body : new Response(body);
-    })) as typeof fetch;
+    });
 
 void test("AnimeSaturn page references canonicalize public anime and episode paths", () => {
   assert.equal(isAnimeSaturnHost("www.animesaturn.ro"), true);

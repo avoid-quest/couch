@@ -158,7 +158,7 @@ for (const scenario of scenarios)
             ""
           )
         );
-        return {} as childProcess.ChildProcess;
+        return {};
       }
     );
     syncBuiltinESMExports();

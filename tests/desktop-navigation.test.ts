@@ -1,14 +1,15 @@
 import { expect, test } from "bun:test";
 
-import type { BrowserWindow } from "electron";
+import type { BrowserWindow, NavigationHistory, WebContents } from "electron";
 
 import { loadCouch } from "../app/navigation";
+import { standIn } from "./values.fixture";
 
 test("only a successful explicit Couch switch clears history", async () => {
   let entries = ["http://old/", "http://old/saved"];
   let resolve!: () => void;
   let reject!: (error: Error) => void;
-  const window = {
+  const window = standIn<BrowserWindow>({
     loadURL: (url: string) => {
       const {
         promise,
@@ -22,14 +23,14 @@ test("only a successful explicit Couch switch clears history", async () => {
       reject = no;
       return promise;
     },
-    webContents: {
-      navigationHistory: {
+    webContents: standIn<WebContents>({
+      navigationHistory: standIn<NavigationHistory>({
         clear: () => {
           entries = entries.slice(-1);
         },
-      },
-    },
-  } as unknown as BrowserWindow;
+      }),
+    }),
+  });
   const failed = loadCouch(window, "http://unreachable/", true);
   reject(new Error("Connection failed"));
   await expect(failed).rejects.toThrow("Connection failed");

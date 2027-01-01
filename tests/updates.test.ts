@@ -45,11 +45,7 @@ let installs: number;
 let swaps: string[][];
 const updaterEvents = new EventEmitter();
 const autoUpdater = Object.assign(updaterEvents, {
-  logger: null as {
-    info(message: unknown): void;
-    warn(message: unknown): void;
-    error(message: unknown): void;
-  } | null,
+  logger: null,
   channel: "latest",
   autoDownload: true,
   autoInstallOnAppQuit: true,
@@ -265,9 +261,7 @@ test("a Windows installer a failed download replaced isn't counted as refused at
   await updates.check();
   expect(updates.state().status).toBe("ready");
   globalThis.fetch = (() =>
-    Promise.resolve(
-      new Response(null, { status: 404 })
-    )) as unknown as typeof fetch;
+    Promise.resolve(new Response(null, { status: 404 }))) as typeof fetch;
   available = "0.3.2-preview.1";
   downloadError = new Error("Connection reset");
   await updates.action({ op: "channel", channel: "preview" });

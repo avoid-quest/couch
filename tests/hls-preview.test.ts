@@ -9,7 +9,7 @@ import {
   parseHlsImages,
 } from "../src/server/hls-preview";
 import { createPreviewResolver } from "../src/server/preview-manifest";
-import { present } from "./values.fixture";
+import { urlOf, present } from "./values.fixture";
 
 const base = "https://media.example/path/master.m3u8";
 const declaration =
@@ -108,9 +108,9 @@ test("malformed timings, geometry and URLs cannot produce cues", () => {
 
 test("lazy chains use relative final redirect bases, one track, no credentials, and share completed metadata", async () => {
   const calls: string[] = [];
-  const read = createPreviewResolver(((input, init) =>
+  const read = createPreviewResolver((input, init) =>
     Promise.try(() => {
-      const url = String(input);
+      const url = urlOf(input);
       calls.push(url);
       expect(init?.credentials).toBe("omit");
       expect(init?.redirect).toBe("manual");
@@ -131,7 +131,8 @@ test("lazy chains use relative final redirect bases, one track, no credentials, 
           headers: { location: "../final/images.m3u8" },
         });
       return new Response(images);
-    })) as typeof fetch);
+    })
+  );
   const descriptor = present(hlsPreview(base));
   const [first, second] = await Promise.all([
     read(descriptor, signal()),
@@ -145,11 +146,12 @@ test("lazy chains use relative final redirect bases, one track, no credentials, 
 
 test("all redirects share a three-hop bound", async () => {
   let calls = 0;
-  const redirect = createPreviewResolver((() =>
+  const redirect = createPreviewResolver(() =>
     Promise.try(() => {
       calls++;
       return new Response(null, { status: 302, headers: { location: base } });
-    })) as typeof fetch);
+    })
+  );
   await expect(redirect(hlsPreview(base), signal())).rejects.toThrow(
     "redirected"
   );

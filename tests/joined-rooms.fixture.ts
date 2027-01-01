@@ -41,10 +41,17 @@ export const joined = async (
   {
     loadsForMs = 0,
     speed = 1,
-    addedBy = "receiver" as "receiver" | "tv",
+    addedBy = "receiver",
     picture = false,
     source = `${f.hub.origin}/api/health`,
     station = false,
+  }: {
+    loadsForMs?: number;
+    speed?: number;
+    addedBy?: "receiver" | "tv";
+    picture?: boolean;
+    source?: string;
+    station?: boolean;
   } = {}
 ) => {
   const tv = await f.connect(2, "&video=1&audio=1");

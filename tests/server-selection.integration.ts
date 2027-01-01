@@ -29,7 +29,7 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
-import { present, closed, listening, never } from "./values.fixture";
+import { textIn, present, closed, listening, never } from "./values.fixture";
 import { withState } from "./whole-state.fixture";
 
 const hostId = "h".repeat(43),
@@ -89,7 +89,7 @@ async function fixture(
     socket.onmessage = (event) => {
       const message = withState(
         socket,
-        JSON.parse(String(event.data)) as ServerMessage
+        JSON.parse(textIn(event.data)) as ServerMessage
       );
       if (message.type === "state") {
         state = message.state;

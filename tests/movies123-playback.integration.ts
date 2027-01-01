@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { ExtractionError } from "../src/server/media-errors";
 import { ProviderError } from "../src/server/providers/http";
 import { resolveMovies123Link } from "./kit-video.fixture";
-import { present } from "./values.fixture";
+import { urlOf, present } from "./values.fixture";
 
 const movie = "https://ww8.123moviesfree.net/movie/7500-100943/";
 const season =
@@ -52,9 +52,9 @@ function fixture({
   subtitles = () => Response.json([]),
 } = {}) {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
-  const request = ((input: string | URL | Request, init?: RequestInit) =>
+  const request = (input: string | URL | Request, init?: RequestInit) =>
     Promise.try(() => {
-      const url = String(input);
+      const url = urlOf(input);
       calls.push({ url, init });
       assert.equal(init?.credentials, "omit");
       assert.equal(init?.redirect, "error");
@@ -66,7 +66,7 @@ function fixture({
           url === `${episodeSubtitles}index.json`
       );
       return subtitles();
-    })) as typeof fetch;
+    });
   return { calls, request };
 }
 
@@ -282,9 +282,9 @@ function embedFixture({
   ]
     .map((value) => value.toString("hex"))
     .join("-");
-  const request = ((input: string | URL | Request, init?: RequestInit) =>
+  const request = (input: string | URL | Request, init?: RequestInit) =>
     Promise.try(() => {
-      const url = String(input),
+      const url = urlOf(input),
         parsed = new URL(url);
       calls.push({ url, init });
       assert.equal(init?.credentials, "omit");
@@ -333,7 +333,7 @@ function embedFixture({
           url === `${episodeSubtitles}index.json`
       );
       return Response.json([]);
-    })) as typeof fetch;
+    });
   return { calls, request };
 }
 

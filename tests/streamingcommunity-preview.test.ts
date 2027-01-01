@@ -6,6 +6,7 @@ import {
 } from "../src/server/providers/http";
 import { publicFetch } from "../src/server/public-network";
 import { streamingCommunityPreview } from "../src/server/streamingcommunity";
+import { urlOf } from "./values.fixture";
 
 const origin = "https://streamingcommunityz.place";
 const preview = `${origin}/api/titles/preview/42`;
@@ -15,10 +16,10 @@ afterEach(() => {
 });
 
 const serve = (answer: () => Response) => {
-  catalogueTransport.fetch = ((input: RequestInfo | URL) =>
+  catalogueTransport.fetch = (input: RequestInfo | URL) =>
     Promise.try(() =>
-      String(input) === preview ? answer() : new Response(null, { status: 404 })
-    )) as typeof fetch;
+      urlOf(input) === preview ? answer() : new Response(null, { status: 404 })
+    );
 };
 
 const failure = (status: number) => {

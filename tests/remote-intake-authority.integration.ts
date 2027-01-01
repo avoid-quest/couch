@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { catalogueTransport } from "../src/server/providers/http";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
-import { present } from "./values.fixture";
+import { urlOf, present } from "./values.fixture";
 
 for (const change of [
   "selection",
@@ -46,7 +46,7 @@ for (const change of [
         "fetch",
         (input: RequestInfo | URL, init?: RequestInit) => {
           if (
-            String(input) ===
+            urlOf(input) ===
             `https://www.raiplay.it/programmi/authority-${change}.json`
           ) {
             entered.resolve();

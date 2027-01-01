@@ -41,7 +41,7 @@ test("real 200-cell Twitch geometry survives binary-MIME JPEG responses", async 
     images: ["https://images.example/2911384262-low-0.jpg"],
   };
   expect(previewAt(source.metadata, 25593)).toMatchObject({ x: 640, y: 3510 });
-  const read = createPreviewImages((() =>
+  const read = createPreviewImages(() =>
     Promise.try(
       () =>
         new Response(
@@ -52,7 +52,8 @@ test("real 200-cell Twitch geometry survives binary-MIME JPEG responses", async 
             headers: { "content-type": "binary/octet-stream" },
           }
         )
-    )) as typeof fetch);
+    )
+  );
   const result = await playbackPreviewResponse(
     new Request(`${request().url}&image=0`),
     () => Promise.resolve(source),
@@ -127,7 +128,7 @@ test("invalid, overlapping, unbounded and non-image cue metadata fail locally", 
 const readImage = () => Promise.resolve(null);
 test("lazy manifests deduplicate per source, use the final redirect base and never expose URLs", async () => {
   let calls = 0;
-  const read = createPreviewResolver(((_url, options) =>
+  const read = createPreviewResolver((_url, options) =>
     Promise.try(() => {
       expect(options?.credentials).toBe("omit");
       calls++;
@@ -136,7 +137,8 @@ test("lazy manifests deduplicate per source, use the final redirect base and nev
         value: "https://cdn.example/redirected/track.vtt",
       });
       return result;
-    })) as typeof fetch);
+    })
+  );
   const source = present(vttPreview(base));
   const results = await Promise.all(
     [1, 2, 3].map(() =>
@@ -170,7 +172,7 @@ test("lazy manifests deduplicate per source, use the final redirect base and nev
 test("oversized manifest bodies cancel before retaining them", async () => {
   for (const declared of [true, false]) {
     let canceled = false;
-    const read = createPreviewResolver((() =>
+    const read = createPreviewResolver(() =>
       Promise.try(
         () =>
           new Response(
@@ -188,7 +190,8 @@ test("oversized manifest bodies cancel before retaining them", async () => {
                 : {},
             }
           )
-      )) as typeof fetch);
+      )
+    );
     await expect(read(vttPreview(base), signal())).rejects.toThrow("too big");
     expect(canceled).toBe(true);
   }

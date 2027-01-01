@@ -11,7 +11,7 @@ import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
 import { TV_PAIRING_TTL } from "../src/server/tv-pairing";
 import type { DeviceSummary, ServerMessage } from "../src/shared/protocol";
-import { present, statusOf, bodyOf } from "./values.fixture";
+import { textIn, present, statusOf, bodyOf } from "./values.fixture";
 import { withState } from "./whole-state.fixture";
 
 const hostToken = "h".repeat(64);
@@ -42,11 +42,11 @@ async function fixture() {
     assert.equal(response.status, 200);
     return {
       id,
-      ...((await response.json()) as {
+      ...(await bodyOf<{
         code: string;
         secret: string;
         expiresAt: number;
-      }),
+      }>(response)),
     };
   };
   const approve = (code: string, token?: string, method = "POST") =>
@@ -217,7 +217,7 @@ const devices = async (
     socket.on("message", (data) => {
       const message = withState(
         socket,
-        JSON.parse(String(data)) as ServerMessage
+        JSON.parse(textIn(data)) as ServerMessage
       );
       if (message.type === "state")
         told.resolve(present(message.state.devices));
@@ -249,10 +249,10 @@ void test("a paired TV is still a TV after Core restarts", async () => {
         body: JSON.stringify(body),
       });
     const response = await post("/api/pair/tv", { id, name: "Living room TV" });
-    const request = (await response.json()) as {
+    const request = await bodyOf<{
       code: string;
       secret: string;
-    };
+    }>(response);
     assert.equal(
       await statusOf(
         fetch(`${hub.origin}/api/pair/tv/${request.code}`, {
@@ -263,9 +263,9 @@ void test("a paired TV is still a TV after Core restarts", async () => {
       200
     );
     const answer = await post("/api/pair/tv/poll", request);
-    const { token } = (await answer.json()) as {
+    const { token } = await bodyOf<{
       token: string;
-    };
+    }>(answer);
     const all = await devices(hub, token, id, true);
     assert.equal(all.find((device) => device.id === id)?.tv, true);
     await hub.close();

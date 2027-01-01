@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { createGuide } from "../src/server/iptv";
-import { present, statusOf, bodyOf } from "./values.fixture";
+import { urlOf, present, statusOf, bodyOf } from "./values.fixture";
 
 void test("an edit with a null guide URL removes the guide and its programmes; a blank one keeps it", async () => {
   const now = new Date(),
@@ -14,15 +14,15 @@ void test("an edit with a null guide URL removes the guide and its programmes; a
   const xmltv = `<tv><channel id="one"><display-name>One</display-name></channel><programme channel="one" start="${stamp(-3_600_000)}" stop="${stamp(3_600_000)}"><title>News</title></programme></tv>`;
   const guide = createGuide({
     databasePath: ":memory:",
-    fetch: ((input) =>
+    fetch: (input) =>
       Promise.try(
         () =>
           new Response(
-            String(input).endsWith(".xml")
+            urlOf(input).endsWith(".xml")
               ? xmltv
               : '#EXTM3U\n#EXTINF:-1 tvg-id="one",One\nhttps://media.example/live.m3u8\n'
           )
-      )) as typeof fetch,
+      ),
   });
   const call = (path: string, body?: unknown) =>
     guide.handle(
@@ -52,7 +52,7 @@ void test("an edit with a null guide URL removes the guide and its programmes; a
       playlistUrl: "https://media.example/channels.m3u",
       guideUrl: "https://media.example/guide.xml",
     });
-    const { source } = (await created.json()) as { source: { id: string } };
+    const { source } = await bodyOf<{ source: { id: string } }>(created);
     assert.deepEqual(await listed(), {
       ...(await listed()),
       hasGuide: true,
@@ -60,9 +60,9 @@ void test("an edit with a null guide URL removes the guide and its programmes; a
     });
     assert.equal(JSON.stringify(await listed()).includes("guide.xml"), false);
     const response = await call("/guide");
-    const { channels: guided } = (await response.json()) as {
+    const { channels: guided } = await bodyOf<{
       channels: { id: string }[];
-    };
+    }>(response);
     assert.equal(guide.programmeAt(present(guided[0]).id).now?.title, "News");
     assert.equal(
       await statusOf(
@@ -84,9 +84,9 @@ void test("an edit with a null guide URL removes the guide and its programmes; a
       programCount: 0,
     });
     const answer = await call("/guide");
-    const { channels } = (await answer.json()) as {
+    const { channels } = await bodyOf<{
       channels: { now: unknown; next: unknown }[];
-    };
+    }>(answer);
     assert.deepEqual(
       channels.map((item) => [item.now, item.next]),
       [[null, null]]

@@ -3,15 +3,17 @@ import { expect, test } from "bun:test";
 import { typedFor, type Typed } from "../src/client/sections/remote/typed";
 import type { RemoteTextField } from "../src/shared/remote";
 
-const field = (token: string, kind: RemoteTextField["kind"] = "find") =>
-  ({
-    token,
-    kind,
-    value: "",
-    label: "Search",
-    maxLength: 200,
-    submit: true,
-  }) as RemoteTextField;
+const field = (
+  token: string,
+  kind: RemoteTextField["kind"] = "find"
+): RemoteTextField => ({
+  token,
+  kind,
+  value: "",
+  label: "Search",
+  maxLength: 200,
+  submit: true,
+});
 const typed: Typed = { kind: "find", token: "one", text: "south pa" };
 
 test("a text one was typing survives a lost connection, once, in the same kind of field", () => {

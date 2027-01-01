@@ -20,7 +20,7 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { resultOk } from "./hub-authority.fixture";
-import { present, listening, statusOf } from "./values.fixture";
+import { textIn, present, listening, statusOf } from "./values.fixture";
 import { withState } from "./whole-state.fixture";
 
 async function until(predicate: () => boolean) {
@@ -91,7 +91,7 @@ async function fixture(t: TestContext, name = "Test TV") {
     socket.onmessage = (event) => {
       const message = withState(
         socket,
-        JSON.parse(String(event.data)) as ServerMessage
+        JSON.parse(textIn(event.data)) as ServerMessage
       );
       if (message.type === "state") {
         state = message.state;

@@ -11,7 +11,7 @@ import { WebSocketServer } from "ws";
 
 import { acceptCaptureUpload } from "../src/server/capture-ingest";
 import { createScheduledCapture } from "../src/server/scheduled-capture";
-import { present, never } from "./values.fixture";
+import { textIn, present, never } from "./values.fixture";
 
 const until = async (check: () => boolean, ms = 10_000) => {
   const end = Date.now() + ms;
@@ -551,7 +551,7 @@ for (const [when, sampleRate, atStart, twice] of [
         );
         if (atStart)
           socket.on("message", (data) => {
-            if (String(data).startsWith('{"type":"start"')) standStill(3000);
+            if (textIn(data).startsWith('{"type":"start"')) standStill(3000);
           });
         if (twice)
           socket.on("message", () => {

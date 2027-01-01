@@ -10,7 +10,7 @@ import { readRadioSource } from "../src/server/radio-playlists";
 import { createRadioSettings } from "../src/server/radio-settings";
 import { Database } from "../src/server/sqlite";
 import { avoidRadioPlaylistId, radioNow } from "../src/shared/radio";
-import { present, statusOf } from "./values.fixture";
+import { urlOf, present, statusOf } from "./values.fixture";
 
 const m3u = readFileSync("tests/fixtures/radio/community.m3u", "utf8");
 const xml = readFileSync("tests/fixtures/radio/community.xml", "utf8");
@@ -22,7 +22,7 @@ void test("generic source-scoped guides, explicit override, favourites, director
   const calls: string[] = [];
   const request: typeof fetch = (input) =>
     Promise.try(() => {
-      const url = String(input);
+      const url = urlOf(input);
       calls.push(url);
       if (!url.includes(".example") && !url.includes(".api.radio-browser.info"))
         return new Response(null, { status: 404 });
@@ -175,7 +175,7 @@ void test("avoid radio lists Kit's stations under their saved IDs; browsing and 
     databasePath: ":memory:",
     fetch: (input) =>
       Promise.try(() => {
-        if (String(input) !== "https://www.nts.live/api/v2/live")
+        if (urlOf(input) !== "https://www.nts.live/api/v2/live")
           return new Response(null, { status: 404 });
         liveCalls++;
         return Response.json({
@@ -312,7 +312,7 @@ void test("a slow station holds up nobody: the others' shows come first, and its
     databasePath: ":memory:",
     onChange: () => changes++,
     fetch: async (input) => {
-      const { hostname } = new URL(String(input));
+      const { hostname } = new URL(urlOf(input));
       if (hostname === "www.nts.live")
         return Response.json({
           results: [
@@ -359,7 +359,7 @@ void test("a station whose service got slow and broken keeps its coming shows, a
     databasePath: ":memory:",
     onChange: () => void look(),
     fetch: async (input) => {
-      if (new URL(String(input)).hostname !== "www.nts.live")
+      if (new URL(urlOf(input)).hostname !== "www.nts.live")
         return new Response(null, { status: 404 });
       reads++;
       if (broken) {
@@ -449,7 +449,7 @@ void test("a failed live read keeps the programme that is still on air", async (
     databasePath: ":memory:",
     fetch: (input) =>
       Promise.try(() => {
-        if (String(input) !== "https://www.nts.live/api/v2/live")
+        if (urlOf(input) !== "https://www.nts.live/api/v2/live")
           return new Response(null, { status: 404 });
         liveCalls++;
         if (failing) return new Response(null, { status: 500 });

@@ -44,7 +44,7 @@ function mockSoundCloud(
   onApi: (url: URL, init?: RequestInit) => Response | Promise<Response>,
   seen: { url: string; init?: RequestInit }[] = []
 ): typeof fetch {
-  return (async (input: RequestInfo | URL, init?: RequestInit) => {
+  return async (input: RequestInfo | URL, init?: RequestInit) => {
     const href = input instanceof Request ? input.url : String(input);
     seen.push({ url: href, init });
     if (href === HOME_URL)
@@ -58,7 +58,7 @@ function mockSoundCloud(
       return onApi(url, init);
     }
     return new Response("Not found", { status: 404 });
-  }) as typeof fetch;
+  };
 }
 
 test("SoundCloud searches full tracks, paginates by offset, and keeps no-redirect transport", async () => {

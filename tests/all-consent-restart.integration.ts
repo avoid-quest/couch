@@ -23,13 +23,13 @@ import type {
 } from "../src/shared/protocol";
 import { streamingCommunityOrigin } from "../src/shared/streamingcommunity";
 import { sendspinVolume } from "../src/shared/volume";
-import { present } from "./values.fixture";
+import { urlOf, textIn, present } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const originalFetch = globalThis.fetch;
 before(() => {
-  globalThis.fetch = (async (input, init) => {
-    if (String(input) === streamingCommunityOrigin) {
+  globalThis.fetch = async (input, init) => {
+    if (urlOf(input) === streamingCommunityOrigin) {
       const response = new Response(
         '<div data-page="{&quot;component&quot;:&quot;Home&quot;,&quot;props&quot;:{}}"></div>'
       );
@@ -39,7 +39,7 @@ before(() => {
       return response;
     }
     return originalFetch(input, init);
-  }) as typeof fetch;
+  };
 });
 after(() => {
   globalThis.fetch = originalFetch;
@@ -78,7 +78,7 @@ async function fixture() {
     socket.onmessage = (event) => {
       const message = withState(
         socket,
-        JSON.parse(String(event.data)) as ServerMessage
+        JSON.parse(textIn(event.data)) as ServerMessage
       );
       messages.push(message);
       if (message.type === "state") {

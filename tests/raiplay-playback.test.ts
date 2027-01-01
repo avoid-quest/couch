@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { ExtractionError, UnavailableError } from "../src/server/media-errors";
 import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
-import { present } from "./values.fixture";
+import { urlOf, present } from "./values.fixture";
 
 describe("RaiPlay playback and inspect", () => {
   const vodPage = "https://www.raiplay.it/video/2026/02/test-episode.html";
@@ -16,9 +16,9 @@ describe("RaiPlay playback and inspect", () => {
     "https://vod1-rai-it.akamaized.net/episode/playlist.m3u8?hdnea=exp=1797414595";
 
   test("resolves VOD with User-Agent on VTT, subtitles and previews", async () => {
-    const fetchImpl = ((input: RequestInfo | URL, init?: RequestInit) =>
+    const fetchImpl = (input: RequestInfo | URL, init?: RequestInit) =>
       Promise.try(() => {
-        const url = String(input);
+        const url = urlOf(input);
         const ua = new Headers(init?.headers).get("user-agent");
         if (url === vodJson) {
           return Response.json({
@@ -58,7 +58,7 @@ describe("RaiPlay playback and inspect", () => {
           );
         }
         throw new Error(`Unexpected RaiPlay fetch: ${url}`);
-      })) as typeof fetch;
+      });
 
     const media = await resolveKitVideo(`${vodPage}?wt_mc=share`, {
       subtitleLanguage: "it",
@@ -94,9 +94,9 @@ describe("RaiPlay playback and inspect", () => {
   test("keeps multi-audio live master URL (no session-bound child URI) and enforces relinker allowlist", async () => {
     const liveMaster =
       "https://raiuno1-live.akamaized.net/hls/live/playlist_ma.m3u8?hdnea=1";
-    const fetchImpl = ((input: RequestInfo | URL) =>
+    const fetchImpl = (input: RequestInfo | URL) =>
       Promise.try(() => {
-        const url = String(input);
+        const url = urlOf(input);
         if (url === "https://www.raiplay.it/dirette/rai1.json") {
           return Response.json({
             name: "Rai 1",
@@ -127,7 +127,7 @@ describe("RaiPlay playback and inspect", () => {
           );
         }
         throw new Error(`Unexpected RaiPlay live fetch: ${url}`);
-      })) as typeof fetch;
+      });
 
     const soundOnly = await resolveKitVideo(
       "https://www.raiplay.it/dirette/rai1",
@@ -144,15 +144,15 @@ describe("RaiPlay playback and inspect", () => {
     const seen: string[] = [];
     await expect(
       resolveKitVideo(vodPage, {
-        fetch: ((input: RequestInfo | URL) =>
+        fetch: (input: RequestInfo | URL) =>
           Promise.try(() => {
-            const url = String(input);
+            const url = urlOf(input);
             seen.push(url);
             return Response.json({
               name: "Bad",
               video: { content_url: "https://evil.example/relinker?cont=1" },
             });
-          })) as typeof fetch,
+          }),
       })
     ).rejects.toBeInstanceOf(ExtractionError);
     expect(seen).toEqual([vodJson]);
@@ -161,9 +161,9 @@ describe("RaiPlay playback and inspect", () => {
       const contacted: string[] = [];
       await expect(
         resolveKitVideo(vodPage, {
-          fetch: ((input: RequestInfo | URL) =>
+          fetch: (input: RequestInfo | URL) =>
             Promise.try(() => {
-              const url = String(input);
+              const url = urlOf(input);
               const foreign =
                 "https://vod1-rai-it.akamaized.net.evil.example/video.m3u8";
               if (url === vodJson)
@@ -178,7 +178,7 @@ describe("RaiPlay playback and inspect", () => {
               if (url === vodMasterUrl) return Response.redirect(foreign);
               contacted.push(url);
               return new Response("#EXTM3U\n");
-            })) as typeof fetch,
+            }),
         })
       ).rejects.toBeInstanceOf(ExtractionError);
       expect(contacted).toEqual([]);
@@ -186,9 +186,9 @@ describe("RaiPlay playback and inspect", () => {
 
     await expect(
       resolveKitVideo(vodPage, {
-        fetch: ((input: RequestInfo | URL) =>
+        fetch: (input: RequestInfo | URL) =>
           Promise.try(() => {
-            const url = String(input);
+            const url = urlOf(input);
             if (url === vodJson)
               return Response.json({
                 name: "Geo",
@@ -197,7 +197,7 @@ describe("RaiPlay playback and inspect", () => {
             return new Response(
               "<Mediapolis><url>https://media.rai.it/video_no_available.mp4</url><geoprotection>Y</geoprotection></Mediapolis>"
             );
-          })) as typeof fetch,
+          }),
       })
     ).rejects.toBeInstanceOf(UnavailableError);
 

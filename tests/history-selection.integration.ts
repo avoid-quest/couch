@@ -19,7 +19,7 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { executableName, nodeExecutables } from "./executable.fixture";
-import { present, statusOf, bodyOf } from "./values.fixture";
+import { urlOf, textIn, present, statusOf, bodyOf } from "./values.fixture";
 import { withState } from "./whole-state.fixture";
 import { youtubeFixture } from "./youtube.fixture";
 
@@ -56,7 +56,7 @@ void test(
       globalThis,
       "fetch",
       (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
-        if (new URL(String(input)).hostname !== "127.0.0.1")
+        if (new URL(urlOf(input)).hostname !== "127.0.0.1")
           throw new Error("Offline fixture");
         return fetchLocal(input, init);
       }
@@ -151,7 +151,7 @@ void test(
     socket.onmessage = (event) => {
       const message = withState(
         socket,
-        JSON.parse(String(event.data)) as ServerMessage
+        JSON.parse(textIn(event.data)) as ServerMessage
       );
       if (message.type === "state") state = message.state;
       if (message.type === "player" && message.command.type === "load") {

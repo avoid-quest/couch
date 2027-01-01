@@ -6,6 +6,7 @@ import { UnavailableError } from "../src/server/media-errors";
 import { catalogueTransport } from "../src/server/providers/http";
 import { createWebMediaResolver } from "../src/server/web-media";
 import { selectYouTubeMedia as select } from "../src/server/youtube-playback";
+import { urlOf } from "./values.fixture";
 
 type Site = { fetch: typeof fetch };
 const selectYouTubeMedia = (
@@ -178,7 +179,7 @@ test("HLS comes before files, which YouTube sends hardly faster than they play, 
   const refusing = Object.assign(
     (url: RequestInfo | URL, init?: RequestInit) =>
       Promise.try(() =>
-        String(url) === master.url
+        urlOf(url) === master.url
           ? new Response(text)
           : new Headers(init?.headers).get("range") === "bytes=0-0"
             ? new Response("x", { status: 206 })
@@ -259,9 +260,9 @@ test("a refused picture falls back once and reuses the successful audio probe", 
       fetch: Object.assign(
         (input: RequestInfo | URL) =>
           Promise.try(() => {
-            calls.push(String(input));
+            calls.push(urlOf(input));
             return new Response(null, {
-              status: String(input).includes("1080") ? 403 : 206,
+              status: urlOf(input).includes("1080") ? 403 : 206,
             });
           }),
         { preconnect: () => {} }
@@ -279,7 +280,7 @@ test("a login requirement is reported without invoking an extractor or sending a
   catalogueTransport.fetch = Object.assign(
     (input: RequestInfo | URL) =>
       Promise.try(() => {
-        const target = String(input);
+        const target = urlOf(input);
         if (target === "https://news.example/article")
           return new Response(
             '<!-- <video src="/promo.mp4"> --><iframe src="//www.youtube-nocookie.com/embed/abcdefghijk"></iframe>',
@@ -334,7 +335,7 @@ test("where HLS fails, a refused audio stream tries a second compatible audio, a
       fetch: Object.assign(
         (input: RequestInfo | URL) =>
           Promise.try(() => {
-            const target = String(input);
+            const target = urlOf(input);
             calls1.push(target);
             if (target === audio.url)
               return new Response(null, { status: 403 });
@@ -365,7 +366,7 @@ test("where HLS fails, a refused audio stream tries a second compatible audio, a
       fetch: Object.assign(
         (input: RequestInfo | URL) =>
           Promise.try(() => {
-            const target = String(input);
+            const target = urlOf(input);
             calls2.push(target);
             if (target === audio.url || target === aac.url)
               return new Response(null, { status: 403 });
@@ -396,7 +397,7 @@ test("where HLS fails, a refused audio stream tries a second compatible audio, a
       fetch: Object.assign(
         (input: RequestInfo | URL) =>
           Promise.try(() => {
-            const target = String(input);
+            const target = urlOf(input);
             calls3.push(target);
             if (target.includes("1080") || target === master.url)
               return new Response(null, { status: 403 });
@@ -422,7 +423,7 @@ test("where HLS fails, a refused audio stream tries a second compatible audio, a
       fetch: Object.assign(
         (input: RequestInfo | URL) =>
           Promise.try(() => {
-            const target = String(input);
+            const target = urlOf(input);
             webkitCalls.push(target);
             if (target === master.url)
               return new Response(null, { status: 403 });

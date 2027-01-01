@@ -8,7 +8,7 @@ import WebSocket from "ws";
 import { directUploadHeader } from "../src/shared/capture";
 import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
-import { present } from "./values.fixture";
+import { textIn, present } from "./values.fixture";
 
 const typeOf = async (found: Promise<{ type: string }>) => {
   const { type } = await found;
@@ -25,7 +25,7 @@ const exchange = (socket: WebSocket) => {
   );
   socket.once("message", (data) => {
     clearTimeout(timer);
-    resolve(JSON.parse(String(data)));
+    resolve(JSON.parse(textIn(data)));
   });
   socket.send(JSON.stringify({ type: "clock", clientUs: 1000 }));
   return promise;

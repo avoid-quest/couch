@@ -61,7 +61,7 @@ export async function runPlayerPerformance({
     previous = time;
     frame = requestAnimationFrame(tick);
   };
-  document.startViewTransition = ((...args: Parameters<typeof original>) => {
+  document.startViewTransition = (...args: Parameters<typeof original>) => {
     const sample = { started: performance.now(), ready: 0, finished: 0 };
     latest = original(...args);
     transitions.push(sample);
@@ -78,7 +78,7 @@ export async function runPlayerPerformance({
       (error) => errors.push(String(error))
     );
     return latest;
-  }) as typeof document.startViewTransition;
+  };
   const destinations =
     navigation === "shell"
       ? [

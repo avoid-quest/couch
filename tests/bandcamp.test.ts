@@ -62,7 +62,7 @@ const requestUrl = (input: RequestInfo | URL) =>
 
 test("Bandcamp search uses autocomplete_elastic with non-browser User-Agent, filters artists/unsafe links, and deduplicates", async () => {
   const seen: { url: string; init?: RequestInit }[] = [];
-  catalogueTransport.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+  catalogueTransport.fetch = (input: RequestInfo | URL, init?: RequestInit) =>
     Promise.try(() => {
       seen.push({ url: requestUrl(input), init });
       return Response.json({
@@ -102,7 +102,7 @@ test("Bandcamp search uses autocomplete_elastic with non-browser User-Agent, fil
           ],
         },
       });
-    })) as typeof fetch;
+    });
 
   const page = await browseBandcamp({ query: " arsider & jazz " });
   expect(seen).toHaveLength(1);
@@ -124,7 +124,7 @@ test("Bandcamp search uses autocomplete_elastic with non-browser User-Agent, fil
 
 test("Bandcamp search keeps limits, zero-padded art_id covers, and distinguishes empty results from challenge or malformed JSON", async () => {
   let calls = 0;
-  catalogueTransport.fetch = (() =>
+  catalogueTransport.fetch = () =>
     Promise.try(() => {
       calls++;
       return Response.json({
@@ -137,7 +137,7 @@ test("Bandcamp search keeps limits, zero-padded art_id covers, and distinguishes
           })),
         },
       });
-    })) as typeof fetch;
+    });
 
   await expect(
     browseBandcamp({ query: "a".repeat(201) })
@@ -154,8 +154,8 @@ test("Bandcamp search keeps limits, zero-padded art_id covers, and distinguishes
     "https://f4.bcbits.com/img/a0978734060_10.jpg"
   );
 
-  catalogueTransport.fetch = (() =>
-    Promise.resolve(Response.json({ auto: { results: [] } }))) as typeof fetch;
+  catalogueTransport.fetch = () =>
+    Promise.resolve(Response.json({ auto: { results: [] } }));
   const { items } = await browseBandcamp({ query: "missing" });
   expect(items).toEqual([]);
 
@@ -165,8 +165,7 @@ test("Bandcamp search keeps limits, zero-padded art_id covers, and distinguishes
     JSON.stringify({}),
     JSON.stringify({ auto: { results: null } }),
   ]) {
-    catalogueTransport.fetch = (() =>
-      Promise.resolve(new Response(body))) as typeof fetch;
+    catalogueTransport.fetch = () => Promise.resolve(new Response(body));
     await expect(browseBandcamp({ query: "tycho" })).rejects.toThrow(
       "Bandcamp's search didn't answer. Try again shortly."
     );
@@ -274,7 +273,7 @@ test("Bandcamp track and album pages resolve in one GET, verify streamable audio
     }),
   };
 
-  catalogueTransport.fetch = ((input: RequestInfo | URL) =>
+  catalogueTransport.fetch = (input: RequestInfo | URL) =>
     Promise.try(() => {
       const href = requestUrl(input);
       hits.push(href);
@@ -282,7 +281,7 @@ test("Bandcamp track and album pages resolve in one GET, verify streamable audio
       return body
         ? new Response(body)
         : new Response("Not found", { status: 404 });
-    })) as typeof fetch;
+    });
 
   const trackPage = await browseBandcamp({ url: trackUrl });
   expect(hits).toEqual([trackUrl]);
@@ -385,7 +384,7 @@ test("Bandcamp fan pages browse in one GET, page with POST API, and Play all exp
     });
   };
 
-  catalogueTransport.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+  catalogueTransport.fetch = (input: RequestInfo | URL, init?: RequestInit) =>
     Promise.try(() => {
       const url = requestUrl(input);
       const method =
@@ -416,7 +415,7 @@ test("Bandcamp fan pages browse in one GET, page with POST API, and Play all exp
       if (url.startsWith("https://label.bandcamp.com/album/"))
         return new Response(albumPage(url));
       return new Response("Not found", { status: 404 });
-    })) as typeof fetch;
+    });
 
   const page = await browseBandcampFan("https://www.bandcamp.com/fan/");
   expect(calls).toHaveLength(1);
@@ -511,7 +510,7 @@ test("Play all on a Bandcamp fan's list reads spare releases in place of a faile
     },
     item_cache: { collection: first },
   };
-  catalogueTransport.fetch = ((input: RequestInfo | URL) =>
+  catalogueTransport.fetch = (input: RequestInfo | URL) =>
     Promise.try(() => {
       const url = requestUrl(input);
       if (url === "https://bandcamp.com/fan")
@@ -550,7 +549,7 @@ test("Play all on a Bandcamp fan's list reads spare releases in place of a faile
           },
         })
       );
-    })) as typeof fetch;
+    });
 
   const page = await startBandcampFan("https://bandcamp.com/fan");
   expect(page.items).toHaveLength(4);

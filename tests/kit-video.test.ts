@@ -3,11 +3,11 @@ import { describe, expect, test } from "bun:test";
 import { createGuardedFetch } from "../src/server/kit-video-transport";
 import { catalogueTransport } from "../src/server/providers/http";
 import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
-import { present } from "./values.fixture";
+import { urlOf, present } from "./values.fixture";
 
 const neverFetch = (() => {
   throw new Error("Unexpected network request");
-}) as unknown as typeof fetch;
+}) as typeof fetch;
 
 describe("routing and input validation", () => {
   test("returns undefined for non-Kit-video URLs without fetching", async () => {
@@ -131,9 +131,9 @@ test("uses the AnimeSaturn HLS master for picture quality and previews", async (
   const media = await resolveKitVideo(page, {
     quality: "480p",
     output: { picture: true, sound: false },
-    fetch: ((input: RequestInfo | URL) =>
+    fetch: (input: RequestInfo | URL) =>
       Promise.try(() => {
-        const url = String(input);
+        const url = urlOf(input);
         if (url === page) return new Response(html);
         if (url === live)
           return new Response(
@@ -141,7 +141,7 @@ test("uses the AnimeSaturn HLS master for picture quality and previews", async (
           );
         if (url === liveStream) return new Response(hls);
         throw new Error(`Unexpected AnimeSaturn fetch: ${url}`);
-      })) as typeof fetch,
+      }),
   });
   expect(present(media).source).toBe(liveStream);
   expect(present(media).hls).toBe(true);
@@ -172,9 +172,9 @@ test("video-delivery stops reading a chunked oversized HLS playlist early", asyn
   let sent = 0;
   await expect(
     resolveKitVideo(page, {
-      fetch: ((input: RequestInfo | URL) =>
+      fetch: (input: RequestInfo | URL) =>
         Promise.try(() => {
-          const url = String(input);
+          const url = urlOf(input);
           if (url === page) return new Response(html);
           if (url === live)
             return new Response(
@@ -193,7 +193,7 @@ test("video-delivery stops reading a chunked oversized HLS playlist early", asyn
               },
             })
           );
-        })) as typeof fetch,
+        }),
     })
   ).rejects.toThrow(
     "The website doesn't offer this to play. Look for it elsewhere in Search."
@@ -305,7 +305,7 @@ test("video-delivery filters disallowed hosts out of secondary stream candidates
         return new Response("not found", { status: 404 });
       }),
     { preconnect: () => {} }
-  ) as typeof fetch;
+  );
   const result = await videoResolver("animesaturn")(page);
   expect(result.url).toBe(masterUrl);
   expect(result.delivery?.video?.map((f) => f.url)).toContain(allowedVariant);

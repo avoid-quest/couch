@@ -18,7 +18,7 @@ import type {
 } from "../src/shared/protocol";
 import { executableName, nodeExecutables } from "./executable.fixture";
 import { publicSite } from "./public-site.fixture";
-import { present } from "./values.fixture";
+import { textIn, present } from "./values.fixture";
 import { withState } from "./whole-state.fixture";
 import { youtubeFixture } from "./youtube.fixture";
 
@@ -96,7 +96,7 @@ async function fixture(t: TestContext) {
   socket.onmessage = (event) => {
     const message = withState(
       socket,
-      JSON.parse(String(event.data)) as ServerMessage
+      JSON.parse(textIn(event.data)) as ServerMessage
     );
     if (message.type === "state") state = message.state;
     if (message.type === "result") {

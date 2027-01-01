@@ -15,7 +15,7 @@ import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
 import { openStore } from "../src/server/store";
 import type { LiveRelay } from "../src/shared/live-relay";
-import { present, statusOf, bodyOf, firstOf } from "./values.fixture";
+import { textIn, present, statusOf, bodyOf, firstOf } from "./values.fixture";
 
 type OwnRelay = {
   enabled: boolean;
@@ -177,7 +177,7 @@ void test(
     t.after(() => socket.terminate());
     socket.on("message", (data) => {
       const message: { type: string; iceServers?: LiveRelay[] } = JSON.parse(
-        String(data)
+        textIn(data)
       );
       if (message.type === "liveIceServers")
         updates.push(

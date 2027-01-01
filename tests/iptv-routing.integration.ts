@@ -29,7 +29,15 @@ import type {
 import { toneFilter } from "../src/shared/tone";
 import { executableName, nodeExecutables } from "./executable.fixture";
 import { resultOk } from "./hub-authority.fixture";
-import { present, closed, listening, statusOf } from "./values.fixture";
+import {
+  urlOf,
+  textIn,
+  bodyOf,
+  present,
+  closed,
+  listening,
+  statusOf,
+} from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 async function until(predicate: () => boolean, timeout = 3_000) {
@@ -198,18 +206,18 @@ async function fixture(raw = false) {
   assert.ok(address && typeof address === "object");
   const origin = `http://127.0.0.1:${address.port}`,
     originalFetch = globalThis.fetch;
-  globalThis.fetch = (async (input, init) => {
-    if (String(input).startsWith("https://streamingcommunity")) {
+  globalThis.fetch = async (input, init) => {
+    if (urlOf(input).startsWith("https://streamingcommunity")) {
       const response = new Response(
         '<div data-page="{&quot;component&quot;:&quot;Home&quot;,&quot;props&quot;:{}}"></div>'
       );
-      Object.defineProperty(response, "url", { value: String(input) });
+      Object.defineProperty(response, "url", { value: urlOf(input) });
       return response;
     }
-    if (new URL(String(input)).hostname === "api.github.com")
+    if (new URL(urlOf(input)).hostname === "api.github.com")
       return new Response("Offline helper fixture", { status: 503 });
     return originalFetch(input, init);
-  }) as typeof fetch;
+  };
   startHelpers(join(directory, "helpers"));
   const helpers = await Promise.allSettled([
     helper("ffmpeg"),
@@ -240,7 +248,7 @@ async function fixture(raw = false) {
     socket.on("message", (bytes) => {
       const message = withState(
         socket,
-        JSON.parse(String(bytes)) as ServerMessage
+        JSON.parse(textIn(bytes)) as ServerMessage
       );
       messages.push(message);
       if (message.type === "state") state = message.state;
@@ -329,9 +337,9 @@ async function fixture(raw = false) {
     });
     assert.equal(added.status, 201, JSON.stringify(await added.json()));
     const answer = await api("/api/iptv/guide");
-    const { channels } = (await answer.json()) as {
+    const { channels } = await bodyOf<{
       channels: { id: string; name: string }[];
-    };
+    }>(answer);
     return {
       host,
       remote,

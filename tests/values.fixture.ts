@@ -14,6 +14,7 @@ import type {
   Progress,
   SessionUpdateMetadata,
 } from "@sonn-audio/node-sendspin";
+import type { RawData } from "ws";
 
 export { present } from "./page.fixture";
 
@@ -30,7 +31,7 @@ export type Parts<Whole> = Whole extends Method
         : Whole
       : Whole;
 
-export function standIn<Whole>(parts: {
+export function standIn<Whole extends object>(parts: {
   [Part in keyof Whole]?: Parts<Whole[Part]>;
 }): Whole {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- A stand-in has only what the test is about, and that is the point of it.
@@ -65,6 +66,15 @@ export async function connects(address: string) {
   }
 }
 
+export const urlOf = (asked: RequestInfo | URL) =>
+  asked instanceof Request ? asked.url : asked.toString();
+
+export function textIn(data: RawData | string) {
+  if (typeof data === "string") return data;
+  if (Array.isArray(data)) return Buffer.concat(data).toString();
+  return Buffer.isBuffer(data) ? data.toString() : Buffer.from(data).toString();
+}
+
 export async function firstOf(event: Promise<unknown[]>) {
   const [first] = await event;
   return first;
@@ -73,11 +83,6 @@ export async function firstOf(event: Promise<unknown[]>) {
 export async function statusOf<Status>(answer: Promise<{ status: Status }>) {
   const { status } = await answer;
   return status;
-}
-
-export async function textOf(answer: Promise<Response>) {
-  const response = await answer;
-  return response.text();
 }
 
 export async function bodyOf<Shape>(

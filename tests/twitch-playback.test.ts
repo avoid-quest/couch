@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { ExtractionError, UnavailableError } from "../src/server/media-errors";
 import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
-import { present } from "./values.fixture";
+import { urlOf, present } from "./values.fixture";
 
 const TWITCH_MASTER = [
   "#EXTM3U",
@@ -39,7 +39,7 @@ describe("Twitch playback and inspect", () => {
         interval: 10,
         images: ["sheet-0.jpg"],
       },
-    ] as unknown[],
+    ],
     clipQualities = [
       {
         quality: "1080",
@@ -61,7 +61,7 @@ describe("Twitch playback and inspect", () => {
   } = {}) {
     const fetchImpl = ((input: RequestInfo | URL, init?: RequestInit) =>
       Promise.try(() => {
-        const url = String(input);
+        const url = urlOf(input);
         const headers = new Headers(init?.headers);
         const body =
           init?.body instanceof Uint8Array
@@ -318,15 +318,15 @@ describe("Twitch playback and inspect", () => {
       const media = await resolveKitVideo(
         "https://www.twitch.tv/videos/123456",
         {
-          fetch: (async (input, init) => {
-            const url = new URL(String(input));
+          fetch: async (input, init) => {
+            const url = new URL(urlOf(input));
             if (!url.hostname.endsWith(".cloudfront.net"))
               return fixture.fetch(input, init);
             requests.push(url.href);
             return Response.redirect(
               storyboard.replace("d3vd9lfkzbru3h", "d123")
             );
-          }) as typeof fetch,
+          },
         }
       );
       expect(requests).toEqual(

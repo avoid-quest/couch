@@ -69,9 +69,9 @@ describe("Play on, before anybody chooses", () => {
     } as ClientSessionState),
     ...extra,
   });
-  const kitchen = {
+  const kitchen: Partial<ClientSessionState> = {
     playsOn: { deviceId: "kitchen" },
-  } as Partial<ClientSessionState>;
+  };
 
   test("is where Play goes", () => {
     expect(firstTargets(home(kitchen), present(screen), "here")).toEqual([
@@ -91,10 +91,10 @@ describe("Play on, before anybody chooses", () => {
     expect(firstTargets(home(plays(true)), present(screen), "here")).toEqual(
       []
     );
-    const busy = {
+    const busy: Partial<ClientSessionState> = {
       ...plays(true),
       playsOn: { deviceId: "tv" },
-    } as Partial<ClientSessionState>;
+    };
     expect(firstTargets(home(busy), present(screen), "here")).toEqual([]);
   });
 });
@@ -139,7 +139,7 @@ describe("who's watching", () => {
         outputs: [{ deviceId: "here", picture: true, sound: true }],
       },
     ],
-  } as unknown as ClientSessionState;
+  } as ClientSessionState;
 
   test("lists every device the share plays on, across playbacks", () => {
     expect(viewersOf(state, "s").map((viewer) => viewer.device.id)).toEqual([
@@ -150,12 +150,12 @@ describe("who's watching", () => {
   });
 
   test("leaves out an offline device whose output stays in the playback", () => {
-    const away = {
+    const away: ClientSessionState = {
       ...state,
       devices: state.devices?.map((item) =>
         item.id === "tv" ? { ...item, online: false } : item
       ),
-    } as ClientSessionState;
+    };
     expect(viewersOf(away, "s").map((viewer) => viewer.device.id)).toEqual([
       "kitchen",
       "bedroom",
@@ -397,7 +397,7 @@ const picked = (displaySurface?: string) =>
     surface: "window",
     stream: {
       getVideoTracks: () => [{ getSettings: () => ({ displaySurface }) }],
-    } as unknown as MediaStream,
+    } as MediaStream,
   });
 test("a share is named by what was picked, not by what was asked for", () => {
   expect(picked("monitor")).toBe("Screen");
@@ -408,7 +408,7 @@ test("a share is named by what was picked, not by what was asked for", () => {
 const report = (entries: Record<string, object>) =>
   new Map(
     Object.entries(entries).map(([id, value]) => [id, { id, ...value }])
-  ) as unknown as RTCStatsReport;
+  ) as RTCStatsReport;
 describe("routes", () => {
   test("read the selected candidate pair: relayed when either end's candidate is the relay's", () => {
     expect(

@@ -10,7 +10,7 @@ import * as spotify from "../src/server/providers/spotify";
 import { createWebMediaResolver } from "../src/server/web-media";
 import * as youtube from "../src/server/youtube-playback";
 import { supportsWebVideoQuality } from "../src/shared/video-quality";
-import { present } from "./values.fixture";
+import { urlOf, present } from "./values.fixture";
 
 test("the player offers each picture once, as its strictest choice", () => {
   const labels = {
@@ -259,7 +259,7 @@ test("HTML-discovered HLS masters honor quality selection", async () => {
   const fetchHls = Object.assign(
     (input: RequestInfo | URL) =>
       Promise.try(() => {
-        const target = String(input);
+        const target = urlOf(input);
         if (target.endsWith("/watch"))
           return new Response(
             '<title>Live Event</title><video src="/hls/master.m3u8"></video>',
@@ -315,7 +315,7 @@ test("HTML-discovered HLS playlists fail closed on errors, preserve live/audio-o
   catalogueTransport.fetch = Object.assign(
     (input: RequestInfo | URL) =>
       Promise.try(() => {
-        const target = String(input);
+        const target = urlOf(input);
         if (target.endsWith("/page-404"))
           return new Response('<video src="/missing.m3u8"></video>', {
             headers: { "Content-Type": "text/html" },
@@ -347,7 +347,7 @@ test("HTML-discovered HLS playlists fail closed on errors, preserve live/audio-o
   catalogueTransport.fetch = Object.assign(
     (input: RequestInfo | URL) =>
       Promise.try(() => {
-        const target = String(input);
+        const target = urlOf(input);
         if (target.endsWith("/radio-page"))
           return new Response(
             '<title>Late Night Radio</title><audio src="/stream/live.m3u8"></audio>',

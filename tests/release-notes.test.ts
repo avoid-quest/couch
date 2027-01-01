@@ -39,7 +39,7 @@ const release = (tag_name: string, draft = false) => ({
 });
 test("release history shares requests across channels, excludes drafts and retains exact release links", async () => {
   let calls = 0;
-  const history = createReleaseHistory((() =>
+  const history = createReleaseHistory(() =>
     Promise.try(() => {
       calls++;
       return Response.json([
@@ -48,7 +48,8 @@ test("release history shares requests across channels, excludes drafts and retai
         release("v0.5.0", true),
         release("garbled"),
       ]);
-    })) as typeof fetch);
+    })
+  );
   const [stable, preview] = await Promise.all([
     history("latest", 1),
     history("preview", 1),

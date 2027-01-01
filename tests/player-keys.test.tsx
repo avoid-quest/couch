@@ -119,7 +119,7 @@ beforeEach(() => {
   page.activeElement = picture;
 });
 const nothing = () => {};
-const surface = () => picture as unknown as HTMLElement;
+const surface = () => picture as HTMLElement;
 
 function press(key: string) {
   function Keys() {

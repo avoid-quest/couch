@@ -21,7 +21,7 @@ const picture = (type: string, body: BodyInit = new Uint8Array([1, 2, 3])) =>
       new Response(body, {
         headers: { "content-type": type },
       })
-    )) as unknown as typeof fetch;
+    )) as typeof fetch;
 
 test("returns a public picture's bytes from Core's origin, marked so nothing in it runs", async () => {
   const response = await artworkResponse(
@@ -101,7 +101,7 @@ test("a picture read before comes from Core's memory, not its host, and still on
       return new Response(new Uint8Array([4, 5, 6]), {
         headers: { "content-type": "image/png" },
       });
-    })) as unknown as typeof fetch;
+    })) as typeof fetch;
   for (let read = 0; read < 2; read++) {
     const response = await artworkResponse(
       ask("https://img.example/kept.png"),
@@ -195,7 +195,7 @@ test("a saved picture is read from its address, or else from where it is by now"
         Promise.try(() => {
           asked.push(address);
           return (answers[address] ?? page)();
-        })) as unknown as typeof fetch,
+        })) as typeof fetch,
       createArtworkCache()
     );
     return [status, ...asked];

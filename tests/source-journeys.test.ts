@@ -16,7 +16,7 @@ import {
   type ProviderPage,
 } from "../src/shared/providers";
 import type { HistoryItem } from "../src/shared/viewing";
-import { present } from "./values.fixture";
+import { urlOf, present } from "./values.fixture";
 
 const series = "https://streamingcommunityz.pictures/it/titles/42-the-show";
 const season = `${series}/season-1`;
@@ -53,9 +53,9 @@ afterEach(() => {
 afterAll(() => request.mockRestore());
 
 test("opened sole season displays episodes under the original series without losing hierarchy", async () => {
-  request.mockImplementation(((input) =>
+  request.mockImplementation((input) =>
     Promise.try(() => {
-      const url = present(new URL(String(input)).searchParams.get("url"));
+      const url = present(new URL(urlOf(input)).searchParams.get("url"));
       requests.push(url);
       if (url === season) return Response.json(episodes);
       return Response.json({
@@ -64,7 +64,8 @@ test("opened sole season displays episodes under the original series without los
         description: "Known synopsis",
         items: [{ ...item, id: "season-1", title: "Season 1", url: season }],
       });
-    })) as typeof fetch);
+    })
+  );
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
@@ -97,14 +98,15 @@ test("a one-letter search doesn't ask the sites that refuse it, and still finds 
     url: "https://www.raiplay.it/dirette/rai4",
     live: true,
   };
-  request.mockImplementation(((input) =>
+  request.mockImplementation((input) =>
     Promise.try(() => {
-      const { pathname, searchParams } = new URL(String(input));
+      const { pathname, searchParams } = new URL(urlOf(input));
       requests.push(pathname);
       if (searchParams.get("q"))
         return Response.json({ error: "Too short." }, { status: 400 });
       return Response.json({ items: [channel] });
-    })) as typeof fetch);
+    })
+  );
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });

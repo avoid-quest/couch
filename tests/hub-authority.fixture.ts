@@ -15,7 +15,7 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
-import { present } from "./values.fixture";
+import { urlOf, textIn, present } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 export async function until(predicate: () => boolean) {
@@ -32,10 +32,10 @@ export async function authorityFixture(
   options: Partial<Parameters<typeof createHub>[0]> = {}
 ) {
   const fetchLocal = globalThis.fetch;
-  globalThis.fetch = ((input, init) =>
-    /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/u.test(String(input))
+  globalThis.fetch = (input, init) =>
+    /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/u.test(urlOf(input))
       ? fetchLocal(input, init)
-      : Promise.resolve(new Response(""))) as typeof fetch;
+      : Promise.resolve(new Response(""));
   const directory = mkdtempSync(
     join(process.env.COUCH_DATA_DIR ?? tmpdir(), "authority-")
   );
@@ -76,7 +76,7 @@ export async function authorityFixture(
     socket.on("message", (data) => {
       const message = withState(
         socket,
-        JSON.parse(String(data)) as ServerMessage
+        JSON.parse(textIn(data)) as ServerMessage
       );
       messages.push(message);
       if (message.type === "state") {

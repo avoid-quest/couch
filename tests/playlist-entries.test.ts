@@ -66,9 +66,9 @@ test("what plays starts a list or joins one, once, and what a device shares join
         body: JSON.stringify(body),
       })
     );
-    const { playlist } = (await response.json()) as {
+    const { playlist } = await bodyOf<{
       playlist?: SavedPlaylist;
-    };
+    }>(response);
     return { status: response.status, playlist };
   };
   try {

@@ -15,7 +15,7 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { publicSite } from "./public-site.fixture";
-import { present, statusOf } from "./values.fixture";
+import { urlOf, textIn, bodyOf, present, statusOf } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const declaration =
@@ -49,7 +49,7 @@ for (const mode of ["vod", "live", "absent"])
       globalThis,
       "fetch",
       async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input);
+        const url = urlOf(input);
         if (!url.startsWith("https://source.example/"))
           return fetcher(input, init);
         upstream.push(url);
@@ -95,7 +95,7 @@ for (const mode of ["vod", "live", "absent"])
     socket.on("message", (data) => {
       const message = withState(
         socket,
-        JSON.parse(String(data)) as ServerMessage
+        JSON.parse(textIn(data)) as ServerMessage
       );
       messages.push(message);
       if (message.type === "state") state = message.state;
@@ -144,9 +144,9 @@ for (const mode of ["vod", "live", "absent"])
       "Reused manifest bodies stay private"
     );
     if (mode === "vod") {
-      const metadata = (await response.json()) as {
+      const metadata = await bodyOf<{
         cues: { endSec: number }[];
-      };
+      }>(response);
       assert.equal(metadata.cues.at(-1)?.endSec, 6.006);
       assert.equal(metadata.cues.length, 3);
       assert.ok(!JSON.stringify(metadata).includes("source.example"));
