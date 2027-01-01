@@ -75,7 +75,7 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
         title={`${joined.name} is in`}
         description="Pick something on the phone. It plays on both."
         object={
-          <span className="grid size-60 place-items-center rounded-lg bg-secondary">
+          <span className="bg-secondary grid size-60 place-items-center rounded-lg">
             <CheckIcon aria-hidden="true" className="size-20" />
           </span>
         }
@@ -143,7 +143,7 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
         url ? (
           <SetupQr url={url} credentials={credentials} address />
         ) : error ? undefined : (
-          <p role="status" className="max-w-60 text-body text-muted-foreground">
+          <p role="status" className="text-body text-muted-foreground max-w-60">
             Looking for this computer's network address…
           </p>
         )
@@ -155,7 +155,7 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
       )}
       {failure}
       {url && url.startsWith("https:") && (
-        <p className="max-w-prose text-meta text-muted-foreground">
+        <p className="text-meta text-muted-foreground max-w-prose">
           If your phone warns that the connection isn't private, continue: Couch
           makes its own certificate.
         </p>
@@ -199,7 +199,7 @@ function CouchName({
       <Field orientation="horizontal" className="flex-wrap gap-3">
         <FieldLabel
           htmlFor="couch-name"
-          className="flex-none! text-sm font-normal text-muted-foreground"
+          className="text-muted-foreground flex-none! text-sm font-normal"
         >
           This Couch is called
         </FieldLabel>

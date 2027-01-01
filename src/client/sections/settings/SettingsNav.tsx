@@ -90,8 +90,8 @@ export function SettingsNav({
                 variant="ghost"
                 className={
                   index
-                    ? "h-auto min-h-14 w-full justify-start gap-4 rounded-none px-0 text-sm font-medium text-foreground"
-                    : "h-control-lg w-full justify-start gap-3 rounded-md px-3.5 text-sm font-normal text-muted-foreground hover:text-foreground dark:aria-[current=page]:bg-secondary aria-[current=page]:text-foreground"
+                    ? "text-foreground h-auto min-h-14 w-full justify-start gap-4 rounded-none px-0 text-sm font-medium"
+                    : "h-control-lg text-muted-foreground hover:text-foreground dark:aria-[current=page]:bg-secondary aria-[current=page]:text-foreground w-full justify-start gap-3 rounded-md px-3.5 text-sm font-normal"
                 }
                 data-settings-page={id}
                 data-page-first={
@@ -143,7 +143,7 @@ export function SettingsNav({
                 {index && (
                   <ChevronRight
                     aria-hidden="true"
-                    className="ml-auto size-4.5 text-muted-foreground"
+                    className="text-muted-foreground ml-auto size-4.5"
                   />
                 )}
               </ButtonLink>
@@ -153,7 +153,7 @@ export function SettingsNav({
       {caretakers && (
         <p
           className={cn(
-            "text-meta text-pretty text-muted-foreground",
+            "text-meta text-muted-foreground text-pretty",
             !index && "px-3.5"
           )}
         >
@@ -173,7 +173,7 @@ function Found({
 }) {
   if (!settings.length)
     return (
-      <p role="status" className="py-3 text-body text-muted-foreground">
+      <p role="status" className="text-body text-muted-foreground py-3">
         No settings found
       </p>
     );

@@ -227,7 +227,7 @@ export const HitList = memo(function HitList({
               {hit.radio?.next && (
                 <RadioSlot
                   show={hit.radio.next}
-                  className="w-full text-meta break-words text-muted-foreground"
+                  className="text-meta text-muted-foreground w-full break-words"
                 />
               )}
               {hit.id === currentId && (
@@ -275,7 +275,7 @@ export function SourceProblems({ summaries }: { summaries: Entry[] }) {
         />
       )}
       {notes.length > 0 && (
-        <ul className="grid gap-1 text-body text-muted-foreground">
+        <ul className="text-body text-muted-foreground grid gap-1">
           {notes.map(([source, summary]) => (
             <li key={source}>
               {source}: {summary.warning}
@@ -296,14 +296,14 @@ export function SourcesUnanswered({ summaries }: { summaries: Entry[] }) {
   return (
     <div
       data-source-problems
-      className="grid gap-1 text-sm wrap-anywhere text-muted-foreground"
+      className="text-muted-foreground grid gap-1 text-sm wrap-anywhere"
     >
       {failed.length > 0 && (
         <p>
           {names(failed.map(([source]) => source))} didn't answer.{" "}
           <Button
             variant="link"
-            className="h-auto p-0 align-baseline text-foreground touch:min-h-0"
+            className="text-foreground touch:min-h-0 h-auto p-0 align-baseline"
             onClick={() => failed.forEach(([, summary]) => summary.retry?.())}
           >
             Try again

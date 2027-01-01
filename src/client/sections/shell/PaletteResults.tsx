@@ -103,7 +103,7 @@ function MoreButton({
         event.stopPropagation();
         onPress();
       }}
-      className="-my-1 ml-auto hidden size-11 shrink-0 place-items-center rounded-md text-muted-foreground touch:grid tv:hidden"
+      className="text-muted-foreground touch:grid tv:hidden -my-1 ml-auto hidden size-11 shrink-0 place-items-center rounded-md"
     >
       <Ellipsis aria-hidden="true" className="size-5" />
     </button>
@@ -236,7 +236,7 @@ export const HitRow = memo(function HitRow({
           >
             {hit.title}
           </span>
-          <span className="truncate text-meta text-muted-foreground tv:text-sm">
+          <span className="text-meta text-muted-foreground tv:text-sm truncate">
             {resultMeta(hit)}
           </span>
         </span>
@@ -272,10 +272,10 @@ export function TopHero({
   return (
     <>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-x-8 px-2 pb-4">
-        <Art hit={hit} className="[--cover-h:12rem] shadow-(--object-shadow)" />
+        <Art hit={hit} className="shadow-(--object-shadow) [--cover-h:12rem]" />
         <div className="grid min-w-0 gap-3">
           <p className="text-page leading-tight font-semibold">{hit.title}</p>
-          <p className="text-base text-muted-foreground">{resultMeta(hit)}</p>
+          <p className="text-muted-foreground text-base">{resultMeta(hit)}</p>
           <div className="flex gap-2">
             <CommandItem
               value="top:main"
@@ -337,10 +337,10 @@ export function PaletteFoot({
   return (
     <div
       className={cn(
-        "sticky -bottom-2 mt-1 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t bg-solid px-2.5 pt-2 pb-3 text-meta text-muted-foreground touch:bg-background tv:-bottom-8 tv:bg-background tv:pb-8 tv:text-sm",
+        "bg-solid text-meta text-muted-foreground touch:bg-background tv:-bottom-8 tv:bg-background tv:pb-8 tv:text-sm sticky -bottom-2 mt-1 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t px-2.5 pt-2 pb-3",
         status.length
           ? "flex"
-          : "hidden pointer-fine:flex touch:hidden tv:hidden"
+          : "touch:hidden tv:hidden hidden pointer-fine:flex"
       )}
     >
       <span role="status" className="flex min-w-0 items-center gap-1.5">
@@ -351,7 +351,7 @@ export function PaletteFoot({
         <CommandItem
           value="retry"
           onSelect={() => failed.forEach(([, summary]) => summary.retry?.())}
-          className="mr-auto min-h-8! rounded-md px-3 text-meta! text-foreground touch:min-h-11!"
+          className="text-meta! text-foreground touch:min-h-11! mr-auto min-h-8! rounded-md px-3"
         >
           {TRY_AGAIN}
         </CommandItem>
@@ -359,7 +359,7 @@ export function PaletteFoot({
       {keys && (
         <span
           aria-hidden="true"
-          className="hidden items-center gap-3 pointer-fine:flex touch:hidden tv:hidden"
+          className="touch:hidden tv:hidden hidden items-center gap-3 pointer-fine:flex"
         >
           {key(<Kbd>Enter</Kbd>, keys.enter)}
           {keys.queue &&

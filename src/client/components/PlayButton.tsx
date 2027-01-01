@@ -110,7 +110,7 @@ export function PlayButton({
         </LoadBoundary>
       )}
       {missing && (
-        <p className="flex basis-full items-center gap-1 text-meta text-muted-foreground md:order-last">
+        <p className="text-meta text-muted-foreground flex basis-full items-center gap-1 md:order-last">
           {missing}
           {forgetPlace && (
             <Button

@@ -164,7 +164,7 @@ export function BigTitle({
       tabIndex={-1}
       title={title}
       className={cn(
-        "line-clamp-3 pb-[.08em] font-semibold text-white text-balance wrap-anywhere outline-none",
+        "line-clamp-3 pb-[.08em] font-semibold text-balance wrap-anywhere text-white outline-none",
         isLong ? "text-page" : "text-display"
       )}
     >
@@ -192,9 +192,9 @@ export function BigPictureSkeleton({
       <div className="big-copy">
         {above}
         <div aria-hidden="true" className="grid gap-4">
-          <span className="h-14 w-4/5 rounded-md bg-muted" />
-          <span className="h-4 w-2/5 rounded-md bg-muted" />
-          <span className="mt-1 h-11 w-36 rounded-md bg-muted" />
+          <span className="bg-muted h-14 w-4/5 rounded-md" />
+          <span className="bg-muted h-4 w-2/5 rounded-md" />
+          <span className="bg-muted mt-1 h-11 w-36 rounded-md" />
         </div>
       </div>
     </div>

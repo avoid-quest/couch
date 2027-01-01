@@ -60,7 +60,7 @@ export function PlayingNow({ titled = true }: { titled?: boolean }) {
       {titled && <ShelfHeading title="Playing now" />}
       <MediaList
         aria-label="Playing now"
-        className={cn(titled && "gap-x-7 lg:grid-cols-2 tv:grid-cols-2")}
+        className={cn(titled && "tv:grid-cols-2 gap-x-7 lg:grid-cols-2")}
       >
         {playbacks.map(({ playback, source }) => (
           <PlaybackRow

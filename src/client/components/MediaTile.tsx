@@ -66,17 +66,17 @@ export function MediaTile({
         )}
         <ArtLevel level={level} />
       </span>
-      <span title={title} className="mt-2.5 line-clamp-2 text-body">
+      <span title={title} className="text-body mt-2.5 line-clamp-2">
         {title}
       </span>
       <span
         title={meta}
-        className="line-clamp-2 min-h-[1lh] text-meta text-muted-foreground"
+        className="text-meta text-muted-foreground line-clamp-2 min-h-[1lh]"
       >
         {meta}
       </span>
       {after && (
-        <span className="block truncate text-meta text-muted-foreground">
+        <span className="text-meta text-muted-foreground block truncate">
           {after}
         </span>
       )}

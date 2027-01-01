@@ -93,7 +93,7 @@ export default function EditHome({
         data-nav-row
         className="strip flex items-center gap-1 max-md:px-(--gutter)"
       >
-        <h1 className="mr-auto min-w-0 truncate text-heading font-semibold">
+        <h1 className="text-heading mr-auto min-w-0 truncate font-semibold">
           {carriedByKeys ? "Up or down, then OK" : "Edit Home"}
         </h1>
         <Button
@@ -194,10 +194,10 @@ function EditedRow({
             data-page-first={pageFirst || undefined}
             className="hover:text-foreground"
           />
-          <p className="min-w-0 text-body font-medium wrap-anywhere">
+          <p className="text-body min-w-0 font-medium wrap-anywhere">
             {name}
             {state && (
-              <span className="ml-2 text-meta font-normal text-muted-foreground md:ml-0 md:block">
+              <span className="text-meta text-muted-foreground ml-2 font-normal md:ml-0 md:block">
                 {state}
               </span>
             )}

@@ -51,7 +51,7 @@ function UpdatesContent() {
       )}
       <Problem error={error} />
       {!targets.length && administrator && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           Waiting for a Couch app to connect…
         </p>
       )}

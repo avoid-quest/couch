@@ -33,18 +33,18 @@ export function IdentifiedSongItem({
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span
           data-recognition-title
-          className={`line-clamp-2 text-base leading-snug font-medium break-words underline-offset-4${track ? " underline decoration-foreground/40 group-hover/item:decoration-foreground" : ""}`}
+          className={`line-clamp-2 text-base leading-snug font-medium break-words underline-offset-4${track ? " decoration-foreground/40 group-hover/item:decoration-foreground underline" : ""}`}
         >
           {title}
         </span>
         {track?.artist && (
-          <span className="text-sm text-muted-foreground">{track.artist}</span>
+          <span className="text-muted-foreground text-sm">{track.artist}</span>
         )}
         {history && track?.album && (
-          <span className="text-sm text-muted-foreground">{track.album}</span>
+          <span className="text-muted-foreground text-sm">{track.album}</span>
         )}
         {history && (
-          <span className="text-sm text-pretty text-muted-foreground">
+          <span className="text-muted-foreground text-sm text-pretty">
             {metaLine(heardIn.title, heardIn.programme)}
           </span>
         )}

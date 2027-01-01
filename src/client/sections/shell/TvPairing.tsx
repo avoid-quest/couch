@@ -96,7 +96,7 @@ export function TvPairing({
         {code ? (
           <p
             aria-label={`Code ${code.split("").join(" ")}`}
-            className="-my-4 text-display font-semibold whitespace-pre tabular-nums"
+            className="text-display -my-4 font-semibold whitespace-pre tabular-nums"
           >
             {groupedCode(code)}
           </p>
@@ -104,7 +104,7 @@ export function TvPairing({
           !request.isError && (
             <p
               role="status"
-              className="flex items-center gap-2 text-muted-foreground"
+              className="text-muted-foreground flex items-center gap-2"
             >
               <Spinner
                 role="presentation"
@@ -116,7 +116,7 @@ export function TvPairing({
           )
         )}
         {code && (
-          <p className="max-w-[34rem] text-muted-foreground">
+          <p className="text-muted-foreground max-w-[34rem]">
             Scan with a phone paired with {name}, or open{" "}
             <span className="text-foreground">{base.origin}/pair/tv</span> and
             enter the code.

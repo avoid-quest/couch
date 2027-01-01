@@ -42,7 +42,7 @@ export function NextUp({
       data-next-up
       variant="ghost"
       aria-label={`Next: ${next.title}`}
-      className="player-next-up h-auto text-foreground w-[min(22rem,calc(100%-2*var(--gutter)))] justify-start gap-3 rounded-md p-2 text-left font-normal whitespace-normal"
+      className="player-next-up text-foreground h-auto w-[min(22rem,calc(100%-2*var(--gutter)))] justify-start gap-3 rounded-md p-2 text-left font-normal whitespace-normal"
       onClick={() => {
         if (player.playbackId)
           void run({ type: "next", playbackId: player.playbackId });
@@ -62,7 +62,7 @@ export function NextUp({
         />
       </CoverFrame>
       <span className="grid min-w-0 gap-0.5">
-        <span className="text-sm text-muted-foreground">Next</span>
+        <span className="text-muted-foreground text-sm">Next</span>
         <span className="line-clamp-2 font-medium break-words">
           {next.title}
         </span>

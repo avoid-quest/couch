@@ -49,7 +49,7 @@ export default function DeviceForm() {
         >
           Host on this computer
         </Button>
-        <p className="max-w-prose text-sm text-muted-foreground">
+        <p className="text-muted-foreground max-w-prose text-sm">
           Phones, TVs and browsers on your network join it. Closing the window
           keeps Couch running so they still can; quit from its icon in the{" "}
           {trayName}.
@@ -90,7 +90,7 @@ export default function DeviceForm() {
           </ul>
         )}
         <AnotherCouchForm
-          className="border-b-0 pt-4 [&_[data-slot=field-content]]:basis-full [&_[data-slot=field-label]]:text-body [&_[data-slot=field-label]]:font-medium"
+          className="[&_[data-slot=field-label]]:text-body border-b-0 pt-4 [&_[data-slot=field-content]]:basis-full [&_[data-slot=field-label]]:font-medium"
           description="Join a Couch that runs on another computer; this one still plays. Its address is in that Couch's Settings, under Network."
           address={address}
           onAddressChange={(value) => {
@@ -103,7 +103,7 @@ export default function DeviceForm() {
         >
           {confirm && (
             <div className="grid w-full gap-3">
-              <p className="text-sm text-muted-foreground">
+              <p className="text-muted-foreground text-sm">
                 {confirmationText(confirm)}
               </p>
               <div className="flex flex-wrap gap-2">

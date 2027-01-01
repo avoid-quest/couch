@@ -51,11 +51,11 @@ export function LivePage({
     <section
       data-page="Now"
       aria-label="Player"
-      className="fixed inset-0 isolate flex flex-col overflow-y-auto bg-background"
+      className="bg-background fixed inset-0 isolate flex flex-col overflow-y-auto"
     >
       <header
         ref={top}
-        className="drag-region window-controls-inset sticky top-0 z-10 flex shrink-0 items-center gap-1 bg-background px-(--gutter) pt-4 pb-2"
+        className="drag-region window-controls-inset bg-background sticky top-0 z-10 flex shrink-0 items-center gap-1 px-(--gutter) pt-4 pb-2"
       >
         <Button
           variant="ghost"
@@ -84,14 +84,14 @@ export function LivePage({
           <div className="@container grid min-w-0 gap-2">
             <h1
               title={title}
-              className="text-page font-semibold wrap-anywhere line-clamp-3 min-w-0 text-balance"
+              className="text-page line-clamp-3 min-w-0 font-semibold text-balance wrap-anywhere"
             >
               {title}
             </h1>
             {now && (
               <p className="text-body text-pretty wrap-anywhere">{now}</p>
             )}
-            <p className="flex flex-wrap gap-x-3 text-body text-muted-foreground">
+            <p className="text-body text-muted-foreground flex flex-wrap gap-x-3">
               <LiveClock startedAt={source.startedAt} />
               <span role="status">{word}</span>
             </p>

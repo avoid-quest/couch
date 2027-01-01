@@ -226,7 +226,7 @@ export function SearchResults({
             searching={connected && asking.length ? searching : undefined}
           />
           {!shown.length && (
-            <div className="lg:[&>div]:grid lg:[&>div]:grid-cols-2 lg:[&>div]:gap-x-12 **:border-0">
+            <div className="**:border-0 lg:[&>div]:grid lg:[&>div]:grid-cols-2 lg:[&>div]:gap-x-12">
               <MediaRowsSkeleton
                 count={rowLimit}
                 label="Loading search results…"
@@ -304,7 +304,7 @@ export function SearchResults({
       {loose.length > 0 && <Loose key={query} hits={loose} query={query} />}
       <div className="grid min-h-11 content-start gap-2">
         {connected && asking.length > 0 && !awaitsBest && (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <p className="text-muted-foreground flex items-center gap-2 text-sm">
             <Spinner aria-hidden="true" className="size-3.5" />
             {searching}
           </p>
@@ -402,7 +402,7 @@ function Loose({ hits, query }: { hits: SearchHit[]; query: string }) {
         render={
           <Button
             variant="ghost"
-            className="-ml-2.5 h-auto min-h-8 max-w-full justify-self-start text-left whitespace-normal text-muted-foreground touch:min-h-11"
+            className="text-muted-foreground touch:min-h-11 -ml-2.5 h-auto min-h-8 max-w-full justify-self-start text-left whitespace-normal"
           />
         }
       >

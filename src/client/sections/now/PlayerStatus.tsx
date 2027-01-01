@@ -91,7 +91,7 @@ export function PlayerStatus() {
                 ? "off"
                 : "polite"
             }
-            className="max-w-prose break-words text-muted-foreground"
+            className="text-muted-foreground max-w-prose break-words"
           >
             {status.detail}
           </p>

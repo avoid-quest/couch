@@ -52,7 +52,7 @@ export function IdentifiedSection({
           {items.map((entry) => (
             <li
               key={entry.id}
-              className="border-b border-border/60 py-4 first:pt-0"
+              className="border-border/60 border-b py-4 first:pt-0"
             >
               <IdentifiedSongItem
                 entry={entry}

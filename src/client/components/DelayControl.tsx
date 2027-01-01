@@ -41,7 +41,7 @@ export function DelayControl({
           disabled={disabled || pending}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <span className="text-sm text-muted-foreground">s</span>
+        <span className="text-muted-foreground text-sm">s</span>
         <Button
           type="submit"
           variant="secondary"

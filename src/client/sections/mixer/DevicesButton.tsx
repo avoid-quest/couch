@@ -199,8 +199,8 @@ function Playing({
         className="aspect-square w-11 rounded-sm"
       />
       <span className="grid min-w-0 flex-1">
-        <span className="truncate text-body font-medium">{title}</span>
-        <span className="truncate text-meta text-muted-foreground">
+        <span className="text-body truncate font-medium">{title}</span>
+        <span className="text-meta text-muted-foreground truncate">
           {place}
         </span>
       </span>

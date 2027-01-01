@@ -100,7 +100,7 @@ export function MediaContext({
     <span
       data-media-context
       className={cn(
-        "flex min-w-0 flex-wrap items-center gap-x-3 text-sm text-muted-foreground",
+        "text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-3 text-sm",
         className
       )}
     >
@@ -109,7 +109,7 @@ export function MediaContext({
         <ContentLink
           key={link.href}
           href={link.href}
-          className="inline-flex min-h-8 max-w-full items-center break-words touch:min-h-11"
+          className="touch:min-h-11 inline-flex min-h-8 max-w-full items-center break-words"
         >
           {link.title}
         </ContentLink>

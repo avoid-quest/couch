@@ -66,7 +66,7 @@ export function ChoiceGroup<T extends string>({
           />
           {option.label}
           {option.count != null && (
-            <span className="ml-auto pl-3 text-muted-foreground">
+            <span className="text-muted-foreground ml-auto pl-3">
               {option.count}
             </span>
           )}

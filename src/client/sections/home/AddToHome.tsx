@@ -107,12 +107,12 @@ function Choices({
           <li key={row.id} className="min-w-0">
             <Button
               variant="ghost"
-              className="grid h-auto w-full justify-stretch gap-2 p-2 text-left whitespace-normal text-foreground"
+              className="text-foreground grid h-auto w-full justify-stretch gap-2 p-2 text-left whitespace-normal"
               aria-label={`Add ${rowName(row)}`}
               onClick={() => onAdd(row)}
             >
               <RowPreview className="h-24">{preview(row)}</RowPreview>
-              <span className="flex min-w-0 items-center gap-2 text-body font-medium">
+              <span className="text-body flex min-w-0 items-center gap-2 font-medium">
                 <Plus aria-hidden="true" className="size-4 shrink-0" />
                 <span className="truncate">{rowName(row)}</span>
               </span>

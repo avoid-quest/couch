@@ -117,7 +117,7 @@ function SourceLink({
     <Link
       data-slot="field"
       data-setting={settingsPages[page].label}
-      className="flex min-h-16 items-center gap-6 border-b border-border/60 py-3"
+      className="border-border/60 flex min-h-16 items-center gap-6 border-b py-3"
       to={settingsPages[page].path}
     >
       <span className="grid min-w-0 flex-1 gap-0.5 [overflow-wrap:anywhere]">
@@ -130,7 +130,7 @@ function SourceLink({
       </span>
       <ChevronRight
         aria-hidden="true"
-        className="size-4.5 text-muted-foreground"
+        className="text-muted-foreground size-4.5"
       />
     </Link>
   );

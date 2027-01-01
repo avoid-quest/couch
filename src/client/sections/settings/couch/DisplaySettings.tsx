@@ -116,7 +116,7 @@ export function DisplaySettings({
         </SettingsRow>
       )}
       {state?.notice && (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="text-muted-foreground text-sm">
           {state.notice}
         </p>
       )}

@@ -204,7 +204,7 @@ export function DevicesSettings({
               Pair a device
             </Button>
             {!remoteControlEnabled || !pairUrl ? (
-              <p className="text-meta text-pretty text-muted-foreground">
+              <p className="text-meta text-muted-foreground text-pretty">
                 {!remoteControlEnabled
                   ? "First turn on Share on network, in"
                   : `${lanError ?? "This Couch has no address on your network yet."} More in`}{" "}
@@ -382,7 +382,7 @@ export function DevicesSettings({
                 </p>
                 <a
                   data-text-link
-                  className="break-all text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                  className="text-muted-foreground hover:text-foreground text-sm break-all underline underline-offset-4"
                   href={pairUrl}
                 >
                   {pairUrl}

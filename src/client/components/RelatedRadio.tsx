@@ -59,7 +59,7 @@ function RadioItems({ station }: { station?: RadioStation }) {
         <Link
           data-text-link
           to={radioBrowseLocation(source)}
-          className="inline-flex min-h-8 items-center hover:text-foreground hover:underline"
+          className="hover:text-foreground inline-flex min-h-8 items-center hover:underline"
         >
           More stations
         </Link>
@@ -77,7 +77,7 @@ function RadioItems({ station }: { station?: RadioStation }) {
         onCommand={run}
       />
       {!connected && (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="text-muted-foreground text-sm">
           Connect to Couch to load stations.
         </p>
       )}

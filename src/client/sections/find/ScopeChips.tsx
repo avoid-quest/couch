@@ -152,7 +152,7 @@ export const ScopeChips = memo(function ScopeChips({
         "flex min-w-0 gap-2",
         wraps
           ? "flex-wrap"
-          : "-my-1 flex-nowrap overflow-x-auto py-1 [scrollbar-width:none]",
+          : "-my-1 [scrollbar-width:none] flex-nowrap overflow-x-auto py-1",
         className
       )}
     >
@@ -165,7 +165,7 @@ export const ScopeChips = memo(function ScopeChips({
           onSelect={chip.onPress}
           className={cn(
             look,
-            "min-h-control! text-sm! touch:min-h-11! tv:min-h-12! tv:text-base! [&>svg]:hidden!"
+            "min-h-control! touch:min-h-11! tv:min-h-12! tv:text-base! text-sm! [&>svg]:hidden!"
           )}
         >
           {chip.label}

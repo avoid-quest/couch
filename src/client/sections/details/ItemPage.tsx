@@ -219,7 +219,7 @@ function LoadedItem({
           />
         ) : (
           !connected && (
-            <p role="status" className="text-sm text-muted-foreground">
+            <p role="status" className="text-muted-foreground text-sm">
               Connect to Couch to load this item.
             </p>
           )
@@ -285,7 +285,7 @@ function QueueDetails({ id }: { id: string }) {
     ) : (
       <>
         <PageHeader breadcrumb={<ContentBreadcrumb />} title="Details" />
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           Connect to Couch to load this item.
         </p>
       </>
@@ -550,7 +550,7 @@ function RadioDetails({ item }: { item: RadioStation }) {
         }
         context={
           programme && (
-            <span className="grid gap-caption">
+            <span className="gap-caption grid">
               {(names.length > 0 || details) && (
                 <span>
                   <SearchNames names={names} />

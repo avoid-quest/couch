@@ -50,7 +50,7 @@ export function DeviceList({
           />
           <div
             data-nav-row
-            className="tabs -mx-1 overflow-x-auto [scrollbar-width:none]"
+            className="tabs -mx-1 [scrollbar-width:none] overflow-x-auto"
           >
             <FilterChoice
               label="Show"
@@ -75,7 +75,7 @@ export function DeviceList({
       {!showsOff && offline.length > 0 && (
         <Button
           variant="ghost"
-          className={cn(pageLine, "text-xs text-muted-foreground")}
+          className={cn(pageLine, "text-muted-foreground text-xs")}
           onClick={() => setShowsOff(true)}
         >
           {offline.length === 1

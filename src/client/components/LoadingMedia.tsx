@@ -76,7 +76,7 @@ export function SettingsRowsSkeleton({ count = 3 }: { count?: number }) {
         <div
           key={index}
           aria-hidden="true"
-          className="flex min-h-16 items-center gap-6 border-b border-border/60 py-3"
+          className="border-border/60 flex min-h-16 items-center gap-6 border-b py-3"
         >
           <div className="grid flex-1 gap-2">
             <Skeleton className="h-5 w-36 max-w-full" />

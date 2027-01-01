@@ -26,7 +26,7 @@ export function Fold({
     <Collapsible>
       <CollapsibleTrigger className="group flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-1 text-left text-sm">
         {label}
-        <span className="flex min-w-0 items-center gap-1 text-meta text-muted-foreground tabular-nums">
+        <span className="text-meta text-muted-foreground flex min-w-0 items-center gap-1 tabular-nums">
           <span className="truncate">{value}</span>
           <ChevronDown
             aria-hidden="true"

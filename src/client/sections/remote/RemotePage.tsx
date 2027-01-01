@@ -171,7 +171,7 @@ export function RemotePage() {
             </SelectList>
           </Select>
         ) : (
-          <p className="min-w-0 break-words text-body font-medium">
+          <p className="text-body min-w-0 font-medium break-words">
             {target?.name ?? "No TV connected"}
           </p>
         )}
@@ -187,7 +187,7 @@ export function RemotePage() {
             />
           )}
           <p
-            className="text-sm text-muted-foreground empty:hidden"
+            className="text-muted-foreground text-sm empty:hidden"
             role="status"
           >
             {!target
@@ -226,7 +226,7 @@ export function RemotePage() {
                     <MediaArtwork {...artwork} />
                   </CoverFrame>
                   <div className="min-w-0 flex-1">
-                    <h2 className="truncate text-body">
+                    <h2 className="text-body truncate">
                       <ContentLink
                         href={queueItemLocation(current)}
                         className="no-underline hover:underline"
@@ -234,13 +234,13 @@ export function RemotePage() {
                         {title}
                       </ContentLink>
                     </h2>
-                    <div role="status" className="truncate text-meta text-soft">
+                    <div role="status" className="text-meta text-soft truncate">
                       {status || episode || byline || (
                         <MediaContext
                           creator={current.creator}
                           collection={current.collection}
                           radio={station}
-                          className="flex-nowrap text-meta"
+                          className="text-meta flex-nowrap"
                         />
                       )}
                     </div>
@@ -312,7 +312,7 @@ function Timeline({
         times="below"
         timesClassName="text-sm"
       />
-      <p className="pointer-events-none absolute inset-x-16 bottom-0 truncate text-center text-body text-muted-foreground">
+      <p className="text-body text-muted-foreground pointer-events-none absolute inset-x-16 bottom-0 truncate text-center">
         {says}
       </p>
     </div>

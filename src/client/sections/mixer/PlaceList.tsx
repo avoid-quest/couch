@@ -20,10 +20,10 @@ export function PlaceList({
   const chosen = state.playsOn?.deviceId ?? deviceId();
   return (
     <div role="group" aria-label="Play on" className="grid">
-      <p className="flex min-h-11 items-center px-1 text-meta text-muted-foreground">
+      <p className="text-meta text-muted-foreground flex min-h-11 items-center px-1">
         Play on
       </p>
-      {missing && <p className="px-1 pb-2 text-meta">{missing}</p>}
+      {missing && <p className="text-meta px-1 pb-2">{missing}</p>}
       <DeviceList rows={rows}>
         {(row) => {
           const { device, mine } = row,

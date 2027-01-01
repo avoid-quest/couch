@@ -122,7 +122,7 @@ export function Mixer({
     <div ref={pages} className="grid">
       <div data-page-at hidden={!isList} onPointerEnter={DevicePage.preload}>
         {choose && (
-          <p className="px-1 py-2 text-body [overflow-wrap:anywhere]">
+          <p className="text-body px-1 py-2 [overflow-wrap:anywhere]">
             {choose}
           </p>
         )}
@@ -158,12 +158,12 @@ export function Mixer({
           >
             <SlidersHorizontal
               aria-hidden="true"
-              className="size-5 text-muted-foreground"
+              className="text-muted-foreground size-5"
             />
             <span className="flex-1">Sound</span>
             <ChevronRight
               aria-hidden="true"
-              className="size-4.5 text-muted-foreground"
+              className="text-muted-foreground size-4.5"
             />
           </Button>
         </div>
@@ -206,7 +206,7 @@ function Page({
           data-page-back
           type="button"
           aria-label={`Back from ${title}`}
-          className="flex min-h-11 items-center gap-1 rounded-md pr-4 text-left text-body font-semibold"
+          className="text-body flex min-h-11 items-center gap-1 rounded-md pr-4 text-left font-semibold"
           onClick={onBack}
         >
           <ChevronLeft aria-hidden="true" className="size-5 shrink-0" />

@@ -81,7 +81,7 @@ export function SavedField({
             <>
               <Check
                 aria-hidden="true"
-                className="absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
+                className="text-muted-foreground absolute top-1/2 right-3 size-4 -translate-y-1/2"
               />
               <span className="sr-only">Saved</span>
             </>

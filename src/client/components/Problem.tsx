@@ -47,7 +47,7 @@ export function Problem({
     <div
       role="alert"
       className={cn(
-        "flex min-w-0 items-start gap-2 text-meta wrap-anywhere",
+        "text-meta flex min-w-0 items-start gap-2 wrap-anywhere",
         className
       )}
       {...props}
@@ -59,7 +59,7 @@ export function Problem({
           <Button
             type="button"
             variant="link"
-            className="relative h-auto p-0 text-xs touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-3.5"
+            className="touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-3.5 relative h-auto p-0 text-xs"
             onClick={() => void onRetry()}
           >
             {TRY_AGAIN}

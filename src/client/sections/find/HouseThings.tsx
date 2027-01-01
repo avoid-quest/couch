@@ -71,7 +71,7 @@ export function FoundSettings({ settings }: { settings: Setting[] }) {
           <MediaRow
             key={`${setting.page}:${setting.label}`}
             art={
-              <span className="grid place-items-center text-muted-foreground">
+              <span className="text-muted-foreground grid place-items-center">
                 <Settings className="size-5" />
               </span>
             }

@@ -106,11 +106,11 @@ export function TvRest({ playing }: { playing: boolean }) {
     <section
       ref={screen}
       aria-label="Resting"
-      className="fixed inset-0 z-70 grid place-items-center bg-background"
+      className="bg-background fixed inset-0 z-70 grid place-items-center"
     >
       <div className="grid justify-items-center gap-6">
         <CouchMark connected={connected} className="size-14" />
-        <DigitalClock className="text-display font-bold text-foreground normal-nums" />
+        <DigitalClock className="text-display text-foreground font-bold normal-nums" />
         <span className="text-body text-muted-foreground">{name}</span>
       </div>
     </section>,

@@ -95,7 +95,7 @@ export function CompressorControls({
         />
       </div>
       {unavailable && (
-        <p id={`${id}-unavailable`} className="text-sm text-muted-foreground">
+        <p id={`${id}-unavailable`} className="text-muted-foreground text-sm">
           {unavailable}
         </p>
       )}
@@ -161,7 +161,7 @@ export function CompressorControls({
                 }
                 className="px-2 text-right tabular-nums"
               />
-              <span className="text-sm text-muted-foreground">{unit}</span>
+              <span className="text-muted-foreground text-sm">{unit}</span>
             </div>
           );
         })}

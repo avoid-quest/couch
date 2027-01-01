@@ -12,7 +12,7 @@ export function StatusLine({
     <div
       role="status"
       data-status-line
-      className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"
+      className="text-muted-foreground flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1 text-sm"
     >
       {busy ? (
         <Spinner

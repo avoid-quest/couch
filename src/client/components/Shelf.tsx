@@ -64,12 +64,12 @@ export function Shelf({
       <div
         className={cn(
           "flex min-h-11 items-center justify-between gap-4",
-          !title && "-mt-5 tv:hidden pointer-coarse:hidden"
+          !title && "tv:hidden -mt-5 pointer-coarse:hidden"
         )}
       >
         {title && <ShelfHeading title={title} href={href} loading={loading} />}
         {(edges.previous || edges.next) && (
-          <div className="ml-auto flex tv:hidden [@media(pointer:coarse)]:hidden">
+          <div className="tv:hidden ml-auto flex [@media(pointer:coarse)]:hidden">
             <Button
               variant="ghost"
               size="icon"
@@ -135,13 +135,13 @@ export function ShelfHeading({
   const details = useDetailNavigation();
   return (
     <header className="flex min-h-11 min-w-0 items-center gap-1">
-      <h2 className="min-w-0 truncate pr-2 text-heading font-semibold">
+      <h2 className="text-heading min-w-0 truncate pr-2 font-semibold">
         {title}
       </h2>
       {href && (
         <ButtonLink
           variant="ghost"
-          className="-my-1 px-2 text-muted-foreground"
+          className="text-muted-foreground -my-1 px-2"
           id={`shelf-${title.toLowerCase().replace(/\W+/g, "-")}`}
           aria-label={`All of ${title}`}
           href={detailHref(href)}

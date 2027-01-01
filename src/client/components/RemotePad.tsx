@@ -65,7 +65,7 @@ export function RemotePad({
       disabled={!connected}
       onClick={() => navigate(direction)}
       className={cn(
-        "absolute rounded-none p-[9%] dark:active:bg-foreground/15 [&_svg:not([class*='size-'])]:size-7",
+        "dark:active:bg-foreground/15 absolute rounded-none p-[9%] [&_svg:not([class*='size-'])]:size-7",
         quarters[direction]
       )}
     >

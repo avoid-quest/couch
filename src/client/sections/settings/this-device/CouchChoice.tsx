@@ -92,7 +92,7 @@ function BrowserCouchChoice({ credentials, installationName }: Props) {
               </>
             ) : (
               <>
-                <span className="text-sm text-muted-foreground">In use</span>
+                <span className="text-muted-foreground text-sm">In use</span>
                 {credentials && gate && (
                   <Button
                     variant="ghost"

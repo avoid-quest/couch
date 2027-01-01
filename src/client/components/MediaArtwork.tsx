@@ -45,7 +45,7 @@ function Cover({
         <Folder className="m-auto size-[max(1rem,20cqi)] text-white/70" />
       ) : (
         <>
-          <span className="mt-auto m-[7cqi] line-clamp-4 h-fit pb-[.12em] text-[max(.75rem,12cqi)] leading-[.98] font-semibold text-balance break-words @max-[6rem]:hidden">
+          <span className="m-[7cqi] mt-auto line-clamp-4 h-fit pb-[.12em] text-[max(.75rem,12cqi)] leading-[.98] font-semibold text-balance break-words @max-[6rem]:hidden">
             {title.replace(/([/?&])/g, "$1\u200b")}
           </span>
           <span className="m-auto hidden text-[45cqi] leading-none font-semibold @max-[6rem]:block">

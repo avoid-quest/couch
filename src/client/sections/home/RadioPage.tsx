@@ -113,7 +113,7 @@ export function RadioPage() {
       heading?.scrollIntoView({ block: "start" });
     });
   return (
-    <section data-page="Radio" className="min-w-0 space-y-item">
+    <section data-page="Radio" className="space-y-item min-w-0">
       <PageHeader breadcrumb={<ContentBreadcrumb />} title="Radio" />
       <SearchHere
         label="Radio"

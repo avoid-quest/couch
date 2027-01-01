@@ -234,7 +234,7 @@ export function QueuePanel({
       </h2>
       {current && (
         <section aria-label={currentLabel} className={cn(column, "gap-1")}>
-          <h3 className="text-sm text-muted-foreground">{currentLabel}</h3>
+          <h3 className="text-muted-foreground text-sm">{currentLabel}</h3>
           <ul className={rows}>
             <QueueRow
               entry={current}
@@ -259,7 +259,7 @@ export function QueuePanel({
           >
             {(upNext.length > 0 ||
               (!autoplayUpcoming.length && !autoplayFinding)) && (
-              <h3 className="text-sm text-muted-foreground">
+              <h3 className="text-muted-foreground text-sm">
                 {upNext.length
                   ? metaLine(
                       `${upNext.length} to play`,
@@ -348,7 +348,7 @@ export function QueuePanel({
           )}
         </section>
       ) : (
-        <p className="text-sm text-muted-foreground">Nothing queued.</p>
+        <p className="text-muted-foreground text-sm">Nothing queued.</p>
       )}
       {wholeQueue && autoplay && autoplay.upcoming.length > 0 && (
         <section className={cn(column, "gap-2")}>
@@ -356,12 +356,12 @@ export function QueuePanel({
             data-nav-row
             className="flex min-h-9 items-center justify-between gap-4"
           >
-            <h3 className="min-w-0 truncate text-sm text-muted-foreground">
+            <h3 className="text-muted-foreground min-w-0 truncate text-sm">
               {autoplay.enabled ? `Then from ${autoplay.contextTitle}` : ""}
             </h3>
             <Label
               htmlFor={autoplayId}
-              className="text-sm font-normal touch:min-h-11"
+              className="touch:min-h-11 text-sm font-normal"
             >
               Autoplay
               <Switch
@@ -397,7 +397,7 @@ export function QueuePanel({
         </section>
       )}
       {autoplayFinding && (
-        <p className="text-sm text-muted-foreground">Finding the next item…</p>
+        <p className="text-muted-foreground text-sm">Finding the next item…</p>
       )}
       {wholeQueue && previous.length > 0 && (
         <Collapsible className={cn(column, "gap-2")}>
@@ -521,7 +521,7 @@ const QueueRow = memo(function QueueRow({
           ref={art}
           aria-hidden="true"
           className={cn(
-            "block h-12 overflow-hidden rounded-sm bg-muted *:size-full",
+            "bg-muted block h-12 overflow-hidden rounded-sm *:size-full",
             artAspect[shape],
             fills ? "[&_img]:object-cover" : "[&_img]:object-contain"
           )}

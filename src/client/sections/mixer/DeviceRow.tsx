@@ -74,7 +74,7 @@ export function RemoteLink({ device }: { device: Row["device"] }) {
   return (
     <ButtonLink
       variant="ghost"
-      className="shrink-0 px-2 font-normal text-muted-foreground touch:min-h-11"
+      className="text-muted-foreground touch:min-h-11 shrink-0 px-2 font-normal"
       aria-label={`Remote for ${device.name}`}
       render={<Link to="/remote" search={{ tv: device.id }} />}
     >
@@ -104,7 +104,7 @@ export function Device({
           data-opens={device.id}
           aria-describedby={status ? `${id}-status` : undefined}
           className={cn(
-            "group/name flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md px-1 text-left text-body hover:text-foreground",
+            "group/name text-body hover:text-foreground flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md px-1 text-left",
             !output && "text-muted-foreground"
           )}
           onClick={onOpen}
@@ -112,7 +112,7 @@ export function Device({
           <DeviceName {...nameOf(row)} statusId={`${id}-status`} />
           <ChevronRight
             aria-hidden="true"
-            className="size-4 shrink-0 text-muted-foreground opacity-0 group-hover/name:opacity-100 group-focus-visible/name:opacity-100 touch:opacity-60"
+            className="text-muted-foreground touch:opacity-60 size-4 shrink-0 opacity-0 group-hover/name:opacity-100 group-focus-visible/name:opacity-100"
           />
         </button>
         <RemoteLink device={device} />
@@ -221,7 +221,7 @@ function Parts({
           </DevicePlayer>
         </div>
       ) : (
-        <span className="px-2 text-meta text-muted-foreground">
+        <span className="text-meta text-muted-foreground px-2">
           {picture.on ? "Picture only" : "No sound"}
         </span>
       )}

@@ -73,7 +73,7 @@ export function ShareControl() {
     ) : null;
   if (!shown || !mayShare()) return null;
   return (
-    <ShareButton size="icon" className="-mr-3 touch:hidden tv:inline-flex">
+    <ShareButton size="icon" className="touch:hidden tv:inline-flex -mr-3">
       <MonitorUp aria-hidden="true" />
     </ShareButton>
   );

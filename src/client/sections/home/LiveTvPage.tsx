@@ -96,7 +96,7 @@ export function LiveTvPage() {
       heading?.scrollIntoView({ block: "start" });
     });
   return (
-    <section data-page="Live TV" className="min-w-0 space-y-item">
+    <section data-page="Live TV" className="space-y-item min-w-0">
       <PageHeader breadcrumb={<ContentBreadcrumb />} title="Live TV" />
       {none ? (
         <NoPlaylists
@@ -150,7 +150,7 @@ export function LiveTvPage() {
         <MediaList
           aria-label="Live TV channels"
           aria-busy={updating}
-          className="motion-safe:transition-opacity aria-busy:opacity-60"
+          className="aria-busy:opacity-60 motion-safe:transition-opacity"
         >
           {channels.map((channel, index) => {
             const { disabled, play, menu } = actions(channel);

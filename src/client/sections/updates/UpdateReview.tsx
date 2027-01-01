@@ -63,7 +63,7 @@ function MediaTools() {
     >
       <span
         className={cn(
-          "flex min-w-0 items-center gap-2 break-words text-sm",
+          "flex min-w-0 items-center gap-2 text-sm break-words",
           problem && !skipped ? "text-foreground" : "text-muted-foreground"
         )}
       >
@@ -230,7 +230,7 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
           .map((item) => (
             <div key={item.id} className="text-sm">
               <span>{item.name}</span>
-              <span className="ml-3 text-muted-foreground">
+              <span className="text-muted-foreground ml-3">
                 {batchStatuses[item.status]}
               </span>
               <Problem className="mt-1" error={item.error} />
@@ -261,7 +261,7 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
       <div
         ref={actions}
         data-nav-footer
-        className="sticky bottom-[var(--bottom-bar,0px)] in-[.electron]:bottom-0 z-10 -mt-3 space-y-3 bg-background py-3"
+        className="bg-background sticky bottom-[var(--bottom-bar,0px)] z-10 -mt-3 space-y-3 py-3 in-[.electron]:bottom-0"
       >
         <Problem error={error} />
         {confirmation ? (
@@ -270,7 +270,7 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
           </p>
         ) : (
           selected.length > 0 && (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-muted-foreground text-sm">
               {targets.some(
                 (target) => target.local && selected.includes(target.id)
               )
@@ -303,7 +303,7 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
               {(ready.length > 0 ||
                 (center.busy && !!center.batch?.items.length)) && (
                 <Button
-                  className="h-auto min-h-control max-w-full whitespace-normal py-1.5 text-left"
+                  className="min-h-control h-auto max-w-full py-1.5 text-left whitespace-normal"
                   disabled={disabled || center.checking || !selected.length}
                   onClick={() => void update(selected)}
                 >

@@ -110,7 +110,7 @@ export function UpNextRow() {
             <Button
               ref={more}
               variant="ghost"
-              className="-ml-4.5 text-muted-foreground"
+              className="text-muted-foreground -ml-4.5"
               onPointerEnter={QueuePanel.preload}
               onFocus={QueuePanel.preload}
             >

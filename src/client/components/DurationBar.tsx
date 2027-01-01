@@ -49,12 +49,12 @@ export function ProgressLine({
   return (
     <div
       className={cn(
-        "flex w-full max-w-md items-center gap-4 text-sm text-muted-foreground tabular-nums",
+        "text-muted-foreground flex w-full max-w-md items-center gap-4 text-sm tabular-nums",
         className
       )}
     >
       <Progress
-        className="flex-1 **:data-[slot=progress-track]:h-0.5 **:data-[slot=progress-track]:rounded-none **:data-[slot=progress-track]:bg-foreground/25"
+        className="**:data-[slot=progress-track]:bg-foreground/25 flex-1 **:data-[slot=progress-track]:h-0.5 **:data-[slot=progress-track]:rounded-none"
         value={Math.min(100, Math.max(0, (position / duration) * 100))}
         aria-label={`Playback progress: ${label}`}
       />

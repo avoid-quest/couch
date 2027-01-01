@@ -84,11 +84,11 @@ export function PlayingOn({
   ) : undefined;
   const names = (
     <span className="grid min-w-0 text-left">
-      <span className="line-clamp-3 text-body font-semibold [overflow-wrap:anywhere]">
+      <span className="text-body line-clamp-3 font-semibold [overflow-wrap:anywhere]">
         {title}
       </span>
       {from && (
-        <span className="truncate text-meta text-muted-foreground">{from}</span>
+        <span className="text-meta text-muted-foreground truncate">{from}</span>
       )}
     </span>
   );
@@ -113,7 +113,7 @@ export function PlayingOn({
             {own.picture && !playback.audioOnly ? (
               <Button
                 variant="link"
-                className="h-auto w-full justify-start p-0 whitespace-normal text-foreground"
+                className="text-foreground h-auto w-full justify-start p-0 whitespace-normal"
                 aria-label={`Open player: ${title}`}
                 onClick={() => openPlayer()}
               >
@@ -160,7 +160,7 @@ export function PlayingOn({
                 className="grid grid-cols-[1.25rem_minmax(0,1fr)] items-center gap-x-3"
               >
                 <DeviceIcon device={device} className="size-5" />
-                <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-body">
+                <span className="text-body flex min-w-0 flex-wrap items-baseline gap-x-2">
                   <span className="[overflow-wrap:anywhere]">
                     {isOwn ? `This ${deviceKind()}` : device.name}
                   </span>

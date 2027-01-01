@@ -53,7 +53,7 @@ export function Onboarding({
             )}
             <BigTitle id={id} title={title} />
             {description && (
-              <div className="grid max-w-prose gap-3 text-body text-muted-foreground">
+              <div className="text-body text-muted-foreground grid max-w-prose gap-3">
                 {description}
               </div>
             )}

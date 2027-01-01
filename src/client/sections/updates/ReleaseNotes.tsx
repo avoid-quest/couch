@@ -29,7 +29,7 @@ function ReleaseEntry({ release }: { release: Release }) {
     <article className="space-y-2">
       <div className="flex flex-wrap items-baseline gap-x-3">
         <h3 className="text-base font-medium">Couch {release.version}</h3>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           {release.version.includes("-preview.") ? "Preview" : "Stable"}
           {release.publishedAt &&
             `, ${new Date(release.publishedAt).toLocaleDateString(language, { dateStyle: "long" })}`}
@@ -38,7 +38,7 @@ function ReleaseEntry({ release }: { release: Release }) {
       {release.items.length > 0 && (
         <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed">
           {release.items.map((item, index) => (
-            <li className="whitespace-pre-wrap break-words" key={index}>
+            <li className="break-words whitespace-pre-wrap" key={index}>
               {item}
             </li>
           ))}
@@ -48,7 +48,7 @@ function ReleaseEntry({ release }: { release: Release }) {
         href={release.url}
         target="_blank"
         rel="noreferrer"
-        className="inline-block text-sm text-muted-foreground underline underline-offset-4"
+        className="text-muted-foreground inline-block text-sm underline underline-offset-4"
       >
         Full release on GitHub
         <span className="sr-only"> (opens in a new tab)</span>
@@ -169,7 +169,7 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
       {(since || more) && (
         <div className="flex flex-wrap items-center gap-x-2">
           {since && (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-muted-foreground text-sm">
               Changes since {installed}
             </p>
           )}
@@ -192,14 +192,14 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
       {query.isPending && credentials && (
         <p
           role="status"
-          className="flex items-center gap-2 text-sm text-muted-foreground"
+          className="text-muted-foreground flex items-center gap-2 text-sm"
         >
           <Spinner />
           Loading release notes…
         </p>
       )}
       {(!credentials || query.isError) && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           What's new didn't load. You can still update.
           {credentials && (
             <>
@@ -215,7 +215,7 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
         <ReleaseEntry release={release} key={release.version} />
       ))}
       {query.isSuccess && !changed.length && !query.hasNextPage && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           {available || installed
             ? `No release notes found for Couch ${available ?? installed}. You can still update.`
             : "No release notes found."}

@@ -105,7 +105,7 @@ export function SoundPage({
               >
                 <DeviceIcon
                   device={row.device}
-                  className="size-5 text-muted-foreground"
+                  className="text-muted-foreground size-5"
                 />
                 <span className="min-w-0 flex-1 truncate">{rowName(row)}</span>
                 {(!!row.sync?.delay || row.device.tone) && (
@@ -115,7 +115,7 @@ export function SoundPage({
                 )}
                 <ChevronRight
                   aria-hidden="true"
-                  className="size-4.5 text-muted-foreground"
+                  className="text-muted-foreground size-4.5"
                 />
               </Button>
             </li>
@@ -153,7 +153,7 @@ export function DevicePage({
         />
       )}
       {!move && (
-        <p className="px-1 py-2 text-body text-muted-foreground">
+        <p className="text-body text-muted-foreground px-1 py-2">
           It plays only here.
         </p>
       )}
@@ -189,10 +189,10 @@ const Setting = ({
   children: ReactNode;
 }) => (
   <div data-nav-row className="grid gap-x-3 px-1">
-    <div className="grid min-h-11 grid-cols-[4rem_minmax(0,1fr)_4rem] items-center gap-3 text-body">
+    <div className="text-body grid min-h-11 grid-cols-[4rem_minmax(0,1fr)_4rem] items-center gap-3">
       <span>{label}</span>
       {children}
-      <span className="text-right text-meta text-muted-foreground tabular-nums">
+      <span className="text-meta text-muted-foreground text-right tabular-nums">
         {value}
       </span>
     </div>
@@ -293,7 +293,7 @@ function BassAndTreble({
         );
       })}
       {unavailable && (
-        <p className="px-1 pb-1 text-meta text-muted-foreground">
+        <p className="text-meta text-muted-foreground px-1 pb-1">
           {unavailable}
         </p>
       )}

@@ -51,7 +51,7 @@ export function SettingsLayout({
       <SettingsNav active={section} />
       <div
         ref={content}
-        className="min-w-0 max-w-3xl"
+        className="max-w-3xl min-w-0"
         data-nav-content
         data-settings-content
         data-tv-local-only={isSource ? "" : undefined}
@@ -90,7 +90,7 @@ export function SettingsLayout({
             size="icon"
             data-back
             aria-label={`Back to ${back.label}`}
-            className={cn("-ml-2 touch:-ml-3", !isSource && "md:hidden")}
+            className={cn("touch:-ml-3 -ml-2", !isSource && "md:hidden")}
             render={
               <Link
                 to={back.to}
@@ -102,7 +102,7 @@ export function SettingsLayout({
           </ButtonLink>
           <h1
             tabIndex={-1}
-            className="min-w-0 text-page font-semibold break-words outline-none"
+            className="text-page min-w-0 font-semibold break-words outline-none"
           >
             {pageLabel(section)}
           </h1>

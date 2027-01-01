@@ -149,7 +149,7 @@ function Join({
         <p className="text-body font-semibold [overflow-wrap:anywhere]">
           {title}
         </p>
-        <p className="flex items-baseline gap-2 text-meta text-muted-foreground">
+        <p className="text-meta text-muted-foreground flex items-baseline gap-2">
           <Level moving={playback.status === "playing"} className="text-xs" />
           Playing on {placeOf(state, playback)}
         </p>
@@ -218,7 +218,7 @@ function Stations({ state }: { state: ClientSessionState }) {
                 autoFocus={!index && !isTouch()}
                 data-page-first={!index || undefined}
                 aria-label={`Play ${station.name}`}
-                className="h-auto w-full justify-start gap-4 rounded-md px-2.5 py-2 text-left font-normal whitespace-normal text-foreground"
+                className="text-foreground h-auto w-full justify-start gap-4 rounded-md px-2.5 py-2 text-left font-normal whitespace-normal"
                 disabled={!connected || play.isPending}
                 onClick={() => play.mutate(station)}
               >
@@ -232,7 +232,7 @@ function Stations({ state }: { state: ClientSessionState }) {
                 </span>
                 <span className="grid min-w-0 gap-0.5">
                   <span className="text-body font-medium">{station.name}</span>
-                  <span className="line-clamp-2 text-meta text-muted-foreground">
+                  <span className="text-meta text-muted-foreground line-clamp-2">
                     {onAir.meta(station)}
                   </span>
                 </span>
@@ -267,7 +267,7 @@ function OwnName() {
     return (
       <Button
         variant="ghost"
-        className="-ml-4.5 h-auto max-w-[calc(100%+1.125rem)] gap-2 py-1.5 text-left text-sm font-normal whitespace-normal text-muted-foreground"
+        className="text-muted-foreground -ml-4.5 h-auto max-w-[calc(100%+1.125rem)] gap-2 py-1.5 text-left text-sm font-normal whitespace-normal"
         disabled={!name}
         onClick={() => setDraft(name)}
       >

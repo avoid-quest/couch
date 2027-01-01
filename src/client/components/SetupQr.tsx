@@ -31,7 +31,7 @@ export function SetupQr({
     return (
       <p
         role="status"
-        className="flex items-center gap-2 text-sm text-muted-foreground"
+        className="text-muted-foreground flex items-center gap-2 text-sm"
       >
         <Spinner
           role="presentation"
@@ -43,7 +43,7 @@ export function SetupQr({
     );
   return (
     <figure className="grid min-w-0 justify-items-center gap-5">
-      <div className="rounded-sm bg-foreground p-3 shadow-(--object-shadow)">
+      <div className="bg-foreground rounded-sm p-3 shadow-(--object-shadow)">
         <Qr
           value={link.href}
           size={256}
@@ -54,12 +54,12 @@ export function SetupQr({
         />
       </div>
       {address ? (
-        <figcaption className="max-w-80 text-center text-meta text-muted-foreground">
+        <figcaption className="text-meta text-muted-foreground max-w-80 text-center">
           or open <span className="text-foreground">{url}</span> and enter{" "}
           <span
             data-pairing-code
             aria-label={`Code ${code.split("").join(" ")}`}
-            className="whitespace-pre text-foreground tabular-nums"
+            className="text-foreground whitespace-pre tabular-nums"
           >
             {groupedCode(code)}
           </span>

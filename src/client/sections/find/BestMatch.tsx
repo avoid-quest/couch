@@ -52,7 +52,7 @@ export const BestMatch = memo(function BestMatch({ hit }: { hit: SearchHit }) {
           phoneText
         )}
       >
-        <h2 className="line-clamp-2 md:line-clamp-3 text-heading leading-tight font-semibold break-words md:text-page">
+        <h2 className="text-heading md:text-page line-clamp-2 leading-tight font-semibold break-words md:line-clamp-3">
           {main.href ? (
             <ContentLink
               href={main.href}
@@ -64,7 +64,7 @@ export const BestMatch = memo(function BestMatch({ hit }: { hit: SearchHit }) {
             hit.title
           )}
         </h2>
-        <p className="line-clamp-2 text-body text-muted-foreground break-words tabular-nums">
+        <p className="text-body text-muted-foreground line-clamp-2 break-words tabular-nums">
           {resultMeta(hit)}
         </p>
       </div>
@@ -126,7 +126,7 @@ export function BestMatchSkeleton({ searching }: { searching?: string }) {
       <div className={cn("grid content-center gap-3 md:self-end", phoneText)}>
         <Skeleton aria-hidden="true" className="h-7 w-4/5 max-w-80 md:h-9" />
         {searching ? (
-          <p className="flex items-center gap-2 text-body text-muted-foreground">
+          <p className="text-body text-muted-foreground flex items-center gap-2">
             <Spinner aria-hidden="true" className="size-4" />
             {searching}
           </p>

@@ -254,7 +254,7 @@ function LineRow({
       data-tv-local-only={line.own ? "" : undefined}
       data-nav-row
       className={cn(
-        "flex min-w-0 items-center gap-3 motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in-0",
+        "motion-safe:animate-in motion-safe:fade-in-0 flex min-w-0 items-center gap-3 motion-safe:duration-200",
         className
       )}
       onPointerEnter={() => !tvPresentation && hold("pointer", true)}
@@ -278,9 +278,9 @@ function LineRow({
         <WifiOffIcon aria-hidden="true" className="size-5 shrink-0" />
       )}
       <span className="grid min-w-0">
-        <span className="truncate text-body">{line.text}</span>
+        <span className="text-body truncate">{line.text}</span>
         {line.detail && (
-          <span title={line.detail} className="truncate text-meta text-soft">
+          <span title={line.detail} className="text-meta text-soft truncate">
             {line.detail}
           </span>
         )}

@@ -70,7 +70,7 @@ export function RowPlace({
           role="status"
           error={error && `This may be out of date. ${errorText(error)}`}
           onRetry={onRetry}
-          className="mt-2 text-muted-foreground"
+          className="text-muted-foreground mt-2"
         />
       )}
     </div>

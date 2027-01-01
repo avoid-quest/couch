@@ -304,7 +304,7 @@ export function ShareForm({
             <Button
               type="button"
               variant="link"
-              className="h-auto p-0 text-xs touch:min-h-11"
+              className="touch:min-h-11 h-auto p-0 text-xs"
               onClick={() =>
                 void couchApp
                   ?.openCaptureSettings?.(kind.capture)
@@ -329,7 +329,7 @@ export function ShareForm({
         )
       )}
       {!lists && !kind.inputs && (
-        <p className="px-1 text-meta text-muted-foreground">
+        <p className="text-meta text-muted-foreground px-1">
           {kind.pictures
             ? "Your browser asks which one."
             : "Your browser asks for a tab or a screen. Turn on its sound there: only the sound is shared."}
@@ -401,7 +401,7 @@ export function ShareForm({
                   key={device.id}
                   value={device.id}
                   className={cn(
-                    "h-auto min-h-control max-w-full gap-1.5 rounded-md bg-secondary font-normal whitespace-normal hover:bg-secondary-hover aria-pressed:bg-secondary data-pressed:bg-secondary",
+                    "min-h-control bg-secondary hover:bg-secondary-hover aria-pressed:bg-secondary data-pressed:bg-secondary h-auto max-w-full gap-1.5 rounded-md font-normal whitespace-normal",
                     playing && "py-1",
                     !chosen.includes(device) && "text-muted-foreground"
                   )}
@@ -416,7 +416,7 @@ export function ShareForm({
                   <span className="grid min-w-0 text-left wrap-anywhere">
                     {device.name}
                     {playing && (
-                      <span className="line-clamp-1 text-meta text-muted-foreground">
+                      <span className="text-meta text-muted-foreground line-clamp-1">
                         {playsNow(playing)}
                       </span>
                     )}
@@ -569,7 +569,7 @@ function InputChoice({
   ];
   if (!options.length)
     return isListing ? (
-      <p className="flex items-center gap-2 px-1 py-3 text-body text-muted-foreground">
+      <p className="text-body text-muted-foreground flex items-center gap-2 px-1 py-3">
         <Spinner aria-hidden="true" />
         Finding inputs…
       </p>

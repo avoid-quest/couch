@@ -29,8 +29,8 @@ export function DeviceName({
             className={cn(
               "text-meta",
               failed
-                ? "flex items-start gap-1 text-foreground [overflow-wrap:anywhere]"
-                : "truncate text-muted-foreground in-data-highlighted:text-accent-foreground"
+                ? "text-foreground flex items-start gap-1 [overflow-wrap:anywhere]"
+                : "text-muted-foreground in-data-highlighted:text-accent-foreground truncate"
             )}
           >
             {failed && (

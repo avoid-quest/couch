@@ -170,7 +170,7 @@ export default function HeaderSearchPalette({
         label: item.label,
         checked: isChosen(scope, item),
         hint: completed === item && (
-          <Kbd aria-hidden="true" className="pointer-coarse:hidden tv:hidden">
+          <Kbd aria-hidden="true" className="tv:hidden pointer-coarse:hidden">
             Tab
           </Kbd>
         ),
@@ -210,7 +210,7 @@ export default function HeaderSearchPalette({
           <ScopeChips
             chips={scopeChips}
             onMore={onMoreChip}
-            className="px-0.5 pb-2 touch:sticky touch:-top-4 touch:z-10 touch:-mt-4 touch:bg-background touch:pt-4 tv:pb-6"
+            className="touch:sticky touch:-top-4 touch:z-10 touch:-mt-4 touch:bg-background touch:pt-4 tv:pb-6 px-0.5 pb-2"
           />
         )}
         {text ? (
@@ -456,11 +456,11 @@ function Typed({
         >
           <Settings
             aria-hidden="true"
-            className="size-5 text-muted-foreground"
+            className="text-muted-foreground size-5"
           />
           <span className="grid min-w-0 flex-1">
             <span className="truncate">{setting.label}</span>
-            <span className="truncate text-meta text-muted-foreground tv:text-sm">
+            <span className="text-meta text-muted-foreground tv:text-sm truncate">
               {metaLine("Settings", settingPlace(setting))}
             </span>
           </span>
@@ -510,12 +510,12 @@ function Typed({
       {remote.awaitsTop && (
         <div
           aria-hidden="true"
-          className="flex items-center gap-3 px-2.5 py-2 tv:px-2 tv:pb-4"
+          className="tv:px-2 tv:pb-4 flex items-center gap-3 px-2.5 py-2"
         >
-          <Skeleton className="size-14 tv:size-48" />
+          <Skeleton className="tv:size-48 size-14" />
           <div className="grid gap-2">
-            <Skeleton className="h-4 w-48 tv:h-8 tv:w-96" />
-            <Skeleton className="h-3 w-32 tv:h-5 tv:w-64" />
+            <Skeleton className="tv:h-8 tv:w-96 h-4 w-48" />
+            <Skeleton className="tv:h-5 tv:w-64 h-3 w-32" />
           </div>
         </div>
       )}
@@ -543,12 +543,12 @@ function Typed({
             See all results for “{text.trim()}”
           </span>
           {labels.length > 0 && (
-            <span className="max-w-1/2 shrink-0 truncate text-muted-foreground">
+            <span className="text-muted-foreground max-w-1/2 shrink-0 truncate">
               in {labels.join(", ")}
             </span>
           )}
           {remote.more.length > 0 && (
-            <span className="min-w-0 flex-1 truncate text-right text-meta text-muted-foreground max-sm:hidden">
+            <span className="text-meta text-muted-foreground min-w-0 flex-1 truncate text-right max-sm:hidden">
               More {names(remote.more)}
             </span>
           )}

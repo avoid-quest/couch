@@ -100,7 +100,7 @@ export function LiveDetails({
         <div className="flex items-center gap-1">
           <h2
             title={title}
-            className="line-clamp-2 min-w-0 text-body font-semibold wrap-anywhere"
+            className="text-body line-clamp-2 min-w-0 font-semibold wrap-anywhere"
           >
             {title}
           </h2>

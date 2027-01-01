@@ -18,7 +18,7 @@ export function RowPreview({
         data-row-preview
         className={cn("min-w-0 overflow-hidden", className)}
       >
-        <div className="py-1 [zoom:.36]">{children}</div>
+        <div className="[zoom:.36] py-1">{children}</div>
       </div>
     </InPreview>
   );

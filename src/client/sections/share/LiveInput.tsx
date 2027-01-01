@@ -254,7 +254,7 @@ export function LiveSettings({
       </Setting>
       <p
         role="status"
-        className="px-1 text-meta text-muted-foreground empty:hidden"
+        className="text-meta text-muted-foreground px-1 empty:hidden"
       >
         {restarting ? "Restarting the input…" : ""}
       </p>

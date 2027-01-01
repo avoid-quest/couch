@@ -22,7 +22,7 @@ export function Pictures({
     return isListing ? (
       <p
         role="status"
-        className="flex items-center gap-2 px-1 py-6 text-body text-muted-foreground"
+        className="text-body text-muted-foreground flex items-center gap-2 px-1 py-6"
       >
         <Spinner />
         Finding {label.toLowerCase()}…
@@ -30,7 +30,7 @@ export function Pictures({
     ) : null;
   if (!sources.length)
     return (
-      <p className="px-1 py-6 text-body text-muted-foreground">
+      <p className="text-body text-muted-foreground px-1 py-6">
         No {label.toLowerCase()} to share.
       </p>
     );
@@ -63,11 +63,11 @@ export function Pictures({
           key={source.id}
           value={source.id}
           title={source.name}
-          className="group/picture h-auto min-w-0 flex-col items-stretch justify-start gap-1 rounded-md p-0 text-left font-normal touch:h-auto focus-visible:bg-transparent focus-visible:text-foreground aria-pressed:bg-transparent data-pressed:bg-transparent"
+          className="group/picture touch:h-auto focus-visible:text-foreground h-auto min-w-0 flex-col items-stretch justify-start gap-1 rounded-md p-0 text-left font-normal focus-visible:bg-transparent aria-pressed:bg-transparent data-pressed:bg-transparent"
         >
           <span
             className={cn(
-              "grid aspect-video place-items-center overflow-hidden rounded-md bg-muted outline-2 outline-offset-2 outline-transparent group-focus-visible/picture:outline-foreground",
+              "bg-muted group-focus-visible/picture:outline-foreground grid aspect-video place-items-center overflow-hidden rounded-md outline-2 outline-offset-2 outline-transparent",
               source.id === value && "outline-foreground"
             )}
           >
@@ -81,7 +81,7 @@ export function Pictures({
           </span>
           <span
             className={cn(
-              "truncate text-meta",
+              "text-meta truncate",
               source.id !== value && "text-muted-foreground"
             )}
           >

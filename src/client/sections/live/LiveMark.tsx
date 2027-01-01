@@ -6,7 +6,7 @@ export function LiveMark({ className }: { className?: string }) {
     <span
       aria-hidden="true"
       className={cn(
-        "grid aspect-square place-items-center bg-secondary",
+        "bg-secondary grid aspect-square place-items-center",
         className
       )}
     >

@@ -734,7 +734,7 @@ function ShellChrome({ children }: PropsWithChildren) {
               <div className="app-header-controls drag-region window-controls-inset">
                 <div className="app-header-couch flex min-w-0 items-center">
                   {tvPresentation ? (
-                    <span className="flex min-w-0 items-center gap-2.5 text-body text-soft">
+                    <span className="text-body text-soft flex min-w-0 items-center gap-2.5">
                       <CouchMark connected={connected} />
                       <span className="truncate">{tvName}</span>
                     </span>
@@ -759,11 +759,11 @@ function ShellChrome({ children }: PropsWithChildren) {
                 <SectionTabs className="app-header-nav touch:hidden tv:flex" />
                 <div className="app-header-search">
                   {pathname !== "/" && (
-                    <div className="contents touch:hidden tv:contents">
+                    <div className="touch:hidden tv:contents contents">
                       <PlayingNowButton />
                     </div>
                   )}
-                  <HeaderSearch className="max-w-90 flex-1 touch:max-w-none" />
+                  <HeaderSearch className="touch:max-w-none max-w-90 flex-1" />
                   <ShareControl />
                 </div>
                 {tvPresentation && (
@@ -836,7 +836,7 @@ function ShellChrome({ children }: PropsWithChildren) {
               {showsPlace && state && (
                 <PlaceBar state={state} connected={connected} run={run} />
               )}
-              <SectionTabs className="hidden touch:flex tv:hidden" />
+              <SectionTabs className="touch:flex tv:hidden hidden" />
             </div>
           )}
           {!hasFooter && <NoticeAlone line={line} at="top" />}

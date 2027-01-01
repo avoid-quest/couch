@@ -201,7 +201,7 @@ export function PlaybackTimeline({
     <div className={cn("flex w-full items-center gap-3", className)}>
       <span
         className={cn(
-          "shrink-0 text-muted-foreground tabular-nums",
+          "text-muted-foreground shrink-0 tabular-nums",
           timesClassName
         )}
       >
@@ -230,7 +230,7 @@ export function PlayerClock({
   return (
     <span
       className={cn(
-        "text-sm whitespace-nowrap text-muted-foreground tabular-nums",
+        "text-muted-foreground text-sm whitespace-nowrap tabular-nums",
         className
       )}
     >

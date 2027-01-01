@@ -212,7 +212,7 @@ export function ContentBreadcrumb({
           <ArrowLeft aria-hidden="true" />
         </Button>
       )}
-      <BreadcrumbList className="flex-nowrap gap-1.5 text-body">
+      <BreadcrumbList className="text-body flex-nowrap gap-1.5">
         {shown.map((crumb, index) => (
           <Fragment key={crumb.to}>
             {index > 0 && <BreadcrumbSeparator />}
@@ -222,12 +222,12 @@ export function ContentBreadcrumb({
                   <DropdownMenu loopFocus={false}>
                     <DropdownMenuTrigger
                       className={cn(
-                        "flex items-center rounded-sm hover:text-foreground",
+                        "hover:text-foreground flex items-center rounded-sm",
                         leading
                       )}
                       aria-label={`Show ${collapsed.length} more in the path`}
                     >
-                      <BreadcrumbEllipsis className="h-8 w-6 touch:size-11" />
+                      <BreadcrumbEllipsis className="touch:size-11 h-8 w-6" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent className="max-w-[min(24rem,90vw)]">
                       {collapsed.map((item) => (
@@ -343,7 +343,7 @@ function Children({
   return (
     <DropdownMenu loopFocus={false}>
       <DropdownMenuTrigger
-        className="flex h-8 w-6 shrink-0 items-center justify-center rounded-sm hover:text-foreground touch:size-11"
+        className="hover:text-foreground touch:size-11 flex h-8 w-6 shrink-0 items-center justify-center rounded-sm"
         aria-label={`More in ${parent}`}
       >
         <ChevronDown aria-hidden="true" className="size-3.5" />

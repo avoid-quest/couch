@@ -266,7 +266,7 @@ export function SourcesLine() {
       <ul
         data-nav-row
         aria-label="Sources"
-        className="-mx-(--gutter) flex gap-2 overflow-x-auto px-(--gutter) py-1 [scrollbar-width:none] [&>li]:shrink-0"
+        className="-mx-(--gutter) flex [scrollbar-width:none] gap-2 overflow-x-auto px-(--gutter) py-1 [&>li]:shrink-0"
       >
         {sourceHomes.map((provider, index) => (
           <SourceChip
@@ -311,7 +311,7 @@ function SourceChip({
     <>
       <span className={cn(failing && "text-muted-foreground")}>{title}</span>
       {failing && (
-        <span className="font-normal text-muted-foreground">Couldn't load</span>
+        <span className="text-muted-foreground font-normal">Couldn't load</span>
       )}
     </>
   );
@@ -325,7 +325,7 @@ function SourceChip({
     "aria-label": label,
   } as const;
   return (
-    <li className="relative flex min-w-0 max-w-full">
+    <li className="relative flex max-w-full min-w-0">
       {href ? (
         <ButtonLink
           {...press}

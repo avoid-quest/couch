@@ -51,7 +51,7 @@ export function Description({
         ref={body}
         id={id}
         className={cn(
-          "whitespace-pre-line text-body break-words text-soft",
+          "text-body text-soft break-words whitespace-pre-line",
           !open && "line-clamp-3"
         )}
       >

@@ -81,7 +81,7 @@ export const menuParts: Parts = {
       className={cn(
         step === "back" && "font-medium",
         strong &&
-          "mt-2 min-h-(--control-height-lg) justify-center rounded-md bg-primary font-medium text-primary-foreground focus:bg-primary/90 focus:text-primary-foreground not-data-[variant=destructive]:focus:**:text-primary-foreground"
+          "bg-primary text-primary-foreground focus:bg-primary/90 focus:text-primary-foreground not-data-[variant=destructive]:focus:**:text-primary-foreground mt-2 min-h-(--control-height-lg) justify-center rounded-md font-medium"
       )}
       onClick={onPress}
       {...props}
@@ -101,7 +101,7 @@ export const menuParts: Parts = {
         aria-hidden="true"
         tabIndex={-1}
         checked={checked}
-        className="pointer-events-none [&_*]:text-primary-foreground!"
+        className="[&_*]:text-primary-foreground! pointer-events-none"
       />
       {children}
     </DropdownMenuCheckboxItem>
@@ -113,7 +113,7 @@ export const menuParts: Parts = {
       checked={pressed}
       onCheckedChange={onChange}
       className={cn(
-        "grid min-w-(--control-height) place-items-center p-0 touch:min-w-11",
+        "touch:min-w-11 grid min-w-(--control-height) place-items-center p-0",
         ownMark,
         !pressed && "text-muted-foreground"
       )}
@@ -128,14 +128,14 @@ export const sheetParts: Parts = {
   Group: ({ label, head, children }) => (
     <div role="group" aria-label={label}>
       {head ?? (
-        <p className="flex h-11 items-center px-2.5 text-meta text-muted-foreground">
+        <p className="text-meta text-muted-foreground flex h-11 items-center px-2.5">
           {label}
         </p>
       )}
       {children}
     </div>
   ),
-  Separator: () => <hr className="my-2 border-border" />,
+  Separator: () => <hr className="border-border my-2" />,
   Verb: ({ step, stays: _stays, strong, onPress, ...props }) => (
     <Button
       data-step={step}
@@ -152,7 +152,7 @@ export const sheetParts: Parts = {
   Tick: ({ checked, onChange, children }) => (
     <label
       className={cn(
-        "flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 px-2.5 text-body",
+        "text-body flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 px-2.5",
         !checked && "text-muted-foreground"
       )}
     >

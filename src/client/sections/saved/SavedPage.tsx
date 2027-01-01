@@ -185,7 +185,7 @@ function SavedList() {
   const rows = (some: Kept[], label: string, start = 0) => (
     <MediaList
       aria-label={label}
-      className="gap-x-section lg:grid-cols-2 tv:grid-cols-2"
+      className="gap-x-section tv:grid-cols-2 lg:grid-cols-2"
     >
       {some.map((kept, offset) => (
         <KeptRow
@@ -298,7 +298,7 @@ function SavedList() {
             />
           ) : shown.length ? (
             <>
-              <div ref={list} className="grid min-w-0 gap-section">
+              <div ref={list} className="gap-section grid min-w-0">
                 {!!waiting &&
                   rows(
                     shown.slice(0, Math.min(waiting, length)),
@@ -307,7 +307,7 @@ function SavedList() {
                 {length > waiting && !!watched.length && (
                   <section
                     aria-label="Watched"
-                    className="grid min-w-0 gap-stack"
+                    className="gap-stack grid min-w-0"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <ShelfHeading title="Watched" />
@@ -352,7 +352,7 @@ function SavedList() {
       {picked && (
         <div
           data-nav-footer
-          className="fixed inset-x-0 bottom-(--bottom-bar,0px) z-20 bg-background px-(--gutter) py-3"
+          className="bg-background fixed inset-x-0 bottom-(--bottom-bar,0px) z-20 px-(--gutter) py-3"
         >
           <div
             role="group"
@@ -437,7 +437,7 @@ function KeptRow({
             <span className="grid size-full place-items-center">
               <ListMusic
                 aria-hidden="true"
-                className="size-6 text-muted-foreground"
+                className="text-muted-foreground size-6"
               />
             </span>
           ) : (

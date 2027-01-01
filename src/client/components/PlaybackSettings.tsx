@@ -147,7 +147,7 @@ function SubtitleUpload({
         }}
       />
       {pending && (
-        <p className="text-sm text-muted-foreground" role="status">
+        <p className="text-muted-foreground text-sm" role="status">
           Adding…
         </p>
       )}
@@ -288,7 +288,7 @@ function usePlaybackCommands({
       !saved && (
         <Button
           variant="ghost"
-          className="-mx-2.5 justify-start text-muted-foreground"
+          className="text-muted-foreground -mx-2.5 justify-start"
           disabled={disabled}
           onClick={() => {
             if (player.playbackId)
@@ -308,7 +308,7 @@ function usePlaybackCommands({
   const messages = (pending || player.subtitleError) && (
     <div className="grid gap-2 pt-2">
       {pending && (
-        <p className="text-sm text-muted-foreground" role="status">
+        <p className="text-muted-foreground text-sm" role="status">
           Applying…
         </p>
       )}
@@ -457,7 +457,7 @@ export function PlaybackMenu({
             }))}
           />
         ) : (
-          <p className="py-2 text-muted-foreground">None in this video</p>
+          <p className="text-muted-foreground py-2">None in this video</p>
         )}
         {subtitles.length > 0 && saveDefault("subtitles", "subtitles")}
         <div className="grid gap-2 border-t pt-2">
@@ -612,7 +612,7 @@ export function PlaybackMenu({
               >
                 <Sign aria-hidden="true" className="mr-1" />
                 {viewTitles[item.view]}
-                <span className="ml-auto min-w-0 truncate text-muted-foreground">
+                <span className="text-muted-foreground ml-auto min-w-0 truncate">
                   {item.value}
                 </span>
                 <ChevronRight aria-hidden="true" className="-mr-1" />

@@ -272,7 +272,7 @@ export function PlayerPage({
       {pictureUnmapped && (
         <p
           role="status"
-          className="absolute left-(--gutter) top-20 z-20 max-w-prose text-sm text-muted-foreground"
+          className="text-muted-foreground absolute top-20 left-(--gutter) z-20 max-w-prose text-sm"
         >
           This browser can't keep the picture in step with the sound. Try
           another browser or device.

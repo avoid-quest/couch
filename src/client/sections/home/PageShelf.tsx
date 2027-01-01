@@ -121,7 +121,7 @@ export function PageShelf({
       </Shelf>
       {summary && <SourcesUnanswered summaries={[[name, summary]]} />}
       {!loading && !hits.length && !summary.error && (
-        <p className="text-sm text-muted-foreground">Nothing here right now.</p>
+        <p className="text-muted-foreground text-sm">Nothing here right now.</p>
       )}
     </div>
   );

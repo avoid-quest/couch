@@ -25,7 +25,7 @@ export function PageHeader({
         hidden === true
           ? "sr-only"
           : cn(
-              "min-w-0 flex-1 basis-48 text-page font-semibold break-words outline-none",
+              "text-page min-w-0 flex-1 basis-48 font-semibold break-words outline-none",
               hidden && "md:sr-only"
             )
       }
@@ -40,7 +40,7 @@ export function PageHeader({
         <Button
           variant="ghost"
           data-back
-          className="-ml-3.5 justify-self-start text-muted-foreground"
+          className="text-muted-foreground -ml-3.5 justify-self-start"
           onClick={back.onClick}
         >
           <ChevronLeft aria-hidden="true" />

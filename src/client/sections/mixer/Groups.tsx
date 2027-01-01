@@ -102,7 +102,7 @@ export function Groups({ state, connected, run }: MixerProps) {
             disabled={!connected}
             onClick={() => setNaming({ id: crypto.randomUUID(), isNew: true })}
           >
-            <Plus aria-hidden="true" className="size-5 text-muted-foreground" />
+            <Plus aria-hidden="true" className="text-muted-foreground size-5" />
             Save these {playing.length} as a group
           </Button>
         ))}
@@ -171,7 +171,7 @@ function GroupRow({
         <MonitorSpeaker aria-hidden="true" className="size-5 shrink-0" />
         <span className="grid min-w-0 flex-1">
           <span className="truncate">{group.name}</span>
-          <span className="truncate text-meta text-soft">
+          <span className="text-meta text-soft truncate">
             {outputs.length ? names.join(", ") : "Off"}
           </span>
         </span>

@@ -441,7 +441,7 @@ function SearchEverywhere({
             )}
             <div
               data-search-tokens
-              className="flex min-w-0 items-center gap-2 overflow-x-auto [scrollbar-width:none] empty:hidden"
+              className="flex min-w-0 [scrollbar-width:none] items-center gap-2 overflow-x-auto empty:hidden"
             >
               {labels.map((label) => (
                 <SearchToken
@@ -614,7 +614,7 @@ function SearchEverywhere({
           {!value && !labels.length && (
             <InputGroupAddon
               align="inline-end"
-              className="hidden pr-3 pointer-fine:flex touch:hidden group-has-[input:focus]/input-group:invisible tv:hidden"
+              className="touch:hidden tv:hidden hidden pr-3 group-has-[input:focus]/input-group:invisible pointer-fine:flex"
             >
               <Kbd aria-hidden="true">/</Kbd>
             </InputGroupAddon>
@@ -628,7 +628,7 @@ function SearchEverywhere({
               <div
                 aria-hidden="true"
                 onPointerDown={(event) => event.preventDefault()}
-                className={cn(paletteSurface, "hidden touch:block tv:block")}
+                className={cn(paletteSurface, "touch:block tv:block hidden")}
               />
             }
             wrapError={(content) => (
@@ -687,7 +687,7 @@ function SearchEverywhere({
         <Button
           type="button"
           variant="ghost"
-          className="hidden shrink-0 px-1 touch:inline-flex tv:hidden"
+          className="touch:inline-flex tv:hidden hidden shrink-0 px-1"
           onPointerDown={(event) => event.preventDefault()}
           onClick={close}
         >

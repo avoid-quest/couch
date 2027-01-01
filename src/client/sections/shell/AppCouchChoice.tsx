@@ -59,7 +59,7 @@ export function AppCouchChoice({
       ...(device.address ? [device.address] : []),
     ]),
   ];
-  const inUse = <span className="text-sm text-muted-foreground">In use</span>;
+  const inUse = <span className="text-muted-foreground text-sm">In use</span>;
   return (
     <>
       <SettingsSection title="Couch" data-tv-local-only>

@@ -131,7 +131,7 @@ function SharedNow({
           </DeviceList>
         </div>
       ) : (
-        <p className="px-1 text-body text-muted-foreground">
+        <p className="text-body text-muted-foreground px-1">
           No other device is here to play it.
         </p>
       )}
@@ -163,7 +163,7 @@ function SharedNow({
           />
         )}
         {wasRelayed && (
-          <p className="px-1 py-1 text-meta text-muted-foreground">
+          <p className="text-meta text-muted-foreground px-1 py-1">
             {sharing.relay ? (
               "A device playing through Couch couldn't connect directly, even through the relay."
             ) : (
@@ -203,7 +203,7 @@ function Receiver({
   return (
     <label
       data-nav-row
-      className="flex min-h-11 cursor-pointer items-center gap-3 px-1 text-body"
+      className="text-body flex min-h-11 cursor-pointer items-center gap-3 px-1"
     >
       <DeviceName {...nameOf(row)} status={status} statusId={`${id}-status`} />
       <Switch

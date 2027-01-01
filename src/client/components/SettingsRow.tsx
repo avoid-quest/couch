@@ -36,7 +36,7 @@ export function SettingsRow({
     <Field
       data-setting={settingName(label)}
       className={cn(
-        "relative min-h-16 flex-row flex-wrap items-center gap-x-6 gap-y-2 border-b border-border/60 py-3 *:w-auto",
+        "border-border/60 relative min-h-16 flex-row flex-wrap items-center gap-x-6 gap-y-2 border-b py-3 *:w-auto",
         className
       )}
       {...props}
@@ -121,14 +121,14 @@ export function SettingsGroup({
       aria-labelledby={id}
       data-slot="settings-group"
       data-setting={settingName(title)}
-      className="border-b border-border/60 pt-4 pb-1 [&_[data-slot=field]]:min-h-13 [&_[data-slot=field]]:border-0 [&_[data-slot=field]]:py-1.5 [&_[data-slot=field]]:pl-4"
+      className="border-border/60 border-b pt-4 pb-1 [&_[data-slot=field]]:min-h-13 [&_[data-slot=field]]:border-0 [&_[data-slot=field]]:py-1.5 [&_[data-slot=field]]:pl-4"
       {...props}
     >
       <p id={id} className="text-body font-medium">
         {title}
       </p>
       {description && (
-        <p className="text-meta text-pretty text-muted-foreground">
+        <p className="text-meta text-muted-foreground text-pretty">
           {description}
         </p>
       )}
@@ -165,7 +165,7 @@ export function SettingsSection({
         </FieldDescription>
       )}
       {Children.toArray(children).length > 0 && (
-        <div className="@container flex min-w-0 flex-col [&>:not([data-slot=field],[data-slot=settings-group])]:mt-4 [&>:last-child]:border-b-0">
+        <div className="@container flex min-w-0 flex-col [&>:last-child]:border-b-0 [&>:not([data-slot=field],[data-slot=settings-group])]:mt-4">
           {children}
         </div>
       )}

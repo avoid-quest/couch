@@ -120,7 +120,7 @@ export function PlayerBand({
             {isPhone && (
               <PlayerEndTime
                 state={state}
-                className="pointer-events-none absolute right-0 -bottom-1 text-xs text-muted-foreground tabular-nums"
+                className="text-muted-foreground pointer-events-none absolute right-0 -bottom-1 text-xs tabular-nums"
               />
             )}
           </div>
@@ -198,7 +198,7 @@ export function PlayerBand({
               {!osd && (
                 <PlayerEndTime
                   state={state}
-                  className="ml-2 text-sm whitespace-nowrap text-muted-foreground tabular-nums"
+                  className="text-muted-foreground ml-2 text-sm whitespace-nowrap tabular-nums"
                 />
               )}
               <ChaptersTool
@@ -225,7 +225,7 @@ function PeekKeys({ queueOpen }: { queueOpen: boolean }) {
     <p
       aria-hidden="true"
       className={cn(
-        "flex min-h-11 items-center gap-6 text-body",
+        "text-body flex min-h-11 items-center gap-6",
         queueOpen && "invisible"
       )}
     >
@@ -240,7 +240,7 @@ function PeekKeys({ queueOpen }: { queueOpen: boolean }) {
         </span>
       )}
       {chapter && (
-        <span className="ml-auto min-w-0 truncate text-soft">{chapter}</span>
+        <span className="text-soft ml-auto min-w-0 truncate">{chapter}</span>
       )}
       {player?.status === "paused" && (
         <span className={cn("shrink-0 font-medium", !chapter && "ml-auto")}>

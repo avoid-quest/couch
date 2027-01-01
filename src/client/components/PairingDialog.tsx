@@ -79,14 +79,14 @@ export function PairingDialog({
               </p>
               <a
                 data-text-link
-                className="w-fit break-all underline underline-offset-4 decoration-foreground/40 hover:decoration-foreground"
+                className="decoration-foreground/40 hover:decoration-foreground w-fit break-all underline underline-offset-4"
                 href={url}
                 target="_blank"
                 rel="noreferrer"
               >
                 {url}
               </a>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-muted-foreground text-sm">
                 {url.startsWith("https:")
                   ? "Couch uses its own certificate. If your browser warns that the connection isn’t private, continue only for this address."
                   : "HTTP is unencrypted. Use it only on a network you trust."}
@@ -110,7 +110,7 @@ export function PairingDialog({
                         <li key={address}>
                           <a
                             data-text-link
-                            className="break-all underline underline-offset-4 decoration-foreground/40 hover:decoration-foreground"
+                            className="decoration-foreground/40 hover:decoration-foreground break-all underline underline-offset-4"
                             href={address}
                             target="_blank"
                             rel="noreferrer"
@@ -123,7 +123,7 @@ export function PairingDialog({
                     {alternatives.some((address) =>
                       address.startsWith("http:")
                     ) && (
-                      <p className="text-sm text-muted-foreground">
+                      <p className="text-muted-foreground text-sm">
                         If your TV refuses HTTPS, try HTTP on a network you
                         trust. HTTP is unencrypted.
                       </p>
@@ -137,7 +137,7 @@ export function PairingDialog({
             </div>
           </div>
         ) : (
-          <p role="status" className="text-sm text-muted-foreground">
+          <p role="status" className="text-muted-foreground text-sm">
             {connected &&
               `No network. Connect ${deviceName(name)} to Wi-Fi or Ethernet.`}
           </p>

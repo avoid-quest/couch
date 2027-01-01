@@ -62,7 +62,7 @@ export default function KeyboardShortcutsDialog({
             >
               <dt>{label}</dt>
               <dd className="shrink-0">
-                <kbd className="font-sans text-muted-foreground">{keys}</kbd>
+                <kbd className="text-muted-foreground font-sans">{keys}</kbd>
               </dd>
             </div>
           ))}

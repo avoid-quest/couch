@@ -32,7 +32,7 @@ export function Preview({
         if (video && video.srcObject !== sharing.stream)
           video.srcObject = sharing.stream;
       }}
-      className={cn("aspect-video bg-muted object-contain", className)}
+      className={cn("bg-muted aspect-video object-contain", className)}
     />
   );
 }

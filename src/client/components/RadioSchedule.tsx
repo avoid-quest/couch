@@ -94,13 +94,13 @@ export function RadioNext({
           />
         </CoverFrame>
       )}
-      <div className="grid min-w-0 gap-caption">
+      <div className="gap-caption grid min-w-0">
         <RadioSlot show={show} className="text-body break-words" />
         <p className="text-meta text-muted-foreground">
           {metaLine(...(show.categories ?? []), `until ${radioTime(show.end)}`)}
         </p>
         {show.description && (
-          <p className="line-clamp-2 text-meta break-words text-muted-foreground">
+          <p className="text-meta text-muted-foreground line-clamp-2 break-words">
             {show.description}
           </p>
         )}
@@ -121,7 +121,7 @@ export function RadioStationLine({
   return (
     <span
       className={cn(
-        "flex min-w-0 flex-wrap items-baseline gap-x-3 text-muted-foreground [&_[data-media-context]]:[font-size:inherit]",
+        "text-muted-foreground flex min-w-0 flex-wrap items-baseline gap-x-3 [&_[data-media-context]]:[font-size:inherit]",
         className
       )}
     >

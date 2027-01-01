@@ -87,7 +87,7 @@ export function NativeModeGate({ children }: PropsWithChildren) {
   const app = couchApp;
   if (!choice)
     return (
-      <main className="drag-region flex min-h-dvh flex-col bg-background">
+      <main className="drag-region bg-background flex min-h-dvh flex-col">
         <LoadBoundary page title="Couch didn't start">
           <Onboarding title="Couch">
             {error ? (
@@ -162,7 +162,7 @@ export function NativeModeGate({ children }: PropsWithChildren) {
         children
       ) : (
         <main
-          className="drag-region flex min-h-dvh flex-col bg-background"
+          className="drag-region bg-background flex min-h-dvh flex-col"
           data-tv-navigation-scope
         >
           <LoadBoundary page title="Couch didn't load">

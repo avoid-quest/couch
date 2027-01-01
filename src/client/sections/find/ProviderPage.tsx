@@ -318,7 +318,7 @@ function CollectionPage({
         />
       )}
       {!connected && (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="text-muted-foreground text-sm">
           Connect to Couch to load this collection.
         </p>
       )}

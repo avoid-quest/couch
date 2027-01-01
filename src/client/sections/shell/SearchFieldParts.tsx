@@ -21,7 +21,7 @@ export function SearchToken({
       title={hint}
       onPointerDown={(event) => event.preventDefault()}
       onClick={onRemove}
-      className="relative h-8 max-w-32 min-w-11 shrink-0 cursor-pointer rounded-sm after:absolute after:-inset-1.5 bg-white/17 px-2.5 text-body text-white hover:bg-white/25"
+      className="text-body relative h-8 max-w-32 min-w-11 shrink-0 cursor-pointer rounded-sm bg-white/17 px-2.5 text-white after:absolute after:-inset-1.5 hover:bg-white/25"
     >
       <span className="block truncate">{label}</span>
     </button>

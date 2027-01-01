@@ -60,7 +60,7 @@ export function StartShare({ onDone }: { onDone: () => void }) {
                 data-share-back
                 type="button"
                 aria-label={`Back from ${labelOf(picked)}`}
-                className="flex min-h-11 cursor-pointer items-center gap-1 rounded-md pr-4 text-left text-body font-semibold"
+                className="text-body flex min-h-11 cursor-pointer items-center gap-1 rounded-md pr-4 text-left font-semibold"
                 onClick={() => setPicked(null)}
               >
                 <ChevronLeft aria-hidden="true" className="size-5 shrink-0" />
@@ -75,7 +75,7 @@ export function StartShare({ onDone }: { onDone: () => void }) {
         <>
           <h2
             data-share-head
-            className="flex min-h-11 items-center px-1 text-body font-semibold"
+            className="text-body flex min-h-11 items-center px-1 font-semibold"
           >
             Share
           </h2>
@@ -92,7 +92,7 @@ export function StartShare({ onDone }: { onDone: () => void }) {
           {[...reasons].map((reason) => (
             <p
               key={reason}
-              className="px-1 pt-2 text-meta text-muted-foreground"
+              className="text-meta text-muted-foreground px-1 pt-2"
             >
               {reason}
             </p>
@@ -123,8 +123,8 @@ function KindRow({
       disabled={!!reason}
       title={reason}
       className={cn(
-        "flex min-h-11 w-full items-center gap-3 rounded-md px-1 text-left text-body disabled:opacity-50",
-        !reason && "cursor-pointer hover:bg-secondary"
+        "text-body flex min-h-11 w-full items-center gap-3 rounded-md px-1 text-left disabled:opacity-50",
+        !reason && "hover:bg-secondary cursor-pointer"
       )}
       onClick={onPick}
     >

@@ -43,7 +43,7 @@ export function SharingPill({
             type="button"
             aria-label={`Sharing ${title}, ${count}`}
             title={`Sharing ${title}`}
-            className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md pr-2 pl-2 text-left text-body"
+            className="text-body flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md pr-2 pl-2 text-left"
           >
             <Preview
               sharing={sharing}
@@ -58,7 +58,7 @@ export function SharingPill({
             >
               {title}
             </span>
-            <span className="flex shrink-0 items-center gap-1 text-meta text-muted-foreground tabular-nums">
+            <span className="text-meta text-muted-foreground flex shrink-0 items-center gap-1 tabular-nums">
               <Users aria-hidden="true" className="size-3.5" />
               {viewers.length}
             </span>

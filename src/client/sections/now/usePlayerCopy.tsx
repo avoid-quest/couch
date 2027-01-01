@@ -66,10 +66,10 @@ export function usePlayerCopy() {
   const context = current && (
     <span className="flex min-w-0 items-center gap-1">
       {show && !radio && (
-        <span className="text-base text-muted-foreground">{current.title}</span>
+        <span className="text-muted-foreground text-base">{current.title}</span>
       )}
       {episode ? (
-        <span className="text-base text-muted-foreground">{episode}</span>
+        <span className="text-muted-foreground text-base">{episode}</span>
       ) : (
         <MediaContext
           creator={current.creator}

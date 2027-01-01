@@ -64,12 +64,12 @@ export function PaletteLink({
     >
       <span className="shrink-0">Open</span>
       {shape === "page" && !live && (
-        <span className="min-w-0 truncate font-normal text-muted-foreground">
+        <span className="text-muted-foreground min-w-0 truncate font-normal">
           {where}
         </span>
       )}
       {live === false && (
-        <span className="ml-auto shrink-0 font-normal text-muted-foreground">
+        <span className="text-muted-foreground ml-auto shrink-0 font-normal">
           Offline
         </span>
       )}
@@ -84,13 +84,13 @@ export function PaletteLink({
     >
       <span className="shrink-0">{label}</span>
       {value === "play" && (
-        <span className="min-w-0 truncate font-normal text-muted-foreground">
+        <span className="text-muted-foreground min-w-0 truncate font-normal">
           {list.title ?? where}
         </span>
       )}
       {shape === "playlist" &&
         listLimit(list.count, value === "play" ? 0 : list.queued) && (
-          <span className="ml-auto shrink-0 font-normal text-muted-foreground">
+          <span className="text-muted-foreground ml-auto shrink-0 font-normal">
             {listLimit(list.count, value === "play" ? 0 : list.queued)}
           </span>
         )}
@@ -125,7 +125,7 @@ export function PaletteLink({
             className={lead}
           >
             <span className="shrink-0">Play</span>
-            <span className="min-w-0 truncate font-normal text-muted-foreground">
+            <span className="text-muted-foreground min-w-0 truncate font-normal">
               {station.name}
             </span>
           </CommandItem>
@@ -138,7 +138,7 @@ export function PaletteLink({
             className={lead}
           >
             <span className="shrink-0">Play</span>
-            <span className="min-w-0 truncate font-normal text-muted-foreground">
+            <span className="text-muted-foreground min-w-0 truncate font-normal">
               {waiting ? "Finding the station…" : where}
             </span>
           </CommandItem>
@@ -150,7 +150,7 @@ export function PaletteLink({
             className={lead}
           >
             <span className="shrink-0">Open in browser</span>
-            <span className="min-w-0 truncate font-normal text-muted-foreground">
+            <span className="text-muted-foreground min-w-0 truncate font-normal">
               {where}
             </span>
           </CommandItem>

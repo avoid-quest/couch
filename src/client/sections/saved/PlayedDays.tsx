@@ -47,7 +47,7 @@ export function PlayedDays({ items }: { items: HistoryItem[] }) {
         <section
           key={stretch}
           aria-label={stretch}
-          className="grid min-w-0 gap-stack"
+          className="gap-stack grid min-w-0"
         >
           <ShelfHeading title={stretch} />
           <Wall even label={stretch}>

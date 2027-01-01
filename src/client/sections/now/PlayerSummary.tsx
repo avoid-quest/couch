@@ -59,7 +59,7 @@ export function PlayerSummary({
         {artwork.thumbnail ? (
           <MediaArtwork priority {...artwork} />
         ) : (
-          <Sign className="size-12 text-muted-foreground" />
+          <Sign className="text-muted-foreground size-12" />
         )}
       </div>
       <div
@@ -68,19 +68,19 @@ export function PlayerSummary({
       >
         {title && <BigTitle title={title}>{linkedTitle}</BigTitle>}
         {byline && (
-          <p className="text-base text-muted-foreground [overflow-wrap:anywhere]">
+          <p className="text-muted-foreground text-base [overflow-wrap:anywhere]">
             {byline}
           </p>
         )}
         {copyContext}
         {separateWindow && (
-          <p className="text-sm text-muted-foreground">In a separate window</p>
+          <p className="text-muted-foreground text-sm">In a separate window</p>
         )}
         <div
           ref={infoRegion}
           id="player-info"
           hidden={!info}
-          className="grid gap-3 duration-200 motion-safe:animate-in motion-safe:fade-in-0"
+          className="motion-safe:animate-in motion-safe:fade-in-0 grid gap-3 duration-200"
         >
           {info && <InfoText />}
           {info && songs.length > 0 && <IdentifiedHere songs={songs} />}
@@ -98,7 +98,7 @@ export function PlayerSummary({
         {nowPlaying && (
           <p
             role="status"
-            className="text-sm text-pretty text-muted-foreground"
+            className="text-muted-foreground text-sm text-pretty"
           >
             {nowPlaying}
           </p>

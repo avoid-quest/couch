@@ -156,7 +156,7 @@ export function FxControls({
         />
       </div>
       {unavailable && (
-        <p id={`${id}-unavailable`} className="text-sm text-muted-foreground">
+        <p id={`${id}-unavailable`} className="text-muted-foreground text-sm">
           {unavailable}
         </p>
       )}
@@ -229,7 +229,7 @@ export function FxControls({
                         )
                       }
                     />
-                    <span className="text-center text-xs text-muted-foreground">
+                    <span className="text-muted-foreground text-center text-xs">
                       {param.name}
                     </span>
                   </div>

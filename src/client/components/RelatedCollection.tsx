@@ -143,7 +143,7 @@ function RelatedItems({
         onEnqueued={() => {}}
       />
       {!connected && (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="text-muted-foreground text-sm">
           Connect to Couch to load this list.
         </p>
       )}

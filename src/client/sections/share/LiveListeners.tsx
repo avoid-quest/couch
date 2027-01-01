@@ -14,7 +14,7 @@ export function LiveListeners({ viewers }: { viewers: Viewer[] }) {
     return (
       <p
         role="status"
-        className="flex min-h-11 items-center px-1 text-body text-muted-foreground"
+        className="text-body text-muted-foreground flex min-h-11 items-center px-1"
       >
         Nobody listens yet
       </p>
@@ -46,7 +46,7 @@ export function LiveListeners({ viewers }: { viewers: Viewer[] }) {
               data-nav-row
               className="flex min-h-11 items-center gap-2 pl-1"
             >
-              <span className="grid min-w-0 flex-1 text-body wrap-anywhere">
+              <span className="text-body grid min-w-0 flex-1 wrap-anywhere">
                 {name}
                 {line && (
                   <span
