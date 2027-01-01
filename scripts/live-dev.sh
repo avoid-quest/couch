@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Runs the built Core with a temporary authenticated TURN TCP relay, so other
-# devices on the LAN can test live inputs (docs/live-inputs.md). It stays in the
-# foreground and stops both on exit, Ctrl-C or `kill "$(cat "$COUCH_DATA_DIR/live-dev.pid")"`.
 set -euo pipefail
 
 address=${1:?Usage: COUCH_DATA_DIR=<scratch dir> COUCH_PORT=<port> scripts/live-dev.sh <this machine LAN IPv4>}
@@ -22,12 +19,8 @@ if docker container inspect "$container" >/dev/null 2>&1; then echo "Container $
 umask 077
 mkdir -p "$COUCH_DATA_DIR" "$COUCH_DATA_DIR/turn" "$COUCH_DATA_DIR/logs"
 chmod 700 "$COUCH_DATA_DIR" "$COUCH_DATA_DIR/turn" "$COUCH_DATA_DIR/logs"
-# The credential stays in these files and Core's environment, never in arguments or logs.
-# Keeping it across restarts lets paired receivers keep the ICE servers they fetched.
 [[ -s $COUCH_DATA_DIR/turn/credential ]] || openssl rand -hex 24 > "$COUCH_DATA_DIR/turn/credential"
 credential=$(<"$COUCH_DATA_DIR/turn/credential")
-# TCP clients only, as COUCH_LIVE_TURN_URL asks. Relays reach private LAN peers only,
-# so the relay can't carry traffic to the internet.
 cat > "$COUCH_DATA_DIR/turn/turnserver.conf" <<EOF
 listening-ip=$address
 relay-ip=$address
@@ -55,7 +48,6 @@ rm -f "$COUCH_DATA_DIR/turn/container"
 
 cleanup() {
   trap - EXIT INT TERM
-  # Core and the relay's log follower, then the container this run created, by the ID Docker recorded.
   kill $(jobs -p) 2>/dev/null || true
   wait || true
   if [[ -s $COUCH_DATA_DIR/turn/container ]]; then docker rm -f "$(<"$COUCH_DATA_DIR/turn/container")" >/dev/null 2>&1 || true; fi
@@ -65,14 +57,10 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-# In the foreground, so a signal waits until Docker has recorded the container, and in
-# its own session, so Ctrl-C can't stop Docker between creating and recording it.
-# Host networking: Docker publishes large relay port ranges badly (coturn's image README).
 setsid -w docker run -d --pull=never --name "$container" --cidfile "$COUCH_DATA_DIR/turn/container" --network host --user "$(id -u):$(id -g)" \
   --mount type=tmpfs,destination=/var/lib/coturn \
   -v "$COUCH_DATA_DIR/turn/turnserver.conf:/etc/coturn/turnserver.conf:ro" \
   "$image" -c /etc/coturn/turnserver.conf >/dev/null
-# Follows the relay's output until it stops.
 docker logs -f "$(<"$COUCH_DATA_DIR/turn/container")" > "$COUCH_DATA_DIR/logs/turn.log" 2>&1 &
 turn_pid=$!
 for _ in {1..20}; do
@@ -82,7 +70,6 @@ for _ in {1..20}; do
 done
 [[ -n $(ss -Htln "src $address:$turn_port") ]] || { echo "The relay didn't listen on $address:$turn_port; see $COUCH_DATA_DIR/logs/turn.log" >&2; exit 1; }
 
-# Core appends to its log and makes a new pairing code each start: read only this run's lines.
 log_start=$(stat -c %s "$COUCH_DATA_DIR/logs/couch.log" 2>/dev/null || echo 0)
 COUCH_LIVE_TURN_URL="turn:$address:$turn_port?transport=tcp" COUCH_LIVE_TURN_USERNAME=couch COUCH_LIVE_TURN_CREDENTIAL=$credential \
   node build/core.mjs >> "$COUCH_DATA_DIR/logs/couch.log" 2>&1 &

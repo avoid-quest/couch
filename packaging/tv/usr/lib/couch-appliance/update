@@ -1,10 +1,4 @@
 #!/bin/bash
-# Root-side Couch update. couch-update@<version>.service installs the release
-# the TV account picked; couch-update.timer runs it without a version to install
-# the newest release on the TV's channel while nothing plays. Trust rests on
-# HTTPS to the fixed couch repository, as electron-updater's does on
-# the other platforms. A release that leaves the TV app unhealthy is rolled back
-# to the previous package, which is kept for that.
 set -euo pipefail
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH DEBIAN_FRONTEND=noninteractive
@@ -14,7 +8,6 @@ fail() { echo "couch-update: $*" >&2; error=$*; exit 1; }
 [[ $EUID = 0 ]] || fail 'Run as root.'
 mode=manual version= outcome= error= failed= rollback= setup= work=
 stage_name= stage_started=
-# Journal markers identify where an update spends its time, including failures.
 stage() {
     local now=${EPOCHREALTIME/./}
     [[ -z $stage_name ]] || echo "couch-update: stage=$stage_name elapsed_ms=$(((now - stage_started) / 1000))"
@@ -26,8 +19,6 @@ case "$*" in
     *) [[ $# = 1 && $1 =~ $pattern ]] || fail 'usage: update [--auto | VERSION]'; version=$1 ;;
 esac
 
-# State lives in a fixed root-owned directory that never follows a substituted
-# path: the last run's outcome in status, the installed package in installed.deb.
 state=/var/lib/couch-update
 cache=$state/installed.deb
 state_directory() {
@@ -56,11 +47,8 @@ stage lock
 flock -x 9
 stage discover
 state_directory || exit 1
-# The release that last failed its health check, which automatic runs skip.
 failed=$(sed -n 's/^failed=//p' "$state/status" 2>/dev/null || true)
 [[ $failed =~ $pattern ]] || failed=
-# The package spells X.Y.Z-preview.N as X.Y.Z~preview.N, which Debian orders
-# before X.Y.Z; releases and the TV account use the first spelling.
 debian() { sed 's/-preview\./~preview./' <<< "$1"; }
 installed=$(dpkg-query -W -f='${Version}' couch 2>/dev/null | sed 's/~preview\./-preview./' || true)
 setting() { [[ -r /etc/couch/appliance.env ]] || return 0; sed -n "s/^$1=//p" /etc/couch/appliance.env | tail -1 | sed 's/^"//; s/"$//'; }
@@ -71,8 +59,6 @@ fetch() {
     curl --fail --silent --show-error --location --proto =https --proto-redir =https --retry 3 \
         --output "${2:-$work}/${1##*/}" "$1" || fail "Couldn't download ${1##*/}."
 }
-# Downloads a release's .deb to $work/RELEASE and checks it against the
-# release's update file.
 download() {
     local release=$1 feed=latest-linux.yml deb=couch_$1_amd64.deb entry directory=$work/$1
     [[ $release != *-preview.* ]] || feed=preview-linux.yml
@@ -88,8 +74,6 @@ download() {
         || fail "$deb is not the Couch $release amd64 package."
 }
 
-# Client mode has no local Core; Main reports the TV window's video and synced
-# sound every five seconds. Read user-controlled paths only as that user.
 idle() {
     local data port heartbeat stamp now fresh=0 player
     data=$(setting COUCH_DATA_DIR)
@@ -109,14 +93,12 @@ idle() {
 }
 
 if [[ $mode = auto ]]; then
-    # The TV account writes update-channel, so read it as that account, briefly.
     channel=$(runuser -u couch-tv -- timeout 5 head -c 16 -- "$data/update-channel" 2>/dev/null || true)
     if [[ $channel != latest && $channel != preview ]]; then
         channel=latest
         [[ $installed != *-preview.* ]] || channel=preview
     fi
     if [[ $channel = latest ]]; then
-        # Before the first stable release, Stable has nothing to install.
         [[ $(curl --silent --location --proto =https --proto-redir =https --output /dev/null --write-out '%{http_code}' \
             "$releases/latest/download/latest-linux.yml") != 404 ]] || done_with up-to-date
         fetch "$releases/latest/download/latest-linux.yml"
@@ -126,16 +108,12 @@ if [[ $mode = auto ]]; then
         version=$(grep -m1 -oE 'releases/tag/v[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+"' "$work/releases.atom" | sed 's|.*/v||; s|"$||' || true)
     fi
     [[ $version =~ $pattern ]] || { version=; fail "No $channel release found."; }
-    # Never go back automatically, except from a preview to the stable channel,
-    # as app/update.ts allows.
     [[ -z $installed ]] || dpkg --compare-versions "$(debian "$version")" gt "$(debian "$installed")" \
         || [[ $channel = latest && $installed = *-preview.* ]] || done_with up-to-date
-    # Wait for a newer release than one that was rolled back.
     [[ $version != "$failed" ]] || done_with skipped
 fi
 [[ $installed != "$version" ]] || done_with up-to-date
 
-# Keep the installed package for a later rollback, offline.
 keep() {
     chmod 0600 "$1"
     mv -fT "$1" "$cache"
@@ -144,8 +122,6 @@ keep() {
 stage download
 download "$version"
 file=$work/$version/couch_${version}_amd64.deb
-# Have the installed version's package to roll back to, fetched from its own
-# release unless kept; without it the update still goes ahead.
 stage rollback-cache
 if [[ -f $cache && ! -L $cache && $(dpkg-deb -f "$cache" Version 2>/dev/null) = "$(debian "$installed")" ]]; then :
 elif [[ $installed =~ $pattern ]] && ( download "$installed" ); then
@@ -159,17 +135,14 @@ if [[ $mode = auto ]]; then
     idle || done_with waiting
 fi
 
-# Fresh package lists let new dependencies resolve.
 stage package-lists
 apt-get update -qq || echo 'couch-update: apt-get update failed; using the current package lists.' >&2
 [[ $mode != auto ]] || idle || done_with waiting
-# install FILE VERSION
 install_couch() {
     local current field dependencies
     stage install
     current=$(dpkg-query -W -f='${Version}' couch 2>/dev/null || true)
     if [[ -n $current ]] && dpkg --compare-versions "$current" gt "$(debian "$2")"; then
-        # APT resolves dependencies, then dpkg downgrades Couch alone.
         for field in Pre-Depends Depends; do
             dependencies=$(dpkg-deb -f "$1" "$field" 2>/dev/null || true)
             [[ -z $dependencies ]] || apt-get satisfy -y --no-install-recommends --no-remove "$dependencies"
@@ -180,14 +153,11 @@ install_couch() {
         apt-get install -y --no-install-recommends --no-remove "$1"
     fi
     [[ $(dpkg-query -W -f='${Version}' couch) = "$(debian "$2")" ]] || fail "Couch $2 did not install."
-    # The installed package's setup applies the TV files and packages it adds;
-    # the TV still restarts without them.
     stage setup-refresh
     if /usr/sbin/couch-setup --refresh; then setup=; else setup=failed; fi
 }
 install_couch "$file" "$version"
 
-# Bring the TV back on the new version.
 uid=$(id -u couch-tv)
 as_tv() { runuser -u couch-tv -- env HOME=/var/lib/couch XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" "$@"; }
 restart() {
@@ -195,7 +165,6 @@ restart() {
     as_tv systemctl --user reset-failed couch-tv.service || true
     as_tv systemctl --user restart couch-tv.service || true
 }
-# Within a minute the service must run and pass the check couch-setup uses.
 healthy() {
     local deadline=$((SECONDS + 60)) pid
     problem='couch-tv.service is not running.'
@@ -210,7 +179,6 @@ healthy() {
     return 1
 }
 if [[ ! -S /run/user/$uid/bus ]]; then
-    # No TV session to check; the new version starts with the next one.
     keep "$file"
     done_with installed-unverified
 fi

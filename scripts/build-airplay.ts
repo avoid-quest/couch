@@ -8,10 +8,7 @@ import { promisify } from "node:util";
 const exec = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-// UxPlay 1.74 (GPL-3.0-or-later), the first release with its own mDNS responder and the
-// -artp export Couch reads. Git checks the commit; nothing else is downloaded. Couch's changes, in
-// native/airplay: one accepts a sender's audio only from that sender's address; the other keeps the
-// sender's timing in what -artp exports.
+/*! UxPlay 1.74 (GPL-3.0-or-later). */
 export const uxplay = {
   repository: "https://github.com/FDH2/UxPlay",
   commit: "d9e293da6d5276315af6820d10542a859bbc3424",
@@ -42,8 +39,7 @@ const run = (command: string, args: string[], cwd: string) =>
     );
   });
 
-// Linux only: UxPlay links the system's GStreamer, libplist and OpenSSL, so it is built on the
-// distribution family it ships for. The package stages the exact source beside it (GPL-3.0 §6).
+/*! The package stages the exact source beside it (GPL-3.0 §6). */
 export async function buildAirPlay(platform: string, arch: string, destination: string) {
   if (platform !== "linux") return;
   if (arch !== hostArch())

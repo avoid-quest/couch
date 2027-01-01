@@ -18,8 +18,6 @@
     "app/tray.ts",
     "app/update.ts",
     "apps/web/astro.config.mjs",
-    "apps/web/src/pages/download.astro",
-    "apps/web/src/pages/index.astro",
     "apps/web/src/pages/u/[...path].ts",
     "apps/web/src/release-catalog.ts",
     "packaging/tv/check-health.js",

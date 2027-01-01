@@ -43,7 +43,6 @@ const labels: Record<PackageFormat, { name: string; os: string; target: string; 
 };
 const primary = buttonVariants();
 const secondary = buttonVariants({ variant: "outline" });
-// Chromium names the platform in a client hint; other browsers only in the user agent.
 const ua = Astro.request.headers.get("user-agent") ?? "";
 const platform = Astro.request.headers.get("sec-ch-ua-platform")?.replaceAll('"', "") ?? "";
 const mine: PackageFormat | null =
@@ -160,7 +159,6 @@ const mine: PackageFormat | null =
       </footer>
     </main>
     <script is:inline define:vars={{ secondary }}>
-      // Desktop-mode iPad Safari says Macintosh, and iPads can't run the Mac app. Only touch support tells them apart.
       if (navigator.maxTouchPoints > 1)
         for (const row of document.querySelectorAll("li[data-mine]")) {
           row.removeAttribute("data-mine");

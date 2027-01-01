@@ -1,10 +1,5 @@
 name: Package
 
-# Builds the app's installers and update files with electron-builder. Release
-# calls it with the version to build and uploads them to that version's draft
-# release; a manual dispatch builds package.json's version as run artifacts,
-# for test builds that are never published. A -preview.N version builds Couch
-# Preview (scripts/package.ts). Mac and Windows run on Blacksmith, like Linux.
 "on":
   workflow_dispatch:
   workflow_call:
@@ -34,8 +29,6 @@ jobs:
           - name: linux
             runs-on: blacksmith-4vcpu-ubuntu-2404
             targets: --linux AppImage deb --x64
-          # One invocation merges both architectures into the channel's Mac feed.
-          # Squirrel.Mac needs signed zips to preserve updates and permissions.
           - name: mac
             runs-on: blacksmith-6vcpu-macos-26
             targets: --mac dmg zip --arm64 --x64 -c.forceCodeSigning=true
@@ -47,8 +40,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      # Release passes the commit preflight chose: for production, the latest
-      # preview's rather than this run's.
       - if: inputs.ref
         shell: bash
         run: git fetch --depth=1 origin "${{ inputs.ref }}" && git checkout --detach FETCH_HEAD
@@ -57,22 +48,17 @@ jobs:
           bun-version: latest
       - uses: actions/setup-go@v7
         with:
-          # The relay's bytes depend on Go's version; Windows takes app-only
-          # updates only while they match (app/app-update.ts), so bump it deliberately.
           go-version: "1.27.5"
           cache-dependency-path: native/live-relay/go.sum
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun run test
-      # The AirPlay receiver (scripts/build-airplay.ts) links these on Linux.
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends cmake pkg-config libssl-dev libplist-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
       - run: go test -v ./...
         working-directory: native/live-relay
       - if: inputs.version
         run: bun pm pkg set version=${{ inputs.version }}
-      # The Mac app is signed with Couch's own certificate (docs/ci.md), which
-      # codesign uses only once this machine trusts it for code signing.
       - if: runner.os == 'macOS'
         run: sudo security add-trusted-cert -d -r trustRoot -p codeSign packaging/couch-releases.pem
       - if: runner.os == 'macOS'

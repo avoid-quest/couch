@@ -2,8 +2,6 @@
 set -euo pipefail
 pending=$HOME/.local/state/couch-appliance/initialize-audio
 [[ -f $pending ]] || exit 0
-# Attempt this only for a newly created runtime account. Never replace a saved
-# route on later boots, including after an interrupted or unsuccessful attempt.
 rm -f "$pending"
 export LC_ALL=C
 selection=

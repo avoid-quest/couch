@@ -46,9 +46,6 @@ const statuses: Partial<Record<AudioRecognizeError["code"], number>> = {
   TIMEOUT: 504,
 };
 
-/** PCM16LE, mono, 16 kHz only: FFmpeg owns decoding and resampling before this boundary.
- * Shazam's unofficial protocol, using only the locally generated fingerprint.
- * Reference: MIT ShazamIO; see vendor/shazam-signature/README.md. */
 export async function recognizeSong(
   pcm: Buffer,
   signal: AbortSignal,

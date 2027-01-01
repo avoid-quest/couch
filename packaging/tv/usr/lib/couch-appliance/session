@@ -7,8 +7,6 @@ dbus-update-activation-environment --systemd DISPLAY XAUTHORITY XDG_SESSION_TYPE
 xset s off
 xset -dpms
 
-# Use one active screen at 0,0: the attached TV, else the laptop panel.
-# Keep the fullscreen window and pointer in the selected screen's coordinate space.
 lay_out() {
     local screen output off=()
     screen=$(awk '$2 == "connected" && $1 !~ /^(eDP|LVDS)/ {print $1; exit}' <<< "$1")
@@ -16,7 +14,6 @@ lay_out() {
         screen=$(awk '$2 == "connected" && $1 ~ /^(eDP|LVDS)/ {print $1; exit}' <<< "$1")
         [ -n "$screen" ] && xrandr --output "$screen" --auto --pos 0x0 --primary || return 0
     fi
-    # Turn off every other output with a mode: the panel, or a TV that was unplugged.
     while read -r output; do off+=(--output "$output" --off); done < <(awk -v screen="$screen" '$2 ~ /connected$/ && $1 != screen && /[0-9]+x[0-9]+[+-][0-9]+[+-][0-9]+/ {print $1}' <<< "$1")
     [ "${#off[@]}" = 0 ] || xrandr "${off[@]}" || true
 }
@@ -26,7 +23,6 @@ lay_out "$inventory"
 
 openbox --config-file /usr/share/couch-appliance/openbox.xml &
 wm=$!
-# Hide the pointer everywhere on the screen, the recovery notice included, until it moves.
 unclutter-xfixes --timeout 1 --jitter 3 --ignore-scrolling --start-hidden &
 pointer=$!
 notice=
@@ -44,8 +40,6 @@ if systemctl --user is-failed --quiet couch-tv.service; then
 fi
 systemctl --user start couch-tv.service || true
 
-# Keep LightDM's session alive after the restart limit, so it cannot reset the
-# budget by logging in again. Recovery remains visible until an admin restarts it.
 while kill -0 "$wm" 2>/dev/null; do
     if [ -n "$pointer" ] && ! kill -0 "$pointer" 2>/dev/null; then
         status=0
@@ -53,8 +47,6 @@ while kill -0 "$wm" 2>/dev/null; do
         logger -t couch-session "Cursor hiding stopped (exit $status). The TV session remains available; inspect couch-session logs and restart the session to retry."
         pointer=
     fi
-    # Xorg updates its cached inventory on hotplug. Lay out the screen once per
-    # change, without reprobes or repeatedly resetting modes during playback.
     if inventory=$(timeout 2 xrandr --current); then
         now=$(awk '$2 == "connected" {print $1}' <<< "$inventory")
         [ "$now" = "$connected" ] || lay_out "$inventory"

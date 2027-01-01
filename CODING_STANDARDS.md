@@ -5,7 +5,7 @@ Reviewers apply these to every PR. A finding names the rule it breaks.
 ## Scope
 
 - The diff does what the PR says and nothing more: no unrequested features, settings, refactors or clean-ups on the side.
-- Every constant, limit, cap, timeout or threshold has a reason given in the code or the PR. Prefer the library's default.
+- Every constant, limit, cap, timeout or threshold has a reason given in the PR. Prefer the library's default.
 - No speculative generality: an option, hook, parameter or abstraction needs a second real caller.
 - Reuse what exists (Couch's helpers, the library's API, the shared components in `@avoid.quest/ui`) before adding a new one.
 
@@ -13,7 +13,7 @@ Reviewers apply these to every PR. A finding names the rule it breaks.
 
 - A reader follows it at a glance: one statement per line, short functions with honest names, early returns over nested conditions.
 - A file has one responsibility. Split a file when it does several unrelated things, or grows past about 500 lines, where readers lose track of it.
-- Comments say why in one or two lines. They don't narrate history ("now", "previously", "after #123") or restate the code.
+- No comments in code. `avoid/no-comments` refuses them, and `bunx oxlint --fix` deletes them. Only a license notice (`/*! … */`) and what a tool reads may stay.
 - Delete dead code; don't comment it out or keep it behind a flag.
 
 ## Tests

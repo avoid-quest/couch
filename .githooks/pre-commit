@@ -1,5 +1,4 @@
 #!/bin/sh
-# Installed by `bun install` (package.json "prepare"). Tests run with `bun run check`.
 set -e
 bun run fmt:check
 bun run lint
