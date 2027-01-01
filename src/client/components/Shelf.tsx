@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button, ButtonLink } from "@avoid.quest/ui";
+import { cn } from "@/lib/utils";
 import { detailHref, plainClick, useDetailNavigation } from "@/detail-navigation";
 
 /**
@@ -12,12 +13,14 @@ export function Shelf({
   label = title,
   href,
   loading = false,
+  isNamed = true,
   children,
 }: {
   title: string;
   label?: string;
   href?: string;
   loading?: boolean;
+  isNamed?: boolean;
   children: ReactNode;
 }) {
   const id = useId();
@@ -53,8 +56,13 @@ export function Shelf({
   };
   return (
     <section aria-label={title} aria-busy={loading || undefined} className="min-w-0">
-      <div className="flex min-h-11 items-center justify-between gap-4">
-        <ShelfHeading title={title} href={href} loading={loading} />
+      <div
+        className={cn(
+          "flex min-h-11 items-center justify-between gap-4",
+          !isNamed && "-mt-5 tv:hidden pointer-coarse:hidden",
+        )}
+      >
+        {isNamed && <ShelfHeading title={title} href={href} loading={loading} />}
         {(edges.previous || edges.next) && (
           <div className="ml-auto flex tv:hidden [@media(pointer:coarse)]:hidden">
             <Button

@@ -177,7 +177,7 @@ export function SearchResults({
       {settings.isNamed && <FoundSettings settings={settings.found.slice(0, rowLimit)} />}
       {awaitsBest && (
         <>
-          <BestMatchSkeleton searching={connected ? searching : undefined} />
+          <BestMatchSkeleton searching={connected && asking.length ? searching : undefined} />
           {!shown.length && (
             <div className="lg:[&>div]:grid lg:[&>div]:grid-cols-2 lg:[&>div]:gap-x-12 **:border-0">
               <MediaRowsSkeleton count={rowLimit} label="Loading search results…" />

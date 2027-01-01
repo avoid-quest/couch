@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { MediaRow as Row } from "@avoid.quest/ui";
 import { detailHref, plainClick } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
@@ -29,8 +29,9 @@ type Props = {
   meta?: ReactNode;
   /** One value at the right edge: a time, a length, a state. */
   value?: ReactNode;
-  /** Its picture, which every row crops to one size, so that the names stand under each other. */
+  /** Its picture, which a row without its `ratio` crops to one size, so that the names stand under each other. */
   art?: ReactNode;
+  ratio?: number;
   /** A mark, which keeps its margins. */
   logo?: boolean;
   /** Its place in a list of songs, instead of a picture. */
@@ -57,6 +58,7 @@ export function MediaRow({
   meta,
   value,
   art,
+  ratio,
   logo = false,
   number,
   related,
@@ -98,7 +100,13 @@ export function MediaRow({
       index={number}
       artwork={
         art && (
-          <span data-row-art data-logo={logo || undefined} aria-hidden="true">
+          <span
+            data-row-art
+            data-whole={ratio ? "" : undefined}
+            data-logo={logo || undefined}
+            style={{ "--art-ratio": ratio } as CSSProperties}
+            aria-hidden="true"
+          >
             {art}
           </span>
         )

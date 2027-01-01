@@ -38,6 +38,7 @@ export function HereSearch({
         <InputGroupAddon className="shrink-0 pl-1.5">
           <SearchToken
             label={label}
+            hint="Search everywhere"
             isReached={isTvPresentation()}
             onRemove={() => searchEverywhere()}
           />

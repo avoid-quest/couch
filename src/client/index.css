@@ -552,8 +552,7 @@ body.tv-presentation {
 .tv-presentation [data-media-tile] {
   scroll-margin-block: 1rem;
 }
-/* A tile's "…" lies over its picture's corner while one points at it or it has the focus. For a finger it isn't drawn: a
-   long press opens the menu, and a screen reader still finds the button. */
+/* A tile's "…" lies over its picture's corner while one points at it or it has the focus, and always for a finger. */
 [data-tile-menu] {
   position: absolute;
   top: 0.375rem;
@@ -575,14 +574,6 @@ body.tv-presentation {
   html:not([data-still]) [data-tile]:hover [data-tile-menu],
   [data-tile]:focus-within [data-tile-menu] {
     opacity: 1;
-  }
-}
-@media (hover: none), (pointer: coarse) {
-  body:not(.tv-presentation) [data-tile-menu]:not(:focus-visible, [aria-expanded="true"]) {
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 }
 
@@ -679,6 +670,14 @@ body.tv-presentation {
   border-radius: var(--radius-sm);
   background: var(--fill);
 }
+[data-row-art][data-whole] {
+  --shape: clamp(0.6667, var(--art-ratio), 1.7778);
+  --width: min(4.75rem, 3.25rem * var(--shape));
+  width: var(--width);
+  aspect-ratio: var(--shape);
+  margin-block: -0.25rem;
+  margin-right: calc(4.75rem - var(--width));
+}
 
 /* Tabs: where one is, and what a page can show. Words in one line, the chosen one white, with no ground of their own. */
 @layer components {
@@ -750,18 +749,22 @@ body.tv-presentation {
   top: calc(var(--top-bar, 4.75rem) + 0.5rem);
   z-index: 8;
   width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
   background-color: var(--background);
   box-shadow: 0 0 0 100vmax var(--background);
   clip-path: inset(-6rem -100vmax -0.25rem);
+}
+.strip-line {
+  position: relative;
+  flex: 1;
+  gap: inherit;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .strip-actions {
   display: flex;
   flex: none;
   gap: inherit;
-  margin-left: auto;
-  padding-left: 1rem;
 }
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {
@@ -783,9 +786,16 @@ body.tv-presentation {
 @media (max-width: 47.99rem) {
   .strip {
     width: auto;
-    gap: 1.375rem;
     margin-inline: calc(-1 * var(--gutter));
+  }
+  .strip.tabs {
+    gap: 1.375rem;
+  }
+  .strip-line {
     padding-inline: var(--gutter);
+  }
+  .strip-actions {
+    padding-right: var(--gutter);
   }
 }
 
@@ -877,6 +887,10 @@ body.tv-presentation {
       animation-range: 0 5.625rem;
     }
   }
+}
+.app-shell:has(header.strip) .app-header::before {
+  bottom: 0;
+  background: rgb(8 8 7 / 96%);
 }
 @keyframes header-ground {
   to {

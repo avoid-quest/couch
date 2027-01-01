@@ -4,10 +4,12 @@ import { InputGroupAddon, InputGroupButton } from "@avoid.quest/ui";
 /** What the field is narrowed to. A press takes it away. */
 export function SearchToken({
   label,
+  hint = `Remove ${label}`,
   isReached = false,
   onRemove,
 }: {
   label: string;
+  hint?: string;
   isReached?: boolean;
   onRemove: () => void;
 }) {
@@ -17,8 +19,8 @@ export function SearchToken({
       // Backspace takes it away; a remote has none, and goes to it.
       tabIndex={isReached ? 0 : -1}
       data-search-token
-      aria-label={`Remove ${label}`}
-      title={`Remove ${label}`}
+      aria-label={hint}
+      title={hint}
       onPointerDown={(event) => event.preventDefault()}
       onClick={onRemove}
       className="relative h-8 max-w-32 min-w-11 shrink-0 cursor-pointer rounded-sm after:absolute after:-inset-1.5 bg-white/17 px-2.5 text-body text-white hover:bg-white/25"

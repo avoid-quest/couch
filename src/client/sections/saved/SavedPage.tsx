@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getRouteApi, useLocation } from "@tanstack/react-router";
-import { Circle, CircleCheck, ListMusic, Play, ListChecks } from "lucide-react";
+import { ArrowUpDown, Circle, CircleCheck, ListMusic, Play, ListChecks } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
 import { useQuery } from "@tanstack/react-query";
 import { historyQuery } from "@/api/progress";
@@ -8,7 +8,8 @@ import { FilterChoice, Strip } from "@/components/ContentFilters";
 import { FilterSelect } from "@/components/FilterSelect";
 import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
-import { MediaArtwork } from "@/components/MediaArtwork";
+import { shapeRatio } from "@/art-shape";
+import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { PageHeader } from "@/components/PageHeader";
 import { DidntLoad, Problem } from "@/components/Problem";
@@ -201,6 +202,7 @@ function SavedList() {
               <>
                 <FilterSelect
                   label="Sort by"
+                  sign={ArrowUpDown}
                   value={sort}
                   options={options(sortLabels, savedSorts)}
                   onChange={(next) => {
@@ -356,8 +358,11 @@ function KeptRow({
   /** While several are being selected, a press selects. */
   pick?: { isPicked: boolean; toggle: () => void };
 }) {
-  const { title, meta } = factsOf(kept);
+  const { title, meta, shape } = factsOf(kept);
   const { kind, item } = kept;
+  const thumbnail = kind === "radio" || kind === "list" ? undefined : item.thumbnail;
+  const images = kind === "radio" || kind === "list" ? undefined : item.images;
+  const [picture, ratio] = useArtRatio(thumbnail, shapeRatio[shape], images);
   const Sign = pick?.isPicked ? CircleCheck : Circle;
   return (
     <MediaRow
@@ -366,16 +371,17 @@ function KeptRow({
       data-history-details={kind === "played" ? item.mediaId : undefined}
       pageFirst={pageFirst}
       logo={kind === "radio"}
+      ratio={ratio}
       art={
-        <span className="relative">
+        <span ref={picture} className="relative">
           {kind === "list" ? (
             <span className="grid size-full place-items-center">
               <ListMusic aria-hidden="true" className="size-6 text-muted-foreground" />
             </span>
           ) : (
             <MediaArtwork
-              thumbnail={kind === "radio" ? item.logoUrl : item.thumbnail}
-              images={kind === "radio" ? undefined : item.images}
+              thumbnail={kind === "radio" ? item.logoUrl : thumbnail}
+              images={images}
               title={title}
               className="size-full"
             />

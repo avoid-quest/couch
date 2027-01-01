@@ -1,5 +1,6 @@
 import { openDatabase } from "./sqlite";
 import type { ProviderItem } from "../shared/providers";
+import { seriesOf } from "../shared/series";
 
 const hour = 60 * 60_000;
 // Older than a month, nobody calls it new; a channel that stopped then leaves the row.
@@ -21,6 +22,7 @@ type Seen = { at: number; publishedAt?: string };
 /** What a page has for New, latest first, each from when it is new. */
 type Fresh = { item: ProviderItem; at: number };
 
+const placeOf = ({ id, url, collection }: ProviderItem) => seriesOf(url, collection) ?? id;
 const dateOf = ({ publishedAt }: { publishedAt?: string }) => Date.parse(publishedAt ?? "") || 0;
 
 /**
@@ -167,10 +169,11 @@ export function createNewest({
         })
         .toSorted((a, b) => b.at - a.at)
         .map(({ item }) => item);
+      const places = newest.map(placeOf);
       return Response.json({
-        // One published in two places people follow is new once.
+        // One published in two places people follow is new once, and so is a series, at its newest episode.
         items: newest
-          .filter((item, index) => newest.findIndex((other) => other.id === item.id) === index)
+          .filter((item, index) => places.indexOf(placeOf(item)) === index)
           .slice(0, shown),
         // Something was never read, so more may come.
         isReading: follows.some((page) => !known.has(page.id)),

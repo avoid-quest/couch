@@ -199,7 +199,14 @@ export function createSongIdentification({
               "SELECT entry FROM radio_recognitions ORDER BY sampledAt DESC, id DESC",
             )
             .all()
-            .map((row) => read(row.entry));
+            .flatMap((row) => {
+              try {
+                return [read(row.entry)];
+              } catch (error) {
+                console.error("An identified song couldn't be read", error);
+                return [];
+              }
+            });
           return json({ items });
         }
         if (request.method !== "POST")
@@ -267,7 +274,15 @@ export function createSongIdentification({
             },
             signal.reason?.name === "TimeoutError" ? 504 : 499,
           );
-        return json({ error: "Couldn't identify this song. Try again." }, 502);
+        return json(
+          {
+            error:
+              request.method === "GET"
+                ? "Couldn't read your identified songs. Try again."
+                : "Couldn't identify this song. Try again.",
+          },
+          502,
+        );
       } finally {
         if (acquired) busy = false;
       }

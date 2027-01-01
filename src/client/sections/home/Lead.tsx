@@ -10,7 +10,7 @@ import { waysOf } from "@/components/PlayOn";
 import { Button } from "@avoid.quest/ui";
 import { useDetailNavigation } from "@/detail-navigation";
 import { ItemMenu, useItemMenu, type MenuAction } from "@/components/RowMenu";
-import { ShelfHeading } from "@/components/Shelf";
+import { Shelf } from "@/components/Shelf";
 import { isTvPresentation } from "@/session/presentation";
 import type { CoverSizes } from "../../../shared/media";
 
@@ -71,12 +71,9 @@ export function Lead({
       line={shown.line}
       below={
         others.length > 0 && (
-          <div className="min-w-0">
-            {heading && <ShelfHeading title={heading} href={href} />}
-            <ol aria-label={label} data-nav-row className="shelf">
-              {others.map((item) => item.tile)}
-            </ol>
-          </div>
+          <Shelf title={heading ?? label} label={label} href={href} isNamed={!!heading}>
+            {others.map((item) => item.tile)}
+          </Shelf>
         )
       }
     >
