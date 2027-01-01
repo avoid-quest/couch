@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import type { RefObject } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,17 +25,6 @@ export default function PlayButtonMenu({
   trigger: RefObject<HTMLButtonElement | null>;
   ways: MenuAction[];
 }) {
-  const content = useRef<HTMLDivElement>(null);
-  const outside = useRef(false);
-  useEffect(() => {
-    if (sheet || !open || !isByKeys()) return;
-    const frame = requestAnimationFrame(() =>
-      content.current
-        ?.querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])')
-        ?.focus({ preventScroll: true }),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [sheet, open]);
   if (sheet)
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
@@ -61,26 +50,11 @@ export default function PlayButtonMenu({
       loopFocus={false}
       modal={false}
       open={open}
-      onOpenChange={(next, { reason, event }) => {
-        outside.current = reason === "outside-press";
-        // Its button closes it by itself: closed here, that press would open it again.
-        if (
-          outside.current &&
-          event.target instanceof Node &&
-          trigger.current?.contains(event.target)
-        )
-          return;
-        onOpenChange(next);
-      }}
+      opener={trigger}
+      isByKeys={isByKeys}
+      onOpenChange={onOpenChange}
     >
-      <DropdownMenuContent
-        ref={content}
-        anchor={trigger}
-        className="w-80"
-        finalFocus={() =>
-          !outside.current && trigger.current?.isConnected ? trigger.current : false
-        }
-      >
+      <DropdownMenuContent className="w-80">
         <MenuLines>
           <PlayWays actions={ways} parts={menuParts} act={(run) => run()} />
         </MenuLines>

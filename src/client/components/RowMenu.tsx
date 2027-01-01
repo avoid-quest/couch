@@ -167,8 +167,6 @@ export function ItemMenu({
   const [mounted, setMounted] = useState(menu.open);
   if (menu.open && !mounted) setMounted(true);
   const trigger = useRef<HTMLButtonElement>(null);
-  const outside = useRef(false);
-  const wasOpen = useRef(false);
   const acted = useRef(false);
   const deferred = useRef<(() => void) | undefined>(undefined);
   // A verb runs from the item, not the closing menu, so what it records (Details' opener, Up next's removal) is the item.
@@ -220,18 +218,7 @@ export function ItemMenu({
         aria-expanded={menu.open}
         onPointerEnter={RowMenuItems.preload}
         onFocus={RowMenuItems.preload}
-        onPointerDown={() => {
-          // Remember if a click on "…" was meant to close the open menu rather than reopen it after outside-press.
-          wasOpen.current = menu.open;
-        }}
-        onClick={() => {
-          if (wasOpen.current) {
-            wasOpen.current = false;
-            menu.setOpen(false);
-            return;
-          }
-          openFromTrigger();
-        }}
+        onClick={() => (menu.open ? menu.setOpen(false) : openFromTrigger())}
         onKeyDown={(event) => {
           if (!menu.open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
             event.preventDefault();
@@ -258,17 +245,12 @@ export function ItemMenu({
         >
           <RowMenuItems
             open={menu.open}
-            anchor={trigger}
             opener={menu.opener}
             trigger={trigger}
             actions={menu.shown}
             on={menu.on}
             select={select}
-            onOpenChange={(open, outsidePress) => {
-              if (open) menu.opener.current = null;
-              outside.current = outsidePress;
-              menu.setOpen(open);
-            }}
+            onOpenChange={menu.setOpen}
             // A settings confirmation opens once the menu is gone and, a turn later, gave the focus back: so the confirmation
             // keeps it, and Cancel returns to the row.
             onOpenChangeComplete={() => {
@@ -276,7 +258,6 @@ export function ItemMenu({
               deferred.current = undefined;
               if (run) setTimeout(run);
             }}
-            outside={outside}
             tvLocalOnly={!!trigger.current?.closest("[data-tv-local-only], .tv-local-only")}
           />
         </LoadBoundary>

@@ -27,7 +27,6 @@ export function StopButton({
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const wasOpen = useRef(false);
   const stop = () => void run({ type: "stop" });
   if (!here)
     return (
@@ -73,17 +72,7 @@ export function StopButton({
         disabled={disabled}
         onPointerEnter={StopMenu.preload}
         onFocus={StopMenu.preload}
-        onPointerDown={() => {
-          wasOpen.current = open;
-        }}
-        onClick={() => {
-          if (wasOpen.current) {
-            wasOpen.current = false;
-            setOpen(false);
-            return;
-          }
-          openMenu();
-        }}
+        onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={(event) => {
           if (!open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
             event.preventDefault();
