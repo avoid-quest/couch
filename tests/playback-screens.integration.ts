@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import WebSocket from "ws";
 
@@ -20,6 +21,7 @@ import type {
 } from "../src/shared/protocol";
 import { addStation, joined, until } from "./joined-rooms.fixture";
 import { liveFixture } from "./live-input.fixture";
+import { listening } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 void test(
@@ -162,7 +164,7 @@ void test(
       tv.report({ playbackId, status: "paused", tracks: picture });
       await until(() => kinds(tv.state.player.tracks).includes("video"));
       laptop.report({ playbackId, status: "loading", tracks: [] });
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await sleep(500);
       assert.deepEqual(kinds(tv.state.player.tracks), ["audio", "video"]);
     } finally {
       for (const socket of sockets) socket.terminate();
@@ -229,7 +231,7 @@ void test(
           true
         );
         await until(() => states()[f.receiver.id] !== undefined);
-        await new Promise((resolve) => setTimeout(resolve, 500));
+        await sleep(500);
         assert.deepEqual(
           [states()[tv.id], states()[laptop.id]],
           ["playing", "playing"]
@@ -385,7 +387,7 @@ void test(
         `at ${position}, not ${at}`
       );
       tv.report({ playbackId, position: 42, duration: 100, status: "playing" });
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await sleep(100);
       const back = tv.messages.length,
         asked = performance.now();
       await f.receiver.command({
@@ -400,7 +402,7 @@ void test(
         tv.messages.findLast((m) => m.type === "sendspin");
       await until(() => !listens());
       assert.ok(performance.now() - asked > 100);
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await sleep(200);
       const [follow, ...more] = told(back);
       assert.ok(follow?.type === "follow" && follow.follow === null);
       assert.ok(more.length > 0);
@@ -561,7 +563,7 @@ async function songs(t: TestContext) {
     readers.add(response);
     response.once("close", () => readers.delete(response));
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await listening(server);
   const { port } = server.address() as AddressInfo,
     source = (id: string) => `http://127.0.0.1:${port}/${id}.wav`;
   const f = await liveFixture({
@@ -627,7 +629,7 @@ void test(
       profileId,
       preferences: { subtitles: "off" },
     });
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await sleep(1000);
     const before = asked.length;
     assert.equal((await turnTo("two"))[0], "load");
     assert.deepEqual(
@@ -667,7 +669,7 @@ for (const [what, action, keeps] of [
       await add("slow");
       await seek(action ? 85 : 95);
       const { playbackId } = await ready("slow");
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await sleep(1500);
       const [reader] = readers;
       assert.equal(readers.size, 1);
       if (action)
@@ -684,7 +686,7 @@ for (const [what, action, keeps] of [
         db.close();
         await until(() => tv.state.player.status === "ended");
       }
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await sleep(200);
       assert.equal(readers.has(reader!), keeps);
       assert.equal(tv.state.player.playbackId === playbackId, keeps);
     }
@@ -716,7 +718,7 @@ void test(
       assert.ok(result.ok, result.error);
       await until(() => tv.state.playbacks?.at(0)?.outputs.length === 1);
       const heard = f.heard(2);
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await sleep(300);
       assert.ok(f.heard(2) > heard, "its sound ended");
       assert.deepEqual(told(back), []);
     } finally {
@@ -812,11 +814,11 @@ for (const began of [
             position: 0,
             tracks: undefined,
           });
-          await new Promise((resolve) => setTimeout(resolve, 1500));
+          await sleep(1500);
         }
         tv.report({ playbackId, status: "loading", position: 0, tracks: [] });
         if (began === "late") {
-          await new Promise((resolve) => setTimeout(resolve, 1500));
+          await sleep(1500);
           tv.report({ playbackId, status: "loading", position: 0, volume: 40 });
         }
         tv.report({
@@ -825,7 +827,7 @@ for (const began of [
         });
         if (began === "again after a pause") {
           tv.report({ playbackId, status: "paused", position: 0 });
-          await new Promise((resolve) => setTimeout(resolve, 1500));
+          await sleep(1500);
           tv.report({ playbackId, status: "loading", position: 0 });
           tv.report({ playbackId, position: 0 });
         }
@@ -845,7 +847,7 @@ for (const began of [
               (m) => m.type === "player" && m.command.type === "stop"
             ) && f.heard(1) > 0
         );
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        await sleep(100);
         const { position } = f.receiver.state.player;
         assert.equal(position > 0.9, isInStep(began), `at ${position}`);
       } finally {

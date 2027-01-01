@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { nextEpisode } from "../src/server/continuation";
 import { createContinue } from "../src/server/continue";
@@ -142,7 +143,7 @@ void test("a series stands once though two of its episodes wait", async () => {
 
 async function filled(held: () => Promise<string[]>) {
   await held();
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await sleep(20);
   return held();
 }
 
@@ -241,7 +242,7 @@ void test("a long Played is read a little at a time, and what is known not again
     await filled.promise;
     assert.ok(most <= 200, `${most} at once`);
     isOver = true;
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await sleep(5);
     reads = most = 0;
     await continuing.unfinished(40);
     assert.equal(most, 0);

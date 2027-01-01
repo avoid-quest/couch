@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
@@ -32,7 +33,7 @@ async function until(predicate: () => boolean) {
   while (!predicate()) {
     if (Date.now() > deadline)
       throw new Error("Expected origin check did not finish.");
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await sleep(5);
   }
 }
 

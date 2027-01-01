@@ -7,6 +7,7 @@ import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import WebSocket from "ws";
 
@@ -119,7 +120,7 @@ void test(
     let original: LiveRelay | undefined;
     while (!(original = await currentRelay(removedToken))) {
       assert.ok(Date.now() < deadline);
-      await new Promise((resolve) => setTimeout(resolve, 10));
+      await sleep(10);
     }
     const client = async (relay: LiveRelay) => {
       const child = spawn(
@@ -226,7 +227,7 @@ void test(
         Date.now() < updateDeadline,
         "surviving socket must receive fresh ICE"
       );
-      await new Promise((resolve) => setTimeout(resolve, 10));
+      await sleep(10);
     }
     assert.ok(
       updates.some((values) => values.length === 0),
@@ -311,7 +312,7 @@ void test(
           return { ...current, relay: present(current.relay) };
         assert.ok(Date.now() < deadline, "bundled relay must become ready");
         assert.notEqual(current.status, "error", current.error);
-        await new Promise((resolve) => setTimeout(resolve, 10));
+        await sleep(10);
       }
     };
     assert.equal(
@@ -430,7 +431,7 @@ void test(
     const deadline = Date.now() + 2000;
     while ((await state()).status !== "error") {
       assert.ok(Date.now() < deadline);
-      await new Promise((resolve) => setTimeout(resolve, 10));
+      await sleep(10);
     }
     assert.match(present((await state()).error), /could not be launched/);
     assert.deepEqual(

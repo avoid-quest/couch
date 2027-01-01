@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import WebSocket from "ws";
 
@@ -18,6 +19,7 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
+import { listening } from "./values.fixture";
 import { withState } from "./whole-state.fixture";
 
 async function until(predicate: () => boolean) {
@@ -25,7 +27,7 @@ async function until(predicate: () => boolean) {
   while (!predicate()) {
     if (Date.now() > deadline)
       throw new Error("Expected playback state was not published.");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 }
 
@@ -311,9 +313,7 @@ void test(
             "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n1.ts\n#EXTINF:6,\n2.ts\n#EXT-X-ENDLIST\n"
           );
     });
-    await new Promise<void>((resolve) =>
-      source.listen(0, "127.0.0.1", resolve)
-    );
+    await listening(source);
     t.after(() => source.close());
     const f = await fixture(t);
     const { port } = source.address() as AddressInfo;

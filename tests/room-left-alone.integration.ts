@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 
 import { effect } from "@avoid.quest/media/opendaw";
@@ -8,6 +9,7 @@ import { effect } from "@avoid.quest/media/opendaw";
 import { playbackCapabilities } from "../src/client/components/PlaybackTransport";
 import { joined, loadsSince, until } from "./joined-rooms.fixture";
 import { liveFixture } from "./live-input.fixture";
+import { listening } from "./values.fixture";
 import type { WholeMessage } from "./whole-state.fixture";
 
 const isListening = (client: { messages: WholeMessage[] }) => {
@@ -47,7 +49,7 @@ for (const how of ["leaves", "moves it there", "stops sharing"] as const)
         assert.ok(left.ok, left.error);
         await until(() => told(from).at(-1)?.type === "stop");
         const heard = f.heard(1);
-        await new Promise((resolve) => setTimeout(resolve, 500));
+        await sleep(500);
         assert.ok(f.heard(1) > heard, "its sound ended");
         assert.ok(isListening(f.receiver));
         assert.equal(loadsSince(f.receiver, before), 0);
@@ -181,7 +183,7 @@ for (const plays of [false, true])
             )
         );
         const heard = f.heard(1);
-        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await sleep(1500);
         assert.equal(
           f.receiver.state.player.status,
           plays ? "playing" : "paused"
@@ -222,7 +224,7 @@ void test(
         level: 50,
       });
       await until(() => f.receiver.state.player.status !== "loading");
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await sleep(500);
       assert.equal(f.receiver.state.player.status, "paused");
       assert.equal(f.heard(1), 0);
     } finally {
@@ -269,7 +271,7 @@ void test(
         duration: null,
         seekable: false,
       });
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await sleep(100);
       again.socket.close();
       await until(() => online() === false && !!f.receiver.state.player.error);
 
@@ -302,7 +304,7 @@ const heldFilm = async () => {
       );
     });
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await listening(server);
   const { port } = server.address() as { port: number };
   return {
     source: `http://127.0.0.1:${port}/film.m3u8`,
@@ -353,7 +355,7 @@ void test(
       await until(() => !!f.receiver.load());
       f.receiver.report({ ...film, position: 11 });
       tv.report({ ...film, position: 11 });
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await sleep(1500);
 
       const isAsked = server.hold();
       await output(guest.id, { level: 50 });
@@ -375,7 +377,7 @@ void test(
 
       const joins = f.receiver.messages.length;
       await output(f.receiver.id, { picture: true });
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await sleep(1500);
       const beganAgain = f.receiver.messages
         .slice(joins)
         .some(
@@ -537,7 +539,7 @@ for (const paused of [false, true])
           type: "sharing",
           sharing: { audio: false, video: true },
         });
-        await new Promise((resolve) => setTimeout(resolve, 600));
+        await sleep(600);
         const commands = f.receiver.messages
           .slice(before)
           .flatMap((message) =>
@@ -581,7 +583,7 @@ void test(
       await until(() =>
         told(before).some((command) => command.type === "follow")
       );
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await sleep(300);
       assert.equal(loadsSince(tv, before), 0);
     } finally {
       await f.close();

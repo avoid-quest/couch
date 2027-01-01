@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { createCatalog, type Viewing } from "../src/server/catalog";
 import { createContinuationResolver } from "../src/server/continuation";
@@ -103,7 +104,7 @@ for (const source of [
           false
         );
         assert.equal(played.status, 200, JSON.stringify(await played.json()));
-        await new Promise<void>((resolve) => setImmediate(resolve));
+        await nextTurn();
         const load = commands.find((command) => command.type === "load");
         assert.ok(load, "Session must issue a player load");
         assert.equal(load.startPosition ?? 0, startPosition);
@@ -308,7 +309,7 @@ void test("history selection validates context and preserves profile, authorizat
       200,
       "Ordinary history may reuse its existing occurrence in a full queue"
     );
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await nextTurn();
     assert.equal(session.state.currentEntryId, previous.id);
     assert.equal(session.state.queue.length, 500);
     assert.deepEqual(session.state.queue[0]?.collection, previous.collection);
@@ -338,7 +339,7 @@ for (const reloads of [false, true])
     );
     try {
       void session.command({ type: "enqueue", entry, playNow: true });
-      await new Promise<void>((resolve) => setImmediate(resolve));
+      await nextTurn();
       const report = { ...session.state.player, duration: 600, seekable: true };
       session.observe({ ...report, status: "playing", position: 5 });
       session.observe({
@@ -511,7 +512,7 @@ function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
       end: "ended" | "stop"
     ) => {
       void session.command({ type: "enqueue", entry, playNow: true });
-      await new Promise<void>((resolve) => setImmediate(resolve));
+      await nextTurn();
       const report = {
         ...session.state.player,
         duration: 1500,
@@ -564,7 +565,7 @@ void test("an episode that never gets past its first moment leaves its series wh
       entry: episode(5),
       playNow: true,
     });
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await nextTurn();
     const report = {
       ...couch.session.state.player,
       duration: 1500,
@@ -640,7 +641,7 @@ void test("a series that was stopped for something queued stays where it was lef
   try {
     const { session } = couch;
     void session.command({ type: "enqueue", entry: episode(1), playNow: true });
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await nextTurn();
     session.observe({
       ...session.state.player,
       status: "playing",
@@ -653,7 +654,7 @@ void test("a series that was stopped for something queued stays where it was lef
       type: "next",
       playbackId: session.state.player.playbackId!,
     });
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await nextTurn();
     const report = { ...session.state.player, duration: 1500, seekable: true };
     session.observe({ ...report, status: "playing", position: 1400 });
     session.observe({ ...report, status: "ended", position: 1500 });

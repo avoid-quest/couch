@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { strToU8, zipSync } from "fflate";
 
@@ -386,8 +387,7 @@ void test(
       "the updater lists no yt-dlp"
     );
     const deadline = Date.now() + 5_000;
-    while (leftovers.some(existsSync) && Date.now() < deadline)
-      await new Promise((resolve) => setTimeout(resolve, 10));
+    while (leftovers.some(existsSync) && Date.now() < deadline) await sleep(10);
     assert.deepEqual(leftovers.filter(existsSync), []);
     assert.deepEqual(f.state.requests, [], "nothing is checked or downloaded");
   }

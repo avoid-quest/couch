@@ -16,6 +16,7 @@ import { networkInterfaces, tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import {
   AudioCodec,
@@ -36,6 +37,7 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
+import { never } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
@@ -66,7 +68,7 @@ if (process.env.COUCH_TEST_AIRPLAY_CORE) {
     sessions: { started() {}, audio() {}, ended() {} },
     changed() {},
   });
-  await new Promise(() => {});
+  await never();
 }
 
 const fakeUxPlay = `#!${process.execPath}
@@ -169,7 +171,7 @@ async function until(check: () => boolean | Promise<boolean>, timeout = 8_000) {
   while (!(await check())) {
     if (Date.now() > deadline)
       throw new Error("AirPlay did not reach the expected state.");
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await sleep(20);
   }
 }
 
@@ -562,7 +564,7 @@ void test(
       ).status,
       403
     );
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await sleep(200);
     assert.equal(
       fakes.length,
       0,
@@ -668,7 +670,7 @@ void test(
       log: '*** CLIENT MUST NOW ENTER PIN = "1234" AS AIRPLAY PASSWORD',
     });
     fake.send({ tone: { frequency: 440 } });
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await sleep(300);
     fake.send({ quiet: true });
     assert.equal((await airplay()).status, "ready");
     assert.equal(
@@ -680,7 +682,7 @@ void test(
     assert.deepEqual(host.state.playbacks ?? [], []);
     closed(fake, 31);
     fake.send({ tone: { frequency: 440 } });
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await sleep(300);
     assert.deepEqual(host.state.liveSources ?? [], []);
     fake.send({ quiet: true });
 
@@ -735,7 +737,7 @@ void test(
       log: "*** WARNING: rejecting new connection request from 192.168.1.9",
     });
     closed(fake, 40, "Unknown");
-    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    await sleep(1_500);
     assert.equal((await airplay()).sender, "Kitchen iPhone");
     assert.equal(host.state.liveSources?.length, 1);
 
@@ -853,7 +855,7 @@ void test(
     fake.send({ steps: { start } });
     await until(() => !!device.state.liveSources?.length);
     await until(() => scheduled(host)?.status === "playing", 5_000);
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await sleep(1_000);
     assert.equal(
       (
         await device.command({
@@ -940,7 +942,7 @@ void test(
         errors.push(heard - ((start + packet * 441) / 44.1 - offsetMs));
       }
     });
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await sleep(1_000);
     start = Math.round((Date.now() + 1250) * 44.1);
     fake.send({ steps: { start, ahead: 1250, first: 10_000 } });
     await until(() => errors.length >= 100, 15_000);
@@ -1106,7 +1108,7 @@ void test(
     const loads = host.messages.filter(
       (message) => message.type === "player" && message.command.type === "load"
     ).length;
-    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    await sleep(1_500);
     assert.equal(
       host.messages.filter(
         (message) =>
@@ -1224,7 +1226,7 @@ void test(
     fake.send({ exit: 1 });
     await until(async () => (await airplay()).status === "error");
     assert.match((await airplay()).error!, /keeps stopping/);
-    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    await sleep(1_500);
     assert.equal(fakes.length, 5, "restarts are bounded");
     await request("/api/settings/airplay", { body: { enabled: false } });
     await request("/api/settings/airplay", { body: { enabled: true } });
@@ -1500,7 +1502,7 @@ void test(
     assert.match(await ask(first, 1), /^RTSP\/1\.0 200/);
     await until(() => logged("airplay sender connected") === 1);
     assert.match(await ask(second, 1), /^RTSP\/1\.0 409/);
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await sleep(500);
     assert.equal(await player(), "idle");
     assert.deepEqual(host.state.liveSources ?? [], []);
     first.end();
@@ -1691,7 +1693,7 @@ void test(
           stream.dataPort,
           "127.0.0.1"
         );
-        await new Promise((resolve) => setTimeout(resolve, 8));
+        await sleep(8);
       }
     };
 
@@ -1714,7 +1716,7 @@ void test(
     const closed = once(stranger.socket, "close");
     void stranger.setup(setupAudio).catch(() => {});
     await closed;
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await sleep(1_000);
     assert.deepEqual(host.state.liveSources ?? [], []);
     assert.equal(
       await player(),
@@ -1754,9 +1756,9 @@ void test(
         stream.dataPort,
         elsewhere
       );
-      await new Promise((resolve) => setTimeout(resolve, 8));
+      await sleep(8);
     }
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await sleep(1_000);
     assert.deepEqual(
       host.state.liveSources ?? [],
       [],

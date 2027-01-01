@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { createProviders } from "../src/server/providers/index";
 import type { BrowseRequest, ProviderPage } from "../src/shared/providers";
 
 const page: ProviderPage = { items: [], title: "Shared result" };
-const tick = () => new Promise((resolve) => setImmediate(resolve));
+const tick = () => nextTurn();
 const request = (
   query = "same",
   signal?: AbortSignal,

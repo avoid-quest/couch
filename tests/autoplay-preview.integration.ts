@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { createSession } from "../src/server/session";
 import { openStore } from "../src/server/store";
 
-const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
+const flush = () => nextTurn();
 const entry = (id: string) => ({
   id,
   title: id,

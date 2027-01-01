@@ -5,6 +5,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import WebSocket from "ws";
 
@@ -23,7 +24,7 @@ const until = async (check: () => boolean) => {
   const end = Date.now() + 5000;
   while (!check()) {
     if (Date.now() > end) throw new Error("State did not arrive");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 };
 void test("hls: a controller without media reads the current preview; private, replaced and revoked playback cannot", async (t) => {

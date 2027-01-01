@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import {
   AudioCodec,
@@ -40,7 +41,7 @@ export async function until(predicate: () => boolean) {
   while (!predicate()) {
     if (Date.now() > deadline)
       throw new Error("Expected live playback state was not published.");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 }
 

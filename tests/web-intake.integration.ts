@@ -4,6 +4,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import WebSocket from "ws";
 
@@ -28,7 +29,7 @@ async function until(predicate: () => boolean, message: string) {
   const deadline = Date.now() + 5_000;
   while (!predicate()) {
     assert.ok(Date.now() < deadline, message);
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 }
 async function fixture(t: TestContext) {

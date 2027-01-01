@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { joined, loadsSince, until } from "./joined-rooms.fixture";
 import { liveFixture } from "./live-input.fixture";
+import { listening } from "./values.fixture";
 
 for (const picture of [false, true])
   void test(
@@ -116,7 +118,7 @@ void test(
           (message) => message.type === "clock" && message.position === 40
         )
       );
-      await new Promise((resolve) => setTimeout(resolve, 600));
+      await sleep(600);
       const moved = await f.receiver.command({
         type: "solo",
         deviceId: f.receiver.id,
@@ -148,7 +150,7 @@ const filmServer = async () => {
       response.end("ok");
     });
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await listening(server);
   const address = server.address();
   assert.ok(address && typeof address === "object");
   return {
@@ -175,7 +177,7 @@ void test(
     try {
       const room = await f.connect(1, "&audio=1", true);
       const { tv } = await joined(f, { source: film.source, speed: 2 });
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await sleep(200);
       const answer = film.hold();
       await tv.command({
         type: "output",
@@ -183,7 +185,7 @@ void test(
         level: 0,
         picture: false,
       });
-      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await sleep(1200);
       assert.equal(room.load(), undefined);
       answer();
       await until(() => !!room.load());
@@ -218,7 +220,7 @@ void test(
       assert.ok(moved.ok, moved.error);
       await until(() => f.receiver.state.outputs?.length === 1);
       const heard = f.heard(1);
-      await new Promise((resolve) => setTimeout(resolve, 400));
+      await sleep(400);
       assert.ok(f.heard(1) > heard, "its sound ended");
       assert.equal(loadsSince(f.receiver, before), 0);
       assert.equal(tv.state.playbacks?.length, 1);

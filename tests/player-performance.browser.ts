@@ -1,7 +1,9 @@
+import { setTimeout as sleep } from "node:timers/promises";
+
 import { setBuffered } from "../src/client/session/buffered";
 import { mountUiAudit } from "./ui-audit.browser";
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const wait = (ms: number) => sleep(ms);
 const percentile = (values: number[], fraction: number) =>
   [...values].sort((a, b) => a - b)[
     Math.min(values.length - 1, Math.floor(values.length * fraction))

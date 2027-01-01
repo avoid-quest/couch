@@ -11,6 +11,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { certificate } from "../src/server/certificate";
 import { serve } from "../src/server/http";
 import { createLanListener, selectLan } from "../src/server/lan-listener";
+import { closed } from "./values.fixture";
 
 const interfaces = networkInterfaces();
 const candidate = (() => {
@@ -183,9 +184,7 @@ for (const automatic of [false, true])
         blocker.once("error", reject);
         blocker.listen(port, f.network.address, resolve);
       });
-      await new Promise<void>((resolve, reject) =>
-        blocker.close((error) => (error ? reject(error) : resolve()))
-      );
+      await closed(blocker);
       f.arrive();
       await f.ready();
     }
@@ -207,9 +206,7 @@ void test(
     });
     const f = await fixture(t, { available: true });
     await assert.rejects(f.lan.refresh(), /can't use port/);
-    await new Promise<void>((resolve, reject) =>
-      blocker.close((error) => (error ? reject(error) : resolve()))
-    );
+    await closed(blocker);
     await f.ready();
   }
 );

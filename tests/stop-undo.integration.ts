@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { Identity } from "@sonn-audio/node-sendspin";
 import WebSocket from "ws";
@@ -21,7 +22,7 @@ const until = async (predicate: () => boolean, timeout = 3_000) => {
   while (!predicate()) {
     if (Date.now() > deadline)
       throw new Error("Expected state was not published.");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 };
 
@@ -98,7 +99,7 @@ void test(
         command({ type: "stop", playbackId: "stale-media-session-playback" }),
         /isn't playing anymore/
       );
-      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      await sleep(1_000);
       assert.equal(state!.currentEntryId, null);
       assert.deepEqual(
         state!.queue.map((entry) => entry.id),

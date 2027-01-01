@@ -15,15 +15,15 @@ import { RetryAgent } from "undici";
 
 import { createPublicMediaProxy } from "../src/server/public-media-proxy";
 import { lookupPublic } from "../src/server/public-network";
+import { closed, listening } from "./values.fixture";
 
 async function listen(server: Server): Promise<number> {
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await listening(server);
   const address = server.address();
   assert.ok(address && typeof address !== "string");
   return address.port;
 }
-const stop = (server: Server) =>
-  new Promise<void>((resolve) => server.close(() => resolve()));
+const stop = (server: Server) => closed(server);
 const auth = (proxy: string) =>
   `Basic ${Buffer.from(`${new URL(proxy).username}:${new URL(proxy).password}`).toString("base64")}`;
 function get(
@@ -366,11 +366,11 @@ void test("CONNECT uses the checked address and closes established tunnels on ca
     established.socket.write("tunnel bytes");
     assert.equal(String(await data), "tunnel bytes");
     assert.deepEqual(names, ["public.test"]);
-    const closed = new Promise<void>((resolve) =>
+    const ended = new Promise<void>((resolve) =>
       established.socket.once("close", resolve)
     );
     cancellation.abort();
-    await closed;
+    await ended;
     await proxy.close();
     const address = new URL(proxy.url);
     await assert.rejects(

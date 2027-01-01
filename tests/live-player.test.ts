@@ -16,6 +16,7 @@ import type {
 import type { OpusDecoder } from "../src/client/session/live-opus";
 import { liveRingReader, type LiveRing } from "../src/client/session/live-ring";
 import { sendspinVolume } from "../src/shared/volume";
+import { never } from "./values.fixture";
 
 class FixtureCore {
   config!: { onStateChange(state: unknown): void };
@@ -30,7 +31,7 @@ class FixtureCore {
   nowUs = 0;
   syncDelayMs = 0;
   connect() {
-    return new Promise<void>(() => {});
+    return never<void>();
   }
   disconnect() {}
   decodes = 0;
@@ -68,7 +69,7 @@ void mock.module("@sendspin/sendspin-js", () => ({
 void mock.module("../src/client/session/live-worklet.ts?worker&url", () => ({
   default: "worklet.js",
 }));
-let opus: Promise<OpusDecoder> = new Promise(() => {});
+let opus: Promise<OpusDecoder> = never();
 void mock.module("../src/client/session/live-opus", () => ({
   loadOpusDecoder: () => opus,
 }));
@@ -638,7 +639,7 @@ test("Live's Opus is decoded with libopus as it comes, and by the SDK where that
   } finally {
     logged.mockRestore();
     other.destroy();
-    opus = new Promise(() => {});
+    opus = never();
   }
 });
 

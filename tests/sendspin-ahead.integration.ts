@@ -9,6 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import {
   AudioCodec,
@@ -22,7 +23,7 @@ import { WebSocketServer } from "ws";
 import { createPassThrough } from "../src/server/pass-through";
 import { createSendspin } from "../src/server/sendspin";
 import type { PlayerState } from "../src/shared/protocol";
-import { progressOf } from "./values.fixture";
+import { progressOf, closed, listening } from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const available =
@@ -35,7 +36,7 @@ async function until(
   const deadline = Date.now() + timeout;
   while (!predicate()) {
     if (Date.now() > deadline) throw new Error(message);
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 }
 
@@ -72,7 +73,7 @@ async function fixture(
   const answer = async (request: IncomingMessage, response: ServerResponse) => {
     if (request.url?.startsWith("/late/")) {
       request.url = request.url.slice(5);
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await sleep(1500);
     }
     response.setHeader("Content-Type", "audio/wav");
     if (request.url === "/slow.wav") {
@@ -165,9 +166,9 @@ async function fixture(
     group.close();
     await core.close();
     await Promise.all(clients.map((client) => client.disconnect()));
-    await new Promise<void>((resolve) => sockets.close(() => resolve()));
+    await closed(sockets);
     server.closeAllConnections();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await closed(server);
     rmSync(directory, { recursive: true, force: true });
   });
   execFileSync(
@@ -207,7 +208,7 @@ async function fixture(
     ],
     { stdio: "pipe" }
   );
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await listening(server);
   const address = server.address();
   assert.ok(address && typeof address === "object");
   const origin = `http://127.0.0.1:${address.port}`;
@@ -622,14 +623,12 @@ for (const source of [
         await opus?.disconnect();
         await core.close();
         await relay?.close();
-        await new Promise<void>((resolve) => sockets.close(() => resolve()));
+        await closed(sockets);
         server.closeAllConnections();
-        await new Promise<void>((resolve) => server.close(() => resolve()));
+        await closed(server);
         rmSync(directory, { recursive: true, force: true });
       });
-      await new Promise<void>((resolve) =>
-        server.listen(0, "127.0.0.1", resolve)
-      );
+      await listening(server);
       const address = server.address();
       assert.ok(address && typeof address === "object");
       const origin = `http://127.0.0.1:${address.port}`;
@@ -698,9 +697,7 @@ for (const source of [
       const boundary = frames.length,
         opusBoundary = opusFrames.length;
       if (source === "stalled HLS") {
-        await new Promise((resolve) =>
-          setTimeout(resolve, Math.max(0, heldAt + 11_000 - Date.now()))
-        );
+        await sleep(Math.max(0, heldAt + 11_000 - Date.now()));
       }
       release!();
       if (unrecoverable || forbidden) {
@@ -994,7 +991,7 @@ for (const { declared, expected } of [
         () => (startedAt ??= serverNowUs())
       );
       await speaker.client.sendPlayerState({ required_lead_time_ms: declared });
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await sleep(100);
       group.members([{ deviceId: speaker.id, level: 100 }]);
       group.send({ type: "load", playbackId: "startup", source });
       await until(
@@ -1028,7 +1025,7 @@ for (const [what, options] of [
         required_lead_time_ms: 300,
         min_buffer_ms: 300,
       });
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await sleep(100);
       group.members([{ deviceId: speaker.id, level: 100 }]);
       const asked = serverNowUs();
       group.send({
@@ -1106,7 +1103,7 @@ for (const { codec, startup, buffer, delay, expected, capacity, interval } of [
         min_buffer_ms: buffer,
         static_delay_ms: delay,
       });
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await sleep(100);
       group.members([
         { deviceId: first.id, level: 100 },
         { deviceId: second.id, level: 100 },
@@ -1416,12 +1413,12 @@ void test(
     );
     group.screens([speaker.id]);
     group.send({ type: "next", load: wrong });
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await sleep(500);
     group.send({ type: "next", load: { ...load, playbackId: "next" } });
     await turn();
     const ended = states.findLast(({ status }) => status === "ended")!;
     assert.ok(ended.position > 29.99);
-    await new Promise((resolve) => setTimeout(resolve, 3000));
+    await sleep(3000);
     assert.ok(silence() < 80);
     assert.ok(speaker.heard.at(-1)!.at - ended.at > 246_000);
     for (const { frames, streams, codec } of [speaker, opus]) {
@@ -1458,7 +1455,7 @@ void test(
     });
     group.send({ type: "next", load: { ...load, playbackId: "next" } });
     await turn();
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await sleep(1500);
     assert.ok(silence() < 80);
   }
 );
@@ -1479,7 +1476,7 @@ void test(
       load: { ...last.load, playbackId: "next" },
     });
     await last.turn();
-    await new Promise((resolve) => setTimeout(resolve, needMs + 4000));
+    await sleep(needMs + 4000);
     last.silence();
     assert.ok(
       Math.min(...ahead) > needMs - 150,
@@ -1503,7 +1500,7 @@ for (const seconds of [1, 0.3])
       );
       group.send({ type: "next", load: { ...load, playbackId: "next" } });
       await turn();
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await sleep(1500);
       silence();
       assert.deepEqual(speaker.streams, ["start", "clear", "end", "start"]);
     }
@@ -1522,7 +1519,7 @@ void test(
       () => states.at(-1)?.status === "ended",
       "The group never finished."
     );
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await sleep(500);
     assert.deepEqual(
       speaker.heard.map(({ to }) => to).filter(Boolean),
       [29_999]
@@ -1540,7 +1537,7 @@ void test(
     group.send({ type: "next", load: { ...load, playbackId: "next" } });
     await last.until(0.5);
     group.send({ ...load, playbackId: "next" });
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await sleep(1500);
     const heard = speaker.heard.filter(({ to }) => to > 0);
     assert.equal(heard.length, 2, JSON.stringify(heard));
     assert.ok(
@@ -1563,7 +1560,7 @@ void test(
       "The group never finished."
     );
     assert.equal(states.at(-1)!.duration, 40);
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await sleep(500);
     assert.deepEqual(
       speaker.heard.map(({ to }) => to).filter(Boolean),
       [29_999]
@@ -1583,7 +1580,7 @@ void test(
     const member = (deviceId: string) => ({ deviceId, level: 100 });
     group.members([member(speaker.id), member(second.id)]);
     await turn();
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await sleep(1000);
     assert.ok(silence() < 80);
     assert.ok(silence(second.heard) < 80);
     group.members([member(second.id)]);
@@ -1667,7 +1664,7 @@ for (const [when, address] of [
         startPosition: 5,
         since,
       });
-      if (when) await new Promise((resolve) => setTimeout(resolve, 700));
+      if (when) await sleep(700);
       else
         await until(
           () => speaker.frames.length > 0,
@@ -1710,7 +1707,7 @@ void test(
       at = 5 + (Date.now() - since) / 1000;
     assert.ok(Math.abs(position - at) < 0.2, `at ${position} instead of ${at}`);
     group.members([{ deviceId: speaker.id, level: 50 }]);
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await sleep(300);
     assert.ok(!states.some(({ status }) => status === "error"));
     assert.equal(states.at(-1)?.status, "playing");
     group.send({

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { helper, startHelpers } from "../src/server/helpers";
 import type { PlaybackCommand } from "../src/shared/protocol";
@@ -285,7 +286,7 @@ void test(
         (await other.command({ type: "next", playbackId: playbackId! })).ok,
         false
       );
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await sleep(50);
       assert.deepEqual(
         {
           outputs: f.receiver.state.outputs,
@@ -472,7 +473,7 @@ void test(
           playingNow(f.receiver) === "after" &&
           f.receiver.load()?.source === `${f.hub.origin}/api/health`
       );
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await sleep(50);
       assert.equal(f.receiver.state.player.error ?? null, null);
       assert.notEqual(f.receiver.state.player.status, "unavailable");
       assert.deepEqual(receivers(f.receiver), [f.receiver.id]);
@@ -530,7 +531,7 @@ void test(
       });
       assert.equal(played.ok, true, played.error ?? "");
       await until(() => playingNow(other) === "clip");
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await sleep(50);
       assert.notEqual(other.state.playback, screen);
       assert.deepEqual(receivers(other), [f.receiver.id]);
       assert.equal(

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { catalogueTransport } from "../src/server/providers/http";
 import { openStore } from "../src/server/store";
@@ -70,7 +71,6 @@ void test("an episode from Up next that plays to its end has the one after it in
     );
   };
   const deadline = Date.now() + 5_000;
-  while (!(await held()).length && Date.now() < deadline)
-    await new Promise((resolve) => setTimeout(resolve, 20));
+  while (!(await held()).length && Date.now() < deadline) await sleep(20);
   assert.deepEqual(await held(), ["Example - Season 1 — Episode 2"]);
 });

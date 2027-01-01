@@ -11,6 +11,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { AudioCodec, Roles, SendspinClient } from "@sonn-audio/node-sendspin";
 
@@ -18,7 +19,7 @@ import { helper, startHelpers } from "../src/server/helpers";
 import { catalogueTransport } from "../src/server/providers/http";
 import { openStore } from "../src/server/store";
 import { liveFixture, until } from "./live-input.fixture";
-import { present } from "./values.fixture";
+import { present, closed, listening } from "./values.fixture";
 import { youtubeFixture } from "./youtube.fixture";
 
 async function webFixture(t: TestContext) {
@@ -211,8 +212,7 @@ void test(
           });
       } finally {
         origin?.closeAllConnections();
-        if (origin)
-          await new Promise<void>((resolve) => origin!.close(() => resolve()));
+        if (origin) await closed(origin!);
         rmSync(directory, { recursive: true, force: true });
       }
     });
@@ -286,9 +286,7 @@ void test(
       }
     });
     origin = server;
-    await new Promise<void>((resolve) =>
-      server.listen(0, "127.0.0.1", resolve)
-    );
+    await listening(server);
     const address = server.address();
     assert.ok(address && typeof address === "object");
     const source = `http://127.0.0.1:${address.port}/tone.m3u8`;
@@ -379,7 +377,7 @@ void test(
           Date.now() < deadline,
           `the recovered programme did not finish: ${JSON.stringify({ status: f.receiver.state.player.status, bytes: received, expected: expected.length, resumed })}`
         );
-        await new Promise((resolve) => setTimeout(resolve, 10));
+        await sleep(10);
       }
       assert.equal(
         resumed,

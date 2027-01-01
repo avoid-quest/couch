@@ -4,9 +4,14 @@ import { createServer } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import { PassThrough } from "node:stream";
 import { test, type TestContext } from "node:test";
+import {
+  setImmediate as nextTurn,
+  setTimeout as sleep,
+} from "node:timers/promises";
 
 import { createScheduledAudio } from "../src/server/scheduled-audio";
 import type { PlayerState } from "../src/shared/protocol";
+import { closed, listening } from "./values.fixture";
 
 async function until(predicate: () => boolean) {
   const deadline = Date.now() + 5_000;
@@ -15,7 +20,7 @@ async function until(predicate: () => boolean) {
       Date.now() < deadline,
       "FFmpeg did not start within five seconds"
     );
-    await new Promise((resolve) => setImmediate(resolve));
+    await nextTurn();
   }
 }
 
@@ -73,7 +78,7 @@ async function programme(t: TestContext) {
   const source = createServer((_request, response) =>
     response.end("synthetic source")
   );
-  await new Promise<void>((resolve) => source.listen(0, "127.0.0.1", resolve));
+  await listening(source);
   const states: PlayerState[] = [],
     errors: string[] = [];
   let requested = 0;
@@ -96,7 +101,7 @@ async function programme(t: TestContext) {
     cp.spawn = spawn;
     syncBuiltinESMExports();
     source.closeAllConnections();
-    await new Promise<void>((resolve) => source.close(() => resolve()));
+    await closed(source);
   });
   const url = `http://127.0.0.1:${(source.address() as { port: number }).port}/input`;
   group.members([{ deviceId: "unconnected", level: 100 }]);
@@ -159,7 +164,7 @@ void test("what comes next is decoded while its forerunner plays, and heard of o
   await until(() => children.length === 2);
   decodes(children[1]!);
   children[1]!.stderr.write("Duration: 00:00:25.00\n");
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  await sleep(50);
   assert.ok(states.every(({ playbackId }) => playbackId === "A"));
   group.send({ type: "load", playbackId: "B", source: `${url}?b` });
   assert.equal(states.at(-1)!.playbackId, "B");
@@ -226,7 +231,7 @@ void test("a live picture-only group plays on its plain timeline when the decode
   const source = createServer((_request, response) =>
     response.end("synthetic source")
   );
-  await new Promise<void>((resolve) => source.listen(0, "127.0.0.1", resolve));
+  await listening(source);
   const states: PlayerState[] = [];
   const audio = createScheduledAudio({
     name: "Clock only",
@@ -242,7 +247,7 @@ void test("a live picture-only group plays on its plain timeline when the decode
     cp.spawn = spawn;
     syncBuiltinESMExports();
     source.closeAllConnections();
-    await new Promise<void>((resolve) => source.close(() => resolve()));
+    await closed(source);
   });
   const url = `http://127.0.0.1:${(source.address() as { port: number }).port}/live`;
   group.send({ type: "load", playbackId: "A", source: url, live: true });

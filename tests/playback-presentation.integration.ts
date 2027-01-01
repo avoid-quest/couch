@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { createSession, type MediaSource } from "../src/server/session";
 import { openStore } from "../src/server/store";
@@ -103,7 +104,7 @@ void test("only explicit starts request a new picture presentation", async () =>
   }
 });
 
-const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
+const flush = () => nextTurn();
 const replacement: WebMediaSource = {
   source: "https://media.example/fresh.mp3?token=private",
   audioSource: "https://media.example/audio.mp3?token=private",

@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { createLiveInputs } from "../src/server/live-input";
 import type { ServerMessage } from "../src/shared/protocol";
@@ -87,7 +88,7 @@ void test(
   }
 );
 
-const turn = () => new Promise<void>((resolve) => setImmediate(resolve));
+const turn = () => nextTurn();
 const receiver = (socket: string) => ({
   socket,
   deviceId: socket,

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 
 import WebSocket from "ws";
@@ -684,7 +685,7 @@ void test("while people keep coming every page hears of each within a second, an
     for (let index = 22; index < 72; index++) {
       const { id } = await f.connect(index);
       cameAt.set(id, performance.now());
-      await new Promise((resolve) => setTimeout(resolve, 25));
+      await sleep(25);
     }
     await until(() =>
       heard.every((at) => [...cameAt.keys()].every((id) => at.has(id)))

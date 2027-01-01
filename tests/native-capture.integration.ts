@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
 import { serverNowUs } from "@sonn-audio/node-sendspin";
@@ -32,7 +33,7 @@ const waitFor = async (predicate: () => boolean) => {
   const deadline = performance.now() + 5000;
   while (!predicate()) {
     assert.ok(performance.now() < deadline, "bounded condition wait");
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await sleep(5);
   }
 };
 

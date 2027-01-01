@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import {
   AudioCodec,
@@ -19,7 +20,7 @@ import { WebSocketServer } from "ws";
 import { physical } from "../packaging/tv/evidence.js";
 import { createSendspin } from "../src/server/sendspin";
 import { writeEvidence } from "./evidence";
-import { present, progressOf } from "./values.fixture";
+import { present, progressOf, closed, listening } from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const available =
@@ -28,7 +29,7 @@ async function until(predicate: () => boolean, label: string) {
   const deadline = Date.now() + 6_000;
   while (!predicate()) {
     if (Date.now() > deadline) throw new Error(label);
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 }
 
@@ -82,9 +83,9 @@ for (const silent of [false, true])
         group.close();
         await core.close();
         await Promise.all(clients.map((client) => client.disconnect()));
-        await new Promise<void>((resolve) => sockets.close(() => resolve()));
+        await closed(sockets);
         server.closeAllConnections();
-        await new Promise<void>((resolve) => server.close(() => resolve()));
+        await closed(server);
         rmSync(directory, { recursive: true, force: true });
       });
       execFileSync(
@@ -155,9 +156,7 @@ for (const silent of [false, true])
       assert.ok(pts);
       const capturePosition = () =>
         Number(pts[1]) + 14 + (Date.now() - began) / 1000;
-      await new Promise<void>((resolve) =>
-        server.listen(0, "127.0.0.1", resolve)
-      );
+      await listening(server);
       const address = server.address();
       assert.ok(address && typeof address === "object");
       const origin = `http://127.0.0.1:${address.port}`;

@@ -21,6 +21,7 @@ import { SongRecognitionError } from "../src/server/song-recognition";
 import { openDatabase } from "../src/server/sqlite";
 import type { IdentifiedSong } from "../src/shared/identified-song";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
+import { closed, listening } from "./values.fixture";
 
 async function readItems(response: Response) {
   const { items }: { items: IdentifiedSong[] } = await response.json();
@@ -455,7 +456,7 @@ void test("history survives reopening, and keeps what was found when only statio
 });
 
 async function listen(server: Server) {
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await listening(server);
   const address = server.address();
   assert.ok(address && typeof address !== "string");
   return address.port;
@@ -553,7 +554,7 @@ void test(
     const port = await listen(server);
     t.after(() => {
       server.closeAllConnections();
-      return new Promise<void>((resolve) => server.close(() => resolve()));
+      return closed(server);
     });
     const proxies: string[] = [],
       checked: string[] = [];

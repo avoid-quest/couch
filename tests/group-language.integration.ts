@@ -8,6 +8,7 @@ import { test, type TestContext } from "node:test";
 import { checkHelper, helper, startHelpers } from "../src/server/helpers";
 import type { MediaTrack, PlaybackCommand } from "../src/shared/protocol";
 import { liveFixture, until } from "./live-input.fixture";
+import { closed, listening } from "./values.fixture";
 
 type Load = Extract<PlaybackCommand, { type: "load" }>;
 const tracks = (selected: number): MediaTrack[] =>
@@ -46,10 +47,10 @@ async function fixture(t: TestContext, preference = "en") {
         : `#EXTM3U\n#EXT-X-TARGETDURATION:60\n#EXTINF:60,\nsegment.aac\n#EXT-X-ENDLIST\n`
     );
   });
-  await new Promise<void>((resolve) => media.listen(0, "127.0.0.1", resolve));
+  await listening(media);
   t.after(async () => {
     media.closeAllConnections();
-    await new Promise<void>((resolve) => media.close(() => resolve()));
+    await closed(media);
   });
   const origin = `http://127.0.0.1:${(media.address() as { port: number }).port}`,
     source = `${origin}/master.m3u8`;

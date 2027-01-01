@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { DEFAULT_COMPRESSOR_SETTINGS } from "@avoid.quest/media/effects";
 import {
@@ -17,6 +18,7 @@ import { WebSocketServer } from "ws";
 
 import { createSendspin } from "../src/server/sendspin";
 import type { PlayerState } from "../src/shared/protocol";
+import { closed, listening } from "./values.fixture";
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const available =
   spawnSync(ffmpeg, ["-version"], { stdio: "ignore" }).status === 0;
@@ -24,7 +26,7 @@ async function until(predicate: () => boolean) {
   const deadline = Date.now() + 8000;
   while (!predicate()) {
     assert.ok(Date.now() < deadline, "Timed out waiting for compressed audio");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 }
 
@@ -62,9 +64,9 @@ void test(
       group.close();
       await core.close();
       await Promise.all(clients.map((client) => client.disconnect()));
-      await new Promise<void>((resolve) => sockets.close(() => resolve()));
+      await closed(sockets);
       server.closeAllConnections();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await closed(server);
       rmSync(directory, { recursive: true, force: true });
     });
     execFileSync(ffmpeg, [
@@ -78,9 +80,7 @@ void test(
       "30",
       join(directory, "tone.wav"),
     ]);
-    await new Promise<void>((resolve) =>
-      server.listen(0, "127.0.0.1", resolve)
-    );
+    await listening(server);
     const address = server.address();
     assert.ok(address && typeof address === "object");
     const origin = `http://127.0.0.1:${address.port}`;

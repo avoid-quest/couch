@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { channel } from "node:diagnostics_channel";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import WebSocket from "ws";
 
@@ -132,7 +133,7 @@ const after = async (link: string, segment = "") => {
     if (current.segment && current.segment > segment) return current;
     if (Date.now() > deadline)
       throw new Error("The capture wrote no new segment.");
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await sleep(50);
   }
 };
 const loadCount = (client: { messages: WholeMessage[] }) =>

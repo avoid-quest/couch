@@ -6,6 +6,7 @@ import { createScheduledAudio } from "../src/server/scheduled-audio";
 import { createScheduledCapture } from "../src/server/scheduled-capture";
 import { createSendspin } from "../src/server/sendspin";
 import type { PlayerState } from "../src/shared/protocol";
+import { never } from "./values.fixture";
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const until = async (check: () => boolean, message: string, ms = 5000) => {
   const deadline = Date.now() + ms;
@@ -138,7 +139,7 @@ void test(
 void test("an input whose blocks get longer and shorter again leaves listeners where they were", (t) => {
   const lead = createLiveLead(),
     source = createScheduledCapture(
-      () => new Promise(() => {}),
+      () => never(),
       () => {}
     );
   t.after(() => source.close());

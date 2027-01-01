@@ -1,3 +1,5 @@
+import { setTimeout as sleep } from "node:timers/promises";
+
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -26,7 +28,7 @@ import type { SessionGateValue } from "../src/client/session/session-context";
 import type { Action } from "../src/shared/protocol";
 import { avoidRadioPlaylistId } from "../src/shared/radio";
 
-const wait = (ms = 160) => new Promise((resolve) => setTimeout(resolve, ms));
+const wait = (ms = 160) => sleep(ms);
 const thumbnail = "https://i.ytimg.com/vi/vWLJeqLPfSU/hqdefault.jpg";
 const creator = {
   title: "NPR Music",

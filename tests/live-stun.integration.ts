@@ -6,6 +6,7 @@ import { networkInterfaces } from "node:os";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { crc32 } from "node:zlib";
 
 import { createHub } from "../src/server/hub";
@@ -152,7 +153,7 @@ void test(
       let servers = await connection();
       const deadline = Date.now() + 2000;
       while (!servers.length && Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 10));
+        await sleep(10);
         servers = await connection();
       }
       assert.deepEqual(servers, [

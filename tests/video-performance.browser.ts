@@ -1,3 +1,5 @@
+import { setTimeout as sleep } from "node:timers/promises";
+
 import { createLiveSession } from "../src/client/session/live";
 import {
   liveVideoPacingStats,
@@ -14,7 +16,7 @@ import type { PlayerState } from "../src/shared/protocol";
 import { mountUiAudit } from "./ui-audit.browser";
 import { present } from "./values.fixture";
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const wait = (ms: number) => sleep(ms);
 const percentile = (values: number[], fraction: number) =>
   [...values].sort((a, b) => a - b)[
     Math.min(values.length - 1, Math.floor(values.length * fraction))

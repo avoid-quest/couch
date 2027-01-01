@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import WebSocket from "ws";
 
@@ -28,7 +29,7 @@ const until = async (check: () => boolean) => {
   const end = Date.now() + 5000;
   while (!check()) {
     assert.ok(Date.now() < end, "State did not arrive");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 };
 

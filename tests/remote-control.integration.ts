@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import WebSocket from "ws";
 
@@ -15,6 +16,7 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { atOnce, liveFixture } from "./live-input.fixture";
+import { closed, listening } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const fetchLocal = globalThis.fetch;
@@ -32,7 +34,7 @@ async function until(predicate: () => boolean, timeout = 3000) {
   while (!predicate()) {
     if (Date.now() > deadline)
       throw new Error("Expected Remote state was not published.");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 }
 async function fixture() {
@@ -43,7 +45,7 @@ async function fixture() {
     tvToken = store.pair(tvId, "Another Couch TV");
   store.close();
   const source = createServer(() => {});
-  await new Promise<void>((resolve) => source.listen(0, "127.0.0.1", resolve));
+  await listening(source);
   const address = source.address();
   assert.ok(address && typeof address === "object");
   const hub = await createHub({
@@ -138,7 +140,7 @@ async function fixture() {
       for (const socket of sockets) socket.terminate();
       await hub.close();
       source.closeAllConnections();
-      await new Promise<void>((resolve) => source.close(() => resolve()));
+      await closed(source);
       rmSync(directory, { recursive: true, force: true });
     },
   };
@@ -295,7 +297,7 @@ void test(
         })
       );
       focus("password", "denied");
-      await new Promise((resolve) => setTimeout(resolve, 30));
+      await sleep(30);
       assert.equal(f.phone.state.textField, null);
       focus("device-name", "name1");
       await until(() => f.phone.state.textField?.token === "name1");

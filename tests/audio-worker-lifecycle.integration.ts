@@ -5,18 +5,20 @@ import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import type { Worker, WorkerOptions } from "node:worker_threads";
 
 import { createSendspin } from "../src/server/sendspin";
 import type { PlayerState } from "../src/shared/protocol";
 import { nodeExecutables } from "./executable.fixture";
+import { closed, listening } from "./values.fixture";
 
 const until = async (check: () => boolean) => {
   const deadline = Date.now() + 5000;
   while (!check()) {
     if (Date.now() > deadline)
       throw new Error("Expected worker lifecycle event did not arrive");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 };
 
@@ -36,7 +38,7 @@ async function fixture(t: TestContext) {
   const source = createServer((_request, response) =>
     response.end("synthetic source")
   );
-  await new Promise<void>((resolve) => source.listen(0, "127.0.0.1", resolve));
+  await listening(source);
   const script = join(directory, "ffmpeg");
   writeFileSync(script, "#!couch-test-node\nsetInterval(() => {}, 1000);\n");
   const states: PlayerState[] = [];
@@ -56,7 +58,7 @@ async function fixture(t: TestContext) {
       syncBuiltinESMExports();
       const forced = await executables.close();
       source.closeAllConnections();
-      await new Promise<void>((resolve) => source.close(() => resolve()));
+      await closed(source);
       rmSync(directory, { recursive: true, force: true });
       assert.deepEqual(
         forced,

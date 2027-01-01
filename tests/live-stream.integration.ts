@@ -9,6 +9,7 @@ import { test, type TestContext } from "node:test";
 import { WebSocket, WebSocketServer } from "ws";
 
 import { createLiveStreams } from "../src/server/live-stream";
+import { closed } from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const hasFfmpeg =
@@ -126,7 +127,7 @@ async function fixture(t: TestContext) {
     await streams.close();
     for (const client of clients) client.terminate();
     for (const socket of server.clients) socket.terminate();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await closed(server);
     t.mock.restoreAll();
     syncBuiltinESMExports();
   });

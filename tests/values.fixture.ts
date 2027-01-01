@@ -5,6 +5,9 @@ import type {
   LookupOptions,
 } from "node:dns";
 import type { lookup } from "node:dns/promises";
+import { once } from "node:events";
+import type { Server } from "node:net";
+import { promisify } from "node:util";
 
 import type {
   Progress,
@@ -34,6 +37,17 @@ export function standIn<Whole>(parts: {
 }): Whole {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- A stand-in has only what the test is about, and that is the point of it.
   return parts as Whole;
+}
+
+export const never = <Value>() => Promise.withResolvers<Value>().promise;
+
+export const closed = (server: {
+  close: (done: (error?: Error) => void) => unknown;
+}) => promisify((done: (error?: Error) => void) => void server.close(done))();
+
+export async function listening(server: Server) {
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
 }
 
 export function lookupOf(
