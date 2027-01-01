@@ -676,9 +676,9 @@ void test("existing AnimeUnity saves match browsed identities and toggle without
     };
     assert.equal(collection.id, providerItemId("animeunity", legacyAnime));
     const [first] = await favorites();
-    const [episode] = await saved();
+    const [savedEpisode] = await saved();
     assert.equal(first?.id, collection.id);
-    assert.equal(episode?.url, media.url);
+    assert.equal(savedEpisode?.url, media.url);
     await providers.handle(
       send("/api/providers/favorites", { item: collection })
     );

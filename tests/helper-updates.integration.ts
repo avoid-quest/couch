@@ -325,8 +325,8 @@ void test(
       }
     );
     f.system("mpv", "mpv 0.34.0");
-    const older = await f.check();
-    const item = older.find(({ name }) => name === "mpv");
+    const items = await f.check();
+    const item = items.find(({ name }) => name === "mpv");
     assert.equal(item?.status, "error");
     assert.match(item?.error ?? "", /Install the mpv package/);
     assert.equal(readFileSync(mpv, "utf8"), program("mpv 0.34.0"));
