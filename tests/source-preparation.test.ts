@@ -3,6 +3,7 @@ import { afterAll, beforeEach, expect, spyOn, test } from "bun:test";
 import { createPassThrough } from "../src/server/pass-through";
 import {
   audioInput,
+  coreRelay,
   createSourcePreparation,
   playlistLimit,
   prepareSource,
@@ -30,6 +31,18 @@ const manifest = (text: string) =>
   new Response(text, {
     headers: { "Content-Type": "application/vnd.apple.mpegurl" },
   });
+
+test.each([
+  ["http://127.0.0.1:4100/api/relay/a/playlist/b.m3u8", true],
+  ["http://[::1]:4100/api/relay/a/playlist/b.m3u8", true],
+  ["https://127.0.0.1:4100/api/relay/a/playlist/b.m3u8", false],
+  ["http://192.168.1.20:4100/api/relay/a/playlist/b.m3u8", false],
+  ["http://127.0.0.1.example/api/relay/a/playlist/b.m3u8", false],
+  ["http://127.0.0.1:4100/api/artwork?url=/api/relay/", false],
+  ["/api/relay/a/playlist/b.m3u8", false],
+])("%s is Core's own relay: %p", (url, isOwn) => {
+  expect(coreRelay(url)).toBe(isOwn);
+});
 
 test("sound-only preparation and protected delivery never fetch a separate video rendition", async () => {
   const media = {

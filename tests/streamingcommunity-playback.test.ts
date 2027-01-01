@@ -213,6 +213,10 @@ describe("StreamingCommunity playback and inspect", () => {
       ],
       [
         `<iframe src="${VIX_EMBED}"></iframe>`,
+        vixHtml.replace("playlist/803748", "playlist/803749"),
+      ],
+      [
+        `<iframe src="${VIX_EMBED}"></iframe>`,
         vixHtml.replace(
           `'expires': '${VIX_EXPIRES}'`,
           `'expires': '${VIX_EXPIRES}', 'extra': '1'`
