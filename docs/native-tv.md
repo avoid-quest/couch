@@ -33,7 +33,6 @@ the [AirPlay receiver](airplay.md) uses. It creates the locked, unprivileged
 - Setup checks the running app with `check-health.js`, run by the app's own Node
   (`ELECTRON_RUN_AS_NODE=1`). It reads Core's open files and sockets rather than
   `/proc/<pid>/environ`, which Electron can clear.
-- The old 0.1.0 AppImage installation isn't migrated.
 
 ## Updates
 

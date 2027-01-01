@@ -26,10 +26,8 @@ The scenes differ mostly in how they treat time:
 - **Shared playback** can buffer freely: the media is known ahead, so devices
   can be held in sync without anyone noticing a delay.
 - **Share live** aims to send a screen or a sound card's input, with the
-  lowest delay the network allows, to every device that can keep up; those
-  play in step. A slower output, such as Bluetooth speakers, plays it a little
-  later as its own Playback. A screen share can choose relaxed instead when the
-  host can't keep up, and everyone watches together a few seconds behind.
+  lowest delay the network allows, to every device; each plays it as soon as it
+  arrives. **In sync** makes them play together instead, a few seconds behind.
 - **Live sound** must be close to live *and* in step across devices, because
   people hear each other's phones and the room itself. That's the hard one,
   and the one Couch is built toward.
@@ -68,11 +66,9 @@ A new scene starts there.
   Couch doesn't promise a coherent field from scattered phones.
 - **Not a cloud service.** It runs on your own network; nobody needs an
   account.
-- **Not a library manager.** Local files and media servers were removed;
-  Couch plays the internet, radio, TV playlists and live sources.
+- **Not a library manager.** It plays no local files or media servers, but the internet, radio, TV playlists and live sources.
 
 ## How we'll know
 
-A claim moves from this page to the website only when [claims](claims.md) has
-evidence for it at the scale the copy implies. Each [story](../stories/README.md)
-says what works today.
+A claim moves from this page to the website only when it works at the scale the
+copy implies. Each [story](../stories/README.md) says what works today.

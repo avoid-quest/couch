@@ -136,7 +136,7 @@ before signing. `bun test tests/package-hooks.test.ts` loads it the same way.
 - **Mac capture input** (`native/live-audio`): pinned PortAudio, verified by
   SHA-256, built with CMake as one arm64/x86_64 helper for macOS 13. Development:
   `bun scripts/build-live-audio.ts`. Linux and Windows use browser capture.
-- **AirPlay receiver** (Linux only): pinned UxPlay with Couch's patch
+- **AirPlay receiver** (Linux only): pinned UxPlay with Couch's patches
   (`native/airplay/`), built with CMake. A local build needs
   `cmake pkg-config libssl-dev libplist-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev`.
   See [Receive AirPlay](airplay.md).
