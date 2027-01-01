@@ -3353,7 +3353,6 @@
     "tests/capture-format.test.ts",
     "tests/capture-upload.integration.ts",
     "tests/capture-upload.test.ts",
-    "tests/capture.test.ts",
     "tests/compressor.test.ts",
     "tests/continue.integration.ts",
     "tests/couch-media.test.ts",
