@@ -1,6 +1,7 @@
 import { useSyncExternalStore, type ErrorInfo } from "react";
 
 import { sentryDsn } from "../shared/sentry";
+import { logFailure } from "./log";
 import { couchApp } from "./session/native-context";
 
 const key = "couch.error-reporting";
@@ -62,7 +63,7 @@ export async function loadReporting() {
 subscribeReporting(() => void loadReporting());
 
 const reportReactError = (error: unknown, info: ErrorInfo) =>
-  (sentry?.reportReactError ?? console.error)(error, info);
+  (sentry?.reportReactError ?? logFailure)(error, info);
 export const reactErrorOptions = sentryDsn
   ? {
       onCaughtError: reportReactError,

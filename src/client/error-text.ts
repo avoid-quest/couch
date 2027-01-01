@@ -1,5 +1,7 @@
 import { LoadError } from "@avoid.quest/ui";
 
+import { logWarning } from "./log";
+
 const logged = new WeakSet<Error>();
 
 export const UNEXPLAINED = "Couch ran into a problem.";
@@ -18,7 +20,7 @@ export function errorText(error: unknown): string {
   if (!isForeign(error)) return error.message;
   if (!logged.has(error)) {
     logged.add(error);
-    console.warn(error);
+    logWarning(error);
   }
   if (error.name === "TimeoutError") return TOO_LONG;
   if (/failed to fetch|load failed|networkerror/i.test(error.message))

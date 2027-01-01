@@ -219,9 +219,11 @@ export async function runUpdateBatch(
           error: undefined,
         };
         save(itemState(item.id, item));
+        // oxlint-disable-next-line no-await-in-loop -- One app after another: each has to be back before the next one goes.
         await actions.install(item, batch.interrupt === true);
       }
       actions.signal.throwIfAborted();
+      // oxlint-disable-next-line no-await-in-loop -- One app after another: each has to be back before the next one goes.
       await actions.confirm(item);
       save(itemState(planned.id, { status: "updated", error: undefined }));
     }

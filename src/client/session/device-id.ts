@@ -124,7 +124,8 @@ export async function saveLocalDeviceSharing(value: DeviceSharing) {
 }
 export async function shareOncePaired() {
   if (couchApp?.deviceSharing) {
-    if ((await couchApp.deviceSharing()).chosen !== false) return;
+    const { chosen } = await couchApp.deviceSharing();
+    if (chosen !== false) return;
     write(pairedKey, JSON.stringify(shared));
     announceSharing(shared);
   } else if (read(sharingKey) === null) await saveLocalDeviceSharing(shared);

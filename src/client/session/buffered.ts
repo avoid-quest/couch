@@ -3,8 +3,8 @@ import { useSyncExternalStore } from "react";
 let loaded: { playbackId: string; end: number } | null = null;
 const listeners = new Set<() => void>();
 
-export function setBuffered(next: typeof loaded) {
-  if (next) next = { ...next, end: Math.floor(next.end) };
+export function setBuffered(buffered: typeof loaded) {
+  const next = buffered && { ...buffered, end: Math.floor(buffered.end) };
   if (next?.playbackId === loaded?.playbackId && next?.end === loaded?.end)
     return;
   loaded = next;

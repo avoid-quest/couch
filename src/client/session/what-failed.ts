@@ -4,11 +4,13 @@ import { TOO_LATE } from "../../shared/undo";
 import { failed } from "../toasts";
 
 // @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
-export class Unanswered extends Error {}
+export class UnansweredError extends Error {
+  override name = "UnansweredError";
+}
 
 export const wasAnswered = (reason: unknown) =>
   !(
-    reason instanceof Unanswered ||
+    reason instanceof UnansweredError ||
     reason instanceof TypeError ||
     reason instanceof DOMException
   );

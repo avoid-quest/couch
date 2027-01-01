@@ -1,3 +1,4 @@
+import { ignore } from "./ignore";
 import { isNativeHost } from "./session/native-context";
 
 export function registerAppShellWorker(document: Document = window.document) {
@@ -12,7 +13,7 @@ export function registerAppShellWorker(document: Document = window.document) {
   const register = () => {
     void view.navigator.serviceWorker
       .register("/sw.js", { scope: "/" })
-      .catch(() => {});
+      .catch(ignore);
   };
   if (document.readyState === "complete") register();
   else view.addEventListener("load", register, { once: true });

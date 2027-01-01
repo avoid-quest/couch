@@ -24,6 +24,7 @@ import {
   type LinkTarget,
   type ProviderId,
 } from "../shared/providers";
+import { until } from "./until";
 
 const queueLimit = 500;
 const loadingDelay = 400;
@@ -205,16 +206,17 @@ export function useListCommand(
       if (!run) return false;
       if (action.type !== "enqueueProvider" || action.shape !== "playlist")
         return run(action);
-      let isOver = () => {};
-      const telling = setTimeout(() => (isOver = loading()), loadingDelay);
+      let isOver: (() => void) | undefined;
+      const telling = setTimeout(() => {
+        isOver = loading();
+      }, loadingDelay);
       const ok = await run(action).finally(() => clearTimeout(telling));
       const answered = latest.current;
-      for (
-        let tries = 0;
-        ok && latest.current === answered && tries < 10;
-        tries++
-      )
-        await new Promise((resolve) => setTimeout(resolve, 25));
+      let tries = 0;
+      await until(
+        () => !ok || latest.current !== answered || tries++ >= 10 || undefined,
+        25
+      );
       const total = latest.current?.total;
       const loaded = total !== undefined && total + 1;
       const shown =
@@ -224,7 +226,7 @@ export function useListCommand(
           `Playing ${loaded.toLocaleString(language)} of ${listUnit(action.provider, shown)}`,
           "Some couldn't be read"
         );
-      isOver();
+      isOver?.();
       return ok;
     },
     [run, latest]

@@ -6,6 +6,7 @@ import {
   type InterfaceSize,
   type TvAppearance,
 } from "../shared/appearance";
+import { ignore } from "./ignore";
 import { useNow } from "./now";
 import { couchApp } from "./session/native-context";
 import { isTvPresentation } from "./session/presentation";
@@ -38,7 +39,7 @@ const refreshNative = () => {
         window.dispatchEvent(new Event(changed));
       }
     })
-    .catch(() => {});
+    .catch(ignore);
 };
 const subscribe = (listener: () => void) => {
   const native = !!couchApp;

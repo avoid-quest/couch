@@ -24,6 +24,7 @@ import type {
 import type { VideoQuality } from "../../shared/providers";
 import { undoMs } from "../../shared/undo";
 import { apiSend, thisTab } from "../api/client";
+import { ignore } from "../ignore";
 import { useInterfaceSize } from "../interface-size";
 import { applyTvNavigation } from "../navigation";
 import { playingOnDevice, useScreenWakeLock } from "../screen-wake-lock";
@@ -36,6 +37,7 @@ import {
   type UndoLimits,
 } from "../toasts";
 import { wakeTvRest } from "../tv-rest";
+import { until } from "../until";
 import {
   forItsScreen,
   qualityOn,
@@ -116,16 +118,12 @@ const queues = (action: Action) =>
         action.type
       ) && !("playNow" in action && action.playNow);
 
-async function untilFound<Found>(
-  find: () => Found[],
-  isCurrent: () => boolean
-) {
-  let found = find();
-  for (let tries = 0; !found.length && tries < 20 && isCurrent(); tries++) {
-    await new Promise((resolve) => setTimeout(resolve, 25));
-    found = find();
-  }
-  return found;
+function untilFound<Found>(find: () => Found[], isCurrent: () => boolean) {
+  let tries = 0;
+  return until(() => {
+    const found = find();
+    return found.length || tries++ >= 20 || !isCurrent() ? found : undefined;
+  }, 25);
 }
 
 function storedCredentials(): Credentials | null {
@@ -208,6 +206,16 @@ export function useOptionalSessionGate(): SessionGateValue | null {
   return useContext(SessionGateContext);
 }
 
+function handleNavigation(key: NavigationKey) {
+  if (!tvPresentation || wakeTvRest()) return;
+  document.documentElement.setAttribute("data-keyboard", "");
+  if (key !== "home" && key !== "info") {
+    requestAnimationFrame(() => applyTvNavigation(key));
+    return;
+  }
+  dispatchTvRoute(key);
+}
+
 export function SessionGate({ children }: PropsWithChildren) {
   const device = usePlaybackDevice();
   const localHost = nativeHost && device?.mode === "local";
@@ -237,15 +245,6 @@ export function SessionGate({ children }: PropsWithChildren) {
       );
   }, []);
 
-  function handleNavigation(key: NavigationKey) {
-    if (!tvPresentation || wakeTvRest()) return;
-    document.documentElement.setAttribute("data-keyboard", "");
-    if (key !== "home" && key !== "info") {
-      requestAnimationFrame(() => applyTvNavigation(key));
-      return;
-    }
-    dispatchTvRoute(key);
-  }
   const navigateByGamepad = useEffectEvent((key: NavigationKey) => {
     if (wakeTvRest()) return;
     document.documentElement.setAttribute("data-keyboard", "");
@@ -254,7 +253,7 @@ export function SessionGate({ children }: PropsWithChildren) {
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A TV listens to game controllers, also to one that is plugged in later.
   useEffect(() => {
     if (!isTvPresentation()) return;
-    let stop = () => {};
+    let stop: (() => void) | undefined;
     let isOver = false;
     const load = () =>
       void loadGamepad().then(
@@ -270,7 +269,7 @@ export function SessionGate({ children }: PropsWithChildren) {
     return () => {
       isOver = true;
       window.removeEventListener("gamepadconnected", load);
-      stop();
+      stop?.();
     };
   }, []);
 
@@ -354,7 +353,7 @@ export function SessionGate({ children }: PropsWithChildren) {
     else if (toldQuality.current !== screenQuality) {
       toldQuality.current = screenQuality;
       void command({ type: "screenQuality", quality: screenQuality }).catch(
-        () => {}
+        ignore
       );
     }
   }, [connected, screenQuality, command]);

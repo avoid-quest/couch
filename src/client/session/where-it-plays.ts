@@ -142,7 +142,7 @@ export function picker(
       : outputs.length + (id === here ? 0 : 1);
   const devices = (state.devices ?? [])
     .filter((device) => !source || heldOutOf(source) !== device.id)
-    .sort((a, b) => rank(a.id) - rank(b.id));
+    .toSorted((a, b) => rank(a.id) - rank(b.id));
   const title = state.queue.find(
     (entry) => entry.id === state.currentEntryId
   )?.title;
@@ -445,7 +445,7 @@ export function playOnTargets(state: State, here: string) {
         device.online &&
         (device.id === here || device.sharing?.audio || device.sharing?.video)
     )
-    .sort((a, b) => Number(b.id === here) - Number(a.id === here));
+    .toSorted((a, b) => Number(b.id === here) - Number(a.id === here));
   return online.length > 1 ? online : [];
 }
 

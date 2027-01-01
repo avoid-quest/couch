@@ -1,3 +1,5 @@
+import { logWarning } from "@/log";
+
 import { tabHeader } from "../../shared/play-on";
 import { UNEXPLAINED } from "../error-text";
 import { fieldsOf } from "../fields-of";
@@ -7,6 +9,7 @@ export const unpaired: ApiCredentials = { origin: "", token: "" };
 
 // @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
 export class ApiError extends Error {
+  override name = "ApiError";
   constructor(
     message: string,
     readonly status: number,
@@ -66,7 +69,7 @@ export async function apiFetch(
   if (!response.ok) {
     const body = fieldsOf(await response.json().catch(() => null));
     const error = typeof body.error === "string" ? body.error : undefined;
-    if (!error) console.warn(`${path} answered ${response.status}`);
+    if (!error) logWarning(`${path} answered ${response.status}`);
     throw new ApiError(error ?? UNEXPLAINED, response.status, body);
   }
   return response;

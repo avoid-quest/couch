@@ -4,7 +4,7 @@ import { ApiError } from "../src/client/api/client";
 import {
   canRepeat,
   sameItem,
-  Unanswered,
+  UnansweredError,
   wasAnswered,
 } from "../src/client/session/what-failed";
 import type { Action, QueueEntry, SessionState } from "../src/shared/protocol";
@@ -23,7 +23,7 @@ const state = (playbackId: string, current = "film") =>
     player: { playbackId },
   }) as unknown as SessionState;
 const refused = new Error("Kitchen is offline.");
-const silent = new Unanswered("Couch didn't answer.");
+const silent = new UnansweredError("Couch didn't answer.");
 const list: Action = {
   type: "enqueueProvider",
   provider: "youtube",

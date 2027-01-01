@@ -37,7 +37,7 @@ function storedPreference<T extends string>(
       try {
         localStorage.setItem(key, next);
         setError(undefined);
-        listeners.forEach((listener) => listener());
+        for (const listener of listeners) listener();
       } catch {
         setError(
           "This browser didn't keep it. Allow this page to store data, then try again."

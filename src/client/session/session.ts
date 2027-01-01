@@ -20,6 +20,7 @@ import {
   type LiveVideoFrameRate,
   type LiveVideoQuality,
 } from "../../shared/live-input";
+import { messageOf } from "../../shared/message-of";
 import {
   aliveMessage,
   type Action,
@@ -36,6 +37,7 @@ import {
 import { answerOf, forgetCoreAnswers, thisTab } from "../api/client";
 import { coreNow, setCoreTime } from "../core-clock";
 import { errorText } from "../error-text";
+import { ignore } from "../ignore";
 import { useLatest } from "../latest";
 import { reloadAppShell } from "../register-sw";
 import type { connectRemoteText } from "../remote-text";
@@ -68,7 +70,7 @@ import { connectPlayer, connectSharing } from "./player-connection";
 import { isAndroid, isTvPresentation } from "./presentation";
 import { replyDeadline } from "./reply-deadline";
 import { createRetry } from "./retry";
-import { Unanswered } from "./what-failed";
+import { UnansweredError } from "./what-failed";
 
 export type ClientPlayerState = Omit<
   SessionState["player"],
@@ -220,39 +222,39 @@ export function useSession(
           new Error("Couch isn't connected. Try again when it's back.")
         );
       }
-      return new Promise<Removal>((resolve, reject) => {
-        const requestId = createId();
-        const deadline = replyDeadline(action);
-        const timer =
-          deadline === undefined
-            ? undefined
-            : setTimeout(() => {
-                pending.current.delete(requestId);
-                reject(
-                  new Unanswered(
-                    "Couch didn't answer. Look before you try again."
-                  )
-                );
-              }, deadline);
-        pending.current.set(requestId, { resolve, reject, timer });
-        const message: ClientMessage = {
-          type: "command",
-          requestId,
-          action,
-          ...(targetDeviceId ? { targetDeviceId } : {}),
-        };
-        try {
-          connection.send(JSON.stringify(message));
-        } catch (error) {
-          clearTimeout(timer);
-          pending.current.delete(requestId);
-          reject(
-            new Error("Couch isn't connected. Try again when it's back.", {
-              cause: error,
-            })
-          );
-        }
-      });
+      const { promise, resolve, reject } = Promise.withResolvers<Removal>();
+      const requestId = createId();
+      const deadline = replyDeadline(action);
+      const timer =
+        deadline === undefined
+          ? undefined
+          : setTimeout(() => {
+              pending.current.delete(requestId);
+              reject(
+                new UnansweredError(
+                  "Couch didn't answer. Look before you try again."
+                )
+              );
+            }, deadline);
+      pending.current.set(requestId, { resolve, reject, timer });
+      const message: ClientMessage = {
+        type: "command",
+        requestId,
+        action,
+        ...(targetDeviceId ? { targetDeviceId } : {}),
+      };
+      try {
+        connection.send(JSON.stringify(message));
+      } catch (error) {
+        clearTimeout(timer);
+        pending.current.delete(requestId);
+        reject(
+          new Error("Couch isn't connected. Try again when it's back.", {
+            cause: error,
+          })
+        );
+      }
+      return promise;
     },
     [credentials, currentCredentials]
   );
@@ -311,7 +313,7 @@ export function useSession(
               ? syncedStatus
               : rendererStatus
         )
-        .catch(() => {});
+        .catch(ignore);
     };
     const stopPlayback = () => {
       textInput?.close();
@@ -333,7 +335,7 @@ export function useSession(
     const rejectPending = () => {
       for (const request of pending.current.values()) {
         clearTimeout(request.timer);
-        request.reject(new Unanswered("The connection was lost."));
+        request.reject(new UnansweredError("The connection was lost."));
       }
       pending.current.clear();
     };
@@ -405,7 +407,7 @@ export function useSession(
           };
           const asset = buildKey(loadedBuild);
           const identified = read<DeviceIdentity>("/api/devices/me");
-          identified.catch(() => {});
+          identified.catch(ignore);
           const build = asset
             ? await read<typeof loadedBuild>("/api/build")
             : null;
@@ -446,7 +448,7 @@ export function useSession(
         retry.later(5_000);
         return;
       }
-      await loadLocalDeviceSharing().catch(() => {});
+      await loadLocalDeviceSharing().catch(ignore);
       if (disposed) return;
       const url = new URL("/api/ws", origin);
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
@@ -485,7 +487,16 @@ export function useSession(
       };
       handshake = setTimeout(() => connection.close(), 8_000);
 
-      connection.onopen = () => {
+      const uploadUrl = (sourceId: string, key: string, uploadId?: string) => {
+        const upload = new URL("/api/live/upload", origin);
+        upload.protocol = upload.protocol === "https:" ? "wss:" : "ws:";
+        upload.searchParams.set("sourceId", sourceId);
+        upload.searchParams.set("token", credentials.token);
+        upload.searchParams.set("key", key);
+        if (uploadId) upload.searchParams.set("uploadId", uploadId);
+        return upload.href;
+      };
+      connection.addEventListener("open", () => {
         if (!isCurrent()) return;
         setStatus("syncing");
         advertiseSharing();
@@ -499,24 +510,11 @@ export function useSession(
                   connection.send(JSON.stringify({ type: "textFocus", field }));
               });
             })
-            .catch(() => {});
+            .catch(ignore);
         stopBehind = connectBehind((message) => {
           if (connection.readyState === WebSocket.OPEN)
             connection.send(JSON.stringify(message));
         });
-        const uploadUrl = (
-          sourceId: string,
-          key: string,
-          uploadId?: string
-        ) => {
-          const upload = new URL("/api/live/upload", origin);
-          upload.protocol = upload.protocol === "https:" ? "wss:" : "ws:";
-          upload.searchParams.set("sourceId", sourceId);
-          upload.searchParams.set("token", credentials.token);
-          upload.searchParams.set("key", key);
-          if (uploadId) upload.searchParams.set("uploadId", uploadId);
-          return upload.href;
-        };
         const openLive = async () => {
           const { createLiveSession } = await loadLive();
           if (!isCurrent())
@@ -527,7 +525,9 @@ export function useSession(
               if (isCurrent() && connection.readyState === WebSocket.OPEN)
                 connection.send(JSON.stringify(message));
             },
-            command: async (action) => void (await command(action)),
+            command: async (action) => {
+              await command(action);
+            },
             upload: (sourceId, key) => new WebSocket(uploadUrl(sourceId, key)),
             uploadUrl,
             failed: (error) => {
@@ -564,8 +564,8 @@ export function useSession(
           live: () => live.current,
           openLive,
         });
-      };
-      connection.onmessage = (event: MessageEvent<string>) => {
+      });
+      connection.addEventListener("message", (event: MessageEvent<string>) => {
         if (!isCurrent()) return;
         alive?.heard();
         let message: ServerMessage;
@@ -714,10 +714,7 @@ export function useSession(
           };
           void couchApp.update(message.action).then(
             (state) => reply({ state }),
-            (error: unknown) =>
-              reply({
-                error: error instanceof Error ? error.message : String(error),
-              })
+            (reason: unknown) => reply({ error: messageOf(reason) })
           );
         } else if (message.type === "player") {
           player?.play(message.command);
@@ -744,18 +741,15 @@ export function useSession(
             message.tone
           );
         } else if (message.type === "text") {
-          void (textInput?.receive(message) ?? Promise.resolve(false)).then(
-            (ok) => {
-              if (isCurrent() && connection.readyState === WebSocket.OPEN)
-                connection.send(
-                  JSON.stringify({
-                    type: "textResult",
-                    requestId: message.requestId,
-                    ok,
-                  })
-                );
-            }
-          );
+          const ok = textInput?.receive(message) ?? false;
+          if (isCurrent() && connection.readyState === WebSocket.OPEN)
+            connection.send(
+              JSON.stringify({
+                type: "textResult",
+                requestId: message.requestId,
+                ok,
+              })
+            );
         } else if (message.type === "navigation") {
           navigate(message.key);
         } else if (message.type === "result") {
@@ -769,9 +763,9 @@ export function useSession(
               new Error(message.error || "Couch couldn't do that.")
             );
         }
-      };
-      connection.onerror = () => connection.close();
-      connection.onclose = (event) => {
+      });
+      connection.addEventListener("error", () => connection.close());
+      connection.addEventListener("close", (event) => {
         if (!isCurrent()) return;
         lose();
         if (event.code === 4001) {
@@ -781,7 +775,7 @@ export function useSession(
         loseLive();
         setStatus("reconnecting");
         retryLater();
-      };
+      });
     };
 
     const wake = (event: Event) => {
@@ -800,7 +794,7 @@ export function useSession(
     document.addEventListener("visibilitychange", readyLive);
     window.addEventListener("pageshow", wake);
     window.addEventListener("online", wake);
-    retryNow.current = retry.now;
+    retryNow.current = () => retry.now();
     void connect();
     return () => {
       disposed = true;
@@ -897,7 +891,7 @@ export function useSession(
         sameCredentials(credentials, currentCredentials.current)
       )
         setIdentity(caller);
-    })().catch(() => {});
+    })().catch(ignore);
     return () => controller.abort();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Each change of a device counts up this version.
   }, [credentials, currentCredentials, current, status, devicesVersion]);

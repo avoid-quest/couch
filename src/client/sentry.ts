@@ -6,6 +6,7 @@ import {
   setReportingEnabled,
 } from "../shared/sentry";
 import { isReportingEnabled, subscribeReporting } from "./error-reporting";
+import { logFailure } from "./log";
 import { router } from "./router";
 
 function startClientMonitoring() {
@@ -40,4 +41,4 @@ function updateReporting() {
 subscribeReporting(updateReporting);
 updateReporting();
 
-export const reportReactError = Sentry.reactErrorHandler(console.error);
+export const reportReactError = Sentry.reactErrorHandler(logFailure);

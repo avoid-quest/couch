@@ -110,17 +110,14 @@ export function keepFocus() {
       return;
     const { page, path, place } = last;
     last = null;
+    const distance = (element: Element) =>
+      Math.hypot(box(element).left - place.left, box(element).top - place.top);
     requestAnimationFrame(() => {
       const isElsewhere =
         path !== location.pathname || page?.isConnected === false;
       if (isElsewhere || document.activeElement !== document.body) return;
       const picture = page?.querySelector<HTMLElement>("[data-player-surface]");
       if (picture) return picture.focus({ preventScroll: true });
-      const distance = (element: Element) =>
-        Math.hypot(
-          box(element).left - place.left,
-          box(element).top - place.top
-        );
       focus(
         controlsIn(navigationScope()).toSorted(
           (a, b) => distance(a) - distance(b)
@@ -281,7 +278,7 @@ function moveFocus(key: string) {
         };
       })
       .filter((candidate) => candidate.forward > 1)
-      .sort((a, b) => a.score - b.score);
+      .toSorted((a, b) => a.score - b.score);
   const inLine = (all: ReturnType<typeof ahead>) =>
     all.filter((candidate) => !candidate.beside);
   const forwards = ahead(destinations);
@@ -311,11 +308,9 @@ function moveFocus(key: string) {
           };
         })
       : [];
-  const nearest = reach.reduce<number>(
-    (best, unit, index) =>
-      unit.edge < (reach[best]?.edge ?? Infinity) ? index : best,
-    0
-  );
+  let nearest = 0;
+  for (const [index, unit] of reach.entries())
+    if (unit.edge < (reach[nearest]?.edge ?? Infinity)) nearest = index;
   const next = reach[nearest]?.row;
   const best = next
     ? candidates.find((candidate) => next.contains(candidate.element))

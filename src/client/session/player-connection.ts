@@ -4,6 +4,7 @@ import type {
   PlayerState,
   ServerMessage,
 } from "../../shared/protocol";
+import { ignore } from "../ignore";
 import { localDeviceName } from "./device-id";
 import type { createLiveSession } from "./live";
 import { loadPlayer } from "./parts";
@@ -98,13 +99,10 @@ export function connectPlayer(options: {
       );
     },
     receive(message: LiveMessage) {
-      inTurn(
-        async () => {
-          const live = await options.openLive();
-          live.receive(message);
-        },
-        () => {}
-      );
+      inTurn(async () => {
+        const live = await options.openLive();
+        live.receive(message);
+      }, ignore);
     },
     close() {
       closed = true;
@@ -126,8 +124,10 @@ export function connectSharing(options: {
     return live;
   };
   return {
-    start: async (selection: LiveSelection) => (await open()).start(selection),
-    audioInputs: async (native: boolean) => (await open()).audioInputs(native),
+    start: (selection: LiveSelection) =>
+      open().then((live) => live.start(selection)),
+    audioInputs: (native: boolean) =>
+      open().then((live) => live.audioInputs(native)),
     async end() {
       ended++;
       await options.live()?.end();

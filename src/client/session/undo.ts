@@ -1,4 +1,5 @@
 import type { Action, QueueEntry, SessionState } from "../../shared/protocol";
+import { until } from "../until";
 
 type Resume = {
   entryId: string;
@@ -198,7 +199,7 @@ function assertCurrent(
     throw changed();
 }
 
-async function observe(
+function observe(
   current: () => SessionState | null,
   beforeQueue: string[],
   beforeCurrent: string | null,
@@ -206,7 +207,9 @@ async function observe(
   expectedCurrent: string | null
 ) {
   const deadline = Date.now() + 3_000;
-  while (Date.now() < deadline) {
+  return until(() => {
+    if (Date.now() >= deadline)
+      throw new Error("Couldn't bring all of it back.");
     const state = current();
     if (!state) throw changed();
     if (
@@ -219,9 +222,8 @@ async function observe(
       state.currentEntryId !== beforeCurrent
     )
       throw changed();
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
-  throw new Error("Couldn't bring all of it back.");
+    return undefined;
+  }, 25);
 }
 
 function reorderedForPlay(state: SessionState, entryId: string) {
@@ -291,39 +293,36 @@ export async function applyUndo(
       plan.resume.paused
     ) {
       const deadline = Date.now() + 10_000;
-      let player = current()?.player;
-      while (
-        Date.now() < deadline &&
-        (!player?.playbackId ||
-          player.playbackId === plan.resume.playbackId ||
-          !["playing", "paused"].includes(player.status))
-      ) {
-        assertCurrent(current, state);
-        await new Promise((resolve) => setTimeout(resolve, 100));
-        player = current()?.player;
+      const wanted = plan.resume;
+      const resumed = state;
+      const player = await until(() => {
+        const now = current()?.player;
+        if (
+          now?.playbackId &&
+          now.playbackId !== wanted.playbackId &&
+          ["playing", "paused"].includes(now.status)
+        )
+          return { ...now, playbackId: now.playbackId };
+        if (Date.now() >= deadline)
+          throw new Error("Couldn't bring all of it back.");
+        assertCurrent(current, resumed);
+        return undefined;
+      }, 100);
+      assertCurrent(current, state);
+      if (wanted.seekable && wanted.position > 1) {
+        if (!player.seekable) throw new Error("Couldn't bring all of it back.");
+        await command({
+          type: "seek",
+          playbackId: player.playbackId,
+          position: wanted.position,
+        });
       }
-      if (
-        player?.playbackId &&
-        player.playbackId !== plan.resume.playbackId &&
-        ["playing", "paused"].includes(player.status)
-      ) {
-        assertCurrent(current, state);
-        if (plan.resume.seekable && plan.resume.position > 1) {
-          if (!player.seekable)
-            throw new Error("Couldn't bring all of it back.");
-          await command({
-            type: "seek",
-            playbackId: player.playbackId,
-            position: plan.resume.position,
-          });
-        }
-        if (plan.resume.paused && player.status !== "paused")
-          await command({
-            type: "pause",
-            playbackId: player.playbackId,
-            paused: true,
-          });
-      } else throw new Error("Couldn't bring all of it back.");
+      if (wanted.paused && player.status !== "paused")
+        await command({
+          type: "pause",
+          playbackId: player.playbackId,
+          paused: true,
+        });
     }
   }
 }

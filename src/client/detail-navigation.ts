@@ -118,28 +118,28 @@ export function queueItemLocation(
       : itemLocation("queue", entry.id);
 }
 
-function opener(selector?: string): FocusTarget | undefined {
+function opener(asked?: string): FocusTarget | undefined {
   const active = document.activeElement;
-  if (selector) return { selector, index: 0 };
+  if (asked) return { selector: asked, index: 0 };
   if (!(active instanceof HTMLElement) || active === document.body) return;
   const label = active.getAttribute("aria-label");
   const id = active.id.startsWith("base-ui-") ? "" : active.id;
   const href = active.getAttribute("href");
-  selector = id
+  const own = id
     ? `#${CSS.escape(id)}`
     : label
       ? `${active.tagName.toLowerCase()}[aria-label="${CSS.escape(label)}"]`
       : href
         ? `a[href="${CSS.escape(href)}"]`
         : undefined;
-  if (!selector) return;
+  if (!own) return;
   const page = active.closest<HTMLElement>("[data-page]")?.dataset.page;
   const scope = page
     ? `[data-page="${CSS.escape(page)}"]`
     : active.closest("[data-now-playing]")
       ? "[data-now-playing]"
       : "";
-  if (scope) selector = `${scope} ${selector}`;
+  const selector = scope ? `${scope} ${own}` : own;
   return {
     selector,
     index: [...document.querySelectorAll(selector)].indexOf(active),

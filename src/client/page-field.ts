@@ -17,7 +17,7 @@ let shown: Shown = {};
 const listeners = new Set<() => void>();
 const set = (next: Shown) => {
   shown = next;
-  listeners.forEach((listener) => listener());
+  for (const listener of listeners) listener();
 };
 const subscribe = (listener: () => void) => {
   listeners.add(listener);

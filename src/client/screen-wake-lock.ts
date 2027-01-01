@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useStateFor } from "@/state-for";
 
 import type { PlaybackSummary } from "../shared/protocol";
+import { ignore } from "./ignore";
 
 const storageKey = "couch.keep-screen-awake";
 type LockStatus = "active" | "released" | "blocked";
@@ -33,7 +34,7 @@ export function keepScreenAwake(
   onStatus: (status: LockStatus) => void
 ) {
   const view = document.defaultView;
-  if (!view?.isSecureContext || !view.navigator.wakeLock) return () => {};
+  if (!view?.isSecureContext || !view.navigator.wakeLock) return ignore;
   let stopped = false;
   let pending = false;
   let visibilityVersion = 0;
@@ -41,7 +42,7 @@ export function keepScreenAwake(
   const release = () => {
     const previous = lock;
     lock = null;
-    void previous?.release().catch(() => {});
+    void previous?.release().catch(ignore);
   };
   const request = async () => {
     if (stopped || pending || lock || document.visibilityState !== "visible")
@@ -51,7 +52,7 @@ export function keepScreenAwake(
     try {
       const granted = await view.navigator.wakeLock.request("screen");
       if (stopped || document.visibilityState !== "visible") {
-        void granted.release().catch(() => {});
+        void granted.release().catch(ignore);
         return;
       }
       if (granted.released) {
