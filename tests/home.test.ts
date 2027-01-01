@@ -1,7 +1,11 @@
 import { expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { ownHome, ownHomeMoved } from "../src/client/api/own-home";
 import { createHome } from "../src/server/home";
+import { openDatabase } from "../src/server/sqlite";
 import {
   above,
   changeRows,
@@ -346,4 +350,52 @@ test("a browser from before Discover folded into Home brings the order its sourc
     ["sources", true],
     ["radio", false],
   ]);
+});
+
+test("a saved Home loads without the row this Couch doesn't know, keeps it, and says so when it can't be read", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "couch-home-"));
+  const databasePath = join(directory, "couch.sqlite");
+  createHome({ databasePath, onChange: () => undefined }).close();
+  const save = (home: string) => {
+    const db = openDatabase(databasePath);
+    db.query("UPDATE home SET home = ? WHERE id = 1").run(home);
+    db.close();
+  };
+  const read = async () => {
+    const home = createHome({ databasePath, onChange: () => undefined });
+    const answer = await home.handle(new Request("http://couch/api/home"));
+    home.close();
+    return { status: answer.status, text: await answer.text() };
+  };
+  const known = defaultHomeRows.map(({ id }) => id);
+  save(
+    JSON.stringify({
+      rows: [blob, { id: "a-row-of-later", shown: true }, { id: 7 }],
+      removed: known,
+      from: "house",
+    })
+  );
+  expect(await read()).toEqual({
+    status: 200,
+    text: JSON.stringify({ rows: [blob] }),
+  });
+  const home = createHome({ databasePath, onChange: () => undefined });
+  const changed = await home.handle(
+    new Request("http://couch/api/home", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ changes: [{ id: blob.id, shown: false }] }),
+    })
+  );
+  home.close();
+  expect(await changed.json()).toEqual({ rows: [{ ...blob, shown: false }] });
+  const db = openDatabase(databasePath);
+  expect(
+    db.query<{ home: string }>("SELECT home FROM home").get()?.home
+  ).toContain('{"id":"a-row-of-later","shown":true}');
+  db.close();
+  save('{"rows":[');
+  const unreadable = await read();
+  expect(unreadable.status).toBe(500);
+  rmSync(directory, { recursive: true });
 });

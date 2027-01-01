@@ -9,6 +9,7 @@ import { ControllerError, json } from "./devices";
 import { useHelper } from "./helpers";
 import { orAborted } from "./or-aborted";
 import { createPublicMediaProxy } from "./public-media-proxy";
+import { isActor, savedJson } from "./saved-state";
 import { recognizeSong, SongRecognitionError } from "./song-recognition";
 import { openDatabase } from "./sqlite";
 
@@ -25,6 +26,8 @@ export type AudibleSource = {
 };
 const isTimeout = (reason: unknown) =>
   reason instanceof DOMException && reason.name === "TimeoutError";
+const isOptional = (value: unknown, type: "string" | "number") =>
+  value === undefined || typeof value === type;
 type Sample = { pcm: Buffer; sampledAt: number };
 
 async function leased(
@@ -178,10 +181,23 @@ export function createSongIdentification({
     ...place,
     station: { id: "", name: title },
   });
+  const isKept = (value: unknown): value is ReturnType<typeof kept> =>
+    Predicate.isObject(value) &&
+    typeof value.id === "string" &&
+    typeof value.sampledAt === "number" &&
+    (value.track === null ||
+      (Predicate.isObject(value.track) &&
+        typeof value.track.title === "string")) &&
+    isOptional(value.programme, "string") &&
+    isOptional(value.mediaId, "string") &&
+    isOptional(value.position, "number") &&
+    Predicate.isObject(value.station) &&
+    typeof value.station.name === "string" &&
+    isActor(value.requestedBy);
   const read = (row: string): IdentifiedSong => {
-    const { station, programme, mediaId, position, ...found } = JSON.parse(
-      row
-    ) as ReturnType<typeof kept>;
+    const value = savedJson(row);
+    if (!isKept(value)) throw new Error("It isn't a song Couch identified.");
+    const { station, programme, mediaId, position, ...found } = value;
     return {
       ...found,
       heardIn: { title: station.name, programme, mediaId, position },

@@ -1,8 +1,17 @@
+import { Predicate } from "effect";
+
 export type PlayOutput = {
   deviceId: string;
   picture?: boolean;
   sound?: boolean;
 };
+
+export const isPlayOutput = (value: unknown): value is PlayOutput =>
+  Predicate.isObject(value) &&
+  typeof value.deviceId === "string" &&
+  [value.picture, value.sound].every(
+    (channel) => channel === undefined || typeof channel === "boolean"
+  );
 
 export const tabHeader = "X-Couch-Tab";
 

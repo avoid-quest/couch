@@ -1,5 +1,8 @@
+import { Predicate } from "effect";
+
 import type { ProviderItem } from "../shared/providers";
 import { seriesOf } from "../shared/series";
+import { savedJson } from "./saved-state";
 import { openDatabase } from "./sqlite";
 
 const hour = 60 * 60_000;
@@ -13,6 +16,38 @@ const remembered = 200;
 export type Latest = { items: ProviderItem[]; isWhole: boolean };
 type Seen = { at: number; publishedAt?: string };
 type Fresh = { item: ProviderItem; at: number };
+
+const isSeen = (value: unknown): value is Seen =>
+  Predicate.isObject(value) && typeof value.at === "number";
+const hasLink = (value: unknown): value is Record<string, unknown> =>
+  Predicate.isObject(value) && typeof value.url === "string";
+const isFresh = (value: unknown): value is Fresh =>
+  Predicate.isObject(value) &&
+  typeof value.at === "number" &&
+  Predicate.isObject(value.item) &&
+  typeof value.item.id === "string" &&
+  typeof value.item.url === "string" &&
+  (value.item.collection === undefined ||
+    (hasLink(value.item.collection) &&
+      (value.item.collection.parent === undefined ||
+        hasLink(value.item.collection.parent))));
+
+function savedSeen(
+  text: string | null | undefined
+): Record<string, Seen> | undefined {
+  const value = savedJson(text);
+  if (!Predicate.isObject(value)) return;
+  const all = Object.entries(value);
+  const seen = all.flatMap(([id, item]): [string, Seen][] =>
+    isSeen(item) ? [[id, item]] : []
+  );
+  return all.length && !seen.length ? undefined : Object.fromEntries(seen);
+}
+
+function savedFresh(text: string): Fresh[] {
+  const value = savedJson(text);
+  return Array.isArray(value) ? value.filter(isFresh) : [];
+}
 
 const placeOf = ({ id, url, collection }: ProviderItem) =>
   seriesOf(url, collection) ?? id;
@@ -111,16 +146,15 @@ export function createNewest({
       () => undefined
     );
     if (shutdown.signal.aborted) return false;
-    const known: Record<string, Seen> | undefined =
-      JSON.parse(before?.seen ?? "null") ?? undefined;
-    const seen = answer ? remember(known, answer, now()) : known;
-    const fresh =
-      answer && seen
-        ? JSON.stringify(freshIn(answer, seen, now()))
-        : before?.fresh;
+    let { fresh = "[]", seen = null } = before ?? {};
+    if (answer) {
+      const known = remember(savedSeen(seen), answer, now());
+      seen = JSON.stringify(known);
+      fresh = JSON.stringify(freshIn(answer, known, now()));
+    }
     db.query(
       "INSERT INTO newest VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET fresh = excluded.fresh, seen = excluded.seen, readAt = excluded.readAt"
-    ).run(page.id, fresh ?? "[]", seen ? JSON.stringify(seen) : null, now());
+    ).run(page.id, fresh, seen, now());
     return !before || fresh !== before.fresh;
   };
   const isDue = (readAt?: number) =>
@@ -163,8 +197,7 @@ export function createNewest({
         .finally(() => (reading = undefined));
       const newest = follows
         .flatMap(({ id, title, url }) => {
-          const fresh: Fresh[] = JSON.parse(known.get(id)?.fresh ?? "[]");
-          return fresh
+          return savedFresh(known.get(id)?.fresh ?? "[]")
             .filter(({ at }) => at > now() - freshFor)
             .map(({ item, at }) => ({
               item: { ...item, creator: item.creator ?? { title, url } },

@@ -11,7 +11,9 @@ import {
   type HomeChange,
   type HomeRow,
 } from "../shared/home";
+import { oneOf } from "../shared/one-of";
 import { ControllerError, failure, settingField } from "./devices";
+import { savedJson } from "./saved-state";
 import { openDatabase } from "./sqlite";
 
 const maxRows = 100;
@@ -67,6 +69,29 @@ function change(value: unknown): HomeChange {
   return { id, name: name.trim(), ...(was === undefined ? {} : { was }) };
 }
 
+const isSavedRow = (value: unknown): value is HomeRow =>
+  Predicate.isObject(value) &&
+  typeof value.id === "string" &&
+  typeof value.shown === "boolean" &&
+  (value.name === undefined || typeof value.name === "string");
+const isKnownRow = ({ id }: HomeRow) => isHomeRowId(id) || isHomePage(id);
+const isArranger = oneOf(["nobody", "default", "device", "house"]);
+function savedHome(text: string): Home {
+  const value = savedJson(text);
+  if (
+    !Predicate.isObject(value) ||
+    !Array.isArray(value.rows) ||
+    !Array.isArray(value.removed) ||
+    !isArranger(value.from)
+  )
+    throw new Error("Couch's Home can't be read.");
+  return {
+    rows: value.rows.filter(isSavedRow),
+    removed: value.removed.filter((id) => typeof id === "string"),
+    from: value.from,
+  };
+}
+
 export function createHome({
   databasePath,
   onChange,
@@ -91,11 +116,11 @@ export function createHome({
     if (!row) throw new Error("Couch's Home is missing from its database.");
     return row;
   };
-  const read = (): Home => JSON.parse(stored().home);
+  const readRows = () => homeRows(savedHome(stored().home)).filter(isKnownRow);
   const write = (edit: (home: Home) => Home) => {
     const changed = db.transaction(() => {
       const before = stored().home;
-      const home = edit(JSON.parse(before));
+      const home = edit(savedHome(before));
       if (home.rows.length > maxRows)
         throw new ControllerError(
           `Home holds ${maxRows} rows. Remove one first.`
@@ -121,7 +146,7 @@ export function createHome({
       try {
         authorize();
         if (path === "/api/home" && request.method === "GET")
-          return Response.json({ rows: homeRows(read()) });
+          return Response.json({ rows: readRows() });
         if (request.method !== "POST")
           return new Response(null, {
             status: 405,
@@ -153,7 +178,7 @@ export function createHome({
             arranged || pairedAt === null || pairedAt < stored().since;
           if (hadOne) write((home) => bringHome(home, { rows, arranged }));
         } else throw new ControllerError("Home endpoint not found.", 404);
-        return Response.json({ rows: homeRows(read()) });
+        return Response.json({ rows: readRows() });
       } catch (error) {
         return failure(error, "Couldn't change Home.");
       }

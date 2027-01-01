@@ -1,6 +1,6 @@
 import type { HelperUpdate, HelperUpdates } from "../shared/helper-updates";
 import { messageOf } from "../shared/message-of";
-import { readStatus } from "./helper-status";
+import { helpers, readStatus } from "./helper-status";
 import { helpersToUpdate, updateHelper, type Helper } from "./helpers";
 
 export function createHelperUpdates(directory: string) {
@@ -18,16 +18,18 @@ export function createHelperUpdates(directory: string) {
   async function read(): Promise<HelperUpdates> {
     if (state.status !== "idle") return snapshot();
     const { selected } = await readStatus(directory);
-    const items = Object.entries(selected).map(
-      ([name, choice]): HelperUpdate => {
-        const behind =
-          choice.latest &&
-          (choice.origin === "system" ||
-            choice.version.localeCompare(choice.latest, "en", {
-              numeric: true,
-            }) < 0);
-        return {
-          name: name as Helper,
+    const items = helpers.flatMap((name): HelperUpdate[] => {
+      const choice = selected[name];
+      if (!choice) return [];
+      const behind =
+        choice.latest &&
+        (choice.origin === "system" ||
+          choice.version.localeCompare(choice.latest, "en", {
+            numeric: true,
+          }) < 0);
+      return [
+        {
+          name,
           version: choice.version,
           origin: choice.origin,
           error: behind
@@ -40,9 +42,9 @@ export function createHelperUpdates(directory: string) {
               : choice.latest
                 ? "current"
                 : "compatible",
-        };
-      }
-    );
+        },
+      ];
+    });
     return state.status === "idle" ? { ...snapshot(), items } : snapshot();
   }
 

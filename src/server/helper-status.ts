@@ -22,7 +22,7 @@ export type HelperStatus = {
 };
 
 const empty = (): HelperStatus => ({ schema: 1, selected: {}, managed: {} });
-const helpers: Helper[] = ["ffmpeg", "mpv"];
+export const helpers: Helper[] = ["ffmpeg", "mpv"];
 const text = (value: unknown) => (typeof value === "string" ? value : null);
 
 async function readJson(file: string): Promise<unknown> {

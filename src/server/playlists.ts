@@ -15,6 +15,7 @@ import { CHANGED_ELSEWHERE, QUEUE_FULL, StatusError } from "./messages";
 import { ProviderError } from "./providers/http";
 import { takeRows, type Take } from "./saved";
 import { openSaved, placeList, placesIn } from "./saved-order";
+import { savedEntries, savedJson } from "./saved-state";
 
 type Options = {
   databasePath: string;
@@ -257,15 +258,25 @@ export function capturePlaylistEntries(
 }
 
 function sourceOf(value: string | null): PlaylistSource | null {
-  return value ? (JSON.parse(value) as PlaylistSource) : null;
+  const source = savedJson(value);
+  return Predicate.isObject(source) &&
+    isSourceProvider(source.provider) &&
+    typeof source.url === "string"
+    ? { provider: source.provider, url: source.url }
+    : null;
+}
+
+function entriesOf({ entries }: Row): QueueEntry[] {
+  const saved = savedEntries(entries);
+  if (!saved) throw new Error("This list can't be read.");
+  return saved;
 }
 
 function view(row: Row): SavedPlaylist {
-  const entries = JSON.parse(row.entries) as QueueEntry[];
   return {
     ...row,
     source: sourceOf(row.source),
-    entries: entries.map(
+    entries: entriesOf(row).map(
       ({ source: _source, automaticTitle: _automaticTitle, ...entry }) => entry
     ),
   };
@@ -311,7 +322,7 @@ export function createPlaylists({
   };
   type Size = Pick<SavedPlaylistSummary, "entryCount" | "totalDuration">;
   const sizeOf = (id: string): Size => {
-    const items = JSON.parse(get(id).entries) as QueueEntry[];
+    const items = entriesOf(get(id));
     return {
       entryCount: items.length,
       totalDuration: items.every(
@@ -496,7 +507,7 @@ export function createPlaylists({
             );
           const row = get(id);
           requireRevision(row, input.revision);
-          const entries = JSON.parse(row.entries) as QueueEntry[];
+          const entries = entriesOf(row);
           if (!entries.length) throw new PlaylistError("This list is empty.");
           if (
             (mode === "append" || mode === "next") &&
@@ -520,7 +531,7 @@ export function createPlaylists({
             db.query("DELETE FROM saved_playlists WHERE id = ?").run(id);
             return { changed: true, playlist: null };
           }
-          const entries = JSON.parse(row.entries) as QueueEntry[];
+          const entries = entriesOf(row);
           switch (input.operation) {
             case "rename":
               fields(input, ["revision", "operation", "name"]);

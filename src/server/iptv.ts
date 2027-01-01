@@ -28,6 +28,7 @@ import {
   type PrivateChannel,
 } from "./iptv-feeds";
 import { ADMIN_ONLY } from "./messages";
+import { savedJson } from "./saved-state";
 import { openDatabase } from "./sqlite";
 
 const linux = process.platform === "linux";
@@ -109,6 +110,23 @@ const publicChannel = ({
   ...channel
 }: PrivateChannel): GuideChannel => channel;
 
+const isChannel = (value: unknown): value is PrivateChannel =>
+  Predicate.isObject(value) &&
+  [
+    value.id,
+    value.sourceId,
+    value.tvgId,
+    value.name,
+    value.group,
+    value.streamUrl,
+  ].every((field) => typeof field === "string") &&
+  typeof value.hasLogo === "boolean" &&
+  (value.logoUrl === null || typeof value.logoUrl === "string");
+function savedChannel(text: string): PrivateChannel | null {
+  const value = savedJson(text);
+  return isChannel(value) ? value : null;
+}
+
 export function createGuide({
   databasePath,
   fetch: request = globalThis.fetch,
@@ -173,7 +191,9 @@ export function createGuide({
       .get(id);
     if (!row)
       throw new GuideError("This channel is no longer in the guide.", 404);
-    return JSON.parse(row.data);
+    const saved = savedChannel(row.data);
+    if (!saved) throw new GuideError("Refresh this channel's list.", 404);
+    return saved;
   };
   const programSelect =
     "SELECT id, channel_id AS channelId, start, end, title, description FROM iptv_programs";
@@ -238,7 +258,7 @@ export function createGuide({
           "SELECT data FROM iptv_channels WHERE source_id = ?"
         )
         .all(source.id)
-        .map((row) => JSON.parse(row.data) as PrivateChannel);
+        .flatMap((row) => savedChannel(row.data) ?? []);
       const currentUrls = new Map(
         channels.map((item) => [item.id, item.streamUrl])
       );
@@ -592,7 +612,10 @@ export function createGuide({
               "SELECT c.data FROM iptv_channels c JOIN iptv_sources s ON c.source_id = s.id ORDER BY s.name COLLATE NOCASE, s.id, c.position"
             )
             .all()
-            .map((row) => publicChannel(JSON.parse(row.data)));
+            .flatMap((row) => {
+              const saved = savedChannel(row.data);
+              return saved ? [publicChannel(saved)] : [];
+            });
           const filtered = all.filter(
             (item) =>
               (!group || item.group === group) &&

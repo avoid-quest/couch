@@ -1,9 +1,13 @@
 import { afterEach, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { createNewest } from "../src/server/newest";
 import { createProviders } from "../src/server/providers";
 import { catalogueTransport } from "../src/server/providers/http";
 import { newestYouTube } from "../src/server/providers/youtube";
+import { openDatabase } from "../src/server/sqlite";
 import type { ProviderItem } from "../src/shared/providers";
 
 const hour = 60 * 60_000;
@@ -33,13 +37,14 @@ const undated = (name: string): ProviderItem => ({
 function couch(
   follows: string[],
   answers: Record<string, ProviderItem[] | Error>,
-  isWhole = false
+  isWhole = false,
+  databasePath = ":memory:"
 ) {
   const asked: string[] = [];
   let time = today;
   let settled = Promise.withResolvers<void>();
   const newest = createNewest({
-    databasePath: ":memory:",
+    databasePath,
     followed: () => follows.map(channel),
     read: async ({ id }) => {
       asked.push(id);
@@ -433,4 +438,41 @@ test("a Twitch channel's recordings are new, not what it streams now", async () 
     [page.url]: [live, track("recording", 1)],
   });
   expect(items.map(({ title }) => title)).toEqual(["recording"]);
+});
+
+test("what New knew of a page and can't read stays as it is, and makes nothing old new", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "couch-new-"));
+  const databasePath = join(folder, "couch.sqlite");
+  const answers: Record<string, ProviderItem[] | Error> = {
+    page: ["b", "a"].map(undated),
+  };
+  const first = couch(["page"], answers, true, databasePath);
+  await first.lookTwice();
+  first.close();
+  const db = openDatabase(databasePath);
+  const seen = () =>
+    db.query<{ seen: string }>("SELECT seen FROM newest").get()?.seen;
+  for (const unreadable of ["{bad", "null", "[]", '{"a":7}']) {
+    db.query("UPDATE newest SET seen = ?").run(unreadable);
+    const { lookTwice, pass, close } = couch(
+      ["page"],
+      answers,
+      true,
+      databasePath
+    );
+    pass(hour);
+    answers.page = new Error("503");
+    await lookTwice();
+    expect(seen()).toBe(unreadable);
+    pass(hour);
+    answers.page = ["b", "a"].map(undated);
+    expect((await lookTwice()).titles).toEqual([]);
+    pass(hour);
+    answers.page = ["c", "b", "a"].map(undated);
+    expect((await lookTwice()).titles).toEqual(["c"]);
+    db.query("UPDATE newest SET fresh = '[]'").run();
+    close();
+  }
+  db.close();
+  rmSync(folder, { recursive: true });
 });

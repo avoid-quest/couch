@@ -1,3 +1,5 @@
+import { Predicate } from "effect";
+
 import type { Output, ServerMessage, SessionState } from "./protocol";
 
 const sessionParts = ["couch", "queue", "playback", "outputs"] as const;
@@ -30,14 +32,22 @@ export function applyEdit(before: string, edit: Edit) {
     .join(entryEnd);
 }
 
+const isMessage = (value: unknown): value is ServerMessage =>
+  Predicate.isObject(value) && typeof value.type === "string";
+function parseMessage(text: string): ServerMessage {
+  const value: unknown = JSON.parse(text);
+  if (!isMessage(value)) throw new Error("Couch sent something unknown.");
+  return value;
+}
+
 export function createMessageReader() {
   const texts = new Map<string, string>();
   return (received: string): ServerMessage => {
     let text = received;
-    let message = JSON.parse(text) as ServerMessage;
+    let message = parseMessage(text);
     if (message.type === "edit") {
       text = applyEdit(texts.get(message.part)!, message.edit);
-      message = JSON.parse(text) as ServerMessage;
+      message = parseMessage(text);
     }
     if (sessionParts.some((part) => part === message.type))
       texts.set(message.type, text);

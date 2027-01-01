@@ -10,6 +10,7 @@ import { capturePlaylistEntry } from "./playlists";
 import { playbackMediaId } from "./progress";
 import { takeRows, type Take } from "./saved";
 import { openSaved, placesIn, topPlace } from "./saved-order";
+import { savedEntry } from "./saved-state";
 
 type WebReference = Extract<ForLaterReference, { kind: "web" }>;
 type Options = {
@@ -141,7 +142,9 @@ export function createForLater({
       .query<Row, [string]>("SELECT id, entry FROM for_later WHERE id = ?")
       .get(id);
     if (!row) throw new ControllerError("It's no longer in Saved.", 404);
-    return JSON.parse(row.entry) as QueueEntry;
+    const entry = savedEntry(row.entry);
+    if (!entry) throw new Error("This saved item can't be read.");
+    return entry;
   };
   const askedEntry = async (reference: unknown): Promise<QueueEntry> => {
     if (Predicate.isObject(reference) && reference.kind === "web") {
@@ -194,12 +197,15 @@ export function createForLater({
                 )
                 .all()
                 .flatMap(({ entry, watched }) => {
-                  try {
-                    const item = publicItem(JSON.parse(entry));
-                    return [{ ...item, ...(watched ? { watched: true } : {}) }];
-                  } catch {
-                    return [];
-                  }
+                  const saved = savedEntry(entry);
+                  return saved
+                    ? [
+                        {
+                          ...publicItem(saved),
+                          ...(watched ? { watched: true } : {}),
+                        },
+                      ]
+                    : [];
                 }),
               places: placesIn(db, "later"),
             });
@@ -221,7 +227,7 @@ export function createForLater({
               .get(entry.source);
             if (existing)
               return {
-                item: publicItem(JSON.parse(existing.entry)),
+                item: publicItem(savedEntry(existing.entry) ?? entry),
                 changed: false,
               };
             if (
