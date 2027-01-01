@@ -15,7 +15,8 @@ const nameKey = "couch.device-name";
 const changed = "couch-device-identity";
 const memory = new Map<string, string>();
 const read = (key: string) => {
-  if (memory.has(key)) return memory.get(key)!;
+  const held = memory.get(key);
+  if (held !== undefined) return held;
   try {
     return localStorage.getItem(key);
   } catch {

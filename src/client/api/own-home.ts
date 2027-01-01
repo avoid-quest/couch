@@ -4,6 +4,7 @@ import {
   isHomeRowId,
   type HomeRow,
 } from "../../shared/home";
+import { fieldsOf } from "../fields-of";
 
 const storageKey = "couch.home-rows";
 const discoverKey = "couch.discover-rows";
@@ -18,10 +19,11 @@ function saved(storage: Pick<Storage, "getItem">, key: string): HomeRow[] {
   }
   if (!Array.isArray(rows)) return [];
   const known = rows.flatMap((row): HomeRow[] => {
-    const shown = row?.shown !== false;
-    if (isHomeRowId(row?.id)) return [{ id: row.id, shown }];
-    return isHomePage(row?.id) && typeof row.name === "string"
-      ? [{ id: row.id, shown, name: row.name }]
+    const { id, name, shown: isShown } = fieldsOf(row);
+    const shown = isShown !== false;
+    if (isHomeRowId(id)) return [{ id, shown }];
+    return isHomePage(id) && typeof name === "string"
+      ? [{ id, shown, name }]
       : [];
   });
   return known.filter(

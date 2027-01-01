@@ -10,6 +10,7 @@ import {
 
 import { LoadBoundary } from "@/components/LoadBoundary";
 import { DidntLoad } from "@/components/Problem";
+import { fieldsOf } from "@/fields-of";
 import { forgetConnection } from "@/session/connection";
 import { loadLocalDeviceName } from "@/session/device-id";
 import { firstChoice } from "@/session/first-choice";
@@ -63,7 +64,7 @@ export const targetNames = (): Record<string, string> => {
   try {
     return Object.fromEntries(
       Object.entries(
-        JSON.parse(localStorage.getItem(namesKey) || "{}") ?? {}
+        fieldsOf(JSON.parse(localStorage.getItem(namesKey) || "{}"))
       ).filter(
         (entry): entry is [string, string] => typeof entry[1] === "string"
       )

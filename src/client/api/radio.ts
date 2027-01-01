@@ -9,17 +9,7 @@ import {
   type RadioStation,
 } from "../../shared/radio";
 import { errorText } from "../error-text";
-import { apiFetch, type ApiCredentials } from "./client";
-
-const radioRequest = (
-  credentials: ApiCredentials,
-  path: string,
-  init: Omit<RequestInit, "headers"> = {}
-) =>
-  apiFetch(credentials, `/api/radio/${path}`, {
-    ...init,
-    headers: { "Content-Type": "application/json" },
-  });
+import { apiJson, type ApiCredentials } from "./client";
 
 export const radioStationQuery = (credentials: ApiCredentials, id: string) =>
   queryOptions({
@@ -27,13 +17,11 @@ export const radioStationQuery = (credentials: ApiCredentials, id: string) =>
     staleTime: 30_000,
     retry: false,
     queryFn: ({ signal }) =>
-      radioRequest(credentials, `stations/${encodeURIComponent(id)}`, {
-        signal,
-      })
-        .then(
-          (response) => response.json() as Promise<{ station: RadioStation }>
-        )
-        .then((result) => result.station),
+      apiJson<{ station: RadioStation }>(
+        credentials,
+        `/api/radio/stations/${encodeURIComponent(id)}`,
+        { signal }
+      ).then((result) => result.station),
   });
 
 export const radioFavoritesListQuery = (credentials: ApiCredentials) =>
@@ -41,12 +29,10 @@ export const radioFavoritesListQuery = (credentials: ApiCredentials) =>
     queryKey: ["radio", "favorites"],
     staleTime: 30_000,
     queryFn: ({ signal }) =>
-      radioRequest(credentials, "favorites", { signal }).then(
-        (r) =>
-          r.json() as Promise<{
-            favorites: RadioStation[];
-            places: Record<string, number>;
-          }>
+      apiJson<{ favorites: RadioStation[]; places: Record<string, number> }>(
+        credentials,
+        "/api/radio/favorites",
+        { signal }
       ),
   });
 
@@ -54,23 +40,20 @@ export const radioSourcesQuery = (credentials: ApiCredentials) =>
   queryOptions({
     queryKey: ["radio", "sources"],
     queryFn: ({ signal }) =>
-      radioRequest(credentials, "sources", { signal }).then(
-        (response) => response.json() as Promise<{ sources: RadioPlaylist[] }>
-      ),
+      apiJson<{ sources: RadioPlaylist[] }>(credentials, "/api/radio/sources", {
+        signal,
+      }),
   });
 
 export const radioProgrammesQuery = (credentials: ApiCredentials) =>
   queryOptions({
     queryKey: ["radio", "programmes"] as const,
     queryFn: ({ signal }) =>
-      radioRequest(credentials, "programmes", { signal })
-        .then(
-          (response) =>
-            response.json() as Promise<{
-              programmes: Record<string, RadioGuide>;
-            }>
-        )
-        .then((result) => result.programmes),
+      apiJson<{ programmes: Record<string, RadioGuide> }>(
+        credentials,
+        "/api/radio/programmes",
+        { signal }
+      ).then((result) => result.programmes),
     staleTime: 30_000,
   });
 
@@ -100,9 +83,7 @@ export const radioSearchQuery = (
       if (source !== "avoid radio" && query.length > 100)
         throw new Error("Search radio with at most 100 characters.");
       const read = <T>(path: string) =>
-        apiFetch(credentials, path, { signal }, 30_000).then(
-          (response) => response.json() as Promise<T>
-        );
+        apiJson<T>(credentials, path, { signal }, 30_000);
       const search = new URLSearchParams({ q: query });
       if (source === "avoid radio") {
         const { playlist, stations } = await read<AvoidRadioCatalog>(
@@ -128,14 +109,13 @@ export const radioSearchQuery = (
         () => []
       );
       const failures: string[] = [];
-      let index = 0;
+      const waiting = playlists.entries();
       await Promise.all(
         Array.from({ length: Math.min(3, playlists.length) }, async () => {
-          while (index < playlists.length && !signal.aborted) {
-            const current = index++,
-              playlist = playlists[current]!;
+          for (const [index, playlist] of waiting) {
+            if (signal.aborted) return;
             try {
-              results[current] = (
+              results[index] = (
                 await read<{ stations: RadioStation[] }>(
                   `/api/radio/playlists/${encodeURIComponent(playlist.id)}/stations`
                 )

@@ -1,5 +1,6 @@
 import { tabHeader } from "../../shared/play-on";
 import { UNEXPLAINED } from "../error-text";
+import { fieldsOf } from "../fields-of";
 
 export type ApiCredentials = { origin: string; token: string };
 
@@ -22,6 +23,7 @@ export const forgetCoreAnswers = () => {
   connectedAt = performance.now();
 };
 new PerformanceObserver((requests) => {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- It observes resources alone, and the browser's list is typed for all there is.
   for (const request of requests.getEntries() as PerformanceResourceTiming[]) {
     const {
       name,
@@ -61,11 +63,19 @@ export async function apiFetch(
   });
   signal.throwIfAborted();
   if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    if (!body.error) console.warn(`${path} answered ${response.status}`);
-    throw new ApiError(body.error ?? UNEXPLAINED, response.status, body);
+    const body = fieldsOf(await response.json().catch(() => null));
+    const error = typeof body.error === "string" ? body.error : undefined;
+    if (!error) console.warn(`${path} answered ${response.status}`);
+    throw new ApiError(error ?? UNEXPLAINED, response.status, body);
   }
   return response;
+}
+
+export async function answerOf<T>(response: Response): Promise<T> {
+  const answer: unknown =
+    response.status === 204 ? undefined : await response.json();
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- Core and its page are of one build, and another build is sent away before it asks for more: the types they share say what Core answers.
+  return answer as T;
 }
 
 export const apiJson = <T>(
@@ -73,11 +83,7 @@ export const apiJson = <T>(
   path: string,
   init?: RequestInit,
   timeoutMs?: number
-) =>
-  apiFetch(credentials, path, init, timeoutMs).then(
-    (response) =>
-      (response.status === 204 ? undefined : response.json()) as Promise<T>
-  );
+) => apiFetch(credentials, path, init, timeoutMs).then(answerOf<T>);
 
 export const apiSend = <T = unknown>(
   credentials: ApiCredentials,

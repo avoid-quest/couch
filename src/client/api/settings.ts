@@ -149,7 +149,7 @@ export const streamingCommunityQuery = (credentials: ApiCredentials) =>
       );
       if (!validStreamingCommunityOrigin(origin))
         throw new Error("Couch didn't send its address.");
-      return { origin: origin! };
+      return { origin };
     },
   });
 

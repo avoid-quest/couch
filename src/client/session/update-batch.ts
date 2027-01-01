@@ -1,17 +1,27 @@
+import { oneOf } from "../../shared/one-of";
 import { isUpdateVersion, type UpdateState } from "../../shared/updates";
 import { errorText } from "../error-text";
+import { fieldsOf } from "../fields-of";
 
+const itemStatuses = ["waiting", "installing", "updated", "failed"] as const;
+const helperStatuses = [
+  "waiting",
+  "checking",
+  "updated",
+  "skipped",
+  "failed",
+] as const;
 export type UpdateBatch = {
   items: Array<{
     id: string;
     name: string;
     version: string;
-    status: "waiting" | "installing" | "updated" | "failed";
+    status: (typeof itemStatuses)[number];
     error?: string;
     startedAt?: number;
   }>;
   helperError?: string;
-  helpers: "waiting" | "checking" | "updated" | "skipped" | "failed";
+  helpers: (typeof helperStatuses)[number];
   helperStartedAt?: number;
   helperCheckedAt?: number | null;
   createdAt: number;
@@ -46,19 +56,12 @@ export function createUpdateBatch(
     interrupt,
     helpers: helpers ? "waiting" : "updated",
     items: targets
-      .filter(
-        (target) =>
-          selected.delete(target.id) &&
-          target.state?.status === "ready" &&
-          target.state.available
+      .flatMap(({ id, name, state }): UpdateBatch["items"] =>
+        selected.delete(id) && state?.status === "ready" && state.available
+          ? [{ id, name, version: state.available, status: "waiting" }]
+          : []
       )
-      .sort((a, b) => rank(a.id) - rank(b.id))
-      .map((target) => ({
-        id: target.id,
-        name: target.name,
-        version: target.state!.available!,
-        status: "waiting",
-      })),
+      .toSorted((a, b) => rank(a.id) - rank(b.id)),
   };
 }
 
@@ -78,61 +81,63 @@ export const batchActive = (batch: UpdateBatch | null) =>
       (item) => item.status === "waiting" || item.status === "installing"
     ));
 
+type BatchItem = UpdateBatch["items"][number];
+const isItemStatus = oneOf(itemStatuses);
+const isHelperStatus = oneOf(helperStatuses);
+const isMissingOr = (type: string, value: unknown) =>
+  value === undefined || typeof value === type;
+const isMissingOrTime = (value: unknown) =>
+  value === undefined || Number.isFinite(value);
+
+function isBatchItem(value: unknown): value is BatchItem {
+  const { id, name, version, status, error, startedAt } = fieldsOf(value);
+  return (
+    typeof id === "string" &&
+    id.length > 0 &&
+    id.length <= 100 &&
+    typeof name === "string" &&
+    name.length <= 200 &&
+    isUpdateVersion(version) &&
+    isItemStatus(status) &&
+    isMissingOr("string", error) &&
+    isMissingOrTime(startedAt) &&
+    (status !== "installing" || startedAt !== undefined)
+  );
+}
+
+function isUpdateBatch(value: unknown): value is UpdateBatch {
+  const batch = fieldsOf(value);
+  return (
+    Number.isFinite(batch.createdAt) &&
+    isHelperStatus(batch.helpers) &&
+    isMissingOr("boolean", batch.interrupt) &&
+    isMissingOr("string", batch.helperError) &&
+    isMissingOrTime(batch.helperStartedAt) &&
+    (batch.helperCheckedAt === null ||
+      isMissingOrTime(batch.helperCheckedAt)) &&
+    (batch.helpers !== "checking" || batch.helperStartedAt !== undefined) &&
+    Array.isArray(batch.items) &&
+    batch.items.length <= 128 &&
+    batch.items.every(isBatchItem)
+  );
+}
+
 export function restoreUpdateBatch(
   text: string | null,
   now = Date.now()
 ): UpdateBatch | null {
   try {
-    const value = JSON.parse(text ?? "null") as UpdateBatch | null;
+    const batch: unknown = JSON.parse(text ?? "null");
+    if (!isUpdateBatch(batch) || batch.createdAt > now) return null;
+    const ids = batch.items.map((item) => item.id);
+    const ranks = ids.map(rank);
     if (
-      !value ||
-      !Number.isFinite(value.createdAt) ||
-      value.createdAt > now ||
-      !["waiting", "checking", "updated", "skipped", "failed"].includes(
-        value.helpers
-      ) ||
-      (value.interrupt !== undefined && typeof value.interrupt !== "boolean") ||
-      (value.helperError !== undefined &&
-        typeof value.helperError !== "string") ||
-      (value.helperStartedAt !== undefined &&
-        !Number.isFinite(value.helperStartedAt)) ||
-      (value.helperCheckedAt !== undefined &&
-        value.helperCheckedAt !== null &&
-        !Number.isFinite(value.helperCheckedAt)) ||
-      (value.helpers === "checking" && value.helperStartedAt === undefined) ||
-      !Array.isArray(value.items) ||
-      value.items.length > 128
+      new Set(ids).size < ids.length ||
+      ranks.some((own, index) => own < (ranks[index - 1] ?? 0)) ||
+      (now - batch.createdAt > batchLifetime && batchActive(batch))
     )
       return null;
-    const ids = new Set<string>();
-    for (const item of value.items) {
-      if (
-        !item ||
-        typeof item.id !== "string" ||
-        !item.id ||
-        item.id.length > 100 ||
-        ids.has(item.id) ||
-        typeof item.name !== "string" ||
-        item.name.length > 200 ||
-        !isUpdateVersion(item.version) ||
-        !["waiting", "installing", "updated", "failed"].includes(item.status) ||
-        (item.error !== undefined && typeof item.error !== "string") ||
-        (item.startedAt !== undefined && !Number.isFinite(item.startedAt)) ||
-        (item.status === "installing" && item.startedAt === undefined)
-      )
-        return null;
-      ids.add(item.id);
-    }
-    if (
-      value.items.some(
-        (item, index) =>
-          index > 0 && rank(item.id) < rank(value.items[index - 1]!.id)
-      )
-    )
-      return null;
-    if (now - value.createdAt > batchLifetime && batchActive(value))
-      return null;
-    return value;
+    return batch;
   } catch {
     return null;
   }
@@ -155,7 +160,6 @@ export function saveUpdateBatch(
   }
 }
 
-type BatchItem = UpdateBatch["items"][number];
 type BatchActions = {
   save(batch: UpdateBatch): void;
   changed(batch: UpdateBatch): void;
@@ -196,36 +200,29 @@ export async function runUpdateBatch(
     if (!helpersFinished(batch)) {
       fresh();
       const resume = batch.helpers === "checking";
-      save({
-        ...batch,
-        helpers: "checking",
-        helperStartedAt: batch.helperStartedAt ?? now(),
-      });
-      await actions.helpers(resume, batch.helperStartedAt!);
+      const helperStartedAt = batch.helperStartedAt ?? now();
+      save({ ...batch, helpers: "checking", helperStartedAt });
+      await actions.helpers(resume, helperStartedAt);
       save({ ...batch, helpers: "updated", helperError: undefined });
     }
     for (const planned of batch.items) {
       if (planned.status === "updated") continue;
       if (planned.status === "failed") return;
       active = planned.id;
-      if (planned.status === "waiting") {
+      let item = planned;
+      if (item.status === "waiting") {
         fresh();
-        save(
-          itemState(planned.id, {
-            status: "installing",
-            startedAt: now(),
-            error: undefined,
-          })
-        );
-        await actions.install(
-          batch.items.find((item) => item.id === planned.id)!,
-          batch.interrupt === true
-        );
+        item = {
+          ...item,
+          status: "installing",
+          startedAt: now(),
+          error: undefined,
+        };
+        save(itemState(item.id, item));
+        await actions.install(item, batch.interrupt === true);
       }
       actions.signal.throwIfAborted();
-      await actions.confirm(
-        batch.items.find((item) => item.id === planned.id)!
-      );
+      await actions.confirm(item);
       save(itemState(planned.id, { status: "updated", error: undefined }));
     }
   } catch (error) {

@@ -7,7 +7,7 @@ import type {
   ProviderPage,
 } from "../../shared/providers";
 import { errorText } from "../error-text";
-import { apiFetch, apiJson, type ApiCredentials } from "./client";
+import { apiJson, type ApiCredentials } from "./client";
 
 export type ProviderSearchPage = ProviderPage & { warning?: string };
 
@@ -71,14 +71,14 @@ async function browse(
   )
     return { items: [] };
   const read = (request: BrowseRequest) =>
-    apiFetch(
+    apiJson<ProviderPage>(
       credentials,
       `/api/providers/${provider}/items?${new URLSearchParams(Object.entries({ q: request.query, url: request.url, cursor: request.cursor }).filter((entry): entry is [string, string] => !!entry[1]))}`,
       { signal },
       30_000
-    ).then((response) => response.json() as Promise<ProviderPage>);
-  if (provider !== "raiplay" || !target.query || target.cursor)
-    return read(target);
+    );
+  const { query } = target;
+  if (provider !== "raiplay" || !query || target.cursor) return read(target);
   const [catalogue, live] = await Promise.allSettled([
     oneLetter ? { items: [] } : read(target),
     read({ url: "https://www.raiplay.it/dirette" }),
@@ -89,7 +89,7 @@ async function browse(
   const channels =
     live.status === "fulfilled"
       ? live.value.items.filter((item) =>
-          normalize(item.title).includes(normalize(target.query!))
+          normalize(item.title).includes(normalize(query))
         )
       : [];
   if (catalogue.status === "rejected" && !channels.length)
@@ -119,7 +119,7 @@ export const providerBrowseQuery = (
 ) =>
   infiniteQueryOptions({
     queryKey: ["search", "providers", provider, request] as const,
-    initialPageParam: request.cursor as string | undefined,
+    initialPageParam: request.cursor,
     queryFn: ({ pageParam, signal }) =>
       browse(credentials, provider, { ...request, cursor: pageParam }, signal),
     getNextPageParam: (page: ProviderSearchPage) =>

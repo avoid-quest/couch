@@ -1,12 +1,19 @@
+import { fieldsOf } from "@/fields-of";
+
 import type { RadioStation } from "../../../shared/radio";
 
+const isStation = (value: unknown): value is RadioStation => {
+  const { id, name, url } = fieldsOf(value);
+  return [id, name, url].every((text) => typeof text === "string");
+};
 const radioRecentsKey = (installationId: string) =>
   `couch.radio-recents:${installationId}`;
 export const readRadioRecents = (installationId: string): RadioStation[] => {
   try {
-    return JSON.parse(
+    const stations: unknown = JSON.parse(
       localStorage.getItem(radioRecentsKey(installationId)) ?? "[]"
-    ) as RadioStation[];
+    );
+    return Array.isArray(stations) ? stations.filter(isStation) : [];
   } catch {
     return [];
   }
