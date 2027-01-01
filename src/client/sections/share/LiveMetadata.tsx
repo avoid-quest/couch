@@ -12,7 +12,6 @@ const fields = {
   description: { label: "Now playing", placeholder: "Now playing" },
 };
 
-/** What listeners read of a Live: its title, or what plays in it now. */
 export function LiveField({
   of,
   value,
@@ -40,13 +39,11 @@ export function LiveField({
   );
 }
 
-/** What was typed, but the title as listeners read it now. */
 export const withoutRenaming = (draft: LiveMetadata, sent: LiveMetadata = {}): LiveMetadata => ({
   ...draft,
   title: sent.title,
 });
 
-/** A running Live by its title and time, and what plays in it now, to change between sets. Listeners see it at once. */
 export function LiveDetails({ source, title }: { source: LiveSource; title: string }) {
   const { connected, command } = useSessionGate();
   const [draft, setDraft] = useState<LiveMetadata>(source.metadata ?? {});
@@ -94,10 +91,8 @@ export function LiveDetails({ source, title }: { source: LiveSource; title: stri
             aria-label="Change the title"
             title="Change the title"
             aria-expanded={isRenaming}
-            // Closed now it would take back a title that is already on its way.
             disabled={pending}
             onClick={() => {
-              // A title somebody gave up on must not go out with the next Update.
               if (isRenaming) setDraft((now) => withoutRenaming(now, source.metadata));
               setIsRenaming(!isRenaming);
             }}

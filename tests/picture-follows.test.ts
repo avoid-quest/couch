@@ -10,7 +10,6 @@ const playback = {} as PlaybackSummary;
 
 type Plays = typeof song | typeof film | typeof loading;
 const byHand = (player: Plays) => ({ ...player, isByHand: true });
-/** How often the player opens by itself while these play one after the other. */
 function opened(isTv: boolean, players: (Plays & { isByHand?: boolean })[]) {
   let wasHeard = false;
   return players.filter(({ isByHand = false, ...player }) => {
@@ -34,7 +33,6 @@ test("a film somebody left for Home stays left, also as the next one comes", () 
 test("a film started by hand after a song doesn't pull back who left it, nor does what follows it", () => {
   expect(opened(true, [song, byHand(loading), byHand(film)])).toBe(0);
   expect(opened(true, [song, byHand(loading), loading, film])).toBe(0);
-  // A song somebody started is heard all the same.
   expect(opened(true, [byHand(loading), byHand(song), loading, film])).toBe(1);
 });
 

@@ -16,7 +16,6 @@ export function TvAppearancePreview({
 }) {
   const seconds = usePreviewSeconds(appearance);
   return (
-    // Only an answer or the time closes it: neither Back nor a press beside it does.
     <Dialog open={!!appearance.preview && seconds > 0}>
       <DialogContent size="lg" showCloseButton={false} data-tv-local-only>
         <LayerHeader>

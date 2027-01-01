@@ -10,10 +10,8 @@ import {
   type DeviceSharing,
 } from "../../shared/device-sharing";
 
-// This device's one name, reused with every Couch: the Couch app's installation name, or this browser's storage.
 const nameKey = "couch.device-name";
 const changed = "couch-device-identity";
-// Full or blocked storage keeps values for this tab, so saving and pairing still work.
 const memory = new Map<string, string>();
 const read = (key: string) => {
   if (memory.has(key)) return memory.get(key)!;
@@ -39,7 +37,6 @@ const validName = (value: unknown) => {
   }
 };
 let name = couchApp?.deviceName ? null : validName(read(nameKey));
-// A deliberate browser switch carries only the public name, never the device ID, and only a saved Couch may rename this browser.
 if (
   !couchApp &&
   typeof location !== "undefined" &&
@@ -59,7 +56,6 @@ if (
   );
 }
 export const deviceNameHash = () => (name ? `#device-name=${encodeURIComponent(name)}` : "");
-// What this device shares, like its name: the Couch app's own choice, or this browser's storage.
 const sharingKey = "couch.device-sharing";
 const readSharing = (key = sharingKey): DeviceSharing => {
   try {
@@ -69,13 +65,10 @@ const readSharing = (key = sharingKey): DeviceSharing => {
     return defaultDeviceSharing;
   }
 };
-// In the app, what a pairing shares while nobody chose for all: kept by the Couch it was made with, in its origin's
-// storage, so that the ones paired before stay as they are.
 const pairedKey = "couch.shares-from-pairing";
 const shared: DeviceSharing = { audio: true, video: true };
 let sharing = couchApp?.deviceSharing ? defaultDeviceSharing : readSharing();
 
-/** The SDK and Couch use the same storage, including when browser storage is unavailable. */
 export const storage: SendspinStorage = { getItem: read, setItem: write };
 
 const announce = (next: string | null) => {
@@ -84,7 +77,6 @@ const announce = (next: string | null) => {
     window.dispatchEvent(new Event(changed));
   }
 };
-/** Reads the Couch app's name; older apps without the bridge keep browser storage. */
 export async function loadLocalDeviceName() {
   if (couchApp?.deviceName) announce(await couchApp.deviceName());
 }
@@ -105,7 +97,6 @@ const announceSharing = (next: DeviceSharing) => {
     window.dispatchEvent(new Event(changed));
   }
 };
-/** Reads the Couch app's choice; older apps without the bridge keep browser storage. */
 export async function loadLocalDeviceSharing() {
   if (!couchApp?.deviceSharing) return;
   const { audio, video, chosen } = await couchApp.deviceSharing();
@@ -116,7 +107,6 @@ export const localDeviceSharing = () => sharing;
 export async function saveLocalDeviceSharing(value: DeviceSharing) {
   if (!isDeviceSharing(value)) throw new Error("Choose which outputs to share.");
   if (couchApp?.deviceSharing) {
-    // One output switched off after a pairing leaves the other on with this Couch alone. Both off is off for all.
     const { chosen } = await couchApp.deviceSharing();
     if (chosen === false && read(pairedKey) && (value.audio || value.video))
       write(pairedKey, JSON.stringify(value));
@@ -124,7 +114,6 @@ export async function saveLocalDeviceSharing(value: DeviceSharing) {
   } else write(sharingKey, JSON.stringify(value));
   announceSharing(value);
 }
-/** From its pairing on, a device shares its speakers and screen, unless somebody chose otherwise here before. */
 export async function shareOncePaired() {
   if (couchApp?.deviceSharing) {
     if ((await couchApp.deviceSharing()).chosen !== false) return;
@@ -156,8 +145,6 @@ export const useLocalDeviceName = () =>
 export const useLocalDeviceSharing = () =>
   useSyncExternalStore(subscribeDeviceIdentity, localDeviceSharing, () => defaultDeviceSharing);
 
-// Couch and Sendspin share the SDK's identity: the id is the public key of a secret that the SDK keeps. Working it out
-// takes its cryptography, and a slow phone a fifth of a second, so it is done once and kept with the secret it is for.
 const idKey = "couch.device-id",
   secretKey = "sendspin-identity-sk";
 const knownId = () => {
@@ -165,7 +152,6 @@ const knownId = () => {
   return secret && secret === read(secretKey) ? known : undefined;
 };
 let id = knownId();
-/** Before anything asks for the id: at once, but for a device that has none yet. */
 export async function loadDeviceId() {
   if (id) return;
   const { loadSendspinClientIdentity } = await import("./client-identity");
@@ -177,6 +163,5 @@ export function deviceId() {
   return id;
 }
 
-/** Whether this Device shows the looked-at Playback's picture. */
 export const showsPicture = (state: Pick<SessionState, "outputs"> | null | undefined) =>
   !!state?.outputs?.some((output) => output.deviceId === deviceId() && output.picture);

@@ -5,16 +5,13 @@ import { providerForUrl } from "../../../shared/providers";
 import { seriesOf } from "../../../shared/series";
 import type { HistoryItem } from "../../../shared/viewing";
 
-/** One thing somebody watched or heard: a film, or the episodes of one series, latest first. */
 export type Played = [HistoryItem, ...HistoryItem[]];
 
-/** A programme of RaiPlay by its name: it files its days in one place and another, and older plays in none. */
 const programmeOf = ({ url = "", collection, subtitle }: HistoryItem) =>
   providerForUrl(url) === "raiplay"
     ? (collection?.parent?.title ?? subtitle)?.toLowerCase()
     : undefined;
 
-/** Everything played, each thing once at its latest: a site's new address makes no second one of it. */
 export function playedOnce(items: HistoryItem[]): Played[] {
   const seen = new Set<string>();
   const groups = new Map<string, Played>();
@@ -32,7 +29,6 @@ export function playedOnce(items: HistoryItem[]): Played[] {
 
 const byLatest = (a: HistoryItem, b: HistoryItem) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0);
 const midnight = (time: number) => new Date(time).setHours(0, 0, 0, 0);
-/** Close days by name, then ever longer stretches, so that a quiet day takes no line of its own. */
 function stretchOf(at: number, now = Date.now()) {
   const days = Math.round((midnight(now) - midnight(at)) / 86_400_000);
   if (days <= 0) return "Today";
@@ -42,10 +38,8 @@ function stretchOf(at: number, now = Date.now()) {
   return new Date(at).toLocaleDateString(language, { month: "long", year: "numeric" });
 }
 
-/** What it is called: a series by its name, then which episodes; anything else with whom it is by. */
 export function playedCaption([item, ...more]: Played, stretch?: string) {
   const { title, lead } = mediaCaption(item);
-  // How much is left, else which day it was, where the heading doesn't say.
   const left =
     !item.watched && item.position > 0 && item.duration
       ? `${formatRuntime(item.duration - item.position)} left`
@@ -63,7 +57,6 @@ export function playedCaption([item, ...more]: Played, stretch?: string) {
     );
     return { title, meta: metaLine(more.length ? said.join(", ") : lead, left) };
   }
-  // A programme's episode begins with the programme's name.
   const whole = item.subtitle;
   if (whole && title.toLowerCase().startsWith(`${whole.toLowerCase()} - `))
     return {
@@ -82,7 +75,6 @@ export function playedCaption([item, ...more]: Played, stretch?: string) {
   };
 }
 
-/** What was played, latest first, in stretches of time; what one saw of a series in one of them is one thing there. */
 export function playedIn(items: HistoryItem[], now = Date.now()) {
   const once = playedOnce(items).flat().toSorted(byLatest);
   const stretches = new Map<string, HistoryItem[]>();

@@ -10,8 +10,6 @@ import {
 } from "electron";
 import type { CaptureKind, CaptureSelection, CaptureSource } from "../src/shared/capture";
 
-// The system setting that allows each kind of capture, and what to turn on there. macOS asks
-// only the first time Couch captures; after that only System Settings changes its answer.
 const settings: Partial<
   Record<NodeJS.Platform, Partial<Record<"screen" | "microphone", [url: string, action: string]>>>
 > = {
@@ -29,7 +27,6 @@ const settings: Partial<
     microphone: ["ms-settings:privacy-microphone", "Turn on microphone access for desktop apps."],
   },
 };
-// System audio comes with a screen or window's capture.
 const media = (kind: unknown) => {
   if (kind !== "system-audio" && kind !== "screen" && kind !== "microphone")
     throw new Error("Choose what to share.");
@@ -45,20 +42,13 @@ const originOf = (url: string | null) => {
   }
 };
 
-// Capture belongs to this app's current Couch page, including in Client mode.
-// Preparing a source grants one display request, never a persistent screen permission.
-// Another Couch's page (Client mode) gets the microphone, a screen or window, or this computer's
-// audio only after this computer's owner allows it in a native prompt, each time; this computer's
-// own Couch (`localOrigin`) doesn't ask.
 export function createCapture(
   contents: () => WebContents | null,
   address: () => string | null,
   localOrigin: string,
 ) {
-  // A saved address may differ from its window's origin, such as by a trailing slash.
   const origin = () => originOf(address());
   let sources: CaptureSource[] = [];
-  // `issued` is "asking" while the owner decides on a display request, then true once it is granted.
   type Grant = {
     frame: WebFrameMain;
     origin: string;
@@ -110,7 +100,6 @@ export function createCapture(
         const [major = 0, minor = 0] = process.getSystemVersion().split(".").map(Number);
         return major > 14 || (major === 14 && minor >= 2);
       })());
-  // Cancelling, replacing, navigating or closing also closes an open prompt.
   const revoke = () => {
     clearDelegated();
     generation++;
@@ -160,7 +149,6 @@ export function createCapture(
   return {
     clear,
     systemAudio,
-    /** Transfers the current local owner's microphone grant to its owned native session. */
     consumeMicrophone() {
       const grant = prepared();
       if (
@@ -172,7 +160,6 @@ export function createCapture(
         throw new Error("No current local microphone preparation for native capture.");
       revoke();
     },
-    // Main delegates only the current owner’s temporary microphone grant to its exact capture frame.
     delegateMicrophone(target: WebContents) {
       const grant = prepared();
       if (
@@ -202,7 +189,6 @@ export function createCapture(
         },
       };
     },
-    // What the owner still has to allow in the system's settings for this kind; null when nothing.
     access(kind: unknown): string | null {
       owner();
       const type = media(kind);
@@ -219,8 +205,6 @@ export function createCapture(
     async sources(): Promise<CaptureSource[]> {
       const frame = owner();
       const request = generation;
-      // Pictures only for this computer's own Couch: another Couch's page (Client mode) would see a window's
-      // content before the owner allows it, so it gets names alone.
       const pictures = origin() === localOrigin;
       const found = await desktopCapturer.getSources({
         types: ["screen", "window"],
@@ -254,7 +238,6 @@ export function createCapture(
       )
         throw new Error("Choose what to share.");
       const choice = selection as CaptureSelection;
-      // Audio is part of what the owner allows: a screen includes it only when asked; PC audio always does.
       if (
         (choice.audio !== undefined && typeof choice.audio !== "boolean") ||
         (choice.kind === "system-audio" && choice.audio === false)
@@ -281,7 +264,6 @@ export function createCapture(
           throw new Error("This Couch changed meanwhile. Start sharing again.");
         if (!allowed) throw new Error("Microphone sharing wasn't allowed on this computer.");
       }
-      // Name the source from this computer's own list, not the page's.
       const source =
         choice.kind === "microphone"
           ? undefined
@@ -319,7 +301,6 @@ export function createCapture(
             "mediaTypes" in details &&
             details.mediaTypes?.length === 1 &&
             details.mediaTypes[0] === "audio";
-          // Electron 44 requests display capture as media with no microphone/camera mediaTypes.
           const display =
             permission === "media" &&
             grant &&
@@ -341,7 +322,6 @@ export function createCapture(
       session.defaultSession.setPermissionCheckHandler(
         (requester, permission, requestingOrigin, details) => {
           const grant = prepared();
-          // Chromium checks an issued display device again while opening it, without a mediaType.
           return (
             permission === "fullscreen" ||
             (trusted(requester, requestingOrigin, details.isMainFrame) &&
@@ -358,7 +338,6 @@ export function createCapture(
         },
       );
       session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
-        // Electron denies with null, which its types omit; an empty answer also throws.
         const deny = () => callback(null!);
         const grant = prepared();
         const page = contents();
@@ -385,8 +364,6 @@ export function createCapture(
           grant.issued = true;
           return callback(streams);
         }
-        // Asked here rather than when preparing: the page's click only lasts a few seconds,
-        // and Chromium checks it when the page requests the display, not when this answers.
         grant.issued = "asking";
         const asked = generation;
         const picture = `the ${source.kind} “${source.name}”`;

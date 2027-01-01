@@ -8,7 +8,6 @@ import { savedUndoMs } from "../../../shared/undo";
 import type { HistoryItem } from "../../../shared/viewing";
 import type { KeptItem } from "./kept";
 
-/** What Core knows it by; a list goes as it was seen. */
 type Removed = { kind: SavedKind; id: string; revision?: number };
 
 const removedOf = (kept: KeptItem): Removed => {
@@ -18,16 +17,10 @@ const removedOf = (kept: KeptItem): Removed => {
   return { kind: kept.kind, id: kept.item.id };
 };
 
-/** Takes something out of Continue or Saved, with the Undo that puts it back in its place: the same from every screen. */
 export function useRemovals(credentials: ApiCredentials) {
   const session = useOptionalSessionGate();
   const client = useQueryClient();
-  /**
-   * Any number at once, whatever they are, with one Undo for all of them: Core takes them out together. It says itself
-   * what failed; the answer is whether they went.
-   */
   const remove = (items: Removed[]): Promise<boolean> => {
-    // This page names the removal, so that an answer that got lost loses nothing: asked again, Core says what it did.
     const token = createId();
     const refresh = () =>
       Promise.all(
@@ -56,7 +49,6 @@ export function useRemovals(credentials: ApiCredentials) {
   return {
     fromContinue: (item: HistoryItem) => remove([{ kind: "continue", id: item.mediaId }]),
     fromSaved: (all: KeptItem[]) => remove(all.map(removedOf)),
-    /** Undoes a Save. Asked again it does no harm: what is gone is gone. A list somebody changed since stays. */
     takeBack: async (item: Removed) => {
       const isGone = (reason: unknown) =>
         item.kind !== "list" && reason instanceof ApiError && reason.status === 404;

@@ -9,21 +9,17 @@ import { mixcloudLink } from "../../shared/mixcloud";
 import { label, ProviderError, withDeadline, withProviderItem } from "./http";
 
 const pageSize = 24;
-// The API's largest page, used to expand a whole list for queueing.
 const listPage = 100;
 const maxOffset = 2_400;
 const maxList = 500;
-// Expanding a whole list reads up to five pages one after another; together they get the deadline one request has.
 const listTime = 30_000;
 
 function mix(row: SourceItem): ProviderItem {
   const item = sourceItem("mixcloud", row);
-  // Archive searches match genres in the description as well as the title.
   item.description = label(row.tags?.slice(0, 8).join(", ") || row.description, 2000);
   return item;
 }
 
-/** One page of a list's mixes, each placed in `collection` by its position in the whole list. */
 const mixcloudMixes = Effect.fnUntraced(function* (
   offset: number,
   limit: number,
@@ -89,7 +85,6 @@ export async function browseMixcloud(
       ...next(!!value.nextCursor),
     });
   }
-  // A user's page lists their uploads, and their playlists before the first upload.
   const read = Effect.gen(function* () {
     const [about, lists] = yield* Effect.all(
       [
@@ -127,7 +122,6 @@ export async function browseMixcloud(
   });
 }
 
-/** A user's uploads, favorites or listens or a playlist, whole, for Play all and Autoplay: its first 500 mixes. */
 export async function loadMixcloudList(url: string, signal?: AbortSignal): Promise<ProviderPage> {
   const page = mixcloudLink(url);
   if (page?.shape !== "playlist")

@@ -6,8 +6,6 @@ import {
   type UpdateState,
 } from "../shared/updates";
 
-// The existing Main/Core parent port carries requests; reads remain available
-// while a check or download runs in Main.
 export function createNativeUpdates(send?: (requestId: string, action: UpdateAction) => void) {
   const pending = new Map<
     string,

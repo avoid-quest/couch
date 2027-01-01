@@ -3,7 +3,6 @@ import type { UpdateState } from "../../../shared/updates";
 import { language } from "@/time-format";
 import type { HelperUpdate } from "../../../shared/helper-updates";
 
-/** Older hosts send command banners; keep Core's raw versions for compatibility checks and diagnosis. */
 export function mediaToolVersion({ name, version }: Pick<HelperUpdate, "name" | "version">) {
   const value = version?.trim();
   const banner =
@@ -25,7 +24,6 @@ export const updateBusy = (state?: UpdateState) =>
 export const updateReady = (state?: UpdateState) => state?.status === "ready" && !!state.available;
 const activePlayback = (status: string) => ["loading", "playing", "paused"].includes(status);
 
-/** A server restart affects every playback, not only the one this viewer controls. */
 export function updateInterrupts(
   state:
     | (Pick<SessionState, "playbacks" | "outputs" | "liveSources"> & {
@@ -55,7 +53,6 @@ export function updateInterrupts(
 const when = (time: number) =>
   new Date(time).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" });
 
-/** The TV's last root update (app/update.ts), or null where the system doesn't update Couch on its own. */
 export function automaticUpdateStatus({ version, automatic }: UpdateState): string | null {
   if (!automatic) return null;
   if (!automatic.installed) return "Run sudo couch-setup --tv once to turn on automatic updates.";
@@ -78,7 +75,6 @@ export function automaticUpdateStatus({ version, automatic }: UpdateState): stri
             : `Up to date. Checked ${when(last.at)}`;
 }
 
-/** When this app's downloaded update installs without the Update button; only this app can say. */
 export function updateInstallHint(state: UpdateState, local: boolean): string | null {
   if (state.status !== "ready" || !local) return null;
   return `Couch ${state.available} ${

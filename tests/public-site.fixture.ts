@@ -3,10 +3,8 @@ import net, { type AddressInfo } from "node:net";
 import type { TestContext } from "node:test";
 import tls from "node:tls";
 
-/** Serves one public hostname from a local site: Core's connections to it reach `handler`, not the network. */
 export function publicSite(t: TestContext, hostname: string, handler: http.RequestListener) {
   const server = http.createServer((request, response) => {
-    // One answer per connection, so no pooled socket outlives the test.
     response.shouldKeepAlive = false;
     handler(request, response);
   });

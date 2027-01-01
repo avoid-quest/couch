@@ -1,5 +1,3 @@
-// Upload clock exchange and sample serialization run off the UI thread.
-// AudioData carries an explicit source-realm performance.timeOrigin across this seam.
 import {
   createAudioDataSequencer,
   interleaveAudioData,
@@ -10,7 +8,6 @@ import { SecureRandom } from "effect/crypto";
 let socket: WebSocket | undefined,
   stopped = false;
 let sequence = 0,
-  // When a block was last lost, and since when blocks are: four seconds without a loss end the trouble.
   lostAt = -Infinity,
   troubleAt = 0;
 const sequencer = createAudioDataSequencer();
@@ -31,7 +28,6 @@ self.onmessage = async (event) => {
       const timestamp = rebaseAudioDataTimestamp(frame.timestamp, event.data.timeOrigin);
       if (!isCaptureClockTimestamp(timestamp))
         throw new Error("Capture timestamps do not use this browser's monotonic clock.");
-      // Dropped processor frames keep their missing sample positions.
       const step = sequencer.next({
         timestamp,
         sampleRate: frame.sampleRate,
@@ -45,7 +41,6 @@ self.onmessage = async (event) => {
             : "The audio input's capture clock was interrupted.",
         );
       const rate = step.format.sampleRate;
-      // Core plays stereo: a wider input sends its first two channels, its front pair.
       const { channels: sent, samples } = interleaveAudioData(frame, 2);
       for (let start = 0; start < frame.numberOfFrames; start += 4096) {
         const frames = Math.min(4096, frame.numberOfFrames - start),
@@ -61,8 +56,6 @@ self.onmessage = async (event) => {
         view.setBigInt64(24, BigInt(Math.round(step.timestamp + (start / rate) * 1e6)), true);
         view.setUint32(32, frames, true);
         new Float32Array(buffer, 40).set(samples.subarray(start * sent, (start + frames) * sent));
-        // A Core or connection that stands still takes nothing: what there is no room for is lost, and the sample count
-        // says so. One that still loses sound four seconds later is too slow for this input.
         if (connection.bufferedAmount + buffer.byteLength <= 192_000) connection.send(buffer);
         else {
           const now = performance.now();

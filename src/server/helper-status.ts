@@ -3,23 +3,14 @@ import { mkdir, open, readFile, rename } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Helper } from "./helpers";
 
-// What Core actually selected for each helper, kept in <data>/helpers/status.json so a
-// diagnosis can name the executable that runs. Only Core writes it; reading it never
-// checks, downloads or selects a helper.
 export type SelectedHelper = {
   origin: "system" | "managed" | "bundled";
-  // A managed copy's release; a system or bundled copy's first line of --version.
   version: string;
   path: string;
-  // The SHA-256 Couch verified when it downloaded this copy; null for system/bundled copies
-  // and copies downloaded before Couch recorded it.
   sha256: string | null;
-  // When the selection check last ran this executable.
   verifiedAt: string;
-  // The latest release seen by that check; null when offline or not checked.
   latest: string | null;
 };
-// A managed copy on disk.
 type ManagedCopy = { sha256: string | null; installedAt: string | null };
 export type HelperStatus = {
   schema: 1;
@@ -39,8 +30,6 @@ async function readJson(file: string): Promise<unknown> {
   }
 }
 
-// Flushes a rename or removal in this directory to disk. Windows can't open a directory to
-// flush it; there NTFS's journal records the rename.
 async function syncDirectory(directory: string) {
   if (process.platform === "win32") return;
   const handle = await open(directory, "r");
@@ -51,8 +40,6 @@ async function syncDirectory(directory: string) {
   }
 }
 
-// Written and flushed beside the file, then renamed over it and the rename flushed, so a
-// reader never sees half of it and a power cut after this returns keeps the new version.
 async function writeJson(file: string, value: unknown) {
   const temporary = `${file}.${process.pid}.tmp`;
   const created = await mkdir(dirname(file), { recursive: true });
@@ -68,8 +55,6 @@ async function writeJson(file: string, value: unknown) {
   await syncDirectory(dirname(file));
 }
 
-// The status as recorded, keeping only entries of the expected shape: a damaged record
-// loses its history but never stops Core choosing a helper.
 export async function readStatus(directory: string): Promise<HelperStatus> {
   const value = await readJson(join(directory, "status.json"));
   const status = empty();
@@ -107,7 +92,6 @@ export async function readStatus(directory: string): Promise<HelperStatus> {
 
 let writing = Promise.resolve();
 
-// Core's changes one at a time, so concurrent checks don't drop each other's.
 export function updateStatus(directory: string, change: (status: HelperStatus) => void) {
   writing = writing
     .then(async () => {

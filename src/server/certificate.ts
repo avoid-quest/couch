@@ -10,7 +10,6 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { isIPv4 } from "node:net";
 import { join } from "node:path";
 
-// DER (X.690) for the few types an X.509 certificate needs.
 const der = (tag: number, ...parts: Buffer[]) => {
   const body = Buffer.concat(parts);
   const size =
@@ -33,11 +32,6 @@ const ecdsaSha256 = sequence(oid("2a8648ce3d040302"));
 const name = sequence(der(0x31, sequence(oid("550403"), der(0x0c, Buffer.from("Couch")))));
 const day = 86_400_000;
 
-// Core's self-signed certificate (#644 HTTPS). The key is made once and kept, so the app's pin
-// (the key's SHA-256) survives a certificate reissued for new names or before it expires.
-// iPhones apply Apple's rules to every TLS server: names in subjectAltName, serverAuth, and
-// at most 825 days (https://support.apple.com/en-us/103769). The LAN listener is IPv4-only,
-// so the names are DNS names and IPv4 addresses.
 export async function certificate(dir: string, names: string[]) {
   await mkdir(dir, { recursive: true, mode: 0o700 });
   const keyPath = join(dir, "key.pem"),

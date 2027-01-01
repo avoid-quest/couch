@@ -10,12 +10,6 @@ import { PlayingMenu } from "./PlayingMenu";
 import { usePlayerCopy } from "./usePlayerCopy";
 import { usePlaying } from "./usePlaying";
 
-/**
- * The top line shows and hides with the band. Over a video it is one line, as in YouTube's and Netflix's fullscreen:
- * Back, the title (opening Details) with its relationship links under it, and at the right the end time, on the TV the
- * clock, and what one can do with it. Beside artwork that sits at the top right too, with Back, a Remote's TV status,
- * and Stop sharing while this device shares (docs/live-inputs.md).
- */
 export function PlayerTop({
   shown,
   peek,
@@ -25,20 +19,16 @@ export function PlayerTop({
   options,
 }: {
   shown: boolean;
-  /** A TV's keys act on the picture: the line only says what plays. */
   peek: boolean;
   infoShown: boolean;
   onInfo: () => void;
-  /** Where Identify song puts its button over a picture. */
   identifyControls: (element: HTMLDivElement | null) => void;
-  /** Options, where the row at the bottom has no room for them. */
   options?: ReactNode;
 }) {
   const shell = useShell();
   const { state, current, title, radio, tvPresentation, playerTarget, artworkStage, osd, sharing } =
     usePlaying();
   const { byline, context, linkedTitle } = usePlayerCopy();
-  // Up next opened over a video (index.css) starts below the top band, so it publishes its height.
   const topBand = useCallback((element: HTMLDivElement | null) => {
     if (!element) return;
     const root = document.documentElement.style;
@@ -51,7 +41,6 @@ export function PlayerTop({
       root.removeProperty("--player-top");
     };
   }, []);
-  // Back leads the top line on every screen: a pointer has no Back key, and on the TV a controller reaches it too.
   const backLabel = `Back to ${playerTarget ? "Remote" : shell.playerBackLabel}`;
   const back = (
     <Button
@@ -65,7 +54,6 @@ export function PlayerTop({
       <ArrowLeft aria-hidden="true" />
     </Button>
   );
-  // What a device shares can't be saved or listed, and a Live's listeners ask Couch for nothing they don't need.
   const menu = current && !current.liveSourceId && (
     <PlayingMenu infoShown={infoShown} onInfo={onInfo} />
   );
@@ -131,7 +119,6 @@ export function PlayerTop({
             {sharing && <SharingInPlayer />}
             {!radio && <PlayerEndTime state={state} className="mr-1 max-sm:hidden" />}
             {tvPresentation && <DigitalClock />}
-            {/* A phone's line has room for what a film needs: a song in one is found from the "…". */}
             <div
               ref={identifyControls}
               className={cn("empty:hidden max-sm:hidden", peek && "invisible")}

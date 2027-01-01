@@ -1,9 +1,6 @@
 import type { LiveSource } from "./live-input";
 import type { Action, Output, PlaybackControls, PlaybackSummary } from "./protocol";
 
-// Delivery is a Core decision. A split picture/speaker needs a clock even with
-// one speaker. Timestamped captures keep theirs with one receiver, so another
-// that joins changes nothing for it.
 export function playbackDelivery({
   source,
   outputs,
@@ -57,8 +54,6 @@ export function playbackControls({
   };
 }
 
-// Explicit device level/mute and local participation are separate from programme
-// authority. Unrecognised/legacy programme actions do not gain live authority.
 export function playbackActionAllowed(action: Action, controls: PlaybackControls) {
   switch (action.type) {
     case "leave":
@@ -67,7 +62,7 @@ export function playbackActionAllowed(action: Action, controls: PlaybackControls
     case "mute":
       return !!action.deviceId || controls.programme;
     case "output":
-      return true; // Hub authorizes the requested device/channels.
+      return true;
     case "seek":
       return controls.seek;
     case "holdSpeed":

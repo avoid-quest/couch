@@ -194,7 +194,6 @@ const clock = (seconds: number) =>
 const seconds = (value: number) => `${value > 0 ? "+" : ""}${value.toFixed(1)} s`;
 const speedLabel = (speed: number) => `${speed}×`;
 
-/** What both player menus share: one command at a time, focus kept on the control that sent it, and Save as default. */
 function usePlaybackCommands({
   entry,
   player,
@@ -233,7 +232,6 @@ function usePlaybackCommands({
   const run = async (action: Action) => {
     if (commandPending.current) return false;
     commandPending.current = true;
-    // A pressed choice is disabled while its command runs; focus returns to it rather than dropping out (#644 ticket 12).
     const trigger =
       document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
     focusRequest.current?.cancel();
@@ -253,7 +251,6 @@ function usePlaybackCommands({
     } finally {
       commandPending.current = false;
       setPending(false);
-      // Native reload can outlast the command acknowledgement. Restore once the control is ready.
     }
   };
   const command = (action: (playbackId: string) => Action) => {
@@ -320,11 +317,6 @@ const viewSigns: Record<PlaybackView, LucideIcon> = {
   audioDelay: Timer,
 };
 
-/**
- * What Options opens: each row its setting and current value, and a page of choices that replaces the rows in place under
- * a Back row. Subtitles and Audio lead it, as YouTube's Subtitles/CC and Audio track rows. PlaybackGear owns the panel.
- * `tracks` is false where there is no picture (audio), so Subtitles and Audio stay out.
- */
 export function PlaybackMenu({
   details,
   tracks: showTracks = true,
@@ -334,7 +326,6 @@ export function PlaybackMenu({
 }: PlaybackSettingsProps & {
   details?: ReactNode;
   tracks?: boolean;
-  /** The setting whose choices show in place of the rows. */
   view: PlaybackView | null;
   setView: (view: PlaybackView | null) => void;
 }) {
@@ -342,13 +333,11 @@ export function PlaybackMenu({
   const controls = playbackControls({ controls: props.controls });
   const playbackClock = usePlaybackClock();
   const { disabled, idle, command, saveDefault, messages } = usePlaybackCommands(props);
-  // Subtitles, Audio and Speed are Video.js's own choices on CouchPlayer's media, which sends them to Core.
   const sound = useAudioTrackOptions({ disabled });
   const captions = useCaptionsOptions({ disabled });
   const rate = usePlaybackRateOptions({ disabled: idle, formatRate: speedLabel });
   const content = useRef<HTMLDivElement>(null);
   const opener = useRef<PlaybackView | null>(null);
-  // A submenu lands on its chosen value, as a menu's open state does; Back lands on the row that opened it.
   useEffect(() => {
     const menu = content.current;
     if (!menu || !opener.current) return;
@@ -362,10 +351,8 @@ export function PlaybackMenu({
   const subtitles = tracks.filter((track) => track.kind === "subtitle");
   const chapters = player.chapters ?? [];
   const chapter = chapterAt(chapters, playbackClock.position);
-  // A source that names no sizes (a fixed file) has no quality to choose.
   const qualityAvailable = supportsCurrentVideoQuality(entry, player) && !!props.videoQualities;
   const quality = videoQualityOffers(props.videoQualities ?? {}, entry?.quality);
-  // Audio is a choice only with more than one track, as YouTube's Audio track row.
   const rows: { view: PlaybackView; value: string }[] = [
     ...(controls.programme && showTracks
       ? [{ view: "subtitles" as const, value: captions?.selectedLabel ?? "Off" }]

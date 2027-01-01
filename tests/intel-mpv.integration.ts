@@ -8,8 +8,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { strToU8, zipSync } from "fflate";
 
-// Simulate Intel macOS selection on Linux. Helper probes execute real shell
-// fixtures; only sw_vers and release servers are mocked. This is not Mac execution.
 const linux = process.platform === "linux";
 const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
 const arch = Object.getOwnPropertyDescriptor(process, "arch")!;

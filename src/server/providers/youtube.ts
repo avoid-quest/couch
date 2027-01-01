@@ -27,7 +27,6 @@ type Target =
   | { url: string; kind: ProviderItem["kind"] }
   | { url: string; kind: "search"; query: string };
 
-// Keep a chosen name, but replace an address fallback when a human name is known.
 export function youtubeChannelTitle(
   url: string | string[],
   ...titles: (string | undefined)[]
@@ -116,16 +115,11 @@ function target(value: string): Target {
   throw invalid();
 }
 
-// Keep SDK diagnostics out of the application log. They can contain private search text.
 Log.setLevel(Log.Level.NONE);
-// Age-restricted videos play through YouTube's embedded player, whose stream URL carries a challenge
-// that only the player script solves. youtubei.js runs that script through the app's evaluator: here a
-// fresh V8 context with no Couch globals and a 2 s limit.
 Platform.shim.eval = (data) => {
   const result: unknown = runInNewContext(
     `(function () {\n${data.output}\n})()`,
     Object.create(null),
-    // Promise jobs the script queues run inside the 2 s limit too.
     { microtaskMode: "afterEvaluate", timeout: 2000 },
   );
   return typeof result === "object" && result !== null ? { ...result } : undefined;
@@ -142,7 +136,6 @@ async function read(
   return runtime
     .runPromise(
       YouTubeDirect.browse(input, { cursor: String(offset), limit }).pipe(
-        // YouTube's requests share the read's 30 s deadline, not Core's 12 s per request.
         Effect.updateService(SourceRequestConfig, (config) => ({ ...config, timeoutMs: 30_000 })),
       ),
       { signal: cancellation },
@@ -259,8 +252,6 @@ export function createYouTubePlaylistLoader(load = read) {
     signal?.throwIfAborted();
     if (!section && collection?.url !== source.url)
       throw new ProviderError("YouTube sent another list. Try again.");
-    // Nearly every list has videos that are gone: YouTube counts them in its total and leaves them out. The others
-    // close ranks, as the list goes on from an item's place in it (continuation.ts).
     const items = rows
       .filter((item) => item.type === "media")
       .map((item, index) => (item.parent ? { ...item, parent: { ...item.parent, index } } : item));
@@ -276,10 +267,6 @@ export function createYouTubePlaylistLoader(load = read) {
 export const loadYouTubePlaylist = createYouTubePlaylistLoader();
 
 const channelId = (url?: string) => /\/channel\/(UC[\w-]{22})(?:\/|$)/.exec(url ?? "")?.[1];
-/**
- * A channel's latest videos with their dates, which its page only tells roughly: one small request to its feed, and
- * one before it for a channel known only by its handle. Shorts stay out, as in its Videos.
- */
 export async function newestYouTube(url: string, signal?: AbortSignal): Promise<ProviderItem[]> {
   const id = channelId(url) ?? channelId((await browseYouTube({ url }, signal)).item?.url);
   if (!id) return [];

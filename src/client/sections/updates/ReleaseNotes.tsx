@@ -56,13 +56,11 @@ function ReleaseEntry({ release }: { release: Release }) {
   );
 }
 
-/** A previewed change is cut to 140 characters, about three lines on a phone. */
 function clip(item: string) {
   const characters = [...item];
   return characters.length > 140 ? `${characters.slice(0, 139).join("").trimEnd()}…` : item;
 }
 
-/** The newest changes in the range: five at most, from three releases at most. */
 function preview(releases: Release[]) {
   let room = 5;
   return releases.slice(0, 3).flatMap((release) => {
@@ -73,14 +71,12 @@ function preview(releases: Release[]) {
   });
 }
 
-/** Mounted only when someone expands What's new in Updates settings. */
 export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
   const { credentials } = useSessionGate();
   const [selected, setSelected] = useState("");
   const [older, setOlder] = useState(false);
   const [all, setAll] = useState(false);
   const choices = targets.filter((target) => target.state);
-  // Devices on the same channel and versions read the same notes, so the picker shows only when they differ.
   const ranges = new Set(
     choices.map(({ state }) => `${state!.channel} ${state!.version} ${state!.available}`),
   );
@@ -123,7 +119,6 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
     compareUpdateVersions(available, installed) > 0;
   const shown = all ? changed : preview(changed);
   const total = changed.reduce((count, release) => count + release.items.length, 0);
-  // Read all shows whenever the preview leaves out a release or change, or cuts one.
   const more =
     all ||
     shown.length < changed.length ||
@@ -148,7 +143,6 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
           </SelectList>
         </Select>
       )}
-      {/* Above the notes, so expanding adds them beneath the focus rather than moving it to their end. */}
       {(since || more) && (
         <div className="flex flex-wrap items-center gap-x-2">
           {since && <p className="text-sm text-muted-foreground">Changes since {installed}</p>}

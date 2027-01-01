@@ -7,13 +7,11 @@ import { Identity } from "@sonn-audio/node-sendspin";
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
 
-// Admins manage the shared Couch from any paired device; controllers and unpaired devices can't.
 const hostToken = "h".repeat(64);
 async function fixture(options: { nativeTvMode?: (enabled: boolean) => Promise<void> } = {}) {
   const directory = await mkdtemp(join(tmpdir(), "couch-settings-authority-"));
   const databasePath = join(directory, "couch.sqlite");
   const store = openStore(databasePath, true);
-  // The first paired device is the admin; the next is a controller.
   const adminId = Identity.generate().peerId,
     admin = store.pair(adminId, "Phone");
   const controller = store.pair(Identity.generate().peerId, "Laptop");
@@ -135,7 +133,6 @@ test("Live audio settings are the host's and admins': controllers can't read or 
     );
     for (const settings of [{ codec: "flac" }, {}, null])
       assert.equal((await f.post(path, f.admin, { settings })).status, 400);
-    // A client from before the floor was removed still saves its codec; the floor is ignored.
     const saved = await f.post(path, f.admin, { settings: { codec: "pcm", minBufferMs: 400 } });
     assert.equal(saved.status, 200);
     assert.deepEqual(await saved.json(), { codec: "pcm" });

@@ -69,7 +69,6 @@ test("a browser that takes the lock back as the page is hidden hasn't refused it
   const f = fixture();
   const stop = f.start();
   await flush();
-  // Chrome does that before it sends visibilitychange.
   f.document.visibilityState = "hidden";
   await f.locks[0]!.release();
   f.visibility("hidden");
@@ -77,7 +76,6 @@ test("a browser that takes the lock back as the page is hidden hasn't refused it
   await flush();
   expect(f.requests).toHaveLength(2);
   expect(f.statuses).toEqual(["active", "active"]);
-  // In sight it has.
   await f.locks[1]!.release();
   expect(f.statuses).toEqual(["active", "active", "released"]);
   stop();
@@ -87,7 +85,6 @@ test("after a quick look away the lock taken back is asked for again", async () 
   const f = fixture();
   const stop = f.start();
   await flush();
-  // Safari sends visibilitychange late: the page may be in sight again by then.
   f.document.visibilityState = "hidden";
   await f.locks[0]!.release();
   f.visibility("visible");
@@ -107,7 +104,6 @@ test("a request fails without a refusal when the page is hidden before the answe
   answer.reject(new DOMException("The page is not visible", "NotAllowedError"));
   await flush();
   expect(f.statuses).toEqual([]);
-  // In sight it's told, and asked for again at the next return.
   f.view.navigator.wakeLock.request = () =>
     Promise.reject(new DOMException("No", "NotAllowedError"));
   f.visibility("visible");

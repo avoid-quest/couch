@@ -17,7 +17,6 @@ export type QueueActionsProps = {
   lastUpcomingIndex: number;
 };
 
-/** An Up next entry's other verbs: Details, Play next, Earlier, Later, Save and Remove. Nothing for rows without them. */
 export function useQueueActions(props?: QueueActionsProps): MenuAction[] {
   const details = useDetailNavigation();
   const session = useOptionalSessionGate();
@@ -26,7 +25,6 @@ export function useQueueActions(props?: QueueActionsProps): MenuAction[] {
     props;
   const upcoming = index >= firstUpcomingIndex && firstUpcomingIndex < lastUpcomingIndex;
   return [
-    // Details opens as any detail does, so it keeps the section (Home, the player) and Back finds the entry again.
     ...(!entry.liveSourceId
       ? [{ label: "Details", run: () => details.open(queueItemLocation(entry)) }]
       : []),

@@ -40,10 +40,6 @@ import {
   type ShareKind,
 } from "./share";
 
-/**
- * Which one, where it plays, and Start sharing, which starts the capture and plays it on the chosen devices
- * (docs/live-inputs.md). `head` is the step's title, beside what looks again for the screens, windows or inputs.
- */
 export function ShareForm({
   kind,
   canShareSound,
@@ -68,7 +64,6 @@ export function ShareForm({
   } = useSessionGate();
   const navigate = useNavigate();
   const here = deviceId();
-  // On the Couch computer an audio input is always Live, and its own sound is when chosen (docs/live-audio.md).
   const [isSoundLive, setIsSoundLive] = useState(false);
   const isLive = localHost && (!!kind.inputs || (kind.capture === "system-audio" && isSoundLive));
   const [sources, setSources] = useState<CaptureSource[] | null>(null);
@@ -88,25 +83,18 @@ export function ShareForm({
   const [pending, setPending] = useState(false);
   const [listing, setListing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // What to turn on in the system's settings, once capturing failed without it.
   const [blocked, setBlocked] = useState<string | null>(null);
   const lists = !!couchApp?.captureSources && !kind.inputs;
   const pictures = kind.pictures && sources?.filter((source) => source.kind === kind.pictures);
   const source = pictures ? pictures.find((item) => item.id === sourceId) : undefined;
   const devices = shareTargets(state, here);
-  // Only what somebody chose stays. Until then it is where it can play as the house is now: a TV that was free as this
-  // opened may play a film by the time Start is pressed.
   const [targets, setTargets] = useState<string[] | null>(null);
   const wanted = targets ?? (isLive ? [] : firstTargets(state, kind, here));
-  // Where every device is busy, or none is the usual one, nothing starts until somebody chose, also to choose none.
   const waitsForPlace = !isLive && !targets && !wanted.length && devices.length > 0;
-  // A chosen device that the sound no longer suits drops out of the choice.
   const takes = (device: (typeof devices)[number]) => takesShare(device, kind, sound);
   const chosen = devices.filter((device) => wanted.includes(device.id) && takes(device));
-  // Another window of this device already shares; Core keeps one source per capturing window.
   const elsewhere = state?.liveSources?.find((item) => item.deviceId === here);
   const available = connected && !pending && !listing;
-  // This computer's sound comes with the capture of a screen (selectionOf).
   const isChosen = kind.pictures
     ? !lists || !!source
     : kind.inputs
@@ -114,8 +102,6 @@ export function ShareForm({
       : !lists || !!sources?.some((item) => item.kind === "screen");
   const ready = available && !elsewhere && isChosen && !waitsForPlace;
 
-  // Closing while the capture or the search for inputs starts cancels it. Once it runs, the header shows it instead,
-  // and this form goes without ending anything.
   const starting = useRef(false);
   useEffect(
     () => () => {
@@ -144,7 +130,6 @@ export function ShareForm({
     look(async () => {
       const next = (await couchApp?.captureSources?.()) ?? [];
       setSources(next);
-      // A screen is chosen for you while there is one; a window waits for your choice.
       const first = kind.pictures === "screen" && next.find((item) => item.kind === "screen");
       setSourceId((previous) =>
         next.some((item) => item.id === previous) ? previous : first ? first.id : "",
@@ -152,7 +137,6 @@ export function ShareForm({
       if (next.length) setBlocked(null);
       else await checkAccess();
     });
-  // Browsers name inputs only once somebody allows the microphone, so this asks for it.
   const findInputs = () =>
     look(async () => {
       starting.current = true;
@@ -167,7 +151,6 @@ export function ShareForm({
       if (!next.length) setError("No microphone or line-in found. Connect one, then try again.");
     });
   const find = lists ? findPictures : kind.inputs ? findInputs : undefined;
-  // It looks as it opens, and again on returning from the system's settings.
   useEffect(() => void find?.(), []);
   const findAgain = useEffectEvent(() => void find?.());
   useEffect(() => {
@@ -177,7 +160,6 @@ export function ShareForm({
     return () => removeEventListener("focus", again);
   }, [blocked]);
 
-  // Start the capture, then play it on the chosen devices in order: the first plays it, the rest join it.
   const share = async () => {
     if (!ready) return;
     setPending(true);
@@ -202,7 +184,6 @@ export function ShareForm({
       });
       const sharing = liveSharing.current();
       const title = kind.pictures && sharing && surfaceName(sharing);
-      // Core knows only that it is a screen; without this the others read just that.
       if (title)
         await command({
           type: "updateLiveMetadata",
@@ -210,7 +191,6 @@ export function ShareForm({
           metadata: { title },
         }).catch(() => {});
       onDone();
-      // Without a choice it waits in Home's Playing now.
       if (!chosen.length) {
         void navigate({ to: "/" });
         return;
@@ -231,7 +211,6 @@ export function ShareForm({
         if (isThere) for (const action of unmute) await run(action);
       }
     } catch (reason) {
-      // Whoever closes the browser's own picker knows that they did.
       if (!couchApp && !kind.inputs && isRefused(reason)) return;
       setError(errorText(reason));
       await checkAccess();
@@ -366,7 +345,6 @@ export function ShareForm({
                   key={device.id}
                   value={device.id}
                   className={cn(
-                    // The chosen one is checked: a filled one would look focused (ChoiceGroup).
                     "h-auto min-h-control max-w-full gap-1.5 rounded-md bg-secondary font-normal whitespace-normal hover:bg-secondary-hover aria-pressed:bg-secondary data-pressed:bg-secondary",
                     playing && "py-1",
                     !chosen.includes(device) && "text-muted-foreground",
@@ -457,7 +435,6 @@ export function ShareForm({
           error={`This device already shares ${nameElsewhere(elsewhere)} from another window. Stop that first.`}
         />
       )}
-      {/* What the system doesn't allow says so already. */}
       <Problem className="px-1" error={!blocked && error} />
       <div className="grid gap-1">
         <Button type="submit" className="w-full" disabled={!ready}>
@@ -483,18 +460,15 @@ export function ShareForm({
   );
 }
 
-/** A browser says the same when its picker is closed and when it isn't allowed (live.ts, captureError). */
 const isRefused = (reason: unknown) =>
   reason instanceof Error && reason.message.includes("wasn't allowed");
 
-/** What another window of this device shares, in this sentence. */
 const nameElsewhere = ({ intent, kind, metadata }: LiveSource) => {
   if (intent === "live" && metadata?.title) return metadata.title;
   if (kind === "microphone") return "an audio input";
   return kind === "system-audio" ? "its sound" : "a screen or window";
 };
 
-/** A microphone, a line-in or an audio interface, by name. */
 function InputChoice({
   inputs,
   hasDefault,
@@ -504,7 +478,6 @@ function InputChoice({
   onValueChange,
 }: {
   inputs: AudioInput[] | null;
-  /** Live needs its input chosen: a wrong microphone would go out to everybody. */
   hasDefault: boolean;
   isListing: boolean;
   value: string;

@@ -3,7 +3,6 @@ import { Bookmark } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 
-/** Save as a bookmark that fills once saved, so nothing beside it moves. */
 export function SaveToggle({
   saved,
   ...props

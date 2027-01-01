@@ -216,7 +216,6 @@ test(
     assert.ok(address && typeof address !== "string");
     await capture.upload(`ws://127.0.0.1:${address.port}/api/live/upload`);
     await waitFor(() => packets.length > 20);
-    // Its connection's buffers are full, for eighty blocks.
     const held = t.mock.getter(WebSocket.prototype, "bufferedAmount", () => 1 << 20);
     await waitFor(() => held.mock.callCount() >= 80);
     held.mock.restore();
@@ -293,7 +292,7 @@ test(
     await source.command({ op: "stop-upload", id: "source", uploadId: "first" });
     await source.command({ op: "mute", id: "source", muted: false });
     await source.command({ op: "upload", id: "source", uploadId: "second", url });
-    await source.command({ op: "stop-upload", id: "source", uploadId: "first" }); // Stale audience teardown cannot stop the replacement.
+    await source.command({ op: "stop-upload", id: "source", uploadId: "first" });
     await waitFor(() => packets[1]?.length === 6);
     assert.equal(packets[1]![0]!.sequence, 0);
     assert.equal(packets[1]![0]!.samplePosition, 0);

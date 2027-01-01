@@ -11,15 +11,9 @@ import { toneFilter, type Tone } from "../shared/tone";
 import { volumeFor } from "../shared/volume";
 
 let nextSocketId = 0;
-// mpv's volume v plays at gain (v/100)^3 (player/audio.c audio_get_gain).
 const mpvVolume = (volume: number) => volumeFor(3, volume);
-/** What a person reads names no error of mpv's: the log keeps it. */
 const logMpv = (detail: string) => console.warn(`${new Date().toISOString()} mpv: ${detail}`);
 
-// Channels Chromium can't decode (MPEG-2 video, AC-3/E-AC-3 or MP2 audio) play in a
-// downloaded mpv on the Device that runs Core, driven over its JSON IPC (#644 ticket 1).
-// Only Couch drives it, so mpv's own key bindings (arrows seek, q quits) are off.
-// https://mpv.io/manual/stable/#json-ipc
 export function createMpv(report: (state: PlayerState) => void) {
   let child: ChildProcess | null = null;
   let generation = 0;
@@ -29,7 +23,6 @@ export function createMpv(report: (state: PlayerState) => void) {
   let tone: Tone | undefined;
   let liveInput = false,
     filtersRejected = false,
-    // Play waits for mpv to say whether what it plays has an end (pause).
     resuming = false;
   const audioFilter = () =>
     [
@@ -92,7 +85,6 @@ export function createMpv(report: (state: PlayerState) => void) {
       }
       socket = connection;
       applyFilters();
-      // The volume may have changed since the launch: it's set again before the file loads.
       command("set_property", "volume", mpvVolume(volume));
       for (const [id, name] of [
         "time-pos",
@@ -127,7 +119,6 @@ export function createMpv(report: (state: PlayerState) => void) {
         if (child !== process || finished) return;
         if (message.request_id === 2 && resuming) {
           resuming = false;
-          // No duration: a live channel, which loads again at its live edge.
           if (message.error !== "success") {
             loaded = false;
             publish({ status: "loading" });
@@ -176,8 +167,6 @@ export function createMpv(report: (state: PlayerState) => void) {
           }
         }
       });
-      // Fast files can finish loading before the IPC socket exists. Start only
-      // after subscribing, so file-loaded and end-file cannot be missed.
       command("loadfile", source);
     });
   };
@@ -193,7 +182,6 @@ export function createMpv(report: (state: PlayerState) => void) {
         case "load": {
           quit();
           const attempt = generation;
-          // A retiring process can still own its socket until it exits.
           const name = `couch-mpv-${process.pid}-${++nextSocketId}`;
           const ipc =
             process.platform === "win32" ? `\\\\.\\pipe\\${name}` : join(tmpdir(), `${name}.sock`);
@@ -269,9 +257,6 @@ export function createMpv(report: (state: PlayerState) => void) {
           break;
         }
         case "pause":
-          // A paused live channel resumes at its live edge, as the browser's player does (renderer.ts): it loads
-          // again. One already playing carries on. Without a duration yet, mpv is asked whether there is one, since
-          // a file's can still be on its way.
           resuming = !message.paused && paused && !liveInput && loaded && state.duration === null;
           if (resuming)
             socket?.write(

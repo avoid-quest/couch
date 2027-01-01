@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 import type { LiveVideoFrameRate, LiveVideoQuality } from "../../../shared/live-input";
 import { frameRates, qualityLabels } from "./share";
 
-/** What is rare, one press further: its name and what it is set to. */
 export function Fold({
   label,
   value,
@@ -33,7 +32,6 @@ export function Fold({
   );
 }
 
-/** A name beside its control. */
 export function Setting({
   label,
   htmlFor,
@@ -58,7 +56,6 @@ export function Setting({
   );
 }
 
-/** The picture's largest resolution and the most frames a second it asks for; the screen and the encoder may give fewer. */
 export function Quality({
   quality,
   frameRate,

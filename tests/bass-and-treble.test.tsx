@@ -4,7 +4,6 @@ import type { Action, DeviceSummary } from "../src/shared/protocol";
 import type { ClientSessionState } from "../src/client/session/session";
 import type { Row } from "../src/client/session/where-it-plays";
 
-// The rows' own handlers, without a page: as much of React's state as they use.
 let cells: unknown[] = [],
   at = 0;
 const react = await import("react");
@@ -31,7 +30,6 @@ type Props = {
   disabled?: boolean;
   onValueChange?: (value: number[]) => void;
   onValueCommit?: (value: number[]) => void;
-  /** The shared slider tells it for Escape, a finger that scrolls instead, and a slider that goes away. */
   onValueCancel?: (value: number[]) => void;
   "aria-label"?: string;
 };
@@ -42,7 +40,6 @@ const elements = (node: ReactNode): ReactElement<Props>[] =>
       ? [node, ...elements(node.props.children)]
       : [];
 
-/** A device's page: its Bass and Treble, as they are drawn each time. */
 function page(extra: Partial<DeviceSummary>, { mode = "direct", mine = false } = {}) {
   cells = [];
   const device = { id: "tv", name: "TV", online: true, volume: 50, muted: false, ...extra };
@@ -83,14 +80,12 @@ test("Bass and Treble are sent as they are let go, both each time, also when one
   expect(draw()!.bass.value).toEqual([3]);
   expect(sent).toEqual([]);
   draw()!.bass.onValueCommit!([3]);
-  // Core hasn't told of the first yet.
   draw()!.treble.onValueChange!([1]);
   draw()!.treble.onValueCommit!([1]);
   expect(sent).toEqual([
     { type: "tone", deviceId: "tv", bass: 3, treble: -2 },
     { type: "tone", deviceId: "tv", bass: 3, treble: 1 },
   ]);
-  // Then it's what Core says that is shown, whoever turns it.
   device.tone = { bass: 5, treble: 5 };
   answer();
   await Promise.resolve();
@@ -124,7 +119,6 @@ test("a move that is taken back is dropped: nothing is sent, and what the device
   expect(draw()!.bass.value).toEqual([2]);
   expect(sent).toEqual([]);
 
-  // What was sent a moment before, and isn't answered yet, stays.
   draw()!.treble.onValueCommit!([3]);
   draw()!.bass.onValueChange!([-4]);
   draw()!.bass.onValueCancel!([2]);

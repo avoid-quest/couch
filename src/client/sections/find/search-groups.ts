@@ -14,7 +14,6 @@ import { providerForUrl } from "../../../shared/providers";
 import { catalogues, collectionName } from "./search-hits";
 import type { SearchHit, SearchResultSummary } from "./SearchOnlineResults";
 
-/** Sources in the order they lead among equals. */
 export const sourceOrder = [
   "Shared sources",
   "YouTube",
@@ -37,7 +36,6 @@ export const sourceOrder = [
 const sourcePlace = new Map(sourceOrder.map((source, index) => [source, index]));
 const placeOf = (hit: SearchHit) => sourcePlace.get(hit.source) ?? -1;
 
-/** What the house shares now, and what it has, stand before the kinds. */
 export type GroupId = "shared" | "house" | ResultKind;
 const groupIds: readonly GroupId[] = ["shared", "house", ...resultKinds];
 export const groupLabels: Record<GroupId, string> = {
@@ -51,16 +49,13 @@ export const groupLabels: Record<GroupId, string> = {
   stations: "Stations",
   channels: "Channels and artists",
 };
-/** `room`: how many of its rows can show without pushing down what one already sees below them. */
 export type Group = { id: GroupId; hits: SearchHit[]; room?: number };
 
-// What searchRelevance's `match` gives a hit whose whole title or artist is the query.
 const named = 3;
 const isPlaylist = (hit: SearchHit) =>
   !hit.held && ["List", "playlist"].includes(collectionName(hit) ?? "");
 const isOffline = (hit: SearchHit) => hit.collection === "Channel" && hit.live === false;
 const isSong = (hit: SearchHit) =>
-  // Bandcamp's search and an identified song give no length; what they call a track is one.
   ["Bandcamp", ""].includes(hit.source) ||
   namesItsSong({
     source: providerForUrl(hit.url ?? ""),
@@ -68,7 +63,6 @@ const isSong = (hit: SearchHit) =>
     durationSec: hit.duration ?? undefined,
     live: hit.live,
   });
-// A hit never changes its kind, and every answer sorts all of them again.
 const known = new WeakMap<SearchHit, GroupId>();
 function groupOf(hit: SearchHit): GroupId {
   const group = known.get(hit) ?? sortedUnder(hit);
@@ -106,12 +100,10 @@ function isOfKind(hit: SearchHit, kind?: SearchKind) {
 }
 
 const everySource = "All";
-/** A hit's own verbs, then what another of the same page adds; its page is one of them already. */
 function withVerbs(own: MenuAction[], more: MenuAction[]) {
   const said = new Set([...own.map((action) => action.label), "Open", "Play", "Play all"]);
   return [...own, ...more.filter((action) => !said.has(action.label))];
 }
-// Reuse merged house hits across source answers so WeakMap caches and memoized result rows stay warm.
 const mergedHeldCache = new WeakMap<SearchHit, WeakMap<SearchHit, SearchHit>>();
 function mergeHeld(held: SearchHit, hit: SearchHit): SearchHit {
   let bySource = mergedHeldCache.get(held);
@@ -130,12 +122,6 @@ function mergeHeld(held: SearchHit, hit: SearchHit): SearchHit {
   return merged;
 }
 
-/**
- * One search's hits as the page and the palette both show them: each recording once, under its kind, and within a kind
- * by how well they answer; among equals each source's best first, then each one's second. What the `house` has comes
- * first, together unless a kind is chosen. `shown` keep their places at the head of their group. `loose` are the hits that
- * miss a word of the query.
- */
 export function groupHits(
   summaries: Record<string, SearchResultSummary>,
   { query, scope, typing = false }: { query: string; scope: SearchScope; typing?: boolean },
@@ -159,7 +145,6 @@ export function groupHits(
   const ownHits: SearchHit[] = [];
   const online: SearchHit[][] = [];
   if (hasOnline) {
-    // A page the house has is its own hit, which gains what only its source knows (its length, Hide, Add to Home).
     const own = new Map<string, SearchHit>();
     for (const hit of house) {
       if (
@@ -168,7 +153,6 @@ export function groupHits(
         scope.source !== hit.source
       )
         continue;
-      // Its own search would only lead back to it.
       if (hit.identified && credited(hit)) continue;
       own.set(identityOf(hit), hit);
     }
@@ -188,7 +172,6 @@ export function groupHits(
     for (const hit of own.values()) {
       if (!isOfKind(hit, scope.kind)) continue;
       const raw = match(hit);
-      // House hits that miss a word and aren't already shown are dropped at the end and never appear in loose.
       if (raw === 0 && !places.has(hit.id)) continue;
       scores.set(hit, raw);
       ownHits.push(hit);
@@ -218,7 +201,6 @@ export function groupHits(
       if (!hit.held && !isOfKind(hit, scope.kind)) continue;
       const raw = scores.get(hit) ?? match(hit);
       scores.set(hit, raw);
-      // Anybody can give a playlist the name of an artist, so it follows what is theirs.
       const strength = isPlaylist(hit) ? Math.min(1, raw) : raw;
       const equals = `${groupOf(hit)} ${strength}`,
         nth = counts.get(equals) ?? 0;
@@ -236,18 +218,14 @@ export function groupHits(
       placeOf(a.hit) - placeOf(b.hit),
   );
   const found = foldCopies(ranked.map(({ hit }) => hit));
-  // Where some hits have every word as typed, one with a word mistyped has to be named so: "blender" means no Fender
-  // Bender, and "kruangbin" means the band, whoever else is called that.
   const isTyped = ranked.some(({ strength }) => strength >= 1);
   const enough = (hit: SearchHit) => {
     if (!isTyped) return 0.1;
-    // Every name one letter away is somebody's channel.
     return isOffline(hit) ? 1 : named / 10;
   };
   const isClose = (hit: SearchHit) =>
     places.has(hit.id) || (scores.get(hit) ?? match(hit)) >= enough(hit);
   const isAnswer = answering(found, isClose, answered);
-  // What the house has and doesn't answer is no result at all.
   const answers = found.filter((hit) => (hit.held ? isClose(hit) : isAnswer(hit)));
   const standsUnder = (hit: SearchHit) => (hit.held && !scope.kind ? "house" : groupOf(hit));
   const under = new Map<GroupId, SearchHit[]>(groupIds.map((id) => [id, []]));
@@ -258,16 +236,6 @@ export function groupHits(
   };
 }
 
-/**
- * How strongly a hit leads a search among equals, 0 when it can't. The searched artist's own item leads any title match by
- * someone else, and a live stream leads only on its exact title. Between equal titles, what plays leads a channel or a
- * list, and the title as typed (accents too) a folded one; a radio archive's episode named like the search (a guest's
- * show) gets neither, so the artist's own page leads it, while the archive's shows and lists keep both. A playlist comes
- * after all of these, as anybody can give one the name of an artist or a show; just before it comes a channel that isn't
- * live, which has nothing on. An artist and a title name a release: the artist's own album leads their song of that name,
- * and both lead a video. After all of these comes whatever else
- * answers, also with a word mistyped.
- */
 function rankWith(relevance: ReturnType<typeof searchRelevance>, query: string) {
   const { strength, credited, match } = relevance;
   const typed = query.trim().toLocaleLowerCase();
@@ -286,7 +254,6 @@ export function topRank(query: string, typing = false) {
   return rankWith(searchRelevance(query, typing), query);
 }
 
-// Couch's own list, or one the house added.
 const ownLists = ["avoid radio", "Radio playlists", "Live TV"];
 const isOwnStation = (hit: SearchHit) =>
   ownLists.includes(hit.source) || (!!hit.held && hit.kind === "Radio");
@@ -295,30 +262,14 @@ const isRecording = (hit: SearchHit) =>
   ["songs", "albums"].includes(groupOf(hit)) && !isPlaylist(hit);
 const isFilmOrShow = (hit: SearchHit) =>
   groupOf(hit) === "films" || (hit.source === "Radio archives" && !!hit.collection);
-/** What somebody made; a radio archive's byline is its station. */
 const isWork = (hit: SearchHit) =>
   !isArtist(hit) && !isPlaylist(hit) && !hit.live && hit.source !== "Radio archives";
 
-/**
- * What people most likely mean by a search: the first of these rules that anything found fits.
- * 1. An artist and a title together name one release.
- * 2. What the house saved, played or has up next, by its own name: an episode goes by its series', so the series comes
- *    first and the episode stands right under it.
- * 3. A station or a TV channel of the house's lists, by the words of its name ("nts 2", "rai 1").
- * 4. An artist of that name, whom at least two results of the source with their page are by: what a source finds for
- *    "Paranoid Android" is by Radiohead, not by the three who are called so.
- * 5. A film, a series or an archive's show of exactly that name.
- * 6. An artist as in 4, of nearly that name ("radiohed"), so a film called Heat comes before the band Heart.
- * 7. A song or an album of that name.
- * 8. Whatever else answers (`topRank`).
- * A song that Couch identified only leads to a search, so it never stands here. Within a rule, the title and artist that most sources agree on, then the one a source has first.
- */
 export const leadingHit = (hits: readonly SearchHit[], query: string, typing = false) =>
   leading(hits, query, typing)?.hit;
 
 type Rule = {
   fits: (hit: SearchHit) => boolean;
-  /** No film that is still to come would come before it. */
   isCertain?: true;
   isRanked?: true;
 };
@@ -349,7 +300,6 @@ function leading(found: readonly SearchHit[], query: string, typing: boolean) {
   }
   const isKnown = (artist: SearchHit) =>
     (workCountBySourceArtist.get(`${artist.source}\0${wordsOf(artist).titleText}`) ?? 0) > 1;
-  /** How many sources have the same title by the same artist, and the best place among its own that one gives it. */
   const agreement = (hit: SearchHit) => {
     const { titleText, artistText } = wordsOf(hit);
     const same = artistText ? worksByTitleArtist.get(`${titleText}\0${artistText}`) : undefined;
@@ -394,7 +344,6 @@ function leading(found: readonly SearchHit[], query: string, typing: boolean) {
   }
   return undefined;
 }
-/** What the house has by the name that is asked for, or a station it saved: it leads whatever comes. */
 function leadingOwn(hits: readonly SearchHit[], query: string, typing: boolean) {
   const own = leading(
     hits.filter((hit) => hit.held),
@@ -404,29 +353,17 @@ function leadingOwn(hits: readonly SearchHit[], query: string, typing: boolean) 
   return own?.isCertain ? own.hit : undefined;
 }
 
-// By then every source but YouTube and Radio archives had answered (measured on 6 queries, two to three times): what has
-// something shows, and what comes later goes behind it.
 const most = 700;
-// And by then every one but Radio archives, which takes 2 to 5 s: a kind that has nothing yet no longer holds up those
-// below it.
 const nearlyAll = 1500;
-// A busy Couch asks its sources in turn, so an artist's page can take longer than that. The best match waits for it, in its
-// own room, since it stays once it shows; a source that hangs keeps it no longer than this.
 const atLast = 3000;
 const hasFilms = (source: string) => source !== houseSource && canReturn(source, "films");
-/** Whose stations, artists and films come before a song of the same name (`leadingHit`). */
 const canOutrank = (source: string) =>
   ownLists.includes(source) || [houseSource, "Spotify"].includes(source) || hasFilms(source);
-/**
- * Whether nobody asked can have a better one than what is there, or has had the time to say so. A film site that hangs
- * holds up only what a film could come before, so nothing that `isCertain`.
- */
 const isDecided = (asking: readonly string[], elapsed: number, isCertain = false) =>
   !asking.length ||
   elapsed >= atLast ||
   (elapsed >= most &&
     asking.every((source) => !canOutrank(source) || (isCertain && hasFilms(source))));
-/** Which of these times has passed since `key` began, stopping once every source has answered. */
 function useElapsed(key: string, active: boolean) {
   const [passed, setPassed] = useState({ key: "", time: 0 });
   useEffect(() => {
@@ -443,7 +380,6 @@ const mayFill = (source: string, id: GroupId) => {
   if (source === houseSource || id === "house") return source === houseSource && id === "house";
   return id !== "shared" && canReturn(source, id);
 };
-/** The kinds that can show, in their order: from the top down, so nothing comes in above what one already looks at. */
 export function readyGroups(
   groups: Group[],
   asking: string[],
@@ -452,10 +388,8 @@ export function readyGroups(
   isTopSet = true,
 ) {
   const ready = new Set<GroupId>();
-  // A film site that hangs holds up nothing: its films come in below what shows by then.
   const awaited = elapsed < most ? asking : asking.filter((source) => !hasFilms(source));
   for (const { id, hits } of groups) {
-    // The best match may still be taken from the first of these.
     if (!isTopSet && id !== "shared" && id !== "house") break;
     const isOpen = awaited.some((source) => mayFill(source, id));
     const waits = isOpen && elapsed < (hits.length && id !== "house" ? most : nearlyAll);
@@ -469,10 +403,6 @@ export function readyGroups(
   });
 }
 
-/**
- * The hit on top. It waits for most of the sources and for whoever can have a better one, because once it shows it stays:
- * a later one heads its own kind. Only while typing goes on (`before` isn't held) does it follow the text.
- */
 export function bestMatch(
   hits: readonly SearchHit[],
   {
@@ -492,24 +422,17 @@ export function bestMatch(
   },
 ) {
   const was = before?.best;
-  // A late hit naming the shown one as its copy stands for it from then on (foldCopies).
   const shown =
     was &&
     (hits.find((hit) => identityOf(hit) === identityOf(was)) ??
       hits.find((hit) => was.url && hit.copies?.includes(was.url)));
   if (shown && (before.isHeld || frozen)) return shown;
-  // Taken before it shows below, and once all of the house is read: whichever of its lists came first decides nothing.
-  // While typing it follows the text, and each letter reads the history anew, so there it doesn't wait.
   const isOwn = (typing || !asking.includes(houseSource)) && !!leadingOwn(hits, query, typing);
   if (!isOwn && !isDecided(asking, elapsed, true)) return shown;
   const lead = leading(hits, query, typing);
   return isOwn || isDecided(asking, elapsed, lead?.isCertain) ? lead?.hit : shown;
 }
 
-/**
- * What the house has leads only by its name (`own`). Else it stands at the head already, whoever answered first. What
- * leads goes on to, also as somebody saves it.
- */
 export function whoMayLead(
   all: readonly SearchHit[],
   {
@@ -531,25 +454,17 @@ export function whoMayLead(
   };
 }
 
-/** What a search already shows, which keeps its place. */
 type Shown = {
   key: string;
   ids: string[];
   groups: Group[];
   best?: SearchHit;
-  /** Typing has stopped, so what shows stays. */
   isHeld?: boolean;
 };
 
 const unlimited = () => Infinity;
 const emptyLoose: SearchHit[] = [];
 
-/**
- * One search as it is shown (`groupHits`, `readyGroups`, `leadingHit`): grouped once per update, and what shows keeps its
- * place while later answers go behind it, the best match too. `limit` is how
- * many of a group show, so a strong late answer comes right after them. `carried`: the hits of a shorter text stand in
- * until the sources answer, so nothing is held yet.
- */
 export function useSearchGroups({
   summaries,
   house,
@@ -563,15 +478,12 @@ export function useSearchGroups({
   limit = unlimited,
 }: {
   summaries: Record<string, SearchResultSummary>;
-  /** What the house has, whether it answers or not. */
   house: SearchHit[];
   query: string;
-  /** What the sources were asked: it follows a query being typed. */
   asked: string;
   scope: SearchScope;
   typing?: boolean;
   asking: string[];
-  /** Somebody is choosing while the text is still answered. */
   frozen?: boolean;
   carried?: boolean;
   limit?: (group: GroupId) => number;
@@ -584,7 +496,6 @@ export function useSearchGroups({
   );
   const held = useRef<Shown>({ key, ids: [], groups: [] });
   const before = held.current.key === key ? held.current : undefined;
-  // Once every source has answered, asking one again takes nothing away that shows.
   const [answeredKey, setAnsweredKey] = useState("");
   if (isAnswered && answeredKey !== key) setAnsweredKey(key);
   const answered = answeredKey === key;
@@ -606,7 +517,6 @@ export function useSearchGroups({
       elapsed: waited,
       frozen,
     });
-    // It may lead once all of the house is read, so it doesn't show below meanwhile.
     const mayLead = !nextBest && asking.includes(houseSource) ? own : undefined;
     const settled = before?.groups ?? [];
     const nextReady = readyGroups(
@@ -616,7 +526,6 @@ export function useSearchGroups({
       settled.map((group) => group.id),
       !!nextBest || waited >= nearlyAll || isDecided(asking, waited, true),
     )
-      // A row that already shows stays when a slow Couch makes it the best match at last, so nothing moves up.
       .map((group) => ({
         ...group,
         hits: group.hits.filter((hit) => hit !== mayLead && (hit !== nextBest || seen.has(hit.id))),
@@ -624,7 +533,6 @@ export function useSearchGroups({
       .filter((group) => group.hits.length)
       .map((group) => {
         const place = settled.findIndex((other) => other.id === group.id);
-        // The last one can still grow.
         const isFixed = place >= 0 && place < settled.length - 1;
         return {
           ...group,
@@ -647,9 +555,7 @@ export function useSearchGroups({
   }, [key, isHeld, ready, best, limit]);
   return {
     best,
-    /** Its room is kept. */
     awaitsBest: !best && !answered,
-    /** Nothing more comes, so what stands after the results stays where it is. */
     isComplete: answered,
     groups: ready,
     count,
@@ -657,7 +563,6 @@ export function useSearchGroups({
   };
 }
 
-/** The songs found of the artist a search leads with. */
 export function artistSongs(best: SearchHit | undefined, groups: readonly Group[]) {
   if (!best || collectionName(best) !== "artist") return [];
   const songs = groups.find((group) => group.id === "songs")?.hits ?? [];

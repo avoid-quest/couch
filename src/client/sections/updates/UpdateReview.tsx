@@ -77,7 +77,6 @@ function MediaTools() {
   );
 }
 
-/** Device status, release notes and actions live together in Updates settings. */
 export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
   const center = useUpdateCenter();
   const { localHost, state } = useSessionGate();
@@ -91,7 +90,6 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
   const actions = useRef<HTMLDivElement>(null);
   const id = useId();
   const ready = targets.filter((target) => updateReady(target.state));
-  // A failed or unfinished device stays ready and selected, so Update retries what remains.
   const selected = ready
     .filter((target) => ready.length === 1 || choices[target.id] !== false)
     .map((target) => target.id);
@@ -129,7 +127,6 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
       setError(errorText(reason));
     }
   };
-  // Focus moving down the notes and rows stops above the actions, as it does above the footer (--bottom-bar).
   useLayoutEffect(() => {
     const element = actions.current!;
     const observer = new ResizeObserver(() =>
@@ -208,7 +205,6 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
             </SettingsRow>
           );
         })}
-        {/* Retain named results even when the device went offline during its restart. */}
         {center.batch?.items
           .filter((item) => !targets.some((target) => target.id === item.id))
           .map((item) => (
@@ -235,7 +231,6 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
           </CollapsibleContent>
         </Collapsible>
       )}
-      {/* Long notes scroll beneath actions that stay above the footer; the desktop scroller already ends there. */}
       <div
         ref={actions}
         data-nav-footer
@@ -260,7 +255,6 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
             <>
               <Button
                 disabled={disabled}
-                // A batch the prompt interrupted continues with the apps that haven't updated yet.
                 onClick={() => {
                   const remaining = confirmation.filter((id) =>
                     ready.some((target) => target.id === id),

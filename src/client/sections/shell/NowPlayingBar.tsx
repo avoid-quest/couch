@@ -25,7 +25,6 @@ import type { Action } from "../../../shared/protocol";
 import { BarFrame, barPicture } from "./BarFrame";
 import type { Shown } from "./NoticeLine";
 
-/** While nothing plays, where Play goes stands alone, where the bar has its devices button. */
 export function PlaceBar({
   state,
   connected,
@@ -44,7 +43,6 @@ export function PlaceBar({
   );
 }
 
-/** What plays, on every page but its own: its picture and title open the player, and its upper edge is the time. */
 export function NowPlayingBar({
   news,
   state,
@@ -52,7 +50,6 @@ export function NowPlayingBar({
   run,
   onOpen,
 }: {
-  /** What Couch says now. */
   news?: Shown;
   state: ClientSessionState;
   connected: boolean;
@@ -67,8 +64,6 @@ export function NowPlayingBar({
   if (!current) return null;
   const props = { state, connected, run };
   if (livePlayback(state)) return <LiveBar {...props} news={news} onOpen={onOpen} />;
-  // The player's words, less the title shown right above them and the plain states the transport already shows.
-  // The status line says where it reconnects.
   const status = statusLine(playbackStatus(state, connected));
   return (
     <BarFrame
@@ -85,7 +80,6 @@ export function NowPlayingBar({
           <MediaArtwork {...artwork} />
         </CoverFrame>
       }
-      // On a phone the devices button is only a sign, so the line says where it plays, or what is wrong.
       subtitle={
         <span className="flex min-w-0 items-center gap-x-2">
           <span className={cn("shrink-0 truncate", isHere && "sm:hidden", status && "hidden")}>
@@ -110,7 +104,6 @@ export function NowPlayingBar({
         </span>
       }
       line={<PlaybackTimeline state={state} connected={connected} />}
-      // A phone keeps what one reaches for: what plays, where, and Pause. The rest is on the player, a press on the title away.
       choices={
         <>
           <ToolVolume {...props} />

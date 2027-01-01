@@ -12,8 +12,6 @@ export const portAudio = {
   sha256: "2602de95236428dcf1329e66f1adb1b603b12d16f8d368e11f909a84ba1ccd83",
 };
 
-// Capture-only CoreAudio helper, cross-built on macOS before app signing.
-// Ordinary web/Core builds and other platforms do not require a C toolchain.
 export async function buildLiveAudio(platform: string, arch: string, destination: string) {
   if (platform !== "darwin") return;
   const target = ({ arm64: "arm64", x64: "x86_64" } as Record<string, string>)[arch];
@@ -22,9 +20,6 @@ export async function buildLiveAudio(platform: string, arch: string, destination
     throw new Error("Building Mac capture requires macOS, CMake and Xcode command line tools.");
   const cache = join(root, ".artifacts", "portaudio");
   await mkdir(cache, { recursive: true });
-  // Per-build archives and source/build directories keep concurrent target
-  // builds independent, including while the verified download is being written.
-  // Retain build logs, including failures, for inspection.
   const work = await mkdtemp(join(cache, `${arch}-`));
   const archive = join(work, "portaudio.tar.gz");
   const response = await fetch(
@@ -132,8 +127,6 @@ export async function buildLiveAudio(platform: string, arch: string, destination
       .some((line) => line.trim() && !/^\s*\/(?:System\/Library\/|usr\/lib\/)/.test(line))
   )
     throw new Error("Capture must link PortAudio statically and use only system libraries.");
-  // Discovery opens no stream and changes no device settings. Do not execute a
-  // cross-built slice or treat discovery as permission/runtime capture coverage.
   const nativeSmoke = arch === process.arch;
   if (nativeSmoke && !Array.isArray(JSON.parse(await run("smoke", executable, ["--list"], work))))
     throw new Error("Capture discovery did not return an input list.");

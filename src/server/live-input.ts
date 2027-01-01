@@ -5,7 +5,6 @@ import type { Action, PlaybackCommand, ServerMessage } from "../shared/protocol"
 import type { Forwarder } from "./live-forward";
 
 type Load = Extract<PlaybackCommand, { type: "load" }>;
-// relay: Core's buffered link for a receiver that couldn't connect directly, instead of a peer.
 type Receiver<Socket> = {
   socket: Socket;
   deviceId: string;
@@ -14,11 +13,6 @@ type Receiver<Socket> = {
   volume: number;
   relay?: string;
 };
-// Receivers that couldn't connect directly play this source through Core's stream instead.
-// uploadId: Core asks for encoded capture only while something plays it buffered. Each request has its own identity.
-// A hosted publication (AirPlay) has no capturing window: Core feeds its stream, and every receiver plays that.
-// uplink: the capturing window's one connection to the forwarding relay, while a viewer gets it from there.
-// direct: that relay failed for this source, so each viewer connects to the capturing window instead.
 type Publication<Socket> = {
   source: LiveSource;
   startedAt: number;
@@ -37,7 +31,6 @@ type Peer<Socket> = LivePeer & {
   loadId: string;
   volume: number;
   relay?: string;
-  // The other end is the forwarding relay, not the publisher.
   forwarded?: boolean;
 };
 const metadata = (value: LiveMetadata) => ({
@@ -45,9 +38,6 @@ const metadata = (value: LiveMetadata) => ({
   description: value.description?.trim() || undefined,
 });
 
-// Core grants each peer to two exact admitted connections, or one and the forwarding relay. Signaling has no
-// arbitrary target. With the relay, the publisher encodes once for every viewer; without it (no bundled helper,
-// or it failed for this source), once per viewer. reroute: the source's viewers need routing again.
 export function createLiveInputs<Socket>(options: {
   deviceOf: (socket: Socket) => string;
   nameOf: (id: string) => string;
@@ -71,7 +61,6 @@ export function createLiveInputs<Socket>(options: {
   let announcing: ReturnType<typeof setImmediate> | undefined;
   const announce = (sourceId: string) => {
     announcements.add(sourceId);
-    // A burst of socket closes or joins needs one current list, not every intermediate routing.
     announcing ??= setImmediate(() => {
       announcing = undefined;
       const changed = [...announcements];
@@ -79,7 +68,6 @@ export function createLiveInputs<Socket>(options: {
       for (const sourceId of changed) {
         const publication = sources.get(sourceId);
         const own = [...peers.values()].filter((peer) => peer.sourceId === sourceId);
-        // The publisher sends nothing that no viewer receives.
         if (publication && !own.some((peer) => peer.forwarded)) closeUplink(publication);
         if (publication?.owner)
           options.send(publication.owner, {
@@ -88,7 +76,6 @@ export function createLiveInputs<Socket>(options: {
             upload: !!publication.uploadId,
             uploadId: publication.uploadId,
             peers: [
-              // The relay's own end has no receiving device of its own.
               ...(publication.uplink
                 ? [
                     {
@@ -125,7 +112,6 @@ export function createLiveInputs<Socket>(options: {
     if (!publication) return;
     sources.delete(sourceId);
     announcements.delete(sourceId);
-    // Publish the ending notice before any peer's Stop can close its player.
     options.ended(publication.source, publisherName);
     for (const peer of [...peers.values()]) if (peer.sourceId === sourceId) removePeer(peer);
     closeUplink(publication);
@@ -182,7 +168,6 @@ export function createLiveInputs<Socket>(options: {
       options.changed();
       return publication.source;
     },
-    // Core's own publication, ended only by Core.
     host(source: LiveSource) {
       if (sources.has(source.id)) throw new Error("That live source already exists.");
       sources.set(source.id, { source, startedAt: performance.now(), relayed: new Set() });
@@ -206,10 +191,9 @@ export function createLiveInputs<Socket>(options: {
     },
     acceptsUploadFailure(socket: Socket, sourceId: string, uploadId: string) {
       const publication = sources.get(sourceId);
-      if (!publication) return false; // Already ended or replaced.
+      if (!publication) return false;
       if (publication.owner !== socket)
         throw new Error("Only the window that shares this can stop it.");
-      // The media socket can close and another receiver retry before an old control message arrives.
       return publication.uploadId === uploadId;
     },
     upload(sourceId: string, upload: boolean) {
@@ -257,7 +241,6 @@ export function createLiveInputs<Socket>(options: {
             (peer) => peer.playbackId === playbackId && peer.receiver === receiver.socket,
           );
           if (existing) {
-            // Routing another output must not make this renderer echo its unchanged level.
             if (existing.volume !== receiver.volume) {
               existing.volume = receiver.volume;
               options.send(receiver.socket, {
@@ -283,7 +266,6 @@ export function createLiveInputs<Socket>(options: {
           };
           peers.set(peer.peerId, peer);
           if (peer.relay) {
-            // Core's channel-filtered stream in the ordinary player: the publisher sends it nothing.
             options.send(receiver.socket, {
               type: "player",
               command: { ...load, source: peer.relay, hls: true, paused: load.paused ?? false },
@@ -306,7 +288,6 @@ export function createLiveInputs<Socket>(options: {
             }
             options.forwarder!.downlink(peer.peerId, sourceId, peer.picture, peer.sound);
           }
-          // The peer carries the media: no HLS link reaches a Direct receiver.
           options.send(receiver.socket, {
             type: "player",
             command: {
@@ -332,7 +313,7 @@ export function createLiveInputs<Socket>(options: {
         options.forwarder?.signal(message.peerId, message.signal);
         return;
       }
-      if (!peer) return; // ICE may arrive after an output was stopped or replaced.
+      if (!peer) return;
       if (peer.publisher !== socket && peer.receiver !== socket)
         throw new Error("This connection has no live peer permission.");
       if (peer.forwarded) {
@@ -342,14 +323,11 @@ export function createLiveInputs<Socket>(options: {
       const other = peer.publisher === socket ? peer.receiver : peer.publisher;
       if (other) options.send(other, message);
     },
-    /** The forwarding relay's side of a peer, to the browser at the other end. */
     forwarded(peerId: string, signal: LiveSignalMessage["signal"]) {
       const peer = peers.get(peerId),
         owner = peer ? peer.receiver : uplinkOf(peerId)?.owner;
       if (owner) options.send(owner, { type: "liveSignal", peerId, signal });
     },
-    // Either end reports a peer that can't connect; its receiver is relayed from now on. When the
-    // publisher's own connection to the forwarding relay fails, its viewers connect to it directly.
     unreachable(socket: Socket | undefined, peerId: string) {
       const uplink = peers.has(peerId) ? undefined : uplinkOf(peerId);
       if (uplink) {
@@ -361,7 +339,7 @@ export function createLiveInputs<Socket>(options: {
         return;
       }
       const peer = peers.get(peerId);
-      if (!peer) return; // Already stopped or replaced.
+      if (!peer) return;
       if (socket !== undefined && peer.publisher !== socket && peer.receiver !== socket)
         throw new Error("This connection has no live peer permission.");
       sources.get(peer.sourceId)?.relayed.add(peer.deviceId);
@@ -373,12 +351,10 @@ export function createLiveInputs<Socket>(options: {
       const publication = sources.get(sourceId);
       return !!publication && (!publication.owner || publication.relayed.has(deviceId));
     },
-    // The tabs a Direct playback's controls reach: each receiver, peer or relay.
     receivers: (playbackId: string) =>
       [...peers.values()]
         .filter((peer) => peer.playbackId === playbackId)
         .map((peer) => peer.receiver),
-    // A Device that leaves a playback takes only its own peers along.
     closePlayback(playbackId: string, deviceId?: string) {
       const changed = new Set<string>();
       for (const peer of [...peers.values()])

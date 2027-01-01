@@ -9,8 +9,6 @@ const origin = "https://ww8.123moviesfree.net";
 const site = "https://ww9.123moviesfree.net";
 const movie = `${origin}/movie/example-123/`;
 const season = `${origin}/season/example-season-2-456/`;
-// Reduced fixtures retain the unquoted attributes and public fields observed on
-// 123MoviesFree's catalogue, search, film and season pages on 2026-10-12.
 const film = `<div id=mid data-mid=123 data-mode=movie></div><button id=srv-1 class="dropdown-item server">Server 1</button><button id=srv-2 class=server>Server 2</button>
 <h1 class="card-title fs-4">A &amp; B</h1><div class="fst-italic lh-sm mb-2">A traveller&rsquo;s story.</div>
 <p><strong>Duration:</strong> 1h 32m</p><p><strong>Release:</strong> <a>2019</a></p><p><strong>Quality:</strong> <span>HD</span></p>`;

@@ -69,7 +69,6 @@ export type ConnectionStatus =
   | "connection-rejected"
   | "build-mismatch";
 type LiveSession = ReturnType<typeof createLiveSession>;
-/** What Core says of an Up next that a command emptied. */
 type Removal = SessionState["queueRemoval"];
 type Pending = {
   resolve: (removal: Removal) => void;
@@ -79,7 +78,6 @@ type Pending = {
 const sameCredentials = (a: Credentials | null, b: Credentials | null) =>
   a?.origin === b?.origin && a?.token === b?.token && a?.installationId === b?.installationId;
 
-// Versions trigger query invalidation without re-rendering SessionGate; positionAt lives on clock.
 const ignoredSessionFields = new Set(["versions", "positionAt"]);
 
 function sameRecord(
@@ -128,18 +126,15 @@ const sameClock = (a: PlaybackClock, b: PlaybackClock) =>
   a.at === b.at &&
   a.rate === b.rate;
 
-/** Play here is likely: its Play goes to this Device, or it shares its screen or speakers. */
 const mayPlayHere = (state: SessionState) => {
   const { audio, video } = localDeviceSharing();
   return state.playsOn?.deviceId === deviceId() || audio || video;
 };
-// Chromium plays YouTube's VP9; other engines get H.264.
 const playsVp9 = () => {
   const video = document.createElement("video");
   return probeVp9((type) => video.canPlayType(type));
 };
 
-// getRandomValues works in any context, secure or not.
 export function createId() {
   return Hex.encode(crypto.getRandomValues(new Uint8Array(16)));
 }
@@ -168,7 +163,6 @@ export function useSession(
   const socketCredentials = useRef<Credentials | null>(null);
   const ready = useRef(false);
   const pending = useRef(new Map<string, Pending>());
-  // Only the effect that connects can try again.
   const retryNow = useRef<() => void>(undefined);
   const live = useRef<LiveSession | null>(null);
   const sharing = useRef<ReturnType<typeof connectSharing> | null>(null);
@@ -219,8 +213,6 @@ export function useSession(
     setDevicesVersion(undefined);
     observation.current = null;
     setClock(emptyPlaybackClock);
-    // Rechecking the same connection does not discard its browsing cache.
-    // Replacement credentials must not expose the old identity while effects run.
     if (!sameCredentials(owner, credentials)) setIdentity(null);
     setOwner(credentials);
     setCredentialRejected(false);
@@ -238,7 +230,6 @@ export function useSession(
     let rendererStatus: SessionState["player"]["status"] = "idle";
     let syncedStatus: SessionState["player"]["status"] = "idle";
     let publishing = false;
-    // The socket's URL carries the sharing it opened with; only a later change is sent.
     let advertised: DeviceSharing | undefined;
     const advertiseSharing = () => {
       const connection = socket.current,
@@ -315,11 +306,8 @@ export function useSession(
     const connect = async () => {
       if (disposed) return;
       retry.clear();
-      // The page may have moved to another network, farther from Core.
       forgetCoreAnswers();
       if (authenticate) setStatus(retry.isFirst ? "connecting" : "reconnecting");
-      // A remembered pairing belongs to this origin. Advertised aliases are
-      // address guidance, not permission to send a credential elsewhere.
       const origin = credentials?.origin ?? location.origin;
       try {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(4_000)]);
@@ -338,13 +326,11 @@ export function useSession(
         }
         if (authenticate && credentials) {
           const { token } = credentials;
-          // A paired read: a refused pairing pairs again, and a rejected Device says so.
           const read = async (path: string) => {
             const response = await fetch(`${origin}${path}`, {
               headers: { Authorization: `Bearer ${token}` },
               signal,
             });
-            // The other read may have found the pairing refused already.
             if (disposed || !authenticate) return;
             if (response.status === 401) {
               pairingRequired();
@@ -358,9 +344,7 @@ export function useSession(
             return response.json();
           };
           const asset = buildKey(loadedBuild);
-          // Together: each round trip to Core holds back everything a phone waits for.
           const identified = read("/api/devices/me");
-          // Another build reloads the app, whatever became of this one.
           identified.catch(() => {});
           const build = asset ? await read("/api/build") : null;
           if (build === undefined || disposed) return;
@@ -374,16 +358,12 @@ export function useSession(
                   sessionStorage.setItem(key, current);
                   await reloadAppShell();
                 }
-              } catch {
-                /* Keep the refresh prompt when browser storage is unavailable. */
-              }
+              } catch {}
               return;
             }
             try {
               sessionStorage.removeItem(`couch.asset-refresh:${origin}`);
-            } catch {
-              /* Storage is optional after the build matches. */
-            }
+            } catch {}
           }
           const caller = await identified;
           if (caller === undefined || disposed) return;
@@ -423,7 +403,6 @@ export function useSession(
       const read = createMessageReader();
       const parts = createSessionParts();
       let baseline = false;
-      // Core sends them as the socket opens, before anything else (hub.ts).
       let iceServers: RTCIceServer[] = [];
       socket.current = connection;
       socketCredentials.current = credentials;
@@ -431,8 +410,6 @@ export function useSession(
         !disposed &&
         socket.current === connection &&
         sameCredentials(credentials, currentCredentials.current);
-      // Retire the socket now, not only on effect cleanup or replacement.
-      // Captured callbacks from a closed/revoked connection must stay stale.
       const lose = () => {
         socket.current = null;
         socketCredentials.current = null;
@@ -471,7 +448,6 @@ export function useSession(
           if (uploadId) upload.searchParams.set("uploadId", uploadId);
           return upload.href;
         };
-        // Loads live sharing for this connection at its first use.
         const openLive = async () => {
           const { createLiveSession } = await loadLive();
           if (!isCurrent()) throw new Error("The connection was lost. Try again.");
@@ -486,7 +462,6 @@ export function useSession(
             uploadUrl,
             failed: (error) => {
               if (!isCurrent()) return;
-              // "Some devices can't get this. Share it again.": what happened, then what to do. A cause alone ended it.
               const said = errorText(error);
               const [, what, then] = /^(.+?)\.\s+(.+)$/s.exec(said) ?? [];
               failed(what ?? "Sharing stopped", then ?? said);
@@ -526,7 +501,6 @@ export function useSession(
         if (whole) {
           const previous = observation.current;
           endUndo(whole);
-          // This notice precedes the snapshot that closes the receiver. React may batch the two states.
           const activity = whole.activity;
           if (
             activity &&
@@ -564,15 +538,12 @@ export function useSession(
             at: whole.positionAt ?? coreNow(),
             rate: player.status === "playing" && !player.buffering ? (player.speed ?? 1) : 0,
           };
-          // Drawn in one piece, a state holds up the load that follows it, and then the browser's request for the media.
           startTransition(() => {
             setDevicesVersion(whole.versions?.devices);
             setState((previous) => (sameSessionState(previous, nextState) ? previous : nextState));
-            // The state's position is Core's anchor: where it was at positionAt, moving at its speed while it plays.
             setClock((previous) => (sameClock(previous, nextClock) ? previous : nextClock));
             setStatus("connected");
           });
-          // The connection stays: the network may come back to it, and what plays goes on from what is loaded.
           alive ??= connectAlive({
             ask: () => connection.send(aliveMessage),
             silent: () => {
@@ -580,7 +551,6 @@ export function useSession(
               setStatus("reconnecting");
               retry.silent(() => {
                 lose();
-                // On a dead network its own end may never come, and nobody waits for it.
                 connection.close();
               });
             },
@@ -691,8 +661,6 @@ export function useSession(
     };
 
     const wake = (event: Event) => {
-      // Only advance a queued disconnected retry. Closing a healthy socket also
-      // cancels its Controller's Bluetooth operation and pending commands.
       if (
         disposed ||
         !authenticate ||
@@ -759,8 +727,6 @@ export function useSession(
   }, [origin, details, !!credentials]);
 
   useEffect(() => {
-    // A new origin/installation must pass public discovery before sending its
-    // credential, even in the render between replacement and effect cleanup.
     if (!current || status !== "connected" || !credentials) return;
     const controller = new AbortController();
     void (async () => {
@@ -802,7 +768,6 @@ export function useSession(
     devicesVersion,
   ]);
 
-  // Command/Undo readers see observations synchronously, before React commits a tick.
   const readObservation = useCallback(
     () =>
       sameCredentials(credentials, currentCredentials.current) &&
@@ -813,7 +778,6 @@ export function useSession(
     [credentials?.origin, credentials?.token, credentials?.installationId],
   );
 
-  /** Tries now instead of later. What the page shows stays: it only waits for the same connection. */
   const reconnect = useCallback(() => retryNow.current?.(), []);
 
   const startLive = useCallback(async (selection: LiveSelection) => {
@@ -827,7 +791,6 @@ export function useSession(
     return sharing.current.audioInputs(native);
   }, []);
   const endLive = useCallback(() => sharing.current?.end() ?? Promise.resolve(), []);
-  // What this device shares, and what changes while it does (sections/share).
   const liveSharing = useMemo(
     () => ({
       current: () => live.current?.sharing() ?? null,

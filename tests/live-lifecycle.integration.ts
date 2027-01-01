@@ -16,17 +16,13 @@ const publication = {
   intent: "live",
 } as const;
 const signal = (_position: number, channel: number) => (channel ? -0.25 : 0.25);
-// Its right channel counts the 5 ms PCM chunks (240 samples), so a listener's chunk says which it is.
 const counted =
   (level: number) =>
   (position: number, channel: number): number =>
     channel ? Math.floor(position / 240) / 32768 : level;
 type Frame = { at: number; bytes: Buffer };
-// How long after its capture each counted frame plays, by its count rather than its place
-// among the frames received: one the host skipped under load doesn't shift the others.
 const delays = (frames: Frame[], origin = 0) =>
   frames.map((frame) => frame.at - origin - frame.bytes.readInt16LE(2) * 5_000);
-// Where a listener is moved. A busy host's input side may move everyone a little, which isn't one.
 const movedUs = 50_000;
 const moves = (frames: Frame[]) =>
   delays(frames).flatMap((delay, i, all) =>
@@ -41,7 +37,6 @@ async function fixture(t: TestContext) {
     await f.close();
   });
   const host = await f.connect(-1);
-  // minBufferMs null: a player that never declares one (the Node SDK always does, so it's left out).
   const listener = async (
     index: number,
     codec = AudioCodec.PCM,
@@ -119,12 +114,10 @@ test(
       );
     const input = await f.streamCapture(f.host, "concert", -1, counted(0.25));
     await until(() => Math.min(fast.frames.length, slow.frames.length) > 20);
-    // Each hears nothing until Core has measured the input side, then starts at its need.
     assert.deepEqual(moves(fast.frames), []);
     assert.deepEqual(moves(slow.frames), []);
     const [fastStep] = delays(fast.frames, input.origin),
       [slowStep] = delays(slow.frames, input.origin);
-    // 65 ms, and 150 + 10 ms of Sync, each with the input side, in whole milliseconds.
     assert.ok(fastStep! > 65_000 && fastStep! % 1_000 === 0, `its own need, not ${fastStep} µs`);
     assert.ok(slowStep! >= fastStep! + 75_000 && slowStep! % 1_000 === 0, `not ${slowStep} µs`);
     assert.ok(
@@ -162,7 +155,6 @@ test(
     const input = await f.streamCapture(f.host, "concert", -1, counted(0.25));
     await until(() => first.frames.length > 20);
     const earlier = delays(first.frames, input.origin)[0]!;
-    // A reloaded page: its player starts again and declares only its need.
     await first.client.disconnect();
     const again = await f.listener(1, AudioCodec.PCM, 65);
     await until(() => again.frames.length > 20);
@@ -209,7 +201,6 @@ test(
     const firstStep = delays(first.frames, input.origin)[0]!,
       step = delays(second.frames, otherInput.origin).at(-1)!;
     assert.deepEqual(moves(first.frames), []);
-    // Its own is 100 ms and the input side, which takes most of a second on a busy computer.
     assert.ok(
       firstStep < 4_000_000,
       `another share's larger buffer does not delay this audience, not ${firstStep} µs`,
@@ -220,7 +211,7 @@ test(
     const before = second.frames.length,
       clears = second.clears,
       playback = other.state.playback;
-    f.host.socket.terminate(); // A crashed publisher sends no endLive command.
+    f.host.socket.terminate();
     await until(
       () =>
         first.ends === 1 &&
@@ -256,7 +247,6 @@ test(
   async (t) => {
     const f = await fixture(t),
       other = await f.connect(2),
-      // Couch's own declares a buffer of 0.
       own = await f.listener(2, AudioCodec.PCM, 0);
     assert.equal((await f.host.command(publication)).ok, true);
     assert.equal(
@@ -265,7 +255,6 @@ test(
     );
     const input = await f.streamCapture(f.host, "concert", -1, counted(0.25));
     await until(() => own.frames.length > 200);
-    // It plays from its first chunk on: its output no longer joins.
     await until(
       () =>
         other.state.playbacks
@@ -285,7 +274,6 @@ test(
     await until(
       () => f.receiver.state.player.status === "playing" && !f.receiver.state.player.buffering,
     );
-    // All stamped alike, whatever Core measured of its input side and whoever joined.
     assert.equal(delays(own.frames, input.origin)[0], 200_000);
     assert.deepEqual(moves(own.frames), []);
     assert.equal(own.clears, 0);
@@ -308,10 +296,9 @@ test(
     await until(() =>
       f.receiver.messages.some((message) => message.type === "sendspin" && message.listen),
     );
-    // The page has received Join but has not opened its audio connection yet (e.g. Tap to hear).
     assert.equal((await f.host.command({ type: "endLive", sourceId: "concert" })).ok, true);
     const late = await f.listener(1);
-    assert.equal((await f.host.command(publication)).ok, true); // Reuse the public ID, with a fresh upload grant.
+    assert.equal((await f.host.command(publication)).ok, true);
     assert.equal(
       (await other.command({ type: "playLive", sourceId: "concert", deviceId: other.id })).ok,
       true,
@@ -418,8 +405,6 @@ test(
     const second = await f.streamCapture(f.host, "concert", -1, counted(-0.25));
     await until(() => player.frames.filter((frame) => frame.clears > clears).length > 20);
     const resumed = player.frames.filter((frame) => frame.clears > clears);
-    // At 0 every chunk would be late: without the last input side it hears nothing
-    // until the new one is measured, about a second (200 chunks of 5 ms).
     assert.ok(resumed[0]!.bytes.readInt16LE(2) < 120, "it resumes with the new capture's start");
     assert.equal(delays(resumed, second.origin)[0], place);
   },

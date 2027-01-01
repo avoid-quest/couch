@@ -1,19 +1,14 @@
-// The record shared by `couch-session diagnose` and measured test runs on TV
-// hardware (docs/native-tv.md), so each names the environment it came from,
-// what it measured and what it left untested.
 import { readFile, readdir, readlink } from "node:fs/promises";
 import { basename } from "node:path";
 import os from "node:os";
 import { redact } from "./redact.js";
 
 export const schema = "couch-evidence/1";
-// Physical conditions that neither a passive report nor a loopback test exercises.
 export const physical = ["decoded picture on the TV", "audible output", "HDMI hotplug", "standby resume", "physical remote input", "speaker and screen alignment"];
 
 export const record = (kind, fields) => ({ schema, kind, at: new Date().toISOString(), ...fields });
 
 class Timeout extends Error {}
-// One observation can't hold up the rest: it is observed, unavailable or timed out.
 export async function observe(timeout, read) {
   const started = performance.now();
   let timer;
@@ -26,7 +21,6 @@ export async function observe(timeout, read) {
   } finally { clearTimeout(timer); }
 }
 
-// The machine: OS, kernel, CPU, memory and graphics devices. root prefixes fixed system paths in tests.
 export async function environment(root = "") {
   const release = Object.fromEntries((await readFile(`${root}/etc/os-release`, "utf8").catch(() => "")).split("\n")
     .map(line => /^(ID|VERSION_ID|PRETTY_NAME)=("?)(.*)\2$/.exec(line)).filter(Boolean).map(match => [match[1], match[3].slice(0, 80)]));

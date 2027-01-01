@@ -35,10 +35,6 @@ const sections: { id: SettingsPage; icon?: LucideIcon }[] = [
   { id: "updates", icon: Download },
 ];
 
-/**
- * Settings' sections: a list beside the page, with the current one marked. Below md, `/settings` is that list (`index`)
- * and each opens a page of its own.
- */
 export function SettingsNav({ active, index = false }: { active?: SettingsPage; index?: boolean }) {
   const navigate = useNavigate();
   const { tvPresentation } = useSessionGate();
@@ -65,7 +61,6 @@ export function SettingsNav({ active, index = false }: { active?: SettingsPage; 
           : "hidden min-w-0 flex-col gap-4 md:sticky md:top-[calc(var(--top-bar,4rem)+2rem)] md:flex"
       }
     >
-      {/* A remote can't type, and has every section before it. A phone's page of Settings has no list to show what it finds. */}
       {!tvPresentation && (index || isDesktop) && (
         <SearchHere
           label="Settings"
@@ -141,7 +136,6 @@ export function SettingsNav({ active, index = false }: { active?: SettingsPage; 
   );
 }
 
-/** What the search found, by its row's name and its page. */
 function Found({ settings, onShow }: { settings: Setting[]; onShow: (setting: Setting) => void }) {
   if (!settings.length)
     return (
@@ -167,7 +161,6 @@ function Found({ settings, onShow }: { settings: Setting[]; onShow: (setting: Se
   );
 }
 
-/** `/settings` below md. */
 export function SettingsIndex() {
   return (
     <section aria-label="Settings" data-page="Settings">

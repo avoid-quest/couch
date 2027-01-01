@@ -14,32 +14,26 @@ import { pageLine, type MixerProps } from "./parts";
 
 type SaveGroup = Extract<Action, { type: "saveGroup" }>["group"];
 
-/** Devices that play together, under one name: a press plays there, on exactly these, with one loudness for all. */
 export function Groups({ state, connected, run }: MixerProps) {
   const groups = state.groups ?? [];
   const playing = (state.outputs ?? []).map((output) => output.deviceId);
-  // What plays is saved without its picture and sound: who plays there next decides these.
   const outputs = playing.map((deviceId) => ({ deviceId }));
   const current = groupAmong(state, playing);
   const canSave = isNewGroup(state, playing);
-  // It keeps its own, also one that is off.
   const grown = current && [
     ...current.outputs,
     ...outputs.filter(({ deviceId: id }) => !current.outputs.some((own) => own.deviceId === id)),
   ];
   const [naming, setNaming] = useState<{ id: string; isNew?: boolean }>();
-  // The name's field goes with its focus, so the group that has it now takes that.
   const list = useRef<HTMLElement>(null);
   const named = useRef<string>(undefined);
   const isSaved = useRef(false);
-  // Before the panel sees that it is gone, and takes the focus itself.
   useLayoutEffect(() => {
     if (!named.current || naming) return;
     const row =
       list.current?.querySelector<HTMLElement>(`[data-group="${named.current}"] button`) ??
       list.current?.querySelector<HTMLElement>("[data-new-group]");
     row?.focus();
-    // A new one comes with what Core says next.
     if (row?.closest("[data-group]") || !isSaved.current) named.current = undefined;
   });
   const field = (group: SaveGroup, name: string, action: string) => (
@@ -114,7 +108,6 @@ function GroupRow({
   group: DeviceGroup;
   isCurrent: boolean;
   onRename: () => void;
-  /** Its devices with one that plays along: the group keeps that only when somebody says so. */
   grown?: DeviceGroup["outputs"];
 }) {
   const gate = useContext(SessionGateContext);
@@ -152,7 +145,6 @@ function GroupRow({
           pageLine,
           "min-w-0 flex-1 py-1.5 whitespace-normal aria-pressed:bg-transparent",
         )}
-        // Without a device nothing plays that could go there.
         disabled={!connected || !outputs.length || !state.outputs?.length}
         onClick={() => void run({ type: "arrange", outputs })}
       >
@@ -170,7 +162,6 @@ function GroupRow({
   );
 }
 
-/** What Core says against a name stands under it, and what was typed stays. */
 function NameField({
   name,
   action,
@@ -180,7 +171,6 @@ function NameField({
 }: {
   name: string;
   action: string;
-  /** What is saved with the name. */
   group: SaveGroup;
   disabled: boolean;
   onClose: (isSaved: boolean) => void;

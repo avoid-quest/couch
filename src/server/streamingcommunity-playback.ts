@@ -53,7 +53,6 @@ export async function resolveStreamingCommunity(
       return isVixCloudMasterPlaylist(url, embed);
     },
     sanitizeHeaders: (url, headers) => {
-      // Never forward the signed VixCloud iframe Referer to the separate thumbnail CDN origin.
       if (embed && url.origin !== embed.origin && url.pathname.endsWith(".vtt")) {
         stripCrossOriginHeaders(headers);
         headers.delete("referer");
@@ -74,8 +73,6 @@ export async function resolveStreamingCommunity(
   }).pipe(
     Effect.timeout(RESOLVE_TIMEOUT_MS),
     withPageCache,
-    // Its own session: the page read
-    // serves get() and getMedia() and no other call, so every request passes these host rules.
     Effect.provide(Session.layer),
     Effect.provideService(FetchHttpClient.Fetch, guarded),
   );

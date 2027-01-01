@@ -1,7 +1,6 @@
 import type { CouchApp } from "../../shared/app-bridge";
 import { validateUpdateAction, type UpdateAction, type UpdateState } from "../../shared/updates";
 
-/** Prefer the guarded action bridge, with a preflight for older installed apps. */
 export async function updateApp(
   app: Pick<
     CouchApp,

@@ -58,9 +58,7 @@ const engine = createScheduledAudio({
   },
 });
 const uploads = new Map<string, WebSocket>();
-// The upload Core last authorized to connect here itself, by source, for one connection.
 const tickets = new Map<string, { ticket: string; epoch: string; expiresAt: number }>();
-// The reader connects at once: as long as an unidentified connection gets.
 const ticketMs = 10_000;
 const takeTicket = (sourceId: string | null, ticket: string | null) => {
   const held = sourceId ? tickets.get(sourceId) : undefined;
@@ -85,8 +83,6 @@ server.on("upgrade", (req, socket, head) => {
     return;
   }
   websocket.handleUpgrade(req, socket, head, (ws) => {
-    // Parser errors can occur before identity/admission. They belong to this
-    // connection, never the shared worker or another receiver's source.
     ws.on("error", () => ws.terminate());
     if (sourceId) {
       const epoch = direct?.epoch ?? url.searchParams.get("epoch");
@@ -128,9 +124,7 @@ server.on("upgrade", (req, socket, head) => {
           typeof hello.payload?.client_id === "string"
         )
           clientId = hello.payload.client_id;
-      } catch {
-        /* Refused below. */
-      }
+      } catch {}
       const admitted =
         clientId &&
         (!expected || expected === clientId) &&

@@ -11,7 +11,6 @@ import { certificate } from "../src/server/certificate";
 import { createLanListener, selectLan } from "../src/server/lan-listener";
 import { serve } from "../src/server/http";
 
-// Change only the OS inventory boundary; bind and request the real private IP.
 const interfaces = networkInterfaces();
 const candidate = (() => {
   try {
@@ -21,7 +20,6 @@ const candidate = (() => {
     return undefined;
   }
 })();
-// A free port, whatever COUCH_PORT says: the tests below bind it themselves too.
 const port = await new Promise<number>((resolve) => {
   const probe = createServer().listen(0, () => {
     const { port } = probe.address() as AddressInfo;
@@ -169,7 +167,6 @@ for (const automatic of [false, true])
       const deadline = performance.now() + 2_500;
       while (f.lan.server && performance.now() < deadline) await sleep(20);
       assert.equal(f.lan.server, null, "LAN access survived the loss of its selected address");
-      // Rebinding the same socket proves that the real listener was closed.
       const blocker = createServer();
       await new Promise<void>((resolve, reject) => {
         blocker.once("error", reject);

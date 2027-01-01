@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { executableName, nodeExecutables } from "../executable.fixture";
 
-// Real Node child with explicit startup barriers, never real TURN credentials.
 export async function delayedRelay(directory: string) {
   const fixtures = nodeExecutables(directory);
   const executable = join(directory, executableName("delayed-relay"));

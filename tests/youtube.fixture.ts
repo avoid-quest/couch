@@ -33,8 +33,6 @@ const muxed = {
   audioSampleRate: "44100",
 };
 
-// Keep the real SDK parser and stream selection. Intercept only its HTTP transport.
-// separate: also YouTube's picture-only and sound-only streams, which a VP9-capable Device gets.
 export function youtubeFixture(
   t: TestContext,
   title?: string,
@@ -85,10 +83,8 @@ export function youtubeFixture(
     get probes() {
       return probed.length;
     },
-    // Stream requests by kind, so a test can tell what a re-resolution asked for.
     pictures: () => probed.filter((path) => path !== "/audio.m4a"),
     sounds: () => probed.filter((path) => path === "/audio.m4a"),
-    // For a screen that can't prepare its picture while the sound keeps playing.
     refusePicture(on: boolean) {
       refusePicture = on;
     },

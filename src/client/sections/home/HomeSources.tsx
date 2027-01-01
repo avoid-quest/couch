@@ -36,9 +36,7 @@ import { homeRowLabels, useHomeVerb } from "./home-rows";
 import { RowPlace } from "./RowPlace";
 import { channelMeta, useChannelActions, useChannelLogo } from "./live-tv-channels";
 
-// A shelf samples a list; its heading opens the rest.
 export const shelfLength = 12;
-// The sources with a home of their own: what's live first, then the catalogues, so wide frames break up the posters.
 export const sourceHomes = [
   "twitch",
   "streamingcommunity",
@@ -47,10 +45,8 @@ export const sourceHomes = [
   "animesaturn",
   "animeunity",
 ] as const satisfies readonly ProviderId[];
-// The sources without one open on a search of their own.
 const searches: ProviderId[] = ["youtube", "bandcamp", "soundcloud"];
 
-/** The first channels of the Live TV guide; the heading opens every channel. A channel has no page, so its tile plays it. */
 export const LiveTvRow = memo(function LiveTvRow() {
   const { credentials } = useShell();
   const { connected } = useSessionGate();
@@ -60,7 +56,6 @@ export const LiveTvRow = memo(function LiveTvRow() {
     enabled: connected,
     select: ({ sources }) => sources.some((source) => source.channelCount),
   });
-  // The guide's first page, as Live TV's own page asks for it.
   const guide = useQuery({
     ...iptvGuideQuery(credentials, { offset: 0, group: "", q: "" }),
     enabled: connected && !!lists.data,
@@ -126,13 +121,8 @@ function ChannelTile({
   );
 }
 
-/**
- * Whether a source's row on Home shows it: a saved channel that is live now, as what was saved stands in Saved. A section of a
- * source's front page (RaiPlay's "In Diretta") is that page's; Save no longer offers it.
- */
 export const isLiveNow = (item: ProviderItem) => !!item.live && !pageSection(item);
 
-/** The saved channels of a source that are live now; each opens its page, and the heading the source's own home. */
 export const SavedSourceRow = memo(function SavedSourceRow({
   provider,
   saysWhatFailed,
@@ -208,10 +198,6 @@ function affectsFailingSources(event: QueryCacheNotifyEvent): boolean {
   return false;
 }
 
-/**
- * The sources whose latest answer here was a failure (their home, a page or a search), by their catalogue queries'
- * state, so the Sources line can say so before it is opened again.
- */
 function useFailingSources() {
   const client = useQueryClient();
   const read = useCallback(() => {
@@ -235,8 +221,6 @@ function useFailingSources() {
       .sort()
       .join(" ");
   }, [client]);
-  // Batched as useQuery's own subscriptions are, so a query Home creates while it renders doesn't update this line mid-render.
-  // Only source query completions/removals can change which sources are failing, so ignore observer chatter while typing.
   const subscribe = useCallback(
     (listener: () => void) => {
       const batched = notifyManager.batchCalls(listener);
@@ -250,7 +234,6 @@ function useFailingSources() {
   return (provider: ProviderId) => failing.split(" ").includes(provider);
 }
 
-/** Every source as a chip: one with a home opens it, one without (YouTube, Bandcamp, SoundCloud) scopes the header's field to itself. */
 export function SourcesLine() {
   const { scopeSearch } = useShell();
   const details = useDetailNavigation();
@@ -288,7 +271,6 @@ export function SourcesLine() {
   );
 }
 
-/** A source as a chip with its name. One that didn't load last time is muted and says so; it still opens, to try again. */
 function SourceChip({
   title,
   failing,
@@ -307,7 +289,6 @@ function SourceChip({
       {failing && <span className="font-normal text-muted-foreground">Couldn't load</span>}
     </>
   );
-  // A label replaces the chip's words, so it says the failure too.
   const label =
     props["aria-label"] && failing ? `${props["aria-label"]}, couldn't load` : props["aria-label"];
   const press = {
@@ -330,7 +311,6 @@ function SourceChip({
   );
 }
 
-/** A shelf that didn't load keeps its place, under its own heading. */
 export function DidntLoadShelf({
   title,
   error,

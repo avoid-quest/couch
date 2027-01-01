@@ -1,7 +1,5 @@
 import wasmUrl from "opus-encdec/dist/libopus-decoder.wasm.min.wasm?url";
 
-// Decodes Live's Opus in the feed's Worker with libopus, the library the SDK falls back on. It gives each packet's sound
-// at once and costs a phone less than the browser's own decoder.
 type Libopus = {
   isReady: boolean;
   onready: (() => void) | null;
@@ -22,23 +20,17 @@ type Libopus = {
 };
 export type OpusDecoder = {
   decode(packet: Uint8Array): Float32Array[];
-  // Another encoder's packets follow: they'd begin with a click over the end of the last one's sound.
   reset(): void;
 };
 
-// Core's wire.
 const rate = 48_000;
 const channels = 2;
-// libopus's own advice for a packet, and the longest sound one can hold: 120 ms.
 const mostBytes = 4000;
 const mostFrames = 0.12 * rate;
-// OPUS_RESET_STATE (opus_defines.h), which takes no values.
 const resetState = 4028;
 
 let loading: Promise<OpusDecoder> | undefined;
-/** The Worker's one decoder. */
 export const loadOpusDecoder = () => (loading ??= load());
-// The library is a script from before modules, which looks for its WASM by this.
 async function load(): Promise<OpusDecoder> {
   Object.assign(globalThis, {
     OPUS_SCRIPT_LOCATION: { "libopus-decoder.wasm.min.wasm": wasmUrl },

@@ -1,13 +1,9 @@
 import type { NativeBufferFrames, NativeChannelMap } from "./capture";
 export type LiveAudioSettings = { codec: "auto" | "pcm" | "opus" };
-// Live has no room delay: each listener plays as soon as its own measured need allows, and
-// listeners whose needs round up to the same step play together. Settings saved with the old
-// floor (minBufferMs) still read; the floor is ignored.
 export const defaultLiveAudioSettings: LiveAudioSettings = { codec: "auto" };
 export const isLiveAudioSettings = (value: unknown): value is LiveAudioSettings =>
   !!value && ["auto", "pcm", "opus"].includes((value as LiveAudioSettings).codec);
 
-// Two blocks of 120 frames fill Live's 5 ms Opus frame exactly: none waits for the rest of the block it ends in.
 export const nativeInputBufferOptions = ["120", "256", "512", "1024"] as const;
 export type NativeInputBufferPreference = (typeof nativeInputBufferOptions)[number];
 export const defaultNativeInputBuffer: NativeInputBufferPreference = "120";

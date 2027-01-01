@@ -1,5 +1,3 @@
-// xvfb-run -a bun tests/app-shell.native.ts
-// A real service worker retains an old release while its update is unavailable.
 import electron from "electron";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -78,7 +76,6 @@ app.whenReady().then(async () => {
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
 const child = Bun.spawn([electron, probe], { env, stdout: "inherit", stderr: "inherit" });
-// A stuck navigation must not leave a test Electron process behind.
 const timeout = setTimeout(() => child.kill(), 30_000);
 try {
   process.exitCode = await child.exited;

@@ -12,9 +12,6 @@ import { useShell } from "./shell-context";
 import { StatusLine } from "./StatusLine";
 import { TvPairing } from "./TvPairing";
 
-// Unpaired, the page stands alone: no header, its own mark and title the only brand, and the window drags by it. The
-// header's Couch switch becomes one line under the description, where there is somewhere else to go: the app (this
-// computer or another), or a browser that knew a Couch before. The TV picks its Couch in Settings, as when paired.
 export default function PairingPage({ status }: { status: ReactNode }) {
   const {
     nativeHost,
@@ -78,7 +75,6 @@ export default function PairingPage({ status }: { status: ReactNode }) {
       }
     />
   );
-  // A TV shows a code a phone approves; typing the host's code with a remote stays one press away.
   if (tvPresentation && !typing)
     return (
       <TvPairing

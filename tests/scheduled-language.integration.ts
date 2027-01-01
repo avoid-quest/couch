@@ -117,7 +117,6 @@ for (const choice of cases)
       ]);
     const decoder = join(directory, executableName("decode")),
       launches = join(directory, "launches");
-    // The worker launches the real codec directly; this observer records its PID/arguments.
     const codecs = nodeExecutables(directory, {
       workers: true,
       native: { path: decoder, target: ffmpeg, log: launches },
@@ -236,7 +235,6 @@ for (const choice of cases)
     };
     assertLanguage();
     if (choice.muxed) {
-      // Its tones are mono, at 1/8 of full scale: a group plays them at that level, as a browser alone does.
       const samples = new Int16Array(new Uint8Array(Buffer.concat(chunks.slice(0, 8))).buffer);
       for (const side of [0, 1]) {
         const peak = Math.max(...samples.filter((_sample, index) => index % 2 === side));
@@ -247,12 +245,10 @@ for (const choice of cases)
       assert.ok(!requested.includes(`/${choice.expected === "it" ? "en" : "it"}.aac`));
       assert.ok(!requested.includes("/picture.m3u8"));
     }
-    // Explicit seek restarts decoding but keeps this load's selected input.
-    if (choice.live) return; // Broadcasts do not offer a source seek timeline.
+    if (choice.live) return;
     const beforeSeek = startedDecoders();
     const clearsBeforeSeek = clears;
     group.send({ type: "seek", playbackId: "language", position: 1 });
-    // In-flight PCM belongs to the old run until Core's clear reaches this socket.
     await until(() => clears > clearsBeforeSeek && chunks.length >= 8, "no PCM after seek");
     assertLanguage();
     const afterSeek = startedDecoders();

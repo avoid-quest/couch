@@ -7,14 +7,12 @@ import { useSessionGate } from "@/session/session-context";
 import type { SearchHit } from "./SearchOnlineResults";
 import { heldOutOf, liveTitle, type LiveSource } from "../../../shared/live-input";
 
-/** Active device inputs use the same search rows and playback actions as other sources. */
 export function useLiveSourceHits(query: string): SearchHit[] {
   const { state, connected, run } = useSessionGate();
   const ownerOf = (source: LiveSource) =>
     source.deviceId === deviceId()
       ? undefined
       : state?.devices?.find((device) => device.id === source.deviceId)?.name;
-  // Devices change often, their names seldom: the results stay the same objects meanwhile.
   const owners = state?.liveSources?.map(ownerOf).join();
   const isMuted = state?.devices?.find((device) => device.id === deviceId())?.muted;
   return useMemo(
@@ -26,7 +24,6 @@ export function useLiveSourceHits(query: string): SearchHit[] {
           ),
         )
         .map((source) => {
-          // Play on the publisher, or while Play goes to it, waits in Where it plays to choose receivers.
           const live = source.intent === "live";
           const publisher = live && heldOutOf(source) === deviceId();
           const disabled = !connected || publisher;
@@ -58,7 +55,6 @@ export function useLiveSourceHits(query: string): SearchHit[] {
                 disabled: !connected,
                 sharingDeviceId: heldOutOf(source),
                 liveAudio: live,
-                // A capture starts on one Device; others join it in Where it plays.
                 oneDevice: true,
                 playOn: ([output]) => {
                   void run({ type: "playLive", sourceId: source.id, deviceId: output!.deviceId });

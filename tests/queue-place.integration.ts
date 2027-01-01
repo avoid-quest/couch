@@ -46,7 +46,6 @@ test("two removals are undone one after the other, newest first", () => {
     const first = remove("first");
     const third = remove("third");
     assert.deepEqual(queue(), ["playing", "second"]);
-    // The older one no longer fits the queue until the newer one is back.
     assert.throws(
       () => session.command({ type: "restoreRemoved", token: first }),
       /Up next changed/,
@@ -62,7 +61,6 @@ test("two removals are undone one after the other, newest first", () => {
       /too late to undo/,
     );
 
-    // Removing what plays stops it, and its Undo still waits behind a newer one.
     const playing = remove("playing");
     const second = remove("second");
     assert.equal(session.state.currentEntryId, null);
@@ -100,7 +98,6 @@ test("Up next, its place and Autoplay are where they were after a restart", () =
         state.autoplay?.upcoming.map((item) => item.id),
         ["later", "last"],
       );
-      // Play next and Play both go by the place, not by the start of the queue.
       after.session.command({ type: "enqueue", entry: entry("new"), placement: "next" });
       assert.deepEqual(after.queue(), ["one", "two-and-a-half", "new", "two", "three"]);
       after.session.command({ type: "play", entryId: "three" });
@@ -151,7 +148,6 @@ test(
       kitchen = "k".repeat(43);
     const token = store.pair(phone, "Phone"),
       kitchenToken = store.pair(kitchen, "Kitchen");
-    // What a Core that stopped while two lists played leaves behind: one queued by hand, one an album's.
     const local = (id: string) => ({ id, title: id, source: `http://127.0.0.1:9/${id}.mp4` });
     const queued = store.playback("queued");
     queued.saveQueue(["one", "two", "three"].map(local), "two");

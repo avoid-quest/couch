@@ -7,7 +7,6 @@ build/
 .astro/
 .wrangler/
 
-# Local configuration and scratch evidence
 .env
 .env.*
 !.env.example

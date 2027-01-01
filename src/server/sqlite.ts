@@ -7,9 +7,6 @@ import {
   type StatementSync,
 } from "node:sqlite";
 
-// node:sqlite plus the two conveniences Couch's queries rely on: cached
-// statements whose get() returns null when no row matches, and transactions
-// that nest as savepoints.
 export class Database extends DatabaseSync {
   #statements = new Map<string, StatementSync>();
 
@@ -44,7 +41,6 @@ export class Database extends DatabaseSync {
   }
 }
 
-/** A Couch database file in WAL mode, its directory created private to this user. */
 export function openDatabase(path: string, options: DatabaseSyncOptions = {}) {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const db = new Database(path, options);

@@ -16,7 +16,6 @@ import type { PlaybackSummary } from "../../../shared/protocol";
 import { Artwork, useLeave, usePlayHereToo, useShownItem, WelcomeStage } from "./WelcomeStage";
 import { useShell } from "./shell-context";
 
-/** One press later: what plays, where, and how loud on each. */
 export function PlayingOn({
   state,
   playback,
@@ -43,7 +42,6 @@ export function PlayingOn({
     });
   const tryAgain = useMutation({
     mutationFn: async () => {
-      // Alone it has nothing to come back to, so the item starts again.
       if (playback.outputs.length === 1 && playback.id === state.playback && state.currentEntryId)
         return void (await run({ type: "play", entryId: state.currentEntryId }));
       if (!(await run({ type: "leave", playbackId: playback.id }))) return;
@@ -144,7 +142,6 @@ export function PlayingOn({
                     </span>
                   )}
                 </span>
-                {/* Live keeps each listener to its own level. */}
                 {output.sound && (isOwn || (device.sharing?.audio && playback.mode !== "live")) && (
                   <PlaybackVolume
                     state={state}

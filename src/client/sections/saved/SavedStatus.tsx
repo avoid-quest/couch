@@ -1,9 +1,6 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@avoid.quest/ui";
 
-// The messages every Saved tab shows around its rows (docs/design.md "Messages").
-
-/** An empty tab: what goes here and the next step. */
 export function SavedEmpty({
   title,
   children,
@@ -28,9 +25,6 @@ export function SavedEmpty({
   );
 }
 
-/**
- * Keeps focus in a list when a row goes away: once the row is gone, focus the row that took its place, or the fallback.
- */
 export function useRemovalFocus(
   ids: string[],
   list: RefObject<HTMLElement | null>,

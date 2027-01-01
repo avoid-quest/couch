@@ -37,7 +37,6 @@ type Services = {
     refreshHistory?: (items: HistoryItem[]) => void;
   };
 };
-// Profiles and history are shared by every Playback; Play and Queue act for the Device that asks (#644 ticket 9).
 export type Viewing = {
   readonly state: Pick<SessionState, "activeProfile" | "queue" | "currentEntryId">;
   createProfile(name: unknown): WatchingProfile;
@@ -107,9 +106,6 @@ function queryInteger(
 }
 
 export function createCatalog({ radio, viewing }: Services) {
-  // Everything ever played that can answer `query`: what has its words first, then what only nearly does, each latest
-  // first, so many near ones never hide an old one that was meant. A long history is read a hundred plays at a time, about
-  // a millisecond's worth, so Live's sound passes.
   const searchHistory = async (query: string, limit: number, signal: AbortSignal) => {
     const { store } = viewing!;
     const answers = howItAnswers(query);

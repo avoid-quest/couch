@@ -39,7 +39,6 @@ import { StatusLine } from "./StatusLine";
 import { useLeave, usePlayHereToo, useShownItem, WelcomeStage } from "./WelcomeStage";
 import { useShell } from "./shell-context";
 
-/** The first page of a device that just joined: one press, and what plays in the house plays here too. */
 export function WelcomePage() {
   const { state } = useSessionGate();
   const own = state?.playbacks?.find((playback) =>
@@ -49,7 +48,6 @@ export function WelcomePage() {
   );
   const leave = useLeave();
   if (!state || !own) return <Joined />;
-  // A Live has its own page: a crowd isn't a list of devices, and nobody turns another one down.
   if (own.mode === "live" && livePlayback(state)) return <LivePage state={state} onBack={leave} />;
   return <PlayingOn state={state} playback={own} />;
 }
@@ -109,7 +107,6 @@ function JoinLive({ source }: { source: LiveSource }) {
   );
 }
 
-/** "Kitchen speaker + 2": the device that shows it, else the first, and how many more. */
 const placeOf = (state: ClientSessionState, { outputs }: PlaybackSummary) => {
   const { deviceId: id } = outputs.find((output) => output.picture) ?? outputs[0]!;
   const name = state.devices?.find((device) => device.id === id)?.name ?? "another device";
@@ -142,13 +139,11 @@ function Join({ state, playback }: { state: ClientSessionState; playback: Playba
   );
 }
 
-/** Nothing plays: a station that is on air starts here and on the device that is ready for it. */
 function Stations({ state }: { state: ClientSessionState }) {
   const { connected, run } = useSessionGate();
   const { enqueueRadio } = useShell();
   const onAir = useOnAir();
   const leave = useLeave();
-  // Kept as they came: a show that starts meanwhile would move them under a finger.
   const stations = useMemo(
     () =>
       onAir.pending
@@ -212,7 +207,6 @@ function Stations({ state }: { state: ClientSessionState }) {
   );
 }
 
-/** "This is Andrea's phone", which a press turns into its field. */
 function OwnName() {
   const { state } = useSessionGate();
   const saved = useLocalDeviceName();
@@ -262,7 +256,6 @@ function OwnName() {
   );
 }
 
-/** Speakers and screen at once; Settings has one switch for each. Only this device's own page may change them. */
 function LetOthersPlay() {
   const { audio, video } = useLocalDeviceSharing();
   const isOn = audio || video;

@@ -15,11 +15,9 @@ import type {
 import { playbackLanguages } from "../../../playback-languages";
 import { playbackSpeeds } from "../../../../shared/playback-default";
 
-// Original is the empty language code, which a choice can't carry as its value.
 const original = "original";
 
 const first = ["it", "en"];
-/** Every language, Italian and English first. */
 const languages = (chosen: string) =>
   playbackLanguages(chosen)
     .map(({ code, name }) => ({ value: code, label: name }))
@@ -38,9 +36,7 @@ export function PlaybackPreferences({
   profile: WatchingProfile;
   preferences: Preferences;
   connected: boolean;
-  /** Fails with why, which the row says. */
   onCommand: (action: Action) => Promise<unknown>;
-  /** What else belongs among the rows, and under Advanced. */
   children?: ReactNode;
   advanced?: ReactNode;
 }) {
@@ -49,17 +45,14 @@ export function PlaybackPreferences({
     mutationFn: (patch: Partial<ProfilePlaybackPreferences>) =>
       onCommand({ type: "preferences", profileId: profile.id, preferences: patch }),
   });
-  // Show the pending choice until the session snapshot carries it.
   const values = { ...preferences.profile, ...(save.isPending ? save.variables : {}) };
   const disabled = !connected || save.isPending;
   const apply = (patch: Partial<ProfilePlaybackPreferences>) => {
     if (!disabled) save.mutate(patch);
   };
-  // One choice is saved at a time, so what failed belongs to the row that sent it.
   const problem = (key: keyof ProfilePlaybackPreferences) =>
     save.variables && key in save.variables && <NotSaved save={save} />;
 
-  // Without a language of their own no subtitles show, as when they are off.
   const subtitles = values.subtitles === "off" ? "off" : values.subtitleLanguage || "off";
   const speeds = [...new Set([...playbackSpeeds, values.speed])]
     .sort((a, b) => a - b)

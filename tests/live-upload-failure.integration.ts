@@ -19,7 +19,6 @@ const failureMessage = (
 ) => JSON.stringify({ type: "liveUploadFailed", sourceId, uploadId, error });
 const fail = (client: Client, sourceId = "screen", uploadId?: string) =>
   client.socket.send(failureMessage(client, sourceId, uploadId));
-// This publishing window never opens a media socket until a test explicitly enables uploads.
 async function start(f: Fixture) {
   const owner = await f.connect(0);
   assert.equal(
@@ -65,7 +64,6 @@ async function fallback(f: Fixture, owner: Client) {
   await until(() => uploadRequested(owner));
   assert.equal(f.uploads.size, 0, "the publisher has no media socket to close");
 }
-// Await a command on the same connection to prove all preceding notifications were processed.
 const barrier = (client: Client) =>
   client.command({ type: "sharing", sharing: { audio: false, video: false } });
 
@@ -130,7 +128,7 @@ test(
       const requested = owner.messages.filter(
         (message) => message.type === "livePeers" && message.upload,
       ).length;
-      fail(owner); // An already-failed upload cannot retry itself through its failure callback.
+      fail(owner);
       await barrier(owner);
       await barrier(owner);
       assert.equal(
@@ -163,7 +161,7 @@ test(
     const f = await liveFixture();
     try {
       const owner = await start(f);
-      fail(owner); // There is no requested upload yet.
+      fail(owner);
       await barrier(owner);
       assert.equal(owner.state.player.status, "playing");
       await fallback(f, owner);
@@ -227,7 +225,6 @@ test(
 );
 
 const clock = "The audio input's capture clock was interrupted.";
-// A relaxed sound input played on the receiver, and its publishing window.
 async function startSound(f: Fixture) {
   const owner = await f.connect(0);
   assert.equal(

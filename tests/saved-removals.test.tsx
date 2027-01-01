@@ -26,7 +26,6 @@ afterEach(() => {
   close();
 });
 
-/** A page on a Core that holds `ids` in For later; `loses` says what gets lost on the way there or back, once each. */
 function page(ids: string[]) {
   let kept = ids;
   let loses: "request" | "answer" | undefined;
@@ -72,7 +71,6 @@ function page(ids: string[]) {
     lose: (what: "request" | "answer") => void (loses = what),
     remove: (...chosen: string[]) =>
       removals.fromSaved(chosen.map((id) => ({ key: id, kind: "later", item: item(id) }))),
-    /** Presses what the line offers, and waits for what comes of it. */
     press: async (label: string) => {
       const line = currentLine();
       expect(line?.action?.label).toBe(label);
@@ -112,7 +110,6 @@ for (const [what, remove] of [
     expect(left).not.toContain("a");
     expect(line()).toEqual({ text: "Couldn't remove", button: "Try again" });
     await couch.press("Try again");
-    // Nothing went a second time.
     expect(couch.kept()).toEqual(left);
     expect(line().button).toBe("Undo");
     await couch.press("Undo");

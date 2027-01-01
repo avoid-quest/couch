@@ -98,7 +98,6 @@ const TvAppearancePreview = lazyPart(() =>
 const TvRest = lazyPart(() => import("./TvRest").then((loaded) => ({ default: loaded.TvRest })));
 const PairingPage = lazyPart(() => import("./PairingPage"));
 
-// The sections in tab order. Search is the header's field, not a tab.
 const sections = ["Home", "Saved", "Remote", "Settings"];
 
 export type ShellValue = ReturnType<typeof useShellValue>;
@@ -160,7 +159,6 @@ function useShellValue() {
     });
   }, [installationId]);
 
-  // The app window titles itself with what's playing (useNativeWindowTitle).
   useEffect(() => {
     if (nativeHost) return;
     document.title = settingsSection
@@ -172,8 +170,6 @@ function useShellValue() {
 
   const at = location.pathname + location.searchStr;
   const changePage = (name: string) => {
-    // Big-picture behavior: while playing, any navigation opens the browsing
-    // layer over the player instead of floating the controls above the page.
     const to = name === "Search" ? searchLocation(rememberedSearch.current) : pathForSection(name);
     if (to !== at) {
       if (name === "Now") {
@@ -200,12 +196,10 @@ function useShellValue() {
     else
       detailNavigation.open(href, undefined, panel === "info" ? { playerInfo: true } : undefined);
   };
-  // An explicit Play opens its picture once. Initial sync, Next and transport reloads keep the page.
   const picture = showsPicture(state) ? state?.playback : null;
   const pickedPicture = useRef<string | null>(null);
   const selectPlayback = async (id: string) => {
     const picked = state?.playbacks?.find((playback) => playback.id === id);
-    // Picking a film already showing here keeps the page we picked it from.
     pickedPicture.current = id !== state?.playback && showsPicture(picked) ? id : null;
     if (!(await run({ type: "selectPlayback", playbackId: id }))) {
       if (pickedPicture.current === id) pickedPicture.current = null;
@@ -238,7 +232,6 @@ function useShellValue() {
     const picked = picture && picture === pickedPicture.current;
     if (picked) pickedPicture.current = null;
     const explicitlyStarted = !!state.playedBy && !current.settled;
-    // Consume audio-only starts too: a retry can temporarily clear their media flags.
     if (explicitlyStarted) current.settled = true;
     if (
       pictured &&
@@ -246,18 +239,14 @@ function useShellValue() {
       current.settled &&
       (newlySelected || explicitlyStarted) &&
       section !== "Now" &&
-      // A device's first page says where it plays, and opens the picture at a press. A TV shows it.
       (tvPresentation || location.pathname !== welcomePath)
     ) {
       const from = router.latestLocation.href;
-      // Changing the page is one long piece of work, and the browser is just reading what is to be heard: that goes first.
-      // A busy page is never idle, but within 50 ms the browser has what it needs. Whoever went elsewhere by then stays there.
       whenIdle(() => router.latestLocation.href === from && openPlayer(), { timeout: 50 });
     }
     current.picture = picture;
   }, [picture, presentation, pictured, !!state?.playedBy, !!state]);
   const wasHeard = useRef(false);
-  // Who started it: nobody, where it followed what played before.
   const isByHand = !!state?.playedBy;
   const playsAs = heardOrSeen(state?.player, playback, !!picture);
   useEffect(() => {
@@ -265,7 +254,6 @@ function useShellValue() {
     wasHeard.current = next.wasHeard;
     if (next.opens && section !== "Now") openPlayer();
   }, [playsAs, isByHand]);
-  // The header's field, which the player hides: from there, its page comes back first.
   const focusSearch = () => {
     const focus = () => {
       const field = document.getElementById("media-search") as HTMLInputElement | null;
@@ -275,7 +263,6 @@ function useShellValue() {
     if (section === "Now") void router.navigate({ href: lastBrowsePath.current }).then(focus);
     else focus();
   };
-  // A source without a home scopes the header's field to itself, so there is one search field, not two.
   const [searchScope, setSearchScope] = useState<SearchScope | null>(null);
   const scopeSearch = (source: string) => {
     setSearchScope({ source });
@@ -293,13 +280,11 @@ function useShellValue() {
     if (to !== at) router.history.replace(to);
   };
   useNavigation(() => {
-    // A detail page, and Home's own pages (every station, every channel), go back to what opened them.
     if (["/collection", "/item", ...browsePaths].includes(location.pathname)) {
       detailNavigation.back(pathForSection(section));
       return;
     }
     if (section === "Now") leavePlayer();
-    // Home's editor is Home too, one Back away from it.
     else if (section !== "Home" || location.search.edit) changeSection("Home");
   });
 
@@ -312,7 +297,6 @@ function useShellValue() {
   const enqueueRadio = (station: RadioStation, playNow: boolean, how: PlayHow = {}) => {
     const owner = installationId;
     const result = run(radioAction(station, playNow, how));
-    // Recents record what actually played, not what was queued or attempted.
     if (playNow)
       void result.then((ok) => {
         if (!ok || !owner) return;
@@ -378,7 +362,6 @@ function useShellValue() {
           return false;
         }
       }
-      // Only REST history plays carry Play on, so items that are only in the queue offer plain Play.
       if (item.queueEntryId)
         return run({ type: "play", entryId: item.queueEntryId, fromStart: options.fromStart });
       failed("Can't play this anymore");
@@ -396,7 +379,6 @@ function useShellValue() {
   const current = state?.queue.find((entry) => entry.id === state.currentEntryId);
   const available = connected && !!player && player.status !== "unavailable";
   const active = !!player?.playbackId && ["loading", "playing", "paused"].includes(player.status);
-  // Terse, stable labels for the header's screen-reader status and the Couch switch.
   const statusLabel = booting
     ? "Starting"
     : {
@@ -411,8 +393,6 @@ function useShellValue() {
       }[status];
 
   return {
-    // The shell only renders routes inside the paired branch; pages can rely
-    // on credentials being set.
     credentials: credentials!,
     section,
     settingsSection,
@@ -485,7 +465,6 @@ export function AppShell() {
   );
 }
 
-/** The light behind every page, this one's own or what plays. */
 function ShellLight() {
   const { artwork } = useWhatPlays();
   return <Light playing={coverAt(artwork.thumbnail, artwork.images, 16)} />;
@@ -497,8 +476,6 @@ function MediaSessionBridge() {
   return null;
 }
 
-// A browser that needs a gesture before it plays sound asks for one on its own screen (#644). A device's first page asks
-// itself, until it is a Live's.
 function useTapToHear() {
   const { state } = useSessionGate();
   const isAtWelcome = useLocation({ select: ({ pathname }) => pathname === welcomePath });
@@ -516,7 +493,6 @@ function useTapToHear() {
   }, [isWelcome]);
 }
 
-// What the page can't do and why, under the header. The lost connection is the line's (NoticeLine).
 function ConnectionStatus() {
   const { nativeHost, localHost, state, status, details, credentials, connected } =
     useSessionGate();
@@ -560,7 +536,6 @@ function ShellChrome({ children }: PropsWithChildren) {
   useEffect(() => {
     if (!tvPresentation) return;
     const onHome = () => shell.changeSection("Home");
-    // On the player a remote's Info shows or hides Info there (PlayerPage); elsewhere it opens the player with Info shown.
     const onInfo = () => {
       if (section !== "Now") shell.openPlayer("info");
     };
@@ -573,19 +548,14 @@ function ShellChrome({ children }: PropsWithChildren) {
   }, [tvPresentation, section]);
   const player = state?.player;
   const paired = !!credentials && !pairingRequired;
-  // This computer's Couch has started once its Core answered with a connection; until
-  // then the shell shows Starting… or Couldn't start Couch (PairingPage).
   useShellReady(!localHost || paired);
-  // The URL can move before the presented route. Keep the shell's bar in step with the page.
   const playerVisible = useMatches({
     select: (matches) => matches.some((match) => match.routeId === "/now"),
   });
   const remoteVisible = useMatches({
     select: (matches) => matches.some((match) => match.routeId === "/remote"),
   });
-  // Home's top item is what plays, with its own transport, whenever something does.
   const onPlayer = paired && playerVisible;
-  // A device's first page stands alone, as pairing does.
   const isWelcome = paired && pathname === welcomePath;
   useIdleCursor(tvPresentation && !onPlayer);
   const installationName = state?.installationName ?? details?.name;
@@ -596,12 +566,9 @@ function ShellChrome({ children }: PropsWithChildren) {
     (active || player?.status === "error" || player?.status === "ended") &&
     !playerVisible &&
     !remoteVisible;
-  // While nothing plays, only what nobody would expect is said: Play goes to another device, or an item waits for one.
-  // Remote's own page is about one TV.
   const playsElsewhere = !!state?.playsOn && state.playsOn.deviceId !== deviceId();
   const showsPlace =
     !nowPlaying && !playerVisible && !remoteVisible && (playsElsewhere || !!current);
-  // The footer holds the now-playing bar and the phone tab bar; its height is --bottom-bar.
   const footer = useRef<HTMLDivElement>(null);
   const hasFooter = paired && !setupPending && !onPlayer && !isWelcome;
   useBottomBar(footer, hasFooter, nowPlaying);
@@ -658,10 +625,6 @@ function ShellChrome({ children }: PropsWithChildren) {
           <span role="status" className="sr-only">
             {statusLabel}
           </span>
-          {/* One header on every screen, the TV's: the Couch switch at the left (the TV names itself there),
-              the tabs centred, then search and the clock at the right. It stays at the top on a solid ground while the page
-              scrolls under it; Up from a page's first row reaches it on the TV. Phones keep the switch and search,
-              with their tabs in the bottom bar and Settings last. Unpaired there is none: the pairing page stands alone. */}
           {paired && (
             <header
               ref={header}
@@ -669,9 +632,7 @@ function ShellChrome({ children }: PropsWithChildren) {
               className="app-header drag-region @container/header sticky top-0 z-30 shrink-0"
             >
               <div className="app-header-controls drag-region window-controls-inset">
-                {/* On a phone the open search takes the whole row. */}
                 <div className="app-header-couch flex min-w-0 items-center">
-                  {/* The TV has no Couch switch: its Couch choice lives in Settings → This device. */}
                   {tvPresentation ? (
                     <span className="flex min-w-0 items-center gap-2.5 text-body text-soft">
                       <CouchMark connected={connected} />
@@ -695,10 +656,8 @@ function ShellChrome({ children }: PropsWithChildren) {
                     />
                   )}
                 </div>
-                {/* Phones keep the sections in the bottom tab bar, for thumb reach, unless held sideways (index.css); a narrow TV has no touch, so it keeps them here. */}
                 <SectionTabs className="app-header-nav touch:hidden tv:flex" />
                 <div className="app-header-search">
-                  {/* Home itself has its own row of it, and a phone's header is full: there it's in the mixer. */}
                   {pathname !== "/" && (
                     <div className="contents touch:hidden tv:contents">
                       <PlayingNowButton />
@@ -721,7 +680,6 @@ function ShellChrome({ children }: PropsWithChildren) {
                   <UpdateCue />
                 )}
               </div>
-              {/* Notices are part of the measured header, above a Stage's artwork, with no space when empty. */}
               {!onPlayer && (
                 <div className="grid gap-3 px-(--gutter) pb-3 empty:hidden">{status}</div>
               )}
@@ -741,8 +699,6 @@ function ShellChrome({ children }: PropsWithChildren) {
                     openerRef={shortcutsOpener}
                   />
                 )}
-                {/* Cached routes appear immediately; the player fades in without freezing the page for snapshots. The page is its own layer,
-                  so a Stage's room lies under its content and over the shell's black. */}
                 <div
                   className={cn(
                     "isolate min-w-0 flex-1",
@@ -754,13 +710,10 @@ function ShellChrome({ children }: PropsWithChildren) {
               </>
             )}
           </AppPage>
-          {/* Fixed, not sticky: Chromium centres a focused control that sits inside the page's scroll padding, which
-              the footer itself fills, so focus in a sticky footer scrolled the page beneath it by hundreds of pixels. */}
           {paired && (
             <div ref={footer} className="app-footer" hidden={onPlayer || isWelcome}>
               {hasFooter && <NoticeAlone line={line} at={nowPlaying ? "inside" : "bar"} />}
               {hasFooter && <SharingLine />}
-              {/* Hidden on a device's first page, its clock would still tick there. */}
               {nowPlaying && !isWelcome && state && (
                 <NowPlayingBar
                   news={line}
@@ -774,7 +727,6 @@ function ShellChrome({ children }: PropsWithChildren) {
               <SectionTabs className="hidden touch:flex tv:hidden" />
             </div>
           )}
-          {/* Inside the TV's navigation scope, so a remote reaches its button (navigation.ts). */}
           {!hasFooter && <NoticeAlone line={line} at="top" />}
         </div>
       </main>
@@ -801,13 +753,11 @@ function AppPage({ children }: PropsWithChildren) {
   );
 }
 
-/** Publishes the sticky header's height as --top-bar, which the page's scroll padding clears (index.css), as --bottom-bar does below. */
 function useTopBar(ref: RefObject<HTMLElement | null>, shown: boolean) {
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element || !shown) return;
     const root = document.documentElement.style;
-    // At once as well: the observer tells a frame later, and the page would move by the difference.
     const publish = () => root.setProperty("--top-bar", `${element.offsetHeight}px`);
     publish();
     const observer = new ResizeObserver(publish);
@@ -819,12 +769,9 @@ function useTopBar(ref: RefObject<HTMLElement | null>, shown: boolean) {
   }, [ref, shown]);
 }
 
-// The sections, in the header and at a phone's foot. Remote shows on a device that can drive a TV while the Couch
-// has one.
 function SectionTabs({ className }: { className: string }) {
   const { section, sectionUrl } = useShell();
   const { tvPresentation, state } = useSessionGate();
-  // A TV that's off still has its Remote.
   const remote = !tvPresentation && !!state?.devices?.some((device) => device.tv);
   return (
     <nav data-app-nav aria-label="Main navigation" className={cn("tabs", className)}>

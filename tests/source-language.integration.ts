@@ -67,9 +67,6 @@ async function fixture(t: TestContext, selectedLive = false) {
   return { ...f, source, requests, play };
 }
 
-// Read the receiver's HTTP menu and follow the requested language capability.
-// This checks Core's contract; it does not run the browser's track selection.
-// The master URL may be direct or synthetic; its literal filename is immaterial.
 async function choices(load: Load) {
   for (const internal of [
     "audioManifest",
@@ -159,7 +156,6 @@ test(
       const load = f.receiver.load()!;
       assert.deepEqual(load.output, { picture, sound: true });
       assert.equal(load.playbackId, original.playbackId);
-      // It played on while the change was prepared.
       assert.ok(load.startPosition! >= 13 && load.startPosition! < 18, `at ${load.startPosition}`);
       assert.equal(load.audioTrack, 1);
       await requestedAudio(load);

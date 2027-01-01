@@ -4,7 +4,6 @@ import { createServer } from "node:http";
 import { liveFixture } from "./live-input.fixture";
 import { joined, loadsSince, until } from "./joined-rooms.fixture";
 
-// Each screen has its own subtitles, so the film is loaded with those that were chosen.
 for (const picture of [false, true])
   test(
     `Move here to a room with ${picture ? "a picture without subtitles" : "the sound"} keeps the subtitles and their delay`,
@@ -76,7 +75,6 @@ test(
   },
 );
 
-// The TV tells its place once a second: a load from there would repeat what was heard since.
 test("Move here goes on where the film is by then", { timeout: 20_000 }, async () => {
   const f = await liveFixture();
   try {
@@ -99,7 +97,6 @@ test("Move here goes on where the film is by then", { timeout: 20_000 }, async (
   }
 });
 
-// A film's server that can keep Core waiting.
 const filmServer = async () => {
   let gate = Promise.resolve(),
     asked = 0;
@@ -131,7 +128,6 @@ const filmServer = async () => {
   };
 };
 
-// The group isn't heard yet, so the speaker loads the film itself, where its sound stopped.
 test(
   "a room loads the film where it stopped, however long that takes",
   { timeout: 20_000 },
@@ -139,7 +135,6 @@ test(
     const f = await liveFixture(),
       film = await filmServer();
     try {
-      // A page on HTTPS gets the film through Core, which looks at it first.
       const room = await f.connect(1, "&audio=1", true);
       const { tv } = await joined(f, { source: film.source, speed: 2 });
       await new Promise((resolve) => setTimeout(resolve, 200));
@@ -158,7 +153,6 @@ test(
   },
 );
 
-// A station has no picture, though the move asks for one.
 test(
   "Move here to a room that plays the station leaves its sound alone",
   { timeout: 20_000 },
@@ -183,7 +177,6 @@ test(
   },
 );
 
-// The film on the TV, at 40 seconds, and nobody plays it any more. Opened again, it only loads, at 40 seconds.
 const switchedOff = async (
   f: Awaited<ReturnType<typeof liveFixture>>,
   { source = `${f.hub.origin}/api/health`, secure = false, again = false } = {},
@@ -268,7 +261,6 @@ for (const after of ["nothing", "another film"])
       const f = await liveFixture(),
         film = await filmServer();
       try {
-        // A page on HTTPS gets the film through Core, which looks at it first.
         const room = await f.connect(2, "&audio=1", true);
         if (after === "another film") {
           await f.receiver.command({
@@ -349,7 +341,6 @@ test(
   },
 );
 
-// A second tab, or the page of a device whose network died: Core still has its last connection.
 test(
   "a film goes on at its saved place in a page that opens before the last one told its place",
   { timeout: 20_000 },
@@ -380,7 +371,6 @@ test(
   },
 );
 
-// Safari breaks off what loads as its page is left, and the page tells that as an error.
 for (const status of ["loading", "error"] as const)
   for (const position of [40, 0])
     test(
@@ -468,7 +458,6 @@ test(
       };
       await play(phone, "elsewhere", phone.id, phone);
       await play(tv, "first", tv.id);
-      // It ends by itself.
       tv.report({
         playbackId: tv.load()!.playbackId,
         status: "ended",
@@ -479,7 +468,6 @@ test(
       assert.equal(tv.state.currentEntryId, null);
       await play(phone, "second", tv.id);
 
-      // The phone takes it, and the TV shows where it is, until something is played on the TV.
       const moved = await phone.command({ type: "solo", deviceId: phone.id });
       assert.ok(moved.ok, moved.error);
       await until(() => tv.state.outputs?.[0]?.deviceId === phone.id);
@@ -542,7 +530,6 @@ for (const fails of [false, true])
         const second = press().finally(() => {
           answered = true;
         });
-        // An answer of its own would be here within a few others.
         for (let answers = 0; answers < 5; answers++) await f.receiver.ask();
         assert.equal(answered, false);
         if (fails) {

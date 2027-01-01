@@ -43,9 +43,6 @@ export async function nativeAudioInputs(executable?: string): Promise<NativeAudi
   return inputs;
 }
 
-/** One already-authorized publication, read in its own utility process
- * (app/native-input-process.ts) so nothing that blocks Main stops its sound.
- */
 export function nativeAudioInput(
   executable: string,
   input: NativeAudioInput,
@@ -111,8 +108,6 @@ export function nativeAudioInput(
     prepare: () => request({ type: "prepare" }),
     async stop() {
       stopping = true;
-      // The reader stops its helper within 4 s (SIGTERM after 2 s, SIGKILL 2 s later); one that
-      // doesn't answer by then is killed with it, so a stuck reader can't hold the next share.
       if (!exited)
         await Promise.race([
           request({ type: "stop" }).catch(() => {}),

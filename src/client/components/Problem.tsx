@@ -5,18 +5,13 @@ import { TRY_AGAIN } from "@/copy";
 import { errorText, isGeneric } from "@/error-text";
 import { cn } from "@/lib/utils";
 
-// Where something went wrong says so itself (docs/design.md, Messages): white ink and a small sign, never red.
-
-/** In place of a row, a panel or a `page` that didn't load; the rest stays. `children` are other ways on. */
 export function DidntLoad({
   error,
   page = false,
   first = page,
   ...props
 }: Omit<ComponentProps<typeof Missing>, "reason" | "retryProps" | "titleClassName"> & {
-  /** Why: Couch's sentence, or what was thrown. */
   error?: unknown;
-  /** A TV's first focus lands on Try again. */
   first?: boolean;
 }) {
   return (
@@ -30,10 +25,6 @@ export function DidntLoad({
   );
 }
 
-/**
- * One quiet line where it was asked: under a field that is wrong, or at the row of a setting that couldn't be saved.
- * `what` ("Couldn't save the name.") comes before a reason that doesn't say it itself. Without an error it is nothing.
- */
 export function Problem({
   what,
   error,
@@ -45,7 +36,6 @@ export function Problem({
   what?: string;
   error?: unknown;
   onRetry?: () => unknown;
-  /** Another way on than trying again. */
   children?: ReactNode;
 }) {
   if (!error) return null;
@@ -63,7 +53,6 @@ export function Problem({
           <Button
             type="button"
             variant="link"
-            // A finger's room lies over the line, so the line stays as high as its words and beside its sign.
             className="relative h-auto p-0 text-xs touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-3.5"
             onClick={() => void onRetry()}
           >
@@ -76,7 +65,6 @@ export function Problem({
   );
 }
 
-/** A setting that couldn't be saved, at its row: Try again saves the same choice. A field has its own Save for that. */
 export function NotSaved<Value>({
   save,
   what = "Couldn't save this.",

@@ -23,7 +23,6 @@ import { RowPlace } from "./RowPlace";
 import { playedOnce } from "@/sections/saved/played";
 import { PlayedTile } from "@/sections/saved/PlayedDays";
 
-/** What was left halfway: at the top of Home the latest stands large over all of them. */
 export const ContinueRow = memo(function ContinueRow({
   items,
   isPending,
@@ -44,7 +43,6 @@ export const ContinueRow = memo(function ContinueRow({
       images: item.images,
       shape: historyShape(item),
     };
-    // Started from here it keeps its place, and the bar has its controls.
     const isPlaying = !!current && item.queueEntryId === current.id;
     return {
       id: item.mediaId,
@@ -69,7 +67,6 @@ export const ContinueRow = memo(function ContinueRow({
           aria-label={`${resumeVerb(item)} ${item.title}`}
           disabled={!canPlay(item)}
           onClick={() => resume(item)}
-          // Its press goes on with it.
           menu={menu(item, true).filter(({ label }) => label !== resumeVerb(item))}
         />
       ),
@@ -102,7 +99,6 @@ const sameName = (a: Kept, b: Kept) =>
   a === b ||
   (a.kind === "provider" && b.kind === "provider" && factsOf(a).title === factsOf(b).title);
 
-/** The first of what somebody saved and one plays, in Saved's order, but for what Continue holds. */
 export const LaterRow = memo(function LaterRow({ holds }: { holds: Holds }) {
   const router = useRouter();
   const actions = useKeptActions(
@@ -111,7 +107,6 @@ export const LaterRow = memo(function LaterRow({ holds }: { holds: Holds }) {
   const { saved, queries } = useSaved();
   const items = saved
     .filter((kept) => isOnHome(kept) && !(kept.kind === "later" && holds(kept.item)))
-    // A series and one of its seasons are one thing here.
     .filter((kept, index, all) => all.findIndex((other) => sameName(other, kept)) === index)
     .slice(0, shelfLength);
   const title = homeRowLabels.later;
@@ -122,7 +117,6 @@ export const LaterRow = memo(function LaterRow({ holds }: { holds: Holds }) {
     <RowPlace
       id="later"
       title={title}
-      // All of Core's lists at once, so that nothing moves as the next one comes.
       loading={queries.some(({ query }) => query.isPending)}
       error={failing?.error}
       onRetry={failing?.refetch}
@@ -157,7 +151,6 @@ function KeptTile({
 }) {
   const { title, meta, shape } = factsOf(kept);
   const { kind, item } = kept;
-  // A list and a station have no picture of an item, nor a page it leads to.
   const media = kind === "list" || kind === "radio" ? undefined : item;
   return (
     <MediaTile
@@ -182,7 +175,6 @@ function KeptTile({
   );
 }
 
-/** What was played lately, but for what Continue holds. */
 export const RecentRow = memo(function RecentRow({ holds }: { holds: Holds }) {
   const { credentials } = useShell();
   const { connected } = useSessionGate();

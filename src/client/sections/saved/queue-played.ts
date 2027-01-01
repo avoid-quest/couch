@@ -4,7 +4,6 @@ import { wasAnswered } from "@/session/what-failed";
 import { failed } from "@/toasts";
 import type { HistoryItem } from "../../../shared/viewing";
 
-/** Queues what was played, last or next. Try again puts it where the first press would have. */
 export function useQueuePlayed(credentials: ApiCredentials) {
   const session = useOptionalSessionGate();
   return function queue(item: HistoryItem, placement?: "next") {

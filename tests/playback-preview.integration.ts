@@ -1,4 +1,3 @@
-// Real Core, HTTP authorization and WebSocket transport; only the public website is a fixture.
 import { publicSite } from "./public-site.fixture";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -52,7 +51,6 @@ test("hls: a controller without media reads the current preview; private, replac
           )
         : execFile(file, args, options, callback),
   );
-  // The page Couch scans for its one player, an HLS master that declares an image track.
   let extractions = 0,
     failExtraction = false,
     manifests = 0;

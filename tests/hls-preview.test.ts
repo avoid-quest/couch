@@ -55,9 +55,9 @@ test("single images and row-major tiles preserve fractions, clamp EXTINF, hold t
   expect(cues).toHaveLength(7);
   expect(cues[0]).toEqual({ url: "0", startSec: 0, endSec: 6.006 });
   expect(cues[3]).toMatchObject({ x: 0, y: 90 });
-  expect(cues[4]?.endSec).toBe(6.006 + 9.009); // last tile holds for 3.003, not 2.002
+  expect(cues[4]?.endSec).toBe(6.006 + 9.009);
   expect(previewAt(source.metadata, 16)).toBeUndefined();
-  expect(cues[6]?.endSec).toBe(6.006 + 9.009 + 3.003 + 3.003); // partially occupied last grid
+  expect(cues[6]?.endSec).toBe(6.006 + 9.009 + 3.003 + 3.003);
   expect(hlsPreviewVod(video)).toBe(true);
 });
 

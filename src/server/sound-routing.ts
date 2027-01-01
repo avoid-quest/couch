@@ -15,9 +15,6 @@ type Options = {
   changed: (state: SoundRouteState) => void;
 };
 
-// One long-lived `pactl subscribe` replaces the 500ms poll that spawned 3-5
-// processes ten times a second around the clock. PipeWire-Pulse understands
-// the PulseAudio event subscription protocol.
 function pactlSubscribe(onEvent: () => void, onExit: () => void): { stop: () => void } {
   if (!hasPulseTools()) {
     queueMicrotask(onExit);
@@ -35,10 +32,7 @@ function pactlSubscribe(onEvent: () => void, onExit: () => void): { stop: () => 
     }
   };
   child.once("error", exit);
-  // A recovered server may send no events until its next change. Refresh on
-  // every new subscription so fixing the audio session also clears stale errors.
   child.once("spawn", onEvent);
-  // PipeWire-Pulse restarting ends the stream; onExit resubscribes.
   createInterface({ input: child.stdout })
     .on("line", (line) => {
       if (/on (sink|source|card|server) #/.test(line)) onEvent();
@@ -47,7 +41,6 @@ function pactlSubscribe(onEvent: () => void, onExit: () => void): { stop: () => 
   return { stop: () => child.kill() };
 }
 
-// The TV's own volume keys raise sound when they turn it up or unmute it.
 export const soundRaised = (before: SoundRouteState | undefined, after: SoundRouteState) =>
   !after.muted &&
   after.volume !== null &&
@@ -125,12 +118,9 @@ export function createSoundRouting(options: Options) {
       lost("This computer ties every volume to its own. Turn off PulseAudio's flat volumes first.");
       return;
     }
-    // Older selections may have saved only the sink name before its card metadata was available.
     const missingProfile =
       options.savedProfile && !savedProfile ? profileFor(inventory, sink.id) : null;
     if (missingProfile) options.save(sink.id, missingProfile);
-    // Ubuntu's volume keys address its default sink. Reconcile that default
-    // after restart/hotplug so those keys still control the saved TV output.
     if (inventory.defaultOutput !== selected) await backend.default(selected!);
     const observed = await backend.route();
     if (closed) return;

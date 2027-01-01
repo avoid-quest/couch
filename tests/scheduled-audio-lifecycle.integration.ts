@@ -38,7 +38,6 @@ test("a screen reporting a film's duration before its speakers start keeps seeki
   assert.equal(states.at(-1)?.seekable, true);
 });
 
-// A group whose FFmpegs are the test's own, and a source that answers.
 async function programme(t: TestContext) {
   const cp = process.getBuiltinModule("node:child_process");
   const children: (ChildProcess & {
@@ -93,7 +92,6 @@ test("retired FFmpeg stderr, error and close cannot change the replacement progr
   const { group, states, errors, children, url, requested } = await programme(t);
   group.send({ type: "load", playbackId: "A", source: url });
   await until(() => requested() >= 1 && children.length > 0);
-  // Flush the source/helper continuation, using the actual module's state publication.
   children[0]!.stderr.write("Duration: 00:00:12.00\n");
   group.members([{ deviceId: "unconnected", level: 90 }]);
   assert.equal(states.at(-1)!.duration, 12, "current run metadata remains valid");
@@ -118,7 +116,6 @@ test("retired FFmpeg stderr, error and close cannot change the replacement progr
 
 test("what comes next is decoded while its forerunner plays, and heard of only at its turn", async (t) => {
   const { group, states, children, url } = await programme(t),
-    // A second of silence as FFmpeg gives it on the PCM wire.
     decodes = (child: (typeof children)[number]) => child.stdio[3]!.write(Buffer.alloc(192_000));
   group.send({ type: "load", playbackId: "A", source: url });
   await until(() => children.length === 1);
@@ -133,7 +130,6 @@ test("what comes next is decoded while its forerunner plays, and heard of only a
   assert.equal(states.at(-1)!.duration, 25);
   assert.equal(children.length, 2, "it isn't opened again");
 
-  // One that fails says nothing, and is opened again at its turn.
   group.send({ type: "next", load: { type: "load", playbackId: "C", source: `${url}?c` } });
   await until(() => children.length === 3);
   children[2]!.emit("close", 1);
@@ -142,7 +138,6 @@ test("what comes next is decoded while its forerunner plays, and heard of only a
   group.send({ type: "load", playbackId: "C", source: `${url}?c` });
   await until(() => children.length === 4);
 
-  // A press on what plays ends what was made ready.
   group.send({ type: "next", load: { type: "load", playbackId: "D", source: `${url}?d` } });
   await until(() => children.length === 5);
   const kill = t.mock.method(children[4]!, "kill", () => true);
@@ -198,15 +193,12 @@ test("a live picture-only group plays on its plain timeline when the decoder for
     await new Promise<void>((resolve) => source.close(() => resolve()));
   });
   const url = `http://127.0.0.1:${(source.address() as { port: number }).port}/live`;
-  // No speaker: Core decodes the stream only for the clock its pictures follow.
   group.send({ type: "load", playbackId: "A", source: url, live: true });
   await until(() => children.length > 0);
-  // A stream with no sound track (its hasAudio is unknown): FFmpeg finds no audio and exits.
   children[0]!.emit("close", 1);
   await until(() => states.at(-1)?.timeline?.mapping === "unavailable");
   assert.notEqual(states.at(-1)!.status, "error");
   assert.equal(states.at(-1)!.error, null);
-  // A speaker joins: the decoder runs again, and its pictures follow the stream's timestamps again.
   group.members([{ deviceId: "speaker", level: 100 }]);
   await until(() => children.length > 1);
   group.members([{ deviceId: "speaker", level: 90 }]);
@@ -236,7 +228,6 @@ test("a picture without sound still plays its last second when a room joins", as
   assert.equal(states.at(-1)?.status, "playing");
 });
 
-// Core sends what is ready within the report of the end.
 test("a group without sound goes on with an item that is ready at once", async (t) => {
   const states: PlayerState[] = [],
     source = "https://media.example/film.mp4";

@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { ClientSessionState } from "../src/client/session/session";
 import type { SessionGateValue } from "../src/client/session/session-context";
 
-// The real Sheet renders; the wrapper records the props that control it, so Close can be pressed without a DOM.
 const real = { ...(await import("@avoid.quest/ui")) };
 type SheetProps = ComponentProps<typeof real.Sheet>;
 const sheets: SheetProps[] = [];
@@ -54,14 +53,12 @@ const waiting = (choosing: number, sharing = devices) =>
   }) as unknown as ClientSessionState;
 
 test("a closed mixer stays closed when Now Playing replaces the mini player, and a new request opens it once", () => {
-  // SessionGate's state: each mount reads the provider's current value, as after a re-render.
   let gate = {
     dismissedChooser: null as string | null,
     dismissChooser: (request: string) => {
       gate = { ...gate, dismissedChooser: request };
     },
   };
-  // Each render is a fresh mount, as when the shell swaps the mini player for the player page.
   const mount = (state: ClientSessionState, className?: string) => {
     sheets.length = 0;
     renderToStaticMarkup(
@@ -72,11 +69,9 @@ test("a closed mixer stays closed when Now Playing replaces the mini player, and
     expect(sheets.length).toBe(1);
     return sheets[0]!;
   };
-  // Find → Play on the publisher: the mini player's mixer opens; Close dismisses it.
   const mini = mount(waiting(1));
   expect(mini.open).toBe(true);
   mini.onOpenChange!(false);
-  // Open player: the same request does not reopen, nor does an unrelated broadcast.
   expect(mount(waiting(1), "size-11").open).toBe(false);
   expect(
     mount(
@@ -88,7 +83,6 @@ test("a closed mixer stays closed when Now Playing replaces the mini player, and
     ).open,
   ).toBe(false);
   expect(mount(waiting(1)).open).toBe(false);
-  // Another Play on the publisher is a new request.
   const again = mount(waiting(2), "size-11");
   expect(again.open).toBe(true);
   again.onOpenChange!(false);

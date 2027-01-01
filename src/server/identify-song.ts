@@ -14,11 +14,9 @@ const sampleRate = 16_000;
 const sampleLimit = 512 * 1024;
 const sampleError = () => new SongRecognitionError("Couldn't listen to this. It may be protected.");
 
-/** One of Core's signed relay addresses, which of its sound tracks plays, and from which second to listen. */
 export type AudibleSource = { source: string; audioStream?: number; position?: number };
 type Sample = { pcm: Buffer; sampledAt: number };
 
-/** Read a short independent excerpt; this never changes what plays. */
 export async function sampleSound(
   { source, audioStream = 0, position }: AudibleSource,
   signal: AbortSignal,
@@ -28,8 +26,6 @@ export async function sampleSound(
   }: { helper?: typeof useHelper; proxy?: typeof createPublicMediaProxy } = {},
 ): Promise<Sample> {
   signal.throwIfAborted();
-  // Provisioning is shared with playback and can outlive this request. Stop
-  // waiting on cancel, and release a lease that arrives after we have left.
   const executable = await new Promise<Awaited<ReturnType<typeof useHelper>>>((resolve, reject) => {
     const abort = () => reject(signal.reason);
     signal.addEventListener("abort", abort, { once: true });
@@ -69,7 +65,6 @@ export async function sampleSound(
           "10000000",
           "-http_proxy",
           proxy!.url,
-          // Without it FFmpeg reads an MP3 from its beginning: 100 MB for the last minutes of a radio show.
           ...(position ? ["-fflags", "+fastseek", "-ss", String(position)] : []),
           "-i",
           source,
@@ -164,8 +159,6 @@ export function createSongIdentification({
   recognize?: typeof recognizeSong;
 }) {
   const db = openDatabase(databasePath, { timeout: 2_000 });
-  // Named when only stations could be identified. What anything was heard in is still kept as a `station`, so that a
-  // Couch from then reads its songs, too.
   db.exec(
     "CREATE TABLE IF NOT EXISTS radio_recognitions (id TEXT PRIMARY KEY, sampledAt INTEGER NOT NULL, entry TEXT NOT NULL)",
   );
@@ -180,7 +173,6 @@ export function createSongIdentification({
     >;
     return { ...found, heardIn: { title: station.name, programme, mediaId, position } };
   };
-  // Manual requests only. One decoder/recognizer at a time bounds Core's work.
   let busy = false;
   return {
     close: () => db.close(),

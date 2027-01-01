@@ -21,7 +21,6 @@ import { useLiveTvHits } from "./useLiveTvHits";
 import { useLiveSourceHits } from "./useLiveSourceHits";
 
 const emptyHits: SearchHit[] = [];
-// Reuse wrapped hits when a source reports the same array, keeping search's WeakMap caches warm.
 const pressedLists = new WeakMap<SearchHit[], SearchHit[]>();
 function pressList(hits?: SearchHit[]) {
   if (!hits) return undefined;
@@ -41,14 +40,9 @@ function withPressedHits(summary: SearchResultSummary | undefined) {
 type Asked = {
   key: string;
   query: string;
-  /** The hits of a shorter text stand in for sources that haven't answered this one. */
   carried: boolean;
 };
 
-/**
- * A search of what the house has and of every source in `scope`, for the page and the palette alike: what it found
- * (`useSearchGroups`), who is still asked and who failed. While `typing` the last word may be unfinished.
- */
 export function useSearch({
   query,
   scope,
@@ -60,9 +54,7 @@ export function useSearch({
   query: string;
   scope: SearchScope;
   typing?: boolean;
-  /** The page keeps its live channels current; a glance doesn't. */
   active?: boolean;
-  /** Somebody is choosing while the text is still answered: the best match stays. */
   frozen?: boolean;
   limit?: (group: GroupId) => number;
 }) {
@@ -71,7 +63,6 @@ export function useSearch({
   const origin = credentials?.origin ?? "",
     token = credentials?.token ?? "";
   const text = query.trim();
-  // As typed: the space between two words is a letter like any other, or slow typists would ask at each word.
   const [settled] = useDebouncedValue(query, { wait: askAfter });
   const wanted = typing && text.length < askFrom ? "" : text;
   const isPaused = !typing || settled === query;
@@ -81,9 +72,7 @@ export function useSearch({
     query: "",
     carried: false,
   });
-  // A word in progress keeps what the last one found, and its sources.
   if (askedState.key !== key && (isPaused || !wanted)) {
-    // What answered "khru" answers "khruang" too, so typing on never empties what shows.
     const carried = typing && !!askedState.query && wanted.startsWith(askedState.query);
     setAskedState({ key, query: wanted, carried });
   }
@@ -92,20 +81,16 @@ export function useSearch({
   const shared = useLiveSourceHits(text);
   const channels = useLiveTvHits(askedState.query);
   const things = useHouseThings(query, { typing, enabled: !hasScope(scope) });
-  // Only the sources that can return the kind are asked, waited on, or report a problem.
   const inScope = sourceOrder.filter(
     (source) =>
       !!wanted &&
-      // A house without a channel list has no Live TV to ask.
       (source !== "Live TV" || !!channels) &&
       (scope.source === "All" || scope.source === source) &&
       canReturn(source, scope.kind),
   );
   const last = askedState.query;
-  // A browser reads about six things at a time, so what the house has is read a moment before the sources are asked.
   const isTheirTurn = useDeferredValue(last, "") === last;
   const wantedNow = new Set(last && isTheirTurn ? inScope : []);
-  // While the connection is gone nobody is asked, and what was found stays.
   const remoteEnabled = !!last && isTheirTurn;
   const actions = useSearchAction({ origin, token, connected });
   const quality = videoQualityPreference?.quality ?? "auto";
@@ -124,9 +109,6 @@ export function useSearch({
     actions,
   };
   const want = (provider: ProviderId) => remoteEnabled && wantedNow.has(providerNames[provider]);
-  // A browser reads about six at a time from Core, and Core about a dozen from the sources, for everybody. So whoever
-  // can have the best match stands first (`canOutrank`, all quick), with YouTube, which takes a second; Radio archives
-  // takes two and waits for nobody but itself.
   const spotify = useOnlineSearchSource({
     ...onlineBase,
     provider: "spotify",
@@ -259,7 +241,6 @@ export function useSearch({
     summaries,
     house,
     query: typing ? query : text,
-    // Offline nobody is asked, so no time to answer passes.
     asked: connected ? askedState.query : "",
     scope,
     typing,
@@ -272,7 +253,6 @@ export function useSearch({
     ...found,
     things,
     asking,
-    /** Every source in scope with what it said, for its problems and for more of it. */
     summaries: inScope.flatMap((source): [string, SearchResultSummary][] => {
       const summary = summaries[source];
       return summary ? [[source, summary]] : [];

@@ -3,8 +3,6 @@ import { execFile } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import type { BluetoothAction, BluetoothOperation, BluetoothState } from "../shared/bluetooth";
 
-// Linux Bluetooth through BlueZ's own CLI. Pairing registers a NoInputNoOutput
-// agent, which accepts the Just Works pairing that speakers and headphones use.
 const limit = 60_000;
 const run = (args: string[], timeout: number, signal?: AbortSignal): Promise<string> =>
   new Promise((resolve, reject) => {

@@ -36,7 +36,6 @@ export function PairingDialog({
   const name = state?.installationName;
   const [url, ...alternatives] = urls;
   const panel = useRef<HTMLDivElement>(null);
-  // A Device that pairs while the dialog is open closes it. The first one paired becomes the admin.
   const before = useRef<{ ids: Set<string>; admin?: boolean } | null>(null);
   useEffect(() => {
     if (!open || !state?.devices) {
@@ -62,7 +61,6 @@ export function PairingDialog({
         ref={panel}
         size="2xl"
         className="gap-8"
-        // A button rather than the address, which OK on a remote would open on the TV.
         initialFocus={() => panel.current?.querySelector("button") ?? true}
         finalFocus={openerRef}
       >

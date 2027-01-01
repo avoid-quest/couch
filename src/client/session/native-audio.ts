@@ -32,7 +32,6 @@ const stop = () => {
   capture?.getTracks().forEach((track) => track.stop());
 };
 addEventListener("pagehide", stop, { once: true });
-// Commands run in order, so a stopped upload cannot cancel its replacement.
 let pending = Promise.resolve();
 bridge.onCommand((command) => {
   pending = pending
@@ -76,8 +75,6 @@ bridge.onCommand((command) => {
       } else if (command.op === "upload") {
         if (!capture || stopUpload)
           throw new Error("The audio input is not ready for this upload.");
-        // A later receiver gets a fresh processor on the same selected track, with native timestamps.
-        // No old upload's queued audio or clock origin carries into the new generation.
         frames ??= await prepareCaptureAudio(capture.getAudioTracks()[0]!, true, sampleRate);
         uploadId = command.uploadId;
         stopUpload = uploadCaptureAudio(frames, command.url, (error) => {
@@ -103,7 +100,6 @@ bridge.onCommand((command) => {
     .catch((error) => {
       bridge.event({
         request: command.request,
-        // Chromium gives no reason where no input can do what was asked, such as 44.1 kHz.
         error:
           (error instanceof Error && error.message) ||
           (command.op === "prepare" && command.sampleRate

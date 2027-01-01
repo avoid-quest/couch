@@ -22,8 +22,6 @@ import { DeviceSharingSettings } from "./this-device/DeviceSharingSettings";
 import { DeviceTextSize } from "./this-device/DeviceTextSize";
 import { QuitAppSettings } from "./this-device/QuitAppSettings";
 
-// What changes only on the device in hand, and what it lets others do.
-
 export function ThisDevicePage() {
   const { credentials } = useShell();
   const { nativeHost, localHost, tvPresentation, connected, details, state } = useSessionGate();
@@ -35,9 +33,7 @@ export function ThisDevicePage() {
     <SettingsLayout section="device">
       <SettingsSection>
         <DeviceNameSettings />
-        {/* The computer that runs the Couch lets others play while Share on network is on. */}
         {!host && <DeviceSharingSettings />}
-        {/* A TV's text size is the Couch's: one for every TV, and an admin's to change. */}
         {!tvPresentation ? (
           <DeviceTextSize />
         ) : (
@@ -52,7 +48,6 @@ export function ThisDevicePage() {
           )
         )}
         {!nativeHost && <KeepAwake />}
-        {/* Hidden from the header (a TV's default), Share starts here. */}
         {canCapture && !share.shown && (
           <SettingsRow label="Share screen or sound">
             <ShareButton variant="secondary">Share</ShareButton>
@@ -77,7 +72,6 @@ export function ThisDevicePage() {
                 onCheckedChange={share.save}
               />
             )}
-            {/* The rate is a Live input's, which only the computer that runs the Couch can share. */}
             {localHost && <LiveCaptureRate />}
             <ErrorReportingSetting />
             {hasLogs && <Logs />}
@@ -107,7 +101,6 @@ function KeepAwake() {
   );
 }
 
-/** This app's own version, or that of the Couch a browser opened its page from. */
 function Version() {
   const { targets } = useUpdateCenter();
   const app = targets.find((target) => target.local)?.state?.version;

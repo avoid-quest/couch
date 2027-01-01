@@ -151,8 +151,6 @@ test(
       { deviceId: late.id, level: 10 },
     ]);
     await until(() => late.frames.length > 2);
-    // Separate sockets may deliver the late receiver's copy first. Compare only
-    // after every received timestamp has also arrived on the original socket.
     await until(() =>
       late.frames.every((frame) =>
         pcm.frames.some((original) => original.timestamp === frame.timestamp),
@@ -187,7 +185,6 @@ test(
       Math.abs(rms(0) - 0.8 / Math.sqrt(2)) < 0.003,
       "Disabling did not restore unprocessed samples",
     );
-    // Core cuts the tone near the top of a wave, a quarter of which is 12 samples: that must not begin with a step.
     const cuts = pcm.clears;
     group.send({ type: "seek", playbackId: "tone", position: 5.0003 });
     await until(() => pcm.clears > cuts && pcm.frames.length > 0);

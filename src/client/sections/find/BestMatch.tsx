@@ -17,17 +17,10 @@ import type { SearchHit } from "./SearchOnlineResults";
 const layout =
   "grid min-w-0 grid-cols-[auto_minmax(0,1fr)] content-start items-center gap-4 md:min-h-52 md:content-center md:gap-x-8 md:gap-y-4";
 
-// On a phone a title and the line under it take up to two lines each: room for that is kept, whatever comes, so nothing
-// below moves.
 const phoneText = "max-md:min-h-27";
 
-/**
- * The hit that answers the search best: its picture whole, its title and one line about it, then its main verb (focused
- * first on the TV) and its menu. On a phone the picture is small, so the first screen holds results too.
- */
 export const BestMatch = memo(function BestMatch({ hit }: { hit: SearchHit }) {
   const main = hit.primary,
-    // Join and Open have no other place to play: their verbs stay in "…".
     plays = ["Play", "Play all", "Continue"].includes(main.label);
   const ways = plays ? waysOf(hit.actions) : [];
   const related = useRelatedMenu(hitRelated(hit));
@@ -46,7 +39,6 @@ export const BestMatch = memo(function BestMatch({ hit }: { hit: SearchHit }) {
       <CoverFrame
         {...coverOf(hit)}
         aria-hidden="true"
-        // As high as a square a wide one would leave the title no room on a phone.
         className="relative rounded-md [--cover-h:6rem] max-md:[--cover-w:36vw] md:row-span-2 md:[--cover-h:13rem]"
       >
         <HitArt hit={hit} />
@@ -104,7 +96,6 @@ export const BestMatch = memo(function BestMatch({ hit }: { hit: SearchHit }) {
   );
 });
 
-/** Its place while it is chosen, so nothing below moves when it comes; and here one looks, so it says what is going on. */
 export function BestMatchSkeleton({ searching }: { searching?: string }) {
   return (
     <div className={layout}>

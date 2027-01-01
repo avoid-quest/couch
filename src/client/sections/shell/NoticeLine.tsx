@@ -13,19 +13,14 @@ import { returnLostFocus } from "./bottom-bar";
 export type Shown = Omit<Line, "id" | "kind"> & {
   id: number | string;
   sign?: "failed" | "offline";
-  /** The shell's own status region says it already. */
   isStatus?: boolean;
   own?: boolean;
-  /** It ends by itself or by its button, never by Close. */
   lasting?: boolean;
 };
 
-// A phone that wakes is back within a second: saying so each time would only flicker.
 const settles = 1_000;
-// By then it isn't a moment's loss, and somebody can check something.
 const isLong = 5_000;
 
-/** The lost connection as a line: it reconnects by itself, then says what one can check. */
 function useConnectionLine(): Shown | undefined {
   const { status, state, details, localHost, reconnect } = useSessionGate();
   const isLost = status === "reconnecting" || status === "server-unavailable";
@@ -35,7 +30,6 @@ function useConnectionLine(): Shown | undefined {
     setStage(tries ? "lost" : "moment");
     if (!isLost) return setTries(0);
     let timers: ReturnType<typeof setTimeout>[] = [];
-    // It counts from when somebody looks: in the background a phone is cut off for hours.
     const count = () => {
       timers.forEach(clearTimeout);
       timers = [];
@@ -89,8 +83,6 @@ function useConnectionLine(): Shown | undefined {
   };
 }
 
-/** What there is to say: the lost connection first, then what just happened. Once for the page: the bar and a screen
- * reader have to say the same. */
 export function useLine(): Shown | undefined {
   const connection = useConnectionLine();
   const line = useSyncExternalStore(onLine, currentLine, currentLine);
@@ -127,20 +119,14 @@ const setPlace = (element: HTMLElement | null) => {
   places.forEach((listener) => listener());
 };
 
-/** Where the line stands in a Sheet that covers the bar and holds what the bar does (the mixer's). */
 export function NoticePlace() {
   return <div ref={setPlace} />;
 }
 
 const surface = "pointer-events-auto";
-// Below the player's own top row: Back, Identify song and Info stay in reach.
 const topPlace =
   "notice-top window-controls-inset pointer-events-none fixed inset-x-0 top-(--player-top,0px) z-60 flex justify-center px-(--gutter) pt-[max(.5rem,env(safe-area-inset-top))] pb-8";
 
-/**
- * The line where it has no bar to stand in: in the bar's place, or at the `top` of the player and the first screens. A
- * Dialog or a Sheet covers the bar too, so meanwhile it stands above that, or in it (NoticePlace).
- */
 export function NoticeAlone({ line, at }: { line?: Shown; at: "bar" | "top" | "inside" }) {
   const isUnder = useIsUnder(line);
   const sheet = useSyncExternalStore(
@@ -155,7 +141,6 @@ export function NoticeAlone({ line, at }: { line?: Shown; at: "bar" | "top" | "i
     return (
       <>
         <Announcement line={line} />
-        {/* Its edges are those of what plays under it. */}
         {createPortal(<LineRow key={line.id} line={line} className="-mr-2.5 px-0 pt-3" />, sheet)}
       </>
     );
@@ -164,7 +149,6 @@ export function NoticeAlone({ line, at }: { line?: Shown; at: "bar" | "top" | "i
       <Announcement line={line} />
       {row && isUnder && createPortal(<div className={topPlace}>{row}</div>, document.body)}
       {row && !isUnder && at === "top" && <div className={topPlace}>{row}</div>}
-      {/* Nothing plays, so the bar is there for this alone. */}
       {row && !isUnder && at === "bar" && (
         <NowPlayingBar
           title=""
@@ -179,7 +163,6 @@ export function NoticeAlone({ line, at }: { line?: Shown; at: "bar" | "top" | "i
   );
 }
 
-/** In the bar, for a moment in the place of what plays; nothing while there is nothing to say. */
 export function useNotice(line?: Shown) {
   const isUnder = useIsUnder(line);
   return line && !isUnder ? <LineRow key={line.id} line={line} /> : undefined;
@@ -204,17 +187,12 @@ function keepPlace(line: HTMLElement | null) {
   setTimeout(() => press.abort(), doublePressMs);
 }
 
-/**
- * What happened, under it why or what to do, and one button. Each has one line and is cut after it, so that it is never
- * higher than the bar. It never takes the focus.
- */
 function LineRow({ line, top, className }: { line: Shown; top?: boolean; className?: string }) {
   const { tvPresentation } = useSessionGate();
   const { action } = line;
   const router = useRouter();
   const row = useRef<HTMLDivElement>(null);
   const cameFrom = useRef<HTMLElement | null>(null);
-  // Closing it, also by its own button, hands the focus back to where it was.
   useEffect(
     () => () => {
       hold("pointer", false);
@@ -238,7 +216,6 @@ function LineRow({ line, top, className }: { line: Shown; top?: boolean; classNa
       ref={row}
       data-notice={top ? "top" : "bar"}
       data-notice-sign={line.sign}
-      // A press here is no press beside an open menu or dialog (kit's isToastPress).
       data-slot="toast-viewport"
       data-tv-local-only={line.own ? "" : undefined}
       data-nav-row
@@ -246,19 +223,16 @@ function LineRow({ line, top, className }: { line: Shown; top?: boolean; classNa
         "flex min-w-0 items-center gap-3 motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in-0",
         className,
       )}
-      // A TV's pointer is parked somewhere, not pointing.
       onPointerEnter={() => !tvPresentation && hold("pointer", true)}
       onPointerLeave={() => hold("pointer", false)}
       onFocus={({ relatedTarget }) => {
         if (relatedTarget instanceof HTMLElement && !row.current?.contains(relatedTarget))
           cameFrom.current = relatedTarget;
-        // A pressed button keeps the focus long after the press; only keys stay on it to decide.
         if (document.activeElement?.matches(":focus-visible") || tvPresentation)
           hold("focus", true);
       }}
       onBlur={({ relatedTarget }) => {
         hold("focus", false);
-        // Left by the keys (navigation.ts) or by a press on nothing, not for another window.
         if (!relatedTarget && document.hasFocus() && row.current?.isConnected)
           cameFrom.current?.focus({ preventScroll: true });
       }}
@@ -286,7 +260,6 @@ function LineRow({ line, top, className }: { line: Shown; top?: boolean; classNa
   );
 }
 
-/** For a screen reader, wherever the line stands: what failed at once, the rest when it pauses. */
 export function Announcement({
   line,
 }: {

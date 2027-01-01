@@ -4,8 +4,6 @@ import type { RadioProgramme, SessionState } from "../shared/protocol";
 import type { RadioProgrammeDetails } from "../shared/radio";
 import { runtime } from "./runtime";
 
-// Each independent Playback is followed by itself. The metadata hub still
-// shares downloads when several outputs listen to the same station.
 export function createRadioProgramme({
   station,
   publish,
@@ -39,7 +37,6 @@ export function createRadioProgramme({
     return current;
   }
 
-  // Programme metadata never interrupts audio playback: kit asks again when a show ends or a read failed.
   function follow({ playbackId, stationId, streamUrl, controller: { signal } }: Active) {
     const read = Effect.tryPromise({
       try: (reading) => metadata.get(stationId, streamUrl, reading),

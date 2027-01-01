@@ -9,9 +9,6 @@ import type { StartupState } from "../../shared/startup";
 import { validStreamingCommunityOrigin } from "../../shared/streamingcommunity";
 import { apiJson, type ApiCredentials } from "./client";
 
-// The server bumps each root after a write or a device change. Polling is
-// reserved for hardware work that finishes on its own (see each factory).
-
 type SoundChoice = { key: string; output: SoundOutput } | { key: string; profile: SoundProfile };
 export type SoundView = SoundState & { choices: SoundChoice[] };
 export function soundView(previous: SoundView | null | undefined, next: SoundState): SoundView {
@@ -35,7 +32,6 @@ export function soundView(previous: SoundView | null | undefined, next: SoundSta
         return [key, { key, profile }] as const;
       }),
   ]);
-  // Keep existing targets in place; inventory reads may return a different order.
   const choices = (previous?.choices ?? [])
     .flatMap((choice) => {
       const updated = current.get(choice.key);
@@ -46,7 +42,6 @@ export function soundView(previous: SoundView | null | undefined, next: SoundSta
   return { ...next, choices };
 }
 
-// A sound test ends on its own, so its status is polled while it plays.
 export const soundQuery = (credentials: ApiCredentials) =>
   queryOptions({
     queryKey: ["sound"],
@@ -70,7 +65,6 @@ export function bluetoothView(
   next: BluetoothState,
   reset = false,
 ): ListedBluetoothState {
-  // BlueZ inventory order changes on every read. Keep each result in its first-seen position.
   const devices = new Map(
     (previous?.devices ?? [])
       .filter((device) => !reset || device.paired)
@@ -84,11 +78,9 @@ export function bluetoothView(
     (previous?.operation?.id !== next.operation.id || previous.operation.status !== "finished")
   )
     devices.delete(next.operation.device);
-  // Support belongs to this host/read; omission must not retain a previous host's limits.
   return { ...next, devices: [...devices.values()] };
 }
 
-// Scans, pairing and connections run in BlueZ after the request returns.
 export const bluetoothQuery = (credentials: ApiCredentials) =>
   queryOptions({
     queryKey: ["bluetooth"],
@@ -101,7 +93,6 @@ export const bluetoothQuery = (credentials: ApiCredentials) =>
     retry: false,
   });
 
-// A display preview reverts on the host when its confirmation window expires.
 export const displayQuery = (credentials: ApiCredentials) =>
   queryOptions({
     queryKey: ["display"],
@@ -161,7 +152,6 @@ export const liveRelayQuery = (credentials: ApiCredentials) =>
     retry: false,
   });
 
-// The receiver starts and senders come and go on their own.
 export const airplayQuery = (credentials: ApiCredentials) =>
   queryOptions({
     queryKey: ["airplay"],

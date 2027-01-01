@@ -62,7 +62,6 @@ test("a station's show changes with what's on, not with each answer or a live ti
   expect(radioShows({ main: guide }, end).shows.main).toBeNull();
 });
 
-// Home renders for whatever is new in these, and that can hold up a phone's sound.
 test("texts that no tile shows and what's on later leave a station's show as it is", () => {
   const [one, two] = guide.programmes;
   const later = { ...two!, start: two!.start + 1_800_000, end: two!.end + 1_800_000 };
@@ -137,7 +136,7 @@ test("shared XMLTV retains categories and optional safe artwork, permits partial
     artworkUrl: "https://community.example/art/night.jpg",
   });
   expect(rows[1]!.artworkUrl).toBeUndefined();
-  expect(rows[1]!.start).toBe(end + 3_600_000); // repeated local 02:30, on the other side of DST
+  expect(rows[1]!.start).toBe(end + 3_600_000);
   expect(
     parseGuidePrograms(xml, [{ id: "wrong", tvgId: "Community.main" }], { partial: true }),
   ).toEqual([]);
@@ -212,7 +211,6 @@ test("a broad schedule slot does not replace a fresh live show's title and artwo
   expect(current.artworkUrl).toBe(live.artworkUrl);
   expect(current.description).toBe(live.description);
   expect(current.expiresAt).toBe(end);
-  // Expiry restores the guide; a live observation never crosses a known broadcast boundary or gap.
   expect(
     radioNow({ ...rotation, live: { ...live, expiresAt: now } }, "station", now),
   ).toMatchObject(slot);
@@ -294,7 +292,6 @@ test("a guide read that failed without the network is read again as soon as it i
   hub.expire();
   expect((await hub.get(source, stations)).programmes.get("station")).toHaveLength(2);
   expect(calls).toBe(2);
-  // Back on the network but DNS not ready yet: the loaded guide stays.
   online = false;
   hub.expire();
   expect((await hub.get(source, stations)).programmes.get("station")).toHaveLength(2);

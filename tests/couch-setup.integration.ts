@@ -18,9 +18,6 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-// Run the shipped setup against a fixture root (COUCH_SETUP_ROOT) with its OS
-// commands replaced. --tv runs as root inside an unprivileged user namespace, so
-// apply and --inspect see the same fixtures. Nothing outside the fixture changes.
 const setup = resolve("packaging/couch-setup");
 const namespace = spawnSync("unshare", ["-r", "true"]).status === 0;
 const options = { skip: process.platform !== "linux" ? "Linux only" : false, timeout: 20_000 };
@@ -30,7 +27,6 @@ const rootOptions = {
 };
 const mutating =
   /^(apt-get|adduser|chgrp|install|touch|ln|chmod|mv|mkdir|rm|cp|sync|flock) |^systemctl .*\b(enable|disable|start|stop|restart|reset-failed|daemon-reload|set-default|mask)\b|^couch /m;
-// Setup refuses group-writable state directories, as it should.
 process.umask(0o022);
 const packages = readFileSync("packaging/tv/packages", "utf8").trim().split("\n");
 
@@ -77,7 +73,6 @@ function fixture(scenario: Scenario = {}) {
     writeFileSync(join(bin, name), `#!/bin/bash\necho "${name} $*" >> "$EVENTS"\n${body}\n`, {
       mode: 0o755,
     });
-  // Real file operations, recorded so inspection can prove it made none.
   for (const name of [
     "install",
     "touch",
@@ -158,7 +153,6 @@ function fixture(scenario: Scenario = {}) {
   };
 }
 
-// Every path's type, mode, content and link target, to prove a run wrote nothing.
 function snapshot(root: string, path = ""): string[] {
   const full = join(root, path),
     info = lstatSync(full);
@@ -307,7 +301,6 @@ test(
   },
 );
 
-// Each conflict alone: inspection reports the refusal --tv stops with, and both leave packages, accounts and services alone.
 const conflicts: [string, Scenario][] = [
   ["Supported target: Debian 13 amd64.", { os: 'ID=ubuntu\nVERSION_ID="24.04"\n' }],
   [
@@ -339,7 +332,6 @@ for (const [refusal, scenario] of conflicts)
     );
   });
 
-// A damaged package: a TV list missing, unreadable or empty must never apply an empty plan.
 for (const [manifest, damage] of [
   ["files", "missing"],
   ["packages", "empty"],

@@ -3,11 +3,9 @@ import type { QueueEntry } from "../shared/protocol";
 import { providerForUrl } from "../shared/providers";
 import { animeUnitySiteOrigin } from "../shared/animeunity";
 
-/** Only the entry's webpage reference is a page; source otherwise holds a file, stream or input. */
 export const queuePageUrl = (entry: QueueEntry) =>
   !entry.liveSourceId && entry.source.startsWith("web:") ? entry.source.slice(4) : undefined;
 
-/** Turn catalogue-only selectors into the containing public page, never a resolved stream. */
 export function originalPageUrl(value?: string | null): string | undefined {
   if (!value || value.length > 2048 || /[\u0000-\u0020\u007f\\]/.test(value)) return;
   try {
@@ -19,7 +17,6 @@ export function originalPageUrl(value?: string | null): string | undefined {
       return;
     switch (providerForUrl(value)) {
       case "animeunity":
-        // Saved pages keep their identity origin; every AnimeUnity page opens on the current site.
         return `${animeUnitySiteOrigin}${url.pathname}${url.search}${url.hash}`;
       case "raiplay":
         url.pathname = url.pathname.replace(/\/ContentSet-[a-f0-9-]+\.json$/i, "");
@@ -43,7 +40,6 @@ export function originalPageUrl(value?: string | null): string | undefined {
   }
 }
 
-/** Native anchors keep modified clicks and use Main's existing HTTP(S) window-open handler in the app. */
 export function browserActions(pageUrl?: string | null): MenuAction[] {
   const url = originalPageUrl(pageUrl);
   return url

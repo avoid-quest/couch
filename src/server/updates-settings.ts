@@ -28,7 +28,6 @@ export async function updateSettings(
   try {
     const url = new URL(request.url),
       path = url.pathname;
-    // Release notes are readable by every paired viewer; maintenance remains admin-only.
     if (path === "/api/updates/releases" && request.method === "GET") {
       if (!identity()) throw new ControllerError("Pair this device first.", 401);
       const channel = url.searchParams.get("channel") ?? "latest",

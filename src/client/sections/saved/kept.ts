@@ -23,14 +23,12 @@ import type { KeptId } from "../../../shared/saved";
 import type { HistoryItem } from "../../../shared/viewing";
 import type { SavedTab } from "./saved-tabs";
 
-/** What each of Core's lists holds, and what was played. */
 export type KeptItem =
   | { kind: "later"; item: ForLaterItem }
   | { kind: "provider"; item: ProviderItem }
   | { kind: "radio"; item: RadioStation }
   | { kind: "list"; item: SavedPlaylistSummary }
   | { kind: "played"; item: HistoryItem };
-/** One thing in Saved, from whichever of Core's lists holds it, and its place in the one order: the lowest is first. */
 export type Kept = KeptItem & { key: string; place: number };
 export const savedSorts = ["newest", "name", "shortest"] as const;
 export type SavedSort = (typeof savedSorts)[number];
@@ -38,13 +36,11 @@ export type SavedSort = (typeof savedSorts)[number];
 type Facts = {
   title: string;
   meta: string;
-  /** Where it is filed. */
   tab: SavedTab;
   shape: ArtShape;
   duration?: number | null;
 };
 
-// An artist's page is a channel, whatever its source calls it, and so is a station's show; an album or a set is music.
 const isChannel = (item: ProviderItem) =>
   item.kind === "channel" ||
   item.provider === "archives" ||
@@ -52,9 +48,7 @@ const isChannel = (item: ProviderItem) =>
   (item.provider === "soundcloud" && !!soundCloudListUrl(item.url) && !item.url.includes("/sets/"));
 const artistLabel = (item: ProviderItem) => (item.provider === "archives" ? "Show" : "Artist");
 
-/** What Saved says about it, and searches and sorts by. */
 const partOf = /^(?:(?:Season|Stagione) \d+|Puntate|Episodi)$/;
-/** A season or a programme's episodes, saved by themselves, say of what. */
 function wholeName({ title, url, collection }: ProviderItem) {
   if (!partOf.test(title)) return { title };
   const slug = /\/titles\/\d+-([^/]+)|\/programmi\/([^/]+)/.exec(url);
@@ -152,7 +146,6 @@ export function factsOf(kept: KeptItem): Facts {
 
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
 
-/** Whether a text has every word of a search, wherever it stands and without its accents. */
 export function hasWords(text: string, search: string) {
   const within = plain(text);
   return plain(search)
@@ -160,23 +153,16 @@ export function hasWords(text: string, search: string) {
     .every((word) => within.includes(word));
 }
 
-/** What Core knows it by in Saved's order; what was only played isn't in it. */
 export const keptId = (kept: Kept): KeptId | undefined =>
   kept.kind === "played" ? undefined : { kind: kept.kind, id: kept.item.id };
 
-/** Whether it is a film or video that was seen to the end since it was saved: those stand last. */
 export const isWatched = (kept: KeptItem) => kept.kind === "later" && !!kept.item.watched;
 
-/** What Home's Saved row has: what one plays. Channels feed New, and stations lead Live radio. */
 export const isOnHome = (kept: KeptItem) =>
   factsOf(kept).tab !== "channels" &&
   !(kept.kind === "later" && kept.item.endless) &&
   !isWatched(kept);
 
-/**
- * What a tab shows, in Saved's order unless `sort` says another. What has no length comes after what has one, and what was
- * watched after everything.
- */
 export function keptFor(all: Kept[], tab: SavedTab | undefined, sort: SavedSort, search: string) {
   const found = all
     .map((kept) => ({ kept, facts: factsOf(kept) }))

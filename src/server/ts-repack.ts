@@ -14,18 +14,11 @@ type Repack = {
   exited?: Promise<void>;
   stopped: boolean;
   listed?: boolean;
-  // Callers still waiting for the first listed segment.
   waiting: number;
 };
 
-// How often a repack whose group ended is noticed and stopped.
 const sweepMs = 5_000;
 
-// A raw MPEG-TS channel on a group's screens: mpegts.js can't map its timestamps to the group's
-// clock, so Core repackages the channel once into an HLS playlist, copying its packets (no
-// re-encode). Core's sound and every screen read that one playlist through the relay, so hls.js
-// maps it like any endless stream. It is served only on loopback, without CORS, so the relay
-// probe always relays it to Devices. `wanted` says whether a load still plays in a group.
 export function createRepacks(wanted: (playbackId: string) => boolean) {
   const repacks = new Map<string, Repack>();
   let listener: Promise<Listener> | undefined;
@@ -95,8 +88,6 @@ export function createRepacks(wanted: (playbackId: string) => boolean) {
         "http,https,tcp,tls",
         "-i",
         source,
-        // Picture and every sound track, so Core's sound keeps the chosen language; a
-        // broadcast's subtitle, teletext and data streams aren't something hls.js plays.
         "-map",
         "0:v?",
         "-map",
@@ -105,7 +96,6 @@ export function createRepacks(wanted: (playbackId: string) => boolean) {
         "copy",
         "-f",
         "hls",
-        // FFmpeg's own segment length and playlist size; an endless channel drops old segments.
         "-hls_flags",
         "delete_segments",
         "-hls_segment_filename",
@@ -118,14 +108,11 @@ export function createRepacks(wanted: (playbackId: string) => boolean) {
     repack.exited = new Promise<void>((resolve) => child.once("close", () => resolve())).then(
       async () => {
         ffmpeg.release();
-        // A channel that ends or drops is read afresh by the next load.
         for (const [playbackId, item] of repacks) if (item === repack) repacks.delete(playbackId);
         repack.stopped = true;
         await rm(directory, { recursive: true, force: true });
       },
     );
-    // Readable once its first segment is listed (checked as often as live-stream.ts checks its
-    // own); the caller's signal bounds the wait.
     while (!repack.stopped) {
       const playlist = await readFile(join(directory, "stream.m3u8"), "utf8").catch(() => "");
       if (playlist.includes("#EXTINF:")) {
@@ -138,7 +125,6 @@ export function createRepacks(wanted: (playbackId: string) => boolean) {
   };
 
   return {
-    // The playlist of this load's channel, started once and shared by every caller.
     async playlist(playbackId: string, source: string, signal: AbortSignal) {
       if (closed) throw new Error("Couch is closing.");
       let repack = repacks.get(playbackId);
@@ -165,7 +151,6 @@ export function createRepacks(wanted: (playbackId: string) => boolean) {
           }),
         ]);
       } finally {
-        // Nobody waits for this playlist any more: stopping FFmpeg also removes its folder.
         if (!--repack.waiting && !repack.listed && repacks.get(playbackId) === repack)
           stop(playbackId);
       }

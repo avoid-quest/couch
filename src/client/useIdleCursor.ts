@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 
-// In TV mode the cursor hides once the pointer goes idle and returns on any activity.
 export function useIdleCursor(enabled: boolean, idleMs = 4_000) {
   useEffect(() => {
     if (!enabled) return;

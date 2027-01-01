@@ -29,7 +29,6 @@ test("a Core that stops answering is noticed within 10 s, and again when it answ
   expect(happened).toEqual(["ask"]);
   jest.advanceTimersByTime(10_000);
   expect(happened).toEqual(["ask", "ask", "silent"]);
-  // One question is on its way already; more would only wait behind it.
   jest.advanceTimersByTime(60_000);
   expect(happened).toEqual(["ask", "ask", "silent"]);
   alive.heard();

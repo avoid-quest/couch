@@ -1,7 +1,3 @@
-// xvfb-run -a bun tests/native-input-process.native.ts
-// A native input's upload keeps flowing to Core while Electron's main process is
-// blocked for 400 ms. The same reader run inside main must show the stall, so the
-// probe proves it can see one.
 import electron from "electron";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -97,7 +93,6 @@ async function run(inMain: boolean) {
   const block = output.match(/BLOCK (\d+) (\d+)/);
   assert.ok(block, "probe blocked main");
   const [start, end] = [Number(block[1]), Number(block[2])];
-  // The largest gap between packets that arrived around the block.
   let gap = 0;
   for (let i = 1; i < arrivals.length; i++)
     if (arrivals[i]! > start - 100 && arrivals[i - 1]! < end + 100)

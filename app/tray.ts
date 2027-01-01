@@ -11,7 +11,6 @@ import type { UpdateState } from "../src/shared/updates";
 type Options = {
   icon: NativeImage;
   open(): void;
-  /** Opens Couch and asks its page to do this. */
   act(action: TrayAction): void;
   updates(): UpdateState;
   checkForUpdates(): void;
@@ -19,8 +18,6 @@ type Options = {
   quit(): void;
 };
 
-// The tray, outside the TV: the Couch the window shows, its pages, what this computer shares, updates and Quit. What
-// plays, and its controls, are the system's Now Playing (src/client/session/media-session.ts).
 export function createTray(options: Options) {
   const tray = new Tray(options.icon);
   const sharingIcon = withDot(options.icon);
@@ -28,13 +25,11 @@ export function createTray(options: Options) {
   const render = () => {
     tray.setImage(status?.sharing ? sharingIcon : options.icon);
     tray.setToolTip(status?.sharing ?? "Couch");
-    // Linux shows a changed menu only when it is set again.
     tray.setContextMenu(Menu.buildFromTemplate(menu(status, options)));
   };
   render();
   if (process.platform !== "darwin") tray.on("click", options.open);
   return {
-    /** The page's status; null while no Couch page reports one. */
     show(next: TrayStatus | null) {
       status = next;
       render();
@@ -87,14 +82,11 @@ function updateItem(options: Options): MenuItemConstructorOptions {
   return { label: "Check for updates", click: options.checkForUpdates };
 }
 
-// While this computer shares, the icon carries a dot in its lower corner, apart from the mark: black in the macOS
-// template, which the menu bar tints like the mark, and red elsewhere, as a recording light.
 function withDot(icon: NativeImage) {
   const scaleFactor = icon.getScaleFactors().at(-1) ?? 1;
   const size = icon.getSize();
   const width = Math.round(size.width * scaleFactor),
     height = Math.round(size.height * scaleFactor);
-  // Premultiplied BGRA.
   const pixels = Buffer.from(icon.toBitmap({ scaleFactor }));
   const template = icon.isTemplateImage();
   const colour = template ? [0, 0, 0] : [0x3b, 0x30, 0xff];

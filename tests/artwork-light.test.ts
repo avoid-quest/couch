@@ -37,10 +37,8 @@ test("a film between black bars has the shape of its picture, and a dark one kee
     ).flat();
   const shape = (isBar: (x: number, y: number) => boolean) =>
     shapeWithin(16 / 9, cropOf(picture(isBar), 64));
-  // 4:3 in 16:9, then a wide film between bars above and below.
   expect(shape((x) => x < 8 || x > 55)).toBeCloseTo(4 / 3, 1);
   expect(shape((_, y) => y < 8 || y > 55)).toBeCloseTo(2.4, 1);
-  // One side alone, or most of it, is a dark picture.
   expect(shape((x) => x < 8)).toBe(16 / 9);
   expect(shape((x) => x < 24 || x > 40)).toBe(16 / 9);
 });
@@ -109,7 +107,6 @@ test("a picture of a kind Core never reads is asked for once, and has no light",
 });
 
 test("pictures leave connections to Core for sound while their hosts don't answer, and those still shown turn up once they do", async () => {
-  // Without internet the browser gets none of a page's pictures, so each is read through Core, which waits for its host.
   const asked: { url: string; answer: (response: Response | Promise<Response>) => void }[] = [];
   const { fetch } = globalThis;
   globalThis.fetch = ((url: string) =>
@@ -122,18 +119,14 @@ test("pictures leave connections to Core for sound while their hosts don't answe
       return { release, url: url.catch(() => "failed") };
     };
     const left = Array.from({ length: 8 }, (_, index) => read(index));
-    // A picture's light is read apart from it, in the same line.
     const logo = "https://img.example/99.jpg",
       letGo = holdPicture(logo),
       light = readArt(logo, credentials);
     await settle();
-    // A browser has six connections to Core.
     expect(asked).toHaveLength(3);
-    // The page is left: its pictures that haven't had their turn aren't read, but for one the next page shows as well.
     const next = [4, 8, 9, 10].map(read);
     for (const { release } of left) release();
     letGo();
-    // One that fails or is refused makes room too, each for one other.
     const failures = [
       () => Promise.reject(new TypeError("Failed to fetch")),
       () => new Response("{}", { status: 502 }),
@@ -158,7 +151,6 @@ test("pictures leave connections to Core for sound while their hosts don't answe
       "failed",
     ]);
     expect(await light).toBeNull();
-    // All three places are free again.
     for (const name of [11, 12, 13, 14]) read(name);
     await settle();
     expect(asked).toHaveLength(10);

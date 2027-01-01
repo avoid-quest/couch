@@ -47,7 +47,6 @@ test("media diagnostics compare request context without logging secrets", () => 
     lines.push(line);
   });
   try {
-    // As kit-video-media.ts logs a resolved stream.
     logMediaDiagnostic("resolved", "attempt-id", { forwardedHeaders: context, streams: [address] });
   } finally {
     log.mockRestore();

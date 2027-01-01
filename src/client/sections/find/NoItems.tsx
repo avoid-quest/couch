@@ -1,9 +1,7 @@
 import { Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@avoid.quest/ui";
 
-/** A page has its own search once it holds more than about a screen of rows. */
 export const filterAfter = 20;
 
-/** A list that is there and holds nothing, or nothing of what one looks for in it. */
 export function NoItems({ filter, onClear }: { filter: string; onClear: () => void }) {
   return (
     <Empty className="my-6">

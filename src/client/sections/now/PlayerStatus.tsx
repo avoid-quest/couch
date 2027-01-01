@@ -9,10 +9,6 @@ import { playbackControls } from "@/session/playback-controls";
 import { CantPlay } from "./CantPlay";
 import { usePlaying } from "./usePlaying";
 
-/**
- * Over a picture the status is the picture's (a spinner centred on it, as YouTube's and Apple's HIG; a problem as a
- * short centred line with its one remedy); beside artwork it follows the title. Plain loading says nothing else.
- */
 export function PlayerStatus() {
   const { state, connected, run, player, current, osd } = usePlaying();
   const [now, setNow] = useState(Date.now());
@@ -28,7 +24,6 @@ export function PlayerStatus() {
   const broken = player?.status === "error" || player?.status === "unavailable";
   const upcoming = state?.queue[state.queue.findIndex((entry) => entry.id === current?.id) + 1];
   const canChange = playbackControls(state).programme;
-  // The lost connection is said once, by Couch's line (NoticeLine).
   if (!current || !connected || status.quiet) return null;
   if (broken)
     return (

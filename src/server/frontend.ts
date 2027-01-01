@@ -17,18 +17,12 @@ const types: Record<string, string> = {
   ".txt": "text/plain;charset=utf-8",
   ".wasm": "application/wasm",
 };
-// FX's openDAW engine shares memory with its audio worklet (SharedArrayBuffer) where the page is cross-origin
-// isolated. Where a browser doesn't isolate it, as Safari, the engine copies instead. Credentialless keeps
-// cross-origin artwork and media loading without CORP headers; workers need the same policy as their page.
 export const isolationHeaders = {
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Embedder-Policy": "credentialless",
 };
-// Vite names these files after their content, and kit's plugin openDAW's folder: a browser may keep them.
 const hashed = /^\/(?:assets\/[\w.-]+-[\w-]{8}\.\w+|opendaw\/[\da-f]{16}\/.+)$/;
 
-// Serves Vite's dist, which sits beside the Core bundle (build/core.mjs).
-// Page routes get index.html; without a build, they get a plain placeholder.
 export function createFrontend(root = fileURLToPath(new URL("../dist", import.meta.url))) {
   const files = new Map<string, string>();
   try {
@@ -39,9 +33,7 @@ export function createFrontend(root = fileURLToPath(new URL("../dist", import.me
           join(entry.parentPath, entry.name),
         );
     }
-  } catch {
-    /* No build yet. */
-  }
+  } catch {}
   for (const path of frontendPaths)
     if (files.has("/index.html")) files.set(path, files.get("/index.html")!);
   return async (path: string): Promise<Response | null> => {

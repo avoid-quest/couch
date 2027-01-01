@@ -40,7 +40,6 @@ test("Playing now leaves out what the bar shows, what is private and what no lon
       plays("waiting", { running: undefined, status: "paused" }),
     ]),
   ).toEqual(["film"]);
-  // What this window looks at lost its last device: what plays stays in reach.
   expect(found([plays("mine", { running: undefined, outputs: [] }), plays("film")])).toEqual([
     "film",
   ]);
@@ -51,7 +50,6 @@ test("a share stands once: by its Playback while it plays, else by itself, also 
   expect(found([], screen)).toEqual(["screen"]);
   expect(found([plays("tv", { liveSourceId: "screen" })], screen)).toEqual(["tv"]);
   expect(found([plays("mine", { liveSourceId: "screen" })], screen)).toEqual([]);
-  // Its Playback waits for a device: it can be played here.
   expect(found([plays("tv", { liveSourceId: "screen", running: undefined })], screen)).toEqual([
     "screen",
   ]);
@@ -63,7 +61,6 @@ test("a Live is there to join whoever else listens, and to come back to once thi
     plays("audience", { mode: "live", liveSourceId: "gig", outputs: [output(deviceId)] });
   expect(found([live("tv")], gig)).toEqual(["gig"]);
   expect(found([live("here")], gig)).toEqual(["audience"]);
-  // The computer's own sound would only echo there, but an audio input can be heard on it too.
   const own = (kind: LiveSource["kind"]) => [
     share("gig", { intent: "live", deviceId: "here", kind }),
   ];
@@ -92,7 +89,6 @@ test("a group has one name, in the bar as on Play: this device's, else where Pla
     bar: "this phone + 2",
     play: "this phone + 2",
   });
-  // One that's off keeps its place there, but nothing plays on it.
   expect(plays(group, "tv", ["kitchen"])).toEqual({ bar: "The tv", play: "The tv" });
   expect(plays(group, "here", ["kitchen", "tv"]).bar).toBe("The tv + 1");
 });

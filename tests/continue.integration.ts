@@ -20,12 +20,10 @@ const film = (name: string): QueueEntry => ({
   source: `web:https://www.raiplay.it/video/2026/09/${name}.html`,
 });
 
-/** A Couch's Continue, whose sites say with `next` what follows an episode. */
 function house(next?: (finished: QueueEntry) => QueueEntry | undefined) {
   const store = openStore(":memory:");
   const asked: string[] = [];
   let time = 0;
-  /** Continue as Core has it from its start. */
   const start = () => {
     const continuing = createContinue({
       store,
@@ -58,15 +56,12 @@ test("a series has one place in Continue, where it was left last", async () => {
   try {
     play(film("Film"), 700);
     play(episode(1, 2), 700);
-    // The site moved since.
     play(episode(1, 4, "https://streamingcommunity.example"), 700);
     play(episode(2, 1), 700);
     assert.deepEqual(await held(), ["S01E01", "S01E04", "Film"]);
-    // Who only looks into another one is still at the fourth.
     play(episode(1, 5), 20);
     assert.deepEqual(await held(), ["S01E01", "S01E04", "Film"]);
     takeOut(episode(2, 1));
-    // The last one was seen: what was left of others before doesn't come up.
     play(episode(1, 6), 0, true);
     assert.deepEqual(await held(), ["Film"]);
   } finally {
@@ -120,7 +115,6 @@ test("a series stands once though two of its episodes wait", async () => {
   try {
     play(episode(1, 1), 0, true, episode(1, 2));
     play(episode(1, 4), 0, true, episode(1, 5));
-    // Somebody took the fourth out of Played, which said that the second's turn was over.
     store.takeSharedProgress(playbackMediaId(episode(1, 4)) ?? "");
     assert.deepEqual(await start()(), ["S01E05"]);
   } finally {
@@ -128,7 +122,6 @@ test("a series stands once though two of its episodes wait", async () => {
   }
 });
 
-/** Asks until Core has filled Continue in the background. */
 async function filled(held: () => Promise<string[]>) {
   await held();
   await new Promise((resolve) => setTimeout(resolve, 20));
@@ -142,7 +135,6 @@ test("the next episode of what was finished before stands in Continue, and sites
   try {
     play(episode(1, 2), 0, true);
     play(episode(1, 3), 0, true);
-    // This one had its last, and in this one somebody is in the middle.
     play(episode(2, 3), 0, true);
     play(episode(3, 1), 0, true);
     play(episode(3, 2), 700);
@@ -224,7 +216,6 @@ test("a long Played is read a little at a time, and what is known not again", as
     breathe();
     await continuing.unfinished(40);
     await filled.promise;
-    // A pause can fall between two parts that each read a hundred.
     assert.ok(most <= 200, `${most} at once`);
     isOver = true;
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -251,7 +242,6 @@ test("a site that doesn't answer is asked again after Core's next start", async 
     assert.deepEqual(await filled(held), ["S01E02"]);
     assert.deepEqual(await filled(held), ["S01E02"]);
     assert.equal(asked.length, 3);
-    // Taken out meanwhile, it stays out.
     takeOut(episode(1, 2));
     isUp = true;
     assert.deepEqual(await filled(start()), ["S01E05"]);
@@ -282,7 +272,6 @@ test("StreamingCommunity is asked for an episode's season, and for the next one 
     const next = await nextEpisode(finished, AbortSignal.timeout(1000), async (_, page) => {
       asked.push(page.slice(series.length));
       const of = Number(page.at(-1));
-      // Past its last season the site shows the first.
       const shown = of > 2 ? 1 : of;
       return { title: `Season ${shown}`, items: [row(shown, 1), row(shown, 2)] };
     });

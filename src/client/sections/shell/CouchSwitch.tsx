@@ -26,11 +26,6 @@ const PairingDialog = lazyPart(() =>
   import("@/components/PairingDialog").then((loaded) => ({ default: loaded.PairingDialog })),
 );
 
-/**
- * The header switches the Couch this window shows, from where the TV names itself and muted like that name. Playback
- * outputs stay in Devices. The same Couch choice is in Settings, and before pairing (`inline`) it is the
- * pairing page's Change, after the address.
- */
 export function CouchSwitch({
   credentials,
   connected,
@@ -99,7 +94,6 @@ export function CouchSwitch({
               <CouchChoice credentials={credentials} installationName={installationName} />
             </LoadBoundary>
           )}
-          {/* A phone's header has no Share of its own. */}
           {!inline && !isDesktop && mayShare() && (
             <ShareButton className="w-full justify-start gap-3 text-foreground">
               <ScreenShare aria-hidden="true" />

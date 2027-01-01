@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Spinner } from "@avoid.quest/ui";
 
-/** One quiet line under the header for connection and player state. */
 export function StatusLine({ busy = false, children }: { busy?: boolean; children: ReactNode }) {
   return (
     <div

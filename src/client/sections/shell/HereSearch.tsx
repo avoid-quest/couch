@@ -7,7 +7,6 @@ import { isLink } from "@/search-route";
 import { isTouch, isTvPresentation } from "@/session/presentation";
 import { ClearField, SearchToken } from "./SearchFieldParts";
 
-/** The field on a page that holds a lot: it looks there. Its tag, or Backspace while it is empty, makes it look everywhere. */
 export function HereSearch({
   page: { label, value: found, onChange, onEnter },
   className,
@@ -16,7 +15,6 @@ export function HereSearch({
   className?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  // What the page looks for comes back by its address, a moment later: meanwhile the field keeps what is typed, and its caret.
   const [typed, setTyped] = useState<string>();
   const value = typed ?? found;
   const change = (next: string) => {
@@ -56,13 +54,11 @@ export function HereSearch({
           value={value}
           onFocus={() => setTyped(found)}
           onBlur={() => setTyped(undefined)}
-          // A link is no word of this page's: everywhere it plays.
           onChange={({ target }) =>
             isLink(target.value) ? searchEverywhere(target.value) : change(target.value)
           }
           onKeyDown={(event) => {
             const { selectionStart, form } = event.currentTarget;
-            // A remote's arrows leave the text at either end, for the tag and for Clear, and go on to the page.
             const buttons = [...(form?.querySelectorAll("button") ?? [])];
             const beside =
               (event.key === "ArrowLeft" && selectionStart === 0 && buttons[0]) ||

@@ -22,7 +22,6 @@ import type {
   ReceiverState,
 } from "../../../shared/protocol";
 
-/** What can be shared (docs/live-inputs.md); on the Couch computer an audio input is always Live, and its sound can be. */
 export type ShareKind = {
   id: string;
   label: string;
@@ -30,9 +29,7 @@ export type ShareKind = {
   live?: string;
   icon: LucideIcon;
   capture: CaptureKind;
-  /** It shares a picture, chosen from the desktop app's screens or windows; a browser's own picker opens on that surface. */
   pictures?: CaptureSource["kind"];
-  /** It chooses an audio input: a microphone or an audio interface. */
   inputs?: boolean;
 };
 
@@ -64,21 +61,17 @@ export const shareKinds: ShareKind[] = [
   },
 ];
 
-/** The picture that was picked: a browser's own picker offers more than the kind chosen in Couch. */
 const pickedSurface = ({ stream, surface }: Pick<LiveSharing, "stream" | "surface">) =>
   stream.getVideoTracks()[0]?.getSettings().displaySurface ?? surface;
-/** A running share's name for the others, where Core can't tell it from its kind. */
 export const surfaceName = (sharing: Pick<LiveSharing, "stream" | "surface">) => {
   const surface = pickedSurface(sharing);
   return surface === "window" ? "Window" : surface === "browser" ? "Browser tab" : undefined;
 };
-/** A running share on the device that shares it, by the name every other device reads. */
 export const shareTitle = (sharing: Pick<LiveSharing, "source" | "stream" | "surface">) =>
   sharing.source.metadata?.title ||
   (sharing.source.kind === "screen" && surfaceName(sharing)) ||
   liveTitle(sharing.source);
 
-/** What a running share sends, for "Sharing screen". */
 export const sharedWhat = (source: LiveSource) =>
   source.intent === "live"
     ? "live audio"
@@ -95,7 +88,6 @@ export const qualityLabels: Record<LiveVideoQuality, string> = {
 };
 export const frameRates: LiveVideoFrameRate[] = [30, 60, 120];
 
-/** Why this device can't share a kind; nothing when it can. */
 export function unavailable(kind: ShareKind, can: { display: boolean; systemAudio: boolean }) {
   if (kind.capture !== "microphone" && !can.display)
     return "This browser can share only an audio input. For the rest, use the Couch app on a computer.";
@@ -103,10 +95,6 @@ export function unavailable(kind: ShareKind, can: { display: boolean; systemAudi
     return "This computer can't share its sound.";
 }
 
-/**
- * The capture a choice asks for. In the desktop app a picture is the chosen screen or window, and this computer's sound takes
- * the first screen's capture for its sound, keeping the picture private; a browser opens its own picker.
- */
 export function selectionOf(
   kind: ShareKind,
   choice: {
@@ -138,27 +126,23 @@ export function selectionOf(
   };
 }
 
-/** Play on's devices for a share: every other online device that lets others use its screen or speakers. */
 export const shareTargets = (state: ClientSessionState | null | undefined, here: string) =>
   (state?.devices ?? []).filter(
     (device) =>
       device.id !== here && device.online && (device.sharing?.audio || device.sharing?.video),
   );
 
-/** Whether a device lets others play this there: one that keeps its screen to itself still takes a picture's sound. */
 export const takesShare = (
   { sharing }: DeviceSummary,
   kind: Pick<ShareKind, "pictures">,
   sound: boolean,
 ) => (kind.pictures ? !!sharing?.video || (!!sharing?.audio && sound) : !!sharing?.audio);
 
-/** What plays on a device now, for whoever would take it over. */
 export const playsThere = (state: ClientSessionState | null | undefined, id: string) =>
   state?.playbacks?.find(
     (playback) => playback.running && playback.outputs.some((output) => output.deviceId === id),
   );
 
-/** Plays a share on a device, heard: one muted before is unmuted, as in the mixer. */
 export const playThere = (
   { id, muted }: Pick<DeviceSummary, "id" | "muted">,
   source: Pick<LiveSource, "id" | "audio">,
@@ -167,7 +151,6 @@ export const playThere = (
   ...(muted && source.audio ? [{ type: "mute", deviceId: id, muted: false } as const] : []),
 ];
 
-/** Joins a Live on this device, heard: whoever presses Join wants to hear it. Whether Core let it in. */
 export async function joinHere(
   run: (action: Action) => Promise<boolean>,
   state: Pick<ClientSessionState, "devices"> | null,
@@ -181,10 +164,6 @@ export async function joinHere(
   return true;
 }
 
-/**
- * Where a share plays unless somebody chooses: where Play goes, else a picture on a TV. Never where something plays
- * already: that is somebody's evening, and theirs to take.
- */
 export function firstTargets(
   state: ClientSessionState | null | undefined,
   kind: ShareKind,
@@ -199,7 +178,6 @@ export function firstTargets(
   return first ? [first.id] : [];
 }
 
-/** A device watching or hearing this device's share, and how it gets it. */
 export type Viewer = {
   device: DeviceSummary;
   playbackId: string;
@@ -210,13 +188,11 @@ export type Viewer = {
   delivery?: PlaybackSummary["delivery"];
   error?: string;
 };
-/** Every online device the share plays on, in each playback that plays it; only a Live audio input plays on its publisher (docs/live-inputs.md). */
 export function viewersOf(
   state: ClientSessionState | null | undefined,
   sourceId: string,
 ): Viewer[] {
   const viewers = new Map<string, Viewer>();
-  // A channel the capture lacks plays nothing there, as the mixer counts it.
   const source = state?.liveSources?.find((item) => item.id === sourceId);
   for (const playback of state?.playbacks ?? [])
     if (playback.liveSourceId === sourceId)
@@ -224,7 +200,6 @@ export function viewersOf(
         const device = state?.devices?.find((item) => item.id === output.deviceId);
         const picture = output.picture && source?.video !== false,
           sound = output.sound && source?.audio !== false;
-        // An offline device keeps its output in the playback (the mixer says Off) but watches nothing.
         if (device?.online && (picture || sound))
           viewers.set(device.id, {
             device,
@@ -240,10 +215,6 @@ export function viewersOf(
   return [...viewers.values()];
 }
 
-/**
- * The mixer's rows for a share, whatever this window looks at, and the Playback each belongs to. A share can play in
- * several: a device is on in the one that plays there, and joins the first.
- */
 export function shareRows(state: ClientSessionState | null, source: LiveSource, here: string) {
   const playbacks = new Map<string, PlaybackSummary>();
   if (!state) return { rows: [], playbacks };
@@ -255,14 +226,12 @@ export function shareRows(state: ClientSessionState | null, source: LiveSource, 
     );
   const main =
     all.find((item) => item.outputs.length && !item.private) ??
-    // One whose last device left still takes the next; only where there is none do the switches rest.
     all.find((item) => !item.private) ??
     all[0];
   const { rows, inSync } = pick(main);
   const sent: Pick<ShareKind, "pictures"> = { pictures: source.video ? "screen" : undefined };
   return {
     main,
-    // Who may not control a private one can't change how it plays either.
     inSync: main?.private ? undefined : inSync,
     playbacks,
     rows: rows
@@ -273,7 +242,6 @@ export function shareRows(state: ClientSessionState | null, source: LiveSource, 
         const playback = own ?? main;
         if (playback) playbacks.set(id, playback);
         if (own && own !== main) return pick(own).rows.find((item) => item.device.id === id) ?? row;
-        // Without a Playback the rules can't know what the share sends, so a speaker would be offered a silent screen.
         const isClosed = main ? main.private : !takesShare(row.device, sent, source.audio);
         if (own || !isClosed || !row.plays.enabled) return row;
         return {
@@ -285,7 +253,6 @@ export function shareRows(state: ClientSessionState | null, source: LiveSource, 
   };
 }
 
-/** What a device's switch sends. */
 export function switchActions(
   row: Row,
   playback: PlaybackSummary | undefined,
@@ -298,13 +265,11 @@ export function switchActions(
     row,
     action.type === "output" ? { ...action, playbackId: playback.id } : action,
   );
-  // Core paused it when its last device left, and the next one would see that picture stand.
   return !plays.on && !playback.outputs.length
     ? [...actions, { type: "pause", playbackId: playback.id, paused: false }]
     : actions;
 }
 
-/** What isn't as usual where a device plays this: which part of it, how it gets there, or what is wrong. */
 export function viewerLine(
   viewer: Viewer,
   route: LiveRoute | undefined,
@@ -313,7 +278,6 @@ export function viewerLine(
   const status = receiverStatus(viewer);
   if (viewer.error) return status;
   const isPart = source.audio && source.video && viewer.picture !== viewer.sound;
-  // Core's delivery wins over absent or stale WebRTC candidate statistics.
   const isRelayed = (!viewer.delivery || viewer.delivery === "webrtc") && route === "relay";
   return metaLine(
     isPart && (viewer.picture ? "Picture only" : "Sound only"),

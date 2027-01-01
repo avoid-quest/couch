@@ -12,7 +12,6 @@ import { usePlaying } from "./usePlaying";
 
 const heading = "text-body font-semibold";
 
-/** The songs that anybody identified in what plays. */
 export function useHeardHere(enabled: boolean) {
   const { credentials, connected, current, state, show, radio } = usePlaying();
   const mediaId = state?.playbacks?.find((playback) => playback.id === state.playback)?.mediaId;
@@ -53,10 +52,6 @@ export function IdentifiedHere({ songs }: { songs: IdentifiedSong[] }) {
   );
 }
 
-/**
- * Nothing in a day can be pressed, so a remote couldn't reach the end of one that is taller than the screen: there it is
- * a stop of its own, where Up and Down scroll until its end.
- */
 function useLongDay() {
   const { tvPresentation } = usePlaying();
   const [isLong, setIsLong] = useState(false);
@@ -77,7 +72,6 @@ function useLongDay() {
   return { ref, ...(tvPresentation && isLong ? { tabIndex: 0, onKeyDown } : {}) };
 }
 
-/** What the station plays after this show: the next one in full, then the rest of its day. */
 export function LaterToday({ guide }: { guide: RadioGuide }) {
   const now = useRadioBoundaryClock([guide]);
   const titled = useId();

@@ -13,7 +13,6 @@ test("a page that lists what's new itself is read as it is", () => {
   expect(
     newest("https://radioblackout.org/shows/arsider/", item("Un mese in vetrina", show, "media")),
   ).toBeUndefined();
-  // A Bandcamp fan's albums are what's new, not parts of the page, whatever their titles.
   const album = item("Fargo Season 2", "https://jeffrusso.bandcamp.com/album/fargo-season-2");
   expect(newest("https://bandcamp.com/fan", album)).toBeUndefined();
   expect(newest(show)).toBeUndefined();
@@ -46,7 +45,6 @@ test("a series is read from its latest season, whatever order its seasons and cl
   expect(
     newest(
       rai("marefuori"),
-      // The episode that leads the page can name its season too.
       item("Mare fuori - Stagione 2", "https://www.raiplay.it/video/2020/09/MF-S2E1.html", "media"),
       item("Episodi - Stagione 1", rai("marefuori/ContentSet-3abf9ae7.json")),
       item("Episodi - Stagione 2", rai("marefuori/ContentSet-5b5ed38e.json")),

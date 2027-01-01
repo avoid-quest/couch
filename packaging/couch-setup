@@ -1,12 +1,7 @@
 #!/bin/bash
-# Optional setup from the installed Debian package. Never run from a package hook.
 set -euo pipefail
 fail() { echo "couch-setup: $*" >&2; exit 1; }
 usage='sudo couch-setup --tv, or sudo couch-setup --inspect'
-# --refresh, run by the TV's update script, applies the files and packages a
-# newer release adds to a completed setup and leaves everything else alone.
-# --inspect reports what --tv would change, keep or refuse, with the same checks.
-# It writes nothing: no file, lock, account, package or service.
 inspect=false
 case "$*" in
     --tv) mode=tv ;;
@@ -15,12 +10,9 @@ case "$*" in
     *) fail "$usage" ;;
 esac
 $inspect || trap 'status=$?; if [[ $status != 0 ]]; then echo "Setup did not complete. Existing data was retained. Inspect sudo couch-session logs; rerun couch-setup." >&2; fi' EXIT
-# Tests run setup against a fixture tree; sudo and the update service never set it.
 root=${COUCH_SETUP_ROOT:-}
 refusals=() actions=() kept=() unknown=()
-# Setup stops at the first refusal; inspection lists every one.
 refuse() { $inspect || fail "$1"; refusals+=("$1"); }
-# exists PATH: 0 present (a symbolic link counts), 1 absent, 2 only root can tell.
 exists() {
     [[ ! -e $root$1 && ! -L $root$1 ]] || return 0
     [[ $(LC_ALL=C stat -- "$root$1" 2>&1) != *'Permission denied'* ]] || return 2
@@ -39,7 +31,6 @@ user_home=/var/lib/couch
 state=/var/lib/couch-installer/native-tv
 lock=/var/lib/couch-install-locks/tv.lock
 templates=/usr/share/couch/tv
-# How far an earlier --tv got here: complete, pending (interrupted) or none.
 previous=none
 if [[ -f $root/var/lib/couch-installer/tv-setup.complete || -f $root$state/complete ]]; then previous=complete
 elif [[ -f $root$state/pending ]]; then previous=pending
@@ -50,8 +41,6 @@ if [[ $mode = refresh && ! -f $root$state/complete ]]; then
     echo 'TV setup is not complete; nothing to refresh.'
     exit 0
 fi
-# The packages and files setup applies, read once here: a missing, unreadable or empty
-# list refuses before anything changes, rather than applying nothing and completing.
 packages=() files=()
 if ! { mapfile -t packages < "$root$templates/packages" && mapfile -t files < "$root$templates/files"; } 2>/dev/null \
     || [[ ${#packages[@]} = 0 || ${#files[@]} = 0 ]]; then
@@ -59,7 +48,6 @@ if ! { mapfile -t packages < "$root$templates/packages" && mapfile -t files < "$
 fi
 as_user() { runuser -u "$desktop_user" -- env HOME="$user_home" "$@"; }
 user_systemctl() { as_user env XDG_RUNTIME_DIR="/run/user/$(id -u "$desktop_user")" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u "$desktop_user")/bus" systemctl --user "$@"; }
-# Fixed root-owned state and lock paths; do not follow substituted directories.
 for directory in /var/lib/couch-installer /var/lib/couch-install-locks "$state"; do
     if [[ -L $root$directory ]]; then refuse "Refusing symbolic link: $directory"; continue; fi
     if [[ ! -d $root$directory ]]; then
@@ -69,9 +57,6 @@ for directory in /var/lib/couch-installer /var/lib/couch-install-locks "$state";
     [[ $(stat -c %u "$root$directory") = 0 && -z $(find "$root$directory" -maxdepth 0 -perm /022 -print) ]] || refuse "Root must own $directory."
 done
 [[ ! -L $root$lock ]] || refuse 'The installation lock is a symbolic link.'
-# Inspection never takes the lock: it looks for a holder in the kernel's lock table,
-# whose entries name the file's device (hex major:minor) and inode.
-# 0 held, 1 free, 2 unknown (the table and the file's identity can't be matched).
 lock_held() {
     local device inode key
     [[ -e $root$lock ]] || return 1
@@ -94,9 +79,6 @@ missing_packages() {
         [[ $(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null) = installed ]] || echo "$package"
     done
 }
-# Only the explicit setup command exposes these files to system services.
-# Existing administrator files and masks take precedence, including disabled autologin.
-# Prints "keep DESTINATION", or "copy|link DESTINATION TEMPLATE" for what to add.
 plan_files() {
     local path destination found
     for path in "${files[@]}"; do
@@ -106,9 +88,7 @@ plan_files() {
             usr/share/lightdm/lightdm.conf.d/*) destination=/etc/lightdm/lightdm.conf.d/${path##*/} ;;
             usr/lib/systemd/logind.conf.d/*) destination=/etc/systemd/logind.conf.d/${path##*/} ;;
         esac
-        # Sign-in and power policy is only ever set by the administrator's setup.
         [[ $mode = tv || $destination = /$path ]] || continue
-        # What only root can see is unknown, never absent: it may be the administrator's file.
         found=0
         [[ $destination = /$path ]] || exists "/$path" || found=$?
         if [[ $found = 0 && $destination != /$path ]]; then echo "keep /$path"; continue; fi
@@ -120,7 +100,6 @@ plan_files() {
         else echo "link $destination $path"; fi
     done
 }
-# A mask keeps unattended updates off.
 timer_masked() { [[ $(systemctl is-enabled couch-update.timer 2>/dev/null || true) = masked* ]]; }
 install_files() {
     local action destination path
@@ -137,8 +116,6 @@ install_files() {
     systemctl daemon-reload
     timer_masked || systemctl enable --now couch-update.timer
 }
-# The administrator's /etc/couch/appliance.env, else the one setup would copy.
-# Fails (2) when only root could read which.
 data_dir() {
     local file=/etc/couch/appliance.env data found=0
     exists "$file" || found=$?
@@ -152,7 +129,6 @@ data_dir() {
 }
 if [[ $mode = refresh ]]; then
     mapfile -t missing < <(missing_packages)
-    # The update script already refreshed the package lists.
     [[ ${#missing[@]} = 0 ]] || DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends "${missing[@]}"
     install_files
     echo 'TV setup is current.'
@@ -178,7 +154,6 @@ check_health() {
     cat "$root$state/health-error.txt" >&2
     return 1
 }
-# Preserve administrator overrides.
 for override in /etc/systemd/system/couch-tv.service /etc/systemd/user/couch-tv.service.d "$user_home/.config/systemd/user/couch-tv.service" "$user_home/.config/systemd/user/couch-tv.service.d"; do
     if exists "$override"; then refuse "Inspect the existing service override before migration: $override"
     elif [[ $? = 2 ]]; then unknown+=("Whether $override exists"); fi
@@ -195,7 +170,6 @@ if $inspect; then
     if ! data=$(data_dir); then data= data_source=' (only root can read /etc/couch/appliance.env)'
         unknown+=('Which data directory /etc/couch/appliance.env sets')
     elif exists /etc/couch/appliance.env; then data_source=' (from /etc/couch/appliance.env)'; fi
-    # Only reads: the TV account's session, if root can see it.
     session=unknown
     if [[ $account = none ]]; then session=none
     elif [[ $EUID = 0 ]]; then

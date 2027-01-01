@@ -87,17 +87,14 @@ export function readCollectionSearch(search: Record<string, unknown>) {
   };
 }
 
-/** How many items a provider's remote list pages hold, for the lists that page upstream. */
 function remotePageSize(provider: ProviderId, url: string) {
   if (provider === "animesaturn") return 50;
-  // NTS is the only station whose shows page upstream, 12 episodes at a time.
   if (provider === "archives") return new URL(url).hostname === "www.nts.live" ? 12 : undefined;
   return ["youtube", "raiplay", "mixcloud", "soundcloud"].includes(provider)
     ? providerPageSize
     : undefined;
 }
 
-/** The cursor of the page holding an item of a remote list: AnimeSaturn numbers its pages, the others count offsets. */
 export function providerCollectionCursor(provider: ProviderId, collection: MediaCollection) {
   const size = remotePageSize(provider, collection.url);
   if (!size || collection.index == null || collection.index < size) return;

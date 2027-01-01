@@ -42,7 +42,6 @@ import { collectionLinks } from "@/collection-target";
 import { linkPlays } from "@/pasted-link";
 import { episodeLabel } from "@/media-caption";
 
-// The same page whatever origin a source healed to.
 const samePage = (a: string, b: string) => {
   try {
     return new URL(a).pathname.replace(/\/$/, "") === new URL(b).pathname.replace(/\/$/, "");
@@ -74,32 +73,22 @@ export type SearchHit = {
     group?: string;
     next?: { start: number; title: string };
   };
-  /** A channel that something was watched from more than once. */
   isWatched?: boolean;
-  /** It goes by its series' name, which isn't its own. */
   isEpisode?: boolean;
-  /** Its picture is a mark, which keeps its margins. */
   logo?: boolean;
   context?: MediaCollection;
   creator?: CollectionLink;
-  /** What an openable hit is, shown instead of a length. */
   collection?: "Channel" | "List" | "Album" | "Series" | "Season" | "Programme";
   thumbnail?: string;
   images?: CoverSizes;
   video?: boolean;
-  /** The recording's pages on other sources, and the sources whose copies search folded into this hit. */
   copies?: string[];
   also?: string[];
-  /** A Live TV channel, whose logo Core serves behind the device's credentials. */
   channel?: GuideChannel;
-  /** The house has it: saved, played or up next (useHouseHits). */
   held?: true;
-  /** Couch identified it: its press searches for it. */
   identified?: true;
-  /** What stands for it when it has no picture of its own. */
   sign?: LucideIcon;
   primary: { label: string; disabled?: boolean; run: () => void; href?: string };
-  /** Every verb, the primary's included; MediaRow's menu holds the rest. */
   actions: MenuAction[];
 };
 export type SearchCollection = {
@@ -149,18 +138,11 @@ export type SearchPlaybackProps = {
 export { providerNames } from "../../../shared/providers";
 import { providerNames } from "../../../shared/providers";
 import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
-/**
- * Actions from a result list, for this connection: a reconnect or another Core ends what was started, and a failure
- * that outlives it isn't reported. `action` runs one at a time; `start`, for Play, doesn't mind another running and
- * only ignores a second press on what it's already starting (`target`). `lifetime` is the connection's, unset while
- * offline.
- */
 export function useSearchAction(
   props: Pick<SearchPlaybackProps, "origin" | "token" | "connected">,
 ) {
   const [busy, setBusy] = useState(false);
   const lifetime = useRef<AbortController | null>(null);
-  // Debounced summaries can still call online actions after a disconnect.
   useEffect(() => {
     const controller = new AbortController();
     lifetime.current = props.connected ? controller : null;
@@ -176,10 +158,6 @@ export function useSearchAction(
     }
   }
   const starting = useRef(new Set<string>());
-  /**
-   * `target` is the single item it plays, which a second press while it starts would play twice. A list has none: Core
-   * lets a newer Play replace one that still loads, so the last press counts.
-   */
   async function start(target: string | undefined, failure: string, work: Work) {
     const signal = lifetime.current?.signal;
     if (!props.connected || !signal || signal.aborted) return;
@@ -206,7 +184,6 @@ type Props = SearchPlaybackProps & {
   onEnqueued: () => void;
   onOpenCollection?: (item: ProviderItem) => void;
   paged?: boolean;
-  /** Reads the page again this often (ms) while it shows. Twitch, whose streams start and stop, has its own pace. */
   refreshEvery?: number;
   cursor?: string;
   context?: MediaCollection;
@@ -393,7 +370,6 @@ function buildProviderHits({
               saveAction,
             ]
           : [
-              // An album, set or show plays whole.
               ...(["List", "Album"].includes(label ?? "")
                 ? [
                     {
@@ -429,7 +405,6 @@ function buildProviderHits({
   });
 }
 
-// Once settled results are on screen, background polls (Twitch's 20 s refresh) only re-render when data, errors or pagination change.
 const settledBrowseProps: Array<keyof InfiniteQueryObserverResult> = [
   "data",
   "error",
@@ -442,10 +417,6 @@ const loadingBrowseProps: Array<keyof InfiniteQueryObserverResult> = [
   "isFetching",
 ];
 
-/**
- * One provider's search query for `useSearch`, sharing the house catalogs and action state so searching 12 providers
- * mounts only their 12 browse queries instead of duplicating favorites, saved, hidden and home observers per source.
- */
 export function useOnlineSearchSource({
   provider,
   query,
@@ -505,7 +476,6 @@ export function useOnlineSearchSource({
   useLayoutEffect(() => {
     settled.current = { key: visibleKey, ready: enabled && !!page && !isCarried };
   }, [visibleKey, enabled, page, isCarried]);
-  // Only read isFetching while waiting for results so settled background polls (Twitch) don't re-render when data is unchanged.
   const loading = enabled && (!page || isCarried) && browse.isFetching;
   const error = enabled && browse.error ? errorText(browse.error) : "";
   const [visibleState, setVisibleState] = useState({ key: visibleKey, count: 60 });
@@ -615,8 +585,6 @@ export function SearchOnlineResults(props: Props) {
 function CollectionOnlineResults(props: Props) {
   const playOn = usePlayOn();
   const state = useOptionalSessionGate()?.state;
-  // The episode this window's Playback plays, here or on the TV, is in the player, so a series' Play offers the next
-  // one.
   const current = state?.queue.find((entry) => entry.id === state.currentEntryId);
   const playingHere =
     !!state?.player &&
@@ -632,7 +600,6 @@ function OnlineResults(
   const { provider, playingHere } = props;
   const client = useQueryClient();
   const request = props.url ? { url: props.url } : { query: "" };
-  // Active controls presentation (Twitch's live refresh), not whether the source is searched.
   const refetchInterval =
     props.connected && props.active
       ? provider === "twitch"
@@ -668,10 +635,8 @@ function OnlineResults(
   });
   const favorites = kept.error ? null : (kept.data?.favorites ?? null);
   const save = useSave(props);
-  // The one place provider items become hits, so Hide reaches Search, source pages and Home alike.
   const { isHidden, hide } = useHidden(props, props.connected);
   const homeVerb = useHomeVerb();
-  // What the page shows: "More" counts these, not what is hidden.
   const shown = useMemo(
     () => (page ? page.items.filter((item) => !isHidden(item)) : emptyItems),
     [page, isHidden],
@@ -684,7 +649,6 @@ function OnlineResults(
     ...historyQuery(props, provider),
     enabled: props.connected && !!props.url && !!props.onPlayHistory,
   });
-  // A series of seasons starts from the season its latest played episode is in, else the first: its next episode plays.
   const seasons =
     props.url &&
     props.paged &&
@@ -707,8 +671,6 @@ function OnlineResults(
     enabled: props.connected && !!season,
   });
   const { busy, lifetime, action, start } = useSearchAction(props);
-  // Only presentation state is retained locally. Query owns pages, requests,
-  // errors and retries, so changing a query or connection retires its reads.
   const music = isMusicProvider(provider);
   async function more() {
     if (!page || fetching || !props.connected) return;
@@ -800,10 +762,8 @@ function OnlineResults(
       const historyItems = history.data?.items ?? [];
       const seasonEpisodes = seasonPage.data?.items.filter((item) => item.kind === "media") ?? [];
       const episodes = episodeList && page ? page.items : seasonEpisodes;
-      // While one of these episodes plays, Play offers only the one after it, never a resume of it or an earlier one.
       const afterPlaying =
         selected?.kind !== "media" && listsPlaying(episodes, playingHere || undefined);
-      // A live Twitch channel's Play plays its stream (the channel's first item); its past broadcasts stay listed.
       const liveNow =
         provider === "twitch" && selected?.kind === "channel" && page?.items[0]?.live
           ? page.items[0]
@@ -829,7 +789,6 @@ function OnlineResults(
             : undefined);
       const resume =
         progress?.playable && !progress.watched && progress.position > 0 ? progress : undefined;
-      // Keep the saved source identity even when Details selects another list/occurrence.
       const resumeSelection =
         resume &&
         selected?.kind === "media" &&
@@ -856,7 +815,6 @@ function OnlineResults(
         else if (start) play(start, true, undefined, on, fromStart);
       };
       const selectedSave = selected && save({ kind: "found", item: selected });
-      // Without the season's episodes yet, Play plays the season from its first.
       const playSeason =
         season && props.onCommand && !start && !afterPlaying
           ? (on?: PlayOutput[]) =>
@@ -875,7 +833,6 @@ function OnlineResults(
                   }) ?? Promise.resolve(false),
               )
           : undefined;
-      // A series names the episode its Play starts: "Continue S1 E1", "Play S1 E2".
       const episode =
         selected?.kind === "media"
           ? undefined
@@ -922,8 +879,6 @@ function OnlineResults(
         source: providerNames[provider],
         disabled: busy || !props.connected || (!!props.onPlayHistory && history.isLoading),
         single: selected?.kind === "media",
-        // With its last episode playing, there is nothing after it to play: never the series again from its
-        // first.
         playAll:
           start || resume
             ? () => startItem()
@@ -952,7 +907,6 @@ function OnlineResults(
           resume?.duration ??
           (selected?.kind === "media" && !selected.live ? selected.duration : undefined),
         fromStart: resume ? () => startItem(true) : undefined,
-        // A page's section opens from that page; it isn't something to keep (one saved before can still go).
         save: selected && pageSection(selected) && !selectedSave?.saved ? undefined : selectedSave,
       };
     }

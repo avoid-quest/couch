@@ -168,11 +168,9 @@ test("a half-watched film stays in Continue however much was finished since", as
     );
   };
   const film = "https://www.raiplay.it/video/2026/09/film.html";
-  // The same film under a shared link, finished later, and one left again later.
   const finished = "https://www.youtube.com/watch?v=finished001";
   const left = "https://www.youtube.com/watch?v=leftagain01";
   play(film, 183, false, 1);
-  // Left by one person, then finished by another.
   const shared = "https://www.raiplay.it/video/2026/09/shared.html";
   play(shared, 90, false, 4);
   play(shared, 0, true, 5, "guest");
@@ -199,7 +197,6 @@ test("a half-watched film stays in Continue however much was finished since", as
 
 test("a search finds everything ever played, by its title or by whom it is, however long ago", async () => {
   const store = openStore(":memory:");
-  // More than Core reads at a time.
   const plays = 1250;
   for (let index = 0; index < plays; index++)
     store.saveProgress(
@@ -276,7 +273,6 @@ test("Continue holds what is watched again, not what was skipped in its first mi
     assert.deepEqual(await titles(), []);
     play("film", 2400, false, 3);
     assert.deepEqual(await titles(), [["film", false]]);
-    // Finished again, it is what it was.
     play("film", 0, true, 4);
     assert.deepEqual(await titles(), []);
   } finally {

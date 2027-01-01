@@ -13,7 +13,6 @@ import { AnotherCouchForm, ForgetCouchDialog } from "@/sections/shell/CouchForms
 
 type Props = { credentials: Credentials | null; installationName?: string };
 
-/** One server choice shared by the header and Settings. */
 export function CouchChoice(props: Props) {
   return isNativeHost() ? (
     <AppCouchChoice installationName={props.installationName} />
@@ -40,7 +39,6 @@ function destinationOrigin(address: string): string | null {
   }
 }
 
-/** A browser shows the Couch at its address; another Couch is another address. */
 function BrowserCouchChoice({ credentials, installationName }: Props) {
   const gate = useOptionalSessionGate();
   const [forgetting, setForgetting] = useState<{ origin: string; name: string } | null>(null);
@@ -64,7 +62,6 @@ function BrowserCouchChoice({ credentials, installationName }: Props) {
       <SettingsSection title="Couch">
         {[{ origin, name }, ...others].map((item) => (
           <SettingsRow key={item.origin} label={item.name} description={new URL(item.origin).host}>
-            {/* The Couch in use has no Switch, so its Forget stays a button. */}
             {item.origin !== origin ? (
               <>
                 <Button variant="secondary" onClick={() => choose(item.origin)}>

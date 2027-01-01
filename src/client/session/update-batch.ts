@@ -67,7 +67,6 @@ export const batchActive = (batch: UpdateBatch | null) =>
   (!helpersFinished(batch) ||
     batch.items.some((item) => item.status === "waiting" || item.status === "installing"));
 
-/** A saved install is observed, never resent. Invalid or expired intent cannot restart a device. */
 export function restoreUpdateBatch(text: string | null, now = Date.now()): UpdateBatch | null {
   try {
     const value = JSON.parse(text ?? "null") as UpdateBatch | null;
@@ -106,14 +105,12 @@ export function restoreUpdateBatch(text: string | null, now = Date.now()): Updat
         return null;
       ids.add(item.id);
     }
-    // Preserve the planned order; rejecting edited ordering is safer than reordering an active install.
     if (
       value.items.some(
         (item, index) => index > 0 && rank(item.id) < rank(value.items[index - 1]!.id),
       )
     )
       return null;
-    // Restart intent expires; the provider retires success and keeps failures for retry.
     if (now - value.createdAt > batchLifetime && batchActive(value)) return null;
     return value;
   } catch {
@@ -148,7 +145,6 @@ type BatchActions = {
   now?: () => number;
 };
 
-/** Helpers, connected apps, the server, then this window's app. Only confirmation advances the batch. */
 export async function runUpdateBatch(initial: UpdateBatch, actions: BatchActions) {
   let batch = initial;
   let active: string | undefined;
@@ -197,12 +193,9 @@ export async function runUpdateBatch(initial: UpdateBatch, actions: BatchActions
     const failed = active
       ? itemState(active, { status: "failed", error: errorText(error) })
       : { ...batch, helpers: "failed" as const, helperError: errorText(error) };
-    // Never continue after a failed checkpoint, even if storage stopped working mid-batch.
     try {
       actions.save(failed);
-    } catch {
-      /* The in-memory failure still stops this run. */
-    }
+    } catch {}
     actions.changed(failed);
     return error;
   }

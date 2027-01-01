@@ -1,7 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
-// Live became Home's sources, which lead with what's on air. Its Stations and Channels kept their place in the address,
-// so an address with theirs opens Home's own page for them (every station, every channel), keeping it.
 const channels = [
   ["group", "group"],
   ["channelPage", "page"],

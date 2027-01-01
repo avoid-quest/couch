@@ -17,13 +17,11 @@ import type { GroupCommand, Member } from "./scheduled-audio";
 import type { LiveSource } from "../shared/live-input";
 export type { Member, SyncedLoad } from "./scheduled-audio";
 
-/** Core owns authority/lifetimes. The worker owns clocks, encoding and Sendspin sessions. */
 export function createSendspin(options: {
   serverId?: string;
   privateKey?: string;
   name: string;
   admit: (clientId: string, loopback: boolean) => boolean;
-  /** The devices whose own state changed, or none where it may be anybody's. */
   changed: (devices?: string[]) => void;
   ffmpeg?: Ffmpeg;
   savedDelay?: (clientId: string) => number | undefined;
@@ -33,8 +31,6 @@ export function createSendspin(options: {
   const secret = randomUUID();
   const beside = new URL("./audio-worker.mjs", import.meta.url);
   const worker = new Worker(existsSync(beside) ? beside : resolve("build/audio-worker.mjs"), {
-    // Left to grow, the memory for new objects is cleared so rarely that the packets' bytes beside it make V8 clear
-    // everything, which holds Live up for some 8 ms.
     resourceLimits: { maxYoungGenerationSizeMb: 24 },
     workerData: {
       serverId: options.serverId,
@@ -43,7 +39,6 @@ export function createSendspin(options: {
       secret,
     },
   });
-  // Keep each group's current item so worker failure reaches the Playback that was loading/playing.
   type Group = {
     epoch: string;
     observe: (state: PlayerState) => void;
@@ -56,8 +51,6 @@ export function createSendspin(options: {
   const connections = new Set<WebSocket | Socket>();
   const devices = new Map<Socket, string>();
   const uploads = new Map<string, WebSocket>();
-  // Wi-Fi sends a Live listener's sound as voice (DSCP class 6), ahead of other traffic. The mark goes
-  // on the TCP socket: the TLS one over it (Node's `_parent` leads down) accepts it and sends without.
   const prioritize = () => {
     const live = new Set(
       [...groups.values()].flatMap((group) =>
@@ -66,13 +59,10 @@ export function createSendspin(options: {
     );
     for (const [socket, deviceId] of devices)
       try {
-        // Node has it from 24.15.
         ((socket as { _parent?: Socket | null })._parent ?? socket).setTypeOfService?.(
           live.has(deviceId) ? 0xc0 : 0,
         );
-      } catch {
-        // Sound plays without it.
-      }
+      } catch {}
   };
   let clients = new Set<string>(),
     delays = new Map<string, number>(),
@@ -106,14 +96,10 @@ export function createSendspin(options: {
     uploads.clear();
   };
   const retireChildren = async () => {
-    // A terminated worker cannot run child.kill(). Only these reported, owned PIDs
-    // may be stopped by Core; signaling alone is not proof of process retirement.
     for (const pid of children) {
       try {
         process.kill(pid, "SIGKILL");
-      } catch {
-        /* Checked below. */
-      }
+      } catch {}
     }
     const deadline = Date.now() + 1000;
     while (children.size) {
@@ -126,8 +112,6 @@ export function createSendspin(options: {
       }
       if (!children.size) return;
       if (Date.now() >= deadline) {
-        // After a worker crash, Node can no longer reap its exited children.
-        // A confirmed zombie is stopped; keep failing for running/unknown PIDs.
         if (worker.threadId === -1 && process.platform !== "win32") {
           try {
             const { stdout } = await promisify(execFile)(
@@ -140,9 +124,7 @@ export function createSendspin(options: {
               if (Number(parent) === process.pid && state?.startsWith("Z"))
                 children.delete(Number(pid));
             }
-          } catch {
-            /* An unavailable status check is not proof of retirement. */
-          }
+          } catch {}
         }
         for (const pid of children) {
           try {
@@ -370,8 +352,6 @@ export function createSendspin(options: {
           socket.destroy();
           return;
         }
-        // Two buffers take turns for all of a listener's packets. A new one for each, as pipe() makes, leaves V8 so
-        // many to free with fifty listeners that Core stands still for some 27 ms about once a minute.
         let reading = Buffer.allocUnsafeSlow(16 * 1024),
           leaving = Buffer.allocUnsafeSlow(16 * 1024);
         const upstream = connect({
@@ -381,7 +361,6 @@ export function createSendspin(options: {
             buffer: () => reading,
             callback: (bytes) => {
               const packet = reading.subarray(0, bytes);
-              // While the listener still has bytes to take, the other buffer may be among them.
               if (socket.writableLength) return socket.write(Buffer.from(packet));
               [reading, leaving] = [leaving, reading];
               return socket.write(packet);
@@ -517,7 +496,6 @@ export function createSendspin(options: {
       bridge(socket, `source=${encodeURIComponent(id)}&epoch=${sources.get(id)!.epoch}`);
       return true;
     },
-    /** One use of the worker's own address for this source's upload, so its sound doesn't wait for Core's event loop. */
     async directUpload(id: string) {
       const epoch = sources.get(id)?.epoch;
       const port = await ready.catch(() => undefined);
@@ -545,9 +523,7 @@ export function createSendspin(options: {
         : undefined;
     },
     connected: (id: string) => clients.has(id),
-    // Its socket stayed backed up for most of the last few seconds.
     stalled: (id: string) => stalled.has(id),
-    // It has been sent sound in its group's current run.
     started: (id: string) => started.has(id),
     delay: (id: string) =>
       delays.get(id) ?? options.savedDelay?.(id) ?? (clients.has(id) ? 0 : undefined),
@@ -555,7 +531,6 @@ export function createSendspin(options: {
       post({ type: "setDelay", clientId: id, delay });
     },
     drop(id: string) {
-      // Revoke the authenticated transport even before the SDK learns its identity.
       for (const [socket, deviceId] of devices) if (deviceId === id) socket.destroy();
       post({ type: "drop", clientId: id });
     },
@@ -567,8 +542,6 @@ export function createSendspin(options: {
       closeConnections();
       groups.clear();
       sources.clear();
-      // Give graceful teardown its existing budget. Reap the children while their
-      // worker can still consume close events, then use Node's termination promise.
       const deadline = Date.now() + 3000;
       let releaseTimeout: ReturnType<typeof setTimeout> | undefined;
       const timeout = setTimeout(() => {
@@ -580,8 +553,6 @@ export function createSendspin(options: {
         try {
           await retired;
           await retireChildren();
-          // Pending downloads still release their leases on arrival, but cannot
-          // extend shutdown beyond the existing graceful teardown budget.
           await Promise.race([
             Promise.all(releases),
             new Promise<void>((resolve) => {

@@ -23,43 +23,25 @@ import { soundClock } from "./sound-clock";
 import { setPlayerBlocked } from "./tap-to-hear";
 import { failed } from "../toasts";
 
-// Every Device plays what its Core sends it: the Device fetches the source itself, through kit's player. Core's `load`
-// becomes the one channel of the player's mix, each later command a change of it, and what the player says of that
-// channel is what Core hears.
 type Load = Extract<PlaybackCommand, { type: "load" }>;
-/** What the channel plays: Core's load, or the stream of a capture with the tracks it has by now. */
 type Item = { id: string; load: Load; stream?: MediaStream; trackIds?: string[] };
 const CHANNEL = "playback";
-/** In seconds: how far a seek stays from the end. */
 const justBeforeEnd = 0.2;
 
 let playbackId: string | null = null;
-/** Why a capture's connection failed, which the player can't know. */
 let streamError: string | null = null;
-/** How fast the shared programme goes, also while it is paused, once its clock has said so. */
 let sharedSpeed: number | undefined;
-/** The item that last followed a shared clock, and when another took its place, until the clock is where that one starts. */
 let followed: Load | undefined;
 let changedAt: number | undefined;
-/** Where the clock last led that item, and when. */
 let ledTo = 0;
 let ledAt = 0;
-/** What was loaded ahead. A picture starts once its sound runs: one that waits for that to begin starts late. */
 let ready: Load | undefined;
-/** How much later than its picture this Device plays a sound that comes apart. */
 let audioDelay = 0;
-/** Where Core last sent it. */
 let goesTo = 0;
 
-// From Core's load to the channel.
-
-/** Its sound plays elsewhere, or nowhere. */
 const isSilent = ({ follow, output }: Load) => !!follow || output?.sound === false;
-/** The shared clock counts in the broadcast's timestamps, which only hls.js tells. */
 const needsTimestamps = ({ follow, mpegts }: Load) =>
   !mpegts && (follow?.timeline?.kind === "source-pts" || !!follow?.pts);
-// Couch relays its own HLS, so hls.js can read it and gives every browser the same live timeline; another
-// site's may refuse the page, and only the browser's own HLS plays without CORS. Each is the other's fallback.
 const prefersHlsJs = (load: Load) =>
   needsTimestamps(load) || new URL(load.source, location.href).origin === location.origin;
 const subtitleFile = ({ source, title, language }: ExternalSubtitle) => ({
@@ -68,8 +50,6 @@ const subtitleFile = ({ source, title, language }: ExternalSubtitle) => ({
   language,
 });
 
-// hls.js's own policy, but it asks for a failed segment for 15 s and not for 31 before it gives up. Its settings
-// replace each other whole.
 const fragLoadPolicy = {
   default: {
     maxTimeToFirstByteMs: 10_000,
@@ -83,21 +63,16 @@ const addressOf = (load: Load): ResolvedSource => ({
   url: load.source,
   mimeType: load.mimeType,
   sound: load.audioSource,
-  // Pass-through says whether a source is HLS; without it, the path does.
   protocol: load.mpegts ? "mpegts" : needsTimestamps(load) || load.hls ? "hls" : undefined,
   live: load.radio,
-  // The app allows googlevideo in CORS mode (app/main.ts); browsers fetch it without CORS.
   cors:
     !!window.couchApp && new URL(load.source, location.href).hostname.endsWith(".googlevideo.com"),
   hls: prefersHlsJs(load) ? ["hls.js", "native"] : ["native", "hls.js"],
-  // Core caps a master at the chosen quality: start there, and step down when the link can't carry it.
   startQuality: "highest",
   subtitles: load.subtitles?.map(subtitleFile),
-  // In-band captions would show beside the files and bypass Off.
   hlsConfig: {
     enableCEA708Captions: !load.subtitles?.length,
     fragLoadPolicy,
-    // After a hiccup the better quality comes back; hls.js would leave it for good.
     errorPenaltyExpireMs: 10_000,
   },
   mpegtsConfig: { liveBufferLatencyChasing: !load.follow },
@@ -119,17 +94,13 @@ const effectsOf = (load: Load): Channel["effects"] => {
   ];
 };
 
-/** A picture of shared sound keeps to that sound's clock, whatever this Device's own sound needs. */
 const soundDelayOf = ({ follow }: Load) => (follow ? 0 : audioDelay);
-/** Core says -1 for no subtitles. */
 const trackAt = (index: number) => (index < 0 ? undefined : index);
-/** The one chosen on another Device, or the profile's language. */
 const subtitleTrackOf = ({ preferences, subtitleTrack }: Load) => {
   if (subtitleTrack !== undefined) return trackAt(subtitleTrack);
   return preferences?.subtitles === "off" ? undefined : preferences?.subtitleLanguage;
 };
 
-/** These play it through Web Audio, for which Core sends it again from an address that the page may read. */
 const needsWebAudio = ({ compressor, fx, tone }: Load) =>
   !!compressor?.enabled || fxActive(fx) || !!tone;
 
@@ -143,7 +114,6 @@ const channelOf = (load: Load, stream?: MediaStream): Channel<Item> => ({
   picture: load.output?.picture !== false,
   muted: isSilent(load),
   effects: effectsOf(load),
-  // An HLS EVENT playlist starts at its first segment; hls.js would start it at the live edge.
   startAt: load.startPosition ?? (load.eventStart ? 0 : undefined),
   speed: stream ? undefined : load.preferences?.speed,
   soundDelay: soundDelayOf(load),
@@ -152,19 +122,13 @@ const channelOf = (load: Load, stream?: MediaStream): Channel<Item> => ({
   subtitleTrack: subtitleTrackOf(load),
 });
 
-// The player.
-
 const player = Effect.runSync(
   createPlayer<Item>({
     effects: [nativeEffects, openDaw],
     elements: takeTappedElements(),
-    // Core decides whether and when to try again.
     recover: false,
-    // Chromium never plays tracks added to a stream it was given empty, so other tracks are another stream.
     resolve: ({ load, stream }) =>
       Effect.succeed(stream ? new MediaStream(stream.getTracks()) : addressOf(load)),
-    // Both the relay and signed subtitle routes carry the upstream URL. A label can differ for the same file,
-    // and one language can have several editions.
     subtitleIdentity: (path) => {
       const url = new URL(path, location.href);
       const isRelayed =
@@ -173,39 +137,27 @@ const player = Effect.runSync(
     },
     onChange: () => heed(),
     onError: (error) => console.warn("FX stopped", error),
-    // It lives as long as the page.
   }).pipe(Scope.provide(Scope.makeUnsafe())),
 );
-/** What Core has it play. What comes next waits behind that in the player's queue, which loads it ahead. */
 const channel = (): Channel<Item> | undefined => {
   const playing = player.mix.channels[CHANNEL];
   return playing?.queue ? { ...playing, source: playing.queue.entries[0] } : playing;
 };
-/** What the player says of that, and nothing while the last item still plays there. */
 const now = () => {
   const heard = player.state.channels[CHANNEL];
   return heard?.next ? undefined : heard;
 };
-/**
- * Where it is. hls.js knows how long an item is before it goes to its place, and the player says 0 until then. A
- * picture of shared sound goes where that sound's clock is, and Core sends it no seek.
- */
 const position = () =>
   (now() && player.time(CHANNEL)) || (channel()?.source?.load.follow ? 0 : goesTo);
 const waiting = () => player.mix.channels[CHANNEL]?.queue?.entries[1];
-/** The player has turned to what comes next: what Core has it play is over. */
 const isOver = () => player.mix.channels[CHANNEL]?.queue?.currentIndex === 1;
-/** What this Device said last, and when; once that is over, how it ended. The player forgets it. */
 let last: { state: PlayerState; at: number } | undefined;
 const subtitles = () => now()?.tracks.filter((track) => track.kind === "subtitle") ?? [];
 const change = (wish: Channel<Item> | null) => player.change((mix) => edit(mix, CHANNEL, wish));
-/** What lacked data 0.3 seconds after Next, as on a slow line. */
 let late: string | undefined;
-/** Pause means silence, but an echo would ring on. */
 const hush = (isPaused = !!now()?.paused) => {
   const { muted, source } = channel() ?? {};
   if (!source) return;
-  // The last item plays on unheard then, as a pause would ask for the next one again, and goes at once when that comes.
   const isLate = !!late && player.state.channels[CHANNEL]?.next?.id === late;
   const isHushed = isSilent(source.load) || isLate || (isPaused && fxActive(source.load.fx));
   if (muted !== isHushed) change({ muted: isHushed, fade: isLate ? 0.01 : undefined });
@@ -215,14 +167,11 @@ const start = () => {
   void Effect.runFork(Effect.ignore(player.play(CHANNEL)));
 };
 
-/** Where the shared sound is. A picture that can't find that place only plays and pauses along. */
 const clock = () => {
   const load = channel()?.source?.load;
   if (!load?.follow) return null;
   const sample = soundClock(load.follow.group);
   if (!sample) return null;
-  // The clock comes on a connection of its own and tells of the last item for a moment, often of a place past this one's
-  // end. Chromium's own HLS never comes back from there.
   if (changedAt !== undefined) {
     const isHere = Math.abs(sample.position - (load.startPosition ?? 0)) < 1;
     if (!isHere && performance.now() - changedAt < 2000) return null;
@@ -233,11 +182,8 @@ const clock = () => {
   followed = load;
   sharedSpeed = sample.speed || sharedSpeed;
   if (load.follow.timeline?.mapping === "unavailable") return { speed: sample.speed };
-  // The next item's sound is about to begin, or just has, and this picture would go back to its own beginning before Core
-  // stops it. After a seek to the start it does belong there.
   if (isBack && sample.speed && performance.now() - ledAt < 400) {
     if (!waiting()) return null;
-    // Held still, it would have the player drop what it has ready. So it plays on until the load comes.
     return { ...sample, position: ledTo + ((performance.now() - ledAt) / 1000) * sample.speed };
   }
   ledTo = sample.position;
@@ -245,10 +191,6 @@ const clock = () => {
   return { ...sample, isAired: needsTimestamps(load) };
 };
 
-/**
- * What plays goes on until it is heard from its new address. Not in Safari out of sight: an iPhone lets no Web Audio begin
- * there, and iOS 27 ends a song that has to begin muted beside the one that plays.
- */
 const isMoving = (load: Load) => {
   const { load: last, stream } = channel()?.source ?? {};
   return (
@@ -262,7 +204,6 @@ const isMoving = (load: Load) => {
   );
 };
 
-/** Plays this in the place of the last one, which stops at once. */
 const put = (next: Channel<Item> | null) => {
   const load = next?.source?.load;
   streamError = null;
@@ -272,16 +213,12 @@ const put = (next: Channel<Item> | null) => {
   if (load?.follow) {
     const isNext =
       followed?.follow?.group === load.follow.group && followed.playbackId !== load.playbackId;
-    // A broadcast's clock tells its own time, whatever the last one's was.
     if (isNext && !needsTimestamps(load)) changedAt = performance.now();
   }
   if (!load || waiting()?.id !== load.playbackId) change(null);
-  // It was loaded ahead, and a pause would have the player throw that away: what still plays goes on until this does.
   else if (load.follow) {
     ready = load;
-    // The browser has stopped the last one, as in a page out of sight, and the next one would stand still with it.
     if (now()?.status === "paused") change(null);
-    // Not in Safari: nobody could try whether an iPhone lets one song begin beside another.
   } else if (!isOver() && "GestureEvent" in globalThis) player.pause(CHANNEL);
   else if (!isOver()) {
     ready = load;
@@ -297,13 +234,10 @@ const put = (next: Channel<Item> | null) => {
   else start();
 };
 
-// Core's commands.
-
 const act = (command: PlaybackCommand) => {
   if (command.type === "next") {
     const { load } = command,
       item = channel()?.source;
-    // A picture that nobody sees needn't be ready.
     if (!item || isOver() || (load.follow && document.hidden)) return;
     const next = itemOf({ ...load, audioSource: isSilent(load) ? undefined : load.audioSource });
     change({ queue: { ...emptyQueue, entries: [item, next], currentIndex: 0 } });
@@ -313,10 +247,8 @@ const act = (command: PlaybackCommand) => {
     const { audioSource, output } = command;
     playbackId = command.playbackId;
     audioDelay = command.preferences?.audioDelay ?? 0;
-    // A Device that only shows the picture doesn't fetch YouTube's separate sound.
     const load = { ...command, audioSource: isSilent(command) ? undefined : audioSource };
     if (isMoving(load)) {
-      // Core waits to hear that this load plays, though nothing else is new.
       reported = "";
       change(channelOf(load));
     } else put(output && !output.picture && !output.sound ? null : channelOf(load));
@@ -331,7 +263,6 @@ const act = (command: PlaybackCommand) => {
     player.set("main:volume", command.volume / 100);
     return;
   }
-  // Core forgets what comes next with each of these, and sends it again if it still comes.
   if (waiting() && !isOver()) change({ source: channel()!.source });
   const playing = channel(),
     item = playing?.source;
@@ -349,7 +280,6 @@ const act = (command: PlaybackCommand) => {
         soundDelay: soundDelayOf(source.load),
       };
       if (needsTimestamps(source.load) && !prefersHlsJs(load)) {
-        // The browser's own HLS plays it, and has no timestamps.
         put({ ...playing, ...next });
         break;
       }
@@ -370,7 +300,6 @@ const act = (command: PlaybackCommand) => {
       break;
     }
     case "addSubtitle": {
-      // The same file may be there already, under another name.
       const { title } = load.subtitles?.find(({ source }) => source === command.source) ?? command;
       change({ source: having({ subtitles: [...(load.subtitles ?? []), command] }) });
       const added = subtitles().findLastIndex(({ label }) => label === title);
@@ -379,10 +308,8 @@ const act = (command: PlaybackCommand) => {
     }
     case "pause":
       if (command.paused) player.pause(CHANNEL);
-      // It needs a new load, not a stale resume.
       else if (failure()) break;
       else if (now()?.paused && !load.follow && isLive(item))
-        // It goes on where the stream is now, not where it was paused, and loads again for that.
         put({ ...playing, source: having({ paused: false }), startAt: undefined });
       else start();
       break;
@@ -391,16 +318,13 @@ const act = (command: PlaybackCommand) => {
       break;
     case "seek": {
       if (stream) break;
-      // The player would send the last item there while that still plays, so it ends first.
       if (player.state.channels[CHANNEL]?.next) {
         player.pause(CHANNEL);
         start();
       }
       const { duration = Infinity, status } = now() ?? {};
       const lastPlace = Math.max(0, duration - justBeforeEnd);
-      // One more press on the way to the end, once it is over.
       if (status === "ended" && command.position >= lastPlace) break;
-      // The player plays again after a seek, and what has ended starts over then: it ends by itself instead.
       goesTo = Math.min(command.position, lastPlace);
       player.seek(CHANNEL, goesTo);
       break;
@@ -422,7 +346,6 @@ const act = (command: PlaybackCommand) => {
   }
 };
 
-/** One command can change the mix twice, and is one report. */
 let isActing = false;
 const atOnce = (doing: () => void) => {
   isActing = true;
@@ -441,8 +364,6 @@ export function play(command: PlaybackCommand) {
   if (command.type === "seek") tellTime();
 }
 
-// Direct capture uses the same channel, controls and PlayerState as URL playback.
-// The session owns the tracks; replacing this load must not stop its capture.
 export function attachStream(command: Load, stream: MediaStream) {
   const { liveOutput, output = liveOutput } = command;
   playbackId = command.playbackId;
@@ -463,23 +384,18 @@ export function streamChanged(id: string, stream: MediaStream, error?: string) {
   });
 }
 
-// What Core hears.
-
 const unavailable = "This didn't load. It may be gone, or in a form Couch can't play.";
 let logged: AudioError | undefined;
 const wordsOf = (error: AudioError | undefined) => {
   if (error?._tag !== "AudioPlaybackError") return error?.message ?? unavailable;
   const { cause, code = "unknown", reason, status } = error;
-  // What a person reads names no code; this is asked again with every report.
   if (error !== logged)
     console.warn(`Playback failed: ${reason} ${code}${status ? ` HTTP ${status}` : ""}`);
   logged = error;
   if (status) return "The website refused to send this. Try again.";
-  // SRC_NOT_SUPPORTED also covers HTTP/DNS failures before any media was read.
   if (code === "MEDIA_ERR_SRC_NOT_SUPPORTED") return cause || unavailable;
   if (code.startsWith("MEDIA_"))
     return cause || "This doesn't play here. Try it on another device.";
-  // Every window shows the error, so it names this Device.
   if (reason === "unsupported")
     return `${localDeviceName() ?? "This device"} can't play this format. Play it on another device.`;
   if (reason === "network") return unavailable;
@@ -487,7 +403,6 @@ const wordsOf = (error: AudioError | undefined) => {
 };
 const failure = () => streamError ?? (now()?.status === "failed" ? wordsOf(now()?.error) : null);
 
-/** What it had read could not be played. Chromium also says "not supported" of that, as of an address it can't reach. */
 const isBroken = (item: Item) => {
   const { error, status } = now() ?? {};
   return (
@@ -499,9 +414,7 @@ const isBroken = (item: Item) => {
   );
 };
 
-/** A station, or a stream with no end. */
 const isLive = ({ load, stream }: Item) => !stream && !!(load.radio || load.mpegts || now()?.live);
-/** Whether its media has said what it is. Until then it loads, also while it is paused. */
 const isKnown = (item: Item) =>
   !!item.stream || now()?.duration !== undefined || now()?.live !== undefined;
 
@@ -511,7 +424,6 @@ const statusOf = (item: Item | undefined): PlayerState["status"] => {
   if (!item || !isKnown(item)) return "loading";
   const status = now()?.status;
   if (status === "playing" || status === "paused" || status === "ended") return status;
-  // Until the tap it goes on without its sound, where the browser allows that, unless this Device has only that.
   return now()?.without.includes("sound") ? "playing" : "loading";
 };
 
@@ -557,7 +469,6 @@ const state = (): PlayerState => {
   if (isOver() && last) {
     const { duration, position, speed: rate = 1, status } = last.state;
     if (status === "ended") return last.state;
-    // Core looks into an end that comes too early.
     const at = positionAt({ position, at: last.at, rate, duration }, Date.now());
     return { ...last.state, status: "ended", buffering: false, position: at };
   }
@@ -578,7 +489,6 @@ const state = (): PlayerState => {
     cantMix: now()?.without.includes("mixing") || undefined,
     speed: (follow && sharedSpeed) || speed,
     tracks: item && isKnown(item) ? tracksOf(item) : [],
-    // Only sound that comes apart from its picture moves against it.
     audioDelay: isApart ? soundDelay : undefined,
     subtitleDelay,
     ...(item && follow ? { timeline: timelineOf(item, follow) } : {}),
@@ -593,16 +503,12 @@ const send = (hasMoved = false) => {
   const current = state(),
     next = JSON.stringify({ ...current, position: undefined });
   last = { state: current, at: Date.now() };
-  // Position alone reports on ticks and seeks.
   if (next === reported && !hasMoved) return;
   reported = next;
   reportedAt = performance.now();
   report(current);
 };
 
-// What this Device shows and tells of it.
-
-/** The time of what plays here, for the controls. */
 const localTime = new (class extends EventTarget {
   get currentTime() {
     return isOver() ? state().position : position();
@@ -610,14 +516,12 @@ const localTime = new (class extends EventTarget {
 })();
 setLocalMedia(() => {
   const item = channel()?.source;
-  // A capture has no programme time to show.
   return playbackId && item && !item.stream ? { playbackId, media: localTime } : null;
 });
 const tellTime = () => {
   localTime.dispatchEvent(new Event("timeupdate"));
   send(true);
 };
-/** The timeline's loaded part, only for media that seeks. */
 const showLoaded = () =>
   setBuffered(
     playbackId && now()?.duration !== undefined
@@ -627,7 +531,6 @@ const showLoaded = () =>
 
 const fxProblems: Record<string, string> = {
   unsupported: "This browser can't run FX here, so this item plays without it.",
-  // The compressor rests, too.
   "too-slow": "This device is too slow for these effects, so this item plays without them.",
 };
 let fxProblem: string | undefined;
@@ -654,10 +557,8 @@ const describe = () => {
   );
 };
 
-/** Tells everyone what is new about the channel. */
 const heed = () => {
   if (isActing) return;
-  // The next one can't play, and the player went back to the last one. By itself it tells Core why.
   if (ready && waiting()?.id === playbackId) {
     const next = channelOf(ready);
     return atOnce(() => {
@@ -665,7 +566,6 @@ const heed = () => {
       put(next);
     });
   }
-  // It waits for Core's word: what comes next may have changed.
   if (isOver() && !now()?.paused) player.pause(CHANNEL);
   hush();
   describe();
@@ -676,7 +576,6 @@ const heed = () => {
   send();
 };
 
-/** The player doesn't tell of the time. */
 const watchTime = () => {
   let last = 0;
   return setInterval(() => {
@@ -689,7 +588,6 @@ const watchTime = () => {
   }, 250);
 };
 
-// Reports go to Core while connected. Core listens only to the tab it chose to play.
 export function connectRenderer(listener: (state: PlayerState) => void) {
   report = listener;
   reported = "";
@@ -702,10 +600,7 @@ export function connectRenderer(listener: (state: PlayerState) => void) {
   };
 }
 
-/** Shows the picture inside `parent` (a React 19 ref callback). It plays on while it moves. */
 export const renderInto = (parent: HTMLElement | null) =>
   parent ? player.show(CHANNEL, parent) : undefined;
 
-// The Couch app is usually a screen. Its first HLS start would otherwise wait for hls.js to load and evaluate.
-// A failed preload stays quiet: that first start imports it again and reports the error.
 if (window.couchApp) requestIdleCallback(() => void import("hls.js").catch(() => {}));

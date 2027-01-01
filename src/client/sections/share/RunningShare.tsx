@@ -20,7 +20,6 @@ import { Preview } from "./Preview";
 import type { Sharing } from "./ShareControl";
 import { shareRows, shareTitle, switchActions, viewerLine } from "./share";
 
-/** What the pill opens: what goes out, who receives it, and what can change while it runs. */
 export function RunningShare({ shared, onClose }: { shared: Sharing; onClose: () => void }) {
   return (
     <div className="grid gap-3">
@@ -42,7 +41,6 @@ export function RunningShare({ shared, onClose }: { shared: Sharing; onClose: ()
   );
 }
 
-/** How each device gets it, read while somebody looks: WebRTC names the candidates it chose. */
 function useRoutes(isDirect: boolean) {
   const { liveSharing } = useSessionGate();
   const [routes, setRoutes] = useState<Record<string, LiveRoute>>({});
@@ -68,7 +66,6 @@ function SharedNow({ shared, onClose }: { shared: Sharing; onClose: () => void }
   const [, refresh] = useState(0);
   const refreshed = () => refresh((count) => count + 1);
   const { viewers } = shared;
-  // Read again on each render: quality and mute change the capture, not the session's state.
   const sharing = liveSharing.current() ?? shared.sharing;
   const { source } = sharing;
   const routes = useRoutes(source.audioDelivery !== "pcm");
@@ -157,7 +154,6 @@ function SharedNow({ shared, onClose }: { shared: Sharing; onClose: () => void }
   );
 }
 
-/** A device, whether it plays this, and how it gets it. */
 function Receiver({
   row,
   line,

@@ -17,6 +17,5 @@ test("An offline device named like a newer one is a duplicate left behind", () =
     device("me", "Phone", 0),
   ];
   expect(staleDuplicates(devices, new Set()).map((item) => item.id)).toEqual(["a", "c", "me"]);
-  // Online beats any time; this device and the host are never offered.
   expect(staleDuplicates(devices, new Set(["a"]), "me").map((item) => item.id)).toEqual(["b", "c"]);
 });

@@ -2,8 +2,6 @@ import { contextBridge, ipcRenderer } from "electron";
 import type { CouchApp, TrayAction, UpdateAction, UpdateState } from "../src/shared/app-bridge";
 import type { LiveAudioError } from "../src/shared/capture";
 
-// The Couch window's bridge to Main (app/main.ts). The page may be this
-// computer's Core (Full mode) or another Couch (Client mode).
 const call = async <T>(name: string, ...args: unknown[]): Promise<T> => {
   const result = (await ipcRenderer.invoke(`couch:${name}`, ...args)) as {
     value?: unknown;
@@ -25,11 +23,9 @@ if (captureId) {
       ipcRenderer.send("couch:audio-capture-event", { ...value, id: captureId }),
   });
 } else {
-  // Desktop windows have no title bar: reserve their native controls in the page.
   if (!process.argv.includes("--couch-tv-presentation")) {
     let fullScreen = false;
     const controls = (shown: boolean) => {
-      // Chromium can still report a visible 1px overlay after the native buttons disappear.
       shown &&= !fullScreen && !document.fullscreenElement;
       if (process.platform !== "darwin") document.documentElement.classList.toggle("wco", shown);
       else if (shown) document.documentElement.setAttribute("data-window-controls", "");
@@ -48,8 +44,6 @@ if (captureId) {
           "electron",
           process.platform === "win32" ? "electron-windows" : "electron-linux",
         );
-        // Ship overlay geometry with the native shell: an older remote renderer only
-        // knows data-window-controls as the Mac's left inset, but has the same hooks.
         const style = document.createElement("style");
         style.textContent = `
       .wco {
@@ -84,8 +78,6 @@ if (captureId) {
   }
 
   if (process.platform === "darwin" && !process.argv.includes("--couch-tv-presentation")) {
-    // Electron's `swipe` is three-finger only. Two-finger scrolling supplies wheel
-    // deltas and a native gestureScrollEnd; keep this adapter out of browsers and TV.
     let x = 0,
       y = 0,
       ignored = false,
@@ -109,8 +101,6 @@ if (captureId) {
           event.metaKey ||
           event.altKey ||
           event.shiftKey;
-        // A horizontal scroller owns the whole gesture, including its edges. Leave
-        // text entry, sliders and native media controls to Chromium as well.
         ignored ||= event
           .composedPath()
           .some(
@@ -137,7 +127,6 @@ if (captureId) {
     });
   }
 
-  // A tray action can arrive while the page still loads: the latest waits for the page's listener.
   let trayListener: ((action: TrayAction) => void) | undefined;
   let trayWaiting: TrayAction | undefined;
   ipcRenderer.on("couch:tray", (_event: unknown, action: TrayAction) => {
@@ -148,7 +137,6 @@ if (captureId) {
     tvPresentation: process.argv.includes("--couch-tv-presentation"),
     ...(!process.argv.includes("--couch-tv-presentation")
       ? {
-          // Entering needs a press, as the page's own fullscreen does; reading and leaving don't.
           fullScreen: (enter?: boolean) =>
             enter === true && !navigator.userActivation.isActive
               ? Promise.reject(new Error("Fullscreen needs a press."))

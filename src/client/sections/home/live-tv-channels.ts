@@ -12,7 +12,6 @@ import type { GuideChannel, GuideRow } from "../../../shared/iptv";
 import { formatClock } from "@/time-format";
 import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
 
-/** What's on a channel now and next, then its group where the list mixes them. */
 export const channelMeta = (channel: GuideRow, group = "") =>
   [
     channel.now?.title,
@@ -22,7 +21,6 @@ export const channelMeta = (channel: GuideRow, group = "") =>
     .filter(Boolean)
     .join(", ");
 
-/** A channel has no page: its press plays it, and its menu holds every way to play it. */
 export function useChannelActions() {
   const { credentials, available } = useShell();
   const { connected, queue } = useSessionGate();
@@ -73,7 +71,6 @@ export function useChannelActions() {
   });
 }
 
-/** A channel's logo, which Core serves behind the device's credentials, as an object URL. */
 export function useChannelLogo(channel: GuideChannel) {
   const { credentials } = useShell();
   const logo = useQuery({ ...iptvLogoQuery(credentials, channel.id), enabled: channel.hasLogo });

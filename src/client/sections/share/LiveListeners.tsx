@@ -6,7 +6,6 @@ import { receiverStatus } from "@/session/where-it-plays";
 import { Fold } from "./Fold";
 import type { Viewer } from "./share";
 
-/** Who listens to a Live, one press further since a crowd is long: each by name, what is wrong if something is, and Remove. */
 export function LiveListeners({ viewers }: { viewers: Viewer[] }) {
   const { run, connected } = useSessionGate();
   const list = useRef<HTMLUListElement>(null);
@@ -25,7 +24,6 @@ export function LiveListeners({ viewers }: { viewers: Viewer[] }) {
       deviceId: viewer.device.id,
     });
     setRemoving(null);
-    // Its button went with it.
     if (isGone) list.current?.focus();
   };
   return (

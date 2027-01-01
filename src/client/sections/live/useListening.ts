@@ -13,10 +13,6 @@ export const listeningWords = {
   waiting: "Waiting for sound",
   listening: "Listening",
 };
-/**
- * How listening goes on this device. A Live plays before anybody has its sound, so this device's own output says when
- * it joined; and a browser may hold the sound back until somebody touches the page.
- */
 export function listeningNow({
   player,
   receiver,
@@ -34,7 +30,6 @@ export function listeningNow({
   return player.status === "playing" && !player.buffering ? "listening" : "waiting";
 }
 
-/** This device in the Live its window looks at: whether it listens, in one word how that goes, and Join or Leave. */
 export function useListening({
   state,
   connected,
@@ -54,7 +49,6 @@ export function useListening({
   const isListening = playbackControls(state).leave;
   const output = state.outputs?.find((item) => item.deviceId === deviceId());
   const error = isListening ? output?.error || failure : null;
-  /** Leaving never pauses or stops it for the others. It answers whether Couch did it, and says itself why not. */
   const press = async () => {
     if (isBusy.current || !source || (isListening && !playbackId)) return false;
     isBusy.current = true;
@@ -78,7 +72,6 @@ export function useListening({
     isListening,
     word: word(),
     error,
-    // Whoever shares this computer's sound hears it anyway.
     button: source &&
       heldOutOf(source) !== deviceId() && {
         label: isListening ? "Leave" : "Join",

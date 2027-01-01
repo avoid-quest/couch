@@ -44,10 +44,7 @@ const description =
       </a>
     </main>
     <script>
-      // The couch avoids the pointer a few times, then gives up and waits to be caught.
-      // Left alone for a while, it walks back to its spot and plays again.
       const sofa = document.querySelector<HTMLAnchorElement>(".sofa")!;
-      // Touch has no hover: tapping the name shows what Couch is.
       const about = document.querySelector(".about")!;
       document
         .querySelector("h1")!
@@ -78,7 +75,6 @@ const description =
           ) > 40
         )
           return;
-        // Of a few directions away from the pointer, take the one that ends farthest from it.
         const away = Math.atan2(r.top + r.height / 2 - e.clientY, r.left + r.width / 2 - e.clientX);
         let best = [r.left, r.top],
           far = -1;
@@ -125,7 +121,6 @@ const description =
     white-space: nowrap;
     user-select: none;
   }
-  /* The couch inverts wherever it crosses the name. */
   .sofa {
     position: fixed;
     top: 0;
@@ -163,7 +158,6 @@ const description =
     outline: 2px solid #fff;
     outline-offset: 0.5rem;
   }
-  /* Hovering or tapping the name says what Couch is; it lingers so the pointer can reach it. */
   .about {
     position: fixed;
     top: calc(50svh + 9vw);

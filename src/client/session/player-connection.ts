@@ -18,13 +18,8 @@ const nothing: PlayerState = {
   speed: 1,
 };
 
-/** How long an error waits in Safari, in which a page that is being left goes. */
 const LEAVING_MS = 1_000;
 
-/**
- * What Core sends this Device's player and its live session, in Core's order also while one of them loads. Until the
- * player reports itself, Core hears here that an item loads, or why it can't.
- */
 export function connectPlayer(options: {
   report: (state: PlayerState) => void;
   live: () => LiveSession | null;
@@ -39,9 +34,6 @@ export function connectPlayer(options: {
       if (!closed) await work().catch(failed);
     });
   };
-  // Safari breaks off whatever loads as soon as its page is reloaded or left, before it tells the page, which can still
-  // talk to Core. Core would keep that as an error of the item. A hidden page may sleep before a timer ends. Only Safari
-  // has GestureEvent.
   let held: ReturnType<typeof setTimeout> | undefined;
   const report = (state: PlayerState) => {
     clearTimeout(held);
@@ -57,7 +49,6 @@ export function connectPlayer(options: {
         const { startPosition: position = 0 } = command;
         if (!disconnect) report({ ...nothing, playbackId, status: "loading", position });
       }
-      // Nothing played here since it connected, so there is nothing to change or stop.
       if (!playbackId) return;
       inTurn(
         async () => {
@@ -71,7 +62,6 @@ export function connectPlayer(options: {
           disconnect ??= renderer.connectRenderer(report);
         },
         () => {
-          // Another load follows, which Core waits for.
           if (closed || command.type !== "load" || command.playbackId !== playbackId) return;
           report({
             ...nothing,
@@ -100,7 +90,6 @@ export function connectPlayer(options: {
   };
 }
 
-/** What this Device shares itself. Ending it also ends what still waits for live sharing to load. */
 export function connectSharing(options: {
   live: () => LiveSession | null;
   openLive: () => Promise<LiveSession>;

@@ -43,8 +43,6 @@ for (const how of ["leaves", "moves it there", "stops sharing"] as const)
         assert.ok(isListening(f.receiver));
         assert.equal(loadsSince(f.receiver, before), 0);
         assert.equal(f.receiver.state.player.status, "playing");
-        // There is nobody left to be in sync with. Its page still has to know that its own player is silent: it holds the
-        // media keys then.
         const summary = () =>
           f.receiver.state.playbacks?.find(({ id }) => id === f.receiver.state.playback);
         assert.equal(f.receiver.state.outputs?.[0]?.delayActive, undefined);
@@ -53,7 +51,6 @@ for (const how of ["leaves", "moves it there", "stops sharing"] as const)
         const delay = { type: "output", deviceId: f.receiver.id, delay: 125 } as const;
         assert.equal((await f.receiver.command(delay)).ok, false);
 
-        // It loads the next item by itself.
         const entry = { id: "next", title: "Next", source: `${f.hub.origin}/api/health` };
         await f.receiver.command({
           type: "enqueue",
@@ -71,8 +68,6 @@ for (const how of ["leaves", "moves it there", "stops sharing"] as const)
     },
   );
 
-// A group needs its lead to be heard again, a whole second for a station. A pause is silent anyway, so from there on the
-// speaker plays by itself, and Play is as quick as with a single room.
 for (const station of [false, true])
   test(
     `${station ? "a station" : "a film"} that pauses in the room that stays plays on there without a group`,
@@ -102,7 +97,6 @@ for (const station of [false, true])
     },
   );
 
-// The page loads the film for that, and says so until it knows its media.
 for (const plays of [false, true])
   test(
     `a film that is loaded while it is paused ${plays ? "plays once somebody asks for it" : "counts as paused"}`,
@@ -182,7 +176,6 @@ test(
       again.socket.close();
       await until(() => online() === false && !!f.receiver.state.player.error);
 
-      // Nobody loads it now, so Play has nothing to wait for.
       await f.receiver.command({ type: "pause", playbackId, paused: false });
       assert.equal(f.receiver.state.player.status, "paused");
       const moved = await f.receiver.command({ type: "solo", deviceId: f.receiver.id });
@@ -194,7 +187,6 @@ test(
   },
 );
 
-// A film whose media server answers when it is told to.
 const heldFilm = async () => {
   let answer = Promise.resolve(),
     open = () => {},
@@ -225,7 +217,6 @@ const heldFilm = async () => {
   };
 };
 
-// The speaker that leaves again is still being prepared, from where the film was then.
 test("a room left alone forgets the speaker that never came", { timeout: 20_000 }, async () => {
   const server = await heldFilm();
   const f = await liveFixture({ extraDevices: 1, receiverQuery: "&video=1&audio=1" });
@@ -274,7 +265,6 @@ test("a room left alone forgets the speaker that never came", { timeout: 20_000 
   }
 });
 
-// The group before that one was heard, but this one never played anything that could go on.
 test("a screen whose second group never began still hears Pause", { timeout: 20_000 }, async () => {
   const server = await heldFilm();
   const f = await liveFixture({ receiverQuery: "&audio=1" });
@@ -308,7 +298,6 @@ test("a screen whose second group never began still hears Pause", { timeout: 20_
   }
 });
 
-// The same second would be silent with each change. A song's group is heard again sooner than its own player.
 test(
   "the compressor takes a station in the room that stays out of its group",
   { timeout: 20_000 },
@@ -335,7 +324,6 @@ test(
   },
 );
 
-// Core's shared sound has no FX: only a Device that plays the item by itself does.
 test("FX turned on in the room that stays are heard there", { timeout: 20_000 }, async () => {
   const f = await liveFixture();
   try {
@@ -355,7 +343,6 @@ test("FX turned on in the room that stays are heard there", { timeout: 20_000 },
   }
 });
 
-// The last load was for the TV. Its picture follows the group while that plays, and otherwise it gets a load of its own.
 for (const paused of [false, true])
   test(
     `the room that stays keeps its picture when it withdraws its sound${paused ? " during a pause" : ""}`,
@@ -371,7 +358,6 @@ for (const paused of [false, true])
         await until(() => told(from).at(-1)?.type === "stop");
         if (paused) {
           await f.receiver.command({ type: "pause", playbackId, paused });
-          // Paused, it leaves the group for a load of its own.
           await until(() => f.receiver.load()?.output?.sound === true);
         }
         const before = f.receiver.messages.length;

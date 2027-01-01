@@ -1,6 +1,3 @@
-// bun tests/player-performance.native.ts .artifacts/player-performance [--trace] [--assert-budget=60] [--rounds=40]
-// --seek drives playback, hover and native mouse drags (default: three rounds); --profile measures React render cost.
-// An isolated Electron renderer, production CSS/routes and fixture API reads; COUCH_PERF_AUDIO adds local audio decoding.
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, resolve, sep } from "node:path";
 import { build, mergeConfig } from "vite";
@@ -33,7 +30,6 @@ window.runFixture = () => runPlayerPerformance(${JSON.stringify({ rounds, clockM
 try {
   await build(
     mergeConfig(config({ command: "build", mode: "production" }), {
-      // Render-cost samples need React's profiling build; frame budgets use the ordinary release build.
       resolve: { alias: profile ? { "react-dom/client": "react-dom/profiling" } : {} },
       build: { outDir, rollupOptions: { input: entry } },
       logLevel: "error",

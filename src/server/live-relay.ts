@@ -77,7 +77,6 @@ async function startRelay(executable: string, network: LanNetwork, failed: () =>
   }
 }
 
-// One helper follows the selected LAN listener, never an independent service.
 export function createLocalRelay(options: {
   executable?: string;
   enabled: boolean;
@@ -171,8 +170,6 @@ export function createLocalRelay(options: {
       network = value;
       await reconcile();
     },
-    // Cached credentials and allocations belong to the helper's generation, not a device.
-    // Hide it synchronously, including an in-flight start, then await its replacement.
     async revoke() {
       generation++;
       options.changed();

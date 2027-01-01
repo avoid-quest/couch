@@ -26,8 +26,6 @@ async function until(predicate: () => boolean, message: string) {
   }
 }
 
-// Real HLS decoding and encrypted Sendspin clients: these assertions lock the shared
-// media clock, not just output routing. No sound is emitted by these SDK receivers.
 for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
   test(
     `live ${codec} shares audio timestamps and picture PTS across joins`,
@@ -69,8 +67,6 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
         await new Promise<void>((resolve) => server.close(() => resolve()));
         rmSync(directory, { recursive: true, force: true });
       });
-      // A nonzero source timestamp catches pictures incorrectly anchored to zero. The
-      // fixture has real video and stereo audio in the same MPEG-TS presentation clock.
       execFileSync(
         ffmpeg,
         [
@@ -113,7 +109,6 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
         ],
         { stdio: "pipe" },
       );
-      // One probe per stream: a joint probe can stop at the first video frame before audio's is logged.
       const firstPts = (filter: "showinfo" | "ashowinfo") => {
         const stream = filter === "showinfo" ? "v" : "a";
         const probe = spawnSync(
@@ -244,8 +239,6 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
         assert.equal(second.groups.at(-1), sendspinGroup("live-clock"));
       };
       assertShared();
-      // Metadata's timestamp maps picture PTS to exactly the audio packet clock.
-      // Opus's initial decoder pre-skip is below this 30 ms bound; PCM has no pre-skip.
       for (const receiver of [first, second]) {
         const point = receiver.metadata.findLast((item) => item.progress?.playback_speed === 1000)!;
         const expectedPts = audioPts + (point.timestamp - first.frames[0]!.timestamp) / 1_000_000;
@@ -256,7 +249,6 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
       }
       group.members(both.slice(0, 1));
       await until(() => second.ends === 1, "Leaving receiver was not stopped");
-      // The fixture is shorter than Core's send-ahead, so the remaining receiver already holds it all.
       const leftAt = second.frames.length;
       await new Promise((resolve) => setTimeout(resolve, 500));
       assert.equal(first.ends, 0, "Remaining receiver stopped when another left");
@@ -300,8 +292,6 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
     },
   );
 
-// Plays index.m3u8 from `directory` as an endless stream to one PCM speaker and screen: whether it
-// hears sound at a given second of the shared timeline, and the clock its pictures were sent.
 async function heard(t: TestContext, directory: string, seconds: number) {
   const key = Identity.generate();
   const core = createSendspin({
@@ -396,8 +386,6 @@ const playlist = (directory: string, lines: string[]) =>
     ["#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-TARGETDURATION:2", ...lines, ""].join("\n"),
   );
 
-// A Twitch ad: fMP4 segments whose timestamps restart lower, which FFmpeg's HLS reader drops. The
-// shared sound keeps the source's time: silence where the ad was, then the programme at its own time.
 test(
   "an endless stream keeps the source's time across an ad FFmpeg drops",
   {
@@ -408,7 +396,6 @@ test(
     const directory = mkdtempSync(join(tmpdir(), "couch-stream-ad-"));
     tone(directory, "programme", 440, 7, true);
     tone(directory, "ad", 880, 0, true);
-    // The ad replaces the programme's second segment, as Twitch's stitched ads do.
     playlist(directory, [
       '#EXT-X-MAP:URI="programme-init.mp4"',
       ...["#EXTINF:2.0,", "programme0.m4s", "#EXT-X-DISCONTINUITY"],
@@ -423,8 +410,6 @@ test(
   },
 );
 
-// An encoder restart sends timestamps back: every sample still plays, in order, and a gap after it
-// is still silence.
 test(
   "an endless stream whose timestamps go back keeps all of its sound and later gaps",
   {
@@ -447,8 +432,6 @@ test(
   },
 );
 
-// A Twitch VOD of a stream still running: an EVENT playlist FFmpeg reports as six seconds long,
-// whose timestamps start at 7 s. The shared clock runs past both instead of stopping at its length.
 test(
   "an endless stream's clock isn't capped by the length its recording has so far",
   {

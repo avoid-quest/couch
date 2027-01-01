@@ -1,4 +1,3 @@
-// Protocol fixture only. No device access or generated evidence of audio performance.
 import { createInterface } from "node:readline";
 const mode = process.argv[2] ?? "ordered", epochUs = 1_000_000_000_000;
 const channelArg = process.argv.indexOf("--channels");
@@ -13,7 +12,6 @@ input.on("line", line => {
   if (line.startsWith("clock ")) event({ event: "clock", nonce: Number(line.slice(6)), nativeUs: now() });
   else if (line === "stop") end();
   else if (line === "start" && mode === "stream") {
-    // Real-time 120-frame stereo blocks until stopped, timestamped like the hardware's.
     event({ event: "started", ownerHalBufferFrames: 120 });
     const base = now();
     let i = 0;

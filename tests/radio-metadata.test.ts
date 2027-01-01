@@ -12,7 +12,6 @@ const show = (title: string, more: Partial<LiveStatus> = {}): LiveStatus => ({
   ...more,
 });
 
-/** A station that gives these answers in turn. */
 function station(...answers: (LiveStatus | null | Error)[]) {
   setSystemTime(NOW);
   let reads = 0;

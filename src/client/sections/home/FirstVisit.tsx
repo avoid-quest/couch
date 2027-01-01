@@ -14,7 +14,6 @@ import { isTvPresentation } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
 import type { ProviderItem } from "../../../shared/providers";
 
-// Each publishes every week, so New has something soon: one for each source that says when, and for different tastes.
 const channels: Omit<ProviderItem, "id">[] = [
   {
     provider: "youtube",
@@ -57,13 +56,10 @@ const channels: Omit<ProviderItem, "id">[] = [
   },
 ];
 
-/** Whether nobody has saved or played anything yet, a station included; false while that isn't known. */
 export function useNothingYet() {
   const { credentials, recentRadio } = useShell();
   const { connected } = useSessionGate();
   const enabled = { enabled: connected };
-  // `every` short-circuits once one list isn't empty; tracking only `data` keeps the skipped queries from re-rendering
-  // Home on staleTime or refetch status ticks.
   const later = useQuery({
     ...forLaterQuery(credentials),
     ...enabled,
@@ -98,7 +94,6 @@ export function useNothingYet() {
   return !recentRadio.length && counts.every(({ data }) => data === 0);
 }
 
-/** Channels to begin with while nobody saved anything: a press saves one, and its newest stands in New. */
 export function ChannelsRow() {
   return (
     <Shelf title="Channels">
@@ -120,13 +115,11 @@ function Channel({ channel }: { channel: Omit<ProviderItem, "id"> }) {
       thumbnail={channel.thumbnail}
       aria-label={`Save ${channel.title}`}
       aria-pressed={saved}
-      // It keeps the focus while it saves.
       onClick={() => !disabled && run()}
     />
   );
 }
 
-/** A link from anywhere else goes into the one field, which says what it is and plays it. A TV has no clipboard. */
 export function PasteLink() {
   const { focusSearch } = useShell();
   if (isTvPresentation()) return null;

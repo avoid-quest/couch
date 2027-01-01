@@ -20,7 +20,6 @@ test("a long run keeps its newest output within two bounded files", async () => 
     writeFileSync(`${path}.1`, "previous run earlier\n");
     writeFileSync(join(directory, "couch.1.log.1"), "two runs ago\n");
     const write = startLog(path, 200, (file) => `header run-a log ${file}\n`);
-    // The previous run's files move aside whole; an older run's leftover goes.
     expect(readFileSync(join(directory, "couch.1.log"), "utf8")).toBe("previous run tail\n");
     expect(readFileSync(join(directory, "couch.1.log.1"), "utf8")).toBe("previous run earlier\n");
     for (let line = 0; line < 50; line++) write(`line ${line} ${"x".repeat(20)}\n`);

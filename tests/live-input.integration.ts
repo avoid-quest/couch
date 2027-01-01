@@ -77,7 +77,6 @@ test(
   },
 );
 
-// A live link's playlist status, its newest segment and that segment's status.
 const newest = async (link: string) => {
   const response = await fetch(link),
     segment = (response.ok ? await response.text() : "").match(/segment-\d{9}\.ts/g)?.at(-1);
@@ -87,7 +86,6 @@ const newest = async (link: string) => {
     status: segment ? (await fetch(new URL(segment, link))).status : 0,
   };
 };
-// The newest segment once the capture has written one after `segment`.
 const after = async (link: string, segment = "") => {
   const deadline = Date.now() + 5_000;
   for (;;) {
@@ -107,7 +105,6 @@ test(
   { timeout: 20_000 },
   async () => {
     const f = await liveFixture({ local: true });
-    // Core's own decoder reads its link through the same endpoint, from this machine.
     const core: number[] = [],
       responses = channel("http.server.response.finish");
     const observe = (message: unknown) => {
@@ -135,7 +132,6 @@ test(
         true,
       );
       await until(() => !!removed.load());
-      // Direct receives over WebRTC: its load carries no HLS link.
       const direct = removed.load()!;
       assert.ok(direct.livePeerId);
       assert.equal(direct.source, "");
@@ -173,7 +169,6 @@ test(
         core.length && core.every((status) => status === 200),
         "Core's decoder reads its own link",
       );
-      // A link's Device and signature go together, and Core's name opens nothing for a Device.
       assert.equal(
         (await fetch(saved.replace(`/${removed.id}/`, `/${f.receiver.id}/`))).status,
         404,
@@ -191,7 +186,6 @@ test(
       await until(
         () => !f.receiver.state.outputs?.some((output) => output.deviceId === removed.id),
       );
-      // Its saved link serves neither the playlist nor a segment written since; the others' links still do.
       const fresh = await after(receiving, before.segment);
       assert.equal((await fetch(saved)).status, 404);
       assert.equal((await fetch(new URL(fresh.segment!, saved))).status, 404);

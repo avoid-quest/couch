@@ -15,10 +15,8 @@ function stationLink(url: string) {
   return link;
 }
 
-// A list's requests, however many pages it takes, share one deadline, and so do an episode's.
 const deadline = (signal?: AbortSignal) => withDeadline(signal, 30_000);
 
-/** Every station's archive at once: the show of that name first, then its newest episodes. */
 async function searchArchives(query: string, signal?: AbortSignal): Promise<ProviderPage> {
   const page = await runtime
     .runPromise(Radio.search(query), { signal })
@@ -34,14 +32,12 @@ async function searchArchives(query: string, signal?: AbortSignal): Promise<Prov
   };
 }
 
-/** A show's episodes, each placed in the list by its position, or a station's shows. */
 async function listArchivePage(
   link: ArchiveLink,
   cursor: string | undefined,
   signal: AbortSignal,
 ): Promise<ProviderPage> {
   const read = Effect.gen(function* () {
-    // Both read the same page of the station, which the second finds in kit's cache.
     const about = cursor ? undefined : yield* Radio.get(link.url);
     return { about, page: yield* Radio.list(link.url, { cursor }) };
   }).pipe(
@@ -105,7 +101,6 @@ export async function browseArchives(
   });
 }
 
-/** A show, resident, series or style, whole, for Play all and Autoplay: its newest 500 episodes. */
 export async function loadArchiveList(
   url: string,
   cancellation?: AbortSignal,
@@ -125,7 +120,6 @@ export async function loadArchiveList(
   return { ...first, items: media, nextCursor: undefined };
 }
 
-/** An episode as its station describes it, placed in its show (the show is where Autoplay continues). */
 export async function archiveEpisode(url: string, signal: AbortSignal): Promise<ProviderItem> {
   const link = stationLink(url);
   if (link.shape !== "atom") throw new ProviderError("Choose an episode.", 400);

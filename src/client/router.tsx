@@ -2,8 +2,6 @@ import { createRouter } from "@tanstack/react-router";
 import { scrollKey } from "./detail-navigation";
 import { routeTree } from "./routeTree.gen";
 
-// SessionGate supplies the current client and identity through RouterProvider.
-// There is deliberately no application-wide credential or QueryClient singleton.
 export const router = createRouter({
   routeTree,
   context: {

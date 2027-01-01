@@ -5,14 +5,11 @@ import type { PlaybackCommand } from "../src/shared/protocol";
 import { helper, startHelpers } from "../src/server/helpers";
 import { atOnce, liveFixture as createLiveFixture, until } from "./live-input.fixture";
 
-// The existing routing suite also locks the opt-in, shared chooser behaviour.
 async function liveFixture({
   askEveryDevice = true,
   ...options
 }: { local?: boolean; askEveryDevice?: boolean; extraDevices?: number } = {}) {
   const fixture = await createLiveFixture(options);
-  // Helper selection is process-global. Reinitialize it while this fixture's
-  // executable exists, and finish checks before a later fixture changes PATH.
   startHelpers(join(dirname(fixture.databasePath), "helpers"));
   const helpers = await Promise.allSettled([helper("ffmpeg")]);
   assert.deepEqual(
@@ -76,7 +73,6 @@ test(
       await f.publish("screen");
       await f.receiver.command({ type: "playLive", sourceId: "screen", deviceId: f.receiver.id });
       await until(() => !!f.receiver.load());
-      // A new tab may connect before the old socket closes. It does not own the old capture.
       const reloaded = await f.connect(0);
       f.publisher.socket.terminate();
       await until(() =>
@@ -105,7 +101,6 @@ test(
         ["new-screen"],
       );
       reloaded.socket.close();
-      // Closing an unrelated tab of the same device must preserve the live publishing window.
       await f.receiver.command({ type: "sharing", sharing: { audio: false, video: false } });
       assert.deepEqual(
         f.receiver.state.liveSources?.map((source) => source.id),
@@ -160,7 +155,6 @@ test(
           client === other ? { audio: false, video: false } : { audio: true, video: true },
           "joining grants nothing",
         );
-      // Other's own output stays private to it.
       assert.equal(
         (await f.receiver.command({ type: "output", deviceId: other.id, level: 0 })).ok,
         false,
@@ -242,7 +236,6 @@ test(
       assertPrivateScreen(other, f.receiver);
       assert.equal(other.state.playback, null, "Other has nothing of Receiver's to view");
       assert.deepEqual(consent(other, f.receiver.id), { audio: false, video: false });
-      // An outputless request to choose is not another place it plays: the refusal is about privacy, not ambiguity.
       assert.equal(
         (
           await f.publisher.command({
@@ -261,7 +254,6 @@ test(
         (await other.command({ type: "playLive", sourceId: "screen", deviceId: other.id })).error!,
         /is private on Receiver/,
       );
-      // The publisher has no consent to use the receiver either.
       assert.equal(
         (
           await f.publisher.command({
@@ -344,7 +336,6 @@ test(
         () =>
           playingNow(f.receiver) === "Screen" && receivers(f.receiver)?.join() === f.receiver.id,
       );
-      // The normal device API: it ends the publisher's capture too.
       const removal = await fetch(`${f.hub.origin}/api/devices/${f.publisher.id}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${"h".repeat(64)}` },
@@ -438,7 +429,6 @@ test("a publisher that comes back without sharing its outputs takes a private sh
         const { ok, error } = await page.command(action);
         assert.equal(ok, true, error ?? "");
       };
-    // Another device plays there, so what the publisher lends goes with its sharing.
     await does(other, {
       type: "enqueue",
       entry: ordinary(f, "movie"),
@@ -469,7 +459,6 @@ test("a page plays elsewhere at once as the device it would play on opens or clo
     await f.receiver.command({ type: "sharing", sharing: { audio: true, video: true } });
     const other = await f.connect(2);
     assert.equal(other.state.playsOn?.deviceId, other.id);
-    // What it chose stays chosen when nothing plays there any more.
     const { ok, error } = await other.command({
       type: "enqueue",
       entry: ordinary(f, "song"),
@@ -505,7 +494,6 @@ test("a share that waits for a device stays with who shares and who received it,
     });
     assert.equal(played.ok, true, played.error);
     await until(() => !!laptop.load());
-    // The one device that received it is switched off, and the share takes the next.
     const off = { type: "output", deviceId: f.receiver.id, picture: false, level: 0 } as const;
     assert.equal((await f.receiver.command({ ...off, playbackId: share! })).ok, true);
     await until(() => sharedPlaybacks(laptop)[0]?.outputs.length === 0);
@@ -519,12 +507,10 @@ test("a share that waits for a device stays with who shares and who received it,
     });
     await until(() => laptop.state.playbacks?.length === 1);
     assert.equal(laptop.state.playback, null);
-    // What it queues is no matter of the share's.
     const queued = await laptop.command({ type: "enqueue", entry: ordinary(f, "song") });
     assert.equal(queued.ok, true, queued.error);
     await until(() => titles(laptop).join() === "song");
     assert.equal(titles(f.publisher).length, 1);
-    // Nor is what the device queues that still shows it: nobody would hear that song there.
     const added = await f.receiver.command({ type: "enqueue", entry: ordinary(f, "mine") });
     assert.equal(added.ok, true, added.error);
     await until(() => titles(f.receiver).join() === "mine");
@@ -567,7 +553,6 @@ test("who plays in a group hears at once that one of its speakers went", async (
   }
 });
 
-// The publisher's outputs are held out of its own share, and still let others see it.
 test("a publisher that joins a Live takes a private share from everybody's sight at once", async () => {
   const f = await liveFixture({ extraDevices: 1 });
   const joins = async (page: typeof f.receiver, sourceId: string) => {
@@ -631,7 +616,6 @@ test(
       await until(() => direct(f.receiver.load()));
       f.receiver.report();
       await until(() => f.publisher.state.player.status === "playing");
-      // The publisher keeps viewing and controlling the playback it asked for.
       assert.equal(f.receiver.state.playback, waiting);
       assert.equal(f.publisher.state.playback, waiting);
       assert.deepEqual(titles(f.publisher), ["Screen"]);
@@ -642,7 +626,6 @@ test(
       });
       assert.equal(pause.ok, true, pause.error ?? "");
       await until(() => lastCommand(f.receiver) === "pause");
-      // The receiver's output stays its own, and its consent unchanged.
       assert.deepEqual(consent(f.publisher, f.receiver.id), { audio: false, video: false });
       assert.equal(
         (await f.publisher.command({ type: "output", deviceId: f.receiver.id, level: 0 })).ok,
@@ -657,7 +640,6 @@ test(
         false,
       );
       assert.deepEqual(receivers(f.publisher), [f.receiver.id]);
-      // Another device still cannot join that private playback.
       const other = await f.connect(2);
       assert.match(
         (await other.command({ type: "playLive", sourceId: "screen", deviceId: other.id })).error!,
@@ -692,7 +674,6 @@ test(
         (await f.publisher.command({ type: "pause", playbackId: playbackId!, paused: true })).ok,
         false,
       );
-      // Its own request to choose is another playback; the private one stays out of its reach.
       assert.equal(
         (
           await f.publisher.command({
@@ -707,7 +688,6 @@ test(
         sharedPlaybacks(f.publisher).some((item) => item.id === f.publisher.state.playback),
       );
       assert.notEqual(f.publisher.state.playback, f.receiver.state.playback);
-      // The publisher sees who receives its share, by name and state, and nothing else of that playback.
       const seen = f.publisher.state.playbacks?.find(
         (item) => item.id === f.receiver.state.playback,
       );
@@ -719,7 +699,6 @@ test(
         seen.outputs.find((output) => output.deviceId === f.receiver.id)?.state,
         "playing",
       );
-      // A third device still sees nothing private of it.
       const other = await f.connect(2);
       await until(() => !!other.state.playbacks?.length);
       assertPrivateScreen(other, f.receiver);

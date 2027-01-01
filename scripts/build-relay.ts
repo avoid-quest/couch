@@ -7,8 +7,6 @@ import { promisify } from "node:util";
 const exec = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-// Use electron-builder's actual target, including when packaging across architectures.
-// The pure-Go helper needs no Go installation or downloaded dependencies at runtime.
 export async function buildRelay(platform: string, arch: string, destination: string) {
   const goos = ({ darwin: "darwin", linux: "linux", win32: "windows" } as Record<string, string>)[
     platform
@@ -45,7 +43,6 @@ export async function buildRelay(platform: string, arch: string, destination: st
       );
     throw error;
   }
-  // Include the licenses of the modules actually linked, plus the Go runtime.
   const modules = (
     await exec(
       "go",
@@ -62,7 +59,6 @@ export async function buildRelay(platform: string, arch: string, destination: st
   ).stdout;
   const goroot = (await exec("go", ["env", "GOROOT"], options)).stdout.trim();
   const runtimeLicense = await readFile(join(goroot, "LICENSE"), "utf8").catch((error) => {
-    // Homebrew puts Go in libexec and relocates its license to the formula prefix.
     if (error.code !== "ENOENT" || basename(goroot) !== "libexec") throw error;
     return readFile(join(goroot, "..", "LICENSE"), "utf8");
   });

@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { browseSoundCloud, loadSoundCloudList } from "../src/server/providers/soundcloud";
 import { catalogueTransport } from "../src/server/providers/http";
 
-// SoundCloud answers from the given site from here on.
 const onSite =
   <F>(read: F) =>
   (site: typeof fetch) => ((catalogueTransport.fetch = site), read);
@@ -258,7 +257,6 @@ test("SoundCloud profiles include tracks and reposts, skip sparse empty pages, p
       const limit = Number(url.searchParams.get("limit") ?? "24");
       const rawOffset = url.searchParams.get("offset");
       if (!rawOffset) {
-        // First page is empty (e.g. geo-blocked entries), pointing to real items.
         return Response.json({
           collection: [],
           next_href: `https://api-v2.soundcloud.com/stream/users/791?offset=idx:0&limit=${limit}`,
@@ -306,7 +304,6 @@ test("SoundCloud profiles include tracks and reposts, skip sparse empty pages, p
   expect(second.items[0]?.collection?.index).toBe(24);
   expect(second.nextCursor).toBe("48/offset:idx:48");
 
-  // Direct numeric offset jump from providerCollectionCursor.
   const jumped = await browse({ url: profileUrl, cursor: "24" });
   expect(jumped.items).toHaveLength(24);
   expect(jumped.items[0]?.url).toBe("https://soundcloud.com/arsiderprod/track-24");
@@ -339,7 +336,6 @@ test("a SoundCloud profile's page is full although SoundCloud gives fewer tracks
 });
 
 test("SoundCloud playlists paginate without eager hydration, skip empty sparse pages, and keep consistent collection indices", async () => {
-  // 1. Large 600-track playlist hydrates only the requested slice on browse and stops at 500 on queue load.
   const largeSetUrl = "https://soundcloud.com/arsiderprod/sets/huge-playlist";
   let batchCalls = 0;
   let maxRequestedId = 0;
@@ -373,7 +369,6 @@ test("SoundCloud playlists paginate without eager hydration, skip empty sparse p
   expect(batchCalls).toBe(10);
   expect(maxRequestedId).toBe(2499);
 
-  // 2. Sparse playlists preserve original slot indices across browse and queue load and skip empty leading pages.
   const sparseSetUrl = "https://soundcloud.com/arsiderprod/sets/sparse-playlist";
   const missingIds = new Set(Array.from({ length: 24 }, (_, i) => 5000 + i));
   const sparseFetcher = mockSoundCloud((url) => {

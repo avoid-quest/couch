@@ -3,11 +3,6 @@ import { useLocation } from "@tanstack/react-router";
 import { useCloseOnBack } from "@avoid.quest/ui";
 import { usePlaying } from "./usePlaying";
 
-/**
- * Now playing is calm: artwork, title and where it comes from. Info shows what else is known of it (its description, a
- * show's genres and host), in place beside artwork and over the foot of a picture. It belongs to what this Playback
- * shows, so another entry or Playback starts calm, while a new programme on the same station keeps it open.
- */
 export function usePlayerInfo(surface: () => HTMLElement | null | undefined) {
   const { state, current, artworkStage } = usePlaying();
   const location = useLocation();
@@ -19,7 +14,6 @@ export function usePlayerInfo(surface: () => HTMLElement | null | undefined) {
     setInfoFor(null);
   }, [infoKey]);
   const region = useRef<HTMLDivElement>(null);
-  // What Info hides takes its focus with it (a synopsis' More, its Details): the picture takes it.
   const wasInfo = useRef(info);
   useLayoutEffect(() => {
     const was = wasInfo.current;
@@ -33,7 +27,6 @@ export function usePlayerInfo(surface: () => HTMLElement | null | undefined) {
       return;
     surface()?.focus({ preventScroll: true });
   }, [info]);
-  // Info pressed away from the player opens it with Info shown (AppShell); the request is that history entry's.
   const infoRequest = location.state.playerInfo ? location.state.__TSR_key : undefined;
   const servedInfo = useRef<string>(undefined);
   useEffect(() => {

@@ -13,7 +13,6 @@ import { MediaArtwork } from "@/components/MediaArtwork";
 import { RadioSlot } from "@/components/RadioSchedule";
 import { hitMeta, hitSources, names, shapeOf } from "./search-hits";
 
-/** A hit's picture; a Live TV channel's is its logo. */
 export function HitArt({ hit, ...props }: { hit: SearchHit; className?: string }) {
   if (hit.channel) return <ChannelLogo channel={hit.channel} {...props} />;
   return (
@@ -39,7 +38,6 @@ export const coverOf = (hit: SearchHit) => ({
 
 type Entry = [source: string, summary: SearchResultSummary];
 
-/** Where a hit leads: its source's home, its creator, series or season, its station. */
 export const hitRelated = (
   hit: SearchHit,
   showSource = true,
@@ -51,7 +49,6 @@ export const hitRelated = (
   creator: onPage?.creator ? undefined : hit.creator,
 });
 
-/** A hit as a tile: its press does its main verb (Play for a station or a live stream, else Open), the rest in its menu. */
 export function HitTile({
   hit,
   showCollection = true,
@@ -62,10 +59,8 @@ export function HitTile({
 }: {
   hit: SearchHit;
   after?: string;
-  /** In place of the usual line. */
   meta?: string;
   showCollection?: boolean;
-  /** A source's own shelf doesn't repeat its name. */
   showSource?: boolean;
   pageFirst: boolean;
 }) {
@@ -99,12 +94,6 @@ export function HitTile({
   );
 }
 
-/**
- * Search hits as rows. An album's tracks (`numberOf`, a
- * track's place in the whole album, filtered or not) are a tracklist: number, title and time, with nothing the page
- * already says. `pageLinks` are what the page itself shows (its address, its creator, its trail): a row doesn't
- * repeat them.
- */
 export const HitList = memo(function HitList({
   hits,
   label,
@@ -123,13 +112,11 @@ export const HitList = memo(function HitList({
   showSource?: boolean;
   numberOf?: (hit: SearchHit) => number;
   pageLinks?: readonly (string | undefined)[];
-  /** In place of the usual line. */
   meta?: (hit: SearchHit) => string;
   className?: string;
 }) {
   const session = useOptionalSessionGate();
   if (!hits.length) return null;
-  // A word every row shares ("Programme") says nothing, so it goes.
   const sameKind =
     hits.length > 1 &&
     hits.every((hit) => hit.collection && hit.collection === hits[0]!.collection);
@@ -138,12 +125,10 @@ export const HitList = memo(function HitList({
     <div className="min-w-0">
       <MediaList aria-label={label} className={className}>
         {hits.map((hit, index) => {
-          // A live hit's press plays it while Play is enabled; otherwise it keeps its Open destination.
           const play =
             hit.live &&
             hit.actions.find((action) => action.label === "Play" && !action.disabled && action.run);
           const track = !!numberOf;
-          // An episode in its series' own list goes by its name, "S1 E1" leading its meta, even as the list's one row.
           const episode = !showSource ? episodeRow(hit.title) : { title: hit.title };
           return (
             <MediaRow
@@ -185,7 +170,6 @@ export const HitList = memo(function HitList({
                       href: hit.primary.href,
                     }
               }
-              // A press that plays keeps the hit's own destination (a station's page) in the menu as Open.
               menu={[
                 ...(play && hit.primary.label !== "Play"
                   ? [
@@ -222,7 +206,6 @@ export const HitList = memo(function HitList({
 
 const silent = "It didn't answer.";
 
-/** A page whose one source failed says so in its place, with its reason and Try again; then source notes. */
 export function SourceProblems({ summaries }: { summaries: Entry[] }) {
   const failed = summaries.filter(([, summary]) => summary.error);
   const notes = summaries.filter(
@@ -258,10 +241,6 @@ export function SourceProblems({ summaries }: { summaries: Entry[] }) {
   );
 }
 
-/**
- * Sources that didn't answer, where others did or the page is something else (Search, a Details page's neighbours): one
- * muted line at the end with one Try again, then a muted line per source note. Their reasons wait on the source's own page.
- */
 export function SourcesUnanswered({ summaries }: { summaries: Entry[] }) {
   const failed = summaries.filter(([, summary]) => summary.error);
   const notes = summaries.filter(

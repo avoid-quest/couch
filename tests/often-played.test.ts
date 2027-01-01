@@ -51,10 +51,8 @@ test("New follows what the house played three things of this month, what it play
   for (const number of [1, 2, 3]) play(video("calm", number), number);
   for (const number of [1, 2]) play(video("seldom", number), number);
   for (const number of [1, 2, 3, 4]) play(video("lastyear", number), 40);
-  // Skipped in the first minute.
   for (const number of [1, 2, 3, 4]) play(video("zapped", number), 1, 20);
   for (const number of [1, 2, 3, 4]) play(song(number), 1);
-  // One series, though its site moved.
   for (const number of [1, 2]) play(episode(number), 5);
   for (const number of [3, 4]) play(episode(number, "https://streamingcommunity.example"), 2);
   expect(await often()).toEqual([
@@ -70,7 +68,6 @@ test("what is saved isn't followed twice, also where its site had another addres
   const [show] = await items([]);
   if (!show) throw new Error("The series is missing.");
   const saved = { ...show, url: `${site}/it/titles/42-show` };
-  // Within the hour, and as it's worked out anew.
   expect(await often([saved])).toEqual([]);
   pass(day);
   expect(await often([saved])).toEqual([]);
@@ -183,12 +180,10 @@ test("saving what the house plays often keeps its new episodes in New, and what 
   await look();
   await settled.promise;
   expect(await look()).toEqual(["appeared"]);
-  // Saved where its site is by then.
   const url = "https://streamingcommunity.example/it/titles/42-show";
   await save({ provider: "streamingcommunity", kind: "collection", title: "Show", url });
   expect(await look()).toEqual(["appeared"]);
   newest.close();
-  // Another ID would have New forget what it saw of a page that was saved before.
   const kept = [
     await save({
       provider: "bandcamp",

@@ -23,7 +23,6 @@ const SC_MOVED =
   "StreamingCommunity moved and Couch couldn't find its new address. Set it in Settings → Sources.";
 const locale = "it";
 
-// Links keep working when the site moves: the same path is played from the current origin.
 export function streamingCommunityLink(
   source: string,
   origin = streamingCommunityOrigin,
@@ -46,7 +45,6 @@ export function streamingCommunityLink(
 }
 
 let checked = { origin: "", at: 0 };
-// A pending check belongs to its Core's store and lifetime, never another Core's startup.
 const healing = new WeakMap<object, Promise<string>>();
 
 const integer = (value: unknown): number | undefined =>
@@ -59,7 +57,6 @@ const clean = (value: unknown, limit = 300) =>
         .slice(0, limit)
     : "";
 const changed = () => new ProviderError(SC_MOVED, 502);
-// A preview keeps its own words: the page's HTTP answer is never passed on as a rate limit.
 const previewFailure =
   (signal?: AbortSignal) =>
   (error: unknown): never => {
@@ -88,9 +85,6 @@ const previewFailure =
 const needsOrigin = () =>
   new ProviderError("StreamingCommunity needs a valid site address in Settings → Sources.", 502);
 
-// The stored origin, healed by Kit: a moved site is followed through its redirect, and a dead one
-// is replaced by the first address its trackers publish that serves the site. A saved origin that
-// still serves the site is kept. Each origin is checked at most every ten minutes.
 export async function healStreamingCommunityOrigin(
   store: { streamingCommunityOrigin(): string; saveStreamingCommunityOrigin(origin: string): void },
   signal?: AbortSignal,
@@ -109,7 +103,6 @@ export async function healStreamingCommunityOrigin(
       () => stored,
     )
     .then((found) => {
-      // Neither SQLite nor the completed-origin cache outlives Core.
       signal?.throwIfAborted();
       if (found !== stored) {
         store.saveStreamingCommunityOrigin(found);
@@ -258,7 +251,6 @@ const cataloguePath =
   /^\/(?:[a-z]{2}\/)?(?:archive|search|browse\/genre|titles\/\d+(?:-[\w-]*)?(?:\/season-\d+)?)$/;
 const listPath = /^\/(?:[a-z]{2}\/)?(?:archive|search|browse\/genre)$/;
 const allowedParameter = /^[a-z_[\]]{1,20}$/;
-// The site's archive form has two multi-selects. Only public filters follow domain moves.
 const archiveFilter =
   /^(?:g|search|sort|order|type|year|score|views|service|quality|age|(?:country|genre)(?:\[\])?)$/;
 
@@ -397,8 +389,6 @@ export async function streamingCommunityPreview(
   };
 }
 
-// Saved source lists keep their captured origin in their items; their pages load
-// from the current origin.
 export async function streamingCommunityList(
   value: string,
   signal?: AbortSignal,

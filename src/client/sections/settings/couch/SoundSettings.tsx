@@ -11,7 +11,6 @@ import type { SoundState } from "../../../../shared/sound";
 
 type SoundProps = { credentials: ApiCredentials; connected: boolean };
 
-/** The speakers of the computer that runs the Couch, and one change of them at a time. */
 function useSound({ credentials, connected }: SoundProps) {
   const queryClient = useQueryClient();
   const sound = useQuery({ ...soundQuery(credentials), enabled: connected });
@@ -60,7 +59,6 @@ export function SoundSettings({
     observedOutput &&
     `Playing on ${observedOutput.name}${observedOutput.muted ? ", muted" : observedOutput.volume !== null ? `, volume ${observedOutput.volume}%` : ""}`;
 
-  // The one that is chosen, else where the sound goes now.
   const tested = active
     ? state.test?.output
     : (selectedOutput ?? observedOutput ?? state?.outputs[0])?.id;
@@ -128,7 +126,6 @@ export function SoundSettings({
           description={testHelp && <span role="status">{testHelp}</span>}
           problem={problem("test", "stop")}
         >
-          {/* It stays mounted and focusable as Play becomes Stop and back. */}
           <Button
             variant="secondary"
             aria-disabled={pending || undefined}
@@ -155,7 +152,6 @@ export function SoundSettings({
   );
 }
 
-/** Its sound later or earlier than the picture. */
 export function SoundDelay({ credentials, connected }: SoundProps) {
   const { state, pending, change, problem } = useSound({ credentials, connected });
   if (state?.audioDelay === undefined) return null;

@@ -12,8 +12,6 @@ import { openStore } from "../src/server/store";
 import type { PlaybackCommand } from "../src/shared/protocol";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
 
-// Replace only the Linux process boundary; exercise the real inventory, API,
-// subscription and routing lifecycle on Core's Node runtime without hardware.
 function audioSession(t: TestContext) {
   let failure: "ENOENT" | "ECONNREFUSED" | "invalid" | null = "ENOENT";
   const subscribers: Array<EventEmitter & { stdout: PassThrough; kill: () => void }> = [];

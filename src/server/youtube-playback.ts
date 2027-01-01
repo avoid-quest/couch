@@ -46,7 +46,6 @@ async function probe(url: string, options: Options) {
   let response: Response;
   try {
     response = await catalogueTransport.fetch(url, {
-      // As a player asks: YouTube can send the first byte of a file and refuse the rest.
       headers: { Range: "bytes=0-" },
       signal: options.signal,
     });
@@ -84,7 +83,6 @@ export async function selectYouTubeMedia(
       (/^(avc1|h264)/.test(row.codec ?? "") || (options.vp9 && /^vp0?9/.test(row.codec ?? ""))) &&
       (!row.videoOnly || audio || pictureOnly),
   );
-  // Keep the original audio paired with its variant instead of letting the master pick a dub.
   async function fromHls(hls: StreamFormat) {
     const url = mediaUrl(hls.url);
     const manifest = await fetchHlsMaster(
@@ -112,7 +110,6 @@ export async function selectYouTubeMedia(
       );
     };
     if (soundOnly) {
-      // YouTube has a low and a high group; the best picture goes with the high one.
       const best = parsed.variants.toSorted((a, b) => b.bandwidth - a.bandwidth)[0];
       const track = trackOf(best?.audioGroup);
       return track?.url
@@ -132,7 +129,6 @@ export async function selectYouTubeMedia(
       fps: v.frameRate ?? 0,
       bandwidth: v.bandwidth,
     }));
-    // VP9 comes before H.264 of its size, as among files: Chromium fails on some of YouTube's H.264 after a seek.
     const sizes = all.filter(
       (size) =>
         isVp9(size.url) ||
@@ -189,16 +185,12 @@ export async function selectYouTubeMedia(
     return matches.find((row) => /^vp0?9/.test(row.codec ?? "")) ?? matches[0];
   };
 
-  // YouTube sends HLS as fast as the line goes. A file comes hardly faster than it plays, and is refused at times.
   if (hls && (delivery.live || !soundOnly || !audio || options.playlist)) {
     if (delivery.live || !sizes.length) return fromHls(hls);
     const hlsMedia = await tryHlsFallback();
     if (hlsMedia) return hlsMedia;
   }
 
-  // A signed URL may already be refused. Probe the selected pair together,
-  // then try one alternate compatible audio, the independent HLS master,
-  // or one alternate video / muxed stream.
   let remaining = sizes;
   let audioIndex = 0;
   let sound = audios[audioIndex];
@@ -254,7 +246,6 @@ export async function resolveYouTube(url: string, options: Options) {
   const delivery = await runtime
     .runPromise(
       YouTubeDirect.getMedia(url).pipe(
-        // YouTube's requests share playback's deadline, not Core's 12 s per request.
         Effect.updateService(SourceRequestConfig, (config) => ({
           ...config,
           timeoutMs: RESOLVE_TIMEOUT_MS,

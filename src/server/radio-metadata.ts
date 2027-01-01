@@ -40,7 +40,6 @@ function programme(
   };
 }
 
-// The next day of a station's schedule, at most 48 shows. Kit has cleaned and sorted it.
 const schedule = (status: LiveStatus, now: number): RadioScheduleEntry[] =>
   (status.programmes ?? [])
     .flatMap(({ title, start, end, images, description, categories }) => {
@@ -77,17 +76,11 @@ const retryAfter = (error: unknown) =>
     ? Math.min(Math.max(error.retryAfterMs, RETRY), MAX_RETRY)
     : RETRY;
 
-/**
- * What kit's stations play, in Couch's shape. `read` is kit's own, which keeps each answer until its show can change.
- * Everybody who asks while a read is on its way waits for that one, and nobody who leaves ends it for the others.
- */
 export function createRadioMetadata(read: (stationId: string) => Promise<LiveStatus | null>) {
   const last = new Map<string, LiveStatus>();
-  // Kit doesn't keep a failure. Without these, every look at a list would ask a broken station again.
   const failedUntil = new Map<string, number>();
   const pending = new Map<string, Promise<Result>>();
 
-  /** What is known without asking: a show that is still on stays, and so do the coming ones. */
   function known(stationId: string): RadioShows {
     const status = last.get(stationId);
     if (!status) return { programme: null, programmes: [] };
@@ -114,7 +107,6 @@ export function createRadioMetadata(read: (stationId: string) => Promise<LiveSta
         retryAt: status && status.expiresAt > now ? status.expiresAt : now + RETRY,
       };
     } catch (error) {
-      // Programme metadata never prevents browsing or playback.
       const until = Date.now() + retryAfter(error);
       failedUntil.set(stationId, until);
       return whileFailing(stationId, until);
@@ -123,7 +115,6 @@ export function createRadioMetadata(read: (stationId: string) => Promise<LiveSta
 
   return {
     known,
-    /** Reads that failed run again on the next request. */
     expire: () => failedUntil.clear(),
     get(stationId: string): Promise<Result> {
       const until = failedUntil.get(stationId) ?? 0;

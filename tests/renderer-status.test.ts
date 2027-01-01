@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { rendererStatus } from "../app/renderer-status";
 
-// Electron's webContents emits these with the same positional arguments.
 function fixture(page: "local" | "remote" = "local") {
   const directory = mkdtempSync(join(tmpdir(), "couch-renderer-"));
   const path = join(directory, "renderer-status.json"),

@@ -11,7 +11,6 @@ import { LoadBoundary } from "./LoadBoundary";
 
 const StopMenu = lazyPart(() => import("./StopMenu"));
 
-/** Stop, beside Pause. While others play along with this device (`here`) it asks right there: here, or everywhere. */
 export function StopButton({
   here,
   run,

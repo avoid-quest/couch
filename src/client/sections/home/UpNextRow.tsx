@@ -22,10 +22,8 @@ const QueuePanel = lazyPart(() =>
   import("@/sections/now/QueuePanel").then((loaded) => ({ default: loaded.QueuePanel })),
 );
 
-// The first few; the rest is a press away.
 const listLength = 4;
 
-/** Up next as a timetable: each entry starts when the one before it ends. */
 export function UpNextRow() {
   const { credentials, available, current } = useShell();
   const { state, connected, run } = useSessionGate();
@@ -40,7 +38,6 @@ export function UpNextRow() {
       ? currentIndex
       : queue.findIndex((entry) => entry.id === state?.queueCursorEntryId);
   const upcoming = playbackControls(state).queue ? queue.slice(cursor + 1) : [];
-  // End times stand still while playing at constant speed, so only tick while paused or idle with upcoming items.
   const tickedNow = useDurationClock(upcoming.length > 0 && clockContext.rate === 0);
   const now = tickedNow || Date.now();
   const length = current
@@ -127,7 +124,6 @@ export function UpNextRow() {
   );
 }
 
-/** An Up next entry's row: its press plays it now, and its menu holds what its Up next row in the player does. */
 function UpNextEntry({
   entry,
   meta,

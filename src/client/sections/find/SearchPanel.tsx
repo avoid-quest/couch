@@ -21,7 +21,6 @@ export type Props = {
   onSearchChange: (state: SearchRouteState) => void;
 };
 
-/** The search page (`searchState`, the route's): what the header's words find, or the page of a pasted link. */
 export function SearchPanel(props: Props) {
   const [quality, setQuality, resetQuality] = useEnqueueVideoQuality(
     props.defaultQuality ?? "auto",

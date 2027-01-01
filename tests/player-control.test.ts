@@ -50,7 +50,6 @@ test("a captured queue handler and shortcut keep the route's TV after another se
     calls.map((call) => call.target),
     [tvB, tvB, tvB],
   );
-  // The ordinary session remains unscoped when the route is left.
   await session.run({ type: "remove", entryId: "ordinary" });
   assert.equal(calls.at(-1)?.target, undefined);
 });

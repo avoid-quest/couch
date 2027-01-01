@@ -48,7 +48,6 @@ describe("routing and input validation", () => {
   });
 });
 
-/** A site that answers with these redirects, then with a page, and what it was asked for. */
 function redirectingSite(...locations: string[]) {
   const sent: { url: string; method?: string; headers: Headers }[] = [];
   catalogueTransport.fetch = (async (url: string, { method, headers, redirect }: RequestInit) => {
@@ -130,7 +129,6 @@ test("uses the AnimeSaturn HLS master for picture quality and previews", async (
     "720p": "Up to 720p",
     "480p": "Up to 480p",
   });
-  // Reuses the captured HLS master bytes for HLS image-track preview discovery.
   expect(media!.preview).toEqual({ kind: "hls", url: liveStream, text: hls });
 });
 
@@ -194,7 +192,6 @@ test("sound-only HLS keeps cross-origin audio renditions behind the master when 
     expect(media.source).toBe(masterUrl);
   }
 
-  // Progressive cross-origin selection applies Core's cross-origin allowlist directly.
   const crossProg = buildKitWebMedia({
     extractor: "other",
     url: "https://origin-a.example/page",

@@ -11,7 +11,6 @@ afterEach(() => {
     rmSync(directory, { recursive: true, force: true });
 });
 
-// A stand-in for couch-relay forward: it records every command and fails the peer named "failing".
 const helper = () => {
   const directory = mkdtempSync(join(tmpdir(), "couch-forward-"));
   directories.push(directory);
@@ -32,7 +31,6 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
     existsSync(log)
       ? readFileSync(log, "utf8")
           .split("\n")
-          // What follows the last line's end is empty, or a line that's being written.
           .slice(0, -1)
           .map((line) => JSON.parse(line) as { op: string; peer: string })
       : [];
@@ -47,7 +45,6 @@ test("a peer the helper fails is closed in the helper when Core drops it", async
     executable,
     iceServers: () => [],
     signal: () => {},
-    // Core drops a failed peer, as live-input.ts does.
     failed: (peerId) => {
       failed.push(peerId);
       forwarder.close(peerId);

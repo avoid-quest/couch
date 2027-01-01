@@ -16,10 +16,8 @@ import { browseLists, providerFailure, sourceItem, withPageCache } from "./sourc
 const pageSize = 24;
 const maxOffset = 2400;
 const maxList = 500;
-// SoundCloud API v2 returns at most 50 items per user stream request.
 const listPage = 50;
 const listTime = 30_000;
-// SoundCloud leaves out what it doesn't show, so a page of a profile takes up to five of its pages to fill.
 const maxEmptyHops = 5;
 const maxLoadHops = 20;
 const soundCloudHosts = ["soundcloud.com", "www.soundcloud.com", "m.soundcloud.com"];
@@ -127,7 +125,6 @@ const collectProfileTracks = Effect.fnUntraced(function* (
 ) {
   let cursor = initialCursor;
   const collected: ProviderItem[] = [];
-  // A profile itself lists all it shows; a tab of it is a list of its own.
   const filter = /^\/[^/]+$/.test(new URL(list).pathname) ? "all" : undefined;
   for (let hop = 0; hop < maxHops && collected.length < targetCount; hop++) {
     const part = yield* SoundCloud.list(list, {
@@ -276,7 +273,6 @@ export async function browseSoundCloud(
   };
 }
 
-/** A set's or profile's tracks to queue: the first 500 (Couch's queue limit) of a longer list. */
 export async function loadSoundCloudList(url: string, signal?: AbortSignal): Promise<ProviderPage> {
   const list = soundCloudListUrl(url);
   if (!list)

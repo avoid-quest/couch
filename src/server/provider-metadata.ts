@@ -12,7 +12,6 @@ export type ProviderMetadata = Pick<
   "subtitle" | "description" | "thumbnail" | "images" | "collection" | "creator"
 >;
 
-// Only catalogue fields enter history. Extractor transport/auth metadata remains private.
 export function providerMetadata(
   item?: ProviderItem,
   selectedCollection = false,
@@ -32,9 +31,7 @@ export function providerMetadata(
       if (["https:", "http:"].includes(url.protocol) && !url.username && !url.password)
         result.thumbnail = url.href;
       if (item.images) result.images = item.images;
-    } catch {
-      /* Optional artwork. */
-    }
+    } catch {}
   }
   if (
     item.collection &&

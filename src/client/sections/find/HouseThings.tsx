@@ -17,7 +17,6 @@ const DevicePage = lazyPart(() =>
   import("@/sections/mixer/SoundPage").then((loaded) => ({ default: loaded.DevicePage })),
 );
 
-/** A device as in the mixer, so it plays or stops from here; its name opens its page. */
 export function FoundDevices({ rows }: { rows: Row[] }) {
   const { state, connected, run } = useSessionGate();
   const [opened, setOpened] = useState<string | null>(null);
@@ -38,7 +37,6 @@ export function FoundDevices({ rows }: { rows: Row[] }) {
                   row={row}
                   onOpen={() => setOpened(opened === row.device.id ? null : row.device.id)}
                 />
-                {/* Its own page has the room to stand right under it here. */}
                 {opened === row.device.id && (
                   <div className="grid gap-1 pl-6">
                     <LoadBoundary title="Device settings didn't load">

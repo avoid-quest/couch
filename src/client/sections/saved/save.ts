@@ -19,13 +19,11 @@ import type { HistoryItem } from "../../../shared/viewing";
 import { useRemovals } from "./removals";
 
 type Found = Omit<ProviderItem, "id"> & { id?: string };
-/** What one can save: something a source has, a station, what plays or waits, and what was played. */
 export type Savable =
   | { kind: "found"; item: Found }
   | { kind: "station"; item: RadioStation }
   | { kind: "queued"; item: QueueEntry }
   | { kind: "played"; item: HistoryItem };
-/** A station that waits in Up next is the station, not the item it plays as. */
 const stationIn = (entry: QueueEntry) =>
   entry.source.startsWith("radio:") ? entry.source.slice(6) : undefined;
 
@@ -55,12 +53,9 @@ const referenceTo = ({ url, title, thumbnail, duration, collection }: Page): For
     : {}),
 });
 
-/** Where it stands in its series now: Core takes the series' name from the page it read last. */
 async function currentPlace(client: QueryClient, credentials: ApiCredentials, item: Found) {
   const { collection, provider, url } = item;
   if (collection?.index === undefined) return collection;
-  // AnimeUnity pages use displayed number ranges, which can combine several episodes. The item's own provider refreshes
-  // it: Radio archives' Radio Alhara mixes are Mixcloud's.
   const isEpisodePage = provider === "animeunity";
   const page = await client.fetchQuery({
     ...providerPageQuery(
@@ -130,7 +125,6 @@ async function send(
 }
 
 type Lists = { later?: ForLaterItem[]; pages?: ProviderItem[]; stations?: RadioStation[] };
-/** Which of Core's lists it belongs in, undefined until that is there, and what stands there for it. */
 function lookUp(what: Savable, { later, pages, stations }: Lists) {
   const station =
     what.kind === "station" ? what.item.id : what.kind === "queued" && stationIn(what.item);
@@ -148,21 +142,15 @@ function lookUp(what: Savable, { later, pages, stations }: Lists) {
   return { list: later, kept: item && ({ kind: "later", item } as const) };
 }
 
-/**
- * Save, the same for everything and everywhere: whether it is in Saved, and the press that puts it there, which its
- * sign shows, or takes it out, with Undo. What it returns is a menu's action too. `isAsked` is off where nothing can be saved yet.
- */
 export function useSave(credentials: ApiCredentials, isAsked = true) {
   const session = useOptionalSessionGate();
   const connected = !!session?.connected;
   const client = useQueryClient();
   const removals = useRemovals(credentials);
-  // Read only when a verb is made, so they say themselves what they are followed for.
   const followed = { enabled: connected && isAsked, notifyOnChangeProps: ["data" as const] };
   const later = useQuery({ ...forLaterQuery(credentials), ...followed });
   const pages = useQuery({ ...providerFavoritesQuery(credentials), ...followed });
   const stations = useQuery({ ...radioFavoritesListQuery(credentials), ...followed });
-  // Try again means what was pressed: by then another may play.
   const save = useMutation({
     mutationFn: async (what: Savable) => {
       const kept = await send(client, credentials, what);
@@ -171,8 +159,6 @@ export function useSave(credentials: ApiCredentials, isAsked = true) {
     onError: (error, what) => failed("Couldn't save", error, { retry: () => save.mutate(what) }),
   });
   const isSaving = save.isPending;
-  // The verbs change once something was saved or taken out, not with every render or whatever else a list says anew, as
-  // Search makes its hits anew with them.
   const saved = useMemo(
     () =>
       [later.data?.items, pages.data?.favorites, stations.data?.favorites]
@@ -204,10 +190,6 @@ export function useSave(credentials: ApiCredentials, isAsked = true) {
 }
 export type Save = ReturnType<typeof useSave>;
 
-/**
- * Saves the evening as a list, to play together again: what played, what plays and what is still to come. Core names it
- * by its day, and its page can give it another name.
- */
 export function useSaveEvening(credentials: ApiCredentials) {
   const session = useOptionalSessionGate();
   const client = useQueryClient();

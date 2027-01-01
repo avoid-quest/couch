@@ -10,7 +10,6 @@ import {
 import { failed, undoable } from "@/toasts";
 import { apiJson, apiSend, type ApiCredentials } from "./client";
 
-// The session invalidates ["hidden"] whenever any device changes it.
 export const hiddenQuery = (credentials: ApiCredentials) =>
   queryOptions({
     queryKey: ["hidden"],
@@ -28,10 +27,6 @@ export const removeHidden = (credentials: ApiCredentials, id: string) =>
 
 const none: HiddenRule[] = [];
 
-/**
- * What the Couch hides: `isHidden` drops an item from a browse page, and `hide` hides one at once (the rule shows
- * before Core confirms it) with an Undo that removes it again.
- */
 export function useHidden(credentials: ApiCredentials, connected: boolean) {
   const client = useQueryClient();
   const query = hiddenQuery(credentials);
@@ -67,7 +62,6 @@ export function useHidden(credentials: ApiCredentials, connected: boolean) {
         };
         undoable("Hidden", show);
       } catch (reason) {
-        // Offline the refetch below can't replace the guess, so it goes here.
         client.setQueryData(
           query.queryKey,
           (current) => current && { rules: current.rules.filter((rule) => rule.id !== pending.id) },

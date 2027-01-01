@@ -89,25 +89,21 @@ function CollectionPage({
     source: providerNames[provider],
     description: summary?.page?.description,
   };
-  // A YouTube channel's tab ("Stanford - Videos") is the channel; another source's "… - Live" album keeps its name.
   const tab = provider === "youtube" && isChannelTab(reportedCollection.title);
   const collection = {
     ...reportedCollection,
     title: tab ? pageTitle(reportedCollection.title) : reportedCollection.title,
   };
   const page = summary?.page;
-  // A channel's tab sits under its channel, which is the page itself: the trail stops before it.
   const holder = search.context ?? page?.item?.collection ?? page?.parent;
   const trail =
     holder && !("parent" in holder && holder.parent) && holder.title === collection.title
       ? undefined
       : holder;
-  // A Twitch page that isn't its directory is a channel, whose picture is its avatar.
   const channel =
     page?.item?.kind === "channel" ||
     tab ||
     (provider === "twitch" && !!url && !new URL(url).pathname.startsWith("/directory"));
-  // The page's own shape: a channel and an album are square, a series a poster, an episode a frame.
   const shape = artShape(
     providerNames[provider],
     channel
@@ -119,7 +115,6 @@ function CollectionPage({
         : "collection",
   );
   const cold = connected && (!summary || summary.loading) && !page;
-  // Use the provider's canonical catalogue route; title and season pages keep their rows.
   const path = url ? new URL(page?.item?.url ?? url).pathname : "";
   const posterCatalogue =
     (provider === "streamingcommunity" &&
@@ -132,7 +127,6 @@ function CollectionPage({
       (!url || path === "/" || /^\/anime(?:\/page\/[1-9]\d*)?\/?$/.test(path))) ||
     (provider === "animeunity" && (!url || path === "/" || /^\/archivio\/?$/.test(path)));
   useEffect(() => {
-    // Back can restore focus while the cached results are still mounting; scroll once they settle.
     if (!posterCatalogue) return;
     const frame = requestAnimationFrame(() => {
       const active = document.activeElement;
@@ -163,21 +157,18 @@ function CollectionPage({
     /\/titles\/\d+/.test(url) &&
     !!page?.items.length &&
     page.items.every((item) => item.kind === "collection");
-  // A channel's Videos, Playlists, Shorts and Live streams.
   const channelParts =
     provider === "youtube" &&
     !!page?.items.length &&
     page.items.every((item) => item.kind === "collection") &&
     page.items.some((item) => /\/videos\/?$/.test(item.url));
   const parts = page && (channelParts || seasonList) ? page.items : undefined;
-  // What a channel or a series holds is searched there (Parts).
   const filterable =
     !parts &&
     ((summary?.hits?.length ?? 0) > filterAfter ||
       !!paging.previous ||
       !!paging.next ||
       !!search.filter);
-  // An album's tracks are a tracklist: number, title and time.
   const tracks =
     (provider === "bandcamp" || provider === "soundcloud") &&
     !!url &&
@@ -210,7 +201,6 @@ function CollectionPage({
           }
         : { page: paging.page + (direction === "previous" ? -1 : 1) }),
     });
-  /** What of it shows, in this same place in the history. */
   const refine = (changes: { filter: string; part?: string }) =>
     void navigate({
       href: locationFor({ page: 1, ...changes }),
@@ -287,7 +277,6 @@ function CollectionPage({
       {emptyRoot && <EmptyRoot provider={provider} />}
       {!collection.single && !emptyRoot && (
         <>
-          {/* It waits for more than a glance holds: one season or eight tracks need none. */}
           {filterable && (
             <SearchHere
               label={paging.remote ? "This page" : collection.title}
@@ -357,8 +346,6 @@ function CollectionPage({
                 : `${hits.length} ${noun.toLocaleLowerCase().replace(/s$/, hits.length === 1 ? "" : "s")}${paging.remote ? " on this page" : ""}`}
             </span>
           </h2>
-          {/* The first tile or row starts the page when the header has no verbs (a source's home); verbs come first, so they win. */}
-          {/* The rows it loads into: a source's music as squares, everything else as frames. */}
           {cold && !posterCatalogue && <MediaRowsSkeleton />}
           {parts ? (
             <Parts
@@ -462,7 +449,6 @@ function CollectionHeader({
 }) {
   const disabled = !canPlay || c.disabled;
   const homeVerb = useHomeVerb();
-  // The trail above already links the collections holding the page; a creator that is one of them, or the page, goes.
   const creator =
     c.creator &&
     c.creator.url !== c.url &&
@@ -507,7 +493,6 @@ function CollectionHeader({
   );
 }
 
-// Core ends a moved source's error with where to fix it, which an admin gets as a button instead.
 const moved = / Set it in Settings → Sources\.$/;
 function MovedSource({
   name,
@@ -534,7 +519,6 @@ function MovedSource({
   );
 }
 
-// Sources without a home page of their own start from the header's field, scoped to them.
 function EmptyRoot({ provider }: { provider: ProviderId }) {
   const { scopeSearch } = useShell();
   const name = providerNames[provider];

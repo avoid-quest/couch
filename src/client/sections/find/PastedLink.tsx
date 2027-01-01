@@ -21,11 +21,6 @@ import { useFirstVerb } from "./useFirstVerb";
 import type { PlayOutput } from "../../../shared/play-on";
 import type { PlayHow } from "@/sections/home/HomePage";
 
-/**
- * A pasted link that isn't a list, on the results page: where it plays, at a quality, Play, Queue or Play next (a file
- * of media plays as itself, linkAction); Open page where Couch's provider opens it. A station's page plays its station
- * (focused first on the TV), else opens in the browser.
- */
 export function PastedLink({
   url,
   quality,
@@ -49,14 +44,12 @@ export function PastedLink({
   const { hostname, pathname } = new URL(url);
   const target = linkTarget(url);
   const station = useLinkStation(props, url, target);
-  // An offline Twitch channel only opens.
   const plays = linkPlays(target, useChannelLive(props, url, target));
   const shell = useShell();
   async function send(verb: LinkVerb, on?: PlayOutput[]) {
     if (!props.onCommand || pending || !lifetime.current) return;
     const signal = lifetime.current.signal;
     setPending(true);
-    // The command reports its own failure on the page.
     try {
       if (
         (await props.onCommand(linkAction(url, target, verb, quality, {}, on))) &&
@@ -67,7 +60,6 @@ export function PastedLink({
       if (!signal.aborted) setPending(false);
     }
   }
-  // One press plays the station once, as one press sends the link once.
   async function playStation(radio: NonNullable<typeof station>, playNow = true, how?: PlayHow) {
     if (pending || !lifetime.current) return;
     const signal = lifetime.current.signal;
@@ -85,7 +77,6 @@ export function PastedLink({
   return (
     <section ref={root} className="max-w-3xl space-y-4">
       <h1 className="sr-only">{hostname + pathname}</h1>
-      {/* A file of media plays as itself, at its own quality. */}
       {plays && supportsWebVideoQuality(url) && (!!target || !isMediaFileUrl(url)) && (
         <SettingsSection>
           <SettingsRow label="Quality">
@@ -100,7 +91,6 @@ export function PastedLink({
         </SettingsSection>
       )}
       <div className="flex flex-wrap gap-2">
-        {/* Open shows only where Couch's provider opens the link; a Twitch VOD still plays as a webpage. */}
         {station && (
           <PlayButton
             pageFirst

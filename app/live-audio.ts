@@ -5,7 +5,6 @@ import type { createCapture } from "./capture";
 import { nativeAudioInput, nativeAudioInputs } from "./native-audio-input";
 import { isNativeChannelMap, isNativeInputBufferPreference } from "../src/shared/audio-settings";
 
-/** Owns the microphone independently of renderer progress, including during preparation. */
 export function createLiveAudio(
   ownerOf: () => WebContents | null,
   capture: ReturnType<typeof createCapture>,

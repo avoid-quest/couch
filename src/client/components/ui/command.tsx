@@ -8,7 +8,6 @@ import {
 import { CheckIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-// Couch's Command has no surface of its own: it lives in the header's search (HeaderSearch), which draws the ground.
 function Command({ className, ...props }: ComponentProps<typeof CommandRoot>) {
   return (
     <CommandRoot
@@ -29,7 +28,6 @@ function CommandList({ className, ...props }: ComponentProps<typeof ListPrimitiv
   );
 }
 
-// Headings read as the menus' labels.
 function CommandGroup({ className, ...props }: ComponentProps<typeof GroupPrimitive>) {
   return (
     <GroupPrimitive
@@ -43,7 +41,6 @@ function CommandGroup({ className, ...props }: ComponentProps<typeof GroupPrimit
   );
 }
 
-// The selected item inverts as a menu's highlighted item does; the focus stays in the field.
 function CommandItem({ className, children, ...props }: ComponentProps<typeof ItemPrimitive>) {
   return (
     <ItemPrimitive

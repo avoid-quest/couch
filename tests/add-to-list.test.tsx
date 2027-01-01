@@ -3,7 +3,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { QueueEntry } from "../src/shared/protocol";
 
-// The panel stays open while what plays goes on to the next song. Only its requests and its line are looked at here.
 type Add = {
   mutationFn: (target: { path: string; name: string; body: object }) => Promise<unknown>;
   onSuccess: (answer: unknown, target: { path: string; name: string; body: object }) => unknown;
@@ -59,7 +58,6 @@ test("a list gets the song it was opened for, also once the next one plays", asy
   expect(sent).toEqual([["/api/playlists", { name: "Evening", entryId: "Pelota" }]]);
   expect(said).toEqual(["Added to the list"]);
 
-  // Undo of a new list takes it out of Saved.
   await takeBack();
   expect(sent.at(-1)).toMatchObject([
     "/api/saved/remove",

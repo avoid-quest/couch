@@ -44,7 +44,6 @@ export type UpdateCenterTarget = {
 };
 type UpdateCenterValue = {
   targets: UpdateCenterTarget[];
-  // An admin of the connected server: its media tools run with every update.
   canMaintain: boolean;
   helpers?: HelperUpdates;
   helperError?: string;
@@ -71,7 +70,6 @@ export function UpdateCenterProvider({ children }: PropsWithChildren) {
   const installation =
     credentials?.installationId ?? details?.installationId ?? `local:${deviceId()}`;
   const storageKey = updateBatchKey(origin, installation, deviceId());
-  // Retire requests and in-memory results when the authenticated owner changes.
   return (
     <UpdateCenterSession
       key={`${storageKey}:${credentials?.token ?? ""}:${identity?.authority ?? ""}`}
@@ -143,9 +141,7 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
   const clearBatch = () => {
     try {
       localStorage.removeItem(storageKey);
-    } catch {
-      /* Retire the result in this tab even if storage became unavailable. */
-    }
+    } catch {}
     updateBatch(null);
   };
   useEffect(() => {
@@ -345,7 +341,6 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
                   );
             if (next.error) throw new Error(next.error);
           } catch (error) {
-            // A lost HTTP connection may be the restart. Keep observing; a server rejection is final.
             if (
               item.id === "app" ||
               error instanceof ApiError ||
@@ -355,7 +350,6 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
           }
         },
         confirm: async (item) => {
-          // A resumed page can already be past the timeout while the app has successfully restarted.
           while (true) {
             let next: UpdateState | undefined;
             try {
@@ -407,7 +401,6 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
   useEffect(() => {
     if (runner.current) return;
     if (!batchActive(batch)) {
-      // Earlier builds retained completed results indefinitely. Retire them quietly, without saying it again.
       if (
         batch &&
         batch.helpers !== "failed" &&
@@ -427,14 +420,12 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
       };
       try {
         saveUpdateBatch(localStorage, storageKey, stopped);
-      } catch {
-        /* The in-memory failure still stops this run. */
-      }
+      } catch {}
       updateBatch(stopped);
       return;
     }
     if (needsServer && (!canMaintain || !connected)) return;
-    void execute(batch!).catch(() => {}); // Restored failures are shown in the retained batch.
+    void execute(batch!).catch(() => {});
   }, [batch, canMaintain, connected, running]);
 
   const check = async () => {

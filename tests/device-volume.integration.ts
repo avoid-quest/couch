@@ -154,7 +154,6 @@ async function until(predicate: () => boolean) {
   }
 }
 
-// The volume a Direct renderer was last told to play at.
 const level = (messages: ServerMessage[]) => {
   const message = messages.findLast(
     (message) => message.type === "player" && message.command.type === "volume",
@@ -199,13 +198,11 @@ test(
       for (const trim of [50, 0, 100]) {
         await device.command({ type: "allSpeakers", level: trim });
         assert.equal(device.state.mixTrim, trim);
-        // The one Volume shows the level the sound plays at, the trim older clients set (All) included.
         assert.equal(device.state.player.volume, Math.round((70 * trim) / 100));
         assert.equal(device.state.devices?.find((item) => item.id === device.id)?.volume, 70);
         assert.deepEqual(device.state.outputs, outputs);
         assert.equal(level(device.messages), Math.round((70 * trim) / 100));
       }
-      // Moving the one Volume folds that trim into the Device's level, so it plays at what Volume shows.
       await device.command({ type: "allSpeakers", level: 50 });
       await device.command({ type: "volume", volume: 41 });
       assert.equal(device.state.mixTrim, 100);
@@ -249,7 +246,6 @@ test(
       await a!.command({ type: "output", deviceId: c!.id, picture: true });
       const aLevels = await f.speaker(0),
         bLevels = await f.speaker(1);
-      // A speaker gets its level before the devices hear that it's there.
       await until(
         () =>
           aLevels.at(-1) === sendspinVolume(70) &&
@@ -340,13 +336,11 @@ test(
       await a!.command({ type: "output", deviceId: b!.id, level: 40 });
       const volumes = () =>
         [a, b].map((device) => a!.state.devices?.find((item) => item.id === device!.id)?.volume);
-      // At 50 they play at 35 and 20: raising the Volume to 70 doubles both and leaves no trim.
       await a!.command({ type: "allSpeakers", level: 50 });
       assert.equal(a!.state.player.volume, 35);
       await a!.command({ type: "volume", volume: 70 });
       assert.deepEqual(volumes(), [70, 40]);
       assert.equal(a!.state.mixTrim, 100);
-      // At 0 nothing plays, and the Volume says 0. Raising it keeps the devices' proportion; lowering it shows the 0 on each.
       await a!.command({ type: "allSpeakers", level: 0 });
       assert.equal(a!.state.player.volume, 0);
       await a!.command({ type: "volume", volume: 35 });
@@ -359,7 +353,6 @@ test(
       assert.equal(a!.state.mixTrim, 100);
       await a!.command({ type: "volume", volume: 70 });
       assert.deepEqual(volumes(), [70, 40]);
-      // The same while a finger moves it: no page shows the devices at what they would play at without the trim.
       await a!.command({ type: "allSpeakers", level: 50 });
       await a!.command({ type: "volume", volume: 28, moving: true });
       assert.deepEqual(volumes(), [28, 16]);
@@ -386,7 +379,6 @@ test(
       b!.command({ type: "sharing", sharing: { audio, video: true } });
     try {
       await a!.command(f.queue("mix"));
-      // Its own output, which stays when it shares no more.
       const playbackId = a!.state.playback!;
       await b!.command({ type: "output", playbackId, deviceId: b!.id, level: 40 });
       const aLevels = await f.speaker(0),
@@ -398,16 +390,13 @@ test(
       await play(70, 40);
       await move(60, b!.id);
       await play(70, 60);
-      // Something else reaches every page meanwhile.
       await elsewhere!.command({ type: "mute", muted: true });
       assert.deepEqual([volumes(a), volumes()].flat(), [70, 40, 70, 40]);
       await b!.command({ type: "mute", muted: true });
       await b!.command({ type: "mute", muted: false });
       await play(70, 60);
-      // Back where it began, its speaker is too.
       await last(40, b!.id);
       await play(70, 40);
-      // Both keep their proportion through a level too low to hold it, also when another tab of the device closes.
       const tab = await f.tab(0);
       for (const low of [1, 0]) {
         await move(low);
@@ -417,12 +406,10 @@ test(
       }
       await last(35);
       await until(() => volumes().join() === "35,20");
-      // Its sound taken out, a Device keeps the volume from before.
       await move(3, b!.id);
       await a!.command({ type: "output", deviceId: b!.id, level: 0 });
       await b!.command({ type: "output", playbackId, deviceId: b!.id, level: 20 });
       await play(35, 20);
-      // One that the last volume no longer reaches goes back to what every page shows.
       await move(7);
       await play(7, 4);
       await shares(false);
@@ -437,13 +424,11 @@ test(
       assert.deepEqual(volumes(), [7, 20]);
       await shares(true);
       await last(35, a!.id);
-      // A page that closes in the middle counts as let go: at 0, too, the proportion is remembered.
       await move(0);
       await a!.close();
       await until(() => volumes().join() === "0,0");
       await b!.command({ type: "volume", volume: 70 });
       await until(() => volumes().join() === "70,40");
-      // One that was left at 0 stays there.
       a = await f.tab(0);
       await last(0);
       await last(70, a!.id);
@@ -461,7 +446,6 @@ test(
       await play(7, 40);
       [a, b, c, elsewhere] = await f.restart();
       assert.deepEqual(volumes(), [7, 40]);
-      // Only a Device's own drag ends with its removal, not Core: the one it was in, and the one it was moved by.
       await c!.command({ type: "volume", volume: 5, moving: true });
       await f.remove(c!.id);
       await move(20, b!.id);
@@ -500,7 +484,6 @@ test(
       assert.equal(playsWith(a), undefined);
       await until(() => !!soundOf().tone);
       assert.deepEqual(soundOf(), { volume: 100, tone: { bass: 6, treble: -2 } });
-      // All's trim leaves more room, too.
       await a!.command({ type: "allSpeakers", level: 40 });
       await until(() => levels.at(-1) === sendspinVolume(heldBack(40, { bass: 6, treble: 0 })));
       await a!.command({ type: "allSpeakers", level: 100 });
@@ -508,14 +491,12 @@ test(
       await until(() => levels.at(-1) === 100);
       [a, b] = await f.restart();
       assert.deepEqual(soundOf(a), { volume: 100, tone: { bass: -6, treble: 0 } });
-      // A Play that starts on several Devices starts with each one's own.
       const outputs = [{ deviceId: a!.id }, { deviceId: b!.id }];
       await a!.command({ ...f.queue("both"), playNow: true, outputs } as Action);
       await until(() => playsWith()?.bass === -6);
       assert.equal(playsWith(a), undefined);
       await turn(0, 0);
       await until(() => soundOf(a).tone === undefined);
-      // Alone, a browser may not have them, and nothing is held back then. In a group each has.
       const tone = { bass: 6, treble: 0 };
       await a!.command({ type: "volume", deviceId: a!.id, volume: 100 });
       await a!.command({ type: "tone", deviceId: a!.id, ...tone });

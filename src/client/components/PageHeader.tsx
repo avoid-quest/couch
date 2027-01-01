@@ -3,10 +3,6 @@ import { ChevronLeft } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 
-/**
- * A page's h1, with an optional way back or the page's ancestors (ContentBreadcrumb) above it and trailing actions. `hidden` keeps the h1 for screen
- * readers and focus only: a tab or a rail item that is selected already names the page ("md": from md up, where the rail shows).
- */
 export function PageHeader({
   title,
   back,

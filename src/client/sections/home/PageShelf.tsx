@@ -15,13 +15,8 @@ import { shelfLength } from "./HomeSources";
 import { newestLast, newestPart } from "../../../shared/newest-list";
 import { useLastHeight } from "./RowPlace";
 
-// A TV can show Home all day; four reads an hour are few for the source and soon enough for an episode.
 const refreshEvery = 15 * 60_000;
 
-/**
- * A section a person added (Add to Home): the newest of what its page lists, each played by a press; its heading opens
- * the page. It is read once it nears the view, so many sections, or slow ones, don't take Home's connections.
- */
 export function PageShelf({
   provider,
   url,
@@ -33,21 +28,17 @@ export function PageShelf({
 }) {
   const { credentials, available, openProvider } = useShell();
   const { connected, run, videoQualityPreference } = useSessionGate();
-  // Undefined until the browser says so.
   const [near, setNear] = useState<boolean>();
   const [above, setAbove] = useState(false);
   const [summary, setSummary] = useState<SearchResultSummary>();
   const report = useCallback((_: string, next: SearchResultSummary) => setSummary(next), []);
   const loading = !summary?.page && !summary?.error;
-  // The first time nobody knows how tall it stands, so the rows below wait for it out of sight (index.css) once it comes
-  // near.
   const { root, lastHeight } = useLastHeight(url, loading || !!summary?.error);
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
         const { boundingClientRect, isIntersecting } = entries.at(-1)!;
         setNear((was) => was || isIntersecting);
-        // It is above what people see, where it may grow unseen: they went past it, or come up to it.
         if (boundingClientRect.top < 0) setAbove(true);
       },
       { rootMargin: "200px" },
@@ -60,10 +51,8 @@ export function PageShelf({
     enabled: connected && !!near,
   });
   const part = page.data && newestPart(page.data);
-  // An offline Twitch channel's page lists the channel itself first, which the heading opens.
   const all = summary?.hits?.filter((hit) => hit.live || hit.url !== url) ?? [];
   const newestFirst = summary?.page && newestLast(provider, summary.page) ? all.toReversed() : all;
-  // A tile stays enabled while its press starts it: a remote would lose its place on Home with it.
   const hits = newestFirst
     .slice(0, shelfLength)
     .map(pressPlays)

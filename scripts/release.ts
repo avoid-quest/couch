@@ -1,13 +1,5 @@
 import { version as packageVersion } from "../package.json";
 
-// Resolves what release.yml publishes and prints it as GITHUB_OUTPUT lines:
-// channel, version, tag, name, ref, previous_tag and skip.
-//   preview     HEAD as <base>-preview.<N>. The base is package.json's version,
-//               or the patch after the last production tag when that is
-//               higher; N follows the highest preview of that base. Skipped
-//               when HEAD already carries a preview tag.
-//   production  The latest preview's commit, without the -preview.N suffix.
-// previous_tag is the release before it on the same channel, for the notes.
 const channel = process.argv[2];
 if (channel !== "preview" && channel !== "production")
   throw new Error("Usage: bun scripts/release.ts preview|production");
@@ -17,7 +9,6 @@ const git = (...args: string[]) => {
   if (!result.success) throw new Error(`git ${args.join(" ")} failed: ${result.stderr}`);
   return result.stdout.toString().trim();
 };
-// [major, minor, patch, preview number]; a production version sorts after its previews.
 const compare = (a: number[], b: number[]) => {
   for (const [i, n] of a.entries()) if (n !== b[i]) return n - b[i]!;
   return 0;

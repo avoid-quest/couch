@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { createLiveLead } from "../src/server/live-lead";
 import { recurringMs } from "../src/shared/live-need";
 
-// It runs every half second on Core's audio thread, where listing all pairs held the sound up.
 test("the lateness that recurs is found without listing every pair of readings", () => {
   const byPairs = (latestMs: number[], apart: number) =>
     Math.max(
@@ -13,7 +12,6 @@ test("the lateness that recurs is found without listing every pair of readings",
     for (const apart of [1, 2, 5, 10])
       expect(recurringMs(latestMs, apart)).toBe(byPairs(latestMs, apart));
   }
-  // An hour of half seconds has 26 million pairs, more than fit in a call.
   expect(
     recurringMs(
       Array.from({ length: 7200 }, (_, i) => i % 1000),
@@ -22,8 +20,6 @@ test("the lateness that recurs is found without listing every pair of readings",
   ).toBe(999);
 });
 
-// Seconds of chunks on one wire that took `ms` from capture to Core, one each tenth: the first reading
-// is the encoder's start, which doesn't count, and the last chunk only closes the reading before it.
 const measure = (
   lead: ReturnType<typeof createLiveLead>,
   ms: number,
@@ -35,7 +31,6 @@ const measure = (
     lead.arrived(wire, (atMs - ms) * 1000, atMs * 1000);
 };
 
-// A second like the others, but one chunk took `lateMs`.
 const oneLate = (
   lead: ReturnType<typeof createLiveLead>,
   ms: number,
@@ -64,7 +59,6 @@ test("Core's measured input-side time counts towards each listener's need", () =
 
 test("a listener waits at 0 for the input side, then moves once, within a second", () => {
   const lead = createLiveLead();
-  // The encoder's start: its backlog arrives late and doesn't count.
   lead.arrived("opus", 0, 300_000);
   for (const atMs of [800, 1000, 1200]) lead.arrived("opus", (atMs - 15) * 1000, atMs * 1000);
   expect(lead.leadMs("phone", "opus", 75)).toBe(0);
@@ -97,13 +91,11 @@ test("a listener moves later at once and sooner by 2 ms a second", () => {
   expect(lines).toContain(
     'live listener "Phone" opus: declares 90 ms, input side 10 ms, plays 100 ms after capture, on its way there from 102 ms',
   );
-  // It's placed anew when it comes back.
   lead.left("phone");
   expect(lead.leadMs("phone", "opus", 0)).toBe(10);
 });
 
 test("one stall in a capture's first second doesn't keep everyone later", () => {
-  // Core gets what came in between at the end of it. The second leaves only two tenths of its reading with chunks.
   for (const [fromMs, toMs] of [
     [700, 800],
     [500, 900],
@@ -116,7 +108,6 @@ test("one stall in a capture's first second doesn't keep everyone later", () => 
 });
 
 test("two stalls just after a capture begins don't keep everyone later", () => {
-  // They leave three readings in a row with chunks in fewer than three of their tenths.
   const stalls = [
     [190, 700],
     [1190, 700],
@@ -130,7 +121,6 @@ test("two stalls just after a capture begins don't keep everyone later", () => {
 });
 
 test("a source that sends only four times a second is heard too", () => {
-  // Each half second has chunks in only two of its tenths.
   for (const everyMs of [240, 250]) {
     const lead = createLiveLead();
     for (let atMs = 0; atMs <= 2200; atMs += everyMs)
@@ -152,7 +142,6 @@ test("the input side follows what nine in ten half seconds stay under, up and do
   const lead = createLiveLead();
   measure(lead, 16, 0, 40);
   expect(lead.leadMs("linux", "opus", 95)).toBe(111);
-  // A chunk that's 5 ms late once or twice a minute moves nobody, nor does a slow second.
   for (const atS of [41, 60]) {
     oneLate(lead, 16, 21, atS);
     measure(lead, 16, atS + 1, 17);
@@ -161,12 +150,10 @@ test("the input side follows what nine in ten half seconds stay under, up and do
   measure(lead, 25, 79, 0);
   measure(lead, 16, 80, 9);
   expect(lead.leadMs("laptop", "opus", 95)).toBe(111);
-  // A slow spell moves everybody, as long as it's in the last minute.
   measure(lead, 30, 90, 9);
   expect(lead.leadMs("phone", "opus", 95)).toBe(125);
   measure(lead, 16, 100, 70);
   expect(lead.leadMs("tablet", "opus", 95)).toBe(111);
-  // Nobody waits for an encoder that falls seconds behind: 130 ms more than usual at most.
   measure(lead, 3000, 171, 12);
   expect(lead.leadMs("late", "opus", 95)).toBe(95 + 16 + 130);
 });
@@ -186,7 +173,6 @@ test("a listener waits for its need, then plays at it to the millisecond", () =>
   const lines: string[] = [];
   const lead = createLiveLead((line) => lines.push(line));
   measure(lead, 26);
-  // Not measured yet: it waits at 0, where Core sends it nothing.
   expect(lead.leadMs("phone", "opus", undefined, "Phone")).toBe(0);
   expect(lead.leadMs("phone", "opus", 55, "Phone")).toBe(81);
   expect(lead.leadMs("laptop", "opus", 58, "Laptop")).toBe(84);
@@ -206,9 +192,7 @@ test("a restarted capture keeps its input side until the new encoder's is measur
   measure(lead, 26);
   expect(lead.leadMs("phone", "opus", 55, "Phone")).toBe(81);
   lead.restart();
-  // Listeners play again at once, where the last input side puts them.
   expect(lead.leadMs("phone", "opus", 55, "Phone")).toBe(81);
-  // The new encoder's own, once measured, replaces it, lower or not.
   measure(lead, 10, 100, 2);
   expect(lead.leadMs("laptop", "opus", 55, "Laptop")).toBe(65);
   expect(lines).toContain("live input side opus: 10 ms");
@@ -227,10 +211,8 @@ test("a listener's log line comes at most every ten seconds unless it rose by mo
   expect(lines).toHaveLength(1);
   now = 10_000;
   lead.leadMs("phone", "opus", 57, "Phone");
-  // Much later is always logged.
   lead.leadMs("phone", "opus", 80, "Phone");
   expect(lines).toHaveLength(3);
-  // Leaving and joining again at the same place isn't.
   lead.left("phone");
   lead.leadMs("phone", "opus", 80, "Phone");
   expect(lines).toHaveLength(3);

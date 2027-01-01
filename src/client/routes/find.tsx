@@ -1,6 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
-// Find became Search, and its Radio and Live TV browse became Home's own pages: earlier addresses open what now holds them.
 export const Route = createFileRoute("/find")({
   beforeLoad: ({ location }) => {
     const search = new URLSearchParams(location.searchStr),

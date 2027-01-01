@@ -4,22 +4,15 @@ import { cn } from "@/lib/utils";
 import { isTvPresentation } from "@/session/presentation";
 
 export type Chip = {
-  /** Its name, which keys it in the row and in the palette's selection (`chip:${key}`). */
   label: string;
   checked: boolean;
-  /** What the keyboard does with it besides a press: Tab chooses the chip the field's text names. */
   hint?: ReactNode;
   onPress: () => void;
 };
 
-/** A phone or a narrow window and the TV scroll the row sideways; a wide screen with a pointer puts what won't fit behind More. */
 const scrolls = () =>
   isTvPresentation() || matchMedia("(max-width: 959px), (pointer: coarse)").matches;
 
-/**
- * How many chips fit on the row's one line beside More, measured before paint from the rendered chips' widths.
- * It measures again only when the chips, their checked state or the row's width change.
- */
 function useFit(signature: string, chips: Chip[], active: boolean) {
   const row = useRef<HTMLDivElement>(null);
   const total = chips.length;
@@ -33,7 +26,6 @@ function useFit(signature: string, chips: Chip[], active: boolean) {
   useLayoutEffect(() => {
     const line = row.current;
     if (!line || !active) return;
-    // Seed the initial width synchronously so ResizeObserver's first fire doesn't re-measure from `total`.
     measuredWidth.current = line.clientWidth;
     const observer = new ResizeObserver(() => {
       const width = line.clientWidth;
@@ -96,38 +88,26 @@ function useFit(signature: string, chips: Chip[], active: boolean) {
   return { row, fit: fit.count };
 }
 
-/**
- * The palette's chip row (Design → Tokens: a capsule on the quiet fill): All, the kinds, then the sources, the chosen
- * ones checked as a ChoiceGroup's are, so focus inverts unambiguously. A press narrows at once and a chosen one's press
- * removes it. The chips are rows of the palette, which Left and Right move along (HeaderSearch). A wide screen shows
- * what fits and More; a phone and the TV scroll.
- */
 export const ScopeChips = memo(function ScopeChips({
   chips,
   onMore,
   className,
 }: {
   chips: Chip[];
-  /** More was pressed: the first chip it showed, for the selection. */
   onMore?: (label: string) => void;
   className?: string;
 }) {
   const signature = chips.map((chip) => chip.label).join("|");
-  // What More showed first, once pressed.
   const [revealed, setRevealed] = useState<string | null>(null);
   const wraps = !scrolls();
   const { row, fit } = useFit(signature, chips, wraps && !revealed);
   const shown = chips.filter((chip, index) => revealed || !wraps || index < fit || chip.checked);
   const hidden = chips.filter((chip) => !shown.includes(chip));
-  // The palette's selection moves on a frame later: cmdk takes the first row when the selected one (More) goes, in a
-  // render of its own after this one.
   useEffect(() => {
     if (!revealed || !onMore) return;
     const frame = requestAnimationFrame(() => onMore(revealed));
     return () => cancelAnimationFrame(frame);
   }, [revealed]);
-  // A row that scrolls keeps the chip just chosen in view (a scope checks a kind and a source), else the first chosen;
-  // only the row scrolls, never the page.
   const checked = chips.filter((chip) => chip.checked).map((chip) => chip.label);
   const before = useRef<string[]>([]);
   useLayoutEffect(() => {
@@ -141,7 +121,6 @@ export const ScopeChips = memo(function ScopeChips({
     line.scrollLeft +=
       Math.min(0, option.left - bounds.left) || Math.max(0, option.right - bounds.right);
   }, [signature, checked.join("|"), wraps]);
-  // Words like a page's strip, the chosen ones white.
   const look =
     "shrink-0 gap-1.5 rounded-md px-2.5 whitespace-nowrap text-white/60 data-[checked=true]:text-white";
   return (
@@ -149,10 +128,7 @@ export const ScopeChips = memo(function ScopeChips({
       ref={row}
       className={cn(
         "flex min-w-0 gap-2",
-        wraps
-          ? "flex-wrap"
-          : // The padding keeps a focused chip clear of the clip.
-            "-my-1 flex-nowrap overflow-x-auto py-1 [scrollbar-width:none]",
+        wraps ? "flex-wrap" : "-my-1 flex-nowrap overflow-x-auto py-1 [scrollbar-width:none]",
         className,
       )}
     >

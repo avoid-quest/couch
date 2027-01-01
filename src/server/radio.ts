@@ -32,7 +32,6 @@ import { createRadioMetadata, type RadioShows } from "./radio-metadata";
 import { radioHttpUrl as httpUrl, radioId, readRadioSource } from "./radio-playlists";
 import { StatusError } from "./messages";
 
-/** How long a list waits for the shows of all its stations. */
 const SLOW_STATION_MS = 1_000;
 
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
@@ -104,7 +103,6 @@ function station(value: unknown): RadioStation {
   };
 }
 
-// Kit's Radio Browser station in Couch's shape; its ID stays the bare, lowercased stationuuid.
 function directoryStation({ station: value }: RadioBrowserMedia): RadioStation | null {
   try {
     return station({
@@ -122,10 +120,8 @@ function directoryStation({ station: value }: RadioBrowserMedia): RadioStation |
   }
 }
 
-// The built-in playlist's row keeps the address Couch once read it from; Kit lists its stations now.
 const avoidRadioRowUrl = "https://radio.avoid.quest/playlist.m3u";
 
-// Kit's curated stations as the playlist listed them: their IDs, order and names stay the same.
 const avoidStations = (): RadioStation[] =>
   Radio.stations
     .toSorted((a, b) => a.order - b.order)
@@ -155,12 +151,10 @@ export function createRadio({
 }: {
   databasePath: string;
   fetch?: typeof globalThis.fetch;
-  /** Radio Browser mirrors; discovered when unset. */
   servers?: string[];
   onChange?: () => void;
 }) {
   const request = given ?? globalThis.fetch;
-  // The directory's own error stays as the cause, so a refusal can be told from an outage.
   const unavailable = (cause: unknown) =>
     new RadioError(
       "The Radio directory didn't answer. Try again shortly. Your saved stations still work.",
@@ -184,7 +178,6 @@ export function createRadio({
       { signal },
     );
   };
-  // main's limits: 3 s for each mirror (Kit tries the next within its 10 s), and its User-Agent.
   const radioBrowser = <A>(read: Effect.Effect<A, SourceError, SourceServices>) => kit(read, 3_000);
   const mirrorOptions = mirrors ? { servers: mirrors } : {};
   const db = openSaved(databasePath);
@@ -209,7 +202,6 @@ export function createRadio({
     { promise: Promise<RadioPlaylist>; controller: AbortController }
   >();
   const shutdown = new AbortController();
-  // Kit keeps each station's answer until its show can change, in this catalog's own Session.
   const session = runtime.runSync(Session.make);
   const liveMetadata = createRadioMetadata((id) =>
     kit(
@@ -237,7 +229,6 @@ export function createRadio({
         "SELECT station FROM radio_playlist_stations WHERE id = ?",
       )
       .get(id);
-  // A station a playlist lists, else a saved one.
   const known = (id: string) =>
     listed(id) ??
     db
@@ -392,7 +383,6 @@ export function createRadio({
                 return live !== null && add(current, live);
               }),
             );
-            // A slow station holds up nobody: what is known of it now, and its new show with a change of the catalog.
             await Promise.race([reads, sleep(SLOW_STATION_MS)]);
             for (const current of waiting)
               if (current.tvgId) add(current, liveMetadata.known(current.tvgId));
@@ -437,7 +427,6 @@ export function createRadio({
     },
     programmes,
     avoid,
-    /** The network is back: reads that failed without it run on the next request, not a minute later. */
     retryNow() {
       avoidRetryAt = 0;
       guides.expire();
@@ -475,9 +464,6 @@ export function createRadio({
               ...mirrorOptions,
             }),
           );
-        // An empty name reads the directory's front page: its most-clicked stations. Words also find stations by genre,
-        // which the directory keeps as tags, after those they name.
-        // Without an answer about genres the named ones still count, but aren't kept, so the next search asks again.
         let whole = true;
         const byGenre = async () =>
           read("", q).catch(() => {
@@ -525,7 +511,6 @@ export function createRadio({
         throw new RadioError("That station is gone. Refresh its list or add it again.", 404);
       return current;
     },
-    /** Takes several out at once (saved.ts). */
     takeFavorites(asked: Parameters<Take>[0]) {
       const taken = takeRows(db, "radio_favorites", asked);
       if (!taken) return;

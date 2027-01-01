@@ -1,6 +1,4 @@
 import { Predicate } from "effect";
-// Couch's native update contract, shared by Main, Core and remote renderers.
-// "latest" is Stable, matching electron-updater's feed name.
 const channels = ["latest", "preview"] as const;
 const statuses = [
   "idle",
@@ -30,11 +28,9 @@ export type UpdateAction =
 export const UPDATE_INTERRUPTS_PLAYBACK =
   "Updating will stop playback. Choose Stop playback and update to continue.";
 export type UpdateTarget = { id: string; name: string; tv: boolean };
-// A Windows release's app-only update (app/app-update.ts), published by scripts/package.ts.
 export type AppManifest = {
   version: string;
   asar: { sha256: string; size: number };
-  // Every other installed file's SHA-256, except the exe, whose only change is its version label.
   files: Record<string, string>;
 };
 export const appUpdateName = (version: string) => `Couch-${version}-x64.app`;
@@ -43,19 +39,16 @@ export type UpdateOutcome = {
   outcome: (typeof outcomes)[number];
   at: number;
   error: string | null;
-  // Older apps omit the release that failed to start, which the timer skips.
   failed?: string | null;
 };
 export type UpdateState = {
   version: string;
   channel: UpdateChannel;
   status: (typeof statuses)[number];
-  // The version found, while it downloads, waits or installs.
   available: string | null;
   progress: number | null;
   checkedAt: number | null;
   error: string | null;
-  // The TV's root updates and last run (/var/lib/couch-update/status).
   automatic?: { installed: boolean; active?: boolean; last: UpdateOutcome | null };
 };
 
@@ -119,7 +112,6 @@ export function isUpdateState(value: unknown): value is UpdateState {
   );
 }
 
-// KEY=value lines written by the TV updater. Missing/garbled releases stay null.
 export function parseUpdateOutcome(text: string): UpdateOutcome | null {
   const fields = Object.fromEntries(
     [...text.matchAll(/^(\w+)=(.*)$/gm)].map(([, key, value]) => [key, value]),

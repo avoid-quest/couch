@@ -13,14 +13,11 @@ const sourceHosts = (message: string) =>
   message.replace(/\bhttps?:\/\/[^ ]+/gi, (url) => hostOf(url));
 
 export function safePlaybackError(message: string, limit = 300) {
-  // Controls and Unicode separators can occur inside a reported URL; consume
-  // them before flattening the line so a signed suffix cannot survive redaction.
   return sourceHosts(message)
     .replace(/[\p{Cc}\u2028\u2029]/gu, " ")
     .slice(0, limit);
 }
 
-/** Bounded FFmpeg diagnostics: redact complete source tokens before selecting lines. */
 export function ffmpegErrorLog() {
   let log = "",
     partial = "",
@@ -37,8 +34,6 @@ export function ffmpegErrorLog() {
     const end = final ? pending.length : pending.lastIndexOf(" ") + 1;
     token = pending.slice(end);
     let safe = sourceHosts(pending.slice(0, end));
-    // A source may span writes and contain line breaks. Keep its context until
-    // a space or EOF; oversized tokens are discarded whole, never truncated.
     if (token.length > 4000) {
       token = "";
       discarding = true;
@@ -59,7 +54,6 @@ export function ffmpegErrorLog() {
   };
 }
 
-// Renderer reports and Core's FFmpeg failures share the same privacy boundary.
 export function logPlaybackError(
   id: string,
   where: string,
@@ -81,7 +75,6 @@ export function logPlaybackError(
   );
 }
 
-/** An error nobody expected and where it arose, by file and line. The folders go: they can carry somebody's name. */
 export function logCrash(where: string, error: unknown) {
   const stack = String((error instanceof Error && error.stack) || error);
   const lines = stack.replace(/\S*[\\/](?=[^\\/\s]+:\d+:\d+)/g, "").split("\n");

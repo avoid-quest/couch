@@ -125,7 +125,6 @@ test("provider, query, URL and cursor remain distinct and resolved TTLs expire",
   }
 });
 
-/** A catalog whose reads each wait for `finish`, as upstream sites that are slow to answer. */
 function slowCatalog() {
   const running = new Map<string, () => void>();
   const started: string[] = [];
@@ -178,7 +177,6 @@ test("a read canceled in line asks nobody, and one canceled upstream keeps its p
     assert.equal(started.length, 13);
     await finish("q0");
     assert.deepEqual(started.slice(13), ["q14"]);
-    // The canceled read holds nothing: asked for again, it runs as soon as there is room.
     const again = providers.handle(request("q13"));
     await finish("q1");
     assert.equal(started.at(-1), "q13");

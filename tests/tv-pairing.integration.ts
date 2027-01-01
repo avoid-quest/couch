@@ -11,13 +11,11 @@ import { TV_PAIRING_TTL } from "../src/server/tv-pairing";
 import type { DeviceSummary, ServerMessage } from "../src/shared/protocol";
 import { withState } from "./whole-state.fixture";
 
-// A TV shows a code; an admin approves it from a paired device; the TV collects its credentials.
 const hostToken = "h".repeat(64);
 async function fixture() {
   const directory = await mkdtemp(join(tmpdir(), "couch-tv-pairing-"));
   const databasePath = join(directory, "couch.sqlite");
   const store = openStore(databasePath, true);
-  // The first paired device is the admin; the next is a controller.
   const admin = store.pair(Identity.generate().peerId, "Phone");
   const controller = store.pair(Identity.generate().peerId, "Laptop");
   store.close();
@@ -87,7 +85,6 @@ test("an admin approves a TV's code and the TV collects its credentials once", a
       404,
       "credentials are handed over once",
     );
-    // The host approves too; a paired device can't ask again.
     const second = await f.ask();
     assert.equal((await f.approve(second.code, hostToken)).status, 200);
     assert.equal((await f.post("/api/pair/tv", { id: request.id, name: "Again" })).status, 409);
@@ -152,7 +149,6 @@ test("only a paired admin approves", async () => {
     assert.equal((await f.approve(request.code, f.controller)).status, 403);
     assert.equal((await f.approve(request.code, f.controller, "GET")).status, 403);
     assert.deepEqual(await (await f.poll(request.code, request.secret)).json(), { waiting: true });
-    // Unpaired, without this Couch's origin, a request can't even be made.
     assert.equal(
       (
         await fetch(`${f.hub.origin}/api/pair/tv`, {
@@ -228,7 +224,6 @@ test("a paired TV is still a TV after Core restarts", async () => {
     );
     await hub.close();
     hub = await createHub({ databasePath, hostToken, hostname: "127.0.0.1", port: 0 });
-    // The TV is off; the phone still sees it as a TV.
     const seen = (await devices(hub, admin, phone)).find((device) => device.id === id);
     assert.deepEqual([seen?.online, seen?.tv], [false, true]);
   } finally {

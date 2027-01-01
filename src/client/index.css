@@ -1,18 +1,15 @@
-/* The only client stylesheet under Vite. */
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "@avoid.quest/ui/bare.css";
 @import "@fontsource-variable/inter-tight";
-/* The styles of the shared components that Couch uses. One that isn't named here has none. */
 @source "../../node_modules/@avoid.quest/ui/dist/audio-knob.js";
 @source "../../node_modules/@avoid.quest/ui/dist/brand/couch-mark.js";
 @source "../../node_modules/@avoid.quest/ui/dist/blocks/{audio-slider,didnt-load,media-artwork,media-row,search-input}.js";
 @source "../../node_modules/@avoid.quest/ui/dist/primitives/{breadcrumb,button,button-group,checkbox,collapsible,confirm,dialog,dropdown-menu,empty,field,input,input-group,item,kbd,label,layer-size,list-positioner,pagination,popover,progress,scroll-area,select,separator,sheet,skeleton,slider,spinner,switch,toggle,toggle-group,tooltip}.js";
 
 @layer components {
-  /* Keep scroll edges continuous with the black page, and focus clear of the sticky header (--top-bar, with room for a tile's outline) and the footer (now-playing bar, phone tabs). */
   html {
     background: var(--background);
     scroll-padding-top: calc(var(--top-bar, 0px) * var(--interface-scale) + 1rem);
@@ -34,23 +31,19 @@
   a {
     text-underline-offset: 4px;
   }
-  /* The page's ground is the window's own, so that the light can lie between it and the page. */
   body {
     min-width: 0;
     background: none;
   }
-  /* What opens over the page follows by itself. */
   #root {
     zoom: var(--interface-scale);
   }
-  /* What stands on glass without a ground of its own waits a step back, and comes up to white as one points at it. */
   .group\/button[data-variant="ghost"],
   :is([data-slot="toggle"], [data-slot="toggle-group-item"]):not([aria-pressed="true"]) {
     color: var(--soft);
   }
 }
 
-/* Phones and narrow windows are held or touched. */
 @custom-variant touch {
   @media (max-width: 959px) {
     @slot;
@@ -59,12 +52,8 @@
     @slot;
   }
 }
-/* The TV presentation (session-context.tsx sets body.tv-presentation). */
 @custom-variant tv (&:is(.tv-presentation *));
-/* Phone Remote commands are synthetic: the browser does not mark them :focus-visible. */
 @custom-variant focus-visible (&:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus));
-/* Tailwind's hover, minus the TV, where a stray pointer must never compete with the focus, and minus what a page scrolls
-   under a pointer that rests (scrolling.ts). :where keeps hover's specificity. */
 @custom-variant hover {
   @media (hover: hover) {
     &:where(html:not([data-still]) *):where(:not(.tv-presentation *)):hover {
@@ -73,8 +62,6 @@
   }
 }
 
-/* Couch's numbers (docs/design.md, The numbers), all of them, for the shared components too. A page uses these names and
-   sets no height, corner, colour or text size of its own. */
 @theme inline {
   --font-sans: "Inter Tight Variable", sans-serif;
   --font-display: var(--font-sans);
@@ -88,18 +75,14 @@
   --spacing-control-ends-icon: 0.75rem;
 }
 @theme {
-  /* Corner: 6 for a small picture in a row, 10 for what one presses and for pictures, 14 for what floats. */
   --radius-sm: 0.375rem;
   --radius-md: 0.625rem;
   --radius-xl: 0.875rem;
   --radius-2xl: 0.875rem;
-  /* Distance: 8, 18, 38. */
   --spacing-caption: 0.0625rem;
   --spacing-stack: 0.5rem;
   --spacing-item: 1.125rem;
   --spacing-section: 2.375rem;
-  /* Text: 13 beside, 16 for names and controls, 22 for a heading, 40 for a page's name, 76 for the big picture's title. The
-     shared components call the first two xs and sm. */
   --text-*: initial;
   --text-meta: 0.8125rem;
   --text-meta--line-height: 1.125rem;
@@ -120,7 +103,6 @@
   --text-sm--line-height: var(--text-body--line-height);
   --text-base: var(--text-body);
   --text-base--line-height: var(--text-body--line-height);
-  /* Weight: 400, and 440 for headings. */
   --font-weight-medium: 400;
   --font-weight-semibold: 440;
   --font-weight-bold: 440;
@@ -137,21 +119,16 @@
   --foreground: #f4f1ec;
   --soft: #cdc9c3;
   --muted-foreground: #a19d97;
-  /* The ground of what one can press, and a step up as one points at it. */
   --fill: rgb(255 255 255 / 12%);
   --fill-up: rgb(255 255 255 / 22%);
-  /* Glass: what floats, and the header, the strip and the bar. Less contrast behind it keeps its ink at 4.5 to 1 over a
-     white picture, and lets it glow a little over a dark one. */
   --glass: rgb(44 42 40 / 50%);
   --glass-filter: blur(40px) saturate(2) contrast(0.55) brightness(0.5);
-  /* The same without anything showing through: for a TV, and for what lies on glass. */
   --solid: #242220;
   --rim: inset 0 0 0 0.5px rgb(255 255 255 / 17%), inset 0 1px 0 rgb(255 255 255 / 15%);
   --card: var(--background);
   --card-foreground: var(--foreground);
   --popover: var(--glass);
   --popover-foreground: var(--foreground);
-  /* White is for the one main button, a switch that is on, the time and the loudness. */
   --primary: #fff;
   --primary-foreground: #000;
   --secondary: var(--fill);
@@ -171,7 +148,6 @@
   --modal-shadow: var(--rim);
   --radius: 0.625rem;
   --dialog-padding: 1.125rem;
-  /* Height: 44 for everything one presses or types into, on every screen. */
   --control-height-xs: 2.75rem;
   --control-height-sm: 2.75rem;
   --control-height: 2.75rem;
@@ -179,8 +155,6 @@
   --control-text-sm: 1rem;
   --gutter: clamp(1.125rem, 3.34vw, 3rem);
 }
-/* A TV draws no blur, who asks for less transparency gets none, and a browser without it would show the page through.
-   (Menus take their ground on :root, so a TV says theirs again.) */
 @media (prefers-reduced-transparency: reduce) {
   :root {
     --glass: var(--solid);
@@ -194,14 +168,11 @@
 }
 body.tv-presentation {
   --glass: var(--solid);
-  /* Unblurred, a film under a pane's words must be nearly gone. */
   --player-surface: rgb(0 0 0 / 92%);
   --popover: var(--solid);
   --glass-filter: none;
 }
-/* The one glass (docs/design.md, Pane). Never one in another. */
 @utility glass {
-  /* Over a picture the quieter ink would sink. */
   --muted-foreground: var(--soft);
   border-radius: 0.875rem;
   background-color: var(--glass);
@@ -211,7 +182,6 @@ body.tv-presentation {
 }
 
 @layer base {
-  /* One layout scaled proportionally: the numbers are a laptop's pixels at 1440 wide, and a TV's are half as large again. */
   html {
     @apply font-sans;
     font-size: clamp(16px, 1.1111vw, 24px);
@@ -232,13 +202,11 @@ body.tv-presentation {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
-  /* What changes on a control as one points at it eases, as the shared components' own transition-* utilities do. */
   :is(a, button, [role="tab"], [role="option"], [role^="menuitem"], .text-muted-foreground) {
     @apply motion-safe:transition-colors;
   }
 }
 
-/* What one presses or types into keeps its corner inside what floats. */
 :is(
   .group\/button,
   [data-slot="input"],
@@ -249,7 +217,6 @@ body.tv-presentation {
 ) {
   --radius: 0.625rem;
 }
-/* Button: white, glass, or a sign or a word that stands on glass already (ghost). */
 .group\/button:is([data-variant="secondary"], [data-variant="outline"]),
 :is([data-slot="input"], .group\/input-group, [data-slot="select-trigger"]) {
   border-color: transparent;
@@ -279,7 +246,6 @@ body.tv-presentation {
   width: 1.25rem;
   height: 1.25rem;
 }
-/* A sign stands clear of the word beside it, and the play sign, all of it ink, is a size smaller than a line drawing. */
 .group\/button {
   gap: 0.625rem;
 }
@@ -287,7 +253,6 @@ body.tv-presentation {
   width: 1rem;
   height: 1rem;
 }
-/* Play and its arrow are one button. */
 [data-play-group] > [data-slot="button"]:first-child:not(:only-child) {
   border-start-end-radius: 0;
   border-end-end-radius: 0;
@@ -296,7 +261,6 @@ body.tv-presentation {
   border-start-start-radius: 0;
   border-end-start-radius: 0;
 }
-/* What one can do with an item, in one row: on a phone Play takes what the signs leave, and its words give way. */
 .verbs {
   display: flex;
   min-width: 0;
@@ -318,7 +282,6 @@ body.tv-presentation {
 .group\/input-group.glass {
   background-color: var(--glass);
 }
-/* A wrong field has a white edge, and the line under it says what is wrong. Red is for the button that removes. */
 :is([data-slot="input"], .group\/input-group, [data-slot="input-otp-slot"])[aria-invalid="true"] {
   --destructive: var(--foreground);
   border-color: var(--foreground);
@@ -326,7 +289,6 @@ body.tv-presentation {
 [data-slot="kbd"] {
   font-size: var(--text-meta);
 }
-/* Switch: soft corners, white when it is on. */
 [data-slot="switch"] {
   width: 2.625rem;
   height: 1.5625rem;
@@ -347,7 +309,6 @@ body.tv-presentation {
   background: #111;
   translate: 1.0625rem;
 }
-/* Slider: loudness and time. Its handle shows while one points at it. */
 [data-slot="slider-track"],
 [data-slot="progress-track"] {
   height: 0.25rem;
@@ -372,7 +333,6 @@ body.tv-presentation {
     opacity: 1;
   }
 }
-/* What floats: panels, menus, lists, questions. */
 :is(
   [data-slot="popover-content"],
   [data-slot="dropdown-menu-content"],
@@ -409,7 +369,6 @@ body.tv-presentation {
 [data-slot="dropdown-menu-content"] {
   min-width: 11rem;
 }
-/* Sharing names itself, beside the Close in its sheet's corner. */
 [data-slot="sheet-content"] [data-share-head] {
   padding-right: 2.75rem;
 }
@@ -421,7 +380,6 @@ body.tv-presentation {
 [data-slot="skeleton"] {
   animation: none;
 }
-/* What says that a list is empty stands where the list would, at the left. */
 [data-slot="empty"] {
   align-items: flex-start;
   padding: 0;
@@ -432,7 +390,6 @@ body.tv-presentation {
   align-items: flex-start;
 }
 
-/* The focus: a white edge around what has it, thicker on a TV. */
 :is(button, a, input, [role="tab"], [role="slider"], [role="switch"], [role="checkbox"]):is(
   :focus-visible,
   :where([data-keyboard] .tv-presentation) :focus
@@ -450,24 +407,19 @@ body.tv-presentation {
 .group\/input-group > input:focus-visible {
   outline: none;
 }
-/* In a list its edge stays inside the row, and shows for keys alone: the pointer moves the focus there too. */
 :where([data-keyboard])
   :is([role="option"], [role^="menuitem"]):is(:focus-visible, :where(.tv-presentation) :focus) {
   outline: var(--focus-width, 2px) solid var(--ring);
   outline-offset: calc(-1 * var(--focus-width, 2px));
 }
-/* A TV fader that OK handed Up/Down to (navigation.ts). */
 [role="slider"][data-adjusting],
 [data-slot="slider-thumb"]:has([data-adjusting]) {
   scale: 1.75;
 }
-/* The palette keeps the focus in its field, so its list says which row the keys chose. */
 [cmdk-list]:not([data-pointer]) [cmdk-item][data-selected="true"] {
   outline: var(--focus-width, 2px) solid var(--ring);
   outline-offset: calc(-1 * var(--focus-width, 2px));
 }
-/* Tile: a picture with its name and one line. Its place says how high the picture stands; its own shape, between a
-   poster and a film's frame, how wide. */
 [data-tile] {
   --shape: clamp(0.6667, var(--tile-ratio, 1), 1.7778);
   position: relative;
@@ -485,7 +437,6 @@ body.tv-presentation {
   background: var(--fill);
   outline: 0.5px solid rgb(255 255 255 / 12%);
 }
-/* Over the shadow its picture casts. */
 [data-tile-art] ~ * {
   position: relative;
 }
@@ -518,8 +469,6 @@ body.tv-presentation {
   height: 100%;
   background: #fff;
 }
-/* What one points at, and on a TV what has the focus: its picture is a little larger inside a white edge, at once. Easing it
-   would draw every tile a pointer passes for as long. */
 [data-media-tile]:is(:focus-visible, :where([data-keyboard] .tv-presentation) :focus) {
   outline: none;
 }
@@ -553,7 +502,6 @@ body.tv-presentation {
 .tv-presentation [data-media-tile] {
   scroll-margin-block: 1rem;
 }
-/* A tile's "…" lies over its picture's corner while one points at it or it has the focus, and always for a finger. */
 [data-tile-menu] {
   position: absolute;
   top: 0.375rem;
@@ -578,7 +526,6 @@ body.tv-presentation {
   }
 }
 
-/* A shelf runs out to the window's edges; its padding holds what a tile grows by, its edge and its shadow. */
 .shelf {
   --tile-h: 11.25rem;
   display: flex;
@@ -595,7 +542,6 @@ body.tv-presentation {
   width: var(--width);
   aspect-ratio: var(--shape);
 }
-/* A wall's lines are as wide as the page: its tiles share what is left between them. */
 .wall {
   --tile-h: 9.75rem;
   display: flex;
@@ -643,7 +589,6 @@ body.tv-presentation {
     display: none;
   }
 }
-/* All as wide, so that the words under each can be read, whatever its picture's shape. */
 .wall[data-even] {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
@@ -661,7 +606,6 @@ body.tv-presentation {
   }
 }
 
-/* Row (MediaRow): its picture has one place, so that the names stand under each other. The focus is the whole row's. */
 [data-slot="media-row-main"] {
   gap: 1rem;
 }
@@ -698,7 +642,6 @@ body.tv-presentation {
   margin-right: calc(4.75rem - var(--width));
 }
 
-/* Tabs: where one is, and what a page can show. Words in one line, the chosen one white, with no ground of their own. */
 @layer components {
   .tabs {
     display: flex;
@@ -743,7 +686,6 @@ body.tv-presentation {
     color: #fff;
   }
 }
-/* A finger's 44 pixels reach into the space between them. */
 @media (pointer: coarse) {
   .tabs
     :is(a, [data-slot="toggle-group-item"], [data-slot="select-trigger"], [data-slot="button"]) {
@@ -761,8 +703,6 @@ body.tv-presentation {
     inset: 0 -0.75rem;
   }
 }
-/* Strip: a page's filters, under the header while the page scrolls. It never wraps: too long, it slides. Its ground, from
-   edge to edge, comes as the page scrolls away beneath it, as the header's does. */
 .strip {
   position: sticky;
   top: calc(var(--top-bar, 4.75rem) + 0.5rem);
@@ -818,8 +758,6 @@ body.tv-presentation {
   }
 }
 
-/* Light (Light.tsx): one, behind the whole app. A picture of 64 pixels, stretched, and the page's ground over it, deeper
-   further down. A new one fades in; nothing else moves. */
 .light {
   position: fixed;
   inset: 0;
@@ -849,10 +787,6 @@ body.tv-presentation {
     opacity: 0;
   }
 }
-/* Desktop apps have no title bar (app/main.ts). As in t3code, headers drag the window
-   around their controls. Native controls don't zoom with the interface.
-   Electron 44 inherits app-region, so children reset to initial and add no rectangles;
-   open dialogs sit above a header and take its clicks back. */
 [data-window-controls] .drag-region {
   app-region: drag;
 }
@@ -872,14 +806,11 @@ body.tv-presentation {
 [data-window-controls=""] .window-controls-inset {
   padding-left: calc(90px / var(--interface-scale));
 }
-/* 90pt is where the first control's box starts, so the Couch switch keeps its hit area inside it, while open too. */
 [data-window-controls=""]
   .window-controls-inset
   > :nth-child(1 of :not([data-base-ui-focus-guard])) {
   margin-left: 0;
 }
-/* Windows/Linux overlay geometry and drag regions ship in preload.ts for older remote renderers too. */
-/* Captions keep only their native-height top area. The primary row below spans the page gutter. */
 .wco .app-header {
   padding-top: calc(var(--workspace-controls-top) + var(--workspace-topbar-height));
 }
@@ -887,7 +818,6 @@ body.tv-presentation {
   padding-inline: var(--gutter);
 }
 
-/* The header has no ground of its own: the page's darkens under it as the page scrolls away beneath. */
 .app-header::before {
   content: "";
   position: absolute;
@@ -899,7 +829,6 @@ body.tv-presentation {
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {
     html:not(.electron) .app-header::before {
-      /* A page too short to scroll has no timeline, and nothing beneath. */
       opacity: 0;
       animation: header-ground linear both;
       animation-timeline: scroll(root);
@@ -917,7 +846,6 @@ body.tv-presentation {
   }
 }
 
-/* Mark, places, then the field and Share at the right. The places keep their words; the field gives way. */
 .app-header-controls {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr);
@@ -941,7 +869,6 @@ body.tv-presentation {
     gap: 0.625rem;
     padding-block: 0.625rem;
   }
-  /* The open field has a phone's whole line. */
   body:not(.tv-presentation) .app-header-controls:has([data-search-open]) {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -951,7 +878,6 @@ body.tv-presentation {
     display: none;
   }
 }
-/* A phone held sideways is wide but low: its tabs stand in the header, not in a line of their own. */
 @media (min-width: 640px) and (max-height: 500px) {
   body:not(.tv-presentation) .app-header-controls:not(:has([data-search-open])) {
     grid-template-columns: auto auto minmax(0, 1fr);
@@ -964,8 +890,6 @@ body.tv-presentation {
   }
 }
 
-/* Keep the caption strip outside the scroller, as in t3code.
-   These classes are only set on Windows/Linux desktop windows, never Mac or TV. */
 .electron {
   --app-scrollbar-width: calc(6px / var(--interface-scale));
   --app-scrollbar-thumb: rgb(255 255 255 / 8%);
@@ -976,7 +900,6 @@ html.electron,
   height: 100%;
   overflow: hidden;
 }
-/* First run and pairing sit outside .app-page, so #root scrolls them. */
 .electron #root {
   height: calc(100dvh / var(--interface-scale));
   overflow-y: auto;
@@ -988,8 +911,6 @@ html.electron,
 .electron :is(.app-shell > main, .tv-browser, .app-page) {
   min-height: 0;
 }
-/* Let the Stage's room reach behind the header, as it does with document scrolling
-   on the Mac. Padding keeps page content in place; scroll padding clears the header. */
 .electron .app-page-scroll {
   margin-top: calc(-1 * var(--top-bar, 0px));
 }
@@ -1000,8 +921,6 @@ html.electron,
   scroll-padding-top: calc(var(--top-bar, 0px) + 1rem);
   scroll-padding-bottom: 1rem;
 }
-/* The scroll area keeps native scrolling, with an overlaid thumb below the header instead of a
-   classic scrollbar's reserved gutter. The track stays in viewport pixels: it measures drag events with clientY. */
 .electron .app-page-scroll > [data-slot="scroll-area-scrollbar"] {
   zoom: calc(1 / var(--interface-scale));
   top: calc(var(--top-bar, 0px) * var(--interface-scale)) !important;
@@ -1039,8 +958,6 @@ html.electron,
 .electron ::-webkit-scrollbar-thumb:hover {
   background: var(--app-scrollbar-thumb-hover);
 }
-/* The TV moves by focus and is never dragged, so it shows no scrollbars, as on Apple TV
-   and Android TV. Linux draws classic ones otherwise; this wins over the thin player panes. */
 html:has(body.tv-presentation),
 .tv-presentation,
 .tv-presentation * {
@@ -1050,7 +967,6 @@ html:has(body.tv-presentation),
   display: none;
 }
 
-/* The fixed player fills the viewport; app zoom must not add another viewport of scrolling. */
 .app-shell {
   min-height: calc(100dvh / var(--interface-scale));
 }
@@ -1058,15 +974,11 @@ html:has(body.tv-presentation),
   min-height: 0;
   height: calc(100dvh / var(--interface-scale));
 }
-/* The footer (now-playing bar, phone tabs) is fixed, not sticky, so the shell keeps room for it (AppShell.tsx). */
 .app-shell:not(:has(.player-page)) {
   padding-bottom: var(--bottom-bar, 0px);
 }
-/* ---- What plays: the player, the bar, Couch's line. ---- */
-/* The styles of the shared parts it is made of. */
 @source "../../node_modules/@avoid.quest/ui/dist/{blocks/{now-playing-bar,player-controls,volume-control},video/*}.js";
 
-/* Opacity stays on the compositor; route snapshots stalled player entry under playback-clock updates. */
 @media (prefers-reduced-motion: no-preference) {
   .player-page,
   [data-now-playing] {
@@ -1100,13 +1012,6 @@ html:has(body.tv-presentation),
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
   pointer-events: auto;
 }
-/* Over a picture the controls sit on scrims only, as YouTube's, Netflix's and Apple's do: a soft black ramp drawn
-   behind each band and past its edge (::before), never a solid bar, so the band's own box is just its controls, and
-   --bottom-bar, which subtitles and panels clear, is their height. The ramp eases from 82% at the screen's edge to 70%
-   where the controls start (white text keeps 7:1 on a white frame) and out to nothing over 4rem. Their muted ink is
-   the white ink made translucent, 85% white, and each has a trace of a shade of its own, for bright pictures. What opens
-   over the picture (menus, lists, the Next card) is one translucent black, --player-surface: the picture shows through, a
-   little darker than YouTube's so subtitles behind a panel don't fight its text. */
 :root {
   --player-surface: rgb(0 0 0 / 75%);
 }
@@ -1142,8 +1047,6 @@ html:has(body.tv-presentation),
 .player-top[data-player-top="hidden"] {
   pointer-events: none;
 }
-/* The video's own subtitles rise clear of the band while it shows, and settle back as it hides. Chromium and WebKit
-   expose the cue box; Firefox doesn't and drops these rules, so there they stay put. */
 .player-video video::-webkit-media-text-track-container {
   transition: translate 0.2s var(--ease-out);
 }
@@ -1156,7 +1059,6 @@ html:has(body.tv-presentation),
   }
 }
 
-/* The time: what is still to come shows what is behind it, and under a pointer the line is thicker. */
 :is([data-slot="seek-bar-line"], [data-slot="seek-bar-loaded"]) {
   background: rgb(255 255 255 / 25%);
 }
@@ -1170,7 +1072,6 @@ html:has(body.tv-presentation),
   outline: var(--focus-width, 2px) solid var(--ring);
   outline-offset: 2px;
 }
-/* Loudness is as solid a sign as Pause and Stop beside it. A finger that moves up or down on its line scrolls. */
 [data-slot="volume-control"] > .group\/button path:first-child {
   fill: currentColor;
 }
@@ -1189,7 +1090,6 @@ html:has(body.tv-presentation),
   width: 1.625rem;
   height: 1.625rem;
 }
-/* The transport answers a press: its glyph dips and springs back, so Play, Pause and Stop feel struck. */
 @media (prefers-reduced-motion: no-preference) {
   :is([data-slot="player-controls-now"], [aria-label="Playback controls"]) .group\/button {
     transition:
@@ -1203,7 +1103,6 @@ html:has(body.tv-presentation),
     scale: 0.9;
   }
 }
-/* Something more waits in Up next: its button says so. */
 @media (prefers-reduced-motion: no-preference) {
   .up-next-more {
     animation: up-next-more 0.5s var(--ease-out);
@@ -1215,8 +1114,6 @@ html:has(body.tv-presentation),
   }
 }
 
-/* A list at the player's side: names have two lines there, and what plays has the ground. Behind the room that the picture
-   makes is black. */
 .side-row [data-slot="media-row-title"] {
   display: -webkit-box;
   overflow-wrap: anywhere;
@@ -1231,7 +1128,6 @@ html:has(body.tv-presentation),
 html:has([data-slot="sheet-content"][data-beside]) .app-shell:has(.player-page[data-osd]) {
   background: #000;
 }
-/* A Sheet from below stays solid: it lies over the band, whose controls would show through. */
 html:has(.player-page[data-osd])
   :is([data-slot="popover-content"], [data-slot="sheet-content"][data-beside]),
 .player-page[data-osd] .player-next-up {
@@ -1239,7 +1135,6 @@ html:has(.player-page[data-osd])
   box-shadow: none;
 }
 
-/* The Next card waits above the band at the right, and hides while a panel is open there. */
 .player-next-up {
   position: absolute;
   z-index: 20;
@@ -1250,7 +1145,6 @@ html:has(.player-page[data-osd])
 html:has([data-slot="popover-content"]) .player-next-up {
   visibility: hidden;
 }
-/* Status over a picture is the picture's: centred on it, above the scrims and below the panels. */
 .player-status {
   position: absolute;
   inset: 0;
@@ -1264,8 +1158,6 @@ html:has([data-slot="popover-content"]) .player-next-up {
   pointer-events: none;
 }
 
-/* Beside artwork: one composition in the artwork's room. It stands whole at its own shape (--art-ratio) as an object with
-   its shadow, as tall as the room allows; the copy beside it ends level with its foot. Phones stack them. */
 [data-artwork-stage] .player-workspace {
   inset: 4.5rem var(--gutter) calc(var(--bottom-bar, 10rem) + 1.5rem);
 }
@@ -1307,8 +1199,6 @@ html:has([data-slot="popover-content"]) .player-next-up {
   align-content: safe end;
   padding-bottom: 0.25rem;
 }
-/* Info grows the copy in place, from under the title. Where it is taller than the room it scrolls, its foot still level
-   with the artwork's; the inset keeps a focused link's inversion inside the scroller. */
 .player-page[data-info] [data-player-audio-copy] {
   max-height: 100cqh;
   overflow-y: auto;
@@ -1316,7 +1206,6 @@ html:has([data-slot="popover-content"]) .player-next-up {
   margin-inline: -0.375rem;
   padding-inline: 0.375rem;
 }
-/* A long day scrolls by itself, no taller than the room. */
 .player-day {
   max-height: 100cqh;
   overflow-y: auto;
@@ -1350,7 +1239,6 @@ html:has([data-slot="popover-content"]) .player-next-up {
   [data-player-audio-copy] {
     width: 100%;
   }
-  /* Stacked, Info makes room under a smaller artwork, and the whole column scrolls when it still can't fit. */
   .player-page[data-info] .player-summary {
     --art-h: max(6rem, calc(100cqh - 26rem));
     overflow-y: auto;
@@ -1378,8 +1266,6 @@ html:has([data-slot="popover-content"]) .player-next-up {
   .player-summary {
     gap: 0.5rem 1.5rem;
   }
-  /* Short windows keep the artwork beside the copy; stacking would collapse the artwork. Keep the display type,
-     and scroll the copy if it cannot fit. */
   .player-page[data-artwork-stage] .player-summary {
     --art-h: max(6rem, 92cqh);
     grid-template-columns: max-content minmax(0, 40rem);
@@ -1402,7 +1288,6 @@ html:has([data-slot="popover-content"]) .player-next-up {
     font-size: 1.125rem;
   }
 }
-/* What waits after the last thing played has the page to itself. */
 .player-queue {
   display: flex;
   width: 100%;
@@ -1421,8 +1306,6 @@ html:has([data-slot="popover-content"]) .player-next-up {
   justify-content: center;
 }
 
-/* The foot of the app: what plays, and a phone's places under it. They end the page from edge to edge, on a ground of their
-   own; no box floats over it. */
 .app-footer {
   position: fixed;
   inset: auto 0 0;
@@ -1443,11 +1326,9 @@ html:has([data-slot="popover-content"]) .player-next-up {
   flex: 1;
   justify-content: center;
 }
-/* Bar: its upper edge is the time, thinner than the player's. */
 [data-slot="now-playing-bar"] {
   --seek-bar-height: 0.125rem;
 }
-/* On a phone it only says how far it is: no gaps, and its knob comes as one drags it. */
 @media (width < 40rem) {
   [data-slot="now-playing-bar"] {
     --seek-bar-gap: 0px;
@@ -1470,7 +1351,6 @@ html:has([data-slot="popover-content"]) .player-next-up {
   --text-sm: var(--text-meta);
   color: var(--soft);
 }
-/* The connection is gone: what the bar controls rests until it is back. */
 [data-now-playing]:has([data-notice-sign="offline"])
   :is(
     [data-slot="seek-bar"],
@@ -1479,26 +1359,22 @@ html:has([data-slot="popover-content"]) .player-next-up {
   ) {
   opacity: 0.4;
 }
-/* On a phone they leave their room to what one can do about it. */
 @media (width < 40rem) {
   [data-now-playing]:has([data-notice-sign="offline"])
     :is([data-slot="player-controls-now"], [data-slot="player-controls-choices"]) {
     display: none;
   }
 }
-/* Over the player, and where there is no bar yet, Couch's line stands on a shade from the top edge. */
 .notice-top {
   background: linear-gradient(rgb(0 0 0 / 80%), transparent);
 }
 
-/* The TV and the playing picture hide an idle pointer, even over elements with their own cursor. */
 html[data-cursor-hidden],
 html[data-cursor-hidden] * {
   cursor: none !important;
 }
 
 @layer components {
-  /* The level (Level.tsx): three bars, flat while no sound comes out. */
   .level {
     display: inline-flex;
     align-items: flex-end;
@@ -1521,11 +1397,9 @@ html[data-cursor-hidden] * {
     height: 80%;
   }
 }
-/* What stands in the light casts a soft, deep shadow, as a sleeve on a shelf; a mark casts none. */
 :root {
   --object-shadow: 0 2rem 4rem -1rem rgb(0 0 0 / 72%), 0 0.5rem 1.25rem rgb(0 0 0 / 38%);
 }
-/* A Details page's one meta line: what it is, then its links, "YouTube, Blender" (DetailHeader). */
 .detail-meta {
   display: flex;
   flex-wrap: wrap;
@@ -1542,9 +1416,6 @@ html[data-cursor-hidden] * {
   font-size: inherit;
 }
 
-/* Big picture (BigPicture.tsx): the top of Home and of an item's page. It reaches up under the header and out to the
-   window's edges, and its foot melts into the page. Everything in it stands in the flow, so a long title or large text
-   makes it higher instead of covering something. */
 .big {
   position: relative;
   isolation: isolate;
@@ -1587,7 +1458,6 @@ html[data-cursor-hidden] * {
   scale: var(--crop);
   object-position: 50% 36%;
 }
-/* The page's ground over the picture, as dark behind the words and behind the header as this picture asks for. */
 [data-big="wide"] > div > .big-picture::after {
   content: "";
   position: absolute;
@@ -1607,7 +1477,6 @@ html[data-cursor-hidden] * {
 [data-big="unknown"] > div > .big-picture {
   visibility: hidden;
 }
-/* In its own shape it stands at the right, one block with the words beside it, as high as the picture. */
 [data-big="beside"] > div > .big-picture {
   inset: calc(var(--top-bar, 4.75rem) + 1.5rem) var(--gutter) auto auto;
   width: calc(var(--beside-h) * min(var(--art-ratio), 1.78));
@@ -1637,7 +1506,6 @@ html[data-cursor-hidden] * {
     max-width: 45rem;
   }
 }
-/* A page without a picture is no higher than its words. */
 .big[data-big="none"] {
   min-height: 0;
   padding-top: calc(var(--top-bar, 4.75rem) + 2rem);
@@ -1646,7 +1514,6 @@ html[data-cursor-hidden] * {
   font-size: var(--text-page);
   line-height: var(--text-page--line-height);
 }
-/* What follows on Home: five to a line, each as wide, so that the line reads as one. */
 [data-home-lead] .shelf > [data-tile] {
   width: calc((100cqw - 4 * var(--spacing-item)) / 5);
   min-width: 13rem;
@@ -1690,7 +1557,6 @@ html[data-cursor-hidden] * {
   }
 }
 
-/* Navigation rows differ from pill actions: a quiet, softly squared selection. */
 [data-nav-rail] a {
   border-radius: var(--radius-md);
   min-height: 2.5rem;
@@ -1698,12 +1564,9 @@ html[data-cursor-hidden] * {
 [data-nav-rail] a[aria-current="page"] {
   font-weight: 600;
 }
-/* The play sign is smaller than the list's others: its name still starts where theirs do. */
 [data-nav-rail] .lucide-play {
   margin-inline: 0.125rem;
 }
-/* Until an added row knows how tall it stands, what is below it loads out of sight, so that nothing moves that people see
-   (PageShelf.tsx). Not for long, as a site may not answer. */
 [data-page="Home"] > [data-unsettled] ~ * {
   visibility: hidden;
   animation: show-anyway 0s 4s forwards;
@@ -1716,11 +1579,9 @@ html[data-cursor-hidden] * {
 [data-page="Home"] {
   gap: 1.875rem;
 }
-/* What leads opens the page, so the focus on it brings the page back to its top. */
 [data-home-lead] .big-copy :is(a, button) {
   scroll-margin-top: 100vh;
 }
-/* A row small in Home's editor: its content alone, from its edge. */
 [data-row-preview] {
   --gutter: 0px;
 }

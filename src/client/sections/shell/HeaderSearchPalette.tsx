@@ -31,7 +31,6 @@ import { PaletteLink } from "./PaletteLink";
 import { HitRow, PaletteFoot, TopHero, rowMenu, usePaletteHits } from "./PaletteResults";
 import { PaletteStart } from "./PaletteStart";
 
-/** What a typed palette's rows answer to besides Enter: Shift+Enter queues, → opens a row's menu and ← closes it. */
 export type RowKeys = {
   queue: (value: string) => boolean;
   menu: (value: string, open: boolean) => boolean;
@@ -102,9 +101,6 @@ export default function HeaderSearchPalette({
   const { credentials, run, videoQualityPreference } = useSessionGate();
   const listCommand = useListCommand(run);
   const [menu, setMenu] = useState<string | null>(null);
-  // A pasted link's first verb can come later (a station's Play, once Couch finds the station): until it shows, the
-  // first row that does takes the selection, so Enter always does something; it comes back unless the keys or pointer
-  // moved the selection. A Twitch channel found live leads with Play, as a video does, so Enter plays it.
   const live = useChannelLive(credentials, url ?? "", url ? linkTarget(url) : undefined);
   useLayoutEffect(() => {
     if (!link || moved.current) return;
@@ -117,7 +113,6 @@ export default function HeaderSearchPalette({
       : listRef.current?.querySelector<HTMLElement>("[cmdk-item]")?.dataset.value;
     if (next && next !== selected) onSelectRow(next);
   });
-  // Keep the combobox input's aria-controls and aria-activedescendant matched to the mounted list and active row.
   useLayoutEffect(() => {
     const list = listRef.current;
     onIds({
@@ -205,8 +200,6 @@ export default function HeaderSearchPalette({
             onLink={(verb, list) =>
               onRun(() => {
                 if (!url) return;
-                // The link stays in the field until it plays, so a failed one can be tried again; a field
-                // edited meanwhile keeps its edit.
                 const submitted = value;
                 void listCommand(
                   linkAction(
@@ -246,10 +239,6 @@ export default function HeaderSearchPalette({
   );
 }
 
-/**
- * While typing: the best match as the top row (a hero on the TV), then recent searches that match, what the house has and
- * the first of each kind, as the results page orders them, and See all results last, with the kinds that have more. Nothing moves once shown (useSearchGroups).
- */
 function Typed({
   text,
   link,
@@ -277,12 +266,10 @@ function Typed({
   recents: string[];
   connected: boolean;
   selected: string;
-  /** Whether the keys or the pointer moved the selection since the last edit. */
   moved: boolean;
   rowKeys: RefObject<RowKeys | null>;
   onSelectRow: (value: string) => void;
   onRun: (run: () => void) => void;
-  /** A search whose result was played, to come back to. */
   onPlayed: (query: string) => void;
   onSearch: () => void;
   onRecent: (query: string) => void;
@@ -294,7 +281,6 @@ function Typed({
   const remote = usePaletteHits(link ? "" : text, scope, moved);
   const tv = isTvPresentation();
   const { top } = remote;
-  // The row whose menu is open, for this query.
   const [menu, setMenu] = useState<{ query: string; id: string } | null>(null);
   const opened = menu?.query === remote.query ? menu.id : null;
   const rowOf = (value: string): SearchHit | undefined =>
@@ -306,7 +292,6 @@ function Typed({
       (action) => action.label.startsWith("Queue") && action.run && !action.disabled,
     );
   const keys: RowKeys = {
-    // Shift+Enter on a result only ever queues; where there is nothing to queue it does nothing.
     queue: (value) => {
       const hit = rowOf(value);
       const runQueue = queueOf(hit)?.run;
@@ -331,14 +316,12 @@ function Typed({
       };
     },
   };
-  // The field's keys reach the rows that show: a render React sets aside never publishes its own.
   useLayoutEffect(() => {
     rowKeys.current = keys;
     return () => {
       rowKeys.current = null;
     };
   });
-  // Playing a hit makes its query a recent search, once its words are whole ones in the hit: "khruan" finds the band too.
   const relevance = useMemo(() => searchRelevance(remote.query), [remote.query]);
   const playedRef = useRef({ onPlayed, query: remote.query });
   useLayoutEffect(() => {
@@ -394,7 +377,6 @@ function Typed({
       />
     );
   const { devices, settings } = remote.things;
-  // A device is used on the results page, where its controls have room.
   const deviceRows = devices.found.length > 0 && (
     <CommandGroup heading="Devices">
       {devices.found.map((row) => (
@@ -464,7 +446,6 @@ function Typed({
             />
           </CommandGroup>
         ))}
-      {/* The top row's place is kept while the sources answer, so nothing under it moves when it comes. */}
       {remote.awaitsTop && (
         <div aria-hidden="true" className="flex items-center gap-3 px-2.5 py-2 tv:px-2 tv:pb-4">
           <Skeleton className="size-14 tv:size-48" />
@@ -486,7 +467,6 @@ function Typed({
       {ofTheHouse.map(rowsOf)}
       {!devices.isNamed && deviceRows}
       {remote.groups.filter((group) => !ofTheHouse.includes(group)).map(rowsOf)}
-      {/* Once nothing can come above them, or they would jump away under a finger. */}
       {!settings.isNamed && remote.isComplete && settingRows}
       <CommandGroup>
         <CommandItem value="query" onSelect={onSearch}>

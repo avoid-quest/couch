@@ -1,4 +1,3 @@
-/** Source-clock timestamps are integer microseconds; PCM is interleaved, never invented stereo. */
 export type CaptureAudioPacket = {
   generation: string;
   sequence: number;
@@ -31,8 +30,6 @@ export function validateCapturePacket(packet: CaptureAudioPacket) {
       throw new Error("Invalid captured sample.");
 }
 
-// Binary upload v1: 40-byte LE header and f32 interleaved samples. Generation is negotiated once.
-// Capture time is signed: a frame can precede its upload worker's performance.timeOrigin.
 export function decodeCapturePacket(
   data: Buffer,
   generation: string,

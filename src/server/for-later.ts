@@ -20,7 +20,6 @@ type Options = {
     QueueEntry,
     "subtitle" | "description" | "thumbnail" | "images" | "collection" | "creator"
   >;
-  /** Whether it plays now or was seen to the end: who saves it then wants to keep it, not to see it once. */
   isLiked?: (mediaId: string) => boolean;
   reservePlay: (playedBy?: PlaybackActor) => number;
   prepare: (entry: QueueEntry) => Promise<void>;
@@ -49,7 +48,6 @@ export function createForLater({
   webMetadata,
 }: Options) {
   const db = openSaved(databasePath);
-  // Saved items with no end said `live`; "Live" now names only the Live mode.
   db.exec(
     `UPDATE for_later SET entry = replace(entry, '"live":true', '"endless":true') WHERE entry LIKE '%"live":true%'`,
   );
@@ -59,7 +57,6 @@ export function createForLater({
     return JSON.parse(row.entry) as QueueEntry;
   };
   return {
-    /** Takes several out at once (saved.ts). */
     take(asked: Parameters<Take>[0]) {
       const taken = takeRows(db, "for_later", asked);
       if (!taken) return;
@@ -93,7 +90,7 @@ export function createForLater({
                     const item = publicItem(JSON.parse(entry));
                     return [{ ...item, ...(watched ? { watched: true } : {}) }];
                   } catch {
-                    return []; // One that can't be read doesn't hide the others.
+                    return [];
                   }
                 }),
               places: placesIn(db, "later"),
@@ -232,8 +229,7 @@ export function createForLater({
           const entry = get(id);
           await prepare(entry);
           authorize();
-          get(id); // Another controller may have removed it while the source was checked.
-          // Reserved only now, so a source that fails moves no output.
+          get(id);
           enqueue(
             { ...entry, id: SecureRandom.uuidV4Unsafe() },
             mode === "play" ? reservePlay(playedBy) : undefined,

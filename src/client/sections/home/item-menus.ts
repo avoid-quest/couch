@@ -15,9 +15,6 @@ import { providerNames, type ProviderItem } from "../../../shared/providers";
 import type { HistoryItem } from "../../../shared/viewing";
 import { resumeVerb } from "./continue";
 
-// A tile's menu holds its Details' verbs, and Details itself where the press plays.
-
-/** What one can do with something played before: `resume` is its press in Continue, and `menu` the rest. */
 export function useHistoryActions() {
   const shell = useShell();
   const { credentials, available } = shell;
@@ -81,7 +78,6 @@ export function useHistoryActions() {
   return { canPlay, resume, openDetails, removeFromContinue: removals.fromContinue, menu };
 }
 
-/** What one can do with something a source has: `play` is its press, and `menu` holds the rest. */
 export function useFoundActions() {
   const { credentials, available, enqueueProvider, openProvider } = useShell();
   const { connected } = useSessionGate();

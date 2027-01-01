@@ -20,9 +20,7 @@ function readBrowserPreference() {
   }
 }
 
-// Older desktop shells cannot grant consent for this installation.
 export const canSetReporting = couchApp ? !!couchApp.errorReporting : !!sentryDsn;
-/** The desktop app's answer. A browser knows at once. */
 const answered = couchApp
   ?.errorReporting?.()
   .then(applyReporting)
@@ -50,9 +48,7 @@ export function subscribeReporting(listener: () => void) {
 
 export const isReportingEnabled = () => enabled;
 
-// Reports are off until somebody turns them on, so most Devices never load Sentry.
 let sentry: typeof import("./sentry") | undefined;
-/** Loads what reports errors, if they are to be reported. Without it Couch works on, and tries again at the next start. */
 export async function loadReporting() {
   if (!sentryDsn) return;
   await answered;

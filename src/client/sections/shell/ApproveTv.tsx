@@ -20,12 +20,10 @@ import { groupedCode } from "./pairing-code";
 
 const slot = "h-14 min-w-0 w-auto flex-1 text-heading font-medium tabular-nums";
 
-/** /pair/tv: a paired admin confirms the TV whose code they scanned or typed (TvPairing). */
 export function ApproveTv() {
   const { credentials } = useShell();
   const { identity } = useSessionGate();
   const navigate = useNavigate();
-  // Read raw: the router would turn the digits into a number.
   const [code, setCode] = useState(
     () => /^\d{6}$/.exec(new URLSearchParams(location.search).get("code") ?? "")?.[0] ?? "",
   );

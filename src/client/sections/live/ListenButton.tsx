@@ -2,7 +2,6 @@ import type { ComponentProps } from "react";
 import { Button } from "@avoid.quest/ui";
 import type { Listening } from "./useListening";
 
-/** Join, or Leave while this device listens. */
 export function ListenButton({
   listening: { button, isListening },
   onLeft,
@@ -18,7 +17,6 @@ export function ListenButton({
       {...props}
       data-page-first
       variant={isListening ? "secondary" : "default"}
-      // Disabled it would lose the focus.
       aria-disabled={isPending || undefined}
       aria-busy={isPending || undefined}
       disabled={disabled}

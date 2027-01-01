@@ -25,8 +25,6 @@ import type { ExternalSubtitle } from "../shared/protocol";
 import type { WebMediaMetadata } from "./web-media";
 import { previewFromStoryboard, vttPreview, type PreviewInput } from "./preview-manifest";
 
-// Keep Couch's public player allowlists at the network boundary. A player
-// response cannot grant a new host permission to receive its tokens.
 function playerPolicy(site: VideoSite, page: URL) {
   let embed: URL | undefined;
   return (url: URL, use: "request" | "stream") => {
@@ -122,7 +120,6 @@ export function videoResolver(site: VideoSite) {
       );
     const allowed = playerPolicy(site, page);
     let playerAvailable = true;
-    // The title, embed and playlist share the original player deadline.
     const deadline = AbortSignal.timeout(RESOLVE_TIMEOUT_MS);
     const cancellation = signal ? AbortSignal.any([deadline, signal]) : deadline;
     let preview: PreviewInput | undefined;
@@ -138,14 +135,10 @@ export function videoResolver(site: VideoSite) {
             source: site,
             message: "The website sent something Couch can't play.",
           });
-        // Defer optional thumbnail manifests to the first seek. A slow
-        // preview must never consume the remaining player deadline.
         if (site === "animeunity" && method === "GET" && parsed.pathname.endsWith(".vtt")) {
           preview = vttPreview(url);
           return new Response(null, { status: 204 });
         }
-        // Try the advertised alternate only after a missing direct server
-        // or an unavailable playlist. Never follow malformed player data.
         const player = site === "movies123" && parsed.hostname === "ployan.me";
         const lookup = player && parsed.pathname.startsWith("/get/");
         if (lookup && !playerAvailable)
@@ -169,8 +162,6 @@ export function videoResolver(site: VideoSite) {
             ...(site === "animeunity" ? { maxBytes: MAX_HLS_MANIFEST_BYTES } : {}),
             maxRedirects: 0,
           })),
-          // Its own session:
-          // the page read serves get() and getMedia() and no other call, so every request passes the policy.
           Effect.provide(Session.layer),
           Effect.provideService(FetchHttpClient.Fetch, pageFetch),
         ),
@@ -186,7 +177,6 @@ export function videoResolver(site: VideoSite) {
         if (error._tag === "NetworkError" || error._tag === "Upstream")
           throw new ExtractionError("The website did not respond. Try again shortly.");
         if (error._tag === "NotFound") throw new ProviderError("Title not found.", 404);
-        // These sites list other sources for the same title.
         throw new ExtractionError(
           site === "animeunity"
             ? "AnimeUnity changed, or this was removed."
@@ -203,8 +193,6 @@ export function videoResolver(site: VideoSite) {
         return false;
       }
     };
-    // A progressive stream is returned without a manifest request. Check
-    // every stream candidate against the host allowlist, not just primary.
     if (!allowedStream(stream.url))
       throw new ExtractionError("The website doesn't offer this to play.");
     const safeDelivery: MediaDelivery = {

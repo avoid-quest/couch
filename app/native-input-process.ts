@@ -9,7 +9,6 @@ import type {
 import { isNativeChannelMap } from "../src/shared/audio-settings";
 import { prepareNativeCapture } from "./native-capture";
 
-/** One already-authorized publication. Each upload gets a fresh sample generation. */
 export function readNativeInput(
   executable: string,
   input: NativeAudioInput,
@@ -121,7 +120,6 @@ export function readNativeInput(
         } else if (action.op === "buffer" || action.op === "channels") {
           if (action.op === "channels" && !isNativeChannelMap(action.channelMap, input.channels))
             throw new Error("Choose an available channel or stereo pair for this native input.");
-          // Stream settings belong to one helper; replacing it starts a new sample generation.
           const resume = uploadId,
             url = uploadUrl,
             old = producer;
@@ -174,8 +172,6 @@ export type ReaderReply =
   | { type: "failed"; message: string; uploadId?: string }
   | { type: "reply"; request: number; value?: AudioCaptureFormat; error?: string };
 
-// In the app, Main forks this file (build/native-input.mjs) and drives it over its
-// parent port, so the input's sound reaches Core without waiting on Main's event loop.
 type ParentPort = {
   postMessage(message: ReaderReply): void;
   on(event: "message", listener: (event: { data: ReaderRequest }) => void): void;

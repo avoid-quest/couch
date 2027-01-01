@@ -45,10 +45,9 @@ export function guideText(value: unknown, max: number, optional = false): string
 }
 function guideIdentifier(value: unknown): string {
   guideText(value, 200);
-  return value as string; // IDs match exactly; only display text is trimmed.
+  return value as string;
 }
 export function guideUrl(value: unknown, base?: string): string {
-  // With a base it comes from a list that was read: the person's own link is fine.
   const refuse = () =>
     fail(
       base
@@ -111,7 +110,6 @@ export async function guideFetch(
       const response = await request(next, init);
       if ([301, 302, 303, 307, 308].includes(response.status))
         try {
-          // The raw Location, before URL parsing normalizes it.
           guideUrl(response.headers.get("location"), next);
         } catch (error) {
           await response.body?.cancel();
@@ -141,23 +139,17 @@ export async function guideFetch(
   return { url: resolvedUrl, bytes: await boundedBytes(response, maximum, signal) };
 }
 
-// A station must have a broadcast name. Generic playlists can infer one
-// from the filename, which could expose a private stream path in the UI.
 export function parseChannelPlaylist(lines: string[]) {
   const playlist = parseM3u(lines.join("\n"));
   const labels = lines.filter((line) => line.startsWith("#EXTINF:"));
   const entries = playlist.entries.map((entry, index) => {
     const label = labels[index] ?? "";
-    // Only the first comma outside attributes starts the name. Quotes
-    // and commas after it are part of the name itself.
     const hasName = /^#EXTINF:(?:"[^"]*"|[^",])*,\s*\S/.test(label);
     return !hasName ? { ...entry, title: entry.attributes?.["tvg-name"] ?? "" } : entry;
   });
   return { entries, tvgUrl: playlist.tvgUrl };
 }
 
-// Capability detection for direct live media playlists, not HLS playback parsing.
-// RFC 8216 sections 4.3.2.1 and 4.3.3 allow an omitted media sequence, defaulting to zero.
 export function liveHlsPlaylist(text: string, base: string): boolean {
   const lines = text.replaceAll("\r\n", "\n").split("\n");
   if (lines.shift() !== "#EXTM3U") return false;
@@ -223,8 +215,6 @@ export function liveHlsPlaylist(text: string, base: string): boolean {
   return target !== null && segments > 0 && duration === null && longest <= target;
 }
 
-// Channels that need playback headers or DRM can't play here, and a repeated tvg-id
-// can't map to the guide: both are skipped and counted rather than refusing the list.
 export function parseGuideChannels(
   text: string,
   sourceId: string,
@@ -302,7 +292,6 @@ export function parseGuideChannels(
   return { channels, skipped: { headers, duplicates: parsed.length - channels.length } };
 }
 
-// Kit's parser names the cause in XMLTV's own terms.
 const guideProblem = (cause: string) => {
   if (/exceeds/.test(cause)) return "This guide is too big for Couch.";
   if (/calendar time|timezone/.test(cause))

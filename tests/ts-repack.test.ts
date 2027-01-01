@@ -8,7 +8,6 @@ const directory = mkdtempSync(join(tmpdir(), "couch-ts-repack-test-"));
 const startedFile = join(directory, "started.json");
 const childInfo = () =>
   JSON.parse(readFileSync(startedFile, "utf8")) as { pid: number; cwd: string };
-// An FFmpeg that never lists a segment, as when a channel doesn't answer.
 const ffmpeg = join(directory, "ffmpeg.cjs");
 writeFileSync(
   ffmpeg,

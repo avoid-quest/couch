@@ -8,10 +8,6 @@ type Signal = LiveSignalMessage["signal"];
 type Ice = { urls: string[]; username?: string; credential?: string };
 type Helper = { child: ChildProcessByStdio<Writable, Readable, null>; peers: Set<string> };
 
-/**
- * The relay helper's forwarding job: the sharer's one connection (uplink) to this computer, and one per viewer
- * (downlink), carrying the uplink's packets without decoding them. The helper runs while any of them is open.
- */
 export function createForwarder(options: {
   executable?: string;
   iceServers: () => RTCIceServer[];
@@ -51,7 +47,6 @@ export function createForwarder(options: {
       }
       if (typeof event.peer !== "string" || !current.peers.has(event.peer)) return;
       if (event.op === "signal" && event.signal) options.signal(event.peer, event.signal);
-      // Core drops the peer, and close() tells the helper to let it go.
       else if (event.op === "failed")
         options.failed(
           event.peer,
@@ -68,7 +63,6 @@ export function createForwarder(options: {
     helper!.peers.add(command.peer);
   };
   return {
-    /** False without the bundled helper (a build from source without Go), or once it couldn't launch. */
     available: () => !unavailable,
     uplink(peerId: string, sourceId: string, picture: boolean, sound: boolean) {
       open({ op: "uplink", peer: peerId, source: sourceId, picture, sound });
@@ -82,7 +76,6 @@ export function createForwarder(options: {
     close(peerId: string) {
       if (!helper?.peers.delete(peerId)) return;
       send({ op: "close", peer: peerId });
-      // Nothing shared reaches Couch: let the helper go.
       if (!helper.peers.size) {
         helper.child.stdin.end();
         helper = undefined;

@@ -22,7 +22,6 @@ test("an episode from Up next that plays to its end has the one after it in Cont
   t.after(couch.close);
   await couch.hub.close();
   const store = openStore(couch.databasePath);
-  // Or what Core does once for older episodes would bring it too.
   store.saveContinueFilled();
   store.playback("evening").saveQueue([
     { id: "before", title: "Before", source: "http://127.0.0.1:9/before.mp4" },

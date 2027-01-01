@@ -27,7 +27,6 @@ import { aliveMessage } from "../src/shared/protocol";
 import { executableName, nodeExecutables } from "./executable.fixture";
 import { withState } from "./whole-state.fixture";
 
-// This limit and the connections' only keep a broken test from waiting for ever.
 export async function until(predicate: () => boolean) {
   const deadline = Date.now() + 15_000;
   while (!predicate()) {
@@ -36,7 +35,6 @@ export async function until(predicate: () => boolean) {
   }
 }
 
-/** What Core tells a page at once comes within a few of its answers, however slow the computer; what waits may take a second. */
 export async function atOnce(page: { ask: () => Promise<void> }, predicate: () => boolean) {
   for (let answers = 0; !predicate(); answers++) {
     if (answers === 20) throw new Error("Core told this page nothing of it at once.");
@@ -44,9 +42,6 @@ export async function atOnce(page: { ask: () => Promise<void> }, predicate: () =
   }
 }
 
-// Real hub, HTTP, WebSockets, ownership and output routing. The default replaces
-// FFmpeg with paced PCM; media opts into actual capture-speed WebM/HLS decoding.
-// local pairs "Local" with this process's own client device ID, so client components treat it as This device.
 export async function liveFixture({
   local = false,
   media,
@@ -56,12 +51,10 @@ export async function liveFixture({
   local?: boolean;
   media?: { ffmpeg: string; recording: Uint8Array };
   extraDevices?: number;
-  // Added to the receiver's socket address, such as "&vp9=1" for a Chromium receiver.
   receiverQuery?: string;
 } = {}) {
   const fetchLocal = globalThis.fetch;
   const previousPath = process.env.PATH;
-  // Observe actual FFmpeg directly in real-media runs; no wrapper process or shell.
   const realFfmpeg =
     media &&
     (/[\\/]/.test(media.ffmpeg)
@@ -152,7 +145,6 @@ setInterval(() => {}, 1000);
       { mode: 0o755 },
     );
     process.env.PATH = `${directory}${delimiter}${previousPath ?? ""}`;
-    // Helper selection is process-global: pick this fixture's executables and keep helper files in its directory.
     startHelpers(join(directory, "helpers"));
     await Promise.allSettled([helper("ffmpeg")]);
     const store = openStore(databasePath, true);
@@ -259,7 +251,6 @@ setInterval(() => {}, 1000);
     const uploadUrl = (sourceId: string, key: string, device = 0) =>
       `${hub.origin.replace("http:", "ws:")}/api/live/upload?${new URLSearchParams({ sourceId, key, token: device === -1 ? hostIdentity.token : identities[device]!.token })}`;
     const uploadToken = "1".repeat(64);
-    // Like live.ts, a publishing window records and uploads only while Core asks for its source (livePeers upload).
     const uploads = new Map<string, WebSocket>();
     const uploadStarts: { sourceId: string; at: number }[] = [];
     const answerUploads = (client: { socket: WebSocket }, device = 0) => {
@@ -281,8 +272,6 @@ setInterval(() => {}, 1000);
               upload.send(Buffer.from("fixture capture"));
               return;
             }
-            // Remux a finite real recording at capture speed, without another encode.
-            // Small clusters exercise incremental MediaRecorder-style delivery before EOF.
             const capture = spawn(realFfmpeg!, [
               "-hide_banner",
               "-loglevel",
@@ -325,8 +314,6 @@ setInterval(() => {}, 1000);
       };
     };
     answerUploads(publisher);
-    // A timestamped PCM producer like the desktop's: clock start, then real-time
-    // 10 ms stereo frames in binary upload v1, so Core measures real headroom.
     const streamCapture = async (
       client: { messages: ServerMessage[] },
       sourceId: string,
@@ -420,7 +407,6 @@ setInterval(() => {}, 1000);
               .split("\n")
               .map((line) => JSON.parse(line) as { pid: number; cwd: string; args: string })
           : [],
-      // Keep Core's database and address so SDK clients can exercise their own reconnection.
       restart: async () => {
         hubOptions.port = Number(new URL(hub.origin).port);
         await Promise.all(speakers.splice(0).map((speaker) => speaker.disconnect()));
@@ -478,7 +464,6 @@ setInterval(() => {}, 1000);
         if (state) await speaker.sendPlayerState(state);
         return delays;
       },
-      // PCM chunks the speaker last connected for a Device has received.
       heard: (index: number) => chunks[index] ?? 0,
       api: (path: string, body?: unknown) =>
         fetch(`${hub.origin}${path}`, {

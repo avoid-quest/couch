@@ -2,8 +2,6 @@ import { execFile } from "node:child_process";
 import { access, readFile, readdir, realpath } from "node:fs/promises";
 import { promisify } from "node:util";
 
-// Ethernet, Wi-Fi, other, virtual. Use hardware information: interface names
-// can be renamed on Windows, and en0 can be either Ethernet or Wi-Fi on macOS.
 export async function lanInterfacePriorities() {
   const priorities = new Map<string, number>();
   const run = async (file: string, args: string[]) =>
@@ -30,8 +28,6 @@ export async function lanInterfacePriorities() {
           "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; ConvertTo-Json -Compress -InputObject @(Get-NetAdapter | Select-Object Name, HardwareInterface, NdisPhysicalMedium, InterfaceType)",
         ]),
       );
-      // NDIS physical media: 1/9 = Wi-Fi, 14 = Ethernet; older wired drivers
-      // can report unspecified (0) with Ethernet's interface type (6).
       for (const adapter of adapters)
         priorities.set(
           adapter.Name,
@@ -77,14 +73,10 @@ export async function lanInterfacePriorities() {
                     ? 0
                     : 2,
             );
-          } catch {
-            /* An adapter can disappear while it is being inspected. */
-          }
+          } catch {}
         }),
       );
     }
-  } catch {
-    /* Selection falls back to conventional interface names. */
-  }
+  } catch {}
   return priorities;
 }

@@ -6,7 +6,6 @@ import {
   sampleRate,
 } from "../src/server/airplay-audio";
 
-// What rtpL16pay ! rtpstreampay writes: a 16-bit length, then RTP with payload type 96.
 const rtp = (
   sequence: number,
   timestamp: number,
@@ -46,7 +45,6 @@ const clock = () => {
     },
   };
 };
-// 10 ms of samples at 44.1 kHz, so packet boundaries fall on whole samples.
 const packet = 441;
 
 test("parses RTP L16 with CSRCs, an extension and padding, and refuses anything else", () => {
@@ -61,7 +59,7 @@ test("parses RTP L16 with CSRCs, an extension and padding, and refuses anything 
   });
   expect(parseRtp(rtp(7, 100, 2, 5, { payloadType: 97 }))).toMatchObject({ timed: true });
   expect(parseRtp(rtp(7, 100, 2, 5, { payloadType: 98 }))).toBeNull();
-  expect(parseRtp(Buffer.concat([rtp(7, 100, 2, 5), Buffer.from([1, 2])]))).toBeNull(); // Not whole stereo samples
+  expect(parseRtp(Buffer.concat([rtp(7, 100, 2, 5), Buffer.from([1, 2])]))).toBeNull();
   const version = rtp(7, 100, 2, 5);
   version[0] = 0x40;
   expect(parseRtp(version)).toBeNull();
@@ -76,7 +74,7 @@ test("reads frames in any chunking and rejects broken framing without buffering 
   for (let offset = 0; offset < bytes.length; offset += 7)
     expect(ingress.push(bytes.subarray(offset, offset + 7))).toBe(true);
   expect(ingress.stats.packets).toBe(2);
-  expect(ingress.push(Buffer.from([0xff, 0xff, 0]))).toBe(false); // Longer than any RTP packet UxPlay sends
+  expect(ingress.push(Buffer.from([0xff, 0xff, 0]))).toBe(false);
   expect(ingress.push(Buffer.from([0, 0]))).toBe(false);
   expect(ingress.push(framed(Buffer.from("not rtp at all")))).toBe(true);
   expect(ingress.stats.invalid).toBe(1);
@@ -86,10 +84,8 @@ test("plays the sender's samples in timestamp order on Core's clock, a quarter s
   const time = clock(),
     ingress = createAudioIngress({ now: time.now });
   ingress.tick();
-  // Arrive out of order: the second packet first.
   ingress.push(framed(rtp(1, 1000 + packet, packet, 2)));
   ingress.push(framed(rtp(0, 1000, packet, 1)));
-  // The first to arrive set the playout clock a quarter second behind it; the earlier one still plays first.
   time.advance(250);
   const first = values(ingress.tick().pcm);
   expect(first.length).toBe(sampleRate / 4);
@@ -107,16 +103,13 @@ test("emits exactly the elapsed samples, filling loss and pauses with silence", 
   let emitted = 0,
     nonzero = 0;
   for (let index = 0; index < 100; index++) {
-    // Every tenth packet is lost.
     if (index % 10 !== 3) ingress.push(framed(rtp(index, index * packet, packet, 1000)));
     time.advance(10);
     const { pcm } = ingress.tick();
     emitted += pcm.length / bytesPerSample;
     nonzero += values(pcm).filter((value) => value !== 0).length;
   }
-  // 75 packets' 10 ms played (the last 25 are still buffered), less the 8 lost among them.
   expect(nonzero).toBe((75 - 8) * packet);
-  // A paused sender sends nothing: what was buffered plays, then Core's stream keeps its clock with silence.
   time.advance(1500);
   const paused = values(ingress.tick().pcm);
   emitted += paused.length;
@@ -131,7 +124,7 @@ test("follows 32-bit timestamp wrap and a new stream from another pipeline", () 
   ingress.tick();
   const start = 2 ** 32 - packet;
   ingress.push(framed(rtp(0, start, packet, 1)));
-  ingress.push(framed(rtp(1, start + packet, packet, 2))); // Wraps to 0
+  ingress.push(framed(rtp(1, start + packet, packet, 2)));
   expect(ingress.stats.resyncs).toBe(0);
   expect(ingress.buffered()).toBe(sampleRate / 4 + 2 * packet);
   ingress.push(framed(rtp(0, 77, packet, 5, { ssrc: 0x9999 })));
@@ -151,7 +144,6 @@ test("never buffers more than two seconds ahead, and skips a stalled event loop 
   expect(ingress.tick().pcm.length).toBe(sampleRate * 2 * bytesPerSample);
 });
 
-// Couch's UxPlay patch: payload type 97, each timestamp the sender's play time on the wall clock.
 const wallClock = (wallAtZero: number) => {
   const time = clock();
   return { ...time, wall: () => wallAtZero + time.now() };
@@ -163,8 +155,7 @@ const end = ({ pcm, at }: { pcm: Buffer; at: number }) =>
 test("hands a sender-timed stream on as it arrives, stamped when the sender means it heard", () => {
   const time = wallClock(1_800_000_000_000),
     ingress = createAudioIngress(time);
-  const first = senderTime(time.wall() + 1750); // About 1.75 s ahead, as a sender's ALAC is
-  // UxPlay rounds the sample period, so packets meet a sample early or late; the fourth is lost.
+  const first = senderTime(time.wall() + 1750);
   const starts = [0, packet - 1, 2 * packet, 4 * packet, 5 * packet + 1];
   starts.forEach((start, index) =>
     ingress.push(framed(rtp(index, first + start, packet, 1000, { payloadType: 97 }))),
@@ -173,17 +164,14 @@ test("hands a sender-timed stream on as it arrives, stamped when the sender mean
   const heard = ingress.tick();
   expect(heard.at).toBeCloseTo(1750, 1);
   const samples = values(heard.pcm);
-  // Contiguous across the seams; the lost packet is silence of its own length.
   expect(samples.length).toBe(6 * packet);
   expect(samples.filter((value) => value === 0).length).toBe(packet);
   expect(samples.slice(3 * packet, 4 * packet).every((value) => value === 0)).toBe(true);
-  // A quiet sender: silence goes out a second ahead, continuing the sender's timeline.
   time.advance(1000);
   const quiet = ingress.tick();
   expect(values(quiet.pcm).every((value) => value === 0)).toBe(true);
   expect(quiet.at).toBeCloseTo(end(heard), 1);
   expect(end(quiet)).toBeCloseTo(2000, 0);
-  // Its sound after a pause arrives ahead of that silence and continues it.
   ingress.push(framed(rtp(9, senderTime(time.wall() + 1750), packet, 7, { payloadType: 97 })));
   const resumed = ingress.tick();
   expect(resumed.at).toBeCloseTo(end(quiet), 1);
@@ -196,7 +184,6 @@ test("hands a sender-timed stream on as it arrives, stamped when the sender mean
 });
 
 test("places a sender-timed timestamp at the time nearest now, across the 32-bit wrap", () => {
-  // A wall clock where the sender's time 1.75 s ahead is 50 samples before a wrap.
   const time = wallClock(((2 ** 32 * 1000) / sampleRate) * 40_000 - 1750),
     ingress = createAudioIngress(time);
   const first = (senderTime(time.wall() + 1750) - 50 + 2 ** 32) % 2 ** 32;
@@ -210,7 +197,7 @@ test("places a sender-timed timestamp at the time nearest now, across the 32-bit
 test("never covers a sender-timed stream that keeps arriving with silence, at the least lead it may have", () => {
   const time = wallClock(1_800_000_000_000),
     ingress = createAudioIngress(time);
-  const first = senderTime(time.wall() + 1010); // Just above the second the quiet silence goes out
+  const first = senderTime(time.wall() + 1010);
   let nonzero = 0;
   for (let index = 0; index < 100; index++) {
     ingress.push(framed(rtp(index, first + index * packet, packet, 1, { payloadType: 97 })));
@@ -222,14 +209,12 @@ test("never covers a sender-timed stream that keeps arriving with silence, at th
   expect(ingress.stats.late).toBe(0);
 });
 
-// What airplay.ts does with each packet: one the stream refuses, timed otherwise, starts another source.
 const sources = (time: ReturnType<typeof wallClock>) => {
   const list = [createAudioIngress(time)];
   let sequence = 0;
   return {
     list,
     current: () => list.at(-1)!,
-    // A packet the sender means heard `ms` from now on the wall clock.
     send(ms: number, value: number, samples = packet) {
       const parsed = parseRtp(
         rtp(sequence++, senderTime(time.wall() + ms), samples, value, { payloadType: 97 }),
@@ -244,9 +229,7 @@ const sources = (time: ReturnType<typeof wallClock>) => {
 test("plays a sender whose time isn't ahead by what a sender's is by its arrival, a quarter second behind", () => {
   const time = wallClock(1_800_000_000_000),
     stream = sources(time);
-  time.advance(5_000); // Core has been up five seconds
-  // Due as it arrives (a sender that never answers UxPlay's clock requests), an hour in the past
-  // (further back than Core's uptime) and an hour ahead: none is a time Couch can play at.
+  time.advance(5_000);
   for (const ms of [0, -3_600_000, 3_600_000]) {
     const ingress = createAudioIngress(time);
     expect(
@@ -278,8 +261,6 @@ test("a far-future sender time neither silences the sender, nor holds its sound,
     stream.current().tick();
   }
   expect(stream.current().timed()).toBe(true);
-  // One packet an hour ahead: the stream is timed by arrival from then on, and the sender's next
-  // packets play rather than wait an hour.
   stream.send(3_600_000, 9);
   expect(stream.list.length).toBe(2);
   let last = Buffer.alloc(0);
@@ -292,7 +273,6 @@ test("a far-future sender time neither silences the sender, nor holds its sound,
   expect(values(last).length).toBeGreaterThan(0);
   expect(values(last).every((value) => value === 2)).toBe(true);
 
-  // A sender that stays an hour ahead plays in real time, holding no more than a packet may wait.
   const steady = sources(time);
   let emitted = 0;
   steady.current().tick();
@@ -305,7 +285,6 @@ test("a far-future sender time neither silences the sender, nor holds its sound,
   expect(steady.list.length).toBe(1);
   expect(emitted).toBe(300 * packet);
 
-  // A sender racing ahead: each tick a small packet just under 2 s after the last.
   const racing = sources(time);
   let out = 0,
     ahead = 1750;
@@ -316,7 +295,6 @@ test("a far-future sender time neither silences the sender, nor holds its sound,
     time.advance(20);
     for (const ingress of racing.list) out += ingress.tick().pcm.length / bytesPerSample;
   }
-  // No more than what the time passed holds, and what the sender may be ahead by.
   expect(out).toBeLessThanOrEqual(((time.now() - started + 3000) * sampleRate) / 1000);
 });
 
@@ -329,8 +307,6 @@ test("a sender clock that steps back plays on without a gap, at the sender's tim
     time.advance(10);
     before = stream.current().tick();
   }
-  // Half a second back, still ahead by what a sender's is: the half second that overlaps the sound
-  // already out is dropped, and the rest continues it.
   let until = end(before),
     played = 0;
   for (let index = 0; index < 100; index++) {
@@ -346,8 +322,6 @@ test("a sender clock that steps back plays on without a gap, at the sender's tim
   expect(stream.list.length).toBe(1);
   expect(stream.current().stats.late).toBe(50);
   expect(played).toBe(50 * packet);
-  // Thirty seconds back, no longer ahead: dropped as late for as long as UxPlay may hold a packet
-  // back, then timed by arrival, a quarter second after it arrives.
   for (let index = 0; index <= 200; index++) {
     stream.send(1250 - 30_000, 3);
     time.advance(10);
@@ -363,7 +337,7 @@ test("a sender clock that steps back plays on without a gap, at the sender's tim
     time.advance(10);
     heard += values(stream.current().tick().pcm).filter((value) => value === 3).length;
   }
-  expect(heard).toBe((50 - 25) * packet); // 500 ms out, less the quarter second before it
+  expect(heard).toBe((50 - 25) * packet);
 });
 
 test("a sender-timed stream drops what arrives late after a stall and plays on at the sender's time", () => {
@@ -374,8 +348,6 @@ test("a sender-timed stream drops what arrives late after a stall and plays on a
     time.advance(10);
     stream.current().tick();
   }
-  // 800 ms with nothing from the sender (Wi-Fi or Core stalled), then what it sent meanwhile at once:
-  // the first of it now under a second ahead.
   for (let index = 0; index < 80; index++) {
     time.advance(10);
     stream.current().tick();

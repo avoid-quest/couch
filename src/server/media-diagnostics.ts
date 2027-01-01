@@ -2,7 +2,6 @@ import { Predicate } from "effect";
 import { createHmac, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 
-// Per-run fingerprints compare request context without recording header values or IPs.
 const key = randomBytes(32);
 const fingerprint = (value: string | null) =>
   value ? createHmac("sha256", key).update(value).digest("hex").slice(0, 12) : null;
@@ -60,7 +59,6 @@ export function mediaHeaders(value: unknown) {
     agent:
       agent === "Version" ? "Safari" : (agent ?? (ua === "Couch" ? "Couch" : ua ? "other" : null)),
     platform: /Windows|Android|iPhone|iPad|Macintosh|Linux/.exec(ua)?.[0] ?? null,
-    // Even Referer and Origin can carry credentials. Compare, never print their values.
     context: Object.fromEntries(
       ["user-agent", "referer", "origin", "accept", "accept-language", "sec-fetch-mode"].map(
         (name) => [name, fingerprint(fields[name] ?? null)],

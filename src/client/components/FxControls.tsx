@@ -37,7 +37,6 @@ type FxSaveListener = {
   onDone: (save: FxSave) => void;
 };
 
-// One save queue survives panel close/reopen so an in-flight drag cannot overtake a newer edit.
 let lastFxRun: ((action: Action) => Promise<boolean>) | null = null;
 let activeFxListener: FxSaveListener | null = null;
 const sharedFxSaves = createFxSaves(async (save) => {
@@ -60,14 +59,11 @@ export function FxControls({
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
-  // What this person changed and Core hasn't confirmed yet, for the item it was changed on.
   const [draft, setDraft] = useState<FxSave | null>(null);
-  // Before any edit on a new item: what waits for the previous one is dropped.
   useLayoutEffect(() => {
     lastFxRun = run;
     const listener: FxSaveListener = {
       playbackId,
-      // `run` says why one failed.
       onDone: (save) =>
         setDraft((current) => (current?.settings === save.settings ? null : current)),
     };
@@ -77,11 +73,9 @@ export function FxControls({
       if (activeFxListener === listener) activeFxListener = null;
     };
   }, [run, playbackId]);
-  // A knob still settling when the panel closes is sent for the item it was turned on.
   useEffect(() => () => sharedFxSaves.flush(), []);
   const shown = draft?.playbackId === playbackId ? draft.settings : settings;
   const disabled = !!unavailable;
-  // Switches, adds and removals save at once; a knob sends many changes a second and Core hears where it settles.
   const change = (next: FxSettings, settling = false) => {
     const save = { playbackId, settings: next };
     setDraft(save);
@@ -182,7 +176,6 @@ export function FxControls({
                       min={param.min}
                       max={param.max}
                       step={param.step}
-                      // A knob of whole numbers goes step by step.
                       mapping={param.mapping.floating() ? param.mapping : undefined}
                       className={isBandOff(effect, param) ? "opacity-50" : undefined}
                       bipolar={param.min < 0 && param.max > 0}

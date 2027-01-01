@@ -23,11 +23,6 @@ import { execFile } from "node:child_process";
 import { useHelper } from "./helpers";
 import { hlsPreview } from "./hls-preview";
 
-// Raw MPEG-TS plays through mpegts.js. Chromium has no MPEG-1/2 video, AC-3/E-AC-3 or
-// MP2 decoder, so those channels play in Core's own mpv (#644 ticket 1). ffmpeg reads the
-// channel's real codecs; mpegts.js would report MP2 as MP3. Keep the conservative HEVC
-// fallback when a Linux host is requested; remote-only outputs try their own browser.
-// Actual HEVC decoding depends on the browser build and device.
 const linux = process.platform === "linux";
 async function transport(
   url: string,
@@ -68,9 +63,6 @@ async function transport(
   return { mpegts: true, ...(mpv ? { mpv: true } : {}), ...(hostMpv ? { hostMpv: true } : {}) };
 }
 
-// An HLS channel says its codecs in the playlist (RFC 8216 CODECS). hls.js picks a variant
-// Chromium decodes, so it plays in mpv only when every variant needs MPEG-2 video, AC-3 or
-// E-AC-3 without AAC beside it, or HEVC when the Linux host is requested.
 export function mpvPlaylist(text: string, hevc = linux) {
   const manifest = parseHlsManifest(text);
   const variants =
@@ -131,7 +123,6 @@ export function createGuide({
   const assertOpen = () => {
     if (closed) throw new GuideError("The guide is closing.", 503);
   };
-  // Clients learn only whether a source has a guide, never its URL.
   const sources = () =>
     db
       .query<
@@ -163,13 +154,9 @@ export function createGuide({
   const programSelect =
     "SELECT id, channel_id AS channelId, start, end, title, description FROM iptv_programs";
   function publishSourcesChanged(ids: string[]) {
-    // A disconnected player cannot undo a committed guide mutation or
-    // prevent controllers from receiving its invalidation.
     try {
       onSourcesChanged(ids);
-    } catch {
-      /* The session owns player availability. */
-    }
+    } catch {}
     onChange();
   }
 
@@ -205,7 +192,6 @@ export function createGuide({
         ),
         channels = parsed.channels;
       skipped = parsed.skipped;
-      // The XMLTV guide is optional: without one, channels have no programmes.
       const guide = source.guideUrl
         ? await guideFetch(source.guideUrl, guideLimits.xmlBytes, request, combined)
         : null;
@@ -266,7 +252,6 @@ export function createGuide({
         ? " The channels you had are still there."
         : "";
       const message = `${error instanceof GuideError ? error.message : "Couldn't load this list."}${kept}`;
-      // Never copy parser, fetch, or upstream response text into public errors.
       if (!replacing) {
         db.query("UPDATE iptv_sources SET error = ? WHERE id = ?").run(message, source.id);
         onChange();
@@ -276,7 +261,6 @@ export function createGuide({
     } finally {
       if (refreshes.get(source.id) === controller) refreshes.delete(source.id);
     }
-    // Keep post-commit effects outside the refresh failure path.
     publishSourcesChanged(changed);
     return { source: sources().find((item) => item.id === source.id)!, skipped };
   }
@@ -357,7 +341,6 @@ export function createGuide({
 
   return {
     sources,
-    // What a channel shows at `at` from its guide, and when the next programme starts.
     programmeAt(id: string, at = Date.now()) {
       const now = db
         .query<GuideProgram, [string, number, number]>(
@@ -374,8 +357,6 @@ export function createGuide({
     async getPlayable(id: string, signal: AbortSignal, hostOutput: boolean) {
       const item = channel(id);
       signal.throwIfAborted();
-      // Only identified HLS URLs enter this EVENT increment. Other live media
-      // must not wait for a body that may never finish before playback.
       if (!new URL(item.streamUrl).pathname.toLowerCase().endsWith(".m3u8"))
         return {
           source: item.streamUrl,
@@ -402,9 +383,7 @@ export function createGuide({
           liveHlsPlaylist(text, media.url) && /^#EXT-X-PLAYLIST-TYPE:EVENT\r?$/m.test(text);
         mpv = mpvPlaylist(text, linux && hostOutput);
         hostMpv = linux && mpvPlaylist(text, true);
-      } catch {
-        /* Unknown transports and failed probes keep ordinary Play. */
-      }
+      } catch {}
       signal.throwIfAborted();
       shutdown.signal.throwIfAborted();
       if (channel(id).streamUrl !== item.streamUrl)
@@ -477,8 +456,6 @@ export function createGuide({
           const value = await body(req);
           administrator();
           definition(source.id);
-          // A blank URL keeps the saved one; Couch never sends saved URLs back to clients.
-          // A null guide URL removes the guide, and the refresh drops its programmes.
           return json(
             await refresh(
               {
@@ -575,13 +552,9 @@ export function createGuide({
                 AbortSignal.any([req.signal, shutdown.signal, AbortSignal.timeout(5_000)]),
               );
               const text = Buffer.from(media.bytes).toString("utf8");
-              // Only a directly supplied live HLS media playlist qualifies here.
-              // Master playlists, VOD, and unknown transports keep ordinary Play.
               if (liveHlsPlaylist(text, media.url) && channel(item.id).streamUrl === item.streamUrl)
                 liveEdge = "reload";
-            } catch {
-              /* A failed capability probe must not prevent playback. */
-            }
+            } catch {}
             caller();
             return json({ liveEdge, catchup: null });
           }

@@ -2,11 +2,6 @@ import { keptKinds, moved, type KeptId, type KeptKind, type SavedMove } from "..
 import { ControllerError } from "./devices";
 import { openDatabase, type Database } from "./sqlite";
 
-/**
- * Core's four lists of saved things, and the one order they stand in: the lowest `position` first, whichever list holds
- * it. `places` is the table that keeps it: an older Couch writes whole rows of `saved_playlists`, so that one can't get
- * a column more. `own` is how a list was ordered before it had positions.
- */
 const lists = {
   later: {
     table: "for_later",
@@ -27,7 +22,6 @@ const lists = {
     table: "radio_favorites",
     places: "radio_favorites",
     columns: "id TEXT PRIMARY KEY, station TEXT NOT NULL",
-    // A row nobody can read has no name.
     own: "iif(json_valid(station), json_extract(station, '$.name'), NULL) COLLATE NOCASE",
     time: "savedAt",
   },
@@ -51,10 +45,6 @@ const columnsOf = (db: Database, table: SavedTable) =>
     .all()
     .map(({ name }) => name);
 
-/**
- * Merges the lists of an older Couch, newest first. Each keeps its own order: what somebody put above something newer
- * stays above it. What has no time, from before Couch remembered it, comes last.
- */
 function mergeLists(db: Database) {
   const all = keptKinds.flatMap((kind) => {
     const { table, places, own, time } = lists[kind];
@@ -82,22 +72,17 @@ function mergeLists(db: Database) {
     db.query(`UPDATE ${places} SET position = ? WHERE id = ?`).run(index + 1, id);
 }
 
-/** Couch's database with the lists of saved things in it. */
 export function openSaved(databasePath: string, timeout = 2_000) {
   const db = openDatabase(databasePath, { timeout });
   db.transaction(() => {
     for (const { table, columns } of Object.values(lists))
       db.exec(`CREATE TABLE IF NOT EXISTS ${table} (${columns})`);
-    // Whether a film was seen to the end since it was saved: 0 is not yet, 1 is watched, and NULL is for what somebody
-    // saved as it played or after it was seen. They liked it, so it stays where it is.
     if (!columnsOf(db, "for_later").includes("watched"))
       db.exec("ALTER TABLE for_later ADD COLUMN watched INTEGER DEFAULT 0");
     if (!columnsOf(db, "saved_playlists").includes("source"))
       db.exec("ALTER TABLE saved_playlists ADD COLUMN source TEXT");
-    // The one order began with the lists' places in it.
     if (!db.query("SELECT 1 FROM sqlite_master WHERE name = 'saved_list_places'").get())
       mergeLists(db);
-    // An older Couch that ran in between knows nothing of these: what it removed goes, what it saved stands on top.
     db.exec("DELETE FROM saved_list_places WHERE id NOT IN (SELECT id FROM saved_playlists)");
     const saved = db
       .query<{ id: string }, []>(
@@ -109,13 +94,11 @@ export function openSaved(databasePath: string, timeout = 2_000) {
   return db;
 }
 
-/** Everything saved, in its order. */
 const savedOrder = (db: Database) =>
   keptKinds
     .flatMap((kind) =>
       db
         .query<{ id: string; position: number }, []>(
-          // A list that was removed leaves its place, for Undo.
           `SELECT id, position FROM ${lists[kind].places} WHERE id IN (SELECT id FROM ${lists[kind].table}) ORDER BY position, id`,
         )
         .all()
@@ -123,7 +106,6 @@ const savedOrder = (db: Database) =>
     )
     .toSorted((a, b) => a.position - b.position);
 
-/** Where each thing of a list stands in the one order. */
 export const placesIn = (db: Database, kind: KeptKind): Record<string, number> =>
   Object.fromEntries(
     db
@@ -135,18 +117,12 @@ export const placesIn = (db: Database, kind: KeptKind): Record<string, number> =
 const topOf = `SELECT min(position) AS top FROM (${Object.values(lists)
   .map(({ places }) => `SELECT min(position) AS position FROM ${places}`)
   .join(" UNION ALL ")})`;
-/**
- * The place of what is saved now: on top, whatever the clock says. It is the time, so that nothing gets the place of
- * what was on top and can still come back with Undo.
- */
 export const topPlace = (db: Database) =>
   Math.min((db.query<{ top: number | null }, []>(topOf).get()?.top ?? 0) - 1, -Date.now());
 
-/** A list's own place, on top. */
 export const placeList = (db: Database, id: string) =>
   db.query("INSERT INTO saved_list_places VALUES (?, ?)").run(id, topPlace(db));
 
-/** Moves one thing. Those it went past take each other's places, so whatever is out for Undo still has its own. */
 export function moveSaved(db: Database, move: SavedMove) {
   return db
     .transaction(() => {

@@ -8,7 +8,6 @@ import type { Sharing } from "./ShareControl";
 import { Pane } from "@/components/Pane";
 import { shareTitle } from "./share";
 
-/** What goes out while this device shares, how many receive it, and Stop. A press opens the rest. */
 export function SharingPill({
   shared,
   isWide = false,
@@ -52,7 +51,6 @@ export function SharingPill({
             >
               {title}
             </span>
-            {/* Nobody reads 0 here too, not only in its line. */}
             <span className="flex shrink-0 items-center gap-1 text-meta text-muted-foreground tabular-nums">
               <Users aria-hidden="true" className="size-3.5" />
               {viewers.length}

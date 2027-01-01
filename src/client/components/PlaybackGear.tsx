@@ -19,10 +19,6 @@ const PlaybackMenu = lazyPart(() =>
   import("@/components/PlaybackSettings").then((loaded) => ({ default: loaded.PlaybackMenu })),
 );
 
-/**
- * Options, for whatever plays, here or on another device. A capture has nothing in it. Where what plays has no menu of its
- * own (the bar), Details ends the rows, and `detailsFocus` is the control that Back from there returns to.
- */
 export function PlaybackGear({
   state,
   connected,
@@ -57,7 +53,6 @@ export function PlaybackGear({
   };
   const { transportReady, seekable } = playbackCapabilities(state, connected);
   const tracks = !isAudioOnly(playback, current, player.tracks);
-  // A station has nothing to choose: no button for it.
   if (!tracks && !seekable && !detailsFocus) return null;
   return (
     <Pane
@@ -65,7 +60,6 @@ export function PlaybackGear({
       title="Options"
       open={open}
       onOpenChange={(next, { reason, cancel }) => {
-        // Back in a setting returns to the rows, as on a TV's own menus: a phone's own Back closes a sheet by its actions.
         if (!next && view && (reason === "escape-key" || reason === "imperative-action")) {
           cancel();
           setView(null);

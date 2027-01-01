@@ -8,7 +8,6 @@ import { Pane } from "@/components/Pane";
 import { viewersOf } from "./share";
 import { useShowShare } from "./show-share";
 
-/** What this device shares, who receives it, and Stop sharing; null while it shares nothing. */
 function useSharing() {
   const { state, localLiveSourceId, liveSharing, endLive } = useSessionGate();
   const [isStopping, setIsStopping] = useState(false);
@@ -30,7 +29,6 @@ function useSharing() {
 }
 export type Sharing = NonNullable<ReturnType<typeof useSharing>>;
 
-/** The capture runs on once nobody receives it: one line, each time the last one leaves, gone once one is back or it ends. */
 function useStillSharing(shared: Sharing | null) {
   const { liveSharing } = useSessionGate();
   const wasReceived = useRef(false);
@@ -38,32 +36,21 @@ function useStillSharing(shared: Sharing | null) {
   const id = shared?.sharing.source.id;
   useEffect(() => {
     if (shared && !count && wasReceived.current)
-      stillSharing(
-        // It stops only the share it spoke of.
-        () => {
-          if (liveSharing.current()?.source.id === id) void shared.stop();
-        },
-        shared.sharing.source.intent === "live",
-      );
+      stillSharing(() => {
+        if (liveSharing.current()?.source.id === id) void shared.stop();
+      }, shared.sharing.source.intent === "live");
     else dismiss("sharing");
     wasReceived.current = count > 0;
   }, [count, id]);
 }
 
-/** Whether this browser can take a picture or a sound to share. */
 export const mayShare = () => !!navigator.mediaDevices?.getUserMedia;
 
-/** On a phone what this device shares is a line above the bar; elsewhere it stands in the header. */
 const useIsInHeader = () => {
   const { tvPresentation } = useSessionGate();
   return useIsDesktop() || tvPresentation;
 };
 
-/**
- * The header's Share (docs/live-inputs.md): a button on a device that can capture, and while it shares, what goes out,
- * who receives it, and Stop. Both stay this device's own: another device's Remote never reaches them on a TV. Settings
- * can hide the button (a TV does by default), never what goes out.
- */
 export function ShareControl() {
   const shared = useSharing();
   const isInHeader = useIsInHeader();
@@ -81,7 +68,6 @@ export function ShareControl() {
   );
 }
 
-/** The same above the bar, on a phone. */
 export function SharingLine({ className }: { className?: string }) {
   const shared = useSharing();
   const isInHeader = useIsInHeader();
@@ -92,7 +78,6 @@ export function SharingLine({ className }: { className?: string }) {
   ) : null;
 }
 
-/** The same in the player, which has neither of them; on a phone its top row has no room for the name. */
 export function SharingInPlayer() {
   const shared = useSharing();
   return shared && <Pill shared={shared} className="max-sm:[&_[data-share-title]]:sr-only" />;
@@ -104,7 +89,6 @@ function Pill(props: { shared: Sharing; isWide?: boolean; className?: string }) 
   return share ? <share.SharingPill {...props} /> : null;
 }
 
-/** Share: the header's, or Settings' while the header hides it. */
 export function ShareButton({
   className,
   variant = "ghost",

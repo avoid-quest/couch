@@ -4,7 +4,6 @@ import { isUpdateVersion, type UpdateChannel } from "../shared/updates";
 const repository = "https://github.com/avoid-quest/couch";
 const pageSize = 30;
 
-/** Plain text for React to render. Keep the changes, with the original release one link away. */
 export function releaseNoteItems(body: string): string[] {
   const items: string[] = [];
   let skip = false;
@@ -32,7 +31,6 @@ export function releaseNoteItems(body: string): string[] {
   return items;
 }
 
-/** Share GitHub reads across viewers and channels; history is fetched only when someone opens it. */
 export function createReleaseHistory(fetcher: typeof fetch = fetch) {
   const cache = new Map<number, { until: number; releases: ReleaseNotes[]; more: boolean }>();
   const pending = new Map<number, Promise<{ releases: ReleaseNotes[]; more: boolean }>>();

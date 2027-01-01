@@ -20,10 +20,6 @@ import {
 } from "../../../shared/radio";
 import { metaLine } from "@/media-caption";
 
-/**
- * The stations on air: the saved ones, then `recent` (what this device played), then the built-in ones, each once and
- * with its current show.
- */
 export function useOnAir(enabled = true, recent: RadioStation[] = []) {
   const { credentials, current } = useShell();
   const { connected, state } = useSessionGate();
@@ -31,7 +27,6 @@ export function useOnAir(enabled = true, recent: RadioStation[] = []) {
     ...radioFavoritesListQuery(credentials),
     enabled: connected && enabled,
   });
-  // Built-in stations fill the shelf, so a fresh Couch opens on something playable.
   const builtIn = useQuery({
     ...radioSearchQuery(credentials, "avoid radio", ""),
     enabled: connected && enabled,
@@ -47,19 +42,13 @@ export function useOnAir(enabled = true, recent: RadioStation[] = []) {
   ]);
   const shownIds = new Set(stations.map(({ id }) => id));
   const programmesShown = connected && enabled;
-  // Only what the tiles say: an answer that says the same renders nothing, where all of Home would hold a phone's main
-  // thread, which its sound needs too, for some 60 ms each minute. Made anew at each render, as what's on changes with
-  // the time too.
   const programmes = useQuery({
     ...radioProgrammesQuery(credentials),
     enabled: programmesShown,
     refetchInterval: 60_000,
-    // Core answers for every station it knows, a radio playlist's thousands too.
     select: (guides) =>
       radioShows(Object.fromEntries(Object.entries(guides).filter(([id]) => shownIds.has(id)))),
   });
-  // Tiles say what's on; progress lines keep their own clock (RadioProgress). Ticking for progress here, or in
-  // useStationShow, would render all of Home every 15 s.
   useRadioBoundaryClock([], programmes.data && { expiresAt: programmes.data.next });
   const show = (id: string) => programmes.data?.shows[id] ?? null;
   const playing = (station: RadioStation) =>
@@ -74,9 +63,7 @@ export function useOnAir(enabled = true, recent: RadioStation[] = []) {
     pending:
       enabled &&
       (favorites.isPending || builtIn.isPending || (programmesShown && programmes.isPending)),
-    /** The stations themselves are still loading; their shows may follow (a tile keeps room for one). */
     loading: enabled && (favorites.isPending || builtIn.isPending),
-    /** Playing, then the show and its first two categories, else the station's first two tags: tiles in a row read alike. */
     meta: (station: RadioStation, on = show(station.id)) =>
       metaLine(
         playing(station) && playbackStatus(state, connected).label,
@@ -87,9 +74,6 @@ export function useOnAir(enabled = true, recent: RadioStation[] = []) {
   };
 }
 
-/**
- * A station tile's menu, its Details' verbs and Details itself, since the tile's press plays. A station played from a link may be in no list, so its tile is where it can be saved.
- */
 export function useStationMenu() {
   const { credentials, available, enqueueRadio } = useShell();
   const { connected } = useSessionGate();
@@ -118,11 +102,6 @@ export function useStationMenu() {
   };
 }
 
-/**
- * A playing station's show: Core's programme for the playback, else the show its tile shows, so its title and artwork
- * (the show's photo, else the station's logo) are the same on the tile, the now-playing bar, Home's hero and the player,
- * while it loads as while it plays. Null for anything but a station on air.
- */
 export function useStationShow(): RadioProgrammeDetails | null {
   const { credentials, current, programme } = useShell();
   const { connected, state } = useSessionGate();

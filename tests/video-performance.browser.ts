@@ -1,4 +1,3 @@
-// Real renderer and live-session paths; only Core signaling and UI reads are fixtures.
 import { mountUiAudit } from "./ui-audit.browser";
 import { connectRenderer, play } from "../src/client/session/renderer";
 import {
@@ -88,7 +87,6 @@ export async function prepareVideo(
     };
   };
   const addedSenders: ReturnType<typeof parameters>[] = [];
-  // Observe the production peers without changing codec selection, encoding or congestion control.
   window.RTCPeerConnection = class extends NativePeer {
     constructor(configuration?: RTCConfiguration) {
       super(configuration);
@@ -245,7 +243,6 @@ export async function prepareVideo(
         const loaded = new Promise<void>((resolve) => (secondaryFrame!.onload = () => resolve()));
         document.body.append(secondaryFrame);
         await loaded;
-        // The second frame has its own renderer globals and production player.
         const other = secondaryFrame.contentWindow as Window & {
           prepareVideoReceiver: (bridge: ReceiverBridge) => Promise<SecondaryFixture>;
         };
@@ -359,7 +356,6 @@ export async function prepareVideo(
     };
     const startupMs = performance.now() - started;
     await document.fonts.ready;
-    // Real playback clock updates reach the production timeline while video keeps playing.
     clock = setInterval(() => {
       void audit.updateClock({
         playbackId: "p",
@@ -557,7 +553,6 @@ export async function prepareVideo(
           totalFrames: total,
           droppedFrames: dropped,
           droppedPercent: total ? (dropped / total) * 100 : null,
-          // Playback quality counts include dropped frames; callbacks are limited by display refresh.
           videoFps: (total - dropped) / seconds,
           presentedFps:
             firstPresented === undefined ? 0 : (lastPresented! - firstPresented) / seconds,

@@ -42,12 +42,10 @@ type ProgressRow = Omit<HistoryItem, "watched" | "playedBy"> & {
   continueAt: number | null;
 };
 export type ProgressSnapshot = Array<ProgressRow & { profileId: string }>;
-// Every state sent to every page carries them all, and a list to choose from is no help much longer than this.
 const maxGroups = 20;
 type SavedSound = { volume: number; muted: number } & Tone;
 const progressView = ({ playedBy, continueAt: _continueAt, ...row }: ProgressRow): HistoryItem => ({
   ...row,
-  // The row remembers that it was once finished; one started again since is unfinished again.
   watched: !!row.watched && row.position < continueFrom,
   ...(playedBy ? { playedBy: JSON.parse(playedBy) } : {}),
 });
@@ -61,7 +59,6 @@ function profileName(value: unknown) {
 }
 
 export function openStore(path: string, remoteControlEnabled = false) {
-  // Main may save the name at the same time (app/device-name.ts).
   const db = openSaved(path, 5_000);
   db.exec(`
     CREATE TABLE IF NOT EXISTS session (
@@ -111,7 +108,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
   ) {
     db.exec("ALTER TABLE viewing_progress ADD COLUMN playedBy TEXT");
   }
-  // When the episode before it was finished: from then on it stands in Continue, though nobody played it yet.
   if (
     !db
       .query<{ name: string }, []>("PRAGMA table_info(viewing_progress)")
@@ -180,7 +176,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
     CREATE TABLE IF NOT EXISTS device_groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, outputs TEXT NOT NULL);
   `);
 
-  // Playbacks replace the one saved queue; it becomes the first Playback once (#644 ticket 9).
   if (!db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'playback'").get())
     db.transaction(() => {
       db.exec(
@@ -199,7 +194,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
           legacy.context,
         );
     }).immediate();
-  // Each Playback keeps the Mixer's All trim; older rows play at the Devices' levels.
   if (
     !db
       .query<{ name: string }, []>("PRAGMA table_info(playback)")
@@ -228,7 +222,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
       .some((column) => column.name === "fx")
   )
     db.exec("ALTER TABLE playback ADD COLUMN fx TEXT");
-  // Saved items with no end said `live`; "Live" now names only the Live mode.
   db.exec(
     `UPDATE playback SET queue = replace(queue, '"live":true', '"endless":true') WHERE queue LIKE '%"live":true%'`,
   );
@@ -248,7 +241,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
   ) {
     db.exec("ALTER TABLE installation ADD COLUMN deviceId TEXT");
   }
-  // Every Device keeps one volume and mute; they start at the one volume Couch kept before.
   for (const table of ["devices", "installation"])
     if (
       !db
@@ -273,7 +265,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
       db.exec(
         `ALTER TABLE ${table} ADD COLUMN bass INTEGER NOT NULL DEFAULT 0; ALTER TABLE ${table} ADD COLUMN treble INTEGER NOT NULL DEFAULT 0`,
       );
-  // A Device is a TV as it last connected, so it stays one while it's off and across restarts.
   for (const table of ["devices", "installation"])
     if (
       !db
@@ -282,10 +273,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
         .some((column) => column.name === "tv")
     )
       db.exec(`ALTER TABLE ${table} ADD COLUMN tv INTEGER NOT NULL DEFAULT 0`);
-  // Each row is a paired Device; the app window that runs this Couch is the
-  // installation's Device, named by the installation name (#644 ticket 5).
-  // Kept in memory: every state sent to every page asks for all of them. Write them only through
-  // writeDevices, and read them back after the transaction: one that fails must leave nothing here.
   let paired:
     | Map<string, { device: Device; tokenHash: string; tv: number } & SavedSound>
     | undefined;
@@ -306,7 +293,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
     return db.query(sql);
   };
   const pairedDevice = (id: string) => pairedDevices().get(id)?.device ?? null;
-  // Kept in memory: every message to every page asks which Device is the host.
   let installed: { name: string; deviceId: string | null } | undefined;
   const installation = () =>
     (installed ??= db
@@ -333,7 +319,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
     if (!found) throw new ControllerError("This device is no longer paired.", 404);
     return found;
   };
-  /** An older Couch forgets a device without its groups, so one that isn't here any more is left out. */
   const groups = (): DeviceGroup[] =>
     db
       .query<{ id: string; name: string; outputs: string }, []>(
@@ -353,7 +338,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
       )
       .run(id, name, JSON.stringify(outputs));
   const removeGroup = (id: string) => db.query("DELETE FROM device_groups WHERE id = ?").run(id);
-  /** A Device that got another ID stays in its groups. */
   const regroup = (from: string, to: string) =>
     db.query("UPDATE device_groups SET outputs = replace(outputs, ?, ?)").run(from, to);
   db.exec(
@@ -379,7 +363,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
         `SELECT profileId, ${progressColumns} FROM viewing_progress WHERE mediaId = ? ORDER BY lastPlayedAt DESC, rowid DESC LIMIT 1`,
       )
       .get(mediaId);
-  /** An episode whose turn came when the one before it was finished, `at` that time. */
   const waitInContinue = (next: QueueEntry, at: number, profileId: string | null) => {
     const mediaId = playbackMediaId(next);
     if (!mediaId) return;
@@ -425,29 +408,23 @@ export function openStore(path: string, remoteControlEnabled = false) {
     return profile;
   };
 
-  // AirPlay's password, entered once on each device: about 59 random bits, in three groups of letters
-  // and digits that can't be mistaken for one another (no i, l, o, 0 or 1). UxPlay checks it with MD5
-  // Digest, so it must be too long to guess over the network and slow to recover from a captured exchange.
   const airPlayAlphabet = "abcdefghjkmnpqrstuvwxyz23456789";
   const airPlayCode = () =>
     Array.from({ length: 3 }, () =>
       Array.from({ length: 4 }, () => airPlayAlphabet[randomInt(airPlayAlphabet.length)]).join(""),
     ).join("-");
   const airplayIdentity = () => {
-    // A random, locally administered unicast MAC address, as UxPlay's -m takes it.
     const address = randomBytes(6);
     address[0] = (address[0]! & 0xfc) | 0x02;
     db.query("INSERT OR IGNORE INTO installation_airplay VALUES (1, 0, ?, ?)").run(
       airPlayCode(),
       Hex.encode(address).replace(/..(?!$)/g, "$&:"),
     );
-    // A four-digit code from before AirPlay used a password is too short to be one.
     db.query("UPDATE installation_airplay SET code = ? WHERE id = 1 AND length(code) < 14").run(
       airPlayCode(),
     );
     const { askCode, ...saved } = db
       .query<{ code: string; deviceId: string; askCode: number }, []>(
-        // Its own table, so an older build still reads and writes the identity. On unless saved off.
         "SELECT code, deviceId, coalesce(ask.enabled, 1) AS askCode FROM installation_airplay LEFT JOIN installation_airplay_ask_code AS ask USING (id) WHERE id = 1",
       )
       .get()!;
@@ -507,7 +484,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
         "INSERT INTO installation_local_relay VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled",
       ).run(Number(enabled));
     },
-    // The AirPlay receiver's switch, the code a new sender enters, and the address that keeps it the same receiver to senders.
     airplayEnabled() {
       return !!db
         .query<{ enabled: number }, []>("SELECT enabled FROM installation_airplay WHERE id = 1")
@@ -643,7 +619,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
       if (!isInterfaceSize(size)) throw new ControllerError("Choose a supported interface size.");
       db.query("UPDATE installation_appearance SET scale = ? WHERE id = 1").run(size);
     },
-    // Each Playback keeps its own Up next, cursor and Autoplay context (#644 ticket 9).
     playbackIds() {
       return db
         .query<{ id: string }, []>("SELECT id FROM playback ORDER BY rowid")
@@ -729,7 +704,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
             const previous = row()?.cursor ?? null;
             save("cursor", entryId);
             beforeCommit?.();
-            // A live input is usable only while its capture exists, never after restart.
             const current = row();
             if (current?.cursor === entryId) {
               const queue = JSON.parse(current.queue) as QueueEntry[];
@@ -769,7 +743,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
       const device = db
         .query<{ audioDelay: number }, []>("SELECT audioDelay FROM playback_device WHERE id = 1")
         .get()!;
-      // Older installations also saved replayGain; local music playback is gone.
       const { replayGain: _replayGain, ...profile } = row
         ? JSON.parse(row.preferences)
         : { audioLanguage: "", subtitleLanguage: "", subtitles: "auto", speed: 1 };
@@ -910,10 +883,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
       }
       return items;
     },
-    /**
-     * What Continue holds, latest first, each with when it came there: what was left after its first minute, by its latest
-     * play, and an episode whose turn it is.
-     */
     unfinishedHistory(limit: number): { item: HistoryItem; at: number }[] {
       return db
         .query<ProgressRow & { at: number }, [number, number]>(
@@ -934,15 +903,10 @@ export function openStore(path: string, remoteControlEnabled = false) {
           "SELECT mediaId, continueAt FROM viewing_progress WHERE continueAt IS NOT NULL",
         )
         .all(),
-    /** Whether what was finished before Couch kept the next episode has it (continue.ts). */
     isContinueFilled: () => !!db.query("SELECT 1 FROM continue_filled").get(),
     saveContinueFilled() {
       db.exec("INSERT OR IGNORE INTO continue_filled VALUES (1)");
     },
-    /**
-     * A page of what was played after `time`, from after the row `after`, so nobody holds Core up for all of it. At 0 is
-     * what was finished, or taken out of Continue; what was left before Continue begins was skipped.
-     */
     playedSince(time: number, after: number) {
       return db
         .query<
@@ -989,7 +953,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
       );
       return true;
     },
-    /** `next` is the episode after one that was finished. Whether a film that waited in Saved is watched with it. */
     saveProgress(profileId: string, item: HistoryItem, entry?: QueueEntry, next?: QueueEntry) {
       return db.transaction(() => {
         db.query(`INSERT INTO viewing_progress (profileId, mediaId, title, position, duration, watched, lastPlayedAt, playedBy)
@@ -1013,8 +976,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
             )
             .get(item.mediaId);
           const previous: QueueEntry | undefined = saved ? JSON.parse(saved.entry) : undefined;
-          // A playing item's snapshot can predate a catalog refresh. Preserve its
-          // trusted descriptive fields without changing transport or progress.
           const metadata =
             previous?.source === entry.source
               ? Object.fromEntries(
@@ -1096,7 +1057,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
         }
       }).immediate();
     },
-    // The app window that runs this Couch keeps its sound with the installation; "host" until it has an ID.
     deviceSound(id: string): { volume: number; muted: boolean; tone?: Tone } {
       const row =
         id === (installation().deviceId ?? "host")
@@ -1135,11 +1095,9 @@ export function openStore(path: string, remoteControlEnabled = false) {
     saveDeviceTv(id: string, tv: boolean) {
       if (id === (installation().deviceId ?? "host"))
         db.query("UPDATE installation SET tv = ? WHERE id = 1").run(Number(tv));
-      // Each page that connects says it anew.
       else if (pairedDevices().get(id)?.tv !== Number(tv))
         writeDevices("UPDATE devices SET tv = ? WHERE id = ?").run(Number(tv), id);
     },
-    // A speaker's Sendspin static delay as it last reported it; its player keeps the value itself.
     deviceSyncDelay: (id: string) =>
       db
         .query<{ delay: number }, [string]>("SELECT delay FROM device_sync_delay WHERE id = ?")
@@ -1149,7 +1107,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
         "INSERT INTO device_sync_delay VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET delay = excluded.delay",
       ).run(id, delay);
     },
-    // The Device each Device chose for its Play (PlaysOn).
     playsOn: () =>
       new Map(
         db
@@ -1181,7 +1138,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
       writeGroup({ id, name: group.name, outputs: group.outputs });
     },
     removeGroup,
-    /** Pairs the Device whose ID is `id`; code-authorized token replacement grants Controller access. */
     pair(id: unknown, name?: unknown) {
       if (!isDeviceId(id))
         throw new ControllerError("Update Couch on this device, then pair again.");
@@ -1206,11 +1162,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
       }).immediate();
       return token;
     },
-    /**
-     * A connected Device presents its stable ID. Legacy pairings and Devices
-     * whose ID changed take the presented ID after token authentication. Returns
-     * whether anything changed.
-     */
     identify(token: string | null, id: unknown) {
       if (!isDeviceId(id)) return false;
       if (token === null) {
@@ -1284,7 +1235,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
             db.query(
               "DELETE FROM controller_claims WHERE recovery = 0 AND consumed = 0 AND code_hash != ?",
             ).run(hash(code));
-          // Reconfiguring a recovery code must never extend its first expiry or revive it.
           db.query(
             "INSERT OR IGNORE INTO controller_claims (code_hash, recovery, expiresAt) VALUES (?, ?, ?)",
           ).run(hash(code), Number(recovery), Date.now() + 600_000);
@@ -1322,7 +1272,6 @@ export function openStore(path: string, remoteControlEnabled = false) {
       installed = undefined;
       return name;
     },
-    /** The app wrote the name itself (app/device-name.ts). */
     installationRenamed() {
       installed = undefined;
     },

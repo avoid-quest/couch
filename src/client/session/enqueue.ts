@@ -6,7 +6,6 @@ import type { RadioStation } from "../../shared/radio";
 
 type How = { on?: PlayOutput[]; placement?: "next" };
 
-/** What plays or queues something a source has; a list comes whole. */
 export const providerAction = (
   item: ProviderItem,
   playNow: boolean,

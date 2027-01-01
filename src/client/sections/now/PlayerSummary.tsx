@@ -13,7 +13,6 @@ import { PlayerStatus } from "./PlayerStatus";
 import { usePlayerCopy } from "./usePlayerCopy";
 import { usePlaying } from "./usePlaying";
 
-/** What plays beside its artwork: the title, where it comes from, and what Info adds in place. */
 export function PlayerSummary({
   info,
   infoRegion,
@@ -28,16 +27,13 @@ export function PlayerSummary({
   const { current, player, show, title, artwork, separate, soundOnly, byline } = usePlaying();
   const { context, detailHref, linkedTitle, stationTags } = usePlayerCopy();
   const detailNavigation = useDetailNavigation();
-  // The artwork stands at its own shape.
   const [artFrame, artRatio] = useArtRatio(artwork.thumbnail, 1);
   if (!current) return null;
-  // Without artwork: what a device shares, a sound, or a picture that shows somewhere else.
   const Sign = artwork.sign ?? (soundOnly ? Music2 : MonitorIcon);
   const separateWindow = separate && ["playing", "paused"].includes(player?.status ?? "");
   const nowPlaying =
     player?.nowPlaying &&
     [player.nowPlaying.artist, player.nowPlaying.title].filter(Boolean).join(" — ");
-  // A station's tags wait for Info; its link stays the same element either way, so focus on it survives Info.
   const copyContext =
     show && stationTags.length ? (
       <RadioStationLine station={context} tags={info ? stationTags : []} />
@@ -57,7 +53,6 @@ export function PlayerSummary({
           <Sign className="size-12 text-muted-foreground" />
         )}
       </div>
-      {/* The media title leads, then where it comes from; Info adds the rest under them in place. Then what's wrong, if anything. */}
       <div data-player-audio-copy className="grid min-w-0 gap-3 [&_[data-media-context]]:text-base">
         {title && <BigTitle title={title}>{linkedTitle}</BigTitle>}
         {byline && (

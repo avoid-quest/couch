@@ -5,8 +5,6 @@ import { youtubeFixture } from "./youtube.fixture";
 import type { ServerMessage } from "../src/shared/protocol";
 
 async function fixture(t: TestContext) {
-  // Only YouTube's HTTP transport is a fixture. The receiver plays H.264, so the VP9 screen
-  // gets its own picture-only preparation.
   const youtube = youtubeFixture(t, "Programme", 60, { separate: true });
   const f = await liveFixture({ extraDevices: 1 });
   t.after(async () => {

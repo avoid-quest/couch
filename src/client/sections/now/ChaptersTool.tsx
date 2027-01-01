@@ -8,7 +8,6 @@ import type { Action } from "../../../shared/protocol";
 import { chapterAt, chapterName, hasChapters } from "./player-presentation";
 import { SidePanel } from "./SidePanel";
 
-/** The chapter that plays, by its name beside the time, as on YouTube: a press opens all of them at the side. */
 export function ChaptersTool({
   state,
   run,
@@ -55,7 +54,6 @@ export function ChaptersTool({
               <span className="grid h-15 w-26.5 place-items-center overflow-hidden rounded-sm bg-white/5">
                 <PlaybackThumbnail
                   playbackId={playbackId}
-                  // The first moment is often the end of the last scene.
                   second={chapter.startSec + 2}
                   className="max-w-27"
                 />

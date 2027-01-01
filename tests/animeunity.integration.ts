@@ -7,12 +7,9 @@ import { createProviders } from "../src/server/providers";
 import { createForLater } from "../src/server/for-later";
 import { providerItemId } from "../src/server/providers/http";
 
-// Kit's first AnimeUnity mirror.
 const transport = "https://animeunity.cv";
 const anime = `${animeUnityOrigin}/anime/12-one-piece`;
 const episode = `${anime}/5987`;
-// Reduced public fields observed in /archivio, /anime/12-one-piece, /info_api
-// and the linked Vixcloud embed; domains rechecked on 2026-10-19. IDs/numbers vary in edge cases.
 const row = {
   id: 12,
   slug: "one-piece",
@@ -432,7 +429,6 @@ test("Vixcloud resolution copies the public playlist protocol and retains episod
   assert.deepEqual(media.subtitles, []);
   assert.ok(calls.some((call) => call.url === embed));
   assert.ok(!calls.some((call) => call.url.endsWith("/preview.vtt")));
-  // get() and getMedia() share one GET of the episode page.
   assert.equal(calls.filter((call) => call.url.startsWith(`${transport}/anime/`)).length, 1);
 });
 

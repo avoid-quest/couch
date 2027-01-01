@@ -38,7 +38,6 @@ function previewExpiry(url: URL): number | undefined {
   return /^\d+$/.test(raw) && Number.isSafeInteger(Number(raw) * 1000) ? Number(raw) * 1000 : NaN;
 }
 
-// Mirror Couch's playback-preview raster and cue bounds so optional storyboards stay safe.
 export function previewFromStoryboard(
   storyboard: PreviewStoryboard | undefined,
   now = Date.now(),
@@ -144,8 +143,6 @@ export function parsePreviewVtt(text: string, base: string): PreviewSource | und
   return previewFromStoryboard(readCues(text, base, { maxBytes: previewManifestLimit }));
 }
 
-// Successful metadata belongs to this resolved source, never a URL shared
-// across playbacks. Concurrent controllers share work; the last leaving cancels.
 export function createPreviewResolver(fetcher: typeof fetch = publicFetch) {
   const completed = new WeakMap<
     PreviewManifest,
@@ -161,8 +158,6 @@ export function createPreviewResolver(fetcher: typeof fetch = publicFetch) {
     running++;
     try {
       const signal = AbortSignal.any([cancellation, AbortSignal.timeout(5000)]);
-      // At most master + one A/V playlist + one declared image playlist. Their
-      // reused/downloaded bodies share 512 KiB and three redirects (six requests).
       let remaining = previewManifestLimit,
         redirects = 0;
       const read = async (

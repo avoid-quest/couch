@@ -14,7 +14,6 @@ import { nameOf, rowName, type MixerProps } from "./parts";
 
 type Change = Pick<MixerProps, "connected" | "run">;
 
-/** This device while it isn't in it, in the words of what happens. */
 export function Here({ rows, connected, run }: Change & { rows: Row[] }) {
   const here = hereToo(rows);
   if (!here) return null;
@@ -55,7 +54,6 @@ export function Here({ rows, connected, run }: Change & { rows: Row[] }) {
   );
 }
 
-/** On a phone, a TV's direction pad, also while nothing plays there. */
 export function RemoteLink({ device }: { device: Row["device"] }) {
   if (!isTouch() || isTvPresentation() || !device.tv || !device.online) return null;
   if (!device.sharing?.audio && !device.sharing?.video) return null;
@@ -71,7 +69,6 @@ export function RemoteLink({ device }: { device: Row["device"] }) {
   );
 }
 
-/** One line for the device and whether it plays this, and one for what it plays of it: its picture, its sound, how loud. */
 export function Device({ row, connected, run, onOpen }: Change & { row: Row; onOpen: () => void }) {
   const id = useId();
   const { device, output, plays, status } = row;
@@ -82,7 +79,6 @@ export function Device({ row, connected, run, onOpen }: Change & { row: Row; onO
   return (
     <>
       <div data-nav-row className="flex min-h-11 items-center gap-3 pr-1">
-        {/* Its name opens its own page, what the switch beside it doesn't say. */}
         <button
           type="button"
           data-opens={device.id}
@@ -116,7 +112,6 @@ export function Device({ row, connected, run, onOpen }: Change & { row: Row; onO
 const part =
   "size-11 shrink-0 text-foreground aria-pressed:bg-transparent data-pressed:bg-transparent";
 
-/** What a device plays of it. Without a picture there is only sound, which its button mutes instead of taking it out. */
 function Parts({
   row,
   name,
@@ -131,7 +126,6 @@ function Parts({
   const { device, showsPictures, picture, sound, level } = row;
   const isHeard = sound.on && !device.muted;
   return (
-    // A remote's Left and Right change the level at once; Down from the name reaches the signs before it.
     <div data-nav-row className="flex min-h-11 items-center pl-6">
       {showsPictures && (
         <Toggle
@@ -193,7 +187,6 @@ function Parts({
   );
 }
 
-/** A shared picture on several devices: each as soon as it can, or all at once. */
 export function InSync({ inSync, connected, run }: Change & { inSync: boolean }) {
   const id = useId();
   return (

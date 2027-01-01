@@ -13,7 +13,6 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(proc, { recursive: true, force: true }));
 
-// A thread as Linux tells of it: its policy is field 41 of its stat (2 is real time).
 const thread = (pid: number, tid: number, name: string, policy = 0) => {
   const fields = Array.from({ length: 52 }, () => "0");
   fields[40] = `${policy}`;
@@ -46,14 +45,12 @@ const commandLine = {
   appendSwitch: (name: string, value = "") => void switches.set(name, value),
   getSwitchValue: (name: string) => switches.get(name) ?? "",
 };
-// What the app does at its start, and says.
 const start = (run?: (args: string[]) => void) => {
   using log = spyOn(console, "log").mockImplementation(() => {});
   const output = createLiveOutput(commandLine, system(run));
   return { output, said: log.mock.calls.flat().join() };
 };
 
-// The app asks on Linux alone, and Windows has none of what this reads.
 const testLinux = test.skipIf(process.platform === "win32");
 
 testLinux(
@@ -63,14 +60,12 @@ testLinux(
     const usual = (run?: (args: string[]) => void) => {
       const { output, said } = start(run);
       expect(output).toBeUndefined();
-      // Nothing about Chromium's sound changes there.
       expect(Object.fromEntries(switches)).toEqual({ "disable-features": "Other" });
       return said;
     };
     expect(usual()).toBe(
       "Live's output: 512 frames, as pipewire doesn't play this computer's sound",
     );
-    // PipeWire for pictures alone, beside PulseAudio.
     program(100, "pipewire");
     thread(100, 101, "data-loop.0", 2);
     expect(usual()).toContain("pipewire-pulse doesn't play");
@@ -96,7 +91,6 @@ testLinux(
   "the short output is Live's alone, and only its own threads come before other work",
   async () => {
     using log = spyOn(console, "log").mockImplementation(() => {});
-    // A song's output that plays on.
     thread(process.pid, 10, "threaded-ml");
     thread(page, page + 10, "AudioOutputDevi");
     pipeWire(2);
@@ -113,7 +107,6 @@ testLinux(
     expect(asked.map((args) => args.at(-2)).toSorted()).toEqual(
       [`${page + 11}`, `${page + 21}`, "11", `${page}`].toSorted(),
     );
-    // The app's own process never gets the limit under which Linux ends a program.
     expect(asked.filter(([file]) => file!.endsWith("prlimit")).map((args) => args[2])).toEqual([
       `${page}`,
     ]);

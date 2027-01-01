@@ -23,7 +23,6 @@ export function parseLiveRelay(value: unknown): LiveRelay | null {
   return { urls, username, credential };
 }
 
-// Standard TURN configuration is optional; Core's LAN STUN remains the default.
 export function liveTurnFromEnvironment(environment: NodeJS.ProcessEnv): RTCIceServer | undefined {
   const urls = environment.COUCH_LIVE_TURN_URL,
     username = environment.COUCH_LIVE_TURN_USERNAME,

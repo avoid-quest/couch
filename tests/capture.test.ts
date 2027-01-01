@@ -109,7 +109,6 @@ function harness(
       );
       return granted;
     },
-    // Resolves with Main's single answer, which may wait for the owner.
     display(overrides: Partial<Parameters<Display>[0]> = {}) {
       return new Promise<Parameters<Parameters<Display>[1]>[0] | null>((resolve, reject) => {
         let answers = 0;
@@ -185,7 +184,6 @@ test("capture preparation never grants another origin, frame, camera or app wind
     await h.display({ frame: { url: h.contents.mainFrame.url } as typeof h.contents.mainFrame }),
   ).toBeNull();
   expect(await h.display()).toEqual({ video: screen, audio: "loopback" });
-  // A screen's sound is part of the selection, never just of the page's request.
   for (const audio of [false, undefined]) {
     await h.capture.prepare({ kind: "screen", sourceId: screen.id, audio });
     expect(await h.display()).toEqual({ video: screen });
@@ -261,7 +259,6 @@ test("another Couch's page gets the microphone only after this computer's owner 
     async () => true,
     async () => ({ response: answer }),
   );
-  // This computer's own Couch shares as before, without a prompt.
   await h.capture.prepare({ kind: "microphone" });
   expect(h.request("media", ["audio"])).toBe(true);
   expect(h.prompts).toEqual([]);
@@ -287,7 +284,6 @@ test("another Couch's page gets the microphone only after this computer's owner 
   expect(h.request("media", ["audio"])).toBe(false);
   await h.capture.prepare({ kind: "microphone" });
   expect(h.prompts).toHaveLength(3);
-  // A screen is asked about when the page opens it, not when it is prepared.
   await h.capture.sources();
   await h.capture.prepare({ kind: "screen", sourceId: screen.id });
   expect(h.prompts).toHaveLength(3);
@@ -304,7 +300,6 @@ test("another Couch's page gets a screen, window or this computer's audio only a
   let answer = 0;
   const h = remote(async () => ({ response: answer }));
   await h.capture.sources();
-  // The page's own name for a source is ignored; Main names it from its own list.
   await h.capture.prepare({
     kind: "screen",
     sourceId: screen.id,
@@ -319,7 +314,6 @@ test("another Couch's page gets a screen, window or this computer's audio only a
   expect(parent).toBe(h.window);
   expect(options.message).toContain("“Studio display”");
   expect([options.defaultId, options.cancelId]).toEqual([0, 0]);
-  // A denied request leaves nothing to open or ask about again.
   expect([h.check("display-capture"), h.check("media"), h.request("media", [])]).toEqual([
     false,
     false,
@@ -335,7 +329,6 @@ test("another Couch's page gets a screen, window or this computer's audio only a
   expect(await h.display()).toBeNull();
   expect(h.prompts).toHaveLength(2);
 
-  // Without the sound in the selection, the prompt and the grant are the picture only.
   await h.capture.prepare({ kind: "screen", sourceId: "window:2:0" });
   expect(await h.display()).toEqual({
     video: { id: "window:2:0", name: "Music app", kind: "window" },
@@ -343,7 +336,6 @@ test("another Couch's page gets a screen, window or this computer's audio only a
   await h.capture.prepare({ kind: "screen", sourceId: screen.id, audio: true });
   expect(await h.display({ audioRequested: false })).toEqual({ video: screen });
 
-  // PC audio says the page also gets the picture.
   await h.capture.prepare({ kind: "system-audio", sourceId: screen.id });
   expect(await h.display()).toEqual({ video: screen, audio: "loopback" });
   const asked = h.prompts.length;
@@ -351,7 +343,6 @@ test("another Couch's page gets a screen, window or this computer's audio only a
   expect(await h.display({ audioRequested: false })).toBeNull();
   expect(h.prompts).toHaveLength(asked);
 
-  // A selection that doesn't say what it shares arms nothing.
   for (const selection of [
     { kind: "screen", sourceId: screen.id, audio: "yes" },
     { kind: "system-audio", sourceId: screen.id, audio: false },
@@ -388,7 +379,6 @@ test("a display prompt answered after cancel, Close, navigation, a new request o
     await h.capture.sources();
     await h.capture.prepare({ kind: "screen", sourceId: screen.id, audio: true });
     const requesting = h.display();
-    // While the owner decides, nothing is open and a second request is refused at once.
     expect([h.check("display-capture"), h.check("media"), h.request("media", [])]).toEqual([
       false,
       false,

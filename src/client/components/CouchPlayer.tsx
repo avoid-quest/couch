@@ -11,7 +11,6 @@ import { livePlayback, playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
 import { muted, stalls } from "./PlaybackTransport";
 
-/** Kit's player, which is Video.js's, around Couch's controls: they drive one CouchMedia, which sends every action to Core. */
 export function CouchPlayer({
   state,
   run,
@@ -41,8 +40,6 @@ function couchMediaSource(
   loaded: number | null,
 ): CouchMediaSource {
   const player = state?.player;
-  // Live shows no timeline or Play button (PlaybackTransport). One that plays would read the time every animation frame, on
-  // the thread Live is heard from.
   if (livePlayback(state)) {
     const own = state?.devices?.find((device) => device.id === deviceId());
     return onlyVolume(deviceId(), own?.volume ?? player?.volume ?? 0, own?.muted ?? false);

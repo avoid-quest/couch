@@ -25,10 +25,6 @@ async function pairingPost<T>(origin: string, path: string, body: unknown) {
   return result as T;
 }
 
-/**
- * An unpaired TV shows a code and its QR; a paired admin's phone approves it (/pair/tv), and the TV, polling with the
- * request's secret, pairs by itself. A request lasts ten minutes; an expired one gives way to a new code.
- */
 export function TvPairing({ status, onEnterCode }: { status: ReactNode; onEnterCode: () => void }) {
   const { pairingOrigin, details } = useSessionGate();
   const join = useJoin();
@@ -64,7 +60,6 @@ export function TvPairing({ status, onEnterCode }: { status: ReactNode; onEnterC
     if (poll.error instanceof ApiError && poll.error.status === 404) void request.refetch();
   }, [poll.error]);
   const name = details?.name ?? "Couch";
-  // The QR opens this Couch's LAN address, which the phone reaches; this tab's own origin may be localhost.
   const base = new URL(details?.urls?.[0] ?? pairingOrigin);
   const link = code && `${base.origin}/pair/tv?code=${code}`;
   return (
@@ -106,7 +101,6 @@ export function TvPairing({ status, onEnterCode }: { status: ReactNode; onEnterC
           Enter a code instead
         </Button>
       </div>
-      {/* The QR keeps a light ground so every phone camera can read it. */}
       {link && (
         <div className="bg-foreground p-3">
           <Qr

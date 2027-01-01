@@ -28,9 +28,6 @@ async function until(predicate: () => boolean, label: string) {
   }
 }
 
-// An eight-segment live window of 1 s segments advances at wall-clock speed. This locks the age of
-// samples at their scheduled play time, not just startup speed or group routing: sound starts where
-// hls.js starts a picture, three target durations back, plus Core's 1 s lead and up to a segment.
 for (const silent of [false, true])
   test(
     `live HLS ${silent ? "silence" : "sound"} starts where its pictures start, on both speakers`,

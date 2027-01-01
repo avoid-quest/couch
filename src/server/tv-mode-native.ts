@@ -1,7 +1,5 @@
 import { SecureRandom } from "effect/crypto";
 
-// Core asks Main to switch TV mode over the parent port. Main saves the choice,
-// replies, then restarts the app, which restarts Core.
 export function createNativeTvMode(send?: (requestId: string, enabled: boolean) => void) {
   const pending = new Map<
     string,

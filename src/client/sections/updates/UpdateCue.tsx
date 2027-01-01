@@ -7,7 +7,6 @@ import { useSessionGate } from "@/session/session-context";
 import { useUpdateCenter } from "@/session/update-center";
 import { updateInterrupts, updateReady } from "./update-presentation";
 
-/** One route to updates; completed work never occupies the header. */
 export function UpdateCue() {
   const { targets, batch, busy, canMaintain, checkFailed } = useUpdateCenter();
   const { state, tvPresentation } = useSessionGate();

@@ -13,8 +13,6 @@ import { movies123PageUrl } from "../../shared/movies123";
 import { animeSaturnPageUrl } from "../../shared/animesaturn";
 import { catalogueTransport, label, ProviderError, providerItemId } from "./http";
 
-// Only a public GET may follow a provider domain move. Keep the requested
-// path and never replay a form, cookie or CSRF token to a new origin.
 export async function catalogueFetch(input: string | URL | Request, init?: RequestInit) {
   const original = new URL(input instanceof Request ? input.url : input);
   const method = init?.method ?? (input instanceof Request ? input.method : "GET");
@@ -58,13 +56,11 @@ export async function catalogueFetch(input: string | URL | Request, init?: Reque
   }
 }
 
-// Paging through a list reads its pages again: they come from the source's cache for 30 s.
 export const withPageCache = Effect.updateService(SourceRequestConfig, (config) => ({
   ...config,
   cacheTtlMs: 30_000,
 }));
 
-/** The catalogue's words for a source's failure; a cancelled call keeps its signal's reason. */
 export const providerFailure =
   (signal?: AbortSignal, drift = "The website changed, or this page was removed.") =>
   (error: unknown): never => {
@@ -91,8 +87,6 @@ export const providerFailure =
     }
   };
 
-// Persist the public page used by existing favorites, never a backend's local ID
-// (Twitch reuses these across resources) or an expiring media address.
 function pageUrl(provider: ProviderId, url: string) {
   if (provider === "animeunity" || provider === "animesaturn" || provider === "movies123") {
     const page =
@@ -107,7 +101,6 @@ function pageUrl(provider: ProviderId, url: string) {
   return url;
 }
 
-/** An item's cover: its largest address, and every size when there is more than one. */
 export const cover = ({ images }: Pick<SourceItem, "images">) => ({
   thumbnail: images?.[0]?.url,
   ...(images && images.length > 1 ? { images } : {}),
@@ -150,7 +143,6 @@ export function sourceItem(provider: ProviderId, value: SourceItem): ProviderIte
   return item;
 }
 
-/** A page of lists as its source has it: what it is, then the lists, a page at a time. */
 export async function browseLists(
   provider: ProviderId,
   source: Pick<typeof SoundCloud, "get" | "list">,

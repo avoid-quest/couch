@@ -2,8 +2,6 @@ import type { HelperUpdate, HelperUpdates } from "../shared/helper-updates";
 import { readStatus } from "./helper-status";
 import { helpersToUpdate, updateHelper, type Helper } from "./helpers";
 
-// One instance per Core. Reads only inspect its recorded choices; a manual check
-// joins the existing per-helper queues, without changing startup or daily checks.
 export function createHelperUpdates(directory: string) {
   let state: HelperUpdates = { status: "idle", checkedAt: null, items: [] };
   let running: Promise<void> | null = null;
@@ -38,7 +36,6 @@ export function createHelperUpdates(directory: string) {
               : "compatible",
       };
     });
-    // A check may have started while the status file was being read.
     return state.status === "idle" ? { ...snapshot(), items } : snapshot();
   }
 

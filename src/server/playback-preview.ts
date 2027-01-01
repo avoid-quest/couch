@@ -9,7 +9,6 @@ import { publicFetch } from "./public-network";
 import { createPreviewResolver, type PreviewInput } from "./preview-manifest";
 
 export type PreviewSource = {
-  /** What the client gets: each `url` is the picture's place among `images`, whose addresses stay in Core. */
   metadata: PreviewStoryboard;
   images: string[];
   expiresAt?: number;
@@ -20,7 +19,6 @@ const pixelLimit = 4_000_000;
 const positiveInteger = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 
-// Header inspection bounds decoded raster size without decoding it in Core.
 function dimensions(bytes: Uint8Array) {
   try {
     const header = View.from(bytes.subarray(0, 64 * 1024));
@@ -42,16 +40,10 @@ function dimensions(bytes: Uint8Array) {
       size.width * size.height <= pixelLimit
     )
       return { ...size, type: type! };
-  } catch {
-    /* Malformed or truncated image headers are optional failures. */
-  }
+  } catch {}
 }
 
-// Shared readers use one download; the last departing reader cancels it. Completed
-// images remain byte-bounded, and have no authority without a current source.
 export function createPreviewImages(fetcher: typeof fetch = publicFetch) {
-  // Header validation cannot prove browser decoding. Bound freshness so a repaired
-  // upstream image can replace corrupt bytes on a later hover in the same source.
   const cache = createArtworkCache(16 * 1024 * 1024, 30_000);
   let running = 0;
   return (url: string, signal: AbortSignal) =>

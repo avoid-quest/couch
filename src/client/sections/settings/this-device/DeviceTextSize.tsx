@@ -9,7 +9,6 @@ const sizeChoices = interfaceSizes.map((size) => ({
   label: size.label,
 }));
 
-/** Text size on this device only. A TV's is the Couch's (TvInterfaceSize). */
 export function DeviceTextSize() {
   const size = useRemoteInterfaceSize();
   const [unsaved, setUnsaved] = useState(false);

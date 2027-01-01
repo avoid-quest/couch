@@ -1,8 +1,5 @@
 import { couchApp } from "./session/native-context";
 
-// Electron's console-message event turns a logged DOMException into
-// "[object DOMException]". Format it before that boundary; Main still redacts
-// and bounds the diagnostic. Leave other arguments and error reporting intact.
 if (couchApp) {
   const error = console.error.bind(console);
   console.error = (...values: unknown[]) =>

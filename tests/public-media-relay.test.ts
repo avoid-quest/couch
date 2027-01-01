@@ -24,7 +24,6 @@ beforeEach(() => {
 });
 afterAll(() => rawRequest.mockRestore());
 
-// No CORS unless a test grants it: a Device can't read these itself, so Core relays them.
 function response(url: string, body: BodyInit, init: ResponseInit = {}) {
   const result = new Response(body, init);
   Object.defineProperty(result, "url", { value: url });
@@ -36,9 +35,6 @@ function fixture() {
   const replies = new Map<string, (init?: RequestInit) => Response>();
   const requests: Array<{ url: string; headers: Headers }> = [];
   const probes: Array<{ url: string; headers: Headers }> = [];
-  // Only the pinned public-request boundary is synthetic. The production relay
-  // chooses every route, rewrites each manifest and validates each capability.
-  // A probe asks as the Device would, with its Origin; the relay never sends one.
   const publicRequest = (async (input, init) => {
     const url = String(input);
     const headers = new Headers(init?.headers);
@@ -97,7 +93,6 @@ test("a public file a Device may read over HTTPS goes direct; plain HTTP stays r
   );
   expect(media.source).toBe(video);
   destination(media.audioSource!, "bytes", audio);
-  // Core asked as the Device would, through the pinned request, and never sent the provider's secrets.
   expect(f.probes.map((probe) => probe.url)).toEqual([video]);
   const asked = f.probes[0]!.headers;
   expect(asked.get("origin")).toBe(origin);
@@ -143,9 +138,7 @@ test("a public file stays relayed when the Device can't read it, when it is a pl
   );
   destination((await f.prepare(refused)).source, "bytes", refused);
   destination((await f.prepare(mislabelled)).source, "playlist", mislabelled);
-  // A hop to http:// that Core would upgrade, but the Device would follow and block as mixed content.
   const downgraded = "https://media.example/downgraded.mp4";
-  // publicFetch upgrades that hop unless asked to stop at the redirect.
   f.replies.set(downgraded, (init) =>
     init?.redirect === "manual"
       ? response(downgraded, "", {
@@ -158,7 +151,6 @@ test("a public file stays relayed when the Device can't read it, when it is a pl
   expect(f.probes.map((probe) => probe.url)).not.toContain(
     "http://media.example/video.mp4?requiressl=yes",
   );
-  // mpegts.js reads with CORS, and this source doesn't share it.
   const transport = await f.relay.prepare(
     "playing",
     { source: corsless, publicNetwork: true, mpegts: true },
@@ -215,7 +207,6 @@ test("public segments go direct only from the probed HTTPS origin, and their pla
     expect(children.slice(1, 3)).toEqual(["https://cdn.example/1.ts", "https://cdn.example/2.ts"]);
     destination(children[3]!, "bytes", "https://other.example/3.ts");
   }
-  // One probe decides every reload of this route.
   expect(f.probes.map((probe) => probe.url)).toEqual(["https://cdn.example/1.ts"]);
   expect(f.relay.direct("playing", [media.source])).toBe(true);
   expect(rawRequest).not.toHaveBeenCalled();
@@ -457,10 +448,8 @@ test("oversized public HLS bodies are bounded and cancelled before reaching a de
   expect(cancelled).toBeGreaterThan(prior);
   expect(pulled).toBeLessThan(140);
   expect(rawRequest).not.toHaveBeenCalled();
-  // Couch's own limit is told apart from a website's refusal.
   expect(f.relay.refused("playing", media.source)).toBeUndefined();
   expect(f.relay.limit("playing", media.source)).toBeDefined();
-  // Once it plays, a later error has its own reason.
   f.relay.plays("playing", media.source);
   expect(f.relay.limit("playing", media.source)).toBeUndefined();
 });
@@ -493,7 +482,6 @@ test("a destination that can't be relayed, far into a playlist, breaks the answe
 
 test("a 12-hour video's playlist is relayed whole, while Core goes on with other work", async () => {
   const f = fixture();
-  // As YouTube names them: a segment every 4.4 s, each by an address of 1.3 kB.
   const segments = Array.from(
     { length: 9800 },
     (_, index) => `https://media.example/${"signed/".repeat(180)}${index}.ts`,
@@ -514,7 +502,6 @@ test("a 12-hour video's playlist is relayed whole, while Core goes on with other
   const text = await answer.text();
   serving = false;
   expect(answer.status).toBe(200);
-  // Rewriting it takes a tenth of a second or more, and a concert's sound can't wait that long.
   expect(turns).toBeGreaterThan(10);
   const links = text.split("\n").filter((line) => line && !line.startsWith("#"));
   expect(links.map((link) => new URL(link).searchParams.get("url"))).toEqual(segments);
@@ -535,7 +522,6 @@ test("a finished item's segment that fails twice is missing, and asking again fo
   failures(1);
   expect((await f.serve(link)).status).toBe(200);
   failures(Infinity);
-  // hls.js plays another quality at once after a 404, and only after half a minute of a 500.
   expect((await f.serve(link)).status).toBe(404);
   expect(f.relay.refused("playing", media.source)).toBe(500);
   expect(f.stuck).toEqual([]);
@@ -582,7 +568,6 @@ test("a source's refusal is kept for its relay, so Core can report it", async ()
   expect(f.relay.refused("playing", media.source)).toBeUndefined();
   expect((await f.serve(media.source)).status).toBe(403);
   expect(f.relay.refused("playing", media.source)).toBe(403);
-  // The last answer stands: once the source answers again the refusal is forgotten, so a later failure keeps its own reason.
   f.replies.delete(video);
   expect((await f.serve(media.source)).status).toBe(200);
   expect(f.relay.refused("playing", media.source)).toBeUndefined();
@@ -640,7 +625,6 @@ test("every route of a Playback shares one read of each playlist: the master for
     f.prepare(source, "playing", target),
     f.prepare(source, "playing", { origin: "https://other.local", userAgent: "Browser fixture" }),
   ]);
-  // Core's own read of the master, choosing its sound, is the same read.
   const core = await f.relay.reader("playing")(source, {}, true);
   expect(await core.text()).toContain(variant);
   const variants = await Promise.all(
@@ -696,7 +680,6 @@ test("a refused playlist renews the item once, and the links Core gave read the 
     expect(await answer.text()).toContain("9.ts");
   }
   expect(runs).toBe(1);
-  // A late screen still names the first resolution and reads the fresh one.
   const late = await f.relay.prepare(
     "playing",
     { source, publicNetwork: true, renewal },
@@ -711,7 +694,6 @@ test("a refused playlist renews the item once, and the links Core gave read the 
   expect(runs).toBe(1);
 });
 
-// The first relay link in a rewritten playlist, read through Core.
 const firstLink = async (f: ReturnType<typeof fixture>, link: string) =>
   (await (await f.serve(link)).text()).split("\n").find((line) => line && !line.startsWith("#"))!;
 
@@ -745,7 +727,6 @@ test("a renewal reads a master whose address stayed the same afresh, with the re
   expect(runs).toBe(1);
   const read = f.requests.findLast((request) => request.url === renewed)!;
   expect(read.headers.get("cookie")).toBe("session=renewed");
-  // A late screen's own headers are the old ones; Core reads with the renewed ones.
   const late = await f.relay.prepare(
     "playing",
     { source, publicNetwork: true, renewal },
@@ -788,7 +769,6 @@ test("a finished playlist's refused segment renews the item and reads its renewe
   );
   const segment = await firstLink(f, await firstLink(f, media.source));
   destination(segment, "bytes", "https://media.example/1.ts?sig=old");
-  // Paused past expiry: the old links are refused now.
   f.replies.set("https://media.example/1.ts?sig=old", () =>
     response("https://media.example/1.ts?sig=old", "", { status: 403 }),
   );
@@ -798,8 +778,6 @@ test("a finished playlist's refused segment renews the item and reads its renewe
   expect(f.requests.at(-1)!.url).toBe("https://media.example/1.ts?sig=new");
 });
 
-// An item whose addresses all carry its age, with one key for picture and sound. What a renewal replaced is refused.
-// sound: its segments at an age. fixed: its playlists keep their addresses.
 async function ageing(sound: (age: number) => number[] = () => [1, 2], fixed = false) {
   const f = fixture();
   const item = { age: 0 };
@@ -840,7 +818,6 @@ async function ageing(sound: (age: number) => number[] = () => [1, 2], fixed = f
   );
   const links = async (link: string) =>
     [...(await (await f.serve(link)).text()).matchAll(/https:[^\s"]+/g)].map(([url]) => url);
-  // What a Device that starts now is given: the key and the segments, for picture and then for sound.
   const given = async () => {
     const [sounds, pictures] = await links(media.source);
     return [...(await links(pictures!)), ...(await links(sounds!))];
@@ -907,7 +884,6 @@ test("an address renews the item once: a refused retry or an unchanged expiring 
     expect((await f.serve(media.source)).status).toBe(403);
   expect(runs).toBe(1);
 
-  // An endless playlist whose own address expires within a minute, and a renewal that keeps it.
   const g = fixture();
   const expiring = `https://media.example/live.m3u8?expires=${Math.floor(Date.now() / 1000) + 30}`;
   g.manifest(
@@ -992,7 +968,6 @@ test("a failed renewal is tried once more; a spent one that's refused lets a lat
   expect(renewal.spent).toBeFalsy();
   expect((await f.serve(media.source)).status).toBe(200);
   expect(runs).toBe(2);
-  // The renewed link is refused too: the renewal is spent, and the item dead until resolved again.
   f.replies.set(fresh, () => response(fresh, "", { status: 403 }));
   expect((await f.serve(media.source)).status).toBe(403);
   expect(runs).toBe(3);
@@ -1029,7 +1004,6 @@ test("a finished playlist's refused init file or key renews the item and reads i
   const uris = [...text.matchAll(/URI="([^"]+)"/g)].map((match) => match[1]!);
   destination(uris[0]!, "bytes", "https://media.example/init.mp4?sig=old");
   destination(uris[1]!, "bytes", "https://media.example/key?sig=old");
-  // A receiver joining after the links expired.
   for (const name of ["init.mp4", "key"])
     f.replies.set(`https://media.example/${name}?sig=old`, () =>
       response(`https://media.example/${name}?sig=old`, "", { status: 403 }),
@@ -1071,7 +1045,6 @@ test("an endless stream renews on each expiry its segments answered between", as
     const link = await firstLink(f, variant);
     destination(link, "bytes", segment(sig));
     expect((await f.serve(link)).status).toBe(200);
-    // Its link expired: the item renews, and the player's next playlist read names fresh segments.
     f.replies.set(segment(sig), () => response(segment(sig), "", { status: 403 }));
     expect((await f.serve(link)).status).toBe(403);
     expect(runs).toBe(index + 1);
@@ -1091,7 +1064,6 @@ test("an endless stream whose renewed segments are refused too spends its renewa
       live(sig),
       `#EXTM3U\n#EXT-X-TARGETDURATION:0.002\n#EXTINF:2,\n${segment(sig, 1)}\n#EXTINF:2,\n${segment(sig, 2)}\n`,
     );
-    // The playlist answers, and every segment is refused for a reason a renewal doesn't cure.
     for (const index of [1, 2])
       f.replies.set(segment(sig, index), () => response(segment(sig, index), "", { status: 403 }));
   };
@@ -1119,11 +1091,9 @@ test("an endless stream whose renewed segments are refused too spends its renewa
   const [first, second] = await links();
   expect((await f.serve(first!)).status).toBe(403);
   expect(runs).toBe(1);
-  // A segment the player read before the renewal is passed on refused; it doesn't renew again.
   expect((await f.serve(second!)).status).toBe(403);
   expect(runs).toBe(1);
   expect(renewal.spent).toBeFalsy();
-  // One the renewed playlist named is refused too: the renewal is spent.
   await Bun.sleep(5);
   for (const link of await links()) {
     expect((await f.serve(link)).status).toBe(403);

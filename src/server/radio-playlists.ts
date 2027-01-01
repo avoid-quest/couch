@@ -29,9 +29,7 @@ function resolveUrl(value: string, base: string): string {
   let url: string | null = null;
   try {
     url = radioHttpUrl(new URL(value, base).href);
-  } catch {
-    /* Report the same error for malformed and unsupported URLs. */
-  }
+  } catch {}
   if (!url || /[\u0000-\u0020\u007f\\|]/.test(value))
     throw new Error("Some stations in this list have links Couch can't open.");
   return url;
@@ -87,7 +85,7 @@ function parseStations(text: string, sourceId: string, url: string) {
       )
     )
       throw new Error("Playlist station IDs and group names must be at most 200 characters.");
-    const identityTvgId = tvgId?.trim(); // Preserve installed IDs; guide matching keeps the original value.
+    const identityTvgId = tvgId?.trim();
     const id = radioId(
       `${sourceId}\0${identityTvgId ? `tvg:${identityTvgId}` : `url:${streamUrl}`}`,
     );
@@ -96,9 +94,7 @@ function parseStations(text: string, sourceId: string, url: string) {
     if (channel.attributes?.["tvg-logo"]) {
       try {
         logoUrl = resolveUrl(channel.attributes?.["tvg-logo"], url);
-      } catch {
-        /* Invalid artwork does not block the station. */
-      }
+      } catch {}
     }
     stations.set(id, {
       id,
@@ -130,11 +126,8 @@ export async function readRadioSource(
   if (advertised) {
     try {
       const target = guideUrl(advertised, response.url);
-      // Automatic discovery can only fetch from the imported playlist's origin.
       if (new URL(target).origin === new URL(response.url).origin) discoveredGuideUrl = target;
-    } catch {
-      /* A malformed optional guide must not remove playable stations. */
-    }
+    } catch {}
   }
   return { stations, discoveredGuideUrl };
 }

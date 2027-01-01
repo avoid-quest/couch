@@ -25,9 +25,6 @@ function forwarded(headers: IncomingHttpHeaders): IncomingHttpHeaders {
   );
 }
 
-/** One authenticated loopback proxy per media task. DNS answers are checked and
- * used as literal connection addresses, including every redirect's new request.
- * The optional Core relay permits only one playback's signed HTTP subtree. */
 export async function createPublicMediaProxy(
   signal: AbortSignal,
   localRelay?: string,
@@ -56,8 +53,6 @@ export async function createPublicMediaProxy(
     const supplied = Buffer.from(value ?? "");
     return supplied.length === authorization.length && timingSafeEqual(supplied, authorization);
   };
-  // Resume interrupted reads with validated byte ranges; FFmpeg's HLS requests
-  // do not inherit its reconnect option. Playback cancellation owns stalled reads.
   const requests = new RetryAgent(new Agent({ headersTimeout: 0, bodyTimeout: 0 }), {
     methods: ["GET", "HEAD"],
   });
@@ -124,7 +119,6 @@ export async function createPublicMediaProxy(
       let missing = Number(source.headers["content-length"]);
       source.body.on("data", (bytes: Buffer) => (missing -= bytes.length));
       source.body.once("error", () => {
-        // A connection reset just after the last byte: the retry asks for the rest of nothing and is refused.
         if (missing === 0) return void response.end();
         if (incoming.method === "GET" && !closed && !signal.aborted && !cancellation.signal.aborted)
           failure.resolve(new Error("The media stream was interrupted and could not be resumed."));

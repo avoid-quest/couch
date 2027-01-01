@@ -9,7 +9,6 @@ export function ErrorReportingSetting() {
   const { nativeHost, localHost } = useSessionGate();
   const saving = useMutation({ mutationFn: saveReporting });
   if (!canSetReporting) return null;
-  // The app lets another Couch's page turn reports off, never on.
   const locked = nativeHost && !localHost && !enabled;
   return (
     <SwitchRow

@@ -2,9 +2,7 @@ import { beforeEach, expect, jest, mock, test } from "bun:test";
 import { parsePlayer } from "../src/server/validation";
 import type { PlaybackCommand, PlayerState } from "../src/shared/protocol";
 
-// What Core sends this Device while its player, live sharing or synced sound still loads, or can't.
 const happened: string[] = [];
-/** Each part answers when a test lets it. */
 let answers: PromiseWithResolvers<unknown>[] = [];
 const loading = (part: string) => {
   happened.push(`load ${part}`);
@@ -51,7 +49,6 @@ const connect = () =>
   connectPlayer({
     report: (state) => {
       reports.push(state);
-      // Core hangs up on a report that it can't read.
       expect(parsePlayer(JSON.stringify({ type: "player", state }))).not.toBeNull();
     },
     live: () => null,
@@ -95,14 +92,12 @@ test("Core hears that an item loads, and its commands reach the player in their 
     answers[answered]!.resolve(renderer);
     await settle();
   }
-  // It reports once it has the item, never that it is idle meanwhile.
   expect(happened.filter((event) => event !== "load player")).toEqual([
     "player load",
     "player reports",
     "player volume",
     "player pause",
   ]);
-  // From then on the player says it itself.
   const { length } = reports;
   player.play(load("b"));
   expect(reports).toHaveLength(length);
@@ -117,7 +112,6 @@ test("a player that can't load is an error of the item that wants it, and the ne
   player.play(load("b"));
   answers[0]!.reject(new Error("offline"));
   await settle();
-  // Core has gone on to another item.
   expect(told().at(-1)).toEqual(["b", "loading"]);
   answers[1]!.reject(new Error("offline"));
   await settle();
@@ -169,7 +163,6 @@ test("in Safari an error waits until a page that is being left is gone, but not 
     expect(told().at(-1)).toEqual(["a", "loading"]);
     jest.advanceTimersByTime(1_000);
     expect(told().at(-1)).toEqual(["a", "error"]);
-    // What plays by then has no error.
     report(broken);
     report(playing);
     jest.advanceTimersByTime(1_000);
@@ -240,7 +233,6 @@ test("sharing that ends while live sharing still loads opens no picker and no mi
     "rejected",
   ]);
   expect(happened).toEqual(["load live", "load live"]);
-  // The next one begins as ever.
   const next = sharing.start({} as never);
   answers.at(-1)!.resolve(sharer);
   await next;

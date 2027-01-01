@@ -1,5 +1,3 @@
-// Production shell/router with isolated session data. Runs cold and repeated player navigation,
-// optionally while decoding audio, with clock updates reaching the real UI consumers.
 import { mountUiAudit } from "./ui-audit.browser";
 import { setBuffered } from "../src/client/session/buffered";
 
@@ -111,7 +109,6 @@ export async function runPlayerPerformance({
         await wait(1);
       }
       ready.push({ phase, ms: committed - started });
-      // Keep the same observation window for both snapshot transitions and compositor-only entry animations.
       if (latest)
         await Promise.race([
           latest.finished,
@@ -199,7 +196,6 @@ export async function runPlayerPerformance({
       idle: summarize(frames.filter((frame) => frame.phase === "idle").map((frame) => frame.gap)),
       frames: warm.length,
       frameMs: { median: steady.median, p95: steady.p95, max: steady.max },
-      // Allow 1ms of rAF timestamp/scheduling jitter around the two-refresh 60fps floor on a 120Hz display.
       over60HzFloor: steady.over60HzFloor,
       meets60HzFloor:
         !!warm.length && !cold.over60HzFloor && !steady.over60HzFloor && !errors.length,
@@ -244,7 +240,6 @@ export async function runPlayerPerformance({
   }
 }
 
-// Native runner supplies trusted mouse input; clock/buffer traffic reaches the production components.
 export async function prepareSeekPerformance(audioUrl?: string) {
   let phase = "setup",
     surface = "bar",

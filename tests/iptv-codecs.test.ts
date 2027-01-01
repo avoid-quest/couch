@@ -19,6 +19,5 @@ test("an HLS channel plays in mpv only when no variant decodes in Chromium", () 
   ).toBe(false);
   expect(mpvPlaylist(master("hvc1.1.6.L93.B0,mp4a.40.2"), true)).toBe(true);
   expect(mpvPlaylist(master("hvc1.1.6.L93.B0,mp4a.40.2"), false)).toBe(false);
-  // A media playlist names no codecs.
   expect(mpvPlaylist("#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n0.ts")).toBe(false);
 });

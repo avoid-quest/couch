@@ -15,16 +15,12 @@ import { detailFrom, readFrom, sectionForPath } from "../shared/page-paths";
 type FocusTarget = { selector: string; index: number };
 type PageOpener = { href: string; index: number };
 declare module "@tanstack/react-router" {
-  // playerInfo: the player opens with Info shown (a remote's Info key, AppShell).
   interface HistoryState {
     detailFocus?: FocusTarget;
     pageOpener?: PageOpener;
     playerInfo?: boolean;
-    // The row that Settings' search leads to.
     setting?: { label: string; advanced?: true };
-    // The entry's key before it kept its opener, which gives it another; the router knows its scroll by it.
     scrollKey?: string;
-    // How many rows of Saved were drawn, so that Back finds the one it left.
     savedLength?: number;
   }
 }
@@ -63,11 +59,6 @@ export const collectionLocation = (
     ...(search.part ? { part: search.part } : {}),
   })}`;
 
-/** An item or collection page's address, carrying the section it opens in (`from`) unless it already has one. */
-/**
- * A Details or collection page's own search: its route match's, not the location's, which while a navigation away is
- * pending (Play opening the player) already names the next page, so the page would flash "Item not found".
- */
 export const useOwnSearch = <T>(read: (search: Record<string, unknown>) => T) =>
   read(useSearch({ strict: false }));
 
@@ -78,13 +69,11 @@ export function keepSection(href: string, section: string | undefined) {
     : href;
 }
 
-/** A detail link as rendered: a new tab (Ctrl/Cmd-click, middle-click) skips open(), so the link itself keeps the section. */
 export const detailHref = (href: string) =>
   typeof location === "undefined"
     ? href
     : keepSection(href, sectionForPath(location.pathname, location.search));
 
-/** A link's press as the app's own; one with a modifier, or another button, stays the browser's. */
 export const plainClick =
   (press: (event: MouseEvent<HTMLElement>) => void) => (event: MouseEvent<HTMLElement>) => {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -107,7 +96,6 @@ function opener(selector?: string): FocusTarget | undefined {
   if (selector) return { selector, index: 0 };
   if (!(active instanceof HTMLElement) || active === document.body) return;
   const label = active.getAttribute("aria-label");
-  // Generated ids (a menu's "…") change when the page mounts again, so those controls go by their label.
   const id = active.id.startsWith("base-ui-") ? "" : active.id;
   const href = active.getAttribute("href");
   selector = id
@@ -118,8 +106,6 @@ function opener(selector?: string): FocusTarget | undefined {
         ? `a[href="${CSS.escape(href)}"]`
         : undefined;
   if (!selector) return;
-  // The persistent bar may hold the same link before the returning page mounts.
-  // Keep its occurrence within its own page or bar, rather than the whole document.
   const page = active.closest<HTMLElement>("[data-page]")?.dataset.page;
   const scope = page
     ? `[data-page="${CSS.escape(page)}"]`
@@ -130,7 +116,6 @@ function opener(selector?: string): FocusTarget | undefined {
   return { selector, index: [...document.querySelectorAll(selector)].indexOf(active) };
 }
 
-/** Under which key the router keeps a page's scroll, so Back finds it where it was. */
 export const scrollKey = ({ href, state }: Pick<ParsedLocation, "href" | "state">) =>
   state.scrollKey ?? state.__TSR_key ?? href;
 
@@ -138,7 +123,6 @@ export function restoreDetailFocus(target?: FocusTarget) {
   const element = target && document.querySelectorAll<HTMLElement>(target.selector)[target.index];
   if (!element || element.matches(":disabled") || element.closest("[inert]")) return false;
   element.focus({ preventScroll: true });
-  // The page may come back shorter or longer than it was.
   element.scrollIntoView({ block: "nearest", inline: "nearest" });
   return document.activeElement === element;
 }
@@ -158,7 +142,6 @@ export function useDetailNavigation() {
         });
         router.history.flush();
       }
-      // An item or collection page keeps the section it was opened from: its tab, breadcrumb and Back's fallback.
       void router.navigate({
         href: keepSection(href, sectionForPath(location.pathname, location.searchStr)),
         state: { ...state, pageOpener: { href: location.href, index: location.state.__TSR_index } },
@@ -171,7 +154,6 @@ export function useDetailNavigation() {
       if (!router) return;
       const target = router.state.location.state.pageOpener;
       const distance = target && target.index - router.state.location.state.__TSR_index;
-      // Return to the actual opener, skipping intervening player/queue entries.
       if (distance && distance < 0) router.history.go(distance);
       else if (target) void router.navigate({ href: target.href, replace: true });
       else if (router.state.location.pathname !== "/now" && router.history.canGoBack())
@@ -183,8 +165,6 @@ export function useDetailNavigation() {
   return useMemo(() => ({ open, back }), [open, back]);
 }
 
-// Keep the origin's focus target in its own history entry, including across reload.
-// Results can arrive after the route mounts, so restore when the target appears.
 export function DetailFocusRestoration() {
   const location = useLocation();
   const router = useRouter();
@@ -210,8 +190,6 @@ export function DetailFocusRestoration() {
     const pageKey = location.pathname + "?" + params;
     const samePage = previousPage.current === pageKey;
     previousPage.current = pageKey;
-    // Filtering updates the URL without entering a new page. Keep the active field/picker;
-    // pagination already moves focus to its count, and Back from Details still restores the opener.
     if (filterable && samePage) return;
     const tv = isTvPresentation();
     const target =
@@ -228,15 +206,11 @@ export function DetailFocusRestoration() {
       if (tv && !returning) {
         const page = document.querySelector<HTMLElement>("[data-page]");
         if (page) focusPageControl(page);
-        // A page's first control can render after later ones (Home's hero waits for its data), so focus
-        // elsewhere stays provisional and moves to it when it appears, unless a key or pointer came first.
         if (!document.activeElement?.matches("[data-page-first]"))
           fallbackFocus = document.activeElement;
         return !!page?.contains(document.activeElement) && document.activeElement !== document.body;
       }
       if (restoreDetailFocus(target)) return true;
-      // Removing a saved item can remove its opener. Keep focus on the page
-      // while allowing an asynchronously loaded opener to take precedence.
       if (returning && location.pathname !== "/now") {
         const page = document.querySelector<HTMLElement>("[data-page]");
         if (page) {
@@ -246,14 +220,9 @@ export function DetailFocusRestoration() {
       }
       return false;
     };
-    // Cached results can briefly restore an opener that a fresh result removes.
-    // Keep watching for lost focus until input, navigation or the timeout.
-    // Fresh Home entry waits until input or navigation, even for slow catalogues.
     restore();
     let restoring = false;
     const observer = new MutationObserver(() => {
-      // Home's reordered shelves can load out of order. Until input, an earlier
-      // shelf's first tile takes precedence over a later shelf's provisional entry.
       const homeEntry = home && document.activeElement?.matches("[data-page-first]");
       if (
         document.activeElement !== document.body &&
@@ -261,7 +230,6 @@ export function DetailFocusRestoration() {
         !homeEntry
       )
         return;
-      // Loading can replace the first control; settle again if it lost focus.
       restoring = true;
       try {
         restore();
@@ -281,7 +249,6 @@ export function DetailFocusRestoration() {
       window.removeEventListener("focusin", chosen, true);
     };
     const timer = home ? undefined : setTimeout(stop, 15_000);
-    // The router's first load says so too, of the page that is already here.
     const unsubscribe = router.subscribe("onBeforeNavigate", ({ toLocation }) => {
       if (toLocation.state.__TSR_key !== location.state.__TSR_key) stop();
     });

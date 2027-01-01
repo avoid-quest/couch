@@ -399,7 +399,6 @@ export function parseLiveSignal(message: string): LiveSignalMessage | null {
           candidate.usernameFragment.length > 256)))
   )
     return null;
-  // Rebuild the envelope so unvalidated sibling fields are never forwarded.
   const signal =
     description !== undefined
       ? {
@@ -496,7 +495,6 @@ const mediaTrack = (value: unknown): value is MediaTrack =>
   typeof value.label === "string" &&
   typeof value.language === "string" &&
   typeof value.selected === "boolean";
-// null when the message is not a valid player report.
 export function parsePlayer(message: string): PlayerState | null {
   let value: unknown;
   try {
@@ -604,7 +602,6 @@ export function parseCommand(message: string): ClientMessage {
     };
   }
   if (value.action.type === "fx") {
-    // The settings Core keeps are rebuilt from the checked fields, never the message's own object.
     const settings = parseFxSettings(value.action.settings);
     if (settings)
       return {
@@ -615,7 +612,6 @@ export function parseCommand(message: string): ClientMessage {
       };
   }
   if (value.action.type === "saveGroup") {
-    // A group is kept too, so it is rebuilt from its checked fields as well.
     const { id, name, outputs } = value.action.group;
     return {
       type: "command",

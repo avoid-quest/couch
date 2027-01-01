@@ -9,10 +9,6 @@ import { usePlayOn, waysOf } from "./PlayOn";
 
 const PlayButtonMenu = lazyPart(() => import("./PlayButtonMenu"));
 
-/**
- * Play, wherever it stands as a word: the page's one white button plays where it says ("Play on Kitchen speaker + 1"; only
- * the verb when that's here), and its arrow opens every other way: a menu, or a sheet from below on a phone.
- */
 export function PlayButton({
   title,
   label,
@@ -23,13 +19,10 @@ export function PlayButton({
   pageFirst,
 }: {
   title: string;
-  /** Play, Play all, Continue or "Continue S1 E1". */
   label: string;
-  /** What it plays when that isn't the title (a station's show). */
   what?: string;
   disabled?: boolean;
   onPlay: () => void;
-  /** The item's verbs; the arrow holds the ways to play among them. */
   actions: MenuAction[];
   pageFirst?: boolean;
 }) {

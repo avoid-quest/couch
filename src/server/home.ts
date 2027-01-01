@@ -13,9 +13,7 @@ import {
   type HomeRow,
 } from "../shared/home";
 
-// Each added show is a page Home reads when somebody scrolls to it; more than these nobody scrolls through.
 const maxRows = 100;
-// A hundred addresses with their names, or in the order they had and the one they get back.
 const maxBytes = 128 * 1024;
 
 const isText = (value: unknown, max: number): value is string =>
@@ -53,7 +51,6 @@ function change(value: unknown): HomeChange {
   return { id, name: name.trim(), ...(was === undefined ? {} : { was }) };
 }
 
-/** The house's Home: which rows it shows and in what order, the same on every screen. */
 export function createHome({
   databasePath,
   onChange,
@@ -62,7 +59,6 @@ export function createHome({
   onChange: () => void;
 }) {
   const db = openDatabase(databasePath);
-  // `since` tells the devices that had a Home of their own from those paired later.
   db.exec(
     "CREATE TABLE IF NOT EXISTS home (id INTEGER PRIMARY KEY CHECK (id = 1), home TEXT NOT NULL, since INTEGER NOT NULL)",
   );
@@ -93,7 +89,6 @@ export function createHome({
     return value;
   };
   return {
-    /** `pairedAt` is when the device that asks was paired; the app's own window never was. */
     async handle(
       request: Request,
       authorize = () => {},
@@ -115,7 +110,6 @@ export function createHome({
           authorize();
           if (!Predicate.isObject(brought) || typeof brought.arranged !== "boolean")
             throw new ControllerError("Choose the Home to bring.");
-          // What a newer or older page wrote is left out, not refused: the rest still comes.
           const rows = list(brought.rows).flatMap((value) => {
             try {
               return [row(value)];

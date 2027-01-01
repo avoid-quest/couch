@@ -4,11 +4,6 @@ import { join, sep } from "node:path";
 import { version } from "../package.json";
 import { appUpdateName, type AppManifest } from "../src/shared/updates";
 
-// Packages the app with electron-builder, passing the arguments through
-// (`bun run package --mac zip --arm64`). The version decides the channel: a
-// -preview.N version builds Couch Preview, with its own name, icons and update
-// files (preview-*.yml); any other version builds Couch (latest-*.yml). Both
-// keep Couch's appId and data directory, so only one of them runs at a time.
 const preview = /-preview\.\d+$/.test(version);
 const options = preview
   ? [
@@ -17,7 +12,6 @@ const options = preview
       "-c.mac.icon=packaging/icons/preview/icon.icns",
       "-c.win.icon=packaging/icons/preview/icon.ico",
       "-c.linux.icon=packaging/icons/preview/icon.png",
-      // The window and tray icon, which app/main.ts reads from the packaged package.json.
       "-c.extraMetadata.icon=packaging/icons/preview/icon.png",
     ]
   : [];
@@ -29,8 +23,6 @@ const code = await builder.exited;
 if (code === 0 && process.argv.includes("--win")) await appUpdate();
 process.exit(code);
 
-// The Windows app-only update (app/app-update.ts): this build's app.asar, and
-// the hashes of every other file an installation must already have to take it.
 async function appUpdate() {
   const unpacked = ".artifacts/app/win-unpacked";
   const exe = `${preview ? "Couch Preview" : "Couch"}.exe`;

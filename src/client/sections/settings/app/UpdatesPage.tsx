@@ -17,7 +17,6 @@ const updateChannels: { value: UpdateChannel; label: string }[] = [
 ];
 const preview = "Preview gets new features first. Switch back anytime.";
 
-/** Every app this viewer can update (an admin the Couch's, anyone else this one), then each one's channel. */
 function UpdatesContent() {
   const { targets, setChannel, busy, checking } = useUpdateCenter();
   const { administrator } = useSettingsScope();

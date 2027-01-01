@@ -15,17 +15,13 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { loopbackPeer } from "./lan-listener";
 import { createTurns } from "./turns";
 
-// node:http and ws behind the fetch-style handler Core's routes are written
-// against: each request becomes a Request, each Response is streamed back.
 export type Socket<T> = WebSocket & { data: T };
-// A function takes the socket as it is instead of Couch's own handlers (Sendspin, #644 ticket 10).
 export type Upgrade<T> = (
   data:
     | T
     | ((socket: WebSocket, request: IncomingMessage) => void)
     | { rawUpgrade: (request: IncomingMessage, socket: NetSocket, head: Buffer) => void },
 ) => boolean;
-// Turning HTTP off closes plaintext connections; the one carrying `current` closes once its response is sent.
 export type Listener = {
   port: number;
   setAllowHttp: (enabled: boolean, current?: Request) => void;
@@ -34,15 +30,12 @@ export type Listener = {
 type Options<T> = {
   hostname: string;
   port: number;
-  // Serves HTTPS and plain HTTP on one port. Plain HTTP is for this machine only (localhost is
-  // a secure context); the LAN redirects to HTTPS unless compatibility mode is enabled.
   tls?: { key: string; cert: string; securePort?: number; allowHttp?: boolean };
   maxRequestBodySize: number;
   fetch: (request: Request, upgrade: Upgrade<T>) => Promise<Response | undefined>;
   websocket: {
     maxPayload: number;
     open: (socket: Socket<T>) => void;
-    // Binary frames arrive as null.
     message: (socket: Socket<T>, message: string | null) => void;
     close: (socket: Socket<T>) => void;
   };
@@ -51,7 +44,6 @@ type Options<T> = {
 const peers = new WeakMap<Request, string>();
 const responses = new WeakMap<Request, ServerResponse>();
 export const requestPeer = (request: Request) => peers.get(request) ?? "";
-/** Runs once the response to `request` is sent or abandoned, so a change can't cut off its own reply. */
 export function afterResponse(request: Request, run: () => void) {
   const response = responses.get(request);
   if (response && !response.closed) response.once("close", run);
@@ -79,10 +71,8 @@ function toRequest(message: IncomingMessage, body?: Buffer, signal?: AbortSignal
   return request;
 }
 
-// Text shrinks to about a third; pictures, fonts and media are compressed already.
 const compressible =
   /^(?:text\/(?:html|css|javascript|plain)|application\/(?:json|wasm|manifest\+json)|image\/svg\+xml)\b/;
-/** Compresses what a phone downloads to open Couch and to browse. Browsers offer Brotli only over HTTPS and on localhost. */
 function compressor(message: IncomingMessage, result: Response) {
   if (
     result.headers.has("Content-Encoding") ||
@@ -90,10 +80,8 @@ function compressor(message: IncomingMessage, result: Response) {
     !compressible.test(result.headers.get("Content-Type") ?? "")
   )
     return;
-  // Also when it stays as it is: a cache keeps one for each.
   result.headers.append("Vary", "Accept-Encoding");
   const accepted = String(message.headers["accept-encoding"] ?? "");
-  // Zlib's default Brotli quality (11) takes seconds for the client's files; 5 takes a tenth of one, for a tenth more bytes.
   if (/\bbr\b/.test(accepted))
     return {
       encoding: "br",
@@ -171,7 +159,6 @@ export async function serve<T>({
       else response.destroy();
     }
   };
-  // A page on Home asks once a minute. Fifty that all had to connect again would hold up Live's sound.
   const keepAliveTimeout = 75_000;
   const plain = createServer({ keepAliveTimeout }, handle);
   plain.on("connection", (socket) => {
@@ -180,7 +167,6 @@ export async function serve<T>({
   });
   const secure =
     tls && createSecureServer({ key: tls.key, cert: tls.cert, keepAliveTimeout }, handle);
-  // A TLS connection opens with a handshake record (0x16); anything else is plain HTTP.
   const server = !secure
     ? plain
     : createNetServer({ noDelay: true }, (socket) => {
@@ -193,16 +179,12 @@ export async function serve<T>({
           (byte[0] === 0x16 ? secure : plain).emit("connection", socket);
         });
       });
-  // The mux's inner HTTP servers never listen, so Node's closeAllConnections()
-  // has no connection tracker. Own the accepted sockets, including clients that
-  // have not sent a first byte or completed TLS yet.
   const connections = new Set<NetSocket>();
   server.on("connection", (socket) => {
     connections.add(socket);
     socket.once("close", () => connections.delete(socket));
   });
   const sockets = new WebSocketServer({ noServer: true, maxPayload: websocket.maxPayload });
-  // Drop sockets that miss a ping round.
   const alive = new WeakSet<WebSocket>();
   const upgrade = async (message: IncomingMessage, stream: NetSocket, head: Buffer) => {
     let upgraded = false;
@@ -260,7 +242,6 @@ export async function serve<T>({
       resolve();
     });
   });
-  // Failed binds return no listener to stop; start background work only once listening.
   const heartbeat = setInterval(() => {
     for (const socket of sockets.clients) {
       if (!alive.delete(socket)) socket.terminate();

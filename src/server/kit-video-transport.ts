@@ -63,7 +63,6 @@ function mapSourceError(error: SourceError): ExtractionError {
     case "SchemaDrift":
       return new ExtractionError("The website changed, or this was removed.");
     case "Upstream":
-      // YouTube's capped answers are player data, not a playlist.
       if (error.maxBytes !== undefined && error.source !== "youtube")
         return new ExtractionError(PLAYLIST_TOO_LARGE);
       break;
@@ -71,7 +70,6 @@ function mapSourceError(error: SourceError): ExtractionError {
   return new ExtractionError("The website did not respond. Try again shortly.");
 }
 
-/** Playback's words for a failed read; a cancelled call keeps its signal's reason. */
 export const playbackFailure =
   (signal: AbortSignal | undefined, deadline?: AbortSignal) =>
   (error: unknown): never => {
@@ -89,7 +87,6 @@ export type GuardedFetchOptions = {
   defaultUserAgent?: string;
 };
 
-// Enforce each provider's host/path allowlist and strip cross-origin headers on every redirect hop.
 export function createGuardedFetch({
   allow,
   maxRedirects = 0,
@@ -108,7 +105,6 @@ export function createGuardedFetch({
       stripCrossOriginHeaders: true,
       invalidUrlReason: "invalid-url",
       validateUrl: (url) => ({ ok: true, url }),
-      // Kit calls this with what it is about to send, so no hop leaves unchecked.
       fetchImpl: (href, request = {}) => {
         const url = new URL(href);
         if (!allow(url, request.method?.toUpperCase() ?? "GET", hop++)) throw refused();
@@ -116,7 +112,6 @@ export function createGuardedFetch({
         sanitizeHeaders?.(url, headers);
         if (defaultUserAgent && !headers.has("user-agent"))
           headers.set("user-agent", defaultUserAgent);
-        // Kit's next hop starts from these: what this one may not have, a later one doesn't get back.
         request.headers = headers;
         return catalogueTransport.fetch(href, request);
       },

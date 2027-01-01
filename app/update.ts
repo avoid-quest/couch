@@ -24,9 +24,7 @@ import {
 import { appDiagnostic, logAppError } from "./diagnostics";
 
 const every = 4 * 60 * 60 * 1000;
-// The channel this build was released on (scripts/package.ts).
 const own: UpdateChannel = /-preview\.\d+$/.test(app.getVersion()) ? "preview" : "latest";
-// The TV's root update script and where it records each run (packaging/tv).
 const units = [
   "/usr/lib/systemd/system/couch-update@.service",
   "/usr/lib/systemd/system/couch-update.timer",
@@ -40,34 +38,21 @@ type Options = {
   playing?: () => boolean | Promise<boolean>;
 };
 
-// Checks at start and every 4 hours on the chosen channel, the build's own by
-// default. electron-updater downloads and installs, through Squirrel.Mac on
-// macOS, which takes only builds signed like the running one (docs/ci.md).
-// Windows replaces only app.asar when a release allows it (app-update.ts).
-// The TV runs as an account that can't install packages: root's
-// couch-update.timer installs overnight while nothing plays, and Restart to
-// update starts couch-update@<version>.service (docs/native-tv.md).
 export function startUpdates({ channelPath, tv, onState, playing }: Options) {
   const { autoUpdater } = updater;
-  // Its default console logger prints raw URLs and stacks before our error handler.
   autoUpdater.logger = {
     info: (message) => console.log(appDiagnostic("update", "info", message)),
     warn: (message) => console.warn(appDiagnostic("update", "warning", message)),
-    // The catch below reports a failed update once; this also logs recovered ones (differential downloads).
     error: (message) => console.error(appDiagnostic("update", "error", message)),
   };
-  // Keep a ready installer until it is used; a replacement download clears
-  // electron-updater's pending cache even when that download fails.
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
-  // Windows releases contain the full NSIS installer, not a web installer.
   autoUpdater.disableWebInstaller = true;
   let saved: string | null = null;
   try {
     saved = readFileSync(channelPath, "utf8").trim();
   } catch {}
   const windows = process.platform === "win32" && !tv;
-  // The version whose app.asar waits in resources/app.next.
   let appOnly: string | null = null;
   if (windows && app.isPackaged && appUpdateLeftOver()) {
     logAppError("update", "The last update didn't install.");
@@ -94,23 +79,16 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
   const follow = (channel: UpdateChannel) => {
     autoUpdater.channel = channel;
     autoUpdater.allowPrerelease = channel === "preview";
-    // Leaving previews for stable goes back to an older version; joining previews never does.
     autoUpdater.allowDowngrade = channel === "latest" && own === "preview";
   };
   follow(state.channel);
 
-  // On the TV, the root script's last run, read at each check and when it
-  // changes. A failed run for the release being installed ends Installing….
   let installing = 0;
-  // The last installer outcome reported, kept beside the channel: a rollback restarts this
-  // Couch before it writes its outcome, so only a saved mark tells a new outcome from an old one.
   const reportedPath = `${channelPath}-reported`;
   let reportedOutcome = 0;
   try {
     reportedOutcome = Number(readFileSync(reportedPath, "utf8")) || 0;
-  } catch {
-    /* None reported yet. */
-  }
+  } catch {}
   const automatic = async () => {
     const active = await promisify(execFile)("systemctl", [
       "is-active",
@@ -131,9 +109,7 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
       reportedOutcome = last.at;
       try {
         writeFileSync(reportedPath, String(last.at));
-      } catch {
-        /* Reported again after a restart, at worst. */
-      }
+      } catch {}
       logAppError(
         "update",
         `${last.version ? `Couch ${last.version}` : "The update"} didn't install: ${last.error ?? last.outcome}`,
@@ -163,32 +139,23 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
     }).show();
   };
   autoUpdater.on("download-progress", ({ percent }) => set({ progress: Math.round(percent) }));
-  // The installer electron-updater runs at Quit, whatever Settings shows meanwhile.
   let staged: string | null = null;
   autoUpdater.on("update-downloaded", ({ version }) => {
     staged = version;
-    // electron-updater registers its quit-time install right after this event. Arming it
-    // only now on Windows means a replaced or failed download never installs the old one.
     if (windows) autoUpdater.autoInstallOnAppQuit = true;
     ready(version);
   });
-  // Smart App Control refuses unsigned installers that Couch starts, not ones people open:
-  // the launch fails with UNKNOWN, which the patched updater keeps through its elevation
-  // retry. Only someone at this computer can install that release, so it stops counting
-  // as ready, across restarts too.
   const blockedError =
     "Windows blocked the update. Download Couch from couch.avoid.quest/download and install it.";
   const blockedPath = join(dirname(channelPath), "update-blocked");
   let blocked: string | null = null;
   try {
     blocked = readFileSync(blockedPath, "utf8").trim();
-    // That release installed after all, so a later return to it shouldn't stay refused.
     if (blocked === app.getVersion()) {
       blocked = null;
       rmSync(blockedPath);
     }
   } catch {}
-  // Every updater failure arrives here, an install or Squirrel staging only here. run()'s catch skips these.
   const reported = new WeakSet<Error>();
   autoUpdater.on("error", (error: Error & { code?: string }) => {
     if (!noRelease(error) && !reported.has(error)) {
@@ -210,7 +177,6 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
       logAppError("update", `Couldn't remember the blocked update: ${(error as Error).message}`);
     }
   };
-  // An app-only update also installs when Couch quits.
   let swapping: Promise<void> | null = null;
   const swap = (relaunch: boolean) =>
     (swapping ??= swapAppOnExit(relaunch).catch((error) => {
@@ -224,8 +190,6 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
         return void swap(false).catch((error) =>
           logAppError("update", `Couldn't start the update: ${error.message}`),
         );
-      // electron-updater starts the installer as Couch exits, too late to hear a refusal.
-      // If Couch then starts on this version again, that release counts as refused.
       if (staged && autoUpdater.autoInstallOnAppQuit) remember(staged);
     });
 
@@ -269,7 +233,6 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
       return app.quit();
     }
     if (!tv) return autoUpdater.quitAndInstall(true, true);
-    // Root installs the release and restarts the TV app.
     await promisify(execFile)("systemctl", [
       "start",
       "--no-block",
@@ -308,7 +271,6 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
           appOnly = found.version;
           ready(found.version);
         } else {
-          // Updates install on quit only if this is on when their download finishes.
           autoUpdater.autoInstallOnAppQuit = !windows;
           await autoUpdater.downloadUpdate();
         }
@@ -318,7 +280,6 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
       if (noRelease(error) || (error instanceof Error && reported.has(error)))
         console.error(appDiagnostic("update", "error", failure));
       else logAppError("update", failure);
-      // An update downloaded earlier still installs.
       set({
         status: waiting ? "ready" : "error",
         available: waiting,
@@ -348,9 +309,7 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
       throw new Error("Wait for the update to finish.");
     if (channel === state.channel) return state;
     writeFileSync(channelPath, channel);
-    // Squirrel.Mac still installs an update it staged; the next check corrects the channel.
     autoUpdater.autoInstallOnAppQuit = false;
-    // The new channel is saved, so the old channel's update must not install even if its file stays.
     const pending = appOnly;
     appOnly = null;
     if (pending)
@@ -367,8 +326,6 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
   return {
     state: () => state,
     check,
-    // Validate and reserve in the updater owner, before any asynchronous work.
-    // Main allows transport replies to leave by passing an install delay.
     async action(action: unknown, installDelay = 0): Promise<UpdateState> {
       validateUpdateAction(action);
       if (action.op === "check") void check();
@@ -380,13 +337,11 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
   };
 }
 
-// Couch already says "No release on this channel yet." for these.
 const noRelease = (error: unknown) =>
   /LATEST_VERSION_NOT_FOUND|NO_PUBLISHED_VERSIONS|CHANNEL_FILE_NOT_FOUND/.test(
     (error as { code?: string } | null)?.code ?? "",
   );
 
-// KEY=value lines from the TV's update script; null when absent or garbled.
 function lastOutcome(): UpdateOutcome | null {
   try {
     return parseUpdateOutcome(readFileSync(statusPath, "utf8"));

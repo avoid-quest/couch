@@ -18,7 +18,6 @@ import { deviceName } from "@/copy";
 import { defaultDeviceName } from "../../../shared/devices";
 import { welcomePath } from "../../../shared/page-paths";
 
-// The name another Couch sent along, else one of its own; the next page shows it, to change.
 async function requestPairing(origin: string, code: string, hostName?: string) {
   const id = deviceId();
   const response = await fetch(`${origin}/api/pair`, {
@@ -49,34 +48,28 @@ async function requestPairing(origin: string, code: string, hostName?: string) {
 
 const slot = "h-14 min-w-0 w-auto flex-1 text-heading font-medium tabular-nums";
 
-/** Saves a pairing and opens the page that follows it. A TV's code, scanned before the phone was paired, comes first. */
 export function useJoin() {
   const { savePairing } = useSessionGate();
   const navigate = useNavigate();
   return (credentials: Required<Credentials>) => {
     const save = () => savePairing(credentials);
     if (location.pathname === "/pair/tv") return save();
-    // The page first, or Home would show for a moment.
     void navigate({ to: welcomePath, replace: true }).then(save, save);
   };
 }
 
-/** Pairing with a code: by itself with the one a scanned link carries, else as the form asks. */
 export function usePairing() {
   const { pairingOrigin, linkedPairingCode, details } = useSessionGate();
   const join = useJoin();
   const [code, setCode] = useState(linkedPairingCode);
-  // Until the link's code failed: then the form stays, however it is edited.
   const [isByItself, setIsByItself] = useState(!!linkedPairingCode);
   const isStarted = useRef(false);
   const { mutate, reset, isPending, error } = useMutation({
     mutationFn: () => requestPairing(pairingOrigin, code.trim(), details?.name),
   });
-  // The shell remounts per connection, so a pairing that outlives its form never applies.
   const pair = () => {
     mutate(undefined, { onSuccess: join });
   };
-  // Once it knows which Couch this is, for which the shell remounts too and would lose the answer.
   const isKnown = !!details?.installationId;
   useEffect(() => {
     if (!isByItself || !isKnown || isStarted.current) return;

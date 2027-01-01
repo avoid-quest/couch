@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { LiveSharing } from "../src/client/session/live";
 import type { LiveAudioSettings } from "../src/shared/audio-settings";
 
-// The real share panel with only its session, storage and request boundaries replaced.
 mock.module("../src/client/session/session-context", () => ({
   useSessionGate: () => ({
     connected: true,
@@ -69,7 +68,7 @@ test("a settings save sends only its change, merged into the settings current wh
       return null;
     }),
   );
-  cached = { codec: "pcm" }; // another admin chose PCM after this save failed
+  cached = { codec: "pcm" };
   await mutationOptions!.mutationFn({ codec: "opus" });
   expect(sentBodies).toEqual([{ settings: { codec: "opus" } }]);
 });

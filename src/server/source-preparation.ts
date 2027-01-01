@@ -29,20 +29,13 @@ type AudioInput = {
   audioManifest?: AudioManifest;
   audioSelection?: NonNullable<AudioSelectionContext["audioSelection"]>;
   audioStream?: number;
-  // An endless media playlist only: segments back from its end where hls.js starts a picture.
   pictureStart?: number;
 };
-// These guard Core against a website that sends junk or never stops, not against long videos: YouTube's playlists
-// take about 1 MB an hour, 42 MB for 48, and 48 hours in dated segments of 2 s take 259,000 lines. Lines have their own
-// limit, since each costs Core far more than its bytes, and one is an address at most, which Node takes up to 16 kB of.
 export const playlistLimit = 128 * 1024 * 1024;
 const playlistLines = 1_000_000;
 const playlistLine = 64 * 1024;
-// Core's main thread also carries a concert's sound. Work on playlists goes on by a few milliseconds a turn, one turn
-// after another for everyone who asks: a 12-hour one has 10,000 addresses to check and sign, 0.2 s in all.
 export const playlistTurn = createTurns();
 export async function playlistText(response: Response, signal: AbortSignal): Promise<string> {
-  // A Buffer finds its newlines ten times as fast as plain bytes do.
   const bytes = Buffer.from((await boundedBytes(response, playlistLimit, signal)).buffer);
   await playlistTurn();
   let lines = 0;
@@ -57,7 +50,6 @@ export async function playlistText(response: Response, signal: AbortSignal): Pro
   return new TextDecoder().decode(bytes);
 }
 type Playlist = { url: string; lines: string[] };
-// read: where a preparation's playlists come from, when not straight from the source (the relay's shared reads).
 type Read = (
   url: string,
   headers: Record<string, string>,
@@ -65,8 +57,6 @@ type Read = (
 ) => Promise<Response>;
 type ManifestReads = Map<string, Promise<Playlist | null>> & { read?: Read };
 
-// Public media reaches Core's decoder only through Core's signed loopback relay, which checks every
-// upstream request itself; its playlists are read directly, as FFmpeg's proxy allows.
 export const coreRelay = (url: string) => {
   const parsed = URL.parse(url);
   return (
@@ -76,9 +66,6 @@ export const coreRelay = (url: string) => {
   );
 };
 
-// Read only the manifest, never its media. Public-provider preparation uses the
-// same destination/redirect checks as the byte relay; private URL media retains
-// its existing LAN access. No signed URL or fetch result outlives this load.
 async function playlist(
   url: string,
   headers: Record<string, string>,
@@ -96,7 +83,6 @@ async function playlist(
     }
     return read;
   }
-  // Core's own relay may wait for a long playlist to arrive, up to its deadline of 30 s.
   signal = AbortSignal.any([signal, AbortSignal.timeout(coreRelay(url) ? 30_000 : 5000)]);
   signal.throwIfAborted();
   const response = await (
@@ -119,8 +105,6 @@ async function playlist(
     await response?.body?.cancel().catch(() => {});
     return null;
   }
-  // RFC 8216 §4.3.1.1: EXTM3U is the first line. Reject other bytes as
-  // soon as their prefix differs, even for an endless octet-stream response.
   let prefix = "";
   const body = response.body?.pipeThrough(
     new TransformStream<Uint8Array, Uint8Array>({
@@ -154,9 +138,6 @@ const reference = (uri: string, base: string) => {
   return url.href;
 };
 
-// Shared selection for Direct sound-only and the URL audio decoder. Direct keeps
-// a muxed master when no audio rendition exists; a decoder may use its smallest
-// video variant as before. Resolving/relaying these bytes does not transcode them.
 export async function audioInput(
   url: string,
   headers: Record<string, string>,
@@ -170,9 +151,6 @@ export async function audioInput(
   return selectAudio(url, master, smallestFallback, selection);
 }
 
-// hls.js starts an endless stream at its HOLD-BACK, else three target durations from the end. A sound
-// decoder starting there lines up with the pictures and reads that much audio at once: its cushion
-// for late segments. One segment stays in hand, so the oldest can't expire before it is read.
 function pictureStart(lines: string[]) {
   const target = Number(
     /^#EXT-X-TARGETDURATION:(\d+)$/.exec(
@@ -191,7 +169,6 @@ function pictureStart(lines: string[]) {
   return count || undefined;
 }
 
-// The same, for a media playlist chosen from a master after its selection.
 export async function pictureStartOf(
   url: string,
   headers: Record<string, string>,
@@ -240,8 +217,6 @@ function selectAudio(
       (!groups.length || groups.includes(attribute(line, "GROUP-ID") ?? "")) &&
       attribute(line, "URI"),
   );
-  // hls.js indices are local to the active audio group, not all codec groups.
-  // Name/language carry the logical choice when renditions reorder on reload.
   const available = audioLines.filter(
     (line) => !groups.length || groups.includes(attribute(line, "GROUP-ID") ?? ""),
   );
@@ -278,8 +253,6 @@ function selectAudio(
         language: attribute(audio, "LANGUAGE") ?? "",
       }
     : selected;
-  // An in-band alternative still needs its video playlist. Dropping it would
-  // silently remove a language; retain the usable master in that case.
   if (
     !smallestFallback &&
     renditions.length &&
@@ -289,9 +262,6 @@ function selectAudio(
     })
   )
     return { source: url, hls: true, ...(selection ? { audioSelection } : {}) };
-  // RFC 8216 §8.6: an audio-only Variant Stream can retain its alternative
-  // AUDIO renditions. Keep their order/identity for current track and language
-  // preferences instead of replacing all choices with the default language.
   if (!smallestFallback && renditions.length > 1) {
     if (!groups.length || /#EXT-X-(?:DEFINE|CONTENT-STEERING):|\{\$/.test(lines.join("\n")))
       return { source: url, hls: true, ...(selection ? { audioSelection } : {}) };
@@ -305,8 +275,6 @@ function selectAudio(
         return { source: url, hls: true, ...(selection ? { audioSelection } : {}) };
       const codecs = attribute(variant.info, "CODECS")?.split(",").filter(audioCodec).join(",");
       const main = choices.find((line) => attribute(line, "DEFAULT") === "YES") ?? choices[0]!;
-      // Preserve the upstream bandwidth bound; deriving a new peak would require
-      // fetching media. Only encoded audio appears in the resulting playlist.
       streams.push(
         `#EXT-X-STREAM-INF:BANDWIDTH=${bandwidth}${codecs ? `,CODECS="${codecs}"` : ""},AUDIO="${group}"`,
         attribute(main, "URI")!,
@@ -338,8 +306,6 @@ function selectAudio(
     : undefined;
   const rendition = audio && attribute(audio, "URI");
   const uri = rendition || only?.uri || smallest;
-  // A separate rendition has its own first stream; never apply its master index
-  // to that one-stream input. In-band audio maps within the selected variant.
   const inBand = choices.filter((line) => !attribute(line, "URI"));
   return {
     source: uri ? reference(uri, master.url) : url,
@@ -372,8 +338,6 @@ async function liveHls(
       stripCrossOriginHeaders(headers);
     return playlist(source, Object.fromEntries(headers), signal, context.publicNetwork, reads);
   };
-  // Keep the original master in the read cache for later selection in this
-  // load, but classify the selected audio stream without fetching any video.
   let media = context.audioManifest
     ? {
         url: context.audioManifest.url,
@@ -414,13 +378,10 @@ export async function prepareSource<T extends Media>(
             hlsSelection: undefined,
           }
         : { ...media, audioSource: undefined };
-  // YouTube's checked original-audio rendition, not the master's first (possibly dubbed) one.
   const separate = media.audioSource ?? media.hlsSelection?.audio;
   if (separate) {
     const credentialOrigin = media.credentialOrigin ?? media.source;
     let hls = !!media.hlsSelection || /\.m3u8(?:[?#]|$)/i.test(separate);
-    // The upstream HLS hint describes the main stream. An extensionless
-    // separate source needs its own check unless it is a checked HLS rendition.
     if (
       !hls &&
       media.hls &&
@@ -468,8 +429,6 @@ export async function prepareSource<T extends Media>(
   };
 }
 
-// Selection precedes live classification, even when the HLS URL has no suffix.
-// Reuse those bounded reads only while preparing this load, never across loads.
 export function createSourcePreparation(signal: AbortSignal, read?: Read) {
   const reads: ManifestReads = Object.assign(new Map<string, Promise<Playlist | null>>(), { read });
   return {

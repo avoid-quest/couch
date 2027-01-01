@@ -1,12 +1,9 @@
-// Keep the original public identity for saved movies and season episodes.
 export const movies123Origin = "https://ww8.123moviesfree.net";
 export const movies123SiteOrigin = "https://ww9.123moviesfree.net";
 
 export const isMovies123Host = (hostname: string) =>
   /^(?:(?:www|ww\d{1,3})\.)?123moviesfree\.net$/i.test(hostname);
 
-// The site selects episodes with buttons. Couch keeps the number in its public
-// page reference and removes it before fetching the season page.
 export function movies123PageUrl(value: string): URL | undefined {
   if (value.length > 2048 || /[\u0000-\u0020\u007f\\]/.test(value)) return;
   try {

@@ -24,6 +24,5 @@ test("the Sendspin server keeps its SDK identity when Couch restarts", () => {
 
 test("a screen hears its Playback's group id as Core told it", () => {
   const group = sendspinGroup(crypto.randomUUID());
-  // What the SDK puts on the wire for the id it's given.
   expect(sendspinGroupId(group)).toBe(group);
 });

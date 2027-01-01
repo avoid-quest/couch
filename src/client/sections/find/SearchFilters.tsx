@@ -7,10 +7,6 @@ import { sourceOrder } from "./search-groups";
 
 const everywhere = "All";
 
-/**
- * What the results are narrowed to, as one row that never changes with what is found: the source, then the kinds, each
- * pressed again to take it back.
- */
 export const SearchFilters = memo(
   function SearchFilters({
     scope,
@@ -23,7 +19,6 @@ export const SearchFilters = memo(
       item.kind ? [{ ...item, value: item.kind }] : [],
     );
     const chosen = kinds.find((item) => isChosen(scope, item));
-    // A press on the chosen kind takes it back (chooseScope).
     const choose = (value: SearchKind | undefined) => {
       const item = kinds.find((kind) => kind.value === value);
       if (item) onChange(chooseScope(scope, item));

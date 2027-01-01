@@ -83,15 +83,10 @@ type SessionOptions = {
   ) => Promise<MediaSource>;
   observe?: (player: PlayerState) => void;
   stopped?: (pendingPlaybackId: string | null) => void;
-  // Settings and history belong to every Playback; Core's revision per domain lives in the hub.
   invalidate?: (...domains: Domain[]) => void;
-  // The current item plays its last seconds, and this would follow it now. Told again with each report.
   comesNext?: (entry: QueueEntry) => void;
-  // The same item, if it was made ready to play (prepared).
   takeNext?: (entry: QueueEntry) => { playbackId: string; media: MediaSource } | undefined;
-  // The current item moved to a new transport (another quality, or another Device).
   moved?: (from: string | null, to: string) => void;
-  // A played item is now current, before this Playback publishes or resolves it.
   entered?: () => void;
   now?: () => number;
   systemAudio?: boolean;
@@ -102,17 +97,10 @@ type SessionOptions = {
   ) => PlaybackContinuation | null | Promise<PlaybackContinuation | null>;
 };
 
-// One Playback (#644 ticket 9): its queue, current item, position, pause state, speed and tracks.
-// `store` is Core's store with this Playback's own saved queue (store.playback(id)).
 export type PlaybackStore = Store & ReturnType<Store["playback"]>;
-// Up next shows this many of the entries Autoplay will play with the state; the rest come in pages
-// as people scroll, so a 500-item playlist loads in ten.
 const AUTOPLAY_PREVIEW = 10;
 const AUTOPLAY_PAGE = 50;
-// A position this close to where the last anchor says it is needs no new one: well under a second on any
-// timeline, and above the jitter of a once-a-second report.
 const clockTolerance = 0.25;
-// How long before an item ends the next one is resolved. Sites take up to a second and a half.
 const aheadSeconds = 20;
 const QUEUE_ERRORS: Record<AudioQueueError["code"], string> = {
   DUPLICATE_ENTRY: ALREADY_QUEUED,
@@ -141,20 +129,14 @@ export function createSession(
   let subtitleWarning: string | null = null;
   let playIntent = 0;
   let activePlayIntent = 0;
-  // A Play still loading its list holds a reservation that Stop, Next, another Play or a profile reset ends; Autoplay
-  // keeps it.
   let reservation = 0;
   let expiry: MediaSource["expiry"];
-  // Subtitle files added while this item plays; they move with it.
   let addedSubtitles: ExternalSubtitle[] = [];
   let webRecovery: { paused: boolean } | null = null;
   let pendingPause: boolean | null = null;
-  // The item is paused, and its page still loads it.
   let loadsPaused = false;
-  // Play and Pause presses so far: a handover's captured play or pause holds only if none came since.
   let pauses = 0;
   let pendingSeek: { playbackId: string; position: number; from: number } | null = null;
-  // changed: Up next moved since Stop, so Undo no longer applies, but the Playback is still held for other Undos.
   let stopped:
     | {
         entryId: string;
@@ -168,12 +150,10 @@ export function createSession(
     stopped = undefined;
   };
   let webRetried = false;
-  // The Playback whose load last reported an error, until it plays on (observe).
   let failedPlaybackId: string | null = null;
   let quiescing = false;
   let continuation = store.playbackContinuation();
   let continuationResolution: AbortController | null = null;
-  // The later part of a list read in parts, while it loads (extendContinuation).
   let listPart: AbortController | null = null;
   let continuationManualSources: string[] = [];
   let awaitingContinuation: "ended" | { authorize: () => void; playedBy?: PlaybackActor } | false =
@@ -184,7 +164,6 @@ export function createSession(
   };
   const radioRetry = createRadioRetry(options.now);
   const activeProfile = store.activeProfile();
-  // Couch always starts: a saved place that is gone, or an id saved twice, must not stop it.
   const savedPlace = store.queueCursorEntryId();
   const savedEntries = [...new Map(store.queue.map((entry) => [entry.id, entry])).values()];
   let queue: Queue.Queue<QueueEntry> = {
@@ -221,11 +200,8 @@ export function createSession(
   let reported = { position: NaN, at: 0 };
   const publishState = (observation = false, suppressClock = false) => {
     const { player, ...rest } = state;
-    // Windows show their Devices' levels, so a player that tells its new volume is no news.
     const { position, duration, volume: _volume, ...details } = player;
     const playerDetails = JSON.stringify(details);
-    // Session fields are replaced by their owners; reported track arrays can be
-    // freshly allocated but equal. Never walk or serialize this Playback's queue.
     const clockOnly =
       observation &&
       published &&
@@ -236,10 +212,7 @@ export function createSession(
     const at = (options.now ?? Date.now)(),
       rate = player.status === "playing" && !player.buffering ? (player.speed ?? 1) : 0;
     const clock = { playbackId: player.playbackId, position, duration, at, rate };
-    // A position is as of when it was first reported: a later report or change can repeat it (a screen's
-    // report repeats the sound's), so it's checked against the anchor at that time.
     if (position !== reported.position) reported = { position, at };
-    // Clients move from the last anchor; it changes only when where it is or how it moves changes.
     const holds =
       !!publishedClock &&
       publishedClock.playbackId === player.playbackId &&
@@ -256,14 +229,11 @@ export function createSession(
     if (!holds) publishedClock = clock;
     publish(state, clockOnly ? clock : undefined);
   };
-  // Where it is by now: its player tells about once a second, and a load from there would repeat what was heard since.
   const positionNow = () => {
     const { buffering, duration, position, speed = 1, status } = state.player;
     if (status !== "playing" || buffering || !publishedClock) return position;
-    // It can begin at the place it told while it loaded.
     const at = Math.max(reported.at, publishedClock.at),
       now = (options.now ?? Date.now)();
-    // It missed several reports, or the system's clock was set.
     if (now - at > 3000) return position;
     return positionAt({ position, at, rate: speed, duration }, now);
   };
@@ -271,7 +241,6 @@ export function createSession(
     const enabled = state.preferences?.profile.autoplay !== false;
     const upcoming = continuation?.entries.slice(0, AUTOPLAY_PREVIEW) ?? [];
     const pending = continuationResolution !== null;
-    // Ids name continuation entries; equal ids keep the published object, so unchanged autoplay sends no snapshot.
     if (
       state.autoplay?.enabled !== enabled ||
       state.autoplay.upcoming.map((entry) => entry.id).join() !==
@@ -305,7 +274,6 @@ export function createSession(
   const invalidate = (...domains: Domain[]) => {
     if (admitted()) options.invalidate?.(...domains);
   };
-  // The entry that Autoplay's list goes on after.
   let listEntryId: string | undefined;
   const progress = createProgress(
     store,
@@ -314,7 +282,6 @@ export function createSession(
       invalidate("progress");
     },
     options.now,
-    // Something queued in between isn't of the list that goes on after it.
     (finished) =>
       isEpisode(finished) && finished.id === listEntryId ? continuation?.entries[0] : undefined,
   );
@@ -336,7 +303,6 @@ export function createSession(
     state.queue = next.entries;
     state.queueCursorEntryId = Queue.current(next)?.id ?? null;
   };
-  // Saved first: a failed save leaves Up next as it was.
   const saveQueue = (next: Queue.Queue<QueueEntry>, cancelRecovery = true) => {
     if (next === queue) return;
     store.saveQueue(next.entries, Queue.current(next)?.id);
@@ -387,8 +353,6 @@ export function createSession(
     show(next);
     continuation = context;
   };
-  // Once the list's loaded entries have all played, it still ends at `lastEntryId` until its part comes, though a
-  // queued item may play meanwhile; Stop and a replacing Play cancel the part instead.
   const extendWith = (lastEntryId: string, entries: QueueEntry[]) => {
     if (!continuation) return false;
     if ((continuation.entries.at(-1)?.id ?? lastEntryId) !== lastEntryId) return false;
@@ -406,10 +370,8 @@ export function createSession(
     continuation?.entries[0]?.source === entry.source
       ? { ...continuation, entries: continuation.entries.slice(1) }
       : continuation;
-  // Where Autoplay ends: its last entry, else the entry playing.
   const listEnd = (list: PlaybackContinuation | null, current: string | null) =>
     list ? (list.entries.at(-1)?.id ?? current) : undefined;
-  // `keepPart`: a list part still loading carries on, since Autoplay still ends where it did.
   const cancelContinuation = (keepPart = false) => {
     if (keepPart && continuationResolution && continuationResolution === listPart) return;
     continuationResolution?.abort();
@@ -467,12 +429,9 @@ export function createSession(
           try {
             advance.authorize();
             stop();
-          } catch {
-            /* A revoked controller cannot stop playback. */
-          }
+          } catch {}
         }
         broadcast();
-        // Missing sequence metadata never interrupts the item the user chose.
       });
   };
   const enrichEntry = (entryId: string, source: string, metadata: Metadata, catalogue = false) => {
@@ -518,16 +477,13 @@ export function createSession(
     available();
     if (playbackId !== state.player.playbackId) throw new Error("This isn't playing anymore.");
   };
-  // Keep the chosen speed until the renderer confirms it. A temporary 2× hold never becomes a reload or profile default.
   let rate: { playbackId: string; speed: number; holds: number } | undefined;
   const chosenPlayer = () =>
     rate && rate.playbackId === state.player.playbackId
       ? { ...state.player, speed: rate.speed }
       : state.player;
   let loaded: Extract<PlaybackCommand, { type: "load" }> | null = null;
-  // Errors finish the active progress record; retry retains the original viewing owner and actor.
   let progressContext: { profileId: string; playedBy?: PlaybackActor } | undefined;
-  // They belong to the item: another quality or a renewed link keeps them.
   const takeChapters = (chapters: MediaSource["chapters"]) => {
     if (!chapters || state.player.chapters?.length) return;
     if (typeof chapters === "function") {
@@ -538,7 +494,7 @@ export function createSession(
           takeChapters(found);
           broadcast();
         },
-        () => {}, // It plays without them.
+        () => {},
       );
       return;
     }
@@ -546,8 +502,6 @@ export function createSession(
     const end = entry?.duration || state.player.duration || Infinity;
     state.player = { ...state.player, chapters: chapters.filter(({ startSec }) => startSec < end) };
   };
-  // Prepared sources carry Core-only access and decoder metadata. Every load,
-  // including recovery/handoff/reload, crosses the same renderer boundary.
   const onWire = (command: Extract<PlaybackCommand, { type: "load" }>) => {
     const {
       preview: _preview,
@@ -570,7 +524,6 @@ export function createSession(
       MediaSource & { headers?: Record<string, string>; audioSelection?: AudioSelection };
     return { wire, mimeType };
   };
-  // The player has the next item ready. Any command drops it.
   let isNextReady = false;
   const send = (command: PlaybackCommand) => {
     isNextReady = false;
@@ -644,7 +597,7 @@ export function createSession(
   const recoverWeb = (failure: PlayerState) => {
     if (!expiry || Date.now() < expiry.at || activePlayIntent !== playIntent) return false;
     const recover = expiry.recover;
-    expiry = undefined; // One replacement transport per explicit Play, including failed checks.
+    expiry = undefined;
     const previous = chosenPlayer();
     const recovery = { paused: pendingPause ?? previous.status === "paused" };
     webRecovery = recovery;
@@ -669,7 +622,6 @@ export function createSession(
       state.webRetry = null;
       state.player = {
         ...state.player,
-        // As Play's: a source that said it can't play here won't play by trying again.
         lasting: error instanceof UnavailableError || undefined,
         status: "error",
         error:
@@ -749,12 +701,9 @@ export function createSession(
             if (!admitted()) return;
             try {
               play(entry!.id, 0, "retry", () => {}, playedBy);
-            } catch {
-              /* The attempt already published its failure. */
-            }
+            } catch {}
           })
         : null;
-    // Ignore all later player reports and controls for the failed load, including Stop's idle acknowledgement.
     state.player = {
       ...state.player,
       lasting: undefined,
@@ -780,7 +729,6 @@ export function createSession(
   const assertCurrentPlay = (intent: number) => {
     if (intent !== reservation) throw new Error(PLAY_CANCELED);
   };
-  // startAt: the second it plays from; without one, where people left it.
   const play = (
     entryId: string,
     startAt?: number,
@@ -795,8 +743,6 @@ export function createSession(
     authorize();
     available();
     audioInterrupted = false;
-    // Play now moves the chosen item or explicit album ahead of waiting entries.
-    // Replaying history moves only that entry to the boundary, keeping older plays out of Up next.
     const playing = checked(Queue.playNow(proposedQueue, entryId, selectedEntryIds));
     const entry = Queue.current(playing)!;
     options.prepareAudio?.(entry);
@@ -885,7 +831,6 @@ export function createSession(
         status: "error",
         nowPlaying: null,
         error: message,
-        // The source said it can't play here (DRM, region, sign-in, removed, offline): trying again now won't help.
         lasting: error instanceof UnavailableError || undefined,
       };
       broadcast();
@@ -934,12 +879,10 @@ export function createSession(
           playbackId,
           ...media,
           ...(resume?.seekable ? { startPosition: resume.position } : {}),
-          // Pause may have been pressed while it was resolved.
           ...((pendingPause ?? resume?.status === "paused") ? { paused: true } : {}),
           ...(isRadio(currentEntry) ? { radio: true } : {}),
           preferences: { ...preferences, ...state.preferences!.device },
         });
-        // Another page may open before this one tells where it is.
         state.player = { ...state.player, position: loaded?.startPosition ?? 0 };
         takeChapters(media.chapters);
         state.playedBy = playedBy ? { ...playedBy } : undefined;
@@ -954,7 +897,6 @@ export function createSession(
       throw error;
     }
   };
-  // What moves with the current item: its selected tracks and subtitle delay (#644 ticket 9).
   const carried = (player: PlayerState) => {
     const audio = player.tracks?.filter((track) => track.kind === "audio") ?? [];
     const subtitles = player.tracks?.filter((track) => track.kind === "subtitle") ?? [];
@@ -974,9 +916,6 @@ export function createSession(
     ...subtitles,
     ...addedSubtitles.filter((file) => !subtitles.some((item) => item.source === file.source)),
   ];
-  // Opens the current item again where it is, for another quality or on the Device it was sent to.
-  // The old stream plays until the new one is resolved; Stop, Next or another change cancels it.
-  // A stall mid-watch reports "loading" with buffering set (renderer.ts, mpv.ts): the item has started.
   const started = () =>
     ["playing", "paused"].includes(state.player.status) ||
     (state.player.status === "loading" && state.player.buffering === true);
@@ -1084,7 +1023,6 @@ export function createSession(
   };
   const stop = () => {
     forgetStop();
-    // Before Autoplay's list goes: it names the episode after a finished one.
     finishProgress(true);
     try {
       store.savePlaybackContinuation(null);
@@ -1132,7 +1070,6 @@ export function createSession(
     if (state.player.status !== "unavailable") send({ type: "stop" });
     broadcast();
   };
-  // Up next with what Autoplay plays after it, while Autoplay is on.
   const withAutoplay = () => ({
     ...queue,
     autoplay:
@@ -1222,12 +1159,10 @@ export function createSession(
   };
 
   return {
-    /** What Up next shows: what played, plays and waits, and what Autoplay goes on with. */
     evening: () => [
       ...state.queue,
       ...(state.autoplay?.enabled ? (continuation?.entries ?? []) : []),
     ],
-    // A page of the whole list Autoplay will play, from `offset`.
     autoplayPage(offset: number) {
       const entries = continuation?.entries ?? [];
       return { entries: entries.slice(offset, offset + AUTOPLAY_PAGE), total: entries.length };
@@ -1287,8 +1222,6 @@ export function createSession(
       state.radioProgramme = programme;
       broadcast();
     },
-    // A screen joining a Playback that had only sound names the picture's choices, for the
-    // load it was prepared for. Sound only leaves the current choice without a name.
     pictureQualities(playbackId: string, labels: MediaSource["videoQualities"]) {
       const quality = state.queue.find((item) => item.id === state.currentEntryId)?.quality;
       const current = !quality || quality === "auto" ? "1080p" : quality;
@@ -1297,10 +1230,6 @@ export function createSession(
       state.videoQualities = labels;
       return true;
     },
-    // The newest tab of an output Device took over, or an output came back online: the current
-    // item loads there where it is (#644 Tabs, Offline).
-    // held: the pause it had before this Device's tab reported, unless a Play or Pause came since, and where its sound
-    // stopped for this load.
     reload(
       media?: Pick<
         MediaSource,
@@ -1328,7 +1257,6 @@ export function createSession(
         );
         state.playedBy = progressContext.playedBy ? { ...progressContext.playedBy } : undefined;
       }
-      // A fresh preparation names its own choices: picture restored after sound only has sizes again.
       if (media) state.videoQualities = media.videoQualities ?? null;
       const {
         startPosition: _start,
@@ -1354,9 +1282,6 @@ export function createSession(
         ...(speed ? { preferences: { ...command.preferences!, speed } } : {}),
       });
     },
-    // No output is online: the Playback pauses where it is and waits (#644 Offline). The wait
-    // supersedes a Play its output never confirmed; only a later Play resumes it.
-    // brokeOff: its last word was an error of its own leaving, not of the item.
     wait(message: string, brokeOff = false) {
       const { status } = state.player;
       if (!["loading", "playing", "paused"].includes(status) && !(brokeOff && status === "error"))
@@ -1371,8 +1296,6 @@ export function createSession(
       };
       broadcast();
     },
-    // Solo (#644 ticket 9): `switchOver` hands the outputs to another Device, and the current
-    // item continues there where it was, with its pause state, speed, tracks and delays.
     async move(switchOver: () => void, authorize = () => {}) {
       assertAdmitted();
       const entry = state.queue.find((item) => item.id === state.currentEntryId);
@@ -1386,7 +1309,6 @@ export function createSession(
       }
       await reopen(entry, authorize, switchOver);
     },
-    // The watching profile and its preferences are shared by every Playback.
     viewing(profile: WatchingProfile, preferences: SessionState["preferences"], reset = false) {
       state.activeProfile = profile;
       state.preferences = preferences;
@@ -1400,7 +1322,6 @@ export function createSession(
       }
       broadcast();
     },
-    // A rename reaches every place that shows a Device's name.
     renamed() {
       const renamed = (actor: PlaybackActor) => {
         const name = store.device(actor.deviceId)?.name;
@@ -1416,9 +1337,7 @@ export function createSession(
         );
         try {
           store.saveQueue(state.queue, state.queueCursorEntryId);
-        } catch {
-          /* The saved queue keeps the old name until its next save. */
-        }
+        } catch {}
       }
       broadcast();
     },
@@ -1449,12 +1368,10 @@ export function createSession(
         ...(target ? { target } : {}),
       });
       broadcast();
-      // The hub sends state on its next turn, so the activity stays until then: cleared at once, it never left.
       setImmediate(() => {
         if (state.activity === activity) state.activity = undefined;
       });
     },
-    // Ephemeral inputs disappear from Up next when capture ends, including removed-entry Undo.
     endSource(sourceId: string) {
       let changed = false;
       for (const [token, { removed, timer }] of removedEntries)
@@ -1502,7 +1419,6 @@ export function createSession(
         },
       };
     },
-    // A group can still be reporting the state from before its last command.
     get pendingTransport() {
       const { playbackId } = state.player;
       return (
@@ -1511,7 +1427,6 @@ export function createSession(
         pendingSeek?.playbackId === playbackId
       );
     },
-    // Its page hasn't confirmed the last Pause or Play yet, or there is none that could.
     get isPaused() {
       return pendingPause ?? state.player.status === "paused";
     },
@@ -1521,7 +1436,6 @@ export function createSession(
     get position() {
       return positionNow();
     },
-    /** What follows by itself once the current item ends. */
     get upNext() {
       return upNext();
     },
@@ -1529,19 +1443,16 @@ export function createSession(
       return stopped?.player.playbackId;
     },
     canRestore: (token: string) => removedEntries.has(token),
-    /** Something taken out of Up next can still be put back. */
     get holdsRemoval() {
       return removedEntries.size > 0;
     },
     get state() {
       return structuredClone(state);
     },
-    // The anchor clients move on from: where the Playback was at Core's time `at`.
     get clock() {
       return publishedClock;
     },
     enrichEntry,
-    // What comes next can be played: its player gets it ready.
     prepared(playbackId: string, media: MediaSource) {
       const preferences = { ...state.preferences!.profile, ...state.preferences!.device };
       sendPlayer({
@@ -1606,9 +1517,6 @@ export function createSession(
       send({ type: "addSubtitle", playbackId, ...subtitle });
     },
     playNewEntries,
-    // A list read in parts adds its later part to the Autoplay its first part started, while that Autoplay still
-    // ends where the first part did (`lastEntryId`). Until the part comes, Autoplay waits for it at its end, as it
-    // waits for any continuation still resolving; Stop, another Play or a failed part ends the wait.
     async extendContinuation(lastEntryId: string, later: Promise<QueueEntry[]>) {
       continuationResolution?.abort();
       const controller = new AbortController();
@@ -1691,7 +1599,6 @@ export function createSession(
                   }
                 : {}),
             };
-      // Where the list is, Autoplay goes on with what it had left.
       if (existing && !selection)
         play(
           entry.id,
@@ -1772,8 +1679,6 @@ export function createSession(
         case "videoQuality":
           return changeVideoQuality(action, authorize);
         case "play": {
-          // Autoplay's picks are playable before they join the queue. Manual entries keep waiting,
-          // and the collection goes on after the chosen pick, without resolving it again.
           const { autoplay, ...playing } = checked(Queue.playNow(withAutoplay(), action.entryId));
           const picked = !queue.entries.some((entry) => entry.id === action.entryId);
           play(
@@ -1826,7 +1731,6 @@ export function createSession(
           }
           if (webRecovery) webRecovery.paused = action.paused;
           else {
-            // From now on it only loads. Its page doesn't say so again.
             if (!action.paused && loadsPaused && state.player.status === "paused") {
               state.player = { ...state.player, status: "loading" };
               broadcast();
@@ -1864,7 +1768,6 @@ export function createSession(
         case "seek":
           currentPlayback(action.playbackId);
           if (!state.player.seekable) throw new Error("You can't skip in this one.");
-          // Controllers can repeat a key before the player reports the previous seek.
           const from =
             pendingSeek?.playbackId === action.playbackId
               ? pendingSeek.position
@@ -1877,7 +1780,6 @@ export function createSession(
             ),
           );
           send({ type: "seek", playbackId: action.playbackId, position });
-          // Returning to the observed position is a real move only if another seek is pending.
           pendingSeek =
             position !== state.player.position || pendingSeek?.playbackId === action.playbackId
               ? { playbackId: action.playbackId, position, from: state.player.position }
@@ -1896,7 +1798,6 @@ export function createSession(
           const player = chosenPlayer();
           stop();
           if (currentEntryId && player.playbackId) {
-            // Keep the Playback past Stop so its Undo can reach it.
             const timer = setTimeout(() => {
               stopped = undefined;
               broadcast();
@@ -1918,10 +1819,8 @@ export function createSession(
     },
     observe(player: PlayerState) {
       if (!admitted()) return;
-      // A device doesn't know the chapters: they come from the site.
       if (player.playbackId === state.player.playbackId)
         player = { ...player, chapters: state.player.chapters };
-      // Native Stop can acknowledge the retired source while another source is still resolving.
       if (player.status === "idle" && player.playbackId === null)
         options.stopped?.(
           ["loading", "playing", "paused"].includes(state.player.status)
@@ -1940,8 +1839,6 @@ export function createSession(
         return;
       }
       if (player.status !== "unavailable" && player.playbackId !== state.player.playbackId) return;
-      // A page loads until it knows its media, also an item that is paused. Until somebody asks for Play that is still
-      // paused, where it was.
       loadsPaused =
         player.status === "loading" &&
         !player.buffering &&
@@ -1956,8 +1853,6 @@ export function createSession(
       const requestedAudio = pendingAudioSelection ? audioSelection : null;
       const audio = player.tracks?.filter((track) => track.kind === "audio") ?? [],
         selected = audio.find((track) => track.selected);
-      // Reports already in flight may still select the old track. Only a
-      // matching identity confirms the command; a failed player releases it.
       if (
         ["error", "unavailable", "idle", "ended"].includes(player.status) ||
         (selected &&
@@ -1968,7 +1863,6 @@ export function createSession(
             : selected.index === audioSelection.index))
       )
         pendingAudioSelection = false;
-      // Generic audio0 does not establish a rendition's identity.
       if (
         !pendingAudioSelection &&
         selected &&
@@ -1983,16 +1877,12 @@ export function createSession(
           label: selected.label,
         };
       const wasUnavailable = state.player.status === "unavailable";
-      // A load that plays on after its error (a direct source refused, then relayed through Core), loading again or not,
-      // is the same item.
       const recovered =
         ["playing", "paused"].includes(player.status) &&
         player.playbackId !== null &&
         player.playbackId === failedPlaybackId;
       if (player.status === "error") failedPlaybackId = player.playbackId;
       else if (recovered) failedPlaybackId = null;
-      // A player can report EOF after an interrupted HTTP range response. An early
-      // VOD end only starts the same private expiry confirmation, never a blind retry.
       const earlyEnd =
         player.status === "ended" &&
         player.duration !== null &&
@@ -2053,14 +1943,12 @@ export function createSession(
       radioRetry.observe(player);
       if (player.status === "playing") state.radioRetry = null;
       const current = state.queue.find((entry) => entry.id === state.currentEntryId);
-      // A live stream's duration grows with every playlist reload. Suppress its
-      // clock publications, but still publish any other Session change.
       const suppressClock =
         (isRadio(current) || current?.endless === true) &&
         ["playing", "paused"].includes(player.status);
       state.player = {
         ...player,
-        broken: undefined, // Only for the place, above.
+        broken: undefined,
         ...(options.systemAudio
           ? { volume: state.systemAudio?.volume ?? state.player.volume }
           : {}),
@@ -2069,7 +1957,6 @@ export function createSession(
           : {}),
         ...(subtitleWarning ? { subtitleError: player.subtitleError || subtitleWarning } : {}),
       };
-      // Its error ended the item's progress, so it keeps its place again from here, as a retried reload does.
       const resumed = state.queue.find((entry) => entry.id === state.currentEntryId);
       if (recovered && !progress.mediaId && progressContext && resumed && player.playbackId) {
         progress.begin(
@@ -2094,7 +1981,6 @@ export function createSession(
         const manual =
           state.queue[state.queue.findIndex((entry) => entry.id === state.currentEntryId) + 1];
         try {
-          // A list whose items all break off isn't run through: only one that is ready goes on by itself.
           if (manual || !earlyEnd || isNextReady) {
             if (
               !advanceNext() &&
@@ -2103,9 +1989,7 @@ export function createSession(
             )
               awaitingContinuation = "ended";
           }
-        } catch {
-          /* Keep the ended item visible if its progress cannot be saved. */
-        }
+        } catch {}
       }
     },
   };

@@ -15,11 +15,8 @@ import { label, ProviderError, withProviderItem } from "./http";
 const changed = () =>
   new ProviderError("Spotify changed its player page. Couch can't read this link yet.");
 const unavailable = () => new ProviderError("Spotify's search didn't answer. Try again.");
-// Spotify plays only in its own DRM player; each track plays from the YouTube upload that Kit finds for it.
 const from = "plays from YouTube";
 
-// A re-released song or album is another ID with the same title, byline and length: it reads as the same row, so it
-// shows once. Playlists and artists of one name are different ones.
 const released = (item: ProviderItem) =>
   /^https:\/\/open\.spotify\.com\/(track|album)\//.exec(item.url)?.[1];
 const sameRow = (a: ProviderItem, b: ProviderItem) =>
@@ -41,7 +38,6 @@ export function createSpotifyCatalog(youtube: SearchableSource<SourceServices> =
     return { item, song: value };
   }
 
-  /** What open.spotify.com's search shows a logged-out visitor, in its order: the top result, songs, artists, albums, playlists. */
   async function search(query: string, signal?: AbortSignal): Promise<ProviderPage> {
     try {
       const read = Spotify.search(query);
@@ -105,7 +101,6 @@ export function createSpotifyCatalog(youtube: SearchableSource<SourceServices> =
     });
   }
 
-  /** The YouTube upload a Spotify track plays from. */
   async function match(
     url: string,
     signal?: AbortSignal,
@@ -117,7 +112,6 @@ export function createSpotifyCatalog(youtube: SearchableSource<SourceServices> =
     const found = await runtime
       .runPromise(Stream.runLast(findSong(song, [youtube])), { signal })
       .catch(providerFailure(signal));
-    // What is live on YouTube has no length.
     const upload = Option.getOrElse(found, () => []).find((version) => version.durationSec);
     if (!upload)
       throw new ProviderError("Couch found no YouTube upload of this Spotify track.", 404);

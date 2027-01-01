@@ -340,7 +340,6 @@ test("playlist sniffing retains its size limit and public destination guard", as
   expect(request).not.toHaveBeenCalled();
 });
 
-// Twitch: 2 s segments, TARGETDURATION 6; hls.js starts 18 s from the end, nine segments back.
 test("an endless media playlist starts its sound where hls.js starts the picture", async () => {
   const playlist = (header: string[], count: number) =>
     manifest(
@@ -364,8 +363,5 @@ test("an endless media playlist starts its sound where hls.js starts the picture
   );
   expect((await audioInput("https://media.example/audio.m3u8", {}, signal())).pictureStart).toBe(2);
   request.mockResolvedValueOnce(playlist(["#EXT-X-TARGETDURATION:6"], 3));
-  expect((await audioInput("https://media.example/audio.m3u8", {}, signal())).pictureStart).toBe(
-    2,
-    // A short window keeps its oldest segment in hand.
-  );
+  expect((await audioInput("https://media.example/audio.m3u8", {}, signal())).pictureStart).toBe(2);
 });

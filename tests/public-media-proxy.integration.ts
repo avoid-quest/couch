@@ -188,7 +188,7 @@ for (const owner of ["consumer", "proxy", "signal"])
       else if (owner === "proxy") await f.proxy.close();
       else f.cancellation.abort();
       await reading;
-      await delay(650); // Past Undici's default first retry delay of 500 ms.
+      await delay(650);
       assert.equal(f.contacts.length, 1);
       assert.deepEqual(f.failures, []);
     } finally {
@@ -208,7 +208,6 @@ test("an interrupted POST upload is never replayed", async () => {
 });
 
 test("a read that fails after its last byte is whole, and one that fails before it ends the playback", async (t) => {
-  // undici counts every byte but misses the end when the reader pauses right there, then asks for "bytes=8-7".
   let length = 8;
   t.mock.method(RetryAgent.prototype, "request", async () => ({
     statusCode: 200,
@@ -278,8 +277,6 @@ test("HTTP forwarding pins the checked address, preserves Host and rechecks redi
     async (hostname) => {
       names.push(hostname);
       if (hostname !== "public.test") throw new Error("private address");
-      // The injected policy routes a controlled public-name fixture locally.
-      // Production lookupPublic never returns a loopback address.
       return [{ address: "127.0.0.1", family: 4 }];
     },
   );

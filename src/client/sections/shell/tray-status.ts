@@ -8,8 +8,6 @@ import { sharedWhat, viewersOf } from "@/sections/share/share";
 import { trayLabelLength, type TrayAction, type TrayStatus } from "../../../shared/app-bridge";
 import { settingsPages } from "../../../shared/settings-pages";
 
-// As many devices as fit the tray's label, then how many more: "Sharing screen on Living room TV and 3 more". A
-// device's name is short enough that the first always fits.
 const sharingLabel = (what: string, where: string[]) => {
   let shown = where.length;
   const label = () =>
@@ -18,7 +16,6 @@ const sharingLabel = (what: string, where: string[]) => {
   return label();
 };
 
-/** The desktop app's tray (app/tray.ts): this Couch and its connection, this window's sharing, and pages it opens. */
 export function useTrayStatus(connection: string) {
   const { state, localLiveSourceId, remoteControlEnabled, endLive } = useSessionGate();
   const { couch, administrator } = useSettingsScope();
@@ -30,7 +27,6 @@ export function useTrayStatus(connection: string) {
     connection,
     network: remoteControlEnabled,
     sharing: source ? sharingLabel(sharedWhat(source), where) : null,
-    // Pairing needs Share on network, as on the Devices page.
     pair: administrator && remoteControlEnabled,
   };
   const key = JSON.stringify(status);

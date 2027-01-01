@@ -8,20 +8,14 @@ import { promisify } from "node:util";
 const exec = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-// UxPlay 1.74 (GPL-3.0-or-later), the first release with its own mDNS responder and the
-// -artp export Couch reads. Git checks the commit; nothing else is downloaded. Couch's changes, in
-// native/airplay: one accepts a sender's audio only from that sender's address; the other keeps the
-// sender's timing in what -artp exports.
+/*! UxPlay 1.74 (GPL-3.0-or-later). */
 export const uxplay = {
   repository: "https://github.com/FDH2/UxPlay",
   commit: "d9e293da6d5276315af6820d10542a859bbc3424",
   version: "1.74",
 };
 const patches = ["uxplay-sender-address.patch", "uxplay-sender-time.patch"];
-// No X11: Couch renders nothing through UxPlay. No -march=native, which UxPlay's lib/CMakeLists.txt
-// otherwise adds on x86, so the package runs on any x86-64 machine, not only the one that built it.
 const cmakeFlags = ["-DCMAKE_BUILD_TYPE=Release", "-DNO_X11_DEPS=ON", "-DNO_MARCH_NATIVE=ON"];
-// Its build headers. At run time it needs only their libraries and GStreamer's plugins.
 export const uxplayBuildPackages = [
   "cmake",
   "pkg-config",
@@ -42,8 +36,6 @@ const run = (command: string, args: string[], cwd: string) =>
     );
   });
 
-// Linux only: UxPlay links the system's GStreamer, libplist and OpenSSL, so it is built on the
-// distribution family it ships for. The package stages the exact source beside it (GPL-3.0 §6).
 export async function buildAirPlay(platform: string, arch: string, destination: string) {
   if (platform !== "linux") return;
   if (arch !== hostArch())
@@ -75,7 +67,6 @@ export async function buildAirPlay(platform: string, arch: string, destination: 
     throw new Error(
       `${source} is not UxPlay ${uxplay.commit} as published. Remove it and package again.`,
     );
-  // A fresh build never mixes another machine's configuration.
   await rm(build, { recursive: true, force: true });
   for (const patch of patches)
     await run("git", ["apply", join(root, "native", "airplay", patch)], source);

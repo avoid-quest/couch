@@ -12,7 +12,6 @@ import type { Action, PlayerState, ServerMessage, SessionState } from "../src/sh
 import type { SavedPlaylist } from "../src/shared/playlists";
 import { withState } from "./whole-state.fixture";
 
-// Remote tests exercise local Core only; source discovery must not depend on the Internet.
 const fetchLocal = globalThis.fetch;
 globalThis.fetch = ((input, init) =>
   /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/.test(String(input))
@@ -63,7 +62,6 @@ async function fixture() {
           socket.send(
             JSON.stringify({ type: "textResult", requestId: message.requestId, ok: true }),
           );
-        // Core/queue is real; this renderer reports deterministic load, seek and pause observations.
         if (message.type === "player") {
           const command = message.command;
           if (command.type === "load")
@@ -326,7 +324,6 @@ test("saved lists capture the caller's selected Up next and reject stale replace
     assert.equal((await f.phone.command({ type: "control", deviceId: tvId })).ok, true);
     let playlist = await save(f.phoneToken, "Phone", ["waiting", "later"]);
     const update = { revision: playlist.revision, operation: "saveQueue", scope: "upNext" };
-    // Another Device advances while the controller's confirmation is open.
     assert.equal((await f.tv.command({ type: "play", entryId: "waiting" })).ok, true);
     await until(() => f.phone.state.currentEntryId === "waiting");
     const replaced = await api(f.phoneToken, `/${playlist.id}`, update);
@@ -427,7 +424,6 @@ test("a station from the radio directory is still a station on the screen it mov
         message.type === "player" && message.command.type === "load" ? [message.command] : [],
       );
     await until(() => loads(f.host.messages).length > 0);
-    // Newest Chromium is silent for a minute with a station it isn't told of.
     assert.equal(loads(f.tv.messages).at(-1)?.radio, true);
     assert.equal(loads(f.host.messages).at(-1)?.radio, true);
   } finally {

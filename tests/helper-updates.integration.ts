@@ -17,8 +17,6 @@ import { createHelperUpdates } from "../src/server/helper-updates";
 import { readStatus } from "../src/server/helper-status";
 import { checkHelper, helper, startHelpers, useHelper, type Helper } from "../src/server/helpers";
 
-// Real executable probes and checksum-verified fixture downloads in a private PATH
-// and helper directory. Only release servers are mocked; no installed data is used.
 const options = { skip: process.platform !== "linux", timeout: 10_000 };
 const program = (version: string) => `#!/bin/sh\nprintf '%s\\n' '${version}'\n`;
 
@@ -65,7 +63,6 @@ function fixture(t: TestContext) {
 
   const releases = new Map<Helper, { version: string; data: Uint8Array; sha256: string }>();
   const state = { requests: [] as string[], offline: false, downloadError: false };
-  // Martin Riedl's latest FFmpeg build for Linux, served as a real zip with its SHA-256.
   const release = (version: string, failure?: "checksum" | "run") => {
     const binary = strToU8(
       failure === "run" ? "#!/bin/sh\nexit 1\n" : program(`ffmpeg version ${version}`),

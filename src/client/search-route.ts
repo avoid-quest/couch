@@ -1,6 +1,5 @@
 import { linkTarget, providerForUrl } from "../shared/providers";
 
-/** The scope of what the house has: saved, played, up next. */
 export const houseSource = "Saved and played";
 const searchSources = [
   "All",
@@ -23,7 +22,6 @@ const searchSources = [
   "Radio directory",
   "Twitch",
 ];
-/** The kinds results stand under, in the page's and the palette's one order. */
 export const resultKinds = [
   "songs",
   "albums",
@@ -34,14 +32,11 @@ export const resultKinds = [
   "channels",
 ] as const;
 export type ResultKind = (typeof resultKinds)[number];
-/** What Search narrows by: a kind, or a wider set that addresses and typed names know (`kind=audio`, an identified song's). */
 const searchKinds = [...resultKinds, "music", "audio", "radio", "live"] as const;
 export type SearchKind = (typeof searchKinds)[number];
 export type SearchRouteState = { query: string; source: string; kind?: SearchKind };
-/** The kinds each source can return, so a kind waits on, and reports problems from, only the sources that could answer it. */
 const sourceKinds: Record<string, readonly SearchKind[]> = {
   "Shared sources": ["live"],
-  // A release on an artist's own "- Topic" channel is a song.
   YouTube: ["videos", "channels", "songs", "live", "audio"],
   Bandcamp: ["albums", "songs", "music", "audio"],
   SoundCloud: ["songs", "mixes", "music", "audio"],
@@ -92,10 +87,6 @@ export function searchLocation(state: SearchRouteState) {
   return `/search${params.size ? `?${params}` : ""}`;
 }
 
-/**
- * A pasted web address, which opens as a page or as media rather than searching: as typed with its scheme, or as https
- * when it starts with a host one of Couch's sources knows (`soundcloud.com/…`), as people copy it. Words are never a link.
- */
 export function linkOf(value: string) {
   if (/^https?:\/\//i.test(value)) {
     try {
@@ -110,10 +101,6 @@ export function linkOf(value: string) {
 }
 export const isLink = (value: string) => !!linkOf(value);
 
-/**
- * The row Search's Enter does before the keys, the pointer or the TV's focus choose one: a pasted link's first verb
- * (Open for a page, else Play), or none, which opens the results. A suggestion is never chosen for what was typed.
- */
 export function typedRow(text: string, connected: boolean) {
   const pasted = linkOf(text.trim());
   if (!pasted || !connected) return;

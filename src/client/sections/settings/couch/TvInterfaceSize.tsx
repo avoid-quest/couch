@@ -17,7 +17,6 @@ const sizeChoices = interfaceSizes.map((size) => ({
   label: size.label,
 }));
 
-/** The TV's shared text size, an admin's to change: try a size there, then keep or revert it within 20 seconds. */
 export function TvInterfaceSize({
   label = "Text size",
   appearance,
@@ -34,7 +33,6 @@ export function TvInterfaceSize({
   previewOnly?: boolean;
 }) {
   const seconds = usePreviewSeconds(appearance);
-  // The session snapshot carries the resulting appearance.
   const mutation = useMutation({
     mutationFn: ({ path, input }: { path: string; input: object }) =>
       apiSend(credentials!, `/api/appearance${path}`, input, "POST", 10_000),

@@ -34,31 +34,21 @@ export type WebMediaMetadata = {
   duration?: number;
   endless?: boolean;
 };
-// Relay headers stay on Core.
-// audioOnly: the one stream has no video (Bandcamp, SoundCloud).
 export type WebMediaSource = {
   preview?: PreviewInput;
   publicNetwork?: boolean;
   source: string;
   audioSource?: string;
   hlsSelection?: { video: string; audio: string; bandwidth: number };
-  // The tallest variant a live HLS master may offer this Device (the chosen quality).
   hlsMaxHeight?: number;
   videoQualities?: VideoQualityLabels;
   audioOnly?: boolean;
   hls?: boolean;
   subtitles?: ExternalSubtitle[];
-  // Asked for once it loads where they take a request of their own: the picture never waits for them.
   chapters?: readonly Chapter[] | ((signal: AbortSignal) => Promise<readonly Chapter[]>);
   headers?: Record<string, string>;
   metadata?: WebMediaMetadata;
   expiry?: { at: number; recover: (signal: AbortSignal) => Promise<WebMediaSource | null> };
-  // The same resolution run again, for a link that expires or is refused: Core's relay swaps the
-  // fresh one in under the same item (pass-through.ts). current: the resolution in use; headers:
-  // its request headers, which stay on Core. tried: the addresses that already renewed it.
-  // failed: one renewal failed, so the next is the last try. dead: spent, and still refused.
-  // stale: after an endless stream's segment renewed it, the segments its playlists named before;
-  // a segment that answers clears it.
   renewal?: {
     current: Pick<WebMediaSource, "source" | "audioSource" | "hlsSelection">;
     renew: (signal: AbortSignal) => Promise<WebMediaSource>;
@@ -72,7 +62,6 @@ export type WebMediaSource = {
   };
 };
 
-// The track's own name, artist and cover from Spotify; the stream from its YouTube match.
 async function spotifyMatch(source: string, signal?: AbortSignal) {
   const { url, item } = await matchSpotifyTrack(source, signal).catch((error: unknown) => {
     signal?.throwIfAborted();
@@ -83,14 +72,12 @@ async function spotifyMatch(source: string, signal?: AbortSignal) {
   const metadata: WebMediaMetadata = {
     title: item.title,
     subtitle: item.subtitle,
-    // Its artist's page, where Spotify says it: never who put the upload on YouTube.
     creator: item.creator,
     ...(item.thumbnail ? { thumbnail: item.thumbnail } : {}),
   };
   return { url, headers: {}, metadata, subtitles: [] };
 }
 
-// The music sites whose one stream plays as it is.
 function musicProvider(url: string) {
   switch (providerForUrl(url)) {
     case "bandcamp":
@@ -103,7 +90,6 @@ function musicProvider(url: string) {
 }
 
 export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
-  // vp9: the Device plays VP9 (Chromium; #644 ticket 1). Other engines get H.264 and AAC, which every browser plays.
   return async function resolveWebMedia(
     url: string,
     signal?: AbortSignal,
@@ -113,7 +99,6 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
     subtitleLanguage = "",
     playbackId?: string,
     output?: SelectedChannels,
-    // A renewed link has to be of the kind it was: the relay puts one playlist's pieces in the place of another's.
     playlist?: boolean,
   ): Promise<WebMediaSource> {
     const source = mediaUrl(url);
@@ -197,7 +182,6 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
     } else if (providerForUrl(target) === "youtube") {
       media = direct
         ? {
-            // A song: the picture of its upload is whatever somebody put there.
             ...(await resolveYouTube(target, {
               ...settings,
               output: { picture: false, sound: true },
@@ -238,9 +222,6 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
     };
     const transport = new URL(media.source);
     const at = Number(transport.searchParams.get("ts")) * 1000;
-    // Qualified with Bandcamp's naturally aged mp3-128 URL returning 410 while a
-    // fresh resolution of the same track returns the same media. Other 4xx errors
-    // and providers do not establish transport expiry.
     if (
       host.endsWith(".bandcamp.com") &&
       providerForUrl(target) === "bandcamp" &&

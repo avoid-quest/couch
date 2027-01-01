@@ -21,7 +21,6 @@ class Element {
   load() {}
 }
 
-// A page of its own each time, with its element and a clock.
 let pages = 0;
 async function page(userAgent: string) {
   const element = new Element();
@@ -44,7 +43,6 @@ async function page(userAgent: string) {
     Object.assign(document, { visibilityState });
     document.dispatchEvent(new Event("visibilitychange"));
   };
-  // Another tab's sound pauses the element while the page is out of sight. What it does from then on is told.
   const comeBack = () => {
     turn("hidden");
     element.paused = true;
@@ -64,7 +62,6 @@ async function page(userAgent: string) {
   const timers = new Map<number, { at: number; run: () => void }>();
   let now = 0,
     id = 0;
-  // Runs what it's given with that clock.
   const during = (work: () => void, passMs = 0) => {
     Object.assign(globalThis, {
       setTimeout: (run: (...args: unknown[]) => void, ms: number, ...args: unknown[]) => {
@@ -90,20 +87,16 @@ async function page(userAgent: string) {
 
 test("on a phone the page has sound for Chrome only while Live is heard there and isn't quiet", async () => {
   const { element, holdNowPlaying, hearLive } = await page(phone);
-  // Core's word comes before the page knows whether it's muted here.
   hearLive(true);
   expect(element.calls).toEqual(["play"]);
   expect(element.volume).toBeLessThan(0.01);
-  // It shows a Remote, say: what counts is what it hears.
   holdNowPlaying(null, false);
   expect(element.volume).toBe(1);
-  // Muted it keeps its notification, but takes no sound from the person's own music.
   holdNowPlaying(null, true);
   expect(element.volume).toBeGreaterThan(0);
   expect(element.volume).toBeLessThan(0.01);
   holdNowPlaying(null, false);
   expect(element.volume).toBe(1);
-  // Nor is it for a group's sound.
   holdNowPlaying("playing", false);
   hearLive(false);
   expect(element.volume).toBeLessThan(0.01);
@@ -115,7 +108,6 @@ test("a phone that loses its connection stays awake for ten minutes, and goes on
   holdNowPlaying(null, false);
   during(() => hearLive(true));
   during(loseLive, 9 * minute);
-  // Each try that fails is told too, and doesn't begin the ten minutes again.
   during(loseLive);
   expect(element.calls).toEqual(["play"]);
   expect(element.volume).toBe(1);
@@ -131,11 +123,9 @@ test("on a phone that hears Live and then something else, the element plays on w
   const { element, holdNowPlaying, hearLive } = await page(phone);
   holdNowPlaying("playing", false);
   hearLive(true);
-  // Android would cut the network of a page where nothing plays.
   hearLive(false);
   holdNowPlaying(undefined, false);
   expect(element.volume).toBeLessThan(0.01);
-  // Another app may have paused it by then, so it starts again.
   expect(element.calls).toEqual(["play", "play"]);
   holdNowPlaying("playing", false);
   expect(element.calls).toEqual(["play", "play"]);
@@ -154,27 +144,22 @@ test("a phone that is looked at again starts the element that another tab paused
   const { element, holdNowPlaying, hearLive, during, turn, comeBack } = await page(phone);
   hearLive(true);
   holdNowPlaying("playing", false);
-  // The other tab pauses as this one starts, or has just closed: only after that does its notification stay.
   during(comeBack, 900);
   expect(element.calls).toEqual(["play"]);
   during(() => {}, 100);
   expect(element.calls).toEqual(["play", "shows null", "shows Concert"]);
-  // Not if another tab took the sound again by then.
   during(comeBack);
   element.paused = true;
   during(() => {}, 1000);
   expect(element.calls).toEqual(["play"]);
   element.paused = false;
-  // It plays, so there's nothing to do.
   element.calls = [];
   turn("hidden");
   turn("visible");
   expect(element.calls).toEqual([]);
-  // Out of sight it leaves the sound to the other tab.
   element.paused = true;
   turn("hidden");
   expect(element.calls).toEqual([]);
-  // A browser without a media session.
   Object.assign(navigator, { mediaSession: undefined });
   during(comeBack, 1000);
   expect(element.calls).toEqual(["play"]);
@@ -194,7 +179,6 @@ test("a computer's element stays at 0, or the computer couldn't sleep", async ()
   const { element, holdNowPlaying, loseLive, during } = await page(computer);
   holdNowPlaying("playing", false);
   expect(element.volume).toBe(0);
-  // Nor does it wait for Live without a connection.
   holdNowPlaying(null, false);
   during(loseLive);
   expect(element.calls).toEqual(["play", "pause", "let go"]);

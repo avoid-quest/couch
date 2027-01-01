@@ -8,17 +8,10 @@ import { StatusError } from "./messages";
 import { publicFetch } from "./public-network";
 
 export const artworkSizeLimit = 8 * 1024 * 1024;
-// Raster pictures only: a browser decodes them and nothing in them runs (no SVG).
 const pictures = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"]);
 type Picture = { type: string; bytes: Uint8Array };
-// An SVG logo, which asking again wouldn't change.
 const otherKind = new StatusError("Couch doesn't read pictures of this kind.", 415);
 
-/**
- * The pictures Core read lately, newest last, within a byte budget that counts each address and picture, so a picture
- * lit on several pages or Devices is fetched from its host once. Only whole, valid pictures are kept; an empty one, or
- * one over a quarter of the budget, never is.
- */
 export function createArtworkCache(budget = 24 * 1024 * 1024, maxAge = Infinity) {
   const entries = new Map<
     string,
@@ -37,7 +30,6 @@ export function createArtworkCache(budget = 24 * 1024 * 1024, maxAge = Infinity)
         size -= entry.cost;
         return;
       }
-      // Read again, it is the newest.
       if (entry) {
         entries.delete(key);
         entries.set(key, entry);
@@ -52,7 +44,6 @@ export function createArtworkCache(budget = 24 * 1024 * 1024, maxAge = Infinity)
         entries.delete(key);
         size -= old.cost;
       }
-      // A copy of its own, so a small picture doesn't hold on to the shared buffer it was read into.
       entries.set(key, {
         type,
         bytes: new Uint8Array(bytes),
@@ -99,7 +90,6 @@ export function createArtworkCache(budget = 24 * 1024 * 1024, maxAge = Infinity)
         });
       } finally {
         signal.removeEventListener("abort", abort);
-        // One device leaving must not cancel the other readers. With none left, a new reader starts afresh.
         if (--work.readers === 0 && pending.get(key) === work) {
           pending.delete(key);
           work.controller.abort();
@@ -114,7 +104,6 @@ export function createArtworkCache(budget = 24 * 1024 * 1024, maxAge = Infinity)
 }
 const shared = createArtworkCache();
 
-/** Where Kit says a saved picture is by now, for the sites that move or drop theirs. */
 export async function currentPicture(saved: string, streamingCommunity: () => Promise<string>) {
   const name = parseStreamingCommunityImage(saved);
   return name
@@ -122,11 +111,6 @@ export async function currentPicture(saved: string, streamingCommunity: () => Pr
     : lastingYouTubeThumbnail(saved);
 }
 
-/**
- * Artwork's bytes for a paired Device to read its colours (src/client/artwork-light.ts). Most artwork hosts don't allow
- * a page to read their pictures (no CORS), so Core fetches the public address and returns the picture from its own
- * origin. The page still shows artwork straight from its host; this is only read.
- */
 export async function artworkResponse(
   request: Request,
   authorize: () => void,

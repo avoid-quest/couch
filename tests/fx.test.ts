@@ -53,7 +53,6 @@ test("FX commands admit complete chains of offered effects and refuse anything t
     chain([delay, { ...reverb, id: delay.id }]),
     chain([effect("Werkstatt", "code")]),
     chain([effect("AudioEffectComposite", "split")]),
-    // Fields kit's decoder would fill in or normalize are not what the controls write.
     chain([{ ...delay, delayMillis: null, cross: null, delayMusical: null }]),
     chain([{ ...delay, delayMillis: null }]),
     chain([{ ...delay, delayMusical: "1/8" }]),
@@ -97,7 +96,6 @@ test("older queues migrate with FX off, and corrupt saved chains cannot reach op
       return migrated.playback("old").fx();
     };
     expect(read("not JSON")).toEqual(DEFAULT_FX_SETTINGS);
-    // Rebuilt, not passed on.
     for (const bad of [{ feedback: 9 }, { feedback: null }, { unknown: 1 }])
       expect(read(JSON.stringify({ enabled: true, effects: [{ ...delay, ...bad }] }))).toEqual({
         enabled: true,
@@ -207,14 +205,11 @@ test("turning the gain of a band that openDAW starts off switches it on, and Cor
   expect(turned).toEqual({ ...eq, "midBell.gain": 3, "midBell.enabled": true });
   expect(isBandOff(turned, gain)).toBe(false);
   expect(parseFxSettings({ enabled: true, effects: [turned] })?.effects).toEqual([turned]);
-  // Its frequency and width move alone: it would come in at the +6 dB that it starts with.
   for (const name of ["midBell.frequency", "midBell.q", "lowPass.q"])
     expect(turnKnob(eq, knob("Revamp", name), 2)).toEqual({ ...eq, [name]: 2 });
   expect(turnKnob(turned, knob("Revamp", "midBell.q"), 2)).toEqual({ ...turned, "midBell.q": 2 });
-  // A pass filter has no gain, and nothing else on the panel could switch it on.
   const cut = turnKnob(eq, knob("Revamp", "lowPass.frequency"), 900);
   expect(cut).toEqual({ ...eq, "lowPass.frequency": 900, "lowPass.enabled": true });
-  // A knob without a band moves alone, and one of whole numbers stays whole.
   expect(isBandOff(eq, knob("Revamp", "dryWet"))).toBe(false);
   expect(turnKnob(eq, knob("Revamp", "dryWet"), 0.4)).toEqual({ ...eq, dryWet: 0.4 });
   const bits = turnKnob(effect("Crusher", "c"), knob("Crusher", "bits"), 7.6);
@@ -249,7 +244,6 @@ test("Core takes every setting of every offered effect at its ends and choices, 
 });
 
 test("a chain saved under kit's own names opens under openDAW's, as loud and as far turned as it was", () => {
-  // Written by Couch in December 2026, with knobs turned to where openDAW's own don't go.
   const shared = { enabled: true, dryWet: 0.5, inputGain: 1, outputGain: 2 };
   const saved = {
     enabled: true,
@@ -397,10 +391,8 @@ test("a chain saved under kit's own names opens under openDAW's, as loud and as 
   ]);
   for (const { id, order } of saved.effects)
     expect(read?.effects[order]).toMatchObject({ ...shared, id, order });
-  // Read again as they are, and Core takes them back from a page.
   expect(readFxSettings(read)).toEqual(read);
   expect(parseFxSettings(read)).toEqual(read);
-  // But only as far as those knobs went.
   const [reverb] = read?.effects ?? [];
   expect(parseFxSettings({ enabled: true, effects: [{ ...reverb, wet: 13 }] })).toBeUndefined();
 });
@@ -433,7 +425,6 @@ test("a saved chain opens after an update of openDAW that brings, takes or renam
     enabled: true,
     effects: [effect("Delay", "echo", { feedback: 0.7 })],
   });
-  // What a page sends has to be whole.
   expect(parseFxSettings({ enabled: true, effects: [older] })).toBeUndefined();
 });
 
@@ -443,12 +434,10 @@ test("FX saves go one at a time and Core always ends on the latest edit", async 
   saves.now({ playbackId: "item", settings: fxWith(0.1) });
   saves.now({ playbackId: "item", settings: fxWith(0.2) });
   saves.now({ playbackId: "item", settings: fxWith(0.3) });
-  // One in flight; the newest of those waiting replaces the others.
   expect(sent.map((save) => save.settings)).toEqual([fxWith(0.1)]);
   replies[0]?.resolve();
   await settle();
   expect(sent.map((save) => save.settings)).toEqual([fxWith(0.1), fxWith(0.3)]);
-  // A failed save still lets the next one through.
   saves.now({ playbackId: "item", settings: fxWith(0.4) });
   replies[1]?.reject(new Error("socket closed"));
   await settle();
@@ -469,7 +458,6 @@ test("a knob's drag sends where it settles; switches go at once and replace a se
   saves.now({ playbackId: "item", settings: off });
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(sent.map((save) => save.settings)).toEqual([fxWith(0.2), off]);
-  // Closing the panel sends a drag still settling.
   saves.later({ playbackId: "item", settings: fxWith(0.5) });
   saves.flush();
   replies[1]?.resolve();
@@ -488,7 +476,6 @@ test("an edit for an item that stopped playing is dropped, never sent to the nex
   replies[0]?.resolve();
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(sent).toEqual([{ playbackId: "first", settings: fxWith(0.1) }]);
-  // A late edit from the previous item's controls doesn't go either.
   saves.now({ playbackId: "first", settings: fxWith(0.4) });
   saves.now({ playbackId: "second", settings: fxWith(0.5) });
   await settle();
@@ -498,18 +485,15 @@ test("an edit for an item that stopped playing is dropped, never sent to the nex
 
 test("closing and reopening FX keeps one queue so a stale drag never overwrites a newer disable", async () => {
   const { saves, sent, replies } = saving();
-  // First mount: enable is in flight, user drags a knob, closes panel (flush).
   saves.target("item");
   saves.now({ playbackId: "item", settings: fxWith(0.2) });
   saves.later({ playbackId: "item", settings: fxWith(0.7) });
   saves.flush();
-  // Second mount on the same item: user disables FX while enable is still in flight.
   saves.target("item");
   const disabled: FxSettings = { ...fxWith(0.7), enabled: false };
   saves.now({ playbackId: "item", settings: disabled });
   replies[0]?.resolve();
   await settle();
-  // The newer disable replaced the queued stale drag; Core ends disabled.
   expect(sent).toEqual([
     { playbackId: "item", settings: fxWith(0.2) },
     { playbackId: "item", settings: disabled },

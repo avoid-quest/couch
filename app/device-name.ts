@@ -2,10 +2,8 @@ import { existsSync } from "node:fs";
 import { Database } from "../src/server/sqlite";
 import { normalizeDeviceName, UNNAMED_COUCH } from "../src/shared/devices";
 
-// This computer's one name is couch.sqlite's installation name, so the device and the Couch it hosts
-// share it in both modes. The name Core gives a Couch nobody named counts as unnamed.
 export function readDeviceName(path: string) {
-  if (!existsSync(path)) return null; // Neither Main nor Core has saved a name yet.
+  if (!existsSync(path)) return null;
   const db = new Database(path, { readOnly: true, timeout: 5_000 });
   try {
     if (

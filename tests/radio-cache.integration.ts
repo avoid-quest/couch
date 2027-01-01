@@ -43,7 +43,6 @@ test("configured playlist rows take precedence over fresh directory search metad
 });
 
 test("a favorite saved with main's station ID is still found, played and matched by the directory", async () => {
-  // main's ID: Radio Browser's bare stationuuid, lowercased; the directory may send it in capitals.
   const id = "9617a958-0601-11e8-ae97-52543be04c81";
   const saved = {
     id,
@@ -115,7 +114,6 @@ test("a directory search finds stations by name, then by genre, each once", asyn
   });
   try {
     const names = async () => (await radio.search({ q: "jazz" })).map(({ name }) => name);
-    // Those found by name don't wait for a directory that can't tell genres, and the next search asks for them again.
     assert.deepEqual(await names(), ["Jazz FM"]);
     genres = true;
     assert.deepEqual(await names(), ["Jazz FM", "KEXP"]);

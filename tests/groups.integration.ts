@@ -26,7 +26,6 @@ test("any paired device saves a group, every page has it, and it is there after 
   resultOk(await saver.command(save({ ...downstairs, name: "  Downstairs " })));
   await until(() => other.state.groups?.length === 1);
   assert.deepEqual(other.state.groups, [downstairs]);
-  // Which plays the picture and which the sound stays with it.
   const film = {
     id: "film",
     name: "Film",
@@ -60,7 +59,6 @@ test("two people who change one group at once each keep their change", async (t)
       outputs: on(phone, tv, otherTv),
     },
   );
-  // Who still names one that somebody removed doesn't bring half of it back.
   resultOk(await one.command({ type: "removeGroup", id: "down" }));
   const late = await two.command(save({ id: "down", name: "Below" }));
   assert.equal(late.error, "Somebody removed this group meanwhile.");
@@ -80,7 +78,6 @@ test("a group has a name and devices Couch knows, and there are at most twenty",
   for (let index = 0; index < 20; index++)
     resultOk(await page.command(save({ ...downstairs, id: `group-${index}` })));
   assert.match((await page.command(save(downstairs))).error ?? "", /^Couch holds 20 groups/);
-  // One of them can still change.
   resultOk(await page.command(save({ id: "group-3", name: "Kitchen" })));
 });
 
@@ -127,7 +124,6 @@ test("a device an older Couch forgot is in no group, which can still change", ()
     for (const id of [phone, tv, otherTv]) store.pair(id);
     store.saveGroup(downstairs);
     store.saveGroup({ id: "all", name: "All", outputs: on(phone, tv, otherTv) });
-    // The older one knows no groups.
     const older = openDatabase(path);
     older.query("DELETE FROM devices WHERE id = ?").run(tv);
     older.close();

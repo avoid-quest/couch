@@ -5,13 +5,11 @@ import { shapeRatio } from "@/art-shape";
 import { cn } from "@/lib/utils";
 import { rowList } from "./MediaRow";
 
-// One line of type as a bar at its own height, so a skeleton row or tile is as tall as what replaces it.
 const line = (height: string, bar: string) => (
   <div className={cn("flex items-center", height)}>
     <Skeleton className={bar} />
   </div>
 );
-/** Rows that aren't here yet, as high as those that come. Cached content stays while it is read again. */
 export function MediaRowsSkeleton({
   count = 5,
   label = "Loading items…",
@@ -35,7 +33,6 @@ export function MediaRowsSkeleton({
   );
 }
 
-/** Tiles that aren't here yet, in a Shelf's or a Wall's list. */
 export function MediaTilesSkeleton({ shape = "video" }: { shape?: ArtShape }) {
   return (
     <>

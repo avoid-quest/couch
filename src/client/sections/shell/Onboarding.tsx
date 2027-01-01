@@ -3,13 +3,6 @@ import { cn } from "@/lib/utils";
 import { CouchMark } from "@avoid.quest/ui";
 import { BigTitle } from "@/components/BigPicture";
 
-/**
- * First-run, pairing and setup screens, staged as a Details page without artwork: the graphite room fills the window,
- * the question is set in display type at the left, and Couch's mark stands at the right where a picture would (a
- * page's own `object`, such as a QR, takes its place). With `objectBeside` it stands only there: on a narrow screen the
- * page fills the height from the top, so its last part may go to the bottom (`mt-auto`).
- * `embedded` sets it inside a page instead: no room, a small mark.
- */
 export function Onboarding({
   title,
   description,

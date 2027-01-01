@@ -50,7 +50,6 @@ type Publication = {
   surface?: LiveSelection["surface"];
   since: number;
   uploadId?: string;
-  // Its timestamped upload failed and said why; Core ends the share.
   uploadFailed?: boolean;
   audioFrames?: Awaited<ReturnType<typeof prepareCaptureAudio>>;
   stopAudio?: () => void;
@@ -63,10 +62,6 @@ type Peer = {
   work: Promise<void>;
   deviceId?: string;
 };
-/**
- * What this device shares, while it does, and what can change without restarting it. stream: its picture only, for a
- * silent preview; relay: a TURN relay is offered to its connections.
- */
 export type LiveSharing = {
   captureFormat?: AudioCaptureFormat;
   source: LiveSource;
@@ -89,7 +84,6 @@ type Receiver = {
   timeout?: ReturnType<typeof setTimeout>;
 };
 const stopTracks = (stream: MediaStream) => stream.getTracks().forEach((track) => track.stop());
-// Bound work before encoding. A requested rate is a ceiling; a slower display remains usable.
 const pictureConstraints = (
   quality: LiveVideoQuality,
   frameRate: LiveVideoFrameRate,
@@ -102,8 +96,6 @@ const pictureConstraints = (
       }),
   frameRate: { ideal: frameRate, max: frameRate },
 });
-// The browser's own capture errors are terse ("Permission denied", which Chromium also throws when the picker is
-// closed); say what happened and what to do next. Anything else keeps its message.
 const captureError = (reason: unknown, kind: LiveSelection["kind"]) => {
   const name = reason instanceof DOMException ? reason.name : "";
   const what =
@@ -129,8 +121,6 @@ const captureError = (reason: unknown, kind: LiveSelection["kind"]) => {
   return reason;
 };
 
-// Capture belongs to the authenticated session. Every receiver gets it directly over WebRTC;
-// Core asks for an encoded upload only while it plays the source buffered (docs/adr/0001).
 export function createLiveSession(options: {
   iceServers: RTCIceServer[];
   send: (message: LiveSignalMessage | LiveFailedMessage | LiveUploadFailedMessage) => void;
@@ -148,8 +138,6 @@ export function createLiveSession(options: {
   let receiver: Receiver | undefined;
   const publishers = new Map<string, Peer>();
   const waiting = new Map<string, LivePeer>();
-  // Closing a peer need not settle its browser work. Retain its slot across
-  // removal and publication restart until the entire offer operation settles.
   let negotiating = 0;
   let negotiationTimer: ReturnType<typeof setTimeout> | undefined;
   const setPicture = (choice: Partial<Pick<Publication, "quality" | "frameRate">>) => {
@@ -157,7 +145,6 @@ export function createLiveSession(options: {
     const track =
       current?.source.kind === "screen" ? current.stream.getVideoTracks()[0] : undefined;
     if (!current || !track) return Promise.resolve();
-    // A quick change in both controls must apply against the last successful settings.
     return (current.pictureWork = (current.pictureWork ?? Promise.resolve())
       .catch(() => {})
       .then(async () => {
@@ -176,7 +163,6 @@ export function createLiveSession(options: {
                   if (sender.track?.kind === "video")
                     await configureLiveVideo(sender, quality, frameRate);
               });
-              // Report this edit's error without poisoning later signaling or edits.
               peer.work = work.catch(() => {});
               return work;
             }),
@@ -198,7 +184,6 @@ export function createLiveSession(options: {
   };
   const errorOf = (reason: unknown) =>
     reason instanceof Error ? reason.message : "The devices couldn't connect.";
-  // Core then plays the source through its own stream, so the player keeps buffering until it does.
   const failReceiver = (current: Receiver, reason: unknown) => {
     if (receiver !== current) return;
     closeReceiver();
@@ -322,8 +307,6 @@ export function createLiveSession(options: {
         negotiating--;
       });
     }
-    // Keep the pacing interval even if this batch settles before another
-    // announcement, but stop polling once there is no queued work.
     if (waiting.size || started) negotiationTimer = setTimeout(negotiate, 100);
   };
   const closePublication = () => {
@@ -354,17 +337,11 @@ export function createLiveSession(options: {
     closePublication();
     if (sourceId) await options.command({ type: "endLive", sourceId });
   };
-  // The desktop window hides on Close to keep Couch hosting; Close still ends sharing.
   const leaving = () => {
     void end().catch(() => {});
   };
   const unsubscribeWindowClosed = couchApp?.onWindowClosed?.(leaving);
-  // Navigation can freeze the page before Core observes its socket closing. End capture now;
-  // the socket's close remains Core's fallback when the page cannot deliver this command.
   window.addEventListener("pagehide", leaving);
-  // Core's buffered stream (In sync, or a receiver that couldn't connect directly) reads one continuous
-  // recording. Its failure ends only that upload; Core stops buffered delivery and receivers keep their peers.
-  // Timestamped audio reaches speakers only through its upload: Core ends that share.
   const stopUpload = (current: Publication, error?: Error) => {
     const { recorder, socket } = current;
     current.recorder = current.socket = undefined;
@@ -383,7 +360,6 @@ export function createLiveSession(options: {
         type: "liveUploadFailed",
         sourceId: current.source.id,
         uploadId: current.uploadId,
-        // Who listens reads this one.
         error: "What's shared doesn't arrive here.",
       });
       options.failed(error);
@@ -442,8 +418,6 @@ export function createLiveSession(options: {
       const mimeType = types.find((type) => MediaRecorder.isTypeSupported(type));
       if (!mimeType)
         throw new Error("This browser can't share to some of these devices. Try the Couch app.");
-      // The recording standard supports keyframe intervals; older engines ignore
-      // this option, and TypeScript's DOM declarations don't include it yet.
       const recording = {
         mimeType,
         audioBitsPerSecond: 192_000,
@@ -464,8 +438,6 @@ export function createLiveSession(options: {
           );
           return;
         }
-        // Timeslices form ONE continuous recording. Keep their byte order and fit
-        // each message within Core's existing WebSocket frame limit.
         for (let at = 0; at < event.data.size; at += 64 * 1024)
           socket.send(event.data.slice(at, at + 64 * 1024));
       };
@@ -514,7 +486,6 @@ export function createLiveSession(options: {
             new Error("Some devices can't get what you share. Share it again if they should."),
           );
       };
-      // Core closes it once nothing plays the source buffered.
       socket.onclose = () => {
         if (active()) stopUpload(current);
       };
@@ -551,7 +522,6 @@ export function createLiveSession(options: {
         return;
       }
       if (message.sourceId !== publication?.source.id) return;
-      // A failed attempt waits for a new Core request; its delayed error cannot fail that new attempt.
       const uploadId = message.upload ? message.uploadId : undefined;
       if (publication.uploadId !== uploadId) {
         stopUpload(publication);
@@ -575,7 +545,6 @@ export function createLiveSession(options: {
       if (command.type !== "load") return false;
       closeReceiver();
       if (!command.liveSourceId || !command.livePeerId || !command.liveOutput) return false;
-      // Core never routes a capture back to its publisher, so every receiver connects to it.
       const stream = new MediaStream();
       const current: Receiver = { peerId: command.livePeerId, load: command, stream };
       receiver = current;
@@ -587,7 +556,6 @@ export function createLiveSession(options: {
             event.track.stop();
             return;
           }
-          // Only the channels Core routed to this output play, whatever the publisher sends.
           const { picture, sound } = command.liveOutput!;
           if (!(event.track.kind === "video" ? picture : event.track.kind === "audio" && sound)) {
             event.track.stop();
@@ -644,7 +612,6 @@ export function createLiveSession(options: {
           if (peer.connection.connectionState === "failed")
             failReceiver(current, new Error("The devices couldn't connect."));
         };
-        // A LAN peer connects within a second or two; one that can't is relayed rather than awaited.
         current.timeout = setTimeout(
           () => failReceiver(current, new Error("The devices couldn't connect.")),
           10_000,
@@ -664,12 +631,9 @@ export function createLiveSession(options: {
       try {
         await couchApp?.prepareCapture?.({ kind: "microphone" });
         if (closed || attempt !== generation) throw new Error("Input selection was canceled.");
-        // Native inputs don't depend on the browser's microphone access, so a refused probe keeps them.
         const native = live ? ((await couchApp?.nativeAudioInputs?.()) ?? []) : [];
         let inputs: MediaDeviceInfo[] = [];
         try {
-          // Browsers name inputs only with access to the microphone. Opening it asks for that, but it also
-          // listens for a moment, so it's opened only while the names are missing.
           const known = await navigator.mediaDevices.enumerateDevices();
           if (attempt === generation && !known.some((it) => it.kind === "audioinput" && it.label))
             probe = await navigator.mediaDevices
@@ -707,7 +671,6 @@ export function createLiveSession(options: {
       let capture: MediaStream | undefined,
         captureFormat: AudioCaptureFormat | undefined,
         release: (() => void) | undefined;
-      // The capture rate setting is an input's. Live System audio keeps the system's own rate (48 kHz on a Mac).
       const requestedRate =
         selection.intent === "live" && selection.kind === "microphone"
           ? captureSampleRate(readCaptureRatePreference())
@@ -756,8 +719,6 @@ export function createLiveSession(options: {
                   ? { channelCount: { ideal: 2 }, sampleRate: { ideal: 48_000 } }
                   : {}),
               };
-        // Audio-only display capture still needs a video track, but none of those pixels are transmitted.
-        // A browser's own picker opens on the surface chosen in Couch (a screen or a window), and still offers the rest.
         const video: MediaTrackConstraints =
           selection.kind === "system-audio"
             ? { width: { max: 320 }, height: { max: 180 }, frameRate: { max: 1 } }
@@ -765,7 +726,6 @@ export function createLiveSession(options: {
                 ...pictureConstraints(quality, frameRate),
                 ...(selection.surface ? { displaySurface: selection.surface } : {}),
               };
-        // Safari gives no microphone to a page that says it plays, as one with synced sound does.
         if (selection.kind === "microphone") release = holdAudioSession("capture");
         capture = nativeAudioId
           ? new MediaStream()
@@ -852,7 +812,6 @@ export function createLiveSession(options: {
         };
         publication = current;
         preparingNativeId = undefined;
-        // For audio-only desktop capture, retain its original video track until End.
         for (const track of capture.getTracks())
           track.addEventListener(
             "ended",
@@ -885,7 +844,6 @@ export function createLiveSession(options: {
         if (nativeAudioId)
           void couchApp!.liveAudio!({ op: "stop", id: nativeAudioId }).catch(() => {});
         if (attempt === generation) closePublication();
-        // Core may have accepted Publish even when its reply was lost.
         if (sourceId && !closed)
           void options.command({ type: "endLive", sourceId }).catch(() => {});
         throw reason;
@@ -915,10 +873,8 @@ export function createLiveSession(options: {
             current.stream.getAudioTracks().every((track) => !track.enabled),
       };
     },
-    /** A new picture quality for the capture going out, without restarting it. */
     setQuality: (quality: LiveVideoQuality) => setPicture({ quality }),
     setFrameRate: (frameRate: LiveVideoFrameRate) => setPicture({ frameRate }),
-    /** Restarts a native input with new stream settings; its listeners start a new session. */
     async setCaptureInput(
       action:
         | Omit<Extract<LiveAudioAction, { op: "buffer" }>, "id">
@@ -930,7 +886,6 @@ export function createLiveSession(options: {
         const format = await couchApp!.liveAudio!({ ...action, id: current.nativeAudioId });
         if (format && publication === current) current.captureFormat = format;
       } catch (error) {
-        // A half-restarted input has no audio to send: end the share and say why.
         if (publication !== current) return;
         void end().catch(() => {});
         options.failed(
@@ -940,7 +895,6 @@ export function createLiveSession(options: {
         );
       }
     },
-    /** Silences a microphone for every receiver, keeping the capture and its connections. */
     setMuted(muted: boolean) {
       const current = publication;
       if (current?.nativeAudioId) {
@@ -959,7 +913,6 @@ export function createLiveSession(options: {
       } else if (current?.source.kind === "microphone")
         for (const track of current.stream.getAudioTracks()) track.enabled = !muted;
     },
-    /** Each receiving device's route, as its connection selected it; a device not yet connected has none. */
     async routes(): Promise<Record<string, LiveRoute>> {
       const routes: Record<string, LiveRoute> = {};
       await Promise.all(
@@ -977,8 +930,6 @@ export function createLiveSession(options: {
       const source = sources.find((source) => source.id === publication?.source.id);
       if (source && publication) publication.source = source;
       if (publication?.published && !source) {
-        // State and upload errors use different sockets. Whichever arrives first
-        // must retire capture and tell the publisher why sharing disappeared.
         if (!starting && !publication.uploadFailed)
           options.failed(new Error("Sharing stopped. Start it again."));
         closePublication();

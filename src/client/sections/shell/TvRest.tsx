@@ -7,10 +7,8 @@ import { useSessionGate } from "@/session/session-context";
 import { setTvRestWake } from "@/tv-rest";
 import { useTvName } from "./tv-name";
 
-/** How long the TV waits, with nothing playing and no input, before it rests on its clock. */
 const TV_REST_AFTER_MS = 5 * 60_000;
 
-/** When nothing plays and nobody has pressed anything for a while, the TV shows Couch's mark, the time and its name. */
 export function TvRest({ playing }: { playing: boolean }) {
   const { connected } = useSessionGate();
   const name = useTvName();
@@ -19,8 +17,6 @@ export function TvRest({ playing }: { playing: boolean }) {
   playingNow.current = playing;
   const restart = useRef<() => void>(undefined);
   const screen = useRef<HTMLElement>(null);
-  // The press that wakes it reaches nothing else: a key's whole press, held or not (key-presses.ts), or a pointer's
-  // down to its click, which still comes after pointerdown is cancelled and lands on what the clock covered.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let asleep = false;
@@ -40,7 +36,6 @@ export function TvRest({ playing }: { playing: boolean }) {
       return was;
     };
     let waking = false;
-    // Only a real pointer's own events: the Remote and the controller press through element.click().
     const swallow = (event: Event) => {
       if (!waking || !event.isTrusted) return;
       event.preventDefault();
@@ -63,7 +58,6 @@ export function TvRest({ playing }: { playing: boolean }) {
     restart.current = wake;
     setTvRestWake(wake);
     arm();
-    // A key pressed after it (a press that never clicked) is past it.
     const unclaim = claimKeyPresses(() => {
       waking = false;
       return wake();
@@ -80,11 +74,9 @@ export function TvRest({ playing }: { playing: boolean }) {
       for (const type of sequence) window.removeEventListener(type, swallow, true);
     };
   }, []);
-  // Something starting wakes it; the wait starts again when it stops.
   useEffect(() => {
     restart.current?.();
   }, [playing]);
-  // What it covers is out of reach of focus and screen readers; focus returns where it was on waking.
   useEffect(() => {
     if (!resting) return;
     const focused = document.activeElement;
@@ -93,7 +85,6 @@ export function TvRest({ playing }: { playing: boolean }) {
         element instanceof HTMLElement && element !== screen.current && !element.inert,
     );
     for (const element of covered) element.inert = true;
-    // Something opening on the TV while it rests, such as a dialog a phone opened, wakes it.
     const opened = new MutationObserver((changes) => {
       if (changes.some((change) => change.addedNodes.length)) restart.current?.();
     });
@@ -105,7 +96,6 @@ export function TvRest({ playing }: { playing: boolean }) {
     };
   }, [resting]);
   if (!resting) return null;
-  // Over everything left open: panels and Couch's line portal to the body.
   return createPortal(
     <section
       ref={screen}

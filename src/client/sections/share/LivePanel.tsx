@@ -8,12 +8,10 @@ import { Mute } from "./Mute";
 import type { Sharing } from "./ShareControl";
 import { shareTitle } from "./share";
 
-/** A Live, for who runs it: what listeners read, who listens, Mute, and its input one press further. */
 export function LivePanel({ shared }: { shared: Sharing }) {
   const { liveSharing } = useSessionGate();
   const [, refresh] = useState(0);
   const refreshed = () => refresh((count) => count + 1);
-  // Read again on each render: the input's settings change the capture, not the session's state.
   const sharing = liveSharing.current() ?? shared.sharing;
   const { source, captureFormat: format } = sharing;
   return (

@@ -51,8 +51,6 @@ function createTwitchFetch(target: TwitchTarget): typeof fetch {
       if (method !== "GET") return false;
       if (url.origin === "https://usher.ttvnw.net")
         return /^\/(?:api\/channel\/hls\/|vod\/)/.test(url.pathname);
-      // Twitch rotates CloudFront distributions for VOD seek previews. Only the
-      // selected recording's storyboard index needs a request outside Twitch.
       if (
         target.kind === "video" &&
         hop === 0 &&
@@ -106,7 +104,6 @@ export async function resolveTwitch(
     );
     return { delivery, metadata: twitchItemMetadata(Option.getOrUndefined(item), delivery.title) };
   });
-  // The player data and the stream's playlist share one deadline.
   const deadline = AbortSignal.timeout(RESOLVE_TIMEOUT_MS);
   const cancellation = AbortSignal.any([...(options.signal ? [options.signal] : []), deadline]);
   const { delivery, metadata } = await runtime

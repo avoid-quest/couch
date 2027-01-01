@@ -1,7 +1,6 @@
 import { X } from "lucide-react";
 import { InputGroupAddon, InputGroupButton } from "@avoid.quest/ui";
 
-/** What the field is narrowed to. A press takes it away. */
 export function SearchToken({
   label,
   hint = `Remove ${label}`,
@@ -16,7 +15,6 @@ export function SearchToken({
   return (
     <button
       type="button"
-      // Backspace takes it away; a remote has none, and goes to it.
       tabIndex={isReached ? 0 : -1}
       data-search-token
       aria-label={hint}

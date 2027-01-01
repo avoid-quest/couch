@@ -42,32 +42,20 @@ import { rendererStatus } from "./renderer-status";
 import { createTray } from "./tray";
 import { isTrayStatus, type TrayAction } from "../src/shared/app-bridge";
 
-// 128 frames cut MacBook Chrome's reported Sendspin output latency from 42 to 27 ms. On Linux only Live gets them
-// (live-output.ts): there the switch would give songs and films the small buffer too, whatever they ask for.
-// Windows' WASAPI warns that mismatched fixed sizes can glitch.
 const isMac = process.platform === "darwin";
 if (isMac) app.commandLine.appendSwitch("audio-buffer-size", "128");
-// Unmeasured on Windows.
 if (process.platform !== "win32")
   app.commandLine.appendSwitch(
     "enable-features",
     [
-      // Another switch of the same name would replace the one Couch was started with.
       app.commandLine.getSwitchValue("enable-features"),
-      // Chromium's tap of the default output reads a 4-output interface's frames as stereo
-      // (half speed); tapping all output devices gets macOS's own stereo mix instead.
       ...(isMac ? ["MacCatapCaptureAllDevices"] : []),
-      // Chromium plays what it asked a page for one buffer earlier. With this it asks and plays in the
-      // same callback: one buffer less delay. Chromium leaves it off, as a page then has less time to answer.
       "AudioOutputControllerRequestBeforeRead",
     ]
       .filter(Boolean)
       .join(","),
   );
 
-// Couch keeps the Tauri app's data directory: <platform data dir>/<identifier>.
-// Development runs use .data unless COUCH_DATA_DIR says otherwise.
-// Couch Preview packages name their own window and tray icon (scripts/package.ts).
 const { identifier, icon: appIcon = "packaging/icons/icon.png" } = JSON.parse(
   readFileSync(join(app.getAppPath(), "package.json"), "utf8"),
 ) as { identifier: string; icon?: string };
@@ -82,13 +70,8 @@ const dataDir = resolve(
   process.env.COUCH_DATA_DIR ?? (app.isPackaged ? join(base, identifier) : ".data"),
 );
 mkdirSync(dataDir, { recursive: true, mode: 0o700 });
-// Chromium's profile, and with it the single-instance lock, lives beside Core's data.
 app.setPath("userData", join(dataDir, "app"));
-// One Couch per data directory. A second launch only shows the first's window and
-// quits, so it leaves the first's log and window status alone.
 const primary = app.requestSingleInstanceLock();
-// What Main and Core print, for this run and the one before: the newest 5–10 MB of each.
-// The run ID also names this run in renderer-status.json.
 const run = randomUUID();
 const logPath = join(dataDir, "logs/couch.log");
 mkdirSync(dirname(logPath), { recursive: true });
@@ -108,11 +91,9 @@ for (const stream of [process.stdout, process.stderr]) {
   }) as typeof stream.write;
 }
 const liveOutput = process.platform === "linux" ? createLiveOutput(app.commandLine) : undefined;
-// The name a volume mixer shows: Electron sets it only for a separate audio process (its audio_service.cc).
 if (liveOutput) process.env.ELECTRON_PA_APP_NAME = app.getName();
 const appliance = process.env.COUCH_TV_PRESENTATION === "1";
 const port = Number(process.env.COUCH_PORT ?? 4100);
-// Twitch rejects Origin 127.0.0.1 but accepts localhost (#644 ticket 1).
 const localOrigin = `http://localhost:${port}`;
 const icons = join(app.getAppPath(), "packaging/icons");
 
@@ -139,8 +120,6 @@ const reportingPath = join(dataDir, "error-reporting.json");
 let errorReporting = readJson(reportingPath) === true;
 if (primary) setDesktopReporting(errorReporting);
 
-// Full mode ("local") runs Core here; Client mode ("remote") shows another Couch.
-// pins: each Couch's certificate key (SHA-256 of its SPKI) by hostname.
 type Choice = AppMode & { tvPresentation?: boolean };
 const modePath = join(dataDir, "operating-mode.json");
 let choice: Choice = {
@@ -148,7 +127,6 @@ let choice: Choice = {
   address: null,
   targets: [],
   localSetupComplete: false,
-  // A lost or damaged file beside a Couch's data isn't a computer that never chose (first-choice.ts).
   ...(existsSync(join(dataDir, "couch.sqlite")) && { pins: {} }),
   ...readJson(modePath),
 };
@@ -158,7 +136,6 @@ const renderer = !primary
   : rendererStatus(join(dataDir, "renderer-status.json"), { run, version: app.getVersion() }, () =>
       choice.mode === "remote" ? "remote" : "local",
     );
-// Desktop controls sit in the page's header; the TV stays frameless (index.css).
 const macChrome = process.platform === "darwin" && !tv;
 const save = (next: Choice) => {
   next.targets = [...new Set([...next.targets, ...(next.address ? [next.address] : [])])];
@@ -224,9 +201,6 @@ function startCore() {
         "uxplay",
       ),
       COUCH_HOST_TOKEN: token,
-      // With its usual 4 threads Node looks up two names at a time. macOS lets those of this computer on the local network
-      // wait until somebody allows a new app to use it, and two of them held up every website. Not more than it takes: zlib
-      // and crypto run there too, and Live's sound needs the processor.
       UV_THREADPOOL_SIZE: "8",
       COUCH_DATA_DIR: dataDir,
       COUCH_PORT: String(port),
@@ -298,7 +272,6 @@ function startCore() {
         reject(new Error(`Couch stopped with code ${code}.`));
         if (core === current) core = null;
         if (current.stopping || quitting) return;
-        // An unexpected stop ends the app, like the Tauri host did; the TV's service restarts it.
         logAppError("main", `Couch Core exited with code ${code}`);
         void flushReports().finally(() => {
           if (!tv)
@@ -315,7 +288,6 @@ function startCore() {
   return current.ready;
 }
 
-// Core asks for TV mode on behalf of an admin (POST /api/settings/tv-mode); only Core runs here in Full mode.
 let restarting = false;
 function setTvPresentation(enabled: unknown) {
   if (choice.mode !== "local") throw new Error("Change TV mode on the Couch this computer hosts.");
@@ -325,7 +297,6 @@ function setTvPresentation(enabled: unknown) {
   if (enabled === tv) return;
   save({ ...choice, tvPresentation: enabled });
   restarting = true;
-  // Let Core's reply leave before the normal shutdown stops Core and its players.
   setTimeout(() => {
     app.relaunch();
     app.quit();
@@ -342,7 +313,6 @@ async function stopCore() {
   current.child.kill();
 }
 
-// What stopping Core would interrupt, as the Tauri host asked before switching to Client mode.
 async function interruption() {
   if (!core) return null;
   const details = (await (
@@ -395,10 +365,6 @@ async function lanOrigin(input: unknown) {
   return url.origin;
 }
 
-// Another Couch serves its LAN over HTTPS with a self-signed certificate (#644 ticket 8). Its
-// plain HTTP, such as an address saved earlier or a bare name on port 80, redirects there.
-// The app pins the certificate's key the first time it reaches that Couch and whenever the
-// user chooses it, then trusts only that key, so the window shows no warning.
 const spki = (certificate: X509Certificate) =>
   createHash("sha256")
     .update(certificate.publicKey.export({ type: "spki", format: "der" }))
@@ -449,7 +415,6 @@ async function trust(address: string, again: boolean) {
   return origin;
 }
 
-// Full mode loads Core's own UI; Client mode loads the other Couch's own UI, so versions always match.
 async function load(newConnection = false) {
   if (!window) return;
   if (choice.mode !== "remote") {
@@ -467,7 +432,6 @@ async function load(newConnection = false) {
     } catch (error) {
       if (!window || choice.address !== address || choice.mode !== "remote") return;
       renderer?.unreachable();
-      // Another Couch being asleep is no Couch failure, and its name or address stays here.
       console.error(
         appDiagnostic(
           "main",
@@ -475,7 +439,6 @@ async function load(newConnection = false) {
           `Couldn't reach Couch host=${diagnosticHost(address)}: ${error instanceof Error ? error.message : error}`,
         ),
       );
-      // Keep trying in the background; a successful probe closes the prompt and loads the page.
       const reachable = new AbortController();
       let answered = false;
       void (async () => {
@@ -508,7 +471,6 @@ async function load(newConnection = false) {
         signal: reachable.signal,
       });
       answered = true;
-      // Change address returns to the chooser, which keeps the address to correct or forget.
       if (response === 1) {
         save({ ...choice, mode: null });
         return load(true);
@@ -521,7 +483,6 @@ async function load(newConnection = false) {
   }
 }
 
-// TV presentation: the fullscreen window stays on the saved screen, else the first external one.
 const displayPath = join(dataDir, "display-output");
 let preview: {
   token: string;
@@ -590,7 +551,6 @@ async function display(action: DisplayAction): Promise<DisplayState> {
   };
 }
 
-// window-state.json keeps Tauri's physical pixels.
 const statePath = join(dataDir, "window-state.json");
 function savedBounds(): Rectangle | undefined {
   const saved = readJson(statePath).main as Rectangle | undefined;
@@ -637,10 +597,7 @@ const interfaceSizePath = join(dataDir, "desktop-interface-size");
 const interfaceSizes = [1, 1.15, 1.3];
 const interfaceSize = () =>
   interfaceSizes.find((value) => value === Number(readText(interfaceSizePath))) ?? 1;
-// Centre the 14pt controls in the 56px header, which scales with the interface size.
 const controlsPosition = () => ({ x: 16, y: Math.round(28 * interfaceSize() - 7) });
-// Match t3code: #00000000 does not work correctly on Linux.
-// Omit height so native caption buttons keep the platform's size at any page zoom.
 const titleBarOverlay = { color: "#01000000", symbolColor: "#ffffff" };
 
 function createWindow() {
@@ -684,7 +641,6 @@ function createWindow() {
     if (tv) window?.setFullScreen(true);
   });
   if (!tv) {
-    // Fullscreen hides the window controls, so the header drops their space.
     const fullScreen = () => window?.webContents.send("couch:full-screen", window.isFullScreen());
     window.on("enter-full-screen", fullScreen);
     window.on("leave-full-screen", () => {
@@ -696,9 +652,7 @@ function createWindow() {
   window.on("close", (event) => {
     saveBounds();
     if (quitting || updating || tv) return;
-    // Couch keeps hosting in the background; the tray, dock or a second launch shows it again.
     event.preventDefault();
-    // Closing still ends this window's sharing, and any capture it is starting, as unloading would.
     void liveAudio.stop();
     void capture.prepare(null).catch(() => {});
     window?.webContents.send("couch:window-closed");
@@ -710,7 +664,6 @@ function createWindow() {
   });
   const contents = window.webContents;
   renderer?.watch(contents);
-  // Only a document load resets playback: did-start-loading also fires on in-app page changes.
   contents.on("did-start-navigation", (_event, _url, inPlace, mainFrame) => {
     if (!mainFrame || inPlace) return;
     if (pageFullScreen) {
@@ -721,18 +674,14 @@ function createWindow() {
     tray?.show(null);
     updatePlayback = "loading";
   });
-  // Electron-attributed main-frame errors only; Electron 44 can attribute
-  // unsandboxed same-origin srcdoc output to mainFrame too.
   contents.on("console-message", (details) => {
     if (details.level === "error" && details.frame === contents.mainFrame) {
       logAppError("renderer", `host=${diagnosticHost(contents.mainFrame.url)}: ${details.message}`);
     }
   });
-  // A page that dies, usually out of memory on a long session, loads again, at most 3 times a minute.
   let gone: number[] = [];
   contents.on("render-process-gone", (_event, { reason }) => {
     updatePlayback = "unavailable";
-    // Sentry's Electron SDK reports an abnormal exit itself; crashes and memory come from minidumps, which are off.
     if (
       ["crashed", "oom", "memory-eviction"].includes(reason) ||
       (reason === "killed" && !quitting)
@@ -740,7 +689,6 @@ function createWindow() {
       logAppError("main", `Couch's page stopped: ${reason}`);
     else console.error(appDiagnostic("main", "error", `Couch's page stopped: ${reason}`));
     gone = [...gone.filter((at) => Date.now() - at < 60_000), Date.now()];
-    // Linux kills a page that ran out of memory, or whose real-time thread computed too long (live-output.ts).
     const died =
       ["crashed", "oom", "abnormal-exit"].includes(reason) || (reason === "killed" && !quitting);
     if (died && gone.length <= 3) void load();
@@ -758,7 +706,6 @@ function createWindow() {
   void load();
 }
 
-// The preload bridge (app/preload.ts). Only this window's top frame may call it.
 function handle(name: string, run: (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown) {
   ipcMain.handle(`couch:${name}`, async (event, ...args) => {
     try {
@@ -775,8 +722,6 @@ function handle(name: string, run: (event: IpcMainInvokeEvent, ...args: unknown[
   });
 }
 handle("mode", () => choice);
-// The player's fullscreen is the window's, so the system's own controls and Couch's button agree.
-// Whether the page asked for this fullscreen (the player), so a new document leaves it rather than keep it on Home.
 let pageFullScreen = false;
 handle("full-screen", (_event, enter) => {
   if (tv || !window) throw new Error("Fullscreen is unavailable.");
@@ -797,7 +742,6 @@ handle("live-output", (event, open) => {
 });
 handle("capture-access", (_event, kind) => capture.access(kind));
 handle("capture-settings", (_event, kind) => capture.openSettings(kind));
-// Opened per call, after the single-instance lock, so couch.sqlite never holds up startup.
 handle("device-name", (_event, name) => {
   if (name === undefined) return readDeviceName(join(dataDir, "couch.sqlite"));
   const saved = saveDeviceName(join(dataDir, "couch.sqlite"), name);
@@ -807,7 +751,6 @@ handle("device-name", (_event, name) => {
 handle("error-reporting", (event, enabled) => {
   if (enabled === undefined) return errorReporting;
   if (typeof enabled !== "boolean") throw new Error("Choose whether to send error reports.");
-  // Another Couch's page may turn reports off but never consents for this computer.
   if (
     enabled &&
     (choice.mode === "remote" || new URL(event.senderFrame!.url).origin !== localOrigin)
@@ -819,7 +762,6 @@ handle("error-reporting", (event, enabled) => {
   core?.child.postMessage({ type: "errorReporting", enabled } satisfies AppMessage);
   return enabled;
 });
-// One sharing choice for this computer, whichever Couch it joins.
 const sharingPath = join(dataDir, "device-sharing.json");
 handle("device-sharing", (_event, sharing) => {
   if (sharing === undefined) {
@@ -835,7 +777,6 @@ handle("choose", async (event, mode, address, confirm) => {
     const origin = await lanOrigin(address);
     const reason = confirm ? null : await interruption().catch(() => "unknown");
     if (reason) throw new Error(`confirmation-required:${reason}`);
-    // Choosing a Couch trusts the key it serves now; one that can't be reached is pinned when it answers.
     const secured = await trust(origin, true).catch(() => origin);
     save({ ...choice, mode, address: secured });
   } else if (mode === "local") {
@@ -843,7 +784,6 @@ handle("choose", async (event, mode, address, confirm) => {
     save({ ...choice, mode });
     if (here) return choice;
   } else throw new Error("Choose This computer or another Couch.");
-  // The window loads the chosen Couch; the page asking goes away.
   void load(true);
   return null;
 });
@@ -857,7 +797,6 @@ handle("forget", async (_event, address) => {
     targets: choice.targets.filter((target) => target !== address),
     ...(current ? { address: null, mode: choice.mode === "remote" ? null : choice.mode } : {}),
   });
-  // Its pairing lives in that origin's storage.
   await session.defaultSession
     .clearStorageData({ origin: address, storages: ["localstorage"] })
     .catch(() => {});
@@ -875,14 +814,11 @@ handle("connection", async (event) => {
   const ready = await startCore();
   return { origin: localOrigin, token: core!.token, pairingCode: ready.pairingCode, urls };
 });
-// Set when the app is ready, in the same turn that creates the window.
 let updates: ReturnType<typeof startUpdates>;
 handle("updates", () => updates.state());
 handle("update-action", (_event, action) => updates.action(action, 250));
 handle("check-for-updates", () => updates.check());
 handle("set-update-channel", (_event, channel) => updates.action({ op: "channel", channel }));
-// Older remote renderers send no expected version. Snapshot and reserve it in
-// this turn; newer renderers always send their selected version through action.
 handle("install-update", (_event, version) =>
   updates.action(
     { op: "install", version: version === undefined ? updates.state().available : version },
@@ -890,7 +826,6 @@ handle("install-update", (_event, version) =>
   ),
 );
 handle("show-logs", () => shell.showItemInFolder(logPath));
-// The page's app shell mounted (renderer-status.json); handle() admits only the main frame.
 handle("shell-ready", () => renderer?.acknowledge() ?? false);
 handle("tray-status", (_event, status) => {
   if (!isTrayStatus(status)) throw new Error("Invalid tray status.");
@@ -919,8 +854,6 @@ handle("interface-size", (_event, size) => {
   return size;
 });
 
-// Quit is deliberate (closing the window only hides it), and a SIGTERM from
-// systemd or logout arrives here too, so nothing asks for confirmation.
 async function quit() {
   if (quitting) return;
   quitting = true;
@@ -935,8 +868,6 @@ if (!primary) app.quit();
 else {
   app.on("second-instance", show);
   app.on("activate", show);
-  // Updates close windows before before-quit. Let the updater finish that step;
-  // before-quit still owns Core's graceful shutdown, so don't mark quitting yet.
   autoUpdater.on("before-quit-for-update", () => {
     updating = true;
   });
@@ -947,7 +878,6 @@ else {
     }
   });
   void app.whenReady().then(() => {
-    // Couch is black everywhere, so native title bars, menus and dialogs are dark too.
     nativeTheme.themeSource = "dark";
     const menu =
       process.platform !== "darwin"
@@ -986,11 +916,6 @@ else {
     screen.on("display-removed", () => {
       if (tv && !preview) present();
     });
-    // YouTube in the window (#644 ticket 4). googlevideo sends open-ended ranges at about
-    // playback speed and bounded ones at full speed, so ask for 10 MB at a time. It allows
-    // only youtube.com's origin, and Chromium's opaque response blocking drops some of its
-    // no-cors media responses, so the window fetches it in CORS mode and Couch allows it.
-    // Keep fullscreen available; capture is prepared by this computer's owner for one request.
     capture.install();
     session.defaultSession.setCertificateVerifyProc(({ hostname, certificate }, callback) => {
       const pin = choice.pins?.[hostname];
@@ -1055,7 +980,6 @@ else {
               .createFromPath(join(app.getAppPath(), appIcon))
               .resize({ width: 32, height: 32 });
       icon.setTemplateImage(process.platform === "darwin");
-      // Stop sharing needs no window; the rest open a page in it.
       const act = (action: TrayAction) => {
         if (action !== "stop-sharing") show();
         window?.webContents.send("couch:tray", action);
@@ -1066,7 +990,6 @@ else {
         act,
         updates: () => updates.state(),
         checkForUpdates: () => void updates.check(),
-        // Updates page explains a refusal, such as playback it would stop.
         restartToUpdate: () =>
           void updates
             .action({ op: "install", version: updates.state().available }, 250)

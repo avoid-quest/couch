@@ -125,11 +125,10 @@ beforeEach(() => {
   windowsUpdater = undefined;
   shellError = "";
   app.isPackaged = false;
-  // The Package job runs these on Windows too; only the app-only tests act as Windows.
   Object.defineProperty(process, "platform", { configurable: true, value: "linux" });
   app.removeAllListeners();
   autoUpdater.removeAllListeners();
-  autoUpdater.on("error", () => {}); // electron-updater's own logging listener.
+  autoUpdater.on("error", () => {});
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
 });
@@ -143,7 +142,6 @@ afterEach(() => {
 
 const realFetch = globalThis.fetch;
 const sha256 = (data: string) => createHash("sha256").update(data).digest("hex");
-// A Windows release whose manifest lists `files`, serving `asar` as its app.asar.
 const appRelease = (files: Record<string, string>, asar = "new app") => {
   Object.defineProperty(process, "platform", { configurable: true, value: "win32" });
   Object.defineProperty(process, "resourcesPath", { configurable: true, value: temporary });
@@ -197,7 +195,6 @@ test("a Windows installer tried at Quit counts as refused if Couch starts on the
   available = "0.3.1";
   await updates.check();
   expect(updates.state().status).toBe("ready");
-  // Even when Quit lands during a later check, the installer it runs is remembered.
   void updates.check();
   expect(updates.state().status).toBe("checking");
   app.emit("quit", {}, 0);
@@ -217,7 +214,6 @@ test("a Windows installer a failed download replaced isn't counted as refused at
   available = "0.3.1";
   await updates.check();
   expect(updates.state().status).toBe("ready");
-  // A Preview release without an app-only manifest, whose installer download fails.
   globalThis.fetch = (async () => new Response(null, { status: 404 })) as unknown as typeof fetch;
   available = "0.3.2-preview.1";
   downloadError = new Error("Connection reset");
@@ -256,8 +252,6 @@ test("a pending app.asar installs when Couch quits, without starting it again", 
   expect(swaps).toEqual([[process.execPath, String(process.pid), temporary, ""]]);
 });
 
-// Smart App Control fails the launch with UNKNOWN; a cancelled UAC prompt fails it with
-// EACCES. Either way elevate.exe then exits 1, with no code of its own.
 test.each([
   ["UNKNOWN", "error"],
   ["EACCES", "ready"],
@@ -276,7 +270,6 @@ test.each([
   if (status === "ready") return;
   expect(updates.state()).toMatchObject({ available: null });
   expect(updates.state().error).toContain("Windows blocked the update");
-  // Reopening Couch doesn't offer that release again.
   app.removeAllListeners();
   windowsUpdater!.removeAllListeners();
   const checked = requests.length;
@@ -286,12 +279,8 @@ test.each([
   expect(reopened.state()).toMatchObject({ status: "error", available: null });
 });
 
-// The script runs in Couch's exe as Node: Electron's own binary runs it here the same way.
-// The first run downloads Electron (about 100 MB), hence the longer timeout; later runs use its cache.
 test("the swap waits for Couch to exit, replaces app.asar and starts Couch again", async () => {
   const { swapScript } = await import("../app/app-update");
-  // The electron package's own lookup downloads the binary on first use, which bun install doesn't.
-  // Its download notice shares stdout, so the path is the last line.
   const electron = Bun.spawnSync([process.execPath, "-e", "console.log(require('electron'))"])
     .stdout.toString()
     .trim()
@@ -299,14 +288,12 @@ test("the swap waits for Couch to exit, replaces app.asar and starts Couch again
     .at(-1)!;
   writeFileSync(join(temporary, "app.asar"), "old app");
   writeFileSync(join(temporary, "app.next"), "new app");
-  // The stand-in Couch records whether it starts as Node; a shell script stands in only off Windows.
   const posix = platform.value !== "win32";
   const started = join(temporary, "started");
   const relaunch = join(temporary, "relaunch.sh");
   writeFileSync(relaunch, `#!/bin/sh\necho "node=$ELECTRON_RUN_AS_NODE" > "${started}"\n`, {
     mode: 0o755,
   });
-  // The stand-in Couch runs until the test ends it, so the first check can't race its exit.
   const couch = Bun.spawn([process.execPath, "-e", "setInterval(() => {}, 1000)"]);
   let swap: Bun.Subprocess | undefined;
   try {
@@ -320,7 +307,6 @@ test("the swap waits for Couch to exit, replaces app.asar and starts Couch again
     await couch.exited;
     expect(await swap.exited).toBe(0);
   } finally {
-    // A failure mustn't leave either process running and holding the test run open.
     couch.kill();
     swap?.kill();
   }
@@ -332,7 +318,6 @@ test("the swap waits for Couch to exit, replaces app.asar and starts Couch again
   expect(readFileSync(started, "utf8").trim()).toBe("node=");
 }, 120_000);
 
-// Exercise electron-updater's actual NSIS launch and quit logic on any host.
 const windows = async (spawn?: (command: string, args: string[]) => Promise<boolean>) => {
   Object.defineProperty(process, "resourcesPath", { configurable: true, value: temporary });
   let quits = 0;

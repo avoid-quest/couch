@@ -17,7 +17,6 @@ export type Related = {
   radio?: { id: string; title: string };
 };
 
-/** An item's named relationships (its source, creator, series and season, station) as destinations. */
 export function relatedLinks({ collection, creator, radio, source }: Related) {
   const creatorProvider = creator && providerForUrl(creator.url);
   const provider = (Object.keys(providerNames) as ProviderId[]).find(
@@ -43,8 +42,6 @@ export function relatedLinks({ collection, creator, radio, source }: Related) {
           },
         ]
       : []),
-    // A RaiPlay programme files its episodes in a set called "Puntate", whose name says nothing beside the programme's;
-    // a named set ("Blob 9", "Blob 9 - Clip") stays.
     ...collectionLinks(collection)
       .filter(
         (item, _, all) =>
@@ -61,15 +58,10 @@ export function relatedLinks({ collection, creator, radio, source }: Related) {
     ...(radio ? [{ title: radio.title, href: itemLocation("radio", radio.id) }] : []),
   ]
     .filter((link, index, all) => all.findIndex((other) => other.href === link.href) === index)
-    // A profile's own page comes after a search for its name, and says the same.
     .filter((link, index, all) => all.findLastIndex((o) => o.title === link.title) === index);
   return { links, sourceHref };
 }
 
-/**
- * A tile's or a row's relationships, as the last verbs in its menu ("Go to Phony"): a shelf or a list is pictures and
- * titles, and the item's own page and its menu hold where it leads.
- */
 export function useRelatedMenu(related: Related | undefined): MenuAction[] {
   const navigation = useDetailNavigation();
   if (!related) return [];
@@ -79,7 +71,6 @@ export function useRelatedMenu(related: Related | undefined): MenuAction[] {
   }));
 }
 
-/** Named relationships as visible links, where an item has the room (a Stage, the player, the now-playing bar). */
 export function MediaContext({ className, ...related }: Related & { className?: string }) {
   const { source } = related;
   const { links, sourceHref } = relatedLinks(related);
@@ -106,9 +97,7 @@ export function MediaContext({ className, ...related }: Related & { className?: 
   );
 }
 
-// Providers space and case one name differently ("DISCOS REDONDOS  ( FULL ALBUMS )" as the link, with one space as the byline).
 const sameName = (value?: string) => value?.replace(/\s+/g, " ").trim().toLocaleLowerCase();
-/** A linked creator or collection already supplies this byline. Keep other subtitle information. */
 export function mediaSubtitle({
   subtitle,
   creator,
@@ -126,8 +115,6 @@ export function mediaSubtitle({
     creator && providerForUrl(creator.url) ? creator.title : undefined,
     ...collectionLinks(collection).map((item) => item.title),
   ].map(sameName);
-  // RaiPlay names an episode's programme after its season; its items saved before Couch dropped that label still
-  // carry it.
   const raiPlay = [url, source?.replace(/^web:/, ""), collection?.url, creator?.url].some(
     (link) => !!link && providerForUrl(link) === "raiplay",
   );

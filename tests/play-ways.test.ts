@@ -42,7 +42,6 @@ test("Play starts on every Device that plays along where it goes, that one first
   expect(playPlace(state({ playsOn: { deviceId: "phone" } }), "phone")).toEqual(["phone"]);
   const onTv = state({ playsOn: { deviceId: "tv" } });
   expect(playPlace(onTv, "phone")).toEqual(["tv", "kitchen"]);
-  // One that closed its page keeps its place there, but nothing starts on it.
   const gone = onTv.devices!.map((item) => ({ ...item, online: item.id !== "kitchen" }));
   expect(playPlace({ ...onTv, devices: gone }, "phone")).toEqual(["tv"]);
 });
@@ -77,13 +76,11 @@ test("Several devices names what each plays there, the one with the picture firs
     { deviceId: "phone", picture: false, sound: true },
     { deviceId: "kitchen", picture: false, sound: true },
   ]);
-  // What the TV stops sharing while the list is open goes, and so does a Device left with nothing.
   const changed = devices.map((item) => ({ ...item, picture: item.id === "phone", sound: true }));
   expect(tickedOutputs(ticks, changed, true).map((output) => output.deviceId)).toEqual([
     "phone",
     "kitchen",
   ]);
-  // Core decides what an item without a picture plays where.
   expect(tickedOutputs(ticks, devices, false)).toEqual([
     { deviceId: "phone" },
     { deviceId: "tv" },
@@ -108,7 +105,6 @@ test("a group gives its name to where it plays, also with a device that joined l
     placeName(state({ groups }), ids, "phone", "this phone");
   expect(name(["kitchen", "tv"])).toBe("Living room");
   expect(name(["phone", "tv", "kitchen"])).toBe("Living room + 1");
-  // Half of it isn't the group, and of two that fit the larger one says more.
   expect(name(["tv"])).toBe("Living room TV");
   expect(name(["phone", "tv", "kitchen"], [room, floor])).toBe("Downstairs");
   expect(groupAmong(state({ groups: [room] }), ["tv", "phone"])).toBeUndefined();
@@ -128,7 +124,6 @@ test("a group with a device that is off is still that group, on the others", () 
   const now = { ...off, devices };
   expect(placeName(now, ["phone", "kitchen"], "phone", "this phone")).toBe("Downstairs");
   expect(isNewGroup(now, ["phone", "kitchen"])).toBe(false);
-  // On, it is missing there.
   expect(placeName(off, ["phone", "kitchen"], "phone", "this phone")).toBe("this phone + 1");
   expect(isNewGroup(off, ["phone", "kitchen"])).toBe(true);
 });

@@ -6,8 +6,6 @@ import type { useCouchHotkeys } from "../src/client/useCouchHotkeys";
 import type { ClientSessionState } from "../src/client/session/session";
 import type { PlayerMedia, VideoPlayerProps } from "@avoid.quest/ui/video";
 
-// Exercise the product components and their emitted commands. Only browser/hook
-// boundaries are replaced; these tests do not qualify physical audio or timing.
 const effects: (() => void | (() => void))[] = [];
 const react = await import("react");
 mock.module("react", () => ({
@@ -222,7 +220,6 @@ test("Play/Pause can pause a started programme while it buffers", async () => {
       player: { ...fixture().player, status, buffering: status === "loading" },
     };
     sent.length = 0;
-    // Its press is CouchMedia's (couch-media.test.ts); here the slot must be enabled.
     const [button] = elements(read(() => PlayButton({ state, connected: true })));
     expect(button!.props.disabled).toBe(false);
     read(() =>
@@ -272,7 +269,6 @@ test("a page's first key never lands on Stop, also while Pause waits for what lo
 });
 
 test("player seek keys remain available during a stall or a group's seek and wait during initial loading", () => {
-  // What Core reports: a stall says so, a group's seek only loads, and nothing can seek before it has started.
   for (const { buffering, seekable, enabled } of [
     { buffering: true, seekable: true, enabled: true },
     { buffering: false, seekable: true, enabled: true },
@@ -341,7 +337,6 @@ test("Join is heard on a muted device, from the bar, the page and Search, and on
     return [...sent];
   };
   expect(await press(run)).toEqual(joined);
-  // Refused, its own Mute stays as it was.
   expect(await press(async (action) => !sent.push(action))).toEqual(joined.slice(0, 1));
   sent.length = 0;
   let hits: ReturnType<typeof useLiveSourceHits> = [];
@@ -364,13 +359,11 @@ test("a listener is listening only once its own player has sound, though the Liv
     });
   expect(now()).toBe("listening");
   expect(now({ receiver: "joining" })).toBe("joining");
-  // Joining it can't be held back yet; then the browser waits for a touch, whatever the player reports.
   expect(now({ receiver: "joining", isBlocked: true })).toBe("joining");
   expect(now({ isBlocked: true })).toBe("waiting");
   expect(now({ player: { status: "playing", buffering: true } })).toBe("waiting");
   expect(now({ player: { status: "loading" } })).toBe("waiting");
   expect(now({ connected: false, receiver: "joining" })).toBe("reconnecting");
-  // The page and the bar say that, and not what Core says of the Live.
   state = fixture();
   state.outputs = [{ deviceId: here, picture: false, sound: true, state: "joining" }];
   let word = "";
@@ -413,7 +406,6 @@ test("audience volume and mute read and change only its own device; Remote can n
   ]);
   volumeOf("tv").volume = 0.32;
   await Bun.sleep(1);
-  // That TV was muted.
   expect(sent.slice(-2)).toEqual([
     { type: "volume", deviceId: "tv", volume: 32 },
     { type: "mute", deviceId: "tv", muted: false },
@@ -458,7 +450,6 @@ test("the page holds its place for Live and for a Playback that sounds here, and
   expect(hold({ ...live, player: { ...live.player, status: "idle" } })).toEqual(["playing", false]);
   expect(hold({ ...live, devices: here_({ muted: true }) })).toEqual(["playing", true]);
   expect(hold({ ...live, devices: here_({ volume: 0 }) })).toEqual(["playing", true]);
-  // It doesn't know.
   expect(hold({ ...live, devices: [] })).toEqual(["playing", undefined]);
   const film = { id: "entry", source: "web:https://example.com/movie", title: "Film" };
   const group = { ...live, controls: undefined, playbacks: [], liveSources: [], queue: [film] };
@@ -497,15 +488,11 @@ test("Live owns Media Session without a queued item, its controls do nothing, an
   expect(mediaSession.playbackState).toBe("playing");
   for (const action of ["nexttrack", "seekto", "seekbackward", "seekforward"])
     expect(handlers.get(action)).toBeNull();
-  // Listeners get no media commands. Unhandled, Android's notification Pause would pause the SDK's silent
-  // keep-alive element, so Play, Pause and Stop are handled and do nothing.
   for (const action of ["play", "pause", "stop"] as const) handlers.get(action)!({ action });
-  // Nor do they without a connection, while a phone waits for Live.
   connected = false;
   session(state);
   for (const action of ["play", "pause", "stop"] as const) handlers.get(action)!({ action });
   connected = true;
-  // Nor while the page shows a TV where nothing plays.
   session({
     ...state,
     playback: undefined,
@@ -515,7 +502,6 @@ test("Live owns Media Session without a queued item, its controls do nothing, an
   for (const action of ["play", "pause", "stop"] as const) handlers.get(action)!({ action });
   session({ ...fixture(), queue: [], currentEntryId: null });
   expect(sent).toEqual([]);
-  // Ordinary player updates cannot clear Live or supply stale programme metadata.
   session({
     ...state,
     player: {
@@ -553,7 +539,6 @@ test("Live owns Media Session without a queued item, its controls do nothing, an
   ]);
   handlers.get("stop")!({ action: "stop" });
   expect(sent.at(-1)).toEqual({ type: "stop", playbackId: "load-generation" });
-  // A remaining source and audience do not claim this device after it leaves.
   session({
     ...fixture(),
     controls: { ...audience, leave: false },

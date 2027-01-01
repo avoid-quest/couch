@@ -12,6 +12,5 @@ export type ForLaterReference =
     };
 export type ForLaterItem = Omit<QueueEntry, "source" | "automaticTitle"> & {
   url?: string;
-  /** Seen to the end since it was saved. */
   watched?: true;
 };

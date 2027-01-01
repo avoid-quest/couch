@@ -99,8 +99,6 @@ export function ItemPage() {
   );
 }
 
-/** An item or collection that is gone, or that its address doesn't name: its title, then the ways on, Search (the
- * header's field) and Back. */
 export function ItemNotFound({ title = "This isn't here anymore" }: { title?: string }) {
   const { focusSearch, section, sectionUrl } = useShell();
   const { history } = useRouter();
@@ -160,7 +158,6 @@ function LoadedItem({ kind, id }: { kind: Exclude<ItemKind, "queue">; id: string
     staleTime: 30_000,
     retry: false,
   });
-  // An address Core can't read (400) names no item, as one that's gone (404) no longer does.
   const gone =
     query.error instanceof ApiError && (query.error.status === 404 || query.error.status === 400);
   if (!query.data || gone)
@@ -197,13 +194,11 @@ function LoadedItem({ kind, id }: { kind: Exclude<ItemKind, "queue">; id: string
   }
 }
 
-/** The trail names the collections holding the item, so the header's links leave them out. */
 function DetailLayout({
   collection,
   radio,
   ...header
 }: ComponentProps<typeof DetailHeader> & { collection?: PlaybackCollection; radio?: boolean }) {
-  // An episode is called as on Home: its series, then which one.
   const { title, lead } = mediaCaption({ title: header.title, collection });
   return (
     <DetailHeader
@@ -215,7 +210,6 @@ function DetailLayout({
   );
 }
 
-// Core says why a verb failed; without its answer, Couch wasn't reached.
 function useDetailAction() {
   const action = useMutation({
     mutationFn: (run: () => Promise<unknown>) => run(),
@@ -376,7 +370,6 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
     await (mode === "play" ? send() : queue(send));
     await client.invalidateQueries({ queryKey: forLaterQuery(shell.credentials).queryKey });
   };
-  // A saved item has no Save: Remove, with Undo, takes it out of For later.
   return (
     <>
       <DetailLayout
@@ -451,8 +444,6 @@ function RadioDetails({ item }: { item: RadioStation }) {
   const guide = programmes.data?.[item.id];
   const programme = connected ? radioNow(guide, item.id, now) : null;
   const next = connected ? radioNext(guide, now) : undefined;
-  // The show leads with its categories and host, each searching everything for it, then the station with its tags;
-  // without a show the station is the title.
   const names = radioShowNames(programme);
   const archive = useShowArchive(programme);
   const details =
@@ -514,7 +505,6 @@ function RadioDetails({ item }: { item: RadioStation }) {
       >
         <RadioNext show={next} className="mt-2" />
       </DetailLayout>
-      {/* What the show on air played before, each a press away. */}
       {archive?.collection && (
         <RelatedCollection collection={archive.collection} currentUrl={programme?.programmeUrl} />
       )}

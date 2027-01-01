@@ -29,7 +29,6 @@ const synced = (load: Load, group: string) => {
     timeline: { kind: "source-pts", generation: load.playbackId, mapping: "hls" },
   });
 };
-// A receiver that couldn't connect directly plays Core's buffered stream from its own link, alone.
 const relayed = (load: Load, receiver: Receiver) => {
   assert.equal(load.hls, true, "A relayed receiver plays the buffered stream");
   assert.equal("livePeerId" in load, false);
@@ -253,7 +252,7 @@ test(
     try {
       await start(f);
       const peerId = rtc(f.receiver.load()!);
-      const window = await f.connect(0); // Same paired identity, a different publishing window.
+      const window = await f.connect(0);
       const closed = new Promise<number>((resolve) =>
         window.socket.once("close", (code) => resolve(code)),
       );
@@ -276,7 +275,7 @@ test("RTC signaling admits only the exact granted connections", { timeout: 15_00
   try {
     await start(f);
     const peerId = rtc(f.receiver.load()!);
-    const other = await f.connect(0); // Same paired identity, a different publishing window.
+    const other = await f.connect(0);
     const closed = new Promise<number>((resolve) =>
       other.socket.once("close", (code) => resolve(code)),
     );

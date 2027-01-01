@@ -13,7 +13,6 @@ import type { HomeRow } from "../../../shared/home";
 import type { useContinue } from "./continue";
 import { isLiveNow, sourceHomes } from "./HomeSources";
 
-/** Whether each row has something to show; undefined while nobody knows. */
 export function useFilledRows(
   shown: HomeRow[],
   continued: Pick<ReturnType<typeof useContinue>, "items" | "isPending">,
@@ -21,8 +20,6 @@ export function useFilledRows(
   const { credentials, recentRadio } = useShell();
   const { state, connected } = useSessionGate();
   const has = (...ids: HomeRow["id"][]) => connected && shown.some((row) => ids.includes(row.id));
-  // These results are read lazily by row id, so name their tracked props explicitly; an unread query proxy otherwise
-  // re-renders Home whenever staleTime expires or background refetches start.
   const kept = [
     useQuery({
       ...forLaterQuery(credentials),

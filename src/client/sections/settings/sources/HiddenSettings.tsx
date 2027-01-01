@@ -13,13 +13,11 @@ import type { SourceSettingsProps } from "@/components/sourceTypes";
 const sourceOf = (rule: HiddenRule) =>
   Object.entries(providerNames).find(([id]) => id === rule.value.split(":", 1)[0])?.[1];
 
-/** What the Couch keeps out of Search and source pages: items hidden from their menus, and words added here. */
 export function HiddenSettings({
   credentials,
   connected,
   advanced,
 }: Pick<SourceSettingsProps, "credentials" | "connected"> & {
-  /** What else stands under Advanced. */
   advanced?: ReactNode;
 }) {
   const client = useQueryClient();

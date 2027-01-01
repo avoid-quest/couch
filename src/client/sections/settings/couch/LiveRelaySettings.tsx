@@ -22,7 +22,6 @@ import type {
 
 const emptyRelay: LiveRelay = { urls: "", username: "", credential: "" };
 
-/** The relay runs on the Couch; its checks run here, from the device in hand. */
 export function LiveRelaySettings({
   credentials,
   connected,

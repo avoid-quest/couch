@@ -50,7 +50,6 @@ const none = "none";
 const notFetching = () => false;
 const noopUnsubscribe = () => {};
 
-/** Only transitions on idle↔busy for unsettled provider searches (ignoring settled background refreshes like Twitch). */
 function useHasFetchingProviders(enabled: boolean) {
   const client = useQueryClient();
   const subscribe = useCallback(
@@ -85,11 +84,9 @@ function useHasFetchingProviders(enabled: boolean) {
   return useSyncExternalStore(subscribe, getSnapshot, notFetching);
 }
 
-// Its scroll padding keeps the selected row clear of the foot (PaletteFoot).
 const paletteSurface =
   "glass absolute top-full right-0 z-30 mt-2 max-h-[min(40rem,calc(100dvh-var(--top-bar,4.75rem)-1rem))] w-[max(100%,36rem)] scroll-pb-11 overflow-y-auto p-2 **:[[cmdk-item]]:min-h-(--control-height) touch:fixed touch:inset-x-0 touch:top-(--top-bar) touch:bottom-0 touch:mt-0 touch:max-h-none touch:w-auto touch:rounded-none touch:bg-background touch:px-[calc(var(--gutter)-0.5rem)] touch:pt-4 touch:backdrop-filter-none tv:fixed tv:inset-x-0 tv:top-(--top-bar) tv:bottom-0 tv:mt-0 tv:max-h-none tv:w-auto tv:scroll-pb-16 tv:rounded-none tv:bg-background tv:px-[calc(var(--gutter)-0.5rem)] tv:py-8 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150";
 
-/** Scrolls the selected row (and its group heading when it is first in its group) into view, as cmdk does. */
 function scrollSelected(item: HTMLElement) {
   if (item.parentElement?.firstChild === item) {
     item
@@ -100,15 +97,6 @@ function scrollSelected(item: HTMLElement) {
   item.scrollIntoView({ block: "nearest" });
 }
 
-/**
- * The header's search field, on every page, as a command palette. Focused, it lists the kinds to search
- * in, recent searches and what was played; typing suggests what Core holds, and what the sources find.
- * A scope becomes a token in the field (pick it, or type its name and Tab; Backspace removes it), and on the results
- * page the token is the page's kind and source, both ways. Enter on what was typed opens /search?q=…&kind=…&source=…;
- * Enter on a suggestion the keys or the pointer chose opens or plays it, and a pasted link does its first verb. An empty
- * query is Home. It is the TV's Search field
- * too, which a phone's Remote types into (Type on TV), and `/` focuses it.
- */
 export function HeaderSearch(props: { className?: string }) {
   const { page, left } = usePageField();
   if (page && left === undefined) return <HereSearch {...props} page={page} />;
@@ -125,7 +113,6 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
   const results = pathname === "/search";
   const route = results ? readSearchState(searchStr) : null;
   const routeQuery = route?.query ?? "";
-  // The typed query follows the route's query (the results', else empty) until the next edit; a new scope keeps it.
   const routeKey = `${pathname}?${routeQuery}`;
   const [draft, setDraft] = useState({ route: routeKey, value: routeQuery });
   if (draft.route !== routeKey) setDraft({ route: routeKey, value: routeQuery });
@@ -134,11 +121,8 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
   const completed = completeScope(text);
   const url = linkOf(text);
   const link = !!url;
-  // The field spins only while the submitted query's sources answer.
   const busy = useHasFetchingProviders(connected && results);
   const [open, setOpen] = useState(false);
-  // The palette's selected row: a pasted link's first verb, else none (Enter then opens the results). A result is selected
-  // only once the keys, the pointer or the TV's focus choose it, so Enter on what was typed never plays a guess.
   const [selected, setSelected] = useState(none);
   const [ariaIds, setAriaIds] = useState<{ list?: string; active?: string }>({});
   const onIds = useCallback((next: { list?: string; active?: string }) => {
@@ -146,13 +130,10 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
       current.list === next.list && current.active === next.active ? current : next,
     );
   }, []);
-  // Whether the keys or the pointer moved the selection since the last edit; until they do, the top row holds still.
   const moved = useRef(false);
   const rowKeys = useRef<RowKeys | null>(null);
-  // A pasted list opens on Play all, a page (a channel, a series) on Open, anything else on Play.
   const first = (next: string) => typedRow(next, connected) ?? none;
   const type = (next: string) => {
-    // An edit that only adds or removes spaces keeps what's chosen; any other edit hands the selection back to the top row.
     if (next.trim() !== value.trim() || !next.trim()) {
       moved.current = false;
       setSelected(first(next));
@@ -168,13 +149,11 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
   };
   const composing = useRef(false);
   const input = useRef<HTMLInputElement>(null);
-  // Come from a page's own search, it goes on with what was typed there.
   useEffect(() => {
     if (typed === undefined) return;
     input.current?.focus();
     if (typed) type(typed);
   }, []);
-  // The scope is the results' kind and source; elsewhere, what a source or the palette gave the field until the results carry it.
   const scope: SearchScope = route
     ? { kind: route.kind, source: route.source }
     : (shell.searchScope ?? { source: "All" });
@@ -185,13 +164,10 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
   useEffect(() => {
     if (results) shell.setSearchScope(null);
   }, [results]);
-  // A source that scopes the field (Home's YouTube) opens it, on the TV too.
   useEffect(() => {
     if (shell.searchScope) HeaderSearchPalette.preload();
     if (shell.searchScope && !open && document.activeElement === input.current) show();
   }, [shell.searchScope]);
-  // The palette belongs to the focused field: a page that changes under it closes it, and so does the player, which hides
-  // the header without blurring the field (a played link, or a picture opening it by itself).
   useEffect(() => {
     if (pathname === "/now" || document.activeElement !== input.current) setOpen(false);
   }, [pathname]);
@@ -208,7 +184,6 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
   };
   const search = (query: string, action: "clear" | "submit" | "enter" = "clear") => {
     if (!query && !results) {
-      // OK on the TV's magnifier, which stands before the field.
       if (action === "submit") {
         input.current?.focus();
         show();
@@ -221,10 +196,8 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
     remember(query);
     if (action !== "clear") {
       setOpen(false);
-      // The on-screen keyboard would cover the results.
       if (isTouch()) input.current?.blur();
     }
-    // Submission goes on to the results; clearing keeps focus here (on the TV too).
     if (href !== pathname + searchStr)
       void router.navigate({
         href,
@@ -233,7 +206,6 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
           ? {}
           : { state: { detailFocus: { selector: "#media-search", index: 0 } } }),
       });
-    // On its own results, the search goes on to them: the closest match takes the focus, and plays only when pressed.
     else if (action !== "clear")
       document.querySelector<HTMLElement>("[data-page] [data-page-first]")?.focus();
   };
@@ -249,7 +221,6 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
     setOpen(false);
     then();
   };
-  // On the results page, typing anywhere outside a control goes on with the query.
   const typeToSearch = useEffectEvent((event: KeyboardEvent) => {
     if (
       event.defaultPrevented ||
@@ -289,7 +260,6 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
     setOpen(false);
     input.current?.blur();
   };
-  // Left and Right move between the TV's columns in the empty palette.
   const list = useRef<HTMLDivElement>(null);
   const across = (step: number) => {
     const columns = [
@@ -311,8 +281,6 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
     scrollSelected(next);
     return true;
   };
-  // The chips and the TV hero's verbs are lines: Left and Right move along one, Up and Down leave it, and a line is entered
-  // on its chosen chip, else its first.
   const line = (key: string) => {
     const items = [
       ...(list.current?.querySelectorAll<HTMLElement>('[cmdk-item]:not([aria-disabled="true"])') ??
@@ -349,7 +317,6 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
     if (nextItem) scrollSelected(nextItem);
     return true;
   };
-  // Moves selection one row down or up in the mounted palette list (matches cmdk's non-looping navigation).
   const stepSelection = (delta: 1 | -1) => {
     const items = [
       ...(list.current?.querySelectorAll<HTMLElement>('[cmdk-item]:not([aria-disabled="true"])') ??
@@ -363,7 +330,6 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
     setSelected(nextValue);
     scrollSelected(next);
   };
-  // A link plays as itself, outside any scope.
   const labels = link ? [] : scopeLabels(scope);
   const tokens = useId();
   return (
@@ -402,7 +368,6 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
             ) : (
               !value && !labels.length && <Search aria-hidden="true" className="size-5 shrink-0" />
             )}
-            {/* The scope's tokens: a press removes one (the keyboard's Backspace, the TV's own row in the palette). */}
             <div
               data-search-tokens
               className="flex min-w-0 items-center gap-2 overflow-x-auto [scrollbar-width:none] empty:hidden"
@@ -441,7 +406,6 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
             className="h-full min-w-16 [&::-webkit-search-cancel-button]:hidden"
             value={value}
             onChange={(event) => type(event.target.value)}
-            // The field keeps the focus after a choice, so a press opens the palette again.
             onClick={() => {
               if (!open) show();
             }}
@@ -453,7 +417,6 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
               type(event.currentTarget.value);
             }}
             onKeyDown={(event) => {
-              // While an IME composes, its keys finish the text: Enter (Shift+Enter too) never submits or queues.
               if (
                 event.nativeEvent.isComposing ||
                 composing.current ||
@@ -462,13 +425,11 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
                 if (event.key === "Enter") event.preventDefault();
                 return;
               }
-              // The keys take the palette's selection back from the pointer (index.css: cmdk).
               list.current?.removeAttribute("data-pointer");
               const plain = !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
               if (event.key.startsWith("Arrow")) moved.current = true;
               const rows = open && text && !link ? rowKeys.current : null;
               const atEnd = event.currentTarget.selectionStart === value.length;
-              // The TV hero's Left and Right move along its verbs; its menu is its "…".
               const onHero = selected.startsWith("top:");
               if (
                 (rows &&
@@ -487,15 +448,12 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
                 event.stopPropagation();
                 return;
               }
-              // Keep modified arrow shortcuts for native text selection and caret moves.
               if (!plain && event.key.startsWith("Arrow")) {
                 event.stopPropagation();
                 return;
               }
               if (event.key === "Enter") {
                 event.preventDefault();
-                // Closed, Enter submits without the Search button, as Type on TV does; the TV's OK opens the palette instead.
-                // Open, it does the selected row, or submits while none is (or while suggestions are still loading).
                 if (!open) {
                   if (isTvPresentation()) show();
                   else event.currentTarget.form?.requestSubmit();
@@ -511,10 +469,7 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
               } else if (open && plain && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
                 event.preventDefault();
                 stepSelection(event.key === "ArrowDown" ? 1 : -1);
-              }
-              // Off the TV, Esc clears the open palette's field, then closes it and leaves; a closed palette's field (after a
-              // search) it just leaves. The TV's Back closes the palette, then stays Back.
-              else if (event.key === "Escape") {
+              } else if (event.key === "Escape") {
                 if (!isTvPresentation()) {
                   event.preventDefault();
                   if (open && value) clear();
@@ -526,22 +481,21 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
                   event.preventDefault();
                   setOpen(false);
                 }
-              }
-              // Tab turns a scope's name into its token; Backspace in an empty field takes the last token away.
-              else if (event.key === "Tab" && plain && open && !link && completed) {
+              } else if (event.key === "Tab" && plain && open && !link && completed) {
                 event.preventDefault();
                 choose(completed, true);
               } else if (event.key === "Backspace" && !value && hasScope(scope)) {
                 event.preventDefault();
                 rescope(dropScope(scope));
-              }
-              // A recent search goes with Delete, which has no text to take here.
-              else if (event.key === "Delete" && open && !value && selected.startsWith("recent:")) {
+              } else if (
+                event.key === "Delete" &&
+                open &&
+                !value &&
+                selected.startsWith("recent:")
+              ) {
                 event.preventDefault();
                 forget(selected.slice("recent:".length));
-              }
-              // The field keeps Home and End for its text.
-              else if (event.key === "Home" || event.key === "End") event.stopPropagation();
+              } else if (event.key === "Home" || event.key === "End") event.stopPropagation();
               else if (
                 open &&
                 !value &&
@@ -550,9 +504,7 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
                 (event.key === "ArrowLeft" || event.key === "ArrowRight")
               ) {
                 if (across(event.key === "ArrowLeft" ? -1 : 1)) event.preventDefault();
-              }
-              // Closed, Down goes on to the page, as it does from the header's tabs.
-              else if (event.key === "ArrowDown" && plain && !open) {
+              } else if (event.key === "ArrowDown" && plain && !open) {
                 const page = document.querySelector<HTMLElement>("[data-page]");
                 if (page) {
                   event.preventDefault();
@@ -571,9 +523,6 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
           )}
           {(value || labels.length > 0) && <ClearField onClear={clear} />}
         </InputGroup>
-        {/* On a desktop, the field's own list: under it, its width and its left edge, on the menus' ground. On a phone and
-          the TV, the whole screen under the header. A press keeps the field focused (a tap or a Safari click would blur
-          it first and take the list away). */}
         {open && (
           <LoadBoundary
             title="Suggestions didn't load"
@@ -627,7 +576,6 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
           </LoadBoundary>
         )}
       </div>
-      {/* A phone has no Esc: Cancel closes the open palette. */}
       {open && (
         <Button
           type="button"
@@ -643,10 +591,6 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
   );
 }
 
-/**
- * The field itself: a combobox over the palette's rows while it is open, and a plain field while closed so a remote's
- * arrows leave it. The focus stays here; the palette's selected row is its active descendant.
- */
 function PaletteInput({
   open,
   ariaIds,

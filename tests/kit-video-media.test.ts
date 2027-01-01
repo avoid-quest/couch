@@ -221,7 +221,6 @@ describe("direct video delivery", () => {
     expect(animeUnity.source).toBe(vixMaster);
     expect(animeUnity.hls).toBe(true);
     expect(animeUnity.hlsMaxHeight).toBe(720);
-    // In-band HLS subtitles from VixCloud master are not duplicated externally.
     expect(animeUnity.subtitles).toBeUndefined();
   });
 });

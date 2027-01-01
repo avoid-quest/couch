@@ -33,8 +33,6 @@ export type SoundBackend = {
 };
 // @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
 export class SoundError extends Error {}
-// Avoid repeatedly forking Core for an absent optional helper. Recheck on retry,
-// so installing it repairs sound controls without restarting Couch.
 export const hasPulseTools = () => existsSync("/usr/bin/pactl");
 export const environment = () =>
   Object.fromEntries(
@@ -154,7 +152,6 @@ function soundOutputs(value: unknown, cards: Card[] = []): SoundOutput[] {
 }
 
 function testTone(): Uint8Array {
-  // Three seconds, stereo PCM; 0.2 seconds of initial silence permits route readback.
   const frames = 48_000 * 3;
   const bytes = new Uint8Array(frames * 4);
   const samples = new DataView(bytes.buffer);
@@ -231,9 +228,6 @@ export function pulseSound(): SoundBackend {
   };
 }
 
-// The app's own processes: its main process (Core's parent), that process's
-// children and Core's mpv (Linux /proc). Chromium's sound plays in the first
-// where Live has short buffers (app/live-output.ts), else in one of the children.
 function appProcesses() {
   const pids = new Set([String(process.ppid)]);
   for (const entry of readdirSync("/proc").filter((name) => /^\d+$/.test(name))) {
@@ -242,9 +236,7 @@ function appProcesses() {
         /^\d+ \((.*)\) \S+ (\d+)/s.exec(readFileSync(`/proc/${entry}/stat`, "utf8")) ?? [];
       if (parent === String(process.ppid) || (parent === String(process.pid) && name === "mpv"))
         pids.add(entry);
-    } catch {
-      /* The process ended. */
-    }
+    } catch {}
   }
   return pids;
 }
@@ -263,7 +255,6 @@ const appStreams = async () => {
 export function pulseRouting() {
   return {
     inventory: pulseSound().inventory,
-    // Only the app window's streams, never other applications or test tones.
     async route() {
       const [streams, sinks] = await Promise.all([
         appStreams(),
@@ -276,7 +267,6 @@ export function pulseRouting() {
         throw new Error("The player's audio streams have different routes.");
       return routes[0] ?? null;
     },
-    // Chromium plays to the default output; its streams that are already open move now.
     async move(output: string) {
       for (const stream of await appStreams())
         await querySound(["move-sink-input", String(stream.index), output]);

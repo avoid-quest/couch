@@ -7,7 +7,6 @@ import {
   type NativeChannelMap,
 } from "../src/shared/capture";
 
-// capture-queue.h's CaptureError codes, in the words a sharer sees. The log keeps the helper's raw event.
 const captureErrors: Record<number, string> = {
   1: "The audio input dropped samples.",
   2: "The audio input stopped delivering sound.",
@@ -27,9 +26,6 @@ export type NativeCaptureFormat = {
   reportedInputLatencyMs: number;
 };
 
-/** Capture adapter. Caller owns the microphone grant and this exact child handle.
- * The helper never receives credentials.
- */
 export async function prepareNativeCapture(
   child: ChildProcessWithoutNullStreams,
   requested: Pick<NativeCaptureFormat, "sampleRate" | "requestedCallbackFrames"> & {
@@ -154,7 +150,6 @@ export async function prepareNativeCapture(
     try {
       if (!accepting || !socket || socket.readyState !== WebSocket.OPEN)
         throw new Error("Native PCM arrived before its upload was ready.");
-      // Node can split a header or coalesce packets. Bound the parser independently of WebSocket.
       if (pending.length + chunk.length > 262_144)
         throw new Error("The native capture reader cannot keep up.");
       pending = pending.length ? Buffer.concat([pending, chunk]) : chunk;
@@ -176,10 +171,9 @@ export async function prepareNativeCapture(
         const packet = pending.subarray(0, bytes);
         if (packet.readUInt32LE(12) !== sequence || packet.readBigUInt64LE(16) !== BigInt(position))
           throw new Error("Native PCM lost its sample order.");
-        // A Core that stands still takes nothing: what there is no room for is lost, and the sample count says so.
         if (socket.bufferedAmount + bytes <= 192_000) {
           const outgoing = muted ? Buffer.from(packet) : packet;
-          if (muted) outgoing.fill(0, 40); // Deliberate user mute preserves the sample clock.
+          if (muted) outgoing.fill(0, 40);
           socket.send(outgoing, (error) => {
             if (error) fail(new Error("The native capture upload disconnected."));
           });
@@ -253,7 +247,6 @@ export async function prepareNativeCapture(
             target.hash
           )
             throw new Error("Use this computer's authorized capture upload.");
-          // Core answers an authorized upload with its audio worker's own address on this computer.
           const connection = (socket = new WebSocket(url, {
             origin: target.origin.replace(/^ws:/, "http:"),
             headers: { [directUploadHeader]: "1" },

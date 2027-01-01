@@ -1,5 +1,3 @@
-// Runs Core's integration tests on Node, the runtime Core ships with.
-// bun run test:integration [name ...]   (names without .integration.ts; all when omitted)
 import { $ } from "bun";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,7 +15,7 @@ const files = names.length
 const out = "build/integration";
 rmSync(out, { recursive: true, force: true });
 
-await $`bun run build`; // Core's audio worker
+await $`bun run build`;
 await $`bun build ${files} --target=node --outdir=${out} --entry-naming=[name].mjs`.quiet();
 
 const data = mkdtempSync(join(tmpdir(), "couch-integration-"));
