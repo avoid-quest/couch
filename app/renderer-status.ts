@@ -1,3 +1,4 @@
+import type { EventEmitter } from "node:events";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
 export type RendererState =
@@ -8,9 +9,7 @@ export type RendererState =
   | "failed"
   | "unresponsive"
   | "gone";
-type Contents = {
-  on(event: string, listener: (...args: never[]) => void): unknown;
-};
+type Contents = Pick<EventEmitter, "on">;
 
 function kernelIdentity() {
   try {

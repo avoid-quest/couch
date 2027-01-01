@@ -19,6 +19,7 @@ import { setImmediate as soon } from "node:timers/promises";
 import type { UpdateDownloadedEvent } from "electron-updater";
 import { NsisUpdater } from "electron-updater/out/NsisUpdater";
 
+import { isAppManifest } from "../src/shared/updates";
 import { present, standIn } from "./values.fixture";
 
 const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
@@ -269,6 +270,28 @@ test("a refused release that later installed is offered again", async () => {
   writeFileSync(join(temporary, "update-blocked"), app.getVersion());
   start();
   expect(existsSync(join(temporary, "update-blocked"))).toBe(false);
+});
+
+test("an update's manifest counts only when it is whole", () => {
+  const manifest = {
+    version: "0.3.1",
+    asar: { sha256: sha256("new app"), size: 7 },
+    files: { "resources/relay.exe": sha256("relay") },
+  };
+  expect(isAppManifest(manifest)).toBe(true);
+  for (const broken of [
+    null,
+    [],
+    { ...manifest, version: 31 },
+    { ...manifest, asar: undefined },
+    { ...manifest, asar: { size: 7 } },
+    { ...manifest, asar: { ...manifest.asar, size: -1 } },
+    { ...manifest, asar: { ...manifest.asar, size: Infinity } },
+    { ...manifest, asar: { ...manifest.asar, size: 7.5 } },
+    { ...manifest, files: undefined },
+    { ...manifest, files: { "resources/relay.exe": 7 } },
+  ])
+    expect(isAppManifest(broken)).toBe(false);
 });
 
 test("a damaged app.asar download is discarded", async () => {
