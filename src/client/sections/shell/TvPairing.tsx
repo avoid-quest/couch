@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent, useId, type ReactNode } from "react";
 import { ApiError } from "@/api/client";
 import { DidntLoad } from "@/components/Problem";
 import { Qr } from "@/components/Qr";
-import { fieldsOf } from "@/fields-of";
+import { fieldsOf, wordsIn } from "@/fields-of";
 import { deviceId, localDeviceName } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
 
@@ -28,10 +28,7 @@ async function pairingPost(origin: string, path: string, body: unknown) {
   });
   const answer = fieldsOf(await response.json().catch(() => null));
   if (!response.ok)
-    throw new ApiError(
-      typeof answer.error === "string" ? answer.error : notPaired,
-      response.status
-    );
+    throw new ApiError(wordsIn(answer.error) ?? notPaired, response.status);
   return answer;
 }
 
@@ -48,16 +45,13 @@ export function TvPairing({
   const request = useQuery({
     queryKey: ["tv-pairing", pairingOrigin],
     queryFn: async () => {
-      const { code, secret } = await pairingPost(
-        pairingOrigin,
-        "/api/pair/tv",
-        {
-          id: deviceId(),
-          name: localDeviceName() ?? defaultDeviceName(deviceId()),
-        }
-      );
-      if (typeof code !== "string" || typeof secret !== "string")
-        throw new Error(notPaired);
+      const answer = await pairingPost(pairingOrigin, "/api/pair/tv", {
+        id: deviceId(),
+        name: localDeviceName() ?? defaultDeviceName(deviceId()),
+      });
+      const code = wordsIn(answer.code);
+      const secret = wordsIn(answer.secret);
+      if (!code || !secret) throw new Error(notPaired);
       return { code, secret };
     },
     staleTime: Infinity,
@@ -67,14 +61,13 @@ export function TvPairing({
   const poll = useQuery({
     queryKey: ["tv-pairing", pairingOrigin, code],
     queryFn: async () => {
-      const { token, installationId } = await pairingPost(
-        pairingOrigin,
-        "/api/pair/tv/poll",
-        { code, secret }
-      );
-      return typeof token === "string" && typeof installationId === "string"
-        ? { token, installationId }
-        : null;
+      const answer = await pairingPost(pairingOrigin, "/api/pair/tv/poll", {
+        code,
+        secret,
+      });
+      const token = wordsIn(answer.token);
+      const installationId = wordsIn(answer.installationId);
+      return token && installationId ? { token, installationId } : null;
     },
     enabled: !!code,
     refetchInterval: 2_000,

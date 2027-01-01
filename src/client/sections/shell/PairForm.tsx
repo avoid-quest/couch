@@ -12,7 +12,7 @@ import {
   InputOTPSlot,
 } from "@/components/ui/input-otp";
 import { deviceName } from "@/copy";
-import { fieldsOf } from "@/fields-of";
+import { fieldsOf, wordsIn } from "@/fields-of";
 import { suggestedDeviceName } from "@/session/connection";
 import { deviceId, localDeviceName } from "@/session/device-id";
 import type { Credentials } from "@/session/session";
@@ -37,18 +37,14 @@ async function requestPairing(origin: string, code: string, hostName?: string) {
       "Couch didn't answer. Check that you're on the same Wi-Fi."
     );
   });
-  const { token, installationId, error } = fieldsOf(await response.json());
-  if (
-    !response.ok ||
-    typeof token !== "string" ||
-    typeof installationId !== "string"
-  )
+  const answer = fieldsOf(await response.json());
+  const token = wordsIn(answer.token);
+  const installationId = wordsIn(answer.installationId);
+  if (!response.ok || !token || !installationId)
     throw new Error(
       response.status === 401
         ? `That code is wrong. Enter the one ${deviceName(hostName)} shows now.`
-        : typeof error === "string"
-          ? error
-          : "Pairing didn't work. Try again."
+        : (wordsIn(answer.error) ?? "Pairing didn't work. Try again.")
     );
   return { origin, token, installationId };
 }
