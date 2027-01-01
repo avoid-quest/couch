@@ -134,8 +134,9 @@ export async function serve<T>({
 }: Options<T>): Promise<Listener> {
   let allowHttp = !!tls?.allowHttp;
   const plaintext = new Set<NetSocket>();
+  const securePort = tls && (tls.securePort ?? port);
   const insecure = (message: IncomingMessage) =>
-    !!tls &&
+    securePort !== undefined &&
     !allowHttp &&
     !encrypted(message) &&
     !loopbackPeer(message.socket.remoteAddress ?? "");
@@ -146,7 +147,7 @@ export async function serve<T>({
         const { hostname: host } = new URL(`http://${message.headers.host}`);
         response
           .writeHead(308, {
-            Location: `https://${host}:${tls!.securePort ?? port}${message.url ?? "/"}`,
+            Location: `https://${host}:${securePort}${message.url ?? "/"}`,
             "Cache-Control": "no-store",
           })
           .end();
@@ -313,8 +314,8 @@ export async function serve<T>({
       if (tls && !enabled)
         for (const socket of plaintext)
           if (!loopbackPeer(socket.remoteAddress ?? "")) {
-            if (socket === serving)
-              afterResponse(current!, () => socket.destroy());
+            if (current && socket === serving)
+              afterResponse(current, () => socket.destroy());
             else socket.destroy();
           }
     },

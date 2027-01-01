@@ -24,12 +24,10 @@ export async function bluetoothSettings(
   const authorize = () => {
     const caller = identity();
     if (!caller) throw new ControllerError("Pair this device first.", 401);
-    if (
-      caller.authority === "controller" ||
-      (caller.authority === "administrator" && !caller.device)
-    )
+    if (caller.authority === "host") return "host";
+    if (caller.authority === "controller" || !caller.device)
       throw new ControllerError(ADMIN_ONLY, 403);
-    return caller.authority === "host" ? "host" : caller.device!.id;
+    return caller.device.id;
   };
   try {
     const owner = authorize();

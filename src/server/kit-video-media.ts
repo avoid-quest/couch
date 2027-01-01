@@ -222,7 +222,7 @@ const isSessionBoundUri = (url: string) => /[?&]aka_me_session_id=/i.test(url);
 export const pickForChoice = (
   candidates: readonly SizedCandidate[],
   choice: QualityChoice
-) => pickQualityVariant(candidates, choice)!;
+) => pickQualityVariant(candidates, choice);
 
 export const buildQualityLabels = (
   candidates: readonly SizedCandidate[],
@@ -298,9 +298,7 @@ function selectHlsFromMaster(
         ]
       : []
   );
-  const chosen = candidates.length
-    ? pickForChoice(candidates, choice)
-    : undefined;
+  const chosen = pickForChoice(candidates, choice);
   const soundOnly = output?.picture === false && output.sound;
   const audioOnly =
     videoVariants.length === 0 &&
@@ -437,9 +435,7 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
         selected);
     } else if (!parsed && delivery?.video?.length) {
       const candidates = candidatesFromFormats(delivery.video, "hls");
-      const chosen = candidates.length
-        ? pickForChoice(candidates, choice)
-        : undefined;
+      const chosen = pickForChoice(candidates, choice);
       if (chosen) {
         hlsMaxHeight = chosen.height;
         videoQualities = buildQualityLabels(candidates, true);
@@ -476,8 +472,8 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
     if (audio) {
       hls = audio.protocol === "hls" ? true : undefined;
       audioOnly = playableVideo.length === 0 ? true : undefined;
-    } else if (candidates.length) {
-      source = pickForChoice(candidates, choice).url;
+    } else {
+      source = pickForChoice(candidates, choice)?.url ?? source;
     }
     if (candidates.length)
       videoQualities = buildQualityLabels(candidates, false);

@@ -71,7 +71,7 @@ export async function certificate(dir: string, names: string[]) {
   )
     return { key, cert: saved };
   const serial = randomBytes(16);
-  serial[0] = (serial[0]! & 0x7f) | 0x40;
+  serial.writeUInt8((serial.readUInt8() & 0x7f) | 0x40);
   const tbs = sequence(
     der(0xa0, der(0x02, Buffer.from([2]))),
     der(0x02, serial),
@@ -108,10 +108,8 @@ export async function certificate(dir: string, names: string[]) {
     ecdsaSha256,
     der(0x03, Buffer.from([0]), sign("sha256", tbs, createPrivateKey(key)))
   );
-  const cert = `-----BEGIN CERTIFICATE-----\n${body
-    .toString("base64")
-    .match(/.{1,64}/g)!
-    .join("\n")}\n-----END CERTIFICATE-----\n`;
+  const lines = body.toString("base64").match(/.{1,64}/g) ?? [];
+  const cert = `-----BEGIN CERTIFICATE-----\n${lines.join("\n")}\n-----END CERTIFICATE-----\n`;
   await writeFile(certPath, cert);
   return { key, cert };
 }

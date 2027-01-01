@@ -240,7 +240,7 @@ export async function browseSoundCloud(
               ? String(nextOffset)
               : undefined;
           if (items.length > 0 || !nextCursor) break;
-          currentOffset = nextOffset!;
+          currentOffset = Number(nextCursor);
         }
         const count =
           typeof entity.count === "number" && entity.count >= 0

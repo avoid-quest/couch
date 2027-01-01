@@ -41,7 +41,7 @@ export function ffmpegErrorLog() {
       safe += "[diagnostic omitted]";
     }
     const lines = (partial + safe).split("\n");
-    partial = lines.pop()!.slice(-4000);
+    partial = (lines.pop() ?? "").slice(-4000);
     for (const line of lines) {
       if (!line.includes("Parsed_ashowinfo"))
         log = (log + line + "\n").slice(-4000);

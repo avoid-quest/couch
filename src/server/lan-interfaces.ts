@@ -46,14 +46,14 @@ export async function lanInterfacePriorities() {
       const output = await run("/usr/sbin/networksetup", [
         "-listallhardwareports",
       ]);
-      for (const [, port, name] of output.matchAll(
+      for (const [, port = "", name = ""] of output.matchAll(
         /Hardware Port: ([^\r\n]+)\r?\nDevice: ([^\s]+)/g
       )) {
         priorities.set(
-          name!,
-          /Wi-Fi|AirPort/i.test(port!)
+          name,
+          /Wi-Fi|AirPort/i.test(port)
             ? 1
-            : /Ethernet|\bLAN\b/i.test(port!)
+            : /Ethernet|\bLAN\b/i.test(port)
               ? 0
               : 2
         );

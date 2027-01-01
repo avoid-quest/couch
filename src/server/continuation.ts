@@ -112,7 +112,7 @@ export function createContinuationResolver(loadList = loadProviderList) {
     signal.throwIfAborted();
     const items = provider === "raiplay" ? firstToLast(page.items) : page.items;
     const sameItem = (candidate: string) => {
-      const next = episode && streamingEpisode(candidate);
+      const next = episode ? streamingEpisode(candidate) : null;
       return (
         candidate === url ||
         ([
@@ -125,10 +125,10 @@ export function createContinuationResolver(loadList = loadProviderList) {
           !!publicProviderMediaUrl(url) &&
           publicProviderMediaUrl(candidate) === publicProviderMediaUrl(url)) ||
         (!!movies123 && movies123PageUrl(candidate)?.href === movies123.href) ||
-        (!!next &&
-          next.origin === episode!.origin &&
-          next.title === episode!.title &&
-          next.episode === episode!.episode)
+        (!!episode &&
+          next?.origin === episode.origin &&
+          next.title === episode.title &&
+          next.episode === episode.episode)
       );
     };
     const matches = items.flatMap((item, index) =>

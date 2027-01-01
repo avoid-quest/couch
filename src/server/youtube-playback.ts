@@ -144,13 +144,19 @@ export async function selectYouTubeMedia(
     );
     const isVp9 = (url: string) =>
       /vp0?9/.test(variants.find((v) => v.url === url)?.codecs ?? "");
-    const all = variants.map((v) => ({
-      url: v.url,
-      height: Math.min(v.resolution!.height, v.resolution!.width),
-      width: Math.max(v.resolution!.height, v.resolution!.width),
-      fps: v.frameRate ?? 0,
-      bandwidth: v.bandwidth,
-    }));
+    const all = variants.flatMap(({ url, resolution, frameRate, bandwidth }) =>
+      resolution
+        ? [
+            {
+              url,
+              height: Math.min(resolution.height, resolution.width),
+              width: Math.max(resolution.height, resolution.width),
+              fps: frameRate ?? 0,
+              bandwidth,
+            },
+          ]
+        : []
+    );
     const sizes = all.filter(
       (size) =>
         isVp9(size.url) ||
@@ -161,11 +167,11 @@ export async function selectYouTubeMedia(
             other.fps === size.fps
         )
     );
-    if (!sizes.length)
+    const chosen = pickForChoice(sizes, choice);
+    if (!chosen)
       throw new ExtractionError(
         "YouTube doesn't offer this in a way Couch can play."
       );
-    const chosen = pickForChoice(sizes, choice);
     const group = variants.find((v) => v.url === chosen.url)?.audioGroup;
     const track = trackOf(group);
     if (group && !track?.url)
@@ -210,7 +216,7 @@ export async function selectYouTubeMedia(
     sound: StreamFormat | undefined
   ): StreamFormat | undefined => {
     if (soundOnly && sound) return sound;
-    const chosen = pool.length ? pickForChoice(pool, choice) : undefined;
+    const chosen = pickForChoice(pool, choice);
     if (!chosen) return undefined;
     const matches = pool
       .filter((row) => row.height === chosen.height && row.fps === chosen.fps)

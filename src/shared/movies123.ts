@@ -17,20 +17,20 @@ export function movies123PageUrl(value: string): URL | undefined {
       url.hash
     )
       return;
-    const match =
+    const [, kind, slug] =
       /^\/(movie|season)\/([a-z0-9][a-z0-9-]*-[1-9]\d{0,11})\/?$/.exec(
         url.pathname
-      );
+      ) ?? [];
     if (
-      !match ||
-      match[2]!.length > 220 ||
+      !slug ||
+      slug.length > 220 ||
       (url.search &&
-        (match[1] !== "season" ||
+        (kind !== "season" ||
           !/^\?episode=[1-9]\d{0,2}$/.test(url.search) ||
           Number(url.searchParams.get("episode")) > 500))
     )
       return;
-    return new URL(`/${match[1]}/${match[2]}/${url.search}`, movies123Origin);
+    return new URL(`/${kind}/${slug}/${url.search}`, movies123Origin);
   } catch {
     return;
   }

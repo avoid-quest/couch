@@ -39,14 +39,15 @@ function startupEnabled(configuration: string): boolean {
   let current: Record<string, string> | undefined;
   for (const line of configuration.split("\n")) {
     if (line === "Sources:") break;
-    const section = /^\s*\[([^\]]+)\]\s*$/.exec(line);
+    const section = /^\s*\[([^\]]+)\]\s*$/.exec(line)?.[1];
     if (section) {
       current = {};
-      groups.set(section[1]!, current);
+      groups.set(section, current);
       continue;
     }
-    const entry = /^(?:[A-Z]|\d+)?\s+([\w-]+)=(.*)$/.exec(line);
-    if (entry && current) current[entry[1]!] = entry[2]!.trim();
+    const [, key, value = ""] =
+      /^(?:[A-Z]|\d+)?\s+([\w-]+)=(.*)$/.exec(line) ?? [];
+    if (key && current) current[key] = value.trim();
   }
   if (!groups.size)
     throw new Error(

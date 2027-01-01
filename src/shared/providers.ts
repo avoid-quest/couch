@@ -396,8 +396,8 @@ export function soundCloudListUrl(value: string): string | undefined {
     )
       return;
     const path = url.pathname.replace(/\/$/, "");
-    const match = soundCloudList.exec(path);
-    if (!match || soundCloudPages.test(match[1]!)) return;
+    const user = soundCloudList.exec(path)?.[1];
+    if (!user || soundCloudPages.test(user)) return;
     return `https://soundcloud.com${path}`;
   } catch {
     return;
@@ -421,13 +421,14 @@ export function bandcampFanUrl(
       !["bandcamp.com", "www.bandcamp.com"].includes(url.hostname)
     )
       return;
-    const match = /^\/([a-z0-9_]{1,64})(\/wishlist)?\/?$/i.exec(url.pathname);
-    if (!match || bandcampPages.test(match[1]!)) return;
-    const fan = match[1]!.toLowerCase();
+    const [, name, wishlist] =
+      /^\/([a-z0-9_]{1,64})(\/wishlist)?\/?$/i.exec(url.pathname) ?? [];
+    if (!name || bandcampPages.test(name)) return;
+    const fan = name.toLowerCase();
     return {
-      url: `https://bandcamp.com/${fan}${match[2] ? "/wishlist" : ""}`,
+      url: `https://bandcamp.com/${fan}${wishlist ? "/wishlist" : ""}`,
       fan,
-      list: match[2] ? "wishlist" : "collection",
+      list: wishlist ? "wishlist" : "collection",
     };
   } catch {
     return;

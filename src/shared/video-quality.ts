@@ -16,10 +16,8 @@ const soundOnly: ProviderId[] = [
 export function supportsWebVideoQuality(source: string) {
   try {
     const url = new URL(source.trim());
-    const extension = decodeURIComponent(url.pathname)
-      .split(".")
-      .at(-1)!
-      .toLowerCase();
+    const extension =
+      decodeURIComponent(url.pathname).split(".").at(-1)?.toLowerCase() ?? "";
     const provider = providerForUrl(url.href);
     return (
       !(provider && soundOnly.includes(provider)) &&
