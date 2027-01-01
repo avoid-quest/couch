@@ -350,8 +350,8 @@ void test("lists that each had an order of their own become one, and keep it", (
   db.close();
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const order = () => {
-    const db = openSaved(databasePath);
-    const rows = db
+    const database = openSaved(databasePath);
+    const rows = database
       .query<{ name: string }, []>(
         `SELECT json_extract(entry, '$.title') AS name, position FROM for_later
         UNION ALL SELECT json_extract(item, '$.title'), position FROM provider_favorites
@@ -359,7 +359,7 @@ void test("lists that each had an order of their own become one, and keep it", (
         UNION ALL SELECT name, position FROM saved_playlists JOIN saved_list_places USING (id) ORDER BY position`
       )
       .all();
-    db.close();
+    database.close();
     return rows.map(({ name }) => name);
   };
   const merged = [

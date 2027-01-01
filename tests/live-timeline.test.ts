@@ -290,7 +290,7 @@ test("sound the worklet got seconds before follows a clock that moved since, in 
         if (write) write(message);
         else present(feed.onmessage)({ data: message });
       };
-      const play = (frames: number) => {
+      const sounds = (frames: number) => {
         const end = scope.currentFrame + frames;
         for (; scope.currentFrame < end; scope.currentFrame += quantum) {
           Object.assign(globalThis, { currentFrame: scope.currentFrame });
@@ -298,11 +298,11 @@ test("sound the worklet got seconds before follows a clock that moved since, in 
         }
       };
       for (let frame = 0; frame < 2 * rate; frame += 2880) send(frame, 1000);
-      play(4800);
+      sounds(4800);
       expect(present(output[0])[0]).toBe(scope.currentFrame - quantum - 1000);
       send(2 * rate, 1480);
       const from = present(present(output[0])[0]);
-      play(rate);
+      sounds(rate);
       expect(rate - (present(present(output[0])[0]) - from)).toBeWithin(
         130,
         160

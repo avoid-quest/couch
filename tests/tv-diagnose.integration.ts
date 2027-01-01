@@ -53,9 +53,9 @@ async function report(scenario: Scenario = {}, json = true) {
   const root = join(directory, "root"),
     data = join(directory, "data"),
     bin = join(directory, "bin");
-  const file = (path: string, text: string) => {
-    mkdirSync(join(path, ".."), { recursive: true });
-    writeFileSync(path, text);
+  const file = (target: string, text: string) => {
+    mkdirSync(join(target, ".."), { recursive: true });
+    writeFileSync(target, text);
   };
   const service = spawn("sleep", ["60"], { stdio: "ignore" });
   const stat = readFileSync(`/proc/${service.pid}/stat`, "utf8");

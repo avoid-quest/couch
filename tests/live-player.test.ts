@@ -847,7 +847,7 @@ test("a new Sync delay, another output and a context that stopped move all the s
     expect(off().chunks).toBeGreaterThan(60);
     expect(new Set(node.lengths)).toEqual(new Set([2880]));
     const feed = present(present(workers[0]).feed),
-      held = present(node.frames[0]);
+      heldFrame = present(node.frames[0]);
     feed.handle({
       type: "clock",
       clock: {
@@ -857,7 +857,7 @@ test("a new Sync delay, another output and a context that stopped move all the s
       pageMs: nowMs,
     });
     expect(
-      (((held - present(node.frames[0])) / 48 + 6000) % 60) - 30
+      (((heldFrame - present(node.frames[0])) / 48 + 6000) % 60) - 30
     ).toBeCloseTo(0, 0);
     present(contexts[0]).stateChanged();
     expect(node.frames).toEqual([]);

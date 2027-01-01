@@ -111,10 +111,14 @@ void test(
       );
       await command({ type: "play", entryId: "film" });
       await until(() => present(state).currentEntryId === "film");
-      for (const id of ["next", "later"])
+      for (const itemId of ["next", "later"])
         await command({
           type: "enqueue",
-          entry: { id, title: id, source: `${hub.origin}/api/health` },
+          entry: {
+            id: itemId,
+            title: itemId,
+            source: `${hub.origin}/api/health`,
+          },
         });
       await command({ type: "clearUpNext" });
       await until(

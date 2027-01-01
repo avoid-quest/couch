@@ -311,10 +311,10 @@ void test(
       sockets.push(socket);
       socket.once("open", () => resolve(101));
       socket.on("error", () => resolve(0));
-      socket.once("unexpected-response", (request, response) => {
-        response.resume();
+      socket.once("unexpected-response", (request, reply) => {
+        reply.resume();
         request.destroy();
-        resolve(present(response.statusCode));
+        resolve(present(reply.statusCode));
       });
       return promise;
     };

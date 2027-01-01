@@ -97,7 +97,11 @@ test("a Live is there to join whoever else listens, and to come back to once thi
 });
 
 test("a group has one name, in the bar as on Play: this device's, else where Play goes, else the picture's", () => {
-  const plays = (outputs: Output[], playsOn = "here", off: string[] = []) => {
+  const playsNow = (
+    outputs: Output[],
+    playsOn = "here",
+    off: string[] = []
+  ) => {
     const state = {
       devices: ["kitchen", "tv", "here"].map((id) => ({
         id,
@@ -114,18 +118,18 @@ test("a group has one name, in the bar as on Play: this device's, else where Pla
     };
   };
   const group = [output("kitchen"), output("tv", true)];
-  expect(plays(group).bar).toBe("The tv + 1");
-  expect(plays(group, "kitchen")).toEqual({
+  expect(playsNow(group).bar).toBe("The tv + 1");
+  expect(playsNow(group, "kitchen")).toEqual({
     bar: "The kitchen + 1",
     play: "The kitchen + 1",
   });
-  expect(plays([...group, output("here")], "tv")).toEqual({
+  expect(playsNow([...group, output("here")], "tv")).toEqual({
     bar: "this phone + 2",
     play: "this phone + 2",
   });
-  expect(plays(group, "tv", ["kitchen"])).toEqual({
+  expect(playsNow(group, "tv", ["kitchen"])).toEqual({
     bar: "The tv",
     play: "The tv",
   });
-  expect(plays(group, "here", ["kitchen", "tv"]).bar).toBe("The tv + 1");
+  expect(playsNow(group, "here", ["kitchen", "tv"]).bar).toBe("The tv + 1");
 });

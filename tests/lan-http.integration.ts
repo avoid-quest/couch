@@ -146,12 +146,12 @@ async function fixture(t: TestContext, allowLanHttp = false) {
         ? {}
         : { body: JSON.stringify({ enabled: value }) }),
     });
-  const restart = async (allowLanHttp = false) => {
+  const restart = async (allowsHttp = false) => {
     const port = hub.server.port;
     await hub.close();
     hub = await createHub({
       managedLan: true,
-      allowLanHttp,
+      allowLanHttp: allowsHttp,
       advertisedUrls: [],
       databasePath: join(directory, "couch.sqlite"),
       port,

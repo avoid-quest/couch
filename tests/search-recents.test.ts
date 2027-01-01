@@ -19,7 +19,7 @@ const storage = (value: string | null) => {
     configurable: true,
     value: {
       getItem: (key: string) => data.get(key) ?? null,
-      setItem: (key: string, value: string) => data.set(key, value),
+      setItem: (key: string, text: string) => data.set(key, text),
     },
   });
 };

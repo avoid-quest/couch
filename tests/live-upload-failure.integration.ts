@@ -105,7 +105,7 @@ void test("upload failure validation bounds and redacts errors and discards unva
       { ...message, sourceId: value },
       { ...message, uploadId: value },
     ]),
-    ...[undefined, null, 7].map((error) => ({ ...message, error })),
+    ...[undefined, null, 7].map((reason) => ({ ...message, error: reason })),
   ]) {
     assert.equal(parseLiveUploadFailed(JSON.stringify(invalid)), null);
   }

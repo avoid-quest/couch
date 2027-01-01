@@ -114,7 +114,7 @@ test("image reads deduplicate and enforce byte, raster dimension and signature l
     ["image/png", large],
     ["image/jpeg", new TextEncoder().encode("NOT AN IMAGE")],
   ] as const) {
-    const read = createPreviewImages(() =>
+    const reading = createPreviewImages(() =>
       Promise.resolve(
         new Response(bytes, {
           headers: { "content-type": type },
@@ -127,7 +127,7 @@ test("image reads deduplicate and enforce byte, raster dimension and signature l
           request("0"),
           () => Promise.try(() => source()),
           paired,
-          read
+          reading
         )
       )
     ).not.toBe(200);

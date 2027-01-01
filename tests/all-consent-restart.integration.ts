@@ -188,7 +188,7 @@ async function until(predicate: () => boolean) {
 
 const directLevel = (messages: WholeMessage[]) => {
   const message = messages.findLast(
-    (message) => message.type === "player" && message.command.type === "volume"
+    (heard) => heard.type === "player" && heard.command.type === "volume"
   );
   return message?.type === "player" && message.command.type === "volume"
     ? message.command.volume

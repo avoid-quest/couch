@@ -658,12 +658,12 @@ void test(
         () => f.receiver.state.player.error === "Waiting for a device."
       );
       const back = await f.connect(2, "&video=1&audio=1", true);
-      const joined = await f.receiver.command({
+      const together = await f.receiver.command({
         type: "output",
         deviceId: back.id,
         level: 50,
       });
-      assert.ok(joined.ok, joined.error);
+      assert.ok(together.ok, together.error);
       await until(() => !!back.load());
       assert.equal(present(back.load()).paused, true);
     } finally {

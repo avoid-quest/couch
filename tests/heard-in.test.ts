@@ -7,13 +7,13 @@ const noon = new Date(2026, 11, 30, 12).getTime(),
   day = 24 * 60 * 60 * 1000;
 const song = (
   title: string,
-  heardIn: HeardIn,
+  place: HeardIn,
   sampledAt = noon
 ): IdentifiedSong => ({
   id: title,
   track: { title, provider: "shazam" },
   sampledAt,
-  heardIn,
+  heardIn: place,
   requestedBy: { deviceId: "phone", name: "Phone" },
 });
 const titles = (songs: IdentifiedSong[]) =>

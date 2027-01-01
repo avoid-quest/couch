@@ -50,7 +50,7 @@ function house(next?: (finished: QueueEntry) => QueueEntry | undefined) {
       entry: QueueEntry,
       position: number,
       watched = false,
-      next?: QueueEntry
+      upNext?: QueueEntry
     ) {
       const mediaId = playbackMediaId(entry) ?? "";
       const progress = {
@@ -63,7 +63,7 @@ function house(next?: (finished: QueueEntry) => QueueEntry | undefined) {
         "household",
         { mediaId, title: entry.title, ...progress },
         entry,
-        next
+        upNext
       );
     },
     takeOut: (entry: QueueEntry) =>
@@ -221,13 +221,13 @@ void test("a long Played is read a little at a time, and what is known not again
       most = Math.max(most, ++reads);
       return read(...given);
     };
-  const filled = Promise.withResolvers<void>();
+  const full = Promise.withResolvers<void>();
   const continuing = createContinue({
     store: {
       ...store,
       historySource: count(store.historySource),
       sharedProgress: count(store.sharedProgress),
-      saveContinueFilled: () => filled.resolve(),
+      saveContinueFilled: () => full.resolve(),
     },
     nextEpisode: () => Promise.resolve(undefined),
   });
@@ -244,7 +244,7 @@ void test("a long Played is read a little at a time, and what is known not again
     }
     breathe();
     await continuing.unfinished(40);
-    await filled.promise;
+    await full.promise;
     assert.ok(most <= 200, `${most} at once`);
     isOver = true;
     await sleep(5);

@@ -132,7 +132,7 @@ test("two stalls just after a capture begins don't keep everyone later", () => {
   const lead = createLiveLead();
   for (let atMs = 0; atMs <= 3500; atMs += 20) {
     const [fromMs, ms] = stalls.find(
-      ([from, ms]) => atMs > from && atMs < from + ms
+      ([from, waitMs]) => atMs > from && atMs < from + waitMs
     ) ?? [atMs, 0];
     lead.arrived("opus", (atMs - 10) * 1000, (fromMs + ms) * 1000);
   }

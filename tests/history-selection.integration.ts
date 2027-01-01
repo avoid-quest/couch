@@ -228,7 +228,7 @@ void test(
         );
         const current = present(
           present(state).queue.find(
-            (current) => current.id === present(state).currentEntryId
+            (playing) => playing.id === present(state).currentEntryId
           )
         );
         assert.equal(current.source, entry.source);

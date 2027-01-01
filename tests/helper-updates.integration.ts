@@ -246,7 +246,7 @@ for (const failure of ["download", "checksum", "run"] as const)
         requests = f.state.requests.length;
       const { items } = await passive.read();
       assert.equal(
-        items.find((item) => item.name === "ffmpeg")?.status,
+        items.find((each) => each.name === "ffmpeg")?.status,
         "error",
         "passive status does not call an older fallback current"
       );
