@@ -164,21 +164,21 @@ test("the cache keeps the newest pictures within its byte budget, counting their
   for (const key of ["a", "c", "d", "e"]) expect(cache.get(key)).toBeDefined();
 });
 
+const page = () =>
+  new Response("page", { headers: { "content-type": "text/html" } });
+const cutShort = () =>
+  new Response(
+    new ReadableStream({ start: (body) => body.error(new Error("reset")) }),
+    {
+      headers: { "content-type": "image/webp" },
+    }
+  );
 test("a saved picture is read from its address, or else from where it is by now", async () => {
   const video = "https://i.ytimg.com/vi/P60oN47lTrc/hq720";
   const old = "https://cdn.streamingcommunityz.old/images/a.webp";
   const moved = "https://cdn.streamingunity.now/images/a.webp";
   const picture = () =>
     new Response("picture", { headers: { "content-type": "Image/WebP" } });
-  const page = () =>
-    new Response("page", { headers: { "content-type": "text/html" } });
-  const cutShort = () =>
-    new Response(
-      new ReadableStream({ start: (body) => body.error(new Error("reset")) }),
-      {
-        headers: { "content-type": "image/webp" },
-      }
-    );
   const read = async (
     saved: string,
     answers: Record<string, () => Response>

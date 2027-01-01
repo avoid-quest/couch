@@ -38,6 +38,7 @@ const read = async (response: Response) => {
 const count = 60;
 const numbers = Array.from({ length: count }, (_, index) => index);
 
+const kept = ({ id }: { id: string }) => ({ kind: "later", id });
 void test("everything Select can hold goes with one request and comes back with one Undo, each at its place", async (t) => {
   const couch = await authorityFixture(t);
   t.after(couch.close);
@@ -162,7 +163,6 @@ void test("everything Select can hold goes with one request and comes back with 
   await ask("/api/for-later", {
     reference: { kind: "web", url: second.url, title: "Saved again" },
   });
-  const kept = ({ id }: { id: string }) => ({ kind: "later", id });
   await ask("/api/saved/move", {
     item: kept(third),
     past: kept(first),
@@ -634,6 +634,12 @@ void test("a film that plays as somebody saves it stays where it is; one that wa
   );
 });
 
+const song = (id: string) => ({
+  id,
+  title: id,
+  source: `web:https://soundcloud.com/a/${id}`,
+  duration: 60,
+});
 void test("one saved thing that can't be read doesn't hide the others, and a list says what it holds now", async (t) => {
   const couch = await authorityFixture(t);
   t.after(couch.close);
@@ -646,12 +652,6 @@ void test("one saved thing that can't be read doesn't hide the others, and a lis
         "INSERT INTO saved_playlists (id, name, name_key, revision, updatedAt, entries) VALUES (?, ?, ?, 1, 1, ?)"
       )
       .run(id, id, id, entries);
-  const song = (id: string) => ({
-    id,
-    title: id,
-    source: `web:https://soundcloud.com/a/${id}`,
-    duration: 60,
-  });
   list("broken", "[{");
   list("whole", JSON.stringify([song("one"), song("two")]));
   const film = (id: string, entry: string) =>

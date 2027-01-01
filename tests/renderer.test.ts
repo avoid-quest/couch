@@ -741,15 +741,15 @@ test("a picture that is told to follow shared sound leaves this Device's audio d
   expect(channel()?.soundDelay).toBe(0.3);
 });
 
+const effects = () =>
+  channel()?.effects?.map(({ enabled, type }) =>
+    enabled ? type : `no ${type}`
+  );
 test("the compressor comes before FX, and neither is asked for where the sound plays elsewhere", () => {
   const fx = {
     effects: [{ enabled: true, id: "echo", type: "Delay" }],
     enabled: true,
   } as unknown as Load["fx"];
-  const effects = () =>
-    channel()?.effects?.map(({ enabled, type }) =>
-      enabled ? type : `no ${type}`
-    );
   load({ compressor, fx });
   expect(effects()).toEqual(["nativeCompressor", "Delay"]);
   tell({ settings: { effects: [], enabled: false }, type: "fx" });
@@ -778,12 +778,12 @@ test("a volume held back for Bass and Treble always rises, and leaves room for a
   expect(heldBack(80, { bass: -6, treble: -1 })).toBe(80);
 });
 
+const bands = () =>
+  channel()?.effects?.map((effect) => [
+    effect.type,
+    "gain" in effect && effect.gain,
+  ]);
 test("Bass and Treble are the last thing a Device that plays by itself does to the sound", () => {
-  const bands = () =>
-    channel()?.effects?.map((effect) => [
-      effect.type,
-      "gain" in effect && effect.gain,
-    ]);
   load({ compressor, tone: { bass: 3, treble: -2 } });
   expect(bands()?.slice(1)).toEqual([
     ["nativeFilter", 3],
@@ -954,7 +954,7 @@ test("a picture that can't find the shared sound's place says so, and is given o
   expect(last()?.timeline).toEqual({ mapping: "hls" });
   says({ without: ["clock"] });
   expect(last()?.timeline).toMatchObject({
-    error: expect.stringMatching(/in step with the sound/),
+    error: expect.stringMatching(/in step with the sound/u),
     mapping: "unavailable",
   });
   shared = { position: 500, speed: 1 };

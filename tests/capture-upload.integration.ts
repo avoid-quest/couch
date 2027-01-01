@@ -15,6 +15,21 @@ const typeOf = async (found: Promise<{ type: string }>) => {
   return type;
 };
 
+const exchange = (socket: WebSocket) => {
+  const { promise, resolve, reject } = Promise.withResolvers<{
+    type: string;
+  }>();
+  const timer = setTimeout(
+    () => reject(new Error("PCM clock exchange did not answer")),
+    2000
+  );
+  socket.once("message", (data) => {
+    clearTimeout(timer);
+    resolve(JSON.parse(String(data)));
+  });
+  socket.send(JSON.stringify({ type: "clock", clientUs: 1000 }));
+  return promise;
+};
 void test(
   "PCM upload belongs to one authenticated current publication request",
   { timeout: 15_000 },
@@ -62,21 +77,6 @@ void test(
         return socket;
       };
       const first = await open();
-      const exchange = (socket: WebSocket) => {
-        const { promise, resolve, reject } = Promise.withResolvers<{
-          type: string;
-        }>();
-        const timer = setTimeout(
-          () => reject(new Error("PCM clock exchange did not answer")),
-          2000
-        );
-        socket.once("message", (data) => {
-          clearTimeout(timer);
-          resolve(JSON.parse(String(data)));
-        });
-        socket.send(JSON.stringify({ type: "clock", clientUs: 1000 }));
-        return promise;
-      };
       const { type } = await exchange(first);
       assert.equal(type, "clock");
       const duplicate = await open();

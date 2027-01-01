@@ -83,11 +83,11 @@ test("an episode played at a site's old and its new address is one", () => {
   expect(playedOnce([episode(1, hour), moved])).toHaveLength(1);
 });
 
+const news = (title: string, ago: number) =>
+  item(title, `https://www.raiplay.it/video/2026/12/${title}.html`, ago, {
+    subtitle: "News",
+  });
 test("a programme of every day is one thing, however its episodes are filed", () => {
-  const news = (title: string, ago: number) =>
-    item(title, `https://www.raiplay.it/video/2026/12/${title}.html`, ago, {
-      subtitle: "News",
-    });
   expect(
     playedOnce([news("News - Monday", hour), news("News - Tuesday", day)])
   ).toHaveLength(1);

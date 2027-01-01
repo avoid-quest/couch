@@ -32,6 +32,16 @@ const state = (playbackId: string, station: string) =>
     player: { playbackId, status: "playing" },
   });
 
+const result = (title: string) => ({
+  programme: {
+    title,
+    stationId: title,
+    provider: "xmltv",
+    sampledAt: 0,
+    expiresAt: 1000,
+  } as RadioProgrammeDetails,
+  retryAt: 1000,
+});
 test("independent playbacks survive other station switches, discard late results, and clear metadata at expiry", async () => {
   const run = ManagedRuntime.make(
     Layer.mergeAll(TestClock.layer(), FetchHttpClient.layer, Session.layer)
@@ -77,16 +87,6 @@ test("independent playbacks survive other station switches, discard late results
     );
     tracker.observe(state(id, station), target);
   };
-  const result = (title: string) => ({
-    programme: {
-      title,
-      stationId: title,
-      provider: "xmltv",
-      sampledAt: 0,
-      expiresAt: 1000,
-    } as RadioProgrammeDetails,
-    retryAt: 1000,
-  });
   try {
     load("living-room", "p1", "one");
     load("bedroom", "p2", "two");
@@ -116,7 +116,7 @@ test("independent playbacks survive other station switches, discard late results
       requests
         .map(({ id }) => id)
         .slice(3)
-        .sort()
+        .toSorted()
     ).toEqual(["three", "two"]);
     present(requests.findLast(({ id }) => id === "three")).resolve({
       programme: null,

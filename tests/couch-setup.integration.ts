@@ -33,7 +33,7 @@ const rootOptions = {
     (!namespace && "Needs unprivileged user namespaces (unshare -r)."),
 };
 const mutating =
-  /^(apt-get|adduser|chgrp|install|touch|ln|chmod|mv|mkdir|rm|cp|sync|flock) |^systemctl .*\b(enable|disable|start|stop|restart|reset-failed|daemon-reload|set-default|mask)\b|^couch /m;
+  /^(apt-get|adduser|chgrp|install|touch|ln|chmod|mv|mkdir|rm|cp|sync|flock) |^systemctl .*\b(enable|disable|start|stop|restart|reset-failed|daemon-reload|set-default|mask)\b|^couch /mu;
 process.umask(0o022);
 const packages = readFileSync("packaging/tv/packages", "utf8")
   .trim()
@@ -217,7 +217,7 @@ function inspect(environment: ReturnType<typeof fixture>, asRoot = true) {
     "Inspection must not run a mutating command"
   );
   const section = (title: string) =>
-    present((result.stdout.split(`${title}:\n`)[1] ?? "").split(/\n(?! )/)[0])
+    present((result.stdout.split(`${title}:\n`)[1] ?? "").split(/\n(?! )/u)[0])
       .split("\n")
       .map((line) => line.trim())
       .filter(Boolean);
@@ -241,7 +241,7 @@ void test(
     assert.equal(plan.status, 0, plan.stderr);
     assert.match(
       plan.stdout,
-      /Earlier setup: none\nRuntime account couch-tv: absent\nData directory: \/var\/lib\/couch\/\.local\/share\/quest\.avoid\.couch \(packaged default\)/
+      /Earlier setup: none\nRuntime account couch-tv: absent\nData directory: \/var\/lib\/couch\/\.local\/share\/quest\.avoid\.couch \(packaged default\)/u
     );
     assert.ok(plan.would.includes("Create the locked couch-tv system account"));
     assert.ok(
@@ -257,9 +257,9 @@ void test(
     );
     assert.deepEqual(plan.refuse, []);
     const predicted = plan.would
-      .filter((line) => /^(Copy|Link) /.test(line))
+      .filter((line) => /^(Copy|Link) /u.test(line))
       .map((line) => line.slice(5))
-      .sort();
+      .toSorted();
     assert.ok(
       predicted.includes("/etc/lightdm/lightdm.conf.d/50-couch.conf") &&
         predicted.includes("/etc/systemd/user/couch-tv.service")
@@ -279,7 +279,7 @@ void test(
     ])
       assert.match(applied.events, new RegExp(`^${expected}`, "m"));
     const created = snapshot(environment.root)
-      .filter((line) => / -> |^\S+ 100/.test(line))
+      .filter((line) => / -> |^\S+ 100/u.test(line))
       .map((line) => present(line.split(" ")[0]))
       .filter(
         (path) =>
@@ -287,7 +287,7 @@ void test(
           (path.startsWith("etc/") || path.startsWith("usr/"))
       )
       .map((path) => `/${path}`)
-      .sort();
+      .toSorted();
     assert.deepEqual(
       created,
       predicted,
@@ -326,7 +326,7 @@ void test(
     assert.equal(plan.status, 0, plan.stderr);
     assert.match(
       plan.stdout,
-      /Earlier setup: complete\nRuntime account couch-tv: dedicated\nData directory: \/srv\/couch data \(from \/etc\/couch\/appliance.env\)/
+      /Earlier setup: complete\nRuntime account couch-tv: dedicated\nData directory: \/srv\/couch data \(from \/etc\/couch\/appliance.env\)/u
     );
     for (const kept of [
       "Existing data in /srv/couch data",
@@ -340,7 +340,7 @@ void test(
       assert.ok(plan.keep.includes(kept), kept);
     assert.ok(
       !plan.would.some((line) =>
-        /^(Create the locked|Enable )|^(Copy|Link) \/etc\//.test(line)
+        /^(Create the locked|Enable )|^(Copy|Link) \/etc\//u.test(line)
       ),
       plan.would.join("\n")
     );
@@ -349,7 +349,7 @@ void test(
     assert.equal(applied.status, 0, applied.stderr);
     assert.doesNotMatch(
       applied.events,
-      /^(adduser|systemctl enable|systemctl set-default)/m
+      /^(adduser|systemctl enable|systemctl set-default)/mu
     );
     assert.equal(
       readFileSync(
@@ -366,7 +366,7 @@ void test(
     );
     assert.match(
       readFileSync(join(environment.root, "etc/couch/appliance.env"), "utf8"),
-      /srv\/couch data/
+      /srv\/couch data/u
     );
   }
 );
@@ -403,13 +403,13 @@ for (const [refusal, scenario] of conflicts)
       assert.match(
         applied.stderr,
         new RegExp(
-          `^couch-setup: ${refusal.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}$`,
+          `^couch-setup: ${refusal.replace(/[.*+?^${}()|[\]\\/]/gu, "\\$&")}$`,
           "m"
         )
       );
       assert.doesNotMatch(
         applied.events,
-        /^(apt-get|adduser|chgrp|couch) |^systemctl /m,
+        /^(apt-get|adduser|chgrp|couch) |^systemctl /mu,
         "A refused setup changes no package, account or service"
       );
     }
@@ -445,7 +445,7 @@ for (const [manifest, damage] of [
         assert.match(
           applied.stderr,
           new RegExp(
-            `^couch-setup: ${refusal.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}$`,
+            `^couch-setup: ${refusal.replace(/[.*+?^${}()|[\]\\/]/gu, "\\$&")}$`,
             "m"
           )
         );
@@ -492,7 +492,7 @@ void test(
     );
     assert.doesNotMatch(
       refreshed.events,
-      /^(adduser|systemctl set-default|systemctl enable lightdm)/m
+      /^(adduser|systemctl set-default|systemctl enable lightdm)/mu
     );
   }
 );

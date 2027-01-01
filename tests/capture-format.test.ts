@@ -94,6 +94,8 @@ test("a browser ignoring the requested rate fails before upload and closes the p
   }
 });
 
+const frames = (start: (controller: ReadableStreamDefaultController) => void) =>
+  new ReadableStream<AudioData>({ start });
 test("what a browser throws while it captures goes to the log, and a person reads a sentence", async () => {
   const globals = globalThis as {
     MediaStreamTrackProcessor?: unknown;
@@ -105,9 +107,6 @@ test("what a browser throws while it captures goes to the log, and a person read
     "The track is not live.",
     "InvalidStateError"
   );
-  const frames = (
-    start: (controller: ReadableStreamDefaultController) => void
-  ) => new ReadableStream<AudioData>({ start });
   try {
     for (const processor of [
       class {

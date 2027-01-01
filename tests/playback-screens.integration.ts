@@ -25,6 +25,8 @@ import { liveFixture } from "./live-input.fixture";
 import { present, listening } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
+const kinds = (tracks: MediaTrack[] | undefined) =>
+  tracks?.map((track) => track.kind).toSorted() ?? [];
 void test(
   "a screen still loading doesn't take the picture out of a Synced Playback",
   { timeout: 20_000 },
@@ -111,8 +113,6 @@ void test(
         (message) =>
           message.type === "player" && message.command.type === "load"
       ).length;
-    const kinds = (tracks: MediaTrack[] | undefined) =>
-      tracks?.map((track) => track.kind).sort() ?? [];
     try {
       const tv = await connect(tvId),
         laptop = await connect(laptopId);

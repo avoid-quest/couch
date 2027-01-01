@@ -36,6 +36,9 @@ const sheet = readFileSync(
 const picture = () =>
   new Response(sheet, { headers: { "content-type": "image/png" } });
 
+const denied = () => {
+  throw new Error("No permission");
+};
 test("metadata hides private descriptors; absent or unauthorized sources do no image work", async () => {
   const response = await playbackPreviewResponse(
     request(),
@@ -54,9 +57,6 @@ test("metadata hides private descriptors; absent or unauthorized sources do no i
     )
   ).toBe(204);
   let read = false;
-  const denied = () => {
-    throw new Error("No permission");
-  };
   expect(
     await statusOf(
       playbackPreviewResponse(

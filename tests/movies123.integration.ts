@@ -195,7 +195,7 @@ void test("season lists contain ordered playable episodes and direct episode rea
   assert.deepEqual(requests, [season.replace(origin, site)]);
   await assert.rejects(
     () => movies123Title(`${season}?episode=4`, undefined, fixture(series)),
-    /doesn't have this/
+    /doesn't have this/u
   );
 });
 
@@ -226,7 +226,7 @@ void test("invalid targets and changed upstream markup fail without queueing unr
   ])
     await assert.rejects(
       () => movies123Title(movie, undefined, fixture(body)),
-      /website changed/
+      /website changed/u
     );
   await assert.rejects(
     () =>
@@ -235,7 +235,7 @@ void test("invalid targets and changed upstream markup fail without queueing unr
         undefined,
         fixture('{"data":[{"unsupported":true}],"meta":{"total_items":1}}')
       ),
-    /website changed/
+    /website changed/u
   );
 });
 

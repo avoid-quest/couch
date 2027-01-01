@@ -538,7 +538,7 @@ void test(
     const server = createServer((request, response) => {
       if (request.url === "/show.mp3") {
         const from = Number(
-          /^bytes=(\d+)-/.exec(request.headers.range ?? "")?.[1] ?? 0
+          /^bytes=(\d+)-/u.exec(request.headers.range ?? "")?.[1] ?? 0
         );
         showReads.push(from);
         response.writeHead(206, {
@@ -665,7 +665,7 @@ void test(
               AbortSignal.timeout(5000),
               dependencies
             ),
-            /Couldn't listen to this/
+            /Couldn't listen to this/u
           );
           await closedProxy(present(proxies.at(-1)));
         }

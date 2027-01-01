@@ -23,6 +23,16 @@ import { present, statusOf, bodyOf } from "./values.fixture";
 import { withState } from "./whole-state.fixture";
 import { youtubeFixture } from "./youtube.fixture";
 
+const until = async (condition: () => boolean) => {
+  const deadline = Date.now() + 3_000;
+  while (!condition()) {
+    assert.ok(
+      Date.now() < deadline,
+      "Core did not publish the expected load/state"
+    );
+    await sleep(10);
+  }
+};
 void test(
   "Core resumes alias history on the requested device with selected occurrence and quality",
   { timeout: 15_000 },
@@ -133,16 +143,6 @@ void test(
     });
     const loads: Extract<PlaybackCommand, { type: "load" }>[] = [];
     let state: SessionState | undefined;
-    const until = async (condition: () => boolean) => {
-      const deadline = Date.now() + 3_000;
-      while (!condition()) {
-        assert.ok(
-          Date.now() < deadline,
-          "Core did not publish the expected load/state"
-        );
-        await sleep(10);
-      }
-    };
     const socket = new WebSocket(
       `${hub.origin.replace("http:", "ws:")}/api/ws?token=${tvToken}&device=${tvId}&tv=1&audio=1&video=1`,
       { headers: { Origin: hub.origin } }
@@ -255,8 +255,8 @@ void test(
     const played = await request("/api/progress/history");
     const { items } = await bodyOf<{ items: { mediaId: string }[] }>(played);
     assert.deepEqual(
-      items.map((item) => item.mediaId).sort(),
-      saved.map((item) => item.mediaId).sort()
+      items.map((item) => item.mediaId).toSorted(),
+      saved.map((item) => item.mediaId).toSorted()
     );
   }
 );

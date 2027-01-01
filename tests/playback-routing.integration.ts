@@ -265,7 +265,7 @@ void test(
     const server = createServer((request, response) => {
       const path = new URL(present(request.url), "http://localhost").pathname;
       const complete = readFileSync(join(directory, path));
-      const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? "");
+      const range = /^bytes=(\d+)-(\d*)$/u.exec(request.headers.range ?? "");
       const from = range ? Number(range[1]) : 0;
       const to = range?.[2] ? Number(range[2]) : complete.length - 1;
       const bytes = complete.subarray(from, to + 1);

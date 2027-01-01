@@ -116,7 +116,7 @@ void test(
   async () => {
     await assert.rejects(
       check({ wrongData: true }),
-      /Core is using another data directory/
+      /Core is using another data directory/u
     );
   }
 );
@@ -125,7 +125,7 @@ void test(
   "a Core that owns the correct database but fails health is rejected",
   options,
   async () => {
-    await assert.rejects(check({ unhealthy: true }), /Core is unhealthy/);
+    await assert.rejects(check({ unhealthy: true }), /Core is unhealthy/u);
   }
 );
 

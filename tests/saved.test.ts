@@ -152,12 +152,12 @@ test("identified songs are searched like the rest", () => {
   expect(hasWords("Halo Beyoncé Radio Alhara", "beyonce hello")).toBe(false);
 });
 
+const id = (kept: Kept) => keptId(kept) ?? { kind: "later" as const, id: "" };
 test("two people who move things at once each keep theirs", () => {
   const [film, song, channel, artist] = all;
   const list = all.at(-2);
   if (!film || !song || !channel || !artist || !list)
     throw new Error("Five things are saved.");
-  const id = (kept: Kept) => keptId(kept) ?? { kind: "later" as const, id: "" };
   const order = [film, song, channel, artist, list];
   const up = { item: id(list), past: id(channel), by: -1 } as const;
   const once = moved(order, up, keptId) ?? [];
@@ -234,8 +234,8 @@ test("what an older Couch saved still loads, and one damaged entry doesn't take 
   );
   old.close();
   const store = openStore(path);
-  const [id = ""] = store.playbackIds();
-  const playback = store.playback(id);
+  const [playbackId = ""] = store.playbackIds();
+  const playback = store.playback(playbackId);
   expect(playback.queue).toEqual([film, { ...station, endless: true }]);
   expect(playback.queueCursorEntryId()).toBe("two");
   store.saveProgress("household", {

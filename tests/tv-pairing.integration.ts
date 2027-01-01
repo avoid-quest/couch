@@ -75,7 +75,7 @@ void test("an admin approves a TV's code and the TV collects its credentials onc
   const f = await fixture();
   try {
     const request = await f.ask();
-    assert.match(request.code, /^\d{6}$/);
+    assert.match(request.code, /^\d{6}$/u);
     const response = await f.poll(request.code, request.secret);
     assert.deepEqual(await response.json(), { waiting: true });
     const answer = await f.approve(request.code, f.admin, "GET");
@@ -201,6 +201,32 @@ void test("only a paired admin approves", async () => {
   }
 });
 
+const devices = async (
+  hub: Awaited<ReturnType<typeof createHub>>,
+  token: string,
+  id: string,
+  tv = false
+) => {
+  const socket = new WebSocket(
+    `${hub.origin.replace("http:", "ws:")}/api/ws?token=${token}&device=${id}${tv ? "&tv=1" : ""}`,
+    { headers: { Origin: hub.origin } }
+  );
+  try {
+    const told = Promise.withResolvers<DeviceSummary[]>();
+    socket.once("error", told.reject);
+    socket.on("message", (data) => {
+      const message = withState(
+        socket,
+        JSON.parse(String(data)) as ServerMessage
+      );
+      if (message.type === "state")
+        told.resolve(present(message.state.devices));
+    });
+    return await told.promise;
+  } finally {
+    socket.terminate();
+  }
+};
 void test("a paired TV is still a TV after Core restarts", async () => {
   const directory = await mkdtemp(join(tmpdir(), "couch-tv-restart-"));
   const databasePath = join(directory, "couch.sqlite");
@@ -208,32 +234,6 @@ void test("a paired TV is still a TV after Core restarts", async () => {
   const phone = Identity.generate().peerId,
     admin = store.pair(phone, "Phone");
   store.close();
-  const devices = async (
-    hub: Awaited<ReturnType<typeof createHub>>,
-    token: string,
-    id: string,
-    tv = false
-  ) => {
-    const socket = new WebSocket(
-      `${hub.origin.replace("http:", "ws:")}/api/ws?token=${token}&device=${id}${tv ? "&tv=1" : ""}`,
-      { headers: { Origin: hub.origin } }
-    );
-    try {
-      const told = Promise.withResolvers<DeviceSummary[]>();
-      socket.once("error", told.reject);
-      socket.on("message", (data) => {
-        const message = withState(
-          socket,
-          JSON.parse(String(data)) as ServerMessage
-        );
-        if (message.type === "state")
-          told.resolve(present(message.state.devices));
-      });
-      return await told.promise;
-    } finally {
-      socket.terminate();
-    }
-  };
   let hub = await createHub({
     databasePath,
     hostToken,

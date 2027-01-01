@@ -3,7 +3,7 @@ import { present, wait } from "./page.fixture";
 import { mountUiAudit } from "./ui-audit.browser";
 
 const percentile = (values: number[], fraction: number) =>
-  [...values].sort((a, b) => a - b)[
+  values.toSorted((a, b) => a - b)[
     Math.min(values.length - 1, Math.floor(values.length * fraction))
   ] ?? 0;
 const summarize = (gaps: number[]) => ({
@@ -442,7 +442,7 @@ export async function prepareSeekPerformance(audioUrl?: string) {
       document.removeEventListener("pointermove", onMove);
       Element.prototype.getBoundingClientRect = originalRect;
       const percentile = (values: number[], p: number) =>
-        [...values].sort((a, b) => a - b)[Math.floor(values.length * p)] ?? 0;
+        values.toSorted((a, b) => a - b)[Math.floor(values.length * p)] ?? 0;
       const stats = (values: number[]) => ({
         frames: values.length,
         median: percentile(values, 0.5),

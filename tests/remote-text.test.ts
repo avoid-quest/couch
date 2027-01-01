@@ -39,7 +39,7 @@ void test("TV text capabilities use Core's registry and replies belong to the cu
     maxLength: 60,
     submit: true,
   });
-  await assert.rejects(remote.text("tv", "name", "x".repeat(61), false), /60/);
+  await assert.rejects(remote.text("tv", "name", "x".repeat(61), false), /60/u);
   const accepted = remote.text("tv", "name", "Caffè 日本 🍋", true);
   const request = present(sent.at(-1));
   assert.equal(request.type, "text");
@@ -61,11 +61,11 @@ void test("TV text capabilities use Core's registry and replies belong to the cu
       ok: true,
     })
   );
-  await assert.rejects(accepted, /moved on/);
+  await assert.rejects(accepted, /moved on/u);
   focus("replacement", "find", "next");
   const disconnected = remote.text("replacement", "next", "", false);
   remote.close("replacement");
-  await assert.rejects(disconnected, /isn't connected/);
+  await assert.rejects(disconnected, /isn't connected/u);
   focus("replacement", "password", "secret");
   assert.equal(remote.field("replacement"), null);
   remote.close();

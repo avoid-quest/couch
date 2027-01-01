@@ -37,17 +37,14 @@ test("a part after a clock message carries the clock's anchor, not the older one
   expect([whole.player.position, whole.positionAt]).toEqual([40, 5_000]);
 });
 
+const queue = (...ids: string[]) =>
+  ids.map((id) => ({ id, title: id, source: id }));
+const seen = (state: ReturnType<ReturnType<typeof createSessionParts>>) =>
+  state && [state.currentEntryId, state.queue.map((entry) => entry.id).join()];
 test("a queue waits for the Playback that follows it, and stays until another comes", () => {
   type Playback = Extract<ServerMessage, { type: "playback" }>["playback"];
   const at = (currentEntryId: string) =>
     ({ currentEntryId, player: {} }) as unknown as Playback;
-  const queue = (...ids: string[]) =>
-    ids.map((id) => ({ id, title: id, source: id }));
-  const seen = (state: ReturnType<ReturnType<typeof createSessionParts>>) =>
-    state && [
-      state.currentEntryId,
-      state.queue.map((entry) => entry.id).join(),
-    ];
   const parts = createSessionParts();
   parts({
     type: "couch",
@@ -71,12 +68,12 @@ test("a queue waits for the Playback that follows it, and stays until another co
   ]);
 });
 
+const list = (...names: string[]) =>
+  JSON.stringify({
+    type: "outputs",
+    outputs: names.map((deviceId) => ({ deviceId })),
+  });
 test("an edit gives exactly the new text, whatever moved, and only what changed is in it", () => {
-  const list = (...names: string[]) =>
-    JSON.stringify({
-      type: "outputs",
-      outputs: names.map((deviceId) => ({ deviceId })),
-    });
   const before = list("a", "b", "c", "b", "d");
   for (const after of [
     before,
@@ -96,19 +93,19 @@ test("an edit gives exactly the new text, whatever moved, and only what changed 
   ]);
 });
 
+const part = (...names: string[]) =>
+  ({
+    type: "outputs",
+    outputs: names.map((deviceId) => ({ deviceId })),
+  }) as unknown as Extract<ServerMessage, { type: "outputs" }>;
+const change = (from: ServerMessage, to: ServerMessage) =>
+  JSON.stringify({
+    type: "edit",
+    part: "outputs",
+    edit: editOf(JSON.stringify(from), JSON.stringify(to)),
+  });
 test("a window reads an edit as the whole part, and the next one on top of it", () => {
   const read = createMessageReader();
-  const part = (...names: string[]) =>
-    ({
-      type: "outputs",
-      outputs: names.map((deviceId) => ({ deviceId })),
-    }) as unknown as Extract<ServerMessage, { type: "outputs" }>;
-  const change = (from: ServerMessage, to: ServerMessage) =>
-    JSON.stringify({
-      type: "edit",
-      part: "outputs",
-      edit: editOf(JSON.stringify(from), JSON.stringify(to)),
-    });
   const [one, two, three] = [
     part("a", "b"),
     part("a", "c", "b"),

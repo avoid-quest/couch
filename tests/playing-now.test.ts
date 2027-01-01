@@ -77,16 +77,16 @@ test("a share stands once: by its Playback while it plays, else by itself, also 
   ).toEqual(["screen"]);
 });
 
+const live = (deviceId: string) =>
+  plays("audience", {
+    mode: "live",
+    liveSourceId: "gig",
+    outputs: [output(deviceId)],
+  });
 test("a Live is there to join whoever else listens, and to come back to once this device does", () => {
   const gig = [
     share("gig", { intent: "live", kind: "microphone", video: false }),
   ];
-  const live = (deviceId: string) =>
-    plays("audience", {
-      mode: "live",
-      liveSourceId: "gig",
-      outputs: [output(deviceId)],
-    });
   expect(found([live("tv")], gig)).toEqual(["gig"]);
   expect(found([live("here")], gig)).toEqual(["audience"]);
   const own = (kind: LiveSource["kind"]) => [

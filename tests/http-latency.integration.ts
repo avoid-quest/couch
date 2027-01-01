@@ -369,7 +369,7 @@ void test(
       const [response] = await once(connect(scheme, device), "upgrade");
       const filter = `sport = :${port} and dport = :${response.socket.localPort}`;
       return () =>
-        /tos:\S+/.exec(
+        /tos:\S+/u.exec(
           String(spawnSync("ss", ["-tnH", "--tos", filter]).stdout)
         )?.[0];
     };

@@ -437,7 +437,7 @@ void test(
       await sleep(10);
     }
     const { error } = await state();
-    assert.match(present(error), /could not be launched/);
+    assert.match(present(error), /could not be launched/u);
     assert.deepEqual(
       await turns(),
       [],

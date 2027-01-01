@@ -151,7 +151,7 @@ void test(
           `REST ${mode} cannot mutate the concert queue`
         );
         const { error } = await api.json();
-        assert.match(error, /Only the device that shares this/);
+        assert.match(error, /Only the device that shares this/u);
       }
       resultOk(
         await other.command({
@@ -176,7 +176,7 @@ void test(
       assert.equal(seen.private, true);
       assert.equal(seen.liveSourceId, "concert");
       assert.deepEqual(
-        seen.outputs.map((output) => output.deviceId).sort(),
+        seen.outputs.map((output) => output.deviceId).toSorted(),
         [f.receiver.id, other.id].sort()
       );
       await until(
@@ -460,7 +460,7 @@ void test(
           false,
           `listener ${action.type} on another device must reject`
         );
-        assert.match(denied.error ?? "", /Only the device that shares this/);
+        assert.match(denied.error ?? "", /Only the device that shares this/u);
       }
       assert.deepEqual(
         { volume: level().volume, muted: level().muted },
@@ -503,7 +503,7 @@ void test(
           false,
           `listener fader ${JSON.stringify(action)} on another device must reject`
         );
-        assert.match(denied.error ?? "", /Only the device that shares this/);
+        assert.match(denied.error ?? "", /Only the device that shares this/u);
       }
       assert.equal(
         f.receiver.state.outputs?.length,
@@ -516,6 +516,11 @@ void test(
   }
 );
 
+const shown = ({ outputs, playbacks, devices }: SessionState) => ({
+  outputs,
+  playbacks,
+  devices,
+});
 void test("a listener who joins costs the others less than one whole list", async () => {
   const f = await liveFixture({ extraDevices: 12 });
   const listen = async (index: number) => {
@@ -560,11 +565,6 @@ void test("a listener who joins costs the others less than one whole list", asyn
           (device) => device.id === late.id && !device.online
         )
     );
-    const shown = ({ outputs, playbacks, devices }: SessionState) => ({
-      outputs,
-      playbacks,
-      devices,
-    });
     await until(() =>
       isDeepStrictEqual(shown(present(state)), shown(plain.state))
     );

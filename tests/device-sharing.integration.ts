@@ -409,7 +409,7 @@ void test(
       );
       assert.match(
         f.admin.state.player.error ?? "",
-        /Device doesn't let others use its speakers/
+        /Device doesn't let others use its speakers/u
       );
       assert.deepEqual(routes(f.admin.state.outputs), []);
       assert.deepEqual(

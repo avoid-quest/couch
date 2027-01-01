@@ -31,14 +31,14 @@ test("release comparison orders stable after previews and compares preview numbe
   expect(compareUpdateVersions("0.4.0", "0.4.0")).toBe(0);
 });
 
+const release = (tag_name: string, draft = false) => ({
+  tag_name,
+  draft,
+  published_at: "2026-10-23T10:18:22Z",
+  body: "## What's Changed\n* Fix playback",
+});
 test("release history shares requests across channels, excludes drafts and retains exact release links", async () => {
   let calls = 0;
-  const release = (tag_name: string, draft = false) => ({
-    tag_name,
-    draft,
-    published_at: "2026-10-23T10:18:22Z",
-    body: "## What's Changed\n* Fix playback",
-  });
   const history = createReleaseHistory((() =>
     Promise.try(() => {
       calls++;

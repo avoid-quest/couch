@@ -9,7 +9,7 @@ void test("an edit with a null guide URL removes the guide and its programmes; a
     stamp = (offset: number) =>
       new Date(now.getTime() + offset)
         .toISOString()
-        .replace(/[-:T]/g, "")
+        .replace(/[-:T]/gu, "")
         .slice(0, 14) + " +0000";
   const xmltv = `<tv><channel id="one"><display-name>One</display-name></channel><programme channel="one" start="${stamp(-3_600_000)}" stop="${stamp(3_600_000)}"><title>News</title></programme></tv>`;
   const guide = createGuide({

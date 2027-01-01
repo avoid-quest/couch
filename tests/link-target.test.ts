@@ -170,8 +170,8 @@ test("list links normalize to their canonical public page", () => {
   ).toBeUndefined();
 });
 
+const plays = (url: string) => !linkTarget(url) && isMediaFileUrl(url);
 test("a pasted file of media on a site Couch doesn't know plays as itself; any other link goes through its page", () => {
-  const plays = (url: string) => !linkTarget(url) && isMediaFileUrl(url);
   for (const url of [
     "https://media.example/film.mp4",
     "https://media.example/Film%20Night.AVI",
@@ -190,8 +190,8 @@ test("a pasted file of media on a site Couch doesn't know plays as itself; any o
     expect(plays(url)).toBe(false);
 });
 
+const page = (url: string) => pastedPage(url, linkTarget(url));
 test("a pasted video's title is read from its own page: without its list, or without RaiPlay's tracking", () => {
-  const page = (url: string) => pastedPage(url, linkTarget(url));
   expect(
     page(
       "https://www.youtube.com/watch?v=aqz-KE-bpKQ&list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG&index=3"
@@ -209,6 +209,7 @@ test("a pasted video's title is read from its own page: without its list, or wit
   ).toBe("https://www.raiplay.it/video/2024/01/Blob-abc.html");
 });
 
+const item = (live: boolean) => ({ live }) as ProviderItem;
 test("a pasted Twitch channel plays while its page marks it live; a directory or a category is no channel", () => {
   expect(twitchChannelLogin("https://www.twitch.tv/NTS_Radio/")).toBe(
     "nts_radio"
@@ -221,7 +222,6 @@ test("a pasted Twitch channel plays while its page marks it live; a directory or
     "https://www.youtube.com/@couch",
   ])
     expect(twitchChannelLogin(url)).toBeUndefined();
-  const item = (live: boolean) => ({ live }) as ProviderItem;
   expect(liveOnPage({ items: [item(true), item(false)] })).toBe(true);
   expect(liveOnPage({ items: [item(false), item(false)] })).toBe(false);
   expect(liveOnPage({ items: [] })).toBe(false);

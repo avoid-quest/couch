@@ -241,7 +241,7 @@ void test("a song that comes next is made ready, and plays only once the last on
   await until(() => ready().length === 1);
   await plays(42);
   assert.equal(ready().length, 1);
-  assert.match(present(ready()[0]).source, /two\.mp3/);
+  assert.match(present(ready()[0]).source, /two\.mp3/u);
   assert.equal(window.state.currentEntryId, "one");
   assert.deepEqual(window.state.player, {
     ...player,

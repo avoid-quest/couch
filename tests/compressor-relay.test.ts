@@ -72,7 +72,7 @@ test("compressed HLS protects every segment and key even when its playlist allow
   const response = await relay.serve(new Request(readable.source));
   const playlist = await response.text();
   const urls = [
-    ...playlist.matchAll(/https:\/\/couch\.example\/api\/relay\/[^\s"]+/g),
+    ...playlist.matchAll(/https:\/\/couch\.example\/api\/relay\/[^\s"]+/gu),
   ].map((match) => match[0]);
   expect(urls).toHaveLength(3);
   expect(urls.map((url) => new URL(url).searchParams.get("url"))).toEqual([

@@ -541,7 +541,7 @@ for (const raw of [false, true]) {
           );
           assert.match(
             present(f.remote.state.player.error),
-            /plays only on Couch/
+            /plays only on Couch/u
           );
           assert.deepEqual(
             f.remote.state.outputs?.map((output) => output.deviceId),

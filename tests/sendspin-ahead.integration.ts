@@ -139,7 +139,7 @@ async function fixture(
     }
     const wav = counting(30),
       from = Number(
-        /^bytes=(\d+)-/.exec(request.headers.range ?? "")?.[1] ?? 0
+        /^bytes=(\d+)-/u.exec(request.headers.range ?? "")?.[1] ?? 0
       );
     response.writeHead(206, {
       "Content-Length": wav.length - from,
@@ -533,7 +533,9 @@ for (const source of [
         response.setHeader("ETag", JSON.stringify(path));
         const from = unrecoverable
           ? 0
-          : Number(/^bytes=(\d+)-/.exec(request.headers.range ?? "")?.[1] ?? 0);
+          : Number(
+              /^bytes=(\d+)-/u.exec(request.headers.range ?? "")?.[1] ?? 0
+            );
         response.setHeader("Content-Length", media.length - from);
         if (request.headers.range && !unrecoverable) {
           response.statusCode = 206;
@@ -1593,6 +1595,7 @@ void test(
   }
 );
 
+const member = (deviceId: string) => ({ deviceId, level: 100 });
 void test(
   "a speaker that comes or goes in the last second hears both items, or no more",
   { timeout: 15_000, skip },
@@ -1602,7 +1605,6 @@ void test(
     const second = await receiver(1, AudioCodec.PCM, 2_000_000, 100_000);
     group.send({ type: "next", load: { ...load, playbackId: "next" } });
     await last.until(0.9);
-    const member = (deviceId: string) => ({ deviceId, level: 100 });
     group.members([member(speaker.id), member(second.id)]);
     await turn();
     await sleep(1000);

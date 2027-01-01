@@ -167,7 +167,7 @@ async function fixture(t: TestContext, name = "Test TV") {
     },
     errors: () =>
       lines.filter((line) =>
-        /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z player error /.test(line)
+        /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z player error /u.test(line)
       ),
   };
 }
@@ -192,7 +192,7 @@ void test(
     const line = present(errors[0]);
     assert.match(
       line,
-      /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z player error [\da-f-]{8} on Test TV host=127\.0\.0\.1: /
+      /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z player error [\da-f-]{8} on Test TV host=127\.0\.0\.1: /u
     );
     assert.deepEqual(
       [...line]
@@ -203,7 +203,7 @@ void test(
     );
     assert.match(
       line,
-      /Input refused for device line paragraph media\.example auth\.example direct\.example/
+      /Input refused for device line paragraph media\.example auth\.example direct\.example/u
     );
     assert.ok(line.length < 420, "Error evidence stays bounded");
     for (const secret of [
@@ -241,7 +241,7 @@ void test(
       }
     assert.equal(f.errors().length, 12);
     for (const line of f.errors()) {
-      assert.match(line, /media\.example/);
+      assert.match(line, /media\.example/u);
       for (const secret of [
         "movie",
         "private",
@@ -272,7 +272,7 @@ void test(
     );
     assert.match(
       line,
-      / on Test TV label host=127\.0\.0\.1: Picture input refused$/
+      / on Test TV label host=127\.0\.0\.1: Picture input refused$/u
     );
   }
 );
@@ -350,7 +350,7 @@ void test(
     await until(() => f.state.player.status === "error");
     assert.match(
       present(f.state.player.error),
-      /^This doesn't play at the website right now\./
+      /^This doesn't play at the website right now\./u
     );
     assert.equal(f.errors().length, 1);
     await until(() => f.commands.some((command) => command.type === "stop"));

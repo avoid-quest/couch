@@ -90,7 +90,7 @@ void test("123MoviesFree film resume and next episode match progress from altern
     const alias = (url: string) =>
       url
         .replace("https://ww8.123moviesfree.net", `http://${host}`)
-        .replace(/\/(?=\?|$)/, "");
+        .replace(/\/(?=\?|$)/u, "");
     const finished: HistoryItem = {
       mediaId: "first",
       title: first.title,

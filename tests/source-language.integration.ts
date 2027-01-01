@@ -85,10 +85,12 @@ async function choices(load: Load) {
     .filter((line) => line.startsWith("#EXT-X-MEDIA:TYPE=AUDIO"))
     .map((line, index) => ({
       index,
-      label: present(present(/NAME="([^"]+)"/.exec(line))[1]),
-      language: present(present(/LANGUAGE="([^"]+)"/.exec(line))[1]),
-      uri: new URL(present(present(/URI="([^"]+)"/.exec(line))[1]), load.source)
-        .href,
+      label: present(present(/NAME="([^"]+)"/u.exec(line))[1]),
+      language: present(present(/LANGUAGE="([^"]+)"/u.exec(line))[1]),
+      uri: new URL(
+        present(present(/URI="([^"]+)"/u.exec(line))[1]),
+        load.source
+      ).href,
     }));
 }
 

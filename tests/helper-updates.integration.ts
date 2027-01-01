@@ -166,7 +166,7 @@ void test(
     assert.equal(result.items.length, 1);
     for (const item of result.items) {
       assert.equal(item.status, "error");
-      assert.match(present(item.error), /have not been started/);
+      assert.match(present(item.error), /have not been started/u);
       assert.equal(item.version, null);
     }
     assert.deepEqual(f.state.requests, []);
@@ -234,10 +234,10 @@ for (const failure of ["download", "checksum", "run"] as const)
       assert.match(
         item?.error ?? "",
         failure === "download"
-          ? /503/
+          ? /503/u
           : failure === "checksum"
-            ? /SHA-256/
-            : /doesn't run/
+            ? /SHA-256/u
+            : /doesn't run/u
       );
       assert.equal(await helper("ffmpeg"), working);
       assert.equal(existsSync(join(f.helpers, "ffmpeg", "8.0")), false);
@@ -328,7 +328,7 @@ void test(
     const items = await f.check();
     const item = items.find(({ name }) => name === "mpv");
     assert.equal(item?.status, "error");
-    assert.match(item?.error ?? "", /Install the mpv package/);
+    assert.match(item?.error ?? "", /Install the mpv package/u);
     assert.equal(readFileSync(mpv, "utf8"), program("mpv 0.34.0"));
     assert.equal(existsSync(join(f.helpers, "mpv")), false);
     assert.deepEqual(

@@ -166,9 +166,8 @@ test("domain healing, canonical SC title/watch links and changed slugs keep exac
   expect(progressFor({ ...film, live: true }, [progress])).toBeUndefined();
 });
 
+const playing = (link: string) => mediaIdentity(providerMediaPage(link) ?? "");
 test("a link shared with extras plays the same media; another clip with the same title does not", () => {
-  const playing = (link: string) =>
-    mediaIdentity(providerMediaPage(link) ?? "");
   const clip = playing("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
   expect(clip).toBeDefined();
   expect(

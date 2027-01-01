@@ -203,7 +203,7 @@ for (const scenario of scenarios)
     if (scenario.expected === "blocked") {
       await assert.rejects(
         helper("mpv"),
-        /This channel needs mpv.*Automatic Intel mpv downloads require macOS 15.*Install a compatible mpv 0\.35/
+        /This channel needs mpv.*Automatic Intel mpv downloads require macOS 15.*Install a compatible mpv 0\.35/u
       );
       assert.deepEqual([...requests], []);
       if (scenario.brokenCache) assert.equal(existsSync(cached), false);

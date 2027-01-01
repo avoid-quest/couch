@@ -40,8 +40,8 @@ test("a long run keeps its newest output within two bounded files", async () => 
       earlier = readFileSync(`${path}.1`, "utf8");
     expect(current.startsWith("header run-a log ")).toBe(true);
     expect(earlier.startsWith("header run-a log ")).toBe(true);
-    expect(Number(present(/log (\d+)/.exec(current))[1])).toBe(
-      Number(present(/log (\d+)/.exec(earlier))[1]) + 1
+    expect(Number(present(/log (\d+)/u.exec(current))[1])).toBe(
+      Number(present(/log (\d+)/u.exec(earlier))[1]) + 1
     );
     expect(earlier).toContain("line 4");
     expect(current).not.toContain("line 0 ");

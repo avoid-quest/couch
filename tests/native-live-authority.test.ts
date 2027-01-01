@@ -14,7 +14,7 @@ const bundle = await Bun.build({
     {
       name: "native-input-test-boundary",
       setup(build) {
-        build.onResolve({ filter: /native-audio-input$/ }, () => ({
+        build.onResolve({ filter: /native-audio-input$/u }, () => ({
           path: "native-input-test",
           external: true,
         }));

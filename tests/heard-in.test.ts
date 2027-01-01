@@ -49,12 +49,12 @@ test("a station's show has its own songs, also those of its last time", () => {
   ]);
 });
 
+const mix = (position: number) => ({
+  title: "Four Tet",
+  mediaId: "mix",
+  position,
+});
 test("the songs of a mix stand at their places in it, and one without a place in history has none", () => {
-  const mix = (position: number) => ({
-    title: "Four Tet",
-    mediaId: "mix",
-    position,
-  });
   const songs = [
     song("second", mix(600)),
     song("first", mix(20)),

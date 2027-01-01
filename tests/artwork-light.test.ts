@@ -32,13 +32,13 @@ test("the quietest ink keeps 4.5:1 over the light, whatever the picture", () => 
   }
 });
 
+const picture = (isBar: (x: number, y: number) => boolean) =>
+  Array.from({ length: 64 * 64 }, (_, index) =>
+    isBar(index % 64, Math.floor(index / 64))
+      ? [0, 0, 0, 255]
+      : [120, 110, 60, 255]
+  ).flat();
 test("a film between black bars has the shape of its picture, and a dark one keeps its own", () => {
-  const picture = (isBar: (x: number, y: number) => boolean) =>
-    Array.from({ length: 64 * 64 }, (_, index) =>
-      isBar(index % 64, Math.floor(index / 64))
-        ? [0, 0, 0, 255]
-        : [120, 110, 60, 255]
-    ).flat();
   const shape = (isBar: (x: number, y: number) => boolean) =>
     shapeWithin(16 / 9, cropOf(picture(isBar), 64));
   expect(shape((x) => x < 8 || x > 55)).toBeCloseTo(4 / 3, 1);
@@ -123,6 +123,7 @@ test("a picture of a kind Core never reads is asked for once, and has no light",
   }
 });
 
+const settle = () => Bun.sleep(5);
 test("pictures leave connections to Core for sound while their hosts don't answer, and those still shown turn up once they do", async () => {
   const asked: {
     url: string;
@@ -134,7 +135,6 @@ test("pictures leave connections to Core for sound while their hosts don't answe
     asked.push({ url, answer });
     return promise;
   }) as unknown as typeof fetch;
-  const settle = () => Bun.sleep(5);
   try {
     const credentials = { origin: "https://couch.test", token: "fixture" };
     const read = (name: number) => {
@@ -165,7 +165,7 @@ test("pictures leave connections to Core for sound while their hosts don't answe
       expect(asked).toHaveLength(Math.min(7, done + 4));
     }
     expect(
-      asked.slice(3).map(({ url }) => Number(/(\d+)\.jpg/.exec(url)?.[1]))
+      asked.slice(3).map(({ url }) => Number(/(\d+)\.jpg/u.exec(url)?.[1]))
     ).toEqual([4, 8, 9, 10]);
     for (const { url } of next) expect(await url).toStartWith("blob:");
     const urls: unknown[] = await Promise.all(left.map(({ url }) => url));

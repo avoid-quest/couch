@@ -269,7 +269,7 @@ test("public segments go direct only from the probed HTTPS origin, and their pla
   expect(f.relay.direct("playing", [media.source])).toBe(false);
   for (let reload = 0; reload < 2; reload++) {
     const text = await textOf(f.serve(playlist));
-    const children = [...text.matchAll(/URI="([^"]+)"/g)]
+    const children = [...text.matchAll(/URI="([^"]+)"/gu)]
       .map((match) => present(match[1]))
       .concat(text.split("\n").filter((line) => line && !line.startsWith("#")));
     destination(
@@ -323,7 +323,7 @@ test("public master playlists protect relative, scheme-relative and rendition de
   const result = await f.serve(media.source);
   expect(result.status).toBe(200);
   const text = await result.text();
-  const attributes = [...text.matchAll(/URI="([^"]+)"/g)].map((match) =>
+  const attributes = [...text.matchAll(/URI="([^"]+)"/gu)].map((match) =>
     present(match[1])
   );
   destination(
@@ -370,7 +370,7 @@ test("public media playlists protect keys, maps, low-latency parts and every seg
   const result = await f.serve(media.source);
   const text = await result.text();
   expect(result.status).toBe(200);
-  const attributes = [...text.matchAll(/URI="([^"]+)"/g)].map((match) =>
+  const attributes = [...text.matchAll(/URI="([^"]+)"/gu)].map((match) =>
     present(match[1])
   );
   for (const [index, upstream] of [
@@ -420,7 +420,7 @@ test.each([
     expect(master.status).toBe(200);
     sourceHeaders(present(f.requests.at(-1)).headers, true);
     const text = await master.text();
-    const playlists = [...text.matchAll(/URI="([^"]+)"/g)]
+    const playlists = [...text.matchAll(/URI="([^"]+)"/gu)]
       .map((match) => present(match[1]))
       .concat(text.split("\n").filter((line) => line && !line.startsWith("#")));
     expect(playlists).toHaveLength(3);
@@ -432,7 +432,7 @@ test.each([
       expect(result.status).toBe(200);
       sourceHeaders(present(f.requests.at(-1)).headers, authorized);
       const body = await result.text();
-      const children = [...body.matchAll(/URI="([^"]+)"/g)]
+      const children = [...body.matchAll(/URI="([^"]+)"/gu)]
         .map((match) => present(match[1]))
         .concat(
           body.split("\n").filter((line) => line && !line.startsWith("#"))
@@ -549,7 +549,7 @@ test("forged and stopped public relay capabilities fail before any network reque
   );
   const swapped = media.source.replace(
     originalSignature,
-    originalSignature.replace(/^[^-]+/, repeatedId)
+    originalSignature.replace(/^[^-]+/u, repeatedId)
   );
   expect(await statusOf(f.serve(swapped))).toBe(404);
   f.current.delete("playing");
@@ -712,7 +712,7 @@ test("a subtitle's failed segment is never missing, which would end the film", a
   }
   const answer = await f.serve(await sourceOf(f.prepare()));
   const master = await answer.text();
-  const subtitles = present(present(/URI="([^"]+)"/.exec(master))[1]);
+  const subtitles = present(present(/URI="([^"]+)"/u.exec(master))[1]);
   const picture = present(
     master.split("\n").find((line) => line && !line.startsWith("#"))
   );
@@ -1012,7 +1012,7 @@ async function ageing(
   );
   const links = async (link: string) => {
     const all = await textOf(f.serve(link));
-    return [...all.matchAll(/https:[^\s"]+/g)].map(([url]) => url);
+    return [...all.matchAll(/https:[^\s"]+/gu)].map(([url]) => url);
   };
   const given = async () => {
     const [sounds, pictures] = await links(media.source);
@@ -1221,7 +1221,7 @@ test("a finished playlist's refused init file or key renews the item and reads i
   );
   const answer = await f.serve(await firstLink(f, media.source));
   const text = await answer.text();
-  const uris = [...text.matchAll(/URI="([^"]+)"/g)].map((match) =>
+  const uris = [...text.matchAll(/URI="([^"]+)"/gu)].map((match) =>
     present(match[1])
   );
   destination(

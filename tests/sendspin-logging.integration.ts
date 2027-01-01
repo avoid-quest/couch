@@ -176,7 +176,7 @@ void test(
     f.group.send(f.load);
     await until(() => f.states.at(-1)?.status === "error");
     assert.equal(f.errors().length, 1);
-    assert.match(present(f.errors()[0]), /Connection refused/);
+    assert.match(present(f.errors()[0]), /Connection refused/u);
     assert.equal(present(f.states.at(-1)).duration, 20.5);
     for (const secret of [
       "synthetic-private-user",

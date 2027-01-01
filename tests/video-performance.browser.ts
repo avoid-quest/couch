@@ -15,7 +15,7 @@ import { present, wait } from "./page.fixture";
 import { mountUiAudit } from "./ui-audit.browser";
 
 const percentile = (values: number[], fraction: number) =>
-  [...values].sort((a, b) => a - b)[
+  values.toSorted((a, b) => a - b)[
     Math.min(values.length - 1, Math.floor(values.length * fraction))
   ] ?? null;
 const summary = (values: number[]) => ({

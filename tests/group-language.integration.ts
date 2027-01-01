@@ -203,7 +203,7 @@ void test(
       false,
       "the group must reject unsupported track-switch commands"
     );
-    assert.match(present(trackReply.error), /can't be changed here/);
+    assert.match(present(trackReply.error), /can't be changed here/u);
     resultOk(
       await f.receiver.command({
         type: "pause",
@@ -249,7 +249,7 @@ void test(
       `${f.origin}/it/index.m3u8`,
       "decoder restart must retain explicit audio selection"
     );
-    assert.match(present(f.invocations().at(-1)).join(" "), /atempo=1\.25/);
+    assert.match(present(f.invocations().at(-1)).join(" "), /atempo=1\.25/u);
     resultOk(
       await f.receiver.command({
         type: "pause",

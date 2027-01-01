@@ -235,16 +235,16 @@ test("one device's volume and Mute name that device, and a level of 0 isn't hear
   expect(media.paused).toBe(true);
 });
 
+const track = (index: number, selected: boolean) =>
+  ({
+    id: `a${index}`,
+    index,
+    kind: "audio",
+    label: "",
+    language: "en",
+    selected,
+  }) as const;
 test("a sound track goes to Core once", async () => {
-  const track = (index: number, selected: boolean) =>
-    ({
-      id: `a${index}`,
-      index,
-      kind: "audio",
-      label: "",
-      language: "en",
-      selected,
-    }) as const;
   const { media, sent } = harness(
     source({ tracks: [track(0, true), track(1, false)] })
   );

@@ -22,7 +22,7 @@ import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const fetchLocal = globalThis.fetch;
 globalThis.fetch = ((input, init) =>
-  /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/.test(String(input))
+  /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/u.test(String(input))
     ? fetchLocal(input, init)
     : Promise.resolve(new Response(""))) as typeof fetch;
 
@@ -193,7 +193,7 @@ void test(
           { type: "navigate", key: "hold" as "menu", deviceId: tvId },
           tvId
         ),
-        /No command result/
+        /No command result/u
       );
       assert.equal(
         f.tv.messages.some(

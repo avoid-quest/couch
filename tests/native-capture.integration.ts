@@ -191,7 +191,7 @@ for (const mode of ["ordered", "mono", "duplicate", "revoked"] as const) {
         await waitFor(() => errors.length > 0);
         await capture.closed;
         if (mode === "duplicate") {
-          assert.match(present(errors[0]).message, /sample order/);
+          assert.match(present(errors[0]).message, /sample order/u);
           assert.ok(
             packets.every((packet) => packet.sequence < 2),
             "duplicate and later packets never uploaded"
@@ -384,7 +384,7 @@ void test(
     assert.equal(present(present(packets[2])[0]).pcm[0], -1 / 32);
     await assert.rejects(
       source.command({ op: "channels", id: "source", channelMap: [4] }),
-      /available channel/
+      /available channel/u
     );
     await source.command({ op: "mute", id: "source", muted: true });
     const stereo = await source.command({

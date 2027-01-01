@@ -5,6 +5,18 @@ import { catalogueTransport } from "../src/server/providers/http";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
 import { present, statusOf } from "./values.fixture";
 
+const listResponse = () =>
+  Response.json({
+    name: "Delayed list",
+    items: [
+      {
+        name: "Delayed episode",
+        weblink: "/video/2026/10/settlement-episode.html",
+      },
+    ],
+  });
+const searchResponse = () =>
+  Response.json({ agg: { titoli: { cards: [] }, video: { cards: [] } } });
 void test(
   "completing an unrelated REST request preserves a pending catalogue Playback",
   { timeout: 15_000 },
@@ -34,18 +46,6 @@ void test(
         return localFetch(input, init);
       }
     );
-    const listResponse = () =>
-      Response.json({
-        name: "Delayed list",
-        items: [
-          {
-            name: "Delayed episode",
-            weblink: "/video/2026/10/settlement-episode.html",
-          },
-        ],
-      });
-    const searchResponse = () =>
-      Response.json({ agg: { titoli: { cards: [] }, video: { cards: [] } } });
     try {
       const browse = f.api("/api/providers/raiplay/items?q=settlement");
       await browsing.promise;

@@ -7,9 +7,8 @@ import {
   settingsPagePath,
 } from "../src/shared/settings-pages";
 
+const opens = (path: string) => settingsPagePath(settingsAliases[path] ?? null);
 test("an earlier Settings address opens the page that holds its rows now", () => {
-  const opens = (path: string) =>
-    settingsPagePath(settingsAliases[path] ?? null);
   expect(opens("/settings/couch/sound")).toBe("/settings/couch/tv");
   expect(opens("/settings/bluetooth")).toBe("/settings/couch/tv");
   expect(opens("/settings/device/updates")).toBe("/settings/couch/updates");

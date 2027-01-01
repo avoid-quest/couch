@@ -316,7 +316,7 @@ void test(
         paused: false,
       });
       assert.equal(played.ok, false);
-      assert.match(present(played.error), /^Other is playing something else/);
+      assert.match(present(played.error), /^Other is playing something else/u);
       assert.equal(tv.load()?.playbackId, song);
       const film = f.receiver.state.playbacks?.find(
         ({ title }) => title === "Film"
@@ -653,7 +653,7 @@ void test(
       answer();
       const played = await playing;
       assert.equal(played.ok, false);
-      assert.doesNotMatch(present(played.error), /Can't move it here/);
+      assert.doesNotMatch(present(played.error), /Can't move it here/u);
       await until(
         () => f.receiver.state.player.error === "Waiting for a device."
       );

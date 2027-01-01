@@ -16,7 +16,7 @@ const packet: CaptureAudioPacket = {
 };
 
 test("malformed and oversized capture samples fail before encoding", () => {
-  for (const pcm of [new Float32Array(8194), new Float32Array([NaN, 0])])
+  for (const pcm of [new Float32Array(8194), new Float32Array([Number.NaN, 0])])
     expect(() => validateCapturePacket({ ...packet, pcm })).toThrow();
   expect(() =>
     decodeCapturePacket(Buffer.alloc(80), "generation", 0)

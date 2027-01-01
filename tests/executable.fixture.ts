@@ -39,7 +39,7 @@ function redirect(
       [
         "--input-type=commonjs",
         "--eval",
-        source.replace(/^#![^\n]*\n/, ""),
+        source.replace(/^#![^\n]*\n/u, ""),
         "--",
         file,
         ...args,
@@ -174,7 +174,7 @@ export function nodeExecutables(
                 { encoding: "utf8", timeout: 1000 }
               );
               for (const line of states.trim().split("\n")) {
-                const [pid, parent, state] = line.trim().split(/\s+/);
+                const [pid, parent, state] = line.trim().split(/\s+/u);
                 if (Number(parent) === process.pid && state?.startsWith("Z"))
                   children = children.filter((child) => child !== Number(pid));
               }

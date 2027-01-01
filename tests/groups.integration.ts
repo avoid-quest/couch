@@ -97,7 +97,7 @@ void test("a group has a name and devices Couch knows, and there are at most twe
   for (let index = 0; index < 20; index++)
     resultOk(await page.command(save({ ...downstairs, id: `group-${index}` })));
   const { error } = await page.command(save(downstairs));
-  assert.match(error ?? "", /^Couch holds 20 groups/);
+  assert.match(error ?? "", /^Couch holds 20 groups/u);
   resultOk(await page.command(save({ id: "group-3", name: "Kitchen" })));
 });
 

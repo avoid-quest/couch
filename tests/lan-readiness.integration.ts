@@ -3,8 +3,7 @@ import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import * as https from "node:https";
 import { createServer, type AddressInfo } from "node:net";
-import { networkInterfaces } from "node:os";
-import { tmpdir } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -157,7 +156,7 @@ void test(
   { skip: !candidate },
   async (t) => {
     const f = await fixture(t);
-    await assert.rejects(f.lan.refresh(), /isn't on (that|a home) network/);
+    await assert.rejects(f.lan.refresh(), /isn't on (that|a home) network/u);
     f.arrive();
     await f.ready();
   }
@@ -200,7 +199,7 @@ void test(
       blocker.close();
     });
     const f = await fixture(t, { available: true });
-    await assert.rejects(f.lan.refresh(), /can't use port/);
+    await assert.rejects(f.lan.refresh(), /can't use port/u);
     await closed(blocker);
     await f.ready();
   }
@@ -211,7 +210,7 @@ void test(
   { skip: !candidate },
   async (t) => {
     const f = await fixture(t, { enabled: false });
-    await assert.rejects(f.lan.refresh(), /isn't on (that|a home) network/);
+    await assert.rejects(f.lan.refresh(), /isn't on (that|a home) network/u);
     f.arrive();
     await sleep(1_200);
     assert.equal(f.lan.server, null);
@@ -242,7 +241,7 @@ void test(
         return gate;
       },
     });
-    await assert.rejects(f.lan.refresh(), /isn't on (that|a home) network/);
+    await assert.rejects(f.lan.refresh(), /isn't on (that|a home) network/u);
     f.arrive();
     const deadline = performance.now() + 2_500;
     while (!starting && performance.now() < deadline) await sleep(20);

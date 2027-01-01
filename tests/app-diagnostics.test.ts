@@ -107,7 +107,7 @@ test("updater cache messages redact unquoted paths containing spaces", () => {
       "info",
       `Update has already been downloaded to ${path}).`
     );
-    expect(line).not.toMatch(/review|name|synthetic-update/);
+    expect(line).not.toMatch(/review|name|synthetic-update/u);
   }
 });
 
@@ -124,7 +124,7 @@ test("app evidence consumes quoted paths and embedded controls before flattening
           `ENOENT: open ${quote}${path}${quote}; refused https://user:pass@media.example/private?sig=synthetic`
         );
         expect(line).toContain("media.example");
-        expect(line).not.toMatch(/synthetic|private|review|user:pass/);
+        expect(line).not.toMatch(/synthetic|private|review|user:pass/u);
       }
     }
   }
@@ -288,7 +288,7 @@ test("a reported playback failure names neither the device nor a network address
     "This device can't play this format. Refused by [address]"
   );
   expect(sent[1]).toContain("Couch couldn't prepare this picture.");
-  expect(sent[0]).not.toMatch(/Living room|Alice|192\.168|private-signature/);
+  expect(sent[0]).not.toMatch(/Living room|Alice|192\.168|private-signature/u);
 });
 
 test("an error nobody expected says by file and line where it arose, and names nobody", () => {
@@ -310,9 +310,9 @@ test("an error nobody expected says by file and line where it arose, and names n
   } finally {
     console.warn = warn;
   }
-  expect(logged[0]).not.toMatch(/anna|lee/i);
+  expect(logged[0]).not.toMatch(/anna|lee/iu);
   expect(logged[0]).toMatch(
-    /advance.*audio-worker\.mjs:12:34.*main\.js:56:78.*main\.mjs:3:4/
+    /advance.*audio-worker\.mjs:12:34.*main\.js:56:78.*main\.mjs:3:4/u
   );
 });
 

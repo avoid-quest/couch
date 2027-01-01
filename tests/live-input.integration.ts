@@ -77,7 +77,7 @@ void test(
         await rejectedUpload(
           f
             .uploadUrl("screen", f.uploadToken)
-            .replace(/token=[^&]+/, "token=wrong"),
+            .replace(/token=[^&]+/u, "token=wrong"),
           f.hub.origin
         ),
         401
@@ -115,7 +115,7 @@ void test(
 const newest = async (link: string) => {
   const response = await fetch(link),
     segment = (response.ok ? await response.text() : "")
-      .match(/segment-\d{9}\.ts/g)
+      .match(/segment-\d{9}\.ts/gu)
       ?.at(-1);
   return {
     playlist: response.status,
@@ -137,7 +137,7 @@ const loadCount = (client: { messages: WholeMessage[] }) =>
   client.messages.filter(
     (message) => message.type === "player" && message.command.type === "load"
   ).length;
-const coreLink = /\/api\/live\/media\/[^"]*\/core\//;
+const coreLink = /\/api\/live\/media\/[^"]*\/core\//u;
 
 void test(
   "each screen's live link names its Device and stops serving it once unpaired, while the others play on",
@@ -464,7 +464,7 @@ void test(
         deviceId: f.publisher.id,
       });
       assert.equal(result.ok, false);
-      assert.match(present(result.error), /Publisher shares this/);
+      assert.match(present(result.error), /Publisher shares this/u);
       assert.equal(f.publisher.state.outputs?.[0]?.deviceId, f.receiver.id);
     } finally {
       await f.close();
@@ -505,9 +505,9 @@ void test(
   }
 );
 
+const command = (action: unknown) =>
+  JSON.stringify({ type: "command", requestId: "1", action });
 void test("controller input cannot forge a live reference or expose malformed upload credentials", () => {
-  const command = (action: unknown) =>
-    JSON.stringify({ type: "command", requestId: "1", action });
   assert.throws(() =>
     parseCommand(
       command({

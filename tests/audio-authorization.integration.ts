@@ -267,10 +267,10 @@ void test(
     const response = await authorize();
     assert.equal(response.status, 204);
     const cookie = present(response.headers.get("set-cookie"));
-    assert.match(cookie, /; HttpOnly; SameSite=Strict; Path=\/sendspin$/);
+    assert.match(cookie, /; HttpOnly; SameSite=Strict; Path=\/sendspin$/u);
     assert.doesNotMatch(
       cookie,
-      /Domain=|Max-Age=|Expires=/i,
+      /Domain=|Max-Age=|Expires=/iu,
       "the cookie is host-only and lasts for the browser session"
     );
     assert.equal(
@@ -301,7 +301,7 @@ void test(
         }
       )
     );
-    assert.match(secure.headers["set-cookie"]?.[0] ?? "", /; Secure$/);
+    assert.match(secure.headers["set-cookie"]?.[0] ?? "", /; Secure$/u);
     const upgrade = (path: string, headers: Record<string, string> = {}) => {
       const { promise, resolve } = Promise.withResolvers<number>();
       const socket = new WebSocket(
