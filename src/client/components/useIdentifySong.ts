@@ -1,9 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 import type { ApiCredentials } from "@/api/client";
 import { identifiedSongsQuery, identifySong } from "@/api/identified-songs";
 import { errorText } from "@/error-text";
+import { useStateFor } from "@/state-for";
 
 import type { IdentifiedSong } from "../../shared/identified-song";
 
@@ -17,33 +18,30 @@ export function useIdentifySong({
   connected: boolean;
 }) {
   const request = useRef<AbortController | null>(null);
-  const [pending, setPending] = useState(false);
-  const [result, setResult] = useState<IdentifiedSong | null>(null);
+  const [pending, setPending] = useStateFor(connected, () => false);
+  const [result, setResult] = useStateFor<IdentifiedSong | null>(
+    connected,
+    () => null
+  );
   const client = useQueryClient();
-  const [error, setError] = useState("");
+  const [error, setError] = useStateFor(connected, () => "");
   const trigger = useRef<HTMLButtonElement>(null);
   const cancelControl = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
 
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The focus goes back to the button once it can be pressed again.
   useLayoutEffect(() => {
     if (pending || !restoreFocus.current) return;
     restoreFocus.current = false;
     trigger.current?.focus();
   }, [pending]);
-  useEffect(
-    () => () => {
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A song that is being recognized is given up with the page or the connection.
+  useEffect(() => {
+    if (!connected) return;
+    return () => {
       request.current?.abort();
       request.current = null;
-    },
-    []
-  );
-  useEffect(() => {
-    if (connected) return;
-    request.current?.abort();
-    request.current = null;
-    setPending(false);
-    setResult(null);
-    setError("");
+    };
   }, [connected]);
 
   async function identify() {
@@ -53,30 +51,29 @@ export function useIdentifySong({
     setPending(true);
     setResult(null);
     setError("");
-    try {
-      const found = await identifySong(
-        credentials,
-        playbackId,
-        controller.signal
+    const answer = await identifySong(
+      credentials,
+      playbackId,
+      controller.signal
+    ).then(
+      (found) => ({ found }),
+      (reason: unknown) => ({ reason })
+    );
+    if (request.current !== controller) return;
+    if ("found" in answer) {
+      setResult(answer.found);
+      void client.invalidateQueries({
+        queryKey: identifiedSongsQuery(credentials).queryKey,
+      });
+    } else
+      setError(
+        answer.reason instanceof Error && answer.reason.name === "TimeoutError"
+          ? "That took too long. Try again."
+          : errorText(answer.reason)
       );
-      if (request.current === controller && !controller.signal.aborted) {
-        setResult(found);
-        void client.invalidateQueries({
-          queryKey: identifiedSongsQuery(credentials).queryKey,
-        });
-      }
-    } catch (reason) {
-      if (request.current !== controller || controller.signal.aborted) return;
-      if (reason instanceof Error && reason.name === "TimeoutError")
-        setError("That took too long. Try again.");
-      else setError(errorText(reason));
-    } finally {
-      if (request.current === controller) {
-        restoreFocus.current = document.activeElement === cancelControl.current;
-        request.current = null;
-        setPending(false);
-      }
-    }
+    restoreFocus.current = document.activeElement === cancelControl.current;
+    request.current = null;
+    setPending(false);
   }
   function cancel() {
     request.current?.abort();

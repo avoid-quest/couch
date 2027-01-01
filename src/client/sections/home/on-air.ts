@@ -82,13 +82,15 @@ export function useOnAir(enabled = true, recent: RadioStation[] = []) {
         builtIn.isPending ||
         (programmesShown && programmes.isPending)),
     loading: enabled && (favorites.isPending || builtIn.isPending),
-    meta: (station: RadioStation, on = show(station.id)) =>
-      metaLine(
+    meta: (station: RadioStation) => {
+      const on = show(station.id);
+      return metaLine(
         playing(station) && playbackStatus(state, connected).label,
         ...(on
           ? [on.title, ...radioShowLabels(on).slice(0, 2)]
           : (station.tags?.slice(0, 2) ?? []))
-      ),
+      );
+    },
   };
 }
 

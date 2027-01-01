@@ -62,8 +62,10 @@ export default function EditHome({
     setPast(past.slice(0, -1));
     send(last);
   };
+  const isFocusedThere = rows.some((row) => row.id === focused);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The focus goes to a row once the page shows it.
   useEffect(() => {
-    if (!focused) return;
+    if (!focused || !isFocusedThere) return;
     const row = [...(list.current?.children ?? [])].find(
       (child) => child instanceof HTMLElement && child.dataset.row === focused
     );
@@ -71,7 +73,7 @@ export default function EditHome({
     setFocused(undefined);
     row.scrollIntoView({ block: "nearest" });
     row.querySelector<HTMLElement>("[aria-roledescription=sortable]")?.focus();
-  }, [focused, rows]);
+  }, [focused, isFocusedThere]);
   const remove = (row: HomeRow, index: number) => {
     change({ remove: row.id });
     setFocused((rows[index + 1] ?? rows[index - 1])?.id);

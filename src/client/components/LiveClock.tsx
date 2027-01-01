@@ -1,16 +1,10 @@
 import { formatMediaDuration } from "@avoid.quest/ui";
-import { useEffect, useState } from "react";
 
 import { coreNow } from "@/core-clock";
+import { useNow } from "@/now";
 
 export function LiveClock({ startedAt }: { startedAt?: number }) {
-  const [now, setNow] = useState(coreNow);
-  useEffect(() => {
-    if (startedAt === undefined) return;
-    setNow(coreNow());
-    const timer = setInterval(() => setNow(coreNow()), 1000);
-    return () => clearInterval(timer);
-  }, [startedAt]);
+  const now = useNow(startedAt, 1_000, coreNow);
   return (
     <span className="whitespace-nowrap tabular-nums">
       Live

@@ -14,6 +14,7 @@ import { useKeptOrder } from "./home-rows";
 export const identityOf = (url: string) =>
   mediaIdentity(providerMediaPage(url) ?? url) ?? url;
 const emptyItems: HistoryItem[] = [];
+const mediaIdOf = ({ mediaId }: HistoryItem) => mediaId;
 
 type SelectedContinue = {
   heldIds: string[];
@@ -28,18 +29,15 @@ export function useContinue(enabled: boolean) {
     .filter((playback) =>
       ["loading", "playing", "paused"].includes(playback.status)
     )
-    .map((playback) => playback.mediaId);
-  const [playedAtOpen, setPlayedAtOpen] = useState<(string | undefined)[]>();
+    .flatMap(({ mediaId }) => (mediaId ? [mediaId] : []));
+  const [playedAtOpen, setPlayedAtOpen] = useState<string[]>();
   if (state && !playedAtOpen) setPlayedAtOpen(playing);
+  const stillPlayingKey = playing
+    .filter((id) => playedAtOpen?.includes(id))
+    .join("\0");
   const stillPlaying = useMemo(
-    () =>
-      (state?.playbacks ?? [])
-        .filter((playback) =>
-          ["loading", "playing", "paused"].includes(playback.status)
-        )
-        .map((playback) => playback.mediaId)
-        .filter((id): id is string => !!id && !!playedAtOpen?.includes(id)),
-    [state?.playbacks, playedAtOpen]
+    () => (stillPlayingKey ? stillPlayingKey.split("\0") : []),
+    [stillPlayingKey]
   );
   const erroredCurrentId =
     state?.player.status === "error" ? current?.id : undefined;
@@ -69,18 +67,10 @@ export function useContinue(enabled: boolean) {
     select,
   });
   const visible = query.data?.visible ?? emptyItems;
-  const kept = useKeptOrder(
-    visible,
-    (item) => item.mediaId,
-    !!state && !query.isPending
-  ).slice(0, continueShown);
-  const items = useMemo(
-    () => kept,
-    [visible, kept.map((item) => item.mediaId).join()]
-  );
+  const kept = useKeptOrder(visible, mediaIdOf, !!state && !query.isPending);
+  const items = useMemo(() => kept.slice(0, continueShown), [kept]);
   const heldIds = query.data?.heldIds;
   const heldUrls = query.data?.heldUrls;
-  const key = [...(heldIds ?? []), ...stillPlaying].join();
   const holds = useMemo(() => {
     const ids = new Set([
       ...(heldIds ?? []),
@@ -90,7 +80,7 @@ export function useContinue(enabled: boolean) {
     return (item: { mediaId?: string; url?: string }) =>
       (!!item.mediaId && ids.has(item.mediaId)) ||
       (!!item.url && ids.has(identityOf(item.url)));
-  }, [key, heldUrls]);
+  }, [heldIds, heldUrls, stillPlaying]);
   return {
     items,
     holds,

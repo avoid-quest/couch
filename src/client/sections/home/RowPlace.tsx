@@ -16,6 +16,7 @@ export function useLastHeight(id: string, loading: boolean) {
   const key = `couch.section-height:${id}`;
   const last = storage.getItem(key);
   const isPreview = useContext(InPreview);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser's storage keeps a row's height, so that the page doesn't jump next time.
   useEffect(() => {
     if (loading || isPreview || !root.current) return;
     const observer = new ResizeObserver(([entry]) =>

@@ -1,9 +1,4 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 
 import {
   defaultTvAppearance,
@@ -11,6 +6,7 @@ import {
   type InterfaceSize,
   type TvAppearance,
 } from "../shared/appearance";
+import { useNow } from "./now";
 import { couchApp } from "./session/native-context";
 import { isTvPresentation } from "./session/presentation";
 
@@ -87,14 +83,8 @@ export const useRemoteInterfaceSize = () =>
   );
 
 export function usePreviewSeconds(appearance: TvAppearance) {
-  const [now, setNow] = useState(Date.now());
   const expiresAt = appearance.preview?.expiresAt;
-  useEffect(() => {
-    setNow(Date.now());
-    if (!expiresAt) return;
-    const timer = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(timer);
-  }, [expiresAt]);
+  const now = useNow(expiresAt, 250);
   return expiresAt ? Math.max(0, Math.ceil((expiresAt - now) / 1000)) : 0;
 }
 
@@ -107,6 +97,7 @@ export function useInterfaceSize(appearance = defaultTvAppearance) {
       : appearance.size
     : remote;
   const scale = size;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The page itself carries the size of everything on it.
   useLayoutEffect(() => {
     document.documentElement.style.setProperty(
       "--interface-scale",

@@ -6,16 +6,18 @@ import {
 } from "@avoid.quest/ui";
 import { useLocation } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 export function Advanced({ children }: { children: ReactNode }) {
   const { setting, __TSR_key: visit } = useLocation({
     select: ({ state }) => state,
   });
   const [isOpen, setIsOpen] = useState(!!setting?.advanced);
-  useEffect(() => {
+  const [shownVisit, setShownVisit] = useState(visit);
+  if (shownVisit !== visit) {
+    setShownVisit(visit);
     if (setting?.advanced) setIsOpen(true);
-  }, [visit]);
+  }
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
       <CollapsibleTrigger

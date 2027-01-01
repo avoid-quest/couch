@@ -43,9 +43,10 @@ export const homeQuery = (credentials: ApiCredentials) =>
 
 export function useChangeHome(credentials: ApiCredentials) {
   const client = useQueryClient();
+  const { origin, token } = credentials;
   return useCallback(
-    (changes: HomeChange[]) => changeHome(client, credentials, changes),
-    [client, credentials.origin, credentials.token]
+    (changes: HomeChange[]) => changeHome(client, { origin, token }, changes),
+    [client, origin, token]
   );
 }
 function changeHome(

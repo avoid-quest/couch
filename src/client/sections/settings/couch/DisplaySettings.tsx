@@ -1,12 +1,12 @@
 import { Button } from "@avoid.quest/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
 
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { displayQuery } from "@/api/settings";
 import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
 import { DidntLoad, Problem } from "@/components/Problem";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
+import { useNow } from "@/now";
 
 import type { DisplayState } from "../../../../shared/display";
 
@@ -40,13 +40,7 @@ export function DisplaySettings({
     <Problem what="Couldn't change the screen." error={changeMutation.error} />
   );
   const expiresAt = state?.preview?.expiresAt;
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (!expiresAt) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1_000);
-    return () => clearInterval(timer);
-  }, [expiresAt]);
+  const now = useNow(expiresAt);
   const change = (op: string, body: { output?: string; token?: string }) => {
     if (connected && !pending) changeMutation.mutate({ op, ...body });
   };

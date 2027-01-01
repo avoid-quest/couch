@@ -22,6 +22,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { DidntLoad, Problem } from "@/components/Problem";
 import type { MenuAction } from "@/components/RowMenu";
 import { ShelfHeading } from "@/components/Shelf";
+import { useLatest } from "@/latest";
 import { cn } from "@/lib/utils";
 import { SearchHere, searchEverywhere } from "@/page-field";
 import { useShell } from "@/sections/shell/shell-context";
@@ -486,8 +487,8 @@ function KeptRow({
 
 function More({ onNear }: { onNear: () => void }) {
   const root = useRef<HTMLDivElement>(null);
-  const near = useRef(onNear);
-  near.current = onNear;
+  const near = useLatest(onNear);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser says when the end of the list comes near.
   useEffect(() => {
     const observer = new IntersectionObserver(
       ([entry]) => entry?.isIntersecting && near.current(),
@@ -495,6 +496,6 @@ function More({ onNear }: { onNear: () => void }) {
     );
     if (root.current) observer.observe(root.current);
     return () => observer.disconnect();
-  }, []);
+  }, [near]);
   return <div ref={root} />;
 }

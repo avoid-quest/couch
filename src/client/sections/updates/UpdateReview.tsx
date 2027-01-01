@@ -111,20 +111,21 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
     setConfirmation(null);
     pending.current = true;
     setActing(true);
-    try {
-      await center.update(ids, interrupt);
-    } catch (reason) {
-      if (
-        (reason instanceof ApiError &&
-          reason.body.interruptionRequired === true) ||
-        errorText(reason) === UPDATE_INTERRUPTS_PLAYBACK
-      )
-        setConfirmation(ids);
-      else setError(errorText(reason));
-    } finally {
-      pending.current = false;
-      setActing(false);
-    }
+    await center
+      .update(ids, interrupt)
+      .catch((reason: unknown) => {
+        if (
+          (reason instanceof ApiError &&
+            reason.body.interruptionRequired === true) ||
+          errorText(reason) === UPDATE_INTERRUPTS_PLAYBACK
+        )
+          setConfirmation(ids);
+        else setError(errorText(reason));
+      })
+      .finally(() => {
+        pending.current = false;
+        setActing(false);
+      });
   };
   const check = async () => {
     setError(null);
@@ -134,10 +135,12 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
       setError(errorText(reason));
     }
   };
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The list leaves as much room as the buttons under it take.
   useLayoutEffect(() => {
-    const element = actions.current!;
+    const element = actions.current;
+    if (!element) return;
     const observer = new ResizeObserver(() =>
-      element.parentElement!.style.setProperty(
+      element.parentElement?.style.setProperty(
         "--update-actions",
         `${element.offsetHeight}px`
       )

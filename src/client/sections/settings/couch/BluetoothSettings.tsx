@@ -7,7 +7,7 @@ import {
   Confirm,
 } from "@avoid.quest/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { apiFetch, apiSend, type ApiCredentials } from "@/api/client";
 import {
@@ -20,6 +20,7 @@ import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
 import { DidntLoad, Problem } from "@/components/Problem";
 import { RowOptions } from "@/components/RowMenu";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
+import { useLatest } from "@/latest";
 
 import type {
   BluetoothAction,
@@ -46,7 +47,8 @@ export function BluetoothSettings({
     address: string;
     name: string;
   } | null>(null);
-  const operation = useRef<string | null>(null);
+  const [operation, setOperation] = useState<string | null>(null);
+  const latestOperation = useLatest(operation);
   const state = connected ? (bluetooth.data ?? null) : null;
   const send = (action: Omit<BluetoothAction, "owner">) =>
     apiSend<BluetoothState>(credentials, "/api/bluetooth", { action });
@@ -56,7 +58,7 @@ export function BluetoothSettings({
         action.device &&
         state?.operation?.kind === "scan" &&
         state.operation.status === "running" &&
-        state.operation.id === operation.current
+        state.operation.id === operation
       )
         await send({ op: "cancel", token: state.operation.id });
       if (action.op !== "cancel") {
@@ -64,7 +66,7 @@ export function BluetoothSettings({
           /^(.{8})(.{4})(.{4})(.{4})(.{12})$/,
           "$1-$2-$3-$4-$5"
         );
-        operation.current = action.token;
+        setOperation(action.token);
       }
       return send(action);
     },
@@ -78,19 +80,20 @@ export function BluetoothSettings({
   const problem = (
     <Problem what="Bluetooth couldn't do this." error={mutation.error} />
   );
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core stops searching for a page that is gone.
   useEffect(
     () => () => {
-      if (operation.current)
+      if (latestOperation.current)
         void apiFetch(credentials, "/api/bluetooth", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           keepalive: true,
           body: JSON.stringify({
-            action: { op: "cancel", token: operation.current },
+            action: { op: "cancel", token: latestOperation.current },
           }),
         }).catch(() => {});
     },
-    [credentials]
+    [credentials, latestOperation]
   );
 
   const change: Change = (action) => {
@@ -98,7 +101,7 @@ export function BluetoothSettings({
   };
   const current = state?.operation;
   const active = current?.status === "running";
-  const own = current?.id === operation.current;
+  const own = current?.id === operation;
   const searching = active && current?.kind === "scan";
   const deviceDisabled =
     !connected ||

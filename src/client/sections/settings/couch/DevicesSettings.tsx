@@ -15,6 +15,7 @@ import {
   useState,
   type FormEvent,
   type ReactNode,
+  useEffectEvent,
 } from "react";
 
 import { ApiError, apiSend, type ApiCredentials } from "@/api/client";
@@ -114,14 +115,15 @@ export function DevicesSettings({
       !!paired,
   });
   const [code, setCode] = useState("");
-  const [pairingOpen, setPairingOpen] = useState(false);
+  const [pairingOpen, setPairingOpen] = useState(pairing);
   const [removing, setRemoving] = useState<Device[]>([]);
   const pairingRef = useRef<HTMLButtonElement>(null);
   const pairUrl = urls[0];
+  if (pairing && !pairingOpen) setPairingOpen(true);
+  const forgetPairing = useEffectEvent(onPairingShown);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The address asks for this once, and the router forgets it.
   useEffect(() => {
-    if (!pairing) return;
-    setPairingOpen(true);
-    onPairingShown();
+    if (pairing) forgetPairing();
   }, [pairing]);
   const refreshDevices = () =>
     queryClient.invalidateQueries({

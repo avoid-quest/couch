@@ -3,7 +3,6 @@ import { Check } from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
-  useState,
   useSyncExternalStore,
   type ComponentProps,
   type FormEvent,
@@ -11,6 +10,7 @@ import {
 
 import { Problem } from "@/components/Problem";
 import { SettingsRow } from "@/components/SettingsRow";
+import { useOnce } from "@/once";
 import { failed } from "@/toasts";
 
 import { createTypedText } from "./typed-text";
@@ -28,7 +28,7 @@ export function SavedField({
     value: string;
     onSave: (value: string) => Promise<unknown>;
   }) {
-  const [typed] = useState(() =>
+  const typed = useOnce(() =>
     createTypedText((error) => failed("Couldn't save the name", error))
   );
   const { text, isSaved, error } = useSyncExternalStore(
@@ -40,6 +40,7 @@ export function SavedField({
     typed.save(value, onSave);
   };
   const leave = useEffectEvent(() => typed.leave(value, onSave));
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- What is still typed when the field goes is saved.
   useEffect(() => {
     typed.shown();
     return () => leave();

@@ -348,11 +348,17 @@ export function useSettingsSearch(text: string) {
     hasTv,
     couch: details,
   };
-  const here = settings.filter(
-    ({ page, has }) => canOpen(page) && (has?.(viewer) ?? true)
-  );
-  return useMemo(
-    () => findSettings(here, text, pageLabel),
-    [text, here.map(({ page, label }) => `${page} ${label}`).join()]
-  );
+  const here = settings
+    .flatMap(({ page, has }, index) =>
+      canOpen(page) && (has?.(viewer) ?? true) ? [index] : []
+    )
+    .join();
+  return useMemo(() => {
+    const open = new Set(here.split(","));
+    return findSettings(
+      settings.filter((_, index) => open.has(String(index))),
+      text,
+      pageLabel
+    );
+  }, [text, here]);
 }
