@@ -117,3 +117,38 @@ test("what a browser throws while it captures goes to the log, and a person read
     Object.assign(globals, { MediaStreamTrackProcessor, Worker });
   }
 });
+
+test("an input that can't do the chosen rate says so, where the browser gives no reason", async () => {
+  const globals = globalThis as { window?: unknown };
+  const { window } = globals;
+  const mediaDevices = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
+  let refused = new DOMException("", "OverconstrainedError");
+  let ask!: (command: object) => void;
+  let answer: (value: { error?: string }) => void = () => {};
+  globals.window = {
+    couchAudioCapture: {
+      onCommand: (listener: typeof ask) => void (ask = listener),
+      event: (value: { error?: string }) => answer(value),
+    },
+  };
+  Object.defineProperty(navigator, "mediaDevices", {
+    configurable: true,
+    value: { getUserMedia: () => Promise.reject(refused) },
+  });
+  const prepare = (sampleRate?: 44100) =>
+    new Promise<string | undefined>((resolve) => {
+      answer = ({ error }) => resolve(error);
+      ask({ op: "prepare", request: 1, deviceId: "input", sampleRate });
+    });
+  try {
+    await import("../src/client/session/native-audio");
+    expect(await prepare(44100)).toContain("Automatic");
+    expect(await prepare()).toBeTruthy();
+    refused = new DOMException("Permission denied", "NotAllowedError");
+    expect(await prepare(44100)).toBe("Permission denied");
+  } finally {
+    globals.window = window;
+    if (mediaDevices) Object.defineProperty(navigator, "mediaDevices", mediaDevices);
+    else Reflect.deleteProperty(navigator, "mediaDevices");
+  }
+});
