@@ -491,15 +491,10 @@ export function ToolVolume({ state, connected, run }: Props) {
 function VolumeButton({ state, connected, run }: Props) {
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<ReturnType<typeof toolPanel> | null>(null);
+  const [open, setOpen] = useState(false);
   const tv = isTvPresentation();
   return (
-    <Popover
-      open={!!place}
-      onOpenChange={(open) =>
-        setPlace(open ? toolPanel(trigger.current) : null)
-      }
-    >
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         ref={trigger}
         render={<Button variant="ghost" size="icon" />}
@@ -512,10 +507,11 @@ function VolumeButton({ state, connected, run }: Props) {
           <Volume2 aria-hidden="true" />
         )}
       </PopoverTrigger>
-      {place && (
+      {open && (
         <PopoverContent
           ref={panel}
-          {...place}
+          // oxlint-disable-next-line react/refs -- The panel stands where its button is each time it is drawn.
+          {...toolPanel(trigger.current)}
           aria-label="Volume controls"
           className="p-3"
           initialFocus={() => {
