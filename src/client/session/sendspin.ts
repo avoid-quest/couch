@@ -88,12 +88,23 @@ if (typeof AudioContext !== "undefined" && firefox && Number(firefox[1]) < 164)
 // has 8 ms in hand, and now and then a phone wakes Chrome's sound up to 25 ms late, however little the page does.
 // Each time is a gap, and leaves the phone that much behind. Live, and any other sound, keeps the default.
 let latencyHint: AudioContextLatencyCategory | undefined;
+// Chrome hands an output that closed in the last 5 s to the next one that opens, which on a phone then plays up to 20 ms
+// late until it ends. So a throwaway of the same kind opens first and takes it. It goes once the other has played for
+// 0.5 s, as its clock is read before that, or has closed.
+let throwaway: AudioContext | undefined;
 if (AndroidAudioContext)
   globalThis.AudioContext = class extends AndroidAudioContext {
     constructor(options?: AudioContextOptions) {
-      super(
-        latencyHint && options?.latencyHint === undefined ? { ...options, latencyHint } : options,
-      );
+      const kind = latencyHint && options?.latencyHint === undefined && { ...options, latencyHint };
+      const first = kind && new AndroidAudioContext!(kind);
+      super(kind || options);
+      if (!first) return;
+      throwaway = first;
+      const look = (): void => {
+        if (this.currentTime < 0.5 && this.state !== "closed") return afterNextStep(first, look);
+        void first.close().catch(() => {});
+      };
+      this.addEventListener("statechange", look);
     }
   };
 const playRelaxed = (relaxed: boolean) => {
@@ -518,6 +529,7 @@ export function listen(
       );
       const retry = () => {
         if (player !== current || !hearing) return;
+        void throwaway?.resume().catch(() => {});
         void created.unlock().then(
           () => {
             if (player !== current || !hearing) return;

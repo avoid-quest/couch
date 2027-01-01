@@ -261,7 +261,10 @@ wrong clock still shows the right time.
   power saving output. Every other hint opens the low latency one, whose buffer Chrome
   keeps at two pieces of 4 ms (`aaudio_stream_wrapper.cc`): its callback comes
   later than that now and then, and the sound falls behind each time. The power saving output is heard later than Android tells: 29 ms on that
-  phone, which Couch allows for (`untoldMs`). No other phone has been measured.
+  phone, which Couch allows for (`untoldMs`). No other phone has been measured. Chrome hands an output that closed in
+  the last 5 s to the next one that opens, and on that phone it then plays up to 20 ms late until it ends. So a
+  throwaway output of the same kind opens first and takes it, and closes once the group's own has played for half a
+  second or has closed (`throwaway`).
 - On computers, a group's player asks for a `playback` context and Live's for an
   `interactive` one. In Chrome and Couch's app that is 1,024 frames against 512 on
   Linux and 128 in the Mac app: with 512, a group loses sound beside heavy work. A group

@@ -213,7 +213,11 @@ Object.assign(globalThis, {
   PerformanceObserver: FixtureObserver,
 });
 mock.module("../src/client/toasts", () => ({ failed: () => {} }));
-mock.module("../src/client/session/tap-to-hear", () => ({ waitForTap: () => {} }));
+// What a tap does while the page waits for one.
+let tap: (() => void) | null = null;
+mock.module("../src/client/session/tap-to-hear", () => ({
+  waitForTap: (hear: typeof tap) => (tap = hear),
+}));
 // Whether this device last told Core its speaker is behind.
 let soundBehind = false;
 mock.module("../src/client/session/behind", () => ({
@@ -1117,5 +1121,142 @@ test("a phone in a group goes by the highest reading of its output's clock, whic
     now.mockRestore();
     phone.listen(false, false, credentials, "Fixture");
     await settle();
+  }
+});
+
+test("a phone never plays a group on an output that Chrome hands on, and leaves no other open", async () => {
+  onAndroid();
+  // As Chrome does: an output that closed goes to the next context that starts and asks for the same. It keeps one of
+  // each kind, the oldest.
+  const closed: Record<string, number[]> = {},
+    opened: Output[] = [];
+  let outputs = 0,
+    mayPlay = true;
+  class Output extends Context {
+    override state = "suspended";
+    output?: number;
+    constructor(readonly options?: AudioContextOptions) {
+      super();
+      opened.push(this);
+      void this.resume();
+    }
+    get free() {
+      return (closed[JSON.stringify(this.options)] ??= []);
+    }
+    become(state: string) {
+      this.state = state;
+      queueMicrotask(() => this.dispatchEvent(new Event("statechange")));
+    }
+    async resume() {
+      if (this.state === "closed") throw new Error("It's closed.");
+      if (!mayPlay || this.state === "running") return;
+      this.output = this.free.pop() ?? ++outputs;
+      this.become("running");
+    }
+    async close() {
+      if (this.state === "closed") throw new Error("It's closed.");
+      if (this.state === "running" && !this.free.length) this.free.push(this.output!);
+      this.become("closed");
+    }
+  }
+  const open = () => opened.filter(({ state }) => state !== "closed"),
+    runTo = async (clockMs: number) => {
+      for (const context of open().reverse()) plays(context, clockMs);
+      await settle();
+    };
+  Object.assign(globalThis, { AudioContext: Output });
+  // The page's module runs once, so this phone loads its own.
+  const phone = (await import(
+    `${import.meta.dir}/../src/client/session/sendspin?handed`
+  )) as typeof import("../src/client/session/sendspin");
+  // As the SDK's player: it opens its output as it's unlocked, and can't be heard before the browser lets it.
+  const outputOf = new WeakMap<FixturePlayer, Output>();
+  const unlock = spyOn(FixturePlayer.prototype, "unlock").mockImplementation(async function (
+      this: FixturePlayer,
+    ) {
+      if (!outputOf.has(this))
+        outputOf.set(this, new AudioContext({ sampleRate: 48_000 }) as unknown as Output);
+      await outputOf.get(this)!.resume();
+      if (!mayPlay) await new Promise(() => {});
+    }),
+    destroy = spyOn(FixturePlayer.prototype, "destroy").mockImplementation(function (
+      this: FixturePlayer,
+    ) {
+      void outputOf.get(this)?.close();
+    });
+  const join = async (live?: { codec: "pcm" }) => {
+      phone.listen(true, false, credentials, "Fixture", live);
+      await settle();
+      return outputOf.get(players.at(-1)!)!;
+    },
+    leave = async () => {
+      phone.listen(false, false, credentials, "Fixture");
+      await settle();
+    };
+  const { fetch } = globalThis;
+  try {
+    const heard: number[] = [];
+    for (let start = 0; start < 4; start++) {
+      const output = await join();
+      // The other stays while this one's clock is read.
+      await runTo(300);
+      expect(open()).toHaveLength(2);
+      await runTo(600);
+      expect(open()).toEqual([output]);
+      heard.push(output.output!);
+      await leave();
+      expect(open()).toEqual([]);
+    }
+    expect(new Set(heard).size).toBe(4);
+
+    // Left as it opens.
+    await join();
+    await leave();
+    expect(open()).toEqual([]);
+
+    // Left and joined again while Core's answer to the first is still on its way: that player ends after the next began.
+    let answer = () => {};
+    const late = new Promise<Response>((done) => (answer = () => done(new Response())));
+    Object.assign(globalThis, { fetch: () => late });
+    phone.listen(true, false, credentials, "Fixture");
+    Object.assign(globalThis, { fetch });
+    await leave();
+    await join();
+    answer();
+    await settle();
+    expect(open()).toHaveLength(2);
+    await leave();
+
+    // A page that waits for a tap opens none until then, and keeps none if nobody taps.
+    mayPlay = false;
+    await join();
+    await leave();
+    expect(open()).toEqual([]);
+    const waiting = await join();
+    expect(open().map(({ output }) => output)).toEqual([undefined, undefined]);
+    // The page asks for a tap once it has waited 0.5 s for its sound.
+    while (!tap) await settle();
+    mayPlay = true;
+    const last = waiting.free.at(-1);
+    tap!();
+    await settle();
+    await runTo(600);
+    expect(open()).toEqual([waiting]);
+    expect(waiting.output).not.toBe(last);
+
+    // Live, and a context that asks for an output of its own, as the player of a device alone does.
+    const before = opened.length;
+    void new AudioContext({ latencyHint: 1024 / 48_000 }).close();
+    expect(opened).toHaveLength(before + 1);
+    await leave();
+    const live = await join({ codec: "pcm" });
+    expect(open()).toEqual([live]);
+    expect(opened).toHaveLength(before + 2);
+  } finally {
+    Object.assign(globalThis, { fetch });
+    await leave();
+    unlock.mockRestore();
+    destroy.mockRestore();
+    Object.assign(globalThis, { AudioContext: PageContext });
   }
 });
