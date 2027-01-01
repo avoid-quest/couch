@@ -33,7 +33,8 @@ export async function findAppUpdate(
   if (!response.ok)
     throw new Error(`Couldn't read the update manifest (${response.status}).`);
   const manifest: unknown = await response.json();
-  if (!isAppManifest(manifest) || manifest.version !== version)
+  if (!isAppManifest(manifest)) return null;
+  if (manifest.version !== version)
     throw new Error("The update manifest names another version.");
   const installed = dirname(process.execPath);
   for (const [file, hash] of Object.entries(manifest.files)) {

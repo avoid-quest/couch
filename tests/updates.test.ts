@@ -165,7 +165,7 @@ afterEach(() => {
 const realFetch = globalThis.fetch;
 const sha256 = (data: string) =>
   createHash("sha256").update(data).digest("hex");
-const appRelease = (files: Record<string, string>, asar = "new app") => {
+const appRelease = (files: Record<string, unknown>, asar = "new app") => {
   Object.defineProperty(process, "platform", {
     configurable: true,
     value: "win32",
@@ -222,6 +222,15 @@ test("Windows uses the installer when a release changes other files", async () =
   await updates.check();
   expect(downloads).toEqual(["0.3.1"]);
   expect(existsSync(join(temporary, "app.next"))).toBe(false);
+});
+
+test("Windows uses the installer when a release's manifest isn't whole", async () => {
+  appRelease({ "resources/live-relay/couch-relay.exe": 7 });
+  const updates = start();
+  available = "0.3.1";
+  await updates.check();
+  expect(downloads).toEqual(["0.3.1"]);
+  expect(updates.state()).toMatchObject({ status: "ready", error: null });
 });
 
 test("a Windows installer tried at Quit counts as refused if Couch starts on the old version", async () => {
