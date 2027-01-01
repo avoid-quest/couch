@@ -6,6 +6,8 @@ import {
   type SourceItem,
   type StreamFormat,
 } from "@avoid.quest/sources";
+import { Twitch } from "@avoid.quest/sources/twitch";
+import { YouTubeDirect } from "@avoid.quest/sources/youtube-direct";
 import {
   buildQualityLabels as qualityLabels,
   dedupeSubtitleTitles,
@@ -20,6 +22,7 @@ import { hlsPreview } from "./hls-preview";
 import { logMediaDiagnostic, mediaAddress, mediaHeaders } from "./media-diagnostics";
 import { previewFromStoryboard, type PreviewInput } from "./preview-manifest";
 import { stripCrossOriginHeaders } from "./public-network";
+import { runtime } from "./runtime";
 import type { SelectedChannels } from "./source-preparation";
 import { sourceSubtitle } from "./subtitles";
 import type { VideoDeliveryResult } from "./video-delivery";
@@ -324,6 +327,12 @@ function hasCrossOriginRestrictedHeaders(headers: Record<string, string>): boole
   return false;
 }
 
+// Kit gives them with the media where they cost no request, and apart from it otherwise.
+function chaptersOf({ source, url, chapters }: MediaDelivery): WebMediaSource["chapters"] {
+  const site = [YouTubeDirect, Twitch].find(({ id }) => id === source);
+  return chapters ?? (site && ((signal) => runtime.runPromise(site.getChapters(url), { signal })));
+}
+
 export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
   const choice = normalizeQuality(input.quality);
   const { delivery } = input;
@@ -432,6 +441,8 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
         ? hlsPreview(input.manifest?.url ?? source, input.manifest?.text)
         : undefined));
 
+  const chapters = delivery && !endless ? chaptersOf(delivery) : undefined;
+
   logMediaDiagnostic("resolved", input.playbackId, {
     extractor: input.extractor,
     forwardedHeaders: mediaHeaders(headers),
@@ -447,6 +458,7 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
     ...(videoQualities ? { videoQualities } : {}),
     ...(audioOnly ? { audioOnly: true } : {}),
     ...(subtitles.length ? { subtitles } : {}),
+    ...(chapters ? { chapters } : {}),
     ...(Object.keys(headers).length ? { headers } : {}),
     ...(Object.keys(metadata).length ? { metadata } : {}),
   };

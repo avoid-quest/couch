@@ -150,9 +150,9 @@ export function PlaybackTimeline({
   if (!canSeek && (live || !length)) return null;
   const chapters =
     player.chapters?.filter(
-      (chapter) => chapter.position > 0 && chapter.position < (playbackClock.duration ?? 0),
+      (chapter) => chapter.startSec > 0 && chapter.startSec < (playbackClock.duration ?? 0),
     ) ?? [];
-  const chapter = player.chapters?.findLast((item) => item.position <= playbackClock.position);
+  const chapter = player.chapters?.findLast((item) => item.startSec <= playbackClock.position);
   const disabled = !transportReady || !canSeek;
   const scrub = (active: boolean) => {
     if (media instanceof CouchMedia) media.scrub(active);
@@ -252,10 +252,10 @@ export function PlaybackTimeline({
           >
             {chapters.map((item) => (
               <span
-                key={item.position}
+                key={item.startSec}
                 data-chapter-tick
                 className="pointer-events-none absolute top-1/2 z-10 size-1 -translate-x-1/2 -translate-y-1/2 bg-background"
-                style={{ left: `${(item.position / playbackClock.duration!) * 100}%` }}
+                style={{ left: `${(item.startSec / playbackClock.duration!) * 100}%` }}
               />
             ))}
           </div>

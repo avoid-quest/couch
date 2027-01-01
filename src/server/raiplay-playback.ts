@@ -80,12 +80,8 @@ export async function resolveRaiPlay(
   const marking = Object.assign(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const response = await guarded(input, init);
-      const method = (
-        init?.method ?? (input instanceof Request ? input.method : "GET")
-      ).toUpperCase();
-      const parsed = upgradeRaiHttp(new URL(input instanceof Request ? input.url : String(input)));
+      const parsed = upgradeRaiHttp(new URL(String(input)));
       if (
-        method === "GET" &&
         response.ok &&
         RAI_HOST_RE.test(parsed.hostname) &&
         parsed.pathname.includes("/relinker/")

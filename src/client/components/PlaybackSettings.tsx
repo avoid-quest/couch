@@ -347,7 +347,7 @@ export function PlaybackMenu({
     command((playbackId) => ({ type: "track", playbackId, kind: "audio", index }));
   const chapters = player.chapters ?? [];
   const chapterIndex = chapters.findLastIndex(
-    (chapter) => chapter.position <= playbackClock.position,
+    (chapter) => chapter.startSec <= playbackClock.position,
   );
   // A source that names no sizes (a fixed file) has no quality to choose.
   const qualityAvailable = supportsCurrentVideoQuality(entry, player) && !!props.videoQualities;
@@ -472,12 +472,12 @@ export function PlaybackMenu({
         onValueChange={(value) => {
           const chapter = chapters[Number(value)];
           if (chapter)
-            command((playbackId) => ({ type: "seek", playbackId, position: chapter.position }));
+            command((playbackId) => ({ type: "seek", playbackId, position: chapter.startSec }));
         }}
         options={chapters.map((chapter, index) => ({
           value: String(index),
           label: <span className="truncate">{chapter.title || `Chapter ${index + 1}`}</span>,
-          count: clock(chapter.position),
+          count: clock(chapter.startSec),
         }))}
       />
     ) : permittedView === "audioDelay" ? (

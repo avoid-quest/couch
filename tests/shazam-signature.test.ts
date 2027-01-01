@@ -1,8 +1,11 @@
 import { expect, test } from "bun:test";
 import { crc32 } from "node:zlib";
-import { generateShazamSignature } from "../src/server/shazam-signature";
+import { generateShazamSignature } from "@avoid.quest/media/recognize";
+import { Effect } from "effect";
 
 type Peak = [band: number, pass: number, magnitude: number, bin: number];
+
+const signatureOf = (pcm: Buffer) => Effect.runPromise(generateShazamSignature(pcm));
 
 function syntheticPcm() {
   const pcm = Buffer.alloc(4 * 16000 * 2);
@@ -84,8 +87,8 @@ test("synthetic chirps match independently captured Rust reference peaks in all 
     [3, 367, 30685, 31228],
     [3, 415, 30692, 30913],
   ];
-  const result = await generateShazamSignature(syntheticPcm());
-  expect(result.samplems).toBe(4000);
+  const result = await signatureOf(syntheticPcm());
+  expect(result.sampleMs).toBe(4000);
   const peaks = decode(result.uri).peaks.filter((peak) => peak[2] > 20000);
   expect(peaks).toHaveLength(reference.length);
   for (let index = 0; index < reference.length; index++) {
@@ -99,7 +102,7 @@ test("synthetic chirps match independently captured Rust reference peaks in all 
 });
 
 test("the signature carries sample rate, duration, lengths and CRC32 in the Shazam wire format", async () => {
-  const result = await generateShazamSignature(syntheticPcm());
+  const result = await signatureOf(syntheticPcm());
   const { binary, peaks } = decode(result.uri);
   expect(binary.readUInt32LE(0)).toBe(0xcafe2580);
   expect(binary.readUInt32LE(12)).toBe(0x94119c00);
@@ -113,17 +116,17 @@ test("the signature carries sample rate, duration, lengths and CRC32 in the Shaz
 });
 
 test("twelve seconds of silence produces no peaks so the caller can skip recognition", async () => {
-  const result = await generateShazamSignature(Buffer.alloc(12 * 16000 * 2));
-  expect(result.samplems).toBe(12000);
+  const result = await signatureOf(Buffer.alloc(12 * 16000 * 2));
+  expect(result.sampleMs).toBe(12000);
   expect(result.peakCount).toBe(0);
   expect(decode(result.uri).binary).toHaveLength(56);
 });
 
 test("a long silent lead-in preserves peaks beyond the one-byte time-delta range", async () => {
   const pcm = syntheticPcm();
-  const original = decode((await generateShazamSignature(pcm)).uri).peaks;
+  const original = decode((await signatureOf(pcm)).uri).peaks;
   const delayed = decode(
-    (await generateShazamSignature(Buffer.concat([Buffer.alloc(3 * 16000 * 2), pcm]))).uri,
+    (await signatureOf(Buffer.concat([Buffer.alloc(3 * 16000 * 2), pcm]))).uri,
   ).peaks;
   expect(delayed).toEqual(
     original.map(([band, pass, magnitude, bin]) => [band, pass + 375, magnitude, bin]),

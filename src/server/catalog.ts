@@ -1,11 +1,6 @@
 import { setImmediate } from "node:timers/promises";
 import { Predicate } from "effect";
-import {
-  mediaIdentity,
-  providerForUrl,
-  providerMediaPage,
-  providerNames,
-} from "../shared/providers";
+import { providerForUrl, providerNames } from "../shared/providers";
 import type { PlaybackActor, QueueEntry, SessionState } from "../shared/protocol";
 import {
   continueShown,
@@ -18,6 +13,8 @@ import { howItAnswers } from "../shared/search-words";
 import { validProviderCollection } from "./validation";
 import { RadioError, type createRadio } from "./radio";
 import { playbackMediaId, ViewingError } from "./progress";
+import { playsSince, type createContinue } from "./continue";
+import { publicPage } from "./series";
 import type { Store } from "./store";
 import { ControllerError } from "./devices";
 import { StatusError } from "./messages";
@@ -33,7 +30,12 @@ type Services = {
     | "playlistStations"
     | "getStation"
   >;
-  viewing?: { store: Store; session: Viewing; refreshHistory?: (items: HistoryItem[]) => void };
+  viewing?: {
+    store: Store;
+    session: Viewing;
+    continuing: Pick<ReturnType<typeof createContinue>, "unfinished">;
+    refreshHistory?: (items: HistoryItem[]) => void;
+  };
 };
 // Profiles and history are shared by every Playback; Play and Queue act for the Device that asks (#644 ticket 9).
 export type Viewing = {
@@ -60,12 +62,6 @@ export type Viewing = {
 };
 
 const progressIdentity = /^media:[a-f0-9]{64}$/;
-
-/** Its page on a provider, which a client may see: never a radio station's, a stream's or a direct link. */
-const publicPage = (entry: QueueEntry) =>
-  entry.source.startsWith("web:") && !entry.endless && entry.kind !== "radio"
-    ? providerMediaPage(entry.source.slice(4))
-    : undefined;
 
 class RequestError extends StatusError {}
 
@@ -111,48 +107,6 @@ function queryInteger(
 }
 
 export function createCatalog({ radio, viewing }: Services) {
-  // A media ID is its source's hash, so its identity never changes. Kept, as Continue compares every play since its
-  // oldest item on the thread that also sends Live's sound.
-  const identities = new Map<string, string | undefined>();
-  const identityOf = (mediaId: string) => {
-    if (identities.has(mediaId)) return identities.get(mediaId);
-    const source = viewing!.store.historySource(mediaId);
-    const page = source && publicPage(source);
-    const identity = page ? mediaIdentity(page) : undefined;
-    if (source) identities.set(mediaId, identity);
-    return identity;
-  };
-  // Every play since `time`, a few hundred at a time with a breath between, so Live's sound passes.
-  const playsSince = async function* (time: number) {
-    let after = 0;
-    for (;;) {
-      const plays = viewing!.store.playedSince(time, after);
-      if (!plays.length) return;
-      yield plays;
-      after = plays.at(-1)?.row ?? after;
-      await setImmediate();
-    }
-  };
-  // One programme can be in history twice, under each form of link it played from (a share's ?si=, a moved catalogue):
-  // only its latest play says whether it's unfinished.
-  const unfinished = async (limit: number) => {
-    const held = viewing!.store.unfinishedHistory(limit);
-    const oldest = held.at(-1);
-    if (!oldest) return [];
-    const latest = new Map<string, number>();
-    let unknown = 0;
-    for await (const plays of playsSince(oldest.at))
-      for (const play of plays) {
-        // Core's first call works out every identity: about a millisecond's worth at a time, so Live's sound passes.
-        if (!identities.has(play.mediaId) && ++unknown % 100 === 0) await setImmediate();
-        const identity = identityOf(play.mediaId);
-        if (identity) latest.set(identity, Math.max(play.lastPlayedAt, latest.get(identity) ?? 0));
-      }
-    return held.flatMap(({ item, at }) => {
-      const identity = identityOf(item.mediaId);
-      return identity && (latest.get(identity) ?? 0) > at ? [] : [item];
-    });
-  };
   // Everything ever played that can answer `query`: what has its words first, then what only nearly does, each latest
   // first, so many near ones never hide an old one that was meant. A long history is read a hundred plays at a time, about
   // a millisecond's worth, so Live's sound passes.
@@ -160,7 +114,7 @@ export function createCatalog({ radio, viewing }: Services) {
     const { store } = viewing!;
     const answers = howItAnswers(query);
     const latest = new Map<string, number>();
-    for await (const plays of playsSince(0)) {
+    for await (const plays of playsSince(store, 0)) {
       if (signal.aborted) return [];
       for (const { mediaId, lastPlayedAt } of plays)
         latest.set(mediaId, Math.max(lastPlayedAt, latest.get(mediaId) ?? 0));
@@ -327,7 +281,7 @@ export function createCatalog({ radio, viewing }: Services) {
             throw new RequestError("Invalid provider.");
           const limit = queryInteger(searchParams, "limit", 40, 1, 100);
           if (searchParams.has("unfinished")) {
-            const items = (await unfinished(limit)).map(historyView);
+            const items = (await viewing.continuing.unfinished(limit)).map(historyView);
             viewing.refreshHistory?.(items.slice(0, continueShown));
             return Response.json({ items, profile: activeProfile });
           }

@@ -58,8 +58,33 @@ test("a station's show changes with what's on, not with each answer or a live ti
     ),
   ).toEqual(shown);
   const next = { ...guide, live: { ...renewed, title: "Late Show" } };
-  expect(radioShows({ main: next }, now + 60_000).main?.title).toBe("Late Show");
-  expect(radioShows({ main: guide }, end).main).toBeNull();
+  expect(radioShows({ main: next }, now + 60_000).shows.main?.title).toBe("Late Show");
+  expect(radioShows({ main: guide }, end).shows.main).toBeNull();
+});
+
+// Home renders for whatever is new in these, and that can hold up a phone's sound.
+test("texts that no tile shows and what's on later leave a station's show as it is", () => {
+  const [one, two] = guide.programmes;
+  const later = { ...two!, start: two!.start + 1_800_000, end: two!.end + 1_800_000 };
+  const retold: RadioGuide = {
+    programmes: [
+      { ...one!, description: "Told anew" },
+      { ...later, title: "Later Hours", artworkUrl: "https://example.com/later.jpg" },
+      { id: "three", title: "Dawn", start: later.end, end: later.end + 3_600_000 },
+    ],
+    live: {
+      ...live,
+      description: "Told anew",
+      album: "Day series",
+      bitrate: 320,
+      programmeUrl: "https://example.com/other",
+    },
+  };
+  const shown = radioShows({ main: guide }, now);
+  expect(radioShows({ main: retold }, now)).toEqual(shown);
+  expect(shown.next).toBe(end);
+  const renamed = { ...retold, live: { ...live, title: "Late Show" } };
+  expect(radioShows({ main: renamed }, now)).not.toEqual(shown);
 });
 
 test("generic radio M3U discovers a relative guide, keeps exact IDs and does not execute directives", async () => {

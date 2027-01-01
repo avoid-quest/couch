@@ -70,7 +70,7 @@ function freshIn({ items }: Latest, seen: Record<string, Seen>, now: number): Fr
 }
 
 /**
- * The newest of what people saved: channels, artists and shows. Each is read at most once an hour, and only while
+ * The newest of what people follow: the channels, artists, shows and series they saved or often play. Each is read at most once an hour, and only while
  * somebody looks; one that doesn't answer keeps what it said last.
  */
 export function createNewest({
@@ -81,8 +81,8 @@ export function createNewest({
   now = Date.now,
 }: {
   databasePath: string;
-  /** The saved pages that can be read for something new. */
-  followed: () => ProviderItem[];
+  /** The pages that can be read for something new. */
+  followed: () => ProviderItem[] | Promise<ProviderItem[]>;
   read: (page: ProviderItem, signal: AbortSignal) => Promise<Latest>;
   onChange: () => void;
   now?: () => number;
@@ -144,22 +144,23 @@ export function createNewest({
     }
   };
   return {
-    handle(request: Request, authorize = () => {}): Response {
+    async handle(request: Request, authorize = () => {}): Promise<Response> {
       authorize();
       if (request.method !== "GET")
         return new Response(null, { status: 405, headers: { Allow: "GET" } });
-      const saved = followed();
+      const follows = await followed();
+      if (shutdown.signal.aborted) return new Response(null, { status: 503 });
       const known = pages();
-      reading ??= refreshAll(saved, known)
+      reading ??= refreshAll(follows, known)
         .catch((error) => console.error("New couldn't be read", error))
         .finally(() => (reading = undefined));
-      const newest = saved
+      const newest = follows
         .flatMap(({ id, title, url }) => {
           const fresh: Fresh[] = JSON.parse(known.get(id)?.fresh ?? "[]");
           return fresh
             .filter(({ at }) => at > now() - freshFor)
             .map(({ item, at }) => ({
-              // Without a maker of its own it is from the page people saved: RaiPlay's say only "Puntate".
+              // Without a maker of its own it is from the page people follow: RaiPlay's say only "Puntate".
               item: { ...item, creator: item.creator ?? { title, url } },
               at,
             }));
@@ -167,12 +168,12 @@ export function createNewest({
         .toSorted((a, b) => b.at - a.at)
         .map(({ item }) => item);
       return Response.json({
-        // One published in two places people saved is new once.
+        // One published in two places people follow is new once.
         items: newest
           .filter((item, index) => newest.findIndex((other) => other.id === item.id) === index)
           .slice(0, shown),
         // Something was never read, so more may come.
-        isReading: saved.some((page) => !known.has(page.id)),
+        isReading: follows.some((page) => !known.has(page.id)),
       });
     },
     close() {

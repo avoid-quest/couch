@@ -1,8 +1,5 @@
-import type { MediaCollection } from "../shared/media";
+import { episodeSeries, episodeTitle, type MediaCollection } from "../shared/media";
 import type { HistoryItem } from "../shared/viewing";
-
-// StreamingCommunity names an episode "S01E01 · Episodio 1" (src/server/streamingcommunity.ts).
-const episodeTitle = /^S(\d{1,3})E(\d{1,4})(?: · (.+))?$/;
 
 /**
  * A tile's or a row's title and the start of its meta line. An episode leads with its series ("Phony") and its meta
@@ -18,7 +15,7 @@ export function mediaCaption({
   collection?: MediaCollection;
 }): { title: string; lead?: string; subtitle?: string } {
   const episode = episodeTitle.exec(title);
-  const series = collection?.parent?.title ?? subtitle ?? collection?.title;
+  const series = episodeSeries({ title, subtitle, collection });
   if (!episode || !series) return { title, subtitle };
   return {
     title: series,

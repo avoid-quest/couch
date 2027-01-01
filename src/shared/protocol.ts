@@ -8,6 +8,7 @@ import type { DeviceSharing } from "./device-sharing";
 import type { LiveMetadata, LivePeer, LiveSignalMessage, LiveSource } from "./live-input";
 import type { CaptureKind } from "./capture";
 import type { CompressorSettings } from "@avoid.quest/media/effects";
+import type { Chapter } from "@avoid.quest/sources";
 import type { FxSettings } from "./fx";
 import type { PlayOutput } from "./play-on";
 import type { Tone } from "./tone";
@@ -53,7 +54,6 @@ export type MediaTrack = {
 };
 // Runtime selection intent carried between renderers and the scheduled decoder.
 export type AudioSelection = Pick<MediaTrack, "index" | "language" | "label">;
-type Chapter = { title: string; position: number };
 export type ProfilePlaybackPreferences = {
   audioLanguage: string;
   subtitleLanguage: string;
@@ -112,7 +112,7 @@ export type PlayerState = {
   /** Its browser plays this without Web Audio, so without the compressor, FX, Bass and Treble. */
   cantMix?: boolean;
   tracks?: MediaTrack[];
-  chapters?: Chapter[];
+  chapters?: readonly Chapter[];
   speed?: number;
   audioDelay?: number;
   subtitleDelay?: number;
@@ -149,6 +149,8 @@ export type Output = {
 export type PlaybackSummary = {
   id: string;
   title?: string | null;
+  // The series of an episode, whose title says only "S01E02 · Its name".
+  series?: string;
   thumbnail?: string;
   // Its current item's place in history (HistoryItem.mediaId), which Continue leaves out while it plays.
   mediaId?: string;
@@ -169,6 +171,8 @@ export type PlaybackSummary = {
   plays: "media" | "sound" | "screen" | "airplay";
   delivery?: "direct" | "scheduled" | "webrtc" | "mpv";
 };
+/** Devices saved under a name, for everybody who uses this Couch, to play on them together (playOn, arrange). */
+export type DeviceGroup = { id: string; name: string; outputs: PlayOutput[] };
 export type PlaybackControls = {
   programme: boolean;
   queue: boolean;
@@ -237,6 +241,7 @@ export type SessionState = {
   outputs?: Output[];
   playbacks?: PlaybackSummary[];
   devices?: DeviceSummary[];
+  groups?: DeviceGroup[];
   liveSources?: LiveSource[];
   // target: the one Device a listener-removed or list-short notice is for.
   activity?: {
@@ -284,6 +289,7 @@ type CouchState = Pick<
   | "systemAudio"
   | "playbacks"
   | "devices"
+  | "groups"
   | "liveSources"
 >;
 
@@ -324,6 +330,9 @@ export type Action =
   // A Device's own word about its screen.
   | { type: "screenQuality"; quality: VideoQuality }
   | { type: "askEveryDevice"; enabled: boolean }
+  // A new group, or what changes of the one with this id: a new name leaves its devices to whoever changes those.
+  | { type: "saveGroup"; group: Pick<DeviceGroup, "id"> & Partial<DeviceGroup> }
+  | { type: "removeGroup"; id: string }
   | { type: "control"; deviceId: string | null }
   // Where this Device's Play goes from now on, which Core keeps; null returns to its default (PlaysOn).
   | { type: "playsOn"; deviceId: string | null }

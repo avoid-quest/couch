@@ -3,12 +3,14 @@ import type { QueueEntry } from "../shared/protocol";
 import { movies123PageUrl } from "../shared/movies123";
 import {
   isYouTubePlaylistUrl,
+  mediaIdentity,
   providerForUrl,
   publicProviderMediaUrl,
   type ProviderItem,
 } from "../shared/providers";
 import { providerMetadata, resolveProviderMetadata } from "./provider-metadata";
 import { loadProviderList } from "./providers";
+import { ProviderError } from "./providers/http";
 import { streamingCommunityWatchContext } from "./streamingcommunity";
 
 export type PlaybackContinuation = { title: string; entries: readonly QueueEntry[] };
@@ -132,4 +134,31 @@ export function createContinuationResolver(loadList = loadProviderList) {
       ),
     };
   };
+}
+
+/**
+ * The episode after one, for Continue. StreamingCommunity has a page for each season, so it is asked for the episode's
+ * and, after the last of that, for the next one, not for all thirty.
+ */
+export async function nextEpisode(
+  finished: QueueEntry,
+  signal: AbortSignal,
+  loadList = loadProviderList,
+): Promise<QueueEntry | undefined> {
+  const season = Number(/^S(\d+)E/.exec(finished.title)?.[1]);
+  const resolve = createContinuationResolver(async (provider, url, signal) => {
+    if (provider !== "streamingcommunity" || !season) return loadList(provider, url, signal);
+    const page = await loadList(provider, `${url}/season-${season}`, signal);
+    const list = { title: page.parent?.title, items: page.items };
+    const last = page.items.at(-1);
+    if (last && mediaIdentity(last.url) !== mediaIdentity(finished.source.slice(4))) return list;
+    const after = await loadList(provider, `${url}/season-${season + 1}`, signal).catch((error) => {
+      if (error instanceof ProviderError && error.status === 404) return;
+      throw error;
+    });
+    // Asked for a season it doesn't have, a site can show another.
+    const isAfter = ({ title }: ProviderItem) => Number(/^S(\d+)E/.exec(title)?.[1]) === season + 1;
+    return { ...list, items: [...page.items, ...(after?.items.filter(isAfter) ?? [])] };
+  });
+  return (await resolve(finished, signal))?.entries[0];
 }

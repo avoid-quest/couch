@@ -329,7 +329,7 @@ export async function prepareSeekPerformance(audioUrl?: string) {
             ...gate.state!.player,
             chapters: Array.from({ length: 60 }, (_, i) => ({
               title: `Chapter ${i + 1}`,
-              get position() {
+              get startSec() {
                 chapters[phase] = (chapters[phase] ?? 0) + 1;
                 return i * 15;
               },

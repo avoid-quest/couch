@@ -1,6 +1,6 @@
 import { positionAt as anchorPositionAt } from "@avoid.quest/media/sync";
 import { createContext, useContext, useEffect, useState } from "react";
-import type { PlaybackClock } from "../../shared/protocol";
+import type { PlaybackClock, PlayerState } from "../../shared/protocol";
 import { coreNow } from "../core-clock";
 import { SessionGateContext } from "./gate-context";
 
@@ -27,14 +27,14 @@ function nextBoundary(
   position: number,
   rate: number,
   duration: number,
-  chapters: readonly { position: number }[] | undefined,
+  chapters: PlayerState["chapters"],
 ): number | null {
   let next: number | null = null;
   const consider = (target: number) => {
     if (target > position && (next === null || target < next)) next = target;
   };
   if (chapters) {
-    for (const chapter of chapters) consider(chapter.position);
+    for (const chapter of chapters) consider(chapter.startSec);
   }
   if (duration > 0) {
     consider(duration - nextUpLeadSeconds * rate);

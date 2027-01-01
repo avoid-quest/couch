@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createContinue } from "../src/server/continue";
 import { createCatalog, type Viewing } from "../src/server/catalog";
 import { playbackMediaId } from "../src/server/progress";
 import { openStore, type Store } from "../src/server/store";
@@ -46,6 +47,7 @@ async function read(store: Store, query = "") {
     radio: {} as Parameters<typeof createCatalog>[0]["radio"],
     viewing: {
       store,
+      continuing: createContinue({ store }),
       session: {
         state: {
           activeProfile: { id: "household", name: "Household" },

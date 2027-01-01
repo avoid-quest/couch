@@ -23,7 +23,7 @@ import {
 import { ExtractionError } from "./media-errors";
 import type { WebMediaSource } from "./web-media";
 
-type Options = VideoDeliveryOptions & { signal: AbortSignal; vp9: boolean };
+type Options = VideoDeliveryOptions & { signal: AbortSignal; vp9: boolean; playlist?: boolean };
 
 function candidates(formats: readonly StreamFormat[]) {
   return formats.flatMap((f) =>
@@ -46,7 +46,8 @@ async function probe(url: string, options: Options) {
   let response: Response;
   try {
     response = await catalogueTransport.fetch(url, {
-      headers: { Range: "bytes=0-0" },
+      // As a player asks: YouTube can send the first byte of a file and refuse the rest.
+      headers: { Range: "bytes=0-" },
       signal: options.signal,
     });
   } catch {
@@ -101,7 +102,23 @@ export async function selectYouTubeMedia(
       manifest,
       allowExternalSubtitlesOnMaster: true,
     });
-    if (parsed?.kind !== "master" || delivery.live || soundOnly) return media;
+    if (parsed?.kind !== "master" || delivery.live) return media;
+    const trackOf = (group: string | undefined) => {
+      const tracks = parsed.renditions.filter(
+        (r) => r.type === "AUDIO" && r.groupId === group && r.url,
+      );
+      return (
+        tracks.find((r) => /original/i.test(r.name)) ?? tracks.find((r) => r.isDefault) ?? tracks[0]
+      );
+    };
+    if (soundOnly) {
+      // YouTube has a low and a high group; the best picture goes with the high one.
+      const best = parsed.variants.toSorted((a, b) => b.bandwidth - a.bandwidth)[0];
+      const track = trackOf(best?.audioGroup);
+      return track?.url
+        ? { ...media, source: mediaUrl(track.url), hlsMaxHeight: undefined }
+        : media;
+    }
     const variants = parsed.variants.filter(
       (v) =>
         v.resolution &&
@@ -127,11 +144,7 @@ export async function selectYouTubeMedia(
       throw new ExtractionError("YouTube doesn't offer this in a way Couch can play.");
     const chosen = pickForChoice(sizes, choice);
     const group = variants.find((v) => v.url === chosen.url)?.audioGroup;
-    const tracks = parsed.renditions.filter(
-      (r) => r.type === "AUDIO" && r.groupId === group && r.url,
-    );
-    const track =
-      tracks.find((r) => /original/i.test(r.name)) ?? tracks.find((r) => r.isDefault) ?? tracks[0];
+    const track = trackOf(group);
     if (group && !track?.url)
       throw new ExtractionError("YouTube doesn't offer this in a way Couch can play.");
     const video = mediaUrl(chosen.url);
@@ -177,7 +190,7 @@ export async function selectYouTubeMedia(
   };
 
   // YouTube sends HLS as fast as the line goes. A file comes hardly faster than it plays, and is refused at times.
-  if (hls && (delivery.live || !soundOnly || !audio)) {
+  if (hls && (delivery.live || !soundOnly || !audio || options.playlist)) {
     if (delivery.live || !sizes.length) return fromHls(hls);
     const hlsMedia = await tryHlsFallback();
     if (hlsMedia) return hlsMedia;

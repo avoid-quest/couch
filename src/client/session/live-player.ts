@@ -1,7 +1,7 @@
 import type { SendspinCoreConfig } from "@sendspin/sendspin-js";
 import workletUrl from "./live-worklet.ts?worker&url";
 import type { FeedStatus, FromFeed, FeedMessage, ToFeed, WorkletMessage } from "./live-feed";
-import { createLiveRing } from "./live-ring";
+import { createLiveRing, liveRingReader, onLiveRing, type LiveRing } from "./live-ring";
 import { createLiveSources } from "./live-sources";
 import { holdAudioSession } from "@avoid.quest/media/playback";
 import { addStats, noStats, type LiveClock } from "@avoid.quest/media/sync";
@@ -94,35 +94,55 @@ function reported(context: AudioContext): Latency {
 }
 
 // Plays what the feed sends through this page's own buffers, and tells it how that went as the worklet does.
-function playHere(context: AudioContext, output: AudioNode, feed: MessagePort) {
-  const sources = createLiveSources(context, output),
-    // Planned once for all the chunks that wait, or twice, as a slow phone's page can't for each: it hears its own message
-    // after theirs, or in Chrome after the first of them. A timer would do too, but a hidden and silent page's come once a
-    // second.
-    { port1: planner, port2: planned } = new MessageChannel();
+function playHere(context: AudioContext, output: AudioNode, feed: MessagePort, ring?: LiveRing) {
+  const sources = createLiveSources(context, output, !!ring);
   let epoch = 0,
-    reported = 0,
-    isDue = false;
+    reported = 0;
+  const report = () => {
+    if (context.currentTime - reported < reportSec) return;
+    reported = context.currentTime;
+    feed.postMessage({ epoch, stats: sources.takeStats() });
+  };
+  const atEnd = (end: () => void) =>
+    context.addEventListener("statechange", () => context.state === "closed" && end());
+  if (ring) {
+    // Not where chunks come as messages: there it may plan more than once for those that waited, and with longer plans it
+    // would stay behind.
+    const seen = () => document.visibilityState === "visible" && sources.comesBack();
+    document.addEventListener("visibilitychange", seen);
+    atEnd(() => document.removeEventListener("visibilitychange", seen));
+    const reader = liveRingReader(ring, sources);
+    return atEnd(
+      onLiveRing(ring, () => {
+        reader.take(0);
+        epoch = reader.epoch;
+        sources.planIfDue();
+        report();
+      }),
+    );
+  }
+  // Planned once for all the chunks that wait, or twice, as a slow phone's page can't for each: it hears its own message
+  // after theirs, or in Chrome after the first of them. A timer would do too, but a hidden and silent page's come once a
+  // second.
+  const { port1: planner, port2: planned } = new MessageChannel();
+  let isDue = false;
   planner.onmessage = () => {
     isDue = false;
     sources.planIfDue();
   };
-  context.addEventListener("statechange", () => context.state === "closed" && planner.close());
+  atEnd(() => planner.close());
   feed.onmessage = ({ data }: MessageEvent<WorkletMessage>) => {
     if (data.type === "reset") {
       epoch = data.epoch;
       return sources.reset();
     }
-    // A context that waits for a tap plays nothing: what it was given would pile up.
-    if (data.type !== "chunk" || context.state !== "running") return;
+    if (data.type !== "chunk") return;
     sources.push(data.chunk);
     if (!isDue) {
       isDue = true;
       planned.postMessage(null);
     }
-    if (context.currentTime - reported < reportSec) return;
-    reported = context.currentTime;
-    feed.postMessage({ epoch, stats: sources.takeStats() });
+    report();
   };
 }
 
@@ -300,6 +320,14 @@ export class LivePlayer {
     return this.ahead === undefined ? undefined : this.ahead * 1000;
   }
 
+  // What the browser reports of its output (ms): 0 until it runs, and where it never tells.
+  reportedMs() {
+    return (this.context?.outputLatency || 0) * 1000;
+  }
+  setSyncDelay(ms: number) {
+    this.send({ type: "delay", ms });
+  }
+
   // Once a second, in a group: how late the latest chunk since the last sample arrived.
   sampleArrival() {
     const arrival = this.arrival;
@@ -378,7 +406,8 @@ export class LivePlayer {
     this.onOutput?.(context, gain);
     // Chunks and the player's reports pass between it and the feed directly.
     const { port1, port2 } = new MessageChannel(),
-      ring = this.hasWorklet ? createLiveRing() : undefined;
+      // Without waitAsync, as in an older Firefox, a page would never hear of what is in it.
+      ring = this.hasWorklet || "waitAsync" in Atomics ? createLiveRing() : undefined;
     if (this.hasWorklet) {
       const node = new AudioWorkletNode(context, "couch-live", {
         numberOfInputs: 0,
@@ -386,7 +415,7 @@ export class LivePlayer {
       });
       node.connect(gain);
       node.port.postMessage({ port: port1, ring, isLive: this.isLive }, [port1]);
-    } else playHere(context, gain, port1);
+    } else playHere(context, gain, port1, ring);
     this.isAttached = true;
     this.send({ type: "port", port: port2, ring }, [port2]);
     this.sendClock();

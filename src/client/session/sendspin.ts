@@ -18,6 +18,7 @@ import {
   measureRoomArrivals,
   recurringLateMs,
   roomOutputMs,
+  roomReportedMs,
   sampleRoomArrival,
 } from "./room-arrivals";
 
@@ -316,6 +317,47 @@ const watchLive = (created: LivePlayer) => {
   if (lost !== undefined) lossy = [...lossy, lost > 0].slice(-lossySeconds);
   reportBehind({ sound: lossy.filter(Boolean).length > lossySeconds / 2 });
 };
+// An Earlier belongs to the output it was set on: Sendspin lets a player keep one for each. No browser says which output
+// plays, but Bluetooth reports a latency far from any other: 208 ms against 24 and 48 on one Mac, 368 against 200 on one
+// phone. One output's own reports wander, by 24 ms on that phone and in Chrome on Linux, so it's the middle one of five
+// seconds, and another output only beyond 50 ms, as for Couch's own player (live-player.ts anotherSec).
+const anotherMs = 50;
+const earliersKey = "couch.earliers"; // [its latency, its Earlier] of each output, the one in use last.
+const earlierKey = "sendspin-static-delay-ms-v2"; // The SDK's, of whatever plays.
+let reports: number[] = [];
+const keptEarliers = (): number[][] => {
+  try {
+    const kept: number[][] | null = JSON.parse(storage.getItem(earliersKey)!);
+    return kept?.filter(Array.isArray) ?? [];
+  } catch {
+    return [];
+  }
+};
+const followOutput = (room: Player) => {
+  const reportedMs = isOwn(room) ? room.reportedMs() : roomReportedMs();
+  // It isn't open yet, this browser never tells, or another tab is heard.
+  if (!reportedMs || !hearing) return;
+  reports = [...reports, reportedMs].slice(-5);
+  const outputMs = median(reports)!,
+    isThis = ([ms]: number[]) => Math.abs(ms! - outputMs) <= anotherMs;
+  // It's changing to another output.
+  if (reports.length < 5 || !isThis([reportedMs])) return;
+  const earliers = keptEarliers(),
+    inUse = earliers.at(-1),
+    known = earliers.findLast(isThis),
+    saved = Number(storage.getItem(earlierKey)) || 0,
+    isSet = saved !== inUse?.[1];
+  if (known === inUse && !isSet) return;
+  // One set since the last look is for the output that plays. An output nobody set one for keeps the one in use, so a
+  // report that strays never takes away what somebody set.
+  const earlier = isSet || !known ? saved : known[1]!,
+    others = earliers.filter((output) => output !== known);
+  storage.setItem(earliersKey, JSON.stringify([...others, [outputMs, earlier]]));
+  if (earlier === saved) return;
+  // The player saves it too, but Couch's own in its Worker, maybe only after the next look.
+  storage.setItem(earlierKey, String(earlier));
+  room.setSyncDelay(earlier);
+};
 // What a room in a group needs from a packet to its sound: its output, and how late packets reach it, decoded, in
 // its last minute. Core starts the group, and a room that joins it, that far ahead. The next player starts with it, or
 // with what Core sends ahead at most (scheduled-audio.ts reserveUs) where that's less, and measures anew. A page that
@@ -329,6 +371,7 @@ const opensMs = AndroidAudioContext ? mostSteadyMs : 0;
 let opens = false;
 const declareRoomNeed = (room: Player) => {
   if (sounding !== room) return;
+  followOutput(room);
   const own = isOwn(room),
     arrival = own ? room.sampleArrival() : sampleRoomArrival(),
     outputMs = own ? room.outputMs() : roomOutputMs(room);
@@ -398,6 +441,7 @@ export function listen(
       if (!live) {
         arrivals = [];
         latencyReadings = [];
+        reports = [];
         roomNeedMs = Math.min(mostAtFirstMs, Number(storage.getItem(needKey))) || undefined;
         opens = opensMs > 0 && !joins;
       }

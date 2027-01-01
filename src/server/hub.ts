@@ -56,7 +56,7 @@ import {
   type ProviderPage,
   type VideoQuality,
 } from "../shared/providers";
-import { audioExtensions } from "../shared/media";
+import { audioExtensions, episodeSeries } from "../shared/media";
 import { createSession, type MediaSource } from "./session";
 import { createAppearance } from "./appearance";
 import { openStore, type ProgressSnapshot } from "./store";
@@ -74,7 +74,9 @@ import { createAirPlay } from "./airplay";
 import { AIRPLAY_PUBLISHER, heldOutOf, liveTitle, type LiveSource } from "../shared/live-input";
 import { serveLiveStun } from "./live-stun";
 import { createLiveStreams, type LiveRendition } from "./live-stream";
-import { createContinuationResolver } from "./continuation";
+import { createContinue } from "./continue";
+import { createContinuationResolver, nextEpisode } from "./continuation";
+import { seriesOf } from "./series";
 import { createRadio } from "./radio";
 import { freshRadioProgramme } from "../shared/radio";
 import { editOf, type SessionPart } from "../shared/session-parts";
@@ -100,6 +102,7 @@ import { createSaved, type Take } from "./saved";
 import { savedDomains } from "../shared/saved";
 import { createHome } from "./home";
 import { createNewest } from "./newest";
+import { createOftenPlayed } from "./often-played";
 import { createPlaylists } from "./playlists";
 import { queueCursorIndex, upcomingQueue } from "../shared/queue";
 import { parsePlayOn, tabHeader, type PlayOutput } from "../shared/play-on";
@@ -3003,6 +3006,10 @@ export async function createHub(options: HubOptions) {
         ...saved,
         saveProgress(...progress) {
           const isWatched = store.saveProgress(...progress);
+          // One that was queued has no list of its own that says what follows it.
+          const [, item, entry, next] = progress;
+          if (item.watched && item.lastPlayedAt && entry && !next && seriesOf(entry))
+            void continuing.follow(entry, item.lastPlayedAt);
           // The session may be in the middle of a write that goes with it.
           if (isWatched) queueMicrotask(() => invalidate("for-later"));
           return isWatched;
@@ -4036,12 +4043,15 @@ export async function createHub(options: HubOptions) {
         const source = live.source(sourceOf(playback) ?? "");
         const current = state.currentEntryId ? state.queue[cursor] : undefined,
           mediaId = current && playbackMediaId(current);
+        const shown = current ?? state.queue[cursor + 1],
+          series = shown && episodeSeries(shown);
         return {
           id: playback.id,
           title:
             source && (current || source.intent === "live")
               ? liveTitle(source)
-              : ((current ?? state.queue[cursor + 1])?.title ?? null),
+              : (shown?.title ?? null),
+          ...(series ? { series } : {}),
           // Shown 40 points high, beside its name.
           thumbnail: pickImage(current?.images, { width: 200 })?.url ?? current?.thumbnail,
           ...(mediaId ? { mediaId } : {}),
@@ -4089,6 +4099,7 @@ export async function createHub(options: HubOptions) {
         quality: newest(device.id)?.data.quality,
         ...soundOf(device.id),
       })),
+      groups: store.groups(),
       liveSources: live.sources(),
     };
     const views = new Map<string, string>();
@@ -4145,6 +4156,7 @@ export async function createHub(options: HubOptions) {
             ? {
                 ...summary,
                 title: undefined,
+                series: undefined,
                 thumbnail: undefined,
                 mediaId: undefined,
                 playing: undefined,
@@ -4747,9 +4759,13 @@ export async function createHub(options: HubOptions) {
     onChange: () => invalidate("providers"),
     streamingCommunityOrigin: healStreamingCommunity,
   });
+  const oftenPlayed = createOftenPlayed(store);
   const whatsNew = createNewest({
     databasePath: options.databasePath,
-    followed: providers.publishers,
+    followed: async () => {
+      const saved = providers.publishers();
+      return [...saved, ...(await oftenPlayed(saved))];
+    },
     read: providers.latest,
     onChange: () => invalidate("providers"),
   });
@@ -4940,9 +4956,17 @@ export async function createHub(options: HubOptions) {
     cachedItem: providers.cachedItem,
     onChange: () => invalidate("progress"),
   });
+  const continuing = createContinue({
+    store,
+    nextEpisode: async (finished) => {
+      await streamingCommunityOrigin(finished.source.slice(4));
+      return nextEpisode(finished, shutdown.signal);
+    },
+    onChange: () => invalidate("progress"),
+  });
   const catalog = createCatalog({
     radio,
-    viewing: { store, session: viewing, refreshHistory: metadata.refreshHistory },
+    viewing: { store, session: viewing, continuing, refreshHistory: metadata.refreshHistory },
   });
   let pairWindow = Date.now();
   let wrongCodes = 0;
@@ -5851,7 +5875,7 @@ export async function createHub(options: HubOptions) {
           if (/^\/api\/hidden(?:\/|$)/.test(url.pathname))
             return cors(request, await hidden.handle(request, authorize));
           if (url.pathname === "/api/new")
-            return cors(request, whatsNew.handle(request, authorize));
+            return cors(request, await whatsNew.handle(request, authorize));
           if (/^\/api\/saved(?:\/|$)/.test(url.pathname))
             return cors(request, await saved.handle(request, authorize));
           if (/^\/api\/home(?:\/|$)/.test(url.pathname)) {
@@ -6430,6 +6454,12 @@ export async function createHub(options: HubOptions) {
             await enqueued;
             if (closed) return;
             playback = lookedAt(deviceId);
+          } else if (action.type === "saveGroup" || action.type === "removeGroup") {
+            // Anybody may, as with Home and Saved: a group gives nobody a right on its devices.
+            authorize();
+            if (action.type === "saveGroup") store.saveGroup(action.group);
+            else store.removeGroup(action.id);
+            broadcast();
           } else if (action.type === "askEveryDevice") {
             authorize();
             if (

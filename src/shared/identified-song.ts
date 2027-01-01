@@ -1,15 +1,7 @@
+import type { RecognizedSong } from "@avoid.quest/media/recognize";
 import { namesItsSong } from "@avoid.quest/sources";
 import type { PlaybackActor, QueueEntry } from "./protocol";
 import { providerForUrl } from "./providers";
-
-export type RecognizedSong = {
-  title: string;
-  artist?: string;
-  album?: string;
-  artworkUrl?: string;
-  url?: string;
-  provider: "shazam";
-};
 
 /** What played when someone asked, as it was called then. */
 export type HeardIn = {

@@ -113,6 +113,12 @@ Playback at a time.
 - `arrange` sets what a Playback plays on as a whole, as Sound here does: each
   Device named plays the picture, the sound or both, and the others leave. Core
   checks the rights to all that changes first, and refuses it whole.
+- A **group** (`device_groups` table, `SessionState.groups`) is a list of outputs saved under
+  a name, for everybody who uses this Couch. Any paired Device saves, changes and removes
+  one, as it gives nobody a right on its Devices: Play on and `arrange` play on it, and
+  check those. Who joins or leaves what plays there doesn't change it. A change names only
+  what changes, so two people who change one at once each keep theirs. A Device that is
+  forgotten leaves its groups, and one left with a single Device goes.
 - Commands for outputs and transport can name a Playback by its id, whatever the
   controller looks at. Core checks the actor's rights on that Playback and
   refuses a private one; without an id they act on the one in view.
@@ -154,6 +160,14 @@ each keep theirs, and Undo is a change like any other. A browser that kept a Hom
 of its own before that brings it once (`bringHome`): its shows join, and a row
 stays hidden only if no device that came showed it.
 
+**Continue** (`src/server/continue.ts`) holds what somebody left after its first minute, and
+the episode after one that was finished. A series has one place there: its latest play says
+where it was left, so older leftovers of it don't show, and one without a next episode
+goes. An item counts as played once it gets past 0:00. What was finished before Couch
+kept the next episode gets it once, when a Home first asks: at most as many series as
+Continue shows, one after the other. If a site doesn't answer, Core tries once more
+after its next start.
+
 **Saved** is four tables in one order (`src/server/saved-order.ts`): the lowest
 `position` first, whichever table holds it. The lists' stand in a table of their own,
 so that an older Couch can still write its lists. What is saved goes on top. A move says
@@ -164,12 +178,14 @@ channels, stations and what was watched: a film or video seen to the end after i
 was saved (`src/server/watched.ts`). One saved as it played, or once it was seen,
 stays in its place.
 
-**New** (`src/server/newest.ts`) is the newest from saved channels, artists, shows
-and programmes, each read at most once an hour, four at a time, only while a Home
-is open; one that fails keeps its last answer. An item is new from the day its
-source gives (YouTube's feeds, SoundCloud, Mixcloud, Radio archives). Without one
-(Bandcamp, RaiPlay, and YouTube's Videos while its feeds are down) it is new from
-when Core first saw it, and a page's first read only remembers what is there. A
+**New** (`src/server/newest.ts`) is the newest from saved channels, artists, shows,
+series and programmes, and from up to twelve that nobody saved but the house played at
+least three things of this month (`src/server/often-played.ts`, worked out from Played
+once an hour, so an hour adds twelve pages at most). Each is read at most once an hour,
+four at a time, only while a Home is open; one that fails keeps its last answer. An item
+is new from the day its source gives (YouTube's feeds, Twitch, SoundCloud, Mixcloud, Radio
+archives). Without one (Bandcamp, RaiPlay, StreamingCommunity, and YouTube's Videos while
+its feeds are down) it is new from when Core first saw it, and a page's first read only remembers what is there. A
 real date wins once it comes.
 
 ## Rendering

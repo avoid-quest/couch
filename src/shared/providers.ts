@@ -305,9 +305,13 @@ export function mediaIdentity(value: string) {
 
 /** Whether a page publishes something New can read: a channel, an artist, a show or a programme, not an album or a playlist. */
 export const publishes = (item: Pick<ProviderItem, "provider" | "kind" | "url">) =>
-  (["youtube", "bandcamp"].includes(item.provider) && item.kind === "channel") ||
+  (["youtube", "twitch", "bandcamp"].includes(item.provider) && item.kind === "channel") ||
   (["soundcloud", "mixcloud", "archives"].includes(item.provider) && item.kind !== "media") ||
-  (item.provider === "raiplay" && item.kind === "collection" && !pageSection(item));
+  (item.provider === "raiplay" && item.kind === "collection" && !pageSection(item)) ||
+  // Its genres and its archive are lists of everything.
+  (item.provider === "streamingcommunity" &&
+    item.kind === "collection" &&
+    item.url.includes("/titles/"));
 
 /** The sources that have only sound. */
 export const musicProviders: ReadonlySet<ProviderId> = new Set([

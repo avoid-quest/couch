@@ -1,4 +1,7 @@
+import { findSong, type SearchableSource, type SourceServices } from "@avoid.quest/sources";
 import { Spotify } from "@avoid.quest/sources/spotify";
+import { YouTubeDirect } from "@avoid.quest/sources/youtube-direct";
+import { Option, Stream } from "effect";
 import { runtime } from "../runtime";
 import { providerFailure, sourceItem } from "./source";
 import {
@@ -7,44 +10,13 @@ import {
   type ProviderItem,
   type ProviderPage,
 } from "../../shared/providers";
-import { searchWords } from "@avoid.quest/sources";
 import { label, ProviderError, withProviderItem } from "./http";
-import { browseYouTube } from "./youtube";
 
 const changed = () =>
   new ProviderError("Spotify changed its player page. Couch can't read this link yet.");
 const unavailable = () => new ProviderError("Spotify's search didn't answer. Try again.");
-// Spotify plays only in its own DRM player; each track plays from its closest YouTube upload.
+// Spotify plays only in its own DRM player; each track plays from the YouTube upload that Kit finds for it.
 const from = "plays from YouTube";
-// A match is the same recording when its length is within this of Spotify's (live and radio edits differ by more).
-const matchSeconds = 10;
-// Words that name another version of a song in an upload's title.
-const versionWords = [
-  "cover",
-  "karaoke",
-  "instrumental",
-  "live",
-  "remix",
-  "nightcore",
-  "sped",
-  "slowed",
-  "reverb",
-  "8d",
-  "acoustic",
-  "reaction",
-  "tutorial",
-  "lesson",
-];
-
-// The words an upload's title must carry: Spotify's title without its "(feat. …)", "[…]" or " - Remastered …" parts.
-function titleWords(title: string): string[] {
-  const core = title
-    .split(" - ")[0]!
-    .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
-    .replace(/\s(?:feat|ft)\.?\s.*$/i, "");
-  const words = searchWords(core);
-  return words.length ? words : searchWords(title);
-}
 
 // A re-released song or album is another ID with the same title, byline and length: it reads as the same row, so it
 // shows once. Playlists and artists of one name are different ones.
@@ -58,7 +30,7 @@ const sameRow = (a: ProviderItem, b: ProviderItem) =>
     a.subtitle === b.subtitle &&
     Math.abs((a.duration ?? 0) - (b.duration ?? 0)) <= 5);
 
-export function createSpotifyCatalog(searchYouTube: typeof browseYouTube = browseYouTube) {
+export function createSpotifyCatalog(youtube: SearchableSource<SourceServices> = YouTubeDirect) {
   async function spotifyTrack(url: string, signal?: AbortSignal) {
     const read = Spotify.get(url);
     const value = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
@@ -66,7 +38,7 @@ export function createSpotifyCatalog(searchYouTube: typeof browseYouTube = brows
     const item = sourceItem("spotify", value);
     const artists = label(value.creator?.name);
     item.subtitle = artists ? `${artists}, ${from}` : from;
-    return { item, artists, names: value.artists };
+    return { item, song: value };
   }
 
   /** What open.spotify.com's search shows a logged-out visitor, in its order: the top result, songs, artists, albums, playlists. */
@@ -133,42 +105,23 @@ export function createSpotifyCatalog(searchYouTube: typeof browseYouTube = brows
     });
   }
 
-  /** The YouTube upload a Spotify track plays from: a search hit naming its title and an artist, closest in length within ±10 s. */
+  /** The YouTube upload a Spotify track plays from. */
   async function match(
     url: string,
     signal?: AbortSignal,
   ): Promise<{ url: string; item: ProviderItem }> {
     const link = spotifyLink(url);
     if (link?.kind !== "track") throw new ProviderError("Choose a Spotify track.", 400);
-    const { item, artists, names } = await spotifyTrack(link.url, signal);
+    const { item, song } = await spotifyTrack(link.url, signal);
     if (!item.duration) throw changed();
-    const query = `${artists ?? ""} ${item.title}`.trim().slice(0, 200);
-    const title = titleWords(item.title);
-    const credits = (names ?? (artists ? [artists] : [])).map(searchWords);
-    const off = (hit: ProviderItem) => Math.abs(hit.duration! - item.duration!);
-    // Another version of the song (a cover, a remix, live…) only stands in when the track itself is that version; an
-    // artist's name (the band Live) names no version.
-    const ownWords = new Set([...searchWords(item.title), ...credits.flat()]);
-    const otherVersion = (words: Set<string>) =>
-      versionWords.some((word) => words.has(word) && !ownWords.has(word));
-    const hit = (await searchYouTube({ query }, signal)).items
-      .filter((hit) => {
-        if (hit.kind !== "media" || hit.live || hit.duration === undefined) return false;
-        if (off(hit) > matchSeconds) return false;
-        const words = new Set(searchWords(`${hit.title} ${hit.subtitle ?? ""}`));
-        const titled = new Set(searchWords(hit.title));
-        return (
-          !otherVersion(titled) &&
-          title.every((word) => titled.has(word)) &&
-          (!credits.length || credits.some((name) => name.every((word) => words.has(word))))
-        );
-      })
-      .reduce<ProviderItem | undefined>(
-        (best, hit) => (best && off(best) <= off(hit) ? best : hit),
-        undefined,
-      );
-    if (!hit) throw new ProviderError("Couch found no YouTube upload of this Spotify track.", 404);
-    return { url: hit.url, item };
+    const found = await runtime
+      .runPromise(Stream.runLast(findSong(song, [youtube])), { signal })
+      .catch(providerFailure(signal));
+    // What is live on YouTube has no length.
+    const upload = Option.getOrElse(found, () => []).find((version) => version.durationSec);
+    if (!upload)
+      throw new ProviderError("Couch found no YouTube upload of this Spotify track.", 404);
+    return { url: upload.url, item };
   }
 
   return { browse, match };

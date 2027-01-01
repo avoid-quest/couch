@@ -12,8 +12,10 @@ const longest = 160 * block;
 // It plans anew once less than this is left of the chunks it has: a phone's page may take 20 ms to get to it. With each
 // chunk it would be busy with little else.
 const enough = 24 * block;
-// It plans this far ahead, as long as a phone holds its page up.
+// It plans this far ahead, as long as a phone holds its page up. Just after the page is seen again that's up to 130 ms, on
+// top of the wait for the next chunk and of the plan's own time.
 const reach = 48 * block;
+const reachBack = 140 * block;
 // The step from one plan to the next has settled after this long.
 const settles = 2 * block;
 // Firefox takes what a buffer holds as it's set, where the standard says as its source starts.
@@ -22,7 +24,8 @@ const takesAsSet = /Firefox/.test(globalThis.navigator?.userAgent ?? "");
 // from: the frame its buffer begins at. end: of its sound, or of the 2 ms it dies away in where nothing follows in time.
 type Piece = { source: AudioBufferSourceNode; buffer: AudioBuffer; from: number; end: number };
 
-export function createLiveSources(context: AudioContext, output: AudioNode) {
+// keeps: its chunks' arrays are used again (live-ring.ts).
+export function createLiveSources(context: AudioContext, output: AudioNode, keeps = false) {
   const rate = context.sampleRate,
     hider = createLiveHider(),
     places: Place[] = Array.from({ length: blocks }, () => hider.save()),
@@ -124,7 +127,8 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
   // up, and further while none comes.
   const planAnew = () => {
     clearTimeout(timer);
-    const earliest = changeable();
+    const earliest = changeable(),
+      furthest = earliest + (hider.isBack(earliest) ? reachBack : reach);
     if (came.length) {
       const from = Math.max(earliest, Math.min(end, hider.isFar(end) ? earliest : known));
       takeBack(from);
@@ -132,13 +136,13 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
         hider.push(chunk, at);
         // The hider has a copy. A phone's browser would keep the chunk until it collects all its garbage, and does that
         // the sooner the more there is: it holds up the page, the Worker and the sound's own thread.
-        for (const { buffer } of chunk.channels) (buffer as ArrayBuffer).transfer?.(0);
+        if (!keeps) for (const { buffer } of chunk.channels) (buffer as ArrayBuffer).transfer?.(0);
       }
       // Both in one buffer, as each start costs a phone much and leaves garbage. With little left before it, what's there
       // goes out first.
-      plan(from, known - earliest < enough / 3 ? 0 : earliest + reach, true);
+      plan(from, known - earliest < enough / 3 ? 0 : furthest, true);
     }
-    plan(Math.max(end, earliest), earliest + reach);
+    plan(Math.max(end, earliest), furthest);
     // Again before little is left of what's there, or else of what hides the next chunk.
     if (hider.isQuiet || context.state !== "running") return;
     const until = known - earliest > enough ? known : end;
@@ -147,11 +151,24 @@ export function createLiveSources(context: AudioContext, output: AudioNode) {
 
   return {
     takeStats: hider.takeStats,
-    // A chunk that follows the last one, as it comes.
-    push: (chunk: LiveChunk) => void came.push({ chunk, at: changeable() }),
+    // The chunks that wait to be planned.
+    get length() {
+      return came.length;
+    },
+    // A chunk that follows the last one, as it comes. A context that waits for a tap plays nothing: what it was given would
+    // pile up, and its arrays may be used again.
+    push(chunk: LiveChunk) {
+      if (context.state === "running") came.push({ chunk, at: changeable() });
+      else came = [];
+    },
     // Once for all that came. They can wait while enough of the sound before them is planned.
     planIfDue() {
       if (came.length && (known - changeable() <= enough || hider.isFar(end))) planAnew();
+    },
+    // The page is seen again.
+    comesBack() {
+      hider.comesBack(changeable());
+      planAnew();
     },
     reset() {
       clearTimeout(timer);

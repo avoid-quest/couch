@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { resolveVideoDelivery } from "../src/server/kit-video-media";
+import type { MediaDelivery } from "@avoid.quest/sources";
+import { buildKitWebMedia, resolveVideoDelivery } from "../src/server/kit-video-media";
+import { catalogueTransport } from "../src/server/providers/http";
 import type { VideoDeliveryResult } from "../src/server/video-delivery";
 
 describe("direct video delivery", () => {
@@ -22,6 +24,45 @@ describe("direct video delivery", () => {
     expect(resolveVideoDelivery(direct, { output: { picture: false, sound: true } }).source).toBe(
       url,
     );
+  });
+
+  test("chapters come with the media, or are asked for where they take a request", async () => {
+    const url = "https://www.twitch.tv/videos/2911384262";
+    const primary = { url: "https://media.example/a.mp4", protocol: "progressive" } as const;
+    const chaptersOf = (delivery: Partial<MediaDelivery>) =>
+      buildKitWebMedia({
+        extractor: "test",
+        url: primary.url,
+        delivery: { source: "mixcloud", url, primary, ...delivery },
+      }).chapters;
+    const chapters = [{ startSec: 0, title: "Intro" }];
+    expect(chaptersOf({ chapters })).toEqual(chapters);
+    expect(chaptersOf({})).toBeUndefined();
+    expect(chaptersOf({ source: "youtube" })).toBeFunction();
+    expect(chaptersOf({ source: "twitch", live: true })).toBeUndefined();
+
+    const { fetch } = catalogueTransport;
+    catalogueTransport.fetch = Object.assign(
+      async () =>
+        Response.json({
+          data: {
+            video: {
+              moments: {
+                edges: [{ node: { description: "Chess", positionMilliseconds: 0 } }],
+              },
+            },
+          },
+        }),
+      { preconnect: () => {} },
+    );
+    try {
+      const ask = chaptersOf({ source: "twitch" });
+      expect(typeof ask === "function" && (await ask(AbortSignal.timeout(1000)))).toEqual([
+        { startSec: 0, title: "Chess" },
+      ]);
+    } finally {
+      catalogueTransport.fetch = fetch;
+    }
   });
 
   test("an audio-only item needs at least one usable rendition", () => {

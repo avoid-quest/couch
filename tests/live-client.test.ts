@@ -97,8 +97,10 @@ const check = (source: string, couchApp = "undefined") => {
       captures.push(stream);
       return stream;
     };
+    // Browsers keep an input's name and id to themselves until the page has had access.
+    const named = { kind: "audioinput", deviceId: "interface", label: "USB interface" }, nameless = { kind: "audioinput", deviceId: "", label: "" };
     Object.defineProperty(globalThis, "navigator", { value: { mediaDevices: { getDisplayMedia: capture, getUserMedia: capture, enumerateDevices: async () => [
-      { kind: "audioinput", deviceId: "interface", label: "USB interface" }, { kind: "videoinput", deviceId: "camera" }
+      captures.length ? named : nameless, { kind: "videoinput", deviceId: "camera" }
     ] } }, configurable: true });
     const { createLiveSession } = await import("./src/client/session/live.ts");
     const iceServers = [{ urls: "turn:relay.example:3478?transport=tcp", username: "test", credential: "test-only" }];
@@ -250,6 +252,7 @@ test("a page that played sound still gets the microphone in Safari, and plays on
   assert.equal(audio.type, "auto", "as long as the microphone is open");
   await session.end();
   assert.equal(audio.type, "playback");
+  devices.enumerateDevices = async () => [nameless];
   devices.getUserMedia = async () => { throw new DOMException("", "NotAllowedError"); };
   await assert.rejects(session.audioInputs(), /wasn't allowed/);
   await assert.rejects(session.start({ kind: "microphone" }), /wasn't allowed/);
@@ -332,13 +335,42 @@ test("system audio retains only a small idle picture and never sends its video t
 
 test("choosing an audio input releases its permission probe and captures the selected device", () =>
   check(`
-  assert.deepEqual(await session.audioInputs(), [{ kind: "audioinput", deviceId: "interface", label: "USB interface" }]);
+  assert.deepEqual(await session.audioInputs(), [named]);
   assert.ok(captures[0].getTracks().every(track => track.stopped));
   assert.equal(commands.length, 0, "listing devices must not publish capture");
   await session.start({ kind: "microphone", audioDeviceId: "interface" });
   assert.deepEqual(captureRequests[1].audio.deviceId, { exact: "interface" });
   await assert.rejects(session.audioInputs(), /Stop sharing/);
 `));
+
+test("listing inputs opens the microphone once for their names, and not at all while they're known", () =>
+  check(`
+  const devices = navigator.mediaDevices;
+  assert.deepEqual(await session.audioInputs(), [named]);
+  assert.deepEqual(await session.audioInputs(), [named]);
+  assert.equal(captureRequests.length, 1);
+  let answer;
+  devices.enumerateDevices = () => new Promise(resolve => { answer = resolve; });
+  const canceled = session.audioInputs();
+  await flush();
+  await session.end();
+  answer([nameless]);
+  await assert.rejects(canceled, /canceled/);
+  assert.equal(captureRequests.length, 1, "a form closed meanwhile opens nothing");
+`));
+
+test("the app lists its native inputs after a refusal, and the browser's names without opening one", () =>
+  check(
+    `
+  const devices = navigator.mediaDevices, native = { deviceId: "native:interface", label: "Interface · Native", nativeChannels: 2 };
+  devices.getUserMedia = async () => { throw new DOMException("", "NotAllowedError"); };
+  assert.deepEqual(await session.audioInputs(true), [native]);
+  devices.enumerateDevices = async () => [named];
+  assert.deepEqual(await session.audioInputs(true), [native, named]);
+  assert.deepEqual(prepared, [{ kind: "microphone" }, null, { kind: "microphone" }, null]);
+`,
+    `Object.assign(${desktop}, { nativeAudioInputs: async () => [{ uid: "interface", name: "Interface", channels: 2 }] })`,
+  ));
 
 test("leaving a publishing page ends capture before its control socket closes", () =>
   check(`
