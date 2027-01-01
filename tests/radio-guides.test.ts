@@ -391,7 +391,7 @@ test("a guide read that failed without the network is read again as soon as it i
 });
 
 test("retryAfter reads delay-seconds digits or a GMT HTTP-date, held between 30 s and 15 min", () => {
-  const now = Date.parse("2026-12-14T12:00:00Z");
+  const today = Date.parse("2026-12-14T12:00:00Z");
   const cases: [string | null, number | undefined][] = [
     [null, undefined],
     ["soon", undefined],
@@ -406,7 +406,7 @@ test("retryAfter reads delay-seconds digits or a GMT HTTP-date, held between 30 
     ["2026-12-14T12:05:00Z", undefined],
     ["Mon, 14 Dec 2026 13:05:00 +0100", undefined],
   ];
-  expect(cases.map(([header]) => retryAfter(header, now))).toEqual(
+  expect(cases.map(([header]) => retryAfter(header, today))).toEqual(
     cases.map(([, ms]) => ms)
   );
 });

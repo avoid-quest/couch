@@ -46,8 +46,8 @@ function play(
     queue = [...chunks];
   for (let now = 0; now < length; now += quantum) {
     while (queue.length && present(queue[0]).at <= now) {
-      const { frame, length } = present(queue.shift());
-      hider.push(chunkAt(frame, length), now + ahead);
+      const { frame, length: frameCount } = present(queue.shift());
+      hider.push(chunkAt(frame, frameCount), now + ahead);
     }
     hider.render(
       now + ahead,
@@ -838,11 +838,11 @@ function playSources(
     played = Math.max(played, frame);
   };
   Object.assign(context, {
-    createBuffer(_channels: number, length: number) {
+    createBuffer(_channels: number, frameCount: number) {
       buffers++;
       return {
-        length,
-        sound: new Float32Array(length),
+        length: frameCount,
+        sound: new Float32Array(frameCount),
         copyToChannel(from: Float32Array, channel: number) {
           playTo(Math.floor(context.now * 48_000));
           if (!channel) this.sound.set(from);
@@ -879,18 +879,22 @@ function playSources(
       if (when < context.now + context.baseLatency) late++;
       const from = Math.round(when * 48_000),
         begins = Math.round(offset * 48_000),
-        sound = present(this.set).sound.subarray(
+        heardSound = present(this.set).sound.subarray(
           begins,
           begins + Math.floor(duration * 48_000) + 1
         );
-      Object.assign(this.piece, { from, to: from + sound.length, sound });
+      Object.assign(this.piece, {
+        from,
+        to: from + heardSound.length,
+        sound: heardSound,
+      });
       started.push(this.piece);
     }
     stop(when: number) {
-      const { from, sound } = this.piece;
+      const { from, sound: heardSound } = this.piece;
       this.piece.to = Math.max(
         from,
-        Math.min(from + sound.length, Math.round(when * 48_000))
+        Math.min(from + heardSound.length, Math.round(when * 48_000))
       );
     }
   }
@@ -962,7 +966,7 @@ function playSources(
     }
     addStats(stats, sources.takeStats());
     keeps = given.filter(({ channels }) =>
-      channels.some(({ length }) => length)
+      channels.some(({ length: frameCount }) => frameCount)
     ).length;
   } finally {
     for (const spy of spies) spy.mockRestore();

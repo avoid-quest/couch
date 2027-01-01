@@ -295,11 +295,16 @@ describe("Picture and Sound", () => {
   });
 
   test("a device that waits paused elsewhere isn't playing", () => {
-    const status = (status: PlaybackSummary["status"]) =>
+    const status = (shownAs: PlaybackSummary["status"]) =>
       row(
         session({
           others: [
-            other({ id: "x", title: "Song", status, outputs: [both("tv")] }),
+            other({
+              id: "x",
+              title: "Song",
+              status: shownAs,
+              outputs: [both("tv")],
+            }),
           ],
         }),
         "tv"

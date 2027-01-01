@@ -9,7 +9,7 @@ import {
 } from "bun:test";
 
 import { createPassThrough } from "../src/server/pass-through";
-import { urlOf, present, statusOf } from "./values.fixture";
+import { urlOf, present, statusOf, urisIn } from "./values.fixture";
 
 const sourceOf = async (found: Promise<{ source: string }>) => {
   const { source } = await found;
@@ -81,14 +81,14 @@ function fixture() {
   const prepare = (
     url = source,
     playbackId = "playing",
-    destination: Parameters<typeof relay.prepare>[3] = target,
+    toDevice: Parameters<typeof relay.prepare>[3] = target,
     headers: Record<string, string> = {}
   ) =>
     relay.prepare(
       playbackId,
       { source: url, publicNetwork: true },
       headers,
-      destination,
+      toDevice,
       signal()
     );
   const serve = (url: string, headers?: HeadersInit) =>
@@ -270,11 +270,11 @@ test("public segments go direct only from the probed HTTPS origin, and their pla
   destination(playlist, "playlist", variant);
   expect(f.relay.direct("playing", [media.source])).toBe(false);
   for (let reload = 0; reload < 2; reload++) {
-    const answer = await f.serve(playlist);
-    const text = await answer.text();
-    const children = [...text.matchAll(/URI="([^"]+)"/gu)]
-      .map((match) => present(match[1]))
-      .concat(text.split("\n").filter((line) => line && !line.startsWith("#")));
+    const served = await f.serve(playlist);
+    const text = await served.text();
+    const children = urisIn(text).concat(
+      text.split("\n").filter((line) => line && !line.startsWith("#"))
+    );
     destination(
       present(children[0]),
       "bytes",
@@ -326,9 +326,7 @@ test("public master playlists protect relative, scheme-relative and rendition de
   const result = await f.serve(media.source);
   expect(result.status).toBe(200);
   const text = await result.text();
-  const attributes = [...text.matchAll(/URI="([^"]+)"/gu)].map((match) =>
-    present(match[1])
-  );
+  const attributes = urisIn(text);
   destination(
     present(attributes[0]),
     "playlist",
@@ -373,9 +371,7 @@ test("public media playlists protect keys, maps, low-latency parts and every seg
   const result = await f.serve(media.source);
   const text = await result.text();
   expect(result.status).toBe(200);
-  const attributes = [...text.matchAll(/URI="([^"]+)"/gu)].map((match) =>
-    present(match[1])
-  );
+  const attributes = urisIn(text);
   for (const [index, upstream] of [
     "https://keys.example/key",
     "https://media.example/init.mp4",
@@ -423,9 +419,9 @@ test.each([
     expect(master.status).toBe(200);
     sourceHeaders(present(f.requests.at(-1)).headers, true);
     const text = await master.text();
-    const playlists = [...text.matchAll(/URI="([^"]+)"/gu)]
-      .map((match) => present(match[1]))
-      .concat(text.split("\n").filter((line) => line && !line.startsWith("#")));
+    const playlists = urisIn(text).concat(
+      text.split("\n").filter((line) => line && !line.startsWith("#"))
+    );
     expect(playlists).toHaveLength(3);
     for (const playlist of playlists) {
       const authorized =
@@ -435,11 +431,9 @@ test.each([
       expect(result.status).toBe(200);
       sourceHeaders(present(f.requests.at(-1)).headers, authorized);
       const body = await result.text();
-      const children = [...body.matchAll(/URI="([^"]+)"/gu)]
-        .map((match) => present(match[1]))
-        .concat(
-          body.split("\n").filter((line) => line && !line.startsWith("#"))
-        );
+      const children = urisIn(body).concat(
+        body.split("\n").filter((line) => line && !line.startsWith("#"))
+      );
       expect(children).toHaveLength(5);
       for (const child of children) {
         expect(await statusOf(f.serve(child))).toBe(200);
@@ -715,7 +709,7 @@ test("a subtitle's failed segment is never missing, which would end the film", a
   }
   const answer = await f.serve(await sourceOf(f.prepare()));
   const master = await answer.text();
-  const subtitles = present(present(/URI="([^"]+)"/u.exec(master))[1]);
+  const subtitles = present(urisIn(master)[0]);
   const picture = present(
     master.split("\n").find((line) => line && !line.startsWith("#"))
   );
@@ -842,8 +836,8 @@ test("a refused playlist renews the item once, and the links Core gave read the 
     target,
     signal()
   );
-  const answer = await f.serve(media.source);
-  const all = await answer.text();
+  const served = await f.serve(media.source);
+  const all = await served.text();
   const link = present(
     all.split("\n").find((line) => line && !line.startsWith("#"))
   );
@@ -1226,9 +1220,7 @@ test("a finished playlist's refused init file or key renews the item and reads i
   );
   const answer = await f.serve(await firstLink(f, media.source));
   const text = await answer.text();
-  const uris = [...text.matchAll(/URI="([^"]+)"/gu)].map((match) =>
-    present(match[1])
-  );
+  const uris = urisIn(text);
   destination(
     present(uris[0]),
     "bytes",

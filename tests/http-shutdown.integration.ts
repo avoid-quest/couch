@@ -62,9 +62,9 @@ async function fixture(
   });
   const clients: Array<Socket | WebSocket> = [];
   t.after(async () => {
-    for (const client of clients) {
-      if (client instanceof WebSocket) client.terminate();
-      else client.destroy();
+    for (const peer of clients) {
+      if (peer instanceof WebSocket) peer.terminate();
+      else peer.destroy();
     }
     try {
       await bounded(listener.stop(), "fixture cleanup");
@@ -188,8 +188,8 @@ for (const mode of modes) {
     async (t) => {
       const entered = Promise.withResolvers<void>(),
         aborted = Promise.withResolvers<void>();
-      const f = await fixture(t, mode, async (request) => {
-        request.signal.addEventListener("abort", () => aborted.resolve(), {
+      const f = await fixture(t, mode, async (asked) => {
+        asked.signal.addEventListener("abort", () => aborted.resolve(), {
           once: true,
         });
         entered.resolve();
@@ -210,11 +210,11 @@ for (const mode of modes) {
     async (t) => {
       const entered = Promise.withResolvers<void>(),
         ran = Promise.withResolvers<void>();
-      const f = await fixture(t, mode, async (request) => {
-        const left = once(request.signal, "abort");
+      const f = await fixture(t, mode, async (asked) => {
+        const left = once(asked.signal, "abort");
         entered.resolve();
         await left;
-        afterResponse(request, ran.resolve);
+        afterResponse(asked, ran.resolve);
         return new Response();
       });
       const socket = await f.client();
@@ -231,9 +231,9 @@ for (const mode of modes) {
     async (t) => {
       let customCloses = 0;
       const customClosed = Promise.withResolvers<void>();
-      const f = await fixture(t, mode, (request, upgrade) =>
+      const f = await fixture(t, mode, (asked, upgrade) =>
         Promise.try(() => {
-          if (new URL(request.url).pathname === "/custom")
+          if (new URL(asked.url).pathname === "/custom")
             upgrade((socket) => {
               socket.on("message", (data) => socket.send(`custom:${data}`));
               socket.once("close", () => {
@@ -275,10 +275,10 @@ for (const mode of modes) {
     `${mode}: request conversion, HEAD, body limit and rejected upgrade remain intact`,
     { timeout: 5000 },
     async (t) => {
-      const f = await fixture(t, mode, async (request) => {
-        const path = new URL(request.url).pathname;
+      const f = await fixture(t, mode, async (asked) => {
+        const path = new URL(asked.url).pathname;
         assert.equal(
-          new URL(request.url).protocol,
+          new URL(asked.url).protocol,
           mode === "shared-https" ? "https:" : "http:"
         );
         if (path === "/upgrade")
@@ -290,7 +290,7 @@ for (const mode of modes) {
         if (path === "/error") throw new Error("fixture");
         if (path === "/head")
           return new Response("hidden", { headers: { "X-Fixture": "head" } });
-        return new Response(await request.text(), {
+        return new Response(await asked.text(), {
           headers: { "Content-Type": "text/plain" },
         });
       });

@@ -151,12 +151,13 @@ for (const silent of [false, true])
         { encoding: "utf8" }
       );
       assert.equal(probe.status, 0, probe.stderr);
-      const pts = /Parsed_showinfo.*?\bn:\s*0\s.*?pts_time:([\d.]+)/u.exec(
-        probe.stderr
-      );
+      const pts =
+        /Parsed_showinfo.*?\bn:\s*0\s.*?pts_time:(?<seconds>[\d.]+)/u.exec(
+          probe.stderr
+        );
       assert.ok(pts);
       const capturePosition = () =>
-        Number(pts[1]) + 14 + (Date.now() - began) / 1000;
+        Number(pts.groups?.seconds) + 14 + (Date.now() - began) / 1000;
       await listening(server);
       const address = server.address();
       assert.ok(address && typeof address === "object");

@@ -306,9 +306,9 @@ void test("Continue holds what is watched again, not what was skipped in its fir
       title: name,
       source: `web:https://soundcloud.com/artist/${name}`,
     };
-    const mediaId = present(playbackMediaId(entry));
+    const playedId = present(playbackMediaId(entry));
     const item = {
-      mediaId,
+      mediaId: playedId,
       title: name,
       position,
       duration: 4000,

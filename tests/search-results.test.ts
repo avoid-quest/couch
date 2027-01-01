@@ -690,7 +690,9 @@ test("what leads is what people mean, on what the sources really answered", () =
 });
 
 test("the slowest sources don't change what leads", () => {
-  for (const query of Object.keys(recorded).filter((query) => query !== "u"))
+  for (const query of Object.keys(recorded).filter(
+    (searched) => searched !== "u"
+  ))
     expect([query, leadOf(query, ["youtube", "archives"])]).toEqual([
       query,
       leadOf(query),
@@ -905,7 +907,7 @@ test("each played episode is its own, and a played film or a saved station stand
       { held: true }
     )
   );
-  const film = playable("played:film", "The Bear", `${site}/watch/112`, {
+  const movie = playable("played:film", "The Bear", `${site}/watch/112`, {
     held: true,
   });
   const online = playable("sc:112", "The Bear", `${site}/titles/112-the-bear`);
@@ -924,7 +926,7 @@ test("each played episode is its own, and a played film or a saved station stand
   const found = groupHits(
     summariesOf(online, same),
     { query: "the bear", scope: everything },
-    [...episodes, film, station]
+    [...episodes, movie, station]
   );
   expect(shownIds(found).toSorted()).toEqual([
     "house played:1",
@@ -968,12 +970,12 @@ test("what the house played leads by its name, before a film and an artist of th
       kind: "Music",
     }
   );
-  const film = playable(
+  const movie = playable(
     "sc:1",
     "Heat",
     "https://streamingcommunityz.tours/it/titles/7-heat"
   );
-  expect(leadingHit([film, own], "heat")).toBe(own);
+  expect(leadingHit([movie, own], "heat")).toBe(own);
   const station = playable("station:1", "NTS Radio | Channel 2", "", {
     held: true,
     source: "Radio",

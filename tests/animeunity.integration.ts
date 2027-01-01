@@ -413,8 +413,8 @@ void test("unpublished episodes and malformed title identities cannot enter play
     fixture(titleHtml([ep(), ep(2, { public: 0, link: "private-file.mkv" })]))
   );
   assert.deepEqual(
-    title.items.map((row) =>
-      Number(new URL(row.url).pathname.split("/").at(-1))
+    title.items.map((line) =>
+      Number(new URL(line.url).pathname.split("/").at(-1))
     ),
     [5987]
   );
@@ -658,13 +658,15 @@ void test("existing AnimeUnity saves match browsed identities and toggle without
     type Kept = { id: string; url: string }[];
     const favorites = async () => {
       const response = await providers.handle(send("/api/providers/favorites"));
-      const { favorites } = await bodyOf<{ favorites: Kept }>(response);
-      return favorites;
+      const { favorites: fromProvider } = await bodyOf<{ favorites: Kept }>(
+        response
+      );
+      return fromProvider;
     };
     const saved = async () => {
       const response = await later.handle(send("/api/for-later"));
-      const { items } = await bodyOf<{ items: Kept }>(response);
-      return items;
+      const { items: laterItems } = await bodyOf<{ items: Kept }>(response);
+      return laterItems;
     };
     const counts = async () => {
       const [provider, forLater] = [await favorites(), await saved()];

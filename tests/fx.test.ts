@@ -52,7 +52,7 @@ test("FX commands admit complete chains of offered effects and refuse anything t
   expect(parseCommand(command(DEFAULT_FX_SETTINGS)).action).toMatchObject({
     settings: DEFAULT_FX_SETTINGS,
   });
-  for (const settings of [
+  for (const refused of [
     null,
     [],
     { enabled: true },
@@ -91,7 +91,7 @@ test("FX commands admit complete chains of offered effects and refuse anything t
       }))
     ),
   ]) {
-    expect(() => parseCommand(command(settings))).toThrow();
+    expect(() => parseCommand(command(refused))).toThrow();
   }
 });
 
@@ -176,7 +176,7 @@ test("Core lets a browser keep only files that are named after their content", a
     "/opendaw/wasm/engine.wasm",
   ];
   try {
-    for (const path of [...kept, ...asked.filter((path) => path !== "/")]) {
+    for (const path of [...kept, ...asked.filter((file) => file !== "/")]) {
       mkdirSync(dirname(join(directory, path)), { recursive: true });
       writeFileSync(join(directory, path), "");
     }
@@ -461,9 +461,9 @@ test("a chain saved under kit's own names opens under openDAW's, as loud and as 
     expect(read?.effects[order]).toMatchObject({ ...shared, id, order });
   expect(readFxSettings(read)).toEqual(read);
   expect(parseFxSettings(read)).toEqual(read);
-  const [reverb] = read?.effects ?? [];
+  const [room] = read?.effects ?? [];
   expect(
-    parseFxSettings({ enabled: true, effects: [{ ...reverb, wet: 13 }] })
+    parseFxSettings({ enabled: true, effects: [{ ...room, wet: 13 }] })
   ).toBeUndefined();
 });
 

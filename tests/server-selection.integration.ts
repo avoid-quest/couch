@@ -1244,12 +1244,12 @@ void test("Play on several Devices starts one Playback there, picture and sound 
 
 void test("everyone who queues before anything plays fills one Up next on the Couch, unless they chose a place", async () => {
   let guestToken = "";
-  const guestId = "g".repeat(43);
+  const newcomerId = "g".repeat(43);
   const f = await fixture((store) => {
-    guestToken = store.pair(guestId, "Guest");
+    guestToken = store.pair(newcomerId, "Guest");
   });
   try {
-    const guest = await f.connect(guestToken, guestId);
+    const guest = await f.connect(guestToken, newcomerId);
     for (const [who, id] of [
       [f.phone, "one"],
       [guest, "two"],
@@ -1306,12 +1306,12 @@ void test("an idle Device queues on the Couch, not on what somebody plays on a D
 
 void test("an idle Device queues on what somebody plays on a speaker they chose, which the house hears", async () => {
   let guestToken = "";
-  const guestId = "g".repeat(43);
+  const newcomerId = "g".repeat(43);
   const f = await fixture((store) => {
-    guestToken = store.pair(guestId, "Guest");
+    guestToken = store.pair(newcomerId, "Guest");
   });
   try {
-    const guest = await f.connect(guestToken, guestId);
+    const guest = await f.connect(guestToken, newcomerId);
     await guest.command({
       type: "enqueue",
       entry: f.entry("music"),
@@ -1539,7 +1539,7 @@ for (const [how, gone] of [
         });
         await until(() => f.speaker.state.currentEntryId === id);
         return present(outputsOf(f.speaker.state)).find(
-          ([id]) => id === speakerId
+          ([itemId]) => itemId === speakerId
         );
       };
       assert.deepEqual(
@@ -2288,14 +2288,14 @@ void test("a Device that leaves what others play privately isn't offered a way b
     await f.play(f.speaker, "album", speakerId);
     await until(() => !!f.phone.state.playbacks?.length);
     const playbackId = present(present(f.phone.state.playbacks)[0]).id;
-    const join: Action = {
+    const answer: Action = {
       type: "output",
       playbackId,
       deviceId: phoneId,
       picture: true,
       level: 40,
     };
-    await f.phone.command(join);
+    await f.phone.command(answer);
     await until(() => f.phone.state.outputs?.length === 2);
     await f.speaker.command({
       type: "sharing",
@@ -2310,7 +2310,7 @@ void test("a Device that leaves what others play privately isn't offered a way b
     assert.equal(here.undo, undefined);
     await f.phone.command(here.stop);
     await assert.rejects(
-      f.phone.command(join),
+      f.phone.command(answer),
       /can't control what plays there/u
     );
   } finally {

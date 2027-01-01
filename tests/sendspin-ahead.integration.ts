@@ -139,7 +139,8 @@ async function fixture(
     }
     const wav = counting(30),
       from = Number(
-        /^bytes=(\d+)-/u.exec(request.headers.range ?? "")?.[1] ?? 0
+        /^bytes=(?<from>\d+)-/u.exec(request.headers.range ?? "")?.groups
+          ?.from ?? 0
       );
     response.writeHead(206, {
       "Content-Length": wav.length - from,
@@ -258,8 +259,8 @@ async function fixture(
       kept = kept.filter((frame) => frame.timestamp < from);
       cleared.call(client, message);
     };
-    client.addStreamEndListener((roles) =>
-      streams.push(roles ? `end ${roles.join(",")}` : "end")
+    client.addStreamEndListener((wantedRoles) =>
+      streams.push(wantedRoles ? `end ${wantedRoles.join(",")}` : "end")
     );
     client.addAudioChunkListener((timestamp, bytes) => {
       frames.push({ timestamp, bytes: Buffer.from(bytes) });
@@ -534,7 +535,8 @@ for (const source of [
         const from = unrecoverable
           ? 0
           : Number(
-              /^bytes=(\d+)-/u.exec(request.headers.range ?? "")?.[1] ?? 0
+              /^bytes=(?<from>\d+)-/u.exec(request.headers.range ?? "")?.groups
+                ?.from ?? 0
             );
         response.setHeader("Content-Length", media.length - from);
         if (request.headers.range && !unrecoverable) {

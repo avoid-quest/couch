@@ -199,12 +199,12 @@ export async function runPlayerPerformance({
     }
     performance.mark("player-measure-end");
     const warm = frames
-      .filter((frame) => frame.phase.startsWith("warm"))
-      .map((frame) => frame.gap);
+      .filter((painted) => painted.phase.startsWith("warm"))
+      .map((painted) => painted.gap);
     const cold = summarize(
       frames
-        .filter((frame) => frame.phase.startsWith("cold"))
-        .map((frame) => frame.gap)
+        .filter((painted) => painted.phase.startsWith("cold"))
+        .map((painted) => painted.gap)
     );
     const steady = summarize(warm);
     const budget120 = 1000 / 120;
@@ -236,8 +236,8 @@ export async function runPlayerPerformance({
       cold,
       idle: summarize(
         frames
-          .filter((frame) => frame.phase === "idle")
-          .map((frame) => frame.gap)
+          .filter((painted) => painted.phase === "idle")
+          .map((painted) => painted.gap)
       ),
       frames: warm.length,
       frameMs: { median: steady.median, p95: steady.p95, max: steady.max },
@@ -267,7 +267,7 @@ export async function runPlayerPerformance({
       errors,
       transitions,
       ready,
-      slowFrames: frames.filter((frame) => frame.gap > budget120 * 1.5),
+      slowFrames: frames.filter((painted) => painted.gap > budget120 * 1.5),
       meets120HzBudget:
         !!warm.length &&
         cold.max <= budget120 * 1.5 &&
@@ -441,31 +441,31 @@ export async function prepareSeekPerformance(audioUrl?: string) {
         document.removeEventListener(name, capture);
       document.removeEventListener("pointermove", onMove);
       Element.prototype.getBoundingClientRect = originalRect;
-      const percentile = (values: number[], p: number) =>
+      const valueAt = (values: number[], p: number) =>
         values.toSorted((a, b) => a - b)[Math.floor(values.length * p)] ?? 0;
       const stats = (values: number[]) => ({
         frames: values.length,
-        median: percentile(values, 0.5),
-        p95: percentile(values, 0.95),
+        median: valueAt(values, 0.5),
+        p95: valueAt(values, 0.95),
         max: Math.max(0, ...values),
         over60HzFloor: values.filter((value) => value > 1000 / 60 + 1).length,
       });
-      const all = stats(frames.map((frame) => frame.gap));
+      const all = stats(frames.map((painted) => painted.gap));
       const phases = Object.fromEntries(
-        [...new Set(frames.map((frame) => frame.phase))].map((name) => [
+        [...new Set(frames.map((painted) => painted.phase))].map((name) => [
           name,
           {
             ...stats(
               frames
-                .filter((frame) => frame.phase === name)
-                .map((frame) => frame.gap)
+                .filter((painted) => painted.phase === name)
+                .map((painted) => painted.gap)
             ),
             chapterReads: chapters[name] ?? 0,
             geometryReads: geometry[name] ?? 0,
             commits: renders[name]?.length ?? 0,
             renderMs: {
               total: (renders[name] ?? []).reduce((sum, ms) => sum + ms, 0),
-              p95: percentile(renders[name] ?? [], 0.95),
+              p95: valueAt(renders[name] ?? [], 0.95),
             },
           },
         ])
@@ -506,11 +506,11 @@ export async function prepareSeekPerformance(audioUrl?: string) {
           frames.length > 0 && !all.over60HzFloor && !errors.length,
         meets120HzBudget:
           frames.length > 0 &&
-          frames.every((frame) => frame.gap <= 12.5) &&
+          frames.every((painted) => painted.gap <= 12.5) &&
           !errors.length,
         errors,
         longTasks,
-        slowFrames: frames.filter((frame) => frame.gap > 12.5),
+        slowFrames: frames.filter((painted) => painted.gap > 12.5),
       };
     },
   };

@@ -349,29 +349,23 @@ export async function prepareVideo(
       for (const peer of peers)
         for (const sender of peer.getSenders())
           if (sender.track?.kind === "video") {
-            const parameters = sender.getParameters();
-            parameters.encodings = parameters.encodings.map((encoding) => ({
+            const sending = sender.getParameters();
+            sending.encodings = sending.encodings.map((encoding) => ({
               ...encoding,
               maxBitrate: bitrate,
             }));
-            await sender.setParameters(parameters);
+            await sender.setParameters(sending);
           }
     if (jitter)
       for (const peer of peers)
-        for (const receiver of peer.getReceivers())
-          if (
-            receiver.track.kind === "video" &&
-            "jitterBufferTarget" in receiver
-          )
-            receiver.jitterBufferTarget = jitter === -1 ? null : jitter;
+        for (const viewer of peer.getReceivers())
+          if (viewer.track.kind === "video" && "jitterBufferTarget" in viewer)
+            viewer.jitterBufferTarget = jitter === -1 ? null : jitter;
     if (audioJitter)
       for (const peer of peers)
-        for (const receiver of peer.getReceivers())
-          if (
-            receiver.track.kind === "audio" &&
-            "jitterBufferTarget" in receiver
-          )
-            receiver.jitterBufferTarget = audioJitter;
+        for (const viewer of peer.getReceivers())
+          if (viewer.track.kind === "audio" && "jitterBufferTarget" in viewer)
+            viewer.jitterBufferTarget = audioJitter;
     if (
       (window as Window & { probeFrames?: boolean }).probeFrames &&
       video.srcObject instanceof MediaStream
@@ -465,7 +459,7 @@ export async function prepareVideo(
     };
     videoFrame = video.requestVideoFrameCallback(presented);
     const health = () => {
-      const quality = video.getVideoPlaybackQuality();
+      const frameQuality = video.getVideoPlaybackQuality();
       return {
         time: performance.now(),
         visibility: document.visibilityState,
@@ -475,8 +469,8 @@ export async function prepareVideo(
         readyState: video.readyState,
         width: video.videoWidth,
         height: video.videoHeight,
-        totalFrames: quality.totalVideoFrames,
-        droppedFrames: quality.droppedVideoFrames,
+        totalFrames: frameQuality.totalVideoFrames,
+        droppedFrames: frameQuality.droppedVideoFrames,
         status: latest?.status,
         error: latest?.error,
         capture: publisher
@@ -559,7 +553,7 @@ export async function prepareVideo(
                 stat.kind === "audio" &&
                 stat.type === type &&
                 stat[key] >
-                  (beforeStats.find((previous) => previous.id === stat.id)?.[
+                  (beforeStats.find((earlier) => earlier.id === stat.id)?.[
                     key
                   ] ?? 0)
             );
@@ -585,15 +579,15 @@ export async function prepareVideo(
               )
           )
           .map((stat) => {
-            const previous = beforeStats.find(
+            const earlier = beforeStats.find(
               (value) =>
                 value.peerIndex === stat.peerIndex && value.id === stat.id
             );
             const delta = (key: string) =>
-              previous &&
+              earlier &&
               typeof stat[key] === "number" &&
-              typeof previous[key] === "number"
-                ? stat[key] - previous[key]
+              typeof earlier[key] === "number"
+                ? stat[key] - earlier[key]
                 : null;
             const rate = (key: string) => {
               const value = delta(key);
@@ -635,8 +629,8 @@ export async function prepareVideo(
           stageFps,
           preWarmup,
           processorFrames,
-          pacing: pacing.map((stats, index) => ({
-            ...stats,
+          pacing: pacing.map((pace, index) => ({
+            ...pace,
             before: beforePacing[index],
           })),
           warmupDroppedFrames: before.droppedFrames - preWarmup.droppedFrames,
@@ -667,10 +661,10 @@ export async function prepareVideo(
           jitterTargets: peers.flatMap((peer) =>
             peer
               .getReceivers()
-              .filter((receiver) => receiver.track.kind === "video")
-              .map((receiver) => ({
-                supported: "jitterBufferTarget" in receiver,
-                target: receiver.jitterBufferTarget,
+              .filter((viewer) => viewer.track.kind === "video")
+              .map((viewer) => ({
+                supported: "jitterBufferTarget" in viewer,
+                target: viewer.jitterBufferTarget,
               }))
           ),
         };

@@ -33,7 +33,7 @@ const rootOptions = {
     (!namespace && "Needs unprivileged user namespaces (unshare -r)."),
 };
 const mutating =
-  /^(apt-get|adduser|chgrp|install|touch|ln|chmod|mv|mkdir|rm|cp|sync|flock) |^systemctl .*\b(enable|disable|start|stop|restart|reset-failed|daemon-reload|set-default|mask)\b|^couch /mu;
+  /^(?:apt-get|adduser|chgrp|install|touch|ln|chmod|mv|mkdir|rm|cp|sync|flock) |^systemctl .*\b(?:enable|disable|start|stop|restart|reset-failed|daemon-reload|set-default|mask)\b|^couch /mu;
 process.umask(0o022);
 const packages = readFileSync("packaging/tv/packages", "utf8")
   .trim()
@@ -257,7 +257,7 @@ void test(
     );
     assert.deepEqual(plan.refuse, []);
     const predicted = plan.would
-      .filter((line) => /^(Copy|Link) /u.test(line))
+      .filter((line) => /^(?:Copy|Link) /u.test(line))
       .map((line) => line.slice(5))
       .toSorted();
     assert.ok(
@@ -340,7 +340,7 @@ void test(
       assert.ok(plan.keep.includes(kept), kept);
     assert.ok(
       !plan.would.some((line) =>
-        /^(Create the locked|Enable )|^(Copy|Link) \/etc\//u.test(line)
+        /^(?:Create the locked|Enable )|^(?:Copy|Link) \/etc\//u.test(line)
       ),
       plan.would.join("\n")
     );
@@ -349,7 +349,7 @@ void test(
     assert.equal(applied.status, 0, applied.stderr);
     assert.doesNotMatch(
       applied.events,
-      /^(adduser|systemctl enable|systemctl set-default)/mu
+      /^(?:adduser|systemctl enable|systemctl set-default)/mu
     );
     assert.equal(
       readFileSync(
@@ -409,7 +409,7 @@ for (const [refusal, scenario] of conflicts)
       );
       assert.doesNotMatch(
         applied.events,
-        /^(apt-get|adduser|chgrp|couch) |^systemctl /mu,
+        /^(?:apt-get|adduser|chgrp|couch) |^systemctl /mu,
         "A refused setup changes no package, account or service"
       );
     }
@@ -492,7 +492,7 @@ void test(
     );
     assert.doesNotMatch(
       refreshed.events,
-      /^(adduser|systemctl set-default|systemctl enable lightdm)/mu
+      /^(?:adduser|systemctl set-default|systemctl enable lightdm)/mu
     );
   }
 );

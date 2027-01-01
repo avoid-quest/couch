@@ -242,9 +242,9 @@ void test("hls: a controller without media reads the current preview; private, r
     deadlines: AbortController[] = [];
   const deadlineMock = t.mock.method(AbortSignal, "timeout", (ms: number) => {
     if (ms !== 30_000) return timeout(ms);
-    const controller = new AbortController();
-    deadlines.push(controller);
-    return controller.signal;
+    const remote = new AbortController();
+    deadlines.push(remote);
+    return remote.signal;
   });
   const previousId = playbackId;
   resultOk(
@@ -253,8 +253,8 @@ void test("hls: a controller without media reads the current preview; private, r
   await until(() => tv.state.player.playbackId !== previousId);
   playbackId = present(tv.state.player.playbackId);
   assert.ok(deadlines.length > 0);
-  deadlines.forEach((controller) =>
-    controller.abort(new DOMException("Resolution deadline", "TimeoutError"))
+  deadlines.forEach((remote) =>
+    remote.abort(new DOMException("Resolution deadline", "TimeoutError"))
   );
   deadlineMock.mock.restore();
   assert.equal(

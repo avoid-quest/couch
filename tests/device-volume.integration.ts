@@ -196,7 +196,7 @@ async function until(predicate: () => boolean) {
 
 const level = (messages: WholeMessage[]) => {
   const message = messages.findLast(
-    (message) => message.type === "player" && message.command.type === "volume"
+    (heard) => heard.type === "player" && heard.command.type === "volume"
   );
   return message?.type === "player" && message.command.type === "volume"
     ? message.command.volume
@@ -514,8 +514,8 @@ void test(
       const play = (...levels: number[]) =>
         until(() =>
           levels.every(
-            (level, i) =>
-              present([aLevels, bLevels][i]).at(-1) === sendspinVolume(level)
+            (loudness, i) =>
+              present([aLevels, bLevels][i]).at(-1) === sendspinVolume(loudness)
           )
         );
       await play(70, 40);

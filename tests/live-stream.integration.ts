@@ -73,11 +73,11 @@ const videoPts = (input: Buffer) => {
   );
   assert.equal(probe.status, 0, String(probe.stderr));
   const match =
-    /Parsed_showinfo[^\n]+n:\s*0\s+pts:\s*\d+\s+pts_time:([\d.]+)/u.exec(
+    /Parsed_showinfo[^\n]+n:\s*0\s+pts:\s*\d+\s+pts_time:(?<seconds>[\d.]+)/u.exec(
       String(probe.stderr)
     );
   assert.ok(match, "the picture must retain its MPEG-TS presentation clock");
-  return Number(match[1]);
+  return Number(match.groups?.seconds);
 };
 async function until(check: () => Promise<boolean>, timeout = 10_000) {
   const deadline = Date.now() + timeout;
@@ -188,7 +188,11 @@ void test(
     await until(async () => {
       const answer = await f.streams.response("screen", "stream.m3u8");
       playlist = await answer.text();
-      return Number(/#EXT-X-MEDIA-SEQUENCE:(\d+)/u.exec(playlist)?.[1]) > 5;
+      return (
+        Number(
+          /#EXT-X-MEDIA-SEQUENCE:(?<first>\d+)/u.exec(playlist)?.groups?.first
+        ) > 5
+      );
     });
     const segments = playlist
       .split("\n")
@@ -294,8 +298,8 @@ void test(
         `${rendition} output must omit the unselected captured track`
       );
       if (rendition === "video") {
-        const response = await f.streams.response("screen", name);
-        const combined = Buffer.from(await response.arrayBuffer());
+        const reply = await f.streams.response("screen", name);
+        const combined = Buffer.from(await reply.arrayBuffer());
         assert.equal(
           videoPts(input),
           videoPts(combined),
@@ -383,7 +387,9 @@ for (const rate of [10, 60])
       const name = present(
         playlist.split("\n").find((line) => line.endsWith(".ts"))
       );
-      const seconds = Number(/#EXTINF:([\d.]+)/u.exec(playlist)?.[1]);
+      const seconds = Number(
+        /#EXTINF:(?<seconds>[\d.]+)/u.exec(playlist)?.groups?.seconds
+      );
       const answer = await f.streams.response("misleading-fps", name);
       const segment = Buffer.from(await answer.arrayBuffer());
       const frames = decodedFrames(segment);
@@ -413,33 +419,32 @@ for (const rate of [10, 60])
         assert.equal(timing.status, 0, String(timing.stderr));
         return [
           ...String(timing.stderr).matchAll(
-            /Parsed_a?showinfo[^\n]+n:\s*\d+\s+pts:\s*-?\d+\s+pts_time:(-?[\d.]+)/gu
+            /Parsed_a?showinfo[^\n]+n:\s*\d+\s+pts:\s*-?\d+\s+pts_time:(?<seconds>-?[\d.]+)/gu
           ),
-        ].map((match) => Number(match[1]));
+        ].map(({ groups }) => Number(groups?.seconds));
       };
-      const videoPts = timestamps("v"),
+      const pts = timestamps("v"),
         audioPts = timestamps("a");
       assert.ok(
-        videoPts.length > 1 && audioPts.length > 1,
+        pts.length > 1 && audioPts.length > 1,
         "Both encoded tracks must retain timestamps"
       );
       assert.ok(
-        Math.abs(present(videoPts[0]) - present(audioPts[0])) < 0.05,
-        `Picture and sound must start within 50 ms: video ${videoPts[0]}, audio ${audioPts[0]}`
+        Math.abs(present(pts[0]) - present(audioPts[0])) < 0.05,
+        `Picture and sound must start within 50 ms: video ${pts[0]}, audio ${audioPts[0]}`
       );
       assert.ok(
-        Math.abs(present(videoPts.at(-1)) - present(audioPts.at(-1))) <
+        Math.abs(present(pts.at(-1)) - present(audioPts.at(-1))) <
           1 / rate + 0.025,
         "Picture and sound must finish within a video frame plus one AAC frame"
       );
       assert.ok(
-        Math.abs(
-          present(videoPts.at(-1)) - present(videoPts[0]) - (seconds - 1 / rate)
-        ) < 0.02,
+        Math.abs(present(pts.at(-1)) - present(pts[0]) - (seconds - 1 / rate)) <
+          0.02,
         "The frame limit must preserve the one-second media timeline"
       );
       t.diagnostic(
-        `${frames} frames/${seconds}s; video PTS ${videoPts[0]}–${videoPts.at(-1)}, audio PTS ${audioPts[0]}–${audioPts.at(-1)}`
+        `${frames} frames/${seconds}s; video PTS ${pts[0]}–${pts.at(-1)}, audio PTS ${audioPts[0]}–${audioPts.at(-1)}`
       );
     }
   );

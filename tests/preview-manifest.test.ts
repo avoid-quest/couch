@@ -95,7 +95,7 @@ test("VTT preserves actual fractional ranges, relative URLs, full images, crops 
     ["animeunity", 80, 2, 1280],
     ["raiplay", 100, 4, 280],
   ] as const) {
-    const source = present(
+    const origin = present(
       parsePreviewVtt(
         readFileSync(
           new URL(`./fixtures/${name}-preview.vtt`, import.meta.url),
@@ -104,10 +104,10 @@ test("VTT preserves actual fractional ranges, relative URLs, full images, crops 
         base
       )
     );
-    expect(source.images).toHaveLength(images);
-    if (source.metadata.kind !== "cues") throw new Error();
-    expect(source.metadata.cues).toHaveLength(cues);
-    expect(source.metadata.cues.at(-1)?.endSec).toBe(duration);
+    expect(origin.images).toHaveLength(images);
+    if (origin.metadata.kind !== "cues") throw new Error();
+    expect(origin.metadata.cues).toHaveLength(cues);
+    expect(origin.metadata.cues.at(-1)?.endSec).toBe(duration);
   }
 });
 

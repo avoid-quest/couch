@@ -213,7 +213,8 @@ async function choose(f: Awaited<ReturnType<typeof fixture>>) {
   resultOk(await f.phone.command({ type: "control", deviceId: tvId }));
   await until(() => f.phone.state.player.status === "playing");
 }
-const queueIds = (state: SessionState) => state.queue.map((entry) => entry.id);
+const queueIds = (state: SessionState) =>
+  state.queue.map((chosen) => chosen.id);
 
 for (const target of [undefined, tvId])
   void test(`Remote plays the selected TV's Autoplay picks without admitting queue edits or stale targets (${target ? "guarded" : "legacy"})`, async () => {
@@ -397,7 +398,7 @@ void test("saved lists capture the caller's selected Up next and reject stale re
     assert.equal(response.status, 201);
     const { playlist } = await bodyOf<{ playlist: SavedPlaylist }>(response);
     assert.deepEqual(
-      playlist.entries.map((entry) => entry.id),
+      playlist.entries.map((chosen) => chosen.id),
       expected
     );
     return playlist;
@@ -430,7 +431,7 @@ void test("saved lists capture the caller's selected Up next and reject stale re
     assert.equal(replaced.status, 200);
     ({ playlist } = await bodyOf<{ playlist: SavedPlaylist }>(replaced));
     assert.deepEqual(
-      playlist.entries.map((entry) => entry.id),
+      playlist.entries.map((chosen) => chosen.id),
       ["later"]
     );
     assert.equal(
@@ -450,7 +451,7 @@ void test("saved lists capture the caller's selected Up next and reject stale re
       whole
     );
     assert.deepEqual(
-      wholeList.entries.map((entry) => entry.id),
+      wholeList.entries.map((chosen) => chosen.id),
       ["chosen", "waiting", "later"]
     );
     resultOk(await f.tv.command({ type: "play", entryId: "later" }));

@@ -278,13 +278,13 @@ afterEach(async () => {
 test("Couch's player plays all sound, except a group's on phones and on a page that can't run a worklet", async () => {
   const sounds = [undefined, { codec: "pcm" } as const];
   const plays = async (own: boolean) => {
-    for (const live of sounds) {
-      listen(true, false, credentials, "Fixture", live);
+    for (const wanted of sounds) {
+      listen(true, false, credentials, "Fixture", wanted);
       await settle();
       expect(present(players.at(-1)) instanceof FixtureLivePlayer).toBe(
-        own || !!live
+        own || !!wanted
       );
-      expect(present(players.at(-1)).options.minBufferMs).toBe(live && 0);
+      expect(present(players.at(-1)).options.minBufferMs).toBe(wanted && 0);
       listen(false, false, credentials, "Fixture");
       await settle();
     }
@@ -586,7 +586,7 @@ test("the SDK's player starts relaxed sound only once its output's clock runs, b
 
 test("a Firefox that can freeze over it is never asked how late its sound is", async () => {
   let asked = 0;
-  const load = async (system: string, version: number) => {
+  const load = async (computer: string, version: number) => {
     class Asked {
       get outputLatency() {
         asked++;
@@ -597,7 +597,7 @@ test("a Firefox that can freeze over it is never asked how late its sound is", a
       }
     }
     Object.assign(globalThis, { AudioContext: Asked });
-    agent = `Mozilla/5.0 (${system}; rv:${version}.0) Gecko/20100101 Firefox/${version}.0`;
+    agent = `Mozilla/5.0 (${computer}; rv:${version}.0) Gecko/20100101 Firefox/${version}.0`;
     await import(
       `${import.meta.dir}/../src/client/session/sendspin?${encodeURIComponent(agent)}`
     );
@@ -606,11 +606,11 @@ test("a Firefox that can freeze over it is never asked how late its sound is", a
     return context.outputLatency;
   };
   try {
-    for (const system of [
+    for (const computer of [
       "X11; Linux x86_64",
       "Macintosh; Intel Mac OS X 10.15",
     ])
-      expect(await load(system, 163)).toBe(0.04);
+      expect(await load(computer, 163)).toBe(0.04);
     expect(asked).toBe(0);
     expect(await load("X11; Linux x86_64", 164)).toBe(0.03);
     expect(await load("Windows NT 10.0; Win64; x64", 163)).toBe(0.03);
@@ -755,11 +755,11 @@ test("a room's need follows its own arrivals, not another tab's or an old one's,
   expect(next.room.buffers).toEqual([30]);
 });
 
-async function openPhone(live?: { codec: "pcm" }, play = listen) {
+async function openPhone(wanted?: { codec: "pcm" }, play = listen) {
   useWebAudio();
   onAndroid();
   const tick = await sampling(async () => {
-    play(true, false, credentials, "Fixture", live);
+    play(true, false, credentials, "Fixture", wanted);
     await settle();
   });
   const phone = present(players.at(-1)),
@@ -829,32 +829,32 @@ test("an Earlier counts for the output it was set on, and comes back with it", a
     stored.clear();
     stored.set("sendspin-static-delay-ms-v2", "40");
     let { player, report } = await open(isPhone);
-    const plays = (reports: number[]) => {
+    const playsNow = (reports: number[]) => {
       for (let i = 0; i < 12; i++) report(present(reports[i % reports.length]));
       return earlier();
     };
-    expect(plays([0])).toBe(40);
-    expect(plays(wired)).toBe(40);
-    expect(plays(headphones)).toBe(40);
+    expect(playsNow([0])).toBe(40);
+    expect(playsNow(wired)).toBe(40);
+    expect(playsNow(headphones)).toBe(40);
     player.setSyncDelay(180);
-    expect(plays(headphones)).toBe(180);
-    expect(plays(wired)).toBe(40);
-    expect(plays(other)).toBe(40);
-    expect(plays(headphones)).toBe(180);
+    expect(playsNow(headphones)).toBe(180);
+    expect(playsNow(wired)).toBe(40);
+    expect(playsNow(other)).toBe(40);
+    expect(playsNow(headphones)).toBe(180);
     await leave();
     ({ player, report } = await open(isPhone));
-    expect(plays(wired)).toBe(40);
+    expect(playsNow(wired)).toBe(40);
     player.setSyncDelay(0);
-    expect(plays(wired)).toBe(0);
+    expect(playsNow(wired)).toBe(0);
     report(present(headphones[0]));
     player.setSyncDelay(90);
-    expect(plays(headphones)).toBe(90);
-    expect(plays(wired)).toBe(0);
+    expect(playsNow(headphones)).toBe(90);
+    expect(playsNow(wired)).toBe(0);
     player.setSyncDelay(130);
     await leave();
     ({ player, report } = await open(isPhone));
-    expect(plays(wired)).toBe(130);
-    expect(plays(headphones)).toBe(90);
+    expect(playsNow(wired)).toBe(130);
+    expect(playsNow(headphones)).toBe(90);
     await leave();
   }
 });
@@ -866,17 +866,17 @@ test("a reading between two outputs keeps the one in use, and forgets neither", 
     listen(true, false, credentials, "Fixture");
     await settle();
   });
-  const plays = (ms: number) => {
+  const playsNow = (ms: number) => {
     live().reported = ms;
     tick(6);
     return stored.get("sendspin-static-delay-ms-v2");
   };
-  expect(plays(90)).toBe("70");
-  expect(plays(40)).toBe("20");
-  expect(plays(90)).toBe("20");
+  expect(playsNow(90)).toBe("70");
+  expect(playsNow(40)).toBe("20");
+  expect(playsNow(90)).toBe("20");
   live().setSyncDelay(30);
-  expect(plays(90)).toBe("30");
-  expect(plays(150)).toBe("70");
+  expect(playsNow(90)).toBe("30");
+  expect(playsNow(150)).toBe("70");
 });
 
 test("an Earlier stays where the browser tells nothing of its output, in Live, and where another tab is heard", async () => {
@@ -933,9 +933,9 @@ test("a player never starts from the output latency that the one before it store
     "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148",
   ];
   for (agent of phones)
-    for (const live of [undefined, { codec: "pcm" } as const]) {
+    for (const wanted of [undefined, { codec: "pcm" } as const]) {
       stored.set("sendspin-output-latency-us", "228000");
-      listen(true, false, credentials, "Fixture", live);
+      listen(true, false, credentials, "Fixture", wanted);
       await settle();
       expect(present(players.at(-1)).storedLatencyUs).toBeNaN();
       stored.set("sendspin-output-latency-us", "87000");
@@ -957,8 +957,8 @@ test("a phone in a group declares its own output and lateness, not Sendspin's 25
 });
 
 test("a phone's need counts no packet of the room or the Live sound before it, or of a stream that ended", async () => {
-  for (const live of [undefined, { codec: "pcm" } as const]) {
-    const { scheduler, arrives } = await openPhone(live);
+  for (const wanted of [undefined, { codec: "pcm" } as const]) {
+    const { scheduler, arrives } = await openPhone(wanted);
     scheduler.handleDecodedChunk(arrives(1700));
     await leave();
   }
@@ -1042,8 +1042,8 @@ test("a phone needs longer for a group's start on a new output, and not where th
     if (need) stored.set("couch.sound-need", String(need));
     const { phone, context, second } = await openPhone(
       undefined,
-      (on, watch, core, name, live) =>
-        page.listen(on, watch, core, name, live, joins)
+      (on, watch, core, name, wanted) =>
+        page.listen(on, watch, core, name, wanted, joins)
     );
     try {
       expect(phone.options.requiredLeadTimeMs).toBe(

@@ -295,7 +295,7 @@ test("a group's next picture is loaded ahead where somebody sees it, and starts 
 
 test("a group's last picture plays on where the next one's clock comes before its load", () => {
   let at = 0;
-  const now = spyOn(performance, "now").mockImplementation(() => at),
+  const timer = spyOn(performance, "now").mockImplementation(() => at),
     output = { picture: true, sound: false },
     clocked = { ...follow(), group: "early clock" };
   const second = { ...next, follow: clocked, output };
@@ -310,7 +310,7 @@ test("a group's last picture plays on where the next one's clock comes before it
   at = 180;
   shared = { position: -0.22, speed: 1 };
   expect(clock?.()).toMatchObject({ position: 50.18, speed: 1 });
-  now.mockRestore();
+  timer.mockRestore();
 });
 
 test("a group's next picture plays though the browser has stopped the last one", () => {
@@ -887,7 +887,7 @@ test("a picture of shared sound is silent, follows its clock and reports the pro
 
 test("the next item doesn't go where the clock says that the last one was", () => {
   let at = 0;
-  const time = spyOn(performance, "now").mockImplementation(() => at);
+  const timer = spyOn(performance, "now").mockImplementation(() => at);
   load({ playbackId: "song" });
   tell({ follow: follow(), playbackId: "song", type: "follow" });
   shared = { position: 209, speed: 1 };
@@ -917,7 +917,7 @@ test("the next item doesn't go where the clock says that the last one was", () =
   expect(clock?.()).toMatchObject({ position: 30 });
   tell({ playbackId: "other", type: "stop" });
   shared = null;
-  time.mockRestore();
+  timer.mockRestore();
 });
 
 test("what plays follows without loading again, unless only hls.js can tell the broadcast's time", () => {

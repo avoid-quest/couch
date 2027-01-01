@@ -261,19 +261,19 @@ setInterval(() => {}, 1000);
           return present(state);
         },
         command: (action: Action) => {
-          const { promise, resolve } =
+          const { promise, resolve: settle } =
             Promise.withResolvers<Extract<ServerMessage, { type: "result" }>>();
           const requestId = String(++sequence);
-          pending.set(requestId, resolve);
+          pending.set(requestId, settle);
           socket.send(JSON.stringify({ type: "command", requestId, action }));
           return promise;
         },
         ask: () => {
-          const { promise, resolve } = Promise.withResolvers<void>();
+          const { promise, resolve: settle } = Promise.withResolvers<void>();
           const answered = (data: unknown) => {
             if (String(data) !== aliveMessage) return;
             socket.off("message", answered);
-            resolve();
+            settle();
           };
           socket.on("message", answered);
           socket.send(aliveMessage);
@@ -281,8 +281,7 @@ setInterval(() => {}, 1000);
         },
         load: () => {
           const message = messages.findLast(
-            (message) =>
-              message.type === "player" && message.command.type === "load"
+            (sent) => sent.type === "player" && sent.command.type === "load"
           );
           return message?.type === "player"
             ? (message.command as Extract<PlaybackCommand, { type: "load" }>)

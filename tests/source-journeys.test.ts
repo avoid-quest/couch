@@ -226,7 +226,7 @@ test("series starts with its latest unfinished episode, otherwise the first unwa
   expect(
     nextEpisode(
       [first, second],
-      history.map((item) => ({ ...item, watched: true }))
+      history.map((seen) => ({ ...seen, watched: true }))
     )
   ).toBe(first);
   const third = {

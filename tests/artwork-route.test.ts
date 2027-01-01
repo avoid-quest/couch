@@ -177,7 +177,7 @@ test("a saved picture is read from its address, or else from where it is by now"
   const video = "https://i.ytimg.com/vi/P60oN47lTrc/hq720";
   const old = "https://cdn.streamingcommunityz.old/images/a.webp";
   const moved = "https://cdn.streamingunity.now/images/a.webp";
-  const picture = () =>
+  const shownPicture = () =>
     new Response("picture", { headers: { "content-type": "Image/WebP" } });
   const read = async (
     saved: string,
@@ -200,16 +200,16 @@ test("a saved picture is read from its address, or else from where it is by now"
     );
     return [status, ...asked];
   };
-  expect(await read(old, { [old]: picture })).toEqual([200, old]);
-  expect(await read(old, { [moved]: picture })).toEqual([200, old, moved]);
-  expect(await read(old, { [old]: cutShort, [moved]: picture })).toEqual([
+  expect(await read(old, { [old]: shownPicture })).toEqual([200, old]);
+  expect(await read(old, { [moved]: shownPicture })).toEqual([200, old, moved]);
+  expect(await read(old, { [old]: cutShort, [moved]: shownPicture })).toEqual([
     200,
     old,
     moved,
   ]);
   expect(await read(moved, {})).toEqual([502, moved]);
   const trial = `${video}_custom_2.jpg?sqp=x&rs=y`;
-  expect(await read(trial, { [`${video}.jpg`]: picture })).toEqual([
+  expect(await read(trial, { [`${video}.jpg`]: shownPicture })).toEqual([
     200,
     trial,
     `${video}.jpg`,

@@ -16,7 +16,9 @@ import type {
 } from "@sonn-audio/node-sendspin";
 import type { RawData } from "ws";
 
-export { present } from "./page.fixture";
+import { present } from "./page.fixture";
+
+export { present };
 
 type Method = (...input: never[]) => unknown;
 export type Parts<Whole> = Whole extends Method
@@ -65,6 +67,11 @@ export async function connects(address: string) {
     socket.destroy();
   }
 }
+
+export const urisIn = (playlist: string) =>
+  [...playlist.matchAll(/URI="(?<uri>[^"]+)"/gu)].map(({ groups }) =>
+    present(groups?.uri)
+  );
 
 export const urlOf = (asked: RequestInfo | URL) =>
   asked instanceof Request ? asked.url : asked.toString();

@@ -163,7 +163,7 @@ test("in Safari an error waits until a page that is being left is gone, but not 
       },
     });
     for (let i = 0; i < 9; i++) await Promise.resolve();
-    const loading = { ...playing, status: "loading" as const };
+    const waiting = { ...playing, status: "loading" as const };
     const broken = {
       ...playing,
       error: "This media couldn't load.",
@@ -172,7 +172,7 @@ test("in Safari an error waits until a page that is being left is gone, but not 
     report(broken);
     expect(told().at(-1)).toEqual(["a", "error"]);
     Object.assign(globalThis, { GestureEvent: Event });
-    report(loading);
+    report(waiting);
     report(broken);
     expect(told().at(-1)).toEqual(["a", "loading"]);
     jest.advanceTimersByTime(1_000);

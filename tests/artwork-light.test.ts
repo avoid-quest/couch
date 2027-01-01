@@ -165,7 +165,11 @@ test("pictures leave connections to Core for sound while their hosts don't answe
       expect(asked).toHaveLength(Math.min(7, done + 4));
     }
     expect(
-      asked.slice(3).map(({ url }) => Number(/(\d+)\.jpg/u.exec(url)?.[1]))
+      asked
+        .slice(3)
+        .map(({ url }) =>
+          Number(/(?<number>\d+)\.jpg/u.exec(url)?.groups?.number)
+        )
     ).toEqual([4, 8, 9, 10]);
     for (const { url } of next) expect(await url).toStartWith("blob:");
     const urls: unknown[] = await Promise.all(left.map(({ url }) => url));

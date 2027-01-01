@@ -177,9 +177,9 @@ test("HLS comes before files, which YouTube sends hardly faster than they play, 
   expect(sound.source).toBe(audio.url);
 
   const refusing = Object.assign(
-    (url: RequestInfo | URL, init?: RequestInit) =>
+    (address: RequestInfo | URL, init?: RequestInit) =>
       Promise.try(() =>
-        urlOf(url) === master.url
+        urlOf(address) === master.url
           ? new Response(text)
           : new Headers(init?.headers).get("range") === "bytes=0-0"
             ? new Response("x", { status: 206 })
@@ -215,7 +215,7 @@ small.m3u8`;
   const fetch = Object.assign(() => Promise.resolve(new Response(text)), {
     preconnect: () => {},
   });
-  const picture = async (more: object) => {
+  const shownPicture = async (more: object) => {
     const { hlsSelection } = await selectYouTubeMedia(delivery, {
       ...options,
       fetch,
@@ -223,9 +223,9 @@ small.m3u8`;
     });
     return hlsSelection?.video;
   };
-  expect(await picture({})).toEndWith("/vp9.m3u8");
-  expect(await picture({ quality: "480p" })).toEndWith("/small.m3u8");
-  expect(await picture({ vp9: false })).toEndWith("/avc.m3u8");
+  expect(await shownPicture({})).toEndWith("/vp9.m3u8");
+  expect(await shownPicture({ quality: "480p" })).toEndWith("/small.m3u8");
+  expect(await shownPicture({ vp9: false })).toEndWith("/avc.m3u8");
 });
 
 test("without VP9 and without HLS, an H.264 picture plays with its AAC sound beside it", async () => {

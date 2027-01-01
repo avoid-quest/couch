@@ -32,7 +32,7 @@ function decodeRequest(url: string): string {
   const [salt, iv, encrypted] = value.pathname
     .slice(5)
     .split("-")
-    .map((value) => Buffer.from(value, "hex"));
+    .map((part) => Buffer.from(part, "hex"));
   const decipher = createDecipheriv(
     "aes-256-gcm",
     pbkdf2Sync("player", present(salt), 1000, 32, "sha256"),
@@ -317,13 +317,13 @@ function embedFixture({
         const key = createHash("sha256")
           .update(`${nonce}|K3p8vQ2mX9rL5wZ0fN7bG1sH4tJ6dC9_y8S3wM1nQ5pL2`)
           .digest();
-        const iv = randomBytes(12);
+        const vector = randomBytes(12);
         return envelope({
           v: 2,
           n: nonce,
           d: Buffer.concat([
-            iv,
-            encrypt(JSON.stringify(stream), key, iv),
+            vector,
+            encrypt(JSON.stringify(stream), key, vector),
           ]).toString("base64url"),
         });
       }

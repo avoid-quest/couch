@@ -61,11 +61,11 @@ void test("TURN credentials reach only admitted paired devices and never public 
     port: 0,
     liveTurn,
   });
-  const request = (token?: string, origin = hub.origin) =>
+  const request = (deviceToken?: string, origin = hub.origin) =>
     fetch(`${hub.origin}/api/live/ice-servers`, {
       headers: {
         Origin: origin,
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(deviceToken ? { Authorization: `Bearer ${deviceToken}` } : {}),
       },
     });
   try {

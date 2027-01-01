@@ -158,12 +158,12 @@ void test("alias history continues after the selected duplicate in its canonical
     "https://www.youtube.com/watch?v=other000001",
     url,
     "https://www.youtube.com/watch?v=other000002",
-  ].map((url, index) => ({
+  ].map((address, index) => ({
     id: String(index),
     provider: "youtube" as const,
     kind: "media" as const,
     title: `Occurrence ${index}`,
-    url,
+    url: address,
   }));
   const resolve = createContinuationResolver(() =>
     Promise.resolve({
@@ -699,7 +699,7 @@ for (const [kind, titles, next] of [
   ],
 ] as const)
   void test(`after an episode of a RaiPlay ${kind} comes the one that aired after it`, async () => {
-    const url = "https://www.raiplay.it/programmi/show/ContentSet-1.json";
+    const address = "https://www.raiplay.it/programmi/show/ContentSet-1.json";
     const items = titles.map((title, index) => ({
       id: title,
       provider: "raiplay" as const,
@@ -718,7 +718,7 @@ for (const [kind, titles, next] of [
         id: "playing",
         title: present(items[1]).title,
         source: `web:${present(items[1]).url}`,
-        collection: { title: "Show", url, index: 1 },
+        collection: { title: "Show", url: address, index: 1 },
       },
       new AbortController().signal
     );

@@ -90,12 +90,12 @@ void test("a broadcast saved while live seeks on two speakers after it becomes a
     await until(() => receiver.state.player.status === "playing");
     assert.equal(receiver.state.queue[0]?.endless, false);
     await f.speaker(2);
-    const join = await receiver.command({
+    const joining = await receiver.command({
       type: "output",
       deviceId: other.id,
       level: 50,
     });
-    assert.ok(join.ok, join.error);
+    assert.ok(joining.ok, joining.error);
     await until(
       () => f.heard(2) > 0 && receiver.state.player.status === "playing"
     );
@@ -265,9 +265,11 @@ void test(
     const server = createServer((request, response) => {
       const path = new URL(present(request.url), "http://localhost").pathname;
       const complete = readFileSync(join(directory, path));
-      const range = /^bytes=(\d+)-(\d*)$/u.exec(request.headers.range ?? "");
-      const from = range ? Number(range[1]) : 0;
-      const to = range?.[2] ? Number(range[2]) : complete.length - 1;
+      const range = /^bytes=(?<from>\d+)-(?<to>\d*)$/u.exec(
+        request.headers.range ?? ""
+      )?.groups;
+      const from = range ? Number(range.from) : 0;
+      const to = range?.to ? Number(range.to) : complete.length - 1;
       const bytes = complete.subarray(from, to + 1);
       if (range) {
         response.statusCode = 206;

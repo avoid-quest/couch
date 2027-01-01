@@ -100,9 +100,11 @@ async function interrupted(mode = "resume") {
   const { promise: disconnected, resolve: cut } = Promise.withResolvers<void>();
   const upstream = createServer((req, response) => {
     contacts.push({ range: req.headers.range, etag: req.headers["if-match"] });
-    const range = /^bytes=(\d+)-(\d*)$/u.exec(req.headers.range ?? "");
-    const from = range ? Number(range[1]) : 0;
-    const to = range?.[2] ? Number(range[2]) : bytes.length - 1;
+    const range = /^bytes=(?<from>\d+)-(?<to>\d*)$/u.exec(
+      req.headers.range ?? ""
+    )?.groups;
+    const from = range ? Number(range.from) : 0;
+    const to = range?.to ? Number(range.to) : bytes.length - 1;
     const retry = contacts.length > 1;
     if (mode === "upload")
       return req.resume().once("end", () => response.destroy());

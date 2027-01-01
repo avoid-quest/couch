@@ -73,9 +73,9 @@ async function fixture(t: TestContext, name = "Test TV") {
     port: 0,
   });
   const sockets: WebSocket[] = [];
-  const connect = async (deviceId: string, token: string) => {
+  const connect = async (device: string, deviceToken: string) => {
     const socket = new WebSocket(
-      `${hub.origin.replace("http:", "ws:")}/api/ws?token=${token}&device=${deviceId}`,
+      `${hub.origin.replace("http:", "ws:")}/api/ws?token=${deviceToken}&device=${device}`,
       { headers: { Origin: hub.origin } }
     );
     sockets.push(socket);

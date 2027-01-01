@@ -538,7 +538,8 @@ void test(
     const server = createServer((request, response) => {
       if (request.url === "/show.mp3") {
         const from = Number(
-          /^bytes=(\d+)-/u.exec(request.headers.range ?? "")?.[1] ?? 0
+          /^bytes=(?<from>\d+)-/u.exec(request.headers.range ?? "")?.groups
+            ?.from ?? 0
         );
         showReads.push(from);
         response.writeHead(206, {

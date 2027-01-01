@@ -30,11 +30,11 @@ function page({ byKeys = true } = {}) {
   class Control {
     disabled = false;
     matches = () => this.disabled;
-    focus = () => (document.activeElement = this);
+    focus = () => (ownPage.activeElement = this);
     scrollIntoView = () => {};
   }
   const body = new Control();
-  const document = {
+  const ownPage = {
     body,
     activeElement: body,
     documentElement: { hasAttribute: () => byKeys },
@@ -49,7 +49,7 @@ function page({ byKeys = true } = {}) {
     }
   }
   Object.assign(globalThis, {
-    document,
+    document: ownPage,
     HTMLElement: Control,
     MutationObserver: Observer,
   });
@@ -60,16 +60,16 @@ function page({ byKeys = true } = {}) {
     control.disabled = disabled;
     changed();
   };
-  return { control, document, leave, other: new Control(), set };
+  return { control, document: ownPage, leave, other: new Control(), set };
 }
 
 test("a switch that is busy while it saves has the focus again afterwards", () => {
-  const { control, document, leave, set } = page();
+  const { control, document: ownPage, leave, set } = page();
   set(true);
   leave();
-  expect(document.activeElement).toBe(document.body);
+  expect(ownPage.activeElement).toBe(ownPage.body);
   set(false);
-  expect(document.activeElement).toBe(control);
+  expect(ownPage.activeElement).toBe(control);
 });
 
 test("the focus stays where somebody took it meanwhile, and a pointer's is left alone", () => {
@@ -95,7 +95,10 @@ test("the focus stays where somebody took it meanwhile, and a pointer's is left 
 function shelf(names: string[]) {
   let changed = () => {};
   let frame = () => {};
-  const page = { isConnected: true, querySelector: (): Tile | null => null };
+  const shownPage = {
+    isConnected: true,
+    querySelector: (): Tile | null => null,
+  };
   const listeners = new Map<string, () => void>();
   const tiles: Tile[] = [];
   class Tile {
@@ -104,27 +107,28 @@ function shelf(names: string[]) {
     get isConnected() {
       return tiles.includes(this);
     }
-    closest = (selector: string) => (selector === "[data-page]" ? page : null);
+    closest = (selector: string) =>
+      selector === "[data-page]" ? shownPage : null;
     matches = () => false;
     getClientRects = () => [{}];
     getBoundingClientRect = () => ({
       left: tiles.indexOf(this) * 300,
       top: 500,
     });
-    focus = () => (document.activeElement = this);
+    focus = () => (ownPage.activeElement = this);
     scrollIntoView = () => {};
   }
   const body = Object.assign(new Tile("body"), {
     querySelectorAll: () => tiles,
   });
-  const document = {
+  const ownPage = {
     body,
     activeElement: body as Tile,
     querySelector: () => null,
     querySelectorAll: () => [],
   };
   Object.assign(globalThis, {
-    document,
+    document: ownPage,
     HTMLElement: Tile,
     getComputedStyle: () => ({ visibility: "visible" }),
     location: { pathname: "/" },
@@ -153,7 +157,7 @@ function shelf(names: string[]) {
       tiles.findIndex((tile) => tile.name === name),
       1
     );
-    document.activeElement = body;
+    ownPage.activeElement = body;
     changed();
     own();
     frame();
@@ -162,9 +166,9 @@ function shelf(names: string[]) {
     void present(tiles.find((tile) => tile.name === name)).focus();
   const tile = (name: string) => new Tile(name);
   return {
-    focused: () => document.activeElement.name,
+    focused: () => ownPage.activeElement.name,
     leave,
-    page,
+    page: shownPage,
     press,
     take,
     tile,
@@ -199,12 +203,14 @@ test("a page's own rule for the focus goes before the neighbour", () => {
 });
 
 test("what can't play leaves the player with the focus: its picture takes it, not Stop beside it", () => {
-  const { focused, leave, page, press, tile } = shelf([
-    "Back",
-    "Play Sprite",
-    "Stop",
-  ]);
-  page.querySelector = () => tile("picture");
+  const {
+    focused,
+    leave,
+    page: shownPage,
+    press,
+    tile,
+  } = shelf(["Back", "Play Sprite", "Stop"]);
+  shownPage.querySelector = () => tile("picture");
   const stop = keepFocus();
   press("Play Sprite");
   leave("Play Sprite");
@@ -213,15 +219,16 @@ test("what can't play leaves the player with the focus: its picture takes it, no
 });
 
 test("a page that opens has the focus to itself, also when its address came before it", () => {
-  const { focused, leave, page, press } = shelf([
-    "Home",
-    "Resume song",
-    "Resume podcast",
-  ]);
+  const {
+    focused,
+    leave,
+    page: shownPage,
+    press,
+  } = shelf(["Home", "Resume song", "Resume podcast"]);
   const stop = keepFocus();
   globalThis.location.pathname = "/item";
   press("Resume podcast");
-  page.isConnected = false;
+  shownPage.isConnected = false;
   leave("Resume podcast");
   expect(focused()).toBe("body");
   stop();
@@ -229,8 +236,8 @@ test("a page that opens has the focus to itself, also when its address came befo
 
 test("Home on a TV's remote leaves the page somebody is on, not the one they came from", () => {
   const left: string[] = [];
-  const on = (page: string) => ({
-    onHome: () => void left.push(page),
+  const on = (shownPage: string) => ({
+    onHome: () => void left.push(shownPage),
     onInfo: () => undefined,
   });
   const shell = renderHook(

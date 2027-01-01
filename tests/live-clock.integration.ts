@@ -241,8 +241,8 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
           second.frames.length >= 8 &&
           present(first.frames.at(-1)).timestamp >=
             present(second.frames.at(-1)).timestamp &&
-          [first, second].every((receiver) =>
-            receiver.metadata.some(
+          [first, second].every((viewer) =>
+            viewer.metadata.some(
               (item) => progressOf(item)?.playback_speed === 1000
             )
           ),
@@ -262,9 +262,9 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
         assert.equal(second.groups.at(-1), sendspinGroup("live-clock"));
       };
       assertShared();
-      for (const receiver of [first, second]) {
+      for (const viewer of [first, second]) {
         const point = present(
-          receiver.metadata.findLast(
+          viewer.metadata.findLast(
             (item) => progressOf(item)?.playback_speed === 1000
           )
         );

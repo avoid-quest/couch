@@ -231,9 +231,9 @@ void test(
       port: 0,
     });
     const sockets: WebSocket[] = [];
-    const connect = async (id: string, token: string) => {
+    const connect = async (id: string, deviceToken: string) => {
       const socket = new WebSocket(
-        `${hub.origin.replace("http:", "ws:")}/api/ws?token=${token}&device=${id}&audio=1&video=1`,
+        `${hub.origin.replace("http:", "ws:")}/api/ws?token=${deviceToken}&device=${id}&audio=1&video=1`,
         { headers: { Origin: hub.origin } }
       );
       sockets.push(socket);

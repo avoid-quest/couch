@@ -12,8 +12,8 @@ test("a row's cover without a picture holds a letter, not a title nobody can rea
     <MediaArtwork title="A song with a long name" />
   );
   const row = (3 * 16) / 9;
-  const letterBelow = [...markup.matchAll(/@max-\[(\d+)rem\]/gu)].map(
-    ([, rem]) => Number(rem)
+  const letterBelow = [...markup.matchAll(/@max-\[(?<rem>\d+)rem\]/gu)].map(
+    ({ groups }) => Number(groups?.rem)
   );
   expect(letterBelow).toHaveLength(2);
   for (const rem of letterBelow) expect(rem).toBeGreaterThan(row);

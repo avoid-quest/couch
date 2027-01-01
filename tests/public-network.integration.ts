@@ -29,7 +29,7 @@ import {
 } from "../src/server/public-network";
 import { createRadio, RadioError } from "../src/server/radio";
 import { publicSite } from "./public-site.fixture";
-import { urlOf, present, closed, statusOf } from "./values.fixture";
+import { urlOf, present, closed, statusOf, urisIn } from "./values.fixture";
 
 const told = (options: LookupOptions) => {
   const { promise, resolve } = Promise.withResolvers<unknown[]>();
@@ -195,9 +195,7 @@ void test("public HLS relay rejects signed private variants, keys and segments b
     );
     const answer = await relay.serve(new Request(media.source));
     const rewritten = await answer.text();
-    const children = [...rewritten.matchAll(/URI="([^"]+)"/gu)].map((match) =>
-      present(match[1])
-    );
+    const children = urisIn(rewritten);
     children.push(
       ...rewritten.split("\n").filter((line) => line && !line.startsWith("#"))
     );

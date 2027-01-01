@@ -251,10 +251,14 @@ void test(
         { type: "playLive", sourceId: "screen", deviceId: other.id },
         { type: "playLive", sourceId: "screen" },
       ] as const) {
-        const join = await other.command(action);
-        assert.equal(join.ok, false, "deviceId" in action ? "Play on" : "Play");
+        const joining = await other.command(action);
         assert.equal(
-          join.error,
+          joining.ok,
+          false,
+          "deviceId" in action ? "Play on" : "Play"
+        );
+        assert.equal(
+          joining.error,
           "Screen is private on Receiver. Other can join once others may play there."
         );
       }
