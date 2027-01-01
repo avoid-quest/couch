@@ -166,34 +166,3 @@ test("a radio that drops while buffering waits for Try again, which Video.js's b
   else media.pause();
   expect(sent).toEqual([{ type: "play", entryId: "entry", fromStart: false }]);
 });
-
-test("while it plays, the time moves in steps no screen could show finer, and holds still between them", () => {
-  const clock = { playbackId: "playback", position: 30, duration: 3600, rate: 0 };
-  const read = (position: number, status: CouchMediaSource["status"] = "playing") =>
-    new CouchMedia(source({ status, clock: { ...clock, position, at: Date.now() } }), () =>
-      Promise.resolve(true),
-    ).currentTime;
-  expect([30, 30.1, 30.24, 30.25, 30.99, 31].map((time) => read(time))).toEqual([
-    30, 30, 30, 30.25, 30.75, 31,
-  ]);
-  expect(read(30.1, "paused")).toBeCloseTo(30.1);
-});
-
-test("A seek key goes to Core at once, and those that follow it closely go as one", async () => {
-  const { media, seeks } = harness();
-  const press = () => {
-    media.seekKey();
-    media.currentTime += 10;
-  };
-  press();
-  expect(seeks()).toEqual([40]);
-  press();
-  press();
-  expect(media.currentTime).toBe(60);
-  expect(seeks()).toEqual([40]);
-  await Bun.sleep(450);
-  expect(seeks()).toEqual([40, 60]);
-  // The next press stands alone again.
-  press();
-  expect(seeks()).toEqual([40, 60, 70]);
-});

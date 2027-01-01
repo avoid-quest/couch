@@ -57,7 +57,7 @@ export function ChaptersTool({
                   playbackId={playbackId}
                   // The first moment is often the end of the last scene.
                   second={chapter.startSec + 2}
-                  className="w-full"
+                  className="max-w-27"
                 />
               </span>
             }
