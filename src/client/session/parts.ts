@@ -1,5 +1,5 @@
 import { catchTaps } from "@avoid.quest/media/player";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import { failed } from "../toasts";
 import { waitForTap } from "./tap-to-hear";
@@ -39,10 +39,14 @@ export const loadQr = part(() => import("qrcode.react"));
 
 export function usePart<T>(load: () => Promise<T>) {
   const [loaded, setLoaded] = useState<T>();
-  const ask = () =>
-    void load().then(setLoaded, (error: Error) => {
-      failed("Couldn't open this", error, { retry: ask });
-    });
+  const ask = useCallback(
+    function ask() {
+      void load().then(setLoaded, (error: unknown) => {
+        failed("Couldn't open this", error, { retry: ask });
+      });
+    },
+    [load]
+  );
   return [loaded, ask] as const;
 }
 

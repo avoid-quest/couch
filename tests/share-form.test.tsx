@@ -68,7 +68,8 @@ const render = () => {
     ShareForm({
       kind: shareKinds[0]!,
       canShareSound: true,
-      head: () => null,
+      title: "Screen",
+      onBack() {},
       onDone() {},
     })
   );

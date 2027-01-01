@@ -6,14 +6,8 @@ import {
   ToggleGroupItem,
 } from "@avoid.quest/ui";
 import { useNavigate } from "@tanstack/react-router";
-import { Check, RefreshCw } from "lucide-react";
-import {
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { Check, RefreshCw, ChevronLeft } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
   useNativeInputBufferPreference,
@@ -60,12 +54,14 @@ import {
 export function ShareForm({
   kind,
   canShareSound,
-  head,
+  title,
+  onBack,
   onDone,
 }: {
   kind: ShareKind;
   canShareSound: boolean;
-  head: (action: ReactNode) => ReactNode;
+  title: string;
+  onBack: () => void;
   onDone: () => void;
 }) {
   const {
@@ -133,12 +129,13 @@ export function ShareForm({
   const ready = available && !elsewhere && isChosen && !waitsForPlace;
 
   const starting = useRef(false);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A share that hasn't begun when somebody leaves is given up.
   useEffect(
     () => () => {
       if (starting.current && !liveSharing.current())
         void endLive().catch(() => {});
     },
-    []
+    [endLive, liveSharing]
   );
 
   const checkAccess = async () => {
@@ -150,14 +147,11 @@ export function ShareForm({
     if (listing || pending) return;
     setListing(true);
     setError(null);
-    try {
-      await work();
-    } catch (reason) {
+    await work().catch(async (reason: unknown) => {
       setError(errorText(reason));
       await checkAccess();
-    } finally {
-      setListing(false);
-    }
+    });
+    setListing(false);
   };
   const findPictures = () =>
     look(async () => {
@@ -196,9 +190,17 @@ export function ShareForm({
           "No microphone or line-in found. Connect one, then try again."
         );
     });
-  const find = lists ? findPictures : kind.inputs ? findInputs : undefined;
-  useEffect(() => void find?.(), []);
-  const findAgain = useEffectEvent(() => void find?.());
+  const canFind = lists || !!kind.inputs;
+  const find = () => void (lists ? findPictures() : findInputs());
+  const findAgain = useEffectEvent(() => {
+    if (canFind) find();
+  });
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The system lists its screens, windows and inputs once somebody wants to share one.
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- The form says that it looks from the moment it opens.
+    findAgain();
+  }, []);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Who comes back from the system's settings may have allowed it.
   useEffect(() => {
     if (!blocked) return;
     const again = () => findAgain();
@@ -206,63 +208,63 @@ export function ShareForm({
     return () => removeEventListener("focus", again);
   }, [blocked]);
 
+  const start = async () => {
+    starting.current = true;
+    const started = await startLive({
+      ...selectionOf(kind, {
+        source,
+        sources: sources ?? undefined,
+        audioDeviceId: inputId,
+        quality,
+        frameRate,
+        sound,
+      }),
+      ...(isLive ? { intent: "live", metadata } : {}),
+      ...(inputChannels && inputChannels > 2
+        ? { nativeChannelMap: nativeInputChannelMap(channelPreference) }
+        : {}),
+    }).finally(() => {
+      starting.current = false;
+    });
+    const sharing = liveSharing.current();
+    const surface = kind.pictures && sharing && surfaceName(sharing);
+    if (surface)
+      await command({
+        type: "updateLiveMetadata",
+        sourceId: started.id,
+        metadata: { title: surface },
+      }).catch(() => {});
+    onDone();
+    if (!chosen.length) {
+      void navigate({ to: "/" });
+      return;
+    }
+    let playing = false;
+    for (const device of chosen) {
+      const [play, ...unmute] = playThere(device, started);
+      const isThere: boolean = playing
+        ? await command(play).then(
+            () => true,
+            (reason) => {
+              failed(`Couldn't play on ${device.name}`, reason);
+              return false;
+            }
+          )
+        : await run(play);
+      playing ||= isThere;
+      if (isThere) for (const action of unmute) await run(action);
+    }
+  };
   const share = async () => {
     if (!ready) return;
     setPending(true);
     setError(null);
-    try {
-      starting.current = true;
-      const started = await startLive({
-        ...selectionOf(kind, {
-          source,
-          sources: sources ?? undefined,
-          audioDeviceId: inputId,
-          quality,
-          frameRate,
-          sound,
-        }),
-        ...(isLive ? { intent: "live", metadata } : {}),
-        ...(inputChannels && inputChannels > 2
-          ? { nativeChannelMap: nativeInputChannelMap(channelPreference) }
-          : {}),
-      }).finally(() => {
-        starting.current = false;
-      });
-      const sharing = liveSharing.current();
-      const title = kind.pictures && sharing && surfaceName(sharing);
-      if (title)
-        await command({
-          type: "updateLiveMetadata",
-          sourceId: started.id,
-          metadata: { title },
-        }).catch(() => {});
-      onDone();
-      if (!chosen.length) {
-        void navigate({ to: "/" });
-        return;
-      }
-      let playing = false;
-      for (const device of chosen) {
-        const [play, ...unmute] = playThere(device, started);
-        const isThere: boolean = playing
-          ? await command(play).then(
-              () => true,
-              (reason) => {
-                failed(`Couldn't play on ${device.name}`, reason);
-                return false;
-              }
-            )
-          : await run(play);
-        playing ||= isThere;
-        if (isThere) for (const action of unmute) await run(action);
-      }
-    } catch (reason) {
+    await start().catch(async (reason: unknown) => {
       if (!couchApp && !kind.inputs && isRefused(reason)) return;
       setError(errorText(reason));
       await checkAccess();
-    } finally {
-      setPending(false);
-    }
+    });
+    setPending(false);
   };
 
   const what = kind.inputs
@@ -278,8 +280,22 @@ export function ShareForm({
         void share();
       }}
     >
-      {head(
-        find && (
+      <div
+        data-share-head
+        data-nav-row
+        className="flex items-center justify-between"
+      >
+        <button
+          data-share-back
+          type="button"
+          aria-label={`Back from ${title}`}
+          className="text-body flex min-h-11 cursor-pointer items-center gap-1 rounded-md pr-4 text-left font-semibold"
+          onClick={onBack}
+        >
+          <ChevronLeft aria-hidden="true" className="size-5 shrink-0" />
+          {title}
+        </button>
+        {canFind && (
           <Button
             type="button"
             variant="ghost"
@@ -287,7 +303,7 @@ export function ShareForm({
             aria-label={`Look for ${what} again`}
             title={`Look for ${what} again`}
             disabled={!available}
-            onClick={() => void find()}
+            onClick={find}
           >
             {listing ? (
               <Spinner aria-hidden="true" />
@@ -295,8 +311,8 @@ export function ShareForm({
               <RefreshCw aria-hidden="true" />
             )}
           </Button>
-        )
-      )}
+        )}
+      </div>
       {blocked ? (
         <Problem
           className="px-1"

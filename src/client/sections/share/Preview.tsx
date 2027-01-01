@@ -1,3 +1,5 @@
+import { createElement } from "react";
+
 import { shareSign } from "@/components/share-sign";
 import { cn } from "@/lib/utils";
 import type { LiveSharing } from "@/session/live";
@@ -10,7 +12,6 @@ export function Preview({
   className?: string;
 }) {
   if (!sharing.stream.getVideoTracks().length) {
-    const Icon = shareSign(sharing.source);
     return (
       <span
         className={cn(
@@ -18,7 +19,10 @@ export function Preview({
           className
         )}
       >
-        <Icon aria-hidden="true" className="size-4.5" />
+        {createElement(shareSign(sharing.source), {
+          "aria-hidden": "true",
+          className: "size-4.5",
+        })}
       </span>
     );
   }

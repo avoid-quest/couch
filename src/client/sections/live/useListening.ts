@@ -46,6 +46,7 @@ export function useListening({
   const [isPending, setIsPending] = useState(false);
   const isBusy = useRef(false);
   const [isBlocked, setIsBlocked] = useState(false);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser says when it lets no sound out.
   useEffect(() => onBlocked(setIsBlocked), []);
   const playback = state.playbacks?.find((item) => item.id === state.playback);
   const source = state.liveSources?.find(

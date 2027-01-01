@@ -40,7 +40,7 @@ export function RunningShare({
         variant="secondary"
         className="w-full"
         disabled={shared.isStopping}
-        onClick={() => void shared.stop()}
+        onClick={shared.stop}
       >
         <Square aria-hidden="true" className="fill-current" />
         {shared.isStopping ? "Stopping…" : "Stop sharing"}
@@ -52,6 +52,7 @@ export function RunningShare({
 function useRoutes(isDirect: boolean) {
   const { liveSharing } = useSessionGate();
   const [routes, setRoutes] = useState<Record<string, LiveRoute>>({});
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A timer asks the connection how the picture reaches each device.
   useEffect(() => {
     if (!isDirect) return;
     let isOpen = true;
