@@ -80,7 +80,7 @@ Content-Type (Twitch and YouTube mislabel theirs).
 
 Kit reads these sites and their players. Couch marks the selected 123MoviesFree
 episode as `?episode=N`. AnimeUnity's saved IDs stay canonical to `.so`, and the
-transport maps them. On a failure, Kit tries its next mirror, and Couch follows a
+transport maps them. When AnimeUnity fails, Kit tries its next mirror, and Couch follows a
 catalogue redirect to another AnimeUnity domain that keeps the same path.
 
 ## Mixcloud

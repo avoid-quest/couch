@@ -68,6 +68,8 @@ A Couch app hosts with **This computer** chosen and joins with **Another Couch**
 3. To pair a TV, open Couch on it and scan its QR code with an admin phone (or
    open the address it shows), check the code matches and choose **Pair**.
 
+Another browser, a private window or cleared website data is a new device.
+
 ## Administrator access
 
 Administrators manage the whole Couch from any paired device: devices, network
