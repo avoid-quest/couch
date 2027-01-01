@@ -13,7 +13,7 @@ let hooks: { current: unknown }[] = [],
   at = 0;
 const hook = (first: () => unknown) => (hooks[at++] ??= { current: first() });
 const react = await import("react");
-mock.module("react", () => ({
+void mock.module("react", () => ({
   ...react,
   useRef: (first: unknown) => hook(() => ({ current: first })).current,
   useState: (first: unknown) => {
@@ -25,12 +25,12 @@ mock.module("react", () => ({
   useSyncExternalStore: (_: unknown, read: () => unknown) => read(),
 }));
 const router = await import("@tanstack/react-router");
-mock.module("@tanstack/react-router", () => ({
+void mock.module("@tanstack/react-router", () => ({
   ...router,
   useNavigate: () => () => {},
 }));
 const deviceIds = await import("../src/client/session/device-id");
-mock.module("../src/client/session/device-id", () => ({
+void mock.module("../src/client/session/device-id", () => ({
   ...deviceIds,
   deviceId: () => "here",
 }));
@@ -38,7 +38,7 @@ let state: Partial<ClientSessionState> = {},
   sent: Action[] = [];
 const send = async (action: Action) => void sent.push(action);
 let command = send;
-mock.module("../src/client/session/session-context", () => ({
+void mock.module("../src/client/session/session-context", () => ({
   useSessionGate: () => ({
     state,
     connected: true,

@@ -190,12 +190,12 @@ class FixtureCore {
   handleBinaryMessage(_data: ArrayBuffer) {}
 }
 const { AudioScheduler, SendspinCore } = await import("@sendspin/sendspin-js");
-mock.module("@sendspin/sendspin-js", () => ({
+void mock.module("@sendspin/sendspin-js", () => ({
   SendspinPlayer: FixturePlayer,
   AudioScheduler: FixtureScheduler,
   SendspinCore: FixtureCore,
 }));
-mock.module("../src/client/session/live-player", () => ({
+void mock.module("../src/client/session/live-player", () => ({
   LivePlayer: FixtureLivePlayer,
 }));
 let requested = (_requests: object[]) => {};
@@ -209,18 +209,18 @@ Object.assign(globalThis, {
   fetch: async () => new Response(),
   PerformanceObserver: FixtureObserver,
 });
-mock.module("../src/client/toasts", () => ({ failed: () => {} }));
-mock.module("../src/client/session/tap-to-hear", () => ({
+void mock.module("../src/client/toasts", () => ({ failed: () => {} }));
+void mock.module("../src/client/session/tap-to-hear", () => ({
   waitForTap: () => {},
 }));
 let soundBehind = false;
-mock.module("../src/client/session/behind", () => ({
+void mock.module("../src/client/session/behind", () => ({
   reportBehind: ({ sound }: { sound?: boolean }) => {
     if (sound !== undefined) soundBehind = sound;
   },
 }));
 const stored = new Map<string, string>();
-mock.module("../src/client/session/device-id", () => ({
+void mock.module("../src/client/session/device-id", () => ({
   storage: {
     getItem: (key: string) => stored.get(key) ?? null,
     setItem: stored.set.bind(stored),

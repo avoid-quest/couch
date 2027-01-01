@@ -237,9 +237,8 @@ test("saving what the house plays often keeps its new episodes in New, and what 
       url: "https://www.raiplay.it/programmi/Show/ContentSet-1.json",
     }),
   ];
-  expect(providers.publishers().map(({ id }) => id)).toEqual(
-    expect.arrayContaining(kept)
-  );
+  const published: unknown = providers.publishers().map(({ id }) => id);
+  expect(published).toEqual(expect.arrayContaining(kept));
   providers.close();
   close();
 });

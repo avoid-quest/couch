@@ -25,7 +25,7 @@ fs.renameSync(file + ".tmp", file);
 setInterval(() => {}, 1000);
 `
 );
-mock.module("../src/server/helpers", () => ({
+void mock.module("../src/server/helpers", () => ({
   useHelper: async () => ({ path: ffmpeg, release() {} }),
 }));
 const { createRepacks } = await import("../src/server/ts-repack");

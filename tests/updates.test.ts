@@ -71,7 +71,7 @@ const autoUpdater = Object.assign(new EventEmitter(), {
     if (installError) this.emit("error", installError);
   },
 });
-mock.module("electron", () => ({
+void mock.module("electron", () => ({
   app,
   autoUpdater: nativeEvents,
   shell: { openPath: async () => shellError },
@@ -82,14 +82,14 @@ mock.module("electron", () => ({
     show() {}
   },
 }));
-mock.module("electron-updater", () => ({
+void mock.module("electron-updater", () => ({
   default: {
     get autoUpdater() {
       return windowsUpdater ?? autoUpdater;
     },
   },
 }));
-mock.module("node:child_process", () => ({
+void mock.module("node:child_process", () => ({
   spawn(command: string, args: string[]) {
     swaps.push([command, ...args.slice(2)]);
     const helper = Object.assign(new EventEmitter(), { unref() {} });

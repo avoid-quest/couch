@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const file = (name: string) => require.resolve(`opus-encdec/dist/${name}`);
-mock.module("opus-encdec/dist/libopus-decoder.wasm.min.wasm?url", () => ({
+void mock.module("opus-encdec/dist/libopus-decoder.wasm.min.wasm?url", () => ({
   default: file("libopus-decoder.wasm.min.wasm"),
 }));
 const { loadOpusDecoder } = await import("../src/client/session/live-opus");

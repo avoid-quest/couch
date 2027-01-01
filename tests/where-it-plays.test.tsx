@@ -9,7 +9,7 @@ import type { SessionGateValue } from "../src/client/session/session-context";
 const real = { ...(await import("@avoid.quest/ui")) };
 type SheetProps = ComponentProps<typeof real.Sheet>;
 const sheets: SheetProps[] = [];
-mock.module("@avoid.quest/ui", () => ({
+void mock.module("@avoid.quest/ui", () => ({
   ...real,
   Sheet: (props: SheetProps) => {
     sheets.push(props);

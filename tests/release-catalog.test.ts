@@ -28,7 +28,7 @@ test("each channel resolves its own Mac architectures without confusing updater 
   ]);
   spyOn(globalThis, "fetch").mockImplementation(async (input) =>
     Response.json(
-      String(input).endsWith("/latest") ? stable : [preview, stable]
+      new Request(input).url.endsWith("/latest") ? stable : [preview, stable]
     )
   );
   const catalog = await currentCatalog();

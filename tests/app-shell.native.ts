@@ -89,6 +89,6 @@ try {
   process.exitCode = await child.exited;
 } finally {
   clearTimeout(timeout);
-  server.stop(true);
+  void server.stop(true);
   rmSync(directory, { recursive: true, force: true });
 }

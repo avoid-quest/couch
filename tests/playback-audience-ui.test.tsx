@@ -10,13 +10,13 @@ import type { Action, PlaybackControls } from "../src/shared/protocol";
 
 const effects: (() => void | (() => void))[] = [];
 const react = await import("react");
-mock.module("react", () => ({
+void mock.module("react", () => ({
   ...react,
   useEffect: (effect: () => void | (() => void)) => effects.push(effect),
   useEffectEvent: (callback: unknown) => callback,
 }));
 const here = "listener";
-mock.module("../src/client/session/device-id", () => ({
+void mock.module("../src/client/session/device-id", () => ({
   deviceId: () => here,
   announcePlay() {},
   localDeviceName: () => "Phone",
@@ -39,7 +39,7 @@ const run = async (action: Action) => {
   return true;
 };
 let connected = true;
-mock.module("../src/client/session/session-context", () => ({
+void mock.module("../src/client/session/session-context", () => ({
   useSessionGate: () => ({
     state,
     connected,
@@ -49,23 +49,28 @@ mock.module("../src/client/session/session-context", () => ({
   useOptionalSessionGate: () => ({ state, connected: true, run }),
 }));
 const videojs = await import("@videojs/react");
-mock.module("@videojs/react", () => ({ ...videojs, useMedia: () => null }));
+void mock.module("@videojs/react", () => ({
+  ...videojs,
+  useMedia: () => null,
+}));
 const query = await import("@tanstack/react-query");
-mock.module("@tanstack/react-query", () => ({
+void mock.module("@tanstack/react-query", () => ({
   ...query,
   queryOptions: (options: unknown) => options,
   useQuery: () => ({ data: {} }),
   useMutation: () => ({ isPending: false }),
 }));
-mock.module("../src/client/radio-clock", () => ({ useRadioClock: () => 0 }));
-mock.module("../src/client/sections/shell/shell-context", () => ({
+void mock.module("../src/client/radio-clock", () => ({
+  useRadioClock: () => 0,
+}));
+void mock.module("../src/client/sections/shell/shell-context", () => ({
   useShell: () => ({
     section: "Home",
     current: state.queue.find((entry) => entry.id === state.currentEntryId),
   }),
 }));
 let bindings: Parameters<typeof useCouchHotkeys>[0] = [];
-mock.module("../src/client/useCouchHotkeys", () => ({
+void mock.module("../src/client/useCouchHotkeys", () => ({
   useCouchHotkeys: (shortcuts: typeof bindings) => {
     bindings = shortcuts;
   },
@@ -75,7 +80,7 @@ const play = mock(() => {}),
   seek = mock((_at: number) => {});
 let steered: PlayerMedia | null = null;
 const video = await import("@avoid.quest/ui/video");
-mock.module("@avoid.quest/ui/video", () => ({
+void mock.module("@avoid.quest/ui/video", () => ({
   ...video,
   VideoPlayer: ({ media, children }: VideoPlayerProps) => {
     steered = media;
@@ -94,7 +99,7 @@ mock.module("@avoid.quest/ui/video", () => ({
   }),
 }));
 const held: unknown[][] = [];
-mock.module("../src/client/session/now-playing", () => ({
+void mock.module("../src/client/session/now-playing", () => ({
   holdNowPlaying: (...wanted: unknown[]) => held.push(wanted),
   hearLive() {},
   loseLive() {},
