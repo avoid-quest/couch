@@ -31,13 +31,13 @@
     "test:integration": "bun scripts/test-integration.ts",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
-    "lint": "oxlint --deny-warnings",
+    "lint": "oxlint && oxlint-todo --check",
     "knip": "knip --no-config-hints",
     "prepare": "git config core.hooksPath .githooks && git config blame.ignoreRevsFile .git-blame-ignore-revs",
     "check": "bun run fmt:check && bun run lint && bun run typecheck && bun run knip && bun run test"
   },
   "devDependencies": {
-    "@avoid.quest/config": "0.1.0-beta.5",
+    "@avoid.quest/config": "0.1.0-beta.9",
     "@avoid.quest/media": "0.1.0-beta.57",
     "@avoid.quest/sources": "0.1.1-beta.47",
     "@avoid.quest/ui": "0.2.0-beta.47",
