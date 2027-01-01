@@ -36,6 +36,7 @@ export function useNativeWindowTitle(
 ) {
   const now = useRadioClock([], state?.radioProgramme);
   const title = nativeWindowTitle(state, connected, fallbackName, now);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The app's window shows what plays.
   useEffect(() => {
     if (!nativeHost) return;
     document.title = title;

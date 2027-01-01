@@ -28,6 +28,7 @@ export const lights = (picture: string | undefined) => ({
 });
 
 export function usePageLight(picture: string | undefined) {
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The light behind the whole app belongs to the page that is open.
   useEffect(() => {
     const page = { picture };
     pages.push(page);

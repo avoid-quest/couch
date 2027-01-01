@@ -1,6 +1,7 @@
 import { VideoPlayer } from "@avoid.quest/ui/video";
-import { useContext, useLayoutEffect, useState, type ReactNode } from "react";
+import { useContext, useLayoutEffect, type ReactNode } from "react";
 
+import { useOnce } from "@/once";
 import { localMedia, useBufferedEnd } from "@/session/buffered";
 import {
   CouchMedia,
@@ -32,9 +33,11 @@ export function CouchPlayer({
   const clock = useContext(PlaybackClockContext);
   const loaded = useBufferedEnd(state?.player.playbackId);
   const source = couchMediaSource(state, clock, loaded);
-  const [media] = useState(() => new CouchMedia(source, run));
+  const media = useOnce(() => new CouchMedia(source, run));
   const local = source.local;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Video.js follows the picture that plays on this page.
   useLayoutEffect(() => media.follow(local), [media, local]);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Video.js shows what Core says.
   useLayoutEffect(() => media.sync(source, run));
   return (
     <VideoPlayer

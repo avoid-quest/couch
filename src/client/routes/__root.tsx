@@ -33,10 +33,11 @@ function RootError({ error, reset }: ErrorComponentProps) {
 }
 
 function NotFound() {
-  const router = useRouter();
+  const { history } = useRouter();
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The router leaves an address that leads nowhere.
   useEffect(() => {
-    router.history.replace("/");
-  }, []);
+    history.replace("/");
+  }, [history]);
   return null;
 }
 

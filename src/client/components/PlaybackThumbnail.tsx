@@ -1,21 +1,11 @@
 import { previewAt, type PreviewStoryboard } from "@avoid.quest/sources";
 import { PreviewPicture } from "@avoid.quest/ui/video";
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { useContext, useLayoutEffect, useState } from "react";
+import { useContext } from "react";
 
 import { ApiError, apiFetch, apiJson } from "@/api/client";
+import { useObjectUrl } from "@/object-url";
 import { SessionGateContext } from "@/session/gate-context";
-
-function useAddress(sheet: Blob | null | undefined) {
-  const [read, setRead] = useState<{ sheet: Blob; url: string }>();
-  useLayoutEffect(() => {
-    if (!sheet) return;
-    const url = URL.createObjectURL(sheet);
-    setRead({ sheet, url });
-    return () => URL.revokeObjectURL(url);
-  }, [sheet]);
-  return read?.sheet === sheet ? read?.url : undefined;
-}
 
 export function PlaybackThumbnail({
   playbackId,
@@ -60,7 +50,7 @@ export function PlaybackThumbnail({
     retry: (tries, error) =>
       tries < 2 && (!(error instanceof ApiError) || error.status === 503),
   });
-  const url = useAddress(sheet);
+  const url = useObjectUrl(sheet);
   if (!frame || !url) return null;
   return <PreviewPicture className={className} frame={{ ...frame, url }} />;
 }

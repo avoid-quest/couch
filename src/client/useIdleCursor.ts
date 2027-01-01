@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 
 export function useIdleCursor(enabled: boolean, idleMs = 4_000) {
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A timer hides the pointer that rests.
   useEffect(() => {
     if (!enabled) return;
     const root = document.documentElement;

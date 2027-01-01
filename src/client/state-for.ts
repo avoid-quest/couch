@@ -5,12 +5,12 @@ const isUpdate = <T>(next: SetStateAction<T>): next is (previous: T) => T =>
 
 export function useStateFor<T>(
   key: string | number | boolean | null | undefined,
-  first: () => T
+  first: (before?: T) => T
 ) {
   const [held, setHeld] = useState(() => ({ key, value: first() }));
   let { value } = held;
   if (!Object.is(held.key, key)) {
-    value = first();
+    value = first(value);
     setHeld({ key, value });
   }
   const setValue = useCallback(

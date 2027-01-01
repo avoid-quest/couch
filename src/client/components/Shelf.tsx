@@ -25,8 +25,10 @@ export function Shelf({
   const id = useId();
   const row = useRef<HTMLOListElement>(null);
   const [edges, setEdges] = useState({ previous: false, next: false });
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Only the page knows how far the row reaches.
   useEffect(() => {
-    const element = row.current!;
+    const element = row.current;
+    if (!element) return;
     const measure = () => {
       const previous = element.scrollLeft > 1;
       const next =
@@ -45,6 +47,7 @@ export function Shelf({
       observer.disconnect();
       element.removeEventListener("scroll", measure);
     };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Tiles that come or go change how far it reaches.
   }, [children]);
   const advance = (direction: number) => {
     const element = row.current!;

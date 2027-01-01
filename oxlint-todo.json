@@ -63,29 +63,6 @@
     "tests/vite-dev-isolation.test.ts"
   ],
   "avoid/no-unreasoned-state-sync": [
-    "src/client/components/BigPicture.tsx",
-    "src/client/components/ContentBreadcrumb.tsx",
-    "src/client/components/ContentFilters.tsx",
-    "src/client/components/CouchPlayer.tsx",
-    "src/client/components/DetailHeader.tsx",
-    "src/client/components/FxControls.tsx",
-    "src/client/components/Light.tsx",
-    "src/client/components/MediaArtwork.tsx",
-    "src/client/components/PairingDialog.tsx",
-    "src/client/components/PlayWays.tsx",
-    "src/client/components/PlaybackSettings.tsx",
-    "src/client/components/PlaybackThumbnail.tsx",
-    "src/client/components/PlaybackTransport.tsx",
-    "src/client/components/Qr.tsx",
-    "src/client/components/RowMenu.tsx",
-    "src/client/components/Shelf.tsx",
-    "src/client/detail-navigation.ts",
-    "src/client/light.ts",
-    "src/client/main.tsx",
-    "src/client/native-window-title.ts",
-    "src/client/navigation.ts",
-    "src/client/routes/__root.tsx",
-    "src/client/screen-wake-lock.ts",
     "src/client/sections/live/LivePage.tsx",
     "src/client/sections/live/useListening.ts",
     "src/client/sections/mixer/Groups.tsx",
@@ -108,9 +85,7 @@
     "src/client/session/remote-player-session.tsx",
     "src/client/session/session-context.tsx",
     "src/client/session/session.ts",
-    "src/client/session/update-center.tsx",
-    "src/client/useIdleCursor.ts",
-    "src/client/video-quality.ts"
+    "src/client/session/update-center.tsx"
   ],
   "avoid/no-wall-clock-in-tests": [
     "tests/capture-format.test.ts",
@@ -1204,18 +1179,6 @@
     "tests/web-media.test.ts"
   ],
   "react/exhaustive-effect-dependencies": [
-    "src/client/components/ContentBreadcrumb.tsx",
-    "src/client/components/DetailHeader.tsx",
-    "src/client/components/Light.tsx",
-    "src/client/components/MediaArtwork.tsx",
-    "src/client/components/PairingDialog.tsx",
-    "src/client/components/PlaybackSettings.tsx",
-    "src/client/components/RowMenu.tsx",
-    "src/client/components/Shelf.tsx",
-    "src/client/detail-navigation.ts",
-    "src/client/main.tsx",
-    "src/client/routes/__root.tsx",
-    "src/client/screen-wake-lock.ts",
     "src/client/sections/mixer/Mixer.tsx",
     "src/client/sections/mixer/SoundPage.tsx",
     "src/client/sections/now/PlayerPage.tsx",
@@ -1232,16 +1195,12 @@
     "src/client/session/update-center.tsx"
   ],
   "react/hook-use-state": [
-    "src/client/components/CouchPlayer.tsx",
-    "src/client/components/PlaybackTransport.tsx",
-    "src/client/routes/now.tsx",
     "src/client/sections/mixer/DeviceList.tsx",
     "src/client/sections/now/UpNextTool.tsx",
     "src/client/session/playback-clock.ts",
     "tests/ui-audit.browser.tsx"
   ],
   "react/immutability": [
-    "src/client/components/RowMenu.tsx",
     "src/client/sections/now/PlayerBand.tsx",
     "src/client/sections/now/QueuePanel.tsx"
   ],
@@ -1266,15 +1225,12 @@
     "src/client/sections/updates/ReleaseNotes.tsx"
   ],
   "react/no-unstable-nested-components": [
-    "src/client/components/PlaybackTransport.tsx",
     "src/client/sections/share/StartShare.tsx"
   ],
   "react/purity": [
     "src/client/sections/now/PlayerStatus.tsx"
   ],
   "react/refs": [
-    "src/client/components/PlaybackTransport.tsx",
-    "src/client/components/RowMenu.tsx",
     "src/client/sections/now/UpNextButton.tsx",
     "src/client/sections/share/ShareForm.tsx",
     "src/client/session/session-context.tsx",
@@ -1288,10 +1244,6 @@
     "tests/sendspin-route.test.ts"
   ],
   "react/set-state-in-effect": [
-    "src/client/components/ContentBreadcrumb.tsx",
-    "src/client/components/PlaybackSettings.tsx",
-    "src/client/components/PlaybackThumbnail.tsx",
-    "src/client/screen-wake-lock.ts",
     "src/client/sections/mixer/SoundPage.tsx",
     "src/client/sections/now/PlayerPage.tsx",
     "src/client/sections/now/PlayerStatus.tsx",
@@ -1305,11 +1257,6 @@
     "src/client/sections/share/Preview.tsx"
   ],
   "react/todo": [
-    "src/client/components/DelayControl.tsx",
-    "src/client/components/DurationBar.tsx",
-    "src/client/components/GuideSources.tsx",
-    "src/client/components/PlaybackSettings.tsx",
-    "src/client/detail-navigation.ts",
     "src/client/sections/find/SearchOnlineResults.tsx",
     "src/client/sections/mixer/Groups.tsx",
     "src/client/sections/now/UpNextTool.tsx",

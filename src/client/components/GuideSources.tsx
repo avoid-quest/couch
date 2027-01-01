@@ -67,6 +67,24 @@ function Options({
   );
 }
 
+async function tellLeftOut(response: Response) {
+  const { source, skipped } = (await response.json().catch(() => ({}))) as {
+    source?: GuideSource;
+    skipped?: { headers: number; duplicates: number };
+  };
+  const count = skipped ? skipped.headers + skipped.duplicates : 0;
+  if (!source || !skipped || !count) return null;
+  const channels = `${count} channel${count === 1 ? "" : "s"}`;
+  notice(
+    !skipped.duplicates
+      ? `Left out ${channels}, protected in a way Couch can't play`
+      : !skipped.headers
+        ? `Left out ${channels} that came twice`
+        : `Left out ${channels}, protected or listed twice`
+  );
+  return null;
+}
+
 export function GuideSources({ request, sources, connected }: Props) {
   const { state, details } = useSessionGate();
   const [editing, setEditing] = useState<GuideSource | null>(null);
@@ -88,36 +106,15 @@ export function GuideSources({ request, sources, connected }: Props) {
   ) {
     setBusy(true);
     setError(null);
-    try {
-      const response = await request(path, {
-        method,
-        body: value === undefined ? undefined : JSON.stringify(value),
-      });
-      const { source, skipped } =
-        method === "POST"
-          ? ((await response.json().catch(() => ({}))) as {
-              source?: GuideSource;
-              skipped?: { headers: number; duplicates: number };
-            })
-          : {};
-      if (source && skipped && skipped.headers + skipped.duplicates) {
-        const count = skipped.headers + skipped.duplicates,
-          channels = `${count} channel${count === 1 ? "" : "s"}`;
-        notice(
-          !skipped.duplicates
-            ? `Left out ${channels}, protected in a way Couch can't play`
-            : !skipped.headers
-              ? `Left out ${channels} that came twice`
-              : `Left out ${channels}, protected or listed twice`
-        );
-      }
-      return true;
-    } catch (reason) {
-      setError({ at, reason });
-      return false;
-    } finally {
-      setBusy(false);
-    }
+    const problem = await request(path, {
+      method,
+      body: value === undefined ? undefined : JSON.stringify(value),
+    })
+      .then((response) => (method === "POST" ? tellLeftOut(response) : null))
+      .catch((reason: unknown) => ({ at, reason }));
+    setBusy(false);
+    setError(problem);
+    return !problem;
   }
   const edit = (source: GuideSource | null) => {
     setEditing(source);

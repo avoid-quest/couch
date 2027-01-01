@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { useStateFor } from "@/state-for";
+
 import type { PlaybackSummary } from "../shared/protocol";
 
 const storageKey = "couch.keep-screen-awake";
@@ -95,13 +97,18 @@ export function keepScreenAwake(
 export function useScreenWakeLock(playing: boolean) {
   const [enabled, setEnabled] = useState(readEnabled);
   const [error, setError] = useState<string | null>(null);
-  const [status, setStatus] = useState<LockStatus | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const isHeld = enabled && playing;
+  const [status, setStatus] = useStateFor<LockStatus | null>(
+    `${isHeld} ${attempt}`,
+    () => null
+  );
   const unavailable = !window.isSecureContext
     ? "This works only where Couch opens over HTTPS."
     : !navigator.wakeLock
       ? "This browser can't keep the screen awake."
       : null;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Another tab of this browser may change the setting.
   useEffect(() => {
     const storage = (event: StorageEvent) => {
       if (event.key === storageKey || event.key === null) {
@@ -112,10 +119,12 @@ export function useScreenWakeLock(playing: boolean) {
     window.addEventListener("storage", storage);
     return () => window.removeEventListener("storage", storage);
   }, []);
-  useEffect(() => {
-    setStatus(null);
-    if (enabled && playing) return keepScreenAwake(document, setStatus);
-  }, [enabled, playing, attempt]);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser keeps the screen on while this holds its lock.
+  useEffect(
+    () => (isHeld ? keepScreenAwake(document, setStatus) : undefined),
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Try again asks for the lock anew.
+    [isHeld, attempt, setStatus]
+  );
   const save = useCallback((value: boolean) => {
     setEnabled(value);
     try {
@@ -126,8 +135,7 @@ export function useScreenWakeLock(playing: boolean) {
     }
   }, []);
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
-  const interrupted =
-    enabled && playing && (status === "blocked" || status === "released");
+  const interrupted = isHeld && (status === "blocked" || status === "released");
   const reason =
     unavailable ??
     (interrupted

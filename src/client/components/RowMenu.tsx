@@ -10,6 +10,7 @@ import {
   type PointerEvent,
   type ReactElement,
   type TouchEvent,
+  useCallback,
 } from "react";
 
 import { startHold } from "@/hold";
@@ -63,12 +64,17 @@ export function useItemMenu(actions: MenuAction[]) {
     null
   );
   const held = useRef(false);
+  const openFromButton = () => {
+    opener.current = null;
+    setOpen(true);
+  };
   if (!shown.length)
     return {
       shown,
       on,
       open: false,
       setOpen,
+      openFromButton,
       opener,
       item: emptyItemProps,
       target: {},
@@ -138,6 +144,7 @@ export function useItemMenu(actions: MenuAction[]) {
     on,
     open,
     setOpen,
+    openFromButton,
     opener,
     item,
     target: { "data-item-menu": "" },
@@ -176,19 +183,26 @@ export function ItemMenu({
   const [mounted, setMounted] = useState(menu.open);
   if (menu.open && !mounted) setMounted(true);
   const trigger = useRef<HTMLButtonElement>(null);
+  const [isTvLocal, setIsTvLocal] = useState(false);
+  const keepTrigger = useCallback((button: HTMLButtonElement | null) => {
+    trigger.current = button;
+    setIsTvLocal(!!button?.closest("[data-tv-local-only], .tv-local-only"));
+  }, []);
   const acted = useRef(false);
   const deferred = useRef<(() => void) | undefined>(undefined);
   const select = (run?: () => void) => {
     acted.current = true;
     if (runAfterClose) deferred.current = run;
     else {
-      (menu.opener.current ?? trigger.current)?.focus();
+      (opener.current ?? trigger.current)?.focus();
       run?.();
     }
   };
+  const { opener } = menu;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A row that goes by its own menu gives the focus to the next one.
   useLayoutEffect(
     () => () => {
-      const from = menu.opener.current ?? trigger.current,
+      const from = opener.current ?? trigger.current,
         item = from?.closest("li"),
         list = item?.parentElement;
       if (
@@ -214,18 +228,17 @@ export function ItemMenu({
         )?.focus();
       });
     },
-    []
+    [opener]
   );
   if (!menu.shown.length) return null;
   const openFromTrigger = () => {
-    menu.opener.current = null;
     setMounted(true);
-    menu.setOpen(true);
+    menu.openFromButton();
   };
   return (
     <>
       <Button
-        ref={trigger}
+        ref={keepTrigger}
         variant="ghost"
         size="icon"
         data-row-options
@@ -264,7 +277,7 @@ export function ItemMenu({
         >
           <RowMenuItems
             open={menu.open}
-            opener={menu.opener}
+            opener={opener}
             trigger={trigger}
             actions={menu.shown}
             on={menu.on}
@@ -275,9 +288,7 @@ export function ItemMenu({
               deferred.current = undefined;
               if (run) setTimeout(run);
             }}
-            tvLocalOnly={
-              !!trigger.current?.closest("[data-tv-local-only], .tv-local-only")
-            }
+            tvLocalOnly={isTvLocal}
           />
         </LoadBoundary>
       )}

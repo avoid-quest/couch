@@ -35,6 +35,7 @@ import {
 } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
 import { useShell } from "@/sections/shell/shell-context";
+import { useStateFor } from "@/state-for";
 
 import type { MediaCollection } from "../../shared/media";
 import {
@@ -130,12 +131,10 @@ export function ContentBreadcrumb({
     );
   });
   const middle = crumbs.length > 2 ? crumbs.slice(1, -1) : [];
-  const [hidden, setHidden] = useState(0);
-  const nav = useRef<HTMLElement>(null);
   const trailKey = crumbs.map((crumb) => crumb.to).join();
-  useLayoutEffect(() => {
-    setHidden(0);
-  }, [trailKey]);
+  const [hidden, setHidden] = useStateFor(trailKey, () => 0);
+  const nav = useRef<HTMLElement>(null);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Only the page knows whether the trail fits.
   useLayoutEffect(() => {
     const element = nav.current;
     const squeezed =
@@ -152,6 +151,7 @@ export function ContentBreadcrumb({
       );
     if (squeezed && hidden < middle.length) setHidden(hidden + 1);
   });
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Only the page knows how wide the trail may be.
   useLayoutEffect(() => {
     const element = nav.current;
     if (!element) return;
@@ -163,7 +163,7 @@ export function ContentBreadcrumb({
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [setHidden]);
   if (!crumbs.length || (player && !holders.length)) return null;
   const open = (
     event: MouseEvent<HTMLAnchorElement>,

@@ -1,10 +1,11 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 
 import { apiSend } from "@/api/client";
 import { iptvLogoQuery } from "@/api/iptv";
 import { usePlayOn } from "@/components/PlayOn";
 import type { MenuAction } from "@/components/RowMenu";
+import { useObjectUrl } from "@/object-url";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import { wasAnswered } from "@/session/what-failed";
@@ -93,14 +94,5 @@ export function useChannelLogo(channel: GuideChannel) {
     ...iptvLogoQuery(credentials, channel.id),
     enabled: channel.hasLogo,
   });
-  const [src, setSrc] = useState<string>();
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser keeps a picture's address until it is given back.
-  useEffect(() => {
-    if (!logo.data) return;
-    const url = URL.createObjectURL(logo.data);
-    // oxlint-disable-next-line react/set-state-in-effect -- The address has to be made and given back in one place.
-    setSrc(url);
-    return () => URL.revokeObjectURL(url);
-  }, [logo.data]);
-  return src;
+  return useObjectUrl(logo.data);
 }

@@ -37,6 +37,7 @@ export function Description({
   const [long, setLong] = useState(false);
   const body = useRef<HTMLParagraphElement>(null);
   const id = useId();
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Only the page knows whether the text is cut.
   useLayoutEffect(() => {
     const node = body.current;
     if (!node || open) return;
@@ -45,6 +46,7 @@ export function Description({
     observer.observe(node);
     measure();
     return () => observer.disconnect();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Another text can be as high and still be cut.
   }, [shown, open]);
   if (!shown) return null;
   return (

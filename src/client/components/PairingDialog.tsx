@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from "@avoid.quest/ui";
 import { ChevronDown } from "lucide-react";
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, type RefObject, useEffectEvent } from "react";
 
 import { LayerHeader } from "@/components/Layer";
 import { deviceName } from "@/copy";
@@ -39,6 +39,8 @@ export function PairingDialog({
   const [url, ...alternatives] = urls;
   const panel = useRef<HTMLDivElement>(null);
   const before = useRef<{ ids: Set<string>; admin?: boolean } | null>(null);
+  const close = useEffectEvent(() => onOpenChange(false));
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core says that a device has joined.
   useEffect(() => {
     if (!open || !state?.devices) {
       before.current = null;
@@ -51,7 +53,7 @@ export function PairingDialog({
       notice(
         `${paired.name} paired${before.current!.admin === false && state.administratorClaimed ? " as admin" : ""}`
       );
-      onOpenChange(false);
+      close();
     }
     before.current = {
       ids: new Set(state.devices.map((device) => device.id)),

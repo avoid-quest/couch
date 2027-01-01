@@ -66,6 +66,7 @@ export function FxControls({
   const id = useId();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<FxSave | null>(null);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A change that waits is saved for what played when somebody made it.
   useLayoutEffect(() => {
     lastFxRun = run;
     const listener: FxSaveListener = {
@@ -81,6 +82,7 @@ export function FxControls({
       if (activeFxListener === listener) activeFxListener = null;
     };
   }, [run, playbackId]);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A change that still waits is saved with the page.
   useEffect(() => () => sharedFxSaves.flush(), []);
   const shown = draft?.playbackId === playbackId ? draft.settings : settings;
   const disabled = !!unavailable;

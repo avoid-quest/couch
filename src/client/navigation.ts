@@ -474,6 +474,7 @@ export function applyTvNavigation(key: NavigationKey, remote = true) {
 
 export function useNavigation(onBack: () => void) {
   const back = useEffectEvent(onBack);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Keys, pointers and the remote reach the page as events on the window.
   useEffect(() => {
     const keyboard = () =>
       document.documentElement.setAttribute("data-keyboard", "");

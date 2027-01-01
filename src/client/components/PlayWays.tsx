@@ -356,6 +356,7 @@ export function PlayWays({
   const [step, setStep] = useState<Step>();
   const list = useRef<HTMLDivElement>(null);
   const left = useRef<Step | undefined>(undefined);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The focus goes with the step that is shown.
   useLayoutEffect(() => {
     const from = left.current;
     left.current = step;

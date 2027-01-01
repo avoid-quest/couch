@@ -24,10 +24,12 @@ import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { playbackMenuRow } from "@/components/PlaybackGear";
 import { Problem } from "@/components/Problem";
 import { errorText } from "@/error-text";
+import { useLifetime } from "@/lifetime";
 import { chapterAt, chapterName } from "@/sections/now/player-presentation";
 import { usePlaybackClock } from "@/session/playback-clock";
 import { playbackControls } from "@/session/playback-controls";
 import type { ClientPlayerState, Credentials } from "@/session/session";
+import { useStateFor } from "@/state-for";
 import { videoQualityOffers } from "@/video-quality";
 
 import {
@@ -69,58 +71,54 @@ function SubtitleUpload({
   disabled: boolean;
 }) {
   const id = useId();
-  const request = useRef<AbortController | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  useEffect(() => {
-    const previous = request.current;
-    previous?.abort();
-    request.current = null;
-    setPending(false);
-    setError(previous ? "What plays changed. Choose the file again." : null);
-    setNotice(null);
-  }, [playbackId, credentials.origin, credentials.token, connected]);
-  useEffect(() => () => request.current?.abort(), []);
+  const key = JSON.stringify([
+    playbackId,
+    credentials.origin,
+    credentials.token,
+    connected,
+  ]);
+  const lifetime = useLifetime(key);
+  const [{ isPending, error, notice }, show] = useStateFor<{
+    isPending?: boolean;
+    error?: string;
+    notice?: string;
+  }>(key, (before) =>
+    before?.isPending
+      ? { error: "What plays changed. Choose the file again." }
+      : {}
+  );
 
   const upload = async (file: File) => {
-    if (!playbackId || disabled || request.current) return;
-    setError(null);
-    setNotice(null);
+    const signal = lifetime.current?.signal;
+    if (!playbackId || disabled || isPending || !signal) return;
     if (!/\.(srt|vtt)$/i.test(file.name)) {
-      setError("Choose an SRT or VTT subtitle file.");
+      show({ error: "Choose an SRT or VTT subtitle file." });
       return;
     }
     if (!file.size || file.size > 2 * 1024 * 1024) {
-      setError("Subtitle file is empty or over 2 MB.");
+      show({ error: "Subtitle file is empty or over 2 MB." });
       return;
     }
-    const controller = new AbortController();
-    request.current = controller;
-    setPending(true);
-    try {
-      const query = new URLSearchParams({ playbackId, name: file.name });
-      const result = await apiJson<{ ok?: boolean }>(
-        credentials,
-        `/api/subtitles?${query}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/octet-stream" },
-          body: file,
-          signal: controller.signal,
-        }
-      );
-      if (result.ok !== true) throw new Error("Couldn't add subtitles.");
-      if (!controller.signal.aborted) setNotice("Subtitles added.");
-    } catch (reason) {
-      if (!controller.signal.aborted) setError(errorText(reason));
-    } finally {
-      if (request.current === controller) {
-        request.current = null;
-        setPending(false);
+    show({ isPending: true });
+    const query = new URLSearchParams({ playbackId, name: file.name });
+    const result = await apiJson<{ ok?: boolean }>(
+      credentials,
+      `/api/subtitles?${query}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: file,
+        signal,
       }
-    }
+    ).then(
+      ({ ok }) =>
+        ok === true
+          ? { notice: "Subtitles added." }
+          : { error: "Couldn't add subtitles." },
+      (reason: unknown) => ({ error: errorText(reason) })
+    );
+    if (!signal.aborted) show(result);
   };
 
   return (
@@ -128,7 +126,7 @@ function SubtitleUpload({
       <Button
         variant="ghost"
         className="-mx-2.5 justify-start font-normal"
-        disabled={disabled || pending || !playbackId}
+        disabled={disabled || isPending || !playbackId}
         onClick={() => fileInput.current?.click()}
       >
         <Plus aria-hidden="true" />
@@ -141,14 +139,14 @@ function SubtitleUpload({
         tabIndex={-1}
         className="hidden"
         accept=".srt,.vtt"
-        disabled={disabled || pending || !playbackId}
+        disabled={disabled || isPending || !playbackId}
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = "";
           if (file) void upload(file);
         }}
       />
-      {pending && (
+      {isPending && (
         <p className="text-muted-foreground text-sm" role="status">
           Adding…
         </p>
@@ -225,6 +223,7 @@ function usePlaybackCommands({
     trigger: HTMLButtonElement;
     cancel: () => void;
   } | null>(null);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A button that was off while Core worked has the focus again.
   useEffect(() => {
     if (!ready || pending || !focusRequest.current) return;
     const frame = requestAnimationFrame(() => {
@@ -242,9 +241,11 @@ function usePlaybackCommands({
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [ready, pending, player.playbackId, player.seekable, player.tracks]);
+  });
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- It listens to the keys until somebody presses one.
   useEffect(
     () => () => focusRequest.current?.cancel(),
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- With another item the button is another one.
     [entry?.id, profile.id, credentials.origin, credentials.token]
   );
   const disabled = !ready || pending;
@@ -267,12 +268,10 @@ function usePlaybackCommands({
       document.addEventListener("pointerdown", cancelFocus, true);
     }
     setPending(true);
-    try {
-      return await onCommand(action);
-    } finally {
+    return onCommand(action).finally(() => {
       commandPending.current = false;
       setPending(false);
-    }
+    });
   };
   const command = (action: (playbackId: string) => Action) => {
     if (player.playbackId) void run(action(player.playbackId));
@@ -376,6 +375,7 @@ export function PlaybackMenu({
   });
   const content = useRef<HTMLDivElement>(null);
   const opener = useRef<PlaybackView | null>(null);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The focus goes with the list that is shown.
   useEffect(() => {
     const menu = content.current;
     if (!menu || !opener.current) return;

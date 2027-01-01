@@ -223,6 +223,7 @@ export function DetailFocusRestoration() {
   const location = useLocation();
   const router = useRouter();
   const previousPage = useRef<string | null>(null);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A page that opens takes the focus, or gives it back to what opened it.
   useEffect(() => {
     const filterable = [
       "/search",
@@ -293,11 +294,8 @@ export function DetailFocusRestoration() {
       )
         return;
       restoring = true;
-      try {
-        restore();
-      } finally {
-        restoring = false;
-      }
+      restore();
+      restoring = false;
     });
     const chosen = () => {
       if (!restoring) stop();
@@ -327,6 +325,7 @@ export function DetailFocusRestoration() {
     window.addEventListener("pointerdown", stop, true);
     window.addEventListener("focusin", chosen, true);
     return stop;
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Each visit has a key, and the rest of its address comes with it.
   }, [location.state.__TSR_key, router]);
   return null;
 }

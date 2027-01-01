@@ -26,6 +26,7 @@ import {
 import { cn } from "@/lib/utils";
 import { mediaCaption, metaLine } from "@/media-caption";
 import { adjust, sliders } from "@/navigation";
+import { useOnce } from "@/once";
 import { comesNext } from "@/sections/now/player-presentation";
 import {
   CouchMedia,
@@ -160,6 +161,14 @@ export function PlaybackTimeline({
   if (!canSeek && (live || !current.duration)) return null;
   const { times, timesClassName, className } = shown;
   const isOpen = live && !!times;
+  const preview = (second: number) =>
+    playbackId && (
+      <PlaybackThumbnail
+        playbackId={playbackId}
+        second={second}
+        className={picture}
+      />
+    );
   const bar = (
     <SeekBar
       {...shown}
@@ -167,15 +176,7 @@ export function PlaybackTimeline({
       className={isOpen ? "min-w-0" : className}
       label="Playback position"
       disabled={!transportReady || !canSeek}
-      preview={(second) =>
-        playbackId && (
-          <PlaybackThumbnail
-            playbackId={playbackId}
-            second={second}
-            className={picture}
-          />
-        )
-      }
+      preview={preview}
       onKeyDownCapture={(event) => {
         if (
           /^Arrow(Left|Right)$/.test(event.key) &&
@@ -326,6 +327,7 @@ export function NextButton({
   const { nextReady, hasNext } = playbackCapabilities(state, connected);
   const playbackId = state.player.playbackId;
   const row = useRef<Element | null>(null);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A Next that goes with the focus on it gives the focus to its neighbour.
   useLayoutEffect(() => {
     if (hasNext || !row.current) return;
     row.current
@@ -449,8 +451,10 @@ export function DevicePlayer({
   run,
   children,
 }: Pick<Props, "run"> & { source: CouchMediaSource; children: ReactNode }) {
-  const [media] = useState(() => new CouchMedia(source, run));
+  const media = useOnce(() => new CouchMedia(source, run));
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Video.js shows what Core says.
   useLayoutEffect(() => media.sync(source, run));
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Video.js lets go of a device's player with its row.
   useEffect(() => () => media.dispose(), [media]);
   return <VideoPlayer media={media}>{children}</VideoPlayer>;
 }
@@ -487,10 +491,15 @@ export function ToolVolume({ state, connected, run }: Props) {
 function VolumeButton({ state, connected, run }: Props) {
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<ReturnType<typeof toolPanel> | null>(null);
   const tv = isTvPresentation();
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={!!place}
+      onOpenChange={(open) =>
+        setPlace(open ? toolPanel(trigger.current) : null)
+      }
+    >
       <PopoverTrigger
         ref={trigger}
         render={<Button variant="ghost" size="icon" />}
@@ -503,10 +512,10 @@ function VolumeButton({ state, connected, run }: Props) {
           <Volume2 aria-hidden="true" />
         )}
       </PopoverTrigger>
-      {open && (
+      {place && (
         <PopoverContent
           ref={panel}
-          {...toolPanel(trigger.current)}
+          {...place}
           aria-label="Volume controls"
           className="p-3"
           initialFocus={() => {

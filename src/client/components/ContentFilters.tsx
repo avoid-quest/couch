@@ -20,6 +20,7 @@ export function Strip({
 }) {
   const line = useRef<HTMLDivElement>(null);
   const shown = useRef<string>(undefined);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The line slides to the filter that was chosen.
   useLayoutEffect(() => {
     const row = line.current;
     const on = row?.querySelector<HTMLElement>("[aria-pressed=true]");

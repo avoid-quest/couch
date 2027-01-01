@@ -39,7 +39,7 @@ export function useDurationClock(enabled = true) {
 export function ProgressLine({
   position,
   duration,
-  label = `${formatRuntime(Math.max(0, duration - position))} left`,
+  label: told,
   className,
 }: {
   position: number;
@@ -47,6 +47,8 @@ export function ProgressLine({
   label?: string;
   className?: string;
 }) {
+  const label =
+    told ?? `${formatRuntime(Math.max(0, duration - position))} left`;
   return (
     <div
       className={cn(
