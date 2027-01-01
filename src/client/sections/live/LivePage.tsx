@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { ChevronDown, Maximize, Minimize } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
+import { FullscreenButton } from "@avoid.quest/ui/video";
 import { LiveClock } from "@/components/LiveClock";
 import { PlaybackVolume } from "@/components/PlaybackTransport";
 import { Problem } from "@/components/Problem";
@@ -41,11 +42,12 @@ export function LivePage({
   const back = onBack ?? leavePlayer;
   const listening = useListening({ state, connected, run });
   const { source, isListening, word, error } = listening;
-  const { supported, fullscreen, toggle, exit } = usePlayerFullscreen();
-  const canFullscreen = supported && !tvPresentation;
+  const fullscreen = usePlayerFullscreen();
+  const { exit } = fullscreen;
+  const canFullscreen = fullscreen.supported && !tvPresentation;
   // Leaving the page, by any route, leaves the full screen it entered.
   useEffect(() => () => void exit(), [exit]);
-  useCouchHotkeys([{ hotkey: "F", enabled: canFullscreen, action: toggle }]);
+  useCouchHotkeys([{ hotkey: "F", enabled: canFullscreen, action: fullscreen.toggle }]);
   if (!source) return null;
   const title = liveTitle(source),
     now = source.metadata?.description;
@@ -73,18 +75,7 @@ export function LivePage({
         </Button>
         <div className="-mr-2.5 ml-auto flex items-center gap-1">
           <SharingInPlayer />
-          {canFullscreen && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="max-sm:hidden"
-              aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-              title={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-              onClick={() => void toggle()}
-            >
-              {fullscreen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}
-            </Button>
-          )}
+          {canFullscreen && <FullscreenButton className="max-sm:hidden" fullscreen={fullscreen} />}
         </div>
       </header>
       <div className="m-auto grid w-full max-w-4xl items-center gap-8 px-(--gutter) py-8 sm:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] sm:gap-14 [@media(max-height:500px)]:grid-cols-[minmax(0,8rem)_minmax(0,1fr)] [@media(max-height:500px)]:gap-8 [@media(max-height:500px)]:py-2">

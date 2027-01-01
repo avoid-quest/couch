@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { RotateCcwIcon, SkipForwardIcon } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
+import { CantPlay as Unplayable } from "@avoid.quest/ui/video";
 import { TRY_AGAIN } from "@/copy";
 import { whyParts } from "@/playback-status";
 import { cn } from "@/lib/utils";
@@ -31,17 +32,16 @@ export function CantPlay({
 }) {
   const [what, rest] = whyParts(why);
   return (
-    <div
-      role="alert"
+    <Unplayable
       data-player-status
-      className={cn("grid gap-5", osd ? "player-status" : "justify-items-start")}
+      className={cn(osd && "player-status")}
+      isOverPicture={osd}
+      title={what}
+      titleClassName={osd ? "text-page" : "text-heading"}
+      advice={
+        rest ?? (onRetry ? "Try again later, or play something else." : "Play something else.")
+      }
     >
-      <div className={cn("grid max-w-xl gap-2 wrap-anywhere", osd && "justify-items-center")}>
-        <p className={cn("font-semibold", osd ? "text-page" : "text-heading")}>{what}</p>
-        <p className="text-body text-muted-foreground">
-          {rest ?? (onRetry ? "Try again later, or play something else." : "Play something else.")}
-        </p>
-      </div>
       <div
         data-nav-row
         className={cn("pointer-events-auto flex flex-wrap gap-2 pt-2", osd && "justify-center")}
@@ -67,6 +67,6 @@ export function CantPlay({
           </Button>
         )}
       </div>
-    </div>
+    </Unplayable>
   );
 }
