@@ -1,23 +1,20 @@
 import { expect, test } from "bun:test";
 import {
   contrast,
-  deepPeak,
-  haze,
+  cropOf,
+  shapeWithin,
+  dimmed,
   holdPicture,
-  lightFrom,
+  lightPeak,
   luminance,
-  peak,
   readArt,
   readPicture,
-  roomPeak,
-  tonePeak,
   type Rgb,
 } from "../src/client/artwork-light";
 
-const white: Rgb = [255, 255, 255],
-  muted: Rgb = [163, 163, 163];
+const quiet: Rgb = [161, 157, 151];
 
-test("ink keeps 7:1 over the light at its brightest, whatever the artwork", () => {
+test("the quietest ink keeps 4.5:1 over the light, whatever the picture", () => {
   for (const colour of [
     [255, 255, 255],
     [255, 220, 0],
@@ -25,14 +22,27 @@ test("ink keeps 7:1 over the light at its brightest, whatever the artwork", () =
     [255, 0, 0],
     [30, 60, 255],
     [200, 120, 255],
-  ] as Rgb[]) {
-    const { a, b } = lightFrom("art", [colour, colour]);
-    expect(luminance(a)).toBeLessThanOrEqual(peak);
-    expect(luminance(b)).toBeLessThanOrEqual(haze);
-    // The backlight hugs the artwork, where only titles come near; the haze may lie under any text.
-    expect(contrast(white, a)).toBeGreaterThanOrEqual(7);
-    expect(contrast(muted, b)).toBeGreaterThanOrEqual(7);
+    [0, 255, 255],
+  ]) {
+    const [light] = dimmed([...colour, 255]);
+    expect(luminance(light!)).toBeLessThanOrEqual(lightPeak);
+    expect(contrast(quiet, light!)).toBeGreaterThanOrEqual(4.5);
   }
+});
+
+test("a film between black bars has the shape of its picture, and a dark one keeps its own", () => {
+  const picture = (isBar: (x: number, y: number) => boolean) =>
+    Array.from({ length: 64 * 64 }, (_, index) =>
+      isBar(index % 64, Math.floor(index / 64)) ? [0, 0, 0, 255] : [120, 110, 60, 255],
+    ).flat();
+  const shape = (isBar: (x: number, y: number) => boolean) =>
+    shapeWithin(16 / 9, cropOf(picture(isBar), 64));
+  // 4:3 in 16:9, then a wide film between bars above and below.
+  expect(shape((x) => x < 8 || x > 55)).toBeCloseTo(4 / 3, 1);
+  expect(shape((_, y) => y < 8 || y > 55)).toBeCloseTo(2.4, 1);
+  // One side alone, or most of it, is a dark picture.
+  expect(shape((x) => x < 8)).toBe(16 / 9);
+  expect(shape((x) => x < 24 || x > 40)).toBe(16 / 9);
 });
 
 test("a read that failed isn't kept as no light: the next showing reads the picture again", async () => {
@@ -42,6 +52,7 @@ test("a read that failed isn't kept as no light: the next showing reads the pict
     fetch: globals.fetch,
     createImageBitmap: globals.createImageBitmap,
     document: globals.document,
+    ImageData: globals.ImageData,
   };
   let reachable = false;
   globals.fetch = async () => {
@@ -49,16 +60,25 @@ test("a read that failed isn't kept as no light: the next showing reads the pict
     return new Response("picture");
   };
   globals.createImageBitmap = async () => ({ close() {} });
-  const blue = Array.from({ length: 16 * 16 }, () => [30, 60, 220, 255]).flat();
+  globals.ImageData = class {
+    data = new Uint8ClampedArray(16 * 16 * 4);
+  };
   globals.document = {
     createElement: () => ({
-      getContext: () => ({ drawImage() {}, getImageData: () => ({ data: blue }) }),
+      getContext: () => ({
+        drawImage() {},
+        putImageData() {},
+        getImageData: (_x: number, _y: number, wide: number, high: number) => ({
+          data: Array.from({ length: wide * high }, () => [30, 60, 220, 255]).flat(),
+        }),
+      }),
+      toDataURL: () => "data:image/png;base64,blue",
     }),
   };
   try {
     expect(await readArt(src)).toBeNull();
     reachable = true;
-    expect((await readArt(src))?.light?.key).toBe(src);
+    expect((await readArt(src))?.light).toStartWith("data:");
   } finally {
     Object.assign(globals, saved);
   }
@@ -78,28 +98,13 @@ test("a picture of a kind Core never reads is asked for once, and has no light",
     for (let showing = 0; showing < 2; showing++)
       expect(await readArt("https://example.test/logo.svg", credentials)).toEqual({
         light: null,
+        glare: { title: 1, top: 1 },
+        crop: { across: 1, down: 1 },
         clear: false,
       });
     expect(asked).toBe(1);
   } finally {
     Object.assign(globals, saved);
-  }
-});
-
-test("the room and the bar's tone keep muted ink at 7:1 over the brightest colour of any hue", () => {
-  const muted: Rgb = [189, 189, 189];
-  for (const colour of [
-    [255, 255, 0],
-    [0, 255, 255],
-    [255, 0, 0],
-    [0, 0, 255],
-    [200, 200, 200],
-  ] as Rgb[]) {
-    const { room, deep, tone } = lightFrom("art", [colour, colour]);
-    expect(luminance(room)).toBeLessThanOrEqual(roomPeak);
-    expect(luminance(deep)).toBeLessThanOrEqual(deepPeak);
-    expect(luminance(tone)).toBeLessThanOrEqual(tonePeak);
-    expect(contrast(muted, room)).toBeGreaterThanOrEqual(7);
   }
 });
 

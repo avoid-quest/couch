@@ -100,17 +100,17 @@ export default function EditHome({
     `${rows.findIndex((row) => row.id === id) + 1} of ${rows.length}`;
 
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
       <header
         data-nav-row
-        className="sticky top-(--top-bar) z-30 -mx-(--gutter) flex items-center gap-1.5 bg-background px-(--gutter) py-2"
+        className="glass sticky top-[calc(var(--top-bar)+0.5rem)] z-8 flex items-center gap-1 p-1 pl-4.5"
       >
-        <h1 className="mr-auto min-w-0 truncate font-display text-heading font-semibold">
+        <h1 className="mr-auto min-w-0 truncate text-heading font-semibold">
           {carriedByKeys ? "Up or down, then OK" : "Edit Home"}
         </h1>
         <Button
           variant="ghost"
-          size="icon-lg"
+          size="icon"
           aria-label="Undo"
           title="Undo"
           disabled={!past.length}
@@ -126,9 +126,7 @@ export default function EditHome({
             setFocused(row.id);
           }}
         />
-        <Button size="lg" onClick={onDone}>
-          Done
-        </Button>
+        <Button onClick={onDone}>Done</Button>
       </header>
       <DndContext
         sensors={sensors}
@@ -150,7 +148,7 @@ export default function EditHome({
         }}
       >
         <SortableContext items={rows.map((row) => row.id)} strategy={verticalListSortingStrategy}>
-          <ol ref={list} aria-label="Rows of Home" className="-mx-2 grid min-w-0">
+          <ol ref={list} aria-label="Rows of Home" className="-mx-3 grid min-w-0">
             {rows.map((row, index) => (
               <SortableRow
                 key={row.id}
@@ -175,7 +173,7 @@ export default function EditHome({
           </ol>
         </SortableContext>
       </DndContext>
-      <Button variant="ghost" className="-ml-3.5 justify-self-start" onClick={reset}>
+      <Button variant="secondary" className="justify-self-start" onClick={reset}>
         Reset to default
       </Button>
     </div>
@@ -209,9 +207,9 @@ function EditedRow({
       data-row={row.id}
       data-nav-row
       className={cn(
-        "grid min-w-0 items-center gap-x-3 rounded-lg bg-background px-2 py-2",
-        "grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_9rem_minmax(0,1fr)_auto]",
-        drag.isDragging && "relative bg-popover shadow-2xl",
+        "grid min-h-15 min-w-0 items-center gap-x-3 rounded-md px-3 py-2",
+        "grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_11rem_minmax(0,1fr)_auto]",
+        drag.isDragging && "relative z-10 bg-solid shadow-2xl",
       )}
     >
       {drag.handle}
@@ -235,7 +233,7 @@ function EditedRow({
         {isHomePage(row.id) && <Rename name={name} onRename={onRename} />}
         <Button
           variant="ghost"
-          size="icon-lg"
+          size="icon"
           aria-label={`${verb} ${name}`}
           title={verb}
           onClick={() => onShow(!row.shown)}
@@ -248,7 +246,7 @@ function EditedRow({
         </Button>
         <Button
           variant="ghost"
-          size="icon-lg"
+          size="icon"
           aria-label={`Remove ${name}`}
           title="Remove"
           onClick={onRemove}
@@ -278,9 +276,7 @@ function Rename({ name, onRename }: { name: string; onRename: (name: string) => 
       }}
     >
       <PopoverTrigger
-        render={
-          <Button variant="ghost" size="icon-lg" aria-label={`Rename ${name}`} title="Rename" />
-        }
+        render={<Button variant="ghost" size="icon" aria-label={`Rename ${name}`} title="Rename" />}
       >
         <Pencil aria-hidden="true" />
       </PopoverTrigger>

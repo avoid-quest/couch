@@ -1,152 +1,123 @@
-import type { CSSProperties, ReactNode } from "react";
-import { Skeleton } from "@avoid.quest/ui";
+import { Info } from "lucide-react";
+import type { ReactElement } from "react";
 import type { ArtShape } from "@/art-shape";
-import { useItemLight } from "@/components/AmbientLight";
-import { ArtLevel, useLevel } from "@/components/Level";
-import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
-import { MediaList } from "@/components/MediaRow";
-import { ItemMenu, useItemMenu, type MenuAction } from "@/components/RowMenu";
+import { BigPicture, BigPictureSkeleton } from "@/components/BigPicture";
+import { ContentLink } from "@/components/ContentLink";
+import { verbRow } from "@/components/DetailHeader";
 import { useRelatedMenu, type Related } from "@/components/MediaContext";
-import { shapeRatio } from "@/components/Stage";
-import { ButtonLink } from "@/components/ButtonLink";
-import { coverAt } from "@/cover";
-import { detailHref, useDetailNavigation } from "@/detail-navigation";
+import { PlayButton } from "@/components/PlayButton";
+import { waysOf } from "@/components/PlayOn";
+import { Button } from "@avoid.quest/ui";
+import { useDetailNavigation } from "@/detail-navigation";
+import { ItemMenu, useItemMenu, type MenuAction } from "@/components/RowMenu";
+import { ShelfHeading } from "@/components/Shelf";
+import { isTvPresentation } from "@/session/presentation";
 import type { CoverSizes } from "../../../shared/media";
 
-// Beside the lead stand three; five when a shelf below it would hold only one or two.
-export const besideLead = (count: number) => (count > 6 ? 3 : 5);
-/** A row beside the lead: its title is cut after a line, so they stand no taller than it. */
-export const besideRow = "border-b-0 py-1 [&_[data-play]]:px-1 [&_[data-play]>span]:line-clamp-1";
-
-/**
- * The first thing on Home, large: its picture opens its Details, its verbs stand under its title, and what follows it in
- * the same row stands beside it (`beside`), on a phone in the shelf below.
- */
-export function Lead({
-  label,
-  title,
-  meta,
-  thumbnail,
-  images,
-  shape,
-  source,
-  href,
-  menu,
-  related,
-  progress,
-  children,
-  beside,
-}: {
-  label: string;
+/** An item that can stand large at the top of Home, and its tile in the row under it. */
+export type Leading = {
+  id: string;
   title: string;
-  meta?: string;
+  line?: string;
   thumbnail?: string;
   images?: CoverSizes;
   shape: ArtShape;
-  source?: string | readonly (string | undefined)[];
-  /** Its Details. */
+  logo?: boolean;
+  /** Its Details, behind its title. */
   href: string;
+  play: { label: string; run: () => void; disabled?: boolean };
   menu: MenuAction[];
   related?: Related;
-  progress?: ReactNode;
-  /** Its verbs. */
-  children: ReactNode;
-  beside?: ReactNode;
+  tile: ReactElement;
+};
+
+/**
+ * The top of Home: the first of a row, large, and the others under it. It keeps its place whatever one points at.
+ */
+export function Lead({
+  label,
+  heading,
+  href,
+  items,
+}: {
+  label: string;
+  /** The row's name, where its tiles don't tell what they are. */
+  heading?: string;
+  /** All of the row. */
+  href?: string;
+  items: [Leading, ...Leading[]];
 }) {
-  const details = useDetailNavigation();
-  const options = useItemMenu([...menu, ...useRelatedMenu(related)]);
-  const level = useLevel(source);
-  const light = useItemLight(coverAt(thumbnail, images, 16));
-  const [picture, ratio] = useArtRatio(thumbnail, shapeRatio[shape], images);
+  const [shown, ...others] = items;
   return (
-    <section
-      data-home-lead
-      data-nav-row
-      data-wide={ratio > 1.3 || undefined}
+    <BigPicture
+      as="h2"
       aria-label={label}
-      style={{ "--art-ratio": ratio } as CSSProperties}
-    >
-      <div
-        ref={picture}
-        data-tile
-        {...options.item}
-        onPointerEnter={light.onPointerEnter}
-        onFocus={light.onFocus}
-        className={`relative ${options.item.className ?? ""}`}
-      >
-        <ButtonLink
-          variant="ghost"
-          data-media-tile
-          {...options.target}
-          aria-label={`Details ${title}`}
-          href={detailHref(href)}
-          className="block h-auto w-full rounded-md border-0 p-0"
-          onClick={(event) => {
-            if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-              return;
-            event.preventDefault();
-            details.open(href);
-          }}
+      data-home-lead
+      thumbnail={shown.thumbnail}
+      images={shown.images}
+      shape={shown.shape}
+      logo={shown.logo}
+      title={shown.title}
+      titled={
+        <ContentLink
+          href={shown.href}
+          className="no-underline"
+          // On a TV its Details are in the "…".
+          tabIndex={isTvPresentation() ? -1 : undefined}
         >
-          <span
-            data-tile-art
-            className="relative block aspect-(--art-ratio) overflow-hidden rounded-md"
-          >
-            <MediaArtwork
-              priority
-              thumbnail={thumbnail}
-              images={images}
-              title={title}
-              className="size-full object-cover"
-            />
-            <ArtLevel level={level} className="size-10 text-lg" />
-          </span>
-        </ButtonLink>
-        <ItemMenu
-          data-tile-menu
-          menu={options}
-          title={title}
-          tabIndex={-1}
-          className="absolute top-1.5 right-1.5 size-8 bg-black/65 text-white backdrop-blur-sm aria-expanded:bg-black/85 dark:hover:bg-black/85 hover:text-white touch:size-11"
-        />
-      </div>
-      <div className="grid min-w-0 content-center gap-3">
-        <div className="grid gap-1.5">
-          <h2
-            title={title}
-            className="line-clamp-3 font-display text-page font-semibold text-balance max-md:text-2xl wrap-anywhere"
-          >
-            {title}
-          </h2>
-          {meta && <p className="text-body text-pretty text-muted-foreground">{meta}</p>}
-        </div>
-        {progress}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1 max-md:[&>[data-size=lg]]:flex-1">
-          {children}
-        </div>
-      </div>
-      {beside && (
-        <MediaList aria-label={`More of ${label}`} className="border-t-0 max-md:hidden">
-          {beside}
-        </MediaList>
-      )}
-    </section>
+          {shown.title}
+        </ContentLink>
+      }
+      line={shown.line}
+      below={
+        others.length > 0 && (
+          <div className="min-w-0">
+            {heading && <ShelfHeading title={heading} href={href} />}
+            <ol aria-label={label} data-nav-row className="shelf">
+              {others.map((item) => item.tile)}
+            </ol>
+          </div>
+        )
+      }
+    >
+      <Verbs item={shown} />
+    </BigPicture>
   );
 }
 
-/** The lead's place while nobody knows yet what leads. */
-export function LeadSkeleton({ label }: { label: string }) {
+function Verbs({ item }: { item: Leading }) {
+  const playing = waysOf(item.menu);
+  // The arrow has the ways to play it, and Details stands beside.
+  const options = useItemMenu([
+    ...item.menu.filter(
+      (action) => !playing.includes(action) && ![item.play.label, "Details"].includes(action.label),
+    ),
+    ...useRelatedMenu(item.related),
+  ]);
+  const details = useDetailNavigation();
   return (
-    <section data-home-lead data-wide aria-label={label} aria-busy className="[--art-ratio:1.7778]">
-      <Skeleton className="aspect-video w-full rounded-md" />
-      <div className="grid content-center gap-3">
-        <Skeleton className="h-9 w-4/5" />
-        <Skeleton className="h-5 w-2/5" />
-        <Skeleton className="mt-1 h-11 w-36" />
-      </div>
-      <span role="status" className="sr-only">
-        Loading {label}…
-      </span>
-    </section>
+    <div data-nav-row className={verbRow}>
+      <PlayButton
+        pageFirst
+        title={item.title}
+        label={item.play.label}
+        disabled={item.play.disabled}
+        onPlay={item.play.run}
+        actions={waysOf(item.menu)}
+      />
+      <Button
+        variant="secondary"
+        size="icon"
+        aria-label={`Details ${item.title}`}
+        title="Details"
+        onClick={() => details.open(item.href)}
+      >
+        <Info aria-hidden="true" />
+      </Button>
+      <ItemMenu variant="secondary" menu={options} title={item.title} />
+    </div>
   );
 }
+
+/** Its place while nobody knows yet what leads. */
+export const LeadSkeleton = () => <BigPictureSkeleton />;

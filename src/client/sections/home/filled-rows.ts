@@ -10,9 +10,8 @@ import { useShell } from "@/sections/shell/shell-context";
 import { playbackControls } from "@/session/playback-controls";
 import { useSessionGate } from "@/session/session-context";
 import type { HomeRow } from "../../../shared/home";
-import { pageSection } from "../../../shared/providers";
 import type { useContinue } from "./continue";
-import { sourceHomes } from "./HomeSources";
+import { isLiveNow, sourceHomes } from "./HomeSources";
 
 /** Whether each row has something to show; undefined while nobody knows. */
 export function useFilledRows(
@@ -55,7 +54,7 @@ export function useFilledRows(
     enabled: has(...sourceHomes),
     select: ({ favorites }) =>
       sourceHomes.filter((provider) =>
-        favorites.some((item) => item.provider === provider && !pageSection(item)),
+        favorites.some((item) => item.provider === provider && isLiveNow(item)),
       ),
     notifyOnChangeProps: ["data"],
   });

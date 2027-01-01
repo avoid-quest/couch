@@ -1,7 +1,6 @@
 import { memo } from "react";
-import { Skeleton, Spinner, Button } from "@avoid.quest/ui";
+import { Button, ButtonLink, Skeleton, Spinner } from "@avoid.quest/ui";
 import { artAspect } from "@/art-shape";
-import { ButtonLink } from "@/components/ButtonLink";
 import { ContentLink } from "@/components/ContentLink";
 import { verbRow } from "@/components/DetailHeader";
 import { ArtLevel, useLevel } from "@/components/Level";
@@ -9,7 +8,7 @@ import { useRelatedMenu } from "@/components/MediaContext";
 import { PlayButton } from "@/components/PlayButton";
 import { waysOf } from "@/components/PlayOn";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
-import { detailHref } from "@/detail-navigation";
+import { detailHref, plainClick } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
 import { HitArt, hitRelated } from "./Hits";
 import { hitSources, resultMeta, shapeOf } from "./search-hits";
@@ -29,7 +28,7 @@ const phoneText = "max-md:min-h-27";
 export const BestMatch = memo(function BestMatch({ hit }: { hit: SearchHit }) {
   const main = hit.primary,
     // Join and Open have no other place to play: their verbs stay in "…".
-    plays = ["Play", "Play all", "Resume"].includes(main.label);
+    plays = ["Play", "Play all", "Continue"].includes(main.label);
   const ways = plays ? waysOf(hit.actions) : [];
   const related = useRelatedMenu(hitRelated(hit));
   const rest = useItemMenu([
@@ -52,17 +51,13 @@ export const BestMatch = memo(function BestMatch({ hit }: { hit: SearchHit }) {
           artAspect[shape],
           // As high as a square it would leave the title no room on a phone.
           shape === "video" && "max-md:h-auto max-md:w-[36vw]",
-          shape === "round" && "rounded-full",
         )}
       >
-        <HitArt
-          hit={hit}
-          className={cn("aspect-auto size-full", hit.channel ? "object-contain" : "object-cover")}
-        />
-        <ArtLevel level={level} className="max-md:size-6 max-md:text-xs" />
+        <HitArt hit={hit} className="aspect-auto size-full" />
+        <ArtLevel level={level} />
       </div>
       <div className={cn("grid min-w-0 content-center gap-1.5 md:self-end", phoneText)}>
-        <h2 className="line-clamp-2 md:line-clamp-3 font-display text-2xl leading-tight font-semibold tracking-tight break-words md:text-4xl">
+        <h2 className="line-clamp-2 md:line-clamp-3 text-heading leading-tight font-semibold break-words md:text-page">
           {main.href ? (
             <ContentLink href={main.href} className="no-underline hover:underline">
               {hit.title}
@@ -97,23 +92,17 @@ export const BestMatch = memo(function BestMatch({ hit }: { hit: SearchHit }) {
           <ButtonLink
             data-page-first
             data-play
-            size="lg"
             href={detailHref(main.href)}
-            onClick={(event) => {
-              if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-                return;
-              event.preventDefault();
-              main.run();
-            }}
+            onClick={plainClick(main.run)}
           >
             {main.label}
           </ButtonLink>
         ) : (
-          <Button data-page-first data-play size="lg" disabled={main.disabled} onClick={main.run}>
+          <Button data-page-first data-play disabled={main.disabled} onClick={main.run}>
             {main.label}
           </Button>
         )}
-        <ItemMenu menu={rest} size="icon-lg" title={hit.title} className="opacity-100" />
+        <ItemMenu menu={rest} size="icon" title={hit.title} className="opacity-100" />
       </div>
     </section>
   );
@@ -139,8 +128,8 @@ export function BestMatchSkeleton({ searching }: { searching?: string }) {
         aria-hidden="true"
         className="col-span-2 flex gap-2 md:col-span-1 md:col-start-2 md:self-start"
       >
-        <Skeleton className="h-11 w-32 rounded-full max-md:flex-1" />
-        <Skeleton className="size-11 rounded-full" />
+        <Skeleton className="h-11 w-32 rounded-md max-md:flex-1" />
+        <Skeleton className="size-11 rounded-md" />
       </div>
     </div>
   );

@@ -11,7 +11,7 @@ import { AppShell } from "../sections/shell/AppShell";
 import { RemotePlayerSession } from "../session/remote-player-session";
 import { UpdateCenterProvider } from "../session/update-center";
 import { DidntLoad } from "@/components/Problem";
-import { ButtonLink } from "@/components/ButtonLink";
+import { ButtonLink } from "@avoid.quest/ui";
 
 function RootError({ error, reset }: ErrorComponentProps) {
   return (

@@ -3,7 +3,8 @@ import type { QueueEntry } from "../shared/protocol";
 import { mediaIdentity, providerForUrl, publishes, type ProviderItem } from "../shared/providers";
 import { playsSince } from "./continue";
 import { pageItemId } from "./providers/http";
-import { isEpisode, publicPage, seriesPage } from "./series";
+import { seriesPage } from "../shared/series";
+import { isEpisode, publicPage } from "./series";
 import type { Store } from "./store";
 
 const hour = 60 * 60_000;

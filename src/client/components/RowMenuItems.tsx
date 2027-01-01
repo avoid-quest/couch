@@ -7,7 +7,7 @@ import { waysOf } from "./PlayOn";
 import { MenuLines, menuParts, PlayWays } from "./PlayWays";
 import type { MenuAction } from "./RowMenu";
 
-const playVerbs = ["Play", "Resume", "Play all"];
+const playVerbs = ["Play", "Continue", "Play all"];
 // A Live source is joined here, or already shared from here.
 const liveVerbs = ["Join", "Sharing"];
 

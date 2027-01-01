@@ -5,11 +5,13 @@ import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
 import { PlaybackVolume } from "@/components/PlaybackTransport";
 import { adjust, sliders } from "@/navigation";
 import { deviceId } from "@/session/device-id";
+import { groupAmong } from "@/session/play-ways";
 import { isTvPresentation } from "@/session/presentation";
 import { picker } from "@/session/where-it-plays";
 import type { Action } from "../../../shared/protocol";
 import { DeviceList } from "./DeviceList";
 import { Device, Here, InSync } from "./DeviceRow";
+import { Groups } from "./Groups";
 import { PlaceList } from "./PlaceList";
 import { pageLine, parentOf, rowName, type MixerProps, type View } from "./parts";
 
@@ -109,6 +111,9 @@ export function Mixer({
   const row =
     typeof view === "object" ? rows.find((item) => item.device.id === view.device) : undefined;
   const sounding = rows.filter((item) => item.output && item.level.sound);
+  // A group's row has the loudness of all that plays.
+  const ids = (state.outputs ?? []).map((output) => output.deviceId);
+  const playsInGroup = !!groupAmong(state, ids);
   const isList = view === "devices" || (typeof view === "object" && !row);
   return (
     <div ref={pages} className="grid">
@@ -116,11 +121,12 @@ export function Mixer({
       <div data-page-at hidden={!isList} onPointerEnter={DevicePage.preload}>
         {choose && <p className="px-1 py-2 text-body [overflow-wrap:anywhere]">{choose}</p>}
         {/* Where the bar has no volume of its own. With one device its own is the same. */}
-        {volume && sounding.length > 1 && (
+        {volume && sounding.length > 1 && !playsInGroup && (
           <div data-nav-row>
             <PlaybackVolume {...props} showValue={false} className="-ml-1.5 pr-1" />
           </div>
         )}
+        <Groups {...props} />
         <Here {...props} rows={rows} />
         <DeviceList rows={rows}>
           {(item) => (
@@ -185,7 +191,7 @@ function Page({
           data-page-back
           type="button"
           aria-label={`Back from ${title}`}
-          className="flex min-h-11 items-center gap-1 rounded-full pr-4 text-left text-body font-semibold"
+          className="flex min-h-11 items-center gap-1 rounded-md pr-4 text-left text-body font-semibold"
           onClick={onBack}
         >
           <ChevronLeft aria-hidden="true" className="size-5 shrink-0" />

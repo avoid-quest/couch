@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiSend } from "@/api/client";
 import { forLaterQuery } from "@/api/for-later";
 import { playlistsQuery } from "@/api/playlists";
-import { historyQuery } from "@/api/progress";
+import { playedQuery } from "@/api/progress";
 import { providerFavoritesQuery } from "@/api/providers";
 import { radioFavoritesListQuery } from "@/api/radio";
 import { useShell } from "@/sections/shell/shell-context";
@@ -88,7 +88,7 @@ export function useKept(tab?: SavedTab) {
   const { saved, queries, ...rest } = useSaved();
   const needsPlayed = tab === "played";
   // Only the Played tab shows history; leaving it disabled elsewhere avoids refetching and re-rendering on progress saves.
-  const played = useQuery({ ...historyQuery(credentials), enabled: connected && needsPlayed });
+  const played = useQuery({ ...playedQuery(credentials), enabled: connected && needsPlayed });
   const all = useMemo(
     () => [
       ...saved,

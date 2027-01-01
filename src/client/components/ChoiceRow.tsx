@@ -29,10 +29,7 @@ export function ChoiceRow<Value extends string>({
         disabled={disabled}
         onValueChange={(next) => next !== null && onValueChange(next)}
       >
-        <SelectTrigger
-          id={id}
-          className="-mr-3 border-transparent bg-transparent text-(length:--text-body) text-muted-foreground hover:text-foreground dark:bg-transparent dark:hover:bg-transparent"
-        >
+        <SelectTrigger id={id}>
           <SelectValue placeholder={placeholder}>
             {options.find((option) => option.value === value)?.label}
           </SelectValue>

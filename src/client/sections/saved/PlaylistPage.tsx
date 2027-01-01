@@ -1,8 +1,7 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { DndContext } from "@dnd-kit/core";
-import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { Button, Input, Label } from "@avoid.quest/ui";
+import { SortableHandle, SortableItem, SortableList } from "@avoid.quest/ui/sortable";
 import { ApiError, apiSend } from "@/api/client";
 import { playlistQuery } from "@/api/playlists";
 import { Confirm } from "@/components/Confirm";
@@ -12,7 +11,6 @@ import { PlayButton } from "@/components/PlayButton";
 import { usePlayOn } from "@/components/PlayOn";
 import { DidntLoad, Problem } from "@/components/Problem";
 import type { MenuAction } from "@/components/RowMenu";
-import { SortableRow, useDndSensors } from "@/lib/dnd";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import { formatRuntime } from "@/time-format";
@@ -27,14 +25,13 @@ const listPath = (id: string) => `/api/playlists/${encodeURIComponent(id)}`;
 /** One list: play it, put its items in another order, take some out, name it, or fill it again from Up next. */
 export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void }) {
   const { credentials, available: canPlay } = useShell();
-  const { state, connected, queue } = useSessionGate();
+  const { state, connected } = useSessionGate();
   const upNextCount = upcomingQueue(state).length;
   const removals = useRemovals(credentials);
   const queryClient = useQueryClient();
   const [rename, setRename] = useState<string | null>(null);
   const [replacing, setReplacing] = useState(false);
   const section = useRef<HTMLElement>(null);
-  const sensors = useDndSensors();
   // The server bumps the playlists revision after every change, from any remote.
   const detail = useQuery({ ...playlistQuery(credentials, id), enabled: connected });
   // Deleted on another remote, it can't be tried again.
@@ -56,8 +53,8 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
   const disabled = !connected || pending;
   const write = (path: string, body: unknown) =>
     connected && !pending
-      ? mutation.mutateAsync({ path, body }).catch(() => null)
-      : Promise.resolve(null);
+      ? mutation.mutateAsync({ path, body }).catch(() => false as const)
+      : Promise.resolve(false as const);
   // Focus the first selector that matches, after React commits.
   const focus = (...selectors: string[]) =>
     requestAnimationFrame(() => {
@@ -73,9 +70,7 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
   const load = async (target: SavedPlaylist, mode: PlaylistLoadMode, on?: PlayOutput[]) => {
     const send = (on?: PlayOutput[]) =>
       write(`${listPath(target.id)}/load${playOnQuery(on)}`, { revision: target.revision, mode });
-    await (mode === "play"
-      ? play(async (on) => (await send(on)) ?? false, on)
-      : queue(target.name, send));
+    await (mode === "play" ? play(send, on) : send());
   };
   const ways = (target: SavedPlaylist, count: number): MenuAction[] => [
     {
@@ -102,7 +97,7 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
       totalDuration: null,
     };
     onBack();
-    await removals.fromSaved([{ kind: "list", item }], { title: name });
+    await removals.fromSaved([{ kind: "list", item }]);
   };
 
   return (
@@ -114,7 +109,6 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
           playlist && (
             <>
               <PlayButton
-                size="default"
                 title={playlist.name}
                 label="Play"
                 disabled={disabled || !canPlay || !playlist.entries.length}
@@ -173,35 +167,28 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
         <SavedEmpty>This list is empty. Use Update from Up next to fill it.</SavedEmpty>
       )}
       {!!playlist?.entries.length && (
-        <DndContext
-          sensors={sensors}
-          onDragEnd={({ active, over }) => {
-            if (!over || active.id === over.id) return;
-            const from = playlist.entries.findIndex((entry) => entry.id === String(active.id)),
-              to = playlist.entries.findIndex((entry) => entry.id === String(over.id));
-            if (from < 0 || to < 0) return;
-            const beforeEntryId =
-              to > from ? (playlist.entries[to + 1]?.id ?? null) : playlist.entries[to]!.id;
-            void write(listPath(playlist.id), {
+        <SortableList
+          items={playlist.entries}
+          nameOf={(entry) => entry.title}
+          onMove={({ id, beforeId }) =>
+            write(listPath(playlist.id), {
               revision: playlist.revision,
               operation: "move",
-              entryId: String(active.id),
-              beforeEntryId,
-            });
-          }}
+              entryId: id,
+              beforeEntryId: beforeId,
+            })
+          }
         >
-          <SortableContext
-            items={playlist.entries.map((entry) => entry.id)}
-            strategy={verticalListSortingStrategy}
-          >
+          {(entries) => (
             <MediaList aria-label="List items">
-              {playlist.entries.map((entry, index) => (
-                <SortableRow key={entry.id} id={entry.id} label={`Reorder ${entry.title}`}>
-                  {(drag) => (
+              {entries.map((entry, index) => (
+                <SortableItem
+                  key={entry.id}
+                  id={entry.id}
+                  disabled={!connected}
+                  render={
                     <MediaRow
                       related={{ collection: entry.collection, creator: entry.creator }}
-                      ref={drag.setNodeRef}
-                      style={drag.style}
                       title={entry.title}
                       meta={
                         !entry.endless && entry.duration != null
@@ -231,16 +218,16 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
                           >
                             Remove
                           </Button>
-                          {drag.handle}
+                          <SortableHandle />
                         </>
                       }
                     />
-                  )}
-                </SortableRow>
+                  }
+                />
               ))}
             </MediaList>
-          </SortableContext>
-        </DndContext>
+          )}
+        </SortableList>
       )}
       {playlist && (
         <form

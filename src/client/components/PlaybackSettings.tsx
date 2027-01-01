@@ -3,7 +3,19 @@ import { errorText } from "@/error-text";
 import { playbackControls } from "@/session/playback-controls";
 import type { PlaybackControls } from "../../shared/protocol";
 import { usePlaybackClock } from "@/session/playback-clock";
-import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
+import {
+  AudioLines,
+  Captions,
+  ChevronLeft,
+  ChevronRight,
+  Gauge,
+  ListVideo,
+  Minus,
+  Plus,
+  SlidersHorizontal,
+  Timer,
+  type LucideIcon,
+} from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useCaptionsOptions, usePlaybackRateOptions } from "@videojs/react";
 import { Button, ButtonGroup, Input } from "@avoid.quest/ui";
@@ -302,6 +314,15 @@ const viewTitles: Record<PlaybackView, string> = {
   audioDelay: "Audio delay",
 };
 
+const viewSigns: Record<PlaybackView, LucideIcon> = {
+  subtitles: Captions,
+  audio: AudioLines,
+  speed: Gauge,
+  quality: SlidersHorizontal,
+  chapters: ListVideo,
+  audioDelay: Timer,
+};
+
 /**
  * What Options opens: each row its setting and current value, and a page of choices that replaces the rows in place under
  * a Back row. Subtitles and Audio lead it, as YouTube's Subtitles/CC and Audio track rows. PlaybackGear owns the panel.
@@ -517,22 +538,26 @@ export function PlaybackMenu({
         </>
       ) : (
         <div className="grid">
-          {rows.map((item) => (
-            <Button
-              key={item.view}
-              data-view={item.view}
-              variant="ghost"
-              className={playbackMenuRow}
-              onClick={() => {
-                opener.current = item.view;
-                setView(item.view);
-              }}
-            >
-              {viewTitles[item.view]}
-              <span className="ml-auto min-w-0 truncate text-muted-foreground">{item.value}</span>
-              <ChevronRight aria-hidden="true" className="-mr-1" />
-            </Button>
-          ))}
+          {rows.map((item) => {
+            const Sign = viewSigns[item.view];
+            return (
+              <Button
+                key={item.view}
+                data-view={item.view}
+                variant="ghost"
+                className={playbackMenuRow}
+                onClick={() => {
+                  opener.current = item.view;
+                  setView(item.view);
+                }}
+              >
+                <Sign aria-hidden="true" className="mr-1" />
+                {viewTitles[item.view]}
+                <span className="ml-auto min-w-0 truncate text-muted-foreground">{item.value}</span>
+                <ChevronRight aria-hidden="true" className="-mr-1" />
+              </Button>
+            );
+          })}
           {details}
         </div>
       )}

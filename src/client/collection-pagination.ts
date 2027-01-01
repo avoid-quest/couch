@@ -46,6 +46,7 @@ export function readCollectionSearch(search: Record<string, unknown>) {
       ? search.page
       : 1;
   const filter = typeof search.filter === "string" ? search.filter.slice(0, 200) : "";
+  const part = typeof search.part === "string" ? search.part.slice(0, 300) : "";
   const validLink = (link: unknown): link is CollectionLink =>
     Predicate.isObjectOrArray(link) &&
     "title" in link &&
@@ -80,6 +81,7 @@ export function readCollectionSearch(search: Record<string, unknown>) {
     cursors,
     page,
     filter,
+    part,
     ...(context ? { context } : {}),
     ...(from ? { from } : {}),
   };

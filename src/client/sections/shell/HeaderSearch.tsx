@@ -10,12 +10,11 @@ import {
 } from "react";
 import { useLocation, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Search, X } from "lucide-react";
+import { Search } from "lucide-react";
 import {
   Button,
   InputGroup,
   InputGroupAddon,
-  InputGroupButton,
   InputGroupInput,
   Kbd,
   Spinner,
@@ -35,10 +34,13 @@ import {
   type Scope,
   type SearchScope,
 } from "@/search-scope";
+import { usePageField } from "@/page-field";
 import { useShell } from "@/sections/shell/shell-context";
 import { isTouch, isTvPresentation } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
 import type { RowKeys } from "./HeaderSearchPalette";
+import { HereSearch } from "./HereSearch";
+import { ClearField, SearchToken } from "./SearchFieldParts";
 import { forgetSearch, readSearchRecents, rememberSearch } from "./search-recents";
 
 const HeaderSearchPalette = lazyPart(() => import("./HeaderSearchPalette"));
@@ -84,7 +86,7 @@ function useHasFetchingProviders(enabled: boolean) {
 
 // Its scroll padding keeps the selected row clear of the foot (PaletteFoot).
 const paletteSurface =
-  "absolute inset-x-0 top-full z-30 mt-2 max-h-[min(40rem,calc(100dvh-var(--top-bar,4rem)-1rem))] scroll-pb-11 tv:scroll-pb-16 rounded-lg bg-popover p-2 **:[[cmdk-item]]:min-h-10 **:[[cmdk-item]]:text-body **:[[cmdk-group-heading]]:text-meta touch:fixed touch:top-(--top-bar) touch:bottom-0 touch:mt-0 touch:max-h-none touch:rounded-none touch:bg-background touch:px-[calc(var(--gutter)-0.5rem)] touch:pt-4 tv:fixed tv:top-(--top-bar) tv:bottom-0 tv:mt-0 tv:max-h-none tv:rounded-none tv:bg-background tv:px-[calc(var(--gutter)-0.5rem)] tv:py-8 tv:**:[[cmdk-item]]:min-h-10 tv:**:[[cmdk-item]]:text-base tv:**:[[cmdk-group-heading]]:text-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150";
+  "glass absolute top-full right-0 z-30 mt-2 max-h-[min(40rem,calc(100dvh-var(--top-bar,4.75rem)-1rem))] w-[max(100%,36rem)] scroll-pb-11 overflow-y-auto p-2 **:[[cmdk-item]]:min-h-(--control-height) touch:fixed touch:inset-x-0 touch:top-(--top-bar) touch:bottom-0 touch:mt-0 touch:max-h-none touch:w-auto touch:rounded-none touch:bg-background touch:px-[calc(var(--gutter)-0.5rem)] touch:pt-4 touch:backdrop-filter-none tv:fixed tv:inset-x-0 tv:top-(--top-bar) tv:bottom-0 tv:mt-0 tv:max-h-none tv:w-auto tv:scroll-pb-16 tv:rounded-none tv:bg-background tv:px-[calc(var(--gutter)-0.5rem)] tv:py-8 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150";
 
 /** Scrolls the selected row (and its group heading when it is first in its group) into view, as cmdk does. */
 function scrollSelected(item: HTMLElement) {
@@ -106,7 +108,13 @@ function scrollSelected(item: HTMLElement) {
  * query is Home. It is the TV's Search field
  * too, which a phone's Remote types into (Type on TV), and `/` focuses it.
  */
-export function HeaderSearch({ className }: { className?: string }) {
+export function HeaderSearch(props: { className?: string }) {
+  const { page, left } = usePageField();
+  if (page && left === undefined) return <HereSearch {...props} page={page} />;
+  return <SearchEverywhere key={page?.label} {...props} typed={left} />;
+}
+
+function SearchEverywhere({ className, typed }: { className?: string; typed?: string }) {
   const router = useRouter();
   const { pathname, searchStr } = useLocation();
   const { connected, credentials } = useSessionGate();
@@ -159,6 +167,12 @@ export function HeaderSearch({ className }: { className?: string }) {
   };
   const composing = useRef(false);
   const input = useRef<HTMLInputElement>(null);
+  // Come from a page's own search, it goes on with what was typed there.
+  useEffect(() => {
+    if (typed === undefined) return;
+    input.current?.focus();
+    if (typed) type(typed);
+  }, []);
   // The scope is the results' kind and source; elsewhere, what a source or the palette gave the field until the results carry it.
   const scope: SearchScope = route
     ? { kind: route.kind, source: route.source }
@@ -380,33 +394,12 @@ export function HeaderSearch({ className }: { className?: string }) {
       }}
     >
       <div className="relative min-w-0 flex-1">
-        {/* InputGroup keeps its input/addon behavior; the header gives search a quiet filled surface. Focused, it inverts
-          at once; while the palette is open its selected row is the one white thing, so the field takes a white edge instead. */}
-        <InputGroup
-          className={cn(
-            "h-field border-transparent bg-muted touch:h-11 dark:bg-muted has-[[data-slot=input-group-control]:focus-visible]:ring-0",
-            open
-              ? "border-foreground"
-              : "has-[input:focus]:border-foreground has-[input:focus]:bg-foreground has-[input:focus]:text-background has-[input:focus]:duration-0",
-          )}
-        >
-          <InputGroupAddon
-            className={cn(
-              "min-w-0 shrink pl-3",
-              !open && "group-has-[input:focus]/input-group:text-background/65",
-            )}
-          >
-            <InputGroupButton
-              type="submit"
-              size="icon-sm"
-              className="shrink-0 max-sm:hidden touch:size-11 [&_svg]:size-5!"
-              aria-label="Search"
-              title="Search"
-            >
-              {busy ? <Spinner aria-hidden="true" /> : <Search aria-hidden="true" />}
-            </InputGroupButton>
-            {!value && !labels.length && (
-              <Search aria-hidden="true" className="hidden size-5 shrink-0 max-sm:block" />
+        <InputGroup className="glass pr-0">
+          <InputGroupAddon className="min-w-0 shrink pl-3.5 has-[[data-search-token]]:pl-1.5">
+            {busy ? (
+              <Spinner aria-hidden="true" className="size-5" />
+            ) : (
+              !value && !labels.length && <Search aria-hidden="true" className="size-5 shrink-0" />
             )}
             {/* The scope's tokens: a press removes one (the keyboard's Backspace, the TV's own row in the palette). */}
             <div
@@ -414,15 +407,10 @@ export function HeaderSearch({ className }: { className?: string }) {
               className="flex min-w-0 items-center gap-2 overflow-x-auto [scrollbar-width:none] empty:hidden"
             >
               {labels.map((label) => (
-                <button
+                <SearchToken
                   key={label}
-                  type="button"
-                  tabIndex={-1}
-                  data-search-token
-                  aria-label={`Remove ${label}`}
-                  title={`Remove ${label}`}
-                  onPointerDown={(event) => event.preventDefault()}
-                  onClick={() => {
+                  label={label}
+                  onRemove={() => {
                     rescope(
                       label === scope.source
                         ? { kind: scope.kind, source: "All" }
@@ -430,14 +418,7 @@ export function HeaderSearch({ className }: { className?: string }) {
                     );
                     input.current?.focus();
                   }}
-                  className={cn(
-                    "min-w-8 max-w-32 truncate rounded-full bg-foreground/15 px-2.5 py-0.5 text-sm font-medium text-foreground",
-                    !open &&
-                      "group-has-[input:focus]/input-group:bg-background/15 group-has-[input:focus]/input-group:text-background",
-                  )}
-                >
-                  {label}
-                </button>
+                />
               ))}
             </div>
           </InputGroupAddon>
@@ -456,10 +437,7 @@ export function HeaderSearch({ className }: { className?: string }) {
             placeholder="Search"
             maxLength={4096}
             autoComplete="off"
-            className={cn(
-              "h-full min-w-16 text-(length:--text-title) md:text-(length:--text-title) caret-current focus:duration-0 focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden",
-              !open && "group-has-[input:focus]/input-group:placeholder:text-background/65",
-            )}
+            className="h-full min-w-16 [&::-webkit-search-cancel-button]:hidden"
             value={value}
             onChange={(event) => type(event.target.value)}
             // The field keeps the focus after a choice, so a press opens the palette again.
@@ -585,29 +563,12 @@ export function HeaderSearch({ className }: { className?: string }) {
           {!value && !labels.length && (
             <InputGroupAddon
               align="inline-end"
-              className="hidden pr-4 pointer-fine:flex touch:hidden group-has-[input:focus]/input-group:invisible tv:hidden"
+              className="hidden pr-3 pointer-fine:flex touch:hidden group-has-[input:focus]/input-group:invisible tv:hidden"
             >
               <Kbd aria-hidden="true">/</Kbd>
             </InputGroupAddon>
           )}
-          {(value || labels.length > 0) && (
-            <InputGroupAddon
-              align="inline-end"
-              className={cn(
-                "shrink-0 pr-3",
-                !open && "group-has-[input:focus]/input-group:text-background/65",
-              )}
-            >
-              <InputGroupButton
-                size="icon-sm"
-                className="touch:size-11"
-                aria-label="Clear search"
-                onClick={clear}
-              >
-                <X aria-hidden="true" />
-              </InputGroupButton>
-            </InputGroupAddon>
-          )}
+          {(value || labels.length > 0) && <ClearField onClear={clear} />}
         </InputGroup>
         {/* On a desktop, the field's own list: under it, its width and its left edge, on the menus' ground. On a phone and
           the TV, the whole screen under the header. A press keeps the field focused (a tap or a Safari click would blur

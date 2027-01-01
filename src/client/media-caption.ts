@@ -1,3 +1,4 @@
+import { formatDay } from "@/time-format";
 import { episodeSeries, episodeTitle, type MediaCollection } from "../shared/media";
 import type { HistoryItem } from "../shared/viewing";
 
@@ -38,13 +39,14 @@ export const historyCaption = (item: HistoryItem) => {
 };
 /**
  * One meta line, one separator: its parts (a provider's own "Game · 1,204 viewers" among them) joined by commas, each
- * once (a show named as its collection and its creator reads "One Off", not "One Off, One Off").
+ * once, a day in words (a show named as its collection and its creator reads "One Off", not "One Off, One Off").
  */
 export const metaLine = (...parts: (string | false | null | undefined)[]) =>
   [
     ...new Set(
       parts
         .flatMap((part) => (part ? part.split(" · ") : []))
+        .map((part) => part.replace(/\b\d{4}-\d{2}-\d{2}\b/g, formatDay))
         .map((part) => part.trim())
         .filter(Boolean),
     ),

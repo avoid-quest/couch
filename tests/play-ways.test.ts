@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
 import type { ClientSessionState } from "../src/client/session/session";
 import {
+  groupAmong,
+  groupOutputs,
+  isNewGroup,
+  placeName,
   playDevices,
   playPlace,
   tickChannel,
@@ -86,4 +90,53 @@ test("Several devices names what each plays there, the one with the picture firs
     { deviceId: "kitchen" },
   ]);
   expect(tickChannel(ticks, "phone", "sound").has("phone")).toBe(false);
+});
+
+const room = {
+  id: "room",
+  name: "Living room",
+  outputs: [{ deviceId: "tv" }, { deviceId: "kitchen" }],
+};
+const floor = {
+  id: "floor",
+  name: "Downstairs",
+  outputs: [...room.outputs, { deviceId: "phone" }],
+};
+
+test("a group gives its name to where it plays, also with a device that joined later", () => {
+  const name = (ids: string[], groups = [room]) =>
+    placeName(state({ groups }), ids, "phone", "this phone");
+  expect(name(["kitchen", "tv"])).toBe("Living room");
+  expect(name(["phone", "tv", "kitchen"])).toBe("Living room + 1");
+  // Half of it isn't the group, and of two that fit the larger one says more.
+  expect(name(["tv"])).toBe("Living room TV");
+  expect(name(["phone", "tv", "kitchen"], [room, floor])).toBe("Downstairs");
+  expect(groupAmong(state({ groups: [room] }), ["tv", "phone"])).toBeUndefined();
+});
+
+test("a group plays on its devices that are on, each as the group has it", () => {
+  const seen = { ...room, outputs: [{ deviceId: "tv", sound: false }, { deviceId: "kitchen" }] };
+  expect(groupOutputs(seen, [{ id: "phone" }, { id: "tv" }])).toEqual([
+    { deviceId: "tv", sound: false },
+  ]);
+  expect(groupOutputs(room, [{ id: "phone" }])).toEqual([]);
+});
+
+test("a group with a device that is off is still that group, on the others", () => {
+  const off = state({ groups: [floor] });
+  const devices = off.devices!.map((item) => ({ ...item, online: item.id !== "tv" }));
+  const now = { ...off, devices };
+  expect(placeName(now, ["phone", "kitchen"], "phone", "this phone")).toBe("Downstairs");
+  expect(isNewGroup(now, ["phone", "kitchen"])).toBe(false);
+  // On, it is missing there.
+  expect(placeName(off, ["phone", "kitchen"], "phone", "this phone")).toBe("this phone + 1");
+  expect(isNewGroup(off, ["phone", "kitchen"])).toBe(true);
+});
+
+test("one device alone is never a group, neither by name nor to save", () => {
+  const known = state({ groups: [room] });
+  const devices = known.devices!.map((item) => ({ ...item, online: item.id === "tv" }));
+  expect(placeName({ ...known, devices }, ["tv"], "phone", "this phone")).toBe("Living room TV");
+  expect(isNewGroup(known, ["phone"])).toBe(false);
+  expect(isNewGroup(known, ["phone", "tv", "kitchen"])).toBe(true);
 });

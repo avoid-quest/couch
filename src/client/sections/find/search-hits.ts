@@ -1,9 +1,12 @@
 import { artShape, type ArtShape } from "@/art-shape";
 import { mediaSubtitle } from "@/components/MediaContext";
 import { collectionSubtitle, metaLine } from "@/media-caption";
+import { searchRelevance } from "@/search";
 import { formatDay, formatRuntime } from "@/time-format";
-import { spotifyLink } from "../../../shared/providers";
+import type { CollectionLink } from "../../../shared/media";
+import { providerForUrl, spotifyLink } from "../../../shared/providers";
 import { stationSources } from "../../../shared/radio";
+import type { HistoryItem } from "../../../shared/viewing";
 import type { SearchHit } from "./SearchOnlineResults";
 
 export const catalogues = ["StreamingCommunity", "123MoviesFree", "AnimeSaturn", "AnimeUnity"];
@@ -99,7 +102,7 @@ export function pressPlays(hit: SearchHit): SearchHit {
   if (!["Open", "Details"].includes(hit.primary.label) || catalogues.includes(hit.source))
     return hit;
   const play = hit.actions.find(
-    (action) => ["Play", "Play all", "Resume"].includes(action.label) && action.run,
+    (action) => ["Play", "Play all", "Continue"].includes(action.label) && action.run,
   );
   if (!play) return hit;
   return {
@@ -110,4 +113,18 @@ export function pressPlays(hit: SearchHit): SearchHit {
       ...hit.actions,
     ],
   };
+}
+
+/** The channel a query names of which somebody watched more than one video, the most watched first: that is who is meant. */
+export function watchedChannel(query: string, played: readonly HistoryItem[]) {
+  const { strength } = searchRelevance(query);
+  const times = new Map<string, { channel: CollectionLink; count: number }>();
+  for (const { creator } of played) {
+    if (!creator || providerForUrl(creator.url) !== "youtube" || strength(creator.title) < 2)
+      continue;
+    const count = (times.get(creator.url)?.count ?? 0) + 1;
+    times.set(creator.url, { channel: creator, count });
+  }
+  const most = [...times.values()].toSorted((a, b) => b.count - a.count)[0];
+  return most && most.count > 1 ? most.channel : undefined;
 }

@@ -1,269 +1,133 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Button, Item, ItemActions, ItemMedia } from "@avoid.quest/ui";
+import { MediaRow as Row } from "@avoid.quest/ui";
+import { detailHref, plainClick } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
-import { artAspect, fillsFrame, type ArtShape } from "@/art-shape";
-import { detailHref } from "@/detail-navigation";
+import { lights } from "@/light";
+import { isTvPresentation } from "@/session/presentation";
+import { useLevel } from "./Level";
+import { useRelatedMenu, type Related } from "./MediaContext";
 import { usePlayOn } from "./PlayOn";
 import { ItemMenu, useItemMenu, type MenuAction } from "./RowMenu";
-import { ArtLevel, Level, useLevel } from "./Level";
-import { useItemLight } from "./AmbientLight";
-import { useRelatedMenu, type Related } from "./MediaContext";
-import { ButtonLink } from "@/components/ButtonLink";
 
-/** A divided list of MediaRow items. */
+/** Its rows reach a little past the page's side, so that what they hold stands on it. */
+export const rowList = "-mx-3 grid content-start gap-0.5";
+
+/** A list of rows. */
 export function MediaList({ className, ...props }: ComponentProps<"ul">) {
-  return <ul className={cn("@container m-0 list-none border-t p-0", className)} {...props} />;
+  return (
+    <ul
+      // A remote points at nothing, so there a row's "…" always shows.
+      className={cn(rowList, isTvPresentation() && "row-menus-always", className)}
+      {...props}
+    />
+  );
 }
 
-// The thumbnail column by the list's shape, each about as tall as the others: a compact row's square is 4rem.
-const rowArt = {
-  compact: {
-    video: "[--row-art:6rem]",
-    square: "[--row-art:3.5rem]",
-    round: "[--row-art:3.5rem]",
-    poster: "[--row-art:2.5rem]",
-  },
-  regular: {
-    video: "[--row-art:5rem] @md:[--row-art:6rem]",
-    square: "[--row-art:3rem] @md:[--row-art:3.5rem]",
-    round: "[--row-art:3rem] @md:[--row-art:3.5rem]",
-    poster: "[--row-art:2.25rem] @md:[--row-art:2.5rem]",
-  },
-} as const satisfies Record<string, Record<ArtShape, string>>;
-
 type Props = {
-  /** Thumbnail node. Omit for text-only rows (Up next). */
-  art?: ReactNode;
-  /** The thumbnail's frame: its list's majority shape (square in compact rows, else 16:9, unless given). */
-  shape?: ArtShape;
-  /** The item's own shape; another shape than the frame's is contained in it rather than cropped. */
-  own?: ArtShape;
-  /** Logos keep their margins: contain them whatever the frame. */
-  artFit?: "cover" | "contain";
   title: string;
+  /** One line under the name. */
   meta?: ReactNode;
+  /** One value at the right edge: a time, a length, a state. */
+  value?: ReactNode;
+  /** Its picture, which every row crops to one size, so that the names stand under each other. */
+  art?: ReactNode;
+  /** A mark, which keeps its margins. */
+  logo?: boolean;
+  /** Its place in a list of songs, instead of a picture. */
+  number?: number;
   /** Where it leads (its source, creator, series, station), as "Go to …" verbs at the end of its menu. */
   related?: Related;
-  /** Extra line under the meta, e.g. a DurationBar. */
+  /** What stands under the line, such as how far one got. */
   children?: ReactNode;
-  /** A short preview; keyboard focus reveals the full description. */
   description?: string;
-  /** The row's one main verb: Play, Resume or Open. Omit for rows with no verb (a list's entries). */
+  /** The row's one main verb: Play, Continue or Open. A list's entries may have none. */
   primary?: { label: string; onClick: () => void; disabled?: boolean; href?: string };
-  /** The row's other verbs (Queue, Save, Play on, Remove…), in its menu: its "…", right-click, a long press or a held OK. */
+  /** Its other verbs, in its menu: its "…", right-click, a long press or a held OK. */
   menu?: MenuAction[];
-  /** Controls shown on the row itself, for rows with no main verb (a list's entries): revealed on hover or focus in
-   * wide lists; in narrow lists (container queries on MediaList) and on touch they sit under the title. */
+  /** Controls on the row itself, at its end. */
   actions?: ReactNode;
-  /** Browse rows keep artwork and secondary controls on the same line. */
-  compact?: boolean;
-  /** The row's main verb is where its page starts (a source's home, whose header has no verbs). */
+  /** The page starts on it. */
   pageFirst?: boolean;
-  /** A tracklist's number, in place of artwork; the meta (its time) then ends the title's line. */
-  number?: number;
-  /** Its addresses (a page's URL; a station's `radio:{id}` and stream URL): while it is what plays, its artwork shows the level. */
+  /** Its addresses (a page's URL; a station's `radio:{id}` and stream URL): while it is what plays, it says so. */
   source?: string | readonly (string | undefined)[];
-} & Omit<ComponentProps<"li">, "title" | "children">;
+} & Omit<ComponentProps<"li">, "title" | "children" | "value">;
 
-/**
- * Media row: thumbnail, title, meta and the length bar, as one target whose press does its main verb; its other
- * verbs wait in its menu, behind a "…" at its end, and on its page. Used by Search, Saved, Home's board and its own pages; Up next has its own compact rows.
- */
+/** The shared row with Couch's menu, light and level. A press anywhere on it does its main verb. */
 export function MediaRow({
-  art,
-  shape: frame,
-  own,
-  artFit = "cover",
   title,
   meta,
+  value,
+  art,
+  logo = false,
+  number,
   related,
   children,
   description,
   primary,
   menu = [],
   actions,
-  compact = false,
   pageFirst = false,
-  number,
   source,
   className,
   ...props
 }: Props) {
   const options = useItemMenu([...menu, ...useRelatedMenu(related)]);
   const level = useLevel(source);
-  const light = useItemLight(
-    (item) => item.querySelector<HTMLImageElement>("[data-row-art] img")?.currentSrc || undefined,
-  );
   const { on } = usePlayOn();
-  const shape = frame ?? (compact ? "square" : "video");
-  const label =
-    primary &&
-    (primary.label === "Play" || primary.label === "Resume"
-      ? on(`${primary.label} ${title}`)
-      : `${primary.label} ${title}`);
-  const body = (
-    <>
-      {number != null ? (
-        <span className="flex w-full items-baseline gap-4">
-          <span className="min-w-0 flex-1 text-body text-pretty break-words">{title}</span>
-          {meta && (
-            <span className="shrink-0 text-meta text-muted-foreground tabular-nums">{meta}</span>
-          )}
-        </span>
-      ) : (
-        <span className="w-full text-body font-medium text-pretty break-words">{title}</span>
-      )}
-      {meta && number == null && (
-        <span className="w-full text-meta text-pretty break-words text-muted-foreground">
-          {meta}
-        </span>
-      )}
+  const what = primary && `${primary.label} ${title}`;
+  const label = primary && /^(Play|Continue)$/.test(primary.label) ? on(what!) : what;
+  const press = {
+    "data-play": "",
+    "data-page-first": pageFirst || undefined,
+    ...options.target,
+    "aria-label": label,
+    title: label !== what ? label : undefined,
+  };
+  return (
+    <Row
+      data-nav-row
+      {...props}
+      {...options.item}
+      onPointerMove={(event) => {
+        options.item.onPointerMove?.(event);
+        lights(pictureIn(event.currentTarget)).onPointerMove();
+      }}
+      onFocus={(event) => lights(pictureIn(event.currentTarget)).onFocus()}
+      className={cn("min-h-15 px-3 pointer-coarse:min-h-15", options.item.className, className)}
+      title={title}
+      subtitle={meta}
+      meta={value}
+      index={number}
+      artwork={
+        art && (
+          <span data-row-art data-logo={logo || undefined} aria-hidden="true">
+            {art}
+          </span>
+        )
+      }
+      active={!!level}
+      playing={level === "moving"}
+      disabled={primary?.disabled}
+      render={
+        primary &&
+        (primary.href && !primary.disabled ? (
+          <a {...press} href={detailHref(primary.href)} onClick={plainClick(primary.onClick)} />
+        ) : (
+          <button type="button" {...press} onClick={primary.onClick} />
+        ))
+      }
+      menu={options.shown.length > 0 && <ItemMenu menu={options} title={title} />}
+      actions={actions}
+    >
       {children}
       {description && (
-        <span className="line-clamp-2 w-full min-w-0 max-w-prose break-words text-meta text-muted-foreground group-focus-visible/main:line-clamp-none">
+        <span className="line-clamp-2 max-w-prose text-meta text-muted-foreground">
           {description}
         </span>
       )}
-    </>
-  );
-  const press =
-    primary &&
-    ({
-      variant: "ghost",
-      "data-play": "",
-      "data-page-first": pageFirst || undefined,
-      ...options.target,
-      "aria-label": label,
-      title: label !== `${primary.label} ${title}` ? label : undefined,
-      className: cn(
-        "group/main h-auto w-full min-w-0 rounded-md text-foreground flex-col items-start justify-center gap-caption self-stretch px-2.5 py-1.5 text-left font-normal whitespace-normal active:not-aria-[haspopup]:translate-y-0",
-        // As tall as its "…" under a finger, and level with it.
-        number != null && "touch:min-h-11 touch:py-2.5",
-      ),
-    } as const);
-  // A pointer over the row lights its artwork, as a tile's (index.css); nothing tints the row.
-  return (
-    <Item
-      render={
-        <li
-          data-nav-row
-          {...props}
-          {...options.item}
-          onPointerEnter={light.onPointerEnter}
-          onFocus={light.onFocus}
-        />
-      }
-      size="xs"
-      className={cn(
-        "relative grid gap-y-1 rounded-none border-0 border-b border-border/40 px-0 py-3",
-        number != null
-          ? "grid-cols-[2rem_minmax(0,1fr)] gap-x-2 py-1"
-          : compact
-            ? cn(
-                "gap-x-3 grid-cols-[var(--row-art)_minmax(0,1fr)]",
-                rowArt.compact[shape],
-                actions && "grid-cols-[var(--row-art)_minmax(0,1fr)_auto]",
-              )
-            : art
-              ? cn(
-                  "gap-x-4 grid-cols-[var(--row-art)_minmax(0,1fr)]",
-                  rowArt.regular[shape],
-                  actions && "@3xl:grid-cols-[var(--row-art)_minmax(0,1fr)_auto]",
-                )
-              : cn("gap-x-4 grid-cols-1", actions && "@3xl:grid-cols-[minmax(0,1fr)_auto]"),
-        className,
-      )}
-    >
-      {/* The artwork is a larger pointer target for the main verb, as the now-playing bar's is. */}
-      {/* A tracklist's playing track shows the level in place of its number. */}
-      {number != null && (
-        <span
-          aria-hidden="true"
-          className="flex justify-end self-start pt-1.5 text-right touch:pt-2.5 text-sm leading-6 text-muted-foreground tabular-nums"
-        >
-          {level ? (
-            <Level moving={level === "moving"} className="mt-1.5 text-xs text-foreground" />
-          ) : (
-            number
-          )}
-        </span>
-      )}
-      {art && (
-        <ItemMedia
-          data-row-art
-          aria-hidden={!!primary || undefined}
-          onClick={primary?.disabled ? undefined : primary?.onClick}
-          className={cn(
-            "relative w-full self-start overflow-hidden rounded-sm bg-muted *:size-full *:rounded-[inherit]",
-            primary && !primary.disabled && "cursor-pointer",
-            artAspect[shape],
-            artFit === "contain" || (own && !fillsFrame(own, shape))
-              ? "[&_img]:object-contain"
-              : "[&_img]:object-cover",
-            own === "round" &&
-              shape !== "round" &&
-              "[&_.media-artwork]:mx-auto [&_.media-artwork]:aspect-square [&_.media-artwork]:w-auto [&_.media-artwork]:rounded-full [&_img]:object-cover",
-          )}
-        >
-          {art}
-          <ArtLevel level={level} className="size-6! text-xs" />
-        </ItemMedia>
-      )}
-      {/* The "…" ends the main verb's line, so it keeps the trailing end on every screen and width. */}
-      <div className="relative flex min-w-0 items-start gap-1">
-        <div className="min-w-0 flex-1">
-          {primary ? (
-            primary.href && !primary.disabled ? (
-              <ButtonLink
-                {...press}
-                href={detailHref(primary.href)}
-                onClick={(event) => {
-                  if (
-                    event.button ||
-                    event.metaKey ||
-                    event.ctrlKey ||
-                    event.shiftKey ||
-                    event.altKey
-                  )
-                    return;
-                  event.preventDefault();
-                  primary.onClick();
-                }}
-              >
-                {body}
-              </ButtonLink>
-            ) : (
-              <Button {...press} disabled={primary.disabled} onClick={primary.onClick}>
-                {body}
-              </Button>
-            )
-          ) : (
-            <div className="flex min-w-0 flex-1 flex-col items-start justify-center gap-caption px-2.5 py-1.5">
-              {body}
-            </div>
-          )}
-        </div>
-        <ItemMenu
-          data-row-menu
-          menu={options}
-          title={title}
-          className={number == null ? "mt-1.5" : undefined}
-        />
-      </div>
-      {actions && (
-        <ItemActions
-          className={
-            compact
-              ? "col-start-3 row-start-1 flex-nowrap gap-0.5 self-center"
-              : cn(
-                  "flex-wrap gap-0.5 motion-safe:transition-opacity @3xl:row-start-1 @3xl:justify-end @3xl:opacity-0 @3xl:group-hover/item:opacity-100 @3xl:group-focus-within/item:opacity-100 [@media(hover:none)]:opacity-100",
-                  art && "col-start-2 @3xl:col-start-auto",
-                )
-          }
-        >
-          {actions}
-        </ItemActions>
-      )}
-    </Item>
+    </Row>
   );
 }
+
+const pictureIn = (row: HTMLElement) =>
+  [...row.querySelectorAll<HTMLImageElement>("[data-row-art] img")].at(-1)?.src || undefined;

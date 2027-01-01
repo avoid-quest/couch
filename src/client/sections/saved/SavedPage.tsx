@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getRouteApi } from "@tanstack/react-router";
-import { Circle, CircleCheck, ListMusic, Play } from "lucide-react";
+import { getRouteApi, useLocation } from "@tanstack/react-router";
+import { Circle, CircleCheck, ListMusic, Play, ListChecks } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
-import { FilterChoice, FilterInput } from "@/components/ContentFilters";
+import { useQuery } from "@tanstack/react-query";
+import { historyQuery } from "@/api/progress";
+import { FilterChoice, Strip } from "@/components/ContentFilters";
 import { FilterSelect } from "@/components/FilterSelect";
 import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
@@ -13,6 +15,8 @@ import { DidntLoad, Problem } from "@/components/Problem";
 import type { MenuAction } from "@/components/RowMenu";
 import { ShelfHeading } from "@/components/Shelf";
 import { cn } from "@/lib/utils";
+import { SearchHere, searchEverywhere } from "@/page-field";
+import { PlayedDays } from "./PlayedDays";
 import { useShell } from "@/sections/shell/shell-context";
 import { storage } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
@@ -22,7 +26,7 @@ import { factsOf, isWatched, keptFor, savedSorts, type Kept, type SavedSort } fr
 import { useKeptActions } from "./kept-actions";
 import { SaveUpNext } from "./SaveUpNext";
 import { SavedEmpty, useRemovalFocus } from "./SavedStatus";
-import type { SavedTab } from "./saved-tabs";
+import { tabToOpen, type SavedTab } from "./saved-tabs";
 import { useKept } from "./useKept";
 
 const PlaylistPage = lazyNamed(
@@ -88,13 +92,28 @@ export function SavedPage() {
 }
 
 function SavedList() {
-  const { credentials, focusSearch } = useShell();
+  const { credentials } = useShell();
   const { connected } = useSessionGate();
-  const { tab, q = "" } = route.useSearch();
+  const { tab: asked, q = "" } = route.useSearch();
   const navigate = route.useNavigate();
+  const history = useQuery({ ...historyQuery(credentials), enabled: connected });
+  const saved = useKept(undefined);
+  // Taken once, as the page opens: a first save or play elsewhere changes no page somebody looks at.
+  const [opened, setOpened] = useState<SavedTab | "all">();
+  if (!opened && !saved.isPending && !history.isPending)
+    setOpened(tabToOpen(saved.all.length, history.data?.items.length ?? 0));
+  const shownTab = asked ?? opened ?? "all";
+  const tab = shownTab === "all" ? undefined : shownTab;
   const [sort, setSort] = useState<SavedSort>(lastSort);
   const [picked, setPicked] = useState<ReadonlySet<string>>();
-  const [length, setLength] = useState(pageLength);
+  const length = useLocation({ select: ({ state }) => state.savedLength }) ?? pageLength;
+  const showMore = () =>
+    void navigate({
+      search: (previous) => previous,
+      state: (previous) => ({ ...previous, savedLength: length + pageLength }),
+      replace: true,
+      resetScroll: false,
+    });
   const { all, move, moveError, isPending, failed, listCount } = useKept(tab);
   const actions = useKeptActions((id) => void navigate({ search: { list: id } }));
   const shown = useMemo(() => keptFor(all, tab, sort, q), [all, tab, sort, q]);
@@ -106,13 +125,11 @@ function SavedList() {
     list,
     () => chips.current?.querySelector<HTMLElement>("[aria-pressed=true]"),
   );
-  const change = (next: { tab?: SavedTab; q?: string }) => {
-    setLength(pageLength);
+  const change = (next: { tab: SavedTab | "all"; q?: string }) => {
     void navigate({ search: next, replace: true, resetScroll: false });
   };
   const isIdentified = tab === "identified";
   const chosen = shown.filter((kept) => picked?.has(kept.key));
-  const what = severalOf(chosen);
   // They stand last.
   const watched = shown.filter(isWatched);
   const waiting = shown.length - watched.length;
@@ -144,10 +161,7 @@ function SavedList() {
 
   /** `start` is how many rows stand above them. */
   const rows = (some: Kept[], label: string, start = 0) => (
-    <MediaList
-      aria-label={label}
-      className="grid border-t-0 gap-x-section lg:grid-cols-2 tv:grid-cols-2"
-    >
+    <MediaList aria-label={label} className="gap-x-section lg:grid-cols-2 tv:grid-cols-2">
       {some.map((kept, offset) => (
         <KeptRow
           key={kept.key}
@@ -168,46 +182,56 @@ function SavedList() {
   );
 
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
-      <div className="flex items-center gap-2">
-        <PageHeader title="Saved" className="mb-0 mr-auto max-md:sr-only" />
-        <FilterInput
-          label="Search in Saved"
-          placeholder="Search in Saved"
-          className="max-sm:min-w-0"
-          value={q}
-          onChange={(q) => change({ tab, ...(q ? { q } : {}) })}
-        />
-        {!isIdentified && (
-          <>
-            <FilterSelect
-              label="Sort by"
-              value={sort}
-              options={options(sortLabels, savedSorts)}
-              onChange={(next) => {
-                storage.setItem(sortKey, next);
-                setSort(next);
-              }}
-            />
-            <Button
-              variant={picked ? "secondary" : "ghost"}
-              onClick={() => setPicked(picked ? undefined : new Set())}
-            >
-              {picked ? "Done" : "Select"}
-            </Button>
-          </>
-        )}
-      </div>
-      <div ref={chips} data-nav-row>
-        <FilterChoice
-          label="Show"
-          value={tab ?? "all"}
-          options={tabOptions}
-          onChange={(next) => {
-            if (picked) setPicked(new Set());
-            change({ ...(next === "all" ? {} : { tab: next }), ...(q ? { q } : {}) });
-          }}
-        />
+    <div
+      className={cn(
+        "grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4",
+        // What has the focus stands clear of the bar that acts on the chosen ones.
+        picked && "pb-20 **:scroll-mb-20",
+      )}
+    >
+      <PageHeader title="Saved" className="mb-0 sr-only" />
+      <SearchHere
+        label="Saved"
+        value={q}
+        onChange={(q) => change({ tab: shownTab, ...(q ? { q } : {}) })}
+      />
+      <div ref={chips} className="contents">
+        <Strip
+          label="Saved filters"
+          actions={
+            !isIdentified && (
+              <>
+                <FilterSelect
+                  label="Sort by"
+                  value={sort}
+                  options={options(sortLabels, savedSorts)}
+                  onChange={(next) => {
+                    storage.setItem(sortKey, next);
+                    setSort(next);
+                  }}
+                />
+                <Button
+                  variant="ghost"
+                  aria-label={picked ? "Done" : "Select"}
+                  title={picked ? "Done" : "Select"}
+                  onClick={() => setPicked(picked ? undefined : new Set())}
+                >
+                  {picked ? "Done" : <ListChecks aria-hidden="true" />}
+                </Button>
+              </>
+            )
+          }
+        >
+          <FilterChoice
+            label="Show"
+            value={shownTab}
+            options={tabOptions}
+            onChange={(next) => {
+              if (picked) setPicked(new Set());
+              change({ tab: next, ...(q ? { q } : {}) });
+            }}
+          />
+        </Strip>
       </div>
       {tab === "lists" && <SaveUpNext listCount={listCount} />}
       <Problem what="Couldn't save the order." error={moveError} />
@@ -225,7 +249,11 @@ function SavedList() {
           ))}
           {/* All of Core's lists at once, so that nothing moves as the next one comes. */}
           {isPending ? (
-            <MediaRowsSkeleton compact shape="video" />
+            <MediaRowsSkeleton />
+          ) : shown.length && tab === "played" && !picked && sort === "newest" ? (
+            <PlayedDays
+              items={shown.flatMap((kept) => (kept.kind === "played" ? [kept.item] : []))}
+            />
           ) : shown.length ? (
             <>
               <div ref={list} className="grid min-w-0 gap-section">
@@ -242,7 +270,7 @@ function SavedList() {
                           onClick={() => {
                             const [first] = watched;
                             if (first) removing(first.key, waiting);
-                            void actions.remove(watched, severalOf(watched));
+                            void actions.remove(watched);
                           }}
                         >
                           Remove all
@@ -253,15 +281,13 @@ function SavedList() {
                   </section>
                 )}
               </div>
-              {shown.length > length && (
-                <More key={length} onNear={() => setLength(length + pageLength)} />
-              )}
+              {shown.length > length && <More key={length} onNear={showMore} />}
             </>
           ) : (
             !failed.length && (
               <SavedEmpty
                 title={q ? `Nothing found for “${q}”` : title}
-                action={<Button onClick={focusSearch}>Search</Button>}
+                action={<Button onClick={() => searchEverywhere()}>Search</Button>}
               >
                 {q ? "Search looks everywhere else." : help}
               </SavedEmpty>
@@ -270,12 +296,15 @@ function SavedList() {
         </>
       )}
       {picked && (
-        <div className="sticky bottom-[calc(var(--bottom-bar,0px)+0.75rem)] z-20 flex justify-center">
+        <div
+          data-nav-footer
+          className="fixed inset-x-0 bottom-(--bottom-bar,0px) z-20 bg-background px-(--gutter) py-3"
+        >
           <div
             role="group"
             aria-label="Selected"
             data-nav-row
-            className="flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-lg bg-popover p-2 shadow-2xl ring-1 ring-border"
+            className="flex items-center justify-center gap-1.5 max-sm:justify-between max-sm:[&>button]:px-3"
           >
             <Button
               variant="ghost"
@@ -289,9 +318,7 @@ function SavedList() {
             </Button>
             <Button
               disabled={!chosen.some(actions.canPlay)}
-              onClick={() =>
-                act((all) => actions.playAll(all, what), chosen.filter(actions.canPlay))
-              }
+              onClick={() => act(actions.playAll, chosen.filter(actions.canPlay))}
             >
               <Play aria-hidden="true" className="fill-current" />
               Play
@@ -299,14 +326,14 @@ function SavedList() {
             <Button
               variant="secondary"
               disabled={!connected || !chosen.length}
-              onClick={() => act((all) => actions.enqueue(all, what))}
+              onClick={() => act((all) => actions.enqueue(all))}
             >
               Queue
             </Button>
             <Button
               variant="secondary"
               disabled={!connected || !chosen.length}
-              onClick={() => act((all) => actions.remove(all, what))}
+              onClick={() => act(actions.remove)}
             >
               Remove
             </Button>
@@ -316,12 +343,6 @@ function SavedList() {
     </div>
   );
 }
-
-/** What a line says several things are, or the one. */
-const severalOf = (all: Kept[]) => ({
-  title: all.length === 1 && all[0] ? factsOf(all[0]).title : `${all.length} items`,
-  several: all.length > 1,
-});
 
 function KeptRow({
   kept,
@@ -337,23 +358,16 @@ function KeptRow({
   /** While several are being selected, a press selects. */
   pick?: { isPicked: boolean; toggle: () => void };
 }) {
-  const { title, meta, shape } = factsOf(kept);
+  const { title, meta } = factsOf(kept);
   const { kind, item } = kept;
   const Sign = pick?.isPicked ? CircleCheck : Circle;
   return (
     <MediaRow
-      compact
-      // Each picture keeps its own shape in a column as wide as a frame, so the titles stand under each other.
-      className={cn(
-        "grid-cols-[6rem_minmax(0,1fr)] border-b-0 py-1 [&>[data-row-art]]:w-(--row-art) [&_[data-play]>span]:line-clamp-1",
-        "max-sm:grid-cols-[4.5rem_minmax(0,1fr)] max-sm:[&>[data-row-art]]:w-[calc(var(--row-art)*0.75)]",
-        pick?.isPicked && "rounded-md bg-secondary",
-      )}
+      className={cn(pick?.isPicked && "bg-secondary")}
       data-saved-details={kind === "later" ? item.id : undefined}
       data-history-details={kind === "played" ? item.mediaId : undefined}
       pageFirst={pageFirst}
-      shape={shape}
-      artFit={kind === "radio" ? "contain" : undefined}
+      logo={kind === "radio"}
       art={
         <span className="relative">
           {kind === "list" ? (

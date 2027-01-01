@@ -25,7 +25,7 @@ export const channelMeta = (channel: GuideRow, group = "") =>
 /** A channel has no page: its press plays it, and its menu holds every way to play it. */
 export function useChannelActions() {
   const { credentials, available } = useShell();
-  const { connected, queue } = useSessionGate();
+  const { connected } = useSessionGate();
   const { play } = usePlayOn();
   const action = useMutation({
     mutationFn: ({
@@ -42,12 +42,9 @@ export function useChannelActions() {
             (on) => apiSend(credentials, `/api/iptv/channels/${channel.id}/play${playOnQuery(on)}`),
             on,
           )
-        : queue(channel.name, () =>
-            apiSend(credentials, `/api/iptv/channels/${channel.id}/${how}`),
-          ),
+        : apiSend(credentials, `/api/iptv/channels/${channel.id}/${how}`),
     onError: (reason, request) =>
       failed(request.how === "play" ? "Couldn't play" : "Couldn't queue", reason, {
-        about: { title: request.channel.name },
         retry: wasAnswered(reason) ? () => action.mutate(request) : undefined,
       }),
   });

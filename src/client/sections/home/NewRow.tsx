@@ -5,7 +5,7 @@ import { providerItemShape } from "@/art-shape";
 import { MediaTile } from "@/components/MediaTile";
 import { usePlayOn } from "@/components/PlayOn";
 import { Shelf } from "@/components/Shelf";
-import { metaLine } from "@/media-caption";
+import { mediaCaption, metaLine } from "@/media-caption";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import { formatSeen } from "@/time-format";
@@ -45,29 +45,28 @@ export const NewRow = memo(function NewRow() {
     >
       {!!items.length && (
         <Shelf title={title}>
-          {items.map((item, index) => (
-            <li key={item.id} className="flex shrink-0">
+          {items.map((item, index) => {
+            const { title, lead } = mediaCaption(item);
+            return (
               <MediaTile
-                natural
+                key={item.id}
                 data-page-first={index === 0 || undefined}
-                related={{ creator: item.creator, collection: item.collection }}
-                shape="square"
-                own={providerItemShape(providerNames[item.provider], item)}
-                title={item.title}
+                shape={providerItemShape(providerNames[item.provider], item)}
+                title={title}
                 meta={metaLine(
-                  item.creator?.title,
+                  lead ?? item.creator?.title,
                   !!item.publishedAt && formatSeen(Date.parse(item.publishedAt)),
                 )}
                 thumbnail={item.thumbnail}
                 images={item.images}
                 source={item.url}
-                aria-label={on(`Play ${item.title}`)}
+                aria-label={on(`Play ${metaLine(title, lead)}`)}
                 disabled={!available}
                 onClick={() => play(item)}
                 menu={menu(item)}
               />
-            </li>
-          ))}
+            );
+          })}
         </Shelf>
       )}
     </RowPlace>

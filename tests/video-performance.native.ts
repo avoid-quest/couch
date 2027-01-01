@@ -162,7 +162,7 @@ app.whenReady().then(async () => {
         if (${diagnostics} && source) await source.webContents.executeJavaScript('window.sourceProbe.prepare()');
         if (${process.argv.includes("--bare")}) await evaluate("(() => { const parent = document.createElement('div'); parent.style.cssText = 'position:fixed;inset:0;background:black'; document.body.append(parent); parent.append(document.querySelector('.player-video video')); document.getElementById('fixture').style.display = 'none'; })()");
         await wait(${warmup} * 1000);
-        const timeline = mode === 'controls' ? await evaluate("(() => { document.querySelector('[data-player-surface]').dispatchEvent(new MouseEvent('mousemove', { bubbles: true })); const box = document.querySelector('.player-timeline').getBoundingClientRect(); return { x: box.x, y: box.y + box.height / 2, width: box.width }; })()") : null;
+        const timeline = mode === 'controls' ? await evaluate("(() => { document.querySelector('[data-player-surface]').dispatchEvent(new MouseEvent('mousemove', { bubbles: true })); const box = document.querySelector('[data-player-band] [data-slot=seek-bar]').getBoundingClientRect(); return { x: box.x, y: box.y + box.height / 2, width: box.width }; })()") : null;
         if (${diagnostics} && source) await source.webContents.executeJavaScript('window.sourceProbe.begin()');
         await evaluate('window.fixture.begin()');
         let before = new Map(app.getAppMetrics().map(item => [item.pid, item.cpu.cumulativeCPUUsage])), at = performance.now();

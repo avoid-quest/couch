@@ -76,7 +76,7 @@ import { serveLiveStun } from "./live-stun";
 import { createLiveStreams, type LiveRendition } from "./live-stream";
 import { createContinue } from "./continue";
 import { createContinuationResolver, nextEpisode } from "./continuation";
-import { seriesOf } from "./series";
+import { seriesOfEntry } from "./series";
 import { createRadio } from "./radio";
 import { freshRadioProgramme } from "../shared/radio";
 import { editOf, type SessionPart } from "../shared/session-parts";
@@ -3008,7 +3008,7 @@ export async function createHub(options: HubOptions) {
           const isWatched = store.saveProgress(...progress);
           // One that was queued has no list of its own that says what follows it.
           const [, item, entry, next] = progress;
-          if (item.watched && item.lastPlayedAt && entry && !next && seriesOf(entry))
+          if (item.watched && item.lastPlayedAt && entry && !next && seriesOfEntry(entry))
             void continuing.follow(entry, item.lastPlayedAt);
           // The session may be in the middle of a write that goes with it.
           if (isWatched) queueMicrotask(() => invalidate("for-later"));

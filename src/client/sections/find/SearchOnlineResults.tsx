@@ -33,7 +33,7 @@ import { useSave, type Save } from "@/sections/saved/save";
 import { historyQuery } from "@/api/progress";
 import { usePlayOn } from "@/components/PlayOn";
 import { useOptionalSessionGate } from "@/session/session-context";
-import { failed, type About } from "@/toasts";
+import { failed } from "@/toasts";
 import type { MenuAction } from "@/components/RowMenu";
 import { listsPlaying, nextEpisode, progressFor, seriesResumeFor } from "./provider-progress";
 import type { GuideChannel } from "../../../shared/iptv";
@@ -74,6 +74,10 @@ export type SearchHit = {
     group?: string;
     next?: { start: number; title: string };
   };
+  /** A channel that something was watched from more than once. */
+  isWatched?: boolean;
+  /** Its picture is a mark, which keeps its margins. */
+  logo?: boolean;
   context?: MediaCollection;
   creator?: CollectionLink;
   /** What an openable hit is, shown instead of a length. */
@@ -161,13 +165,12 @@ export function useSearchAction(
     setBusy(false);
     return () => controller.abort();
   }, [props.origin, props.token, props.connected]);
-  type Failure = { what: string; about: About };
   type Work = (signal: AbortSignal) => Promise<boolean | void>;
-  async function attempt(signal: AbortSignal, failure: Failure, work: Work, again: () => void) {
+  async function attempt(signal: AbortSignal, failure: string, work: Work, again: () => void) {
     try {
       await work(signal);
     } catch (reason) {
-      if (!signal.aborted) failed(failure.what, reason, { about: failure.about, retry: again });
+      if (!signal.aborted) failed(failure, reason, { retry: again });
     }
   }
   const starting = useRef(new Set<string>());
@@ -175,7 +178,7 @@ export function useSearchAction(
    * `target` is the single item it plays, which a second press while it starts would play twice. A list has none: Core
    * lets a newer Play replace one that still loads, so the last press counts.
    */
-  async function start(target: string | undefined, failure: Failure, work: Work) {
+  async function start(target: string | undefined, failure: string, work: Work) {
     const signal = lifetime.current?.signal;
     if (!props.connected || !signal || signal.aborted) return;
     if (target !== undefined && starting.current.has(target)) return;
@@ -183,7 +186,7 @@ export function useSearchAction(
     await attempt(signal, failure, work, () => void start(target, failure, work));
     if (target !== undefined) starting.current.delete(target);
   }
-  async function action(failure: Failure, work: Work) {
+  async function action(failure: string, work: Work) {
     const signal = lifetime.current?.signal;
     if (busy || !props.connected || !signal || signal.aborted) return;
     setBusy(true);
@@ -308,8 +311,8 @@ function createProviderPlay({
       return ok ?? false;
     };
     const single = item.kind === "media" ? `${item.url} ${playOnQuery(on)}` : undefined;
-    if (playNow) void start(single, { what: "Couldn't play", about: item }, send);
-    else void action({ what: "Couldn't queue", about: item }, send);
+    if (playNow) void start(single, "Couldn't play", send);
+    else void action("Couldn't queue", send);
   };
 }
 
@@ -846,7 +849,7 @@ function OnlineResults(
       const playOn = props.playOn;
       const startItem = (fromStart = false, on?: PlayOutput[]) => {
         if (resume && onPlayHistory && playOn)
-          void action({ what: "Couldn't play", about: resume }, () =>
+          void action("Couldn't play", () =>
             playOn.play(
               (outputs) =>
                 onPlayHistory(resume, {
@@ -865,7 +868,7 @@ function OnlineResults(
         season && props.onCommand && !start && !afterPlaying
           ? (on?: PlayOutput[]) =>
               void action(
-                { what: "Couldn't play", about: season },
+                "Couldn't play",
                 () =>
                   props.onCommand?.({
                     type: "enqueueProvider",
@@ -879,7 +882,7 @@ function OnlineResults(
                   }) ?? Promise.resolve(false),
               )
           : undefined;
-      // A series names the episode its Play starts: "Resume S1 E1", "Play S1 E2".
+      // A series names the episode its Play starts: "Continue S1 E1", "Play S1 E2".
       const episode =
         selected?.kind === "media"
           ? undefined
@@ -896,13 +899,7 @@ function OnlineResults(
         page?.items.some((item) => item.kind === "media")
           ? () =>
               void action(
-                {
-                  what: playNow ? "Couldn't play" : "Couldn't queue",
-                  about: {
-                    title: page.title || selected?.title || providerNames[provider],
-                    thumbnail: page.thumbnail ?? selected?.thumbnail,
-                  },
-                },
+                playNow ? "Couldn't play" : "Couldn't queue",
                 () =>
                   props.onCommand?.({
                     type: "enqueueProvider",
@@ -954,7 +951,7 @@ function OnlineResults(
             ? () => play(selected, false, "next")
             : list(false, undefined, "next"),
         playLabel:
-          [resume ? "Resume" : start || playSeason ? "Play" : undefined, episode]
+          [resume ? "Continue" : start || playSeason ? "Play" : undefined, episode]
             .filter(Boolean)
             .join(" ") || undefined,
         position: resume?.position,

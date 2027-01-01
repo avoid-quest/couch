@@ -62,10 +62,12 @@ export function usePlayerKeys({
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.key === "Escape" || (tvPresentation && event.key === "BrowserBack")) {
-        // Let an active timeline edit cancel before Back hides or leaves the player.
+        // The time or the loudness being dragged is taken back first, before Back hides or leaves the player.
         if (
           event.target instanceof Element &&
-          event.target.closest("[data-playback-seek][data-seeking]")
+          event.target.closest(
+            '[data-slot="slider"][data-dragging], [data-slot="seek-bar"][data-dragging]',
+          )
         )
           return;
         if (document.querySelector(openLayer)) return;

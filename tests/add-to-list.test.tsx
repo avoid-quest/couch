@@ -37,8 +37,8 @@ const session = await import("../src/client/session/session-context");
 void mock.module("../src/client/session/session-context", () => ({
   ...session,
   useOptionalSessionGate: () => ({
-    offerUndo: (text: string, undo: () => unknown, about: { title: string }) => {
-      said.push([text, about.title]);
+    offerUndo: (text: string, undo: () => unknown) => {
+      said.push(text);
       takeBack = undo;
     },
   }),
@@ -51,14 +51,13 @@ test("a list gets the song it was opened for, also once the next one plays", asy
   renderToStaticMarkup(createElement(AddToList, { place: { current: null }, entry, onClose() {} }));
   const target = {
     path: "/api/playlists",
-    name: "Evening",
     body: { name: "Evening" },
     isNew: true,
   };
   await add!.mutationFn(target);
   await add!.onSuccess({ playlist: { id: "list", revision: 1, entries: [entry] } }, target);
   expect(sent).toEqual([["/api/playlists", { name: "Evening", entryId: "Pelota" }]]);
-  expect(said).toEqual([["Added to Evening", "Pelota"]]);
+  expect(said).toEqual(["Added to the list"]);
 
   // Undo of a new list takes it out of Saved.
   await takeBack();

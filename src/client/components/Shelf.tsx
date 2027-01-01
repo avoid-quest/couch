@@ -1,13 +1,11 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Button } from "@avoid.quest/ui";
-import { detailHref, useDetailNavigation } from "@/detail-navigation";
-import { ButtonLink } from "@/components/ButtonLink";
+import { Button, ButtonLink } from "@avoid.quest/ui";
+import { detailHref, plainClick, useDetailNavigation } from "@/detail-navigation";
 
 /**
- * A shelf of MediaTiles under its heading: native overflow, with paging controls when a mouse needs them. Its padding keeps
- * the focus outline, and on the TV the lifted tile, clear of the clip. A heading with `href` opens all of what the shelf samples (a source's home,
- * every station, Saved), as one focus stop between it and the shelf above.
+ * A shelf of tiles under its heading: it slides sideways, with two buttons where a mouse needs them. A heading with `href`
+ * opens all of what the shelf samples, as one focus stop between it and the shelf above.
  */
 export function Shelf({
   title,
@@ -57,55 +55,62 @@ export function Shelf({
     });
   };
   return (
-    <section aria-label={title} aria-busy={loading || undefined} className="grid min-w-0 gap-2">
-      <div className="flex items-center justify-between gap-4 empty:hidden">
-        {heading && <ShelfHeading title={title} href={href} loading={loading} />}
-        {(edges.previous || edges.next) && (
-          <div className="ml-auto flex gap-1 tv:hidden [@media(pointer:coarse)]:hidden">
-            <Button
-              variant="ghost"
-              size="icon-lg"
-              aria-label={`Previous ${title}`}
-              aria-controls={id}
-              disabled={!edges.previous}
-              onClick={() => advance(-1)}
-            >
-              <ChevronLeft aria-hidden="true" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-lg"
-              aria-label={`Next ${title}`}
-              aria-controls={id}
-              disabled={!edges.next}
-              onClick={() => advance(1)}
-            >
-              <ChevronRight aria-hidden="true" />
-            </Button>
-          </div>
-        )}
-      </div>
-      {/* It scrolls by wheel, trackpad, touch, focus or the buttons above, out to the window's edges, so a long shelf runs
-        off the right of the screen rather than stopping at the gutter; its padding holds a lit tile's glow, its ring and, on
-        the TV, the lifted tile, clear of the clip. */}
-      <ol
-        ref={row}
-        id={id}
-        data-nav-row
-        data-shelf-row
-        aria-label={label}
-        className="-mx-(--gutter) -my-6 flex scroll-px-(--gutter) gap-item overflow-x-auto px-(--gutter) py-6 [scrollbar-width:none]"
-      >
+    <section aria-label={title} aria-busy={loading || undefined} className="min-w-0">
+      {(heading || edges.previous || edges.next) && (
+        <div className="flex min-h-11 items-center justify-between gap-4">
+          {heading && <ShelfHeading title={title} href={href} loading={loading} />}
+          {(edges.previous || edges.next) && (
+            <div className="ml-auto flex tv:hidden [@media(pointer:coarse)]:hidden">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`Previous ${title}`}
+                aria-controls={id}
+                disabled={!edges.previous}
+                onClick={() => advance(-1)}
+              >
+                <ChevronLeft aria-hidden="true" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`Next ${title}`}
+                aria-controls={id}
+                disabled={!edges.next}
+                onClick={() => advance(1)}
+              >
+                <ChevronRight aria-hidden="true" />
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+      <ol ref={row} id={id} data-nav-row aria-label={label} className="shelf">
         {children}
       </ol>
     </section>
   );
 }
 
-/**
- * A shelf's or a list's heading at the heading size. With `href` it opens all of what it samples (a source's home, every
- * station, Saved), as one focus stop between it and what is above; `time` is a muted clock time after it.
- */
+/** All of a kind: the same tiles in lines that fill the page's width. */
+export function Wall({
+  label,
+  even = false,
+  children,
+}: {
+  label: string;
+  /** Tiles all as wide, for pictures of many shapes. */
+  even?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <ul data-nav-row aria-label={label} data-even={even || undefined} className="wall">
+      {children}
+    </ul>
+  );
+}
+
+/** A shelf's or a list's heading. With `href` "All" beside it opens everything; `time` is a clock time after it. */
 export function ShelfHeading({
   title,
   href,
@@ -119,32 +124,21 @@ export function ShelfHeading({
 }) {
   const details = useDetailNavigation();
   return (
-    <header className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1">
-      <h2 className="min-w-0 text-heading font-semibold wrap-anywhere">
-        {href ? (
-          <ButtonLink
-            variant="ghost"
-            className="group/heading -ml-3.5 h-auto min-h-11 gap-1 text-left text-heading font-semibold whitespace-normal text-foreground"
-            // An id restores focus here when Back returns from what it opened.
-            id={`shelf-${title.toLowerCase().replace(/\W+/g, "-")}`}
-            href={detailHref(href)}
-            onClick={(event) => {
-              if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-                return;
-              event.preventDefault();
-              details.open(href);
-            }}
-          >
-            {title}
-            <ChevronRight
-              aria-hidden="true"
-              className="size-[1.15em] text-muted-foreground group-hover/heading:text-foreground"
-            />
-          </ButtonLink>
-        ) : (
-          title
-        )}
-      </h2>
+    <header className="flex min-h-11 min-w-0 items-center gap-1">
+      <h2 className="min-w-0 truncate pr-2 text-heading font-semibold">{title}</h2>
+      {href && (
+        <ButtonLink
+          variant="ghost"
+          className="-my-1 px-2 text-muted-foreground"
+          // An id restores focus here when Back returns from what it opened.
+          id={`shelf-${title.toLowerCase().replace(/\W+/g, "-")}`}
+          aria-label={`All of ${title}`}
+          href={detailHref(href)}
+          onClick={plainClick(() => details.open(href))}
+        >
+          All
+        </ButtonLink>
+      )}
       {loading && (
         <span role="status" className="sr-only">
           Loading {title}…

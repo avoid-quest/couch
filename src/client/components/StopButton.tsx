@@ -33,7 +33,7 @@ export function StopButton({
     return (
       <Button
         variant="ghost"
-        size="icon-lg"
+        size="icon"
         className={className}
         aria-label="Stop"
         title="Stop"
@@ -45,16 +45,14 @@ export function StopButton({
     );
   const { stop: leave, undo } = here;
   const stopHere = async () => {
-    const { state } = gate ?? {};
-    const left = state?.queue.find((entry) => entry.id === state.currentEntryId);
+    const playback = gate?.state?.playback;
     if ((await run(leave)) && undo)
       gate?.offerUndo(
         "Stopped here",
         async () => {
           for (const action of undo) await gate.command(action);
         },
-        left,
-        { stands: leftStands(state?.playback, deviceId()) },
+        { stands: leftStands(playback, deviceId()) },
       );
   };
   const openMenu = () => {
@@ -66,7 +64,7 @@ export function StopButton({
       <Button
         ref={trigger}
         variant="ghost"
-        size="icon-lg"
+        size="icon"
         className={className}
         aria-label="Stop"
         aria-haspopup="menu"

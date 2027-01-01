@@ -55,7 +55,7 @@ void mock.module("../src/client/api/client", () => ({
     return { item: { id: "saved" }, isNew: true };
   },
 }));
-let said: { what: string; about?: { title?: string }; retry?: () => void } | undefined;
+let said: { what: string; retry?: () => void } | undefined;
 const toasts = await import("../src/client/toasts");
 void mock.module("../src/client/toasts", () => ({
   ...toasts,
@@ -71,7 +71,7 @@ test("Try again saves the song that was pressed, also once the next one plays", 
   await Bun.sleep(0);
   current = song("Shida");
   show();
-  expect(said).toMatchObject({ what: "Couldn't save", about: { title: "Pelota" } });
+  expect(said).toMatchObject({ what: "Couldn't save" });
   said!.retry!();
   await Bun.sleep(0);
   const pelota = { reference: { kind: "queue", id: "Pelota" } };

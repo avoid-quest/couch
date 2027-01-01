@@ -12,19 +12,13 @@ import { deviceId } from "@/session/device-id";
 import { providerAction, radioAction } from "@/session/enqueue";
 import { useSessionGate } from "@/session/session-context";
 import { wasAnswered } from "@/session/what-failed";
-import { failed, type About } from "@/toasts";
+import { failed } from "@/toasts";
 import { forItsScreen } from "@/video-quality";
 import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
 import { providerNames } from "../../../shared/providers";
-import { factsOf, type Kept } from "./kept";
+import type { Kept } from "./kept";
 import { useRemovals } from "./removals";
 
-const pictureOf = (kept: Kept): Pick<About, "thumbnail" | "images"> => {
-  if (kept.kind === "radio") return { thumbnail: kept.item.logoUrl };
-  if (kept.kind === "list") return {};
-  return { thumbnail: kept.item.thumbnail, images: kept.item.images };
-};
-const about = (kept: Kept): About => ({ title: factsOf(kept).title, ...pictureOf(kept) });
 const pageOf = (kept: Kept) => {
   if (kept.kind === "radio") return kept.item.homepage;
   return kept.kind === "list" ? undefined : kept.item.url;
@@ -42,7 +36,7 @@ const isSoundOnly = (kept: Kept) => {
 export function useKeptActions(onOpenList: (id: string) => void) {
   const { credentials, available, openProvider, enqueueProvider, enqueueRadio, playHistory } =
     useShell();
-  const { state, connected, command, queue, videoQualityPreference } = useSessionGate();
+  const { state, connected, command, videoQualityPreference } = useSessionGate();
   const { play: playOn } = usePlayOn();
   const details = useDetailNavigation();
   const removals = useRemovals(credentials);
@@ -77,7 +71,6 @@ export function useKeptActions(onOpenList: (id: string) => void) {
         return true;
       } catch (reason) {
         failed("Couldn't play", reason, {
-          about: about(kept),
           retry: wasAnswered(reason) ? () => void play(kept, on) : undefined,
         });
         return false;
@@ -99,22 +92,22 @@ export function useKeptActions(onOpenList: (id: string) => void) {
       placement,
     });
   };
-  /** Several are queued one after another, as one thing with one Undo. Try again goes on where it was refused. */
-  const enqueue = (all: Kept[], what: About, placement?: "next") => {
+  /** Several are queued one after another. Try again goes on where it was refused. */
+  const enqueue = (all: Kept[], placement?: "next") => {
     // Each one that comes next goes before the others, so the last is queued first.
     const left = placement ? all.toReversed() : [...all];
-    const send = (): Promise<unknown> =>
-      queue(what.title, async () => {
+    const send = async () => {
+      try {
         for (let kept = left[0]; kept; kept = left[0]) {
           await add(kept, placement);
           left.shift();
         }
-      }).catch((reason) =>
+      } catch (reason) {
         failed("Couldn't queue", reason, {
-          about: what,
           retry: wasAnswered(reason) ? () => void send() : undefined,
-        }),
-      );
+        });
+      }
+    };
     return send();
   };
 
@@ -141,7 +134,7 @@ export function useKeptActions(onOpenList: (id: string) => void) {
         ? [{ label: "Details", run: () => details.open(itemLocation("radio", item.id)) }]
         : []),
       {
-        label: kind === "played" && item.position > 0 ? "Resume" : "Play",
+        label: kind === "played" && item.position > 0 ? "Continue" : "Play",
         disabled: !isPlayable,
         run: () => void play(kept),
       },
@@ -154,7 +147,7 @@ export function useKeptActions(onOpenList: (id: string) => void) {
       ...(["next", undefined] as const).map((placement) => ({
         label: placement ? "Play next" : "Queue",
         disabled: !connected || (kind === "list" && !item.entryCount),
-        run: () => void enqueue([kept], about(kept), placement),
+        run: () => void enqueue([kept], placement),
       })),
       ...(kind === "provider" && item.kind !== "media" ? homeVerb(item) : []),
       ...browserActions(pageOf(kept) ?? undefined),
@@ -162,7 +155,7 @@ export function useKeptActions(onOpenList: (id: string) => void) {
       {
         label: kind === "played" ? "Remove from Played" : "Remove from Saved",
         disabled: !connected,
-        run: () => void removals.fromSaved([kept], about(kept)),
+        run: () => void removals.fromSaved([kept]),
       },
     ];
   };
@@ -171,9 +164,9 @@ export function useKeptActions(onOpenList: (id: string) => void) {
     primary,
     menu,
     /** Plays the first and queues the others after it. */
-    playAll: async (all: Kept[], what: About) => {
+    playAll: async (all: Kept[]) => {
       const [first, ...rest] = all;
-      if (first && (await play(first)) !== false && rest.length) await enqueue(rest, what);
+      if (first && (await play(first)) !== false && rest.length) await enqueue(rest);
     },
     enqueue,
     remove: removals.fromSaved,

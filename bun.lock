@@ -14,7 +14,6 @@
         "@dnd-kit/sortable": "^10.0.0",
         "@effect/tsgo": "0.79.0",
         "@fontsource-variable/inter-tight": "^5.3.1",
-        "@fontsource-variable/mona-sans": "^5.3.1",
         "@opendaw/lib-dom": "0.0.101",
         "@opendaw/lib-std": "0.0.93",
         "@opendaw/stock-plugins": "0.0.10",
@@ -41,7 +40,6 @@
         "@types/ws": "^8.18.2",
         "@videojs/react": "10.10.0",
         "@vitejs/plugin-react": "^6.4.0",
-        "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "cmdk": "^1.1.1",
         "effect": "^4.2.2",
@@ -504,8 +502,6 @@
     "@fontsource-variable/geist-mono": ["@fontsource-variable/geist-mono@5.3.1", "", {}, "sha512-v56FPkAweNYp/9XlfU2pTs+8nDAKDuP8VGyXty/95BDJjEuGftAY7sWQ58C7iQF2MXM4rL2zGlpzPDIEGJWebw=="],
 
     "@fontsource-variable/inter-tight": ["@fontsource-variable/inter-tight@5.3.1", "", {}, "sha512-+MF6IfFFDb20tp/oy9Cux6tGv363Li5ctAYrEuSiJHvyTDF18fWzBKRDBfCpo1XYe9qYo3KA3zjJT0q6xP5X9g=="],
-
-    "@fontsource-variable/mona-sans": ["@fontsource-variable/mona-sans@5.3.1", "", {}, "sha512-pPgji4uOmY32JI9zfn8C0mo/l6M0BohPoUkBzE7ZjrkEogAOYzNEBTCBNOnz7Jk2I+qtypDtuYIID+AQ34H87Q=="],
 
     "@img/colour": ["@img/colour@1.1.0", "", {}, "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ=="],
 
@@ -2610,6 +2606,8 @@
     "@cloudflare/workers-utils/dotenv": ["dotenv@16.3.1", "", {}, "sha512-IPzF4w4/Rd94bA9imS68tZBaYyBWSCE47V1RGuMrB94iyTOIEwRmVL2x/4An+6mETpLrKJ5hQkB8W4kFAadeIQ=="],
 
     "@cloudflare/workers-utils/undici": ["undici@8.13.1", "", {}, "sha512-Kt7EaPjh0s93lJH/PmW3d5rhkcpUa6fS3jqZ7+YGxNd9L7Xy/i827xe4C2uhhq+pJebM4tQOl5AgHmW11G5Skg=="],
+
+    "@couch/web/@avoid.quest/ui": ["@avoid.quest/ui@0.1.1-beta.38", "", { "dependencies": { "@fontsource-variable/geist": "^5.3.1", "@fontsource-variable/geist-mono": "^5.3.1", "class-variance-authority": "^0.7.1", "clsx": "^2.1.1", "lucide-react": "^1.96.0", "react-resizable-panels": "^4.28.0", "tailwind-merge": "^3.7.3", "tw-animate-css": "^1.5.0" }, "peerDependencies": { "@base-ui/react": "^1.9.0", "react": "^19.0.0", "react-dom": "^19.0.0", "sonner": "^2.0.0" }, "optionalPeers": ["@base-ui/react", "react", "react-dom", "sonner"] }, "sha512-oV7lFnpawQhjZB15KkOBoKQfUhdUpv39n+KlPasD7WJ/hYytnfsCzJ0Nc9hoxMmekIe0UB6KlT3zThvseptD/g=="],
 
     "@electron/asar/commander": ["commander@5.1.0", "", {}, "sha512-P0CysNDQ7rtVw4QIQtm+MRxV66vKFSvlsQvGYXZWR3qFU0jlMKHZZZgw8e+8DSah4UDKMqnknRDQz+xuQXQ/Zg=="],
 

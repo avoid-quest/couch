@@ -12,7 +12,7 @@ export function Advanced({ children }: { children: ReactNode }) {
   }, [visit]);
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-      <CollapsibleTrigger render={<Button variant="ghost" className="group -ml-3.5" />}>
+      <CollapsibleTrigger render={<Button variant="ghost" className="group -ml-4.5" />}>
         Advanced
         <ChevronDown aria-hidden="true" className="group-aria-expanded:rotate-180" />
       </CollapsibleTrigger>

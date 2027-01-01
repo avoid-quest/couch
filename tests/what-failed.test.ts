@@ -1,12 +1,6 @@
 import { expect, test } from "bun:test";
 import { ApiError } from "../src/client/api/client";
-import {
-  aboutAction,
-  canRepeat,
-  sameItem,
-  Unanswered,
-  wasAnswered,
-} from "../src/client/session/what-failed";
+import { canRepeat, sameItem, Unanswered, wasAnswered } from "../src/client/session/what-failed";
 import type { Action, QueueEntry, SessionState } from "../src/shared/protocol";
 
 const entry = (id: string): QueueEntry => ({ id, title: id, source: `https://example.com/${id}` });
@@ -75,16 +69,4 @@ test("a request without an answer may have happened, one Core refused didn't", (
   expect(wasAnswered(silent)).toBe(false);
   expect(wasAnswered(new TypeError("Failed to fetch"))).toBe(false);
   expect(wasAnswered(new DOMException("timed out", "TimeoutError"))).toBe(false);
-});
-
-test("a failure shows its own item, never one that only happens to play", () => {
-  const playing = state("a");
-  expect(aboutAction({ type: "remove", entryId: "song" }, playing)?.title).toBe("song");
-  expect(aboutAction({ type: "enqueue", entry: entry("new") }, playing)?.title).toBe("new");
-  expect(aboutAction(list, playing)?.title).toBe("A list");
-  expect(aboutAction({ type: "pause", playbackId: "a", paused: true }, playing)?.title).toBe(
-    "film",
-  );
-  expect(aboutAction({ type: "output", deviceId: "tv", picture: true }, playing)).toBeUndefined();
-  expect(aboutAction({ type: "stop", playbackId: "gone" }, playing)).toBeUndefined();
 });

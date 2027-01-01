@@ -10,7 +10,7 @@ export function ListenButton({
 }: {
   listening: Listening;
   onLeft?: () => void;
-} & Pick<ComponentProps<typeof Button>, "className" | "size" | "autoFocus">) {
+} & Pick<ComponentProps<typeof Button>, "className" | "autoFocus">) {
   if (!button) return null;
   const { label, isPending, disabled, press } = button;
   return (

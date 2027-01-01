@@ -7,7 +7,7 @@ export function Preview({ sharing, className }: { sharing: LiveSharing; classNam
   if (!sharing.stream.getVideoTracks().length) {
     const Icon = shareSign(sharing.source);
     return (
-      <span className={cn("grid aspect-square place-items-center rounded-full", className)}>
+      <span className={cn("grid aspect-square place-items-center rounded-md", className)}>
         <Icon aria-hidden="true" className="size-4.5" />
       </span>
     );

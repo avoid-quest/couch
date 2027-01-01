@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
-import { Button, ToggleGroup, ToggleGroupItem } from "@avoid.quest/ui";
-import { FilterInput, underlined } from "@/components/ContentFilters";
+import { Button, SearchInput } from "@avoid.quest/ui";
+import { FilterChoice } from "@/components/ContentFilters";
 import { cn } from "@/lib/utils";
 import { arrange, counts, crowded, orderOf, type Filter, type Row } from "@/session/where-it-plays";
 import { pageLine } from "./parts";
@@ -26,28 +26,27 @@ export function DeviceList({ rows, children }: { rows: Row[]; children: (row: Ro
     <>
       {isMany && (
         <div ref={find} className="grid gap-1 pb-1">
-          <FilterInput
-            label="Find a device"
+          <SearchInput
+            aria-label="Find a device"
             placeholder="Find a device"
+            autoComplete="off"
+            clearLabel="Clear filter"
             value={query}
-            onChange={setQuery}
-            className="sm:max-w-none"
+            onChange={(event) => setQuery(event.target.value)}
+            onClear={() => setQuery("")}
           />
-          <ToggleGroup
-            data-nav-row
-            aria-label="Show"
-            spacing={1}
-            loopFocus={false}
-            value={chosen ? [chosen] : []}
-            onValueChange={([next]) => setFilter(next ?? null)}
-            className="-ml-1 max-w-full flex-wrap"
-          >
-            {summary.map((item) => (
-              <ToggleGroupItem key={item.filter} value={item.filter} className={underlined}>
-                {item.label} <span className="tabular-nums">{item.count}</span>
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+          <div data-nav-row className="tabs -mx-1 overflow-x-auto [scrollbar-width:none]">
+            <FilterChoice
+              label="Show"
+              value={chosen ?? undefined}
+              onChange={setFilter}
+              onClear={() => setFilter(null)}
+              options={summary.map(({ filter, label, count }) => ({
+                value: filter,
+                label: `${label} ${count}`,
+              }))}
+            />
+          </div>
         </div>
       )}
       <ul aria-label="Devices" className="grid">
@@ -60,7 +59,7 @@ export function DeviceList({ rows, children }: { rows: Row[]; children: (row: Ro
       {!showsOff && offline.length > 0 && (
         <Button
           variant="ghost"
-          className={cn(pageLine, "text-(length:--text-meta) text-muted-foreground")}
+          className={cn(pageLine, "text-xs text-muted-foreground")}
           onClick={() => setShowsOff(true)}
         >
           {offline.length === 1 ? "1 device is off" : `${offline.length} devices are off`}
@@ -73,7 +72,6 @@ export function DeviceList({ rows, children }: { rows: Row[]; children: (row: Ro
           </p>
           <Button
             variant="ghost"
-            size="sm"
             onClick={() => {
               setFilter(null);
               setQuery("");

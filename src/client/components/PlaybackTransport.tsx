@@ -1,19 +1,30 @@
-import { usePlaybackClock } from "@/session/playback-clock";
+import { mediaCaption, metaLine } from "@/media-caption";
+import { comesNext } from "@/sections/now/player-presentation";
+import { PlaybackClockContext, positionAt, usePlaybackClock } from "@/session/playback-clock";
 import type { ClientSessionState } from "@/session/session";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { PlayButton, SeekButton, Time, TimeSlider, useMedia } from "@videojs/react";
-import { Pause, Play, RotateCcw, RotateCw, SkipForward, Volume2, VolumeX } from "lucide-react";
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
+import { useContext, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
+import { useMedia } from "@videojs/react";
+import { SkipForward, Volume2, VolumeX } from "lucide-react";
+import {
+  Button,
+  MediaTime,
+  PlayPauseButton,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  SeekBar,
+  VolumeControl,
+} from "@avoid.quest/ui";
 import type { Action } from "../../shared/protocol";
 import { isRadio } from "../../shared/radio";
 import { heldOutOf } from "../../shared/live-input";
 import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
-import { moveVolume } from "@/session/move-volume";
+import { moveVolume, type VolumeMove } from "@/session/move-volume";
 import { isTvPresentation } from "@/session/presentation";
 import { adjust, sliders } from "@/navigation";
-import { formatDuration, formatEndTime } from "@/time-format";
-import { RangeControl } from "./RangeControl";
+import { formatEndTime } from "@/time-format";
+import { useVolume } from "./RangeControl";
 import { PlaybackThumbnail } from "./PlaybackThumbnail";
 import { useDurationClock } from "./DurationBar";
 import { CouchMedia } from "@/session/couch-media";
@@ -27,10 +38,6 @@ type Props = {
   connected: boolean;
   run: (action: Action) => Promise<boolean>;
 };
-
-// Fade the completed glyph: translucent fill and stroke would overlap into a bright contour.
-const transportInk =
-  "text-foreground active:text-foreground [&_svg]:opacity-80 motion-safe:[&_svg]:transition-opacity motion-safe:[&_svg]:duration-150 hover:[&_svg]:opacity-100 active:[&_svg]:opacity-60 focus-visible:[&_svg]:opacity-100 focus-visible:[&_svg]:duration-0";
 
 /**
  * It loads, and one can pause and seek all the same: in a stall, after a seek, which a group's sound reports as loading
@@ -106,355 +113,212 @@ export function useEndTime(state: ClientSessionState | null | undefined) {
     : undefined;
 }
 
-// Video.js's slider drops a drag without onDragEnd when it unmounts mid-drag; release it so later seeks still send.
-function ReleaseDragOnUnmount({ media }: { media: unknown }) {
-  useEffect(
-    () => () => {
-      if (media instanceof CouchMedia) media.scrub(false);
-    },
-    [media],
-  );
-  return null;
+/** The one CouchPlayer attaches: every control here is fed by it. */
+function useCouchMedia() {
+  const media = useMedia();
+  return media instanceof CouchMedia ? media : null;
+}
+
+/** The second it is at, whenever somebody asks: what plays knows it, and until that is there Core's clock. */
+function useTime() {
+  const media = useCouchMedia();
+  const clock = useContext(PlaybackClockContext);
+  return () => media?.currentTime ?? positionAt(clock);
 }
 
 /**
- * Position, the timeline and "−3:24 ends 20:59", only where a timeline means something: media that seeks,
- * or has a length to seek through once loaded (the slider stays, disabled, meanwhile). Live media that
- * can't seek shows nothing: no bar, no position, no total. A hovering pointer reads the time under it.
- * Video.js's TimeSlider and Time read the CouchMedia that CouchPlayer attaches; a drag sends one seek on release.
+ * Where it is and the way to another second, only where that means something: media that seeks, or has a length to seek
+ * through once loaded (the line stays, disabled, meanwhile). Live media that can't seek shows nothing. The shared SeekBar
+ * asks CouchMedia for the time by itself, and a drag sends one seek as it is let go.
  */
 export function PlaybackTimeline({
   state,
   connected,
-  pageFirst = false,
-  compact = false,
-  className,
-  children,
+  picture,
+  ...shown
 }: Omit<Props, "run"> & {
-  pageFirst?: boolean;
-  compact?: boolean;
-  className?: string;
-  /** What stands over the track, placed along it. */
-  children?: ReactNode;
-}) {
+  /** How large the picture of the second pointed at is. */
+  picture?: string;
+} & Pick<ComponentProps<typeof SeekBar>, "times" | "timesClassName" | "children" | "className">) {
   const playbackClock = usePlaybackClock();
-  const media = useMedia();
-  const player = state.player;
+  const media = useCouchMedia();
+  const time = useTime();
+  const { chapters, playbackId } = state.player;
   const current = state.queue.find((entry) => entry.id === state.currentEntryId);
   const { seekable, transportReady } = playbackCapabilities(state, connected);
   if (!current || !playbackControls(state).seek) return null;
   const live = current.endless || isRadio(current);
   const length = playbackClock.duration || current.duration || 0;
-  const remaining = (length - playbackClock.position) / (player.speed || 1);
   const canSeek = seekable && !!playbackClock.duration;
   if (!canSeek && (live || !length)) return null;
-  const chapters =
-    player.chapters?.filter(
-      (chapter) => chapter.startSec > 0 && chapter.startSec < (playbackClock.duration ?? 0),
-    ) ?? [];
-  const chapter = player.chapters?.findLast((item) => item.startSec <= playbackClock.position);
-  const disabled = !transportReady || !canSeek;
-  const scrub = (active: boolean) => {
-    if (media instanceof CouchMedia) media.scrub(active);
-  };
   return (
-    <div className={cn("grid gap-1", compact && "player-timeline", className)}>
-      <div className="relative">
-        <TimeSlider.Root
-          data-slot="slider"
-          data-playback-seek
-          label="Playback position"
-          step={10}
-          largeStep={60}
-          disabled={disabled}
-          className="group/slider relative flex h-6 w-full cursor-pointer items-center touch:min-h-11 select-none data-disabled:cursor-default data-disabled:opacity-50"
-          onDragStart={() => scrub(true)}
-          onDragEnd={() => scrub(false)}
-          onKeyDownCapture={(event) => {
-            if (/^Arrow(Left|Right)$/.test(event.key) && media instanceof CouchMedia)
-              media.seekKey();
-            // Down leaves the timeline for Play/Pause, as on a TV remote, rather than seeking back.
-            if (event.key !== "ArrowDown" || event.altKey || event.ctrlKey || event.metaKey) return;
-            const play = event.currentTarget
-              .closest(".player-page")
-              ?.querySelector<HTMLElement>("[data-play-button]:not(:disabled)");
-            if (!play) return;
-            event.preventDefault();
-            event.stopPropagation();
-            play.focus();
-          }}
-        >
-          <TimeSlider.Track
-            data-slot="slider-track"
-            className="relative h-1 w-full rounded-full bg-muted"
-          >
-            {canSeek && (
-              <TimeSlider.Buffer
-                data-slot="slider-buffered"
-                className="absolute inset-y-0 left-0 w-(--media-slider-buffer) rounded-full bg-foreground/35"
-              />
-            )}
-            <TimeSlider.Fill
-              data-slot="slider-range"
-              className="absolute inset-y-0 left-0 w-(--media-slider-fill) rounded-full bg-primary"
-            />
-          </TimeSlider.Track>
-          <TimeSlider.Thumb
-            data-slot="slider-thumb"
-            data-page-first={pageFirst || undefined}
-            className="absolute left-(--media-slider-fill) block size-3 -translate-x-1/2 rounded-full border border-ring bg-foreground ring-ring/30 after:absolute after:-inset-2 group-not-data-disabled/slider:group-hover/slider:ring-2 focus-visible:ring-2 focus-visible:outline-hidden"
-          />
-          <TimeSlider.Preview
-            data-timeline-preview
-            aria-hidden="true"
-            className="bottom-[calc(50%+.5rem)] rounded-sm bg-background text-center text-meta tabular-nums"
-            render={(props, slider) => (
-              <div {...props} hidden={disabled || (!slider.pointing && !slider.dragging)} />
-            )}
-          >
-            {/* The pointer's time, in seconds, picks the preview frame Core serves for this Playback. */}
-            <TimeSlider.Value
-              type="pointer"
-              format={String}
-              render={(props, slider) => {
-                const time =
-                  disabled || (!slider.pointing && !slider.dragging)
-                    ? null
-                    : Number(props.children);
-                return (
-                  <div>
-                    {player.playbackId && (
-                      <PlaybackThumbnail playbackId={player.playbackId} time={time} />
-                    )}
-                    <output
-                      {...props}
-                      data-hover-time={time === null ? undefined : ""}
-                      className="block px-1.5 py-0.5"
-                    >
-                      {time === null ? null : formatDuration(Math.round(time))}
-                    </output>
-                  </div>
-                );
-              }}
-            />
-          </TimeSlider.Preview>
-        </TimeSlider.Root>
-        <ReleaseDragOnUnmount media={media} />
-        {children}
-        {/* Marks over the track, outside the slider: Video.js restyles the slider's whole subtree on every pointer move. */}
-        {canSeek && chapters.length > 0 && (
-          <div
-            aria-hidden="true"
-            className={cn(
-              "pointer-events-none absolute inset-x-0 top-1/2 h-1 -translate-y-1/2",
-              disabled && "opacity-50",
-            )}
-          >
-            {chapters.map((item) => (
-              <span
-                key={item.startSec}
-                data-chapter-tick
-                className="pointer-events-none absolute top-1/2 z-10 size-1 -translate-x-1/2 -translate-y-1/2 bg-background"
-                style={{ left: `${(item.startSec / playbackClock.duration!) * 100}%` }}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-      <div
-        data-time-labels
-        className="flex justify-between gap-4 text-sm tabular-nums text-muted-foreground"
-      >
-        <span className="min-w-0 truncate">
-          <PlayerTime type="current" className="text-foreground" />
-          {chapter && (
-            <span data-current-chapter className="ml-3">
-              {chapter.title}
-            </span>
-          )}
-        </span>
-        <span className="shrink-0">
-          {!live && length ? (
-            <>
-              <PlayerTime type="remaining" />
-              <span data-end-time>, ends {formatEndTime(remaining)}</span>
-            </>
-          ) : null}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-/** Video.js's clock in the way Couch writes a time everywhere, "0:07"; it pads the minutes to the length's own. */
-export function PlayerTime({
-  type,
-  className,
-}: {
-  type: "current" | "remaining";
-  className?: string;
-}) {
-  return (
-    <Time.Value
-      type={type}
-      className={className}
-      render={(props, { seconds }) => (
-        <time {...props}>
-          {type === "remaining" && "−"}
-          {formatDuration(Math.abs(seconds))}
-        </time>
-      )}
+    <SeekBar
+      {...shown}
+      label="Playback position"
+      remaining
+      duration={length}
+      disabled={!transportReady || !canSeek}
+      time={time}
+      loaded={() => (media?.buffered.length ? media.buffered.end(0) : 0)}
+      chapters={chapters}
+      preview={(second) =>
+        playbackId && (
+          <PlaybackThumbnail playbackId={playbackId} second={second} className={picture} />
+        )
+      }
+      onSeek={(second) => {
+        if (media) media.currentTime = second;
+      }}
+      onKeyDown={(event) => {
+        if (/^Arrow(Left|Right)$/.test(event.key)) media?.seekKey();
+        // Down leaves the timeline for Play/Pause, as on a TV remote, rather than seeking back.
+        if (event.key !== "ArrowDown" || event.altKey || event.ctrlKey || event.metaKey) return;
+        const play = event.currentTarget
+          .closest(".player-page")
+          ?.querySelector<HTMLElement>("[data-play-button]:not(:disabled)");
+        if (!play) return;
+        event.preventDefault();
+        event.stopPropagation();
+        play.focus();
+      }}
     />
   );
 }
 
-/** Ten seconds back or on, for a finger, a mouse and a remote as J and L are for the keys. Pressed closely they go as one. */
-function SkipButton({ seconds, disabled }: { seconds: -10 | 10; disabled: boolean }) {
-  const media = useMedia();
-  const label = seconds < 0 ? "Back 10 seconds" : "Forward 10 seconds";
-  const Turn = seconds < 0 ? RotateCcw : RotateCw;
-  return (
-    <SeekButton
-      seconds={seconds}
-      disabled={disabled}
-      label={label}
-      onClickCapture={() => media instanceof CouchMedia && media.seekKey()}
-      render={(props) => (
-        <Button
-          {...props}
-          data-skips
-          variant="ghost"
-          size="icon-lg"
-          className={cn(transportInk, "relative [&_svg]:size-7")}
-          title={label}
-          disabled={disabled}
-        >
-          <Turn aria-hidden="true" strokeWidth={1.6} />
-          <span aria-hidden="true" className="absolute text-[.5625rem] leading-none font-bold">
-            10
-          </span>
-        </Button>
-      )}
-    />
-  );
+/** Where it is and how long it is, "22:52 / 1:02:44", beside Pause; nothing for what has no length. */
+export function PlayerClock({ state, className }: Pick<Props, "state"> & { className?: string }) {
+  const playbackClock = usePlaybackClock();
+  const time = useTime();
+  const current = state.queue.find((entry) => entry.id === state.currentEntryId);
+  const length = playbackClock.duration || current?.duration || 0;
+  if (!current || !length || current.endless || isRadio(current) || !playbackControls(state).seek)
+    return null;
+  return <MediaTime duration={length} time={time} className={className} />;
 }
 
-const slotLabel = (button: { ended: boolean; paused: boolean }, failed: boolean) =>
-  failed ? "Try again" : button.ended ? "Replay" : button.paused ? "Play" : "Pause";
+/** Only where it is, for the sign of a key that went to another place. */
+export function PlayerTime() {
+  return <MediaTime duration={undefined} time={useTime()} />;
+}
 
 /**
- * Play/Pause, Stop and Next, each in its slot for every kind of media: the band, the now-playing bar, Home's hero and the remote pad,
- * the same ghost icons everywhere (`icon-lg`: a 1.25rem glyph); each place sets only the target's size.
- * The first slot is Replay once ended, Try again after an error, else Play or Pause.
- * With `pageFirst`, a page change's first key lands on that slot, never on Stop beside it. Keys and the timeline seek.
- * `moreClassName` styles Stop and Next, which the now-playing bar hides on phones. `asksHere` lets Stop ask whether only
- * this device stops; a Remote stops what its TV plays. Without `skips` there is no Next, over the mixer on a phone.
- * `seeks` puts ten seconds back and on around Play, for what has a place to go to.
+ * Play, Pause, Replay once it has ended, Try again after an error: one button in its place for every kind of media. With
+ * `pageFirst`, a page change's first key lands on it, never on Stop beside it.
  */
-export function PlaybackTransport({
+export function PlayButton({
+  state,
+  connected,
+  pageFirst = false,
+  iconClassName = "size-5",
+}: Omit<Props, "run"> & { pageFirst?: boolean; iconClassName?: string }) {
+  const media = useCouchMedia();
+  const { player } = state;
+  const { available, transportReady, pausable, programme, playing } = playbackCapabilities(
+    state,
+    connected,
+  );
+  // A Live has its own bar and page (sections/live).
+  if (livePlayback(state)) return null;
+  const isCurrent = state.queue.some((entry) => entry.id === state.currentEntryId);
+  const hasEnded = player.status === "ended" && isCurrent;
+  const hasFailed =
+    isCurrent &&
+    (player.status === "error" ||
+      (player.status === "loading" && state.radioRetry?.retryAt != null));
+  // An error that trying again won't pass (DRM, region, offline) offers no Try again: the place stays, a disabled Play.
+  const canRetry = hasFailed && !player.lasting;
+  const enabled =
+    hasEnded || hasFailed ? available && programme && !player.lasting : transportReady && pausable;
+  return (
+    <PlayPauseButton
+      inline
+      size="icon"
+      variant="ghost"
+      className="text-foreground"
+      // Replay and Try again are a line, not a shape.
+      iconClassName={cn(!hasEnded && !canRetry && "fill-current", iconClassName)}
+      data-page-first={(pageFirst && enabled) || undefined}
+      data-play-button
+      disabled={!enabled}
+      isPlaying={playing && !hasFailed}
+      hasEnded={hasEnded}
+      hasFailed={canRetry}
+      // CouchMedia sends Play, Pause, Replay and Try again to Core.
+      onClick={() => {
+        if (media?.paused) void media.play();
+        else media?.pause();
+      }}
+    />
+  );
+}
+
+/** Stop, beside Pause. `asksHere` lets it ask whether only this device stops; a Remote stops what its TV plays. */
+export function StopPlayback({
   state,
   connected,
   run,
-  pageFirst = false,
-  className,
-  moreClassName,
   asksHere = true,
-  skips = true,
-  seeks = false,
-}: Props & {
-  pageFirst?: boolean;
-  className?: string;
-  moreClassName?: string;
-  asksHere?: boolean;
-  skips?: boolean;
-  seeks?: boolean;
-}) {
-  const player = state.player;
-  const current = state.queue.find((entry) => entry.id === state.currentEntryId);
-  const {
-    available,
-    transportReady,
-    pausable,
-    stoppable,
-    nextReady,
-    hasNext,
-    programme,
-    seekable,
-  } = playbackCapabilities(state, connected);
-  // A Live has its own bar and page (sections/live).
+  className,
+}: Props & { asksHere?: boolean; className?: string }) {
+  const { stoppable } = playbackCapabilities(state, connected);
   if (livePlayback(state)) return null;
-  const ended = player.status === "ended" && !!current,
-    failed =
-      (player.status === "error" ||
-        (player.status === "loading" && state.radioRetry?.retryAt != null)) &&
-      !!current;
-  // An error that trying again won't pass (DRM, region, offline) offers no Try again: the slot stays, a disabled Play.
-  const retry = failed && !player.lasting;
-  const enabled = [
-    ended || failed ? available && programme && !player.lasting : transportReady && pausable,
-    stoppable,
-    nextReady && hasNext,
-  ];
-  const hasPlace =
-    seeks && !!current && !current.endless && !isRadio(current) && playbackControls(state).seek;
-  const cannotSeek = !transportReady || !seekable;
   return (
-    <div
-      className={cn("flex shrink-0 items-center gap-0.5", className)}
-      role="group"
-      aria-label="Playback controls"
-    >
-      {hasPlace && <SkipButton seconds={-10} disabled={cannotSeek} />}
-      {/* Video.js's own Play button: CouchMedia sends Play, Pause, Replay and Try again to Core. */}
-      <PlayButton
-        disabled={!enabled[0]}
-        label={(button) => slotLabel(button, retry)}
-        render={(props, button) => (
-          <Button
-            {...props}
-            data-page-first={(pageFirst && enabled[0]) || undefined}
-            data-play-button
-            variant="ghost"
-            size="icon-lg"
-            className={transportInk}
-            title={slotLabel(button, retry)}
-            disabled={!enabled[0]}
-          >
-            {button.ended || retry ? (
-              <RotateCcw aria-hidden="true" />
-            ) : button.paused ? (
-              <Play aria-hidden="true" className="fill-current" />
-            ) : (
-              <Pause aria-hidden="true" className="fill-current" />
-            )}
-          </Button>
-        )}
-      />
-      {hasPlace && <SkipButton seconds={10} disabled={cannotSeek} />}
-      {/* Its question is about what plays now: with something else in view it closes. */}
-      <StopButton
-        key={state.playback}
-        here={asksHere ? stopsHere(state, deviceId()) : null}
-        run={run}
-        className={cn(transportInk, moreClassName)}
-        disabled={!enabled[1]}
-      />
-      {skips && (
-        <Button
-          variant="ghost"
-          size="icon-lg"
-          className={cn(transportInk, moreClassName)}
-          aria-label="Next"
-          title="Next"
-          disabled={!enabled[2]}
-          onClick={() => {
-            if (player.playbackId) void run({ type: "next", playbackId: player.playbackId });
-          }}
-        >
-          <SkipForward aria-hidden="true" className="fill-current" />
-        </Button>
-      )}
+    // Its question is about what plays now: with something else in view it closes.
+    <StopButton
+      key={state.playback}
+      here={asksHere ? stopsHere(state, deviceId()) : null}
+      run={run}
+      className={cn("text-foreground", className)}
+      disabled={!stoppable}
+    />
+  );
+}
+
+/** Both in a row of their own: Remote's and the mixer's, which covers a phone's bar. */
+export function PlaybackTransport({ asksHere, ...props }: Props & { asksHere?: boolean }) {
+  return (
+    <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Playback controls">
+      <PlayButton {...props} />
+      <StopPlayback {...props} asksHere={asksHere} />
     </div>
+  );
+}
+
+/** Goes to what comes next, which its name says; there is none while nothing does. */
+export function NextButton({ state, connected, run, className }: Props & { className?: string }) {
+  const { nextReady, hasNext } = playbackCapabilities(state, connected);
+  const playbackId = state.player.playbackId;
+  // After the last one there is none any more, and the keys that pressed it go on beside it, never to the page.
+  const row = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    if (hasNext || !row.current) return;
+    row.current
+      .querySelector<HTMLElement>('[data-panel="queue"]:not(:disabled), [aria-label^="Devices"]')
+      ?.focus({ preventScroll: true });
+    row.current = null;
+  }, [hasNext]);
+  if (!hasNext) return null;
+  const next = comesNext(state);
+  const caption = next && mediaCaption(next);
+  const title = caption && metaLine(caption.title, caption.lead);
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className={cn("text-foreground", className)}
+      onFocus={({ currentTarget }) => {
+        row.current = currentTarget.closest('[data-slot="player-controls-choices"]');
+      }}
+      onBlur={() => void (row.current = null)}
+      aria-label="Next"
+      title={title ? `Next: ${title}` : "Next"}
+      disabled={!nextReady}
+      onClick={() => {
+        if (playbackId) void run({ type: "next", playbackId });
+      }}
+    >
+      <SkipForward aria-hidden="true" className="fill-current" />
+    </Button>
   );
 }
 
@@ -480,67 +344,95 @@ export function PlaybackVolume({
   state,
   connected,
   run,
-  showSlider = true,
   showValue = true,
-  className,
   targetDeviceId,
+  ...place
 }: Props & {
-  showSlider?: boolean;
   showValue?: boolean;
-  className?: string;
   targetDeviceId?: string;
-}) {
+} & Pick<ComponentProps<typeof Loudness>, "slider" | "className">) {
   const { available, audioReady } = playbackCapabilities(state, connected);
   const target = targetDeviceId ?? (livePlayback(state) ? deviceId() : undefined);
+  const on = target ? { deviceId: target } : {};
   const device = state.devices?.find((item) => item.id === target);
-  const silent = device?.muted ?? muted(state);
-  const level = device?.volume ?? state.player.volume;
+  const isMuted = device?.muted ?? muted(state);
   const ready = target ? connected && !!device?.online : available && audioReady;
+  const isUnknown = !target && state.systemAudio?.volume === null;
+  return (
+    <Loudness
+      {...place}
+      // Another playback's volume is another one.
+      key={target ?? state.playback}
+      label={livePlayback(state) && !targetDeviceId ? "Your volume" : "Volume"}
+      value={device?.volume ?? state.player.volume}
+      shows={showValue && (isUnknown ? "—" : "value")}
+      isMuted={isMuted}
+      disabled={!ready}
+      playback={target ? undefined : state.playback}
+      onMutedChange={(muted) => void run({ type: "mute", muted, ...on })}
+      begin={() =>
+        moveVolume(run, {
+          deviceId: target,
+          isMuted,
+          last: (volume) => ({ type: "volume", volume, ...on }),
+        })
+      }
+    />
+  );
+}
+
+/** Mute and the slider beside it. */
+function Loudness({
+  label,
+  value,
+  shows,
+  isMuted,
+  disabled,
+  playback,
+  onMutedChange,
+  begin,
+  slider = "always",
+  className,
+}: {
+  label: string;
+  value: number;
+  /** Its number reads like each device fader's, with no "%". */
+  shows: false | "value" | "—";
+  isMuted: boolean;
+  disabled: boolean;
+  playback?: string | null;
+  onMutedChange: (isMuted: boolean) => void;
+  begin: () => VolumeMove;
+  className?: string;
+} & Pick<ComponentProps<typeof VolumeControl>, "slider">) {
+  // A remote's press moves it 2, fine enough for a level between quiet and loud.
+  const step = isTvPresentation() ? 2 : 1;
+  const volume = useVolume({ value, disabled, playback, step, begin });
   return (
     <div
-      className={cn("flex min-w-0 items-center gap-2", showSlider && "min-w-40 flex-1", className)}
+      {...volume.keys}
       data-volume
       role="group"
-      aria-label="Volume"
+      aria-label={label}
+      className={cn("flex min-w-0 items-center gap-2", className)}
     >
-      <Button
-        variant="ghost"
-        size="icon-lg"
-        aria-label={silent ? "Unmute" : "Mute"}
-        title={silent ? "Unmute" : "Mute"}
-        disabled={!ready}
-        onClick={() =>
-          void run({ type: "mute", muted: !silent, ...(target ? { deviceId: target } : {}) })
-        }
-      >
-        {silent ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
-      </Button>
-      {showSlider && (
-        <RangeControl
-          label={livePlayback(state) && !targetDeviceId ? "Your volume" : "Volume"}
-          value={level}
-          max={100}
-          disabled={!ready}
-          // A remote's press moves Volume 2, fine enough for a level between quiet and loud.
-          keyboardStep={isTvPresentation() ? 2 : 1}
-          playback={target ? undefined : state.playback}
-          begin={() =>
-            moveVolume(run, {
-              deviceId: target,
-              isMuted: silent,
-              last: (volume) => ({
-                type: "volume",
-                volume,
-                ...(target ? { deviceId: target } : {}),
-              }),
-            })
-          }
-        />
-      )}
-      {/* Its number reads like each device fader's, with no "%". */}
-      {showValue && (
+      <VolumeControl
+        className={cn(slider === "always" && "flex-1 gap-2")}
+        slider={slider}
+        volume={volume.shown / 100}
+        isMuted={isMuted && !volume.isDraft}
+        disabled={disabled}
+        // Turned up it is heard again: the move says that itself, once.
+        onMutedChange={(muted) => {
+          if (!volume.isMoving()) onMutedChange(muted);
+        }}
+        onVolumeChange={(next) => volume.change(next * 100)}
+        onVolumeCommit={(next) => volume.commit(next * 100)}
+        onVolumeCancel={volume.cancel}
+      />
+      {shows && (
         <span className="w-[3ch] shrink-0 text-right tabular-nums">
-          {!target && state.systemAudio?.volume === null ? "—" : Math.round(level)}
+          {shows === "value" ? volume.shown : shows}
         </span>
       )}
     </div>
@@ -560,12 +452,9 @@ export function toolPanel(trigger: HTMLElement | null): {
   alignOffset?: number;
   anchor?: { getBoundingClientRect: () => DOMRect; contextElement: HTMLElement };
 } {
-  const tools = trigger?.closest<HTMLElement>("[data-player-tools], [data-bar-tools]"),
-    row = tools?.closest<HTMLElement>("[data-player-band], [data-now-playing]");
-  if (!trigger || !tools || !row) return { side: "top", align: "end" };
-  const at = trigger.getBoundingClientRect(),
-    group = tools.getBoundingClientRect();
-  // The group pulls back past the gutter (-mr-2.5) so its last glyph lines up with the time; its margin box ends at the gutter.
+  const controls = trigger?.closest<HTMLElement>('[data-slot="player-controls"]'),
+    row = controls?.closest<HTMLElement>("[data-player-band], [data-now-playing]");
+  if (!trigger || !controls || !row) return { side: "top", align: "end" };
   return {
     side: "top",
     align: "end",
@@ -577,7 +466,7 @@ export function toolPanel(trigger: HTMLElement | null): {
       },
     },
     sideOffset: 8,
-    alignOffset: at.right - group.right - parseFloat(getComputedStyle(tools).marginRight),
+    alignOffset: trigger.getBoundingClientRect().right - controls.getBoundingClientRect().right,
   };
 }
 
@@ -603,8 +492,8 @@ export function ToolVolume({ state, connected, run }: Props) {
         state={state}
         connected={connected}
         run={run}
+        slider="out"
         showValue={false}
-        className="w-44 flex-none pr-3"
       />
     );
   return livePlayback(state) ? (
@@ -623,7 +512,7 @@ function VolumeButton({ state, connected, run }: Props) {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         ref={trigger}
-        render={<Button variant="ghost" size="icon-lg" />}
+        render={<Button variant="ghost" size="icon" />}
         aria-label="Volume"
         title="Volume"
       >

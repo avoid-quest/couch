@@ -1,19 +1,21 @@
-import { playbackStatus } from "@/playback-status";
+import { playbackStatus, statusLine } from "@/playback-status";
 import { MediaContext } from "@/components/MediaContext";
 import { ContentLink } from "@/components/ContentLink";
 import { queueItemLocation } from "@/detail-navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { SendHorizontal } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { devicesQuery } from "@/api/devices";
 import { Link, useSearch } from "@tanstack/react-router";
 import { useSessionGate } from "@/session/session-context";
 import { useShell } from "@/sections/shell/AppShell";
 import { RemotePad } from "@/components/RemotePad";
-import { hasUpNext } from "@/sections/now/UpNextButton";
+import { UpNextButton } from "@/sections/now/UpNextButton";
+import { MediaArtwork } from "@/components/MediaArtwork";
 import { useWhatPlays } from "@/sections/now/useWhatPlays";
 import { PageHeader } from "@/components/PageHeader";
 import {
-  Button,
+  ButtonLink,
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
@@ -28,16 +30,21 @@ import {
   PlaybackTimeline,
   PlaybackTransport,
   PlaybackVolume,
+  useEndTime,
 } from "@/components/PlaybackTransport";
 import { CouchPlayer } from "@/components/CouchPlayer";
 import type { Action } from "../../../shared/protocol";
 import type { RemoteTextField } from "../../../shared/remote";
-import { ButtonLink } from "@/components/ButtonLink";
+import { metaLine } from "@/media-caption";
+import { chapterAt } from "@/sections/now/player-presentation";
+import { usePlaybackClock } from "@/session/playback-clock";
+import type { ClientSessionState } from "@/session/session";
+import { typedFor, type Typed } from "./typed";
 
 export function RemotePage() {
   const { state, connected, tvPresentation, credentials, run } = useSessionGate();
   const shell = useShell();
-  const { title, station } = useWhatPlays();
+  const { title, episode, byline, artwork, station } = useWhatPlays();
   const tvs = state?.devices?.filter((device) => device.tv) ?? [];
   // With every TV off, the one seen last.
   const seen = useQuery({
@@ -92,7 +99,7 @@ export function RemotePage() {
   const current = ready
     ? state?.queue.find((entry) => entry.id === state.currentEntryId)
     : undefined;
-  const status = playbackStatus(state, ready);
+  const status = statusLine(playbackStatus(state, ready));
   const volumeState =
     state && target
       ? {
@@ -111,7 +118,7 @@ export function RemotePage() {
     );
   // Laid out like the remote it stands in for: the TV, the pad, what plays, then text.
   return (
-    <div data-remote-page className="mx-auto grid w-full max-w-sm gap-8">
+    <div data-remote-page className="mx-auto grid w-full max-w-sm gap-5">
       {/* The current tab names the page, as Home's does. */}
       <PageHeader title="Remote" hidden />
       <div className="grid gap-1">
@@ -147,23 +154,34 @@ export function RemotePage() {
             </SelectList>
           </Select>
         ) : (
-          <p className="min-w-0 break-words text-lg font-medium">
+          <p className="min-w-0 break-words text-body font-medium">
             {target?.name ?? "No TV connected"}
           </p>
         )}
-        <p className="text-sm text-muted-foreground" role="status">
-          {!target
-            ? "Pair a TV with this Couch to use Remote."
-            : !connected
-              ? "Reconnecting to Couch…"
-              : !target.online
-                ? `${target.name} is off.`
-                : !allowed
-                  ? `${target.name} is private. On the TV, turn on Speakers or Screen in Settings → This TV.`
-                  : !ready
-                    ? "Selecting TV…"
-                    : "Connected"}
-        </p>
+        {/* What is wrong, or the TV's field while one is chosen there: the line keeps its room, so the pad stays put. */}
+        <div className="flex min-h-11 items-center">
+          {target && (
+            <RemoteText
+              key={target.id}
+              field={(ready && state?.textField) || null}
+              connected={ready}
+              send={(token, text, submit) =>
+                send({ type: "text", deviceId: target.id, token, text, submit })
+              }
+            />
+          )}
+          <p className="text-sm text-muted-foreground empty:hidden" role="status">
+            {!target
+              ? "Pair a TV with this Couch to use Remote."
+              : !connected
+                ? "Reconnecting to Couch…"
+                : !target.online
+                  ? `${target.name} is off.`
+                  : !allowed
+                    ? `${target.name} is private. On the TV, turn on Speakers or Screen in Settings → This TV.`
+                    : !ready && "Selecting TV…"}
+          </p>
+        </div>
       </div>
       {target && (
         <>
@@ -171,85 +189,66 @@ export function RemotePage() {
             connected={ready}
             onNavigate={(key) => send({ type: "navigate", deviceId: target.id, key })}
           />
-          <section
-            className="grid gap-4 border-t pt-6 [&_[data-slot=slider]]:min-h-11"
-            aria-label={`Playback on ${target.name}`}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="truncate text-base font-medium">
-                  {current ? (
-                    <ContentLink
-                      href={queueItemLocation(current)}
-                      className="no-underline hover:underline"
-                    >
-                      {title}
-                    </ContentLink>
-                  ) : ready ? (
-                    "Nothing playing"
-                  ) : (
-                    `Playback on ${target.name}`
-                  )}
-                </h2>
-                {current && !status.quiet && (
-                  <p className="text-sm text-muted-foreground">{status.label}</p>
-                )}
-                {/* While it reconnects the detail counts down, which only a ticking clock can show. */}
-                {current && !status.busy && status.detail && (
-                  <p className="text-sm break-words text-muted-foreground">{status.detail}</p>
-                )}
-              </div>
-              <Button
-                variant="ghost"
-                className="-mr-2.5 min-h-11"
-                aria-label="Up next"
-                disabled={!ready || !hasUpNext(state)}
-                onClick={() => shell.openPlayer("queue", targetId)}
-              >
-                Up next
-              </Button>
-            </div>
-            {current && (
-              <MediaContext
-                creator={current.creator}
-                collection={current.collection}
-                radio={station}
-              />
-            )}
-            {state && credentials && (
+          <section className="grid gap-1.5" aria-label={`Playback on ${target.name}`}>
+            {current && state && credentials && (
               <CouchPlayer state={state} run={send}>
-                <PlaybackTransport state={state} connected={ready} run={send} asksHere={false} />
-                {current && <PlaybackTimeline state={state} connected={ready} />}
+                <div className="flex items-center gap-3">
+                  <MediaArtwork
+                    {...artwork}
+                    className="aspect-auto h-12 w-19 shrink-0 rounded-sm"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <h2 className="truncate text-body">
+                      <ContentLink
+                        href={queueItemLocation(current)}
+                        className="no-underline hover:underline"
+                      >
+                        {title}
+                      </ContentLink>
+                    </h2>
+                    <div role="status" className="truncate text-meta text-soft">
+                      {status || episode || byline || (
+                        <MediaContext
+                          creator={current.creator}
+                          collection={current.collection}
+                          radio={station}
+                          className="flex-nowrap text-meta"
+                        />
+                      )}
+                    </div>
+                  </div>
+                  <PlaybackTransport state={state} connected={ready} run={send} asksHere={false} />
+                </div>
+                <Timeline state={state} connected={ready} />
               </CouchPlayer>
             )}
-            {volumeState && (
-              <PlaybackVolume
-                targetDeviceId={target.id}
-                state={volumeState}
-                connected={ready && target.sharing?.audio === true}
-                run={(action) =>
-                  send(
-                    action.type === "volume" || action.type === "mute"
-                      ? { ...action, deviceId: target.id }
-                      : action,
-                  )
-                }
+            <div className="flex items-center gap-2">
+              {volumeState && (
+                <PlaybackVolume
+                  targetDeviceId={target.id}
+                  state={volumeState}
+                  connected={ready && target.sharing?.audio === true}
+                  run={(action) =>
+                    send(
+                      action.type === "volume" || action.type === "mute"
+                        ? { ...action, deviceId: target.id }
+                        : action,
+                    )
+                  }
+                  className="flex-1"
+                />
+              )}
+              <UpNextButton
+                state={ready ? state : null}
+                onClick={() => shell.openPlayer("queue", targetId)}
               />
-            )}
+            </div>
           </section>
-          <RemoteText
-            key={target.id}
-            field={ready ? (state?.textField ?? null) : null}
-            connected={ready}
-            send={(token, text, submit) =>
-              send({ type: "text", deviceId: target.id, token, text, submit })
-            }
-          />
         </>
       )}
       {!target && (
         <ButtonLink
-          variant="outline"
+          variant="secondary"
           className="justify-self-start"
           render={<Link to="/settings/couch/devices" />}
         >
@@ -260,6 +259,29 @@ export function RemotePage() {
   );
 }
 
+/** The time with what it leads to: the chapter it is in, and when it ends. */
+function Timeline({ state, connected }: { state: ClientSessionState; connected: boolean }) {
+  const { position } = usePlaybackClock();
+  const says = metaLine(chapterAt(state.player.chapters, position).name, useEndTime(state));
+  return (
+    <div className="relative">
+      <PlaybackTimeline
+        state={state}
+        connected={connected}
+        times="below"
+        timesClassName="text-sm"
+      />
+      <p className="pointer-events-none absolute inset-x-16 bottom-0 truncate text-center text-body text-muted-foreground">
+        {says}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * A keyboard for the field chosen on the TV: what one sends takes the field's place there, and searches or saves; an
+ * empty one clears it.
+ */
 function RemoteText({
   field,
   connected,
@@ -269,102 +291,48 @@ function RemoteText({
   connected: boolean;
   send: (token: string, text: string, submit: boolean) => Promise<boolean>;
 }) {
-  const [draft, setDraft] = useState("");
-  const [seen, setSeen] = useState<string | null>(null);
+  const [typed, setTyped] = useState<Typed | null>(null);
   const [pending, setPending] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [dirty, setDirty] = useState(false);
-  const lastField = useRef(field);
-  const reconnectingDraft = useRef(false);
-  const currentToken = useRef(field?.token);
-  currentToken.current = field?.token;
-  if (!connected && lastField.current) reconnectingDraft.current = true;
-  if (field && seen !== field.token) {
-    setSeen(field.token);
-    if (!(reconnectingDraft.current && dirty && lastField.current?.kind === field.kind)) {
-      setDraft(field.value);
-      setDirty(false);
-    }
-    reconnectingDraft.current = false;
-    setSent(false);
-  }
-  if (field) lastField.current = field;
-  const submit = async (enter: boolean, text = draft) => {
-    if (!connected || !field || pending) return;
-    const token = field.token;
-    setPending(true);
-    setSent(false);
-    try {
-      if ((await send(token, text, enter)) && currentToken.current === token) {
-        setDraft(text);
-        setDirty(false);
-        setSent(true);
-      }
-    } finally {
-      setPending(false);
-    }
-  };
-  const disabled = !connected || !field || pending;
+  const own = typedFor(typed, field);
+  if (own !== typed) setTyped(own);
+  useEffect(() => {
+    if (!connected) setTyped((last) => last && { ...last, token: null });
+  }, [connected]);
+  if (!field) return null;
+  const { kind, token } = field;
+  const text = own?.text ?? field.value;
   return (
-    <section className="grid gap-2 border-t pt-6" aria-label="Type on TV">
-      <label htmlFor="remote-text" className="text-base font-medium">
-        {field ? `Type in ${field.label}` : "Type on TV"}
-      </label>
+    <form
+      className="w-full"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (pending) return;
+        setPending(true);
+        await send(token, text, !!field.submit).finally(() => setPending(false));
+      }}
+    >
       <InputGroup className="min-h-11">
         <InputGroupInput
-          id="remote-text"
-          value={draft}
-          maxLength={field?.maxLength ?? 4096}
-          disabled={disabled}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            setDirty(true);
-            setSent(false);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              void submit(false);
-            }
-          }}
+          aria-label={`Type in ${field.label} on the TV`}
+          placeholder={field.label}
+          value={text}
+          maxLength={field.maxLength}
+          onChange={(event) => setTyped({ kind, token, text: event.target.value })}
+          enterKeyHint="send"
           autoComplete="off"
         />
         <InputGroupAddon align="inline-end">
           <InputGroupButton
+            type="submit"
+            size="icon-sm"
             className="min-h-11 min-w-11"
-            disabled={disabled}
-            onClick={() => void submit(false)}
+            aria-label="Send"
+            disabled={pending}
           >
-            Send
+            <SendHorizontal aria-hidden="true" />
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
-      <div className="flex gap-2">
-        <Button
-          variant="ghost"
-          className="min-h-11"
-          disabled={disabled || !draft}
-          onClick={() => void submit(false, "")}
-        >
-          Clear
-        </Button>
-        <Button
-          variant="outline"
-          className="min-h-11"
-          disabled={disabled || !field?.submit}
-          onClick={() => void submit(true)}
-        >
-          Enter on TV
-        </Button>
-      </div>
-      <p className="text-sm text-muted-foreground" role="status">
-        {!field
-          ? "Select a field on the TV first. Search and Device name accept text."
-          : field.kind === "device-name"
-            ? "Send replaces the name. Choose Save on the TV or Enter on TV to save it."
-            : "Send replaces the field. Enter on TV searches or opens the link."}
-        {field && sent && " Sent."}
-      </p>
-    </section>
+    </form>
   );
 }

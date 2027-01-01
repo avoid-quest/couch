@@ -15,7 +15,6 @@ export default function PlayButtonMenu({
   open,
   onOpenChange,
   title,
-  anchor,
   trigger,
   ways,
 }: {
@@ -23,7 +22,6 @@ export default function PlayButtonMenu({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  anchor: RefObject<HTMLDivElement | null>;
   trigger: RefObject<HTMLButtonElement | null>;
   ways: MenuAction[];
 }) {
@@ -77,7 +75,7 @@ export default function PlayButtonMenu({
     >
       <DropdownMenuContent
         ref={content}
-        anchor={anchor}
+        anchor={trigger}
         className="w-80"
         finalFocus={() =>
           !outside.current && trigger.current?.isConnected ? trigger.current : false

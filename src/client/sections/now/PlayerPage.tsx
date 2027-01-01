@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
-import { roomStyle, useArtworkLight } from "@/components/AmbientLight";
+import { usePageLight } from "@/light";
 import { IdentifySong } from "@/components/IdentifySong";
+import { PlaybackGear } from "@/components/PlaybackGear";
 import { playbackCapabilities } from "@/components/PlaybackTransport";
 import { coverAt } from "@/cover";
 import { restoreDetailFocus } from "@/detail-navigation";
@@ -12,10 +13,9 @@ import { playbackControls } from "@/session/playback-controls";
 import { useSessionGate } from "@/session/session-context";
 import { isInNotice } from "@/toasts";
 import { useCouchHotkeys } from "@/useCouchHotkeys";
-import { radioNext } from "../../../shared/radio";
+import { useRoomForText } from "@/useDesktop";
 import { NextUp } from "./NextUp";
-import { PlayerBand } from "./PlayerBand";
-import { PlayerBeside } from "./PlayerBeside";
+import { FullscreenButton, PlayerBand } from "./PlayerBand";
 import { PlayerInfo } from "./PlayerInfo";
 import { PlayerPicture } from "./PlayerPicture";
 import { PlayerStatus } from "./PlayerStatus";
@@ -26,7 +26,8 @@ import { useControlsShown } from "./useControlsShown";
 import { usePlayerFullscreen } from "./usePlayerFullscreen";
 import { usePlayerInfo } from "./usePlayerInfo";
 import { usePlayerKeys, wayOnButton } from "./usePlayerKeys";
-import { IdentifyButton, useHeardHere } from "./StationDay";
+import { useHeardHere } from "./StationDay";
+import { hasChapters } from "./player-presentation";
 import { usePlayerCopy } from "./usePlayerCopy";
 import { usePlaying } from "./usePlaying";
 
@@ -54,11 +55,11 @@ export function PlayerPage({
     artworkStage,
     osd,
     sharing,
-    album,
     canIdentify,
   } = usePlaying();
   const location = useLocation();
   const root = useRef<HTMLElement>(null);
+  const isPhone = !useRoomForText();
   // Only Pause, never Stop: until it can be pressed, the next OK would stop it all.
   const firstTransport = () =>
     root.current?.querySelector<HTMLElement>("button[data-play-button]:not(:disabled)");
@@ -66,13 +67,29 @@ export function PlayerPage({
 
   const [localQueueOpen, setLocalQueueOpen] = useState(false);
   const queueOpen = playbackControls(state).queue && (requestedQueueOpen ?? localQueueOpen);
+  // The chapters are those of what plays: another item, which may have none, closes them. Of the two lists at the side one
+  // is open at a time.
+  const [chaptersFor, setChaptersFor] = useState<string | null>(null);
+  const chaptersOpen =
+    !!chaptersFor && chaptersFor === player?.playbackId && hasChapters(player) && !queueOpen;
+  // The list that takes the other's place has the focus, so the one that goes leaves it alone.
+  const isReplaced = useRef(false);
   const setQueueOpen = useCallback(
     (open: boolean) => {
+      if (open) {
+        isReplaced.current = chaptersOpen;
+        setChaptersFor(null);
+      }
       if (onQueueOpenChange) onQueueOpenChange(open);
       else setLocalQueueOpen(open);
     },
-    [onQueueOpenChange],
+    [onQueueOpenChange, chaptersOpen],
   );
+  const focusAfter = (to: HTMLElement | true) => {
+    const isLeft = isReplaced.current;
+    isReplaced.current = false;
+    return isLeft ? false : to;
+  };
   const queueTrigger = useRef<HTMLButtonElement>(null);
   const clickOpened = useRef<Element | null>(null);
   const closeQueue = useCallback(() => setQueueOpen(false), [setQueueOpen]);
@@ -95,7 +112,7 @@ export function PlayerPage({
     tvPresentation,
     peeks: tvPresentation && osd,
     hides: autoHide,
-    held: panel || queueOpen,
+    held: panel || queueOpen || chaptersOpen,
     covered: info.overPicture,
   });
   const { transportReady } = playbackCapabilities(state, connected);
@@ -174,17 +191,13 @@ export function PlayerPage({
     { hotkey: "I", enabled: !!current, action: toggleInfo },
   ]);
 
-  // Beside the artwork the room takes its colours (docs/design.md, Room).
-  const roomLight = useArtworkLight(
-    artworkStage ? coverAt(artwork.thumbnail, artwork.images, 16) : undefined,
-  );
+  usePageLight(artworkStage ? coverAt(artwork.thumbnail, artwork.images, 16) : undefined);
   const pictureUnmapped =
     useHere(player?.playbackId).unaligned || player?.timeline?.mapping === "unavailable";
   const [identifyControls, setIdentifyControls] = useState<HTMLDivElement | null>(null);
   // Beside artwork stands what belongs to it, once there is any.
   const { guide } = usePlayerCopy();
   const songs = useHeardHere(artworkStage && canIdentify);
-  const hasBeside = artworkStage && (!!album || songs.length > 0 || !!radioNext(guide));
   // An explicitly opened queue remains available after playback stops.
   if (!current && !queueOpen && !playerTarget) return null;
 
@@ -198,12 +211,16 @@ export function PlayerPage({
   ]);
   const heardFrom = canIdentify ? player?.playbackId : undefined;
 
+  const openPanel = (open: boolean) => {
+    setPanelFor((open && player?.playbackId) || null);
+    if (open) wake(true);
+  };
   return (
     <section
       ref={root}
-      style={artworkStage ? roomStyle(roomLight) : undefined}
       className={cn(
-        "player-page fixed inset-0 isolate overflow-hidden bg-background",
+        "player-page beside-sheet fixed inset-0 isolate overflow-hidden",
+        !artworkStage && "bg-black",
         !shown && "cursor-none [&_*]:cursor-none",
       )}
       data-page="Now"
@@ -212,7 +229,6 @@ export function PlayerPage({
       data-info={info.info || undefined}
       data-queue-open={(queueOpen && !current) || undefined}
       data-player-idle={!current || undefined}
-      data-beside={hasBeside || undefined}
       aria-label="Player"
       onPointerMove={() => wake(true)}
       onFocus={(event) =>
@@ -224,8 +240,6 @@ export function PlayerPage({
         if (!isInNotice(event.relatedTarget)) wake();
       }}
     >
-      {/* Video keeps black letterbox bars in every view. Artwork stands in its room. */}
-      {current && artworkStage && <div aria-hidden="true" className="room" />}
       <PlayerPicture
         surface={surface}
         shown={shown}
@@ -233,13 +247,11 @@ export function PlayerPage({
         hide={hide}
         wake={wake}
         panel={panel}
-        queueOpen={queueOpen}
-        closeQueue={closeQueue}
         closeInfo={info.overPicture ? () => info.show(false) : undefined}
         fullscreen={fullscreen}
       />
       {osd && <PlayerStatus />}
-      {osd && heardFrom && (
+      {heardFrom && (
         <div className="absolute top-(--player-top) left-(--gutter) z-20 max-w-[calc(100%-2*var(--gutter))] rounded-lg bg-black/70 px-3 empty:hidden">
           <IdentifySong
             key={identifyKey}
@@ -264,18 +276,26 @@ export function PlayerPage({
         infoShown={info.info && !queueOpen}
         onInfo={toggleInfo}
         identifyControls={setIdentifyControls}
+        options={
+          isPhone &&
+          state && (
+            <>
+              {osd && fullscreen.supported && <FullscreenButton fullscreen={fullscreen} />}
+              <PlaybackGear
+                state={state}
+                connected={connected}
+                run={run}
+                open={panel}
+                onOpenChange={openPanel}
+              />
+            </>
+          )
+        }
       />
       <div className={cn("player-workspace", playerTarget && "max-sm:top-22!")}>
         <div className="player-main">
           {current && artworkStage && (
-            <PlayerSummary info={info.info} infoRegion={info.region}>
-              {heardFrom && <IdentifyButton key={identifyKey} playbackId={heardFrom} />}
-            </PlayerSummary>
-          )}
-          {hasBeside && (
-            <div className="player-beside">
-              <PlayerBeside songs={songs} guide={guide} />
-            </div>
+            <PlayerSummary info={info.info} infoRegion={info.region} songs={songs} guide={guide} />
           )}
         </div>
         {/* What waits stays after the last thing played, where there is no button for it any more. */}
@@ -305,11 +325,15 @@ export function PlayerPage({
             if (open) openedFromPicture.current = false;
             setQueueOpen(open);
           }}
-          queueFocus={() => (openedFromPicture.current ? (surface() ?? true) : true)}
+          queueFocus={() => focusAfter((openedFromPicture.current && surface()) || true)}
+          chaptersFocus={() => focusAfter(true)}
           panel={panel}
-          setPanel={(open) => {
-            setPanelFor((open && player?.playbackId) || null);
-            if (open) wake(true);
+          setPanel={openPanel}
+          chaptersOpen={chaptersOpen}
+          setChaptersOpen={(open) => {
+            isReplaced.current = open && queueOpen;
+            if (open) setQueueOpen(false);
+            setChaptersFor((open && player?.playbackId) || null);
           }}
           fullscreen={fullscreen}
         />

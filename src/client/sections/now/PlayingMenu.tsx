@@ -13,11 +13,11 @@ import { AddToList } from "./AddToList";
 import { usePlayerCopy } from "./usePlayerCopy";
 import { usePlaying } from "./usePlaying";
 
-const target = "size-(--player-target) shrink-0";
+const target = "shrink-0";
 
 /** What one can do with what plays, as with any item: Save beside it, the rest in its menu. */
 export function PlayingMenu({ infoShown, onInfo }: { infoShown: boolean; onInfo: () => void }) {
-  const { credentials, current, title, station, connected, osd } = usePlaying();
+  const { credentials, current, title, station, connected, osd, canIdentify } = usePlaying();
   const { page, stationInfo } = usePlayerCopy();
   const homeVerb = useHomeVerb();
   const save = useSave(credentials);
@@ -35,6 +35,16 @@ export function PlayingMenu({ infoShown, onInfo }: { infoShown: boolean; onInfo:
     save(stationInfo ? { kind: "station", item: stationInfo } : { kind: "queued", item: current });
   const actions: MenuAction[] = [
     ...(hasSign || !keep ? [] : [keep]),
+    // Its button is there, only without room on a phone's line.
+    ...(hasSign || !canIdentify
+      ? []
+      : [
+          {
+            label: "Identify song",
+            run: () =>
+              document.querySelector<HTMLElement>("[data-identify-song-controls] button")?.click(),
+          },
+        ]),
     { label: "Add to a list", disabled: !connected, run: () => setListing(current ?? null) },
     { label: infoShown ? "Hide info" : "Info", run: onInfo },
     ...(page ? homeVerb(page) : []),
@@ -48,7 +58,7 @@ export function PlayingMenu({ infoShown, onInfo }: { infoShown: boolean; onInfo:
       {hasSign && keep && (
         <Button
           variant="ghost"
-          size="icon-lg"
+          size="icon"
           className={target}
           aria-label={keep.label}
           title={keep.label}
@@ -62,7 +72,7 @@ export function PlayingMenu({ infoShown, onInfo }: { infoShown: boolean; onInfo:
         menu={menu}
         title={title ?? current.title}
         runAfterClose
-        size="icon-lg"
+        size="icon"
         className={target}
       />
       <AddToList place={place} entry={listing} onClose={() => setListing(null)} />

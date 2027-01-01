@@ -7,7 +7,6 @@ await mock.module("../src/client/session/session-context", () => ({
   ...context,
   useOptionalSessionGate: () => ({
     state: { activeProfile: { id: "house" } },
-    queue: (_title: string, work: () => Promise<unknown>) => work(),
   }),
 }));
 const { useQueuePlayed } = await import("../src/client/sections/saved/queue-played");

@@ -14,6 +14,7 @@ import { couchApp } from "./session/native-context";
 import { catchEarlyTaps, loadPlayer } from "./session/parts";
 import { isTvPresentation } from "./session/presentation";
 import { StartFailed } from "./StartFailed";
+import "./scrolling";
 import "./index.css";
 
 document.documentElement.classList.add("dark");

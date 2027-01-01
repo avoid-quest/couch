@@ -1,12 +1,13 @@
 import { useRef, useState } from "react";
-import { Keyboard, Plus } from "lucide-react";
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
+import { Keyboard, Plus, ScreenShare } from "lucide-react";
+import { Button, CouchMark, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
 import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
 import { useSessionGate } from "@/session/session-context";
 import { useSettingsScope } from "@/sections/settings/settings-scope";
 import { deviceName } from "@/copy";
 import type { Credentials } from "@/session/session";
-import { CouchMark } from "@/components/CouchMark";
+import { mayShare, ShareButton } from "@/sections/share/ShareControl";
+import { useDesktop } from "@/useDesktop";
 import { failed } from "@/toasts";
 
 const CouchChoice = lazyNamed(
@@ -39,6 +40,7 @@ export function CouchSwitch({
   onShortcuts?: (opener: HTMLButtonElement | null) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const isDesktop = useDesktop();
   const [pairing, setPairing] = useState(false);
   const [pairingMounted, setPairingMounted] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -64,7 +66,7 @@ export function CouchSwitch({
             ) : (
               <Button
                 variant="ghost"
-                className="-ml-2.5 min-w-0 shrink gap-2 text-lg font-semibold tracking-tight touch:min-w-11"
+                className="-ml-3 min-w-0 shrink gap-2.5 px-3 text-foreground"
                 aria-label={`${name}: ${status}`}
               />
             )
@@ -74,15 +76,15 @@ export function CouchSwitch({
             "Change"
           ) : (
             <>
-              <CouchMark connected={connected} />
-              <span className="max-w-40 truncate max-sm:max-w-24">{name}</span>
+              <CouchMark connected={connected} className="size-5" />
+              <span className="max-w-40 truncate max-sm:hidden">{name}</span>
             </>
           )}
         </PopoverTrigger>
         <PopoverContent
           ref={panel}
           align="start"
-          className="w-96 gap-4 p-3 [&_[data-slot=field]]:grid-cols-1"
+          className="w-96 gap-2 p-2.5 [&_[data-slot=field]]:grid-cols-1"
           initialFocus={panel}
         >
           {open && (
@@ -90,10 +92,17 @@ export function CouchSwitch({
               <CouchChoice credentials={credentials} installationName={installationName} />
             </LoadBoundary>
           )}
+          {/* A phone's header has no Share of its own. */}
+          {!inline && !isDesktop && mayShare() && (
+            <ShareButton className="w-full justify-start gap-3 text-foreground">
+              <ScreenShare aria-hidden="true" />
+              Share screen or sound
+            </ShareButton>
+          )}
           {canPair && (
             <Button
               variant="ghost"
-              className="h-auto w-full justify-start gap-3 px-2.5 py-2 font-normal text-foreground"
+              className="w-full justify-start gap-3 text-foreground"
               onPointerEnter={PairingDialog.preload}
               onFocus={PairingDialog.preload}
               onClick={() => {
@@ -109,7 +118,7 @@ export function CouchSwitch({
           {onShortcuts && (
             <Button
               variant="ghost"
-              className="h-auto w-full justify-start gap-3 px-2.5 py-2 font-normal text-foreground"
+              className="w-full justify-start gap-3 text-foreground"
               onClick={() => {
                 setOpen(false);
                 onShortcuts(trigger.current);

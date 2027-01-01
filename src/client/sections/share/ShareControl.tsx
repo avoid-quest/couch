@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ScreenShare } from "lucide-react";
+import { MonitorUp } from "lucide-react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Button } from "@avoid.quest/ui";
 import { loadShare, usePart } from "@/session/parts";
 import { useSessionGate } from "@/session/session-context";
 import { dismiss, failed, stillSharing } from "@/toasts";
 import { useDesktop } from "@/useDesktop";
-import { SharePanel } from "./SharePanel";
-import { shareTitle, viewersOf } from "./share";
+import { Pane } from "@/components/Pane";
+import { viewersOf } from "./share";
 import { useShowShare } from "./show-share";
 
 /** What this device shares, who receives it, and Stop sharing; null while it shares nothing. */
@@ -40,7 +40,6 @@ function useStillSharing(shared: Sharing | null) {
   useEffect(() => {
     if (shared && !count && wasReceived.current)
       stillSharing(
-        shareTitle(shared.sharing),
         // It stops only the share it spoke of.
         () => {
           if (liveSharing.current()?.source.id === id) void shared.stop();
@@ -51,6 +50,9 @@ function useStillSharing(shared: Sharing | null) {
     wasReceived.current = count > 0;
   }, [count, id]);
 }
+
+/** Whether this browser can take a picture or a sound to share. */
+export const mayShare = () => !!navigator.mediaDevices?.getUserMedia;
 
 /** On a phone what this device shares is a line above the bar; elsewhere it stands in the header. */
 const useIsInHeader = () => {
@@ -64,7 +66,6 @@ const useIsInHeader = () => {
  * can hide the button (a TV does by default), never what goes out.
  */
 export function ShareControl() {
-  const { tvPresentation } = useSessionGate();
   const shared = useSharing();
   const isInHeader = useIsInHeader();
   const { shown } = useShowShare();
@@ -73,13 +74,11 @@ export function ShareControl() {
     return isInHeader ? (
       <Pill shared={shared} className="@max-[70rem]/header:[&_[data-share-title]]:sr-only" />
     ) : null;
-  if (!shown || !navigator.mediaDevices?.getUserMedia) return null;
+  if (!shown || !mayShare()) return null;
   return (
-    <div className="app-header-share">
-      <ShareButton className="size-11 px-0" tv={tvPresentation}>
-        <ScreenShare aria-hidden="true" />
-      </ShareButton>
-    </div>
+    <ShareButton size="icon" className="-mr-3 touch:hidden tv:inline-flex">
+      <MonitorUp aria-hidden="true" />
+    </ShareButton>
   );
 }
 
@@ -101,28 +100,30 @@ export function SharingInPlayer() {
 }
 
 function Pill(props: { shared: Sharing; isWide?: boolean; className?: string }) {
-  const { tvPresentation } = useSessionGate();
   const [share, askForShare] = usePart(loadShare);
   useEffect(askForShare, []);
-  return share ? <share.SharingPill {...props} tv={tvPresentation} /> : null;
+  return share ? <share.SharingPill {...props} /> : null;
 }
 
 /** Share: the header's, or Settings' while the header hides it. */
 export function ShareButton({
   className,
-  tv,
+  variant = "ghost",
+  size,
   children,
 }: {
   className?: string;
-  tv: boolean;
+  size?: ComponentProps<typeof Button>["size"];
+  variant?: ComponentProps<typeof Button>["variant"];
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [share, askForShare] = usePart(loadShare);
   return (
-    <SharePanel
-      label="Share screen or sound"
-      tv={tv}
+    <Pane
+      data-tv-local-only
+      title="Share screen or sound"
+      head="own"
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -131,7 +132,8 @@ export function ShareButton({
       trigger={
         <Button
           data-tv-local-only
-          variant="secondary"
+          variant={variant}
+          size={size}
           className={className}
           aria-label="Share screen or sound"
           title="Share screen or sound"
@@ -141,6 +143,6 @@ export function ShareButton({
       }
     >
       {open && share && <share.StartShare onDone={() => setOpen(false)} />}
-    </SharePanel>
+    </Pane>
   );
 }

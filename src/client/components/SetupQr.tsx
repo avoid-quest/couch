@@ -57,7 +57,7 @@ export function SetupQr({
         <figcaption
           data-pairing-code
           aria-label={`Code ${code.split("").join(" ")}`}
-          className="font-display text-5xl font-semibold whitespace-pre tabular-nums"
+          className="text-page font-semibold whitespace-pre tabular-nums"
         >
           {groupedCode(code)}
         </figcaption>

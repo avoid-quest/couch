@@ -31,10 +31,8 @@ type Props = {
   disabled?: boolean;
   onValueChange?: (value: number[]) => void;
   onValueCommit?: (value: number[]) => void;
-  onPointerDownCapture?: () => void;
-  onPointerUp?: () => void;
-  onPointerCancel?: (event: unknown) => void;
-  onKeyDownCapture?: (event: unknown) => void;
+  /** The shared slider tells it for Escape, a finger that scrolls instead, and a slider that goes away. */
+  onValueCancel?: (value: number[]) => void;
   "aria-label"?: string;
 };
 const elements = (node: ReactNode): ReactElement<Props>[] =>
@@ -50,7 +48,6 @@ function page(extra: Partial<DeviceSummary>, { mode = "direct", mine = false } =
   const device = { id: "tv", name: "TV", online: true, volume: 50, muted: false, ...extra };
   const sent: Action[] = [];
   let answer: (ok: boolean) => void = () => {};
-  let last: Record<"bass" | "treble", ReactElement<Props>> | undefined;
   const draw = () => {
     const outputs = [{ deviceId: "tv", picture: true, sound: true }];
     const rows = elements(
@@ -73,12 +70,10 @@ function page(extra: Partial<DeviceSummary>, { mode = "direct", mine = false } =
     at = 0;
     const drawn = elements((rows.type as (props: Props) => ReactNode)(rows.props));
     const slider = (label: string) =>
-      drawn.find((element) => element.props["aria-label"] === label)!;
-    last = { bass: slider("Bass"), treble: slider("Treble") };
-    return { bass: last.bass.props, treble: last.treble.props };
+      drawn.find((element) => element.props["aria-label"] === label)!.props;
+    return { bass: slider("Bass"), treble: slider("Treble") };
   };
-  const keys = () => (draw(), { bass: last!.bass.key, treble: last!.treble.key });
-  return { device, sent, draw, keys, answer: (ok = true) => answer(ok) };
+  return { device, sent, draw, answer: (ok = true) => answer(ok) };
 }
 const shared = { audio: true, video: true };
 
@@ -121,43 +116,22 @@ test("they stand on the page of a device one may turn, and are kept off where th
   ).toMatchObject({ disabled: true, value: [4] });
 });
 
-const event = (key?: string) => ({ key, preventDefault: mock(), stopPropagation: mock() });
-test.each([
-  ["a finger that scrolls instead", (slider: Props) => slider.onPointerCancel!(event())],
-  ["Escape", (slider: Props) => slider.onKeyDownCapture!(event("Escape"))],
-])(
-  "%s in the middle of a move drops it: nothing is sent, and what the device has is shown",
-  async (_, end) => {
-    const { sent, draw, keys, answer } = page({ sharing: shared, tone: { bass: 2, treble: 0 } });
-    draw()!.bass.onPointerDownCapture!();
-    draw()!.bass.onValueChange!([-4]);
-    expect(draw()!.bass.value).toEqual([-4]);
-    const before = keys().bass;
-    end(draw()!.bass);
-    expect(draw()!.bass.value).toEqual([2]);
-    // Anew, or it would go on with that finger.
-    expect(keys().bass).not.toBe(before);
-    expect(sent).toEqual([]);
+test("a move that is taken back is dropped: nothing is sent, and what the device has is shown", async () => {
+  const { sent, draw, answer } = page({ sharing: shared, tone: { bass: 2, treble: 0 } });
+  draw()!.bass.onValueChange!([-4]);
+  expect(draw()!.bass.value).toEqual([-4]);
+  draw()!.bass.onValueCancel!([2]);
+  expect(draw()!.bass.value).toEqual([2]);
+  expect(sent).toEqual([]);
 
-    // What was sent a moment before, and isn't answered yet, stays.
-    draw()!.treble.onValueCommit!([3]);
-    draw()!.bass.onPointerDownCapture!();
-    draw()!.bass.onValueChange!([-4]);
-    end(draw()!.bass);
-    expect([draw()!.bass.value, draw()!.treble.value]).toEqual([[2], [3]]);
-    answer();
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(draw()!.treble.value).toEqual([0]);
-    expect(sent).toHaveLength(1);
-  },
-);
-
-test("Escape without a move is left to the mixer, which goes back a page", () => {
-  const { draw } = page({ sharing: shared });
-  draw()!.bass.onPointerDownCapture!();
-  draw()!.bass.onPointerUp!();
-  const escape = event("Escape");
-  draw()!.bass.onKeyDownCapture!(escape);
-  expect(escape.stopPropagation).not.toHaveBeenCalled();
+  // What was sent a moment before, and isn't answered yet, stays.
+  draw()!.treble.onValueCommit!([3]);
+  draw()!.bass.onValueChange!([-4]);
+  draw()!.bass.onValueCancel!([2]);
+  expect([draw()!.bass.value, draw()!.treble.value]).toEqual([[2], [3]]);
+  answer();
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(draw()!.treble.value).toEqual([0]);
+  expect(sent).toHaveLength(1);
 });

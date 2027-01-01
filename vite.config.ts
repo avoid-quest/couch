@@ -29,12 +29,10 @@ const buildInfo = (() => {
     return JSON.stringify({ version: "0.0.0-dev", revision: null, dataFormat: 1, packaged: false });
   }
 })();
-// index.html preloads the latin Inter Tight and Mona Sans so the first paint is in them. The build resolves those paths to
-// the assets the stylesheet uses; the dev server serves them where the stylesheet asks, under /@fs/.
-const fonts = [
-  "node_modules/@fontsource-variable/inter-tight/files/inter-tight-latin-wght-normal.woff2",
-  "node_modules/@fontsource-variable/mona-sans/files/mona-sans-latin-wdth-normal.woff2",
-];
+// index.html preloads the latin Inter Tight so the first paint is in it. The build resolves its path to the asset the
+// stylesheet uses; the dev server serves it where the stylesheet asks, under /@fs/.
+const font =
+  "node_modules/@fontsource-variable/inter-tight/files/inter-tight-latin-wght-normal.woff2";
 // The hidden capture page (capture-audio.html) and all it runs, which stays out of the client's one first file: that page
 // must not load Couch, and a file that Couch and it share must not import Couch back.
 const capturePage = fileURLToPath(new URL("./src/client/capture-audio.html", import.meta.url));
@@ -110,11 +108,7 @@ export default defineConfig(({ command }) => ({
       apply: "serve",
       transformIndexHtml: {
         order: "pre",
-        handler: (html) =>
-          fonts.reduce(
-            (html, font) => html.replace(`../../${font}`, `/@fs${realpathSync(font)}`),
-            html,
-          ),
+        handler: (html) => html.replace(`../../${font}`, `/@fs${realpathSync(font)}`),
       },
     },
     // App-shell precache only (#338): the generated worker precaches the build's
@@ -129,8 +123,8 @@ export default defineConfig(({ command }) => ({
         name: "Couch",
         short_name: "Couch",
         description: "A media player everyone shares",
-        theme_color: "#000000",
-        background_color: "#000000",
+        theme_color: "#080807",
+        background_color: "#080807",
         display: "standalone",
         start_url: "/",
         scope: "/",

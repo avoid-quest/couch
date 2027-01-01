@@ -64,14 +64,6 @@ export const choosesHere = (
   );
 };
 
-/** Play on a Playback that had no device: like a new Play, it says where it plays. A shared source waits for its chooser. */
-export const resumesSomewhere = (action: Action, before: ClientSessionState | null) =>
-  action.type === "pause" &&
-  !action.paused &&
-  before?.player.playbackId === action.playbackId &&
-  before.outputs?.length === 0 &&
-  !before.queue.find((entry) => entry.id === before.currentEntryId)?.liveSourceId;
-
 /** Why a control is disabled, in one word where it can be: Core's refusal, or what the media lacks. */
 type Reason = "Off" | "Private" | "Listening live" | "Can't play this" | "No picture" | "No sound";
 export type Control = { enabled: boolean; reason?: Reason };

@@ -141,7 +141,9 @@ export const ScopeChips = memo(function ScopeChips({
     line.scrollLeft +=
       Math.min(0, option.left - bounds.left) || Math.max(0, option.right - bounds.right);
   }, [signature, checked.join("|"), wraps]);
-  const look = "shrink-0 gap-1.5 rounded-full px-3.5 whitespace-nowrap";
+  // Words like a page's strip, the chosen ones white.
+  const look =
+    "shrink-0 gap-1.5 rounded-md px-2.5 whitespace-nowrap text-white/60 data-[checked=true]:text-white";
   return (
     <div
       ref={row}
@@ -163,7 +165,7 @@ export const ScopeChips = memo(function ScopeChips({
           onSelect={chip.onPress}
           className={cn(
             look,
-            "min-h-control! bg-secondary text-sm! touch:min-h-11! tv:min-h-12! tv:text-base! [&>svg]:order-first [&>svg]:-ml-1",
+            "min-h-control! text-sm! touch:min-h-11! tv:min-h-12! tv:text-base! [&>svg]:hidden!",
           )}
         >
           {chip.label}
@@ -174,7 +176,7 @@ export const ScopeChips = memo(function ScopeChips({
         <CommandItem
           value="chip:more"
           onSelect={() => setRevealed(hidden[0]?.label ?? null)}
-          className={cn(look, "min-h-control! text-sm! text-muted-foreground")}
+          className={cn(look, "min-h-control! text-sm!")}
         >
           More
         </CommandItem>

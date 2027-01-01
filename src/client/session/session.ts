@@ -2,7 +2,7 @@ import { Predicate } from "effect";
 import { Hex } from "effect/encoding";
 import { forgetCoreAnswers, thisTab } from "../api/client";
 import { errorText } from "../error-text";
-import { dismissPlaybackFeedback, endUndo, failed, notice } from "../toasts";
+import { endUndo, failed, notice } from "../toasts";
 import { buildKey, loadedBuild } from "../../shared/build";
 import {
   startTransition,
@@ -524,16 +524,7 @@ export function useSession(
         }
         const whole = parts(message);
         if (whole) {
-          // A result can precede its snapshot: retain confirmation for the destination it names.
           const previous = observation.current;
-          // The first idle Queue creates a playback without replacing an item or destination.
-          if (
-            previous &&
-            (previous.controlling !== whole.controlling ||
-              (previous.playback !== null && previous.playback !== whole.playback) ||
-              previous.currentEntryId !== whole.currentEntryId)
-          )
-            dismissPlaybackFeedback(whole.controlling);
           endUndo(whole);
           // This notice precedes the snapshot that closes the receiver. React may batch the two states.
           const activity = whole.activity;

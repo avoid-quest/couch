@@ -12,10 +12,10 @@ import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { NoPlaylists } from "@/components/NoPlaylists";
 import { PageHeader } from "@/components/PageHeader";
-import { Button } from "@avoid.quest/ui";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
-import { FilterBar, FilterInput } from "@/components/ContentFilters";
+import { Button, Empty, EmptyContent, EmptyDescription, EmptyHeader } from "@avoid.quest/ui";
+import { Strip } from "@/components/ContentFilters";
 import { FilterSelect } from "@/components/FilterSelect";
+import { SearchHere } from "@/page-field";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import type { GuideChannel } from "../../../shared/iptv";
@@ -28,7 +28,7 @@ const liveTvLocation = ({ page = 1, filter = "", group = "" }: LiveTvSearch = {}
 const allGroups = "\u0000";
 /** Every Live TV channel, which Home's Live TV heading opens: the guide's channels with what's on now and next, a page at a time. */
 export function LiveTvPage() {
-  const { credentials } = useShell();
+  const { credentials, focusSearch } = useShell();
   const { connected } = useSessionGate();
   const search: Record<string, unknown> = useLocation().search;
   const navigate = useNavigate();
@@ -78,32 +78,33 @@ export function LiveTvPage() {
       heading?.scrollIntoView({ block: "start" });
     });
   return (
-    <section data-page="Live TV" className="min-w-0 space-y-6">
+    <section data-page="Live TV" className="min-w-0 space-y-item">
       <PageHeader breadcrumb={<ContentBreadcrumb />} title="Live TV" />
       {/* The filters wait for the guide, so an empty one never offers a choice. */}
       {none ? (
         <NoPlaylists what="channels" settings="/settings/couch/sources/live-tv" />
       ) : (
         guide.data && (
-          <FilterBar label="Live TV filters">
-            <FilterSelect
-              label="Group"
-              value={group || allGroups}
-              onChange={(value) => go({ page: 1, group: value === allGroups ? "" : value }, true)}
-              options={[
-                { value: allGroups, label: "All groups" },
-                ...[...new Set([...(guide.data?.groups ?? []), ...(group ? [group] : [])])].map(
-                  (name) => ({ value: name, label: name }),
-                ),
-              ]}
-            />
-            <FilterInput
-              label="Filter channels"
+          <>
+            <SearchHere
+              label="Live TV"
               value={filter}
-              maxLength={100}
               onChange={(filter) => go({ page: 1, filter }, true)}
             />
-          </FilterBar>
+            <Strip label="Live TV filters">
+              <FilterSelect
+                label="Group"
+                value={group || allGroups}
+                onChange={(value) => go({ page: 1, group: value === allGroups ? "" : value }, true)}
+                options={[
+                  { value: allGroups, label: "All groups" },
+                  ...[...new Set([...(guide.data?.groups ?? []), ...(group ? [group] : [])])].map(
+                    (name) => ({ value: name, label: name }),
+                  ),
+                ]}
+              />
+            </Strip>
+          </>
         )
       )}
       <p id="live-tv-channels" tabIndex={-1} role="status" className="sr-only">
@@ -112,7 +113,7 @@ export function LiveTvPage() {
       {guide.error && (
         <DidntLoad first title="Live TV didn't load" error={guide.error} onRetry={guide.refetch} />
       )}
-      {guide.isLoading && <MediaRowsSkeleton compact shape="video" label="Loading channels…" />}
+      {guide.isLoading && <MediaRowsSkeleton label="Loading channels…" />}
       {!!channels.length && (
         <MediaList
           aria-label="Live TV channels"
@@ -125,12 +126,10 @@ export function LiveTvPage() {
             return (
               <MediaRow
                 key={channel.id}
-                compact
-                shape="video"
                 pageFirst={index === 0}
                 source={`iptv:${channel.id}`}
                 title={channel.name}
-                artFit="contain"
+                logo
                 art={<ChannelLogo channel={channel} />}
                 meta={channelMeta(channel, group)}
                 primary={{ label: "Play", disabled, onClick: play }}
@@ -151,10 +150,7 @@ export function LiveTvPage() {
         }
         disabled={!connected || guide.isFetching || updating}
         onSelectPage={(page) => go({ page })}
-        onNavigate={(event, href) => {
-          if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-            return;
-          event.preventDefault();
+        onNavigate={(href) => {
           go({ page: Number(new URL(href, location.origin).searchParams.get("page") ?? 1) });
         }}
       />
@@ -164,7 +160,7 @@ export function LiveTvPage() {
         requested <= pages &&
         !guide.error &&
         !channels.length && (
-          <Empty className="py-0">
+          <Empty>
             <EmptyHeader>
               <EmptyDescription>No channels match. Try another name or group.</EmptyDescription>
             </EmptyHeader>
@@ -173,11 +169,7 @@ export function LiveTvPage() {
                 <Button
                   variant="ghost"
                   onClick={() =>
-                    void go({ page: 1, filter: "", group: "" }, true).then(() =>
-                      document
-                        .querySelector<HTMLInputElement>('input[aria-label="Filter channels"]')
-                        ?.focus(),
-                    )
+                    void go({ page: 1, filter: "", group: "" }, true).then(focusSearch)
                   }
                 >
                   Clear filters

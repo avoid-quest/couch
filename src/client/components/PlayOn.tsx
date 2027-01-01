@@ -1,5 +1,5 @@
 import type { MenuAction } from "./RowMenu";
-import { announcePlay, deviceId } from "@/session/device-id";
+import { deviceId } from "@/session/device-id";
 import { missingPlace, placeName, playDevices, playPlace } from "@/session/play-ways";
 import { thisDevice } from "@/session/presentation";
 import { useOptionalSessionGate } from "@/session/session-context";
@@ -19,6 +19,8 @@ export function usePlayOn() {
       : `${label} on ${placeName(state, ids, here, self)}`;
   return {
     devices: playDevices(state, here, self),
+    /** Devices that play together, by name. */
+    groups: state?.groups ?? [],
     /** The Devices ordinary Play starts on. */
     place,
     queueAllowed: playbackControls(state).queue,
@@ -34,7 +36,6 @@ export function usePlayOn() {
     /** Plays, with Play on's Devices passed to `work` for its request, then says where it plays. */
     play: async <T,>(work: (on?: PlayOutput[]) => Promise<T>, on?: PlayOutput[]) => {
       const result = await work(on);
-      if (result !== false) announcePlay(state, on);
       return result;
     },
   };

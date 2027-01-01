@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, expect, jest, mock, test } from "bun:test";
-import type { ReactElement } from "react";
 import type { Action } from "../src/shared/protocol";
 import { moveVolume } from "../src/client/session/move-volume";
 
-// The slider's own handlers, without a page: as much of React's hooks as they use.
+// The volume's own handlers, without a page: as much of React's hooks as they use.
 type Hook = { current: unknown; deps?: unknown[]; leave?: void | (() => void) };
 let hooks: Hook[] = [],
   at = 0,
@@ -28,7 +27,7 @@ mock.module("react", () => ({
 }));
 const page = new EventTarget();
 Object.assign(globalThis, { window: page });
-const { RangeControl } = await import("../src/client/components/RangeControl");
+const { useVolume } = await import("../src/client/components/RangeControl");
 
 let sent: Action[] = [],
   answers: ((ok: boolean) => void)[] = [];
@@ -140,120 +139,123 @@ test("raised while it is muted it is heard from its first step on, once, and mut
   expect(sent).toEqual([step(10), last(12), unmute]);
 });
 
-type SliderProps = {
-  value: number;
-  onValueChange: (value: number, details: { reason: string }) => void;
-  onValueCommitted: (value: number) => void;
-  onPointerDownCapture: (event: { button: number; pointerId: number }) => void;
-  onPointerUp: () => void;
-  onPointerCancel: () => void;
-  onKeyDownCapture: (event: {
-    key: string;
-    preventDefault: () => void;
-    stopPropagation: () => void;
-  }) => void;
-};
+// What the shared slider (VolumeControl, AudioSlider) tells, in its order.
+class InSlider {
+  closest = () => this;
+}
+Object.assign(globalThis, { Element: InSlider });
+const target = new InSlider();
+type Keys = ReturnType<typeof useVolume>["keys"];
+const event = <Name extends keyof Keys>(more: object) =>
+  ({ target, preventDefault() {}, stopPropagation() {}, ...more }) as unknown as Parameters<
+    Keys[Name]
+  >[0];
 /** The slider on a page: `draw` is each time React would. */
 function slider(deviceId?: string) {
   const playback = deviceId ? undefined : "film";
   const draw = (changes: { playback?: string; disabled?: boolean; value?: number } = {}) => {
     at = 0;
-    const { props } = RangeControl({
-      label: "Volume",
+    return useVolume({
       value: 40,
-      max: 100,
       disabled: false,
       playback,
+      step: 5,
       begin: () => moveVolume(run, { deviceId, isMuted: false, last }),
-      keyboardStep: 5,
       ...changes,
-    }) as ReactElement<SliderProps>;
-    return props;
+    });
   };
-  const drag = (...volumes: number[]) => {
-    draw().onPointerDownCapture({ button: 0, pointerId: 1 });
-    draw().onValueChange(volumes[0]!, { reason: "track-press" });
-    for (const volume of volumes) draw().onValueChange(volume, { reason: "drag" });
+  const down = (volume: number) => {
+    draw().keys.onPointerDownCapture(event({ button: 0 }));
+    draw().change(volume);
   };
-  const press = (key: string) =>
-    draw().onKeyDownCapture({ key, preventDefault() {}, stopPropagation() {} });
-  const leave = () => hooks.forEach((cell) => cell.leave?.());
-  return { draw, drag, press, leave };
+  const drag = async (...volumes: number[]) => {
+    down(volumes[0]!);
+    for (const volume of volumes) {
+      draw().keys.onPointerMoveCapture();
+      draw().change(volume);
+      await settle();
+    }
+  };
+  const press = (key: string) => draw().keys.onKeyDownCapture(event({ key }));
+  /** Escape, a pointer that is gone, a slider that goes away or is switched off: the volume from before, then that. */
+  const takeBack = () => {
+    draw().change(40);
+    draw().cancel();
+  };
+  return { draw, down, drag, press, takeBack };
 }
 
 test("a slider plays while it moves, shows the finger, and ends with the last one", async () => {
   const { draw, drag } = slider();
-  drag(50, 60);
+  await drag(50, 60);
   expect(sent).toEqual([step(50)]);
-  expect(draw({ value: 41 }).value).toBe(60);
-  draw().onPointerUp();
-  draw().onValueCommitted(60);
+  expect(draw({ value: 41 }).shown).toBe(60);
+  draw().commit(60);
   expect(sent).toEqual([step(50), last(60)]);
 });
 
-test("a press isn't a step yet: the finger may be about to scroll, and then nothing is sent", () => {
-  const { draw } = slider();
-  draw().onPointerDownCapture({ button: 0, pointerId: 1 });
-  draw().onValueChange(90, { reason: "track-press" });
-  draw().onPointerCancel();
-  draw().onValueCommitted(90);
+test("a press isn't a step yet: the finger may be about to scroll, and then nothing is sent", async () => {
+  const { down, takeBack } = slider();
+  down(90);
+  await settle();
+  takeBack();
+  await settle();
   expect(sent).toEqual([]);
 });
 
-test("keys stay single steps, none of them moving", () => {
-  const { press } = slider();
+test("a press that is let go counts, without a step before it", async () => {
+  const { draw, down } = slider();
+  // A mouse was over it before.
+  draw().keys.onPointerMoveCapture();
+  down(90);
+  await settle();
+  draw().commit(90);
+  expect(sent).toEqual([last(90)]);
+});
+
+test("keys and the wheel stay single steps, none of them moving", async () => {
+  const { draw, press } = slider();
   press("ArrowRight");
   press("ArrowRight");
   expect(sent).toEqual([last(45), last(50)]);
+  // The slider tells a turn of the wheel and that it counts at once, under a mouse that has just moved.
+  draw().keys.onPointerMoveCapture();
+  draw().change(51);
+  draw().commit(51);
+  await settle();
+  expect(sent.slice(2)).toEqual([last(51)]);
 });
 
-test.each([
-  ["Escape", ({ press }: ReturnType<typeof slider>) => press("Escape")],
-  [
-    "a finger the system takes away",
-    ({ draw }: ReturnType<typeof slider>) => draw().onPointerCancel(),
-  ],
-  ["a slider that disappears", ({ leave }: ReturnType<typeof slider>) => leave()],
-  ["a page that goes away", () => void page.dispatchEvent(new Event("pagehide"))],
-  [
-    "a slider that is switched off",
-    ({ draw }: ReturnType<typeof slider>) => void draw({ disabled: true }),
-  ],
-])(
-  "%s takes the move back: the volume from before, not moving, and nothing after it",
-  async (_, end) => {
-    const shown = slider();
-    shown.drag(50, 60);
-    end(shown);
-    expect(sent).toEqual([step(50), last(40)]);
-    shown.draw().onValueChange(70, { reason: "drag" });
-    shown.draw().onValueCommitted(70);
-    await answer();
-    await pass(1_000);
-    expect(sent).toHaveLength(2);
-  },
-);
+test("a drag that is taken back gives the volume from before, not moving, and nothing after it", async () => {
+  const { drag, takeBack } = slider();
+  await drag(50);
+  // Its finger rested, so the next step would go at once.
+  await answer();
+  await pass(200);
+  takeBack();
+  await answer();
+  await pass(1_000);
+  expect(sent).toEqual([step(50), last(40)]);
+});
 
-test("what this window controls by then keeps its own volume, whether the slider stays or goes", () => {
-  const stays = slider();
-  stays.drag(90);
-  view = { playback: "radio", player: { volume: 15 } };
-  stays.draw({ playback: "radio", value: 15 });
-  expect(sent).toEqual([step(90), last(15)]);
+test("a page that goes away takes the move back, too", async () => {
+  await slider().drag(50, 60);
+  page.dispatchEvent(new Event("pagehide"));
+  expect(sent).toEqual([step(50), last(40)]);
+});
 
-  [sent, hooks] = [[], []];
-  view = { playback: "film", player: { volume: 40 } };
+test("what this window controls by then keeps its own volume", async () => {
   const goes = slider();
-  goes.drag(90);
+  await goes.drag(90);
   view = { playback: "radio", player: { volume: 15 } };
-  goes.leave();
+  goes.takeBack();
   expect(sent).toEqual([step(90), last(15)]);
 
   // A device's own volume is that device's, whatever plays there.
   [sent, hooks] = [[], []];
   const own = slider("tv");
-  own.drag(90);
-  own.leave();
+  await own.drag(90);
+  own.takeBack();
   expect(sent).toEqual([
     { type: "volume", volume: 90, deviceId: "tv", moving: true },
     { type: "volume", volume: 40, deviceId: "tv" },

@@ -1,18 +1,21 @@
+import { metaLine } from "@/media-caption";
 import { radioLabels } from "../../../shared/radio";
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { useSessionGate } from "@/session/session-context";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
-import { Button } from "@avoid.quest/ui";
+import { Button, Empty, EmptyContent, EmptyDescription, EmptyHeader } from "@avoid.quest/ui";
 import { useCallback, useState } from "react";
 import { useDebouncedValue } from "@tanstack/react-pacer";
-import { FilterBar, FilterChoice, FilterInput } from "@/components/ContentFilters";
+import { Strip, FilterChoice } from "@/components/ContentFilters";
 import { FilterSelect } from "@/components/FilterSelect";
 import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
 import { PageHeader } from "@/components/PageHeader";
+import { Wall } from "@/components/Shelf";
+import { radioTime } from "@/components/RadioSchedule";
 import { NoPlaylists } from "@/components/NoPlaylists";
-import { HitList, SourceProblems } from "@/sections/find/Hits";
+import { HitTile, SourceProblems } from "@/sections/find/Hits";
 import { SearchRadioResults } from "@/sections/find/SearchRadioResults";
 import type { SearchResultSummary } from "@/sections/find/SearchOnlineResults";
+import { SearchHere } from "@/page-field";
 import { useShell } from "@/sections/shell/shell-context";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { radioBrowseLocation, radioBrowseSources } from "@/radio-navigation";
@@ -29,7 +32,7 @@ const sourceLabels = {
 
 /** Every station, which Home's Radio heading opens: its source and Filter, then the stations and, past one page, a pager. */
 export function RadioPage() {
-  const { credentials, available } = useShell();
+  const { credentials, available, focusSearch } = useShell();
   const { connected, run } = useSessionGate();
   const { search, searchStr } = useLocation();
   const navigate = useNavigate();
@@ -85,10 +88,7 @@ export function RadioPage() {
     )
     .map((hit) => ({
       ...hit,
-      meta: hit.meta
-        .split(" · ")
-        .filter((part) => part !== source)
-        .join(" · "),
+      meta: metaLine(...hit.meta.split(" · ").filter((part) => part !== source)),
     }));
   const paging = collectionPagination(hits.length, requestedPage, []);
   const goToPage = (page: number) =>
@@ -101,9 +101,20 @@ export function RadioPage() {
       heading?.scrollIntoView({ block: "start" });
     });
   return (
-    <section data-page="Radio" className="min-w-0 space-y-6">
+    <section data-page="Radio" className="min-w-0 space-y-item">
       <PageHeader breadcrumb={<ContentBreadcrumb />} title="Radio" />
-      <FilterBar label="Radio filters">
+      <SearchHere
+        label="Radio"
+        value={filter}
+        onChange={(filter) =>
+          void navigate({
+            href: radioBrowseLocation(source, 1, filter, genre),
+            replace: true,
+            resetScroll: false,
+          })
+        }
+      />
+      <Strip label="Radio filters">
         <FilterChoice
           label="Source"
           value={source}
@@ -134,32 +145,26 @@ export function RadioPage() {
             ]}
           />
         )}
-        <FilterInput
-          label="Filter stations"
-          value={filter}
-          onChange={(filter) =>
-            void navigate({
-              href: radioBrowseLocation(source, 1, filter, genre),
-              replace: true,
-              resetScroll: false,
-            })
-          }
-        />
-      </FilterBar>
+      </Strip>
       <p id="radio-stations" tabIndex={-1} role="status" className="sr-only">
         {!loading ? `${hits.length} ${hits.length === 1 ? "station" : "stations"}` : ""}
       </p>
-      {connected && loading && !hits.length && (
-        <MediaRowsSkeleton compact label="Loading stations…" />
-      )}
+      {connected && loading && !hits.length && <MediaRowsSkeleton label="Loading stations…" />}
       {hits.length ? (
-        <HitList
-          showSource={false}
-          pageFirst
-          hits={hits.slice(paging.start, paging.end)}
-          compact
-          label="Radio stations"
-        />
+        <Wall even label="Radio stations">
+          {hits.slice(paging.start, paging.end).map((hit, index) => (
+            <HitTile
+              key={hit.id}
+              hit={hit}
+              showSource={false}
+              meta={hit.meta}
+              after={
+                hit.radio?.next && `${radioTime(hit.radio.next.start)} ${hit.radio.next.title}`
+              }
+              pageFirst={index === 0}
+            />
+          ))}
+        </Wall>
       ) : null}
       <BrowsePagination
         page={paging.page}
@@ -170,10 +175,7 @@ export function RadioPage() {
         next={paging.next ? radioBrowseLocation(source, paging.page + 1, filter, genre) : undefined}
         disabled={!connected || loading}
         onSelectPage={goToPage}
-        onNavigate={(event, href) => {
-          if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-            return;
-          event.preventDefault();
+        onNavigate={(href) => {
           goToPage(Number(new URL(href, location.origin).searchParams.get("page") ?? 1));
         }}
       />
@@ -184,7 +186,7 @@ export function RadioPage() {
         (!filter && !genre && source === "Radio playlists" ? (
           <NoPlaylists what="radio playlists" settings="/settings/couch/sources/radio" />
         ) : (
-          <Empty className="py-0">
+          <Empty>
             <EmptyHeader>
               <EmptyDescription>
                 {source === "Radio directory" && text
@@ -203,11 +205,7 @@ export function RadioPage() {
                       href: radioBrowseLocation(source),
                       replace: true,
                       resetScroll: false,
-                    }).then(() =>
-                      document
-                        .querySelector<HTMLInputElement>('input[aria-label="Filter stations"]')
-                        ?.focus(),
-                    )
+                    }).then(focusSearch)
                   }
                 >
                   Clear filters

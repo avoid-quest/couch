@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CouchMark } from "@/components/CouchMark";
+import { CouchMark } from "@avoid.quest/ui";
 import { DigitalClock } from "@/components/DigitalClock";
 import { claimKeyPresses } from "@/key-presses";
 import { useSessionGate } from "@/session/session-context";
@@ -114,8 +114,8 @@ export function TvRest({ playing }: { playing: boolean }) {
     >
       <div className="grid justify-items-center gap-6">
         <CouchMark connected={connected} className="size-14" />
-        <DigitalClock className="font-display text-[6rem] leading-none font-bold tracking-[-0.03em] text-foreground normal-nums" />
-        <span className="text-title text-muted-foreground">{name}</span>
+        <DigitalClock className="text-display font-bold text-foreground normal-nums" />
+        <span className="text-body text-muted-foreground">{name}</span>
       </div>
     </section>,
     document.body,

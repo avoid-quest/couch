@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { roomStyle, useArtworkLight } from "@/components/AmbientLight";
+import { usePageLight } from "@/light";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { shareSign } from "@/components/share-sign";
-import { shapeRatio } from "@/components/Stage";
+import { shapeRatio } from "@/art-shape";
 import { coverAt } from "@/cover";
 import { cn } from "@/lib/utils";
 import { useWhatPlays } from "@/sections/now/useWhatPlays";
@@ -29,7 +29,7 @@ export function WelcomeStage({
   children: ReactNode;
 }) {
   const { artwork } = useShownItem(playback);
-  const light = useArtworkLight(coverAt(artwork.thumbnail, artwork.images, 16));
+  usePageLight(coverAt(artwork.thumbnail, artwork.images, 16));
   const picture = playback ? (
     <Artwork
       {...artwork}
@@ -43,7 +43,6 @@ export function WelcomeStage({
       description={description}
       object={picture}
       objectBeside
-      style={roomStyle(light)}
     >
       {picture && !small && <div className="lg:hidden">{picture}</div>}
       {children}

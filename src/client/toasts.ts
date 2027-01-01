@@ -1,4 +1,3 @@
-import type { CoverSizes } from "../shared/media";
 import type { SessionState } from "../shared/protocol";
 import { errorText } from "./error-text";
 
@@ -6,38 +5,16 @@ import { errorText } from "./error-text";
 // line at a time, a new one replacing the last. NoticeLine draws it in the bar, or alone where there is none.
 const brief = 6_000,
   // What failed waits longer: somebody has to read it and decide.
-  decision = 20_000;
+  decision = 10_000;
 
-type Kind =
-  | "failed"
-  | "undo"
-  | "queued"
-  | "playing-on"
-  | "notice"
-  | "loading"
-  | "tap-to-hear"
-  | "sharing";
-/** What a line is about: its title comes second and cut, its picture in front. */
-export type About = {
-  title: string;
-  thumbnail?: string;
-  images?: CoverSizes;
-  /** It is about more than one thing, so no picture stands for it. */
-  several?: boolean;
-};
-/** A station has a name and a logo where other things have a title and a picture. */
-export const aboutStation = ({ name, logoUrl }: { name: string; logoUrl?: string }): About => ({
-  title: name,
-  thumbnail: logoUrl,
-});
+type Kind = "failed" | "undo" | "notice" | "loading" | "tap-to-hear" | "sharing";
 export type Line = {
   id: number;
   kind: Kind;
   /** What happened: "Removed from Continue". */
   text: string;
-  /** Its title; of what failed, why. */
+  /** More about it; of what failed, why. */
   detail?: string;
-  about?: About;
   action?: { label: string; run: () => void };
   /** Whether its Undo can still be done, as Couch is now; without it nothing here can end it early. */
   stands?: (state: SessionState) => boolean;
@@ -128,12 +105,6 @@ export function dismissAll() {
 export const isInNotice = (target: EventTarget | null) =>
   target instanceof Element && !!target.closest("[data-notice]");
 
-let playingOnDevice: string | undefined;
-/** The page controls another device or item: "Playing on" is about the one before, unless it named this one. */
-export function dismissPlaybackFeedback(controlling?: string) {
-  // A command can finish before its snapshot. Its destination confirmation is still current there.
-  if (playingOnDevice !== controlling) dismiss("playing-on");
-}
 /** An Undo goes once it can't be done any more, and not because the page looks elsewhere. */
 export function endUndo(state: SessionState) {
   if (passing?.stands && !passing.stands(state)) dismiss(passing.kind);
@@ -146,17 +117,13 @@ const sentence = (why: string) => {
   return undefined;
 };
 /** "Couldn't save", then why in plain words, and Try again wherever the action can simply be repeated. */
-export const failed = (
-  text: string,
-  reason?: unknown,
-  { about, retry }: { about?: About; retry?: () => void } = {},
-) =>
+export const failed = (text: string, reason?: unknown, { retry }: { retry?: () => void } = {}) =>
   show(
     {
       kind: "failed",
       text: text.replace(/\.$/, ""),
-      detail: reason === undefined ? about?.title : sentence(errorText(reason)),
-      about,
+      // Why it failed helps only who can't simply try again.
+      detail: retry || reason === undefined ? undefined : sentence(errorText(reason)),
       action: retry && { label: "Try again", run: retry },
     },
     decision,
@@ -167,18 +134,11 @@ export type UndoLimits = Pick<Line, "stands"> & {
   /** Whether a second time does no harm, as it names what it takes back, so that Try again can stand beside it. */
   repeats?: boolean;
 };
-export const undoable = (
-  text: string,
-  undo: () => void,
-  about?: About,
-  { stands, until }: UndoLimits = {},
-) =>
+export const undoable = (text: string, undo: () => void, { stands, until }: UndoLimits = {}) =>
   show(
     {
       kind: "undo",
       text,
-      detail: about?.title,
-      about,
       action: { label: "Undo", run: undo },
       stands,
     },
@@ -186,23 +146,10 @@ export const undoable = (
     until,
   );
 
-export const queued = (about?: About, undo?: () => void, stands?: Line["stands"]) =>
-  show({
-    kind: "queued",
-    text: "Added to Up next",
-    detail: about?.title,
-    about,
-    action: undo && { label: "Undo", run: undo },
-    stands,
-  });
-export const playingOn = (name: string, deviceId: string) => {
-  playingOnDevice = deviceId;
-  show({ kind: "playing-on", text: `Playing on ${name}` });
-};
 export const notice = (text: string, detail?: string) => show({ kind: "notice", text, detail });
 /** A press whose answer takes a while, such as a long list loading: it stays until the function this returns. */
-export const loading = (title: string) => {
-  const line: Line = { id: ++ids, kind: "loading", text: "Loading…", detail: title };
+export const loading = () => {
+  const line: Line = { id: ++ids, kind: "loading", text: "Loading…" };
   waiting = [...waiting, line];
   tell();
   return () => {
@@ -214,11 +161,10 @@ export const loading = (title: string) => {
  * Once the last device stops watching, the capture still runs: say so once, with Stop sharing. Like every sharing
  * control it stays this device's own (NoticeLine).
  */
-export const stillSharing = (title: string, stop: () => void, live = false) =>
+export const stillSharing = (stop: () => void, live = false) =>
   show({
     kind: "sharing",
     text: live ? "Still sharing, nobody listens" : "Still sharing, on no screens",
-    detail: title,
     action: { label: "Stop sharing", run: stop },
   });
 export const waitingForTap = (hear: () => void) => {

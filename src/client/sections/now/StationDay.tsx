@@ -1,12 +1,8 @@
 import { useCallback, useId, useState, type KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AudioLinesIcon } from "lucide-react";
-import { Button, Spinner } from "@avoid.quest/ui";
 import { identifiedSongsQuery } from "@/api/identified-songs";
 import { IdentifiedSongItem } from "@/components/IdentifiedSongItem";
-import { Problem } from "@/components/Problem";
 import { RadioNext, RadioSlot } from "@/components/RadioSchedule";
-import { useIdentifySong } from "@/components/useIdentifySong";
 import { useRadioBoundaryClock } from "@/radio-clock";
 import { isToday } from "@/time-format";
 import type { IdentifiedSong } from "../../../shared/identified-song";
@@ -14,7 +10,7 @@ import type { RadioGuide } from "../../../shared/radio";
 import { heardIn } from "./player-presentation";
 import { usePlaying } from "./usePlaying";
 
-const heading = "text-title font-semibold";
+const heading = "text-body font-semibold";
 
 /** The songs that anybody identified in what plays. */
 export function useHeardHere(enabled: boolean) {
@@ -31,45 +27,6 @@ export function useHeardHere(enabled: boolean) {
     show: show?.title,
     mediaId,
   });
-}
-
-/** Asks which song plays. What it finds stands beside the artwork (IdentifiedHere). */
-export function IdentifyButton({ playbackId }: { playbackId: string }) {
-  const { credentials, connected } = usePlaying();
-  const { identify, cancel, pending, result, error, trigger, cancelControl } = useIdentifySong({
-    credentials,
-    playbackId,
-    connected,
-  });
-  return (
-    <div className="grid justify-items-start gap-2">
-      <div data-nav-row className="flex items-center gap-1">
-        <Button
-          ref={trigger}
-          variant="secondary"
-          disabled={!connected || pending}
-          onClick={() => void identify()}
-        >
-          {pending ? (
-            <Spinner aria-hidden="true" role="presentation" />
-          ) : (
-            <AudioLinesIcon aria-hidden="true" />
-          )}
-          {pending ? "Identifying…" : "Identify song"}
-        </Button>
-        {pending && (
-          <Button ref={cancelControl} variant="ghost" onClick={cancel}>
-            Cancel
-          </Button>
-        )}
-      </div>
-      <p role="status" className="text-body text-muted-foreground empty:hidden">
-        {result && !result.track && "No song identified. Try another moment."}
-        {result?.track && <span className="sr-only">{result.track.title}</span>}
-      </p>
-      <Problem error={error} />
-    </div>
-  );
 }
 
 export function IdentifiedHere({ songs }: { songs: IdentifiedSong[] }) {

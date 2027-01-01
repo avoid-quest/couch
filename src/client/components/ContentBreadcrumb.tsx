@@ -7,9 +7,9 @@ import {
   type MouseEvent,
   type ReactElement,
 } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
+import { ArrowLeft, ChevronDown } from "lucide-react";
 import { collectionLinks } from "@/collection-target";
 import { collectionLocation, keepSection, useDetailNavigation } from "@/detail-navigation";
 import { useShell } from "@/sections/shell/shell-context";
@@ -22,6 +22,7 @@ import {
   type ProviderPage,
 } from "../../shared/providers";
 import {
+  Button,
   Breadcrumb,
   BreadcrumbEllipsis,
   BreadcrumbItem,
@@ -74,6 +75,7 @@ export function ContentBreadcrumb({
 }) {
   const { section, sectionUrl } = useShell();
   const client = useQueryClient();
+  const router = useRouter();
   const navigation = useDetailNavigation();
   const source = provider ?? (collection ? providerForUrl(collection.url) : undefined);
   const holders = collectionLinks(collection);
@@ -166,8 +168,26 @@ export function ContentBreadcrumb({
   const shown = collapsed.length ? [crumbs[0]!, ...crumbs.slice(1 + collapsed.length)] : crumbs;
   const leading = "leading-8 touch:leading-11";
   return (
-    <Breadcrumb ref={nav} aria-label="Content path" className={cn("w-full min-w-0", className)}>
-      <BreadcrumbList className="flex-nowrap gap-1.5 text-sm">
+    <Breadcrumb
+      ref={nav}
+      aria-label="Content path"
+      className={cn("flex w-full min-w-0 items-center gap-1", className)}
+    >
+      {!player && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="-ml-3 shrink-0"
+          aria-label="Back"
+          title="Back"
+          onClick={() =>
+            router.history.canGoBack() ? router.history.back() : router.navigate({ to: "/" })
+          }
+        >
+          <ArrowLeft aria-hidden="true" />
+        </Button>
+      )}
+      <BreadcrumbList className="flex-nowrap gap-1.5 text-body">
         {shown.map((crumb, index) => (
           <Fragment key={crumb.to}>
             {index > 0 && <BreadcrumbSeparator />}

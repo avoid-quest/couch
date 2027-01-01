@@ -48,6 +48,8 @@ mock.module("../src/client/session/session-context", () => ({
   }),
   useOptionalSessionGate: () => ({ state, connected: true, run }),
 }));
+const videojs = await import("@videojs/react");
+mock.module("@videojs/react", () => ({ ...videojs, useMedia: () => null }));
 const query = await import("@tanstack/react-query");
 mock.module("@tanstack/react-query", () => ({
   ...query,
@@ -83,13 +85,12 @@ mock.module("../src/client/session/now-playing", () => ({
   loseLive() {},
   playAgain() {},
 }));
-const { PlaybackTransport, PlaybackVolume } =
+const { PlayButton, PlaybackVolume, StopPlayback } =
   await import("../src/client/components/PlaybackTransport");
 const { ListenButton } = await import("../src/client/sections/live/ListenButton");
 const { listeningNow, listeningWords, useListening } =
   await import("../src/client/sections/live/useListening");
 const { StopButton } = await import("../src/client/components/StopButton");
-const { PlayButton } = await import("@videojs/react");
 const { KeyboardShortcuts } = await import("../src/client/sections/shell/KeyboardShortcuts");
 const { useMediaSession } = await import("../src/client/session/media-session");
 const { useLiveSourceHits } = await import("../src/client/sections/find/useLiveSourceHits");
@@ -178,6 +179,7 @@ type Props = {
   value?: number;
   onClick?: () => unknown;
   begin?: () => VolumeMove;
+  onMutedChange?: (isMuted: boolean) => void;
   [key: string]: unknown;
 };
 const elements = (node: ReactNode): { type: unknown; key: string | null; props: Props }[] =>
@@ -211,10 +213,8 @@ test("Play/Pause can pause a started programme while it buffers", async () => {
     };
     sent.length = 0;
     // Its press is CouchMedia's (couch-media.test.ts); here the slot must be enabled.
-    const button = elements(PlaybackTransport({ state, connected: true, run })).find(
-      (element) => element.type === PlayButton,
-    )!;
-    expect(button.props.disabled).toBe(false);
+    const [button] = elements(read(() => PlayButton({ state, connected: true })));
+    expect(button!.props.disabled).toBe(false);
     read(() =>
       KeyboardShortcuts({ open: false, onOpenChange: () => {}, openerRef: { current: null } }),
     );
@@ -240,7 +240,7 @@ test("Stop's question is about what is in view: something else there closes it",
       liveSources: [],
       outputs,
     };
-    return elements(PlaybackTransport({ state, connected: true, run })).find(
+    return elements(StopPlayback({ state, connected: true, run })).find(
       (element) => element.type === StopButton,
     )!;
   };
@@ -254,9 +254,10 @@ test("a page's first key never lands on Stop, also while Pause waits for what lo
   state.liveSources = [];
   state.controls = { ...audience, programme: true, queue: true };
   state.player = { ...state.player, status: "loading", buffering: false, seekable: false };
-  const firsts = elements(
-    PlaybackTransport({ state, connected: true, run, pageFirst: true }),
-  ).filter(({ props }) => props["data-page-first"] || props.pageFirst);
+  const firsts = [
+    ...elements(read(() => PlayButton({ state, connected: true, pageFirst: true }))),
+    ...elements(StopPlayback({ state, connected: true, run })),
+  ].filter(({ props }) => props["data-page-first"]);
   expect(firsts).toEqual([]);
 });
 
@@ -386,7 +387,7 @@ test("audience volume and mute read and change only its own device; Remote can n
   const all = elements(tree);
   expect(all.find((item) => item.props.label === "Your volume")!.props.value).toBe(27);
   await all.find((item) => item.props.label === "Your volume")!.props.begin!().end(40);
-  await all.find((item) => item.props["aria-label"] === "Mute")!.props.onClick!();
+  all.find((item) => item.props.label === "Your volume")!.props.onMutedChange!(true);
   expect(sent).toEqual([
     { type: "volume", deviceId: here, volume: 40 },
     { type: "mute", deviceId: here, muted: true },

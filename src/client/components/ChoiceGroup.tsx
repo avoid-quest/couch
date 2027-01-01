@@ -42,13 +42,14 @@ export function ChoiceGroup<T extends string>({
   className?: string;
 }) {
   return (
-    <ToggleGroup
+    <ToggleGroup<T>
+      required
       aria-label={label}
       orientation={orientation}
       loopFocus={false}
-      value={[value]}
+      value={value}
       disabled={disabled}
-      onValueChange={([next]) => next && onValueChange(next)}
+      onValueChange={onValueChange}
       className={cn(
         "flex-wrap gap-0",
         orientation === "vertical" && "w-full flex-col items-stretch",

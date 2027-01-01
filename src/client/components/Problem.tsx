@@ -43,18 +43,20 @@ export function DidntLoad({
     <div
       role="alert"
       className={cn(
-        "grid gap-4 wrap-anywhere",
+        "wrap-anywhere",
         page
-          ? "place-content-center justify-items-center py-24 text-center"
-          : "justify-items-start rounded-lg bg-secondary/60 p-5",
+          ? "grid place-content-center justify-items-center gap-4 py-24 text-center"
+          : "flex min-h-15 flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-md bg-secondary px-4.5 py-2",
         className,
       )}
     >
-      <div className="grid max-w-prose gap-1">
-        <p className={page ? "font-display text-page font-semibold" : "text-body font-semibold"}>
-          {title}
-        </p>
-        {!!error && <p className="text-body text-muted-foreground">{errorText(error)}</p>}
+      <div className="grid max-w-prose">
+        <p className={page ? "text-page font-semibold" : "text-body"}>{title}</p>
+        {!!error && (
+          <p className={cn("text-muted-foreground", page ? "text-body" : "text-meta")}>
+            {errorText(error)}
+          </p>
+        )}
       </div>
       {(onRetry || children) && (
         <div className={cn("flex flex-wrap gap-2", page && "justify-center")}>
@@ -113,7 +115,7 @@ export function Problem({
             type="button"
             variant="link"
             // A finger's room lies over the line, so the line stays as high as its words and beside its sign.
-            className="relative h-auto p-0 text-(length:--text-meta) touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-3.5"
+            className="relative h-auto p-0 text-xs touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-3.5"
             onClick={() => void onRetry()}
           >
             {TRY_AGAIN}

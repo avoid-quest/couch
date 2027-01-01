@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@avoid.quest/ui";
 import { providerPageQuery } from "@/api/providers";
 import { Description } from "@/components/DetailHeader";
-import { titleFit, titleLength } from "@/components/Stage";
 import { useEndTime } from "@/components/PlaybackTransport";
 import { useDetailNavigation } from "@/detail-navigation";
 import { queuePageUrl } from "@/original-page";
@@ -11,13 +10,15 @@ import type { ClientSessionState } from "@/session/session";
 import { providerForUrl } from "../../../shared/providers";
 import { usePlayerCopy } from "./usePlayerCopy";
 import { usePlaying } from "./usePlaying";
+import { useShowArchive } from "@/show-archive";
 
 /** What it is about: the show's own words, the item's, else its page's at the source, which only Info asks for. */
 function useDescription() {
   const { credentials, connected, current, show } = usePlaying();
+  const archive = useShowArchive(show);
   const url = current && queuePageUrl(current);
   const provider = url ? providerForUrl(url) : undefined;
-  const known = show?.description ?? current?.description;
+  const known = show?.description ?? archive?.description ?? current?.description;
   const page = useQuery({
     ...providerPageQuery(credentials, provider ?? "youtube", { url }),
     enabled: connected && !!provider && !known,
@@ -70,11 +71,7 @@ export function PlayerInfo({
       className="absolute inset-x-0 bottom-0 z-30 grid max-h-full gap-3 overflow-y-auto bg-linear-to-t from-black/95 from-55% to-transparent px-(--gutter) pt-24 pb-10 duration-200 motion-safe:animate-in motion-safe:fade-in-0"
     >
       {title && (
-        <h2
-          data-length={titleLength(title)}
-          style={titleFit(title)}
-          className="display-title min-w-0 text-balance sm:max-w-[62%]"
-        >
+        <h2 className="text-page font-semibold wrap-anywhere min-w-0 text-balance sm:max-w-[62%]">
           {title}
         </h2>
       )}

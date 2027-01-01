@@ -1,6 +1,5 @@
 import { DidntLoad, Problem } from "@/components/Problem";
 import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
-import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, apiSend, type ApiCredentials } from "@/api/client";
@@ -12,7 +11,7 @@ import {
 } from "@/api/settings";
 import { RowOptions } from "@/components/RowMenu";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Button, Spinner } from "@avoid.quest/ui";
+import { Button, Empty, EmptyDescription, EmptyHeader, Spinner } from "@avoid.quest/ui";
 import type { BluetoothAction, BluetoothState } from "../../../../shared/bluetooth";
 import { createId } from "../../../session/session";
 import { Confirm } from "@/components/Confirm";
@@ -132,7 +131,6 @@ export function BluetoothSettings({
             {active && own && !searching && (
               <Button
                 variant="secondary"
-                size="sm"
                 disabled={!connected || pending}
                 onClick={() => change({ op: "cancel", token: current.id })}
               >
@@ -142,7 +140,7 @@ export function BluetoothSettings({
           </div>
         )}
         {state?.adapter === "available" && state.devices.length === 0 && (
-          <Empty className="py-0">
+          <Empty>
             <EmptyHeader>
               <EmptyDescription>
                 {active ? "No devices found yet." : "No devices yet."}

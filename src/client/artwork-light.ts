@@ -1,19 +1,26 @@
 import { ApiError, apiFetch, type ApiCredentials } from "./api/client";
 
 /**
- * Ambient light from artwork (docs/design.md, Principles): two colours read from a 16×16 copy of the picture, then
- * dimmed so the ink over them keeps 7:1. Core fetches the picture for the read (src/server/artwork.ts), since most
- * artwork hosts don't let a page read theirs; artwork it can't read gives no light, and the picture on screen is
- * never touched.
+ * The light of a picture (docs/design.md, Light): a 16×16 copy of it, dimmed so that the quietest ink keeps 4.5:1 over
+ * its brightest spot, softened and handed to the browser as a very small picture, which it stretches behind the page.
+ * Core fetches the picture for the read (src/server/artwork.ts), since most artwork hosts don't let a page read theirs;
+ * the picture on screen is never touched.
  */
+/** The small copy's side, in pixels. */
+const size = 16;
 export type Rgb = readonly [number, number, number];
-/**
- * `a` and `b` light the picture (the backlight and the haze); `room` and `deep` paint the room it stands in (the
- * Stage, the player's Now playing) and `tone` tints the now-playing bar's glass.
- */
-export type Light = { key: string; a: Rgb; b: Rgb; room: Rgb; deep: Rgb; tone: Rgb };
-/** What a read learns of a picture: its light, if it has colour, and whether its edges are see-through (a logo). */
-export type Art = { light: Light | null; clear: boolean };
+type Crop = { across: number; down: number };
+/** What a read learns of a picture. */
+export type Art = {
+  /** A small picture to stretch behind the page, as a data: URL. None where there is nothing to see. */
+  light: string | null;
+  /** How bright it is, 0 to 1, where a title lies over it (the lower left) and where the header does. */
+  glare: { title: number; top: number };
+  /** How much larger it must be, each way, for the black bars in it to fall outside its frame, as around a film. */
+  crop: Crop;
+  /** Whether its edges are see-through (a logo). */
+  clear: boolean;
+};
 
 const linear = (channel: number) => {
   const value = channel / 255;
@@ -45,92 +52,84 @@ function atLuminance(colour: Rgb, target: number): Rgb {
   return channels.map((value) => encoded(Math.min(1, value * scale))) as unknown as Rgb;
 }
 
-/**
- * How bright each colour may be. The first is a backlight that hugs the artwork and is gone a few rem out; at its
- * brightest white ink keeps 7:1 over it (1.05 / 7 − 0.05 = 0.1). The second is a wide haze that may lie under any
- * text, so it stays dark enough for muted ink (#a3a3a3) to keep 7:1 too (0.416 / 7 − 0.05 = 0.0094), with room for
- * the backlight's last trace where text comes near the artwork.
- */
-export const peak = 0.07,
-  haze = 0.004;
-/**
- * The room may lie under any text, so muted ink (#bdbdbd, luminance .509) keeps 7:1 over its brightest colour
- * (.559 / 7 − .05 = .03), with room to spare; its second colour is deeper still. The bar's tone is mixed into glass
- * over a dimmed backdrop, and the bar's ink is checked over white behind it (docs/design.md, Glass).
- */
-export const roomPeak = 0.022,
-  deepPeak = 0.01,
-  tonePeak = 0.03;
+/** The page's own ground, which the light is mixed into. */
+const ground: Rgb = [8, 8, 7];
+/** The quietest ink (#a19d97) keeps 4.5:1 over the light at its brightest: (.336 + .05) / 4.5 − .05. */
+export const lightPeak = 0.0355;
+const strength = 0.46,
+  colourfulness = 1.45;
 
-/**
- * The two colours of a picture's pixels (RGBA, as getImageData gives them): the strongest hue, by how vivid its pixels
- * are, and the strongest hue at least 60° from it (else the first again). Near-black, near-white and transparent
- * pixels carry no light; a picture of only those gives none, and one under a tenth coloured lights in its grey.
- */
-function pickLight(pixels: ArrayLike<number>): [Rgb, Rgb] | null {
-  const bins = Array.from({ length: 12 }, () => ({ weight: 0, r: 0, g: 0, b: 0 }));
-  let grey = { weight: 0, r: 0, g: 0, b: 0 },
-    coloured = 0;
+/** A picture's pixels as light: more colour, less of it, and never brighter than `lightPeak`. */
+export function dimmed(pixels: ArrayLike<number>): Rgb[] {
+  const light: Rgb[] = [];
   for (let index = 0; index + 3 < pixels.length; index += 4) {
-    const r = pixels[index]!,
-      g = pixels[index + 1]!,
-      b = pixels[index + 2]!,
-      alpha = pixels[index + 3]!;
-    const max = Math.max(r, g, b),
-      min = Math.min(r, g, b),
-      value = max / 255,
-      chroma = (max - min) / 255;
-    if (alpha < 128 || value < 0.08 || min > 240) continue;
-    if (chroma < 0.08) {
-      grey = { weight: grey.weight + 1, r: grey.r + r, g: grey.g + g, b: grey.b + b };
-      continue;
-    }
-    const hue =
-      max === r
-        ? ((g - b) / (max - min) + 6) % 6
-        : max === g
-          ? (b - r) / (max - min) + 2
-          : (r - g) / (max - min) + 4;
-    const bin = bins[Math.floor(hue * 2) % 12]!,
-      weight = chroma * value;
-    coloured++;
-    bin.weight += weight;
-    bin.r += r * weight;
-    bin.g += g * weight;
-    bin.b += b * weight;
+    const alpha = pixels[index + 3]! / 255;
+    const own: Rgb = [pixels[index]!, pixels[index + 1]!, pixels[index + 2]!];
+    const grey = 0.2126 * own[0] + 0.7152 * own[1] + 0.0722 * own[2];
+    const mixed = own.map((value, channel) => {
+      const vivid = Math.min(255, Math.max(0, grey + (value - grey) * colourfulness));
+      const share = strength * alpha;
+      return Math.round(vivid * share + ground[channel]! * (1 - share));
+    }) as unknown as Rgb;
+    light.push(luminance(mixed) > lightPeak ? atLuminance(mixed, lightPeak) : mixed);
   }
-  const mean = (bin: { weight: number; r: number; g: number; b: number }): Rgb => [
-    bin.r / bin.weight,
-    bin.g / bin.weight,
-    bin.b / bin.weight,
-  ];
-  const ranked = bins
-    .map((bin, index) => ({ bin, index }))
-    .filter(({ bin }) => bin.weight > 0)
-    .sort((x, y) => y.bin.weight - x.bin.weight);
-  const first = ranked[0];
-  // A picture with hardly any colour (a black-and-white photo, a white cover) lights in its own grey.
-  if (!first || coloured < (coloured + grey.weight) * 0.1)
-    return grey.weight ? [mean(grey), mean(grey)] : null;
-  const apart = (index: number) =>
-    Math.min(Math.abs(index - first.index), 12 - Math.abs(index - first.index)) >= 2;
-  const second =
-    ranked.find(({ bin, index }) => apart(index) && bin.weight >= first.bin.weight * 0.15) ?? first;
-  return [mean(first.bin), mean(second.bin)];
+  return light;
 }
 
-/** Light from two picked colours: the first as the backlight, the second as the haze. */
-export const lightFrom = (key: string, [a, b]: [Rgb, Rgb]): Light => ({
-  key,
-  a: atLuminance(a, peak),
-  b: atLuminance(b, haze),
-  room: atLuminance(a, roomPeak),
-  deep: atLuminance(b, deepPeak),
-  tone: atLuminance(a, tonePeak),
-});
+/** Neighbours run into each other twice, so that no spot of the small copy shows once it is as large as a window. */
+function softened(light: Rgb[], side: number): Rgb[] {
+  const at = (x: number, y: number) =>
+    light[Math.min(side - 1, Math.max(0, y)) * side + Math.min(side - 1, Math.max(0, x))]!;
+  return light.map((_, index) => {
+    const x = index % side,
+      y = Math.floor(index / side);
+    const sum = [0, 0, 0];
+    for (let down = -1; down <= 1; down++)
+      for (let across = -1; across <= 1; across++) {
+        const share = (2 - Math.abs(down)) * (2 - Math.abs(across));
+        for (const channel of [0, 1, 2] as const)
+          sum[channel]! += at(x + across, y + down)[channel] * share;
+      }
+    return sum.map((value) => value / 16) as unknown as Rgb;
+  });
+}
+
+/** How bright a part of a picture is: its brighter spots, not one alone. */
+function glareOf(pixels: ArrayLike<number>, rows: [from: number, to: number], columns: number) {
+  const spots: number[] = [];
+  for (let y = rows[0]; y < rows[1]; y++)
+    for (let x = 0; x < columns; x++) {
+      const index = (y * size + x) * 4;
+      spots.push(luminance([pixels[index]!, pixels[index + 1]!, pixels[index + 2]!]));
+    }
+  return spots.sort((a, b) => a - b)[Math.floor(spots.length * 0.9)] ?? 0;
+}
+
+/** What black bars at both sides, or above and below, of a picture `wide` spots across and as many down ask for. */
+export function cropOf(pixels: ArrayLike<number>, wide: number): Crop {
+  const isDark = (x: number, y: number) =>
+    [0, 1, 2].every((channel) => pixels[(y * wide + x) * 4 + channel]! < 20);
+  const all = Array.from({ length: wide }, (_, index) => index);
+  const barAt = (isBar: (line: number) => boolean) => all.findIndex((line) => !isBar(line));
+  const between = (isBar: (line: number) => boolean) => {
+    const bar = Math.min(
+      barAt(isBar),
+      barAt((line) => isBar(wide - 1 - line)),
+    );
+    // More than a quarter at either side is a dark picture, not one between bars.
+    return bar <= 0 || bar > wide / 4 ? 1 : wide / (wide - 2 * bar - 1);
+  };
+  return {
+    across: between((x) => all.every((y) => isDark(x, y))),
+    down: between((y) => all.every((x) => isDark(x, y))),
+  };
+}
+
+/** The shape of what is between a picture's bars, width over height. */
+export const shapeWithin = (ratio: number, { across, down }: Crop) => (ratio * down) / across;
 
 /** A picture whose edge is mostly see-through (a logo on nothing) stands without a shadow, which would outline its box. */
-function clearEdges(pixels: ArrayLike<number>, side = 16) {
+function clearEdges(pixels: ArrayLike<number>, side = size) {
   let edge = 0,
     clear = 0;
   for (let y = 0; y < side; y++)
@@ -142,7 +141,22 @@ function clearEdges(pixels: ArrayLike<number>, side = 16) {
   return clear > edge / 2;
 }
 
-const size = 16;
+function paint(pixels: ArrayLike<number>) {
+  const light = softened(softened(dimmed(pixels), size), size);
+  const small = document.createElement("canvas");
+  small.width = small.height = size;
+  const image = new ImageData(size, size);
+  for (const [index, colour] of light.entries()) image.data.set([...colour, 255], index * 4);
+  small.getContext("2d")?.putImageData(image, 0, 0);
+  // Four times as large it is smooth between its spots, which the browser's own stretching isn't.
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size * 4;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(small, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL();
+}
 const cache = new Map<string, Art>();
 /** What was already read of a picture, if it was. */
 export const cachedArt = (src: string) => cache.get(src) ?? null;
@@ -231,7 +245,7 @@ export const holdPicture = (src: string) => {
 export const pictureRead = (src: string) => pictures.get(src);
 
 /**
- * The picture's light and edges: one read per address, apart from the shown image, so the picture on screen is never
+ * The picture's light, glare and edges: one read per address, apart from the shown image, so the picture on screen is never
  * changed or broken by it. A picture's answer is kept, light or none, and so is Core's that it never reads its kind
  * (415); a read that failed (Core unreachable, a host that timed out) isn't, so the next time the artwork shows it is
  * read again. The caller holds the picture meanwhile.
@@ -248,9 +262,18 @@ export function readArt(src: string, credentials?: ApiCredentials | null): Promi
         const context = canvas.getContext("2d", { willReadFrequently: true });
         if (!context) return null;
         context.drawImage(bitmap, 0, 0, size, size);
-        const pixels = context.getImageData(0, 0, size, size).data,
-          picked = pickLight(pixels);
-        return { light: picked && lightFrom(src, picked), clear: clearEdges(pixels, size) };
+        const { data } = context.getImageData(0, 0, size, size);
+        // Bars are narrower than a spot of the small copy.
+        const wide = 64;
+        canvas.width = canvas.height = wide;
+        context.drawImage(bitmap, 0, 0, wide, wide);
+        const crop = cropOf(context.getImageData(0, 0, wide, wide).data, wide);
+        return {
+          light: paint(data),
+          glare: { title: glareOf(data, [5, 16], 9), top: glareOf(data, [0, 3], 16) },
+          crop,
+          clear: clearEdges(data),
+        };
       } finally {
         bitmap.close();
       }
@@ -262,7 +285,12 @@ export function readArt(src: string, credentials?: ApiCredentials | null): Promi
         },
         (error) => {
           if (!(error instanceof ApiError) || error.status !== 415) return null;
-          const unread = { light: null, clear: false };
+          const unread = {
+            light: null,
+            glare: { title: 1, top: 1 },
+            crop: { across: 1, down: 1 },
+            clear: false,
+          };
           cache.set(src, unread);
           return unread;
         },

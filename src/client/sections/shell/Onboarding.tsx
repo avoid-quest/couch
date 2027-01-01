@@ -1,7 +1,7 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { CouchMark } from "@/components/CouchMark";
-import { StageTitle } from "@/components/Stage";
+import { CouchMark } from "@avoid.quest/ui";
+import { BigTitle } from "@/components/BigPicture";
 
 /**
  * First-run, pairing and setup screens, staged as a Details page without artwork: the graphite room fills the window,
@@ -30,15 +30,13 @@ export function Onboarding({
   return (
     <section
       aria-labelledby={id}
-      data-embedded={embedded || undefined}
       className={cn(
-        "onboarding relative isolate flex w-full flex-1 flex-col justify-center py-12",
+        "relative isolate flex w-full flex-1 flex-col justify-center py-12",
         !embedded && "px-(--gutter)",
         className,
       )}
       {...props}
     >
-      {!embedded && <div aria-hidden="true" className="room" />}
       <div
         className={cn(
           "mx-auto grid w-full items-center gap-x-[8vw] gap-y-10",
@@ -51,7 +49,7 @@ export function Onboarding({
             {(embedded || (!object && !objectBeside)) && (
               <CouchMark className={cn("mb-2 size-10", !embedded && "lg:hidden")} />
             )}
-            <StageTitle id={id} title={title} />
+            <BigTitle id={id} title={title} />
             {description && (
               <div className="grid max-w-prose gap-3 text-body text-muted-foreground">
                 {description}

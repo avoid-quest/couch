@@ -217,7 +217,6 @@ export default function HeaderSearchPalette({
                     list,
                   ),
                   list,
-                  url.replace(/^https?:\/\//i, ""),
                 ).then((ok) => {
                   if (ok) onClearDraftIfSame(submitted);
                 });
@@ -355,7 +354,7 @@ function Typed({
     }
     const verb = <V extends { label: string; run?: () => void }>(each: V): V => {
       const { label, run } = each;
-      if (!run || !["Play", "Play all", "Resume"].includes(label)) return each;
+      if (!run || !["Play", "Play all", "Continue"].includes(label)) return each;
       return {
         ...each,
         run: () => {
