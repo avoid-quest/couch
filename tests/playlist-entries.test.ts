@@ -7,6 +7,7 @@ import {
   capturePlaylistEntries,
   createPlaylists,
 } from "../src/server/playlists";
+import { openDatabase } from "../src/server/sqlite";
 import type { SavedPlaylist } from "../src/shared/playlists";
 
 afterEach(() => {
@@ -131,4 +132,54 @@ test("an evening is saved whole, named by the day it began, and can be named aft
     "New Year"
   );
   playlists.close();
+});
+
+test("a list none of whose entries can be read is hidden, and nothing is saved over it", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "couch-lists-"));
+  const databasePath = join(folder, "couch.sqlite");
+  const song = {
+    id: "song",
+    title: "Pelota",
+    source: "web:https://example.com/pelota",
+  };
+  const lists = createPlaylists({
+    databasePath,
+    queue: () => [song],
+    loadQueue: () => {},
+    onChange: () => {},
+  });
+  const db = openDatabase(databasePath);
+  const unreadable = JSON.stringify([{ id: 7 }, { title: "No source" }]);
+  for (const [id, entries] of [
+    ["empty", "[]"],
+    ["odd", unreadable],
+  ] as const)
+    db.query(
+      "INSERT INTO saved_playlists (id, name, name_key, revision, updatedAt, entries) VALUES (?, ?, ?, 1, 1, ?)"
+    ).run(id, id, id, entries);
+  const shown = async () =>
+    (
+      await lists.handle(new Request("http://couch/api/playlists"))
+    ).json() as Promise<{ playlists: { id: string; entryCount: number }[] }>;
+  expect(
+    (await shown()).playlists.map(({ id, entryCount }) => [id, entryCount])
+  ).toEqual([["empty", 0]]);
+  const saved = await lists.handle(
+    new Request("http://couch/api/playlists/odd", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ revision: 1, operation: "saveQueue" }),
+    })
+  );
+  expect(saved.ok).toBe(false);
+  expect(
+    db
+      .query<{ entries: string }>(
+        "SELECT entries FROM saved_playlists WHERE id = 'odd'"
+      )
+      .get()?.entries
+  ).toBe(unreadable);
+  db.close();
+  lists.close();
+  rmSync(folder, { recursive: true });
 });

@@ -352,7 +352,7 @@ test("a browser from before Discover folded into Home brings the order its sourc
   ]);
 });
 
-test("a saved Home loads without the row this Couch doesn't know, and says so when it can't be read", async () => {
+test("a saved Home loads without the row this Couch doesn't know, keeps it, and says so when it can't be read", async () => {
   const directory = mkdtempSync(join(tmpdir(), "couch-home-"));
   const databasePath = join(directory, "couch.sqlite");
   createHome({ databasePath, onChange: () => undefined }).close();
@@ -379,6 +379,21 @@ test("a saved Home loads without the row this Couch doesn't know, and says so wh
     status: 200,
     text: JSON.stringify({ rows: [blob] }),
   });
+  const home = createHome({ databasePath, onChange: () => undefined });
+  const changed = await home.handle(
+    new Request("http://couch/api/home", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ changes: [{ id: blob.id, shown: false }] }),
+    })
+  );
+  home.close();
+  expect(await changed.json()).toEqual({ rows: [{ ...blob, shown: false }] });
+  const db = openDatabase(databasePath);
+  expect(
+    db.query<{ home: string }>("SELECT home FROM home").get()?.home
+  ).toContain('{"id":"a-row-of-later","shown":true}');
+  db.close();
   save('{"rows":[');
   const unreadable = await read();
   expect(unreadable.status).toBe(500);

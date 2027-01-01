@@ -33,7 +33,9 @@ export const entriesIn = (value: unknown): QueueEntry[] =>
 
 export function savedEntries(text: string): QueueEntry[] | null {
   const value = savedJson(text);
-  return Array.isArray(value) ? value.filter(isEntry) : null;
+  if (!Array.isArray(value)) return null;
+  const entries = value.filter(isEntry);
+  return value.length && !entries.length ? null : entries;
 }
 
 export const isActor = (value: unknown): value is PlaybackActor =>

@@ -32,13 +32,16 @@ const isFresh = (value: unknown): value is Fresh =>
       (value.item.collection.parent === undefined ||
         hasLink(value.item.collection.parent))));
 
-function savedSeen(text: string): Record<string, Seen> {
+function savedSeen(
+  text: string | null | undefined
+): Record<string, Seen> | undefined {
   const value = savedJson(text);
-  return Object.fromEntries(
-    Object.entries(Predicate.isObject(value) ? value : {}).flatMap(
-      ([id, seen]) => (isSeen(seen) ? [[id, seen]] : [])
-    )
+  if (!Predicate.isObject(value)) return;
+  const all = Object.entries(value);
+  const seen = all.flatMap(([id, item]): [string, Seen][] =>
+    isSeen(item) ? [[id, item]] : []
   );
+  return all.length && !seen.length ? undefined : Object.fromEntries(seen);
 }
 
 function savedFresh(text: string): Fresh[] {
@@ -143,15 +146,15 @@ export function createNewest({
       () => undefined
     );
     if (shutdown.signal.aborted) return false;
-    const known = before?.seen ? savedSeen(before.seen) : undefined;
-    const seen = answer ? remember(known, answer, now()) : known;
-    const fresh =
-      answer && seen
-        ? JSON.stringify(freshIn(answer, seen, now()))
-        : before?.fresh;
+    let { fresh = "[]", seen = null } = before ?? {};
+    if (answer) {
+      const known = remember(savedSeen(seen), answer, now());
+      seen = JSON.stringify(known);
+      fresh = JSON.stringify(freshIn(answer, known, now()));
+    }
     db.query(
       "INSERT INTO newest VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET fresh = excluded.fresh, seen = excluded.seen, readAt = excluded.readAt"
-    ).run(page.id, fresh ?? "[]", seen ? JSON.stringify(seen) : null, now());
+    ).run(page.id, fresh, seen, now());
     return !before || fresh !== before.fresh;
   };
   const isDue = (readAt?: number) =>

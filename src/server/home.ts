@@ -71,9 +71,10 @@ function change(value: unknown): HomeChange {
 
 const isSavedRow = (value: unknown): value is HomeRow =>
   Predicate.isObject(value) &&
-  (isHomeRowId(value.id) || isHomePage(value.id)) &&
+  typeof value.id === "string" &&
   typeof value.shown === "boolean" &&
   (value.name === undefined || typeof value.name === "string");
+const isKnownRow = ({ id }: HomeRow) => isHomeRowId(id) || isHomePage(id);
 const isArranger = oneOf(["nobody", "default", "device", "house"]);
 function savedHome(text: string): Home {
   const value = savedJson(text);
@@ -115,7 +116,7 @@ export function createHome({
     if (!row) throw new Error("Couch's Home is missing from its database.");
     return row;
   };
-  const read = () => savedHome(stored().home);
+  const readRows = () => homeRows(savedHome(stored().home)).filter(isKnownRow);
   const write = (edit: (home: Home) => Home) => {
     const changed = db.transaction(() => {
       const before = stored().home;
@@ -145,7 +146,7 @@ export function createHome({
       try {
         authorize();
         if (path === "/api/home" && request.method === "GET")
-          return Response.json({ rows: homeRows(read()) });
+          return Response.json({ rows: readRows() });
         if (request.method !== "POST")
           return new Response(null, {
             status: 405,
@@ -177,7 +178,7 @@ export function createHome({
             arranged || pairedAt === null || pairedAt < stored().since;
           if (hadOne) write((home) => bringHome(home, { rows, arranged }));
         } else throw new ControllerError("Home endpoint not found.", 404);
-        return Response.json({ rows: homeRows(read()) });
+        return Response.json({ rows: readRows() });
       } catch (error) {
         return failure(error, "Couldn't change Home.");
       }
