@@ -20,36 +20,45 @@ function audioSession(t: TestContext) {
   > = [];
   const readdir = fs.readdirSync,
     exists = fs.existsSync;
-  t.mock.method(fs, "existsSync", (path) =>
+  t.mock.method(fs, "existsSync", (path: fs.PathLike) =>
     path === "/usr/bin/pactl" ? failure !== "ENOENT" : exists(path)
   );
-  t.mock.method(fs, "readdirSync", (path, ...args) =>
-    path === "/proc" ? [] : readdir(path, ...args)
+  t.mock.method(fs, "readdirSync", (...call: Parameters<typeof readdir>) =>
+    call[0] === "/proc" ? [] : readdir(...call)
   );
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  t.mock.method(childProcess, "execFile", (_file, args, _options, callback) => {
-    const failed = failure;
-    queueMicrotask(() => {
-      if (failed === "ENOENT" || failed === "ECONNREFUSED")
-        return callback(
-          Object.assign(new Error("private subprocess detail"), {
-            code: failed,
-          }),
-          ""
+  t.mock.method(
+    childProcess,
+    "execFile",
+    (
+      _file: string,
+      args: string[],
+      _options: object,
+      callback: (error: Error | null, stdout: string) => void
+    ) => {
+      const failed = failure;
+      queueMicrotask(() => {
+        if (failed === "ENOENT" || failed === "ECONNREFUSED")
+          return callback(
+            Object.assign(new Error("private subprocess detail"), {
+              code: failed,
+            }),
+            ""
+          );
+        const value = args.includes("sinks")
+          ? [{ index: 1, name: "speakers", volume: { left: { value: 32768 } } }]
+          : [];
+        callback(
+          null,
+          failed === "invalid"
+            ? "private invalid response"
+            : args[0] === "get-default-sink"
+              ? "speakers"
+              : JSON.stringify(value)
         );
-      const value = args.includes("sinks")
-        ? [{ index: 1, name: "speakers", volume: { left: { value: 32768 } } }]
-        : [];
-      callback(
-        null,
-        failed === "invalid"
-          ? "private invalid response"
-          : args[0] === "get-default-sink"
-            ? "speakers"
-            : JSON.stringify(value)
-      );
-    });
-  });
+      });
+    }
+  );
   t.mock.method(childProcess, "spawn", () => {
     const child = Object.assign(new EventEmitter(), {
       stdout: new PassThrough(),
@@ -155,7 +164,7 @@ for (const destination of ["browser", "host picture"] as const)
     { skip: process.platform !== "linux" },
     async (t) => {
       const exists = fs.existsSync;
-      t.mock.method(fs, "existsSync", (path) =>
+      t.mock.method(fs, "existsSync", (path: fs.PathLike) =>
         path === "/usr/bin/pactl" ? false : exists(path)
       );
       syncBuiltinESMExports();

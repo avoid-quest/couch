@@ -6,6 +6,9 @@ import { readProviderText } from "../src/server/providers/http";
 import { createProviders } from "../src/server/providers/index";
 import { createSession } from "../src/server/session";
 import { openStore } from "../src/server/store";
+import { standIn } from "./values.fixture";
+
+type Browse = NonNullable<Parameters<typeof createProviders>[0]["browse"]>;
 
 test("the providers handler preserves a safe extraction error", async () => {
   const message = "This isn't available in your region.";
@@ -14,7 +17,7 @@ test("the providers handler preserves a safe extraction error", async () => {
   };
   const providers = createProviders({
     databasePath: ":memory:",
-    browse: { bandcamp } as Parameters<typeof createProviders>[0]["browse"],
+    browse: standIn<Browse>({ bandcamp }),
   });
   try {
     const response = await providers.handle(
@@ -43,7 +46,7 @@ for (const error of [
     };
     const providers = createProviders({
       databasePath: ":memory:",
-      browse: { bandcamp } as Parameters<typeof createProviders>[0]["browse"],
+      browse: standIn<Browse>({ bandcamp }),
     });
     const request = () =>
       new Request(
@@ -68,14 +71,14 @@ for (const error of [
 test("a provider fetch timeout gets safe copy", async () => {
   const providers = createProviders({
     databasePath: ":memory:",
-    browse: {
+    browse: standIn<Browse>({
       youtube: async () => {
         throw new DOMException(
           "https://private.example/?token=PRIVATE",
           "TimeoutError"
         );
       },
-    } as Parameters<typeof createProviders>[0]["browse"],
+    }),
   });
   try {
     const response = await providers.handle(

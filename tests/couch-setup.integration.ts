@@ -426,7 +426,6 @@ for (const [manifest, damage] of [
         const list = join(environment.root, "usr/share/couch/tv", manifest);
         rmSync(list);
         if (damage === "empty") writeFileSync(list, "");
-        if (damage === "directory") mkdirSync(list);
         const refusal =
           "The Couch package's TV lists in /usr/share/couch/tv are missing or unreadable. Reinstall its Debian package.";
         if (mode === "--inspect") {

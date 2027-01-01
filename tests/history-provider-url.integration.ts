@@ -7,6 +7,7 @@ import { playbackMediaId } from "../src/server/progress";
 import { openStore, type Store } from "../src/server/store";
 import type { QueueEntry } from "../src/shared/protocol";
 import type { HistoryItem } from "../src/shared/viewing";
+import { present, standIn } from "./values.fixture";
 
 const mediaId = `media:${"a".repeat(64)}`;
 async function history(
@@ -37,25 +38,25 @@ async function history(
     }
   );
   try {
-    return (await read(store))[0];
+    return present((await read(store))[0]);
   } finally {
     store.close();
   }
 }
 
-async function read(store: Store, query = "") {
+async function read(store: Store, query = ""): Promise<HistoryItem[]> {
   const catalog = createCatalog({
     radio: {} as Parameters<typeof createCatalog>[0]["radio"],
     viewing: {
       store,
       continuing: createContinue({ store }),
-      session: {
+      session: standIn<Viewing>({
         state: {
           activeProfile: { id: "household", name: "Household" },
           queue: [],
           currentEntryId: null,
         },
-      } as Viewing,
+      }),
     },
   });
   const response = await catalog.handle(
@@ -97,7 +98,7 @@ for (const url of [
     assert.equal(item.url, url);
     assert.equal(item.position, 183);
     assert.equal(item.mediaId, mediaId);
-    assert.equal(item.source, undefined);
+    assert.ok(!("source" in item));
   });
 
 for (const source of [
@@ -126,7 +127,7 @@ for (const source of [
   test(`history does not expose private or unsupported source ${source.split("?")[0]}`, async () => {
     const item = await history(source);
     assert.equal(item.url, undefined);
-    assert.equal(item.source, undefined);
+    assert.ok(!("source" in item));
     assert.ok(!JSON.stringify(item).includes("PRIVATE"));
   });
 
@@ -276,7 +277,7 @@ test("an old play is found behind many newer ones that are called nearly so", as
     );
   try {
     const found = await read(store, "?limit=50&q=heat");
-    assert.equal(found[0].title, "Heat");
+    assert.equal(found[0]?.title, "Heat");
     assert.equal(found.length, 50);
   } finally {
     store.close();

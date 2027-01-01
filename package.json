@@ -23,7 +23,7 @@
     "build": "bun scripts/build.ts",
     "app": "bun run build && bun scripts/app.ts",
     "package": "bun run build && bun scripts/package.ts",
-    "typecheck": "effect-tsgo tsrs --noEmit && effect-tsgo tsrs --noEmit -p src/client && tsc --noEmit -p scripts && tsc --noEmit -p app",
+    "typecheck": "effect-tsgo tsrs --noEmit && effect-tsgo tsrs --noEmit -p src/client && tsc --noEmit -p scripts && tsc --noEmit -p app && effect-tsgo tsrs --noEmit -p tests && effect-tsgo tsrs --noEmit -p tests/tsconfig.node.json",
     "web:dev": "bun run --cwd apps/web dev",
     "web:build": "bun run --cwd apps/web build",
     "web:deploy": "bun run --cwd apps/web deploy",

@@ -30,6 +30,9 @@ import type {
   ProviderItem,
   ProviderPage,
 } from "../src/shared/providers";
+import { present, standIn } from "./values.fixture";
+
+type Browse = NonNullable<Parameters<typeof createProviders>[0]["browse"]>;
 
 const channel = "https://www.youtube.com/channel/UC4eYXhJI4-7wSWc8UNRwD4A";
 const alias = "https://www.youtube.com/@nprmusic";
@@ -95,10 +98,13 @@ function catalog(
 ) {
   return createProviders({
     databasePath,
-    browse: { youtube: browse } as Parameters<
-      typeof createProviders
-    >[0]["browse"],
+    browse: standIn<Browse>({ youtube: browse }),
   });
+}
+async function readFavorites(providers: ReturnType<typeof createProviders>) {
+  const response = await providers.handle(get("/api/providers/favorites"));
+  const { favorites }: { favorites: ProviderItem[] } = await response.json();
+  return favorites;
 }
 function forLater(providers: ReturnType<typeof createProviders>) {
   return createForLater({
@@ -160,12 +166,10 @@ test("channel aliases and search share one new favorite and canonical section li
       ).status,
       200
     );
-    const { favorites } = await (
-      await providers.handle(get("/api/providers/favorites"))
-    ).json();
+    const favorites = await readFavorites(providers);
     assert.equal(favorites.length, 1);
-    assert.equal(favorites[0].url, channel);
-    assert.equal(favorites[0].title, creator.title);
+    assert.equal(favorites[0]?.url, channel);
+    assert.equal(favorites[0]?.title, creator.title);
   } finally {
     providers.close();
   }
@@ -199,9 +203,7 @@ test("a saved item keeps its cover's sizes, one without them its address, and an
         (await save({ ...item, thumbnail, images: wrong })).status,
         400
       );
-    const saved = async () =>
-      (await (await providers.handle(get("/api/providers/favorites"))).json())
-        .favorites[0];
+    const saved = async () => present((await readFavorites(providers))[0]);
     assert.equal((await save({ ...item, thumbnail, images })).status, 200);
     assert.deepEqual((await saved()).images, images);
     const other = { ...item, thumbnail, images: undefined };
@@ -262,16 +264,14 @@ test("legacy and newly saved ID titles use their known channel name without look
     onChange() {
       changes++;
     },
-    browse: {
+    browse: standIn<Browse>({
       youtube: async () => {
         lookups++;
         throw new Error("Saved must not browse");
       },
-    } as Parameters<typeof createProviders>[0]["browse"],
+    }),
   });
-  const read = async () =>
-    (await (await providers.handle(get("/api/providers/favorites"))).json())
-      .favorites as ProviderItem[];
+  const read = async () => readFavorites(providers);
   try {
     assert.deepEqual(await read(), [{ ...legacy, title: legacy.subtitle }]);
     assert.equal(
@@ -362,9 +362,7 @@ for (const duplicate of [false, true]) {
       get(
         `/api/providers/youtube/items?${new URLSearchParams({ url: alias })}`
       );
-    const read = async () =>
-      (await (await providers.handle(get("/api/providers/favorites"))).json())
-        .favorites;
+    const read = async () => readFavorites(providers);
     try {
       await providers.handle(post("/api/providers/favorites", { item: saved }));
       if (duplicate)
@@ -423,8 +421,8 @@ test("channel video credits survive browse, Save and full-list Queue metadata", 
       get(`/api/providers/youtube/items?${new URLSearchParams({ url })}`)
     );
     assert.equal(response.status, 200);
-    const page = await response.json();
-    const item = page.items[0];
+    const page: ProviderPage = await response.json();
+    const item = present(page.items[0]);
     assert.deepEqual(page.parent, creator);
     assert.deepEqual(item.creator, creator);
     assert.equal(item.subtitle, creator.title);

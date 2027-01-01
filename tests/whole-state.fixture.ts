@@ -6,10 +6,14 @@ import type {
 import { createSessionParts } from "../src/shared/session-parts";
 
 const parts = new WeakMap<object, ReturnType<typeof createSessionParts>>();
+export type WholeMessage =
+  | ServerMessage
+  | { type: "state"; state: SessionState };
+
 export function withState(
   socket: object,
   message: ServerMessage
-): ServerMessage | { type: "state"; state: SessionState } {
+): WholeMessage {
   if (!parts.has(socket)) parts.set(socket, createSessionParts());
   const state = parts.get(socket)!(message);
   return state ? { type: "state", state } : message;

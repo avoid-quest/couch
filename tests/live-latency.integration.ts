@@ -19,6 +19,7 @@ import { WebSocketServer } from "ws";
 import { physical } from "../packaging/tv/evidence.js";
 import { createSendspin } from "../src/server/sendspin";
 import { writeEvidence } from "./evidence";
+import { present, progressOf } from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const available =
@@ -221,7 +222,7 @@ for (const silent of [false, true])
             (receiver) =>
               receiver.frames.length >= 10 &&
               receiver.metadata.some(
-                (item) => item.progress?.playback_speed === 1000
+                (item) => progressOf(item)?.playback_speed === 1000
               )
           ),
         "Live audio and its clock did not start"
@@ -248,10 +249,10 @@ for (const silent of [false, true])
         );
       const frame = first!.frames[0]!,
         point = first!.metadata.find(
-          (item) => item.progress?.playback_speed === 1000
+          (item) => progressOf(item)?.playback_speed === 1000
         )!;
       const sourcePosition =
-        point.progress!.track_progress / 1000 +
+        present(progressOf(point)).track_progress / 1000 +
         (frame.timestamp - point.timestamp) / 1e6;
       const age =
         frame.capturePosition +

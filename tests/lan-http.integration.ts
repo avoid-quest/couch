@@ -13,6 +13,16 @@ import WebSocket from "ws";
 import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
 
+async function readConnection(response: Response) {
+  const connection: { urls: string[]; remoteControlEnabled: boolean } =
+    await response.json();
+  return connection;
+}
+async function readToken(response: Response) {
+  const { token }: { token: string } = await response.json();
+  return token;
+}
+
 const candidate = Object.entries(networkInterfaces()).find(
   ([name, entries]) => {
     try {
@@ -177,8 +187,8 @@ test(
   async (t) => {
     const f = await fixture(t, true);
     assert.deepEqual(f.hub.urls, [f.https, f.http]);
-    const connection = await fetch(`${f.http}/api/connection`).then(
-      (response) => response.json()
+    const connection = await readConnection(
+      await fetch(`${f.http}/api/connection`)
     );
     assert.deepEqual(connection.urls, [f.https, f.http]);
     assert.equal(await f.secure(), 200);
@@ -213,7 +223,7 @@ test(
       await assert.rejects(once(f.ws(token), "open"), /401/);
     const paired = await f.pair("123456");
     assert.equal(paired.status, 200);
-    const { token } = await paired.json();
+    const token = await readToken(paired);
     await assert.rejects(
       once(f.ws(token, "http://foreign.example"), "open"),
       /403/
@@ -221,12 +231,13 @@ test(
     const socket = f.ws(token);
     await new Promise<void>((resolve) =>
       socket.on("message", (data) => {
-        if (JSON.parse(String(data)).type === "playback") resolve();
+        const message: { type: string } = JSON.parse(String(data));
+        if (message.type === "playback") resolve();
       })
     );
-    const controller = (
-      await (await f.pair("123456", f.http, "v".repeat(43))).json()
-    ).token;
+    const controller = await readToken(
+      await f.pair("123456", f.http, "v".repeat(43))
+    );
     const sharing = (bearer: string) =>
       fetch(`${f.http}/api/settings/sharing`, {
         method: "POST",
@@ -247,11 +258,8 @@ test(
     );
     await closed;
     assert.equal(
-      (
-        await fetch(`${f.hub.origin}/api/connection`).then((response) =>
-          response.json()
-        )
-      ).remoteControlEnabled,
+      (await readConnection(await fetch(`${f.hub.origin}/api/connection`)))
+        .remoteControlEnabled,
       false
     );
     await until(async () =>
@@ -298,13 +306,13 @@ test(
       200
     );
     assert.equal(await f.secure(), 200);
-    const { token } = await (await f.pair("123456")).json();
+    const token = await readToken(await f.pair("123456"));
     const plain = f.ws(token);
     await once(plain, "message");
     const secureId = "u".repeat(43);
-    const secureToken = (
-      await (await f.pair("123456", f.http, secureId)).json()
-    ).token;
+    const secureToken = await readToken(
+      await f.pair("123456", f.http, secureId)
+    );
     const http = (bearer: string, body?: string) =>
       fetch(`${f.http}/api/settings/http`, {
         method: body ? "POST" : "GET",

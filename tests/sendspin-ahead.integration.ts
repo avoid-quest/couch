@@ -18,6 +18,7 @@ import { WebSocketServer } from "ws";
 import { createPassThrough } from "../src/server/pass-through";
 import { createSendspin } from "../src/server/sendspin";
 import type { PlayerState } from "../src/shared/protocol";
+import { progressOf } from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const available =
@@ -227,7 +228,7 @@ async function fixture(
     });
     clients.push(client);
     client.addMetadataListener(({ metadata }) => {
-      const { track_progress, playback_speed } = metadata?.progress ?? {};
+      const { track_progress, playback_speed } = progressOf(metadata) ?? {};
       if (track_progress === undefined || playback_speed === undefined) return;
       const { timestamp } = metadata!;
       progress.push({
@@ -600,11 +601,12 @@ for (const source of [
         frames.push({ timestamp, bytes: Buffer.from(bytes) })
       );
       client.addMetadataListener(({ metadata }) => {
-        if (metadata?.progress)
+        const progress = progressOf(metadata);
+        if (metadata && progress)
           clocks.push({
             at: metadata.timestamp,
-            position: metadata.progress.track_progress / 1000,
-            playing: metadata.progress.playback_speed > 0,
+            position: progress.track_progress / 1000,
+            playing: progress.playback_speed > 0,
           });
       });
       t.after(async () => {
@@ -921,7 +923,7 @@ test(
       "end player,visualizer",
       "start",
     ]);
-    group.send({ type: "stop", playbackId: "pause" });
+    group.send({ type: "stop" });
     await until(
       () => speaker.streams.includes("end"),
       "Stop never ended the stream"

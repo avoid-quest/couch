@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import type { lookup } from "node:dns/promises";
 import { test } from "node:test";
 
 import { createLanListener } from "../src/server/lan-listener";
 import { lanNames, resolverSearchDomains } from "../src/server/lan-name";
+import { lookupOf } from "./values.fixture";
 
 test("the machine hostname joins the resolver search domain and keeps qualified fallback", () => {
   assert.deepEqual(
@@ -71,11 +71,9 @@ test("automatic names need exact LAN DNS, recover after DNS repair, and yield to
     ["wrong.home", ["192.168.1.99"]],
     ["mixed.home", [address, "192.168.1.99"]],
   ]);
-  const resolve = (async (name: string) =>
-    (answers.get(name) ?? (available ? [address] : [])).map((address) => ({
-      address,
-      family: 4,
-    }))) as typeof lookup;
+  const resolve = lookupOf(
+    (name) => answers.get(name) ?? (available ? [address] : [])
+  );
   const lan = createLanListener({
     port,
     enabled: true,

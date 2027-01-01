@@ -269,6 +269,7 @@ test("a quality change while buffering retains the latest seek, pause and audio 
           kind: "video",
           index: 0,
           label: "Picture",
+          language: "",
           selected: true,
         },
         {
@@ -347,6 +348,7 @@ for (const newerSeek of ["none", "absolute", "relative"] as const)
               kind: "subtitle",
               index: 2,
               label: "Custom captions",
+              language: "",
               selected: true,
             },
           ],
@@ -586,7 +588,7 @@ test("starting an async source from idle skips stop, while replacing active or e
   try {
     session.command({ type: "enqueue", entry: entry("one"), playNow: true });
     assert.deepEqual(
-      commands,
+      [...commands],
       [],
       "no redundant stop while starting from idle"
     );

@@ -33,7 +33,7 @@ import type {
 } from "../src/shared/protocol";
 import { aliveMessage } from "../src/shared/protocol";
 import { executableName, nodeExecutables } from "./executable.fixture";
-import { withState } from "./whole-state.fixture";
+import { withState, type WholeMessage } from "./whole-state.fixture";
 
 export async function until(predicate: () => boolean) {
   const deadline = Date.now() + 15_000;
@@ -208,7 +208,7 @@ setInterval(() => {}, 1000);
         }
       );
       sockets.push(socket);
-      const messages: ServerMessage[] = [],
+      const messages: WholeMessage[] = [],
         pending = new Map<
           string,
           (message: Extract<ServerMessage, { type: "result" }>) => void
@@ -356,7 +356,7 @@ setInterval(() => {}, 1000);
     };
     answerUploads(publisher);
     const streamCapture = async (
-      client: { messages: ServerMessage[] },
+      client: { messages: WholeMessage[] },
       sourceId: string,
       device = 0,
       sample?: (position: number, channel: number) => number,

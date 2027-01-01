@@ -13,6 +13,13 @@ import type {
   PlayerState,
   QueueEntry,
 } from "../src/shared/protocol";
+import type { HistoryItem } from "../src/shared/viewing";
+import { present } from "./values.fixture";
+
+async function readHistory(response: Response) {
+  const { items }: { items: HistoryItem[] } = await response.json();
+  return items;
+}
 
 const url = "https://www.youtube.com/watch?v=abcdefghijk";
 const collection = {
@@ -76,10 +83,10 @@ for (const source of [
           new Request("http://couch.local/api/progress/history"),
           false
         );
-        const history = (await response.json()).items[0];
+        const history = present((await readHistory(response))[0]);
         assert.equal(history.url, url);
         assert.equal(history.mediaId, mediaId);
-        assert.equal(history.source, undefined);
+        assert.ok(!("source" in history));
         const played = await catalog.handle(
           new Request(
             `http://couch.local/api/progress/${encodeURIComponent(history.mediaId)}/play`,
@@ -198,7 +205,7 @@ test("history selection validates context and preserves profile, authorization a
     },
     previous
   );
-  const queue = [
+  const queue: QueueEntry[] = [
     previous,
     ...Array.from({ length: 499 }, (_, index) => ({
       id: `waiting-${index}`,
@@ -482,7 +489,7 @@ function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
       false
     );
     assert.equal(response.status, 200);
-    return response.json();
+    return response;
   };
   return {
     session,
@@ -512,11 +519,8 @@ function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
       else session.command({ type: "stop" });
     },
     held: async () =>
-      (await ask("history?unfinished")).items.map(
-        ({ title, position }: { title: string; position: number }) => [
-          title,
-          position,
-        ]
+      (await readHistory(await ask("history?unfinished"))).map(
+        ({ title, position }) => [title, position]
       ),
     close: () => {
       session.close();
@@ -568,7 +572,7 @@ test("an episode that never gets past its first moment leaves its series where i
     couch.session.command({ type: "stop" });
     assert.deepEqual(await couch.held(), [["Episode 4", 700]]);
     assert.deepEqual(
-      (await couch.ask("history")).items.map(
+      (await readHistory(await couch.ask("history"))).map(
         ({ title }: { title: string }) => title
       ),
       ["Episode 4"]
@@ -583,7 +587,10 @@ test("the next episode leaves Continue at Remove, and Undo brings it back", asyn
   try {
     await couch.play(episode(1), 1400, "ended");
     const next = encodeURIComponent(playbackMediaId(episode(2))!);
-    assert.equal((await couch.ask(next)).item.title, "Episode 2");
+    const { item }: { item: HistoryItem } = await (
+      await couch.ask(next)
+    ).json();
+    assert.equal(item.title, "Episode 2");
     const undo = couch.remove(episode(2));
     assert.deepEqual(await couch.held(), []);
     undo();

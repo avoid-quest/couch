@@ -76,7 +76,7 @@ function fixture(t: TestContext) {
 
   const releases = new Map<
     Helper,
-    { version: string; data: Uint8Array; sha256: string }
+    { version: string; data: Uint8Array<ArrayBuffer>; sha256: string }
   >();
   const state = {
     requests: [] as string[],

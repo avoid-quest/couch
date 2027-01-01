@@ -17,7 +17,7 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { authorityFixture } from "./hub-authority.fixture";
-import { routes, withState } from "./whole-state.fixture";
+import { routes, withState, type WholeMessage } from "./whole-state.fixture";
 
 async function fixture() {
   const directory = mkdtempSync(join(tmpdir(), "couch-device-sharing-")),
@@ -41,7 +41,7 @@ async function fixture() {
       { headers: { Origin: hub.origin } }
     );
     sockets.push(socket);
-    const messages: ServerMessage[] = [],
+    const messages: WholeMessage[] = [],
       pending = new Map<
         string,
         (message: Extract<ServerMessage, { type: "result" }>) => void

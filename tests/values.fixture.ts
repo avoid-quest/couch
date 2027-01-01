@@ -1,3 +1,16 @@
+import type {
+  LookupAddress,
+  LookupAllOptions,
+  LookupOneOptions,
+  LookupOptions,
+} from "node:dns";
+import type { lookup } from "node:dns/promises";
+
+import type {
+  Progress,
+  SessionUpdateMetadata,
+} from "@sonn-audio/node-sendspin";
+
 export function present<Value>(value: Value): NonNullable<Value> {
   if (value === null || value === undefined) throw new Error("It isn't there");
   return value;
@@ -21,4 +34,41 @@ export function standIn<Whole>(parts: {
 }): Whole {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- A stand-in has only what the test is about, and that is the point of it.
   return parts as Whole;
+}
+
+export function lookupOf(
+  addressesOf: (name: string) => string[]
+): typeof lookup {
+  function answer(
+    name: string,
+    options: LookupAllOptions
+  ): Promise<LookupAddress[]>;
+  function answer(
+    name: string,
+    options?: LookupOneOptions | number | null
+  ): Promise<LookupAddress>;
+  function answer(
+    name: string,
+    options: LookupOptions
+  ): Promise<LookupAddress | LookupAddress[]>;
+  function answer(name: string, options?: LookupOptions | number | null) {
+    const all = addressesOf(name).map((address) => ({ address, family: 4 }));
+    const [first] = all;
+    if (!first)
+      return Promise.reject(
+        Object.assign(new Error(`getaddrinfo ENOTFOUND ${name}`), {
+          code: "ENOTFOUND",
+        })
+      );
+    const wantsAll = typeof options === "object" && options?.all;
+    return Promise.resolve(wantsAll ? all : first);
+  }
+  return answer;
+}
+
+export function progressOf(
+  metadata: SessionUpdateMetadata | undefined
+): Progress | undefined {
+  const progress = metadata?.progress;
+  return typeof progress === "object" && progress ? progress : undefined;
 }

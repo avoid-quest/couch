@@ -18,6 +18,7 @@ import { helper, startHelpers } from "../src/server/helpers";
 import { catalogueTransport } from "../src/server/providers/http";
 import { openStore } from "../src/server/store";
 import { liveFixture, until } from "./live-input.fixture";
+import { present } from "./values.fixture";
 import { youtubeFixture } from "./youtube.fixture";
 
 async function webFixture(t: TestContext) {
@@ -129,7 +130,7 @@ test("a video whose phone left while Core resolved it says so, and plays once th
     phone.socket.close();
     await until(
       () =>
-        !f.receiver.state.devices.some(
+        !present(f.receiver.state.devices).some(
           ({ id, online }) => id === phone.id && online
         )
     );
@@ -177,7 +178,7 @@ for (const [when, secondsLater, status] of [
       phone.socket.close();
       await until(
         () =>
-          !f.receiver.state.devices.some(
+          !present(f.receiver.state.devices).some(
             ({ id, online }) => id === phone.id && online
           )
       );
@@ -372,7 +373,7 @@ test(
         assert.notEqual(
           f.receiver.state.player.status,
           "error",
-          f.receiver.state.player.error
+          f.receiver.state.player.error ?? undefined
         );
         assert.ok(
           Date.now() < deadline,

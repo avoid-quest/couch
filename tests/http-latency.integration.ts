@@ -245,7 +245,11 @@ async function soundServer(t: TestContext) {
       const upgraded = upgrade(
         device
           ? {
-              rawUpgrade: (message, socket, head) => {
+              rawUpgrade: (
+                message: http.IncomingMessage,
+                socket: net.Socket,
+                head: Buffer
+              ) => {
                 taken.push(socket);
                 core.upgrade(message, socket, head, device);
               },

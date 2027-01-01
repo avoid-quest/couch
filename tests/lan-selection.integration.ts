@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import type { lookup } from "node:dns/promises";
 import type { NetworkInterfaceInfo } from "node:os";
 import { test, type TestContext } from "node:test";
 import { setImmediate } from "node:timers/promises";
 
 import { createLanListener, selectLan } from "../src/server/lan-listener";
+import { lookupOf } from "./values.fixture";
 
 const a: NetworkInterfaceInfo = {
   address: "192.168.1.20",
@@ -59,7 +59,7 @@ function fixture(t: TestContext) {
     enabled: true,
     advertised: ["http://couch.home"],
     interfaces: () => inventory,
-    resolve: (async () => [{ address: a.address, family: 4 }]) as typeof lookup,
+    resolve: lookupOf(() => [a.address]),
     start: async (network, port) => {
       const listener = { address: network.address, port, stopped: false };
       starts.push(listener);
@@ -83,6 +83,7 @@ function fixture(t: TestContext) {
     },
     urls: () => urls,
     error: () => error,
+    network: () => lan.network,
   };
 }
 
@@ -106,7 +107,7 @@ for (const loss of ["interface", "address"])
     t.mock.timers.tick(1_000);
     await setImmediate();
     assert.equal(f.lan.server, null, "losing A must not migrate sharing to B");
-    assert.equal(f.lan.network, null);
+    assert.equal(f.network(), null);
     assert.deepEqual(f.urls(), []);
     assert.match(f.error()!, /isn't on (that|a home) network/);
     assert.ok(
@@ -123,7 +124,7 @@ for (const loss of ["interface", "address"])
     f.inventory({ eth0: [a], eth1: [b] });
     t.mock.timers.tick(1_000);
     await setImmediate();
-    assert.equal(f.lan.network?.address, a.address);
+    assert.equal(f.network()?.address, a.address);
     assert.equal(f.lan.servers.length, 2);
     assert.equal(f.starts.length, 4);
     assert.ok(f.starts.every((listener) => listener.address === a.address));

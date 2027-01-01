@@ -24,7 +24,7 @@ import type {
 } from "../src/shared/protocol";
 import { heldBack } from "../src/shared/tone";
 import { sendspinVolume } from "../src/shared/volume";
-import { withState } from "./whole-state.fixture";
+import { withState, type WholeMessage } from "./whole-state.fixture";
 
 async function fixture() {
   const directory = mkdtempSync(join(tmpdir(), "couch-device-volume-")),
@@ -47,7 +47,7 @@ async function fixture() {
       { headers: { Origin: hub.origin } }
     );
     sockets.push(socket);
-    const messages: ServerMessage[] = [],
+    const messages: WholeMessage[] = [],
       pending = new Map<
         string,
         (message: Extract<ServerMessage, { type: "result" }>) => void
@@ -190,7 +190,7 @@ async function until(predicate: () => boolean) {
   }
 }
 
-const level = (messages: ServerMessage[]) => {
+const level = (messages: WholeMessage[]) => {
   const message = messages.findLast(
     (message) => message.type === "player" && message.command.type === "volume"
   );
