@@ -27,9 +27,14 @@ const arrivals = (count: number, lateMs: (index: number) => number, length = chu
     return { frame: index * length, at: last, length };
   });
 };
-// Plays them on a clock that reads `ahead` frames more than the capture's. `delays` is in ms after the capture.
-function play(chunks: { frame: number; at: number; length?: number }[], ahead = 0) {
-  const hider = createLiveHider(),
+// Plays them as a worklet does, on a clock that reads `ahead` frames more than the capture's. `delays` is in ms after the
+// capture.
+function play(
+  chunks: { frame: number; at: number; length?: number }[],
+  ahead = 0,
+  callback = quantum,
+) {
+  const hider = createLiveHider(callback),
     length = Math.floor((chunks.at(-1)!.frame + chunkFrames) / quantum) * quantum,
     sound = new Float32Array(length),
     right = new Float32Array(length),
@@ -392,12 +397,53 @@ test("a chunk that comes while the way back blends in is played as if it had nev
   // 5 ms late, by cable: from 5.25 ms on it's hidden, wherever the output's callbacks fall. Before that nothing is later.
   for (let late = 600; late < 608; late++)
     for (let lateMs = 3; lateMs <= 5; lateMs += 0.25) {
-      const { sound, delayAt } = play(arrivals(800, (index) => (index === late ? lateMs : 0.3))),
+      const { sound, delayAt } = play(
+          arrivals(800, (index) => (index === late ? lateMs : 0.3)),
+          0,
+          Infinity,
+        ),
         due = ((late + 1) * chunkFrames) / 48_000;
       expect(Math.abs(delayAt(due + 0.1) - delayAt(due - 0.01))).toBeLessThan(0.5);
       expect(bend(sound, 24_000)).toBeLessThan(2 * notesBend);
     }
 }, 20_000);
+
+test("a worklet goes back only where the sound ends before its next callback, which may bring the next chunk", () => {
+  // Noise, which no stretch of it fits. Chunks of 2.5 ms, one of them late, and every place a callback may begin at.
+  const length = 120,
+    late = 400,
+    noise = Float32Array.from(
+      { length: (late + 2) * length },
+      (_, i) => Math.sin(i * i * 12.9898) / 2,
+    );
+  for (const callback of [quantum, Infinity]) {
+    let strays = 0;
+    for (let begins = 0; begins < quantum; begins += 3) {
+      const hider = createLiveHider(callback),
+        out = [new Float32Array(quantum), new Float32Array(quantum)];
+      let next = 0;
+      for (let now = begins; next * length < noise.length; now += quantum) {
+        for (; (next + 1) * length + (next === late ? 300 : 14) <= now; next++) {
+          const side = noise.subarray(next * length, (next + 1) * length);
+          hider.push({ frame: next * length, stampUs: 0, channels: [side, side] }, now);
+        }
+        if (next > late) break;
+        // It may play between two frames.
+        const place = now - hider.delay(now),
+          at = Math.floor(place),
+          part = place - at,
+          heard = (i: number) => noise[at + i]! * (1 - part) + (noise[at + i + 1] ?? 0) * part;
+        hider.render(now, out);
+        if (next < late - 20) continue;
+        if (next * length - place < quantum) break;
+        strays += out[0]!.some((sample, i) => Math.abs(sample - heard(i)) > 1e-6) ? 1 : 0;
+      }
+    }
+    // A page plans ahead: there a chunk may still come while it goes back, and turns that round.
+    if (callback === quantum) expect(strays).toBe(0);
+    else expect(strays).toBeGreaterThan(10);
+  }
+});
 
 test("it leaves nothing out while a way back that turned round still blends out", () => {
   // Nothing fits in noise: with far too much in hand it looks every 50 ms, and after half a second it takes any stretch.

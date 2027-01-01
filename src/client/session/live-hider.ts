@@ -34,7 +34,7 @@ const least = 5 * ms;
 const most = 20 * ms;
 const mostLeftOut = 60 * ms;
 // It goes back this much before the sound runs out, so that both sides are there to blend. A chunk that comes by the
-// time they have blended turns that round.
+// time they have blended turns that round. A worklet waits for the callback the sound ends in: none comes within that.
 const ahead = 1.5 * ms;
 // Too much in hand: it plays this much faster, which Sendspin allows, and slower with too little, as where the output's
 // clock runs faster than the capture's. A stretch goes from here on.
@@ -102,7 +102,7 @@ const atRest = () => ({
 });
 export type Place = ReturnType<typeof atRest>;
 
-export function createLiveHider() {
+export function createLiveHider(callback = Infinity) {
   // The last 2.7 s of sound by frame, and both channels' sum, which places are compared by.
   const sound = Array.from({ length: channels }, () => new Float32Array(size)),
     sum = new Float32Array(size);
@@ -221,7 +221,7 @@ export function createLiveHider() {
   const found = { stretch: 0, fit: 0 };
   const search = (at: number, from: number, to: number, back: boolean) => {
     const length = back ? heard : overlap,
-      a = back ? at + ahead - length : at;
+      a = back ? Math.min(at + ahead, end) - length : at;
     let fit = -2,
       stretch = from;
     const look = (value: number, every: number) => {
@@ -259,6 +259,12 @@ export function createLiveHider() {
     const there = place.next + ahead - heard - begin;
     search(place.next, Math.min(from, there), Math.min(to, there), true);
     const { stretch } = found;
+    // Past the sound's end the two sides stay as far apart as they were there. They come to that without a bend.
+    for (const x of sound) {
+      const apart = (i: number) => x[i & mask]! - x[(i - stretch) & mask]!;
+      for (let i = end; i < place.next + ahead; i++)
+        x[i & mask] = x[(i - stretch) & mask]! + apart(i - 1) + 0.7 * (apart(i - 1) - apart(i - 2));
+    }
     place.stretch = stretch;
     place.repeated += stretch;
     place.next -= stretch;
@@ -268,7 +274,7 @@ export function createLiveHider() {
   // The next sound came before the way back has blended in: that fades out again from where it is.
   const stay = () => {
     const blended = place.next - place.dryAt - place.leaves;
-    if (place.dryAt < 0 || place.leaves >= 0 || blended > ahead) return;
+    if (callback < Infinity || place.dryAt < 0 || place.leaves >= 0 || blended > ahead) return;
     if (left() + place.leaves <= blended) return;
     place.next -= place.leaves;
     place.repeated += place.leaves;
@@ -386,8 +392,8 @@ export function createLiveHider() {
           place.repeated = place.stretch = 0;
           place.isDying = false;
         }
-        if (!place.isSilent && left() <= (place.part ? 1 : 0)) {
-          if (place.dryAt < 0) place.dryAt = place.next;
+        if (!place.isSilent && left() - (place.part ? 1 : 0) < Math.min(1, callback - ahead - i)) {
+          if (place.dryAt < 0) place.dryAt = callback < Infinity ? end - 1 : place.next;
           // The same few milliseconds over and over would buzz, so it goes further back each time.
           const from = place.stretch ? place.stretch + 2 * ms : least,
             room = air.soon + furthest - (now + i - place.next);

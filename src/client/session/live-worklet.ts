@@ -34,7 +34,7 @@ registerProcessor(
       }: MessageEvent<{ port: MessagePort; ring?: LiveRing; isLive: boolean }>) => {
         // Allow Core's 30 s send window plus the 5 s listener delay, in 5 ms chunks.
         const timeline = data.isLive
-          ? createLiveHider()
+          ? createLiveHider(128)
           : createLiveTimeline(sampleRate, (30_000 + 5_000) / 5);
         this.timeline = timeline;
         this.feed = data.port;
