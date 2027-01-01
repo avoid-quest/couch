@@ -62,7 +62,7 @@ type SubtitleInput = {
 
 const QUALITY_CHOICES = ["best", "1080p", "720p", "480p"] as const;
 const MAX_SUBTITLES = 16;
-const AUDIO_CODEC_RE = /^(?:mp4a(?:\.|$)|ac-3$|ec-3$|opus$|flac$|vorbis$)/iu;
+const AUDIO_CODEC_RE = /^(?:mp4a(?:\.|$)|ac-3$|ec-3$|opus$|flac$|vorbis$)/u;
 const cleanText = (value: unknown, limit = 200) =>
   typeof value === "string"
     ? value
@@ -77,7 +77,7 @@ export function mediaUrl(value: unknown): string {
   if (
     typeof value !== "string" ||
     value.length > 8192 ||
-    !/^https?:\/\//iu.test(value) ||
+    !/^https?:\/\//u.test(value.toLowerCase()) ||
     /[\u0000-\u0020\u007f\\]/u.test(value)
   )
     throw new Error(INVALID_MEDIA_URL);
@@ -237,7 +237,8 @@ function isAudioOnlyVariant(variant: HlsVariantStream): boolean {
     .map((codec) => codec.trim())
     .filter(Boolean);
   return (
-    (!!codecs?.length && codecs.every((codec) => AUDIO_CODEC_RE.test(codec))) ||
+    (!!codecs?.length &&
+      codecs.every((codec) => AUDIO_CODEC_RE.test(codec.toLowerCase()))) ||
     variant.attributes.VIDEO?.toLowerCase() === "audio_only"
   );
 }

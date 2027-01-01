@@ -25,7 +25,8 @@ async function moduleNotices(entry: string) {
   const files = await readdir(directory, { withFileTypes: true });
   const licenses = files.filter(
     (file) =>
-      file.isFile() && /^(?:licen[sc]e|copying)(?:\..*)?$/iu.test(file.name)
+      file.isFile() &&
+      /^(?:licen[sc]e|copying)(?:\..*)?$/u.test(file.name.toLowerCase())
   );
   if (!licenses.length)
     throw new Error(`Missing license for bundled relay dependency ${name}.`);

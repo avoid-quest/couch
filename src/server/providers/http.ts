@@ -210,7 +210,7 @@ function htmlText(value: string): string {
   if (!/[<&]/u.test(value)) return value;
   let text = "";
   const html = value.replace(
-    /&(?!(?:[a-z][a-z0-9]*|#(?:[0-9]+|x[0-9a-f]+));)/giu,
+    /&(?!(?:[a-zA-Z][a-zA-Z0-9]*|#(?:[0-9]+|[xX][0-9a-fA-F]+));)/gu,
     "&amp;"
   );
   let hiddenStart = 0;
