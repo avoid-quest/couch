@@ -147,7 +147,8 @@ export function useMediaSession() {
 
   const act = useEffectEvent(
     (action: MediaSessionAction, details: MediaSessionActionDetails) => {
-      if (!playbackId || !allowed[action as keyof typeof allowed]) return;
+      const known = actions.find((own) => own === action);
+      if (!playbackId || !known || !allowed[known]) return;
       const seek = (to: number) =>
         ({
           type: "seek",
@@ -161,8 +162,10 @@ export function useMediaSession() {
             ? { type: "stop", playbackId }
             : action === "nexttrack"
               ? { type: "next", playbackId }
-              : action === "seekto" && Number.isFinite(details.seekTime)
-                ? seek(details.seekTime!)
+              : action === "seekto" &&
+                  details.seekTime !== undefined &&
+                  Number.isFinite(details.seekTime)
+                ? seek(details.seekTime)
                 : action === "seekbackward" || action === "seekforward"
                   ? {
                       type: "seek",

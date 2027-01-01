@@ -40,9 +40,7 @@ export function PlayingOn({
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser says when it lets no sound out.
   useEffect(() => onBlocked(setIsBlocked), []);
   const isPaused = playback.status === "paused";
-  const own = playback.outputs.find(
-    (output) => output.deviceId === deviceId()
-  )!;
+  const own = playback.outputs.find((output) => output.deviceId === deviceId());
   const count = playback.outputs.filter((output) => !output.error).length;
   const place =
     count === 1
@@ -71,6 +69,7 @@ export function PlayingOn({
       if (playback.outputs.length > 1) await playHereToo(playback);
     },
   });
+  if (!own) return null;
   const isInSync = playback.delivery === "scheduled" && count > 1 && !isPaused;
   const words = own.error ? (
     own.error

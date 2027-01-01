@@ -1,5 +1,4 @@
 import { ButtonLink } from "@avoid.quest/ui";
-import type { QueryClient } from "@tanstack/react-query";
 import {
   createRootRouteWithContext,
   Link,
@@ -42,7 +41,6 @@ function NotFound() {
 }
 
 export const Route = createRootRouteWithContext<{
-  queryClient: QueryClient;
   identity: DeviceIdentity | null;
   localHost: boolean;
   connected: boolean;

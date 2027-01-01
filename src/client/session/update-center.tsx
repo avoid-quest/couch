@@ -18,7 +18,7 @@ import {
   type UpdateState,
   type UpdateTarget,
 } from "../../shared/updates";
-import { ApiError, apiJson, apiSend } from "../api/client";
+import { ApiError, apiJson, apiSend, unpaired } from "../api/client";
 import { errorText } from "../error-text";
 import { notice } from "../toasts";
 import { deviceId, useLocalDeviceName } from "./device-id";
@@ -122,6 +122,7 @@ function UpdateCenterSession({
   const canMaintain =
     !!credentials &&
     (identity?.authority === "host" || identity?.authority === "administrator");
+  const couch = credentials ?? unpaired;
   const client = useQueryClient();
   const name = useLocalDeviceName();
   const [local, setLocal] = useState<UpdateState>();
@@ -198,7 +199,7 @@ function UpdateCenterSession({
     queryKey: ["updates", "targets"],
     enabled: canMaintain && connected,
     queryFn: ({ signal }) =>
-      apiJson<UpdateTarget[]>(credentials!, "/api/updates/targets", { signal }),
+      apiJson<UpdateTarget[]>(couch, "/api/updates/targets", { signal }),
     refetchInterval: active ? interval : idleInterval,
     retry: false,
   });
@@ -230,7 +231,7 @@ function UpdateCenterSession({
       enabled: connected,
       queryFn: async ({ signal }: { signal: AbortSignal }) => {
         const next = await apiJson<UpdateState>(
-          credentials!,
+          couch,
           `/api/updates${suffix(target.id)}`,
           {
             signal,
@@ -239,10 +240,8 @@ function UpdateCenterSession({
         clearActionError(target.id, next);
         return next;
       },
-      refetchInterval: (query: { state: { data: unknown } }) =>
-        active || activeState(query.state.data as UpdateState | undefined)
-          ? interval
-          : idleInterval,
+      refetchInterval: (query: { state: { data: UpdateState | undefined } }) =>
+        active || activeState(query.state.data) ? interval : idleInterval,
       retry: false,
     })),
   });
@@ -250,7 +249,7 @@ function UpdateCenterSession({
     queryKey: ["updates", "helpers"],
     enabled: canMaintain && connected,
     queryFn: ({ signal }) =>
-      apiJson<HelperUpdates>(credentials!, "/api/updates/helpers", { signal }),
+      apiJson<HelperUpdates>(couch, "/api/updates/helpers", { signal }),
     refetchInterval: (query) =>
       active || query.state.data?.status === "checking"
         ? interval
@@ -270,23 +269,22 @@ function UpdateCenterSession({
           },
         ]
       : []),
-    ...remote.map((target, index) => ({
-      ...target,
-      local: false,
-      state: reads[index]?.data,
-      error:
-        actionErrors[target.id] ??
-        (reads[index]?.error
-          ? errorText(reads[index]!.error)
-          : discovery.error
-            ? errorText(discovery.error)
-            : undefined),
-    })),
+    ...remote.map((target, index) => {
+      const failed = reads[index]?.error ?? discovery.error;
+      return {
+        ...target,
+        local: false,
+        state: reads[index]?.data,
+        error:
+          actionErrors[target.id] ?? (failed ? errorText(failed) : undefined),
+      };
+    }),
   ];
 
   const localAction = async (action: UpdateAction) => {
+    if (!couchApp) throw new Error("Only the Couch app can update itself.");
     const revision = localRevision.current;
-    const next = await updateApp(couchApp!, action);
+    const next = await updateApp(couchApp, action);
     if (
       !lifetime.current.signal.aborted &&
       revision === localRevision.current
@@ -303,11 +301,9 @@ function UpdateCenterSession({
     const next =
       id === "app"
         ? await localAction({ op: "read" })
-        : await apiJson<UpdateState>(
-            credentials!,
-            `/api/updates${suffix(id)}`,
-            { signal }
-          );
+        : await apiJson<UpdateState>(couch, `/api/updates${suffix(id)}`, {
+            signal,
+          });
     signal.throwIfAborted();
     if (id !== "app") client.setQueryData(["updates", id], next);
     clearActionError(id, next);
@@ -322,13 +318,10 @@ function UpdateCenterSession({
     if (!canMaintain)
       throw new Error("Only an admin can update this Couch's media tools.");
     let next = resume
-      ? await apiJson<HelperUpdates>(credentials!, "/api/updates/helpers", {
+      ? await apiJson<HelperUpdates>(couch, "/api/updates/helpers", {
           signal,
         })
-      : await apiSend<HelperUpdates>(
-          credentials!,
-          "/api/updates/helpers/check"
-        );
+      : await apiSend<HelperUpdates>(couch, "/api/updates/helpers/check");
     while (true) {
       signal.throwIfAborted();
       client.setQueryData(["updates", "helpers"], next);
@@ -355,11 +348,9 @@ function UpdateCenterSession({
           "Media tools are still updating. Check again before restarting Couch."
         );
       await pause(signal);
-      next = await apiJson<HelperUpdates>(
-        credentials!,
-        "/api/updates/helpers",
-        { signal }
-      );
+      next = await apiJson<HelperUpdates>(couch, "/api/updates/helpers", {
+        signal,
+      });
     }
   };
   const execute = async (initial: UpdateBatch) => {
@@ -388,7 +379,7 @@ function UpdateCenterSession({
                     interrupt,
                   })
                 : await apiSend<UpdateState>(
-                    credentials!,
+                    couch,
                     `/api/updates/install${suffix(item.id)}${interrupt ? "&interrupt=1" : ""}`,
                     { version: item.version }
                   );
@@ -403,6 +394,7 @@ function UpdateCenterSession({
           }
         },
         confirm: async (item) => {
+          const startedAt = item.startedAt ?? Date.now();
           while (true) {
             let next: UpdateState | undefined;
             try {
@@ -419,13 +411,13 @@ function UpdateCenterSession({
             const last = next?.automatic?.last;
             if (
               last &&
-              last.at >= item.startedAt! &&
+              last.at >= startedAt &&
               ["failed", "rolled-back"].includes(last.outcome)
             )
               throw new Error(
                 last.error ?? `Couch ${item.version} did not start.`
               );
-            if (Date.now() - item.startedAt! >= restartTimeout) break;
+            if (Date.now() - startedAt >= restartTimeout) break;
             await pause(signal);
           }
           throw new Error(
@@ -436,10 +428,11 @@ function UpdateCenterSession({
       if (interruption(error)) throw error;
       if (!error && !signal.aborted) {
         clearBatch();
+        const [first, ...others] = initial.items;
         const message =
-          initial.items.length === 1
-            ? `Updated ${initial.items[0]!.name}`
-            : initial.items.length
+          first && !others.length
+            ? `Updated ${first.name}`
+            : first
               ? `Updated ${initial.items.length} devices`
               : "Media tools updated";
         notice(
@@ -456,10 +449,9 @@ function UpdateCenterSession({
   };
 
   const goOn = useEffectEvent((isOnline: boolean, mayMaintain: boolean) => {
-    if (runner.current) return;
+    if (runner.current || !batch) return;
     if (!batchActive(batch)) {
       if (
-        batch &&
         batch.helpers !== "failed" &&
         !batch.items.some((item) => item.status === "failed")
       )
@@ -467,13 +459,13 @@ function UpdateCenterSession({
       return;
     }
     const needsServer =
-      !["updated", "skipped"].includes(batch!.helpers) ||
-      batch!.items.some(
+      !["updated", "skipped"].includes(batch.helpers) ||
+      batch.items.some(
         (item) => item.id !== "app" && item.status !== "updated"
       );
     if (needsServer && identity && !mayMaintain) {
       const stopped: UpdateBatch = {
-        ...batch!,
+        ...batch,
         helpers: "failed",
         helperError: "Only an admin can finish updating these devices.",
       };
@@ -484,7 +476,7 @@ function UpdateCenterSession({
       return;
     }
     if (needsServer && (!mayMaintain || !isOnline)) return;
-    void execute(batch!).catch(() => {});
+    void execute(batch).catch(() => {});
   });
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- An update that was under way goes on once Core and this device can.
   useEffect(() => {
@@ -511,7 +503,7 @@ function UpdateCenterSession({
             if (target.local) next = await localAction({ op: "check" });
             else {
               next = await apiSend<UpdateState>(
-                credentials!,
+                couch,
                 `/api/updates/check${suffix(target.id)}`
               );
               signal.throwIfAborted();
@@ -579,7 +571,7 @@ function UpdateCenterSession({
       if (canMaintain) {
         try {
           const before = await apiJson<HelperUpdates>(
-            credentials!,
+            couch,
             "/api/updates/helpers",
             {
               signal: lifetime.current.signal,
@@ -618,7 +610,7 @@ function UpdateCenterSession({
       if (!canMaintain || !targets.some((target) => target.id === id))
         throw new Error("Choose a connected Couch app.");
       const next = await apiSend<UpdateState>(
-        credentials!,
+        couch,
         `/api/updates/channel${suffix(id)}`,
         {
           channel,
