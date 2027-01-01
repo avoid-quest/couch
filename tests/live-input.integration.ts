@@ -25,7 +25,7 @@ const rejectedUpload = (url: string, origin: string) =>
     socket.on("error", () => {});
   });
 
-test(
+void test(
   "capture upload is paired, secret-bound and owned by the exact publishing window",
   { timeout: 15_000 },
   async () => {
@@ -141,7 +141,7 @@ const loadCount = (client: { messages: WholeMessage[] }) =>
   ).length;
 const coreLink = /\/api\/live\/media\/[^"]*\/core\//;
 
-test(
+void test(
   "each screen's live link names its Device and stops serving it once unpaired, while the others play on",
   { timeout: 20_000 },
   async () => {
@@ -287,7 +287,7 @@ test(
   }
 );
 
-test(
+void test(
   "live playback uses ordinary controls and queue without persisting its ephemeral entry",
   { timeout: 15_000 },
   async () => {
@@ -392,7 +392,7 @@ test(
   }
 );
 
-test(
+void test(
   "ordinary Play replaces a live item in the same playback and preserves its output mix",
   { timeout: 15_000 },
   async () => {
@@ -457,7 +457,7 @@ test(
   }
 );
 
-test(
+void test(
   "Move here rejects a system-audio input on the same capturing device",
   { timeout: 15_000 },
   async () => {
@@ -489,7 +489,7 @@ test(
   }
 );
 
-test(
+void test(
   "replaying an ephemeral entry retains the saved queue's previous cursor",
   { timeout: 15_000 },
   async () => {
@@ -522,7 +522,7 @@ test(
   }
 );
 
-test("controller input cannot forge a live reference or expose malformed upload credentials", () => {
+void test("controller input cannot forge a live reference or expose malformed upload credentials", () => {
   const command = (action: unknown) =>
     JSON.stringify({ type: "command", requestId: "1", action });
   assert.throws(() =>

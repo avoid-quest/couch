@@ -238,7 +238,7 @@ async function report(scenario: Scenario = {}, json = true) {
   }
 }
 
-test(
+void test(
   "a report names the installed tuple and observations, and leaves every secret out",
   options,
   async () => {
@@ -362,7 +362,7 @@ test(
   }
 );
 
-test(
+void test(
   "one hung observation times out alone without holding up the report",
   options,
   async () => {
@@ -388,7 +388,7 @@ test(
   }
 );
 
-test(
+void test(
   "credentials in failures, damaged records and command errors never reach either report",
   options,
   async () => {

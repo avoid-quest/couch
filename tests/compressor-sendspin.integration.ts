@@ -28,7 +28,7 @@ async function until(predicate: () => boolean) {
   }
 }
 
-test(
+void test(
   "one compressed Sendspin mix feeds Opus and PCM, preserves timestamps, and applies paused edits",
   {
     timeout: 30_000,

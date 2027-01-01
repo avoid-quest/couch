@@ -63,7 +63,7 @@ const loads = (messages: WholeMessage[]) =>
     (message) => message.type === "player" && message.command.type === "load"
   ).length;
 
-test(
+void test(
   "a screen preparation failure stays on that output while healthy sound continues, and picture retry clears it",
   { timeout: 20_000 },
   async (t) => {
@@ -149,7 +149,7 @@ test(
   }
 );
 
-test(
+void test(
   "a screen that can't show its picture says why while the sound plays on, until it plays",
   { timeout: 20_000 },
   async (t) => {
@@ -180,7 +180,7 @@ test(
   }
 );
 
-test(
+void test(
   "Move here to a screen that can't show the picture is refused, and the others play on",
   { timeout: 20_000 },
   async (t) => {

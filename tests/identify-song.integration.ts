@@ -28,7 +28,7 @@ async function readItems(response: Response) {
 }
 
 for (const privatePlayback of [true, false]) {
-  test(`Core doesn't listen to ${privatePlayback ? "a private Playback" : "a private address"}`, async (t) => {
+  void test(`Core doesn't listen to ${privatePlayback ? "a private Playback" : "a private address"}`, async (t) => {
     const f = await authorityFixture(t);
     t.after(() => f.close());
     t.mock.method(dns.promises, "lookup", async () => [
@@ -153,7 +153,7 @@ const history = (
     authorize
   );
 
-test("an episode is heard at the second it plays, on its own sound track, and says where to go back to", async () => {
+void test("an episode is heard at the second it plays, on its own sound track, and says where to go back to", async () => {
   const track = {
     title: "Found song",
     artist: "Artist",
@@ -175,7 +175,7 @@ test("an episode is heard at the second it plays, on its own sound track, and sa
   assert.equal(JSON.stringify(entry).includes(source), false);
 });
 
-test("recognition is manual, takes only what plays, and returns an uncached no-match observation", async () => {
+void test("recognition is manual, takes only what plays, and returns an uncached no-match observation", async () => {
   let samples = 0,
     matches = 0;
   const audio = Buffer.from("fixture");
@@ -243,7 +243,7 @@ test("recognition is manual, takes only what plays, and returns an uncached no-m
   assert.equal(matches, 1);
 });
 
-test("authorization is rechecked before recognition and before returning a recognized song", async (t) => {
+void test("authorization is rechecked before recognition and before returning a recognized song", async (t) => {
   for (const revokedAt of ["sample", "recognize"] as const)
     await t.test(revokedAt, async () => {
       let authorized = true,
@@ -287,7 +287,7 @@ for (const revokedAt of [
   "recognize",
   "error",
 ] as const) {
-  test(`Playback programme permission is rechecked after ${revokedAt}`, async () => {
+  void test(`Playback programme permission is rechecked after ${revokedAt}`, async () => {
     let permitted = true;
     let matches = 0;
     const revoke = () => {
@@ -331,7 +331,7 @@ for (const revokedAt of [
   });
 }
 
-test("one song that can't be read hides none of the others", async (t) => {
+void test("one song that can't be read hides none of the others", async (t) => {
   const directory = await mkdtemp(
     join(tmpdir(), "couch-recognition-unreadable-")
   );
@@ -365,7 +365,7 @@ test("one song that can't be read hides none of the others", async (t) => {
   assert.deepEqual(await readItems(response), [entry]);
 });
 
-test("history survives reopening, and keeps what was found when only stations could be identified", async (t) => {
+void test("history survives reopening, and keeps what was found when only stations could be identified", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "couch-recognition-history-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const databasePath = join(directory, "couch.sqlite");
@@ -475,7 +475,7 @@ async function closedProxy(url: string) {
   );
 }
 
-test(
+void test(
   "FFmpeg sampling caps audio and protects nested requests",
   { skip: !process.env.COUCH_TEST_FFMPEG, timeout: 20_000 },
   async (t) => {

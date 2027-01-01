@@ -39,20 +39,20 @@ function open(databasePath: string) {
   };
 }
 
-test("two removals are undone one after the other, newest first", () => {
+void test("two removals are undone one after the other, newest first", () => {
   const { session, queue, saved, close } = open(":memory:");
   const remove = (entryId: string) => {
-    session.command({ type: "remove", entryId });
+    void session.command({ type: "remove", entryId });
     return session.state.queueRemoval!.token;
   };
   try {
-    session.command({
+    void session.command({
       type: "enqueue",
       entry: entry("playing"),
       playNow: true,
     });
     for (const id of ["first", "second", "third"])
-      session.command({ type: "enqueue", entry: entry(id) });
+      void session.command({ type: "enqueue", entry: entry(id) });
     const first = remove("first");
     const third = remove("third");
     assert.deepEqual(queue(), ["playing", "second"]);
@@ -60,9 +60,9 @@ test("two removals are undone one after the other, newest first", () => {
       () => session.command({ type: "restoreRemoved", token: first }),
       /Up next changed/
     );
-    session.command({ type: "restoreRemoved", token: third });
+    void session.command({ type: "restoreRemoved", token: third });
     assert.deepEqual(queue(), ["playing", "second", "third"]);
-    session.command({ type: "restoreRemoved", token: first });
+    void session.command({ type: "restoreRemoved", token: first });
     assert.deepEqual(queue(), ["playing", "first", "second", "third"]);
     assert.deepEqual(saved(), queue());
     assert.equal(session.state.currentEntryId, "playing");
@@ -74,8 +74,8 @@ test("two removals are undone one after the other, newest first", () => {
     const playing = remove("playing");
     const second = remove("second");
     assert.equal(session.state.currentEntryId, null);
-    session.command({ type: "restoreRemoved", token: second });
-    session.command({ type: "restoreRemoved", token: playing });
+    void session.command({ type: "restoreRemoved", token: second });
+    void session.command({ type: "restoreRemoved", token: playing });
     assert.deepEqual(queue(), ["playing", "first", "second", "third"]);
     assert.deepEqual(saved(), queue());
   } finally {
@@ -83,14 +83,14 @@ test("two removals are undone one after the other, newest first", () => {
   }
 });
 
-test("Up next, its place and Autoplay are where they were after a restart", () => {
+void test("Up next, its place and Autoplay are where they were after a restart", () => {
   const directory = mkdtempSync(join(tmpdir(), "couch-queue-place-"));
   const databasePath = join(directory, "couch.sqlite");
   try {
     const before = open(databasePath);
     for (const id of ["one", "two", "three"])
-      before.session.command({ type: "enqueue", entry: entry(id) });
-    before.session.command({ type: "play", entryId: "one" });
+      void before.session.command({ type: "enqueue", entry: entry(id) });
+    void before.session.command({ type: "play", entryId: "one" });
     before.session.playNewEntries([entry("two-and-a-half")], {
       continuation: {
         title: "Album",
@@ -116,7 +116,7 @@ test("Up next, its place and Autoplay are where they were after a restart", () =
         state.autoplay?.upcoming.map((item) => item.id),
         ["later", "last"]
       );
-      after.session.command({
+      void after.session.command({
         type: "enqueue",
         entry: entry("new"),
         placement: "next",
@@ -128,7 +128,7 @@ test("Up next, its place and Autoplay are where they were after a restart", () =
         "two",
         "three",
       ]);
-      after.session.command({ type: "play", entryId: "three" });
+      void after.session.command({ type: "play", entryId: "three" });
       assert.deepEqual(after.queue(), [
         "one",
         "two-and-a-half",
@@ -144,7 +144,7 @@ test("Up next, its place and Autoplay are where they were after a restart", () =
   }
 });
 
-test("a saved place that is gone, or an id saved twice, does not stop Couch from starting", () => {
+void test("a saved place that is gone, or an id saved twice, does not stop Couch from starting", () => {
   const store = openStore(":memory:");
   try {
     const saved = store.playback("couch");
@@ -176,7 +176,7 @@ test("a saved place that is gone, or an id saved twice, does not stop Couch from
   }
 });
 
-test(
+void test(
   "after a restart, Resume goes on with the whole list, on the device that asks",
   { timeout: 15_000 },
   async () => {

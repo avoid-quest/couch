@@ -7,7 +7,7 @@ import WebSocket from "ws";
 import { directUploadHeader } from "../src/shared/capture";
 import { liveFixture, until } from "./live-input.fixture";
 
-test(
+void test(
   "PCM upload belongs to one authenticated current publication request",
   { timeout: 15_000 },
   async () => {

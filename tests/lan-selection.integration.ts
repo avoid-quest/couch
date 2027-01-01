@@ -16,7 +16,7 @@ const a: NetworkInterfaceInfo = {
 };
 const b = { ...a, address: "192.168.2.20", cidr: "192.168.2.20/24" };
 
-test("Windows automatically prefers Ethernet, then Wi-Fi, over virtual adapters", () => {
+void test("Windows automatically prefers Ethernet, then Wi-Fi, over virtual adapters", () => {
   const virtual = { ...a, address: "172.28.16.1" };
   assert.equal(
     selectLan({ "vEthernet (WSL)": [virtual], "Wi-Fi": [b], Ethernet: [a] })
@@ -29,12 +29,12 @@ test("Windows automatically prefers Ethernet, then Wi-Fi, over virtual adapters"
   );
 });
 
-test("Linux automatically prefers Ethernet over Wi-Fi regardless of inventory order", () => {
+void test("Linux automatically prefers Ethernet over Wi-Fi regardless of inventory order", () => {
   assert.equal(selectLan({ wlan0: [b], eth0: [a] }).name, "eth0");
   assert.equal(selectLan({ wlp2s0: [b], enp3s0: [a] }).name, "enp3s0");
 });
 
-test("multiple adapters and addresses resolve consistently without configuration", () => {
+void test("multiple adapters and addresses resolve consistently without configuration", () => {
   const inventory = {
     "Ethernet 2": [b],
     Ethernet: [{ ...a, address: "192.168.1.100" }, a],
@@ -88,7 +88,7 @@ function fixture(t: TestContext) {
 }
 
 for (const loss of ["interface", "address"])
-  test(`automatic selection waits for its missing ${loss} across refreshes and polls`, async (t) => {
+  void test(`automatic selection waits for its missing ${loss} across refreshes and polls`, async (t) => {
     t.mock.timers.enable({ apis: ["setInterval"] });
     const f = fixture(t);
     await f.lan.refresh();

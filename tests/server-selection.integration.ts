@@ -184,7 +184,7 @@ async function fixture(
   };
 }
 
-test("a controller picks a running Playback and keeps its selection when a private pick is refused", async () => {
+void test("a controller picks a running Playback and keeps its selection when a private pick is refused", async () => {
   const f = await fixture();
   try {
     await f.play(f.phone, "film", phoneId);
@@ -228,7 +228,7 @@ test("a controller picks a running Playback and keeps its selection when a priva
   }
 });
 
-test("Stop returns to this Device's film and Undo returns to the stopped Playback", async () => {
+void test("Stop returns to this Device's film and Undo returns to the stopped Playback", async () => {
   const f = await fixture();
   try {
     await f.play(f.phone, "film", phoneId);
@@ -266,7 +266,7 @@ test("Stop returns to this Device's film and Undo returns to the stopped Playbac
   }
 });
 
-test("while nothing plays, what was cleared or removed from Up next comes back with Undo", async () => {
+void test("while nothing plays, what was cleared or removed from Up next comes back with Undo", async () => {
   const f = await fixture();
   try {
     const queue = async (id: string) => {
@@ -300,7 +300,7 @@ test("while nothing plays, what was cleared or removed from Up next comes back w
   }
 });
 
-test("Clear Up next has its Undo while something plays elsewhere, which the page doesn't go on to", async () => {
+void test("Clear Up next has its Undo while something plays elsewhere, which the page doesn't go on to", async () => {
   const f = await fixture();
   try {
     for (const id of ["one", "two"]) {
@@ -332,7 +332,7 @@ test("Clear Up next has its Undo while something plays elsewhere, which the page
   }
 });
 
-test("Try again on another device's Pause never pauses the song that follows", async () => {
+void test("Try again on another device's Pause never pauses the song that follows", async () => {
   const f = await fixture();
   try {
     await f.play(f.speaker, "song", speakerId);
@@ -351,7 +351,7 @@ test("Try again on another device's Pause never pauses the song that follows", a
   }
 });
 
-test("what each of a Device's tabs queues is told apart", async () => {
+void test("what each of a Device's tabs queues is told apart", async () => {
   const f = await fixture();
   try {
     const tabs = [await f.tab("first"), await f.tab("second")];
@@ -382,7 +382,7 @@ test("what each of a Device's tabs queues is told apart", async () => {
   }
 });
 
-test("Undo of a Stop goes once somebody else changed Up next", async () => {
+void test("Undo of a Stop goes once somebody else changed Up next", async () => {
   const f = await fixture();
   try {
     await f.play(f.phone, "film", phoneId);
@@ -409,7 +409,7 @@ test("Undo of a Stop goes once somebody else changed Up next", async () => {
   }
 });
 
-test("what was removed or queued can be undone while this page looks at another Playback", async () => {
+void test("what was removed or queued can be undone while this page looks at another Playback", async () => {
   const f = await fixture();
   try {
     await f.play(f.phone, "film", phoneId);
@@ -463,7 +463,7 @@ test("what was removed or queued can be undone while this page looks at another 
 
 for (const isTv of [true, false])
   for (const by of ["itself", "a phone"])
-    test(`${isTv ? "a TV" : "a laptop"} that ${by} stops shows nothing of what plays elsewhere, and then what a phone plays there`, async () => {
+    void test(`${isTv ? "a TV" : "a laptop"} that ${by} stops shows nothing of what plays elsewhere, and then what a phone plays there`, async () => {
       const f = await fixture();
       try {
         const [own, other] = isTv ? [f.host, f.speaker] : [f.speaker, f.host],
@@ -520,7 +520,7 @@ const staysOn = async (
 };
 
 for (const over of ["is stopped", "goes offline for a moment"])
-  test(`a pick that ${over} is over for good: what plays there next isn't shown again`, async () => {
+  void test(`a pick that ${over} is over for good: what plays there next isn't shown again`, async () => {
     const f = await fixture();
     try {
       await f.play(f.speaker, "film", speakerId);
@@ -547,7 +547,7 @@ for (const over of ["is stopped", "goes offline for a moment"])
     }
   });
 
-test("a page that had just opened and stops what the house hears doesn't go back to it later", async () => {
+void test("a page that had just opened and stops what the house hears doesn't go back to it later", async () => {
   const f = await party();
   try {
     await f.play(f.host, "film", hostId);
@@ -579,7 +579,7 @@ for (const [how, go] of [
       f.rest(`/api/devices/${guestId}`, undefined, hostToken),
   ],
 ] as const)
-  test(`nobody's Queue goes to a stopped list whose last Device ${how}`, async () => {
+  void test(`nobody's Queue goes to a stopped list whose last Device ${how}`, async () => {
     const f = await party();
     try {
       await f.play(f.guest, "stopped", guestId);
@@ -598,7 +598,7 @@ for (const [how, go] of [
     }
   });
 
-test("a phone that comes back after its Stop is the same phone: nothing of what others play, in any window", async () => {
+void test("a phone that comes back after its Stop is the same phone: nothing of what others play, in any window", async () => {
   const f = await fixture();
   try {
     await f.play(f.phone, "own", phoneId);
@@ -625,7 +625,7 @@ test("a phone that comes back after its Stop is the same phone: nothing of what 
   }
 });
 
-test("who only queues stays with the list they added to, whatever starts meanwhile", async () => {
+void test("who only queues stays with the list they added to, whatever starts meanwhile", async () => {
   const f = await party();
   try {
     await f.play(f.phone, "music", speakerId);
@@ -644,7 +644,7 @@ test("who only queues stays with the list they added to, whatever starts meanwhi
   }
 });
 
-test("who queued on the house's list goes on with it once it's stopped, not with their own stopped one", async () => {
+void test("who queued on the house's list goes on with it once it's stopped, not with their own stopped one", async () => {
   const f = await party();
   try {
     await f.play(f.host, "house", hostId);
@@ -666,7 +666,7 @@ test("who queued on the house's list goes on with it once it's stopped, not with
 
 const songs = (page: { state: SessionState }) =>
   page.state.queue.map((entry) => entry.id).join();
-test("after Play on and a Stop, the next song goes to what the house hears, not to a new list on that Device", async () => {
+void test("after Play on and a Stop, the next song goes to what the house hears, not to a new list on that Device", async () => {
   const f = await party();
   try {
     await f.play(f.phone, "film", hostId);
@@ -680,7 +680,7 @@ test("after Play on and a Stop, the next song goes to what the house hears, not 
   }
 });
 
-test("a Device that has only chosen where its Play goes queues on what plays there", async () => {
+void test("a Device that has only chosen where its Play goes queues on what plays there", async () => {
   const f = await party();
   try {
     await f.play(f.guest, "party", speakerId);
@@ -694,7 +694,7 @@ test("a Device that has only chosen where its Play goes queues on what plays the
 });
 
 for (const how of ["waits for a Device", "is on a Device that's offline"])
-  test(`a song goes to what the house hears, not to what the window shows while that ${how}`, async () => {
+  void test(`a song goes to what the house hears, not to what the window shows while that ${how}`, async () => {
     const f = await fixture();
     try {
       await f.play(f.speaker, "film", speakerId);
@@ -724,7 +724,7 @@ for (const how of ["waits for a Device", "is on a Device that's offline"])
     }
   });
 
-test("while the Couch computer is offline, a song goes to the party that plays, not to its Up next", async () => {
+void test("while the Couch computer is offline, a song goes to the party that plays, not to its Up next", async () => {
   const f = await party();
   try {
     await f.play(f.host, "couch", hostId);
@@ -742,7 +742,7 @@ test("while the Couch computer is offline, a song goes to the party that plays, 
 });
 
 for (const undone of [false, true])
-  test(`after a Stop, who had looked at the film ${undone ? "sees it again with Undo" : "doesn't go on to what is played there next"}`, async () => {
+  void test(`after a Stop, who had looked at the film ${undone ? "sees it again with Undo" : "doesn't go on to what is played there next"}`, async () => {
     const f = await party();
     try {
       await f.play(f.host, "film", hostId);
@@ -772,7 +772,7 @@ for (const undone of [false, true])
     }
   });
 
-test("what a Device picked stays its pick while it waits for a Device, also once its own is stopped", async () => {
+void test("what a Device picked stays its pick while it waits for a Device, also once its own is stopped", async () => {
   const f = await fixture();
   try {
     await f.play(f.phone, "own", phoneId);
@@ -798,7 +798,7 @@ test("what a Device picked stays its pick while it waits for a Device, also once
   }
 });
 
-test("a Device goes back to its own film that waits, once what it had picked is stopped", async () => {
+void test("a Device goes back to its own film that waits, once what it had picked is stopped", async () => {
   const f = await fixture();
   try {
     await f.play(f.speaker, "film", speakerId);
@@ -818,7 +818,7 @@ test("a Device goes back to its own film that waits, once what it had picked is 
   }
 });
 
-test("a pick stays with what was picked when one of its Devices starts something else", async () => {
+void test("a pick stays with what was picked when one of its Devices starts something else", async () => {
   const f = await fixture();
   try {
     await f.play(f.host, "music", hostId);
@@ -847,7 +847,7 @@ test("a pick stays with what was picked when one of its Devices starts something
   }
 });
 
-test("a Device that left a group goes on showing it, until something is played on that Device", async () => {
+void test("a Device that left a group goes on showing it, until something is played on that Device", async () => {
   const f = await fixture();
   try {
     await f.play(f.speaker, "film", speakerId);
@@ -875,7 +875,7 @@ test("a Device that left a group goes on showing it, until something is played o
   }
 });
 
-test("what waits for a Device shows where it was, and on a TV, not on a Device that stopped something else", async () => {
+void test("what waits for a Device shows where it was, and on a TV, not on a Device that stopped something else", async () => {
   const f = await fixture();
   try {
     await f.play(f.phone, "own", phoneId);
@@ -900,7 +900,7 @@ test("what waits for a Device shows where it was, and on a TV, not on a Device t
   }
 });
 
-test("what a person at a Device chose to look at stays while it plays, whatever is played there meanwhile", async () => {
+void test("what a person at a Device chose to look at stays while it plays, whatever is played there meanwhile", async () => {
   const f = await fixture();
   try {
     await f.play(f.host, "radio", hostId);
@@ -922,7 +922,7 @@ test("what a person at a Device chose to look at stays while it plays, whatever 
   }
 });
 
-test("a phone's Remote stays with its TV after a Stop, and sees what is played there next", async () => {
+void test("a phone's Remote stays with its TV after a Stop, and sees what is played there next", async () => {
   const f = await fixture();
   try {
     await f.play(f.speaker, "elsewhere", speakerId);
@@ -940,7 +940,7 @@ test("a phone's Remote stays with its TV after a Stop, and sees what is played t
   }
 });
 
-test("a Playback that is emptied leaves its window on its own Device, whatever else runs", async () => {
+void test("a Playback that is emptied leaves its window on its own Device, whatever else runs", async () => {
   const f = await fixture();
   try {
     await f.play(f.host, "shared", hostId);
@@ -955,7 +955,7 @@ test("a Playback that is emptied leaves its window on its own Device, whatever e
   }
 });
 
-test("leaving Remote or closing its window restores the previously controlled Playback", async () => {
+void test("leaving Remote or closing its window restores the previously controlled Playback", async () => {
   const f = await fixture();
   try {
     await f.play(f.phone, "here", phoneId);
@@ -981,7 +981,7 @@ test("leaving Remote or closing its window restores the previously controlled Pl
   }
 });
 
-test("leaving Remote never hands a window a Playback it did not control before", async () => {
+void test("leaving Remote never hands a window a Playback it did not control before", async () => {
   const f = await fixture();
   try {
     await f.play(f.speaker, "elsewhere", speakerId);
@@ -1000,7 +1000,7 @@ test("leaving Remote never hands a window a Playback it did not control before",
   }
 });
 
-test("an idle window reaches what plays elsewhere, and its Play starts on its own Device", async () => {
+void test("an idle window reaches what plays elsewhere, and its Play starts on its own Device", async () => {
   const f = await fixture();
   try {
     await f.play(f.speaker, "elsewhere", speakerId);
@@ -1022,7 +1022,7 @@ test("an idle window reaches what plays elsewhere, and its Play starts on its ow
   }
 });
 
-test("unpairing a Playback's last receiver releases it even when nothing else plays", async () => {
+void test("unpairing a Playback's last receiver releases it even when nothing else plays", async () => {
   const f = await fixture();
   try {
     await f.play(f.phone, "film", speakerId);
@@ -1038,7 +1038,7 @@ test("unpairing a Playback's last receiver releases it even when nothing else pl
   }
 });
 
-test(
+void test(
   "controllers start on their own Device and return to their selected live mix",
   { timeout: 15_000 },
   async () => {
@@ -1071,7 +1071,7 @@ test(
   }
 );
 
-test(
+void test(
   "Play on is where the next Play goes too, also once nothing plays there and after a reconnect",
   { timeout: 15_000 },
   async () => {
@@ -1101,7 +1101,7 @@ test(
   }
 );
 
-test("an idle Device chosen for Play keeps it across a restart, and another window's stays its own", async () => {
+void test("an idle Device chosen for Play keeps it across a restart, and another window's stays its own", async () => {
   const f = await fixture();
   try {
     await f.phone.command({ type: "playsOn", deviceId: speakerId });
@@ -1135,7 +1135,7 @@ test("an idle Device chosen for Play keeps it across a restart, and another wind
   }
 });
 
-test("Play falls back to this Device, and says why, once the chosen one is private or removed", async () => {
+void test("Play falls back to this Device, and says why, once the chosen one is private or removed", async () => {
   const f = await fixture();
   try {
     await f.phone.command({ type: "playsOn", deviceId: speakerId });
@@ -1164,7 +1164,7 @@ test("Play falls back to this Device, and says why, once the chosen one is priva
   }
 });
 
-test("what this window looks at leaves where its Play goes alone", async () => {
+void test("what this window looks at leaves where its Play goes alone", async () => {
   const f = await fixture();
   try {
     await f.play(f.speaker, "radio", speakerId);
@@ -1186,7 +1186,7 @@ test("what this window looks at leaves where its Play goes alone", async () => {
   }
 });
 
-test("Play on several Devices starts one Playback there, picture and sound apart, and leaves the rest playing", async () => {
+void test("Play on several Devices starts one Playback there, picture and sound apart, and leaves the rest playing", async () => {
   const f = await fixture();
   try {
     await f.play(f.host, "cartoons", hostId);
@@ -1233,7 +1233,7 @@ test("Play on several Devices starts one Playback there, picture and sound apart
   }
 });
 
-test("everyone who queues before anything plays fills one Up next on the Couch, unless they chose a place", async () => {
+void test("everyone who queues before anything plays fills one Up next on the Couch, unless they chose a place", async () => {
   let guestToken = "";
   const guestId = "g".repeat(43);
   const f = await fixture((store) => {
@@ -1269,7 +1269,7 @@ test("everyone who queues before anything plays fills one Up next on the Couch, 
   }
 });
 
-test("an idle Device queues on the Couch, not on what somebody plays on a Device of their own, unless it opened that", async () => {
+void test("an idle Device queues on the Couch, not on what somebody plays on a Device of their own, unless it opened that", async () => {
   const f = await fixture();
   try {
     await f.speaker.command({
@@ -1295,7 +1295,7 @@ test("an idle Device queues on the Couch, not on what somebody plays on a Device
   }
 });
 
-test("an idle Device queues on what somebody plays on a speaker they chose, which the house hears", async () => {
+void test("an idle Device queues on what somebody plays on a speaker they chose, which the house hears", async () => {
   let guestToken = "";
   const guestId = "g".repeat(43);
   const f = await fixture((store) => {
@@ -1325,7 +1325,7 @@ for (const when of [
   "later",
   "and the place it chose is off",
 ] as const)
-  test(`a Device that stopped its own queues on what the house hears, ${when}`, async () => {
+  void test(`a Device that stopped its own queues on what the house hears, ${when}`, async () => {
     let guestToken = "";
     const f = await fixture((store) => {
       guestToken = store.pair(guestId, "Guest");
@@ -1378,7 +1378,7 @@ for (const when of [
     }
   });
 
-test("what a Device queues goes to its pick, then to its own, then to the house, then to what it just stopped", async () => {
+void test("what a Device queues goes to its pick, then to its own, then to the house, then to what it just stopped", async () => {
   const f = await fixture();
   try {
     const queue = async (id: string) => {
@@ -1410,7 +1410,7 @@ test("what a Device queues goes to its pick, then to its own, then to the house,
   }
 });
 
-test("Undo of a Queue that went to another list takes back only that, not what this page queued there before", async () => {
+void test("Undo of a Queue that went to another list takes back only that, not what this page queued there before", async () => {
   const f = await fixture();
   try {
     const ids = () => f.host.state.queue.map((entry) => entry.id).join();
@@ -1458,7 +1458,7 @@ test("Undo of a Queue that went to another list takes back only that, not what t
   }
 });
 
-test("a Device that stopped its own queues on what waits for a Device, and sees it", async () => {
+void test("a Device that stopped its own queues on what waits for a Device, and sees it", async () => {
   const f = await fixture();
   try {
     await f.play(f.speaker, "waits", speakerId);
@@ -1509,7 +1509,7 @@ for (const [how, gone] of [
     },
   ],
 ] as const)
-  test(`once the Device with a split's sound ${how}, a plain Play has its sound on the one that's left`, async () => {
+  void test(`once the Device with a split's sound ${how}, a plain Play has its sound on the one that's left`, async () => {
     const f = await fixture();
     try {
       await f.phone.command({
@@ -1548,7 +1548,7 @@ for (const [how, gone] of [
     }
   });
 
-test("a split of picture and sound is for its own Play: the next one plays everything it may", async () => {
+void test("a split of picture and sound is for its own Play: the next one plays everything it may", async () => {
   let mediaId = "";
   const f = await fixture((store, source) => {
     const film = { id: "film", title: "film", source };
@@ -1616,7 +1616,7 @@ test("a split of picture and sound is for its own Play: the next one plays every
   }
 });
 
-test("Play on several Devices changes nothing when one of them isn't shared, is offline or is named twice", async () => {
+void test("Play on several Devices changes nothing when one of them isn't shared, is offline or is named twice", async () => {
   const f = await fixture();
   try {
     await f.play(f.phone, "here", phoneId);
@@ -1669,7 +1669,7 @@ test("Play on several Devices changes nothing when one of them isn't shared, is 
   }
 });
 
-test("a saved list plays on several Devices, and next in Up next", async () => {
+void test("a saved list plays on several Devices, and next in Up next", async () => {
   const f = await fixture();
   try {
     await f.play(f.phone, "first", phoneId);
@@ -1697,7 +1697,7 @@ test("a saved list plays on several Devices, and next in Up next", async () => {
   }
 });
 
-test("history plays on several Devices, one with only sound", async () => {
+void test("history plays on several Devices, one with only sound", async () => {
   let mediaId = "";
   const f = await fixture((store, source) => {
     const film = { id: "film", title: "film", source };
@@ -1730,7 +1730,7 @@ test("history plays on several Devices, one with only sound", async () => {
   }
 });
 
-test(
+void test(
   "ordinary Play keeps a mix and explicit Play on isolates only its named output",
   { timeout: 15_000 },
   async () => {
@@ -1779,7 +1779,7 @@ test(
   }
 );
 
-test(
+void test(
   "a Play on whose item fails, now or after loading, leaves its target in the mix and the selection as it was",
   { timeout: 15_000 },
   async () => {
@@ -1830,7 +1830,7 @@ test(
   }
 );
 
-test(
+void test(
   "what is pressed in the player goes to what it shows, wherever this Device's own Play goes",
   { timeout: 15_000 },
   async (t) => {
@@ -1894,7 +1894,7 @@ test(
   }
 );
 
-test(
+void test(
   "Play falls back to the actor's own Device while the server's outputs are offline",
   { timeout: 15_000 },
   async () => {
@@ -1923,7 +1923,7 @@ test(
   }
 );
 
-test(
+void test(
   "a cover that a device may not see reaches it in no size",
   { timeout: 15_000 },
   async () => {
@@ -1991,7 +1991,7 @@ test(
   }
 );
 
-test(
+void test(
   "Playback titles follow the outputs each device may control as sharing changes",
   { timeout: 15_000 },
   async () => {
@@ -2066,7 +2066,7 @@ test(
   }
 );
 
-test(
+void test(
   "explicit Play on cannot replace a target's private video while its audio is shared",
   { timeout: 15_000 },
   async () => {
@@ -2143,7 +2143,7 @@ for (const [how, end] of [
       f.rest(`/api/devices/${speakerId}`, undefined, hostToken),
   ],
 ] as const)
-  test(
+  void test(
     `${how} moves a target's controllers to the rest of its mix`,
     { timeout: 15_000 },
     async () => {
@@ -2172,7 +2172,7 @@ for (const [how, end] of [
     }
   );
 
-test("a command that names its Playback reaches it, whatever the window looks at", async () => {
+void test("a command that names its Playback reaches it, whatever the window looks at", async () => {
   const f = await fixture();
   try {
     await f.play(f.phone, "elsewhere", speakerId);
@@ -2230,7 +2230,7 @@ test("a command that names its Playback reaches it, whatever the window looks at
   }
 });
 
-test("a Device that stops alone goes on looking at what it left, and comes back to it with Undo", async () => {
+void test("a Device that stops alone goes on looking at what it left, and comes back to it with Undo", async () => {
   const f = await fixture();
   try {
     await f.play(f.host, "elsewhere", hostId);
@@ -2272,7 +2272,7 @@ test("a Device that stops alone goes on looking at what it left, and comes back 
   }
 });
 
-test("a Device that leaves what others play privately isn't offered a way back that Core refuses", async () => {
+void test("a Device that leaves what others play privately isn't offered a way back that Core refuses", async () => {
   const f = await fixture();
   try {
     await f.play(f.speaker, "album", speakerId);
@@ -2308,7 +2308,7 @@ test("a Device that leaves what others play privately isn't offered a way back t
   }
 });
 
-test("an arrangement changes every Device of a Playback at once, or none of them", async () => {
+void test("an arrangement changes every Device of a Playback at once, or none of them", async () => {
   const f = await fixture();
   try {
     await f.play(f.phone, "film", hostId);
@@ -2383,7 +2383,7 @@ test("an arrangement changes every Device of a Playback at once, or none of them
   }
 });
 
-test("naming a private Playback is refused and changes nothing", async () => {
+void test("naming a private Playback is refused and changes nothing", async () => {
   const f = await fixture();
   try {
     await f.play(f.speaker, "private", speakerId);
@@ -2421,7 +2421,7 @@ test("naming a private Playback is refused and changes nothing", async () => {
   }
 });
 
-test("a Play that happened, though nobody answered, is told from one that failed", async () => {
+void test("a Play that happened, though nobody answered, is told from one that failed", async () => {
   const f = await fixture();
   try {
     await f.play(f.host, "film", hostId);

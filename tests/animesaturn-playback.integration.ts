@@ -41,7 +41,7 @@ const fixture = (
     return body instanceof Response ? body : new Response(body);
   }) as typeof fetch;
 
-test("HD extraction reads public literals, validates HLS and preserves page metadata", async () => {
+void test("HD extraction reads public literals, validates HLS and preserves page metadata", async () => {
   const requests: string[] = [];
   const result = await resolveAnimeSaturnLink(
     page,
@@ -67,7 +67,7 @@ test("HD extraction reads public literals, validates HLS and preserves page meta
   assert.deepEqual(result.subtitles, []);
 });
 
-test("Mega remains available when the HD player or its progressive MP4 is unavailable", async (t) => {
+void test("Mega remains available when the HD player or its progressive MP4 is unavailable", async (t) => {
   for (const failure of ["player", "HTTP 503", "transport"])
     await t.test(failure, async () => {
       const requests: string[] = [];
@@ -119,7 +119,7 @@ test("Mega remains available when the HD player or its progressive MP4 is unavai
     });
 });
 
-test("unaccepted public embeds, stream hosts and invalid HLS responses are rejected", async () => {
+void test("unaccepted public embeds, stream hosts and invalid HLS responses are rejected", async () => {
   for (const body of [
     `<script>var src = "https://127.0.0.1/private/master.m3u8";</script>`,
     frame(
@@ -171,7 +171,7 @@ test("unaccepted public embeds, stream hosts and invalid HLS responses are rejec
   assert.deepEqual(requested, [page]);
 });
 
-test("collections and private targets fail before requests", async () => {
+void test("collections and private targets fail before requests", async () => {
   let calls = 0;
   const never = fixture(() => {
     calls++;

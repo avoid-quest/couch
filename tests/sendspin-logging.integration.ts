@@ -82,7 +82,7 @@ async function fixture(t: TestContext) {
 }
 
 for (const action of ["pause", "stop", "close"] as const) {
-  test(
+  void test(
     `a deliberate Sendspin ${action} reaps FFmpeg without a playback failure`,
     { timeout: 10_000 },
     async (t) => {
@@ -119,7 +119,7 @@ for (const [separator, chunked] of [
   ["\n", false],
   ["\n", true],
 ] as const)
-  test(
+  void test(
     `Core redacts a complete source before its stderr bound (separator ${JSON.stringify(separator)}, chunked ${chunked})`,
     { timeout: 10_000 },
     async (t) => {
@@ -156,7 +156,7 @@ for (const [separator, chunked] of [
     }
   );
 
-test(
+void test(
   "Core discards an oversized stderr token and retains the following failure",
   { timeout: 10_000 },
   async (t) => {

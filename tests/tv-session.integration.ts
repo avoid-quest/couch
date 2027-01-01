@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 
 for (const state of ["unloaded", "failed", "active"])
-  test(
+  void test(
     `the ${state} service starts without spurious reset warnings and survives cursor failure`,
     { timeout: 15_000 },
     async () => {

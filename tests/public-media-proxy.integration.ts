@@ -168,7 +168,7 @@ for (const [from, to] of [
   [0, 65_535],
   [9000, 19_000],
 ] as const)
-  test(`interrupted media resumes within its original byte range ${from}-${to}`, async () => {
+  void test(`interrupted media resumes within its original byte range ${from}-${to}`, async () => {
     const f = await interrupted();
     try {
       assert.deepEqual(
@@ -186,7 +186,7 @@ for (const [from, to] of [
   });
 
 for (const mode of ["wrong", "ignored", "changed"])
-  test(`a ${mode} range response cannot append different bytes to an interrupted stream`, async () => {
+  void test(`a ${mode} range response cannot append different bytes to an interrupted stream`, async () => {
     const f = await interrupted(mode);
     try {
       await assert.rejects(() => f.read());
@@ -198,7 +198,7 @@ for (const mode of ["wrong", "ignored", "changed"])
   });
 
 for (const owner of ["consumer", "proxy", "signal"])
-  test(`${owner} cancellation during retry backoff cannot request more media`, async () => {
+  void test(`${owner} cancellation during retry backoff cannot request more media`, async () => {
     const f = await interrupted();
     try {
       const consumer = new AbortController();
@@ -216,7 +216,7 @@ for (const owner of ["consumer", "proxy", "signal"])
     }
   });
 
-test("an interrupted POST upload is never replayed", async () => {
+void test("an interrupted POST upload is never replayed", async () => {
   const f = await interrupted("upload");
   try {
     await f.read("bytes=0-", undefined, "POST");
@@ -227,7 +227,7 @@ test("an interrupted POST upload is never replayed", async () => {
   }
 });
 
-test("a read that fails after its last byte is whole, and one that fails before it ends the playback", async (t) => {
+void test("a read that fails after its last byte is whole, and one that fails before it ends the playback", async (t) => {
   let length = 8;
   t.mock.method(RetryAgent.prototype, "request", async () => ({
     statusCode: 200,
@@ -261,7 +261,7 @@ test("a read that fails after its last byte is whole, and one that fails before 
   }
 });
 
-test("extractor proxy authenticates and rejects private HTTP and CONNECT destinations before contact", async () => {
+void test("extractor proxy authenticates and rejects private HTTP and CONNECT destinations before contact", async () => {
   let contacts = 0;
   const upstream = createServer((_req, response) => {
     contacts++;
@@ -295,7 +295,7 @@ test("extractor proxy authenticates and rejects private HTTP and CONNECT destina
   }
 });
 
-test("HTTP forwarding pins the checked address, preserves Host and rechecks redirect requests", async () => {
+void test("HTTP forwarding pins the checked address, preserves Host and rechecks redirect requests", async () => {
   let contacts = 0;
   const upstream = createServer((req, response) => {
     contacts++;
@@ -338,7 +338,7 @@ test("HTTP forwarding pins the checked address, preserves Host and rechecks redi
   }
 });
 
-test("CONNECT uses the checked address and closes established tunnels on cancellation", async () => {
+void test("CONNECT uses the checked address and closes established tunnels on cancellation", async () => {
   const upstream = createTcpServer();
   const sockets = new Set<Socket>();
   upstream.on("connection", (socket) => {
@@ -393,7 +393,7 @@ test("CONNECT uses the checked address and closes established tunnels on cancell
   }
 });
 
-test("a native task may reach only its configured loopback relay playback subtree", async () => {
+void test("a native task may reach only its configured loopback relay playback subtree", async () => {
   const requests: string[] = [];
   const upstream = createServer((req, response) => {
     requests.push(req.url!);
@@ -447,7 +447,7 @@ test("a native task may reach only its configured loopback relay playback subtre
   }
 });
 
-test(
+void test(
   "FFmpeg follows named signed relays with encoded upstream tokens but cannot follow private HLS children",
   { skip: !process.env.COUCH_TEST_FFMPEG },
   async () => {

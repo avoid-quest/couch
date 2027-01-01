@@ -123,7 +123,7 @@ async function fixture(t: TestContext) {
   };
 }
 
-test(
+void test(
   "each Receiver plays at its own need; one Receiver's need, or its leaving, moves nobody else",
   { timeout: 60_000 },
   async (t) => {
@@ -188,7 +188,7 @@ test(
   }
 );
 
-test(
+void test(
   "a listener that connects again starts at its new need, not where its last session played",
   { timeout: 60_000 },
   async (t) => {
@@ -219,7 +219,7 @@ test(
   }
 );
 
-test(
+void test(
   "two Live shares keep distinct samples, audiences and buffers when one publisher crashes",
   { timeout: 60_000 },
   async (t) => {
@@ -326,7 +326,7 @@ test(
   }
 );
 
-test(
+void test(
   "Couch's own listener gets each chunk at once to find its place itself, and another plays at the need it declares",
   { timeout: 60_000 },
   async (t) => {
@@ -381,7 +381,7 @@ test(
   }
 );
 
-test(
+void test(
   "stopping a Live share before its listener connects cannot enroll it in a replacement publication",
   { timeout: 60_000 },
   async (t) => {
@@ -452,7 +452,7 @@ test(
   }
 );
 
-test(
+void test(
   "an abruptly dropped upload can be replaced without changing its Live audience",
   { timeout: 60_000 },
   async (t) => {
@@ -499,7 +499,7 @@ test(
   }
 );
 
-test(
+void test(
   "a player that declares no buffer plays at Core's input side",
   { timeout: 60_000 },
   async (t) => {
@@ -523,7 +523,7 @@ test(
   }
 );
 
-test(
+void test(
   "a replaced upload keeps each listener at its place while Core measures again",
   { timeout: 60_000 },
   async (t) => {

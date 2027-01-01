@@ -80,7 +80,7 @@ async function fixture(t: TestContext) {
   };
 }
 
-test(
+void test(
   "a malformed encoder fails only its owner",
   { timeout: 15_000 },
   async (t) => {

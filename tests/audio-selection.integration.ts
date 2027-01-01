@@ -22,7 +22,7 @@ function fixture(t: TestContext) {
     session.close();
     store.close();
   });
-  session.command({
+  void session.command({
     type: "enqueue",
     entry: {
       id: "one",
@@ -60,7 +60,7 @@ function fixture(t: TestContext) {
   };
 }
 
-test("stale detailed tracks cannot replace a commanded choice before confirmation or a reload", (t) => {
+void test("stale detailed tracks cannot replace a commanded choice before confirmation or a reload", (t) => {
   const f = fixture(t);
   f.choose();
   f.report(0);
@@ -95,7 +95,7 @@ test("stale detailed tracks cannot replace a commanded choice before confirmatio
   );
 });
 
-test("audio intent follows identity across rendition reordering and resets for the next item", (t) => {
+void test("audio intent follows identity across rendition reordering and resets for the next item", (t) => {
   const f = fixture(t);
   f.choose();
   f.session.observe({
@@ -115,7 +115,7 @@ test("audio intent follows identity across rendition reordering and resets for t
   f.report(0);
   assert.equal(f.session.audioSelection()?.language, "en");
   f.choose();
-  f.session.command({
+  void f.session.command({
     type: "enqueue",
     entry: {
       id: "two",

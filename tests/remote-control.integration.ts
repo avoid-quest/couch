@@ -144,7 +144,7 @@ async function fixture() {
   };
 }
 
-test(
+void test(
   "Remote selects a joined TV without output consent and can rebind after reconnect",
   { timeout: 10000 },
   async () => {
@@ -251,7 +251,7 @@ test(
   }
 );
 
-test(
+void test(
   "Core binds text to current TV focus, enforces allowlist, consent and stale target guards",
   { timeout: 10000 },
   async () => {
@@ -344,7 +344,7 @@ test(
   }
 );
 
-test(
+void test(
   "Remote target binds playback and device commands without changing output selections",
   { timeout: 10000 },
   async () => {
@@ -452,7 +452,7 @@ test(
   }
 );
 
-test(
+void test(
   "a receiving device with no explicit target shows its own playback instead of the host's",
   { timeout: 10000 },
   async () => {
@@ -501,7 +501,7 @@ test(
   }
 );
 
-test("a TV that closes takes its text field from the Remote at once", async () => {
+void test("a TV that closes takes its text field from the Remote at once", async () => {
   const f = await liveFixture();
   try {
     const tv = await f.connect(2, "&tv=1&audio=1&video=1");

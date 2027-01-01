@@ -47,7 +47,7 @@ const until = async (check: () => boolean, ms = 5000) => {
   }
 };
 
-test(
+void test(
   "a non-finite player timing declaration cannot crash the shared audio worker",
   { timeout: 10_000 },
   async (t) => {
@@ -167,7 +167,7 @@ test(
   }
 );
 
-test(
+void test(
   "public SDK session dispatch isolates a malformed plaintext peer without patches or changing healthy playback",
   { timeout: 15_000 },
   async (t) => {
@@ -335,7 +335,7 @@ function playedBySdk(chunks: { at: number; frames: number }[]) {
   return played;
 }
 
-test(
+void test(
   "a PCM listener gets every sample at every input buffer size though capture times jitter",
   { timeout: 40_000 },
   async (t) => {
@@ -485,7 +485,7 @@ test(
   }
 );
 
-test(
+void test(
   "a Live is told as playing once, though nobody listens and as somebody comes and goes",
   { timeout: 15_000 },
   async (t) => {
@@ -573,7 +573,7 @@ test(
   }
 );
 
-test(
+void test(
   "a Live listener with little to spare hears an input that starts again with longer blocks",
   { timeout: 20_000 },
   async (t) => {
@@ -666,7 +666,7 @@ test(
   }
 );
 
-test(
+void test(
   "an encoder that falls behind costs only sound that no listener has time for",
   { skip: process.platform === "win32", timeout: 30_000 },
   async (t) => {
@@ -826,7 +826,7 @@ test(
   }
 );
 
-test(
+void test(
   "a stalled Live listener resumes at playable audio",
   { timeout: 20_000 },
   async (t) => {
@@ -1114,8 +1114,8 @@ const hear = (players: { hears(): Promise<string> }[]) =>
   Promise.all(players.map((player) => player.hears()));
 const ten = Array.from({ length: 10 }, () => "pcm");
 
-describe("Live listeners that prefer PCM and take Opus", () => {
-  test(
+void describe("Live listeners that prefer PCM and take Opus", () => {
+  void test(
     "get PCM until ten have it, and keep what they got",
     { timeout: 30_000 },
     async (t) => {
@@ -1148,23 +1148,27 @@ describe("Live listeners that prefer PCM and take Opus", () => {
     }
   );
 
-  test("count over all the source's groups", { timeout: 30_000 }, async (t) => {
-    const { player, players, room } = await concert(t),
-      hall = room("hall"),
-      kitchen = room("kitchen");
-    const first = await players(10),
-      late = await player();
-    hall.join(...first.slice(0, 6));
-    kitchen.join(...first.slice(6), late);
-    assert.deepEqual(await hear(first), ten);
-    assert.equal(
-      await late.hears(),
-      "opus",
-      "the eleventh, though only the fifth in its group"
-    );
-  });
+  void test(
+    "count over all the source's groups",
+    { timeout: 30_000 },
+    async (t) => {
+      const { player, players, room } = await concert(t),
+        hall = room("hall"),
+        kitchen = room("kitchen");
+      const first = await players(10),
+        late = await player();
+      hall.join(...first.slice(0, 6));
+      kitchen.join(...first.slice(6), late);
+      assert.deepEqual(await hear(first), ten);
+      assert.equal(
+        await late.hears(),
+        "opus",
+        "the eleventh, though only the fifth in its group"
+      );
+    }
+  );
 
-  test(
+  void test(
     "don't keep a place their next connection gave up",
     { timeout: 30_000 },
     async (t) => {
@@ -1187,7 +1191,7 @@ describe("Live listeners that prefer PCM and take Opus", () => {
     }
   );
 
-  test(
+  void test(
     "get PCM when they join again with a place free",
     { timeout: 30_000 },
     async (t) => {
@@ -1204,7 +1208,7 @@ describe("Live listeners that prefer PCM and take Opus", () => {
     }
   );
 
-  test(
+  void test(
     "get what they ask for while they can't play",
     { timeout: 30_000 },
     async (t) => {
@@ -1226,7 +1230,7 @@ describe("Live listeners that prefer PCM and take Opus", () => {
     }
   );
 
-  test(
+  void test(
     "get what Core sends when they ask for what it doesn't",
     { timeout: 30_000 },
     async (t) => {
@@ -1250,7 +1254,7 @@ describe("Live listeners that prefer PCM and take Opus", () => {
     }
   );
 
-  test(
+  void test(
     "don't get what an older connection asks for",
     { timeout: 30_000 },
     async (t) => {
@@ -1275,7 +1279,7 @@ describe("Live listeners that prefer PCM and take Opus", () => {
     }
   );
 
-  test(
+  void test(
     "don't carry a codec between Live and relaxed",
     { timeout: 30_000 },
     async (t) => {
@@ -1310,7 +1314,7 @@ describe("Live listeners that prefer PCM and take Opus", () => {
 });
 
 for (const errors of [1, Infinity])
-  test(
+  void test(
     `an error in sending to a Live listener ${errors === 1 ? "ends only that connection" : "that comes back each time costs nobody else a sample"}`,
     { timeout: 30_000 },
     async (t) => {
@@ -1348,7 +1352,7 @@ for (const errors of [1, Infinity])
     }
   );
 
-test(
+void test(
   "an error of a group's own ends only that group, until it's played again",
   { timeout: 30_000 },
   async (t) => {
@@ -1380,7 +1384,7 @@ test(
   }
 );
 
-test(
+void test(
   "an order or a request the audio worker can't read leaves it alone",
   { timeout: 15_000 },
   async (t) => {
@@ -1411,7 +1415,7 @@ test(
   }
 );
 
-test(
+void test(
   "FFmpeg without a free file handle fails only what it was for",
   { timeout: 15_000 },
   async (t) => {
@@ -1470,7 +1474,7 @@ test(
   }
 );
 
-test(
+void test(
   "a speaker Core holds back or doesn't hear from for most of 5 s reports stalled",
   { timeout: 30_000 },
   async (t) => {

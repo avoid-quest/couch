@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { createGuide } from "../src/server/iptv";
 
-test("an edit with a null guide URL removes the guide and its programmes; a blank one keeps it", async () => {
+void test("an edit with a null guide URL removes the guide and its programmes; a blank one keeps it", async () => {
   const now = new Date(),
     stamp = (offset: number) =>
       new Date(now.getTime() + offset)

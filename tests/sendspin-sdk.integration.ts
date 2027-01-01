@@ -14,7 +14,7 @@ import { liveFixture, until } from "./live-input.fixture";
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 
 for (const intent of ["live", "relaxed"] as const)
-  test(
+  void test(
     `unmodified browser SDK receives encrypted ${intent} capture with its own buffering policy`,
     { timeout: 15_000 },
     async (t) => {
@@ -152,7 +152,7 @@ for (const intent of ["live", "relaxed"] as const)
     }
   );
 
-test(
+void test(
   "encrypted init cannot claim another device behind an authenticated token",
   { timeout: 10_000 },
   async (t) => {

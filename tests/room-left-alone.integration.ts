@@ -18,7 +18,7 @@ const isListening = (client: { messages: WholeMessage[] }) => {
 };
 
 for (const how of ["leaves", "moves it there", "stops sharing"] as const)
-  test(
+  void test(
     `the room that stays plays on when the one that began ${how}`,
     { timeout: 20_000 },
     async () => {
@@ -88,7 +88,7 @@ for (const how of ["leaves", "moves it there", "stops sharing"] as const)
   );
 
 for (const station of [false, true])
-  test(
+  void test(
     `${station ? "a station" : "a film"} that pauses in the room that stays plays on there without a group`,
     { timeout: 20_000 },
     async () => {
@@ -128,7 +128,7 @@ for (const station of [false, true])
   );
 
 for (const plays of [false, true])
-  test(
+  void test(
     `a film that is loaded while it is paused ${plays ? "plays once somebody asks for it" : "counts as paused"}`,
     { timeout: 20_000 },
     async () => {
@@ -193,7 +193,7 @@ for (const plays of [false, true])
     }
   );
 
-test(
+void test(
   "Pause holds in a room that joins before the film is there",
   { timeout: 20_000 },
   async () => {
@@ -231,7 +231,7 @@ test(
   }
 );
 
-test(
+void test(
   "a film whose page closes while it loads paused can be moved",
   { timeout: 20_000 },
   async () => {
@@ -319,7 +319,7 @@ const heldFilm = async () => {
   };
 };
 
-test(
+void test(
   "a room left alone forgets the speaker that never came",
   { timeout: 20_000 },
   async () => {
@@ -390,7 +390,7 @@ test(
   }
 );
 
-test(
+void test(
   "a screen whose second group never began still hears Pause",
   { timeout: 20_000 },
   async () => {
@@ -439,7 +439,7 @@ test(
   }
 );
 
-test(
+void test(
   "the compressor takes a station in the room that stays out of its group",
   { timeout: 20_000 },
   async () => {
@@ -470,7 +470,7 @@ test(
   }
 );
 
-test(
+void test(
   "FX turned on in the room that stays are heard there",
   { timeout: 20_000 },
   async () => {
@@ -505,7 +505,7 @@ test(
 );
 
 for (const paused of [false, true])
-  test(
+  void test(
     `the room that stays keeps its picture when it withdraws its sound${paused ? " during a pause" : ""}`,
     { timeout: 20_000 },
     async () => {
@@ -556,7 +556,7 @@ for (const paused of [false, true])
     }
   );
 
-test(
+void test(
   "the room that plays on isn't loaded again when the other stops sharing",
   { timeout: 20_000 },
   async () => {

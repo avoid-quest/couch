@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { createRadio } from "../src/server/radio";
 
-test("configured playlist rows take precedence over fresh directory search metadata", async () => {
+void test("configured playlist rows take precedence over fresh directory search metadata", async () => {
   let stationId = "",
     directoryCalls = 0;
   const radio = createRadio({
@@ -45,7 +45,7 @@ test("configured playlist rows take precedence over fresh directory search metad
   }
 });
 
-test("a favorite saved with main's station ID is still found, played and matched by the directory", async () => {
+void test("a favorite saved with main's station ID is still found, played and matched by the directory", async () => {
   const id = "9617a958-0601-11e8-ae97-52543be04c81";
   const saved = {
     id,
@@ -92,7 +92,7 @@ test("a favorite saved with main's station ID is still found, played and matched
   }
 });
 
-test("a directory search finds stations by name, then by genre, each once", async () => {
+void test("a directory search finds stations by name, then by genre, each once", async () => {
   let genres = false;
   const station = (id: number, name: string) => ({
     stationuuid: `00000000-0000-4000-8000-00000000000${id}`,
@@ -128,7 +128,7 @@ test("a directory search finds stations by name, then by genre, each once", asyn
   }
 });
 
-test("a silent Radio Browser mirror is given up after main's 3 s", async () => {
+void test("a silent Radio Browser mirror is given up after main's 3 s", async () => {
   const radio = createRadio({
     databasePath: ":memory:",
     servers: ["https://silent.api.radio-browser.info"],

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
 
 for (const guarded of [true, false])
-  test(
+  void test(
     `Remote retains explicit consented Live TV volume authority (${guarded ? "guarded" : "legacy"})`,
     { timeout: 15_000 },
     async (t) => {
@@ -130,7 +130,7 @@ for (const guarded of [true, false])
     }
   );
 
-test(
+void test(
   "a Remote-bound controller can unmute and adjust another consented ordinary output",
   { timeout: 15_000 },
   async (t) => {

@@ -161,7 +161,7 @@ async function fixture(t: TestContext, allowLanHttp = false) {
   };
 }
 
-test(
+void test(
   "default LAN transport keeps HTTPS and refuses plaintext WebSockets",
   { skip: !candidate, timeout: 8000 },
   async (t) => {
@@ -181,7 +181,7 @@ test(
   }
 );
 
-test(
+void test(
   "opt-in HTTP preserves pairing, origin checks, host isolation and sharing shutdown",
   { skip: !candidate, timeout: 10000 },
   async (t) => {
@@ -273,7 +273,7 @@ test(
   }
 );
 
-test("HTTP compatibility cannot opt an unrestricted listener into plaintext", async (t) => {
+void test("HTTP compatibility cannot opt an unrestricted listener into plaintext", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "couch-http-guard-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   await assert.rejects(async () => {
@@ -288,7 +288,7 @@ test("HTTP compatibility cannot opt an unrestricted listener into plaintext", as
   }, /managed LAN listener/);
 });
 
-test(
+void test(
   "saved HTTP setting applies live, closes plaintext only and overrides the startup flag",
   { skip: !candidate, timeout: 15000 },
   async (t) => {

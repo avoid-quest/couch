@@ -22,7 +22,7 @@ import { addStation, joined, until } from "./joined-rooms.fixture";
 import { liveFixture } from "./live-input.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
-test(
+void test(
   "a screen still loading doesn't take the picture out of a Synced Playback",
   { timeout: 20_000 },
   async () => {
@@ -172,7 +172,7 @@ test(
   }
 );
 
-test(
+void test(
   "a playing screen stays Playing when another output joins",
   { timeout: 20_000 },
   async () => {
@@ -243,7 +243,7 @@ test(
   }
 );
 
-test(
+void test(
   "a film playing on two screens plays on when one of them leaves",
   { timeout: 20_000 },
   async () => {
@@ -297,7 +297,7 @@ test(
   }
 );
 
-test(
+void test(
   "a Pause pressed while a film goes back to one screen holds",
   { timeout: 20_000 },
   async () => {
@@ -349,7 +349,7 @@ test(
   }
 );
 
-test(
+void test(
   "the Device that plays goes on until its group is heard, and when it is alone again",
   { timeout: 20_000 },
   async () => {
@@ -412,7 +412,7 @@ test(
   }
 );
 
-test(
+void test(
   "a seek before the group is heard silences the Device that still plays alone",
   { timeout: 20_000 },
   async () => {
@@ -435,7 +435,7 @@ test(
   }
 );
 
-test(
+void test(
   "a group formed as a film begins is where the film is",
   { timeout: 20_000 },
   async () => {
@@ -457,7 +457,7 @@ test(
   }
 );
 
-test(
+void test(
   "returning to one room keeps the speed chosen together",
   { timeout: 20_000 },
   async () => {
@@ -498,7 +498,7 @@ for (const action of [
   { type: "speed", speed: 1.5 },
   { type: "seek", position: 65 },
 ] as const)
-  test(
+  void test(
     `a ${action.type} sent just before a room leaves reaches the one left`,
     { timeout: 20_000 },
     async () => {
@@ -607,7 +607,7 @@ async function songs(t: TestContext) {
   };
 }
 
-test(
+void test(
   "a group's next picture is ready before its turn, and the last one goes at once where it isn't",
   { timeout: 20_000 },
   async (t) => {
@@ -658,34 +658,39 @@ for (const [what, action, keeps] of [
   ["what Next plays", { type: "next" }, true],
   ["forgotten at the end where the queue can't be saved", undefined, false],
 ] as const)
-  test(`what a group has ready is ${what}`, { timeout: 20_000 }, async (t) => {
-    const { tv, readers, run, add, seek, ready, databasePath } = await songs(t);
-    await add("slow");
-    await seek(action ? 85 : 95);
-    const { playbackId } = await ready("slow");
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    const [reader] = readers;
-    assert.equal(readers.size, 1);
-    if (action)
-      await run(
-        action.type === "next"
-          ? { ...action, playbackId: tv.state.player.playbackId! }
-          : action
-      );
-    else {
-      const db = new DatabaseSync(databasePath);
-      db.exec(
-        "CREATE TRIGGER full BEFORE UPDATE OF cursor ON playback BEGIN SELECT RAISE(ABORT, 'full'); END"
-      );
-      db.close();
-      await until(() => tv.state.player.status === "ended");
+  void test(
+    `what a group has ready is ${what}`,
+    { timeout: 20_000 },
+    async (t) => {
+      const { tv, readers, run, add, seek, ready, databasePath } =
+        await songs(t);
+      await add("slow");
+      await seek(action ? 85 : 95);
+      const { playbackId } = await ready("slow");
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const [reader] = readers;
+      assert.equal(readers.size, 1);
+      if (action)
+        await run(
+          action.type === "next"
+            ? { ...action, playbackId: tv.state.player.playbackId! }
+            : action
+        );
+      else {
+        const db = new DatabaseSync(databasePath);
+        db.exec(
+          "CREATE TRIGGER full BEFORE UPDATE OF cursor ON playback BEGIN SELECT RAISE(ABORT, 'full'); END"
+        );
+        db.close();
+        await until(() => tv.state.player.status === "ended");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      assert.equal(readers.has(reader!), keeps);
+      assert.equal(tv.state.player.playbackId === playbackId, keeps);
     }
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    assert.equal(readers.has(reader!), keeps);
-    assert.equal(tv.state.player.playbackId === playbackId, keeps);
-  });
+  );
 
-test(
+void test(
   "a screen that ran out of picture plays on from the group",
   { timeout: 20_000 },
   async () => {
@@ -720,7 +725,7 @@ test(
   }
 );
 
-test(
+void test(
   "mute silences both sounds while a room goes back to playing alone",
   { timeout: 20_000 },
   async () => {
@@ -783,7 +788,7 @@ for (const began of [
   "not yet",
   "at a time of its own",
 ])
-  test(
+  void test(
     `a room that joins a station that began ${began} in the first one hears it ${isInStep(began) ? "a second in" : "from its first sound"}`,
     { timeout: 20_000 },
     async () => {

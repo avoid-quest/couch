@@ -359,7 +359,7 @@ const cases = [
   },
 ];
 for (const { codec, capacity, lead, interval } of cases)
-  test(
+  void test(
     `synced ${codec} goes out seconds ahead, also to a late speaker`,
     { timeout: 30_000, skip },
     async (t) => {
@@ -438,7 +438,7 @@ for (const source of [
   "unrecoverable HLS",
   "forbidden HLS",
 ])
-  test(
+  void test(
     ["unrecoverable HLS", "forbidden HLS"].includes(source)
       ? `${source} reports failure and can be retried`
       : `${source} resumes its sound and picture clock without losing media`,
@@ -815,7 +815,7 @@ for (const source of [
       );
     }
   );
-test(
+void test(
   "a PCM speaker joins without restarting an Opus speaker",
   { timeout: 20_000, skip },
   async (t) => {
@@ -849,7 +849,7 @@ test(
   }
 );
 
-test(
+void test(
   "an Opus speaker gets the first sound when PCM is ready before it",
   { timeout: 20_000, skip },
   async (t) => {
@@ -871,7 +871,7 @@ test(
   }
 );
 
-test(
+void test(
   "a group without an Opus speaker plays on when Opus begins late",
   { timeout: 20_000, skip },
   async (t) => {
@@ -897,7 +897,7 @@ test(
   }
 );
 
-test(
+void test(
   "pause ends the player stream and keeps the cover, Play starts a new one, and Stop ends every stream",
   { timeout: 20_000, skip },
   async (t) => {
@@ -938,7 +938,7 @@ test(
 );
 
 for (const startPosition of [0, 5])
-  test(
+  void test(
     `a screen is told ahead when a song starts at ${startPosition} s`,
     { timeout: 20_000, skip },
     async (t) => {
@@ -976,7 +976,7 @@ for (const { declared, expected } of [
   { declared: 3_000, expected: 3_000 },
   { declared: 60_000, expected: 5_000 },
 ])
-  test(
+  void test(
     `a relaxed start gives a ${declared / 1000} s startup lead ${expected / 1000} s`,
     { timeout: 20_000, skip },
     async (t) => {
@@ -1007,7 +1007,7 @@ for (const [what, options] of [
   ["a file that comes no faster than it plays", {}],
   ["a station", { live: true, radio: true }],
 ] as const)
-  test(
+  void test(
     `a group starts ${what} ${what === "a song" ? "at what its speaker needs" : "a second after it has the first of it"}`,
     { timeout: 20_000, skip },
     async (t) => {
@@ -1077,7 +1077,7 @@ for (const { codec, startup, buffer, delay, expected, capacity, interval } of [
     interval: 60_000,
   },
 ])
-  test(
+  void test(
     `a late ${codec} speaker warms up for ${expected} ms without moving the group`,
     { timeout: 20_000, skip },
     async (t) => {
@@ -1155,7 +1155,7 @@ for (const [startPosition, delay, description] of [
   [5, { decoderLate: true }, ", also when decoding takes longer than the lead"],
   [0, {}, ""],
 ] as const)
-  test(
+  void test(
     `a group joins a song where the Device that plays it is, from ${startPosition} s${description}`,
     { timeout: 20_000, skip },
     async (t) => {
@@ -1197,7 +1197,7 @@ for (const [startPosition, delay, description] of [
     }
   );
 
-test(
+void test(
   "a group that joins a file that comes no faster than it plays has no hole",
   { timeout: 20_000, skip },
   async (t) => {
@@ -1232,7 +1232,7 @@ for (const [behind, from, to] of [
   [900.4, 0, 1500],
   [5000, 0, 0],
 ] as const)
-  test(
+  void test(
     `a group that ${behind === undefined ? "begins a station" : `joins a station on a Device ${behind} ms behind`} leaves out ${to ? `about ${Math.round(1000 - behind!)} ms` : "nothing"}`,
     { timeout: 20_000, skip },
     async (t) => {
@@ -1263,7 +1263,7 @@ for (const [behind, from, to] of [
     }
   );
 
-test(
+void test(
   "a group that joins a station sent as it plays says so only once it is heard",
   { timeout: 20_000, skip },
   async (t) => {
@@ -1289,7 +1289,7 @@ test(
   }
 );
 
-test(
+void test(
   "a group that joins a station just before it ends fails, so that it is tried again",
   { timeout: 20_000, skip },
   async (t) => {
@@ -1308,7 +1308,7 @@ test(
   }
 );
 
-test(
+void test(
   "a group that joins just before the end plays what is left, and nothing of it twice",
   { timeout: 10_000, skip },
   async (t) => {
@@ -1397,7 +1397,7 @@ async function lastSeconds(
   };
 }
 
-test(
+void test(
   "what comes next is heard right behind the last sample, on the same stream",
   { timeout: 15_000, skip },
   async (t) => {
@@ -1442,7 +1442,7 @@ test(
   }
 );
 
-test(
+void test(
   "what comes next follows an item that ends between two microseconds",
   { timeout: 15_000, skip },
   async (t) => {
@@ -1456,7 +1456,7 @@ test(
   }
 );
 
-test(
+void test(
   "what comes next is there in time where it's ready late and a room needs it seconds ahead",
   { timeout: 25_000, skip },
   async (t) => {
@@ -1482,7 +1482,7 @@ test(
 );
 
 for (const seconds of [1, 0.3])
-  test(
+  void test(
     `another next item ${seconds} s before the end: nobody hears the first one, or misses any of the last`,
     { timeout: 15_000, skip },
     async (t) => {
@@ -1502,7 +1502,7 @@ for (const seconds of [1, 0.3])
     }
   );
 
-test(
+void test(
   "nothing comes next any more just before the end: the group falls silent there",
   { timeout: 15_000, skip },
   async (t) => {
@@ -1524,7 +1524,7 @@ test(
   }
 );
 
-test(
+void test(
   "Next just before the end starts what comes next at once, from its beginning",
   { timeout: 15_000, skip },
   async (t) => {
@@ -1542,7 +1542,7 @@ test(
   }
 );
 
-test(
+void test(
   "an item that breaks off isn't followed before Core says so",
   { timeout: 15_000, skip },
   async (t) => {
@@ -1564,7 +1564,7 @@ test(
   }
 );
 
-test(
+void test(
   "a speaker that comes or goes in the last second hears both items, or no more",
   { timeout: 15_000, skip },
   async (t) => {
@@ -1587,7 +1587,7 @@ test(
   }
 );
 
-test(
+void test(
   "a group that would be heard after the end leaves it to the Device that plays it",
   { timeout: 10_000, skip },
   async (t) => {
@@ -1614,7 +1614,7 @@ test(
 );
 
 for (const startPosition of [29.3, 30.1])
-  test(
+  void test(
     `a group that joins past the last audio sample still ends from ${startPosition} s`,
     { timeout: 10_000, skip },
     async (t) => {
@@ -1644,7 +1644,7 @@ for (const [when, address] of [
   ["", "counts"],
   [", also while Core still waits for its source", "countsLate"],
 ] as const)
-  test(
+  void test(
     `pausing during a join holds the place heard on the original device${when}`,
     { timeout: 10_000, skip },
     async (t) => {
@@ -1680,7 +1680,7 @@ for (const [when, address] of [
     }
   );
 
-test(
+void test(
   "a film without a sound track plays on when a room joins",
   { timeout: 10_000, skip },
   async (t) => {

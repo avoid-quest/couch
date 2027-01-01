@@ -18,7 +18,7 @@ import { createPassThrough } from "../src/server/pass-through";
 import { createSendspin } from "../src/server/sendspin";
 import { percentile, writeEvidence } from "./evidence";
 
-test(
+void test(
   "shared HTTP and HTTPS keep-alive responses retain plain HTTP latency",
   { skip: process.platform !== "linux" },
   async (t) => {
@@ -115,7 +115,7 @@ test(
   }
 );
 
-test("the sound Core passes on goes out between the questions of pages that ask together", async (t) => {
+void test("the sound Core passes on goes out between the questions of pages that ask together", async (t) => {
   let turns = 0;
   const count = () => {
     turns++;
@@ -157,7 +157,7 @@ test("the sound Core passes on goes out between the questions of pages that ask 
   assert.equal(new Set(heard).size, pages.length);
 });
 
-test("text is compressed as the browser offers it, and pictures and finished encodings go as they are", async () => {
+void test("text is compressed as the browser offers it, and pictures and finished encodings go as they are", async () => {
   const text = JSON.stringify({
     items: Array.from({ length: 200 }, (_, id) => ({ id })),
   });
@@ -199,7 +199,7 @@ test("text is compressed as the browser offers it, and pictures and finished enc
   }
 });
 
-test(
+void test(
   "a live stream that its server calls a page is relayed as it comes",
   { timeout: 5_000 },
   async (t) => {
@@ -288,7 +288,7 @@ for (const [scheme, stops] of [
   ["wss", true],
   ["ws", true],
 ] as const)
-  test(
+  void test(
     `every byte reaches a listener over ${scheme === "wss" ? "HTTPS" : "HTTP"}${stops ? " that stops reading for a while" : ""}`,
     { timeout: 30_000 },
     async (t) => {
@@ -352,7 +352,7 @@ for (const [scheme, stops] of [
     }
   );
 
-test(
+void test(
   "Wi-Fi sends a Device's sound first while it plays Live, and only then",
   { skip: !!spawnSync("ss", ["-V"]).error, timeout: 20_000 },
   async (t) => {

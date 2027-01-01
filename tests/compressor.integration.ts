@@ -13,7 +13,7 @@ import { effect } from "@avoid.quest/media/opendaw";
 import { openStore } from "../src/server/store";
 import { liveFixture, until } from "./live-input.fixture";
 
-test(
+void test(
   "Direct compression prepares readable bytes without grouping, preserves position and device volume, and persists per Playback",
   { timeout: 20_000 },
   async () => {
@@ -142,7 +142,7 @@ test(
   }
 );
 
-test(
+void test(
   "what a page may not read is loaded once more through Core for Bass, whenever that is turned, and for the compressor",
   { timeout: 20_000 },
   async () => {
@@ -296,7 +296,7 @@ test(
   }
 );
 
-test(
+void test(
   "what plays through Core already isn't loaded again for the compressor or FX",
   { timeout: 20_000 },
   async () => {
@@ -356,7 +356,7 @@ test(
   }
 );
 
-test("older queues migrate with compression off, and corrupt saved settings cannot enter the DSP", () => {
+void test("older queues migrate with compression off, and corrupt saved settings cannot enter the DSP", () => {
   const directory = mkdtempSync(join(tmpdir(), "couch-compressor-store-")),
     path = join(directory, "couch.sqlite");
   try {

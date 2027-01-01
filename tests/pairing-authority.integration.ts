@@ -5,7 +5,7 @@ import { saveDeviceName } from "../app/device-name";
 import { openStore } from "../src/server/store";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
 
-test(
+void test(
   "code-authorized re-pair replaces the token without inheriting administrator authority",
   { timeout: 15_000 },
   async (t) => {
@@ -84,7 +84,7 @@ test(
   }
 );
 
-test("a crowd pairs at once, and wrong codes stop after 20 a minute", async (t) => {
+void test("a crowd pairs at once, and wrong codes stop after 20 a minute", async (t) => {
   const f = await authorityFixture(t);
   t.after(() => f.close());
   const pair = async (count: number, code: string) =>
@@ -110,7 +110,7 @@ test("a crowd pairs at once, and wrong codes stop after 20 a minute", async (t) 
   );
 });
 
-test("a name set in the app reaches every page, for Couch and for its host", async (t) => {
+void test("a name set in the app reaches every page, for Couch and for its host", async (t) => {
   const f = await authorityFixture(t);
   t.after(() => f.close());
   const host = await f.connect(f.host),
@@ -126,7 +126,7 @@ test("a name set in the app reaches every page, for Couch and for its host", asy
   );
 });
 
-test(
+void test(
   "first pairing and explicit recovery retain their existing admin semantics",
   { timeout: 15_000 },
   async (t) => {
@@ -185,7 +185,7 @@ test(
   }
 );
 
-test("a TV that shares from its own pairing on answers the admin's Remote at once", async (t) => {
+void test("a TV that shares from its own pairing on answers the admin's Remote at once", async (t) => {
   const f = await authorityFixture(t);
   t.after(() => f.close());
   const admin = await f.connect(f.devices[0]);

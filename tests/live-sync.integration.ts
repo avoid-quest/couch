@@ -37,7 +37,7 @@ async function grouped() {
   return { ...f, delays, receivers: [f.receiver, other] };
 }
 
-test(
+void test(
   "a live input uses the same speaker delay setting as other grouped playback",
   { timeout: 15_000 },
   async () => {

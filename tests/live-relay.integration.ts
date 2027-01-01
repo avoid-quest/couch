@@ -52,7 +52,7 @@ const reachable = (url: string) =>
     socket.once("error", () => resolve(false));
   });
 
-test(
+void test(
   "device removal retires cached TURN credentials and existing allocations, and refreshes surviving devices",
   { skip: !network, timeout: 30000 },
   async (t) => {
@@ -250,7 +250,7 @@ test(
   }
 );
 
-test(
+void test(
   "the bundled relay is opt-in, persisted, and stops with network sharing and Core",
   { skip: !network, timeout: 10000 },
   async (t) => {

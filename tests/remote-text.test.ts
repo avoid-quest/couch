@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { createTvRemote } from "../src/server/remote";
 import type { ServerMessage } from "../src/shared/protocol";
 
-test("TV text capabilities use Core's registry and replies belong to the current TV socket", async () => {
+void test("TV text capabilities use Core's registry and replies belong to the current TV socket", async () => {
   let current = "tv";
   const sent: ServerMessage[] = [];
   const remote = createTvRemote<string>({

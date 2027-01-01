@@ -70,7 +70,7 @@ async function fixture() {
   };
 }
 
-test("an admin approves a TV's code and the TV collects its credentials once", async () => {
+void test("an admin approves a TV's code and the TV collects its credentials once", async () => {
   const f = await fixture();
   try {
     const request = await f.ask();
@@ -123,7 +123,7 @@ test("an admin approves a TV's code and the TV collects its credentials once", a
   }
 });
 
-test("a request expires after ten minutes", async () => {
+void test("a request expires after ten minutes", async () => {
   const f = await fixture();
   try {
     mock.timers.enable({ apis: ["Date"], now: Date.now() });
@@ -137,7 +137,7 @@ test("a request expires after ten minutes", async () => {
   }
 });
 
-test("a wrong secret collects nothing", async () => {
+void test("a wrong secret collects nothing", async () => {
   const f = await fixture();
   try {
     const request = await f.ask();
@@ -161,7 +161,7 @@ test("a wrong secret collects nothing", async () => {
   }
 });
 
-test("requests are rate-limited like pairing codes", async () => {
+void test("requests are rate-limited like pairing codes", async () => {
   const f = await fixture();
   try {
     for (let attempt = 0; attempt < 20; attempt++) await f.ask();
@@ -175,7 +175,7 @@ test("requests are rate-limited like pairing codes", async () => {
   }
 });
 
-test("only a paired admin approves", async () => {
+void test("only a paired admin approves", async () => {
   const f = await fixture();
   try {
     const request = await f.ask();
@@ -205,7 +205,7 @@ test("only a paired admin approves", async () => {
   }
 });
 
-test("a paired TV is still a TV after Core restarts", async () => {
+void test("a paired TV is still a TV after Core restarts", async () => {
   const directory = await mkdtemp(join(tmpdir(), "couch-tv-restart-"));
   const databasePath = join(directory, "couch.sqlite");
   const store = openStore(databasePath, true);

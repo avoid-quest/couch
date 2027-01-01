@@ -65,7 +65,7 @@ process.stdin.resume();
 const upstream = (source: string) =>
   new URL(source).searchParams.get("url") ?? source;
 
-test("a broadcast saved while live seeks on two speakers after it becomes a recording", async (t) => {
+void test("a broadcast saved while live seeks on two speakers after it becomes a recording", async (t) => {
   const f = await webFixture(t);
   try {
     const store = openStore(f.databasePath);
@@ -103,7 +103,7 @@ test("a broadcast saved while live seeks on two speakers after it becomes a reco
   }
 });
 
-test("a video whose phone left while Core resolved it says so, and plays once the phone is back", async (t) => {
+void test("a video whose phone left while Core resolved it says so, and plays once the phone is back", async (t) => {
   const f = await webFixture(t);
   try {
     const { fetch } = catalogueTransport,
@@ -154,7 +154,7 @@ for (const [when, secondsLater, status] of [
   ["just before", 0, "paused"],
   ["long before", 60, "error"],
 ] as const)
-  test(`an error that a page told ${when} it went ${status === "error" ? "stays the item's" : "isn't the item's"}`, async (t) => {
+  void test(`an error that a page told ${when} it went ${status === "error" ? "stays the item's" : "isn't the item's"}`, async (t) => {
     const f = await webFixture(t);
     try {
       const phone = await f.connect(2, "&video=1&audio=1&vp9=1");
@@ -192,7 +192,7 @@ for (const [when, secondsLater, status] of [
     }
   });
 
-test(
+void test(
   "private HLS keeps every sample when a shared programme loses a segment connection",
   { timeout: 35_000 },
   async (t) => {
@@ -394,7 +394,7 @@ test(
   }
 );
 
-test(
+void test(
   "a picture-only group re-resolves omitted audio when its first speaker joins",
   { timeout: 15_000 },
   async (t) => {
@@ -475,7 +475,7 @@ test(
 );
 
 for (const restored of ["sound", "picture"] as const)
-  test(
+  void test(
     `restoring omitted ${restored} re-resolves separate tracks without losing programme state`,
     { timeout: 15_000 },
     async (t) => {

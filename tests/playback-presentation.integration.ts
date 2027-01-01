@@ -7,7 +7,7 @@ import { createSubtitles } from "../src/server/subtitles";
 import type { WebMediaSource } from "../src/server/web-media";
 import type { PlaybackCommand, SessionState } from "../src/shared/protocol";
 
-test("only explicit starts request a new picture presentation", async () => {
+void test("only explicit starts request a new picture presentation", async () => {
   const store = openStore(":memory:");
   let state: SessionState;
   const session = createSession(
@@ -27,19 +27,19 @@ test("only explicit starts request a new picture presentation", async () => {
     source: `web:https://media.example/${id}.mp4`,
   });
   try {
-    session.command(
+    void session.command(
       { type: "enqueue", entry: entry("one"), playNow: true },
       undefined,
       actor
     );
     const first = state!.presentationId;
     assert.ok(first);
-    session.command(
+    void session.command(
       { type: "enqueue", entry: entry("two"), playNow: false },
       undefined,
       actor
     );
-    session.command(
+    void session.command(
       { type: "next", playbackId: state!.player.playbackId! },
       undefined,
       actor
@@ -50,14 +50,14 @@ test("only explicit starts request a new picture presentation", async () => {
       null,
       "Next must not pull a screen out of browsing"
     );
-    session.command({ type: "play", entryId: "one" }, undefined, actor);
+    void session.command({ type: "play", entryId: "one" }, undefined, actor);
     assert.ok(state!.presentationId);
     assert.notEqual(
       state!.presentationId,
       first,
       "explicit replay opens its picture again"
     );
-    session.command(
+    void session.command(
       { type: "enqueue", entry: entry("three"), playNow: false },
       undefined,
       actor
@@ -145,7 +145,7 @@ function recoveringSession(
       prepareRecoveredSource,
     }
   );
-  session.command({
+  void session.command({
     type: "enqueue",
     entry: {
       id: "track",
@@ -185,7 +185,7 @@ function recoveringSession(
   };
 }
 
-test("expiry recovery prepares public media for the new transport and sends only its protected sources", async () => {
+void test("expiry recovery prepares public media for the new transport and sends only its protected sources", async () => {
   let prepared:
     | { media: WebMediaSource; playbackId: string; signal: AbortSignal }
     | undefined;
@@ -230,7 +230,7 @@ test("expiry recovery prepares public media for the new transport and sends only
   }
 });
 
-test("a quality change while buffering retains the latest seek, pause and audio choice", async () => {
+void test("a quality change while buffering retains the latest seek, pause and audio choice", async () => {
   const store = openStore(":memory:");
   const fresh = Promise.withResolvers<MediaSource>();
   const commands: PlaybackCommand[] = [];
@@ -247,7 +247,7 @@ test("a quality change while buffering retains the latest seek, pause and audio 
     }
   );
   try {
-    session.command({
+    void session.command({
       type: "enqueue",
       entry: {
         id: "film",
@@ -296,9 +296,14 @@ test("a quality change while buffering retains the latest seek, pause and audio 
       playbackId,
       quality: "480p",
     });
-    session.command({ type: "seek", playbackId, position: 70 });
-    session.command({ type: "pause", playbackId, paused: true });
-    session.command({ type: "track", playbackId, kind: "audio", index: 1 });
+    void session.command({ type: "seek", playbackId, position: 70 });
+    void session.command({ type: "pause", playbackId, paused: true });
+    void session.command({
+      type: "track",
+      playbackId,
+      kind: "audio",
+      index: 1,
+    });
     session.observe({ ...session.state.player, position: 31 });
     fresh.resolve({ source: "https://media.example/lower-quality.mp4" });
     await changing;
@@ -315,7 +320,7 @@ test("a quality change while buffering retains the latest seek, pause and audio 
 });
 
 for (const newerSeek of ["none", "absolute", "relative"] as const)
-  test(`expiry recovery retains seek and tracks with ${newerSeek} seeking during resolution`, async () => {
+  void test(`expiry recovery retains seek and tracks with ${newerSeek} seeking during resolution`, async () => {
     const subtitle = {
       source: "https://media.example/custom.vtt",
       title: "Custom captions",
@@ -355,19 +360,24 @@ for (const newerSeek of ["none", "absolute", "relative"] as const)
         });
         const playbackId = session.state.player.playbackId!;
         session.addSubtitle(playbackId, subtitle);
-        session.command({ type: "seek", playbackId, position: 70 });
-        session.command({ type: "track", playbackId, kind: "audio", index: 1 });
+        void session.command({ type: "seek", playbackId, position: 70 });
+        void session.command({
+          type: "track",
+          playbackId,
+          kind: "audio",
+          index: 1,
+        });
       }
     );
     try {
       if (newerSeek !== "none") {
-        f.session.command({
+        void f.session.command({
           type: "seek",
           playbackId: f.state.player.playbackId!,
           position: newerSeek === "relative" ? 10 : 80,
           relative: newerSeek === "relative",
         });
-        f.session.command({
+        void f.session.command({
           type: "pause",
           playbackId: f.state.player.playbackId!,
           paused: false,
@@ -387,7 +397,7 @@ for (const newerSeek of ["none", "absolute", "relative"] as const)
     }
   });
 
-test("uploaded subtitles survive the retired Stop acknowledgement during expiry recovery", async () => {
+void test("uploaded subtitles survive the retired Stop acknowledgement during expiry recovery", async () => {
   const store = openStore(":memory:");
   const commands: PlaybackCommand[] = [];
   const recovery = Promise.withResolvers<WebMediaSource | null>();
@@ -413,7 +423,7 @@ test("uploaded subtitles survive the retired Stop acknowledgement during expiry 
     }
   );
   try {
-    session.command({
+    void session.command({
       type: "enqueue",
       entry: {
         id: "film",
@@ -470,7 +480,7 @@ test("uploaded subtitles survive the retired Stop acknowledgement during expiry 
   }
 });
 
-test("Core sends a new position anchor only when where it plays or how it moves changes", async () => {
+void test("Core sends a new position anchor only when where it plays or how it moves changes", async () => {
   const store = openStore(":memory:");
   let now = 1_000_000;
   const clocks: { position: number; at: number; rate: number }[] = [];
@@ -491,7 +501,7 @@ test("Core sends a new position anchor only when where it plays or how it moves 
     source: "web:https://media.example/film.mp4",
   };
   try {
-    session.command({ type: "enqueue", entry, playNow: true });
+    void session.command({ type: "enqueue", entry, playNow: true });
     const playing = {
       ...session.state.player,
       status: "playing" as const,
@@ -517,7 +527,7 @@ test("Core sends a new position anchor only when where it plays or how it moves 
   }
 });
 
-test("a change or a repeated report keeps the position anchor, so it doesn't move back", async () => {
+void test("a change or a repeated report keeps the position anchor, so it doesn't move back", async () => {
   const store = openStore(":memory:");
   let now = 1_000_000;
   const clocks: { position: number; at: number; rate: number }[] = [];
@@ -538,7 +548,7 @@ test("a change or a repeated report keeps the position anchor, so it doesn't mov
     source: "web:https://media.example/film.mp4",
   };
   try {
-    session.command({ type: "enqueue", entry, playNow: true });
+    void session.command({ type: "enqueue", entry, playNow: true });
     const playing = {
       ...session.state.player,
       status: "playing" as const,
@@ -549,7 +559,7 @@ test("a change or a repeated report keeps the position anchor, so it doesn't mov
     now += 900;
     session.observe({ ...playing, position: 10.9 });
     now += 900;
-    session.command({ type: "enqueue", entry: { ...entry, id: "next" } });
+    void session.command({ type: "enqueue", entry: { ...entry, id: "next" } });
     assert.deepEqual(session.clock, anchor);
     clocks.length = 0;
     now += 200;
@@ -563,7 +573,7 @@ test("a change or a repeated report keeps the position anchor, so it doesn't mov
   }
 });
 
-test("starting an async source from idle skips stop, while replacing active or errored playback still stops it", async () => {
+void test("starting an async source from idle skips stop, while replacing active or errored playback still stops it", async () => {
   const store = openStore(":memory:");
   const commands: PlaybackCommand[] = [];
   const pending: Array<() => void> = [];
@@ -586,7 +596,11 @@ test("starting an async source from idle skips stop, while replacing active or e
     source: `web:https://media.example/${id}.mp4`,
   });
   try {
-    session.command({ type: "enqueue", entry: entry("one"), playNow: true });
+    void session.command({
+      type: "enqueue",
+      entry: entry("one"),
+      playNow: true,
+    });
     assert.deepEqual(
       [...commands],
       [],
@@ -606,7 +620,11 @@ test("starting an async source from idle skips stop, while replacing active or e
       seekable: true,
     });
     commands.length = 0;
-    session.command({ type: "enqueue", entry: entry("two"), playNow: true });
+    void session.command({
+      type: "enqueue",
+      entry: entry("two"),
+      playNow: true,
+    });
     assert.deepEqual(
       commands.map((command) => command.type),
       ["stop"],
@@ -624,7 +642,11 @@ test("starting an async source from idle skips stop, while replacing active or e
       error: "Stream failed.",
     });
     commands.length = 0;
-    session.command({ type: "enqueue", entry: entry("three"), playNow: true });
+    void session.command({
+      type: "enqueue",
+      entry: entry("three"),
+      playNow: true,
+    });
     assert.deepEqual(
       commands.map((command) => command.type),
       ["stop"],
@@ -642,7 +664,7 @@ test("starting an async source from idle skips stop, while replacing active or e
   }
 });
 
-test("a load begins where the film is by now, also when the system's clock was set", async () => {
+void test("a load begins where the film is by now, also when the system's clock was set", async () => {
   const store = openStore(":memory:");
   let now = 1_000_000;
   const starts: (number | undefined)[] = [];
@@ -668,7 +690,7 @@ test("a load begins where the film is by now, also when the system's clock was s
     return starts.at(-1);
   };
   try {
-    session.command({ type: "enqueue", entry, playNow: true });
+    void session.command({ type: "enqueue", entry, playNow: true });
     const player = { ...session.state.player, duration: 100, speed: 1.5 };
     session.observe({ ...player, status: "loading", position: 10 });
     now += 2000;

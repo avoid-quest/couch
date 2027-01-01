@@ -38,7 +38,7 @@ const read = async (response: Response) => {
 const count = 60;
 const numbers = Array.from({ length: count }, (_, index) => index);
 
-test("everything Select can hold goes with one request and comes back with one Undo, each at its place", async (t) => {
+void test("everything Select can hold goes with one request and comes back with one Undo, each at its place", async (t) => {
   const couch = await authorityFixture(t);
   t.after(couch.close);
   const ask = async (path: string, body?: unknown) => {
@@ -188,7 +188,7 @@ test("everything Select can hold goes with one request and comes back with one U
     );
 });
 
-test("a list whose name was taken since comes back beside it, with everything removed with it", async (t) => {
+void test("a list whose name was taken since comes back beside it, with everything removed with it", async (t) => {
   const couch = await authorityFixture(t);
   t.after(couch.close);
   const ask = async (path: string, body?: unknown) =>
@@ -225,7 +225,7 @@ test("a list whose name was taken since comes back beside it, with everything re
   );
 });
 
-test("what leaves Continue stays in Played, and Undo brings back where it was left", async (t) => {
+void test("what leaves Continue stays in Played, and Undo brings back where it was left", async (t) => {
   const couch = await authorityFixture(t);
   t.after(couch.close);
   const ask = async (path: string, body?: unknown) =>
@@ -287,7 +287,7 @@ async function savedNames(couch: Awaited<ReturnType<typeof authorityFixture>>) {
     .map(({ name }) => name);
 }
 
-test("lists that each had an order of their own become one, and keep it", async (t) => {
+void test("lists that each had an order of their own become one, and keep it", async (t) => {
   const directory = mkdtempSync(
     join(process.env.COUCH_DATA_DIR ?? tmpdir(), "older-")
   );
@@ -382,7 +382,7 @@ test("lists that each had an order of their own become one, and keep it", async 
   ]);
 });
 
-test("a station nobody can read doesn't keep Core from starting", (t) => {
+void test("a station nobody can read doesn't keep Core from starting", (t) => {
   const directory = mkdtempSync(
     join(process.env.COUCH_DATA_DIR ?? tmpdir(), "older-")
   );
@@ -405,7 +405,7 @@ test("a station nobody can read doesn't keep Core from starting", (t) => {
   assert.deepEqual(ids, ["broken", "a", "b"]);
 });
 
-test("new things stand on top, moves go past every kind, and Undo brings each back to its place", async (t) => {
+void test("new things stand on top, moves go past every kind, and Undo brings each back to its place", async (t) => {
   const couch = await authorityFixture(t);
   t.after(couch.close);
   const ask = async (path: string, body: unknown, device = 1) => {
@@ -485,7 +485,7 @@ test("new things stand on top, moves go past every kind, and Undo brings each ba
   assert.equal(error, "Somebody removed it meanwhile.");
 });
 
-test("a film seen to the end after it was saved is watched; one saved once it was seen stays", async (t) => {
+void test("a film seen to the end after it was saved is watched; one saved once it was seen stays", async (t) => {
   const couch = await authorityFixture(t);
   t.after(couch.close);
   const ask = async (path: string, body?: unknown) => {
@@ -574,7 +574,7 @@ test("a film seen to the end after it was saved is watched; one saved once it wa
   }
 });
 
-test("a film that plays as somebody saves it stays where it is; one that waited is watched at its end", async (t) => {
+void test("a film that plays as somebody saves it stays where it is; one that waited is watched at its end", async (t) => {
   const couch = await authorityFixture(t);
   t.after(couch.close);
   const { token } = couch.devices[1]!;
@@ -623,7 +623,7 @@ test("a film that plays as somebody saves it stays where it is; one that waited 
   );
 });
 
-test("one saved thing that can't be read doesn't hide the others, and a list says what it holds now", async (t) => {
+void test("one saved thing that can't be read doesn't hide the others, and a list says what it holds now", async (t) => {
   const couch = await authorityFixture(t);
   t.after(couch.close);
   const ask = async (path: string, body?: unknown) =>

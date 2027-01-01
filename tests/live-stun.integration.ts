@@ -12,7 +12,7 @@ import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
 import { serveLiveStun } from "../src/server/live-stun";
 
-test("LAN STUN returns the receiver's real address and port", async () => {
+void test("LAN STUN returns the receiver's real address and port", async () => {
   const server = await serveLiveStun(
     { name: "test", address: "127.0.0.1", netmask: "255.0.0.0" },
     0
@@ -52,7 +52,7 @@ test("LAN STUN returns the receiver's real address and port", async () => {
 const outsideAddress = Object.values(networkInterfaces())
   .flatMap((entries) => entries ?? [])
   .find((entry) => entry.family === "IPv4" && !entry.internal)?.address;
-test(
+void test(
   "LAN STUN accepts routed peers and ignores malformed discovery",
   { skip: !outsideAddress },
   async () => {
@@ -115,7 +115,7 @@ const lan = Object.entries(networkInterfaces()).flatMap(([name, entries]) => {
     return [];
   }
 })[0];
-test(
+void test(
   "Core advertises LAN STUN only while sharing is listening and closes UDP with it",
   { skip: !lan, timeout: 10000 },
   async (t) => {

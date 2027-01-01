@@ -36,7 +36,7 @@ const waitFor = async (predicate: () => boolean) => {
   }
 };
 
-test(
+void test(
   "native upload passes the real Hub origin and publication checks",
   { timeout: 15_000 },
   async (t) => {
@@ -110,7 +110,7 @@ test(
 );
 
 for (const mode of ["ordered", "mono", "duplicate", "revoked"] as const) {
-  test(
+  void test(
     `native PCM reaches the real Core ingest: ${mode}`,
     { timeout: 6000 },
     async (t) => {
@@ -213,7 +213,7 @@ for (const mode of ["ordered", "mono", "duplicate", "revoked"] as const) {
   );
 }
 
-test(
+void test(
   "a Core that takes nothing for a moment costs only that sound",
   { timeout: 20_000 },
   async (t) => {
@@ -268,7 +268,7 @@ test(
   }
 );
 
-test(
+void test(
   "a native publication restarts uploads at sample zero and applies only explicit mute",
   { timeout: 6000 },
   async (t) => {

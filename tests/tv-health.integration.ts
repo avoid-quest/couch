@@ -88,7 +88,7 @@ async function check({
   }
 }
 
-test(
+void test(
   "a healthy Core passes when its runtime environment is absent from proc",
   options,
   async () => {
@@ -98,7 +98,7 @@ test(
   }
 );
 
-test(
+void test(
   "the check follows an administrator's data-directory symlink",
   options,
   async () => {
@@ -109,7 +109,7 @@ test(
   }
 );
 
-test(
+void test(
   "a healthy HTTP server using another database fails",
   options,
   async () => {
@@ -120,7 +120,7 @@ test(
   }
 );
 
-test(
+void test(
   "a Core that owns the correct database but fails health is rejected",
   options,
   async () => {
@@ -129,7 +129,7 @@ test(
 );
 
 for (const mediaFirst of [true, false])
-  test(
+  void test(
     `a healthy Core passes with its media listener ${mediaFirst ? "first" : "last"}`,
     options,
     async () => {
@@ -140,7 +140,7 @@ for (const mediaFirst of [true, false])
     }
   );
 
-test(
+void test(
   "a hanging media response does not hide a healthy Core",
   options,
   async () => {
@@ -153,7 +153,7 @@ test(
   }
 );
 
-test("Another Couch passes without a local Core", options, async () => {
+void test("Another Couch passes without a local Core", options, async () => {
   const result = JSON.parse((await check({ remote: true })).stdout);
   assert.equal(result.mode, "remote");
   assert.equal(result.corePid, undefined);

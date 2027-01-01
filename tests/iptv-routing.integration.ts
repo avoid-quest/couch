@@ -385,7 +385,7 @@ async function started(
 }
 
 for (const name of ["H264", "HEVC"]) {
-  test(
+  void test(
     `host joining playing remote ${name} takes its requested route`,
     { timeout: 15_000 },
     async () => {
@@ -432,7 +432,7 @@ for (const name of ["H264", "HEVC"]) {
   );
 }
 
-test(
+void test(
   "remote-only HEVC can try its browser without starting the host",
   { timeout: 15_000 },
   async () => {
@@ -497,7 +497,7 @@ for (const raw of [false, true]) {
         ? "Set COUCH_TEST_FFMPEG for real TS generation and probing."
         : false,
   };
-  test(
+  void test(
     `${raw ? "raw MPEG-TS" : "HLS"} preserves H264 and other native-codec routing on remote and host outputs`,
     options,
     async () => {
@@ -580,7 +580,7 @@ for (const raw of [false, true]) {
   );
 }
 
-test(
+void test(
   "Play next moves up a channel that already waits",
   { timeout: 15_000 },
   async () => {
@@ -605,7 +605,7 @@ test(
   }
 );
 
-test(
+void test(
   "Solo to the host resolves HEVC for the requested destination",
   { timeout: 15_000 },
   async () => {
@@ -645,7 +645,7 @@ test(
   }
 );
 
-test(
+void test(
   "Move here of a raw MPEG-TS channel out of a group with a screen loads the raw channel",
   {
     timeout: 60_000,

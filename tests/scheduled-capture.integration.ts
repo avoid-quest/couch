@@ -15,7 +15,7 @@ const until = async (check: () => boolean, message: string, ms = 5000) => {
   }
 };
 
-test("repeated resume cannot leave a picture timeline running after Stop", (t) => {
+void test("repeated resume cannot leave a picture timeline running after Stop", (t) => {
   t.mock.timers.enable({ apis: ["setInterval"] });
   const states: PlayerState[] = [];
   const core = createScheduledAudio({
@@ -44,7 +44,7 @@ test("repeated resume cannot leave a picture timeline running after Stop", (t) =
   assert.equal(states.at(-1)!.status, "idle");
 });
 
-test(
+void test(
   "picture-only media has a controllable timeline without opening an audio decoder",
   { timeout: 5000 },
   async (t) => {
@@ -96,7 +96,7 @@ test(
   }
 );
 
-test(
+void test(
   "a picture-only VOD without a listed duration ends at the length its screen reports",
   { timeout: 5000 },
   async (t) => {
@@ -135,7 +135,7 @@ test(
   }
 );
 
-test("an input whose blocks get longer and shorter again leaves listeners where they were", (t) => {
+void test("an input whose blocks get longer and shorter again leaves listeners where they were", (t) => {
   const lead = createLiveLead(),
     source = createScheduledCapture(
       () => new Promise(() => {}),
@@ -180,7 +180,7 @@ test("an input whose blocks get longer and shorter again leaves listeners where 
   assert.equal(lead.leadMs("laptop", "pcm", 0), 6);
 });
 
-test(
+void test(
   "Live Opus leaves the encoder frame by frame through silence, so Core's input side doesn't rise",
   { timeout: 20_000 },
   async (t) => {
@@ -233,7 +233,7 @@ test(
   }
 );
 
-test(
+void test(
   "a chunk of Live keeps only its own memory while it waits for everyone to play it",
   { timeout: 20_000 },
   async (t) => {

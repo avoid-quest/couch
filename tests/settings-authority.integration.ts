@@ -49,7 +49,7 @@ async function fixture(
   };
 }
 
-test("an admin switches TV mode through the Couch app; others can't", async () => {
+void test("an admin switches TV mode through the Couch app; others can't", async () => {
   const requests: boolean[] = [];
   const f = await fixture({
     nativeTvMode: async (enabled) => {
@@ -97,7 +97,7 @@ test("an admin switches TV mode through the Couch app; others can't", async () =
   }
 });
 
-test("Share on network is admin-managed, and a demoted admin loses it", async () => {
+void test("Share on network is admin-managed, and a demoted admin loses it", async () => {
   const f = await fixture();
   try {
     assert.deepEqual(
@@ -156,7 +156,7 @@ test("Share on network is admin-managed, and a demoted admin loses it", async ()
   }
 });
 
-test("Live audio settings are the host's and admins': controllers can't read or change them", async () => {
+void test("Live audio settings are the host's and admins': controllers can't read or change them", async () => {
   const f = await fixture();
   const path = "/api/settings/live-audio";
   const read = (token: string) =>

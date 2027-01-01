@@ -51,7 +51,7 @@ function command(t: TestContext, file: string, output: string | Error) {
 }
 
 for (const wireless of [1, 9])
-  test(`Windows hardware information handles renamed adapters and Wi-Fi medium ${wireless}`, async (t) => {
+  void test(`Windows hardware information handles renamed adapters and Wi-Fi medium ${wireless}`, async (t) => {
     platform(t, "win32");
     command(
       t,
@@ -98,7 +98,7 @@ for (const wireless of [1, 9])
     );
   });
 
-test("macOS uses hardware ports so Wi-Fi on en0 follows USB Ethernet", async (t) => {
+void test("macOS uses hardware ports so Wi-Fi on en0 follows USB Ethernet", async (t) => {
   platform(t, "darwin");
   command(
     t,
@@ -127,7 +127,7 @@ test("macOS uses hardware ports so Wi-Fi on en0 follows USB Ethernet", async (t)
 });
 
 for (const devtype of [true, false])
-  test(`Linux identifies wireless hardware ${devtype ? "with" : "without"} DEVTYPE=wlan`, async (t) => {
+  void test(`Linux identifies wireless hardware ${devtype ? "with" : "without"} DEVTYPE=wlan`, async (t) => {
     platform(t, "linux");
     t.mock.method(fs, "readdir", async () => [
       "a-radio",
@@ -175,7 +175,7 @@ for (const devtype of [true, false])
   });
 
 for (const output of [new Error("PowerShell unavailable"), "invalid JSON"])
-  test(`missing adapter details still allow automatic LAN selection: ${String(output)}`, async (t) => {
+  void test(`missing adapter details still allow automatic LAN selection: ${String(output)}`, async (t) => {
     platform(t, "win32");
     command(t, "powershell.exe", output);
     const priorities = await lanInterfacePriorities();

@@ -60,7 +60,7 @@ async function fixture(t: TestContext) {
   return { ...f, first, second, saved };
 }
 
-test(
+void test(
   "later flushes preserve private controls, zero volume and fresh delays",
   { timeout: 10_000 },
   async (t) => {
@@ -139,7 +139,7 @@ test(
   }
 );
 
-test(
+void test(
   "Core answers a page that asks whether it is still there",
   { timeout: 10_000 },
   async (t) => {

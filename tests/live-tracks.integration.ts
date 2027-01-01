@@ -30,7 +30,7 @@ const audioOnly = (state: SessionState) =>
   );
 
 for (const sound of [true, false]) {
-  test(
+  void test(
     `sound-only first, then ${sound ? "AV" : "picture-only"}: keep audio reports and show the live picture`,
     { timeout: 10_000 },
     async () => {

@@ -169,7 +169,7 @@ async function fixture(t: TestContext, name = "Test TV") {
   };
 }
 
-test(
+void test(
   "Core logs bounded single-line errors without signed, direct or authenticated URLs",
   { timeout: 15_000 },
   async (t) => {
@@ -216,7 +216,7 @@ test(
   }
 );
 
-test(
+void test(
   "Core removes complete signed URL tokens including apostrophes and quoted variants",
   { timeout: 15_000 },
   async (t) => {
@@ -250,7 +250,7 @@ test(
   }
 );
 
-test(
+void test(
   "an accepted device name cannot inject separators into a player error line",
   { timeout: 15_000 },
   async (t) => {
@@ -273,7 +273,7 @@ test(
   }
 );
 
-test(
+void test(
   "the report length bound cannot turn source credentials into a logged hostname",
   { timeout: 15_000 },
   async (t) => {
@@ -294,7 +294,7 @@ test(
   }
 );
 
-test(
+void test(
   "an item whose source fails to send what comes next says so once nothing plays, and its page stops asking",
   { timeout: 30_000 },
   async (t) => {

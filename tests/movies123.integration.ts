@@ -41,7 +41,7 @@ const fixture = (
     return new Response(typeof body === "function" ? body(url) : body);
   }) as typeof fetch;
 
-test("public source references keep distinct film, season and episode identities", () => {
+void test("public source references keep distinct film, season and episode identities", () => {
   assert.equal(providerForUrl(movie), "movies123");
   assert.equal(
     providerForUrl("https://ww9.123moviesfree.net/movie/example-123/"),
@@ -86,7 +86,7 @@ test("public source references keep distinct film, season and episode identities
   }
 });
 
-test("catalogue cards use public detail links and follow only the next catalogue page", async () => {
+void test("catalogue cards use public detail links and follow only the next catalogue page", async () => {
   const requests: string[] = [];
   const first = await browseMovies123(
     {},
@@ -118,7 +118,7 @@ test("catalogue cards use public detail links and follow only the next catalogue
   );
 });
 
-test("search maps films and seasons and advances a bounded offset", async () => {
+void test("search maps films and seasons and advances a bounded offset", async () => {
   const requests: string[] = [];
   const body = JSON.stringify({
     data: [
@@ -161,7 +161,7 @@ test("search maps films and seasons and advances a bounded offset", async () => 
   assert.equal(empty.nextCursor, undefined);
 });
 
-test("film details retain their own playable item and catalogue metadata", async () => {
+void test("film details retain their own playable item and catalogue metadata", async () => {
   const page = await browseMovies123({ url: movie }, undefined, fixture(film));
   assert.equal(page.item?.title, "A & B");
   assert.equal(page.item?.description, "A traveller’s story.");
@@ -171,7 +171,7 @@ test("film details retain their own playable item and catalogue metadata", async
   assert.deepEqual(page.items, [page.item]);
 });
 
-test("season lists contain ordered playable episodes and direct episode reads strip only the selector", async () => {
+void test("season lists contain ordered playable episodes and direct episode reads strip only the selector", async () => {
   const requests: string[] = [];
   const page = await loadMovies123List(season, undefined, fixture(series));
   assert.equal(page.item?.kind, "collection");
@@ -199,7 +199,7 @@ test("season lists contain ordered playable episodes and direct episode reads st
   );
 });
 
-test("invalid targets and changed upstream markup fail without queueing unrelated items", async () => {
+void test("invalid targets and changed upstream markup fail without queueing unrelated items", async () => {
   let requests = 0;
   const never = (async () => {
     requests++;
@@ -238,7 +238,7 @@ test("invalid targets and changed upstream markup fail without queueing unrelate
   );
 });
 
-test("automatic continuation advances within the selected season only", async () => {
+void test("automatic continuation advances within the selected season only", async () => {
   const page = await loadMovies123List(season, undefined, fixture(series));
   const first = page.items[0]!;
   const resolve = createContinuationResolver(async (provider, url) => {
@@ -271,7 +271,7 @@ test("automatic continuation advances within the selected season only", async ()
   assert.equal(unrelated, null);
 });
 
-test("continuation never matches the same episode number from another season", async () => {
+void test("continuation never matches the same episode number from another season", async () => {
   const page = await loadMovies123List(season, undefined, fixture(series));
   const first = page.items[0]!;
   const otherSeason = `${origin}/season/example-season-3-789/`;

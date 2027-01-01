@@ -26,7 +26,7 @@ const until = async (check: () => boolean) => {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 };
-test("hls: a controller without media reads the current preview; private, replaced and revoked playback cannot", async (t) => {
+void test("hls: a controller without media reads the current preview; private, replaced and revoked playback cannot", async (t) => {
   const directory = mkdtempSync(join(tmpdir(), "couch-preview-"));
   const databasePath = join(directory, "couch.sqlite"),
     root = join(directory, "helpers");

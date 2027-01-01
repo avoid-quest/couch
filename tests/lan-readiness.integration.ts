@@ -134,7 +134,7 @@ async function fixture(
   };
 }
 
-test(
+void test(
   "an additional interface preserves the active automatically selected LAN listener",
   { skip: !candidate },
   async (t) => {
@@ -152,7 +152,7 @@ test(
   }
 );
 
-test(
+void test(
   "LAN HTTPS becomes ready promptly when IPv4 arrives after Core starts",
   { skip: !candidate },
   async (t) => {
@@ -164,7 +164,7 @@ test(
 );
 
 for (const automatic of [false, true])
-  test(
+  void test(
     `a vanished ${automatic ? "automatic" : "explicit"} selection closes LAN access and a returning address recovers it`,
     { skip: !candidate },
     async (t) => {
@@ -191,7 +191,7 @@ for (const automatic of [false, true])
     }
   );
 
-test(
+void test(
   "LAN binding retries promptly after another process releases the port",
   { skip: !candidate },
   async (t) => {
@@ -214,7 +214,7 @@ test(
   }
 );
 
-test(
+void test(
   "interface arrival while sharing is disabled stays private and close cancels polling",
   { skip: !candidate },
   async (t) => {
@@ -238,7 +238,7 @@ test(
   }
 );
 
-test(
+void test(
   "disabling sharing during interface recovery drains the pending bind",
   { skip: !candidate },
   async (t) => {

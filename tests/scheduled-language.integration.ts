@@ -71,7 +71,7 @@ const cases = [
   },
 ];
 for (const choice of cases)
-  test(choice.name, { timeout: 15000 }, async (t) => {
+  void test(choice.name, { timeout: 15000 }, async (t) => {
     const directory = mkdtempSync(join(tmpdir(), "couch-language-"));
     for (const [language, frequency] of [
       ["en", 440],

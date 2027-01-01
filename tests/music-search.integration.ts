@@ -5,7 +5,7 @@ import { createProviders } from "../src/server/providers";
 import { catalogueTransport } from "../src/server/providers/http";
 import { browseSoundCloud } from "../src/server/providers/soundcloud";
 
-test("SoundCloud details reuse fresh search metadata without resolving again", async (t) => {
+void test("SoundCloud details reuse fresh search metadata without resolving again", async (t) => {
   let apiCalls = 0;
   let now = 1_000;
   t.mock.method(Date, "now", () => now);

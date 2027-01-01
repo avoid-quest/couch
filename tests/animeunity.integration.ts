@@ -80,7 +80,7 @@ const fixture = (
     return result instanceof Response ? result : new Response(result);
   }) as typeof fetch;
 
-test("AnimeUnity canonical references distinguish title and database episode IDs", () => {
+void test("AnimeUnity canonical references distinguish title and database episode IDs", () => {
   assert.equal(
     animeUnityPageUrl("http://animeunity.so/anime/12-one-piece/5987/")?.href,
     episode
@@ -102,7 +102,7 @@ test("AnimeUnity canonical references distinguish title and database episode IDs
     assert.equal(animeUnityPageUrl(value), undefined, value);
 });
 
-test("AnimeUnity uses its moved origin for browsing and legacy saved episode playback", async () => {
+void test("AnimeUnity uses its moved origin for browsing and legacy saved episode playback", async () => {
   assert.equal(animeUnityOrigin, "https://www.animeunity.so");
   for (const host of [
     "animeunity.to",
@@ -157,7 +157,7 @@ test("AnimeUnity uses its moved origin for browsing and legacy saved episode pla
   );
 });
 
-test("catalogue and search read only public collection metadata", async () => {
+void test("catalogue and search read only public collection metadata", async () => {
   const calls: Call[] = [];
   const page = await browseAnimeUnity(
     { query: "one & piece" },
@@ -195,7 +195,7 @@ const recoveryFixture = (
     return handle(call);
   }) as typeof fetch;
 
-test("a domain redirect heals browsing, search pagination and saved title requests", async () => {
+void test("a domain redirect heals browsing, search pagination and saved title requests", async () => {
   const calls: Call[] = [];
   const request = recoveryFixture((call) => {
     if (call.url.startsWith("https://vixcloud.cc/")) {
@@ -261,7 +261,7 @@ test("a domain redirect heals browsing, search pagination and saved title reques
   assert.deepEqual([...new Headers(redirected?.init?.headers)], []);
 });
 
-test("invalid redirects are never followed", async () => {
+void test("invalid redirects are never followed", async () => {
   for (const candidate of [
     "https://animeunity.to.evil.example",
     "https://127.0.0.1",
@@ -291,7 +291,7 @@ test("invalid redirects are never followed", async () => {
   }
 });
 
-test("catalogue pagination follows the public CSRF protocol with temporary anonymous cookies", async () => {
+void test("catalogue pagination follows the public CSRF protocol with temporary anonymous cookies", async () => {
   const calls: Call[] = [];
   const firstRows = Array.from({ length: 30 }, (_, index) => ({
     ...row,
@@ -342,7 +342,7 @@ test("catalogue pagination follows the public CSRF protocol with temporary anony
   assert.ok(calls.some((call) => call.init?.method === "POST"));
 });
 
-test("title rows carry ordered episode identities, exact known indices and parent metadata", async () => {
+void test("title rows carry ordered episode identities, exact known indices and parent metadata", async () => {
   const page = await browseAnimeUnity(
     { url: anime },
     undefined,
@@ -369,7 +369,7 @@ test("title rows carry ordered episode identities, exact known indices and paren
   assert.deepEqual(direct.parent, direct.item?.collection);
 });
 
-test("queue lists collect bounded ranges and never silently truncate a long anime", async () => {
+void test("queue lists collect bounded ranges and never silently truncate a long anime", async () => {
   const rows = Array.from({ length: 120 }, (_, index) => ep(index + 1));
   const lastPage = async (count: number) =>
     (
@@ -419,7 +419,7 @@ test("queue lists collect bounded ranges and never silently truncate a long anim
   assert.ok(!calls.some((call) => call.url.includes("/info_api/")));
 });
 
-test("unpublished episodes and malformed title identities cannot enter playable lists", async () => {
+void test("unpublished episodes and malformed title identities cannot enter playable lists", async () => {
   const title = await browseAnimeUnity(
     { url: anime },
     undefined,
@@ -469,7 +469,7 @@ test("unpublished episodes and malformed title identities cannot enter playable 
   assert.equal(long.items[0]?.title.length, 200);
 });
 
-test("invalid URL targets, cursors and queries fail before requests", async () => {
+void test("invalid URL targets, cursors and queries fail before requests", async () => {
   let calls = 0;
   const never = (async () => {
     calls++;
@@ -506,7 +506,7 @@ const playback = (html = playerHtml, hls = manifest, calls: Call[] = []) =>
     calls
   );
 
-test("Vixcloud resolution copies the public playlist protocol and retains episode metadata", async () => {
+void test("Vixcloud resolution copies the public playlist protocol and retains episode metadata", async () => {
   const calls: Call[] = [];
   const media = await resolveAnimeUnityLink(
     episode,
@@ -545,7 +545,7 @@ test("Vixcloud resolution copies the public playlist protocol and retains episod
   );
 });
 
-test("playback follows the Vixcloud domain published by AnimeUnity and pins the playlist to it", async () => {
+void test("playback follows the Vixcloud domain published by AnimeUnity and pins the playlist to it", async () => {
   for (const host of ["vixcloud.co", "vixcloud.test"]) {
     const request = fixture((call) =>
       new URL(call.url).origin === transport
@@ -586,7 +586,7 @@ test("playback follows the Vixcloud domain published by AnimeUnity and pins the 
   );
 });
 
-test("changed player fields, foreign playlists and non-HLS responses fail closed", async () => {
+void test("changed player fields, foreign playlists and non-HLS responses fail closed", async () => {
   for (const html of [
     playerHtml.replace("/playlist/304645", "/playlist/999"),
     playerHtml.replace("vixcloud.cc/playlist", "evil.example/playlist"),
@@ -620,7 +620,7 @@ test("changed player fields, foreign playlists and non-HLS responses fail closed
   assert.equal(calls.length, 0);
 });
 
-test("existing AnimeUnity saves match browsed identities and toggle without duplicates", async () => {
+void test("existing AnimeUnity saves match browsed identities and toggle without duplicates", async () => {
   const providers = createProviders({ databasePath: ":memory:" });
   const later = createForLater({
     databasePath: ":memory:",

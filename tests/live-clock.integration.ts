@@ -31,7 +31,7 @@ async function until(predicate: () => boolean, message: string) {
 }
 
 for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
-  test(
+  void test(
     `live ${codec} shares audio timestamps and picture PTS across joins`,
     {
       timeout: 20_000,
@@ -471,7 +471,7 @@ const playlist = (directory: string, lines: string[]) =>
     ].join("\n")
   );
 
-test(
+void test(
   "an endless stream keeps the source's time across an ad FFmpeg drops",
   {
     timeout: 20_000,
@@ -508,7 +508,7 @@ test(
   }
 );
 
-test(
+void test(
   "an endless stream whose timestamps go back keeps all of its sound and later gaps",
   {
     timeout: 20_000,
@@ -535,7 +535,7 @@ test(
   }
 );
 
-test(
+void test(
   "an endless stream's clock isn't capped by the length its recording has so far",
   {
     timeout: 20_000,

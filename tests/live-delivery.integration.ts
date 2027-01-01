@@ -90,7 +90,7 @@ async function start(f: Fixture) {
   await until(() => f.publisher.state.player.status === "playing");
 }
 
-test(
+void test(
   "In sync moves the receivers to the synchronized group and back to RTC, encoding only meanwhile",
   { timeout: 15_000 },
   async () => {
@@ -152,7 +152,7 @@ test(
   }
 );
 
-test(
+void test(
   "replacing Direct RTC retires its peer and later outputs receive only the current ordinary item",
   { timeout: 15_000 },
   async () => {
@@ -224,7 +224,7 @@ test(
   }
 );
 
-test(
+void test(
   "a receiver that can't connect directly plays Couch's buffered stream alone, while the other keeps its peer",
   { timeout: 15_000 },
   async (t) => {
@@ -313,7 +313,7 @@ test(
   }
 );
 
-test(
+void test(
   "a peer's own publisher can report it failed, and no other connection can",
   { timeout: 15_000 },
   async () => {
@@ -345,7 +345,7 @@ test(
   }
 );
 
-test(
+void test(
   "RTC signaling admits only the exact granted connections",
   { timeout: 15_000 },
   async () => {

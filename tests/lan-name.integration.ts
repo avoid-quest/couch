@@ -5,7 +5,7 @@ import { createLanListener } from "../src/server/lan-listener";
 import { lanNames, resolverSearchDomains } from "../src/server/lan-name";
 import { lookupOf } from "./values.fixture";
 
-test("the machine hostname joins the resolver search domain and keeps qualified fallback", () => {
+void test("the machine hostname joins the resolver search domain and keeps qualified fallback", () => {
   assert.deepEqual(
     lanNames(
       "couch",
@@ -34,7 +34,7 @@ test("the machine hostname joins the resolver search domain and keeps qualified 
   );
 });
 
-test("Linux search parsing follows the last directive and LOCALDOMAIN override", () => {
+void test("Linux search parsing follows the last directive and LOCALDOMAIN override", () => {
   assert.deepEqual(
     resolverSearchDomains(
       "# search ignored\n search first.home second.home # comment\ndomain chosen.home ; comment"
@@ -57,7 +57,7 @@ test("Linux search parsing follows the last directive and LOCALDOMAIN override",
   );
 });
 
-test("automatic names need exact LAN DNS, recover after DNS repair, and yield to customization", async (t) => {
+void test("automatic names need exact LAN DNS, recover after DNS repair, and yield to customization", async (t) => {
   const address = "192.168.1.20",
     port = 4100;
   const automatic = `http://couch.example.home.arpa:${port}`,

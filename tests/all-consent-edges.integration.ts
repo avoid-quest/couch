@@ -193,7 +193,7 @@ const setupMix = async () => {
   return { ...f, levels };
 };
 
-test(
+void test(
   "revoking and regranting audio refreshes wire levels without changing local outputs",
   { timeout: 15_000 },
   async () => {

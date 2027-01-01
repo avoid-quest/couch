@@ -81,7 +81,7 @@ async function songs(t: TestContext) {
 const times = (list: string[], id: string) =>
   list.filter((item) => item === id).length;
 
-test("a group whose first window isn't Chromium resolves each item once", async (t) => {
+void test("a group whose first window isn't Chromium resolves each item once", async (t) => {
   const { core, window, run, asked, loaded } = await songs(t);
   await core.connect(core.devices[1], "&audio=1");
   await run({ type: "enqueue", entry: entry("one"), playNow: true });
@@ -92,7 +92,7 @@ test("a group whose first window isn't Chromium resolves each item once", async 
   assert.equal(times(asked, "two"), 1);
 });
 
-test("what comes next is resolved before the end, once, and nobody notices", async (t) => {
+void test("what comes next is resolved before the end, once, and nobody notices", async (t) => {
   const { window, run, asked, loads, loaded, plays } = await songs(t);
   await run({ type: "enqueue", entry: entry("one"), playNow: true });
   for (const id of ["two", "three"])
@@ -122,7 +122,7 @@ test("what comes next is resolved before the end, once, and nobody notices", asy
   assert.equal(times(asked, "three"), 2);
 });
 
-test("an item still being resolved when its turn comes isn't resolved again", async (t) => {
+void test("an item still being resolved when its turn comes isn't resolved again", async (t) => {
   const { run, asked, slow, answer, loaded, plays } = await songs(t);
   slow.set("two", undefined);
   await run({ type: "enqueue", entry: entry("one"), playNow: true });
@@ -136,7 +136,7 @@ test("an item still being resolved when its turn comes isn't resolved again", as
   assert.equal(times(asked, "two"), 1);
 });
 
-test("what was resolved for a turn that changed isn't played", async (t) => {
+void test("what was resolved for a turn that changed isn't played", async (t) => {
   const { run, asked, loads, loaded, plays } = await songs(t);
   await run({ type: "enqueue", entry: entry("one"), playNow: true });
   for (const id of ["two", "three"])
@@ -153,7 +153,7 @@ test("what was resolved for a turn that changed isn't played", async (t) => {
   assert.equal(loads().length, 2);
 });
 
-test("what was resolved with a picture isn't played where only its sound is wanted", async (t) => {
+void test("what was resolved with a picture isn't played where only its sound is wanted", async (t) => {
   const { window, run, asked, loaded, plays } = await songs(t);
   await run({ type: "enqueue", entry: entry("one"), playNow: true });
   await run({ type: "enqueue", entry: entry("two") });
@@ -168,7 +168,7 @@ test("what was resolved with a picture isn't played where only its sound is want
   assert.equal(times(asked, "two"), 2);
 });
 
-test("a failure ahead is silent and tried once, and the item is resolved at its turn", async (t) => {
+void test("a failure ahead is silent and tried once, and the item is resolved at its turn", async (t) => {
   const { window, run, asked, broken, loaded, plays } = await songs(t);
   broken.add("two");
   await run({ type: "enqueue", entry: entry("one"), playNow: true });
@@ -185,7 +185,7 @@ test("a failure ahead is silent and tried once, and the item is resolved at its 
   assert.equal(times(asked, "two"), 2);
 });
 
-test("an item resolved long before its turn is resolved again", async (t) => {
+void test("an item resolved long before its turn is resolved again", async (t) => {
   const { run, asked, loaded, plays } = await songs(t);
   await run({ type: "enqueue", entry: entry("one"), playNow: true });
   await run({ type: "enqueue", entry: entry("two") });
@@ -219,7 +219,7 @@ async function files(t: TestContext) {
   });
 }
 
-test("a song that comes next is made ready, and plays only once the last one has ended", async (t) => {
+void test("a song that comes next is made ready, and plays only once the last one has ended", async (t) => {
   const file = await files(t),
     { window, run, commands, ready, loaded, plays } = await songs(t);
   await run({ type: "enqueue", entry: file("one"), playNow: true });
@@ -249,7 +249,7 @@ test("a song that comes next is made ready, and plays only once the last one has
   assert.ok(!commands().some((command) => command.type === "stop"));
 });
 
-test("what was made ready is forgotten with a press or another order", async (t) => {
+void test("what was made ready is forgotten with a press or another order", async (t) => {
   const file = await files(t),
     { window, run, ready, loaded, loads, plays } = await songs(t);
   const latest = async (id: string, made: number) => {
@@ -277,7 +277,7 @@ test("what was made ready is forgotten with a press or another order", async (t)
   assert.equal(loads().length, 1);
 });
 
-test("what was made ready isn't used after another order or outputs, nor long after", async (t) => {
+void test("what was made ready isn't used after another order or outputs, nor long after", async (t) => {
   const file = await files(t),
     { window, run, ready, loaded, loads, plays } = await songs(t);
   await run({ type: "enqueue", entry: file("one"), playNow: true });
@@ -304,7 +304,7 @@ test("what was made ready isn't used after another order or outputs, nor long af
   assert.notEqual(loads().at(-1)!.playbackId, ready()[2]!.playbackId);
 });
 
-test("a film and an item with a place begin as they always did", async (t) => {
+void test("a film and an item with a place begin as they always did", async (t) => {
   const file = await files(t),
     { run, asked, ready, loaded, plays } = await songs(t);
   await run({ type: "enqueue", entry: file("kept"), playNow: true });

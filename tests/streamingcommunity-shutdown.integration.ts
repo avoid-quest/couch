@@ -36,7 +36,7 @@ async function until(predicate: () => boolean) {
   }
 }
 
-test("startup follows and saves a successful redirect while Core is open", async () => {
+void test("startup follows and saves a successful redirect while Core is open", async () => {
   const directory = mkdtempSync(join(tmpdir(), "couch-origin-open-")),
     databasePath = join(directory, "couch.sqlite");
   const seeded = openStore(databasePath);
@@ -74,7 +74,7 @@ test("startup follows and saves a successful redirect while Core is open", async
   }
 });
 
-test("unreachable discovery while active keeps the saved origin", async () => {
+void test("unreachable discovery while active keeps the saved origin", async () => {
   const store = originStore("unreachable");
   const request = (async () => {
     throw new Error("Network unavailable");

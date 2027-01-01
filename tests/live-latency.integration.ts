@@ -33,7 +33,7 @@ async function until(predicate: () => boolean, label: string) {
 }
 
 for (const silent of [false, true])
-  test(
+  void test(
     `live HLS ${silent ? "silence" : "sound"} starts where its pictures start, on both speakers`,
     {
       timeout: 15_000,

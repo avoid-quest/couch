@@ -67,7 +67,7 @@ async function read(store: Store, query = ""): Promise<HistoryItem[]> {
   return (await response.json()).items;
 }
 
-test("history gives a cover in the sizes it was played with", async () => {
+void test("history gives a cover in the sizes it was played with", async () => {
   const images = [600, 200].map((width) => ({
     url: `https://art.example/${width}.png`,
     width,
@@ -93,7 +93,7 @@ for (const url of [
   "https://www.animeunity.so/anime/12-one-piece/5987",
   "https://ww8.123moviesfree.net/season/example-season-1-123/?episode=2",
 ])
-  test(`history exposes only the public provider page: ${url}`, async () => {
+  void test(`history exposes only the public provider page: ${url}`, async () => {
     const item = await history(`web:${url}`);
     assert.equal(item.url, url);
     assert.equal(item.position, 183);
@@ -124,14 +124,14 @@ for (const source of [
   "iptv:channel",
   "local-file",
 ])
-  test(`history does not expose private or unsupported source ${source.split("?")[0]}`, async () => {
+  void test(`history does not expose private or unsupported source ${source.split("?")[0]}`, async () => {
     const item = await history(source);
     assert.equal(item.url, undefined);
     assert.ok(!("source" in item));
     assert.ok(!JSON.stringify(item).includes("PRIVATE"));
   });
 
-test("known public URL variations expose canonical provider identity", async () => {
+void test("known public URL variations expose canonical provider identity", async () => {
   assert.equal(
     (await history("web:https://youtu.be/abcdefghijk")).url,
     "https://www.youtube.com/watch?v=abcdefghijk"
@@ -147,13 +147,13 @@ test("known public URL variations expose canonical provider identity", async () 
   );
 });
 
-test("live and radio history cannot expose a finite provider identity", async () => {
+void test("live and radio history cannot expose a finite provider identity", async () => {
   const source = "web:https://www.youtube.com/watch?v=abcdefghijk";
   assert.equal((await history(source, undefined, true)).url, undefined);
   assert.equal((await history(source, "radio")).url, undefined);
 });
 
-test("a half-watched film stays in Continue however much was finished since", async () => {
+void test("a half-watched film stays in Continue however much was finished since", async () => {
   const store = openStore(":memory:");
   const play = (
     link: string,
@@ -208,7 +208,7 @@ test("a half-watched film stays in Continue however much was finished since", as
   }
 });
 
-test("a search finds everything ever played, by its title or by whom it is, however long ago", async () => {
+void test("a search finds everything ever played, by its title or by whom it is, however long ago", async () => {
   const store = openStore(":memory:");
   const plays = 1250;
   for (let index = 0; index < plays; index++)
@@ -252,7 +252,7 @@ test("a search finds everything ever played, by its title or by whom it is, howe
   }
 });
 
-test("an old play is found behind many newer ones that are called nearly so", async () => {
+void test("an old play is found behind many newer ones that are called nearly so", async () => {
   const store = openStore(":memory:");
   const plays = [
     "Heat",
@@ -284,7 +284,7 @@ test("an old play is found behind many newer ones that are called nearly so", as
   }
 });
 
-test("Continue holds what is watched again, not what was skipped in its first minute", async () => {
+void test("Continue holds what is watched again, not what was skipped in its first minute", async () => {
   const store = openStore(":memory:");
   const play = (
     name: string,

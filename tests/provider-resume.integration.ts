@@ -38,7 +38,7 @@ for (const source of [
     ["restarts", { fromStart: true }, 0],
     ["plays from a second", { fromStart: false, position: 72 }, 72],
   ] as const)
-    test(`history ${source} ${does} in a new occurrence`, async () => {
+    void test(`history ${source} ${does} in a new occurrence`, async () => {
       const store = openStore(":memory:"),
         commands: PlaybackCommand[] = [];
       const previous: QueueEntry = {
@@ -148,7 +148,7 @@ for (const source of [
       }
     });
 
-test("alias history continues after the selected duplicate in its canonical playlist", async () => {
+void test("alias history continues after the selected duplicate in its canonical playlist", async () => {
   const items = [
     url,
     "https://www.youtube.com/watch?v=other000001",
@@ -183,7 +183,7 @@ test("alias history continues after the selected duplicate in its canonical play
   }
 });
 
-test("history selection validates context and preserves profile, authorization and queue guards", async () => {
+void test("history selection validates context and preserves profile, authorization and queue guards", async () => {
   const store = openStore(":memory:"),
     commands: PlaybackCommand[] = [];
   const previous: QueueEntry = {
@@ -319,7 +319,7 @@ test("history selection validates context and preserves profile, authorization a
 });
 
 for (const reloads of [false, true])
-  test(`a load that plays on after its error${reloads ? ", loading again," : ""} keeps its place for Continue`, async () => {
+  void test(`a load that plays on after its error${reloads ? ", loading again," : ""} keeps its place for Continue`, async () => {
     const store = openStore(":memory:");
     const entry = {
       id: "film",
@@ -333,7 +333,7 @@ for (const reloads of [false, true])
       { resolveSource: (item) => ({ source: item.source.slice(4) }) }
     );
     try {
-      session.command({ type: "enqueue", entry, playNow: true });
+      void session.command({ type: "enqueue", entry, playNow: true });
       await new Promise<void>((resolve) => setImmediate(resolve));
       const report = { ...session.state.player, duration: 600, seekable: true };
       session.observe({ ...report, status: "playing", position: 5 });
@@ -379,7 +379,7 @@ for (const [when, startsAt, reported] of [
   ["on the way to its start", 62, 0],
   ["on the way to where someone sought", 0, 0],
 ] as const)
-  test(`an item whose decoder broke ${when} starts a little earlier the next time`, async () => {
+  void test(`an item whose decoder broke ${when} starts a little earlier the next time`, async () => {
     const store = openStore(":memory:"),
       commands: PlaybackCommand[] = [];
     const entry = {
@@ -404,7 +404,7 @@ for (const [when, startsAt, reported] of [
       });
     const play = () => session.command({ type: "play", entryId: "film" });
     try {
-      session.command({ type: "enqueue", entry });
+      void session.command({ type: "enqueue", entry });
       store.saveProgress(
         store.activeProfile().id,
         {
@@ -420,7 +420,7 @@ for (const [when, startsAt, reported] of [
       play();
       if (!startsAt) {
         report({ status: "playing", position: 5 });
-        session.command({
+        void session.command({
           type: "seek",
           playbackId: session.state.player.playbackId!,
           position: 62,
@@ -506,7 +506,7 @@ function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
       position: number,
       end: "ended" | "stop"
     ) => {
-      session.command({ type: "enqueue", entry, playNow: true });
+      void session.command({ type: "enqueue", entry, playNow: true });
       await new Promise<void>((resolve) => setImmediate(resolve));
       const report = {
         ...session.state.player,
@@ -516,7 +516,7 @@ function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
       session.observe({ ...report, status: "playing", position });
       if (end === "ended")
         session.observe({ ...report, status: "ended", position: 1500 });
-      else session.command({ type: "stop" });
+      else void session.command({ type: "stop" });
     },
     held: async () =>
       (await readHistory(await ask("history?unfinished"))).map(
@@ -537,7 +537,7 @@ for (const [how, position, end] of [
   ["ended", 1400, "ended"],
   ["was stopped in its credits", 1450, "stop"],
 ] as const)
-  test(`the next episode stands in Continue once one ${how}`, async () => {
+  void test(`the next episode stands in Continue once one ${how}`, async () => {
     const couch = seriesCouch(following);
     try {
       await couch.play(episode(1), position, end);
@@ -551,11 +551,11 @@ for (const [how, position, end] of [
     }
   });
 
-test("an episode that never gets past its first moment leaves its series where it was", async () => {
+void test("an episode that never gets past its first moment leaves its series where it was", async () => {
   const couch = seriesCouch(following);
   try {
     await couch.play(episode(4), 700, "stop");
-    couch.session.command({
+    void couch.session.command({
       type: "enqueue",
       entry: episode(5),
       playNow: true,
@@ -569,7 +569,7 @@ test("an episode that never gets past its first moment leaves its series where i
     };
     couch.session.observe({ ...report, status: "playing" });
     assert.deepEqual(await couch.held(), [["Episode 4", 700]]);
-    couch.session.command({ type: "stop" });
+    void couch.session.command({ type: "stop" });
     assert.deepEqual(await couch.held(), [["Episode 4", 700]]);
     assert.deepEqual(
       (await readHistory(await couch.ask("history"))).map(
@@ -582,7 +582,7 @@ test("an episode that never gets past its first moment leaves its series where i
   }
 });
 
-test("the next episode leaves Continue at Remove, and Undo brings it back", async () => {
+void test("the next episode leaves Continue at Remove, and Undo brings it back", async () => {
   const couch = seriesCouch(following);
   try {
     await couch.play(episode(1), 1400, "ended");
@@ -600,7 +600,7 @@ test("the next episode leaves Continue at Remove, and Undo brings it back", asyn
   }
 });
 
-test("the next song of an album doesn't stand in Continue", async () => {
+void test("the next song of an album doesn't stand in Continue", async () => {
   const album = {
     title: "Album",
     url: "https://artist.bandcamp.com/album/album",
@@ -621,7 +621,7 @@ test("the next song of an album doesn't stand in Continue", async () => {
   }
 });
 
-test("a series that was stopped for something queued stays where it was left, whatever ends meanwhile", async () => {
+void test("a series that was stopped for something queued stays where it was left, whatever ends meanwhile", async () => {
   const couch = seriesCouch(following);
   const other: QueueEntry = {
     id: "other",
@@ -635,7 +635,7 @@ test("a series that was stopped for something queued stays where it was left, wh
   };
   try {
     const { session } = couch;
-    session.command({ type: "enqueue", entry: episode(1), playNow: true });
+    void session.command({ type: "enqueue", entry: episode(1), playNow: true });
     await new Promise<void>((resolve) => setImmediate(resolve));
     session.observe({
       ...session.state.player,
@@ -644,8 +644,8 @@ test("a series that was stopped for something queued stays where it was left, wh
       duration: 1500,
       seekable: true,
     });
-    session.command({ type: "enqueue", entry: other, playNow: false });
-    session.command({
+    void session.command({ type: "enqueue", entry: other, playNow: false });
+    void session.command({
       type: "next",
       playbackId: session.state.player.playbackId!,
     });
@@ -659,7 +659,7 @@ test("a series that was stopped for something queued stays where it was left, wh
   }
 });
 
-test("a series that was finished, or taken out further on, leaves no earlier episode behind", async () => {
+void test("a series that was finished, or taken out further on, leaves no earlier episode behind", async () => {
   const couch = seriesCouch(following);
   try {
     await couch.play(episode(1), 1400, "ended");
@@ -686,7 +686,7 @@ for (const [kind, titles, next] of [
     ["S2E3", "S1E1", "S1E2"],
   ],
 ] as const)
-  test(`after an episode of a RaiPlay ${kind} comes the one that aired after it`, async () => {
+  void test(`after an episode of a RaiPlay ${kind} comes the one that aired after it`, async () => {
     const url = "https://www.raiplay.it/programmi/show/ContentSet-1.json";
     const items = titles.map((title, index) => ({
       id: title,
