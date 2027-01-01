@@ -34,7 +34,7 @@ export const publicLookup: LookupFunction = (hostname, options, callback) =>
 export const lookupPublic = (hostname: string) =>
   new Promise<LookupAddress[]>((resolve, reject) =>
     publicLookup(hostname, { all: true }, (error, addresses) =>
-      error ? reject(error) : resolve(addresses as LookupAddress[])
+      error ? reject(error) : resolve(Array.isArray(addresses) ? addresses : [])
     )
   );
 

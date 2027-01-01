@@ -1,17 +1,17 @@
 import { version } from "../../package.json";
 
-declare const COUCH_BUILD_INFO: string;
+type BuildInfo = {
+  version: string;
+  revision: string | null;
+  dataFormat: number;
+  packaged: boolean;
+};
+declare const COUCH_BUILD_INFO: BuildInfo;
 
-export const buildInfo = JSON.parse(
+export const buildInfo: BuildInfo =
   typeof COUCH_BUILD_INFO === "undefined"
-    ? JSON.stringify({
-        version,
-        revision: null,
-        dataFormat: 1,
-        packaged: false,
-      })
-    : COUCH_BUILD_INFO
-);
+    ? { version, revision: null, dataFormat: 1, packaged: false }
+    : COUCH_BUILD_INFO;
 export const loadedBuild = {
   version: buildInfo.version,
   revision: buildInfo.revision,

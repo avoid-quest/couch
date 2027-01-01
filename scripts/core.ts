@@ -44,7 +44,7 @@ async function coreBundleText(
       identity && output === coreBundle && uploadSourceMaps ? "linked" : "none",
     define: {
       ...sentryDefines("core", identity ? "production" : "development"),
-      ...(identity ? { COUCH_BUILD_INFO: JSON.stringify(identity) } : {}),
+      ...(identity ? { COUCH_BUILD_INFO: identity } : {}),
     },
   });
   if (!result.success)

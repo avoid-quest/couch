@@ -143,7 +143,7 @@ const collectProfileTracks = Effect.fnUntraced(function* (
   list: string,
   maxHops: number,
   targetCount: number,
-  limit = listPage,
+  limit: number = listPage,
   initialCursor?: string
 ) {
   let cursor = initialCursor;

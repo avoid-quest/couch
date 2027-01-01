@@ -53,13 +53,14 @@ export function mediaAddress(source: string) {
 }
 
 export function mediaHeaders(value: unknown) {
-  const entries = Predicate.isObject(value)
-    ? Object.entries(value)
-        .filter((pair): pair is [string, string] => typeof pair[1] === "string")
-        .map(([name, field]) => [name.toLowerCase(), field])
-    : [];
-  const fields = Object.fromEntries(entries);
-  const ua = fields["user-agent"] ?? "";
+  const fields = new Map(
+    (Predicate.isObject(value) ? Object.entries(value) : []).flatMap(
+      ([name, field]) =>
+        typeof field === "string" ? [[name.toLowerCase(), field]] : []
+    )
+  );
+  const ua = fields.get("user-agent") ?? "";
+  const encoding = fields.get("accept-encoding");
   const agent = /\b(Chrome|Chromium|Firefox|Version)\//.exec(ua)?.[1];
   return {
     agent:
@@ -76,16 +77,11 @@ export function mediaHeaders(value: unknown) {
         "accept",
         "accept-language",
         "sec-fetch-mode",
-      ].map((name) => [name, fingerprint(fields[name] ?? null)])
+      ].map((name) => [name, fingerprint(fields.get(name) ?? null)])
     ),
-    cookie: !!fields.cookie,
-    authorization: !!fields.authorization,
-    encoding:
-      fields["accept-encoding"] === "identity"
-        ? "identity"
-        : fields["accept-encoding"]
-          ? "other"
-          : null,
+    cookie: !!fields.get("cookie"),
+    authorization: !!fields.get("authorization"),
+    encoding: encoding === "identity" ? "identity" : encoding ? "other" : null,
   };
 }
 

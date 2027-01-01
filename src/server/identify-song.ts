@@ -23,6 +23,8 @@ export type AudibleSource = {
   audioStream?: number;
   position?: number;
 };
+const isTimeout = (reason: unknown) =>
+  reason instanceof DOMException && reason.name === "TimeoutError";
 type Sample = { pcm: Buffer; sampledAt: number };
 
 async function leased(
@@ -290,15 +292,9 @@ export function createSongIdentification({
         )
           return json({ error: error.message }, error.status);
         if (signal.aborted)
-          return json(
-            {
-              error:
-                signal.reason?.name === "TimeoutError"
-                  ? "That took too long. Try again."
-                  : "Canceled.",
-            },
-            signal.reason?.name === "TimeoutError" ? 504 : 499
-          );
+          return isTimeout(signal.reason)
+            ? json({ error: "That took too long. Try again." }, 504)
+            : json({ error: "Canceled." }, 499);
         return json(
           {
             error:

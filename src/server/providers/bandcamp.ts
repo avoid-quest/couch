@@ -54,11 +54,13 @@ export function target(value: unknown): Target {
     /^https?:\/\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.bandcamp\.com)\/(track|album)\/([a-z0-9_-]+)\/?(?:[?#].*)?$/i.exec(
       value
     );
-  if (!match || /^(?:www|daily|api|m)\./i.test(match[1]!)) throw invalid();
+  const [, host, , slug] = match ?? [];
+  if (!host || /^(?:www|daily|api|m)\./i.test(host)) throw invalid();
+  const kind = match?.[2]?.toLowerCase() === "album" ? "album" : "track";
   return {
-    url: `https://${match[1]!.toLowerCase()}/${match[2]!.toLowerCase()}/${match[3]}`,
-    host: match[1]!.toLowerCase(),
-    kind: match[2]!.toLowerCase() as Target["kind"],
+    url: `https://${host.toLowerCase()}/${kind}/${slug}`,
+    host: host.toLowerCase(),
+    kind,
   };
 }
 

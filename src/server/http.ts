@@ -5,15 +5,11 @@ import {
   type ServerResponse,
 } from "node:http";
 import { createServer as createSecureServer } from "node:https";
-import {
-  createServer as createNetServer,
-  Socket as NetSocket,
-  type AddressInfo,
-} from "node:net";
+import { createServer as createNetServer, Socket as NetSocket } from "node:net";
 import { Readable, type Duplex } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream } from "node:stream/web";
-import type { TLSSocket } from "node:tls";
+import { TLSSocket } from "node:tls";
 import { constants, createBrotliCompress, createGzip } from "node:zlib";
 
 import { Predicate } from "effect";
@@ -23,18 +19,21 @@ import { loopbackPeer } from "./lan-listener";
 import { createTurns } from "./turns";
 
 export type Socket<T> = WebSocket & { data: T };
-export type Upgrade<T> = (
-  data:
-    | T
-    | ((socket: WebSocket, request: IncomingMessage) => void)
-    | {
-        rawUpgrade: (
-          request: IncomingMessage,
-          socket: NetSocket,
-          head: Buffer
-        ) => void;
-      }
-) => boolean;
+type SocketHandler = (socket: WebSocket, request: IncomingMessage) => void;
+type RawUpgrade = {
+  rawUpgrade: (
+    request: IncomingMessage,
+    socket: NetSocket,
+    head: Buffer
+  ) => void;
+};
+export type Upgrade<T> = (data: T | SocketHandler | RawUpgrade) => boolean;
+const isSocketHandler = (data: unknown): data is SocketHandler =>
+  typeof data === "function";
+const isRawUpgrade = (data: unknown): data is RawUpgrade =>
+  Predicate.isObjectOrArray(data) &&
+  "rawUpgrade" in data &&
+  typeof data.rawUpgrade === "function";
 export type Listener = {
   port: number;
   setAllowHttp: (enabled: boolean, current?: Request) => void;
@@ -67,10 +66,10 @@ export function afterResponse(request: Request, run: () => void) {
 }
 
 const encrypted = (message: IncomingMessage) =>
-  !!(message.socket as TLSSocket).encrypted;
+  message.socket instanceof TLSSocket;
 function toRequest(
   message: IncomingMessage,
-  body?: Buffer,
+  body?: Buffer<ArrayBuffer>,
   signal?: AbortSignal
 ) {
   const headers = new Headers();
@@ -84,7 +83,7 @@ function toRequest(
     {
       method: message.method,
       headers,
-      ...(body ? { body: body as Uint8Array<ArrayBuffer> } : {}),
+      ...(body ? { body } : {}),
       ...(signal ? { signal } : {}),
     }
   );
@@ -115,9 +114,10 @@ function compressor(message: IncomingMessage, result: Response) {
 }
 
 async function readBody(message: IncomingMessage, limit: number) {
+  const body: AsyncIterable<Buffer> = message;
   const chunks: Buffer[] = [];
   let size = 0;
-  for await (const chunk of message as AsyncIterable<Buffer>) {
+  for await (const chunk of body) {
     if ((size += chunk.length) > limit) return null;
     chunks.push(chunk);
   }
@@ -180,6 +180,7 @@ export async function serve<T>({
         await result.body?.cancel();
         response.end();
       } else {
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- one class in Node, which types it apart from the one of the Fetch API
         const body = Readable.fromWeb(result.body as ReadableStream);
         await (compress
           ? pipeline(body, compress.stream, response)
@@ -210,8 +211,9 @@ export async function serve<T>({
     : createNetServer({ noDelay: true }, (socket) => {
         socket.setTimeout(10_000, () => socket.destroy());
         socket.once("readable", function first() {
-          const byte = socket.read(1) as Buffer | null;
-          if (!byte) return void socket.once("readable", first);
+          const byte: unknown = socket.read(1);
+          if (!Buffer.isBuffer(byte))
+            return void socket.once("readable", first);
           socket.setTimeout(0);
           socket.unshift(byte);
           (byte[0] === 0x16 ? secure : plain).emit("connection", socket);
@@ -238,11 +240,7 @@ export async function serve<T>({
     try {
       const result = await fetch(toRequest(message), (data) => {
         upgraded = true;
-        if (
-          Predicate.isObjectOrArray(data) &&
-          "rawUpgrade" in data &&
-          typeof data.rawUpgrade === "function"
-        ) {
+        if (isRawUpgrade(data)) {
           if (stream instanceof NetSocket)
             data.rawUpgrade(message, stream, head);
           else stream.destroy();
@@ -252,13 +250,13 @@ export async function serve<T>({
           alive.add(raw);
           raw.on("pong", () => alive.add(raw));
           raw.on("error", () => {});
-          if (typeof data === "function")
-            return (
-              data as (socket: WebSocket, request: IncomingMessage) => void
-            )(raw, message);
-          const socket = Object.assign(raw, { data: data as T });
+          if (isSocketHandler(data)) return data(raw, message);
+          const socket = Object.assign(raw, { data });
           socket.on("message", (value, binary) =>
-            websocket.message(socket, binary ? null : value.toString())
+            websocket.message(
+              socket,
+              binary || !Buffer.isBuffer(value) ? null : value.toString()
+            )
           );
           socket.on("close", () => websocket.close(socket));
           websocket.open(socket);
@@ -304,8 +302,11 @@ export async function serve<T>({
   }, 30_000);
   heartbeat.unref();
   let stopping: Promise<void> | undefined;
+  const address = server.address();
+  if (!address || typeof address === "string")
+    throw new Error("Couch's server has no port.");
   return {
-    port: (server.address() as AddressInfo).port,
+    port: address.port,
     setAllowHttp: (enabled, current) => {
       allowHttp = enabled;
       const serving = current && responses.get(current)?.socket;

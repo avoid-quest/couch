@@ -93,7 +93,9 @@ export async function resolveRaiPlay(
   const marking = Object.assign(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const response = await guarded(input, init);
-      const parsed = upgradeRaiHttp(new URL(String(input)));
+      const parsed = upgradeRaiHttp(
+        new URL(input instanceof Request ? input.url : input)
+      );
       if (
         response.ok &&
         RAI_HOST_RE.test(parsed.hostname) &&

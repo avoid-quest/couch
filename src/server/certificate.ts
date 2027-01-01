@@ -51,10 +51,9 @@ export async function certificate(dir: string, names: string[]) {
       keyPath,
       (key = generateKeyPairSync("ec", {
         namedCurve: "P-256",
-      }).privateKey.export({
-        type: "pkcs8",
-        format: "pem",
-      }) as string),
+        privateKeyEncoding: { type: "pkcs8", format: "pem" },
+        publicKeyEncoding: { type: "spki", format: "pem" },
+      }).privateKey),
       { mode: 0o600 }
     );
   const publicKey = createPublicKey(key);

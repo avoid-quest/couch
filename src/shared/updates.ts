@@ -57,13 +57,13 @@ export type UpdateState = {
 };
 
 export const isUpdateChannel = (value: unknown): value is UpdateChannel =>
-  channels.includes(value as UpdateChannel);
+  channels.some((channel) => channel === value);
 export const isUpdateVersion = (value: unknown): value is string =>
   typeof value === "string" &&
   value.length <= 80 &&
   /^\d+\.\d+\.\d+(-preview\.\d+)?$/.test(value);
 const isOutcome = (value: unknown): value is UpdateOutcome["outcome"] =>
-  outcomes.includes(value as UpdateOutcome["outcome"]);
+  outcomes.some((outcome) => outcome === value);
 const isError = (value: unknown) =>
   value === null || (typeof value === "string" && value.length <= 4096);
 const isTime = (value: unknown) =>
@@ -89,52 +89,53 @@ export function validateUpdateAction(
 
 function isUpdateOutcome(value: unknown): value is UpdateOutcome {
   if (!Predicate.isObject(value)) return false;
-  const last = value as UpdateOutcome;
   return (
-    isRelease(last.version) &&
-    isOutcome(last.outcome) &&
-    isTime(last.at) &&
-    isError(last.error) &&
-    (last.failed === undefined || isRelease(last.failed))
+    isRelease(value.version) &&
+    isOutcome(value.outcome) &&
+    isTime(value.at) &&
+    isError(value.error) &&
+    (value.failed === undefined || isRelease(value.failed))
   );
 }
 
 export function isUpdateState(value: unknown): value is UpdateState {
   if (!Predicate.isObject(value)) return false;
-  const state = value as UpdateState;
   return (
-    isUpdateVersion(state.version) &&
-    isUpdateChannel(state.channel) &&
-    statuses.includes(state.status) &&
-    isRelease(state.available) &&
-    isError(state.error) &&
-    (state.progress === null ||
-      (typeof state.progress === "number" &&
-        Number.isFinite(state.progress) &&
-        state.progress >= 0 &&
-        state.progress <= 100)) &&
-    (state.checkedAt === null || isTime(state.checkedAt)) &&
-    (state.automatic === undefined ||
-      (Predicate.isObject(state.automatic) &&
-        typeof state.automatic.installed === "boolean" &&
-        (state.automatic.active === undefined ||
-          typeof state.automatic.active === "boolean") &&
-        (state.automatic.last === null ||
-          isUpdateOutcome(state.automatic.last))))
+    isUpdateVersion(value.version) &&
+    isUpdateChannel(value.channel) &&
+    statuses.some((status) => status === value.status) &&
+    isRelease(value.available) &&
+    isError(value.error) &&
+    (value.progress === null ||
+      (typeof value.progress === "number" &&
+        Number.isFinite(value.progress) &&
+        value.progress >= 0 &&
+        value.progress <= 100)) &&
+    (value.checkedAt === null || isTime(value.checkedAt)) &&
+    (value.automatic === undefined ||
+      (Predicate.isObject(value.automatic) &&
+        typeof value.automatic.installed === "boolean" &&
+        (value.automatic.active === undefined ||
+          typeof value.automatic.active === "boolean") &&
+        (value.automatic.last === null ||
+          isUpdateOutcome(value.automatic.last))))
   );
 }
 
 export function parseUpdateOutcome(text: string): UpdateOutcome | null {
-  const fields = Object.fromEntries(
+  const fields = new Map(
     [...text.matchAll(/^(\w+)=(.*)$/gm)].map(([, key, value]) => [key, value])
   );
-  const at = Date.parse(fields.at ?? "");
-  if (!isOutcome(fields.outcome) || !isTime(at)) return null;
+  const at = Date.parse(fields.get("at") ?? "");
+  const outcome = fields.get("outcome");
+  const version = fields.get("version");
+  const failed = fields.get("failed");
+  if (!isOutcome(outcome) || !isTime(at)) return null;
   return {
-    version: isUpdateVersion(fields.version) ? fields.version : null,
-    outcome: fields.outcome,
+    version: isUpdateVersion(version) ? version : null,
+    outcome,
     at,
-    error: fields.error?.trim().slice(0, 4096) || null,
-    failed: isUpdateVersion(fields.failed) ? fields.failed : null,
+    error: fields.get("error")?.trim().slice(0, 4096) || null,
+    failed: isUpdateVersion(failed) ? failed : null,
   };
 }
