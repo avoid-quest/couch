@@ -2,14 +2,16 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 
 import { useLatest } from "@/latest";
 import { isTvPresentation } from "@/session/presentation";
+import { useStateFor } from "@/state-for";
 
 export function useFirstVerb(
   page: RefObject<HTMLElement | null>,
   ready: boolean,
   shows: string
 ) {
-  const now = useLatest(shows);
-  const pressedOn = useRef<string>(undefined);
+  const [visit] = useStateFor(shows, () => Symbol(shows));
+  const now = useLatest(visit);
+  const pressedOn = useRef<symbol>(undefined);
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Who has pressed something keeps the focus where it is.
   useEffect(() => {
     const press = () => {
