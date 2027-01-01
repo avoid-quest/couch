@@ -119,7 +119,7 @@ export function withProviderItem(
   page: ProviderPage
 ): ProviderPage {
   const item =
-    kind === "media" ? page.items.find((item) => item.url === url) : undefined;
+    kind === "media" ? page.items.find((row) => row.url === url) : undefined;
   return {
     ...page,
     item: item ?? {

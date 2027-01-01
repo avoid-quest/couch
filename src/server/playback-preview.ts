@@ -54,12 +54,12 @@ export function createPreviewImages(fetcher: typeof fetch = publicFetch) {
         if (running >= 4) throw new Error("Preview downloads are busy.");
         running++;
         try {
-          const signal = AbortSignal.any([
+          const until = AbortSignal.any([
             cancellation,
             AbortSignal.timeout(5000),
           ]);
           const response = await fetcher(url, {
-            signal,
+            signal: until,
             credentials: "omit",
             headers: {
               "user-agent": "Couch",
@@ -70,7 +70,7 @@ export function createPreviewImages(fetcher: typeof fetch = publicFetch) {
             await response.body?.cancel();
             throw new Error("Preview image is unavailable.");
           }
-          const bytes = await boundedBytes(response, previewImageLimit, signal);
+          const bytes = await boundedBytes(response, previewImageLimit, until);
           const size = dimensions(bytes);
           return size ? { type: size.type, bytes } : null;
         } finally {

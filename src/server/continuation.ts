@@ -173,10 +173,10 @@ export async function nextEpisode(
   loadList = loadProviderList
 ): Promise<QueueEntry | undefined> {
   const season = Number(/^S(\d+)E/.exec(finished.title)?.[1]);
-  const resolve = createContinuationResolver(async (provider, url, signal) => {
+  const resolve = createContinuationResolver(async (provider, url, until) => {
     if (provider !== "streamingcommunity" || !season)
-      return loadList(provider, url, signal);
-    const page = await loadList(provider, `${url}/season-${season}`, signal);
+      return loadList(provider, url, until);
+    const page = await loadList(provider, `${url}/season-${season}`, until);
     const list = { title: page.parent?.title, items: page.items };
     const last = page.items.at(-1);
     if (
@@ -187,7 +187,7 @@ export async function nextEpisode(
     const after = await loadList(
       provider,
       `${url}/season-${season + 1}`,
-      signal
+      until
     ).catch((error: unknown) => {
       if (error instanceof ProviderError && error.status === 404) return;
       throw error;

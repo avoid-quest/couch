@@ -109,13 +109,13 @@ export function createHome({
     Date.now()
   );
   const stored = () => {
-    const row = db
+    const saved = db
       .query<{ home: string; since: number }, []>(
         "SELECT home, since FROM home WHERE id = 1"
       )
       .get();
-    if (!row) throw new Error("Couch's Home is missing from its database.");
-    return row;
+    if (!saved) throw new Error("Couch's Home is missing from its database.");
+    return saved;
   };
   const readRows = () => homeRows(savedHome(stored().home)).filter(isKnownRow);
   const write = (edit: (home: Home) => Home) => {

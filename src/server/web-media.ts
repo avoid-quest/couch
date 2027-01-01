@@ -262,10 +262,10 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
         audioSource: media.audioSource,
         hlsSelection: media.hlsSelection,
       },
-      renew: (cancellation) =>
+      renew: (until) =>
         resolveWebMedia(
           source,
-          cancellation,
+          until,
           quality,
           streamingCommunityOrigin,
           vp9,
@@ -290,27 +290,24 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
     ) {
       media.expiry = {
         at,
-        recover: async (cancellation) => {
+        recover: async (until) => {
           if (Date.now() < at) return null;
-          cancellation.throwIfAborted();
+          until.throwIfAborted();
           const response = await catalogueTransport
             .fetch(media.source, {
               headers: { ...media.headers, Range: "bytes=0-0" },
               redirect: "error",
-              signal: AbortSignal.any([
-                cancellation,
-                AbortSignal.timeout(5000),
-              ]),
+              signal: AbortSignal.any([until, AbortSignal.timeout(5000)]),
             })
             .catch(() => {
               throw new Error("The website stopped sending this. Try again.");
             });
           await response.body?.cancel();
-          cancellation.throwIfAborted();
+          until.throwIfAborted();
           if (response.status !== 410) return null;
           const fresh = await resolveWebMedia(
             source,
-            cancellation,
+            until,
             quality,
             streamingCommunityOrigin,
             vp9,

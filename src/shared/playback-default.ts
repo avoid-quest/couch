@@ -24,9 +24,8 @@ export function playbackDefault(
       ? { speed: player.speed }
       : null;
   const track = player.tracks?.find(
-    (track) =>
-      track.kind === (setting === "audio" ? "audio" : "subtitle") &&
-      track.selected
+    (one) =>
+      one.kind === (setting === "audio" ? "audio" : "subtitle") && one.selected
   );
   if (setting === "subtitles" && !track) return { subtitles: "off" };
   const language = track?.language?.toLowerCase();

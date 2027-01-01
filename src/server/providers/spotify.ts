@@ -83,21 +83,21 @@ export function createSpotifyCatalog(
   }
 
   async function browse(
-    browse: BrowseRequest,
+    request: BrowseRequest,
     signal?: AbortSignal
   ): Promise<ProviderPage> {
     signal?.throwIfAborted();
-    if (!browse.url) {
-      if (browse.cursor)
+    if (!request.url) {
+      if (request.cursor)
         throw new ProviderError(
           "Paste a Spotify track, album, playlist or artist link.",
           400
         );
-      const query = browse.query?.trim();
+      const query = request.query?.trim();
       return query ? search(query, signal) : { title: "Spotify", items: [] };
     }
-    const link = spotifyLink(browse.url);
-    if (!link || browse.cursor)
+    const link = spotifyLink(request.url);
+    if (!link || request.cursor)
       throw new ProviderError(
         "Paste a Spotify track, album, playlist or artist link.",
         400

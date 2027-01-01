@@ -162,18 +162,18 @@ export function createNewest({
   const isDue = (readAt?: number) =>
     readAt === undefined || readAt > now() || now() - readAt >= hour;
   const refreshAll = async (
-    followed: ProviderItem[],
+    follows: ProviderItem[],
     known: ReturnType<typeof pages>
   ) => {
     for (const id of known.keys()) {
       const since = left.get(id) ?? now();
-      if (followed.some((page) => page.id === id)) left.delete(id);
+      if (follows.some((page) => page.id === id)) left.delete(id);
       else if (isDue(since)) {
         db.query("DELETE FROM newest WHERE id = ?").run(id);
         left.delete(id);
       } else left.set(id, since);
     }
-    const due = followed.filter((page) => isDue(known.get(page.id)?.readAt));
+    const due = follows.filter((page) => isDue(known.get(page.id)?.readAt));
     for (
       let start = 0;
       start < due.length && !shutdown.signal.aborted;

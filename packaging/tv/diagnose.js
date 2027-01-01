@@ -219,8 +219,8 @@ const observations = {
   log: observe(limit, () => log(`${data}/logs/couch.log`)),
 };
 
-async function processIdentity(pid) {
-  const stat = await readFile(`/proc/${pid}/stat`, "utf8");
+async function processIdentity(id) {
+  const stat = await readFile(`/proc/${id}/stat`, "utf8");
   const processStart = Number(
     stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]
   );
@@ -306,8 +306,8 @@ async function display() {
             .matchAll(
               /^(\S+) connected( primary)? (\d+x\d+)\+\d+\+\d+.*\n((?:\s+.*\n?)*)/gm
             )
-            .map(([, output, primary, mode, modes]) => ({
-              output,
+            .map(([, name, primary, mode, modes]) => ({
+              output: name,
               primary: !!primary,
               mode,
               refresh: Number(/([\d.]+)\*/.exec(modes)?.[1]) || null,
@@ -398,9 +398,9 @@ const results = Object.fromEntries(
     ])
   )
 );
-const value = (name) =>
+const observed = (name) =>
   results[name].status === "observed" ? results[name].value : null;
-const window = value("window");
+const window = observed("window");
 const report = record("diagnose", {
   setup: ["complete", "pending", "none"].includes(setup) ? setup : "unknown",
   runtime: {
@@ -409,11 +409,11 @@ const report = record("diagnose", {
     node: process.versions.node,
   },
   summary: {
-    service: value("service")?.active ?? "unknown",
-    core: !value("health")
+    service: observed("service")?.active ?? "unknown",
+    core: !observed("health")
       ? "unknown"
-      : value("health").ok
-        ? value("health").core
+      : observed("health").ok
+        ? observed("health").core
           ? "healthy"
           : "not-run"
         : "failed",
@@ -432,7 +432,7 @@ const report = record("diagnose", {
 });
 
 const lines = [],
-  print = (text) => lines.push(text);
+  print = (line) => lines.push(line);
 if (json) print(JSON.stringify(report, null, 2));
 else {
   const line = (label, name, describe) => {

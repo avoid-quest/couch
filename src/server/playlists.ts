@@ -589,7 +589,7 @@ export function createPlaylists({
                   input.beforeEntryId === null
                     ? entries.length
                     : entries.findIndex(
-                        (entry) => entry.id === input.beforeEntryId
+                        (other) => other.id === input.beforeEntryId
                       ),
                   0,
                   entry

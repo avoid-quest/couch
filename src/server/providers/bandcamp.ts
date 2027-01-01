@@ -104,29 +104,29 @@ export function mapAlbumTracks(
   const items: ProviderItem[] = [];
   for (const entry of entries ?? []) {
     if (entry.type !== "media" || entry.streamable === false) continue;
-    let track: Target;
+    let page: Target;
     try {
-      track = target(entry.url);
+      page = target(entry.url);
     } catch {
       continue;
     }
     const trackTitle = label(entry.title);
     if (
       !trackTitle ||
-      track.kind !== "track" ||
-      track.host !== source.host ||
-      seen.has(track.url)
+      page.kind !== "track" ||
+      page.host !== source.host ||
+      seen.has(page.url)
     )
       continue;
-    seen.add(track.url);
+    seen.add(page.url);
     const trackArtist = label(entry.creator?.name) ?? albumArtist;
     const duration = validDuration(entry.durationSec);
     items.push({
-      id: providerItemId("bandcamp", track.url),
+      id: providerItemId("bandcamp", page.url),
       provider: "bandcamp",
       kind: "media",
       title: trackTitle,
-      url: track.url,
+      url: page.url,
       ...(trackArtist
         ? {
             creator: { title: trackArtist, url: `https://${source.host}/` },

@@ -77,16 +77,14 @@ export function createSaved({
   >();
   const kept = (value: unknown): KeptId => {
     const kind =
-      Predicate.isObject(value) &&
-      keptKinds.find((kind) => kind === value.kind);
+      Predicate.isObject(value) && keptKinds.find((own) => own === value.kind);
     if (!kind || typeof value.id !== "string")
       throw new ControllerError("Choose something to move.");
     return { kind, id: value.id };
   };
   const read = (value: unknown): Asked & { kind: SavedKind } => {
     const kind =
-      Predicate.isObject(value) &&
-      savedKinds.find((kind) => kind === value.kind);
+      Predicate.isObject(value) && savedKinds.find((own) => own === value.kind);
     if (
       !kind ||
       typeof value.id !== "string" ||

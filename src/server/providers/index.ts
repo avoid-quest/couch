@@ -156,9 +156,13 @@ function savedItem(value: unknown): ProviderItem {
     const pixels = (size: unknown) =>
       Number.isSafeInteger(size) ? Number(size) : undefined;
     item.images = value.images.map((image: unknown) => {
-      const { url, width, height } = Predicate.isObject(image) ? image : {};
+      const {
+        url: link,
+        width,
+        height,
+      } = Predicate.isObject(image) ? image : {};
       return {
-        url: publicUrl(url),
+        url: publicUrl(link),
         width: pixels(width),
         height: pixels(height),
       };
@@ -321,12 +325,12 @@ export function createProviders({
     for (const { page, expires } of [...cache.values()].reverse()) {
       if (expires > Date.now()) {
         const item = page.items.find(
-          (item) =>
-            item.kind === "media" &&
-            item.url === url &&
+          (row) =>
+            row.kind === "media" &&
+            row.url === url &&
             (!collection ||
-              (item.collection?.url === collection.url &&
-                item.collection.index === collection.index))
+              (row.collection?.url === collection.url &&
+                row.collection.index === collection.index))
         );
         if (item) return item;
       }
@@ -431,8 +435,8 @@ export function createProviders({
   };
 
   return {
-    take(asked: Parameters<Take>[0]) {
-      const taken = takeRows(db, "provider_favorites", asked);
+    take(removed: Parameters<Take>[0]) {
+      const taken = takeRows(db, "provider_favorites", removed);
       if (!taken) return;
       onChange();
       return {
@@ -452,8 +456,8 @@ export function createProviders({
       { provider, url }: ProviderItem,
       signal: AbortSignal
     ): Promise<Latest> {
-      const page = (url: string) =>
-        browse[provider]({ url }, withDeadline(signal, newestTime));
+      const page = (address: string) =>
+        browse[provider]({ url: address }, withDeadline(signal, newestTime));
       const media = (items: ProviderItem[]) =>
         items.filter((item) => item.kind === "media" && !item.live);
       if (provider === "youtube") {

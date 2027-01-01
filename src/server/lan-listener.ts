@@ -11,7 +11,7 @@ const ipv4 = (value: string) => {
   const parts = value.replace(/^::ffff:/, "").split(".");
   return parts.length === 4 &&
     parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255)
-    ? parts.reduce((value, part) => (value * 256 + Number(part)) >>> 0, 0)
+    ? parts.reduce((sum, part) => (sum * 256 + Number(part)) >>> 0, 0)
     : null;
 };
 export const loopbackPeer = (value: string) =>

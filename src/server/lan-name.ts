@@ -71,7 +71,7 @@ export async function systemLanNames() {
         ])
       );
       domains = (Array.isArray(value) ? value : [value]).filter(
-        (value): value is string => typeof value === "string"
+        (domain): domain is string => typeof domain === "string"
       );
     }
   } catch {}

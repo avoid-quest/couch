@@ -99,8 +99,8 @@ export async function selectYouTubeMedia(
         (options.vp9 && /^vp0?9/.test(row.codec ?? ""))) &&
       (!row.videoOnly || audio || pictureOnly)
   );
-  async function fromHls(hls: StreamFormat) {
-    const url = mediaUrl(hls.url);
+  async function fromHls(playlist: StreamFormat) {
+    const url = mediaUrl(playlist.url);
     const manifest = await fetchHlsMaster(
       url,
       {},
@@ -112,7 +112,7 @@ export async function selectYouTubeMedia(
     const media = buildKitWebMedia({
       ...base,
       url,
-      delivery: { ...delivery, primary: hls },
+      delivery: { ...delivery, primary: playlist },
       manifest,
       allowExternalSubtitlesOnMaster: true,
     });
@@ -143,20 +143,21 @@ export async function selectYouTubeMedia(
           /avc1|h264/.test(v.codecs) ||
           (options.vp9 && /vp0?9/.test(v.codecs)))
     );
-    const isVp9 = (url: string) =>
-      /vp0?9/.test(variants.find((v) => v.url === url)?.codecs ?? "");
-    const all = variants.flatMap(({ url, resolution, frameRate, bandwidth }) =>
-      resolution
-        ? [
-            {
-              url,
-              height: Math.min(resolution.height, resolution.width),
-              width: Math.max(resolution.height, resolution.width),
-              fps: frameRate ?? 0,
-              bandwidth,
-            },
-          ]
-        : []
+    const isVp9 = (address: string) =>
+      /vp0?9/.test(variants.find((v) => v.url === address)?.codecs ?? "");
+    const all = variants.flatMap(
+      ({ url: address, resolution, frameRate, bandwidth }) =>
+        resolution
+          ? [
+              {
+                url: address,
+                height: Math.min(resolution.height, resolution.width),
+                width: Math.max(resolution.height, resolution.width),
+                fps: frameRate ?? 0,
+                bandwidth,
+              },
+            ]
+          : []
     );
     const sizes = all.filter(
       (size) =>

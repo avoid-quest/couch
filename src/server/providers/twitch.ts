@@ -51,9 +51,9 @@ export async function browseTwitch(
   const page = sourcePage("twitch", value);
   if (value.kind === "channel" && page.item) {
     if (page.items.filter((row) => !row.live).length >= 20) {
-      const read = Twitch.list(value.url, { limit: 50 });
+      const readVideos = Twitch.list(value.url, { limit: 50 });
       const broadcasts = await runtime
-        .runPromise(read, { signal })
+        .runPromise(readVideos, { signal })
         .catch(providerFailure(signal));
       page.items = broadcasts.items.map((row) => sourceItem("twitch", row));
     }

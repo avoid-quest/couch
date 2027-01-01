@@ -28,9 +28,9 @@ import { isVideoQuality } from "../shared/video-quality";
 import { parseFxSettings } from "./fx";
 import { safePlaybackError } from "./playback-log";
 
-const id = (value: unknown): value is string =>
+const isId = (value: unknown): value is string =>
   typeof value === "string" && /^[\w-]{1,80}$/.test(value);
-const optionalId = (value: unknown) => value === undefined || id(value);
+const optionalId = (value: unknown) => value === undefined || isId(value);
 const toneStep = (value: unknown) =>
   typeof value === "number" &&
   Number.isInteger(value) &&
@@ -53,7 +53,7 @@ const mediaShape = oneOf(["atom", "playlist"]);
 const videoQuality = (value: unknown) =>
   value === undefined || isVideoQuality(value);
 const playOutput = (value: unknown): value is PlayOutput =>
-  isPlayOutput(value) && id(value.deviceId);
+  isPlayOutput(value) && isId(value.deviceId);
 const playOutputs = (value: unknown): value is PlayOutput[] =>
   Array.isArray(value) && value.every(playOutput) && isPlayOn(value);
 const playOptions = (value: Record<string, unknown>) =>
@@ -63,7 +63,7 @@ const playOptions = (value: Record<string, unknown>) =>
   (value.placement === undefined ||
     (value.placement === "next" && value.playNow !== true)) &&
   (value.deviceId === undefined ||
-    (value.playNow === true && id(value.deviceId))) &&
+    (value.playNow === true && isId(value.deviceId))) &&
   (value.outputs === undefined ||
     (value.playNow === true &&
       value.deviceId === undefined &&
@@ -109,7 +109,7 @@ function validEntry(value: unknown): value is QueueEntry {
   if (
     !Predicate.isObject(value) ||
     value.liveSourceId !== undefined ||
-    !id(value.id) ||
+    !isId(value.id) ||
     typeof value.title !== "string" ||
     value.title.length > 200 ||
     !value.title.trim() ||
@@ -138,7 +138,7 @@ function validAction(value: unknown): value is Action {
   switch (value.type) {
     case "publishLive":
       return (
-        id(value.sourceId) &&
+        isId(value.sourceId) &&
         typeof value.uploadToken === "string" &&
         /^[a-f0-9]{64}$/.test(value.uploadToken) &&
         typeof value.kind === "string" &&
@@ -168,17 +168,17 @@ function validAction(value: unknown): value is Action {
             !/[\u0000-\u001f\u007f]/.test(value.name)))
       );
     case "endLive":
-      return id(value.sourceId);
+      return isId(value.sourceId);
     case "updateLiveMetadata":
-      return id(value.sourceId) && liveMetadata(value.metadata);
+      return isId(value.sourceId) && liveMetadata(value.metadata);
     case "leave":
     case "selectPlayback":
-      return id(value.playbackId);
+      return isId(value.playbackId);
     case "removeLiveListener":
-      return id(value.playbackId) && id(value.deviceId);
+      return isId(value.playbackId) && isId(value.deviceId);
     case "playLive":
       return (
-        id(value.sourceId) &&
+        isId(value.sourceId) &&
         playOptions({
           ...value,
           playNow: value.playNow === undefined ? true : value.playNow,
@@ -189,31 +189,31 @@ function validAction(value: unknown): value is Action {
     case "saveGroup":
       return (
         Predicate.isObject(value.group) &&
-        id(value.group.id) &&
+        isId(value.group.id) &&
         (value.group.name === undefined ||
           typeof value.group.name === "string") &&
         (value.group.outputs === undefined ||
           (playOutputs(value.group.outputs) && value.group.outputs.length > 1))
       );
     case "removeGroup":
-      return id(value.id);
+      return isId(value.id);
     case "askEveryDevice":
       return typeof value.enabled === "boolean";
     case "inSync":
       return typeof value.inSync === "boolean" && optionalId(value.playbackId);
     case "compressor":
-      return id(value.playbackId) && isCompressorPatch(value.settings);
+      return isId(value.playbackId) && isCompressorPatch(value.settings);
     case "fx":
       return (
-        id(value.playbackId) && parseFxSettings(value.settings) !== undefined
+        isId(value.playbackId) && parseFxSettings(value.settings) !== undefined
       );
     case "control":
     case "playsOn":
-      return value.deviceId === null || id(value.deviceId);
+      return value.deviceId === null || isId(value.deviceId);
     case "text":
       return (
-        id(value.deviceId) &&
-        id(value.token) &&
+        isId(value.deviceId) &&
+        isId(value.token) &&
         typeof value.text === "string" &&
         value.text.length <= 4096 &&
         !/[\u0000-\u001f\u007f]/.test(value.text) &&
@@ -221,7 +221,7 @@ function validAction(value: unknown): value is Action {
       );
     case "navigate":
       return (
-        (value.deviceId === undefined || id(value.deviceId)) &&
+        (value.deviceId === undefined || isId(value.deviceId)) &&
         typeof value.key === "string" &&
         [
           "up",
@@ -238,7 +238,7 @@ function validAction(value: unknown): value is Action {
     case "enqueue":
       return validEntry(value.entry) && playOptions(value);
     case "enqueueRadio":
-      return id(value.stationId) && id(value.entryId) && playOptions(value);
+      return isId(value.stationId) && isId(value.entryId) && playOptions(value);
     case "enqueueProvider":
       return (
         isProviderId(value.provider) &&
@@ -246,7 +246,7 @@ function validAction(value: unknown): value is Action {
         httpUrl(value.url) &&
         playOptions(value) &&
         (value.playbackId === undefined ||
-          (id(value.playbackId) &&
+          (isId(value.playbackId) &&
             value.deviceId === undefined &&
             value.outputs === undefined)) &&
         videoQuality(value.quality) &&
@@ -261,7 +261,7 @@ function validAction(value: unknown): value is Action {
       );
     case "enqueueWeb":
       return (
-        id(value.entryId) &&
+        isId(value.entryId) &&
         httpUrl(value.url) &&
         playOptions(value) &&
         (value.title === undefined ||
@@ -272,33 +272,33 @@ function validAction(value: unknown): value is Action {
         videoQuality(value.quality)
       );
     case "remove":
-      return id(value.entryId);
+      return isId(value.entryId);
     case "restoreRemoved":
-      return id(value.token);
+      return isId(value.token);
     case "unqueue":
       return (
         Array.isArray(value.entryIds) &&
         value.entryIds.length > 0 &&
         value.entryIds.length <= 500 &&
-        value.entryIds.every(id)
+        value.entryIds.every(isId)
       );
     case "clearUpNext":
       return true;
     case "play":
       return (
-        id(value.entryId) &&
+        isId(value.entryId) &&
         (value.fromStart === undefined || typeof value.fromStart === "boolean")
       );
     case "move":
       return (
-        id(value.entryId) &&
-        (value.beforeEntryId === null || id(value.beforeEntryId))
+        isId(value.entryId) &&
+        (value.beforeEntryId === null || isId(value.beforeEntryId))
       );
     case "pause":
-      return id(value.playbackId) && typeof value.paused === "boolean";
+      return isId(value.playbackId) && typeof value.paused === "boolean";
     case "seek":
       return (
-        id(value.playbackId) &&
+        isId(value.playbackId) &&
         (value.relative === undefined || typeof value.relative === "boolean") &&
         number(
           value.relative === true && typeof value.position === "number"
@@ -310,21 +310,21 @@ function validAction(value: unknown): value is Action {
     case "mute":
       return (
         typeof value.muted === "boolean" &&
-        (value.deviceId === undefined || id(value.deviceId))
+        (value.deviceId === undefined || isId(value.deviceId))
       );
     case "volume":
       return (
         number(value.volume, 100) &&
-        (value.deviceId === undefined || id(value.deviceId)) &&
+        (value.deviceId === undefined || isId(value.deviceId)) &&
         (value.moving === undefined || value.moving === true)
       );
     case "tone":
       return (
-        id(value.deviceId) && toneStep(value.bass) && toneStep(value.treble)
+        isId(value.deviceId) && toneStep(value.bass) && toneStep(value.treble)
       );
     case "preferences":
       return (
-        id(value.profileId) &&
+        isId(value.profileId) &&
         Predicate.isObject(value.preferences) &&
         Object.keys(value.preferences).some((key) =>
           [
@@ -355,14 +355,14 @@ function validAction(value: unknown): value is Action {
       );
     case "savePlaybackDefault":
       return (
-        id(value.profileId) &&
-        id(value.playbackId) &&
+        isId(value.profileId) &&
+        isId(value.playbackId) &&
         typeof value.setting === "string" &&
         ["audio", "subtitles", "speed"].includes(value.setting)
       );
     case "track":
       return (
-        id(value.playbackId) &&
+        isId(value.playbackId) &&
         (value.kind === "audio" || value.kind === "subtitle") &&
         typeof value.index === "number" &&
         Number.isInteger(value.index) &&
@@ -370,40 +370,40 @@ function validAction(value: unknown): value is Action {
         value.index <= 1024
       );
     case "holdSpeed":
-      return id(value.playbackId) && typeof value.held === "boolean";
+      return isId(value.playbackId) && typeof value.held === "boolean";
     case "speed":
       return (
-        id(value.playbackId) && number(value.speed, 4) && value.speed >= 0.25
+        isId(value.playbackId) && number(value.speed, 4) && value.speed >= 0.25
       );
     case "audioDelay":
     case "subtitleDelay":
       return (
-        id(value.playbackId) &&
+        isId(value.playbackId) &&
         typeof value.delay === "number" &&
         Number.isFinite(value.delay) &&
         Math.abs(value.delay) <= 60
       );
     case "videoQuality":
-      return id(value.playbackId) && isVideoQuality(value.quality);
+      return isId(value.playbackId) && isVideoQuality(value.quality);
     case "next":
-      return id(value.playbackId);
+      return isId(value.playbackId);
     case "stop":
-      return value.playbackId === undefined || id(value.playbackId);
+      return value.playbackId === undefined || isId(value.playbackId);
     case "undoStop":
-      return id(value.stoppedId);
+      return isId(value.stoppedId);
     case "sharing":
       return isDeviceSharing(value.sharing);
     case "screenQuality":
       return value.quality !== undefined && videoQuality(value.quality);
     case "solo":
-      return id(value.deviceId) && optionalId(value.playbackId);
+      return isId(value.deviceId) && optionalId(value.playbackId);
     case "arrange":
       return playOutputs(value.outputs) && optionalId(value.playbackId);
     case "allSpeakers":
       return number(value.level, 100) && Number.isInteger(value.level);
     case "output":
       return (
-        id(value.deviceId) &&
+        isId(value.deviceId) &&
         optionalId(value.playbackId) &&
         (value.picture === undefined || typeof value.picture === "boolean") &&
         (value.level === undefined || number(value.level, 100)) &&
@@ -469,7 +469,7 @@ export function parseLiveSignal(message: string): LiveSignalMessage | null {
   if (
     !Predicate.isObject(value) ||
     value.type !== "liveSignal" ||
-    !id(value.peerId)
+    !isId(value.peerId)
   )
     return null;
   const signal = liveSignal(value.signal);
@@ -486,7 +486,7 @@ export function parseLiveFailed(message: string): LiveFailedMessage | null {
   if (
     !Predicate.isObject(value) ||
     value.type !== "liveFailed" ||
-    !id(value.peerId) ||
+    !isId(value.peerId) ||
     typeof value.error !== "string"
   )
     return null;
@@ -509,8 +509,8 @@ export function parseLiveUploadFailed(
   if (
     !Predicate.isObject(value) ||
     value.type !== "liveUploadFailed" ||
-    !id(value.sourceId) ||
-    !id(value.uploadId) ||
+    !isId(value.sourceId) ||
+    !isId(value.uploadId) ||
     typeof value.error !== "string"
   )
     return null;
@@ -558,7 +558,7 @@ const playerTimeline = (
   (value.error === undefined || typeof value.error === "string");
 const mediaTrack = (value: unknown): value is MediaTrack =>
   Predicate.isObject(value) &&
-  id(value.id) &&
+  isId(value.id) &&
   Number.isInteger(value.index) &&
   trackKind(value.kind) &&
   typeof value.label === "string" &&
@@ -595,7 +595,7 @@ export function parsePlayer(message: string): PlayerState | null {
     timeline,
   } = value.state;
   if (
-    !(playbackId === null || id(playbackId)) ||
+    !(playbackId === null || isId(playbackId)) ||
     !playerStatus(status) ||
     typeof buffering !== "boolean" ||
     !finite(position) ||
@@ -658,9 +658,9 @@ export function parseCommand(message: string): ClientMessage {
   if (
     !Predicate.isObject(value) ||
     value.type !== "command" ||
-    !id(value.requestId) ||
+    !isId(value.requestId) ||
     !validAction(value.action) ||
-    !(value.targetDeviceId === undefined || id(value.targetDeviceId))
+    !(value.targetDeviceId === undefined || isId(value.targetDeviceId))
   )
     throw new Error("Couch can't play this.");
   const guard =
