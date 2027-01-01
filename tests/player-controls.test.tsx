@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-router";
 import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { MediaRow, VolumeControl } from "@avoid.quest/ui";
+import type { MediaRow } from "@avoid.quest/ui";
 import type { SortableList } from "@avoid.quest/ui/sortable";
 import type { SeekBar } from "@avoid.quest/ui/video";
 import type { CouchMedia as Media } from "../src/client/session/couch-media";
@@ -18,14 +18,12 @@ import type { Action } from "../src/shared/protocol";
 // What the kit's parts tell Couch's, and what reaches Core of it.
 globalThis.matchMedia ??= (() => ({ matches: false })) as unknown as typeof matchMedia;
 let seekBar: ComponentProps<typeof SeekBar>,
-  volume: ComponentProps<typeof VolumeControl>,
   upNext: ComponentProps<typeof SortableList>,
   rows: ComponentProps<typeof MediaRow>[] = [],
   media: Media;
 const kit = await import("@avoid.quest/ui");
 void mock.module("@avoid.quest/ui", () => ({
   ...kit,
-  VolumeControl: (props: typeof volume) => void (volume = props),
   MediaRow: (props: (typeof rows)[number]) => void rows.push(props),
 }));
 const sortable = await import("@avoid.quest/ui/sortable");
@@ -44,8 +42,7 @@ void mock.module("../src/client/sections/now/SidePanel", () => ({
   SidePanel: ({ children }: { children: ReactNode }) => children,
 }));
 const { CouchMedia } = await import("../src/client/session/couch-media");
-const { PlaybackTimeline, PlaybackVolume } =
-  await import("../src/client/components/PlaybackTransport");
+const { PlaybackTimeline } = await import("../src/client/components/PlaybackTransport");
 const { ChaptersTool } = await import("../src/client/sections/now/ChaptersTool");
 const { QueuePanel } = await import("../src/client/sections/now/QueuePanel");
 const { loadDeviceId } = await import("../src/client/session/device-id");
@@ -112,25 +109,6 @@ test("an item moved in Up next goes before the one it was put in front of, or la
   ]);
 });
 
-test("a muted volume that is dragged up is heard again, which Core is told once", async () => {
-  await draw(<PlaybackVolume state={state} connected run={run} />);
-  // The kit's slider says both with each step, and the last one as it is let go.
-  for (const level of [0.1, 0.2]) {
-    volume.onVolumeChange(level);
-    volume.onMutedChange(false);
-  }
-  volume.onVolumeCommit?.(0.2);
-  await Bun.sleep(5);
-  expect(sent).toEqual([
-    { type: "volume", volume: 20 },
-    { type: "mute", muted: false },
-  ]);
-  // Its button is another matter.
-  await draw(<PlaybackVolume state={state} connected run={run} />);
-  volume.onMutedChange(false);
-  expect(sent).toEqual([{ type: "mute", muted: false }]);
-});
-
 test("a chapter goes to its first second", async () => {
   await draw(<ChaptersTool state={state} run={run} open onOpenChange={() => {}} />);
   const { render } = rows[1]!;
@@ -154,7 +132,7 @@ test("arrow keys pressed quickly on the timeline go to Core as the first and the
       speed: 1,
       volume: 40,
       muted: false,
-      subtitles: [],
+      tracks: [],
       loaded: null,
       local: null,
     },

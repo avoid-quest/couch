@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { Action, PlaybackControls } from "../src/shared/protocol";
 import type { useCouchHotkeys } from "../src/client/useCouchHotkeys";
 import type { ClientSessionState } from "../src/client/session/session";
-import type { VolumeMove } from "../src/client/session/move-volume";
+import type { PlayerMedia, VideoPlayerProps } from "@avoid.quest/ui/video";
 
 // Exercise the product components and their emitted commands. Only browser/hook
 // boundaries are replaced; these tests do not qualify physical audio or timing.
@@ -73,9 +73,16 @@ mock.module("../src/client/useCouchHotkeys", () => ({
 const play = mock(() => {}),
   pause = mock(() => {}),
   seek = mock((_at: number) => {});
+let steered: PlayerMedia | null = null;
 const video = await import("@avoid.quest/ui/video");
 mock.module("@avoid.quest/ui/video", () => ({
   ...video,
+  VideoPlayer: ({ media, children }: VideoPlayerProps) => {
+    steered = media;
+    return children;
+  },
+  VolumeControl: () => null,
+  usePictureKey: () => () => false,
   useVideoPlayer: () => ({
     state: { paused: state.player.status === "paused", currentTime: 20, play, pause, seek },
   }),
@@ -89,6 +96,8 @@ mock.module("../src/client/session/now-playing", () => ({
 }));
 const { PlayButton, PlaybackVolume, StopPlayback } =
   await import("../src/client/components/PlaybackTransport");
+const { CouchPlayer } = await import("../src/client/components/CouchPlayer");
+const { CouchMedia } = await import("../src/client/session/couch-media");
 const { ListenButton } = await import("../src/client/sections/live/ListenButton");
 const { listeningNow, listeningWords, useListening } =
   await import("../src/client/sections/live/useListening");
@@ -180,7 +189,6 @@ type Props = {
   disabled?: boolean;
   value?: number;
   onClick?: () => unknown;
-  begin?: () => VolumeMove;
   onMutedChange?: (isMuted: boolean) => void;
   [key: string]: unknown;
 };
@@ -382,20 +390,29 @@ test("Leave leaves only what this device listens to", async () => {
   expect(sent).toEqual([{ type: "leave", playbackId: "load-generation" }]);
 });
 
+const volumeOf = (targetDeviceId?: string) => {
+  renderToStaticMarkup(
+    <CouchPlayer state={state} run={run}>
+      <PlaybackVolume state={state} connected run={run} targetDeviceId={targetDeviceId} />
+    </CouchPlayer>,
+  );
+  if (!(steered instanceof CouchMedia)) throw new Error("No media");
+  return steered;
+};
+
 test("audience volume and mute read and change only its own device; Remote can name an authorized output", async () => {
   state = fixture();
   sent.length = 0;
-  const tree = PlaybackVolume({ state, connected: true, run });
-  const all = elements(tree);
-  expect(all.find((item) => item.props.label === "Your volume")!.props.value).toBe(27);
-  await all.find((item) => item.props.label === "Your volume")!.props.begin!().end(40);
-  all.find((item) => item.props.label === "Your volume")!.props.onMutedChange!(true);
+  const own = volumeOf();
+  expect(own.volume).toBe(0.27);
+  own.volume = 0.4;
+  own.muted = true;
   expect(sent).toEqual([
     { type: "volume", deviceId: here, volume: 40 },
     { type: "mute", deviceId: here, muted: true },
   ]);
-  const remote = elements(PlaybackVolume({ state, connected: true, run, targetDeviceId: "tv" }));
-  await remote.find((item) => item.props.label === "Volume")!.props.begin!().end(32);
+  volumeOf("tv").volume = 0.32;
+  await Bun.sleep(1);
   // That TV was muted.
   expect(sent.slice(-2)).toEqual([
     { type: "volume", deviceId: "tv", volume: 32 },
@@ -409,17 +426,15 @@ test("turning up what is muted lets it be heard, for one device as for all of th
   state = { ...fixture(), controls: undefined, playbacks: [], liveSources: [], outputs, devices };
   const turn = async (volume: number, targetDeviceId?: string) => {
     sent.length = 0;
-    const slider = elements(PlaybackVolume({ state, connected: true, run, targetDeviceId })).find(
-      (element) => element.props.begin,
-    )!;
-    await slider.props.begin!().end(volume);
+    volumeOf(targetDeviceId).volume = volume;
+    await Bun.sleep(1);
     return [...sent];
   };
-  expect(await turn(40)).toEqual([
+  expect(await turn(0.4)).toEqual([
     { type: "volume", volume: 40 },
     { type: "mute", muted: false },
   ]);
-  expect(await turn(40, here)).toEqual([
+  expect(await turn(0.4, here)).toEqual([
     { type: "volume", volume: 40, deviceId: here },
     { type: "mute", muted: false, deviceId: here },
   ]);

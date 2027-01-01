@@ -72,8 +72,11 @@ In `src/client/components` unless said otherwise.
   things to do. A channel and a series open on their videos, with their other parts in the strip (`Parts`).
 - **Pane** (`Pane`): glass over its button, or from below on a phone. Menus, questions and lists look the same by
   themselves.
-- **Switch** and **Slider** are the shared ones. Loudness is `PlaybackVolume` (the shared `VolumeControl`), a device's own
-  `RangeControl`; both send what `useVolume` says: steps while one drags, then the one that counts.
+- **Switch** and **Slider** are the shared ones. Loudness is the shared `VolumeControl`, which turns up
+  `CouchMedia`: `PlaybackVolume` for what plays, and without Mute for one device. It sends steps while one drags, then the
+  one that counts.
+  In Options, subtitles, audio and speed are Video.js's lists; quality is Couch's, because it says what the source offers,
+  not what the file has.
 - **Header** (`AppShell`): the Couch, the places beside it, what else plays (`PlayingNowButton`), the field, Share. A phone
   has its places at the foot, or in the header when it is held sideways, and Share in the Couch's menu.
 - **Player** (`PlayerPage`): the picture alone, or a large cover with the title beside it. Its controls are the shared

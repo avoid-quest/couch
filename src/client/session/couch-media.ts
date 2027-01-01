@@ -26,7 +26,8 @@ export type CouchMediaSource = {
   /** 0–100, as Core reports it. */
   volume: number;
   muted: boolean;
-  subtitles: MediaTrack[];
+  deviceId?: string;
+  tracks: MediaTrack[];
   /** Where this device's own element has loaded to (buffered.ts). */
   loaded: number | null;
   /** This device's own element, when it plays this Playback: its time beats the anchor's. */
@@ -34,6 +35,26 @@ export type CouchMediaSource = {
 };
 
 type Run = (action: Action) => Promise<boolean>;
+
+const noClock: PlaybackClock = { playbackId: null, position: 0, duration: null, at: 0, rate: 0 };
+export const onlyVolume = (deviceId: string, volume: number, muted: boolean): CouchMediaSource => ({
+  playbackId: null,
+  entryId: null,
+  status: "idle",
+  buffering: false,
+  failed: false,
+  clock: noClock,
+  length: null,
+  seekable: false,
+  endless: false,
+  speed: 1,
+  volume,
+  muted,
+  deviceId,
+  tracks: [],
+  loaded: null,
+  local: null,
+});
 
 // The adapter tells a new anchor by identity, so each of Core's clocks maps to one object.
 const clocks = new WeakMap<PlaybackClock, RemoteMediaClock>();
@@ -56,12 +77,14 @@ const remoteSource = (source: CouchMediaSource): RemoteMediaSource => ({
   rate: source.speed,
   volume: source.volume / 100,
   muted: source.muted,
-  subtitles: source.subtitles.filter((track) => track.kind === "subtitle"),
+  subtitles: source.tracks.filter((track) => track.kind === "subtitle"),
+  sounds: source.tracks.filter((track) => track.kind === "audio"),
   loaded: source.loaded,
   local: source.local,
 });
 
 // Each intent is the command Couch's controls always sent to Core.
+const volumeTarget = ({ deviceId }: CouchMediaSource) => (deviceId ? { deviceId } : {});
 const coreActions = (source: CouchMediaSource, run: Run): RemoteMediaActions => ({
   play: ({ restart, fromStart }, playbackId) =>
     restart && source.entryId
@@ -70,8 +93,16 @@ const coreActions = (source: CouchMediaSource, run: Run): RemoteMediaActions => 
   pause: (playbackId) => run({ type: "pause", playbackId, paused: true }),
   seek: (position, playbackId) => run({ type: "seek", playbackId, position }),
   setRate: (speed, playbackId) => run({ type: "speed", playbackId, speed }),
-  setVolume: (volume) => run({ type: "volume", volume: Math.round(volume * 100) }),
-  setMuted: (muted) => run({ type: "mute", muted }),
+  holdSpeed: (held, playbackId) => run({ type: "holdSpeed", playbackId, held }),
+  setVolume: (volume, isMoving) =>
+    run({
+      type: "volume",
+      volume: Math.round(volume * 100),
+      ...volumeTarget(source),
+      ...(isMoving && { moving: true }),
+    }),
+  setMuted: (muted) => run({ type: "mute", muted, ...volumeTarget(source) }),
+  selectSound: (index, playbackId) => run({ type: "track", playbackId, kind: "audio", index }),
   selectSubtitle: (index, playbackId) =>
     run({ type: "track", playbackId, kind: "subtitle", index }),
 });

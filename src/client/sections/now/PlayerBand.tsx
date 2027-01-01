@@ -1,7 +1,7 @@
 import { useRef, type RefObject } from "react";
-import { ChevronDownIcon, ChevronUpIcon, Maximize, Minimize } from "lucide-react";
-import { Button, PlayerControl, PlayerControls } from "@avoid.quest/ui";
-import { CaptionsButton } from "@avoid.quest/ui/video";
+import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+import { PlayerControl, PlayerControls } from "@avoid.quest/ui";
+import { CaptionsButton, FullscreenButton } from "@avoid.quest/ui/video";
 import { PlaybackGear } from "@/components/PlaybackGear";
 import {
   NextButton,
@@ -228,24 +228,5 @@ function PeekKeys({ queueOpen }: { queueOpen: boolean }) {
         <span className={cn("shrink-0 font-medium", !chapter && "ml-auto")}>Paused</span>
       )}
     </p>
-  );
-}
-
-export function FullscreenButton({
-  fullscreen,
-}: {
-  fullscreen: ReturnType<typeof usePlayerFullscreen>;
-}) {
-  const label = fullscreen.fullscreen ? "Exit fullscreen" : "Enter fullscreen";
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      aria-label={label}
-      title={label}
-      onClick={() => void fullscreen.toggle()}
-    >
-      {fullscreen.fullscreen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}
-    </Button>
   );
 }

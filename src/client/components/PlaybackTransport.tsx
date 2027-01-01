@@ -2,25 +2,37 @@ import { mediaCaption, metaLine } from "@/media-caption";
 import { comesNext } from "@/sections/now/player-presentation";
 import { usePlaybackClock } from "@/session/playback-clock";
 import type { ClientSessionState } from "@/session/session";
-import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { SkipForward, Volume2, VolumeX } from "lucide-react";
-import { Button, Popover, PopoverContent, PopoverTrigger, VolumeControl } from "@avoid.quest/ui";
-import { MediaTime, PlayButton as VideoPlayButton, SeekBar } from "@avoid.quest/ui/video";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
+import {
+  MediaTime,
+  PlayButton as VideoPlayButton,
+  SeekBar,
+  useVideoPlayer,
+  VideoPlayer,
+  VolumeControl,
+} from "@avoid.quest/ui/video";
 import { useMedia } from "@videojs/react";
 import type { Action } from "../../shared/protocol";
 import { isRadio } from "../../shared/radio";
 import { heldOutOf } from "../../shared/live-input";
 import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
-import { moveVolume, type VolumeMove } from "@/session/move-volume";
 import { isTvPresentation } from "@/session/presentation";
 import { adjust, sliders } from "@/navigation";
 import { formatEndTime } from "@/time-format";
-import { useVolume } from "./RangeControl";
 import { PlaybackThumbnail } from "./PlaybackThumbnail";
 import { useDurationClock } from "./DurationBar";
 import { toolPanel } from "./Pane";
-import { CouchMedia } from "@/session/couch-media";
+import { CouchMedia, onlyVolume, type CouchMediaSource } from "@/session/couch-media";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
 import { stopsHere } from "@/session/where-it-plays";
 import { useWideDesktop } from "@/useDesktop";
@@ -323,97 +335,66 @@ export function PlaybackVolume({
   run,
   showValue = true,
   targetDeviceId,
-  ...place
+  slider = "always",
+  className,
 }: Props & {
   showValue?: boolean;
   targetDeviceId?: string;
-} & Pick<ComponentProps<typeof Loudness>, "slider" | "className">) {
-  const { available, audioReady } = playbackCapabilities(state, connected);
-  const target = targetDeviceId ?? (livePlayback(state) ? deviceId() : undefined);
-  const on = target ? { deviceId: target } : {};
-  const device = state.devices?.find((item) => item.id === target);
-  const isMuted = device?.muted ?? muted(state);
-  const ready = target ? connected && !!device?.online : available && audioReady;
-  const isUnknown = !target && state.systemAudio?.volume === null;
-  return (
-    <Loudness
-      {...place}
-      // Another playback's volume is another one.
-      key={target ?? state.playback}
-      label={livePlayback(state) && !targetDeviceId ? "Your volume" : "Volume"}
-      value={device?.volume ?? state.player.volume}
-      shows={showValue && (isUnknown ? "—" : "value")}
-      isMuted={isMuted}
-      disabled={!ready}
-      playback={target ? undefined : state.playback}
-      onMutedChange={(muted) => void run({ type: "mute", muted, ...on })}
-      begin={() =>
-        moveVolume(run, {
-          deviceId: target,
-          isMuted,
-          last: (volume) => ({ type: "volume", volume, ...on }),
-        })
-      }
-    />
-  );
-}
-
-/** Mute and the slider beside it. */
-function Loudness({
-  label,
-  value,
-  shows,
-  isMuted,
-  disabled,
-  playback,
-  onMutedChange,
-  begin,
-  slider = "always",
-  className,
-}: {
-  label: string;
-  value: number;
-  /** Its number reads like each device fader's, with no "%". */
-  shows: false | "value" | "—";
-  isMuted: boolean;
-  disabled: boolean;
-  playback?: string | null;
-  onMutedChange: (isMuted: boolean) => void;
-  begin: () => VolumeMove;
   className?: string;
 } & Pick<ComponentProps<typeof VolumeControl>, "slider">) {
-  // A remote's press moves it 2, fine enough for a level between quiet and loud.
-  const step = isTvPresentation() ? 2 : 1;
-  const volume = useVolume({ value, disabled, playback, step, begin });
-  return (
+  const { available, audioReady } = playbackCapabilities(state, connected);
+  const isLive = livePlayback(state);
+  const target = targetDeviceId ?? (isLive ? deviceId() : undefined);
+  const device = state.devices?.find((item) => item.id === target);
+  const volume = (
     <div
-      {...volume.keys}
       data-volume
       role="group"
-      aria-label={label}
+      aria-label={isLive && !targetDeviceId ? "Your volume" : "Volume"}
       className={cn("flex min-w-0 items-center gap-2", className)}
     >
       <VolumeControl
+        // Another playback's volume is another one.
+        key={target ?? state.playback}
         className={cn(slider === "always" && "flex-1 gap-2")}
         slider={slider}
-        volume={volume.shown / 100}
-        isMuted={isMuted && !volume.isDraft}
-        disabled={disabled}
-        // Turned up it is heard again: the move says that itself, once.
-        onMutedChange={(muted) => {
-          if (!volume.isMoving()) onMutedChange(muted);
-        }}
-        onVolumeChange={(next) => volume.change(next * 100)}
-        onVolumeCommit={(next) => volume.commit(next * 100)}
-        onVolumeCancel={volume.cancel}
+        disabled={!(target ? connected && !!device?.online : available && audioReady)}
+        // A remote's press moves it 2, fine enough for a level between quiet and loud.
+        step={isTvPresentation() ? 2 : 1}
       />
-      {shows && (
+      {showValue && (
         <span className="w-[3ch] shrink-0 text-right tabular-nums">
-          {shows === "value" ? volume.shown : shows}
+          {!target && state.systemAudio?.volume === null ? "—" : <VolumeValue />}
         </span>
       )}
     </div>
   );
+  if (!targetDeviceId) return volume;
+  return (
+    <DevicePlayer
+      source={onlyVolume(
+        targetDeviceId,
+        device?.volume ?? state.player.volume,
+        device?.muted ?? muted(state),
+      )}
+      run={run}
+    >
+      {volume}
+    </DevicePlayer>
+  );
+}
+
+const VolumeValue = () => Math.round(useVideoPlayer((player) => player.volume) * 100);
+
+export function DevicePlayer({
+  source,
+  run,
+  children,
+}: Pick<Props, "run"> & { source: CouchMediaSource; children: ReactNode }) {
+  const [media] = useState(() => new CouchMedia(source, run));
+  useLayoutEffect(() => media.sync(source, run));
+  useEffect(() => () => media.dispose(), [media]);
+  return <VideoPlayer media={media}>{children}</VideoPlayer>;
 }
 
 /**

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
+import { FullscreenButton } from "@avoid.quest/ui/video";
 import { usePageLight } from "@/light";
 import { IdentifySong } from "@/components/IdentifySong";
 import { PlaybackGear } from "@/components/PlaybackGear";
@@ -15,7 +16,7 @@ import { isInNotice } from "@/toasts";
 import { useCouchHotkeys } from "@/useCouchHotkeys";
 import { useRoomForText } from "@/useDesktop";
 import { NextUp } from "./NextUp";
-import { FullscreenButton, PlayerBand } from "./PlayerBand";
+import { PlayerBand } from "./PlayerBand";
 import { PlayerInfo } from "./PlayerInfo";
 import { PlayerPicture } from "./PlayerPicture";
 import { PlayerStatus } from "./PlayerStatus";
@@ -241,7 +242,6 @@ export function PlayerPage({
       }}
     >
       <PlayerPicture
-        surface={surface}
         shown={shown}
         autoHide={autoHide}
         hide={hide}

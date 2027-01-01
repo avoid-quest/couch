@@ -1,10 +1,8 @@
 import { afterAll, beforeEach, expect, mock, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { Action } from "../src/shared/protocol";
 
-// The player's own keys, with the page and Video.js as small as they can be: what a key sends to Core, and where a TV's
-// keys go. Video.js itself hears the keys in the running app only.
+// Where a TV's keys go on the player, with the page as small as it can be. What they do on the picture is the kit's.
 class Place {
   constructor(readonly inside?: string) {}
   closest = (selector: string) => (selector === this.inside ? this : null);
@@ -48,27 +46,19 @@ afterAll(() => void Object.assign(globalThis, real));
 
 const react = await import("react");
 void mock.module("react", () => ({ ...react, useEffect: (effect: () => void) => effect() }));
-type Key = { keys: string; disabled?: boolean; onActivate?: () => void };
-let keys: Key[] = [];
-const videojs = await import("@videojs/react");
-void mock.module("@videojs/react", () => ({
-  ...videojs,
-  Container: ({ children }: { children: React.ReactNode }) => children,
-  Hotkey: (key: Key) => void keys.push(key),
-  useHotkey: (key: Key) => void keys.push(key),
-  useMedia: () => null,
-}));
 const video = await import("@avoid.quest/ui/video");
-void mock.module("@avoid.quest/ui/video", () => ({ ...video, PlayerSigns: () => null }));
+const passedOn: string[] = [];
+void mock.module("@avoid.quest/ui/video", () => ({
+  ...video,
+  usePictureKey: () => (key: string) => !!passedOn.push(key),
+}));
 const identity = await import("../src/client/session/device-id");
 void mock.module("../src/client/session/device-id", () => ({ ...identity, deviceId: () => "tv" }));
-const sent: Action[] = [];
 let playing: Record<string, unknown> = {};
 void mock.module("../src/client/sections/now/usePlaying", () => ({ usePlaying: () => playing }));
 void mock.module("../src/client/sections/shell/shell-context", () => ({
   useShell: () => ({ leavePlayer() {} }),
 }));
-const { PlayerPicture } = await import("../src/client/sections/now/PlayerPicture");
 const { usePlayerKeys } = await import("../src/client/sections/now/usePlayerKeys");
 
 const plays = ({ status = "playing", volume = 50, muted = false } = {}) => ({
@@ -78,7 +68,7 @@ const plays = ({ status = "playing", volume = 50, muted = false } = {}) => ({
   osd: true,
   tvPresentation: true,
   player: { playbackId: "film", status, seekable: status === "playing", volume },
-  run: async (action: Action) => !!sent.push(action),
+  run: async () => true,
   state: {
     controlling: "tv",
     controls: { programme: true, queue: true, seek: true },
@@ -94,8 +84,7 @@ const plays = ({ status = "playing", volume = 50, muted = false } = {}) => ({
 });
 const opened = mock(() => {});
 beforeEach(() => {
-  keys = [];
-  sent.length = 0;
+  passedOn.length = 0;
   opened.mockClear();
   wayOn = null;
   page.activeElement = picture;
@@ -163,30 +152,10 @@ test("beside artwork OK waits for Pause while a song loads, and an arrow goes to
   expect(press("ArrowUp")).toBe(pause);
 });
 
-test("M mutes and unmutes, and leaves a volume of 0 where it is", () => {
-  for (const muted of [false, true]) {
-    playing = plays({ volume: 0, muted });
-    keys = [];
-    renderToStaticMarkup(
-      createElement(PlayerPicture, {
-        surface,
-        shown: true,
-        autoHide: true,
-        hide: nothing,
-        wake: nothing,
-        panel: false,
-        queueOpen: false,
-        queueBeside: false,
-        closeQueue: nothing,
-        fullscreen: { supported: false, fullscreen: false, toggle: async () => {} },
-      }),
-    );
-    const key = keys.find((key) => key.keys === "m" && !key.disabled);
-    expect(key?.onActivate).toBeDefined();
-    key?.onActivate?.();
-  }
-  expect(sent).toEqual([
-    { type: "mute", muted: true },
-    { type: "mute", muted: false },
-  ]);
+test("a TV's key that comes without the focus on the picture is passed on to it", () => {
+  playing = plays();
+  page.activeElement = body;
+  expect(press("ArrowRight")).toBe(picture);
+  press("ArrowRight");
+  expect(passedOn).toEqual(["ArrowRight"]);
 });

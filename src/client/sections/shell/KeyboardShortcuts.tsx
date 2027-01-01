@@ -1,11 +1,11 @@
 import { livePlayback } from "@/session/playback-controls";
 import { deviceId } from "@/session/device-id";
-import { useVideoPlayer } from "@avoid.quest/ui/video";
+import { isTvPresentation } from "@/session/presentation";
+import { usePictureKey, useVideoPlayer } from "@avoid.quest/ui/video";
 import { useCouchHotkeys } from "@/useCouchHotkeys";
 import { useState, type RefObject } from "react";
 import { useSessionGate } from "@/session/session-context";
 import { muted, playbackCapabilities } from "@/components/PlaybackTransport";
-import { pressOnPicture } from "@/sections/now/picture-keys";
 import { hasUpNext } from "@/sections/now/UpNextButton";
 import { lazyPart, LoadBoundary } from "@/components/LazyPart";
 import { failed } from "@/toasts";
@@ -29,6 +29,7 @@ export function KeyboardShortcuts({
   const shell = useShell();
   const { state, connected, run } = useSessionGate();
   const store = useVideoPlayer();
+  const pressOnPicture = usePictureKey();
   const player = state?.player;
   const { current, section } = shell;
   const {
@@ -63,9 +64,9 @@ export function KeyboardShortcuts({
     { hotkey: "K", enabled: canTogglePaused && !live, action: onPicture("k", toggle) },
     {
       hotkey: "Space",
-      enabled: canTogglePaused && !live && section !== "Now",
+      enabled: canTogglePaused && !live && !(section === "Now" && isTvPresentation()),
       backgroundOnly: true,
-      action: toggle,
+      action: onPicture(" ", toggle),
     },
     { hotkey: "J", enabled: seek, action: onPicture("j", () => seekBy(-10)) },
     { hotkey: "L", enabled: seek, action: onPicture("l", () => seekBy(10)) },

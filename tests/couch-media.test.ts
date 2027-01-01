@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Action } from "../src/shared/protocol";
-import { CouchMedia, type CouchMediaSource } from "../src/client/session/couch-media";
+import { CouchMedia, onlyVolume, type CouchMediaSource } from "../src/client/session/couch-media";
 
 // CouchMedia is what Video.js's controls drive on every device. These lock that every action reaches Core as the
 // command Couch's controls always sent, and that the timeline holds a seek until Core's position reaches it.
@@ -17,7 +17,7 @@ const source = (patch: Partial<CouchMediaSource> = {}): CouchMediaSource => ({
   speed: 1,
   volume: 50,
   muted: false,
-  subtitles: [],
+  tracks: [],
   loaded: null,
   local: null,
   ...patch,
@@ -104,7 +104,7 @@ test("a drag shows its target and sends one seek on release", async () => {
 test("choosing subtitles sends one track command to Core; Off sends none selected", async () => {
   const { media, sent } = harness(
     source({
-      subtitles: [
+      tracks: [
         { id: "a", index: 0, kind: "subtitle", label: "English", language: "en", selected: true },
         { id: "b", index: 1, kind: "subtitle", label: "", language: "it", selected: false },
       ],
@@ -165,4 +165,46 @@ test("a radio that drops while buffering waits for Try again, which Video.js's b
   if (media.paused) void media.play();
   else media.pause();
   expect(sent).toEqual([{ type: "play", entryId: "entry", fromStart: false }]);
+});
+
+test("the volume goes to Core as steps while a finger turns it, then once to count", async () => {
+  const { media, sent, reply } = harness(source({ muted: true }));
+  media.turnVolume("press");
+  media.turnVolume("move");
+  media.volume = 0.6;
+  await reply(0);
+  media.turnVolume("end");
+  media.volume = 0.62;
+  await Bun.sleep(5);
+  expect(sent).toEqual([
+    { type: "volume", volume: 60, moving: true },
+    { type: "mute", muted: false },
+    { type: "volume", volume: 62 },
+  ]);
+});
+
+test("one device's volume and Mute name that device, and a level of 0 isn't heard again", async () => {
+  const sent: Action[] = [];
+  const media = new CouchMedia(onlyVolume("tv", 40, true), async (action) => !!sent.push(action));
+  media.volume = 0;
+  await Bun.sleep(5);
+  media.volume = 0.32;
+  await Bun.sleep(5);
+  media.muted = true;
+  expect(sent).toEqual([
+    { type: "volume", deviceId: "tv", volume: 0 },
+    { type: "volume", deviceId: "tv", volume: 32 },
+    { type: "mute", deviceId: "tv", muted: false },
+    { type: "mute", deviceId: "tv", muted: true },
+  ]);
+  expect(media.paused).toBe(true);
+});
+
+test("a sound track goes to Core once", async () => {
+  const track = (index: number, selected: boolean) =>
+    ({ id: `a${index}`, index, kind: "audio", label: "", language: "en", selected }) as const;
+  const { media, sent } = harness(source({ tracks: [track(0, true), track(1, false)] }));
+  for (const [at, sound] of [...media.audioTracks].entries()) sound.enabled = at === 1;
+  await Bun.sleep(0);
+  expect(sent).toEqual([{ type: "track", playbackId: "playback", kind: "audio", index: 1 }]);
 });
