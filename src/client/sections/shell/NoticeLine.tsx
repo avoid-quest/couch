@@ -185,6 +185,25 @@ export function useNotice(line?: Shown) {
   return line && !isUnder ? <LineRow key={line.id} line={line} /> : undefined;
 }
 
+const doublePressMs = 400;
+
+function keepPlace(line: HTMLElement | null) {
+  const box = line?.getBoundingClientRect();
+  if (!box) return;
+  const press = new AbortController();
+  window.addEventListener(
+    "click",
+    (event) => {
+      const { clientX: x, clientY: y } = event;
+      if (!event.detail || x < box.left || x > box.right || y < box.top || y > box.bottom) return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+    { capture: true, signal: press.signal },
+  );
+  setTimeout(() => press.abort(), doublePressMs);
+}
+
 /**
  * What happened, under it why or what to do, and one button. Each has one line and is cut after it, so that it is never
  * higher than the bar. It never takes the focus.
@@ -205,7 +224,10 @@ function LineRow({ line, top, className }: { line: Shown; top?: boolean; classNa
   );
   const leave = (then?: () => void) => {
     const isInside = row.current?.contains(document.activeElement);
-    if (!line.lasting) close();
+    if (!line.lasting) {
+      keepPlace(row.current);
+      close();
+    }
     then?.();
     if (!isInside || line.lasting) return;
     if (cameFrom.current?.isConnected) cameFrom.current.focus({ preventScroll: true });

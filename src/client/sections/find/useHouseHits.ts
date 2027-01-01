@@ -80,7 +80,7 @@ const heldHit = (hit: Held): SearchHit => ({
 
 /** What a held hit's verbs act with, as it is when one is pressed: the hits don't change with everything that plays. */
 function useActs() {
-  const { connected, credentials, state, run } = useSessionGate();
+  const { connected, credentials, state, run, queue } = useSessionGate();
   const shell = useShell();
   const details = useDetailNavigation();
   const navigate = useNavigate();
@@ -88,7 +88,7 @@ function useActs() {
   const api = credentials ?? { origin: "", token: "" };
   const removals = useRemovals(api);
   const { isHidden, hide } = useHidden(api, connected);
-  const now = { shell, state, run, play, details, navigate, removals, api, hide };
+  const now = { shell, state, run, queue, play, details, navigate, removals, api, hide };
   const latest = useRef(now);
   useLayoutEffect(() => {
     latest.current = now;
@@ -147,10 +147,13 @@ function fromHistory(
           ),
         queue: (placement) =>
           attempt("Couldn't queue", () =>
-            apiSend(latest.current.api, `/api/progress/${encodeURIComponent(item.mediaId)}/queue`, {
-              profileId: latest.current.state?.activeProfile.id,
-              placement,
-            }),
+            latest.current.queue(() =>
+              apiSend(
+                latest.current.api,
+                `/api/progress/${encodeURIComponent(item.mediaId)}/queue`,
+                { profileId: latest.current.state?.activeProfile.id, placement },
+              ),
+            ),
           ),
       }),
       ...(isLeft
@@ -352,7 +355,9 @@ export function useHouseHits(query: string): {
               ),
             queue: (placement) =>
               attempt("Couldn't queue", () =>
-                loadForLater(latest.current.api, item.id, placement ?? "append"),
+                latest.current.queue(() =>
+                  loadForLater(latest.current.api, item.id, placement ?? "append"),
+                ),
               ),
           }),
           {
@@ -476,7 +481,10 @@ export function useHouseHits(query: string): {
           disabled: !canPlay || !list.entryCount,
           play: (on) =>
             attempt("Couldn't play", () => latest.current.play((on) => load("play", on), on)),
-          queue: (placement) => attempt("Couldn't queue", () => load(placement ?? "append")),
+          queue: (placement) =>
+            attempt("Couldn't queue", () =>
+              latest.current.queue(() => load(placement ?? "append")),
+            ),
         }),
       });
     };

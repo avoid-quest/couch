@@ -20,6 +20,7 @@ import { DevicesButton } from "@/sections/mixer/DevicesButton";
 import { useBottomBar } from "@/sections/shell/bottom-bar";
 import { chapterAt, comesNext } from "./player-presentation";
 import { ChaptersTool } from "./ChaptersTool";
+import { PlayerEndTime } from "./PlayerInfo";
 import { hasUpNext } from "./UpNextButton";
 import { UpNextTool } from "./UpNextTool";
 import type { usePlayerFullscreen } from "./usePlayerFullscreen";
@@ -103,14 +104,22 @@ export function PlayerBand({
         can choose at the right (Next, its list, devices, subtitles, options, full screen). A phone's row has five. */}
       {state && (
         <div className="grid gap-1">
-          <PlaybackTimeline
-            state={state}
-            connected={connected}
-            picture="max-w-56 sm:max-w-72 outline-2 outline-white"
-            times={isPhone || peek ? "beside" : undefined}
-            timesClassName="text-sm"
-            tellsSeeks={tvPresentation && osd}
-          />
+          <div className="relative empty:hidden">
+            <PlaybackTimeline
+              state={state}
+              connected={connected}
+              picture="max-w-56 sm:max-w-72 outline-2 outline-white"
+              times={isPhone || peek ? "beside" : undefined}
+              timesClassName="text-sm"
+              tellsSeeks={tvPresentation && osd}
+            />
+            {isPhone && (
+              <PlayerEndTime
+                state={state}
+                className="pointer-events-none absolute right-0 -bottom-1 text-xs text-muted-foreground tabular-nums"
+              />
+            )}
+          </div>
           {/* On air there is nothing to seek: how far the show got stands in the timeline's place. */}
           {!player?.seekable && <RadioProgress show={show} className="h-6 max-w-none" />}
           {peek && <PeekKeys queueOpen={queueOpen} />}
@@ -171,16 +180,20 @@ export function PlayerBand({
                 />
               </PlayerControl>
               <ToolVolume state={state} connected={connected} run={run} />
-              <PlayerClock state={state} className="ml-2" />
-              {osd && (
-                <ChaptersTool
+              <PlayerClock state={state} connected={connected} className="ml-2" />
+              {!osd && (
+                <PlayerEndTime
                   state={state}
-                  run={run}
-                  open={chaptersOpen}
-                  onOpenChange={setChaptersOpen}
-                  finalFocus={chaptersFocus}
+                  className="ml-2 text-sm whitespace-nowrap text-muted-foreground tabular-nums"
                 />
               )}
+              <ChaptersTool
+                state={state}
+                run={run}
+                open={chaptersOpen}
+                onOpenChange={setChaptersOpen}
+                finalFocus={chaptersFocus}
+              />
             </PlayerControls>
           </div>
         </div>

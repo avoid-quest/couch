@@ -5,6 +5,7 @@ import { lineStart } from "@/session/play-ways";
 import { couchApp } from "@/session/native-context";
 import { loadLive, prepare } from "@/session/parts";
 import { thisDevice } from "@/session/presentation";
+import { useSessionGate } from "@/session/session-context";
 import { ShareForm } from "./ShareForm";
 import { shareKinds, unavailable, type ShareKind } from "./share";
 
@@ -13,6 +14,7 @@ export function StartShare({ onDone }: { onDone: () => void }) {
   // The browser's picker must open within the click on Start sharing, so what opens it is there by then.
   useEffect(() => prepare(loadLive), []);
   const [picked, setPicked] = useState<ShareKind | null>(null);
+  const { localHost } = useSessionGate();
   const root = useRef<HTMLDivElement>(null);
   const before = useRef<ShareKind | null>(null);
   // A step starts on what leads back; back from one, the focus is on what opened it.
@@ -73,6 +75,7 @@ export function StartShare({ onDone }: { onDone: () => void }) {
               key={kind.id}
               kind={kind}
               label={labelOf(kind)}
+              help={(localHost && kind.live) || kind.help}
               reason={unavailable(kind, can)}
               onPick={() => setPicked(kind)}
             />
@@ -91,11 +94,13 @@ export function StartShare({ onDone }: { onDone: () => void }) {
 function KindRow({
   kind,
   label,
+  help,
   reason,
   onPick,
 }: {
   kind: ShareKind;
   label: ReactNode;
+  help?: string;
   reason?: string;
   onPick: () => void;
 }) {
@@ -114,7 +119,7 @@ function KindRow({
       <kind.icon aria-hidden="true" className="size-5 shrink-0" />
       <span className="grid py-1">
         {label}
-        {kind.help && <span className="text-meta text-muted-foreground">{kind.help}</span>}
+        {help && <span className="text-meta text-muted-foreground">{help}</span>}
       </span>
     </button>
   );

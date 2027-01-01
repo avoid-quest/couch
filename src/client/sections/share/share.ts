@@ -27,6 +27,7 @@ export type ShareKind = {
   id: string;
   label: string;
   help?: string;
+  live?: string;
   icon: LucideIcon;
   capture: CaptureKind;
   /** It shares a picture, chosen from the desktop app's screens or windows; a browser's own picker opens on that surface. */
@@ -45,11 +46,18 @@ const screen: ShareKind = {
 export const shareKinds: ShareKind[] = [
   screen,
   { id: "window", label: "Window", icon: AppWindow, capture: "screen", pictures: "window" },
-  { id: "sound", label: "This computer's sound", icon: Volume2, capture: "system-audio" },
+  {
+    id: "sound",
+    label: "This computer's sound",
+    live: "Also as Live audio",
+    icon: Volume2,
+    capture: "system-audio",
+  },
   {
     id: "input",
     label: "Audio input",
     help: "A turntable, a mixing desk, a microphone",
+    live: "Live audio: a turntable, a mixing desk, a microphone",
     icon: Cable,
     capture: "microphone",
     inputs: true,

@@ -1,4 +1,4 @@
-import type { Action, SessionState } from "../../shared/protocol";
+import type { Action, QueueEntry, SessionState } from "../../shared/protocol";
 
 type Resume = {
   entryId: string;
@@ -8,13 +8,21 @@ type Resume = {
   seekable: boolean;
 } | null;
 
-export type UndoPlan = {
-  text: string;
-  expectedCurrent: string | null;
-  expectedQueueIds: string[];
-  resume: Resume;
-  removed: { entryIds: string[]; token: string; beforeEntryId: string | null };
-};
+export type UndoPlan =
+  | {
+      text: string;
+      stoppedId: string;
+      expectedQueueIds: string[];
+      removed?: never;
+      resume?: never;
+    }
+  | {
+      text: string;
+      expectedCurrent: string | null;
+      expectedQueueIds: string[];
+      resume: Resume;
+      removed: { entryIds: string[]; token: string; beforeEntryId: string | null };
+    };
 
 function resume(state: SessionState): Resume {
   return state.currentEntryId && ["loading", "playing", "paused"].includes(state.player.status)
@@ -33,6 +41,12 @@ export function undoPlan(
   before: SessionState,
   after: SessionState,
 ): UndoPlan | null {
+  if (action.type === "stop") {
+    const stoppedId = resume(before)?.playbackId;
+    return stoppedId && (!action.playbackId || action.playbackId === stoppedId)
+      ? { text: "Stopped", stoppedId, expectedQueueIds: ids(before) }
+      : null;
+  }
   if (action.type === "remove") {
     const index = before.queue.findIndex((entry) => entry.id === action.entryId);
     if (
@@ -87,8 +101,16 @@ export function undoStands(plan: UndoPlan, playbackId: string | null | undefined
   return (state: SessionState) => {
     const playback = state.playbacks?.find(({ id }) => id === playbackId);
     if (!playback) return false;
+    const isShown = state.playback === playbackId;
+    if ("stoppedId" in plan)
+      return (
+        !playback.running &&
+        (isShown
+          ? same(ids(state), plan.expectedQueueIds)
+          : !!playback.outputs.length || !!playback.held)
+      );
     // Putting back what played plays it again, which this page does step by step.
-    if (state.playback !== playbackId) return !plan.resume;
+    if (!isShown) return !plan.resume;
     return (
       plan.expectedQueueIds.every((id, index) => state.queue[index]?.id === id) &&
       (!plan.resume || state.currentEntryId === plan.expectedCurrent)
@@ -110,6 +132,33 @@ export const leftStands = (playbackId: string | null | undefined, deviceId: stri
     return !isIn && !!left && left.status !== "idle";
   };
 };
+
+export const justQueued = (
+  before: SessionState,
+  now: SessionState,
+  known: ReadonlySet<string>,
+  isOwn: (by: NonNullable<QueueEntry["addedBy"]>) => boolean,
+) => {
+  const isSame =
+    now.controlling === before.controlling &&
+    (!before.playback || now.playback === before.playback);
+  return now.queue.filter(
+    ({ id, addedBy }) =>
+      !known.has(id) &&
+      !before.queue.some((entry) => entry.id === id) &&
+      (addedBy ? isOwn(addedBy) : isSame),
+  );
+};
+
+export const queuedStands =
+  (entryIds: string[], playbackId: string | null | undefined) => (state: SessionState) => {
+    if (state.playback !== playbackId)
+      return !!state.playbacks?.some(({ id }) => id === playbackId);
+    const cursor = state.queue.findIndex(
+      ({ id }) => id === (state.currentEntryId ?? state.queueCursorEntryId),
+    );
+    return state.queue.slice(cursor + 1).some(({ id }) => entryIds.includes(id));
+  };
 
 const ids = (state: SessionState) => state.queue.map((entry) => entry.id);
 const same = (a: string[], b: string[]) =>
@@ -162,6 +211,7 @@ export async function applyUndo(
   command: (action: Action) => Promise<unknown>,
   current: () => SessionState | null,
 ) {
+  if ("stoppedId" in plan) return command({ type: "undoStop", stoppedId: plan.stoppedId });
   if (!plan.resume) return command({ type: "restoreRemoved", token: plan.removed.token });
   let state = current();
   if (

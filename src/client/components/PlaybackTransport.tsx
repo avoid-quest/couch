@@ -129,9 +129,13 @@ export function PlaybackTimeline({
   const live = current.endless || isRadio(current);
   const canSeek = seekable && !!playbackClock.duration;
   if (!canSeek && (live || !current.duration)) return null;
-  return (
+  const { times, timesClassName, className } = shown;
+  const isOpen = live && !!times;
+  const bar = (
     <SeekBar
       {...shown}
+      times={isOpen ? undefined : times}
+      className={isOpen ? "min-w-0" : className}
       label="Playback position"
       disabled={!transportReady || !canSeek}
       preview={(second) =>
@@ -153,18 +157,39 @@ export function PlaybackTimeline({
       }}
     />
   );
+  return isOpen ? (
+    <div className={cn("flex w-full items-center gap-3", className)}>
+      <span className={cn("shrink-0 text-muted-foreground tabular-nums", timesClassName)}>
+        <MediaTime type="current" />
+      </span>
+      {bar}
+    </div>
+  ) : (
+    bar
+  );
 }
 
-/** Where it is and how long it is, "22:52 / 1:02:44", beside Pause; nothing for what has no length. */
-export function PlayerClock({ state, className }: Pick<Props, "state"> & { className?: string }) {
+/** Where it is and how long it is, "22:52 / 1:02:44", beside Pause; of what has no end, only where it is. */
+export function PlayerClock({
+  state,
+  connected,
+  className,
+}: Omit<Props, "run"> & { className?: string }) {
   const playbackClock = usePlaybackClock();
   const current = state.queue.find((entry) => entry.id === state.currentEntryId);
   const length = playbackClock.duration || current?.duration || 0;
-  if (!current || !length || current.endless || isRadio(current) || !playbackControls(state).seek)
-    return null;
+  if (!current || !length || !playbackControls(state).seek) return null;
+  const live = current.endless || isRadio(current);
+  if (live && !playbackCapabilities(state, connected).seekable) return null;
   return (
     <span className={cn("text-sm whitespace-nowrap text-muted-foreground tabular-nums", className)}>
-      <MediaTime type="current" className="text-foreground" /> / <MediaTime type="duration" />
+      <MediaTime type="current" className="text-foreground" />
+      {!live && (
+        <>
+          {" / "}
+          <MediaTime type="duration" />
+        </>
+      )}
     </span>
   );
 }

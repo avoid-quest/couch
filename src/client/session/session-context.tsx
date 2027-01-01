@@ -31,7 +31,7 @@ import type { VideoQuality } from "../../shared/providers";
 import { playingOnDevice, useScreenWakeLock } from "../screen-wake-lock";
 import { usePlaybackDevice } from "../sections/shell/PlaybackDevice";
 import { choosesHere } from "./where-it-plays";
-import { applyUndo, emptied, undoPlan, undoStands } from "./undo";
+import { applyUndo, emptied, justQueued, queuedStands, undoPlan, undoStands } from "./undo";
 import { undoMs } from "../../shared/undo";
 import { PlaybackClockContext } from "./playback-clock";
 import { SessionGateContext } from "./gate-context";
@@ -42,7 +42,7 @@ import {
   shareOncePaired,
   useLocalDeviceName,
 } from "./device-id";
-import { apiSend } from "../api/client";
+import { apiSend, thisTab } from "../api/client";
 import { dismiss, dismissAll, failed, undoable, type UndoLimits } from "../toasts";
 import { canRepeat, hadHappened, undoPress, sameItem, whatFailed } from "./what-failed";
 
@@ -80,6 +80,12 @@ const keepsUndo = new Set<Action["type"]>([
   "track",
   "playsOn",
 ]);
+
+const queues = (action: Action) =>
+  action.type === "playLive"
+    ? action.playNow === false
+    : ["enqueue", "enqueueProvider", "enqueueRadio", "enqueueWeb"].includes(action.type) &&
+      !("playNow" in action && action.playNow);
 
 /** What a finished command changed: its answer can come before the snapshot that shows it. */
 async function untilFound<Found>(find: () => Found[], isCurrent: () => boolean) {
@@ -134,6 +140,7 @@ export type SessionGateValue = SessionBag & {
   retryHost: () => void;
   booting: boolean;
   run: (action: Action, targetDeviceId?: string) => Promise<boolean>;
+  queue: <T>(work: () => Promise<T>) => Promise<T>;
   offerUndo: (text: string, undo: () => Promise<unknown>, limits?: UndoLimits) => void;
   // Pairing origin for a new remote, and the code from a scanned pairing link.
   pairingOrigin: string;
@@ -413,6 +420,44 @@ export function SessionGate({ children }: PropsWithChildren) {
     [],
   );
 
+  const seen = useRef(new Set<string>());
+  useEffect(() => {
+    for (const { id } of state?.queue ?? []) seen.current.add(id);
+  }, [state?.queue]);
+  const queue = useCallback(
+    async <T,>(work: () => Promise<T>, attempt = ++commandAttempt.current) => {
+      const owner = currentCredentials.current;
+      const before = readObservation();
+      const known = new Set(seen.current);
+      const isCurrent = () =>
+        owner === currentCredentials.current && attempt === commandAttempt.current;
+      const result = await work();
+      if (result === false || result === null || !owner || !before || !isCurrent()) return result;
+      const added = await untilFound(() => {
+        const now = readObservation();
+        return now
+          ? justQueued(
+              before,
+              now,
+              known,
+              (by) => by.deviceId === deviceId() && (by.tab ?? thisTab) === thisTab,
+            )
+          : [];
+      }, isCurrent);
+      if (!isCurrent()) return result;
+      const now = readObservation();
+      if (added.length) {
+        const entryIds = added.map(({ id }) => id);
+        offerUndo("Queued", () => command({ type: "unqueue", entryIds }), {
+          stands: queuedStands(entryIds, now?.playback),
+          repeats: true,
+        });
+      }
+      return result;
+    },
+    [command, offerUndo, readObservation],
+  );
+
   const openMixer = useCallback(() => {
     const playback = readObservation()?.playback;
     if (playback) setRequestedChooser(`${playback}:here:${++chooserRequests.current}`);
@@ -433,7 +478,7 @@ export function SessionGate({ children }: PropsWithChildren) {
       const started = Date.now();
       const before = readObservation();
       const keeps = keepsUndo.has(action.type);
-      // Stop means the item it was pressed for, also when another controller advances the queue meanwhile.
+      // Stop and its Undo mean the same item, also when another controller advances the queue meanwhile.
       const pinned: Action =
         action.type === "stop"
           ? {
@@ -444,12 +489,19 @@ export function SessionGate({ children }: PropsWithChildren) {
       const attempt = keeps ? commandAttempt.current : ++commandAttempt.current;
       dismiss("failed");
       try {
+        if (queues(action)) {
+          await queue(() => command(action, targetDeviceId), attempt);
+          return current();
+        }
         const removal = await command(pinned, targetDeviceId);
         const after = readObservation();
         if (current() && attempt === commandAttempt.current && choosesHere(action, before, after))
           setRequestedChooser(`${after!.playback}:here:${++chooserRequests.current}`);
         if (before && current() && attempt === commandAttempt.current) {
-          const undoable = action.type === "remove" || action.type === "clearUpNext";
+          const undoable =
+            action.type === "remove" ||
+            action.type === "clearUpNext" ||
+            (!!before.currentEntryId && action.type === "stop");
           const isLast = () => current() && attempt === commandAttempt.current;
           const [plan] = undoable
             ? await untilFound(() => {
@@ -489,7 +541,7 @@ export function SessionGate({ children }: PropsWithChildren) {
         return false;
       }
     },
-    [command, offerUndo, readObservation],
+    [command, offerUndo, queue, readObservation],
   );
 
   const savePairing = useCallback((value: Required<Credentials>) => {
@@ -539,6 +591,7 @@ export function SessionGate({ children }: PropsWithChildren) {
       reachable,
       connected,
       run,
+      queue,
       offerUndo,
       reconnect,
       startLive,
@@ -576,6 +629,7 @@ export function SessionGate({ children }: PropsWithChildren) {
       reachable,
       connected,
       run,
+      queue,
       offerUndo,
       reconnect,
       startLive,
