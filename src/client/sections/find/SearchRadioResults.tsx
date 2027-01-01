@@ -3,7 +3,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 
 import {
   radioFavoritesListQuery,
@@ -12,9 +12,12 @@ import {
 } from "@/api/radio";
 import { itemLocation, useDetailNavigation } from "@/detail-navigation";
 import { errorText } from "@/error-text";
+import { useLatest } from "@/latest";
 import { browserActions } from "@/original-page";
 import { useRadioBoundaryClock } from "@/radio-clock";
 import { useSave, type Save } from "@/sections/saved/save";
+import { useShell } from "@/sections/shell/shell-context";
+import { useSessionGate } from "@/session/session-context";
 
 import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
 import type { Action } from "../../../shared/protocol";
@@ -38,6 +41,7 @@ import {
 export type RadioSource = "avoid radio" | "Radio playlists" | "Radio directory";
 const emptyHits: SearchHit[] = [];
 const emptyStations: RadioStation[] = [];
+const unanswered: SearchHit[] = [];
 
 type RadioActs = {
   play: (
@@ -325,23 +329,31 @@ function useRadioSearchSource({
         busy,
         acts,
       }),
-    [results, save, programmes, now, source, browse, canPlay, hasCommand, busy]
+    [
+      results,
+      save,
+      programmes,
+      now,
+      source,
+      browse,
+      canPlay,
+      hasCommand,
+      busy,
+      acts,
+    ]
   );
-  const retryRef = useRef(async () => {});
-  useLayoutEffect(() => {
-    retryRef.current = async () => {
-      await client.invalidateQueries({
-        queryKey: options.queryKey,
-        exact: true,
-        refetchType: "none",
-      });
-      await client
-        .fetchQuery({
-          ...radioSearchQuery(credentials, source, query, avoid),
-          staleTime: 0,
-        })
-        .catch(() => {});
-    };
+  const retry = useLatest(async () => {
+    await client.invalidateQueries({
+      queryKey: options.queryKey,
+      exact: true,
+      refetchType: "none",
+    });
+    await client
+      .fetchQuery({
+        ...radioSearchQuery(credentials, source, query, avoid),
+        staleTime: 0,
+      })
+      .catch(() => {});
   });
   return useMemo<SearchResultSummary | undefined>(() => {
     if (!enabled || (!connected && !search.data)) return undefined;
@@ -351,7 +363,7 @@ function useRadioSearchSource({
       loading,
       error: !!error,
       errorMessage: error,
-      retry: () => void retryRef.current(),
+      retry: () => void retry.current(),
       warning: saveError || undefined,
       hits,
     };
@@ -364,6 +376,7 @@ function useRadioSearchSource({
     loading,
     error,
     saveError,
+    retry,
   ]);
 }
 
@@ -421,10 +434,7 @@ export function useRadioSearchSources({
     start: actions.start,
     action: actions.action,
   });
-  const acts = useRef<RadioActs>({ play, open: navigation.open });
-  useLayoutEffect(() => {
-    acts.current = { play, open: navigation.open };
-  });
+  const acts = useLatest<RadioActs>({ play, open: navigation.open });
   const shared = {
     query,
     carried,
@@ -466,35 +476,32 @@ export function useRadioSearchSources({
   );
 }
 
-type Props = SearchPlaybackProps & {
-  query: string;
-  browse?: boolean;
-  source: RadioSource;
-};
-export function SearchRadioResults(props: Props) {
-  return (
-    <RadioResults
-      key={JSON.stringify([
-        props.origin,
-        props.token,
-        props.source,
-        props.query,
-      ])}
-      {...props}
-    />
+export function useRadioList(
+  source: RadioSource,
+  query = ""
+): SearchResultSummary {
+  const { credentials, available } = useShell();
+  const { connected, run } = useSessionGate();
+  const { origin, token } = credentials;
+  const actions = useSearchAction(
+    { origin, token, connected },
+    JSON.stringify([source, query])
   );
-}
-function RadioResults(props: Props) {
-  const { source, connected, onResults } = props;
-  const actions = useSearchAction(props);
-  const save = useSave(props);
+  const save = useSave(credentials);
   const kept = useQuery({
-    ...radioFavoritesListQuery(props),
+    ...radioFavoritesListQuery(credentials),
     enabled: connected,
     retry: false,
   });
   const summary = useRadioSearchSources({
-    ...props,
+    origin,
+    token,
+    connected,
+    canPlay: available,
+    active: true,
+    onCommand: run,
+    browse: true,
+    query,
     enabled: true,
     carried: false,
     wantAvoid: source === "avoid radio",
@@ -505,11 +512,7 @@ function RadioResults(props: Props) {
     saveError: kept.error ? errorText(kept.error) : "",
     actions,
   })[source];
-  useLayoutEffect(() => {
-    onResults?.(
-      source,
-      summary ?? { count: 0, loading: connected, error: false, hits: [] }
-    );
-  }, [source, summary, connected, onResults]);
-  return null;
+  return (
+    summary ?? { count: 0, loading: connected, error: false, hits: unanswered }
+  );
 }

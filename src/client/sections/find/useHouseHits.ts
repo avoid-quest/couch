@@ -1,7 +1,7 @@
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 
 import { apiSend } from "@/api/client";
 import { forLaterQuery, loadForLater } from "@/api/for-later";
@@ -21,6 +21,7 @@ import {
   useDetailNavigation,
 } from "@/detail-navigation";
 import { errorText } from "@/error-text";
+import { useLatest } from "@/latest";
 import { mediaCaption, metaLine } from "@/media-caption";
 import { browserActions, queuePageUrl } from "@/original-page";
 import { savedSourceLabel } from "@/saved-source";
@@ -117,10 +118,7 @@ function useActs() {
     api,
     hide,
   };
-  const latest = useRef(now);
-  useLayoutEffect(() => {
-    latest.current = now;
-  });
+  const latest = useLatest(now);
   return {
     ...now,
     latest,
@@ -354,7 +352,7 @@ export function useHouseHits(query: string): {
         })
       );
     });
-  }, [hasQuery, upcoming, canPlay, connected]);
+  }, [hasQuery, upcoming, canPlay, connected, latest]);
 
   const watched = useMemo(
     () => watchedChannel(settled, played ?? []),
@@ -390,7 +388,7 @@ export function useHouseHits(query: string): {
             }),
           ]
         : [],
-    [watched, channel.data, hasQuery]
+    [watched, channel.data, hasQuery, latest]
   );
 
   const savedHits = useMemo<{ middle: SearchHit[]; songs: SearchHit[] }>(() => {
@@ -677,6 +675,7 @@ export function useHouseHits(query: string): {
     connected,
     homeVerb,
     isHidden,
+    latest,
   ]);
 
   const pastHits = useMemo<{ left: SearchHit[]; done: SearchHit[] }>(() => {
@@ -710,7 +709,7 @@ export function useHouseHits(query: string): {
       else done.push(hit);
     }
     return { left, done };
-  }, [hasQuery, played, canPlay, connected, isHidden]);
+  }, [hasQuery, played, canPlay, connected, isHidden, latest]);
 
   const hits = useMemo(() => {
     if (!hasQuery) return [];

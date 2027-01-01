@@ -22,10 +22,11 @@ export function useLiveTvHits(query: string): SearchResultSummary | undefined {
     enabled: enabled && !!sources.data?.sources.length,
   });
   const actions = useChannelActions();
-  const canPlay = !actions(noChannel).disabled;
+  const hasSources = !!sources.data?.sources.length;
+  const { data, isLoading, error, refetch } = guide;
   return useMemo(() => {
-    if (!sources.data?.sources.length) return undefined;
-    const hits = (guide.data?.channels ?? []).map((channel): SearchHit => {
+    if (!hasSources) return undefined;
+    const hits = (data?.channels ?? []).map((channel): SearchHit => {
       const { disabled, play, menu } = actions(channel);
       return {
         id: `tv:${channel.id}`,
@@ -42,18 +43,10 @@ export function useLiveTvHits(query: string): SearchResultSummary | undefined {
     return {
       count: hits.length,
       hits,
-      loading: guide.isLoading,
-      error: !!guide.error,
-      errorMessage: guide.error ? errorText(guide.error) : undefined,
-      retry: () => void guide.refetch(),
+      loading: isLoading,
+      error: !!error,
+      errorMessage: error ? errorText(error) : undefined,
+      retry: () => void refetch(),
     };
-  }, [sources.data, guide.data, guide.isLoading, guide.error, canPlay]);
+  }, [hasSources, data, isLoading, error, refetch, actions]);
 }
-const noChannel = {
-  id: "",
-  sourceId: "",
-  tvgId: "",
-  name: "",
-  group: "",
-  hasLogo: false,
-};
