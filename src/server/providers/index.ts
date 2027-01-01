@@ -21,6 +21,7 @@ import {
 import { bandcampFanUrl } from "../../shared/providers";
 import { streamingCommunityOrigin as defaultStreamingCommunityOrigin } from "../../shared/streamingcommunity";
 import { ControllerError } from "../devices";
+import { makeRoom } from "../make-room";
 import { ExtractionError } from "../media-errors";
 import type { Latest } from "../newest";
 import { orAborted } from "../or-aborted";
@@ -519,7 +520,7 @@ export function createProviders({
               .query<{ count: number }, []>(
                 "SELECT COUNT(*) AS count FROM provider_favorites"
               )
-              .get()!.count >= 500
+              .one().count >= 500
           )
             throw new ProviderError(
               "Saved is full (500). Remove something first.",
@@ -533,13 +534,13 @@ export function createProviders({
         }
         const favorite = /^\/api\/providers\/favorites\/([\w-]{1,100})$/.exec(
           pathname
-        );
+        )?.[1];
         if (favorite) {
           if (request.method !== "DELETE") return wrongMethod("DELETE");
           if (
             db
               .query("DELETE FROM provider_favorites WHERE id = ?")
-              .run(favorite[1]!).changes
+              .run(favorite).changes
           )
             onChange();
           return new Response(null, { status: 204 });
@@ -607,7 +608,7 @@ export function createProviders({
               signal
             );
             signal.throwIfAborted();
-            if (cache.size >= 100) cache.delete(cache.keys().next().value!);
+            makeRoom(cache, 100);
             cache.set(key, {
               page,
               expires: Date.now() + (provider === "twitch" ? 20_000 : 60_000),

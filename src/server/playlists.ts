@@ -328,7 +328,7 @@ export function createPlaylists({
       totalDuration: items.every(
         (item) => !item.endless && Number.isFinite(item.duration)
       )
-        ? items.reduce((total, item) => total + item.duration!, 0)
+        ? items.reduce((total, item) => total + (item.duration ?? 0), 0)
         : null,
     };
   };
@@ -457,7 +457,7 @@ export function createPlaylists({
                 .query<{ count: number }, []>(
                   "SELECT COUNT(*) AS count FROM saved_playlists"
                 )
-                .get()!.count >= 100
+                .one().count >= 100
             )
               throw new PlaylistError(
                 "Couch keeps up to 100 lists. Remove one first."
@@ -489,13 +489,10 @@ export function createPlaylists({
           onChange();
           return Response.json({ playlist: view(row) }, { status: 201 });
         }
-        const match = /^\/api\/playlists\/([\w-]{1,80})(?:\/(load))?$/.exec(
-          pathname
-        );
-        if (!match)
-          throw new PlaylistError("Playlist endpoint not found.", 404);
-        const id = match[1]!;
-        if (match[2]) {
+        const [, id, load] =
+          /^\/api\/playlists\/([\w-]{1,80})(?:\/(load))?$/.exec(pathname) ?? [];
+        if (!id) throw new PlaylistError("Playlist endpoint not found.", 404);
+        if (load) {
           if (request.method !== "POST") return methods("POST");
           const input = await body(request);
           authorize();
@@ -586,7 +583,7 @@ export function createPlaylists({
                 if (input.entryId === input.beforeEntryId) break;
               }
               const [entry] = entries.splice(index, 1);
-              if (input.operation === "move")
+              if (entry && input.operation === "move")
                 entries.splice(
                   input.beforeEntryId === null
                     ? entries.length
@@ -594,7 +591,7 @@ export function createPlaylists({
                         (entry) => entry.id === input.beforeEntryId
                       ),
                   0,
-                  entry!
+                  entry
                 );
               row.entries = JSON.stringify(entries);
               break;

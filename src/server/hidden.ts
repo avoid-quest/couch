@@ -68,7 +68,7 @@ export function createHidden({
                 .query<{ count: number }, []>(
                   "SELECT COUNT(*) AS count FROM hidden"
                 )
-                .get()!.count >= limit
+                .one().count >= limit
             )
               throw new ControllerError(
                 `Couch can hide ${limit} things. Remove one before hiding more.`
@@ -97,15 +97,14 @@ export function createHidden({
             { status: result.changed ? 201 : 200 }
           );
         }
-        const match = /^\/api\/hidden\/([\w-]{1,80})$/.exec(path);
-        if (!match)
-          throw new ControllerError("Hidden endpoint not found.", 404);
+        const id = /^\/api\/hidden\/([\w-]{1,80})$/.exec(path)?.[1];
+        if (!id) throw new ControllerError("Hidden endpoint not found.", 404);
         if (request.method !== "DELETE")
           return new Response(null, {
             status: 405,
             headers: { Allow: "DELETE" },
           });
-        if (db.query("DELETE FROM hidden WHERE id = ?").run(match[1]!).changes)
+        if (db.query("DELETE FROM hidden WHERE id = ?").run(id).changes)
           onChange();
         return Response.json({ ok: true });
       } catch (error) {

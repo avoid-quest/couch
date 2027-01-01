@@ -304,7 +304,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
         .query<{ volume: number }, []>(
           "SELECT volume FROM session WHERE id = 1"
         )
-        .get()!;
+        .one();
       db.exec(
         `ALTER TABLE ${table} ADD COLUMN volume REAL NOT NULL DEFAULT ${Number(volume)}; ALTER TABLE ${table} ADD COLUMN muted INTEGER NOT NULL DEFAULT 0`
       );
@@ -356,7 +356,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
       .query<{ name: string; deviceId: string | null }, []>(
         "SELECT name, deviceId FROM installation WHERE id = 1"
       )
-      .get()!);
+      .one());
   const hostDevice = (): Device | null => {
     const { name, deviceId } = installation();
     return deviceId
@@ -422,7 +422,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
       .query<{ step: SetupStep }, []>(
         "SELECT step FROM installation_setup WHERE id = 1"
       )
-      .get()!.step;
+      .one().step;
   const claimRow = (code: string) =>
     db
       .query<
@@ -468,7 +468,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
         .query<WatchingProfile & { confirmedName: number }, []>(
           "SELECT p.id, p.name, p.confirmedName FROM watching_profiles p JOIN watching_state s ON s.profileId = p.id WHERE s.id = 1"
         )
-        .get()!
+        .one()
     );
   const availableProfileName = (value: unknown, id = "") => {
     const name = profileName(value);
@@ -506,7 +506,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
     ).join("-");
   const airplayIdentity = () => {
     const address = randomBytes(6);
-    address[0] = (address[0]! & 0xfc) | 0x02;
+    address.writeUInt8((address.readUInt8() & 0xfc) | 0x02);
     db.query(
       "INSERT OR IGNORE INTO installation_airplay VALUES (1, 0, ?, ?)"
     ).run(airPlayCode(), Hex.encode(address).replace(/..(?!$)/g, "$&:"));
@@ -514,10 +514,17 @@ export function openStore(path: string, remoteControlEnabled = false) {
       "UPDATE installation_airplay SET code = ? WHERE id = 1 AND length(code) < 14"
     ).run(airPlayCode());
     const { askCode, ...saved } = db
-      .query<{ code: string; deviceId: string; askCode: number }, []>(
+      .query<
+        {
+          code: string;
+          deviceId: string;
+          askCode: number;
+        },
+        []
+      >(
         "SELECT code, deviceId, coalesce(ask.enabled, 1) AS askCode FROM installation_airplay LEFT JOIN installation_airplay_ask_code AS ask USING (id) WHERE id = 1"
       )
-      .get()!;
+      .one();
     return { ...saved, askCode: !!askCode };
   };
   return {
@@ -526,7 +533,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
         .query<{ installationId: string }, []>(
           "SELECT installationId FROM installation_identity WHERE id = 1"
         )
-        .get()!.installationId;
+        .one().installationId;
     },
     sendspinPrivateKey() {
       const saved = db
@@ -637,7 +644,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
         .query<{ enabled: number }, []>(
           "SELECT enabled FROM installation_sharing WHERE id = 1"
         )
-        .get()!.enabled;
+        .one().enabled;
     },
     saveRemoteControlEnabled(enabled: boolean) {
       db.query(
@@ -688,7 +695,8 @@ export function openStore(path: string, remoteControlEnabled = false) {
               "Something changed meanwhile. Try again.",
               409
             );
-          const next = setupSteps[setupSteps.indexOf(current) + 1]!;
+          const next =
+            setupSteps[setupSteps.indexOf(current) + 1] ?? "complete";
           db.query("UPDATE installation_setup SET step = ? WHERE id = 1").run(
             next
           );
@@ -732,7 +740,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
         .query<{ scale: InterfaceSize }, []>(
           "SELECT scale FROM installation_appearance WHERE id = 1"
         )
-        .get()!.scale;
+        .one().scale;
     },
     saveTvInterfaceSize(size: InterfaceSize) {
       if (!isInterfaceSize(size))
@@ -893,7 +901,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
         .query<{ audioDelay: number }, []>(
           "SELECT audioDelay FROM playback_device WHERE id = 1"
         )
-        .get()!;
+        .one();
       return {
         profile: {
           audioLanguage: "",
@@ -927,7 +935,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
               .query<{ count: number }, []>(
                 "SELECT COUNT(*) AS count FROM watching_profiles"
               )
-              .get()!.count >= 20
+              .one().count >= 20
           )
             throw new ViewingError(
               "You can create up to 20 watching profiles."
@@ -1244,20 +1252,20 @@ export function openStore(path: string, remoteControlEnabled = false) {
       expected: ProgressSnapshot = []
     ) {
       db.transaction(() => {
-        if (!rows.length)
-          throw new ViewingError("It's too late to undo this.", 410);
+        const [first] = rows;
+        if (!first) throw new ViewingError("It's too late to undo this.", 410);
         const current = db
           .query<ProgressRow & { profileId: string }, [string]>(
             `SELECT profileId, ${progressColumns} FROM viewing_progress WHERE mediaId = ? ORDER BY profileId`
           )
-          .all(rows[0]!.mediaId);
+          .all(first.mediaId);
         if (JSON.stringify(current) !== JSON.stringify(expected))
           throw new ViewingError(
             "It changed meanwhile, so Undo can't bring it back.",
             409
           );
         db.query("DELETE FROM viewing_progress WHERE mediaId = ?").run(
-          rows[0]!.mediaId
+          first.mediaId
         );
         const restore = db.query(
           `INSERT INTO viewing_progress (profileId, mediaId, title, position, duration, watched, lastPlayedAt, playedBy, continueAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -1457,7 +1465,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
       const name = deviceName(value);
       requireDevice(id);
       writeDevices("UPDATE devices SET name = ? WHERE id = ?").run(name, id);
-      return pairedDevice(id)!;
+      return requireDevice(id);
     },
     setDeviceRole(id: string, role: unknown) {
       if (role !== "controller" && role !== "administrator")
@@ -1466,7 +1474,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
         requireDevice(id);
         writeDevices("UPDATE devices SET role = ? WHERE id = ?").run(role, id);
       }).immediate();
-      return pairedDevice(id)!;
+      return requireDevice(id);
     },
     revokeDevice(id: string) {
       db.transaction(() => {
@@ -1508,11 +1516,15 @@ export function openStore(path: string, remoteControlEnabled = false) {
             db.query(
               "DELETE FROM controller_claims WHERE recovery = 0 AND consumed = 0 AND code_hash != ?"
             ).run(hash(code));
+          const expiresAt = Date.now() + 600_000;
           db.query(
             "INSERT OR IGNORE INTO controller_claims (code_hash, recovery, expiresAt) VALUES (?, ?, ?)"
-          ).run(hash(code), Number(recovery), Date.now() + 600_000);
-          const row = claimRow(code)!;
-          return { expiresAt: row.expiresAt, consumed: !!row.consumed };
+          ).run(hash(code), Number(recovery), expiresAt);
+          const row = claimRow(code);
+          return {
+            expiresAt: row?.expiresAt ?? expiresAt,
+            consumed: !!row?.consumed,
+          };
         })
         .immediate();
     },
@@ -1538,14 +1550,14 @@ export function openStore(path: string, remoteControlEnabled = false) {
           "UPDATE controller_claims SET consumed = 1 WHERE code_hash = ?"
         ).run(hash(code));
       }).immediate();
-      return pairedDevice(id)!;
+      return requireDevice(id);
     },
     installationName() {
       return db
         .query<{ name: string }, []>(
           "SELECT name FROM installation WHERE id = 1"
         )
-        .get()!.name;
+        .one().name;
     },
     renameInstallation(value: unknown) {
       const name = deviceName(value);

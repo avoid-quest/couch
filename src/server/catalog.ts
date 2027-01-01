@@ -25,6 +25,12 @@ import { publicPage } from "./series";
 import type { Store } from "./store";
 import { validProviderCollection } from "./validation";
 
+type ViewingServices = {
+  store: Store;
+  session: Viewing;
+  continuing: Pick<ReturnType<typeof createContinue>, "unfinished">;
+  refreshHistory?: (items: HistoryItem[]) => void;
+};
 type Services = {
   radio: Pick<
     ReturnType<typeof createRadio>,
@@ -36,12 +42,7 @@ type Services = {
     | "playlistStations"
     | "getStation"
   >;
-  viewing?: {
-    store: Store;
-    session: Viewing;
-    continuing: Pick<ReturnType<typeof createContinue>, "unfinished">;
-    refreshHistory?: (items: HistoryItem[]) => void;
-  };
+  viewing?: ViewingServices;
 };
 export type Viewing = {
   readonly state: Pick<
@@ -128,93 +129,96 @@ function queryInteger(
   return Number(value);
 }
 
-export function createCatalog({ radio, viewing }: Services) {
-  const searchHistory = async (
-    query: string,
-    limit: number,
-    signal: AbortSignal
-  ) => {
-    const { store } = viewing!;
-    const answers = howItAnswers(query);
-    const latest = new Map<string, number>();
-    for await (const plays of playsSince(store, 0)) {
-      if (signal.aborted) return [];
-      for (const { mediaId, lastPlayedAt } of plays)
-        latest.set(mediaId, Math.max(lastPlayedAt, latest.get(mediaId) ?? 0));
-    }
-    const plays = [...latest].toSorted(([, a], [, b]) => b - a);
-    const found: { item: HistoryItem; answer: number }[] = [];
-    let sure = 0;
-    for (const [index, [mediaId]] of plays.entries()) {
-      // oxlint-disable-next-line no-await-in-loop -- lets Core answer others between two parts of a long history
-      if (index && index % 100 === 0) await setImmediate();
-      if (signal.aborted || sure === limit) break;
-      const item = store.sharedProgress(mediaId),
-        source = store.historySource(mediaId);
-      const said = [
-        item?.title,
-        source?.creator?.title,
-        source?.subtitle,
-        source?.collection?.title,
-        source?.collection?.parent?.title,
-      ];
-      const answer = answers(said.join(" "));
-      if (!item || !answer) continue;
-      found.push({ item, answer });
-      if (answer === 3) sure++;
-    }
-    return found
-      .toSorted((a, b) => b.answer - a.answer)
-      .slice(0, limit)
-      .map(({ item }) => item);
-  };
-  const historyView = (item: HistoryItem): HistoryItem => {
-    const { queue, currentEntryId } = viewing!.session.state;
-    const queueEntry =
-      queue.find(
-        (entry) =>
-          entry.id === currentEntryId && playbackMediaId(entry) === item.mediaId
-      ) ?? queue.findLast((entry) => playbackMediaId(entry) === item.mediaId);
-    const saved = viewing!.store.historySource(item.mediaId);
-    const source = queueEntry
+const searchHistory = async (
+  store: Store,
+  query: string,
+  limit: number,
+  signal: AbortSignal
+) => {
+  const answers = howItAnswers(query);
+  const latest = new Map<string, number>();
+  for await (const plays of playsSince(store, 0)) {
+    if (signal.aborted) return [];
+    for (const { mediaId, lastPlayedAt } of plays)
+      latest.set(mediaId, Math.max(lastPlayedAt, latest.get(mediaId) ?? 0));
+  }
+  const plays = [...latest].toSorted(([, a], [, b]) => b - a);
+  const found: { item: HistoryItem; answer: number }[] = [];
+  let sure = 0;
+  for (const [index, [mediaId]] of plays.entries()) {
+    // oxlint-disable-next-line no-await-in-loop -- lets Core answer others between two parts of a long history
+    if (index && index % 100 === 0) await setImmediate();
+    if (signal.aborted || sure === limit) break;
+    const item = store.sharedProgress(mediaId),
+      source = store.historySource(mediaId);
+    const said = [
+      item?.title,
+      source?.creator?.title,
+      source?.subtitle,
+      source?.collection?.title,
+      source?.collection?.parent?.title,
+    ];
+    const answer = answers(said.join(" "));
+    if (!item || !answer) continue;
+    found.push({ item, answer });
+    if (answer === 3) sure++;
+  }
+  return found
+    .toSorted((a, b) => b.answer - a.answer)
+    .slice(0, limit)
+    .map(({ item }) => item);
+};
+const historyView = (
+  { store, session }: ViewingServices,
+  item: HistoryItem
+): HistoryItem => {
+  const { queue, currentEntryId } = session.state;
+  const queueEntry =
+    queue.find(
+      (entry) =>
+        entry.id === currentEntryId && playbackMediaId(entry) === item.mediaId
+    ) ?? queue.findLast((entry) => playbackMediaId(entry) === item.mediaId);
+  const saved = store.historySource(item.mediaId);
+  const source = queueEntry
+    ? {
+        ...queueEntry,
+        ...(saved?.source === queueEntry.source
+          ? {
+              creator: saved.creator ?? queueEntry.creator,
+              subtitle: saved.subtitle ?? queueEntry.subtitle,
+              description: saved.description ?? queueEntry.description,
+              thumbnail: saved.thumbnail ?? queueEntry.thumbnail,
+              images: saved.images ?? queueEntry.images,
+              collection:
+                queueEntry.collection ??
+                (saved.id === queueEntry.id ? saved.collection : undefined),
+            }
+          : {}),
+      }
+    : saved;
+  const provider = source && providerForUrl(source.source.replace(/^web:/, ""));
+  const sourceLabel = provider ? providerNames[provider] : "Online";
+  const url = source && publicPage(source);
+  return {
+    ...item,
+    ...(url ? { url } : {}),
+    ...(queueEntry ? { queueEntryId: queueEntry.id } : {}),
+    ...(source
       ? {
-          ...queueEntry,
-          ...(saved?.source === queueEntry.source
-            ? {
-                creator: saved.creator ?? queueEntry.creator,
-                subtitle: saved.subtitle ?? queueEntry.subtitle,
-                description: saved.description ?? queueEntry.description,
-                thumbnail: saved.thumbnail ?? queueEntry.thumbnail,
-                images: saved.images ?? queueEntry.images,
-                collection:
-                  queueEntry.collection ??
-                  (saved.id === queueEntry.id ? saved.collection : undefined),
-              }
-            : {}),
+          playable: true,
+          creator: source.creator,
+          thumbnail: source.thumbnail,
+          images: source.images,
+          subtitle: source.subtitle,
+          description: source.description,
+          collection: source.collection,
+          sourceLabel,
         }
-      : saved;
-    const provider =
-      source && providerForUrl(source.source.replace(/^web:/, ""));
-    const sourceLabel = provider ? providerNames[provider] : "Online";
-    const url = source && publicPage(source);
-    return {
-      ...item,
-      ...(url ? { url } : {}),
-      ...(queueEntry ? { queueEntryId: queueEntry.id } : {}),
-      ...(source
-        ? {
-            playable: true,
-            creator: source.creator,
-            thumbnail: source.thumbnail,
-            images: source.images,
-            subtitle: source.subtitle,
-            description: source.description,
-            collection: source.collection,
-            sourceLabel,
-          }
-        : {}),
-    };
+      : {}),
   };
+};
+
+export function createCatalog({ radio, viewing }: Services) {
   return {
     async handle(
       request: Request,
@@ -238,18 +242,16 @@ export function createCatalog({ radio, viewing }: Services) {
             { status: 201 }
           );
         }
-        const profileEdit =
+        const [, profileId, edit] =
           /^\/api\/profiles\/([\w-]{1,80})\/(rename|remove|person-name)$/.exec(
             pathname
-          );
-        if (viewing && profileEdit) {
+          ) ?? [];
+        if (viewing && profileId) {
           if (request.method !== "POST") return methodNotAllowed("POST");
           const changes = await body(request);
           authorize();
           const allowed =
-            profileEdit[2] !== "remove"
-              ? ["name", "expectedName"]
-              : ["expectedName"];
+            edit !== "remove" ? ["name", "expectedName"] : ["expectedName"];
           if (Object.keys(changes).some((key) => !allowed.includes(key)))
             throw new RequestError("Send only the watching profile change.");
           if (
@@ -259,35 +261,36 @@ export function createCatalog({ radio, viewing }: Services) {
             /[\u0000-\u001f\u007f]/.test(changes.expectedName)
           )
             throw new RequestError("Reload watching profiles before editing.");
-          return profileEdit[2] === "person-name"
+          return edit === "person-name"
             ? Response.json({
                 profile: viewing.session.namePerson(
-                  profileEdit[1]!,
+                  profileId,
                   changes.name,
                   changes.expectedName
                 ),
               })
-            : profileEdit[2] === "rename"
+            : edit === "rename"
               ? Response.json({
                   profile: viewing.session.renameProfile(
-                    profileEdit[1]!,
+                    profileId,
                     changes.name,
                     changes.expectedName
                   ),
                 })
               : Response.json({
                   activeProfile: viewing.session.removeProfile(
-                    profileEdit[1]!,
+                    profileId,
                     changes.expectedName
                   ),
                 });
         }
-        const profileSelection =
-          /^\/api\/profiles\/([\w-]{1,80})\/select$/.exec(pathname);
-        if (viewing && profileSelection) {
+        const selectedProfile = /^\/api\/profiles\/([\w-]{1,80})\/select$/.exec(
+          pathname
+        )?.[1];
+        if (viewing && selectedProfile) {
           if (request.method !== "POST") return methodNotAllowed("POST");
           return Response.json({
-            profile: viewing.session.selectProfile(profileSelection[1]!),
+            profile: viewing.session.selectProfile(selectedProfile),
           });
         }
         if (viewing && pathname === "/api/progress/history") {
@@ -321,7 +324,7 @@ export function createCatalog({ radio, viewing }: Services) {
           const limit = queryInteger(searchParams, "limit", 40, 1, 100);
           if (searchParams.has("unfinished")) {
             const items = (await viewing.continuing.unfinished(limit)).map(
-              historyView
+              (item) => historyView(viewing, item)
             );
             viewing.refreshHistory?.(items.slice(0, continueShown));
             return Response.json({ items, profile: activeProfile });
@@ -330,9 +333,14 @@ export function createCatalog({ radio, viewing }: Services) {
           if (query !== undefined) {
             if (!query || query.length > 200)
               throw new RequestError("Search with up to 200 letters.");
-            const found = await searchHistory(query, limit, request.signal);
+            const found = await searchHistory(
+              viewing.store,
+              query,
+              limit,
+              request.signal
+            );
             return Response.json({
-              items: found.map(historyView),
+              items: found.map((item) => historyView(viewing, item)),
               profile: activeProfile,
             });
           }
@@ -347,11 +355,13 @@ export function createCatalog({ radio, viewing }: Services) {
                 providerForUrl(source.source.replace(/^web:/, "")) === provider
               );
             })
-            .map(historyView);
+            .map((item) => historyView(viewing, item));
           viewing.refreshHistory?.(items);
           return Response.json({ items, profile: activeProfile });
         }
-        const historyQueue = /^\/api\/progress\/([^/]+)\/queue$/.exec(pathname);
+        const historyQueue = /^\/api\/progress\/([^/]+)\/queue$/.exec(
+          pathname
+        )?.[1];
         if (viewing && historyQueue) {
           if (request.method !== "POST") return methodNotAllowed("POST");
           const changes = await body(request);
@@ -371,7 +381,7 @@ export function createCatalog({ radio, viewing }: Services) {
             );
           let mediaId: string;
           try {
-            mediaId = decodeURIComponent(historyQueue[1]!);
+            mediaId = decodeURIComponent(historyQueue);
           } catch {
             throw new RequestError("Invalid media identity.");
           }
@@ -397,7 +407,9 @@ export function createCatalog({ radio, viewing }: Services) {
           );
           return Response.json({ ok: true });
         }
-        const historyPlay = /^\/api\/progress\/([^/]+)\/play$/.exec(pathname);
+        const historyPlay = /^\/api\/progress\/([^/]+)\/play$/.exec(
+          pathname
+        )?.[1];
         if (viewing && historyPlay) {
           if (request.method !== "POST") return methodNotAllowed("POST");
           const changes = await body(request);
@@ -428,7 +440,7 @@ export function createCatalog({ radio, viewing }: Services) {
           unchangedSettings();
           let mediaId: string;
           try {
-            mediaId = decodeURIComponent(historyPlay[1]!);
+            mediaId = decodeURIComponent(historyPlay);
           } catch {
             throw new RequestError("Invalid media identity.");
           }
@@ -438,7 +450,7 @@ export function createCatalog({ radio, viewing }: Services) {
           if (changes.selection !== undefined) {
             const item = viewing.store.sharedProgress(mediaId);
             if (!item) throw new ViewingError("It's no longer in Played.", 404);
-            const url = historyView(item).url;
+            const url = historyView(viewing, item).url;
             const value = changes.selection;
             if (
               !url ||
@@ -495,15 +507,17 @@ export function createCatalog({ radio, viewing }: Services) {
             throw new RequestError("Invalid media identity.");
           const item = viewing.store.sharedProgress(mediaId);
           if (!item) throw new RequestError("It's no longer in Played.", 404);
-          return Response.json({ item: historyView(item) });
+          return Response.json({ item: historyView(viewing, item) });
         }
-        const playlist =
-          /^\/api\/radio\/playlists\/([\w-]{1,80})\/stations$/.exec(pathname);
-        if (playlist) {
+        const playlistId =
+          /^\/api\/radio\/playlists\/([\w-]{1,80})\/stations$/.exec(
+            pathname
+          )?.[1];
+        if (playlistId) {
           if (request.method !== "GET") return methodNotAllowed("GET");
           return Response.json({
             stations: radio.playlistStations({
-              playlistId: playlist[1]!,
+              playlistId,
               q: queryText(searchParams, "q", 100),
             }),
           });
@@ -519,10 +533,10 @@ export function createCatalog({ radio, viewing }: Services) {
         }
         const radioStation = /^\/api\/radio\/stations\/([\w-]{1,80})$/.exec(
           pathname
-        );
+        )?.[1];
         if (radioStation) {
           if (request.method !== "GET") return methodNotAllowed("GET");
-          const station = await radio.getStation(radioStation[1]!);
+          const station = await radio.getStation(radioStation);
           authorize();
           return Response.json({ station });
         }
@@ -539,10 +553,10 @@ export function createCatalog({ radio, viewing }: Services) {
         }
         const favorite = /^\/api\/radio\/favorites\/([\w-]{1,80})$/.exec(
           pathname
-        );
+        )?.[1];
         if (favorite) {
           if (request.method !== "DELETE") return methodNotAllowed("DELETE");
-          radio.removeFavorite(favorite[1]!);
+          radio.removeFavorite(favorite);
           return new Response(null, { status: 204 });
         }
         return Response.json({ error: "Not found." }, { status: 404 });

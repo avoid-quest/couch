@@ -29,6 +29,11 @@ export class Database extends DatabaseSync {
     return {
       all: (...params: P) => prepared.all(...params),
       get: (...params: P) => prepared.get(...params) ?? null,
+      one: (...params: P): Row => {
+        const row = prepared.get(...params);
+        if (!row) throw new Error(`Couch's database has no row for: ${sql}`);
+        return row;
+      },
       run: (...params: P) => prepared.run(...params),
       iterate: (...params: P) => prepared.iterate(...params),
     };

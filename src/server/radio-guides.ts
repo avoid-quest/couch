@@ -9,6 +9,7 @@ import {
   guideLimits,
   parseGuidePrograms,
 } from "./iptv-feeds";
+import { makeRoom } from "./make-room";
 
 export function createRadioGuides({
   fetch: request,
@@ -77,7 +78,7 @@ export function createRadioGuides({
             result.retryAt = now() + error.retryMs;
         }
         if (!signal.aborted) {
-          if (cache.size >= 32) cache.delete(cache.keys().next().value!);
+          makeRoom(cache, 32);
           cache.set(key, result);
         }
         return result;

@@ -265,3 +265,14 @@ test("what an older Couch saved still loads, and one damaged entry doesn't take 
   store.close();
   rmSync(directory, { recursive: true });
 });
+
+test("a row that has to be there is named when it's missing", () => {
+  const db = openDatabase(":memory:");
+  db.exec("CREATE TABLE installation (id INTEGER, name TEXT)");
+  const name = db.query<{ name: string }, []>("SELECT name FROM installation");
+  expect(name.get()).toBeNull();
+  expect(() => name.one()).toThrow("SELECT name FROM installation");
+  db.exec("INSERT INTO installation VALUES (1, 'Couch')");
+  expect(name.one().name).toBe("Couch");
+  db.close();
+});
