@@ -118,7 +118,8 @@ export function createGuardedFetch({
 }: GuardedFetchOptions): typeof fetch {
   const refused = () =>
     new TypeError("The website sent something Couch can't play.");
-  return (async (input: string | URL, init?: RequestInit) => {
+  const guarded = async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (input instanceof Request) throw refused();
     let hop = 0;
     const result = await fetchWithValidatedRedirectResult({
       url: transformUrl(new URL(input)).href,
@@ -145,7 +146,8 @@ export function createGuardedFetch({
     if (!response.url)
       Object.defineProperty(response, "url", { value: resolvedUrl });
     return response;
-  }) as typeof fetch;
+  };
+  return Object.assign(guarded, { preconnect: (): void => undefined });
 }
 
 export async function fetchHlsMaster(

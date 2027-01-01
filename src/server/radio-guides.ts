@@ -44,7 +44,8 @@ export function createRadioGuides({
       if (existing) return existing;
       const work = (async () => {
         let result: Result = {
-          programmes: cached?.programmes ?? new Map(),
+          programmes:
+            cached?.programmes ?? new Map<string, RadioScheduleEntry[]>(),
           retryAt: now() + 60_000,
         };
         try {

@@ -63,6 +63,8 @@ for (const wireless of [1, 9])
           NdisPhysicalMedium: 14,
           InterfaceType: 6,
         },
+        null,
+        { HardwareInterface: true, NdisPhysicalMedium: 14, InterfaceType: 6 },
         {
           Name: "A radio",
           HardwareInterface: true,

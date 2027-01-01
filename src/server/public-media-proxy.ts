@@ -8,7 +8,7 @@ import {
 import { connect, type Socket } from "node:net";
 import type { Duplex } from "node:stream";
 
-import { Agent, RetryAgent, type Dispatcher } from "undici";
+import { Agent, RetryAgent } from "undici";
 
 import { lookupPublic } from "./public-network";
 
@@ -127,7 +127,7 @@ export async function createPublicMediaProxy(
       const source = await requests
         .request({
           origin: `http://${address.family === 6 ? `[${address.address}]` : address.address}:${Number(target.port || 80)}`,
-          method: incoming.method as Dispatcher.HttpMethod,
+          method: incoming.method ?? "GET",
           path: `${target.pathname}${target.search}`,
           headers: { ...forwarded(incoming.headers), host: target.host },
           body:

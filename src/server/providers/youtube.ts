@@ -164,7 +164,7 @@ Log.setLevel(Log.Level.NONE);
 Platform.shim.eval = (data) => {
   const result: unknown = runInNewContext(
     `(function () {\n${data.output}\n})()`,
-    Object.create(null),
+    { __proto__: null },
     { microtaskMode: "afterEvaluate", timeout: 2000 }
   );
   return typeof result === "object" && result !== null

@@ -42,55 +42,49 @@ const guideId = (...parts: string[]) =>
   createHash("sha256")
     .update(JSON.stringify(["couch:iptv:v1", ...parts]))
     .digest("hex");
+const hasText = (value: unknown, max: number): value is string =>
+  typeof value === "string" &&
+  value.length <= max &&
+  !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value);
+const textProblem = () =>
+  new GuideError(
+    "Couch can't read this guide: some of its texts are missing or too long."
+  );
 export function guideText(
   value: unknown,
   max: number,
   optional = false
 ): string {
   if (value === undefined && optional) return "";
-  if (
-    typeof value !== "string" ||
-    value.length > max ||
-    /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value) ||
-    (!optional && !value.trim())
-  )
-    fail(
-      "Couch can't read this guide: some of its texts are missing or too long."
-    );
-  return (value as string).trim();
+  if (!hasText(value, max) || (!optional && !value.trim())) throw textProblem();
+  return value.trim();
 }
 function guideIdentifier(value: unknown): string {
-  guideText(value, 200);
-  return value as string;
+  if (!hasText(value, 200) || !value.trim()) throw textProblem();
+  return value;
 }
 export function guideUrl(value: unknown, base?: string): string {
-  const refuse = () =>
-    fail(
+  const url =
+    typeof value === "string" &&
+    value &&
+    value.length <= 4096 &&
+    !/[\u0000-\u0020\u007f\\|]/.test(value) &&
+    (base || /^https?:\/\//i.test(value))
+      ? URL.parse(value, base)
+      : null;
+  if (
+    !url ||
+    !["http:", "https:"].includes(url.protocol) ||
+    url.username ||
+    url.password
+  )
+    throw new GuideError(
       base
         ? "This list has a channel or guide whose link Couch can't open. It must start with http:// or https://, without a name or password in it."
         : "Enter a link that starts with http:// or https://, without a name or password in it."
     );
-  if (
-    typeof value !== "string" ||
-    !value ||
-    value.length > 4096 ||
-    /[\u0000-\u0020\u007f\\|]/.test(value) ||
-    (!base && !/^https?:\/\//i.test(value))
-  )
-    refuse();
-  try {
-    const url = new URL(value as string, base);
-    if (
-      !["http:", "https:"].includes(url.protocol) ||
-      url.username ||
-      url.password
-    )
-      throw new Error();
-    url.hash = "";
-    return url.href;
-  } catch {
-    return refuse();
-  }
+  url.hash = "";
+  return url.href;
 }
 
 export function boundedBytes(

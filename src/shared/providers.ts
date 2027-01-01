@@ -439,7 +439,8 @@ export function listsPageUrl(value: string): string | undefined {
     : undefined;
 }
 
-type SpotifyKind = "track" | "album" | "playlist" | "artist";
+const spotifyKinds = ["track", "album", "playlist", "artist"] as const;
+type SpotifyKind = (typeof spotifyKinds)[number];
 
 export function spotifyLink(
   value: string
@@ -455,17 +456,13 @@ export function spotifyLink(
       url.hostname !== "open.spotify.com"
     )
       return;
-    const match =
+    const [, name, id] =
       /^(?:\/intl-[a-z]{2}(?:-[a-z]{2})?)?\/(track|album|playlist|artist)\/([A-Za-z0-9]{22})\/?$/i.exec(
         url.pathname
-      );
-    if (!match) return;
-    const kind = match[1]!.toLowerCase() as SpotifyKind;
-    return {
-      url: `https://open.spotify.com/${kind}/${match[2]}`,
-      kind,
-      id: match[2]!,
-    };
+      ) ?? [];
+    const kind = spotifyKinds.find((own) => own === name?.toLowerCase());
+    if (!kind || !id) return;
+    return { url: `https://open.spotify.com/${kind}/${id}`, kind, id };
   } catch {
     return;
   }

@@ -181,7 +181,7 @@ export default defineConfig(({ command }) => ({
       "client",
       command === "serve" ? "development" : "production"
     ),
-    COUCH_BUILD_INFO: JSON.stringify(
+    COUCH_BUILD_INFO:
       command === "serve"
         ? JSON.stringify({
             version,
@@ -189,8 +189,7 @@ export default defineConfig(({ command }) => ({
             dataFormat: 1,
             packaged: false,
           })
-        : buildInfo
-    ),
+        : buildInfo,
     COUCH_TV_OVERRIDE: JSON.stringify(
       command === "serve" || process.env.COUCH_TV_OVERRIDE === "1"
     ),

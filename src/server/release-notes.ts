@@ -1,3 +1,5 @@
+import { Predicate } from "effect";
+
 import {
   compareUpdateVersions,
   type ReleaseHistory,
@@ -7,16 +9,23 @@ import { isUpdateVersion, type UpdateChannel } from "../shared/updates";
 
 const repository = "https://github.com/avoid-quest/couch";
 const pageSize = 30;
+const entities = new Map([
+  ["amp", "&"],
+  ["lt", "<"],
+  ["gt", ">"],
+  ["quot", '"'],
+  ["#39", "'"],
+]);
 
 export function releaseNoteItems(body: string): string[] {
   const items: string[] = [];
   let skip = false;
   for (const line of body.split(/\r?\n/)) {
-    const heading = /^#{1,6}\s+(.+)$/.exec(line.trim());
+    const heading = /^#{1,6}\s+(.+)$/.exec(line.trim())?.[1];
     if (heading) {
       skip =
         /^(installing|installation|new contributors|full changelog)\b/i.test(
-          heading[1]!
+          heading
         );
       continue;
     }
@@ -30,8 +39,7 @@ export function releaseNoteItems(body: string): string[] {
       .replace(/[*`]/g, "")
       .replace(
         /&(amp|lt|gt|quot|#39);/g,
-        (_, entity: string) =>
-          ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" })[entity]!
+        (written, entity: string) => entities.get(entity) ?? written
       )
       .trim();
     if (text) items.push(text);
@@ -70,10 +78,9 @@ export function createReleaseHistory(fetcher: typeof fetch = fetch) {
         if (!Array.isArray(entries))
           throw new Error("Couldn't read the release notes.");
         const releases = entries
-          .flatMap((entry): ReleaseNotes[] => {
+          .flatMap((entry: unknown): ReleaseNotes[] => {
             if (
-              !entry ||
-              typeof entry !== "object" ||
+              !Predicate.isObject(entry) ||
               entry.draft ||
               typeof entry.tag_name !== "string"
             )

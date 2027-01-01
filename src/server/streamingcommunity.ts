@@ -1,5 +1,5 @@
 import { isSourceError, SourceRequestConfig } from "@avoid.quest/sources";
-import type { Collection, Media, SourceItem } from "@avoid.quest/sources";
+import type { Collection, SourceItem } from "@avoid.quest/sources";
 import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
 import { Effect } from "effect";
 import { FetchHttpClient } from "effect/http";
@@ -532,7 +532,7 @@ export async function streamingCommunityList(
     .catch(providerFailure(signal, SC_MOVED));
   if (resolved.type === "media") {
     const movie = rewriteItemOrigin(
-      sourceItem("streamingcommunity", resolved as Media),
+      sourceItem("streamingcommunity", resolved),
       url.origin
     );
     return { title: movie.title, items: [movie] };

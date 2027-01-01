@@ -52,9 +52,12 @@ export const homeEditorAliases = [
   "/settings/device/discover",
 ];
 
+const isSettingsPage = (page: string): page is SettingsPage =>
+  Object.hasOwn(settingsPages, page);
 export const settingsPageForPath = (pathname: string): SettingsPage | null =>
-  (Object.keys(settingsPages) as SettingsPage[]).find(
-    (page) => settingsPages[page].path === pathname.replace(/\/$/, "")
-  ) ?? null;
+  Object.keys(settingsPages)
+    .filter(isSettingsPage)
+    .find((page) => settingsPages[page].path === pathname.replace(/\/$/, "")) ??
+  null;
 export const settingsPagePath = (page: SettingsPage | null) =>
   page ? settingsPages[page].path : "/settings";

@@ -2,6 +2,8 @@ import { execFile } from "node:child_process";
 import { access, readFile, readdir, realpath } from "node:fs/promises";
 import { promisify } from "node:util";
 
+import { Predicate } from "effect";
+
 export async function lanInterfacePriorities() {
   const priorities = new Map<string, number>();
   const run = async (file: string, args: string[]) =>
@@ -15,12 +17,7 @@ export async function lanInterfacePriorities() {
     ).stdout;
   try {
     if (process.platform === "win32") {
-      const adapters: {
-        Name: string;
-        HardwareInterface: boolean;
-        NdisPhysicalMedium: number;
-        InterfaceType: number;
-      }[] = JSON.parse(
+      const adapters: unknown = JSON.parse(
         await run("powershell.exe", [
           "-NoProfile",
           "-NonInteractive",
@@ -28,12 +25,15 @@ export async function lanInterfacePriorities() {
           "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; ConvertTo-Json -Compress -InputObject @(Get-NetAdapter | Select-Object Name, HardwareInterface, NdisPhysicalMedium, InterfaceType)",
         ])
       );
-      for (const adapter of adapters)
+      if (!Array.isArray(adapters)) return priorities;
+      for (const adapter of adapters.filter(Predicate.isObject)) {
+        if (typeof adapter.Name !== "string") continue;
         priorities.set(
           adapter.Name,
           !adapter.HardwareInterface
             ? 3
-            : [1, 9].includes(adapter.NdisPhysicalMedium)
+            : adapter.NdisPhysicalMedium === 1 ||
+                adapter.NdisPhysicalMedium === 9
               ? 1
               : adapter.NdisPhysicalMedium === 14 ||
                   (adapter.NdisPhysicalMedium === 0 &&
@@ -41,6 +41,7 @@ export async function lanInterfacePriorities() {
                 ? 0
                 : 2
         );
+      }
     } else if (process.platform === "darwin") {
       const output = await run("/usr/sbin/networksetup", [
         "-listallhardwareports",

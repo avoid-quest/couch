@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 
 import type { CompressorSettings } from "@avoid.quest/media/effects";
+import { Predicate } from "effect";
 
 import { compressorFilter } from "../shared/compressor";
 import { messageOf } from "../shared/message-of";
@@ -130,21 +131,14 @@ export function createMpv(report: (state: PlayerState) => void) {
         });
       });
       messages.on("line", (line) => {
-        let message: {
-          event?: string;
-          name?: string;
-          data?: unknown;
-          reason?: string;
-          file_error?: string;
-          request_id?: number;
-          error?: string;
-        };
+        let message: unknown;
         try {
           message = JSON.parse(line);
         } catch {
           return;
         }
-        if (child !== process || finished) return;
+        if (!Predicate.isObject(message) || child !== process || finished)
+          return;
         if (message.request_id === 2 && resuming) {
           resuming = false;
           if (message.error !== "success") {
@@ -170,7 +164,8 @@ export function createMpv(report: (state: PlayerState) => void) {
           publish({ status: status() });
         } else if (message.event === "end-file" && message.reason !== "stop") {
           finished = true;
-          if (message.file_error) logMpv(message.file_error);
+          if (message.file_error && typeof message.file_error === "string")
+            logMpv(message.file_error);
           publish(
             message.reason === "eof"
               ? { status: "ended" }
