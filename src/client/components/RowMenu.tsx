@@ -10,10 +10,10 @@ import {
   type TouchEvent,
 } from "react";
 import { MoreHorizontal } from "lucide-react";
-import { Button } from "@avoid.quest/ui";
+import { Button, lazyPart } from "@avoid.quest/ui";
 import { startHold } from "@/hold";
 import { failed } from "@/toasts";
-import { lazyPart, LoadBoundary } from "./LazyPart";
+import { LoadBoundary } from "./LoadBoundary";
 import { usePlayOn } from "./PlayOn";
 import { devicesFor } from "@/session/play-ways";
 import type { PlayOutput } from "../../shared/play-on";

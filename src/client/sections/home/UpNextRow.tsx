@@ -1,7 +1,7 @@
 import { useContext, useRef, useState } from "react";
-import { Button, formatMediaDuration } from "@avoid.quest/ui";
+import { Button, formatMediaDuration, lazyPart } from "@avoid.quest/ui";
 import { useDurationClock } from "@/components/DurationBar";
-import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
+import { LoadBoundary } from "@/components/LoadBoundary";
 import { entryShape } from "@/art-shape";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
@@ -18,9 +18,8 @@ import { formatEndTime } from "@/time-format";
 import type { QueueEntry } from "../../../shared/protocol";
 import { homeRowLabels } from "./home-rows";
 
-const QueuePanel = lazyNamed(
-  () => import("@/sections/now/QueuePanel"),
-  (loaded) => loaded.QueuePanel,
+const QueuePanel = lazyPart(() =>
+  import("@/sections/now/QueuePanel").then((loaded) => ({ default: loaded.QueuePanel })),
 );
 
 function knownLength(entry: QueueEntry): number | null {

@@ -18,8 +18,9 @@ import {
   InputGroupInput,
   Kbd,
   Spinner,
+  lazyPart,
 } from "@avoid.quest/ui";
-import { lazyPart, LoadBoundary } from "@/components/LazyPart";
+import { LoadBoundary } from "@/components/LoadBoundary";
 import { useDetailNavigation } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
 import { focusPageControl, openLayer } from "@/navigation";

@@ -7,7 +7,8 @@ import { useState, type RefObject } from "react";
 import { useSessionGate } from "@/session/session-context";
 import { muted, playbackCapabilities } from "@/components/PlaybackTransport";
 import { hasUpNext } from "@/sections/now/UpNextButton";
-import { lazyPart, LoadBoundary } from "@/components/LazyPart";
+import { lazyPart } from "@avoid.quest/ui";
+import { LoadBoundary } from "@/components/LoadBoundary";
 import { failed } from "@/toasts";
 import { useShell } from "./shell-context";
 

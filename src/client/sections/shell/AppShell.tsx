@@ -21,12 +21,12 @@ import {
   type RefObject,
 } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { CouchMark, ScrollArea } from "@avoid.quest/ui";
+import { CouchMark, ScrollArea, lazyPart } from "@avoid.quest/ui";
 import type { ProviderItem } from "../../../shared/providers";
 import { freshRadioProgramme, type RadioStation } from "../../../shared/radio";
 import type { HistoryPlayback, PlayHow } from "@/sections/home/HomePage";
 import type { HistorySelection } from "../../../shared/viewing";
-import { lazyNamed, lazyPart, LoadBoundary } from "@/components/LazyPart";
+import { LoadBoundary } from "@/components/LoadBoundary";
 import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
 import {
   useFirstRun,
@@ -86,22 +86,16 @@ import { hear, onBlocked } from "@/session/tap-to-hear";
 import { deviceId, showsPicture } from "@/session/device-id";
 import { heardOrSeen, pictureFollows } from "./picture-follows";
 
-const DigitalClock = lazyNamed(
-  () => import("@/components/DigitalClock"),
-  (loaded) => loaded.DigitalClock,
+const DigitalClock = lazyPart(() =>
+  import("@/components/DigitalClock").then((loaded) => ({ default: loaded.DigitalClock })),
 );
-const FirstRun = lazyNamed(
-  () => import("@/sections/shell/FirstRun"),
-  (loaded) => loaded.FirstRun,
+const FirstRun = lazyPart(() =>
+  import("@/sections/shell/FirstRun").then((loaded) => ({ default: loaded.FirstRun })),
 );
-const TvAppearancePreview = lazyNamed(
-  () => import("./TvAppearancePreview"),
-  (loaded) => loaded.TvAppearancePreview,
+const TvAppearancePreview = lazyPart(() =>
+  import("./TvAppearancePreview").then((loaded) => ({ default: loaded.TvAppearancePreview })),
 );
-const TvRest = lazyNamed(
-  () => import("./TvRest"),
-  (loaded) => loaded.TvRest,
-);
+const TvRest = lazyPart(() => import("./TvRest").then((loaded) => ({ default: loaded.TvRest })));
 const PairingPage = lazyPart(() => import("./PairingPage"));
 
 // The sections in tab order. Search is the header's field, not a tab.

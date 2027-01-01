@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
 import { ChevronDown, Play, X } from "lucide-react";
-import { Button, ButtonGroup, ButtonGroupSeparator } from "@avoid.quest/ui";
+import { Button, ButtonGroup, ButtonGroupSeparator, lazyPart } from "@avoid.quest/ui";
 import { isTouch, isTvPresentation } from "@/session/presentation";
 import { failed } from "@/toasts";
-import { lazyPart, LoadBoundary } from "./LazyPart";
+import { LoadBoundary } from "./LoadBoundary";
 import type { MenuAction } from "./RowMenu";
 import { usePlayOn, waysOf } from "./PlayOn";
 

@@ -64,7 +64,7 @@ type Props = {
   onClose?: () => void;
 };
 
-export function knownLength(entry: QueueEntry): number | null {
+function knownLength(entry: QueueEntry): number | null {
   return entry.endless || entry.duration == null || !Number.isFinite(entry.duration)
     ? null
     : Math.max(0, entry.duration);

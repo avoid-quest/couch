@@ -1,7 +1,14 @@
 import { useRef, useState } from "react";
 import { Keyboard, Plus, ScreenShare } from "lucide-react";
-import { Button, CouchMark, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
-import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
+import {
+  Button,
+  CouchMark,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  lazyPart,
+} from "@avoid.quest/ui";
+import { LoadBoundary } from "@/components/LoadBoundary";
 import { useSessionGate } from "@/session/session-context";
 import { useSettingsScope } from "@/sections/settings/settings-scope";
 import { deviceName } from "@/copy";
@@ -10,13 +17,13 @@ import { mayShare, ShareButton } from "@/sections/share/ShareControl";
 import { useDesktop } from "@/useDesktop";
 import { failed } from "@/toasts";
 
-const CouchChoice = lazyNamed(
-  () => import("@/sections/settings/this-device/CouchChoice"),
-  (loaded) => loaded.CouchChoice,
+const CouchChoice = lazyPart(() =>
+  import("@/sections/settings/this-device/CouchChoice").then((loaded) => ({
+    default: loaded.CouchChoice,
+  })),
 );
-const PairingDialog = lazyNamed(
-  () => import("@/components/PairingDialog"),
-  (loaded) => loaded.PairingDialog,
+const PairingDialog = lazyPart(() =>
+  import("@/components/PairingDialog").then((loaded) => ({ default: loaded.PairingDialog })),
 );
 
 /**

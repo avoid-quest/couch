@@ -1,8 +1,8 @@
 import { useContext, useRef, useState } from "react";
 import { SlidersVertical, X } from "lucide-react";
-import { Button, SheetClose } from "@avoid.quest/ui";
+import { Button, SheetClose, lazyPart } from "@avoid.quest/ui";
 import { DeviceIcon } from "@/components/DeviceIcon";
-import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
+import { LoadBoundary } from "@/components/LoadBoundary";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { NoticePlace } from "@/sections/shell/NoticeLine";
 import { Pane } from "@/components/Pane";
@@ -20,10 +20,7 @@ import { useDesktop, useWideDesktop } from "@/useDesktop";
 import type { Action } from "../../../shared/protocol";
 import { parentOf, type View } from "./parts";
 
-const Mixer = lazyNamed(
-  () => import("./Mixer"),
-  (loaded) => loaded.Mixer,
-);
+const Mixer = lazyPart(() => import("./Mixer").then((loaded) => ({ default: loaded.Mixer })));
 
 type Props = {
   state: ClientSessionState;

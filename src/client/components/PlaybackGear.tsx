@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Settings } from "lucide-react";
 import { useRef, useState, type MouseEvent } from "react";
-import { Button, ButtonLink } from "@avoid.quest/ui";
-import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
+import { Button, ButtonLink, lazyPart } from "@avoid.quest/ui";
+import { LoadBoundary } from "@/components/LoadBoundary";
 import type { PlaybackView } from "@/components/PlaybackSettings";
 import { playbackCapabilities } from "@/components/PlaybackTransport";
 import { Pane } from "@/components/Pane";
@@ -15,9 +15,8 @@ import type { Action } from "../../shared/protocol";
 
 export const playbackMenuRow = "h-11 w-full justify-start gap-3 px-2 font-normal";
 
-const PlaybackMenu = lazyNamed(
-  () => import("@/components/PlaybackSettings"),
-  (loaded) => loaded.PlaybackMenu,
+const PlaybackMenu = lazyPart(() =>
+  import("@/components/PlaybackSettings").then((loaded) => ({ default: loaded.PlaybackMenu })),
 );
 
 /**
