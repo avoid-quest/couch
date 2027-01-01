@@ -43,7 +43,7 @@ import {
   useLocalDeviceName,
 } from "./device-id";
 import { apiSend, thisTab } from "../api/client";
-import { dismiss, dismissAll, failed, notice, undoable, type UndoLimits } from "../toasts";
+import { dismiss, dismissAll, failed, undoable, type UndoLimits } from "../toasts";
 import { canRepeat, hadHappened, undoPress, sameItem, whatFailed } from "./what-failed";
 
 const tokenKey = "couch.remote-token";
@@ -452,7 +452,7 @@ export function SessionGate({ children }: PropsWithChildren) {
           stands: queuedStands(entryIds, now?.playback),
           repeats: true,
         });
-      } else if (now?.controlling === before.controlling) notice("Queued");
+      }
       return result;
     },
     [command, offerUndo, readObservation],

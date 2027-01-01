@@ -110,7 +110,7 @@ export function PlayerTop({
       {osd && (
         <div
           data-player-heading
-          className="drag-region window-controls-inset flex items-start gap-3 px-(--gutter) max-sm:flex-wrap max-sm:gap-y-1"
+          className="drag-region window-controls-inset flex items-start gap-3 px-(--gutter) max-sm:flex-wrap max-sm:gap-x-0 max-sm:gap-y-1"
         >
           {back}
           <div className="grid min-w-0 flex-1 gap-0.5 pt-2 max-sm:order-last max-sm:basis-full max-sm:pt-0">
