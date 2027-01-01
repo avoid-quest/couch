@@ -415,7 +415,7 @@ void test(
         await until(() => aLevels.at(-1) === 0 && bLevels.at(-1) === 0);
         for (const action of raise) await present(a).command(action);
         assert.equal(present(a).state.mixTrim, 100);
-        await until(() => present(aLevels.at(-1)) > 0);
+        await until(() => (aLevels.at(-1) ?? 0) > 0);
         assert.equal(
           sendspinVolume(present(a).state.player.volume),
           aLevels.at(-1)

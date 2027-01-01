@@ -335,10 +335,11 @@ export async function prepareVideo(
         playbackId: "p",
         source: new URL(media, location.origin).href,
       });
-    video = present(
-      document.querySelector<HTMLVideoElement>(".player-video video")
+    const mounted = document.querySelector<HTMLVideoElement>(
+      ".player-video video"
     );
-    if (!video) throw new Error("Production player did not mount its video");
+    if (!mounted) throw new Error("Production player did not mount its video");
+    video = mounted;
     video.muted = !sound;
     video.loop = true;
     await until(

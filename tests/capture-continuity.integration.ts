@@ -611,7 +611,7 @@ for (const [when, sampleRate, atStart, twice] of [
       await until(
         () =>
           errors.length > 0 ||
-          present(stamps.at(-1)) > from + (twice ? 2_400_000 : 1_200_000)
+          (stamps.at(-1) ?? 0) > from + (twice ? 2_400_000 : 1_200_000)
       );
       assert.deepEqual(errors, []);
       standStill(5500);

@@ -266,7 +266,7 @@ void test(
             ? [message.command.volume]
             : []
         );
-      await until(() => Math.round(present(level().at(-1))) === 50);
+      await until(() => Math.round(level().at(-1) ?? 0) === 50);
       client.report({
         status: "playing",
         playbackId: present(client.load()).playbackId,
