@@ -410,7 +410,8 @@ export function useSession(
             ? await read<typeof loadedBuild>("/api/build")
             : null;
           if (build === undefined || disposed) return;
-          if (build) {
+          if (asset) {
+            if (!build) throw new Error("Server unavailable");
             const current = buildKey(build);
             if (current !== asset) {
               setStatus("build-mismatch");
