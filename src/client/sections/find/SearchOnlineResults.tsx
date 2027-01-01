@@ -153,7 +153,7 @@ export function useSearchAction(
   ]);
   const lifetime = useLifetime(key);
   const [busy, setBusy] = useStateFor(key, () => false);
-  const starting = useRef(new Set<string>());
+  const starting = useRef(new Map<string, AbortSignal>());
   async function start(
     target: string | undefined,
     failure: string,
@@ -161,15 +161,18 @@ export function useSearchAction(
   ) {
     const signal = lifetime.current?.signal;
     if (!props.connected || !signal || signal.aborted) return;
-    if (target !== undefined && starting.current.has(target)) return;
-    if (target !== undefined) starting.current.add(target);
+    if (target !== undefined) {
+      if (starting.current.get(target) === signal) return;
+      starting.current.set(target, signal);
+    }
     await attempt(
       signal,
       failure,
       work,
       () => void start(target, failure, work)
     );
-    if (target !== undefined) starting.current.delete(target);
+    if (target !== undefined && starting.current.get(target) === signal)
+      starting.current.delete(target);
   }
   async function action(failure: string, work: Work) {
     const signal = lifetime.current?.signal;
@@ -648,7 +651,8 @@ export function useSourceList({
   const fetching = isAsked && (isPaged ? single : browse).isFetching;
   const loading = fetching && !page;
   const failure = isPaged ? single.error : browse.error;
-  const key = JSON.stringify([provider, url, cursor]);
+  const { origin, token } = credentials;
+  const key = JSON.stringify([origin, token, provider, url, cursor]);
   const [visible, setVisible] = useStateFor(key, () =>
     Math.max(firstShown, page?.items.length ?? 0)
   );
@@ -663,7 +667,7 @@ export function useSourceList({
     () => (isPaged ? shown : shown.slice(0, visible)),
     [shown, isPaged, visible]
   );
-  const actions = useSearchAction({ ...credentials, connected }, key);
+  const actions = useSearchAction({ origin, token, connected }, key);
   const music = isMusicProvider(provider);
   async function more() {
     if (!page || fetching || !connected) return;

@@ -14,10 +14,10 @@ export function usePress(
     if (pending || !lifetime.current) return;
     const { signal } = lifetime.current;
     setPending(true);
-    const ok = await work();
-    if (signal.aborted) return;
-    setPending(false);
-    if (ok) onDone();
+    const ok = await work().finally(() => {
+      if (!signal.aborted) setPending(false);
+    });
+    if (ok && !signal.aborted) onDone();
   };
   return { pending, press };
 }
