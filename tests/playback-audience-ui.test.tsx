@@ -4,7 +4,10 @@ import type { PlayerMedia, VideoPlayerProps } from "@avoid.quest/ui/video";
 import { createElement, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { deviceId, loadDeviceId } from "../src/client/session/device-id";
+import { SessionGateContext } from "../src/client/session/gate-context";
 import type { ClientSessionState } from "../src/client/session/session";
+import type { SessionGateValue } from "../src/client/session/session-context";
 import type { useCouchHotkeys } from "../src/client/useCouchHotkeys";
 import type { Action, PlaybackControls } from "../src/shared/protocol";
 import { standIn } from "./values.fixture";
@@ -16,14 +19,8 @@ void mock.module("react", () => ({
   useEffect: (effect: () => void | (() => void)) => effects.push(effect),
   useEffectEvent: (callback: unknown) => callback,
 }));
-const here = "listener";
-void mock.module("../src/client/session/device-id", () => ({
-  deviceId: () => here,
-  announcePlay() {},
-  localDeviceName: () => "Phone",
-  subscribeDeviceIdentity: () => () => {},
-  useLocalDeviceName: () => "Phone",
-}));
+await loadDeviceId();
+const here = deviceId();
 const sent: Action[] = [];
 const audience: PlaybackControls = {
   programme: false,
@@ -41,15 +38,19 @@ const run = (action: Action) =>
     return true;
   });
 let connected = true;
-void mock.module("../src/client/session/session-context", () => ({
-  useSessionGate: () => ({
-    state,
-    connected,
-    run,
-    credentials: { origin: "http://couch", token: "test" },
-  }),
-  useOptionalSessionGate: () => ({ state, connected: true, run }),
-}));
+const draw = (page: ReactNode) =>
+  renderToStaticMarkup(
+    <SessionGateContext
+      value={standIn<SessionGateValue>({
+        state,
+        connected,
+        run,
+        credentials: { origin: "http://couch", token: "test" },
+      })}
+    >
+      {page}
+    </SessionGateContext>
+  );
 const videojs = await import("@videojs/react");
 void mock.module("@videojs/react", () => ({
   ...videojs,
@@ -223,7 +224,7 @@ const elements = (
       : [];
 function read<T>(render: () => T): T {
   let result: T;
-  renderToStaticMarkup(
+  draw(
     createElement(function Read() {
       result = render();
       return null;
@@ -273,8 +274,8 @@ test("Play/Pause can pause a started programme while it buffers", () => {
 
 test("Stop's question is about what is in view: something else there closes it", () => {
   const stopIn = (playback: string) => {
-    const outputs = [here, "tv"].map((deviceId) => ({
-      deviceId,
+    const outputs = [here, "tv"].map((id) => ({
+      deviceId: id,
       picture: false,
       sound: true,
     }));
@@ -450,7 +451,7 @@ test("Leave leaves only what this device listens to", async () => {
 });
 
 const volumeOf = (targetDeviceId?: string) => {
-  renderToStaticMarkup(
+  draw(
     <CouchPlayer state={state} run={run}>
       <PlaybackVolume
         state={state}
@@ -484,8 +485,8 @@ test("audience volume and mute read and change only its own device; Remote can n
 });
 
 test("turning up what is muted lets it be heard, for one device as for all of them", async () => {
-  const outputs = [here, "tv"].map((deviceId) => ({
-    deviceId,
+  const outputs = [here, "tv"].map((id) => ({
+    deviceId: id,
     picture: false,
     sound: true,
   }));

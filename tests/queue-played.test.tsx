@@ -1,20 +1,21 @@
-import { expect, mock, spyOn, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { useQueuePlayed } from "../src/client/sections/saved/queue-played";
+import { SessionGateContext } from "../src/client/session/gate-context";
+import type { ClientSessionState } from "../src/client/session/session";
+import type { SessionGateValue } from "../src/client/session/session-context";
+import { currentLine } from "../src/client/toasts";
 import type { HistoryItem } from "../src/shared/viewing";
+import { standIn } from "./values.fixture";
 
-const context = await import("../src/client/session/session-context");
-await mock.module("../src/client/session/session-context", () => ({
-  ...context,
-  useOptionalSessionGate: () => ({
-    state: { activeProfile: { id: "house" } },
-    queue: (work: () => Promise<unknown>) => work(),
+const session = standIn<SessionGateValue>({
+  state: standIn<ClientSessionState>({
+    activeProfile: { id: "house", name: "House" },
   }),
-}));
-const { useQueuePlayed } =
-  await import("../src/client/sections/saved/queue-played");
-const { currentLine } = await import("../src/client/toasts");
+  queue: (work) => work(),
+});
 
 test("Try again after a refused Play next puts the item next, not last", async () => {
   const asked: unknown[] = [];
@@ -34,7 +35,11 @@ test("Try again after a refused Play next puts the item next, not last", async (
     queue = useQueuePlayed({ origin: "http://couch", token: "test" });
     return null;
   }
-  renderToStaticMarkup(<Screen />);
+  renderToStaticMarkup(
+    <SessionGateContext value={session}>
+      <Screen />
+    </SessionGateContext>
+  );
   const refused = async (press: () => void) => {
     const before = currentLine()?.id;
     press();

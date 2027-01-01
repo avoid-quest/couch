@@ -2,6 +2,7 @@ import { beforeEach, expect, mock, test } from "bun:test";
 
 import { isValidElement, type ReactNode } from "react";
 
+import { deviceId, loadDeviceId } from "../src/client/session/device-id";
 import type { ClientSessionState } from "../src/client/session/session";
 import type {
   Action,
@@ -29,11 +30,8 @@ void mock.module("@tanstack/react-router", () => ({
   ...router,
   useNavigate: () => () => {},
 }));
-const deviceIds = await import("../src/client/session/device-id");
-void mock.module("../src/client/session/device-id", () => ({
-  ...deviceIds,
-  deviceId: () => "here",
-}));
+await loadDeviceId();
+const here = deviceId();
 let state: Partial<ClientSessionState> = {},
   sent: Action[] = [];
 const send = (action: Action): Promise<void> =>
@@ -110,7 +108,7 @@ const film: PlaybackSummary = {
 };
 beforeEach(() => {
   [hooks, sent, command] = [[], [], send];
-  state = { devices: [device("here"), tv, device("phone")], playbacks: [] };
+  state = { devices: [device(here), tv, device("phone")], playbacks: [] };
 });
 
 test("a TV that starts to play while the form is open is no longer where the share goes", () => {
@@ -130,7 +128,7 @@ test("what somebody chose stays, also busy, and also nothing", () => {
 test("a muted device is heard once the share plays there", async () => {
   state = {
     ...state,
-    devices: [device("here"), { ...tv, muted: true }, device("phone")],
+    devices: [device(here), { ...tv, muted: true }, device("phone")],
   };
   render().choose(["tv", "phone"]);
   render().start({ preventDefault() {} });
@@ -145,7 +143,7 @@ test("a muted device is heard once the share plays there", async () => {
 test("the pencil rests while a new title is on its way, so closing it can't take that back", async () => {
   const source = {
     id: "gig",
-    deviceId: "here",
+    deviceId: here,
     name: "",
     kind: "microphone",
   } as const;
