@@ -1,30 +1,7 @@
-import { clsx, type ClassValue } from "clsx";
-import { extendTailwindMerge } from "tailwind-merge";
+import { createCn } from "@avoid.quest/ui";
 
-// cn, told Couch's own scales (index.css), so `text-meta` merges with sizes, not colours, and the shared controls' names,
-// so that a class beside `buttonVariants()` wins.
-const merge = extendTailwindMerge({
-  extend: {
-    theme: {
-      spacing: [
-        "control-xs",
-        "control-sm",
-        "control",
-        "control-lg",
-        "control-ends",
-        "control-ends-sm",
-        "control-ends-lg",
-        "caption",
-        "stack",
-        "item",
-        "section",
-      ],
-      radius: ["control-xs", "control-sm"],
-    },
-    classGroups: {
-      "font-size": [{ text: ["control-sm", "meta", "body", "heading", "page", "display"] }],
-    },
-  },
+/** Knows Couch's own scales (index.css), so `text-meta` merges with sizes, not colours. */
+export const cn = createCn({
+  spacing: ["caption", "stack", "item", "section"],
+  text: ["meta", "body", "heading", "page", "display"],
 });
-
-export const cn = (...inputs: ClassValue[]) => merge(clsx(inputs));
