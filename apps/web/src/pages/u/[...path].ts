@@ -2,6 +2,9 @@ import type { APIRoute } from "astro";
 
 export const prerender = false;
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 export const ALL: APIRoute = async ({ params, request }) => {
   const isScript = params.path === "script.js";
   if (!isScript && params.path !== "api/send")
@@ -28,12 +31,8 @@ export const ALL: APIRoute = async ({ params, request }) => {
   let body: string | undefined;
   if (!isScript) {
     try {
-      const event = await request.json();
-      if (
-        !event?.payload ||
-        typeof event.payload !== "object" ||
-        Array.isArray(event.payload)
-      )
+      const event: unknown = await request.json();
+      if (!isRecord(event) || !isRecord(event.payload))
         throw new Error("Invalid event");
       event.payload.ip = request.headers.get("cf-connecting-ip") ?? undefined;
       body = JSON.stringify(event);

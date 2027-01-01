@@ -15,7 +15,9 @@ async function bunBundleText(
   output: string,
   project: string
 ) {
-  const bundle = await result.outputs[0]!.text();
+  const [code] = result.outputs;
+  if (!code) throw new Error(`${output} came out empty`);
+  const bundle = await code.text();
   const map = result.outputs.find((file) => file.kind === "sourcemap");
   if (!map) return bundle;
   const directory = await mkdtemp(join(tmpdir(), "couch-sourcemaps-"));

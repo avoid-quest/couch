@@ -9,7 +9,7 @@ export type RendererState =
   | "unresponsive"
   | "gone";
 type Contents = {
-  on(event: string, listener: (...args: any[]) => void): unknown;
+  on(event: string, listener: (...args: never[]) => void): unknown;
 };
 
 function kernelIdentity() {

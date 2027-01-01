@@ -6,7 +6,11 @@ import { pipeline } from "node:stream/promises";
 
 import { session } from "electron";
 
-import { appUpdateName, type AppManifest } from "../src/shared/updates";
+import {
+  appUpdateName,
+  isAppManifest,
+  type AppManifest,
+} from "../src/shared/updates";
 
 const releases = "https://github.com/avoid-quest/couch/releases/download";
 const release = (file: string) =>
@@ -28,8 +32,8 @@ export async function findAppUpdate(
   if (response.status === 404) return null;
   if (!response.ok)
     throw new Error(`Couldn't read the update manifest (${response.status}).`);
-  const manifest = (await response.json()) as AppManifest;
-  if (manifest.version !== version)
+  const manifest: unknown = await response.json();
+  if (!isAppManifest(manifest) || manifest.version !== version)
     throw new Error("The update manifest names another version.");
   const installed = dirname(process.execPath);
   for (const [file, hash] of Object.entries(manifest.files)) {

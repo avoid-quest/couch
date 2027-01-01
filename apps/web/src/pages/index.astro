@@ -44,11 +44,11 @@ const description =
       </a>
     </main>
     <script>
-      const sofa = document.querySelector<HTMLAnchorElement>(".sofa")!;
-      const about = document.querySelector(".about")!;
-      document
-        .querySelector("h1")!
-        .addEventListener("click", () => about.classList.toggle("shown"));
+      const sofa = document.querySelector<HTMLAnchorElement>(".sofa");
+      const about = document.querySelector(".about");
+      const title = document.querySelector("h1");
+      if (!sofa || !about || !title) throw new Error("This page is incomplete");
+      title.addEventListener("click", () => about.classList.toggle("shown"));
       const DODGES = 6;
       let dodges = DODGES,
         busy = false,

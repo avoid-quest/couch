@@ -3,6 +3,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 
+import { Predicate } from "effect";
 import { app, Notification } from "electron";
 import updater from "electron-updater";
 
@@ -187,7 +188,7 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
         status: "ready",
         error: "Couldn't install the update. Try again later.",
       });
-    remember(state.available!);
+    if (state.available) remember(state.available);
     autoUpdater.autoInstallOnAppQuit = false;
     set({ status: "error", available: null, error: blockedError });
   });
@@ -402,8 +403,10 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
 }
 
 const noRelease = (error: unknown) =>
+  Predicate.hasProperty(error, "code") &&
+  typeof error.code === "string" &&
   /LATEST_VERSION_NOT_FOUND|NO_PUBLISHED_VERSIONS|CHANNEL_FILE_NOT_FOUND/.test(
-    (error as { code?: string } | null)?.code ?? ""
+    error.code
   );
 
 function lastOutcome(): UpdateOutcome | null {

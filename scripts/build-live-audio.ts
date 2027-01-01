@@ -13,6 +13,11 @@ import { promisify } from "node:util";
 
 const exec = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const text = (value: unknown) => (typeof value === "string" ? value : "");
+const targets = new Map([
+  ["arm64", "arm64"],
+  ["x64", "x86_64"],
+]);
 export const portAudio = {
   commit: "1ca0eeedb678c3cca80f3306c474d69a7a4b5278",
   sha256: "2602de95236428dcf1329e66f1adb1b603b12d16f8d368e11f909a84ba1ccd83",
@@ -24,9 +29,7 @@ export async function buildLiveAudio(
   destination: string
 ) {
   if (platform !== "darwin") return;
-  const target = ({ arm64: "arm64", x64: "x86_64" } as Record<string, string>)[
-    arch
-  ];
+  const target = targets.get(arch);
   if (!target)
     throw new Error(`Native Live audio does not support macOS/${arch}.`);
   if (process.platform !== "darwin")
@@ -64,10 +67,11 @@ export async function buildLiveAudio(
       await writeFile(join(work, `${name}.log`), result.stdout + result.stderr);
       return result.stdout;
     } catch (error) {
-      const failure = error as Error & { stdout?: string; stderr?: string };
+      const failure: { message?: string; stdout?: unknown; stderr?: unknown } =
+        error instanceof Error ? error : {};
       await writeFile(
         join(work, `${name}.log`),
-        `${failure.stdout ?? ""}${failure.stderr ?? ""}\n${failure.message}\n`
+        `${text(failure.stdout)}${text(failure.stderr)}\n${failure.message}\n`
       );
       throw new Error(
         `Native Live audio ${name} failed; see ${work}/${name}.log`,
