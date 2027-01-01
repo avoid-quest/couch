@@ -6,6 +6,8 @@ import {
   useRef,
   useState,
   type PropsWithChildren,
+  useEffectEvent,
+  useCallback,
 } from "react";
 
 import type { HelperUpdates } from "../../shared/helper-updates";
@@ -145,12 +147,12 @@ function UpdateCenterSession({
   const lifetime = useRef(new AbortController());
   const localRevision = useRef(0);
   const active = batchActive(batch);
-  const clearActionError = (id: string, next: UpdateState) => {
+  const clearActionError = useCallback((id: string, next: UpdateState) => {
     if (!next.error && next.status !== "error")
       setActionErrors((errors) =>
         errors[id] ? { ...errors, [id]: undefined } : errors
       );
-  };
+  }, []);
   const updateBatch = (next: UpdateBatch | null) => {
     batchRef.current = next;
     setBatch(next);
@@ -161,11 +163,13 @@ function UpdateCenterSession({
     } catch {}
     updateBatch(null);
   };
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- What this page waits for ends with it. An update goes on at the next start.
   useEffect(() => {
     lifetime.current = new AbortController();
     return () => lifetime.current.abort();
   }, []);
 
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The app says how its own update goes.
   useEffect(() => {
     if (!couchApp?.updates) return;
     let disposed = false;
@@ -190,7 +194,7 @@ function UpdateCenterSession({
       disposed = true;
       unsubscribe();
     };
-  }, []);
+  }, [clearActionError]);
 
   const discovery = useQuery({
     queryKey: ["updates", "targets"],
@@ -453,7 +457,7 @@ function UpdateCenterSession({
     }
   };
 
-  useEffect(() => {
+  const goOn = useEffectEvent((isOnline: boolean, mayMaintain: boolean) => {
     if (runner.current) return;
     if (!batchActive(batch)) {
       if (
@@ -469,7 +473,7 @@ function UpdateCenterSession({
       batch!.items.some(
         (item) => item.id !== "app" && item.status !== "updated"
       );
-    if (needsServer && identity && !canMaintain) {
+    if (needsServer && identity && !mayMaintain) {
       const stopped: UpdateBatch = {
         ...batch!,
         helpers: "failed",
@@ -481,8 +485,14 @@ function UpdateCenterSession({
       updateBatch(stopped);
       return;
     }
-    if (needsServer && (!canMaintain || !connected)) return;
+    if (needsServer && (!mayMaintain || !isOnline)) return;
     void execute(batch!).catch(() => {});
+  });
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- An update that was under way goes on once Core and this device can.
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- The browser's storage may hold an update that is done, and says so here.
+    if (!running) goOn(connected, canMaintain);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Each step of an update is another batch.
   }, [batch, canMaintain, connected, running]);
 
   const check = async () => {

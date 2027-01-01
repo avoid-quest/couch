@@ -36,6 +36,7 @@ import {
 import { forgetCoreAnswers, thisTab } from "../api/client";
 import { coreNow, setCoreTime } from "../core-clock";
 import { errorText } from "../error-text";
+import { useLatest } from "../latest";
 import { reloadAppShell } from "../register-sw";
 import type { connectRemoteText } from "../remote-text";
 import { endUndo, failed, notice } from "../toasts";
@@ -165,18 +166,23 @@ export function createId() {
 }
 
 export function useSession(
-  credentials: Credentials | null,
+  given: Credentials | null,
   onNavigation?: (key: NavigationKey) => void,
   onVersions?: (versions: SessionState["versions"]) => void
 ) {
+  const isGiven = !!given;
+  const { origin: couch = "", token = "", installationId } = given ?? {};
+  const credentials = useMemo<Credentials | null>(
+    () => (isGiven ? { origin: couch, token, installationId } : null),
+    [isGiven, couch, token, installationId]
+  );
   const navigate = useEffectEvent((key: NavigationKey) => onNavigation?.(key));
   const reportVersions = useEffectEvent((versions: SessionState["versions"]) =>
     onVersions?.(versions)
   );
   const [connectionDetails, setConnectionDetails] = useState(knownConnection);
   const [owner, setOwner] = useState(credentials);
-  const currentCredentials = useRef(credentials);
-  currentCredentials.current = credentials;
+  const currentCredentials = useLatest(credentials);
   const [identity, setIdentity] = useState<DeviceIdentity | null>(null);
   const [credentialRejected, setCredentialRejected] = useState(false);
   const [state, setState] = useState<ClientSessionState | null>(null);
@@ -240,15 +246,17 @@ export function useSession(
         }
       });
     },
-    [credentials?.origin, credentials?.token, credentials?.installationId]
+    [credentials, currentCredentials]
   );
 
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- This is the connection to Core: it opens with a Couch, and closes before another one.
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- Nothing of the last connection stays once another one opens.
     setState(null);
     setDevicesVersion(undefined);
     observation.current = null;
     setClock(emptyPlaybackClock);
-    if (!sameCredentials(owner, credentials)) setIdentity(null);
+    setIdentity(null);
     setOwner(credentials);
     setCredentialRejected(false);
     ready.current = false;
@@ -802,7 +810,7 @@ export function useSession(
       socket.current = null;
       socketCredentials.current = null;
     };
-  }, [credentials?.origin, credentials?.token, credentials?.installationId]);
+  }, [credentials, command, currentCredentials]);
 
   const current = sameCredentials(owner, credentials);
   const snapshot = current ? state : null;
@@ -828,10 +836,12 @@ export function useSession(
     [publicDetails, installationName, player]
   );
 
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser's storage knows this Couch at the next start, before it answers.
   useEffect(() => {
-    if (credentials && details) rememberConnection(origin, details);
-  }, [origin, details, !!credentials]);
+    if (isGiven && details) rememberConnection(origin, details);
+  }, [origin, details, isGiven]);
 
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core says who this device is, and again once a device was changed.
   useEffect(() => {
     if (!current || status !== "connected" || !credentials) return;
     const controller = new AbortController();
@@ -877,14 +887,8 @@ export function useSession(
         setIdentity(caller);
     })().catch(() => {});
     return () => controller.abort();
-  }, [
-    credentials?.origin,
-    credentials?.token,
-    credentials?.installationId,
-    current,
-    status,
-    devicesVersion,
-  ]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Each change of a device counts up this version.
+  }, [credentials, currentCredentials, current, status, devicesVersion]);
 
   const readObservation = useCallback(
     () =>
@@ -893,7 +897,7 @@ export function useSession(
       ready.current
         ? observation.current
         : null,
-    [credentials?.origin, credentials?.token, credentials?.installationId]
+    [credentials, currentCredentials]
   );
 
   const reconnect = useCallback(() => retryNow.current?.(), []);

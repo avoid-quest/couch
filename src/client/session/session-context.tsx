@@ -11,6 +11,9 @@ import {
   type PropsWithChildren,
 } from "react";
 
+import { useLatest } from "@/latest";
+import { useStateFor } from "@/state-for";
+
 import type {
   Action,
   ConnectionInfo,
@@ -75,6 +78,8 @@ const installationKey = "couch.remote-installation-id";
 const nativeHost = isNativeHost();
 const tvPresentation = isTvPresentation();
 let cacheSequence = 0;
+const createCache = () => ({ id: ++cacheSequence, client: createQueries() });
+const loadGamepad = () => import("../gamepad");
 const domains: readonly Domain[] = [
   "progress",
   "radio",
@@ -211,21 +216,20 @@ export function SessionGate({ children }: PropsWithChildren) {
   );
   const [host, setHost] = useState<ConnectionInfo | null>(null);
   const [hostAttempt, setHostAttempt] = useState(0);
-  const [booting, setBooting] = useState(localHost);
+  const [booting, setBooting] = useStateFor(
+    `${localHost} ${hostAttempt}`,
+    () => localHost
+  );
   const [linkedPairingCode, setLinkedPairingCode] = useState(() =>
     nativeHost ? "" : pairingCodeFromHash(location.hash)
   );
   const ownQuality = useVideoQualityPreference();
   const [dismissedChooser, setDismissedChooser] = useState<string | null>(null);
-  const [requestedChooser, setRequestedChooser] = useState<string | null>(null);
   const chooserRequests = useRef(0);
-  const dismissChooser = useCallback((request: string) => {
-    setDismissedChooser(request);
-    setRequestedChooser(null);
-  }, []);
 
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A pairing code leaves the address once it has been read.
   useEffect(() => {
-    if (linkedPairingCode)
+    if (!nativeHost && pairingCodeFromHash(location.hash))
       history.replaceState(
         history.state,
         "",
@@ -247,12 +251,13 @@ export function SessionGate({ children }: PropsWithChildren) {
     document.documentElement.setAttribute("data-keyboard", "");
     applyTvNavigation(key, false);
   });
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A TV listens to game controllers, also to one that is plugged in later.
   useEffect(() => {
     if (!isTvPresentation()) return;
     let stop = () => {};
     let isOver = false;
     const load = () =>
-      void import("../gamepad").then(
+      void loadGamepad().then(
         ({ readGamepads }) => {
           if (!isOver) stop = readGamepads(navigateByGamepad);
         },
@@ -274,18 +279,18 @@ export function SessionGate({ children }: PropsWithChildren) {
     versions: SessionState["versions"];
   } | null>(null);
   const latestVersions = useRef<SessionState["versions"]>(undefined);
-  const activeQueryClient = useRef<QueryClient | null>(null);
-  const handleVersions = useCallback((versions: SessionState["versions"]) => {
+  const activeClient = useRef<QueryClient>(null);
+  const handleVersions = (versions: SessionState["versions"]) => {
     latestVersions.current = versions;
-    const client = activeQueryClient.current;
+    const client = activeClient.current;
     const previous = revisions.current;
-    if (!client || !previous || previous.client !== client) return;
+    if (!client || previous?.client !== client) return;
     for (const domain of domains) {
       if (versions?.[domain] !== previous.versions?.[domain])
         outdate(client, domain);
     }
     revisions.current = { client, versions };
-  }, []);
+  };
 
   const {
     clock,
@@ -306,9 +311,20 @@ export function SessionGate({ children }: PropsWithChildren) {
     liveSharing,
     localLiveSourceId,
   } = useSession(credentials, handleNavigation, handleVersions);
-  useEffect(
-    () => setLinkedPairingCode((code) => linkedCodeAfter(code, status)),
-    [status]
+  const stillLinkedCode = linkedCodeAfter(linkedPairingCode, status);
+  if (stillLinkedCode !== linkedPairingCode)
+    setLinkedPairingCode(stillLinkedCode);
+  const playbackId = state?.playback;
+  const [requestedChooser, setRequestedChooser] = useStateFor<string | null>(
+    playbackId,
+    (request) => (request?.startsWith(`${playbackId}:`) ? request : null)
+  );
+  const dismissChooser = useCallback(
+    (request: string) => {
+      setDismissedChooser(request);
+      setRequestedChooser(null);
+    },
+    [setRequestedChooser]
   );
   const screenWakeLock = useScreenWakeLock(
     !nativeHost && connected && playingOnDevice(state?.playbacks, deviceId())
@@ -324,23 +340,24 @@ export function SessionGate({ children }: PropsWithChildren) {
     () => ({ ...ownQuality, own: ownQuality.quality, quality }),
     [ownQuality, quality]
   );
-  const qualities = useRef(videoQualityPreference);
-  qualities.current = videoQualityPreference;
+  const qualities = useLatest(videoQualityPreference);
   const toldQuality = useRef<VideoQuality>("auto");
+  const screenQuality = ownQuality.quality;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core tells the other devices which quality this screen takes.
   useEffect(() => {
     if (!connected) toldQuality.current = "auto";
-    else if (toldQuality.current !== ownQuality.quality) {
-      toldQuality.current = ownQuality.quality;
-      void command({
-        type: "screenQuality",
-        quality: ownQuality.quality,
-      }).catch(() => {});
+    else if (toldQuality.current !== screenQuality) {
+      toldQuality.current = screenQuality;
+      void command({ type: "screenQuality", quality: screenQuality }).catch(
+        () => {}
+      );
     }
-  }, [connected, ownQuality.quality]);
+  }, [connected, screenQuality, command]);
   const localName = useLocalDeviceName();
   const ownName = state?.devices?.find(
     (device) => device.id === deviceId()
   )?.name;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core and this device's storage know the same name.
   useEffect(() => {
     if (!connected || !credentials || !ownName) return;
     const unsaved = (reason: unknown) =>
@@ -352,7 +369,10 @@ export function SessionGate({ children }: PropsWithChildren) {
         name: localName,
       }).catch(unsaved);
   }, [connected, credentials, ownName, localName, localHost]);
-  const cacheOwner = [
+  const remoteControlEnabled = details?.remoteControlEnabled === true;
+
+  const isReady = connected && !!state;
+  const cacheOwner = JSON.stringify([
     credentials?.origin,
     credentials?.token,
     credentials?.installationId,
@@ -360,29 +380,18 @@ export function SessionGate({ children }: PropsWithChildren) {
     pairingRequired,
     identity?.authority,
     identity?.device?.id,
-  ] as const;
-  const cacheRef = useRef<{
-    owner: typeof cacheOwner;
-    id: number;
-    client: QueryClient;
-  } | null>(null);
-  if (
-    !cacheRef.current ||
-    cacheRef.current.owner.some((value, index) => value !== cacheOwner[index])
-  )
-    cacheRef.current = {
-      owner: cacheOwner,
-      id: ++cacheSequence,
-      client: createQueries(),
-    };
-  const cache = cacheRef.current;
+  ]);
+  const [cache] = useStateFor(cacheOwner, createCache);
   const queryClient = cache.client;
-  activeQueryClient.current = queryClient;
-  useLayoutEffect(() => () => queryClient.clear(), [queryClient]);
-  const remoteControlEnabled = details?.remoteControlEnabled === true;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- What was read from one Couch, or as somebody else, goes with its cache.
+  useLayoutEffect(() => {
+    activeClient.current = queryClient;
+    return () => queryClient.clear();
+  }, [queryClient]);
 
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core counts up a version for all that is read from it: after a pause everything is read again.
   useEffect(() => {
-    if (!connected || !state) {
+    if (!isReady) {
       revisions.current = null;
       if (!pairingRequired) void queryClient.cancelQueries();
       return;
@@ -395,10 +404,11 @@ export function SessionGate({ children }: PropsWithChildren) {
         versions: latestVersions.current,
       };
     }
-  }, [connected, !!state, queryClient, pairingRequired]);
+  }, [isReady, queryClient, pairingRequired]);
 
   useInterfaceSize(state?.appearance);
 
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The app says when this computer's addresses change.
   useEffect(() => {
     if (localHost)
       return couchApp!.onAddresses((urls) =>
@@ -406,12 +416,16 @@ export function SessionGate({ children }: PropsWithChildren) {
       );
   }, [localHost]);
 
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The styles of the whole page differ in the app and on a TV.
   useEffect(() => {
     document.body.classList.toggle("native-host", nativeHost);
     document.body.classList.toggle("tv-presentation", tvPresentation);
+  }, []);
+
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The app starts Core on this computer, and says where it is.
+  useEffect(() => {
     if (!localHost) return;
     let disposed = false;
-    setBooting(true);
     void couchApp!
       .connection()
       .then((info) => {
@@ -428,24 +442,23 @@ export function SessionGate({ children }: PropsWithChildren) {
     return () => {
       disposed = true;
     };
-  }, [localHost, hostAttempt, setCredentials]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Try again asks the app anew.
+  }, [localHost, hostAttempt, setBooting]);
 
-  const currentCredentials = useRef(credentials);
+  const currentCredentials = useLatest(credentials);
   const commandAttempt = useRef(0);
-  currentCredentials.current = credentials;
 
+  const couch = JSON.stringify([
+    credentials?.origin,
+    credentials?.token,
+    credentials?.installationId,
+  ]);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- What one Couch said goes with it.
   useEffect(() => {
     dismissAll();
-    setRequestedChooser(null);
     return dismissAll;
-  }, [credentials?.origin, credentials?.token, credentials?.installationId]);
-  useEffect(
-    () =>
-      setRequestedChooser((request) =>
-        request?.startsWith(`${state?.playback}:`) ? request : null
-      ),
-    [state?.playback]
-  );
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Another Couch has other things to say.
+  }, [couch]);
 
   const offerUndo = useCallback(
     (text: string, undo: () => Promise<unknown>, limits?: UndoLimits) => {
@@ -453,15 +466,17 @@ export function SessionGate({ children }: PropsWithChildren) {
       const isCurrent = () => !!owner && owner === currentCredentials.current;
       undoable(text, undoPress(undo, isCurrent, limits?.repeats), limits);
     },
-    []
+    [currentCredentials]
   );
 
   const seen = useRef(new Set<string>());
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core sends Up next as it is: what has been in it tells what somebody just added.
   useEffect(() => {
     for (const { id } of state?.queue ?? []) seen.current.add(id);
   }, [state?.queue]);
   const queue = useCallback(
-    async <T,>(work: () => Promise<T>, attempt = ++commandAttempt.current) => {
+    async <T,>(work: () => Promise<T>, ownAttempt?: number) => {
+      const attempt = ownAttempt ?? ++commandAttempt.current;
       const owner = currentCredentials.current;
       const before = readObservation();
       const known = new Set(seen.current);
@@ -500,14 +515,14 @@ export function SessionGate({ children }: PropsWithChildren) {
       }
       return result;
     },
-    [command, offerUndo, readObservation]
+    [command, offerUndo, readObservation, currentCredentials]
   );
 
   const openMixer = useCallback(() => {
     const playback = readObservation()?.playback;
     if (playback)
       setRequestedChooser(`${playback}:here:${++chooserRequests.current}`);
-  }, [readObservation]);
+  }, [readObservation, setRequestedChooser]);
 
   const run = useCallback(
     async function send(
@@ -602,7 +617,15 @@ export function SessionGate({ children }: PropsWithChildren) {
         return false;
       }
     },
-    [command, offerUndo, queue, readObservation]
+    [
+      command,
+      offerUndo,
+      queue,
+      readObservation,
+      currentCredentials,
+      qualities,
+      setRequestedChooser,
+    ]
   );
 
   const savePairing = useCallback((value: Required<Credentials>) => {

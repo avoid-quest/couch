@@ -63,10 +63,7 @@
     "tests/vite-dev-isolation.test.ts"
   ],
   "avoid/no-unreasoned-state-sync": [
-    "src/client/session/playback-clock.ts",
-    "src/client/session/session-context.tsx",
-    "src/client/session/session.ts",
-    "src/client/session/update-center.tsx"
+    "src/client/session/playback-clock.ts"
   ],
   "avoid/no-wall-clock-in-tests": [
     "tests/capture-format.test.ts",
@@ -1159,10 +1156,7 @@
     "tests/web-media.test.ts"
   ],
   "react/exhaustive-effect-dependencies": [
-    "src/client/session/playback-clock.ts",
-    "src/client/session/session-context.tsx",
-    "src/client/session/session.ts",
-    "src/client/session/update-center.tsx"
+    "src/client/session/playback-clock.ts"
   ],
   "react/hook-use-state": [
     "src/client/session/playback-clock.ts",
@@ -1170,9 +1164,6 @@
   ],
   "react/jsx-no-useless-fragment": [
     "src/client/sections/settings/couch/LiveRelaySettings.tsx"
-  ],
-  "react/memo-dependencies": [
-    "src/client/session/session.ts"
   ],
   "react/no-array-index-key": [
     "src/client/sections/updates/ReleaseNotes.tsx"
@@ -1188,10 +1179,6 @@
     "src/client/sections/shell/FirstRun.tsx",
     "src/client/sections/updates/ReleaseNotes.tsx"
   ],
-  "react/refs": [
-    "src/client/session/session-context.tsx",
-    "src/client/session/session.ts"
-  ],
   "react/rules-of-hooks": [
     "src/server/helpers.ts",
     "src/server/live-stream.ts",
@@ -1199,14 +1186,8 @@
     "src/server/ts-repack.ts",
     "tests/sendspin-route.test.ts"
   ],
-  "react/set-state-in-effect": [
-    "src/client/session/session-context.tsx",
-    "src/client/session/session.ts",
-    "src/client/session/update-center.tsx"
-  ],
   "react/todo": [
     "src/client/sections/find/SearchOnlineResults.tsx",
-    "src/client/session/session-context.tsx",
     "src/client/session/session.ts",
     "src/client/session/update-center.tsx"
   ],
