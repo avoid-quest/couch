@@ -73,8 +73,10 @@ mock.module("../src/client/useCouchHotkeys", () => ({
 const play = mock(() => {}),
   pause = mock(() => {}),
   seek = mock((_at: number) => {});
-mock.module("../src/client/components/CouchPlayer", () => ({
-  useCouchPlayer: () => ({
+const video = await import("@avoid.quest/ui/video");
+mock.module("@avoid.quest/ui/video", () => ({
+  ...video,
+  useVideoPlayer: () => ({
     state: { paused: state.player.status === "paused", currentTime: 20, play, pause, seek },
   }),
 }));

@@ -1,12 +1,12 @@
 import { useCallback, useRef, type KeyboardEvent } from "react";
 import { Container, Hotkey, useHotkey, useMedia } from "@videojs/react";
+import { PlayerSigns } from "@avoid.quest/ui/video";
 import { muted, playbackCapabilities } from "@/components/PlaybackTransport";
 import { cn } from "@/lib/utils";
 import { CouchMedia } from "@/session/couch-media";
 import { renderInto } from "@/session/parts";
 import { playbackControls } from "@/session/playback-controls";
 import { useCouchHotkeys } from "@/useCouchHotkeys";
-import { PlayerSigns } from "./PlayerSigns";
 import { pressOnPicture } from "./picture-keys";
 import { useHoldSpeed } from "./useHoldSpeed";
 import type { usePlayerFullscreen } from "./usePlayerFullscreen";
@@ -210,7 +210,7 @@ export function PlayerPicture({
       <Hotkey keys="Space" action="togglePaused" disabled={!canTogglePaused || !remoteKeys} />
       <Hotkey keys="<" action="speedDown" disabled={!speed} />
       <Hotkey keys=">" action="speedUp" disabled={!speed} />
-      <PlayerSigns />
+      <PlayerSigns className="bg-(--player-surface) text-base text-white" />
       {hold.isFast && player?.speed === 2 && (
         <span
           role="status"

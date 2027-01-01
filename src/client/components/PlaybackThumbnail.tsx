@@ -1,6 +1,6 @@
 import { useContext, useLayoutEffect, useState } from "react";
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { PreviewPicture } from "@avoid.quest/ui";
+import { PreviewPicture } from "@avoid.quest/ui/video";
 import { ApiError, apiFetch, apiJson } from "@/api/client";
 import { SessionGateContext } from "@/session/gate-context";
 import { previewAt, type PlaybackPreview } from "../../shared/playback-preview";

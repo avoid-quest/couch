@@ -1,20 +1,12 @@
 import { mediaCaption, metaLine } from "@/media-caption";
 import { comesNext } from "@/sections/now/player-presentation";
-import { PlaybackClockContext, positionAt, usePlaybackClock } from "@/session/playback-clock";
+import { usePlaybackClock } from "@/session/playback-clock";
 import type { ClientSessionState } from "@/session/session";
-import { useContext, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
-import { useMedia } from "@videojs/react";
+import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { SkipForward, Volume2, VolumeX } from "lucide-react";
-import {
-  Button,
-  MediaTime,
-  PlayPauseButton,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  SeekBar,
-  VolumeControl,
-} from "@avoid.quest/ui";
+import { Button, Popover, PopoverContent, PopoverTrigger, VolumeControl } from "@avoid.quest/ui";
+import { MediaTime, PlayButton as VideoPlayButton, SeekBar } from "@avoid.quest/ui/video";
+import { useMedia } from "@videojs/react";
 import type { Action } from "../../shared/protocol";
 import { isRadio } from "../../shared/radio";
 import { heldOutOf } from "../../shared/live-input";
@@ -114,23 +106,10 @@ export function useEndTime(state: ClientSessionState | null | undefined) {
     : undefined;
 }
 
-/** The one CouchPlayer attaches: every control here is fed by it. */
-function useCouchMedia() {
-  const media = useMedia();
-  return media instanceof CouchMedia ? media : null;
-}
-
-/** The second it is at, whenever somebody asks: what plays knows it, and until that is there Core's clock. */
-function useTime() {
-  const media = useCouchMedia();
-  const clock = useContext(PlaybackClockContext);
-  return () => media?.currentTime ?? positionAt(clock);
-}
-
 /**
  * Where it is and the way to another second, only where that means something: media that seeks, or has a length to seek
- * through once loaded (the line stays, disabled, meanwhile). Live media that can't seek shows nothing. The shared SeekBar
- * asks CouchMedia for the time by itself, and a drag sends one seek as it is let go.
+ * through once loaded (the line stays, disabled, meanwhile). Live media that can't seek shows nothing. CouchPlayer's
+ * media feeds it, and a drag sends one seek as it is let go.
  */
 export function PlaybackTimeline({
   state,
@@ -140,38 +119,28 @@ export function PlaybackTimeline({
 }: Omit<Props, "run"> & {
   /** How large the picture of the second pointed at is. */
   picture?: string;
-} & Pick<ComponentProps<typeof SeekBar>, "times" | "timesClassName" | "children" | "className">) {
+} & Pick<ComponentProps<typeof SeekBar>, "times" | "timesClassName" | "tellsSeeks" | "className">) {
   const playbackClock = usePlaybackClock();
-  const media = useCouchMedia();
-  const time = useTime();
-  const { chapters, playbackId } = state.player;
+  const media = useMedia();
+  const { playbackId } = state.player;
   const current = state.queue.find((entry) => entry.id === state.currentEntryId);
   const { seekable, transportReady } = playbackCapabilities(state, connected);
   if (!current || !playbackControls(state).seek) return null;
   const live = current.endless || isRadio(current);
-  const length = playbackClock.duration || current.duration || 0;
   const canSeek = seekable && !!playbackClock.duration;
-  if (!canSeek && (live || !length)) return null;
+  if (!canSeek && (live || !current.duration)) return null;
   return (
     <SeekBar
       {...shown}
       label="Playback position"
-      remaining
-      duration={length}
       disabled={!transportReady || !canSeek}
-      time={time}
-      loaded={() => (media?.buffered.length ? media.buffered.end(0) : 0)}
-      chapters={chapters}
       preview={(second) =>
         playbackId && (
           <PlaybackThumbnail playbackId={playbackId} second={second} className={picture} />
         )
       }
-      onSeek={(second) => {
-        if (media) media.currentTime = second;
-      }}
-      onKeyDown={(event) => {
-        if (/^Arrow(Left|Right)$/.test(event.key)) media?.seekKey();
+      onKeyDownCapture={(event) => {
+        if (/^Arrow(Left|Right)$/.test(event.key) && media instanceof CouchMedia) media.seekKey();
         // Down leaves the timeline for Play/Pause, as on a TV remote, rather than seeking back.
         if (event.key !== "ArrowDown" || event.altKey || event.ctrlKey || event.metaKey) return;
         const play = event.currentTarget
@@ -189,22 +158,20 @@ export function PlaybackTimeline({
 /** Where it is and how long it is, "22:52 / 1:02:44", beside Pause; nothing for what has no length. */
 export function PlayerClock({ state, className }: Pick<Props, "state"> & { className?: string }) {
   const playbackClock = usePlaybackClock();
-  const time = useTime();
   const current = state.queue.find((entry) => entry.id === state.currentEntryId);
   const length = playbackClock.duration || current?.duration || 0;
   if (!current || !length || current.endless || isRadio(current) || !playbackControls(state).seek)
     return null;
-  return <MediaTime duration={length} time={time} className={className} />;
-}
-
-/** Only where it is, for the sign of a key that went to another place. */
-export function PlayerTime() {
-  return <MediaTime duration={undefined} time={useTime()} />;
+  return (
+    <span className={cn("text-sm whitespace-nowrap text-muted-foreground tabular-nums", className)}>
+      <MediaTime type="current" className="text-foreground" /> / <MediaTime type="duration" />
+    </span>
+  );
 }
 
 /**
  * Play, Pause, Replay once it has ended, Try again after an error: one button in its place for every kind of media. With
- * `pageFirst`, a page change's first key lands on it, never on Stop beside it.
+ * `pageFirst`, a page change's first key lands on it, never on Stop beside it. CouchMedia sends each to Core.
  */
 export function PlayButton({
   state,
@@ -212,12 +179,8 @@ export function PlayButton({
   pageFirst = false,
   iconClassName = "size-5",
 }: Omit<Props, "run"> & { pageFirst?: boolean; iconClassName?: string }) {
-  const media = useCouchMedia();
   const { player } = state;
-  const { available, transportReady, pausable, programme, playing } = playbackCapabilities(
-    state,
-    connected,
-  );
+  const { available, transportReady, pausable, programme } = playbackCapabilities(state, connected);
   // A Live has its own bar and page (sections/live).
   if (livePlayback(state)) return null;
   const isCurrent = state.queue.some((entry) => entry.id === state.currentEntryId);
@@ -226,28 +189,17 @@ export function PlayButton({
     isCurrent &&
     (player.status === "error" ||
       (player.status === "loading" && state.radioRetry?.retryAt != null));
-  // An error that trying again won't pass (DRM, region, offline) offers no Try again: the place stays, a disabled Play.
-  const canRetry = hasFailed && !player.lasting;
   const enabled =
     hasEnded || hasFailed ? available && programme && !player.lasting : transportReady && pausable;
   return (
-    <PlayPauseButton
-      inline
-      size="icon"
-      variant="ghost"
+    <VideoPlayButton
       className="text-foreground"
-      iconClassName={cn("fill-current", iconClassName)}
+      iconClassName={iconClassName}
       data-page-first={(pageFirst && enabled) || undefined}
       data-play-button
       disabled={!enabled}
-      isPlaying={playing && !hasFailed}
-      hasEnded={hasEnded}
-      hasFailed={canRetry}
-      // CouchMedia sends Play, Pause, Replay and Try again to Core.
-      onClick={() => {
-        if (media?.paused) void media.play();
-        else media?.pause();
-      }}
+      // An error that trying again won't pass (DRM, region, offline) offers no Try again: the place stays, a disabled Play.
+      canRetry={hasFailed && !player.lasting}
     />
   );
 }

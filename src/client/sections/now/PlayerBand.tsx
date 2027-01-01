@@ -1,14 +1,7 @@
 import { useRef, type RefObject } from "react";
-import { CaptionsButton } from "@videojs/react";
-import {
-  CaptionsIcon,
-  CaptionsOffIcon,
-  ChevronDownIcon,
-  ChevronUpIcon,
-  Maximize,
-  Minimize,
-} from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon, Maximize, Minimize } from "lucide-react";
 import { Button, PlayerControl, PlayerControls } from "@avoid.quest/ui";
+import { CaptionsButton } from "@avoid.quest/ui/video";
 import { PlaybackGear } from "@/components/PlaybackGear";
 import {
   NextButton,
@@ -27,7 +20,6 @@ import { DevicesButton } from "@/sections/mixer/DevicesButton";
 import { useBottomBar } from "@/sections/shell/bottom-bar";
 import { chapterAt, comesNext } from "./player-presentation";
 import { ChaptersTool } from "./ChaptersTool";
-import { SoughtFrame } from "./SoughtFrame";
 import { hasUpNext } from "./UpNextButton";
 import { UpNextTool } from "./UpNextTool";
 import type { usePlayerFullscreen } from "./usePlayerFullscreen";
@@ -114,12 +106,11 @@ export function PlayerBand({
           <PlaybackTimeline
             state={state}
             connected={connected}
-            picture="w-72 outline-2 outline-white"
+            picture="max-w-56 sm:max-w-72 outline-2 outline-white"
             times={isPhone || peek ? "beside" : undefined}
             timesClassName="text-sm"
-          >
-            {tvPresentation && osd && <SoughtFrame />}
-          </PlaybackTimeline>
+            tellsSeeks={tvPresentation && osd}
+          />
           {/* On air there is nothing to seek: how far the show got stands in the timeline's place. */}
           {!player?.seekable && <RadioProgress show={show} className="h-6 max-w-none" />}
           {peek && <PeekKeys queueOpen={queueOpen} />}
@@ -153,7 +144,7 @@ export function PlayerBand({
                       run={run}
                     />
                   </PlayerControl>
-                  <SubtitlesButton disabled={!transportReady} />
+                  <CaptionsButton disabled={!transportReady} />
                   {/* A phone has them at the top. */}
                   {!isPhone && (
                     <PlaybackGear
@@ -195,27 +186,6 @@ export function PlayerBand({
         </div>
       )}
     </div>
-  );
-}
-
-/** One press for subtitles, where there are any; which ones is in Options. */
-function SubtitlesButton({ disabled }: { disabled: boolean }) {
-  return (
-    <CaptionsButton
-      disabled={disabled}
-      label={({ subtitlesShowing }) =>
-        subtitlesShowing ? "Turn subtitles off" : "Turn subtitles on"
-      }
-      render={(props, { subtitlesShowing }) => (
-        <Button {...props} variant="ghost" size="icon" title="Subtitles" disabled={disabled}>
-          {subtitlesShowing ? (
-            <CaptionsIcon aria-hidden="true" />
-          ) : (
-            <CaptionsOffIcon aria-hidden="true" />
-          )}
-        </Button>
-      )}
-    />
   );
 }
 
