@@ -35,6 +35,7 @@ import { StatusError } from "./messages";
 import { runtime } from "./runtime";
 
 export class SongRecognitionError extends StatusError {
+  override name = "SongRecognitionError";
   constructor(message: string, status = 502) {
     super(message, status);
   }

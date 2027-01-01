@@ -7,6 +7,7 @@ import { createInterface } from "node:readline";
 import type { CompressorSettings } from "@avoid.quest/media/effects";
 
 import { compressorFilter } from "../shared/compressor";
+import { messageOf } from "../shared/message-of";
 import type { PlaybackCommand, PlayerState } from "../shared/protocol";
 import { toneFilter, type Tone } from "../shared/tone";
 import { volumeFor } from "../shared/volume";
@@ -60,7 +61,7 @@ export function createMpv(report: (state: PlayerState) => void) {
     report(state);
   };
   const notStarted = (error: unknown) => {
-    logMpv(error instanceof Error ? error.message : String(error));
+    logMpv(messageOf(error));
     publish({
       status: "error",
       error: "This channel's player didn't start. Try again.",
@@ -287,9 +288,9 @@ export function createMpv(report: (state: PlayerState) => void) {
               });
               attach(process, message.source, ipc);
             },
-            (error: Error) => {
+            (error: unknown) => {
               if (generation === attempt && state.playbackId === playbackId)
-                publish({ status: "error", error: error.message });
+                publish({ status: "error", error: messageOf(error) });
             }
           );
           break;

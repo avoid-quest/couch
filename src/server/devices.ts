@@ -7,17 +7,20 @@ import {
   type Device,
   type DeviceIdentity,
 } from "../shared/devices";
+import { messageOf } from "../shared/message-of";
 import { ADMIN_ONLY, StatusError } from "./messages";
 import { readProviderBytes } from "./providers/http";
 import type { Store } from "./store";
 
-export class ControllerError extends StatusError {}
+export class ControllerError extends StatusError {
+  override name = "ControllerError";
+}
 
 export function deviceName(value: unknown) {
   try {
     return normalizeDeviceName(value);
   } catch (error) {
-    throw new ControllerError((error as Error).message);
+    throw new ControllerError(messageOf(error));
   }
 }
 
@@ -71,7 +74,7 @@ export async function settingFields(
     new AbortController().signal,
     new ControllerError("The request is too large.", 413),
     new ControllerError("Send a JSON object.")
-  ).catch((error) => {
+  ).catch((error: unknown) => {
     throw error instanceof ControllerError
       ? error
       : new ControllerError("Couldn't read the request.");

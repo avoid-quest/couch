@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 
 import { Predicate } from "effect";
 
+import { messageOf } from "../shared/message-of";
 import type { Helper } from "./helpers";
 
 export type SelectedHelper = {
@@ -115,9 +116,9 @@ export function updateStatus(
       change(status);
       await writeJson(join(directory, "status.json"), status);
     })
-    .catch((error: Error) =>
+    .catch((error: unknown) =>
       console.error(
-        `Couch helpers: couldn't record the helpers' status: ${error.message}`
+        `Couch helpers: couldn't record the helpers' status: ${messageOf(error)}`
       )
     );
   return writing;

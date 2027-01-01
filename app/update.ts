@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { app, Notification } from "electron";
 import updater from "electron-updater";
 
+import { messageOf } from "../src/shared/message-of";
 import {
   isUpdateChannel,
   isUpdateVersion,
@@ -67,7 +68,7 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
     } catch (error) {
       logAppError(
         "update",
-        `Couldn't remove the last update: ${(error as Error).message}`
+        `Couldn't remove the last update: ${messageOf(error)}`
       );
     }
   }
@@ -173,6 +174,8 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
     }
   } catch {}
   const reported = new WeakSet<Error>();
+  const isReported = (error: unknown) =>
+    error instanceof Error && reported.has(error);
   autoUpdater.on("error", (error: Error & { code?: string }) => {
     if (!noRelease(error) && !reported.has(error)) {
       reported.add(error);
@@ -195,13 +198,13 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
     } catch (error) {
       logAppError(
         "update",
-        `Couldn't remember the blocked update: ${(error as Error).message}`
+        `Couldn't remember the blocked update: ${messageOf(error)}`
       );
     }
   };
   let swapping: Promise<void> | null = null;
   const swap = (relaunch: boolean) =>
-    (swapping ??= swapAppOnExit(relaunch).catch((error) => {
+    (swapping ??= swapAppOnExit(relaunch).catch((error: unknown) => {
       swapping = null;
       throw error;
     }));
@@ -209,8 +212,11 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
     app.on("quit", (_event, code) => {
       if (code !== 0) return;
       if (appOnly)
-        return void swap(false).catch((error) =>
-          logAppError("update", `Couldn't start the update: ${error.message}`)
+        return void swap(false).catch((error: unknown) =>
+          logAppError(
+            "update",
+            `Couldn't start the update: ${messageOf(error)}`
+          )
         );
       if (staged && autoUpdater.autoInstallOnAppQuit) remember(staged);
     });
@@ -233,7 +239,7 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
       });
       throw error;
     }
-    void finishInstall(expected, delay, interrupt).catch((error) => {
+    void finishInstall(expected, delay, interrupt).catch((error: unknown) => {
       set({
         status: "ready",
         error:
@@ -241,8 +247,9 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
             ? error.message
             : "Couldn't install the update. Try again later.",
       });
-      const failure = `Couldn't install the update: ${error.message}`;
-      if (error.message === UPDATE_INTERRUPTS_PLAYBACK || reported.has(error))
+      const message = messageOf(error);
+      const failure = `Couldn't install the update: ${message}`;
+      if (message === UPDATE_INTERRUPTS_PLAYBACK || isReported(error))
         console.error(appDiagnostic("update", "error", failure));
       else logAppError("update", failure);
     });
@@ -257,8 +264,8 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
     if (!interrupt && (await playing?.()))
       throw new Error(UPDATE_INTERRUPTS_PLAYBACK);
     if (appOnly === version) {
-      await swap(true).catch((error) => {
-        logAppError("update", `Couldn't start the update: ${error.message}`);
+      await swap(true).catch((error: unknown) => {
+        logAppError("update", `Couldn't start the update: ${messageOf(error)}`);
         const failure = new Error(
           "Couldn't install the update. Try again later."
         );
@@ -272,8 +279,11 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
       "start",
       "--no-block",
       `couch-update@${version}.service`,
-    ]).catch((error) => {
-      logAppError("update", `Couldn't start the TV update: ${error.message}`);
+    ]).catch((error: unknown) => {
+      logAppError(
+        "update",
+        `Couldn't start the TV update: ${messageOf(error)}`
+      );
       set({
         status: "ready",
         error:
@@ -317,8 +327,8 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
         }
       } else ready(found.version);
     } catch (error) {
-      const failure = `Update failed: ${error instanceof Error ? error.message : error}`;
-      if (noRelease(error) || (error instanceof Error && reported.has(error)))
+      const failure = `Update failed: ${messageOf(error)}`;
+      if (noRelease(error) || isReported(error))
         console.error(appDiagnostic("update", "error", failure));
       else logAppError("update", failure);
       set({
@@ -362,7 +372,7 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
       } catch (error) {
         logAppError(
           "update",
-          `Couldn't remove the last update: ${(error as Error).message}`
+          `Couldn't remove the last update: ${messageOf(error)}`
         );
       }
     follow(channel);

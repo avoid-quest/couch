@@ -192,7 +192,7 @@ export async function selectYouTubeMedia(
 
   const sizes = candidates(formats);
   let triedHls = false;
-  let hlsError: unknown;
+  let hlsError: ExtractionError | undefined;
   const tryHlsFallback = async (): Promise<WebMediaSource | undefined> => {
     if (!hls || triedHls) return undefined;
     triedHls = true;

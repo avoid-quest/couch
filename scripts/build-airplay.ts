@@ -5,6 +5,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
+import { isMissing } from "./is-missing.ts";
+
 const exec = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -29,16 +31,20 @@ export const uxplayBuildPackages = [
   "libgstreamer-plugins-base1.0-dev",
 ];
 
+const output = (error: unknown) =>
+  error instanceof Error && "stderr" in error
+    ? String(error.stderr)
+    : String(error);
 const run = (command: string, args: string[], cwd: string) =>
-  exec(command, args, { cwd, maxBuffer: 16 * 1024 * 1024 }).catch((error) => {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT")
-      throw new Error(
-        `Packaging Couch's AirPlay receiver on Linux requires ${command}. Install ${uxplayBuildPackages.join(" ")} and git.`
-      );
-    throw new Error(
-      `${command} ${args.join(" ")} failed:\n${(error as { stderr?: string }).stderr ?? error}`
-    );
-  });
+  exec(command, args, { cwd, maxBuffer: 16 * 1024 * 1024 }).catch(
+    (error: unknown) => {
+      if (isMissing(error))
+        throw new Error(
+          `Packaging Couch's AirPlay receiver on Linux requires ${command}. Install ${uxplayBuildPackages.join(" ")} and git.`
+        );
+      throw new Error(`${command} ${args.join(" ")} failed:\n${output(error)}`);
+    }
+  );
 
 export async function buildAirPlay(
   platform: string,

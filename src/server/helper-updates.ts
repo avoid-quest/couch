@@ -1,4 +1,5 @@
 import type { HelperUpdate, HelperUpdates } from "../shared/helper-updates";
+import { messageOf } from "../shared/message-of";
 import { readStatus } from "./helper-status";
 import { helpersToUpdate, updateHelper, type Helper } from "./helpers";
 
@@ -61,10 +62,10 @@ export function createHelperUpdates(directory: string) {
         })
       );
     })()
-      .catch((error: Error) => {
+      .catch((error: unknown) => {
         state.items = state.items.map((item) =>
           item.status === "checking"
-            ? { ...item, status: "error", error: error.message }
+            ? { ...item, status: "error", error: messageOf(error) }
             : item
         );
       })

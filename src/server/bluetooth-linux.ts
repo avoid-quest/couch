@@ -8,6 +8,7 @@ import type {
   BluetoothOperation,
   BluetoothState,
 } from "../shared/bluetooth";
+import { messageOf } from "../shared/message-of";
 
 const limit = 60_000;
 const run = (
@@ -84,7 +85,7 @@ export function linuxBluetooth() {
     if (action.op === "power") await run(["power", "on"], 10_000, signal);
     else if (action.op === "scan")
       await run(["--timeout", "30", "scan", "on"], 35_000, signal).catch(
-        (error) => {
+        (error: unknown) => {
           if (!signal.aborted) throw error;
         }
       );
@@ -101,8 +102,8 @@ export function linuxBluetooth() {
     else throw new Error("Unknown Bluetooth action.");
   };
   const inventory = async (): Promise<BluetoothState> => {
-    const controller = await run(["show"], 4_000).catch((error) => {
-      if (/No default controller/.test(error.message)) return null;
+    const controller = await run(["show"], 4_000).catch((error: unknown) => {
+      if (/No default controller/.test(messageOf(error))) return null;
       throw error;
     });
     if (!controller) return { adapter: "absent", devices: [], operation };
@@ -163,11 +164,13 @@ export function linuxBluetooth() {
         };
         void perform(action, controller.signal).then(
           () => settle(id, "finished", null),
-          (error: Error) =>
+          (error: unknown) =>
             settle(
               id,
               "error",
-              controller.signal.aborted ? "Bluetooth stopped." : error.message
+              controller.signal.aborted
+                ? "Bluetooth stopped."
+                : messageOf(error)
             )
         );
       }

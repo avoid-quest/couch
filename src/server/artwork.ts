@@ -194,10 +194,12 @@ export async function artworkResponse(
     const result = await cache.read(
       target.href,
       async (cancellation) => {
-        const saved = await read(target.href, cancellation).catch((error) => {
-          if (error === otherKind || cancellation.aborted) throw error;
-          return null;
-        });
+        const saved = await read(target.href, cancellation).catch(
+          (error: unknown) => {
+            if (error === otherKind || cancellation.aborted) throw error;
+            return null;
+          }
+        );
         if (saved) return saved;
         const address = await current(target.href);
         return address && address !== target.href

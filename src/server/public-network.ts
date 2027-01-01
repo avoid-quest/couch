@@ -11,6 +11,7 @@ import { Schema } from "effect";
 export { stripCrossOriginHeaders } from "@avoid.quest/sources";
 
 export class PublicNetworkError extends TypeError {
+  override name = "PublicNetworkError";
   readonly code = "ERR_NON_PUBLIC_ADDRESS";
   constructor() {
     super("The website points to a non-public network address.");
@@ -66,6 +67,6 @@ export async function publicFetch(
   } catch (error) {
     if (!isRefusal(error)) throw error;
     if (error.reason === "non-public-address") throw new PublicNetworkError();
-    throw new TypeError(error.message);
+    throw new TypeError(error.message, { cause: error });
   }
 }

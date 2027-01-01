@@ -21,7 +21,9 @@ export const record = (kind, fields) => ({
   ...fields,
 });
 
-class Timeout extends Error {}
+class TimeoutError extends Error {
+  name = "TimeoutError";
+}
 export async function observe(timeout, read) {
   const started = performance.now();
   let timer;
@@ -30,12 +32,12 @@ export async function observe(timeout, read) {
     const value = await Promise.race([
       read(),
       new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Timeout()), timeout);
+        timer = setTimeout(() => reject(new TimeoutError()), timeout);
       }),
     ]);
     return { status: "observed", ms: ms(), value };
   } catch (error) {
-    return error instanceof Timeout
+    return error instanceof TimeoutError
       ? { status: "timeout", ms: ms() }
       : { status: "unavailable", ms: ms(), reason: redact(error, 200) };
   } finally {

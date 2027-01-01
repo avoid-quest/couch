@@ -36,7 +36,9 @@ type Row = Omit<SavedPlaylist, "entries" | "source"> & {
   source: string | null;
 };
 
-class PlaylistError extends StatusError {}
+class PlaylistError extends StatusError {
+  override name = "PlaylistError";
+}
 
 const identifier = (value: unknown): value is string =>
   typeof value === "string" && /^[\w-]{1,80}$/.test(value);
@@ -161,7 +163,7 @@ function resolvedSource(
     return Promise.reject(
       new PlaylistError("Saving from sources is not available on this TV.", 503)
     );
-  return resolve(source).catch((reason) => {
+  return resolve(source).catch((reason: unknown) => {
     if (reason instanceof PlaylistError) throw reason;
     if (reason instanceof ProviderError)
       throw new PlaylistError(reason.message, reason.status);
