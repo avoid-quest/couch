@@ -19,7 +19,6 @@ import type {
 } from "../src/shared/protocol";
 import { withState } from "./whole-state.fixture";
 
-// Actual REST -> Hub -> Session -> renderer load, using private SQLite and offline helpers.
 test(
   "Core resumes alias history on the requested device with selected occurrence and quality",
   { timeout: 15_000 },

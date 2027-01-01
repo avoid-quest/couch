@@ -402,7 +402,6 @@ test(
       ],
       { maxBuffer: 4 * 1024 * 1024 },
     );
-    // The second sound track changes from 440 to 1000 Hz after 20 of its 40 seconds.
     const film = execFileSync(
       ffmpeg,
       [
@@ -463,7 +462,6 @@ test(
       proxy: async (signal: AbortSignal) => {
         const proxy = await createPublicMediaProxy(signal, undefined, async (hostname) => {
           checked.push(hostname);
-          // Only this public-name fixture is routed locally; production uses lookupPublic.
           return hostname === "radio.test"
             ? [{ address: "127.0.0.1", family: 4 }]
             : lookupPublic(hostname);

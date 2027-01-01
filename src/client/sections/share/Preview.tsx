@@ -2,7 +2,6 @@ import { shareSign } from "@/components/share-sign";
 import { cn } from "@/lib/utils";
 import type { LiveSharing } from "@/session/live";
 
-/** A silent picture of what goes out, from the capture the page already holds; a sound's sign where there is none. */
 export function Preview({ sharing, className }: { sharing: LiveSharing; className?: string }) {
   if (!sharing.stream.getVideoTracks().length) {
     const Icon = shareSign(sharing.source);

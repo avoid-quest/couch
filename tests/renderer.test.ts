@@ -8,8 +8,6 @@ import type { PlaybackCommand, PlayerState } from "../src/shared/protocol";
 import { heldBack } from "../src/shared/tone";
 import { sendspinVolume } from "../src/shared/volume";
 
-// The renderer turns Core's commands into a mix, and what kit's player says of it into Core's reports. Kit tests that
-// its player plays a mix, so here a stand-in keeps the mix and says what each test tells it to.
 type Item = { id: string; load: Load; stream?: MediaStream };
 type Load = Extract<PlaybackCommand, { type: "load" }>;
 type Heard = kit.ChannelState<Item>;
@@ -18,9 +16,7 @@ let mix: kit.Mix<Item> = { channels: {} };
 let state: kit.PlayerState<Item> = { channels: {}, lead: undefined, outputs: {} };
 let time = 0;
 let clock: (() => kit.ClockSample) | undefined;
-/** What the player was asked to do, and every channel it had. */
 let asked: string[] = [];
-/** What it loaded, what it is on, and what it has ready behind that, which it throws away with a pause. */
 let loaded: string[] = [];
 let on: string | undefined;
 let ahead: string | undefined;
@@ -73,7 +69,6 @@ const player = {
   pause: () => {
     asked.push("pause");
     ahead = undefined;
-    // With a pause it turns to what was about to take over.
     if (state.channels.playback?.next) says({ next: undefined, paused: true, status: "paused" });
   },
   seek: (_channel: string, second: number) => {
@@ -130,7 +125,6 @@ const load = (changes: Partial<Load> = {}) =>
   });
 const tell = (command: Record<string, unknown>) =>
   renderer.play({ playbackId: "playback", ...command } as PlaybackCommand);
-/** Where the player would play the channel from. */
 const address = () =>
   Effect.runSync(options.resolve(channel()!.source!, false)) as kit.ResolvedSource;
 const plays = { duration: 60, paused: false, picture: true, status: "playing" } as const;
@@ -193,7 +187,6 @@ test("a load takes the place of the last one at once, and each command is one re
   expect(last()).toMatchObject({ playbackId: null, status: "idle" });
 });
 
-// The player loads what waits in its queue ahead, and turns to it as the current item ends.
 const turns = () => {
   const queue = channel()!.queue!;
   mix = { ...mix, channels: { playback: { ...channel(), queue: { ...queue, currentIndex: 1 } } } };
@@ -223,7 +216,6 @@ test("what comes next is loaded ahead, and waits for Core once the current item 
   expect(localMedia("playback")!.currentTime).toBeGreaterThanOrEqual(59.8);
   asked = [];
   renderer.play(next);
-  // It stays loaded.
   expect(asked).toEqual(["mix", "play"]);
   expect(channel()).toMatchObject({ queue: undefined, source: { id: "next" } });
   expect(last()).toMatchObject({ playbackId: "next", duration: 90 });
@@ -243,7 +235,6 @@ test("a group's next picture is loaded ahead where somebody sees it, and starts 
   expect(channel()?.queue?.entries.map(({ id }) => id)).toEqual(["playback", "next"]);
   asked = [];
   renderer.play({ ...picture, paused: true });
-  // It stays loaded, as nothing is paused, and follows once its sound runs.
   expect(asked).toEqual(["mix"]);
   shared = { position: -0.1, speed: 1 };
   expect(clock?.()).toBeNull();
@@ -261,16 +252,13 @@ test("a group's last picture plays on where the next one's clock comes before it
   load({ follow: clocked, output });
   renderer.play({ type: "next", load: second });
   renderer.play(second);
-  // What plays now was ready itself once.
   shared = { position: 0, speed: 1 };
   clock?.();
   shared = { position: 50, speed: 1 };
   expect(clock?.()).toMatchObject({ position: 50 });
   renderer.play({ type: "next", load: { ...second, playbackId: "third" } });
-  // As late as over a busy Wi-Fi.
   at = 180;
   shared = { position: -0.22, speed: 1 };
-  // Held still, the player would drop what it has ready.
   expect(clock?.()).toMatchObject({ position: 50.18, speed: 1 });
   now.mockRestore();
 });
@@ -298,7 +286,6 @@ for (const [what, changes] of [
     renderer.play({ type: "next", load: { ...next, ...changes } });
     const before = mix;
     renderer.play({ ...next, ...changes });
-    // What the player does while the last one still plays.
     mix = before;
     says({ refused: before.channels.playback!.queue!.entries[1] });
     expect(channel()?.source?.id).toBe("next");
@@ -319,7 +306,6 @@ test("an item that breaks off before its end says where", () => {
   expect(last()!.position).toBeLessThan(46);
 });
 
-// Core has forgotten it: the player mustn't turn to it by itself, as it does when the current item breaks off.
 test("what was loaded ahead is dropped with a seek or a pause", () => {
   load();
   says(plays);
@@ -357,7 +343,6 @@ test("Next plays what is loaded ahead without loading it again, and the current 
   };
   press("soon");
   expect([asked, loaded]).toEqual([["mix", "play"], []]);
-  // Core hears nothing of the current item under the next one's name.
   time = 25;
   says({ next: channel()!.source });
   expect(last()).toMatchObject({
@@ -366,7 +351,6 @@ test("Next plays what is loaded ahead without loading it again, and the current 
     position: 0,
     duration: null,
   });
-  // It has no data yet: then the current one falls silent, and Core hears of no pause.
   const heard = reports.length;
   await Bun.sleep(320);
   expect([asked, channel()?.muted]).toEqual([["mix", "play", "mix"], true]);
@@ -375,13 +359,11 @@ test("Next plays what is loaded ahead without loading it again, and the current 
   expect(reports.slice(heard)).toMatchObject([
     { playbackId: "soon", status: "playing", duration: 90 },
   ]);
-  // Who seeks before it is heard means the next one.
   press("sought");
   says({ next: channel()!.source });
   asked = [];
   renderer.play({ type: "seek", playbackId: "sought", position: 20 });
   expect(asked).toEqual(["pause", "play", "seek 20"]);
-  // An iPhone may not let one song begin beside another.
   Object.assign(globalThis, { GestureEvent: class {} });
   press("iphone");
   expect(asked).toEqual(["pause", "mix", "play"]);
@@ -395,16 +377,13 @@ test("a command for another item changes nothing", () => {
   expect(mix).toBe(before);
 });
 
-// Every other player (a group's speakers, mpv) is sent the number that plays at this gain.
 test("a lone Device plays volume v at gain v/100", () => {
   for (const volume of [100, 80, 50, 30, 10, 0]) {
     renderer.play({ type: "volume", volume });
-    // An output the mix doesn't name plays at its rest, 1.
     expect(mix.outputs?.main?.volume ?? 1).toBe(volume / 100);
   }
 });
 
-// What the official Sendspin player plays a volume at, with its own code.
 const sdkGain = (volume: number) => {
   const gainNode = { gain: { value: Number.NaN } };
   const scheduler = { gainNode, stateManager: { volume, muted: false }, useHardwareVolume: false };
@@ -413,7 +392,6 @@ const sdkGain = (volume: number) => {
 };
 const dB = (gain: number, wanted: number) => Math.abs(20 * Math.log10(gain / wanted));
 
-// A lone Device plays volume v at gain v/100. The player takes whole numbers, which cost at most 0.3 dB from 10 up.
 test("a speaker in a group plays a volume as loud as a lone Device does", () => {
   expect(sdkGain(sendspinVolume(0))).toBe(0);
   for (let volume = 10; volume <= 100; volume++)
@@ -447,7 +425,6 @@ test("a paused load stays paused, and is loading until its media says what it is
   expect(last()?.status).toBe("paused");
 });
 
-// hls.js knows how long a film is before it goes to its place, and the player says 0 until then.
 test("a film that is still on its way to its place says that place, not the start", () => {
   load({ paused: true, startPosition: 183 });
   says({ duration: 660, status: "paused" });
@@ -456,7 +433,6 @@ test("a film that is still on its way to its place says that place, not the star
   time = 184;
   says({ picture: true });
   expect(last()?.position).toBe(184);
-  // Somebody goes back to the start.
   tell({ type: "seek", position: 0 });
   expect(last()?.position).toBe(0);
   load({ playbackId: "next" });
@@ -473,7 +449,6 @@ test("a seek that the player has yet to follow is where Core hears that it is", 
   expect(last()?.position).toBe(40);
 });
 
-// Kit pauses and plays again around a seek, and what has ended by then would start over.
 test("a seek to the end stops just short of it, so it ends there and never starts over", () => {
   load();
   says(plays);
@@ -484,14 +459,12 @@ test("a seek to the end stops just short of it, so it ends there and never start
     "seek 59",
     "seek 0",
   ]);
-  // The rest of quick presses comes once it is over. From there one can go back.
   says({ status: "ended" });
   asked = [];
   for (const position of [60, 20]) tell({ type: "seek", position });
   expect(asked).toEqual(["seek 20"]);
 });
 
-// Core sends a group's seek only to the shared sound, whose clock takes the picture there.
 test("a paused picture that its group takes back to the start says the start", () => {
   load({ follow: follow(), paused: true, startPosition: 183 });
   time = 183;
@@ -574,7 +547,6 @@ test("a subtitle file that comes again under another name is still shown", () =>
   says({ ...plays, tracks: [{ ...track, label: "English" }] });
   tell({ source: "/en.vtt", title: "English (again)", type: "addSubtitle" });
   expect(channel()?.subtitleTrack).toBe(0);
-  // One that only the stream lists, by a name of its own, leaves what is chosen.
   says({ tracks: [{ ...track, label: "Inglese" }] });
   tell({ source: "/other.vtt", title: "English", type: "addSubtitle" });
   expect(channel()?.subtitleTrack).toBe(0);
@@ -721,7 +693,6 @@ test("what plays goes on while Core sends it again for the compressor or FX, and
   expect(address()).toMatchObject({ url: source });
   expect(channel()?.effects).toMatchObject([{ id: "compressor", enabled: true }]);
   expect(reports).toMatchObject([{ playbackId: "playback", status: "playing" }]);
-  // Any other load of it begins anew, such as in another quality, or when it is paused or has failed.
   const again = (changes: Partial<Load>, heard: Partial<Heard> = plays) => {
     load();
     says(heard);
@@ -758,7 +729,6 @@ test("the page learns what this Device's player can't do, and how it plays", () 
 });
 
 test("a picture of shared sound is silent, follows its clock and reports the programme's speed", () => {
-  // Core's load for a screen always says paused: the clock decides.
   load({ audioSource: "https://couch.example/sound.m4a", follow: follow(), paused: true });
   expect(asked).toEqual(["none", "mix"]);
   expect(channel()?.muted).toBe(true);
@@ -772,7 +742,6 @@ test("a picture of shared sound is silent, follows its clock and reports the pro
   expect(clock?.()).toEqual({ ...shared, isAired: false });
   says({ paused: true, status: "paused" });
   expect(last()).toMatchObject({ speed: 1.5, status: "paused" });
-  // Until its own clock is there, the next one has its own speed, not the last one's.
   shared = null;
   load({ follow: follow(), playbackId: "next" });
   expect(clock?.()).toBeNull();
@@ -785,11 +754,9 @@ test("the next item doesn't go where the clock says that the last one was", () =
   let at = 0;
   const time = spyOn(performance, "now").mockImplementation(() => at);
   load({ playbackId: "song" });
-  // A second room joins.
   tell({ follow: follow(), playbackId: "song", type: "follow" });
   shared = { position: 209, speed: 1 };
   expect(clock?.()).toMatchObject({ position: 209 });
-  // The film's load overtakes what Core still said of the song's end.
   load({ follow: follow(), playbackId: "film", startPosition: 0 });
   expect(clock?.()).toBeNull();
   shared = { position: 210, speed: 0 };
@@ -798,21 +765,17 @@ test("the next item doesn't go where the clock says that the last one was", () =
   expect(clock?.()).toMatchObject({ position: 0 });
   shared = { position: 30, speed: 1 };
   expect(clock?.()).toMatchObject({ position: 30 });
-  // The next one's sound is about to begin, and its load has yet to come.
   shared = { position: -0.1, speed: 1 };
   expect(clock?.()).toBeNull();
-  // Nothing else comes: it was a seek to the start.
   at = 400;
   expect(clock?.()).toMatchObject({ position: -0.1 });
   shared = { position: 30, speed: 1 };
   expect(clock?.()).toMatchObject({ position: 30 });
-  // The next one's sound has begun right behind this one's, which its picture still shows.
   shared = { position: 0.1, speed: 1 };
   expect(clock?.()).toBeNull();
   at = 800;
   expect(clock?.()).toMatchObject({ position: 0.1 });
   shared = { position: 30, speed: 1 };
-  // One whose sound starts elsewhere than it said is followed there all the same.
   load({ follow: follow(), playbackId: "other", startPosition: 60 });
   expect(clock?.()).toBeNull();
   at = 2800;
@@ -829,7 +792,6 @@ test("what plays follows without loading again, unless only hls.js can tell the 
   tell({ follow: follow(), type: "follow" });
   expect(asked).toEqual(["mix"]);
   expect(clock).toBeDefined();
-  // It goes on as fast as it went, until the clock says how fast the others go.
   expect(last()).toMatchObject({ speed: 1.5 });
   shared = { position: 12, speed: 2 };
   clock?.();
@@ -844,7 +806,6 @@ test("what plays follows without loading again, unless only hls.js can tell the 
   tell({ follow: follow("source-pts"), type: "follow" });
   expect(asked).toEqual(["none", "mix"]);
   expect(address().hls).toEqual(["hls.js", "native"]);
-  // Also of one that has ended, which looks like a recording.
   shared = { position: 1200, speed: 1 };
   expect(clock?.()).toEqual({ ...shared, isAired: true });
 });
@@ -879,7 +840,6 @@ test("a paused station or live stream resumes at its live edge, loading again; a
   tell({ paused: false, type: "pause" });
   expect(asked).toEqual(["none", "mix", "play"]);
   expect(channel()).toMatchObject({ audioTrack: 1 });
-  // A station's own file may have an end; its programme has none.
   says({ duration: 60 });
   expect(last()?.duration).toBeNull();
   load({ startPosition: 5 });
@@ -972,7 +932,6 @@ test("a capture gets each set of its tracks, and its errors can't damage what re
   const empty = channel()?.source;
   tracks.push({ id: "v", kind: "video", label: "" });
   renderer.streamChanged("live", stream);
-  // The player takes an equal item for the same one.
   expect(channel()?.source).not.toEqual(empty);
   expect(kinds(address())).toEqual(["video"]);
   says({ paused: false, status: "playing" });
@@ -1004,9 +963,7 @@ test("Tap to hear asks for the player's sound and for the synced sound, also aft
   const stop = onBlocked((blocked) => heard.push(blocked));
   load();
   says({ duration: 60, paused: false, picture: true, status: "blocked" });
-  // A phone may let nothing play until then, not even a picture without its sound.
   expect(last()?.status).toBe("loading");
-  // Elsewhere it goes on without its sound, a song too.
   says({ without: ["sound"] });
   expect(last()?.status).toBe("playing");
   says({ picture: false });

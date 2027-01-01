@@ -15,7 +15,6 @@ import type { CouchMedia as Media } from "../src/client/session/couch-media";
 import type { ClientSessionState } from "../src/client/session/session";
 import type { Action } from "../src/shared/protocol";
 
-// What the kit's parts tell Couch's, and what reaches Core of it.
 globalThis.matchMedia ??= (() => ({ matches: false })) as unknown as typeof matchMedia;
 let seekBar: ComponentProps<typeof SeekBar>,
   upNext: ComponentProps<typeof SortableList>,

@@ -24,10 +24,8 @@ const track = (name: string, daysAgo: number): ProviderItem => ({
   publishedAt: new Date(today - daysAgo * day).toISOString(),
 });
 
-/** The same without its date. */
 const undated = (name: string): ProviderItem => ({ ...track(name, 0), publishedAt: undefined });
 
-/** A Couch that follows `follows`, whose sources answer with `answers`: whole lists, or the start of longer ones. */
 function couch(
   follows: string[],
   answers: Record<string, ProviderItem[] | Error>,
@@ -60,7 +58,6 @@ function couch(
   return {
     asked,
     look,
-    /** Looks, and looks again once Core has read what was due. */
     lookTwice: async () => {
       settled = Promise.withResolvers<void>();
       await look();
@@ -111,14 +108,12 @@ test("New goes on after the computer's clock was wrong and is put right", async 
   const answers = { page: ["b", "a"].map(undated) };
   const { asked, lookTwice, pass, close } = couch(["page"], answers);
   await lookTwice();
-  // A year ahead: something appears there, and is as new as anything can be once the clock is right again.
   pass(365 * day);
   answers.page = ["c", "b", "a"].map(undated);
   expect((await lookTwice()).titles).toEqual(["c"]);
   pass(-365 * day);
   expect((await lookTwice()).titles).toEqual(["c"]);
   expect(asked).toHaveLength(3);
-  // From here on it is asked once an hour again.
   await lookTwice();
   expect(asked).toHaveLength(3);
   pass(hour);
@@ -148,13 +143,11 @@ test("without dates the first read remembers, a later one shows what appeared, a
   pass(hour);
   answers.channel = ["e", "d", "c", "b"].map(undated);
   expect(await lookTwice()).toMatchObject({ titles: ["e", "d"], dates: [undefined, undefined] });
-  // The feed is back: one of them is new, the other was only shown late, and an older one is newer than Couch knew.
   pass(hour);
   answers.channel = [track("e", 1), track("d", 90), track("c", 2), track("b", 50)];
   const dated = await lookTwice();
   expect(dated.titles).toEqual(["e", "c"]);
   expect(dated.dates).toEqual([track("e", 1).publishedAt, track("c", 2).publishedAt]);
-  // And away again: the dates stay, and what appears now comes first.
   pass(hour);
   answers.channel = ["f", "e", "d", "c", "b"].map(undated);
   const again = await lookTwice();
@@ -174,7 +167,6 @@ test("an old one that moves up into a list that goes on isn't new; in a whole on
     pass(hour);
     answers.page = ["c", "a", "older"].map(undated);
     expect((await lookTwice()).titles).toEqual([...shown]);
-    // What was away for a while isn't new either.
     pass(hour);
     answers.page = ["c", "b", "a"].map(undated);
     expect((await lookTwice()).titles).toEqual([]);
@@ -203,14 +195,12 @@ test("a page taken out of Saved and put back within the hour keeps its news, als
   pass(hour);
   answers.back = [undated("appeared"), undated("old")];
   expect((await lookTwice()).titles).toEqual(["appeared", "stays"]);
-  // Long after Core last read it.
   pass(3 * hour);
   follows.pop();
   expect((await lookTwice()).titles).toEqual(["stays"]);
   pass(hour / 2);
   follows.push("back");
   expect((await look()).titles).toEqual(["appeared", "stays"]);
-  // Away for longer it is forgotten.
   follows.pop();
   await lookTwice();
   pass(hour);
@@ -325,7 +315,6 @@ test("with YouTube's feeds down a channel's Videos are read, and no other channe
   providers.close();
 });
 
-/** What New reads of a page whose site answers `pages`. */
 async function latestOf(page: ProviderItem, pages: Record<string, ProviderItem[]>) {
   const read = async ({ url = "" }) => ({ item: { ...page, url }, items: pages[url] ?? [] });
   const providers = createProviders({

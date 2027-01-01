@@ -1,10 +1,5 @@
-/**
- * A packet with memory of its own. Node cuts small buffers from blocks of 64 KB, and a packet that waits until everyone has
- * played it would keep the whole block, with what others were sent.
- */
 export const ownMemory = (packet: Buffer) => Buffer.from(new Uint8Array(packet).buffer);
 
-// An Opus packet's length from its TOC byte (RFC 6716 3.1), in microseconds.
 export const opusDuration = (packet: Buffer) => {
   const config = packet[0]! >> 3,
     code = packet[0]! & 3;
@@ -16,7 +11,6 @@ export const opusDuration = (packet: Buffer) => {
         : [2.5, 5, 10, 20][config & 3]!;
   return frame * 1000 * (code === 0 ? 1 : code === 3 ? packet[1]! & 0x3f : 2);
 };
-// Splits an Ogg stream into its packets (RFC 3533).
 export function oggPackets(onPacket: (packet: Buffer) => void) {
   let pending: Buffer = Buffer.alloc(0);
   let partial: Buffer[] = [];
@@ -44,8 +38,6 @@ export function oggPackets(onPacket: (packet: Buffer) => void) {
   };
 }
 
-// Splits an MPEG-TS stream into the Opus packets on one PID, with the start trim (pre-skip) in
-// samples that the Opus mapping puts in its first packet's control header.
 export function tsOpusPackets(pid: number, onPacket: (packet: Buffer, trim: number) => void) {
   let pending: Buffer = Buffer.alloc(0);
   let payload: Buffer = Buffer.alloc(0);
@@ -84,7 +76,6 @@ export function tsOpusPackets(pid: number, onPacket: (packet: Buffer, trim: numb
       if (!(control & 1)) continue;
       let at = control & 2 ? 5 + pending[4]! : 4;
       if (pending[1]! & 0x40) {
-        // A new PES packet: the last one's access units must all have been whole.
         if (payload.length || pending.readUIntBE(at, 3) !== 1) throw broken();
         at += 9 + pending[at + 8]!;
       }

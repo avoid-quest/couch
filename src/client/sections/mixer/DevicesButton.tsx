@@ -27,19 +27,13 @@ type Props = {
   connected: boolean;
   run: (action: Action) => Promise<boolean>;
   className?: string;
-  /** In place of where it plays. */
   label?: string;
-  /** In the player that a Remote opened: Stop there is the TV's, and what else plays isn't its matter. */
   isRemote?: boolean;
-  /** By its name on a phone too, where a row has the room. */
   named?: boolean;
-  /** What else plays stands under the devices too: the player has no header for it. */
   elsewhere?: boolean;
 };
 
-/** Where it plays, by name; on a phone only a sign of it. A press opens the mixer: over the button, or from below there. */
 export function DevicesButton(props: Props) {
-  // Another playback starts closed, with its own order.
   return <Panel key={props.state.playback} {...props} />;
 }
 
@@ -58,8 +52,6 @@ function Panel({
   const tv = isTvPresentation();
   const isDesktop = useIsDesktop(),
     isWide = useWideDesktop();
-  // The session remembers the request that was closed, so the now-playing bar and the player each open for it at most
-  // once. Core's request opens every window that looks at the playback; this window's own opens only here.
   const gate = useContext(SessionGateContext);
   const [opened, setOpened] = useState(false);
   const requested = chooserFor(
@@ -69,7 +61,6 @@ function Panel({
   );
   const open = opened || reopens(gate?.dismissedChooser ?? null, requested);
   const [view, setView] = useState<View>("devices");
-  // Taken as it opens: whoever switches the last device off there finds the switches still.
   const chooses = choosesPlace(state, tv);
   const [openedToChoose, setOpenedToChoose] = useState(false);
   const change = (next: boolean) => {
@@ -83,7 +74,6 @@ function Panel({
   };
   const { id, name: place } = shownPlace(state);
   const isPlaying = state.queue.some((entry) => entry.id === state.currentEntryId);
-  // Beside what plays it is a sign: where that is stands in the bar's line, and here as its name. Alone it says the place.
   const isSign = !label && (isPlaying || named);
   const trigger = (
     <Button
@@ -104,18 +94,14 @@ function Panel({
       {!isSign && <span className="truncate">{label ?? place}</span>}
     </Button>
   );
-  // Back leaves a page of the mixer first.
   const onOpenChange = (next: boolean, details: { reason: string; cancel: () => void }) => {
     if (!next && view !== "devices" && details.reason === "escape-key") {
       details.cancel();
       setView(parentOf(view));
     } else change(next);
   };
-  // It opens on a volume, never on a control that changes where it plays, or on what is chosen. A remote's Left and Right
-  // move the volume at once.
   const initialFocus = () => {
     const slider = panel.current?.querySelector<HTMLElement>(sliders);
-    // A volume among other tools waits for OK otherwise (navigation.ts); a device's own doesn't.
     if (tv && slider?.closest("[data-volume]")) adjust(slider);
     return slider ?? panel.current?.querySelector<HTMLElement>("[data-chosen]") ?? true;
   };
@@ -148,7 +134,6 @@ function Panel({
       onOpenChange={onOpenChange}
       title="Devices"
       initialFocus={initialFocus}
-      // It covers a phone's bar, so it has the bar's rows: Couch's line and what plays stay while the devices scroll.
       head={
         isPlaying ? (
           <>
@@ -173,7 +158,6 @@ function Panel({
   );
 }
 
-/** What plays, over the mixer on a phone, which covers the bar. */
 function Playing({
   state,
   connected,

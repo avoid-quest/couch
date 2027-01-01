@@ -10,7 +10,6 @@ export const sentryDsn = typeof COUCH_SENTRY_DSN === "undefined" ? "" : COUCH_SE
 const environment =
   typeof COUCH_SENTRY_ENVIRONMENT === "undefined" ? "development" : COUCH_SENTRY_ENVIRONMENT;
 
-// Trace fixed Core endpoints. An unknown /api/ path can itself be a media title or credential.
 export const tracedApiPaths = new Set([
   "/api/appearance",
   "/api/artwork",
@@ -33,7 +32,6 @@ export const tracedApiPaths = new Set([
   "/api/ws",
 ]);
 
-// Full form, or compressed with "::". Times and FFmpeg's [0:a] have neither. Node appends :port.
 const ipv6 =
   "(?:(?:[\\da-f]{1,4}:){7}[\\da-f]{1,4}|[\\da-f]{1,4}(?::[\\da-f]{1,4})*::(?:[\\da-f]{1,4}(?::[\\da-f]{1,4})*)?|::[\\da-f]{1,4}(?::[\\da-f]{1,4})*)(?:%\\w+)?";
 const address = new RegExp(
@@ -41,8 +39,6 @@ const address = new RegExp(
   "gi",
 );
 
-// A report keeps a media host's name but never a device's or another Couch's network address.
-// Addresses go before redact, whose hardware-address rule would leave an IPv6 prefix behind.
 export const scrub = (value: unknown) =>
   redact(String(value instanceof Error ? value.message : value).replace(address, "[address]"));
 
@@ -63,7 +59,6 @@ export const sentryOptions = {
   environment,
   release: `couch@${version}`,
   tracesSampleRate: environment === "development" ? 1 : 0.1,
-  // Pairing codes, private media URLs and host tokens can occur in requests and console output.
   maxBreadcrumbs: 0,
   sendClientReports: false,
   beforeSend<T extends Pick<ErrorEvent, "request" | "message" | "exception">>(event: T) {
@@ -100,7 +95,6 @@ export const sentryOptions = {
   },
 };
 
-// Delay initialization until the first opt-in. Disable delivery before draining SDK buffers.
 export function setReportingEnabled(
   client:
     | {

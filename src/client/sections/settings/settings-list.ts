@@ -7,28 +7,20 @@ import type { ConnectionDetails } from "../../../shared/devices";
 import type { SettingPlace } from "../../../shared/settings-pages";
 import { pageLabel, useCanOpen, useHasTv, useSettingsScope } from "./settings-scope";
 
-/** Who looks for a setting, and what this device and its Couch have. */
 type Viewer = {
   administrator: boolean;
-  /** This device runs the Couch. */
   host: boolean;
   tv: boolean;
   canCapture: boolean;
-  /** No admin is left, or a recovery code waits. */
   canClaim: boolean;
-  /** A TV shows this Couch, its own or one that joined. */
   hasTv: boolean;
   couch: ConnectionDetails | null;
 };
 export type Setting = {
-  /** Its row's name on the page, which is how the page finds it. */
   label: string;
   page: SettingPlace;
-  /** What else people call it. */
   words: string;
-  /** Under its page's Advanced. */
   advanced?: true;
-  /** Where not everybody who can open its page has it. */
   has?: (viewer: Viewer) => boolean;
 };
 
@@ -37,10 +29,6 @@ const admin = ({ administrator }: Viewer) => administrator;
 const linux = ({ couch }: Viewer) => !!couch?.systemAudio;
 const managed = ({ couch }: Viewer) => couch?.lanError !== undefined;
 
-/**
- * Every row of Settings, for its search. A row that is new, gets another name or moves needs that here, too: without an
- * entry nobody finds it, and with a name that isn't on the page the search leads only to the page.
- */
 export const settings: Setting[] = [
   { label: "Name", page: "device", words: "rename call device" },
   {
@@ -240,7 +228,6 @@ export const settings: Setting[] = [
   },
 ];
 
-/** Wi-Fi is one word. */
 const wordsIn = (text: string) =>
   text
     .toLowerCase()
@@ -248,14 +235,12 @@ const wordsIn = (text: string) =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
 
-/** Whether each typed word begins one of `words`. Two may be one there, or the other way round: "full screen", "textsize". */
 function begin(typed: string[], words: string[], nearly = false): boolean {
   const known = [...words, ...words.slice(1).map((word, index) => `${words[index]}${word}`)];
   const isKnown = (part: string) =>
     [part, part.replace(/(?<=.{3})s$/u, "")].some((form) =>
       known.some((word) => word.startsWith(form)),
     ) ||
-    // "love" is one letter from "live", and "black" from "block": only a longer word is surely a slip.
     (nearly && part.length > 5 && known.some((word) => isMistyped(part, word)));
   return (
     !typed.length ||
@@ -268,10 +253,6 @@ function begin(typed: string[], words: string[], nearly = false): boolean {
   );
 }
 
-/**
- * Those where each typed word begins a word of the name, of what else people call it or of its page. A name comes first
- * and a page last: it brings all of its rows.
- */
 export function findSettings(
   all: Setting[],
   text: string,
@@ -292,11 +273,9 @@ export function findSettings(
     return ranked.toSorted((a, b) => a.rank - b.rank).map(({ setting }) => setting);
   };
   const found = search(false);
-  // With a letter wrong only where nothing is right.
   return found.length ? found : search(true);
 }
 
-/** What a search finds here: only rows this device has. */
 export function useSettingsSearch(text: string) {
   const { details, tvPresentation, identity } = useSessionGate();
   const { administrator, host } = useSettingsScope();
@@ -312,7 +291,6 @@ export function useSettingsSearch(text: string) {
     couch: details,
   };
   const here = settings.filter(({ page, has }) => canOpen(page) && (has?.(viewer) ?? true));
-  // The header's search asks at every draw, also while it is the results that change.
   return useMemo(
     () => findSettings(here, text, pageLabel),
     [text, here.map(({ page, label }) => `${page} ${label}`).join()],

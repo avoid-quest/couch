@@ -15,7 +15,6 @@ export const providerPageQuery = (
     queryFn: async ({ signal }) => {
       const page = await browse(credentials, provider, request, signal);
       const season = page.items[0];
-      // Only an opened, complete one-season series skips the season chooser.
       if (
         provider !== "streamingcommunity" ||
         !request.url ||
@@ -53,7 +52,6 @@ async function browse(
   target: BrowseRequest,
   signal: AbortSignal,
 ): Promise<ProviderSearchPage> {
-  // These sites, and RaiPlay's catalogue below, refuse a search of one letter.
   const oneLetter = !target.url && !!target.query && target.query.trim().length < 2;
   if (oneLetter && ["movies123", "animesaturn", "animeunity"].includes(provider))
     return { items: [] };
@@ -65,7 +63,6 @@ async function browse(
       30_000,
     ).then((response) => response.json() as Promise<ProviderPage>);
   if (provider !== "raiplay" || !target.query || target.cursor) return read(target);
-  // A channel's name can still hold the letter ("4" finds Rai 4).
   const [catalogue, live] = await Promise.allSettled([
     oneLetter ? { items: [] } : read(target),
     read({ url: "https://www.raiplay.it/dirette" }),
@@ -92,8 +89,6 @@ async function browse(
   };
 }
 
-// External catalogs are not Couch state: keep them outside pushed domains so a
-// kept item does not re-run every open provider search.
 export const providerBrowseQuery = (
   credentials: ApiCredentials,
   provider: ProviderId,
@@ -121,7 +116,6 @@ export const providerFavoritesQuery = (credentials: ApiCredentials) =>
       ),
   });
 
-/** The newest of what people saved, rooted in the domain its saved pages are in. A Home that stays open asks again, so Core looks again. */
 export const newestQuery = (credentials: ApiCredentials) =>
   queryOptions({
     queryKey: ["providers", "newest"],

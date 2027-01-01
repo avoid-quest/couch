@@ -5,7 +5,6 @@ import { createWebMediaResolver } from "../src/server/web-media";
 import { catalogueTransport } from "../src/server/providers/http";
 import { UnavailableError } from "../src/server/media-errors";
 
-// YouTube's streams answer from the test's site, through Core's transport seam.
 type Site = { fetch: typeof fetch };
 const selectYouTubeMedia = (
   delivery: MediaDelivery,
@@ -144,7 +143,6 @@ test("HLS comes before files, which YouTube sends hardly faster than they play, 
   const sound = await selectYouTubeMedia(delivery, { ...options, fetch, output });
   expect(sound.source).toBe(audio.url);
 
-  // YouTube can send a file's first byte and refuse what a player asks for: then the playlist's sound plays.
   const refusing = Object.assign(
     async (url: RequestInfo | URL, init?: RequestInit) =>
       String(url) === master.url
@@ -157,7 +155,6 @@ test("HLS comes before files, which YouTube sends hardly faster than they play, 
   const refused = await selectYouTubeMedia(delivery, { ...options, fetch: refusing, output });
   expect(refused.source).toBe("https://manifest.googlevideo.com/original.m3u8");
   expect(refused.hls).toBe(true);
-  // Its renewed link is a playlist again, though YouTube sends the file by then.
   const renewed = await selectYouTubeMedia(delivery, { ...options, fetch, output, playlist: true });
   expect(renewed.source).toBe(refused.source);
 });
@@ -253,7 +250,6 @@ test("where HLS fails, a refused audio stream tries a second compatible audio, a
     videoOnly: false,
   };
 
-  // 1. Valid picture + refused first audio + valid second audio recovers without re-probing picture or HLS.
   const calls1: string[] = [];
   const recovered = await selectYouTubeMedia(
     {
@@ -283,7 +279,6 @@ test("where HLS fails, a refused audio stream tries a second compatible audio, a
     aac.url,
   ]);
 
-  // 2. When every separate audio candidate is refused and there is no HLS master, fall back to muxed video+audio.
   const calls2: string[] = [];
   const muxedFallback = await selectYouTubeMedia(
     {
@@ -314,7 +309,6 @@ test("where HLS fails, a refused audio stream tries a second compatible audio, a
     muxed.url,
   ]);
 
-  // 3. Refused HLS master falls through to an alternate picture (VP9) and to muxed H.264 on WebKit.
   const calls3: string[] = [];
   const afterRefusedHls = await selectYouTubeMedia(
     {

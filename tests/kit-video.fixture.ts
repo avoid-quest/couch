@@ -5,7 +5,6 @@ import * as video from "../src/server/providers/video";
 import * as delivery from "../src/server/video-delivery";
 
 type Site = { fetch: typeof fetch };
-// Resolution reads every page and playlist from `fetch`, the test's site, through Core's transport seam.
 export function resolveKitVideo(url: string, { fetch, ...options }: KitVideoOptions & Site) {
   catalogueTransport.fetch = fetch;
   return kitVideo.resolveKitVideo(url, options);
@@ -16,7 +15,6 @@ export function inspectKitVideo(url: string, { fetch, ...options }: KitInspectOp
   return kitVideo.inspectKitVideo(url, options);
 }
 
-// A catalogue read or resolution that takes the test's site after its signal.
 const withSite =
   <I, R, A extends unknown[]>(read: (input: I, signal?: AbortSignal, ...rest: A) => Promise<R>) =>
   (input: I, signal: AbortSignal | undefined, site: typeof fetch, ...rest: A) => {

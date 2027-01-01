@@ -16,16 +16,9 @@ const webVtt = (content: string, srt: boolean) =>
 
 const key = randomBytes(32);
 const sign = (url: string) => createHmac("sha256", key).update(url).digest("base64url");
-// A source's own subtitles come through Core, which signs their address: a <track> reads only its page's origin.
 export const sourceSubtitle = (url: string) =>
   `/api/subtitles/${sign(url)}.vtt?${new URLSearchParams({ url })}`;
 
-/**
- * Uploads contain bytes from that Device, never a path on the TV. Every Device plays
- * WebVTT in a <track>, so SRT is converted and each file is served from memory at an
- * unguessable address (a <track> request carries no credentials).
- */
-// `player` finds the player that plays `playbackId`, in whichever Playback (#644 ticket 9).
 export function createSubtitles(
   player: (playbackId: string) => PlayerState | undefined,
   attach: (playbackId: string, subtitle: ExternalSubtitle) => void,
@@ -36,7 +29,6 @@ export function createSubtitles(
   let closed = false;
   const current = (id: string) =>
     !closed && ["playing", "paused"].includes(player(id)?.status ?? "");
-  // Files live while their item plays, until its player acknowledges a replacement or Stop.
   const retain = (_playbackId?: string | null) => {
     for (const [path, file] of files)
       if (player(file.playbackId)?.status === undefined) files.delete(path);
@@ -90,7 +82,6 @@ export function createSubtitles(
         const content = new TextDecoder().decode(bytes);
         if (content.includes("\0") || !cues.test(content))
           return json({ error: "Couch can't read this file. Choose another." }, 400);
-        // Reading the upload yields. Stop or a newer source must win that race.
         if (!current(playbackId))
           return json({ error: "What plays changed. Add the file again." }, 409);
         const path = `/api/subtitles/${SecureRandom.uuidV4Unsafe()}.vtt`;
@@ -109,7 +100,6 @@ export function createSubtitles(
       retain();
     },
     stopped: retain,
-    // The item moved to a new transport (another quality or Device); its files move with it.
     moved(from: string | null, to: string) {
       for (const file of files.values()) if (file.playbackId === from) file.playbackId = to;
     },

@@ -9,10 +9,6 @@ import { InPreview } from "./RowPreview";
 import { storage } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
 
-/**
- * How tall a row last stood on this device: its titles decide it, and they arrive after the rows below are drawn. While
- * it loads it keeps that height, so nothing moves when it's there; 0 where it was empty, undefined before the first time.
- */
 export function useLastHeight(id: string, loading: boolean) {
   const root = useRef<HTMLDivElement>(null);
   const key = `couch.section-height:${id}`;
@@ -29,10 +25,6 @@ export function useLastHeight(id: string, loading: boolean) {
   return { root, lastHeight: last === null || isPreview ? undefined : Number(last) };
 }
 
-/**
- * A row in its place, with a shelf's skeleton while it loads. Empty it takes none, also while it loads again. What it
- * still has when it can't be read again stays, and says so under it; where Couch can't be reached, the bar's line does.
- */
 export function RowPlace({
   id,
   title,
@@ -46,10 +38,8 @@ export function RowPlace({
   id: string;
   title: string;
   shape?: ArtShape;
-  /** It leads Home, large. */
   lead?: boolean;
   loading: boolean;
-  /** Why it couldn't be read again. */
   error?: unknown;
   onRetry?: () => unknown;
   children: ReactNode;

@@ -111,8 +111,6 @@ export function createRadioSettings(
         radio.removePlaylist(match[1]!);
         return new Response(null, { status: 204 });
       } catch (caught) {
-        // A shared refresh belongs to its first caller. Each waiter must still
-        // have authority before receiving that caller's private failure details.
         let error = caught;
         if (!browsing) {
           try {

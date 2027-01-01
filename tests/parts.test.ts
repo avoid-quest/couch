@@ -1,6 +1,5 @@
 import { expect, mock, test } from "bun:test";
 
-// The parts of the page that load late, with stand-ins for what is in them.
 const heard: unknown[][] = [];
 const toasts: string[] = [];
 let isOffline = false,
@@ -15,7 +14,6 @@ void mock.module("../src/client/session/sendspin", () => {
     playsWorklets: () => isComputer,
   };
 });
-// The Workers that wait for a join.
 let waiting = 0;
 let whileItLoads: (() => void) | undefined;
 void mock.module("../src/client/session/live-player", () => {
@@ -81,7 +79,6 @@ test("synced sound starts as Core last asked, also from a tap once it can load",
 test("Live's player gets ready only while there is one to join, in a page somebody looks at", async () => {
   isOffline = false;
   const live = { codec: "auto" as const, sourceId: "stage" };
-  // One that ends before the page is idle loads nothing, and one that ends while it loads starts nothing.
   const end = mock(() => liveToJoin(false));
   whileItLoads = end;
   liveToJoin(true);
@@ -92,7 +89,6 @@ test("Live's player gets ready only while there is one to join, in a page somebo
   await settle();
   expect(end).toHaveBeenCalled();
   expect(waiting).toBe(0);
-  // On a computer only the files wait.
   isComputer = true;
   liveToJoin(true);
   await settle();
@@ -107,7 +103,6 @@ test("Live's player gets ready only while there is one to join, in a page somebo
   readyLive();
   await settle();
   expect(waiting).toBe(1);
-  // The join takes it. Another waits once this Device left, as the Live goes on.
   waiting = 0;
   listen(true, false, credentials, "Phone", live);
   await settle();
@@ -120,7 +115,6 @@ test("Live's player gets ready only while there is one to join, in a page somebo
 });
 
 test("the player doesn't load ahead while there is a Live, and does once it has ended", async () => {
-  // Offline, so that each try counts and none succeeds.
   isOffline = true;
   players = 0;
   liveToJoin(true);
@@ -129,7 +123,6 @@ test("the player doesn't load ahead while there is a Live, and does once it has 
   expect(players).toBe(0);
   liveToJoin(false);
   preparePlayer();
-  // A Live that starts before the page is idle counts too.
   liveToJoin(true);
   await settle();
   expect(players).toBe(0);

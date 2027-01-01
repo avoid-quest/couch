@@ -6,17 +6,13 @@ type Shortcut = {
   enabled?: boolean;
   backgroundOnly?: boolean;
 };
-// A list beside the player covers nothing, so the keys are still the player's.
 const overlays =
   '[role="dialog"]:not([data-beside]), [role="alertdialog"], [role="menu"], [role="listbox"], [data-slot="popover-content"]';
-// A tabindex of -1 marks a focus target, such as the player's picture or a page's heading, not a control.
 const controls =
   'button, a, input, select, textarea, video, audio, [tabindex]:not([tabindex="-1"]), [role="slider"], [role="button"]';
 
-/** Whether a key pressed on `target` is the shortcuts' to take: nothing focused, or a focus target rather than a control. */
 const isBackground = (target: Element | null | undefined) => !target?.closest(controls);
 
-// Open layers and focused controls keep ownership of their keyboard input.
 export function useCouchHotkeys(shortcuts: Shortcut[]) {
   const active = shortcuts.filter(({ enabled }) => enabled !== false);
   useHotkeys(
@@ -43,7 +39,6 @@ export function useCouchHotkeys(shortcuts: Shortcut[]) {
           (!isBackground(target) || window.getSelection()?.isCollapsed === false)
         )
           return;
-        // On the search results, typing goes on with the query (HeaderSearch), so letters and digits are not shortcuts there.
         if (
           location.pathname === "/search" &&
           /^[a-z0-9]$/i.test(event.key) &&

@@ -129,7 +129,6 @@ test(
       }),
     );
     await greeting;
-    // Valid JSON numbers can overflow JavaScript's finite range.
     bad.send(
       '{"type":"client/state","payload":{"player":{"min_buffer_ms":1e309,"static_delay_ms":0}}}',
     );
@@ -223,14 +222,13 @@ test(
     };
     bad.send(JSON.stringify(hello));
     const before = frames.length;
-    bad.send("null"); // Not a Sendspin message: neither the SDK nor our dispatch boundary may let it through.
+    bad.send("null");
     await until(() => frames.length > before + 5);
     assert.deepEqual(errors, []);
     assert.equal(healthy.isConnected, true);
   },
 );
 
-// The stamps of these chunks in the order the SDK's own player, a phone's, plays them.
 function playedBySdk(chunks: { at: number; frames: number }[]) {
   const scheduler = new AudioScheduler({
     stateManager: { isPlaying: true, isChunkLive: () => true, resetStreamAnchors() {} },
@@ -295,9 +293,6 @@ test(
       sockets.close();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     });
-    // The samples count themselves: the left channel their low 15 bits, the right the rest.
-    // timed: AirPlay's kind, whose sender stamps the sound a second before it's due. own: a listener that declares a
-    // buffer of 0, as Couch's own does, and finds its place itself. inputMs: how long a block takes to reach Core.
     const listen = async (block: number, kind?: "timed" | "own", inputMs = 0) => {
       const senderTimed = kind === "timed",
         id = `buffer-${block}-${kind}-${inputMs}`,
@@ -315,7 +310,6 @@ test(
       clients.push(client);
       client.addAudioChunkListener((at, data) => {
         firstAt ??= serverNowUs();
-        // Core leaves out sound whose time has passed: none, unless this computer stood still for two seconds.
         const last = chunks.at(-1);
         if (last && last.at + (last.frames * 1e6) / 48000 + inputMs * 1000 <= serverNowUs())
           late.add(samples.length);
@@ -336,14 +330,12 @@ test(
         live: true,
         captureIntent: "live",
       });
-      // The input's clock is measured a little ahead of Core's, so a block can seem to arrive before its time.
       const origin = serverNowUs(),
         aheadUs = senderTimed ? 1_000_000 : 5_000 - inputMs * 1000;
       let sequence = 0;
       const timer = setInterval(() => {
         while (origin + ((sequence + 1) * block * 1e6) / 48000 <= serverNowUs()) {
           const position = sequence * block;
-          // Every other block's time is measured 0.4 ms early, the rest as much late.
           const jitter = sequence % 2 ? -400 : 400;
           writtenAt ??= serverNowUs();
           audio.writeSource(id, {
@@ -377,8 +369,6 @@ test(
         chunks.map(({ at }) => at),
         `${block} frames: the SDK's player plays the chunks in the order Core sent them`,
       );
-      // The first second measures the input side (live-lead.ts). Only sender-timed sound has its place before, and one
-      // that finds its place itself needs none, but for an input side as long as its stamps.
       const firstMs = (firstAt! - writtenAt!) / 1000;
       if (inputMs > 200)
         assert.ok(firstMs < 2500, `${id}: the first sound came after ${firstMs} ms`);
@@ -440,7 +430,6 @@ test(
           generation: "capture",
           sequence,
           samplePosition: sequence * 240,
-          // Some blocks' times are measured a little ahead of Core's clock.
           capturedAtUs: origin + sequence * 5000 + (sequence % 40 < 20 ? 10_000 : 0),
           sampleRate: 48000,
           channels: 2,
@@ -459,14 +448,12 @@ test(
     await until(() => told.includes("playing"));
     await sleep(1000);
     group.members([{ deviceId: "guest", level: 100 }]);
-    // Its page is there before its player is.
     await sleep(500);
     await client.connect(`ws://127.0.0.1:${(server.address() as { port: number }).port}`);
     await until(() => chunks > 20);
     group.members([]);
     await sleep(500);
     assert.deepEqual(told, ["loading", "playing"]);
-    // It's still told once the input sends nothing.
     clearInterval(timer);
     await until(() => told.at(-1) === "loading");
   },
@@ -487,7 +474,6 @@ test(
     sockets.on("connection", (socket, request) => audio.accept(socket, request));
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
-    // How many chunks came of the sound captured in this time.
     const heard = { pcm: 0, opus: 0 };
     let from = 0,
       to = Infinity;
@@ -546,11 +532,9 @@ test(
       await new Promise<void>((resolve) => server.close(() => resolve()));
     });
     await until(() => heard.pcm > 100 && heard.opus > 100, 10_000);
-    // The longest a page sends: it arrives 83 ms later, which no delay measured on a busy computer hides.
     block = 4096;
     sequence = 0;
     from = origin = serverNowUs();
-    // Core takes a second to measure the input again. This is sound from before that.
     to = from + 900_000;
     heard.pcm = heard.opus = 0;
     await until(() => heard.pcm > 0 && heard.opus > 0, 10_000);
@@ -563,14 +547,12 @@ test(
   async (t) => {
     const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
       folder = await mkdtemp(join(tmpdir(), "couch-slow-encoder-"));
-    // After its first three seconds this one encodes half a second of sound a second.
     await writeFile(
       join(folder, "slow"),
       `#!/bin/sh\nexec "${ffmpeg}" -readrate 0.5 -readrate_initial_burst 1.5 "$@"\n`,
       { mode: 0o755 },
     );
     let path = ffmpeg;
-    // How far each one's listeners were moved later as its sound came later, by Core's log (ms).
     const moved: Record<string, number> = {},
       last: Record<string, number> = {},
       print = console.log;
@@ -658,20 +640,16 @@ test(
       if (heard) await until(() => packets.length > 20, 10_000);
       return packets;
     };
-    // Five seconds is the longest a listener can need. Without its rule each of these loses what is over one.
     const late = await listen("late", 5000),
-      // AirPlay's sender stamps its sound before it's due.
       timed = await listen("timed", 100, { aheadUs: 5_000_000 }),
       relaxed = await listen("relaxed", 100, { relaxed: true });
     path = join(folder, "slow");
     const slow = await listen("slow", 200, { static_delay_ms: 700 });
     path = ffmpeg;
-    // Held up before Core has measured where this one plays.
     const early = await listen("early", 5000, { heard: false });
     await sleep(1400);
     const held = encoders.filter((_, i) => i !== 3);
     for (const encoder of held) encoder.kill("SIGSTOP");
-    // What the relaxed group needs now, its sound gets once the encoder is back: four seconds later than before.
     await clients[2]!.sendPlayerState({ min_buffer_ms: 5000, static_delay_ms: 0 });
     await sleep(1500);
     for (const encoder of held) encoder.kill("SIGCONT");
@@ -680,8 +658,6 @@ test(
       before: packets.length,
     }));
     await until(() => back.every(({ packets, before }) => packets.length > before + 20), 10_000);
-    // Stamps say when sound is due. It may only be missing if what follows it came later than that, as on a very busy
-    // computer. The relaxed group's is due four seconds later since the hold, and Live's as much later as Core moved it.
     for (const [name, packets, us, laterUs, id] of [
       ["Live", late, 5000, 0, "late"],
       ["Live without a place yet", early, 5000, 0, "early"],
@@ -700,8 +676,6 @@ test(
         [],
         `${name}: ms missing that could still be heard`,
       );
-    // Whoever listens to the slow one, on one of its two formats and with an output that needs its sound earlier, goes on
-    // hearing some of it. What always comes just too late is never sent.
     const before = slow.length;
     await until(() => slow.length > before + 200, 10_000);
   },
@@ -788,8 +762,6 @@ test("a stalled Live listener resumes at playable audio", { timeout: 20_000 }, a
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
   await until(() => stalledFrames.length > 20 && frames.length > 20);
-  // A frozen tab or process: its socket stops reading while the connection stays open. Once the
-  // kernel's buffers fill (seconds on Wi-Fi, ~1 MB on loopback), Core's socket reports a backlog.
   const socket = (stalled as unknown as { ws: { _socket: { pause(): void; resume(): void } } }).ws
     ._socket;
   let backlog = true,
@@ -806,13 +778,11 @@ test("a stalled Live listener resumes at playable audio", { timeout: 20_000 }, a
   socket.pause();
   const before = frames.length;
   await sleep(4000);
-  // Live PCM chunks are the capture's 10 ms blocks: two and a half of the four seconds.
   assert.ok(
     frames.length > before + 250,
     "the healthy listener keeps receiving while another stalls",
   );
   assert.ok(writes < 10, `Core stops queueing audio for the stalled listener (${writes} writes)`);
-  // Backed up for most of the last few seconds, it reports stalled; the healthy one doesn't.
   assert.deepEqual(audio.status().stalled, ["stalled"]);
   const resumed = serverNowUs() + delay * 1000;
   stalledFrames.length = 0;
@@ -820,12 +790,10 @@ test("a stalled Live listener resumes at playable audio", { timeout: 20_000 }, a
   socket.resume();
   await until(() => stalledFrames.some((at) => at > resumed));
   await sleep(500);
-  // What the kernel already held arrives first; Core adds no stale backlog behind it.
   const stale = stalledFrames.filter((at) => at < resumed).length;
   assert.ok(stale < 50, `stale chunks after resume: ${stale} of ${stalledFrames.length}`);
 });
 
-// One capture shared Live and relaxed, and Sendspin players that listen to it in any group.
 async function concert(t: TestContext) {
   const audio = createScheduledAudio({
     name: "Concert",
@@ -882,7 +850,6 @@ async function concert(t: TestContext) {
       },
     });
     clients.push(client);
-    // Couch's Opus frames are 200 bytes Live and 1200 relaxed, whatever the stream says it carries.
     client.addAudioChunkListener((at, data, { codec }) => {
       stamps.push(at);
       const wire = [200, 1200].includes(data.length) ? "opus" : "pcm";
@@ -895,9 +862,8 @@ async function concert(t: TestContext) {
       id: identity.peerId,
       identity,
       client,
-      // The codec of the chunks it gets from now on.
       async hears() {
-        await sleep(100); // What was on its way.
+        await sleep(100);
         chunks = new Set();
         count = 0;
         await until(() => count > 5, 10_000);
@@ -905,7 +871,6 @@ async function concert(t: TestContext) {
       },
       heard: () => count,
       stamps,
-      // While it can't play, or while it does.
       async asksFor(codec: string, { away = false, rate = 48_000 } = {}) {
         if (away) {
           await client.sendAvailable(false);
@@ -950,7 +915,6 @@ async function concert(t: TestContext) {
     player,
     room,
     players: (count: number) => Promise.all(Array.from({ length: count }, () => player())),
-    // The input starts again, as when its buffer size changes.
     restart() {
       generation = "second";
       sequence = 0;
@@ -974,7 +938,6 @@ describe("Live listeners that prefer PCM and take Opus", () => {
     const chosen = [await player(["pcm"]), await player(["opus", "pcm"])];
     hall.join(...chosen);
     assert.deepEqual(await hear(chosen), ["pcm", "opus"], "a chosen codec stays");
-    // With places free again nobody is moved, not even when the input starts again.
     hall.leave(first[0]!);
     hall.leave(chosen[0]!);
     restart();
@@ -1100,7 +1063,6 @@ for (const errors of [1, Infinity])
     { timeout: 30_000 },
     async (t) => {
       let left = 0;
-      // Before the concert closes, or errors that nothing catches would keep the run from ending.
       t.after(() => void (left = 0));
       const { player, room } = await concert(t),
         other = await player(["pcm"]),
@@ -1118,12 +1080,10 @@ for (const errors of [1, Infinity])
       );
       left = errors;
       await until(() => !broken.client.isConnected);
-      // Its page connects again.
       const again = await player(["pcm"], broken.identity);
       if (errors === 1) assert.equal(await again.hears(), "pcm");
       else await until(() => !again.client.isConnected);
       await other.hears();
-      // Each block of the input is 10 ms.
       const { stamps } = other;
       assert.deepEqual(
         stamps.slice(1).filter((at, i) => at - stamps[i]! !== 10_000),
@@ -1180,7 +1140,6 @@ test(
     socket.on("error", () => {});
     socket.write("GET // HTTP/1.1\r\nHost: a\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n");
     await once(socket, "close");
-    // Another order, which only a worker that goes on answers.
     group.screens(null as never);
     await until(() => states.length === 2);
   },
@@ -1190,7 +1149,6 @@ test(
   "FFmpeg without a free file handle fails only what it was for",
   { timeout: 15_000 },
   async (t) => {
-    // Node gives it no pipes then, and tells the error once they've been asked for.
     const processes = process.getBuiltinModule("node:child_process");
     const spawn = t.mock.method(processes, "spawn", () => {
       const child = Object.assign(new EventEmitter(), { kill: () => false });
@@ -1263,8 +1221,6 @@ test(
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
     const frames: number[] = [];
-    // A player whose declared capacity never fits a chunk (5 ms of Live PCM is 960 bytes): its socket
-    // stays empty, it never takes sound.
     const player = (id: string, capacity: number) =>
       new SendspinClient(id, id, [Roles.PLAYER], {
         playerSupport: {
@@ -1329,8 +1285,6 @@ test(
       await new Promise<void>((resolve) => server.close(() => resolve()));
     });
     await until(() => frames.length > 20);
-    // A frozen tab: its clock-sync requests stop, though its socket keeps taking sound. A muted,
-    // hidden tab's are as sparse (Chrome's timers for a hidden, silent page), and it isn't stalled.
     for (const client of [frozen, muted]) {
       const clock = client as unknown as { scheduleTimeSync(): void; stopTimeSync(): void };
       clock.scheduleTimeSync = () => {};
@@ -1338,7 +1292,6 @@ test(
     }
     await sleep(4000);
     assert.deepEqual(audio.status().stalled, ["full"]);
-    // Its last burst was at most 5 s before; 10 s without one, then most of 5 s.
     await sleep(6000);
     await until(() => audio.status().stalled.includes("frozen"));
     await sleep(4000);

@@ -13,7 +13,6 @@ import { SettingsRow } from "@/components/SettingsRow";
 import { failed } from "@/toasts";
 import { createTypedText } from "./typed-text";
 
-/** A name that is saved when one leaves its field or presses Enter; a small sign in the field says so. */
 export function SavedField({
   label,
   value,

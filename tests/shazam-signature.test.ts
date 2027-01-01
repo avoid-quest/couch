@@ -51,8 +51,6 @@ function decode(uri: string) {
 }
 
 test("synthetic chirps match independently captured Rust reference peaks in all four bands", async () => {
-  // shazamio-core 2.0.0, not this implementation's output. Its WAV API also resamples,
-  // so compare strong peaks with narrow quantization tolerances; provenance is in vendor/.
   const reference: Peak[] = [
     [0, 79, 32223, 2697],
     [0, 127, 32249, 2747],

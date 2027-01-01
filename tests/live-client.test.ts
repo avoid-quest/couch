@@ -1,8 +1,6 @@
 import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 
-// Each browser session gets its own module globals and clock.
-// The desktop app's bridge, as its preload exposes it: Close notifies the page, and Main grants one capture.
 const desktop = `{
   onWindowClosed(listener) { windowClosed.add(listener); return () => windowClosed.delete(listener); },
   async prepareCapture(selection) { prepared.push(selection); },

@@ -2,8 +2,6 @@ import { queryOptions } from "@tanstack/react-query";
 import type { Device } from "../../shared/devices";
 import { apiJson, type ApiCredentials } from "./client";
 
-// Identity comes from the live session handshake, never a second storage read.
-// SessionGate replaces the entire client on a connection or authority change.
 export const devicesQuery = (credentials: ApiCredentials) =>
   queryOptions({
     staleTime: 30_000,
@@ -15,7 +13,6 @@ export const devicesQuery = (credentials: ApiCredentials) =>
     retry: false,
   });
 
-// A pairing code is only shown while its QR is open; never reuse a stale one.
 export const pairingCodeQuery = (credentials: ApiCredentials) =>
   queryOptions({
     queryKey: ["devices", "pairing-code"],

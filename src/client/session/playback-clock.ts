@@ -14,12 +14,8 @@ export const emptyPlaybackClock: PlaybackClock = {
 };
 export const PlaybackClockContext = createContext<PlaybackClock>(emptyPlaybackClock);
 
-/** Where the anchor says the Playback is now on Core's clock, never past its end. */
 export const positionAt = (clock: PlaybackClock, now = coreNow()) => anchorPositionAt(clock, now);
 
-// Only chapter boundaries and the 30 s Next up window change while playing at constant speed;
-// wall-clock end times stay fixed until a pause, seek, speed change or new anchor, and the
-// elapsed/remaining seconds read CouchMedia through Video.js instead of this hook.
 const nextUpLeadSeconds = 30;
 const maxTimeoutMs = 2_147_483_647;
 
@@ -43,11 +39,6 @@ function nextBoundary(
   return next;
 }
 
-/**
- * The Playback's position, moved on from Core's last anchor: at chapter/Next-up boundaries inside
- * SessionGate (or once a second outside it), or every frame for a `smooth` slider. Only the
- * component that asks re-renders.
- */
 export function usePlaybackClock(smooth = false) {
   const clock = useContext(PlaybackClockContext);
   const gate = useContext(SessionGateContext);

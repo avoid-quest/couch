@@ -3,10 +3,6 @@ import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { cn } from "@/lib/utils";
 import type { CaptureSource } from "../../../shared/capture";
 
-/**
- * The screens or windows to choose from, as small pictures with their names (the desktop app shows them for its own
- * Couch only); another Couch's page lists their names alone.
- */
 export function Pictures({
   label,
   sources,

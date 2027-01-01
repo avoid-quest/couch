@@ -13,9 +13,6 @@ import type { NavigationKey } from "../../shared/protocol";
 import { cn } from "@/lib/utils";
 import { startHold } from "@/hold";
 
-// Each arrow is a quarter of the ring, so a press anywhere on it counts, as on a remote's clickpad. It sits in its
-// half of the ring, so its centre is its own, clipped to the quarter, with a mask that leaves a gap around OK
-// (radius 22% of the ring's) so a focused quarter stays apart from it.
 const quarters = {
   up: "inset-x-0 top-0 h-1/2 items-start [clip-path:polygon(0_0,100%_0,50%_100%)] [mask-image:radial-gradient(circle_farthest-side_at_50%_100%,transparent_44%,black_44.5%)]",
   right:
@@ -24,10 +21,6 @@ const quarters = {
   left: "inset-y-0 left-0 h-auto w-1/2 justify-start [clip-path:polygon(0_0,0_100%,100%_50%)] [mask-image:radial-gradient(circle_farthest-side_at_100%_50%,transparent_44%,black_44.5%)]",
 };
 
-/**
- * The remote's ring: four arrows around OK, then Back, Home and Info. The catalog has no direction pad, so it is
- * Buttons clipped to the ring's quarters around a round one. Arrow keys work while the ring has focus.
- */
 export function RemotePad({
   connected,
   onNavigate,
@@ -38,7 +31,6 @@ export function RemotePad({
   const navigate = (key: NavigationKey) => {
     if (connected) void onNavigate(key);
   };
-  // OK held opens the focused item's menu on the TV, as a remote's held OK does; a short press is OK, sent on release.
   const ok = useRef<ReturnType<typeof startHold>>(null);
   const keydown = (event: KeyboardEvent<HTMLElement>) => {
     if (
@@ -56,7 +48,6 @@ export function RemotePad({
       ArrowRight: "right",
       Home: "home",
     };
-    // Tab moves through the phone's controls; Enter/Space activate their native button once.
     const key =
       event.target === event.currentTarget && ["Enter", " "].includes(event.key)
         ? "select"
@@ -95,7 +86,6 @@ export function RemotePad({
     </Button>
   );
   return (
-    // A held Enter clicks a button again on each repeat; one physical press is one press on the TV.
     <div
       className="mx-auto grid w-full max-w-72 gap-3"
       onKeyDown={(event) => {
@@ -124,8 +114,6 @@ export function RemotePad({
             ok.current?.release();
             ok.current = null;
           }}
-          // A press that leaves OK ends there, as a click released elsewhere does, so its hold can't fire after it. A hold
-          // that already opened the menu stays, so a release back on OK sends no OK into that menu.
           onPointerLeave={() => {
             if (ok.current?.release() ?? true) ok.current = null;
           }}

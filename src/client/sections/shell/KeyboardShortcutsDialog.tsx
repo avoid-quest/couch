@@ -37,7 +37,6 @@ export default function KeyboardShortcutsDialog({
       <DialogContent
         size="lg"
         className="max-h-[calc(85dvh/var(--interface-scale))]"
-        // Opened with nothing in focus, it leaves it so: on the page's first button Space would no longer play and pause.
         finalFocus={() => openerRef.current !== document.body && openerRef.current}
       >
         <LayerHeader>

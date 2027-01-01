@@ -40,7 +40,6 @@ const master = (...codecs: string[]) =>
     ]),
   ].join("\n");
 
-// Only newline-terminated records are complete; malformed complete records still fail.
 const nativeRecords = (path: string) =>
   existsSync(path)
     ? readFileSync(path, "utf8")
@@ -76,11 +75,8 @@ async function fixture(raw = false) {
   const executables = nodeExecutables(binary, { workers: true });
   const ffmpegPath = join(binary, executableName("ffmpeg")),
     mpvPath = join(binary, executableName("mpv"));
-  // A repo-local COUCH_DATA_DIR otherwise inherits the app's ESM package scope.
   writeFileSync(join(binary, "package.json"), '{"type":"commonjs"}\n');
-  // The native process can create its log before its first record is readable.
   writeFileSync(nativeLog, "");
-  // Model only the external mpv executable/IPC boundary. No video/audio device is opened.
   writeFileSync(
     mpvPath,
     `#!${process.execPath}\n${[
@@ -110,7 +106,6 @@ async function fixture(raw = false) {
       process.env.COUCH_TEST_FFMPEG,
       ffmpegPath,
     );
-  // HLS routing alone needs no audio decoding. Keep its unrelated Synced helper offline.
   else
     writeFileSync(
       ffmpegPath,
@@ -162,7 +157,6 @@ async function fixture(raw = false) {
   const endless = raw ? ["TS_LIVE"] : [];
   const source = createServer((request, response) => {
     response.setHeader("Access-Control-Allow-Origin", "*");
-    // A live channel: H.264 and AAC in real time, a keyframe each second, for as long as it is read.
     if (request.url === "/TS_LIVE.ts") {
       const channel = spawn(
         process.env.COUCH_TEST_FFMPEG!,
@@ -188,7 +182,6 @@ async function fixture(raw = false) {
   assert.ok(address && typeof address === "object");
   const origin = `http://127.0.0.1:${address.port}`,
     originalFetch = globalThis.fetch;
-  // Only unrelated external startup discovery is synthetic. Routing uses real Hub/guide HTTP and WebSockets.
   globalThis.fetch = (async (input, init) => {
     if (String(input).startsWith("https://streamingcommunity")) {
       const response = new Response(
@@ -250,7 +243,6 @@ async function fixture(raw = false) {
     };
   };
   const nativeLoads = () => nativeRecords(nativeLog);
-  // Wait for mpv's observation commands to drain before replacing its IPC process.
   const nativeReady = () =>
     until(
       () =>
@@ -374,7 +366,6 @@ for (const name of ["H264", "HEVC"]) {
         assert.equal(loads(f.host).length, Number(!native));
         if (native) {
           await f.nativeReady();
-          // Its own Bass and Treble, not those of the device it takes the channel from.
           assert.ok(f.nativeLoads()[0]!.filter?.includes(toneFilter(tone)));
         }
         await until(() => f.remote.state.outputs?.length === (native ? 1 : 2));
@@ -576,14 +567,12 @@ test(
   async () => {
     const f = await fixture(true);
     try {
-      // Probing a live channel reads it in real time.
       await started(f, "TS_LIVE", 20_000);
       assert.equal(loads(f.remote)[0]!.mpegts, true);
       assert.equal(
         (await f.remote.command({ type: "output", deviceId: f.hostId, picture: true })).ok,
         true,
       );
-      // The group's screens play Core's repackaged playlist.
       await until(() => loads(f.host).some((load) => load.hls), 20_000);
       const before = loads(f.remote).length;
       assert.equal((await f.remote.command({ type: "solo", deviceId: f.remoteId })).ok, true);

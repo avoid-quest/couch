@@ -12,7 +12,6 @@ import { linkTarget } from "../../../shared/providers";
 import { radioShowNames } from "../../../shared/radio";
 import { usePlaying } from "./usePlaying";
 
-/** What the player says of what plays: its linked title, its trail, its byline and where it comes from. */
 export function usePlayerCopy() {
   const { credentials, connected, current, show, title, episode, station, radio, artworkStage } =
     usePlaying();
@@ -34,11 +33,6 @@ export function usePlayerCopy() {
   });
   const detailHref = current && !current.liveSourceId ? queueItemLocation(current) : undefined;
   const source = current ? sourceLabel(current.source) : "";
-  // As in Home's hero: a show's genre and host (its station is the link above), else the subtitle (series, episode or
-  // channel), else the source (a station's is its stream host). A subtitle the relationship links already name isn't
-  // said twice.
-  // A station's tags follow its link under the show, or stand in for the byline while the station is the title.
-  // A show's names search everything for them.
   const stationTags = radio ? (stationDetails.data?.tags ?? []) : [];
   const showNames = radioShowNames(show);
   const byline = !current
@@ -50,16 +44,11 @@ export function usePlayerCopy() {
         : current.subtitle && !mediaSubtitle(current)
           ? ""
           : metaLine(current.subtitle) || (radio ? "Radio" : source);
-  // Where it comes from can go on Home: its show, series or list, else its channel.
   const page =
     collectionLinks(current?.collection)[0] ??
     (linkTarget(current?.creator?.url ?? "") ? current?.creator : undefined);
-  // A station's link names it under its show; without a show the title is the station, and already opens it. The
-  // collections holding what plays are its trail over a picture, above the title as on a Stage, and beside artwork part
-  // of this line.
   const context = current && (
     <span className="flex min-w-0 items-center gap-1">
-      {/* A channel has no page to link to, so under its show stands its name. */}
       {show && !radio && <span className="text-base text-muted-foreground">{current.title}</span>}
       {episode ? (
         <span className="text-base text-muted-foreground">{episode}</span>
@@ -72,7 +61,6 @@ export function usePlayerCopy() {
       )}
     </span>
   );
-  // A show opens its own archive, where its station has one; else the station.
   const archive = useShowArchive(show);
   const titleHref = archive?.href ?? detailHref;
   const linkedTitle = titleHref ? (

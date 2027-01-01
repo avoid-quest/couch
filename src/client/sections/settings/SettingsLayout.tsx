@@ -9,10 +9,6 @@ import { SettingsNav } from "./SettingsNav";
 import { useFoundSetting } from "./found-setting";
 import { pageLabel, useCanOpen, useCaretakers, useSettingsScope } from "./settings-scope";
 
-/**
- * A page of Settings beside the list of all, under its name. Below md there is no list, so the page leads back to it.
- * A source's own page leads back to Sources at every width.
- */
 export function SettingsLayout({
   section,
   children,
@@ -27,7 +23,6 @@ export function SettingsLayout({
   const content = useRef<HTMLDivElement>(null);
   useFoundSetting(content);
   const isSource = section.startsWith("source-");
-  // The focus returns to the entry that leads here.
   const back = isSource
     ? {
         label: settingsPages.sources.label,

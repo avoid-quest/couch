@@ -5,7 +5,6 @@ const ids = (items: { id: string }[]) => items.map((item) => item.id);
 const order = ["nts-1", "nts-2", "lyl", "sygma"];
 
 test("a station that starts playing keeps its place in the row Home opened with", () => {
-  // Recents put the station that just played first; Home keeps the order it opened with.
   const playing = [{ id: "nts-2" }, { id: "nts-1" }, { id: "lyl" }, { id: "sygma" }];
   expect(ids(keptOrder(order, playing, (item) => item.id))).toEqual(order);
 });
@@ -33,7 +32,6 @@ test("the first row that has something leads Home, and one that isn't known yet 
     arrangeHome(rows, (id) => filled[id], isFirstVisit).lead;
   expect(lead({ continue: true, new: true, radio: true })).toBe("continue");
   expect(lead({ continue: false, new: true, radio: true })).toBe("new");
-  // Else the page would jump once Core says what was left halfway.
   expect(lead({ continue: undefined, new: true, radio: true })).toBe("continue");
   expect(lead({ continue: false, new: false, radio: false })).toBeUndefined();
 });

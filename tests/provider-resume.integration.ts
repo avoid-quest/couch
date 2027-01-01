@@ -16,8 +16,6 @@ const collection = {
   index: 2,
 };
 
-// Public history deliberately canonicalizes aliases without changing their stored ID.
-// Resume must round-trip that ID, then apply the selected occurrence to the saved source.
 for (const source of [
   url,
   "https://youtu.be/abcdefghijk",
@@ -286,8 +284,6 @@ test("history selection validates context and preserves profile, authorization a
   }
 });
 
-// A browser refused the direct source and Core relayed it: the load reports an error, may load again, then plays on as
-// the same item.
 for (const reloads of [false, true])
   test(`a load that plays on after its error${reloads ? ", loading again," : ""} keeps its place for Continue`, async () => {
     const store = openStore(":memory:");
@@ -319,8 +315,6 @@ for (const reloads of [false, true])
     }
   });
 
-// Chromium can't decode some places when it starts there, though it plays through them from a little earlier. A player
-// that is still on its way to a place reports 0.
 for (const [when, startsAt, reported] of [
   ["where it started", 62, 62],
   ["on the way to its start", 62, 0],
@@ -367,7 +361,6 @@ for (const [when, startsAt, reported] of [
       play();
       assert.equal(start(), 52);
       assert.equal(store.sharedProgress(mediaId)?.duration, 600);
-      // Any other error leaves the place alone.
       report({ status: "error", position: reported, error: "Can't play" });
       play();
       assert.equal(start(), 52);
@@ -385,7 +378,6 @@ const episode = (number: number): QueueEntry => ({
   duration: 1500,
   collection: { title: "One Piece", url: series, index: number - 1 },
 });
-/** A Couch that plays a series, with what its Continue holds. */
 function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
   let time = 0;
   const store = openStore(":memory:");
@@ -425,7 +417,6 @@ function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
   return {
     session,
     ask,
-    /** Takes it out of Continue, and gives back what Undo does. */
     remove: (entry: QueueEntry) => {
       const mediaId = playbackMediaId(entry)!;
       const rows = store.sharedProgressRows(mediaId);
@@ -463,10 +454,8 @@ for (const [how, position, end] of [
     try {
       await couch.play(episode(1), position, end);
       assert.deepEqual(await couch.held(), [["Episode 2", 0]]);
-      // Left in its first minute it still stands there, where somebody left it.
       await couch.play(episode(2), 20, "stop");
       assert.deepEqual(await couch.held(), [["Episode 2", 20]]);
-      // A series stands there once: the turn of episode 2 is over when somebody watches 4.
       await couch.play(episode(4), 700, "stop");
       assert.deepEqual(await couch.held(), [["Episode 4", 700]]);
     } finally {
@@ -482,7 +471,6 @@ test("an episode that never gets past its first moment leaves its series where i
     await new Promise<void>((resolve) => setImmediate(resolve));
     const report = { ...couch.session.state.player, duration: 1500, seekable: true, position: 0 };
     couch.session.observe({ ...report, status: "playing" });
-    // As it starts, and once it was stopped there.
     assert.deepEqual(await couch.held(), [["Episode 4", 700]]);
     couch.session.command({ type: "stop" });
     assert.deepEqual(await couch.held(), [["Episode 4", 700]]);
@@ -575,7 +563,6 @@ test("a series that was finished, or taken out further on, leaves no earlier epi
   }
 });
 
-// RaiPlay lists a daily programme from its latest episode, by its date or its number, and a series from its first.
 for (const [kind, titles, next] of [
   ["daily", ["30/12/2026", "29/12/2026", "28/12/2026"], ["30/12/2026"]],
   ["daily soap", ["S11E74", "S11E73", "S11E72"], ["S11E74"]],

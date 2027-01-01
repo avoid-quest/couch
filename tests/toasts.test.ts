@@ -52,7 +52,6 @@ test("nothing covers, replaces or closes Tap to hear: without the tap this devic
   close();
   jest.advanceTimersByTime(60_000);
   expect(currentLine()?.kind).toBe("tap-to-hear");
-  // What it hid has its whole time once somebody tapped, in Couch's words.
   waitingForTap(nothing);
   undoable("Hidden", nothing);
   jest.advanceTimersByTime(60_000);
@@ -100,7 +99,6 @@ test("an Undo ends when it can't be done any more, not because the page looks at
   expect(currentLine()?.text).toBe("Stopped here");
   endUndo(state(true));
   expect(currentLine()).toBeUndefined();
-  // A pointer holds it, but not past what Couch still remembers.
   undoable("Removed from Up next", nothing, { until: Date.now() + 10_000 });
   hold("pointer", true);
   jest.advanceTimersByTime(9_000);

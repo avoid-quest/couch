@@ -70,7 +70,6 @@ test("compressed HLS protects every segment and key even when its playlist allow
 
 const answer = (type: string, status = 200) =>
   new Response("sound", { status, headers: { "Content-Type": type } });
-// Plays an item through Core's relay, and notes the format each load names.
 const played = async (source: string, kind?: "radio") => {
   const relay = createPassThrough(() => true),
     store = openStore(":memory:"),
@@ -102,7 +101,6 @@ const played = async (source: string, kind?: "radio") => {
   };
 };
 
-// How often its server is asked, too: one more question would be one more wait before the sound.
 test.each([
   ["a station", "https://radio.example/live", "audio/aacp", 1, "audio/aacp"],
   [

@@ -5,18 +5,12 @@ import { cn } from "@/lib/utils";
 import { arrange, counts, crowded, orderOf, type Filter, type Row } from "@/session/where-it-plays";
 import { pageLine } from "./parts";
 
-/**
- * The devices that play first, then the others, each in its place until the mixer closes. The ones that are off fold
- * into a line, and many of them have a search and filters.
- */
 export function DeviceList({ rows, children }: { rows: Row[]; children: (row: Row) => ReactNode }) {
-  // Taken as it opens: nothing moves under a finger or the focus.
   const [order] = useState(() => orderOf(rows));
   const [filter, setFilter] = useState<Filter | null>(null);
   const [query, setQuery] = useState("");
   const [showsOff, setShowsOff] = useState(false);
   const find = useRef<HTMLDivElement>(null);
-  // The filters and the search count only while they show: a device that goes off or a count that clears drops them.
   const summary = counts(rows),
     isMany = arrange(rows, order).listed > crowded;
   const chosen = isMany && summary.some((item) => item.filter === filter) ? filter : null;

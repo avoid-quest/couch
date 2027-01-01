@@ -35,8 +35,6 @@ export function useDurationClock(enabled = true) {
   );
 }
 
-/** How far it got as a slim line beside how much is left (and, playing, when it ends): the Stage's progress, on Home
- * and on Details alike. It advances while it plays. */
 export function ProgressLine({
   position,
   duration,

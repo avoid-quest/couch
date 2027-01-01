@@ -49,7 +49,6 @@ test("a new device is offered what plays on the most devices, of what it may joi
     ),
   ).toBe("left");
   expect(offered(playback("waiting", [], { running: undefined }))).toBeUndefined();
-  // A device never joins its own share.
   const share = {
     id: "screen",
     deviceId: here,
@@ -111,9 +110,7 @@ test("joining names its Playback, and is heard even from a device turned down to
 test("a link's code is gone once a saved pairing connects, and stays for one that is refused", () => {
   const during = (...statuses: Parameters<typeof linkedCodeAfter>[1][]) =>
     statuses.reduce(linkedCodeAfter, "123456");
-  // Scanned again while paired: removed or forgotten later, this device must not pair by itself.
   expect(during("connecting", "syncing", "connected", "pairing-required")).toBe("");
-  // Removed before: scanning is how it comes back, also after the Couch was away.
   expect(during("connecting", "reconnecting", "pairing-required")).toBe("123456");
 });
 

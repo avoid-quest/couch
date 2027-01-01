@@ -125,7 +125,6 @@ test("Kit's sources send no trace headers to a third party through Core's runtim
     response.end("[]");
   });
   t.mock.method(dns.promises, "lookup", async () => [{ address: "93.184.216.34", family: 4 }]);
-  // Kit's pinned client, then a fetch the radio's caller brings.
   for (const fetch of [undefined, publicFetch]) {
     const radio = createRadio({
       databasePath: ":memory:",
@@ -135,7 +134,6 @@ test("Kit's sources send no trace headers to a third party through Core's runtim
     t.after(() => radio.close());
     await radio.search({ q: "jazz" });
   }
-  // Each search asks for the name and for the genre.
   assert.equal(received.length, 4);
   for (const headers of received)
     for (const name of ["b3", "traceparent", "tracestate"])
@@ -256,9 +254,6 @@ type Call = {
   response?: http.ServerResponse;
 };
 
-// Exercise socket lookup and HTTP streaming without allowing private test peers
-// through the production guard: every connection undici opens resolves through
-// the production lookup, then reaches this local site instead of the address.
 function transport(t: TestContext, route: (call: Call) => Spec) {
   const calls: Call[] = [];
   const protocols = new Map<number, string>();
@@ -277,7 +272,6 @@ function transport(t: TestContext, route: (call: Call) => Spec) {
     request.on("end", () => {
       const spec = route(call);
       call.response = response;
-      // Each test site answers once per connection, so no pooled socket outlives it.
       response.shouldKeepAlive = false;
       response.writeHead(spec.status ?? 200, "OK", spec.headers ?? {});
       if (spec.body instanceof Readable) spec.body.pipe(response);
@@ -297,7 +291,6 @@ function transport(t: TestContext, route: (call: Call) => Spec) {
   const connect = (protocol: string) => (options: { host: string; lookup: LookupFunction }) => {
     const socket = new net.Socket();
     lookup = options.lookup;
-    // Node calls the lookup only for a name, never for an IP literal.
     const resolve: LookupFunction = net.isIP(options.host)
       ? (host, _options, callback) => callback(null, "93.184.216.34", net.isIP(host))
       : options.lookup;
@@ -349,7 +342,6 @@ test("public fetch reaches a public host on a port the Fetch spec calls bad", as
 
 test(
   "a HEAD response has a null body and releases its connection",
-  // Under Node's 5 s keep-alive timeout, so only Core's side can close the connection in time.
   { timeout: 2_000 },
   async (t) => {
     let released: Promise<unknown> | undefined;
@@ -368,7 +360,6 @@ test(
 
 test(
   "a status the Fetch API can't represent is refused and releases its connection",
-  // The site never ends its body, so only Core's side can close the connection.
   { timeout: 2_000 },
   async (t) => {
     let released: Promise<unknown> | undefined;

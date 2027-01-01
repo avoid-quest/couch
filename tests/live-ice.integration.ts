@@ -112,7 +112,6 @@ test(
     const databasePath = join(directory, "couch.sqlite"),
       hostToken = "h".repeat(64);
     const store = openStore(databasePath, true);
-    // The first paired device is the admin; the next is a controller.
     const id = Identity.generate().peerId,
       token = store.pair(id, "Receiver");
     const controller = store.pair(Identity.generate().peerId, "Phone");
@@ -160,7 +159,6 @@ test(
       assert.deepEqual(await waitUpdate(2), [relay]);
       socket.close();
       await once(socket, "close");
-      // An admin manages the relay from any paired device; a controller can't read its credential or change it.
       assert.deepEqual(await (await request("/api/settings/live-relay", token)).json(), {
         relay,
         source: "saved",
@@ -171,7 +169,6 @@ test(
         assert.ok(!(await refused.text()).includes(relay.credential));
       }
       assert.equal((await request("/api/settings/live-relay", "unpaired")).status, 401);
-      // Losing the admin role takes the relay settings with it.
       assert.equal(
         (
           await fetch(`${hub.origin}/api/devices/${id}/role`, {

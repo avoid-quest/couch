@@ -6,8 +6,6 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-// Run the shipped session with only its OS-command boundary replaced. No real
-// display, service, user account or cursor configuration is changed.
 for (const state of ["unloaded", "failed", "active"])
   test(
     `the ${state} service starts without spurious reset warnings and survives cursor failure`,

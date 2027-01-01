@@ -19,7 +19,6 @@ import { settingsPages } from "../../../../shared/settings-pages";
 import { SavedField } from "../SavedField";
 import { isToldAt } from "./device-change";
 
-/** A device's name after its glyph where its kind is known: a TV, the computer that runs Couch, this device; others are a phone or computer. */
 function DeviceName({
   kind,
   online,
@@ -68,16 +67,12 @@ export function DevicesSettings({
   urls: string[];
   identity: DeviceIdentity;
   remoteControlEnabled: boolean;
-  /** Why the network can't be used. */
   lanError?: string | null;
   administratorClaimed: boolean;
   hostName?: string;
-  /** Devices connected now, from the session state. */
   online?: ReadonlySet<string>;
-  /** Devices known to be TVs, and whether the host is one. */
   tvs?: ReadonlySet<string>;
   hostTv?: boolean;
-  /** Asked to show the pairing code, once. */
   pairing: boolean;
   onPairingShown: () => void;
 }) {
@@ -86,7 +81,6 @@ export function DevicesSettings({
   const host = identity.authority === "host";
   const manager = identity.authority === "administrator" || host;
   const devices = useQuery({ ...devicesQuery(credentials), enabled: connected });
-  // The first device paired becomes the admin, so the admin code is useful only once devices are paired.
   const paired = devices.data?.some((device) => device.role !== "host");
   const setupCode = useQuery({
     ...claimCodeQuery(credentials),
@@ -117,7 +111,6 @@ export function DevicesSettings({
             })
           : apiSend(credentials, `/api/devices/${target.id}`, undefined, "DELETE").catch(
               (error) => {
-                // Already gone, from the try before: what is left still has to go.
                 if (!(error instanceof ApiError && error.status === 404)) throw error;
               },
             ));
@@ -150,7 +143,6 @@ export function DevicesSettings({
     if (!claiming.isPending) claiming.mutate(code.trim());
   }
 
-  // Pairing, then the Couch and its Devices, then the rare admin handover.
   return (
     <>
       <SettingsSection data-devices>
@@ -268,7 +260,6 @@ export function DevicesSettings({
                 }
                 problem={problem([device])}
               >
-                {/* A left-behind duplicate offers only Forget. */}
                 {manager &&
                   device.role !== "host" &&
                   device.id !== selfId &&

@@ -4,10 +4,6 @@ import type { QueueEntry, SessionState } from "../../../shared/protocol";
 
 type Page = { entries: QueueEntry[]; total: number };
 
-/**
- * Autoplay's whole list for Up next: its first entries come with the state, the rest a page at a time
- * when `more` is called, as Up next scrolls. A changed list (another pick, another collection) starts over.
- */
 export function useAutoplayList(
   credentials: ApiCredentials,
   playbackId: string | null | undefined,

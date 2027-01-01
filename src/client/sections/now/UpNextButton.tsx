@@ -5,10 +5,6 @@ import { cn } from "@/lib/utils";
 import { playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
 
-/**
- * Whether Up next has anything to show: a queued or played row, Autoplay's picks or its search, or a queue error.
- * Empty, it isn't offered as a panel that only says so.
- */
 export function hasUpNext(state: ClientSessionState | null | undefined) {
   return (
     !!state &&
@@ -20,10 +16,6 @@ export function hasUpNext(state: ClientSessionState | null | undefined) {
   );
 }
 
-/**
- * Up next's button in the band and the now-playing bar. While there is nothing to show it keeps its slot, disabled, and
- * says so as its tooltip (a disabled button takes no pointer, so its slot holds the tooltip).
- */
 export function UpNextButton({
   state,
   className,

@@ -5,7 +5,6 @@ import {
   settingsPagePath,
 } from "../../../shared/settings-pages";
 
-// Earlier Settings addresses open the page that now holds them; anything else opens Settings.
 export const Route = createFileRoute("/settings/$")({
   beforeLoad: ({ location }) => {
     const path = location.pathname.replace(/\/$/, "");

@@ -4,10 +4,6 @@ import { Button, ButtonLink } from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 import { detailHref, plainClick, useDetailNavigation } from "@/detail-navigation";
 
-/**
- * A shelf of tiles under its heading: it slides sideways, with two buttons where a mouse needs them. A heading with `href`
- * opens all of what the shelf samples, as one focus stop between it and the shelf above.
- */
 export function Shelf({
   title,
   label = title,
@@ -33,8 +29,6 @@ export function Shelf({
         old.previous === previous && old.next === next ? old : { previous, next },
       );
     };
-    // It also tells once by itself, after the browser's own layout. Measured here, at every render, each shelf would
-    // have the whole page laid out at once, also while a song starts.
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     for (const child of element.children) observer.observe(child);
@@ -93,14 +87,12 @@ export function Shelf({
   );
 }
 
-/** All of a kind: the same tiles in lines that fill the page's width. */
 export function Wall({
   label,
   even = false,
   children,
 }: {
   label: string;
-  /** Tiles all as wide, for pictures of many shapes. */
   even?: boolean;
   children: ReactNode;
 }) {
@@ -111,7 +103,6 @@ export function Wall({
   );
 }
 
-/** A shelf's or a list's heading. With `href` "All" beside it opens everything; `time` is a clock time after it. */
 export function ShelfHeading({
   title,
   href,
@@ -131,7 +122,6 @@ export function ShelfHeading({
         <ButtonLink
           variant="ghost"
           className="-my-1 px-2 text-muted-foreground"
-          // An id restores focus here when Back returns from what it opened.
           id={`shelf-${title.toLowerCase().replace(/\W+/g, "-")}`}
           aria-label={`All of ${title}`}
           href={detailHref(href)}

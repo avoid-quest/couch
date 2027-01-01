@@ -2,8 +2,6 @@ import { expect, test } from "bun:test";
 import type { Action } from "../src/shared/protocol";
 import { CouchMedia, onlyVolume, type CouchMediaSource } from "../src/client/session/couch-media";
 
-// CouchMedia is what Video.js's controls drive on every device. These lock that every action reaches Core as the
-// command Couch's controls always sent, and that the timeline holds a seek until Core's position reaches it.
 const source = (patch: Partial<CouchMediaSource> = {}): CouchMediaSource => ({
   playbackId: "playback",
   entryId: "entry",
@@ -55,7 +53,6 @@ test("Play and Pause send Core's pause command, also while a started item buffer
     ["paused", false],
   ] as const) {
     const { media, sent } = harness(source({ status, buffering }));
-    // What Video.js's Play button does on a press.
     if (media.paused) void media.play();
     else media.pause();
     expect(sent).toEqual([{ type: "pause", playbackId: "playback", paused: status !== "paused" }]);
@@ -112,7 +109,6 @@ test("choosing subtitles sends one track command to Core; Off sends none selecte
   );
   const [english, italian] = [...media.textTracks];
   expect(italian!.label).toBe("it");
-  // Video.js shows one track and turns the others off in turn.
   italian!.mode = "showing";
   english!.mode = "disabled";
   await Bun.sleep(0);
@@ -142,7 +138,6 @@ test("switching between two playing Playbacks tells Video.js the new one plays, 
   const events: string[] = [];
   for (const type of ["emptied", "play", "playing", "pause"])
     media.addEventListener(type, () => events.push(type));
-  // Video.js stops reading the time on emptied and starts again only on play or playing.
   at(5, { playbackId: "other", entryId: "other" });
   expect(events).toEqual(["emptied", "play", "playing"]);
 });
@@ -161,7 +156,6 @@ test("a radio that drops while buffering waits for Try again, which Video.js's b
   media.addEventListener("pause", () => events.push("pause"));
   at(30, { failed: true });
   expect(events).toEqual(["pause"]);
-  // What Video.js's Play button does on a press.
   if (media.paused) void media.play();
   else media.pause();
   expect(sent).toEqual([{ type: "play", entryId: "entry", fromStart: false }]);

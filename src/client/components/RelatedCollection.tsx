@@ -15,7 +15,6 @@ import {
 import type { CollectionLink, MediaCollection } from "../../shared/media";
 import { providerForUrl, type ProviderId, type ProviderItem } from "../../shared/providers";
 
-/** A YouTube video in no list is still its channel's: its Videos tab, the page the channel's own Videos link opens. */
 const channelVideos = (creator?: CollectionLink): ProviderItem | undefined =>
   creator &&
   providerForUrl(creator.url) === "youtube" &&
@@ -29,7 +28,6 @@ const channelVideos = (creator?: CollectionLink): ProviderItem | undefined =>
       }
     : undefined;
 
-/** What sits near an item in its list: its collection, else its YouTube channel's videos, else its source's home. */
 export function RelatedCollection({
   collection,
   creator,

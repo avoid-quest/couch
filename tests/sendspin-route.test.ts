@@ -1,7 +1,6 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 
 const players: FixturePlayer[] = [];
-// The synced clock (server time, µs) every fixture player reads.
 let serverNowUs = 0;
 class FixturePlayer {
   buffers: number[] = [];
@@ -10,7 +9,6 @@ class FixturePlayer {
   isPlaying = true;
   timeSyncInfo = { synced: true };
   syncInfo = { outputLatencyMs: 27, syncErrorMs: 0 };
-  // What the SDK's latency tracker would start from: it reads that as it's made.
   storedLatencyUs = parseFloat(stored.get("sendspin-output-latency-us") ?? "");
   constructor(readonly options: Record<string, unknown>) {
     players.push(this);
@@ -30,7 +28,6 @@ class FixturePlayer {
   setRequiredLeadTimeMs(value: number) {
     this.leads.push(value);
   }
-  // Every player keeps this device's Earlier in the SDK's storage, whoever sets it.
   setSyncDelay(value: number) {
     stored.set("sendspin-static-delay-ms-v2", String(value));
   }
@@ -38,10 +35,7 @@ class FixturePlayer {
     return serverNowUs;
   }
 }
-// Couch's own player, as far as the route reads it: its output, how late a group's chunks arrived, and how often Live
-// fell silent in a second.
 class FixtureLivePlayer extends FixturePlayer {
-  // How late the latest chunk of each second arrived (ms).
   arrival: () => number | undefined = () => 0.4;
   silences = 0;
   outputMs() {
@@ -58,16 +52,11 @@ class FixtureLivePlayer extends FixturePlayer {
     return counted ? this.silences : undefined;
   }
 }
-// The SDK's scheduler, as far as Couch reaches it: it makes each decoded chunk a buffer and, in a
-// batch, starts it (as a copy when it corrects it by a sample) or drops it if its start passed.
 class FixtureScheduler {
   queue: { buffer: AudioBuffer; stampUs: number }[] = [];
-  // A test starts what it holds itself, or gives it the starts of a batch.
   holds = false;
-  // Or lets the SDK's own scheduler do the batch.
   sdk?: () => void;
   starts: { when: number; speed: number; frames: number }[] = [];
-  // The SDK's allowance for what an output doesn't tell, on iOS.
   unreportedOutputLatencySec = 0;
   constructor(readonly context: Omit<BaseAudioContext, "currentTime"> & { currentTime: number }) {}
   initAudioContext() {}
@@ -85,7 +74,6 @@ class FixtureScheduler {
     buffer.getChannelData(0);
     this.queue.push({ buffer, stampUs: chunk.serverTimeUs });
   }
-  // outputUs: FixturePlayer's output latency.
   processAudioQueue(outputUs = 27_000) {
     if (this.holds) return;
     if (this.sdk) return this.sdk();
@@ -108,8 +96,6 @@ class FixtureScheduler {
     }
   }
 }
-// Web Audio, as far as the player and Couch use it. Couch wraps its prototypes once, so every test
-// shares these.
 class FixtureBuffer {
   constructor(readonly length: number) {}
   get duration() {
@@ -125,7 +111,6 @@ class Context extends EventTarget {
   baseLatency = 128 / 48_000;
   currentTime = 0;
   destination = {};
-  // The silences that wait for this output to play them.
   silences: { onended?: () => void }[] = [];
   createBuffer(_channels: number, length: number) {
     return new FixtureBuffer(length);
@@ -135,7 +120,6 @@ class Context extends EventTarget {
     this.silences.push(silence);
     return silence;
   }
-  // The context stops running and runs again, as on a phone call or a hidden page.
   suspendFor(run: () => void) {
     this.state = "suspended";
     this.dispatchEvent(new Event("statechange"));
@@ -144,8 +128,6 @@ class Context extends EventTarget {
     this.dispatchEvent(new Event("statechange"));
   }
 }
-// What the browser was asked to play, once Couch has seen it. As Chrome does, a source keeps the first speed it was
-// given for its first block, unless that was taken back.
 let played: {
   when: number;
   offset: number;
@@ -176,7 +158,6 @@ class FixtureSource {
     played.push({ when, offset, frames: this.buffer?.length ?? 0, speed, firstSpeed });
   }
 }
-// A page that may run an AudioWorklet, as on Couch's https:// address. Tests on plain HTTP take it away.
 class PageContext extends Context {}
 const mayRunWorklets = (may: boolean) => {
   if (may) Object.assign(PageContext.prototype, { audioWorklet: {} });
@@ -188,7 +169,6 @@ const useWebAudio = () =>
     AudioBuffer: FixtureBuffer,
     AudioBufferSourceNode: FixtureSource,
   });
-// The SDK's protocol layer, as far as Couch reaches it: each decrypted binary message.
 class FixtureCore {
   timeSyncInfo = { synced: false };
   handleBinaryMessage(_data: ArrayBuffer) {}
@@ -200,7 +180,6 @@ mock.module("@sendspin/sendspin-js", () => ({
   SendspinCore: FixtureCore,
 }));
 mock.module("../src/client/session/live-player", () => ({ LivePlayer: FixtureLivePlayer }));
-// What the browser tells of the page's requests.
 let requested = (_requests: object[]) => {};
 class FixtureObserver {
   constructor(told: (list: { getEntries: () => object[] }) => void) {
@@ -214,14 +193,12 @@ Object.assign(globalThis, {
 });
 mock.module("../src/client/toasts", () => ({ failed: () => {} }));
 mock.module("../src/client/session/tap-to-hear", () => ({ waitForTap: () => {} }));
-// Whether this device last told Core its speaker is behind.
 let soundBehind = false;
 mock.module("../src/client/session/behind", () => ({
   reportBehind: ({ sound }: { sound?: boolean }) => {
     if (sound !== undefined) soundBehind = sound;
   },
 }));
-// This browser's storage, as Couch and the SDK share it.
 const stored = new Map<string, string>();
 mock.module("../src/client/session/device-id", () => ({
   storage: { getItem: (key: string) => stored.get(key) ?? null, setItem: stored.set.bind(stored) },
@@ -234,14 +211,12 @@ Object.assign(globalThis, { AudioContext: PageContext });
 const credentials = { origin: "http://localhost", token: "fixture-token" };
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const live = () => players.at(-1) as FixtureLivePlayer;
-// This browser's user agent; a test on Android or iOS sets it.
 const userAgent = navigator.userAgent;
 let agent = userAgent;
 Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => agent });
 const onAndroid = () => {
   agent = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/158.0 Mobile";
 };
-// Chrome on Android asks for desktop pages: its user agent is a Linux computer's.
 const { platform } = navigator;
 let system = platform;
 Object.defineProperty(navigator, "platform", { configurable: true, get: () => system });
@@ -267,30 +242,25 @@ test("Couch's player plays all sound, except a group's on phones and on a page t
       listen(true, false, credentials, "Fixture", live);
       await settle();
       expect(players.at(-1)! instanceof FixtureLivePlayer).toBe(own || !!live);
-      // Live finds its place itself. A need from a room in a group would move the whole group.
       expect(players.at(-1)!.options.minBufferMs).toBe(live && 0);
       listen(false, false, credentials, "Fixture");
       await settle();
     }
   };
   await plays(true);
-  // Couch's plain HTTP address, for TVs that refuse its certificate.
   mayRunWorklets(false);
   await plays(false);
   mayRunWorklets(true);
-  // On Android a context with a worklet adds delay its output timestamps miss.
   onAndroid();
   await plays(false);
   agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/158.0.0.0 Safari/537.36";
   await plays(true);
   system = "Linux armv81";
   await plays(false);
-  // On iOS sound plays through a media element whose delay only the SDK's player allows for.
   system = "iPhone";
   agent =
     "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148";
   await plays(false);
-  // An iPad says it's a Mac, but has a touch screen.
   system = "MacIntel";
   agent =
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/26.1 Safari/605.1.15";
@@ -299,7 +269,6 @@ test("Couch's player plays all sound, except a group's on phones and on a page t
   await plays(false);
 });
 
-// The most the SDK's own player strays from normal speed over 0.1 s, once chunks are stamped 5 ms later.
 function strays(correctionThresholds: unknown, frames: number) {
   const from = performance.now() * 1000 + 300_000;
   const scheduler = new AudioScheduler({
@@ -360,10 +329,8 @@ test("the SDK's player stays within the 0.5 % Sendspin lets a player stray from 
   listen(true, false, credentials, "Fixture");
   await settle();
   const { correctionThresholds } = players.at(-1)!.options;
-  // Short chunks and long ones.
   for (const frames of [128, 2880])
     expect(strays(correctionThresholds, frames)).toBeLessThan(0.0031);
-  // The same on Couch's plain HTTP address.
   listen(false, false, credentials, "Fixture");
   await settle();
   agent = userAgent;
@@ -373,7 +340,6 @@ test("the SDK's player stays within the 0.5 % Sendspin lets a player stray from 
   expect(players.at(-1)!.options.correctionThresholds).toEqual(correctionThresholds);
 });
 
-// Eight steps of the output's clock, after which relaxed sound starts.
 const clockSteps = (scheduler: FixtureScheduler) => {
   for (let step = 0; step < 8; step++) {
     scheduler.context.currentTime = 1 + performance.now() / 1000;
@@ -386,11 +352,9 @@ test("the SDK's player starts each chunk on the frame after the last one, howeve
   onAndroid();
   listen(true, false, credentials, "Fixture");
   await settle();
-  // A group's Opus and PCM, and shorter ones.
   for (const frames of [2880, 4800, 240, 128]) {
     const scheduler = new FixtureScheduler(new Context() as unknown as BaseAudioContext),
       speeds = [1, 1.003, 1.003, 1, 0.997, 0.997, 0.997, 1.003, 1, 1];
-    // As scheduler.js chains them: from where the last one ends, between two frames.
     let when = 0.0101;
     const asked = Array.from({ length: 400 }, (_, i) => {
       const chunk = { when, speed: speeds[Math.floor(i / 7) % speeds.length]!, frames };
@@ -405,15 +369,12 @@ test("the SDK's player starts each chunk on the frame after the last one, howeve
     for (const [i, chunk] of played.entries()) {
       const from = chunk.when * 48_000;
       expect(Math.abs(from - Math.round(from))).toBeLessThan(1e-6);
-      // Never further from the player's own place than a frame, and at one speed from its first block on.
       expect(Math.abs(from - asked[i]!.when * 48_000)).toBeLessThan(1);
       expect(chunk.firstSpeed).toBe(chunk.speed);
-      // It ends with the frame before the next one's first: as many frames as its speed needs to get through it.
       const next = played[i + 1];
       if (next) expect(Math.ceil(frames / chunk.speed)).toBe(Math.round(next.when * 48_000 - from));
     }
   }
-  // Nothing else that this page plays is touched.
   const other = new FixtureSource(new Context());
   other.buffer = new FixtureBuffer(100);
   other.playbackRate.value = 1.5;
@@ -429,7 +390,6 @@ test("a chunk of which a new Sync delay leaves less than a frame is left out, wi
   for (const rest of [0.000001, 0.19, 0.5, 0.99, 1.01, 1.4]) {
     const context = new Context(),
       batch = new FixtureScheduler(context as unknown as BaseAudioContext);
-    // How much later than at first a stamp is due (µs), as clock sync goes on.
     let laterUs = 0;
     const sdk = new AudioScheduler({
       stateManager: { isPlaying: true, isChunkLive: () => true, resetStreamAnchors() {} },
@@ -457,7 +417,6 @@ test("a chunk of which a new Sync delay leaves less than a frame is left out, wi
     clockSteps(batch);
     batch.sdk = () => sdk["processAudioQueue"]();
     batch.processAudioQueue();
-    // One chunk's length sooner: of the first one it schedules again, what the clock moved is left.
     laterUs = rest / 0.048;
     played = [];
     batch.sdk = () => sdk.setSyncDelay(60);
@@ -466,7 +425,6 @@ test("a chunk of which a new Sync delay leaves less than a frame is left out, wi
     expect(played.length).toBeGreaterThan(20);
     const [first, second] = played as [(typeof played)[0], (typeof played)[0]];
     const frames = Math.round((second.when - first.when) * 48_000);
-    // Browsers play nothing of such a rest, so the next chunk starts in its place.
     expect(frames).toBe(rest < 1 ? 0 : 1);
     if (rest < 1) expect(first.offset).toBe(0.06);
     else expect(first.speed).toBeCloseTo(rest, 3);
@@ -474,7 +432,6 @@ test("a chunk of which a new Sync delay leaves less than a frame is left out, wi
   }
 });
 
-// The output plays the silence it was given: its clock is there, and Couch looks again.
 const plays = (context: Context, clockMs: number) => {
   context.currentTime = clockMs / 1000;
   for (const { onended } of context.silences.splice(0)) onended?.();
@@ -494,20 +451,16 @@ test("the SDK's player starts relaxed sound only once its output's clock runs, b
   };
   try {
     const { context, scheduler } = open();
-    // The context says that it runs, but its output is still opening: the clock took one buffer and stands. However
-    // long that lasts, no sound could be heard.
     context.currentTime = 0.011;
     for (let at = 15; at < 1500; at += 15) {
       now.mockReturnValue(at);
       scheduler.processAudioQueue(0);
     }
     expect(context.silences).toHaveLength(1);
-    // The output runs: the clock leaps and goes on in steps of 20 ms.
     for (let step = 0; step < 7; step++) {
       now.mockReturnValue(1500 + 20 * step);
       plays(context, 80 + 20 * step);
     }
-    // Read 15 ms after its last step.
     now.mockReturnValue(1655);
     plays(context, 220);
     expect(started).not.toHaveBeenCalled();
@@ -516,7 +469,6 @@ test("the SDK's player starts relaxed sound only once its output's clock runs, b
     expect(started).toHaveBeenCalledTimes(1);
     expect(context.silences).toHaveLength(0);
 
-    // Its clock moves in steps so long that eight of them would take longer than Core is ahead.
     const slow = open();
     for (const at of [0, 100, 200, 300, 400]) {
       now.mockReturnValue(2000 + at);
@@ -547,7 +499,6 @@ test("a Firefox that can freeze over it is never asked how late its sound is", a
     }
     Object.assign(globalThis, { AudioContext: Asked });
     agent = `Mozilla/5.0 (${system}; rv:${version}.0) Gecko/20100101 Firefox/${version}.0`;
-    // The page's module runs once, so each browser loads its own.
     await import(`${import.meta.dir}/../src/client/session/sendspin?${encodeURIComponent(agent)}`);
     const context = new AudioContext();
     context.getOutputTimestamp?.();
@@ -571,7 +522,6 @@ test("a Device name longer than Sendspin allows is cut between characters", asyn
 });
 
 test("on Automatic Couch's Live player offers PCM first only when Core has answered quickly", async () => {
-  // What it offers after these requests to Core, since the page connected, as the browser tells them.
   const offers = async (...requests: Partial<PerformanceResourceTiming>[]) => {
     forgetCoreAnswers();
     const startTime = performance.now(),
@@ -596,16 +546,12 @@ test("on Automatic Couch's Live player offers PCM first only when Core has answe
     opus = ["opus", "pcm"];
   try {
     expect(await offers(near, far)).toEqual(pcm);
-    // Through a VPN 10 ms away.
     expect(await offers({ responseStart: 112 }, far)).toEqual(opus);
-    // From the cache or canceled, refused, and a file: none says how far Core is.
     expect(await offers({ ...near, transferSize: 0 })).toEqual(opus);
     expect(await offers({ ...near, responseStatus: 503 })).toEqual(opus);
     expect(await offers({ ...near, name: `${credentials.origin}/index.js` })).toEqual(opus);
     expect(await offers()).toEqual(opus);
-    // From before the page connected again: it went to where the page was.
     expect(await offers({ ...near, startTime: performance.now() - 1000 })).toEqual(opus);
-    // Without a worklet it's the SDK's own order: Opus first.
     mayRunWorklets(false);
     expect(await offers(near)).toBeUndefined();
     mayRunWorklets(true);
@@ -633,7 +579,6 @@ test("clock-only watch reuses the player, and a codec change replaces it", async
   expect(players.at(-1)!.options.codecs).toEqual(["opus", "pcm"]);
 });
 
-// Each tick of the player's sampling interval, without waiting for real time: the real interval never starts.
 let interval: ReturnType<typeof spyOn<typeof globalThis, "setInterval">> | undefined;
 async function sampling(run: () => Promise<void>) {
   interval ??= spyOn(globalThis, "setInterval").mockImplementation(
@@ -652,9 +597,7 @@ test("a room declares what it measured from a packet to its sound, also the next
     await settle();
   });
   const room = live();
-  // Sendspin's own 250 ms, until it has measured.
   expect(room.options.requiredLeadTimeMs).toBeUndefined();
-  // One stall doesn't count, and what comes twice does. 200 ms would be more than Live may ask for.
   const seconds = [48, 3, 200, 2, 12, 4, 3];
   room.arrival = () => seconds.shift() ?? 200;
   tick(4);
@@ -684,7 +627,6 @@ test("a room's need follows its own arrivals, not another tab's or an old one's,
   expect(room.buffers).toEqual([5000]);
   listen(false, false, credentials, "Fixture");
   await settle();
-  // The next one starts with no more than Core sends ahead at first, and measures anew.
   const next = await open();
   expect(next.room.options).toMatchObject({ requiredLeadTimeMs: 1000, minBufferMs: 1000 });
   next.room.arrival = () => 3;
@@ -693,7 +635,6 @@ test("a room's need follows its own arrivals, not another tab's or an old one's,
   expect(next.room.buffers).toEqual([30]);
 });
 
-// A phone that joins a group, or Live, and what reaches it: each packet as late as a test says (ms).
 async function openPhone(live?: { codec: "pcm" }, play = listen) {
   useWebAudio();
   onAndroid();
@@ -723,12 +664,10 @@ async function openPhone(live?: { codec: "pcm" }, play = listen) {
   };
   return { phone, context, scheduler, arrives, second };
 }
-// Its latency, a callback and a block its render clock runs ahead, the player's batch, and the lateness that came back.
 const phoneNeed = (lateMs: number) => Math.ceil(228 + 1000 * (1152 / 48_000) + 15 + lateMs);
 
 test("an Earlier counts for the output it was set on, and comes back with it", async () => {
   const earlier = () => Number(stored.get("sendspin-static-delay-ms-v2") ?? 0);
-  // One device in a group: what its outputs report while they play (ms), one report a second.
   const open = async (isPhone: boolean) => {
     if (isPhone) {
       const { phone, context, second } = await openPhone();
@@ -750,7 +689,6 @@ test("an Earlier counts for the output it was set on, and comes back with it", a
     return { player, report };
   };
   for (const { isPhone, wired, headphones, other } of [
-    // Their reports wander, as Chrome's on Linux and one phone's do.
     {
       isPhone: false,
       wired: [40, 40, 32, 24, 24, 24, 16, 24],
@@ -759,7 +697,6 @@ test("an Earlier counts for the output it was set on, and comes back with it", a
     },
     { isPhone: true, wired: [200, 208, 192, 208], headphones: [368, 352, 376], other: [40] },
   ]) {
-    // Set before Couch kept one for each output.
     stored.clear();
     stored.set("sendspin-static-delay-ms-v2", "40");
     let { player, report } = await open(isPhone);
@@ -767,28 +704,23 @@ test("an Earlier counts for the output it was set on, and comes back with it", a
       for (let i = 0; i < 12; i++) report(reports[i % reports.length]!);
       return earlier();
     };
-    // It isn't open yet.
     expect(plays([0])).toBe(40);
     expect(plays(wired)).toBe(40);
-    // Nobody set one for these yet.
     expect(plays(headphones)).toBe(40);
     player.setSyncDelay(180);
     expect(plays(headphones)).toBe(180);
     expect(plays(wired)).toBe(40);
     expect(plays(other)).toBe(40);
     expect(plays(headphones)).toBe(180);
-    // The next player knows them, too.
     await leave();
     ({ player, report } = await open(isPhone));
     expect(plays(wired)).toBe(40);
     player.setSyncDelay(0);
     expect(plays(wired)).toBe(0);
-    // Set just as the output changes.
     report(headphones[0]!);
     player.setSyncDelay(90);
     expect(plays(headphones)).toBe(90);
     expect(plays(wired)).toBe(0);
-    // Set just before the page goes.
     player.setSyncDelay(130);
     await leave();
     ({ player, report } = await open(isPhone));
@@ -877,7 +809,6 @@ test("a player never starts from the output latency that the one before it store
       listen(true, false, credentials, "Fixture", live);
       await settle();
       expect(players.at(-1)!.storedLatencyUs).toBeNaN();
-      // What it measures itself it may store.
       stored.set("sendspin-output-latency-us", "87000");
       await settle();
       expect(stored.get("sendspin-output-latency-us")).toBe("87000");
@@ -887,7 +818,6 @@ test("a player never starts from the output latency that the one before it store
 
 test("a phone in a group declares its own output and lateness, not Sendspin's 250 ms", async () => {
   const { phone, context, second } = await openPhone();
-  // Its output hasn't told its latency yet.
   context.outputLatency = 0;
   for (let i = 0; i < 6; i++) second(5);
   expect(phone.buffers).toEqual([]);
@@ -898,16 +828,13 @@ test("a phone in a group declares its own output and lateness, not Sendspin's 25
 });
 
 test("a phone's need counts no packet of the room or the Live sound before it, or of a stream that ended", async () => {
-  // The last one of each comes late, and no second counts it any more.
   for (const live of [undefined, { codec: "pcm" } as const]) {
     const { scheduler, arrives } = await openPhone(live);
     scheduler.handleDecodedChunk(arrives(1700));
     await leave();
   }
   const { phone, scheduler, arrives, second } = await openPhone();
-  // One stall of its own doesn't count, and one that comes twice does.
   for (const lateMs of [5, 5, 1700, 5]) second(lateMs);
-  // Another is still being decoded when its stream ends.
   const stalled = arrives(1700);
   scheduler.clearBuffers();
   scheduler.handleDecodedChunk(stalled);
@@ -918,7 +845,6 @@ test("a phone's need counts no packet of the room or the Live sound before it, o
 test("a codec change keeps the Media Session that Couch set when a player's destroy clears it", async () => {
   const mediaSession = { metadata: null as unknown, playbackState: "none" };
   const original = FixturePlayer.prototype.destroy;
-  // The SDK's destroy() resets Media Session for its own page.
   FixturePlayer.prototype.destroy = function () {
     this.disconnected = true;
     mediaSession.metadata = null;
@@ -948,7 +874,6 @@ const leave = async () => {
 };
 
 test("a Live listener is behind while it falls silent in most of the last 5 seconds", async () => {
-  // Also on a phone, whose Live sound Couch's player plays too.
   for (const isPhone of [false, true]) {
     if (isPhone) onAndroid();
     const tick = await sampling(async () => {
@@ -974,7 +899,6 @@ test("a Live listener is behind while it falls silent in most of the last 5 seco
 test("a phone needs longer for a group's start on a new output, and not where the group plays already", async () => {
   onAndroid();
   Object.assign(globalThis, { AudioContext: Context });
-  // The page's module runs once, so a phone loads its own.
   const page = (await import(
     `${import.meta.dir}/../src/client/session/sendspin?phone`
   )) as typeof import("../src/client/session/sendspin");
@@ -1008,7 +932,6 @@ test("a phone starts what was queued before the tap, and keeps looking at its cl
   useWebAudio();
   onAndroid();
   Object.assign(globalThis, { AudioContext: Context });
-  // The page's module runs once, so a phone loads its own.
   const phone = (await import(
     `${import.meta.dir}/../src/client/session/sendspin?phone`
   )) as typeof import("../src/client/session/sendspin");
@@ -1025,14 +948,12 @@ test("a phone starts what was queued before the tap, and keeps looking at its cl
   };
   try {
     const tapped = open("suspended");
-    // As the SDK's player, it starts nothing while the context is suspended.
     tapped.scheduler.holds = true;
     now.mockReturnValue(0);
     tapped.scheduler.processAudioQueue(0);
     tapped.scheduler.holds = false;
     tapped.context.state = "running";
     tapped.context.dispatchEvent(new Event("statechange"));
-    // No other packet comes: the player looks at its queue this once.
     tapped.scheduler.processAudioQueue(0);
     for (let at = 20; at <= 200; at += 20) {
       now.mockReturnValue(at);
@@ -1040,10 +961,8 @@ test("a phone starts what was queued before the tap, and keeps looking at its cl
     }
     expect(started).toHaveBeenCalledTimes(1);
     expect(tapped.context.silences).toHaveLength(1);
-    // Its output is heard later than it tells, from the first packet on.
     expect(tapped.scheduler.unreportedOutputLatencySec).toBe(0.029);
 
-    // A packet comes just as the clock runs, before the look that waits for it.
     const { context, scheduler } = open("running");
     now.mockReturnValue(1000);
     scheduler.processAudioQueue(0);
@@ -1069,7 +988,6 @@ test("a phone in a group goes by the highest reading of its output's clock, whic
   useWebAudio();
   onAndroid();
   Object.assign(globalThis, { AudioContext: Context });
-  // The page's module runs once, so a phone loads its own.
   const phone = (await import(
     `${import.meta.dir}/../src/client/session/sendspin?phone`
   )) as typeof import("../src/client/session/sendspin");
@@ -1080,8 +998,6 @@ test("a phone in a group goes by the highest reading of its output's clock, whic
     clockSource = { getEstimatedTime: (timeSec: number, _nowMs: number) => timeSec };
   Object.assign(scheduler, { clockSource });
   const now = spyOn(performance, "now");
-  // As the lab's phone does: 1,024 frames at a time, two in quick succession and then none for 30 ms or more. The page's
-  // own timers don't run: nobody sees it.
   const runs = (fromMs: number, toMs: number, clockMs: number) => {
     const read: number[] = [],
       told: number[] = [];
@@ -1103,12 +1019,10 @@ test("a phone in a group goes by the highest reading of its output's clock, whic
     const first = runs(0, 5000, 0);
     expect(first.read).toBeGreaterThan(15);
     expect(first.told).toBeLessThan(1);
-    // Its clock stands while it's stopped, and goes on from there: what it read before doesn't count.
     context.suspendFor(() => now.mockReturnValue(5600));
     const next = runs(5600, 8000, 5000);
     expect(next.told).toBeLessThan(1);
     expect(next.leads[0]! - first.leads.at(-1)!).toBeWithin(-625, -595);
-    // One that closed isn't looked at any more.
     context.silences = [];
     context.state = "closed";
     context.dispatchEvent(new Event("statechange"));

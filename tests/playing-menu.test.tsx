@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { MenuAction } from "../src/client/components/RowMenu";
 import type { QueueEntry } from "../src/shared/protocol";
 
-// Save on a phone over a picture, where it is in the menu. Everything around the press is as small as it can be.
 type Options = {
   mutationFn: (variables: unknown) => Promise<unknown>;
   onError: (error: unknown, variables: unknown) => void;
@@ -13,7 +12,6 @@ let latest: Options | undefined;
 const query = await import("@tanstack/react-query");
 void mock.module("@tanstack/react-query", () => ({
   ...query,
-  // As the real one: a second try runs what was rendered last.
   useMutation: (options: Options) => {
     latest = options;
     const mutate = (variables: unknown) =>

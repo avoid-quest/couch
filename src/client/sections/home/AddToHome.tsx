@@ -20,7 +20,6 @@ import { homeRowIds, isHomePage, type HomeRow } from "../../../shared/home";
 import { rowName } from "./home-rows";
 import { RowPreview } from "./RowPreview";
 
-/** What Home doesn't hold yet, each as it would look there: Couch's own rows, then the channels and shows that are saved. */
 export function AddToHome({
   rows,
   preview,
@@ -52,7 +51,6 @@ export function AddToHome({
   return isDesktop ? (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger render={trigger} />
-      {/* The row that was added takes the focus. */}
       <PopoverContent
         align="end"
         finalFocus={false}

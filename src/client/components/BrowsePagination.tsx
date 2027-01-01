@@ -14,7 +14,6 @@ import { SelectList } from "@/components/SelectList";
 import { plainClick } from "@/detail-navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
-/** One pager under every list with more than one page: Previous, the page and Next hold their slots, disabled when they can't move. */
 export function BrowsePagination({
   page,
   pages,

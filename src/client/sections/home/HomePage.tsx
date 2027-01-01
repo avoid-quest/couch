@@ -20,9 +20,7 @@ import { RadioRow } from "./RadioRow";
 import { UpNextRow } from "./UpNextRow";
 import { ContinueRow, LaterRow, RecentRow } from "./YourRows";
 
-/** How an item plays or queues: on the Devices Play on names, or next in Up next. */
 export type PlayHow = { on?: PlayOutput[]; placement?: "next" };
-/** From where people left it, from the start, or from a second of it. */
 export type HistoryPlayback = (
   item: Pick<HistoryItem, "mediaId" | "playable" | "queueEntryId">,
   options: {
@@ -43,11 +41,6 @@ const untouched = defaultHomeRows
   .map((row) => row.id)
   .join();
 
-/**
- * Home: the house's rows. The first with something in it leads, large, when it is Continue or Live radio, and what else
- * plays stands right under it. Each row asks for its own content and keeps its own place, so a slow source holds nothing
- * else up. Edit Home, at its end, turns the page into its editor.
- */
 export function HomePage() {
   const { edit } = route.useSearch();
   const navigate = route.useNavigate();
@@ -57,7 +50,6 @@ export function HomePage() {
   const { holds, ...continued } = useContinue(visible.some((row) => row.id === "continue"));
   const isFilled = useFilledRows(visible, continued);
   const nothingYet = useNothingYet();
-  // It stays the first visit until somebody comes back, so nothing goes from under a press on Save.
   const [isFirstVisit, setIsFirstVisit] = useState(false);
   if (
     !isFirstVisit &&
@@ -70,7 +62,6 @@ export function HomePage() {
   const { rows: shown, lead } = edit
     ? { rows: visible, lead: undefined }
     : arrangeHome(visible, isFilled, isFirstVisit);
-  // Saved channels fail once, at the first of their rows.
   const firstSource = shown.find(
     (row) => sourceHomes.some((home) => home === row.id) && isFilled(row.id) !== false,
   )?.id;

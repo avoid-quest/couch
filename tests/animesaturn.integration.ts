@@ -11,8 +11,6 @@ const origin = animesaturnOrigin;
 const titleUrl = `${origin}/anime/one-piece/`;
 const episodeUrl = (number: number) => `${origin}/one-piece-episodio-${number}-streaming-sub-ita/`;
 const image = `${origin}/wp-content/uploads/2026/04/OnePieceElbafPic-1.png`;
-// Reduced public AnimeStream markup captured on 2026-10-17. Generated rows
-// preserve the observed chunk structure while keeping each fixture readable.
 const row = (number: number) =>
   `<li><a href="${episodeUrl(number)}" title="One Piece Episodio ${number} Streaming Sub ITA"><div class="epl-num">${number}</div><div class="epl-title">One Piece Episodio ${number} Streaming Sub ITA</div><div class="epl-sub"></div><div class="epl-date">April 16, 2026</div></a></li>`;
 const rows = (start: number, end: number) =>

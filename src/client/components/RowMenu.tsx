@@ -20,10 +20,6 @@ import type { PlayOutput } from "../../shared/play-on";
 
 const RowMenuItems = lazyPart(() => import("./RowMenuItems"));
 
-/**
- * One verb in a menu. playOn makes it "Play on", a group of the online Devices, where several can be ticked unless
- * oneDevice, each with its picture and sound apart unless soundOnly; node is its own item, such as a link.
- */
 export type MenuAction = {
   label: string;
   disabled?: boolean;
@@ -52,15 +48,8 @@ type ItemProps = Pick<
 const emptyItemProps: ItemProps = {};
 const queueVerbs = ["Queue", "Queue all", "Play next"];
 
-/**
- * An item's one menu, for a row or a tile. Spread `item` on the item and `target` on its primary target (its press);
- * `ItemMenu` draws the "…" and the menu. Every way in opens it the same way: the "…"; right-click, the keyboard's
- * menu key and Shift+F10, which reach the item as `contextmenu`; a long press on touch; and a held OK on a remote,
- * which navigation.ts turns into `contextmenu` on a target marked `data-item-menu`.
- */
 export function useItemMenu(actions: MenuAction[]) {
   const { devices, on, queueAllowed } = usePlayOn();
-  // Play on waits for a second online Device, so it alone never makes a menu.
   const shown = actions.filter(
     (action) =>
       (queueAllowed !== false || !queueVerbs.includes(action.label)) &&
@@ -72,7 +61,6 @@ export function useItemMenu(actions: MenuAction[]) {
   const held = useRef(false);
   if (!shown.length)
     return { shown, on, open: false, setOpen, opener, item: emptyItemProps, target: {} };
-  // Focus comes back to what opened it: the control pressed, else the item's primary target.
   const openFrom = (item: HTMLElement, target: EventTarget) => {
     const control =
       target instanceof Element ? target.closest<HTMLElement>("button, a[href]") : null;
@@ -88,16 +76,13 @@ export function useItemMenu(actions: MenuAction[]) {
     press.current = null;
   };
   const item: ItemProps = {
-    // No text selection or iOS link preview on a long press.
     className: "group/menu select-none [-webkit-touch-callout:none]",
-    // A portal's events reach the item through React, so only the item's own open its menu.
     onContextMenu: (event: MouseEvent<HTMLElement>) => {
       event.preventDefault();
       if (press.current) held.current = true;
       cancel();
       if (own(event)) openFrom(event.currentTarget, event.target);
     },
-    // iOS fires no contextmenu, so a touch held still opens the menu (Android fires one too, above).
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
       held.current = false;
       if (event.pointerType !== "touch" || !own(event)) return;
@@ -120,12 +105,9 @@ export function useItemMenu(actions: MenuAction[]) {
     },
     onPointerUp: cancel,
     onPointerCancel: cancel,
-    // A long press ends without the mouse events, focus and click a tap makes, which would close the menu or press the item.
     onTouchEnd: (event: TouchEvent<HTMLElement>) => {
       if (held.current) event.preventDefault();
     },
-    // Not every browser drops that click for a prevented touchend, so a click a held press still makes stops here once.
-    // A keyboard's click (detail 0) never does: Enter after a long press must still press the item.
     onClickCapture: (event: MouseEvent<HTMLElement>) => {
       if (held.current && event.detail) {
         event.preventDefault();
@@ -137,7 +119,6 @@ export function useItemMenu(actions: MenuAction[]) {
   return { shown, on, open, setOpen, opener, item, target: { "data-item-menu": "" } };
 }
 
-/** Secondary verbs beside a settings row's main control. */
 export function RowOptions({
   title,
   actions,
@@ -150,10 +131,6 @@ export function RowOptions({
   return <ItemMenu menu={useItemMenu(actions)} title={title} disabled={disabled} runAfterClose />;
 }
 
-/**
- * The item's "…" ("Options for {title}") and its one menu, a controlled DropdownMenu. It hangs from the "…", so it
- * opens in one place whatever opened it. The "…" shows on touch screens, and elsewhere while the item is hovered or holds focus.
- */
 export function ItemMenu({
   menu,
   title,
@@ -169,7 +146,6 @@ export function ItemMenu({
   const trigger = useRef<HTMLButtonElement>(null);
   const acted = useRef(false);
   const deferred = useRef<(() => void) | undefined>(undefined);
-  // A verb runs from the item, not the closing menu, so what it records (Details' opener, Up next's removal) is the item.
   const select = (run?: () => void) => {
     acted.current = true;
     if (runAfterClose) deferred.current = run;
@@ -178,8 +154,6 @@ export function ItemMenu({
       run?.();
     }
   };
-  // A verb that takes its own item away (Remove, Saved) leaves focus with the item's neighbour in its list or shelf, on
-  // the same control where it has one; a list with its own rule (Up next, Library) has moved it already.
   useLayoutEffect(
     () => () => {
       const from = menu.opener.current ?? trigger.current,
@@ -251,8 +225,6 @@ export function ItemMenu({
             on={menu.on}
             select={select}
             onOpenChange={menu.setOpen}
-            // A settings confirmation opens once the menu is gone and, a turn later, gave the focus back: so the confirmation
-            // keeps it, and Cancel returns to the row.
             onOpenChangeComplete={() => {
               const run = deferred.current;
               deferred.current = undefined;

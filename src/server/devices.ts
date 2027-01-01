@@ -18,20 +18,17 @@ export function deviceName(value: unknown) {
 export const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
-/** A failed request's answer: a ControllerError's own words and status, else `fallback` as a 500. */
 export const failure = (error: unknown, fallback: string) =>
   error instanceof ControllerError
     ? json({ error: error.message }, error.status)
     : json({ error: fallback }, 500);
 
-/** A failed step's answer in its own words (a helper's or the system's), with a ControllerError's status. */
 export const errorAnswer = (error: unknown, fallback: string, status = 500) =>
   json(
     { error: error instanceof Error ? error.message : fallback },
     error instanceof ControllerError ? error.status : status,
   );
 
-/** The paired caller, refused unless it may change Couch's settings. */
 export function requireAdministrator(identity: () => DeviceIdentity | null) {
   const caller = identity();
   if (!caller) throw new ControllerError("Pair this device first.", 401);
@@ -50,7 +47,6 @@ export async function settingFields(request: Request, fields: string[], maxBytes
     throw new ControllerError("Send a JSON object.", 415);
   if (Number(request.headers.get("Content-Length")) > maxBytes)
     throw new ControllerError("The request is too large.", 413);
-  // Not request.signal: a body Bun already buffered is still read after the client goes away.
   const bytes = await readProviderBytes(
     new Response(request.body),
     maxBytes,
@@ -118,7 +114,6 @@ export function createDevices({
           if (request.method !== "GET") return methods("GET");
           return json({ ...caller, claimAvailable: claimAvailable() });
         }
-        // Every Device sees every Device (#644: look at any Device from any window).
         if (path === "/api/devices") {
           if (request.method !== "GET") return methods("GET");
           return json({ devices: store.devices() });
@@ -133,7 +128,6 @@ export function createDevices({
         const target = /^\/api\/devices\/([\w-]{1,80})(?:\/(name|role))?$/.exec(path);
         if (target && !["claim", "claim-code"].includes(target[1]!)) {
           const id = target[1]!;
-          // A device names only itself (administrators name the host through /api/settings); admins manage the rest.
           const authorize = () => {
             const current = requireIdentity();
             if (target[2] !== "name") administrator();

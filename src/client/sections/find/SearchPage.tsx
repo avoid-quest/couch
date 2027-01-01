@@ -3,13 +3,11 @@ import { SearchPanel } from "./SearchPanel";
 import { useShell } from "@/sections/shell/AppShell";
 import { useSessionGate } from "@/session/session-context";
 
-/** The query lives in the header's field; the page sets it large over its results (SearchPanel). */
 export function SearchPage() {
   const shell = useShell();
   const { credentials, available, section, changeSearch } = shell;
   const { connected, run, videoQualityPreference } = useSessionGate();
   const navigate = useNavigate();
-  // The destination's URL changes before this page unmounts. Keep the query and scope of this route match.
   const { searchState } = useRouteContext({ from: "/search" });
   return (
     <section data-page="Search">

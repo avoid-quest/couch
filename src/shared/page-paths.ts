@@ -5,7 +5,6 @@ import {
   settingsPages,
 } from "./settings-pages.ts";
 
-// The sections in tab order, then the search results and the player. Sources are shelves on Home, not places.
 const pagePaths: Record<string, string> = {
   Home: "/",
   Saved: "/saved",
@@ -14,14 +13,9 @@ const pagePaths: Record<string, string> = {
   Search: "/search",
   Now: "/now",
 };
-// Home's own pages: every station, and every Live TV channel.
 export const browsePaths = ["/radio", "/live-tv"];
-// What a device shows once it is paired (routes/welcome.tsx).
 export const welcomePath = "/welcome";
-// Where a TV's pairing code leads an admin's phone (routes/pair/tv.tsx), before that phone has opened Couch.
 const pairingPaths = ["/pair/tv", welcomePath];
-// Earlier pages, served so bookmarks reach their redirects (routes/find.tsx, live.tsx, library.tsx, where-it-plays.tsx,
-// discover/): Discover folded into Home.
 const earlierPaths = [
   "/find",
   "/live",
@@ -44,9 +38,6 @@ export const frontendPaths = [
   ...homeEditorAliases,
 ];
 
-// An item or collection page belongs to the section that opened it, which its URL carries as `from`, so its tab
-// and breadcrumb survive a refresh. Without one (or from Discover, which folded into Home), it belongs to Home, where
-// the sources and stations are.
 const detailSections = ["Home", "Search", "Saved"];
 const sectionFrom = (from: unknown) => detailSections.find((name) => name.toLowerCase() === from);
 export const detailFrom = (section: string | undefined) =>

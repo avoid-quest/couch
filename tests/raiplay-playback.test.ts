@@ -118,7 +118,6 @@ describe("RaiPlay playback and inspect", () => {
     expect(soundOnly!.preview).toBeUndefined();
     expect(soundOnly!.metadata?.endless).toBe(true);
 
-    // A foreign content_url in item JSON must never be contacted before the Rai relinker.
     const seen: string[] = [];
     await expect(
       resolveKitVideo(vodPage, {
@@ -134,7 +133,6 @@ describe("RaiPlay playback and inspect", () => {
     ).rejects.toBeInstanceOf(ExtractionError);
     expect(seen).toEqual([vodJson]);
 
-    // A valid relinker cannot authorize a different site's stream, even through a CDN redirect.
     for (const redirect of [false, true]) {
       const contacted: string[] = [];
       await expect(
@@ -157,7 +155,6 @@ describe("RaiPlay playback and inspect", () => {
       expect(contacted).toEqual([]);
     }
 
-    // Geo-blocked relinker response maps to UnavailableError.
     await expect(
       resolveKitVideo(vodPage, {
         fetch: (async (input: RequestInfo | URL) => {

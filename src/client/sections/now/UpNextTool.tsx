@@ -11,11 +11,8 @@ import type { QueuePanel } from "./QueuePanel";
 import { SidePanel } from "./SidePanel";
 import { hasUpNext, UpNextButton } from "./UpNextButton";
 
-// The list and what drags it come once something waits or it is opened: no page needs them first, and a Live's listeners
-// never do.
 let loaded: typeof QueuePanel | undefined;
 
-/** Up next and its button: over the button in the bar, at the side in the player, from below on a phone. */
 export function UpNextTool({
   state,
   connected,
@@ -33,14 +30,12 @@ export function UpNextTool({
   onOpenChange: (open: boolean) => void;
   button?: RefObject<HTMLButtonElement | null>;
   finalFocus?: ComponentProps<typeof Pane>["finalFocus"];
-  /** At the side of what plays, which makes room for it. */
   beside?: boolean;
 }) {
   const { credentials, available } = useShell();
   const own = useRef<HTMLButtonElement>(null);
   const anchor = button ?? own;
   const list = useRef<HTMLDivElement>(null);
-  // Back from a row's Details finds that row again.
   const cameFrom = useLocation({ select: (location) => location.state.detailFocus });
   const [List, setList] = useState(() => loaded);
   const isNeeded = open || hasUpNext(state);
@@ -54,7 +49,6 @@ export function UpNextTool({
     open,
     onOpenChange,
     ref: list,
-    // On what plays: a TV's Down and OK, pressed quickly, must not start what comes next. Never on what clears it.
     initialFocus: () =>
       (cameFrom &&
         list.current?.querySelectorAll<HTMLElement>(cameFrom.selector)[cameFrom.index]) ??
@@ -69,7 +63,6 @@ export function UpNextTool({
         connected={connected}
         available={available}
         run={run}
-        // What comes from below or stands at the side has its name already.
         titled={isOver && !beside}
         onClose={() => onOpenChange(false)}
       />

@@ -98,7 +98,6 @@ test("list links normalize to their canonical public page", () => {
     id: "37i9dQZF1DXcBWIGoYBM5M",
   });
   expect(spotifyLink("https://open.spotify.com:444/track/4uLU6hMCjMI75M1A2tKUQC")).toBeUndefined();
-  // A shared track link and the album's copy of the same track are one playable page.
   expect(
     publicProviderMediaUrl("https://open.spotify.com/intl-it/track/4uLU6hMCjMI75M1A2tKUQC?si=x"),
   ).toBe("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC");
@@ -134,7 +133,6 @@ test("a pasted video's title is read from its own page: without its list, or wit
       "https://www.youtube.com/watch?v=aqz-KE-bpKQ&list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG&index=3",
     ),
   ).toBe("https://www.youtube.com/watch?v=aqz-KE-bpKQ");
-  // No video named: it stays the list.
   for (const url of [
     "https://www.youtube.com/watch?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG",
     "https://www.youtube.com/watch?v=bad&list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG",

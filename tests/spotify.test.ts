@@ -5,7 +5,6 @@ import { catalogueTransport } from "../src/server/providers/http";
 import spotifyArtist from "./fixtures/spotify-artist.json";
 import spotifySearch from "./fixtures/spotify-search.json";
 
-// Spotify answers from the given site from here on.
 const createSpotifyCatalog = (
   site: typeof fetch,
   ...youtube: Parameters<typeof spotifyCatalog>
@@ -169,7 +168,6 @@ test("A Spotify track plays its YouTube upload, and nothing that is live or anot
   const { url, item } = await catalog(
     ["Global Warming (cover)", "Garage Singer", 85],
     ["Global Warming", "Pitbull"],
-    // Their own upload, but not the recording that the track is.
     ["Global Warming", "Pitbull", 200],
     ["Pitbull - Global Warming ft. Sensato (Official Audio)", "Mr305", 86],
   ).match(track);
@@ -218,7 +216,6 @@ test("Spotify search reads the web player's results with its anonymous token, to
     operationName: "searchDesktop",
     variables: { searchTerm: "devi tensione" },
   });
-  // The top result (the artist) once, then songs, artists, albums and playlists; the podcast doesn't play.
   expect(page.items.map(({ kind, title }) => `${kind} ${title}`)).toEqual([
     "collection Devi Tensione",
     "media Verme",
@@ -247,7 +244,6 @@ test("Spotify search reads the web player's results with its anonymous token, to
     subtitle: "Devi Tensione",
   });
   expect(page.items[9]!.thumbnail).toStartWith("https://mosaic.scdn.co/640/");
-  // Two playlists of one name and owner are two playlists.
   const twin = structuredClone(spotifySearch);
   const playlists = twin.data.searchV2.playlists.items;
   playlists.push({
@@ -256,7 +252,6 @@ test("Spotify search reads the web player's results with its anonymous token, to
   });
   const twins = await createSpotifyCatalog(spotifyWeb(twin).request).browse({ query: "x" });
   expect(twins.items.filter(({ title }) => title === "depressione serio ♾️💔")).toHaveLength(2);
-  // A second search keeps the token until it expires.
   await createSpotifyCatalog(web.request).browse({ query: "tanto tempo" });
   const second = web.calls.at(-1)!;
   expect(await new Request(second.url, second.init).json()).toMatchObject({

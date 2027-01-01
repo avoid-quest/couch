@@ -14,11 +14,9 @@ import { groupLabels } from "@/sections/find/search-groups";
 import { resultMeta, names } from "@/sections/find/search-hits";
 import { useSearch } from "@/sections/find/useSearch";
 
-// The palette is a glance at the results: the first of each kind.
 const perKind = 3;
 const paletteLimit = () => perKind;
 
-/** The verbs a row's menu offers in the palette besides its main one, in this order. */
 const menuVerbs = [
   "Continue",
   FROM_START,
@@ -40,12 +38,7 @@ export const rowMenu = (hit: SearchHit) =>
     )
     .sort((a, b) => menuVerbs.indexOf(a.label) - menuVerbs.indexOf(b.label));
 
-/**
- * The search for what's typed, as the results page shows it (useSearch). The best match stays once the selection moves
- * (`moved`). See all results opens on what the palette already has.
- */
 export function usePaletteHits(text: string, scope: SearchScope, moved: boolean) {
-  // As typed, so a space after the last word finishes it (searchRelevance).
   const search = useSearch({
     query: text,
     scope,
@@ -64,7 +57,6 @@ export function usePaletteHits(text: string, scope: SearchScope, moved: boolean)
     isComplete: search.isComplete,
     groups,
     hits: [...(search.best ? [search.best] : []), ...groups.flatMap((group) => group.hits)],
-    /** The kinds that hold more than shows. */
     more: search.groups
       .filter((group) => group.hits.length > (group.room ?? perKind))
       .map((group) => groupLabels[group.id].toLowerCase()),
@@ -82,7 +74,6 @@ function Art({ hit, className }: { hit: SearchHit; className?: string }) {
   );
 }
 
-/** A touch screen's "…" on a row: it opens the row's menu, as → does on a keyboard. */
 function MoreButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <button
@@ -101,7 +92,6 @@ function MoreButton({ label, onPress }: { label: string; onPress: () => void }) 
   );
 }
 
-/** The verbs in a row's menu, under it and indented to its title. */
 function MenuRows({
   hit,
   indent,
@@ -125,10 +115,6 @@ function MenuRows({
   ));
 }
 
-/**
- * A row's menu by right-click or a long press, as every item's (RowMenu's useItemMenu); the click a long press ends in
- * doesn't also press the row. Android's own contextmenu during a long press opens it only once.
- */
 function useRowHold(onMenu: () => void) {
   const press = useRef<{ release: () => boolean; x: number; y: number } | null>(null);
   const held = useRef(false);
@@ -175,11 +161,6 @@ function useRowHold(onMenu: () => void) {
   };
 }
 
-/**
- * A source's hit as a palette row: its artwork, its title over one meta line. Enter does its main verb (Play, or Open
- * for a film, series or list); its menu (→, "…" on a touch screen, right-click or a long press) opens under it. The top
- * row is a size larger.
- */
 export const HitRow = memo(function HitRow({
   hit,
   large = false,
@@ -196,7 +177,6 @@ export const HitRow = memo(function HitRow({
   const toggle = () => onMenu(hit.id);
   const { className, ...hold } = useRowHold(toggle);
   const menuable = rowMenu(hit).length > 0;
-  // With its main verb unavailable, a row with a menu stays selectable, dimmed, for the menu's Queue.
   const unavailable = hit.primary.disabled;
   return (
     <>
@@ -233,10 +213,6 @@ export const HitRow = memo(function HitRow({
   );
 });
 
-/**
- * The TV's top row: the closest match as a hero, its main verb selected first, then Queue and "…" on one line that
- * Left and Right move along. Its menu opens under it.
- */
 export function TopHero({
   hit,
   menu,
@@ -290,10 +266,6 @@ export function TopHero({
   );
 }
 
-/**
- * The palette's foot: how many sources are still answering, and which didn't, with Try again, in one quiet line, and on a
- * screen with a pointer the keys for the selected row.
- */
 export function PaletteFoot({
   asking,
   failed,
@@ -318,7 +290,6 @@ export function PaletteFoot({
     <div
       className={cn(
         "sticky -bottom-2 mt-1 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t bg-solid px-2.5 pt-2 pb-3 text-meta text-muted-foreground touch:bg-background tv:-bottom-8 tv:bg-background tv:pb-8 tv:text-sm",
-        // Only a screen with a pointer shows the keys; elsewhere the foot is there only while it has a status.
         status.length ? "flex" : "hidden pointer-fine:flex touch:hidden tv:hidden",
       )}
     >

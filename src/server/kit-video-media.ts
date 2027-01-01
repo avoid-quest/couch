@@ -104,9 +104,7 @@ export function sanitizeMetadata(input: WebMediaMetadata | undefined): WebMediaM
     try {
       metadata.thumbnail = mediaUrl(input.thumbnail);
       if (input.images && input.images.length > 1) metadata.images = input.images;
-    } catch {
-      /* An invalid thumbnail must not prevent playback. */
-    }
+    } catch {}
   }
   if (
     typeof input.duration === "number" &&
@@ -190,7 +188,6 @@ function formatSubtitles(
 
 const isSessionBoundUri = (url: string) => /[?&]aka_me_session_id=/i.test(url);
 
-// Callers pass at least one candidate.
 export const pickForChoice = (candidates: readonly SizedCandidate[], choice: QualityChoice) =>
   pickQualityVariant(candidates, choice)!;
 
@@ -274,7 +271,6 @@ function selectHlsFromMaster(
   let inBandSubtitles = hasInBandSubtitles;
 
   if (soundOnly) {
-    // Keep multi-language masters intact so Core's audioManifest preserves audio track switching.
     if (audioRenditions.length > 1) {
       hlsMaxHeight = undefined;
     } else {
@@ -282,16 +278,12 @@ function selectHlsFromMaster(
       if (singleAudioUrl && !isSessionBoundUri(singleAudioUrl)) {
         try {
           const audioUrl = mediaUrl(singleAudioUrl);
-          // Keep cross-origin audio renditions behind the master whenever the master carries
-          // origin-scoped headers so Core's source preparation preserves credential isolation.
           if (!hasOriginHeaders || new URL(audioUrl).origin === new URL(masterUrl).origin) {
             source = audioUrl;
             hlsMaxHeight = undefined;
             inBandSubtitles = false;
           }
-        } catch {
-          /* Fall back to the master playlist when a variant URI is malformed. */
-        }
+        } catch {}
       }
     }
   }
@@ -327,7 +319,6 @@ function hasCrossOriginRestrictedHeaders(headers: Record<string, string>): boole
   return false;
 }
 
-// Kit gives them with the media where they cost no request, and apart from it otherwise.
 function chaptersOf({ source, url, chapters }: MediaDelivery): WebMediaSource["chapters"] {
   const site = [YouTubeDirect, Twitch].find(({ id }) => id === source);
   return chapters ?? (site && ((signal) => runtime.runPromise(site.getChapters(url), { signal })));
@@ -360,7 +351,6 @@ export function buildKitWebMedia(input: BuildKitMediaInput): WebMediaSource {
   let videoQualities: VideoQualityLabels | undefined;
   let hasInBandSubtitles = false;
 
-  // Invalid optional headers only cost a relay its extra headers.
   const sanitized = sanitizeMediaHeaders({ ...primary?.requiredHeaders, ...input.headers });
   let headers: Record<string, string> = Result.isSuccess(sanitized) ? { ...sanitized.success } : {};
   const hasOriginHeaders = hasCrossOriginRestrictedHeaders(headers);
@@ -483,7 +473,6 @@ export function resolveVideoDelivery(
     })),
     preview: direct.preview,
     ...options,
-    // Movies123 subtitles live in Ployan/VidNest JSON outside the HLS master playlist.
     allowExternalSubtitlesOnMaster: extractor === "movies123",
   });
 }

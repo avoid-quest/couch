@@ -30,7 +30,7 @@ for (const lost of [1, 50])
       if (event.type === "chunk" && event.wire === "pcm") pcm.push(event.data);
     });
     for (let sequence = 0; sequence < 120 + lost; sequence++) {
-      if (sequence >= 2 && sequence < 2 + lost) continue; // The browser worker reports the skipped sample position.
+      if (sequence >= 2 && sequence < 2 + lost) continue;
       assert.equal(
         source.write({
           generation: "gap",
@@ -77,8 +77,6 @@ test(
       const count = 180,
         frames = sampleRate / 100;
       for (let sequence = 0; sequence < count; sequence++) {
-        // An intentionally non-nominal source clock checks that deadlines use the
-        // measured block times, not a new clock synthesized from encoded samples.
         assert.equal(
           source.write({
             generation: `capture-${generation}`,
@@ -120,7 +118,6 @@ test(
       assert.equal(pcm[0]!.at, origin);
       assert.ok(opus[0]!.at < origin, "Opus pre-skip maps before the first captured sample");
       const last = pcm.at(-1)!;
-      // Times follow each 10 ms block's measured capture time; at 44.1 kHz a 5 ms chunk may start mid-block.
       const position = pcm.slice(0, -1).reduce((sum, chunk) => sum + chunk.duration, 0),
         block = Math.floor(position / 10_000);
       assert.equal(
@@ -129,8 +126,6 @@ test(
         "capture time mapping survives source clock drift",
       );
       const bytes = Buffer.concat(pcm.map((chunk) => chunk.data));
-      // Skip converter startup and inspect native channel order. Mono plays on both sides at its own
-      // level, as it does on a lone Device.
       assert.equal(bytes.readInt16LE(4096), channels === 1 ? 16384 : 8192);
       assert.equal(bytes.readInt16LE(4098), channels === 1 ? 16384 : -16384);
       generation++;
@@ -222,7 +217,6 @@ test("Live PCM at 48 kHz leaves with its capture block, before the encoder has s
   assert.equal(alone!.data.length, 128 * 4);
   assert.equal(alone!.data.readInt16LE(0), 8192);
   assert.equal(alone!.data.readInt16LE(2), -32768, "samples past full scale clip");
-  // A worker that fell behind reads several blocks at once: they leave in fewer chunks, 10 ms at most.
   for (const sample of [0.125, 0.25, 0.375, 0.5]) write(128, sample);
   const behind = await sent();
   assert.deepEqual(
@@ -237,7 +231,6 @@ test("Live PCM at 48 kHz leaves with its capture block, before the encoder has s
     [4096, 8192, 12288],
     "merged blocks keep their order",
   );
-  // Nor does a block share the stamp of samples its own time doesn't follow: Core would drop it with them.
   write(128, 0.125);
   skipUs = 250_000;
   write(128, 0.25);
@@ -249,7 +242,6 @@ test("Live PCM at 48 kHz leaves with its capture block, before the encoder has s
       [1_266_000, 2 * 128],
     ],
   );
-  // No block is cut, however long: its tail could be stamped past the next block's jittered time.
   write(1024);
   assert.deepEqual(
     (await sent()).map(({ data }) => data.length / 4),
@@ -272,8 +264,6 @@ test("Live PCM at 48 kHz leaves with its capture block, before the encoder has s
   );
 });
 
-// A stopped encoder is one that gets no processor time. The test itself says which sound is too old, so a busy computer
-// changes nothing here.
 for (const [sampleRate, relaxed] of [
   [48_000, false],
   [44_100, false],
@@ -287,10 +277,8 @@ for (const [sampleRate, relaxed] of [
         chunks: { wire: string; at: number; end: number; data: Buffer }[] = [],
         wires = sampleRate === 48_000 && !relaxed ? ["opus"] : ["opus", "pcm"],
         encoded = (wire: string) => chunks.filter((chunk) => chunk.wire === wire);
-      // A page's blocks can have 4,096 frames. The sound rises over twenty seconds, so a sample tells when it was captured.
       const frames = 4096,
         blockUs = (frames * 1e6) / sampleRate;
-      // The start of this block is too old, but its end isn't.
       let oldest = -Infinity;
       const reached = (block: number) =>
         wires.every((wire) => (encoded(wire).at(-1)?.at ?? 0) > block * blockUs);
@@ -309,7 +297,6 @@ for (const [sampleRate, relaxed] of [
         (event) => {
           if (event.type !== "chunk") return;
           chunks.push({ ...event, end: event.at + event.duration });
-          // The encoder is back and has worked through what it held, and what waits gets too old all the same.
           if (oldest === 30 && reached(35)) oldest = 60;
         },
         () => serverNowUs() - (oldest + 0.25) * blockUs,
@@ -349,7 +336,6 @@ for (const [sampleRate, relaxed] of [
       for (const wire of wires) {
         const [held, behind] = cuts(wire);
         assert.equal(cuts(wire).length, 2, `${wire}: sound is missing in two places`);
-        // An Opus packet with sound from both sides of a cut is left out.
         const starts = ({ after }: { after: { at: number; end: number } }, block: number) => {
           const late = after.at - block * blockUs;
           return late > -1000 && late < 1000 + (wire === "opus" ? after.end - after.at : 0);
@@ -364,7 +350,6 @@ for (const [sampleRate, relaxed] of [
         assert.ok(opus.before.end < pcm.before.end + 1000, "no Opus packet runs past the cut");
         assert.ok(opus.after.at > pcm.after.at - 1000, "nor starts before it");
       }
-      // Two ms from a chunk's ends the converter's filter has nothing of what is next to it.
       for (const { at, data } of encoded("pcm"))
         for (let frame = 96; frame < data.length / 4 - 96; frame += 48) {
           const capturedUs = (data.readInt16LE(frame * 4) / 32768) * 20e6;
@@ -491,12 +476,10 @@ for (const [when, sampleRate, atStart, twice] of [
           (packet) => source.write(packet),
           (error) => errors.push(error),
         );
-        // After Core took the start, before the first sound.
         if (atStart)
           socket.on("message", (data) => {
             if (String(data).startsWith('{"type":"start"')) standStill(3000);
           });
-        // Again, before Core read all that waited.
         if (twice)
           socket.on("message", () => {
             if (read !== undefined && ++read === 20) standStill(1100);
@@ -504,7 +487,6 @@ for (const [when, sampleRate, atStart, twice] of [
       });
       server.listen(0, "127.0.0.1");
       await once(server, "listening");
-      // The capture is another process: it goes on while Core doesn't.
       const capture = new Worker(
         `const { url, sampleRate } = require("node:worker_threads").workerData;
       const socket = new WebSocket(url), frames = sampleRate / 100;
@@ -550,13 +532,11 @@ for (const [when, sampleRate, atStart, twice] of [
       assert.deepEqual(errors, []);
       standStill(3000);
       read = 0;
-      // Sound goes on for the second in which its rate counts, and it's the newest.
       const from = serverNowUs();
       await until(
         () => errors.length > 0 || stamps.at(-1)! > from + (twice ? 2_400_000 : 1_200_000),
       );
       assert.deepEqual(errors, []);
-      // A computer that slept doesn't send its microphone again by itself.
       standStill(5500);
       await until(() => errors.length > 0);
       assert.deepEqual(errors, ["The timestamped capture stopped sending audio."]);

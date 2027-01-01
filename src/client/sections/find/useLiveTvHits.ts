@@ -7,14 +7,12 @@ import { channelMeta, useChannelActions } from "@/sections/home/live-tv-channels
 import { useSessionGate } from "@/session/session-context";
 import type { SearchHit, SearchResultSummary } from "./SearchOnlineResults";
 
-/** The house's Live TV channels by name or group, with what is on; nothing where it has none. */
 export function useLiveTvHits(query: string): SearchResultSummary | undefined {
   const { connected, credentials } = useSessionGate();
   const api = credentials ?? { origin: "", token: "" };
   const enabled = connected && !!credentials && !!query;
   const sources = useQuery({ ...iptvSourcesQuery(api), enabled });
   const guide = useQuery({
-    // Core takes a hundred letters.
     ...iptvGuideQuery(api, { offset: 0, group: "", q: query.slice(0, 100) }),
     enabled: enabled && !!sources.data?.sources.length,
   });

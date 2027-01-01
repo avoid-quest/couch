@@ -2,7 +2,6 @@ import { SecureRandom } from "effect/crypto";
 import { isRemoteField, remoteFields, type RemoteTextField } from "../shared/remote";
 import type { ServerMessage } from "../shared/protocol";
 
-// Focus belongs to the newest TV connection, never to the controller that sends text.
 export function createTvRemote<Socket>({
   current,
   send,

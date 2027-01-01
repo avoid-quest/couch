@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { tsOpusPackets } from "../src/server/audio-packets";
 
-// One 188-byte TS packet; FFmpeg fills a short payload with adaptation-field stuffing.
 const tsPacket = (pid: number, start: boolean, payload: Buffer) => {
   const stuffing = 184 - payload.length;
   const adaptation = stuffing
@@ -18,7 +17,6 @@ const tsPacket = (pid: number, start: boolean, payload: Buffer) => {
 };
 const pes = (units: Buffer) =>
   Buffer.concat([Buffer.from([0, 0, 1, 0xbd, 0, 0, 0x81, 0x80, 5, 0x21, 0, 1, 0, 1]), units]);
-// The Opus mapping's control header: prefix 0x3ff, flags, size as 255s plus a remainder.
 const unit = (data: Buffer, trim?: number) =>
   Buffer.concat([
     Buffer.from([0x7f, trim === undefined ? 0xe0 : 0xf0]),
@@ -39,7 +37,6 @@ test("MPEG-TS Opus packets come out whole, with the first packet's pre-skip", ()
   ]);
   const packets: [Buffer, number][] = [];
   const parse = tsOpusPackets(0x100, (packet, trim) => packets.push([packet, trim]));
-  // Pipes split data anywhere.
   for (let at = 0; at < stream.length; at += 77) parse(stream.subarray(at, at + 77));
   expect(packets).toEqual([
     [first, 120],

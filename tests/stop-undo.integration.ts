@@ -67,7 +67,6 @@ test(
         command({ type: "stop", playbackId: "stale-media-session-playback" }),
         /isn't playing anymore/,
       );
-      // The next command is an ordering barrier after rejection and cleanup.
       await command({ type: "sharing", sharing: { audio: true, video: true } });
       assert.equal(state!.playbacks?.length, 0, "Rejected Stop must not reserve an empty Playback");
       await command({
@@ -81,7 +80,6 @@ test(
         command({ type: "stop", playbackId: "stale-media-session-playback" }),
         /isn't playing anymore/,
       );
-      // Undo plays the stopped item again, so it stays in its Playback a while.
       await new Promise((resolve) => setTimeout(resolve, 1_000));
       assert.equal(state!.currentEntryId, null);
       assert.deepEqual(
@@ -90,7 +88,6 @@ test(
       );
       await command({ type: "play", entryId: "film" });
       await until(() => state!.currentEntryId === "film");
-      // Clear Up next takes every waiting entry at once, and its Undo puts them back in order.
       for (const id of ["next", "later"])
         await command({
           type: "enqueue",
@@ -107,7 +104,6 @@ test(
       );
       await command({ type: "clearUpNext" });
       await until(() => state!.queue.length === 1);
-      // Removing the stopped item keeps the Playback for Remove's own Undo.
       await command({ type: "stop" });
       await command({ type: "remove", entryId: "film" });
       await until(() => !!state!.queueRemoval);
@@ -115,10 +111,8 @@ test(
       await until(() => state!.queue.some((entry) => entry.id === "film"));
       await command({ type: "play", entryId: "film" });
       await until(() => state!.currentEntryId === "film");
-      // A Stop nobody undoes still ends the Playback.
       await command({ type: "stop" });
       await until(() => state!.queue.length === 0 && !state!.playback, 15_000);
-      // So does one that only waited, once what was removed can't come back.
       await command({
         type: "enqueue",
         entry: { id: "alone", title: "Alone", source: `${hub.origin}/api/health` },

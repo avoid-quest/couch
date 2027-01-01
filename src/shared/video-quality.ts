@@ -2,7 +2,6 @@ import { audioExtensions } from "./media";
 import type { PlayerState, QueueEntry } from "./protocol";
 import { providerForUrl, type ProviderId } from "./providers";
 
-// Sources that play only sound: songs, mixes and radio episodes have no picture to choose a quality for.
 const soundOnly: ProviderId[] = ["bandcamp", "soundcloud", "mixcloud", "spotify", "archives"];
 
 export function supportsWebVideoQuality(source: string) {

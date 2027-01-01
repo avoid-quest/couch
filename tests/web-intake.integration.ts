@@ -14,8 +14,6 @@ import { updateStatus } from "../src/server/helper-status";
 import type { Action, ServerMessage, SessionState } from "../src/shared/protocol";
 import { withState } from "./whole-state.fixture";
 
-// Real Core intake, Session and YouTube client. Only the HTTP transport and
-// renderer are fixtures. Each run owns its database, helper directory and loopback port.
 const hostId = "h".repeat(43),
   hostToken = "h".repeat(64);
 const video = (id: string) => `https://www.youtube.com/watch?v=${id}`;
@@ -51,7 +49,6 @@ async function fixture(t: TestContext) {
     throw new Error("Offline fixture");
   });
   let upstreamRequests = 0;
-  // The receiver has not requested media yet: Core's one probe reaches no media.
   publicSite(t, "cdn.googlevideo.com", (request) => {
     upstreamRequests++;
     request.socket.destroy();

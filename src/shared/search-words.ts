@@ -1,14 +1,8 @@
 import { isMistyped, searchWords } from "@avoid.quest/sources";
 
-// Chinese, Japanese and Thai put no spaces between words.
 const unspaced = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
-/** Whether a word is written in a script without spaces between words. */
 export const isUnspaced = (word: string) => unspaced.test(word);
 
-/**
- * How well a text can answer a query: 3 with every word of it, 2 with the start of one, 1 with one mistyped, else 0. The
- * client ranks what passes (searchRelevance), so this lets through more.
- */
 export function howItAnswers(query: string) {
   const asked = searchWords(query);
   const askedUnspaced = asked.map(isUnspaced);

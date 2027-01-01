@@ -6,20 +6,14 @@ import { ControllerError, failure, settingField, settingFields } from "./devices
 import { moveSaved, openSaved, type SavedTable } from "./saved-order";
 import type { Database } from "./sqlite";
 
-// Every list as long as Core keeps it, 500 at most, by addresses' hashes.
 const maxBytes = 256 * 1024;
 
 type Asked = { id: string; revision?: number };
 export type Taken = { count: number; putBack: () => void };
-/** Takes things out of one of Core's lists, and gives back what puts them in again; nothing when it took none. */
 export type Take = (asked: Asked[]) => Taken | undefined;
 
 type Row = Record<string, string | number | null>;
 
-/**
- * Takes rows out of a table in one go. They go back as they were, or as `fit` makes them, each at its place in Saved's
- * order, unless somebody saved it again since.
- */
 export function takeRows(
   db: Database,
   table: SavedTable,
@@ -29,7 +23,6 @@ export function takeRows(
   const taken = db.transaction(() =>
     asked.flatMap(({ id, revision }) => {
       const row = db.query<Row, [string]>(`SELECT * FROM ${table} WHERE id = ?`).get(id);
-      // A list that somebody changed meanwhile isn't the one that was to go.
       if (!row || (revision !== undefined && row.revision !== revision)) return [];
       db.query(`DELETE FROM ${table} WHERE id = ?`).run(id);
       return [row];
@@ -39,7 +32,6 @@ export function takeRows(
   const putBack = db.transaction(() => {
     for (const row of taken) {
       const columns = Object.keys(row);
-      // What is there again was saved again.
       db.query(
         `INSERT OR IGNORE INTO ${table} (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
       ).run(...Object.values(fit(row)));
@@ -48,11 +40,6 @@ export function takeRows(
   return { count: taken.length, putBack };
 }
 
-/**
- * Moves a thing in Saved, and removes any number of them at once, whichever of Core's lists holds them, all to come back
- * with one Undo. The page that asks names the removal: when an answer got lost it asks again, for the removal or its
- * Undo, and hears what the first time did.
- */
 export function createSaved({
   databasePath,
   takes,
@@ -77,7 +64,6 @@ export function createSaved({
     const kind = Predicate.isObject(value) && savedKinds.find((kind) => kind === value.kind);
     if (!kind || typeof value.id !== "string" || !value.id || value.id.length > 200)
       throw new ControllerError("Choose something to remove.");
-    // A list is deleted as it was seen.
     if (kind === "list" && !Number.isSafeInteger(value.revision))
       throw new ControllerError("Choose the list to delete.");
     return {
@@ -86,14 +72,12 @@ export function createSaved({
       ...(kind === "list" ? { revision: Number(value.revision) } : {}),
     };
   };
-  /** Takes all of it out or none, and says how much went. `back` gets what puts it in again. */
   const takeAll = async (asked: ReturnType<typeof read>[], back: Taken[]) => {
     try {
       for (const kind of savedKinds) {
         const own = asked.filter((item) => item.kind === kind);
         const taken = own.length ? takes[kind](own) : undefined;
         if (taken) back.push(taken);
-        // Hundreds of each at once: Live's sound passes in between.
         await setImmediate();
       }
     } catch (error) {
@@ -134,7 +118,6 @@ export function createSaved({
           const back: Taken[] = [];
           const timer = setTimeout(() => removals.delete(token), savedUndoMs);
           timer.unref();
-          // Known before it is done: the same one that comes meanwhile hears the same.
           const removed = takeAll(asked, back);
           removals.set(token, { removed, back, timer });
           return Response.json({

@@ -5,7 +5,6 @@ import { PreviewPicture } from "@avoid.quest/ui/video";
 import { ApiError, apiFetch, apiJson } from "@/api/client";
 import { SessionGateContext } from "@/session/gate-context";
 
-/** The sheet for as long as it shows here. */
 function useAddress(sheet: Blob | null | undefined) {
   const [read, setRead] = useState<{ sheet: Blob; url: string }>();
   useLayoutEffect(() => {
@@ -17,7 +16,6 @@ function useAddress(sheet: Blob | null | undefined) {
   return read?.sheet === sheet ? read?.url : undefined;
 }
 
-/** The picture of a second of what plays, once there is one. Its sheets come through Core, which knows the site's address. */
 export function PlaybackThumbnail({
   playbackId,
   second,
@@ -35,7 +33,6 @@ export function PlaybackThumbnail({
       ? async ({ signal }) =>
           (await apiJson<PreviewStoryboard | undefined>(credentials, path, { signal })) ?? null
       : skipToken,
-    // A site that has none yet may have some soon.
     staleTime: (query) => (query.state.data === null ? 30_000 : Infinity),
     retry: false,
   });
@@ -52,7 +49,6 @@ export function PlaybackThumbnail({
           }
         : skipToken,
     staleTime: Infinity,
-    // A film has dozens: they stay for the next look at the timeline, not for the whole film.
     gcTime: 30_000,
     retry: (tries, error) => tries < 2 && (!(error instanceof ApiError) || error.status === 503),
   });

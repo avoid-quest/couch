@@ -46,16 +46,6 @@ type Crumb = {
   children?: { parent: string; items: Sibling[] };
 };
 
-/**
- * A content page's ancestors above its h1, each a link: the section it opened in (the shell's tab), Radio or its
- * source's home, then the collections holding it. The h1 names the page, so the trail stops before it, with no separator
- * past the last crumb. In the player (`player`) it is what holds what plays: the source and its collections, without the
- * section (Back says it), and only when a collection holds it. A crumb whose page is already loaded (a series, a channel)
- * has a menu of the collections in it, the one on the path marked. One quiet line: each name is capped (`cap`) and
- * truncates with its whole name on hover and focus, so no one long name crowds out the rest; only when the capped crumbs
- * still don't fit do the middle ones collapse into a menu, nearest the section first. Esc and the TV's Back go back in
- * history (navigation.ts).
- */
 export function ContentBreadcrumb({
   title,
   url,
@@ -98,7 +88,6 @@ export function ContentBreadcrumb({
       url: item.url,
     })),
   ];
-  // The collections a loaded crumb lists, cached by its own page (SearchOnlineResults); nothing is fetched for them.
   const children = (parent: Crumb, child: string | undefined) => {
     if (!source || !parent.url || !child) return undefined;
     const items = client
@@ -120,7 +109,6 @@ export function ContentBreadcrumb({
       index < crumbs.length - 1 ? crumbs[index + 1]!.url : player ? undefined : url,
     );
   });
-  // The first crumb and the last ancestor stay; the ones between collapse, nearest the first first.
   const middle = crumbs.length > 2 ? crumbs.slice(1, -1) : [];
   const [hidden, setHidden] = useState(0);
   const nav = useRef<HTMLElement>(null);
@@ -128,7 +116,6 @@ export function ContentBreadcrumb({
   useLayoutEffect(() => {
     setHidden(0);
   }, [trailKey]);
-  // A line wider than its room, or a crumb squeezed below its cap, means it is out of room: hide one more, until it fits or none is left to hide.
   useLayoutEffect(() => {
     const element = nav.current;
     const squeezed =
@@ -154,8 +141,6 @@ export function ContentBreadcrumb({
   }, []);
   if (!crumbs.length || (player && !holders.length)) return null;
   const open = (event: MouseEvent<HTMLAnchorElement>, to: string, menu?: string) => {
-    // The player opens what holds it as Details do, so Back returns to the player: the TV and a keyboard to the menu's
-    // control they chose from, as its item goes with the menu.
     if (!player || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
       return;
     event.preventDefault();
@@ -247,13 +232,8 @@ export function ContentBreadcrumb({
   );
 }
 
-// About 24 characters of text, where a title's first words name it ("Tiny Desk Concerts: the…"): at the trail's type
-// size a 46rem column holds the section, the source and two capped collections whole, and a phone the first crumb, "…"
-// and one capped collection.
 const cap = "max-w-[20ch]";
 
-// A name truncates to no less than six characters, beside its menu's chevron (gap-1 and w-6, or size-11 on touch); a
-// shorter one never truncates.
 const floor = (label: string, menu: boolean) =>
   label.length <= 6
     ? "shrink-0"
@@ -261,7 +241,6 @@ const floor = (label: string, menu: boolean) =>
       ? "min-w-[calc(6ch+1.75rem)] touch:min-w-[calc(6ch+3rem)]"
       : "min-w-[6ch]";
 
-/** A crumb's name, whole on hover and focus once it truncates. */
 function CrumbName({ label, children }: { label: string; children: ReactElement }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLElement>(null);
@@ -287,7 +266,6 @@ function CrumbName({ label, children }: { label: string; children: ReactElement 
   );
 }
 
-/** The collections in a crumb (a series' seasons), the one on the path marked. */
 function Children({
   parent,
   items,

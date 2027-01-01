@@ -25,7 +25,6 @@ export type VideoQuality = "auto" | "best" | "1080p" | "720p" | "480p";
 
 export const providerPageSize = 24;
 export const youtubeMaxOffset = 2_400;
-// Include every occurrence on YouTube's final supported page.
 export const maxCollectionIndex = youtubeMaxOffset + providerPageSize - 1;
 
 export type ProviderItem = {
@@ -39,23 +38,18 @@ export type ProviderItem = {
   description?: string;
   subtitle?: string;
   creator?: CollectionLink;
-  /** Canonical containing list, with its zero-based occurrence when known. */
   collection?: MediaCollection;
   duration?: number;
-  /** When it came out (ISO 8601), where its source says so. */
   publishedAt?: string;
   live?: boolean;
-  /** The same recording's pages on other sources (a radio episode's Mixcloud and SoundCloud uploads), so search shows it once. */
   copies?: string[];
 };
 
 export type ProviderPage = {
   item?: ProviderItem;
   items: ProviderItem[];
-  /** How many items the whole list holds, when the source says (a paged list shows only its first). */
   count?: number;
   nextCursor?: string;
-  /** The last page of a list that starts with its oldest (a long anime's episodes): its newest are there. */
   lastCursor?: string;
   title?: string;
   thumbnail?: string;
@@ -66,18 +60,13 @@ export type ProviderPage = {
 };
 export type BrowseRequest = { query?: string; url?: string; cursor?: string };
 
-/** A section of a page (RaiPlay's "In Diretta" on its front page): that page's row, not a programme to save. */
 export const pageSection = (item: Pick<ProviderItem, "provider" | "url">) =>
   item.provider === "raiplay" && /#block=/.test(item.url);
 
-// RaiPlay names an episode's programme after its season ("St 2026/27 - Blob", "St 2025 Ep 1 - Il Collegio",
-// "St 1 Ep 1 - Mare fuori"), which says nothing a viewer needs.
 export const raiPlaySeason = /^St\s+\d+(?:\/\d{2})?(?:\s+Ep\s+\d+)?\s+-\s+/;
 
 export const providerShape = (item: Pick<ProviderItem, "kind">): MediaShape =>
   item.kind === "media" ? "atom" : "playlist";
-// Lightweight title refresh from StreamingCommunity's preview endpoint. The
-// caller keeps the item's own name and link; the site's preview omits both.
 export type StreamingCommunityPreview = {
   id: number;
   kind: "movie" | "series";
@@ -117,7 +106,6 @@ const providerDomains: readonly (readonly [ProviderId, readonly string[]])[] = [
   ["soundcloud", ["soundcloud.com"]],
   ["spotify", ["open.spotify.com"]],
 ];
-// Host classification is pure and search checks hundreds of URLs across a handful of domains.
 const hostProviderCache = new Map<string, ProviderId | undefined>();
 const maxHostProviderCache = 512;
 
@@ -249,20 +237,13 @@ function publicProviderMedia(
       /^\/videos\/\d+$/.test(path)
     )
       return { provider, url: `https://www.twitch.tv${path}` };
-  } catch {
-    /* Optional public metadata. */
-  }
+  } catch {}
 }
 
-/** Public playable page only: never a direct stream, signed link or arbitrary provider path. */
 export function publicProviderMediaUrl(value: string): string | undefined {
   return publicProviderMedia(value)?.url;
 }
 
-/**
- * The public page a link plays, less a YouTube share's or start time's extras (`si`, `t`): only those are known to be
- * harmless, so a link with any other extra or a fragment has no public page (a `token`, a SoundCloud `secret_token`).
- */
 export function providerMediaPage(value: string): string | undefined {
   const page = publicProviderMediaUrl(value);
   if (page || value.length > 2048 || providerForUrl(value) !== "youtube") return page;
@@ -281,7 +262,6 @@ export function providerMediaPage(value: string): string | undefined {
 const mediaIdentityCache = new Map<string, string | undefined>();
 const maxMediaIdentityCache = 2000;
 
-/** Which provider media a public page plays, the same across its healed domains and slugs; undefined when that isn't known. */
 export function mediaIdentity(value: string) {
   if (mediaIdentityCache.has(value)) return mediaIdentityCache.get(value);
   const media = publicProviderMedia(value);
@@ -290,7 +270,6 @@ export function mediaIdentity(value: string) {
     if (media.provider === "streamingcommunity") {
       const url = media.parsed ?? new URL(media.url);
       const title = url.pathname.match(/^\/(?:[a-z]{2}\/)?(?:titles|watch)\/(\d+)(?:-[\w-]+)?\/?$/);
-      // Healing changes SC's origin; locale/slug changes do not change its title/episode IDs.
       identity = title
         ? `streamingcommunity:${title[1]}:${url.searchParams.get("e") ?? "film"}`
         : media.url;
@@ -303,17 +282,14 @@ export function mediaIdentity(value: string) {
   return identity;
 }
 
-/** Whether a page publishes something New can read: a channel, an artist, a show or a programme, not an album or a playlist. */
 export const publishes = (item: Pick<ProviderItem, "provider" | "kind" | "url">) =>
   (["youtube", "twitch", "bandcamp"].includes(item.provider) && item.kind === "channel") ||
   (["soundcloud", "mixcloud", "archives"].includes(item.provider) && item.kind !== "media") ||
   (item.provider === "raiplay" && item.kind === "collection" && !pageSection(item)) ||
-  // Its genres and its archive are lists of everything.
   (item.provider === "streamingcommunity" &&
     item.kind === "collection" &&
     item.url.includes("/titles/"));
 
-/** The sources that have only sound. */
 export const musicProviders: ReadonlySet<ProviderId> = new Set([
   "bandcamp",
   "soundcloud",
@@ -338,12 +314,9 @@ export const providerNames: Record<ProviderId, string> = {
 };
 
 const soundCloudHosts = ["soundcloud.com", "www.soundcloud.com", "m.soundcloud.com"];
-// First path segments that are SoundCloud's own pages, not a profile.
 const soundCloudPages =
   /^(?:search|discover|you|stations|charts|library|upload|pages|settings|messages|notifications|feed|people|tags|jobs|imprint|pro|connect|mobile|logout|signin|terms-of-use|popular)$/i;
 
-// A profile's tabs: those that hold tracks play whole, those that hold sets are a page to choose from, and the others
-// hold people. None of them is a track.
 const soundCloudTrackTabs = "tracks|popular-tracks|reposts|likes";
 const soundCloudSetTabs = "sets|albums";
 const soundCloudTabs = new RegExp(
@@ -356,10 +329,6 @@ const soundCloudList = new RegExp(
 );
 const soundCloudSets = new RegExp(`^https://soundcloud\\.com/[^/]+/(?:${soundCloudSetTabs})$`, "i");
 
-/**
- * A public SoundCloud set (`/<user>/sets/<set>`), profile (`/<user>`) or a profile's tab of tracks (`/<user>/likes`),
- * canonical; never a private or reserved page.
- */
 export function soundCloudListUrl(value: string): string | undefined {
   if (value.length > 2048 || /[\u0000-\u0020\u007f\\]/.test(value)) return;
   try {
@@ -382,11 +351,9 @@ export function soundCloudListUrl(value: string): string | undefined {
   }
 }
 
-// bandcamp.com's own pages, not a fan's.
 const bandcampPages =
   /^(?:api|search|tag|tags|discover|login|signup|help|about|artists|fans|labels|terms_of_use|privacy|guide|gift_cards|settings|yum|feed|apps|developer|community|daily|EmbeddedPlayer|stream_redirect|download|cart|contact)$/i;
 
-/** A Bandcamp fan's public collection (`bandcamp.com/<fan>`) or wishlist (`/<fan>/wishlist`), canonical. */
 export function bandcampFanUrl(
   value: string,
 ): { url: string; fan: string; list: "collection" | "wishlist" } | undefined {
@@ -414,7 +381,6 @@ export function bandcampFanUrl(
   }
 }
 
-/** A page of lists to choose from: a Bandcamp artist's or label's releases, a SoundCloud profile's sets or albums. */
 export function listsPageUrl(value: string): string | undefined {
   const link = Bandcamp.parseUrl(value) ?? SoundCloud.parseUrl(value);
   return link?.kind === "artist" || soundCloudSets.test(link?.canonicalUrl ?? "")
@@ -424,7 +390,6 @@ export function listsPageUrl(value: string): string | undefined {
 
 type SpotifyKind = "track" | "album" | "playlist" | "artist";
 
-/** A Spotify track or list link (`open.spotify.com[/intl-xx]/<kind>/<id>`), canonical. */
 export function spotifyLink(
   value: string,
 ): { url: string; kind: SpotifyKind; id: string } | undefined {
@@ -451,20 +416,12 @@ export function spotifyLink(
   }
 }
 
-/**
- * What a pasted link is, from its URL alone (no fetch, so Enter is always safe): an `atom` plays by itself, a `playlist`
- * queues whole, a `page` (a channel, a series, a category) is opened to choose from, and a `station` (a radio's home
- * page) plays that radio live. Undefined: Couch's providers don't open it, and it plays as a webpage.
- */
 export type LinkTarget = { provider: ProviderId; shape: MediaShape | "page" | "station" };
 type LinkClassifier = (url: string) => LinkTarget | undefined;
 
-// A pasted video's own page, as its source reads it: one found from its list (YouTube's `watch?v=…&list=…`) is read as
-// itself, not the list, and a RaiPlay video without a share's tracking (`?wt_mc=…`), which RaiPlay's catalog refuses.
 export const pastedPage = (url: string, target: LinkTarget | undefined) => {
   if (target?.shape !== "atom") return url;
   const page = new URL(url);
-  // Only a link that names its video: a `watch?list=…` alone stays the list.
   if (target.provider === "youtube" && /^[\w-]{11}$/.test(page.searchParams.get("v") ?? "")) {
     page.searchParams.delete("list");
     page.searchParams.delete("index");
@@ -473,7 +430,6 @@ export const pastedPage = (url: string, target: LinkTarget | undefined) => {
   return page.href;
 };
 
-// Twitch's own pages at a channel's place in its addresses.
 const twitchPages = [
   "directory",
   "videos",
@@ -484,7 +440,6 @@ const twitchPages = [
   "signup",
   "subscriptions",
 ];
-/** A Twitch channel's login from its page's address (twitch.tv/<login>); none for a directory, a category or a video. */
 export function twitchChannelLogin(value: string) {
   try {
     const url = new URL(value);
@@ -498,7 +453,6 @@ export function twitchChannelLogin(value: string) {
   }
 }
 
-/** Whether a channel's page says it streams now: its stream, live, is among its items. */
 export const liveOnPage = (page: Pick<ProviderPage, "items">) =>
   page.items.some((item) => item.live);
 
@@ -506,7 +460,6 @@ function builtInLink(value: string): LinkTarget | undefined {
   const provider = providerForUrl(value);
   if (!provider) return;
   const path = new URL(value).pathname.replace(/\/$/, "");
-  // Twitch pages list only channels and categories; a VOD or a clip plays as a webpage.
   if (provider === "twitch")
     return path.startsWith("/videos/") ||
       /\/clip\//.test(path) ||
@@ -519,7 +472,6 @@ function builtInLink(value: string): LinkTarget | undefined {
   }
   if (provider === "youtube" && isYouTubePlaylistUrl(value))
     return { provider, shape: path === "/playlist" ? "playlist" : "atom" };
-  // Share links carry tracking and start-time parameters (`?si=`, `&t=`) that don't change what plays.
   const page = new URL(value);
   page.hash = "";
   if (provider === "youtube") {
@@ -545,13 +497,11 @@ function builtInLink(value: string): LinkTarget | undefined {
   return { provider, shape: "page" };
 }
 
-/** Each host's classifier, first match wins. */
 const linkClassifiers: LinkClassifier[] = [
   (value) => {
     const link = archiveLink(value) ?? mixcloudLink(value);
     return link && { provider: link.provider, shape: link.shape };
   },
-  // A station's pages other than its episodes and shows, its home page first, play the station live.
   (value) =>
     isStationSite(new URL(value).hostname) ? { provider: "archives", shape: "station" } : undefined,
   builtInLink,

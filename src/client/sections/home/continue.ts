@@ -9,7 +9,6 @@ import { mediaIdentity, providerMediaPage } from "../../../shared/providers";
 import { continueShown, type HistoryItem } from "../../../shared/viewing";
 import { useKeptOrder } from "./home-rows";
 
-// One programme can be known by each form of its link (a share's ?si=, a moved catalogue).
 export const identityOf = (url: string) => mediaIdentity(providerMediaPage(url) ?? url) ?? url;
 const emptyItems: HistoryItem[] = [];
 
@@ -19,10 +18,6 @@ type SelectedContinue = {
   visible: HistoryItem[];
 };
 
-/**
- * What Continue shows. What played when Home opened is the bar's (or Playing now's) to show, so it stays out until it
- * stops; what somebody starts from here keeps its place, so nothing moves under the press.
- */
 export function useContinue(enabled: boolean) {
   const { credentials, current } = useShell();
   const { state, connected } = useSessionGate();
@@ -40,8 +35,6 @@ export function useContinue(enabled: boolean) {
     [state?.playbacks, playedAtOpen],
   );
   const erroredCurrentId = state?.player.status === "error" ? current?.id : undefined;
-  // Filter hidden playing items inside select so Query's structural sharing skips re-rendering Home when only the
-  // playing item's progress changed.
   const select = useCallback(
     (data: { items: HistoryItem[] }): SelectedContinue => {
       const inBar = new Set(stillPlaying);
@@ -72,9 +65,7 @@ export function useContinue(enabled: boolean) {
     0,
     continueShown,
   );
-  // The same list as long as it says the same, so a volume change elsewhere draws no row.
   const items = useMemo(() => kept, [visible, kept.map((item) => item.mediaId).join()]);
-  // The other rows leave out what Continue holds and what the bar does.
   const heldIds = query.data?.heldIds;
   const heldUrls = query.data?.heldUrls;
   const key = [...(heldIds ?? []), ...stillPlaying].join();
@@ -93,7 +84,6 @@ export function useContinue(enabled: boolean) {
   };
 }
 
-/** How much is left; an episode that Core has wait there, since the one before was seen to its end, is the next. */
 export const timeLeft = ({ duration, position, lastPlayedAt }: HistoryItem) => {
   if (lastPlayedAt == null) return "next episode";
   if (!duration) return undefined;

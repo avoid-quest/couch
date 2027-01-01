@@ -11,9 +11,6 @@ import type { WorkerOptions } from "node:worker_threads";
 export const executableName = (name: string) =>
   name + (process.platform === "win32" && !name.endsWith(".exe") ? ".exe" : "");
 
-// Only JavaScript executable fixtures inside this private directory are redirected.
-// Keep real Node children, arguments, stdio, cancellation and helper cache files.
-// Self-contained so the identical boundary can be preloaded in the audio worker.
 function redirect(
   directory: string,
   journal: string,
@@ -128,15 +125,11 @@ export function nodeExecutables(
     close() {
       return (closing ??= (async () => {
         try {
-          // Core closes its workers asynchronously. Allow their real cancellation to settle.
           const deadline = Date.now() + 3000;
           while ((active().length || runningWorkers.size) && Date.now() < deadline)
             await new Promise((resolve) => setTimeout(resolve, 10));
-          // Preserve evidence before either worker termination or the child safety net.
           let children = active();
           if (children.length && !runningWorkers.size && process.platform !== "win32") {
-            // A crashed worker can leave exited children unreaped until this test
-            // process exits. Record only still-running children as forced cleanup.
             try {
               const states = execFileSync(
                 "ps",
@@ -148,9 +141,7 @@ export function nodeExecutables(
                 if (Number(parent) === process.pid && state?.startsWith("Z"))
                   children = children.filter((child) => child !== Number(pid));
               }
-            } catch {
-              /* Unknown process state remains a cleanup failure. */
-            }
+            } catch {}
           }
           const forced = {
             children,

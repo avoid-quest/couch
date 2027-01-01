@@ -24,7 +24,6 @@ async function fixture(t: TestContext) {
   const lines: string[] = [],
     states: PlayerState[] = [];
   t.mock.method(console, "log", (line: string) => lines.push(line));
-  // Produce no media or physical audio; hold a real child open until Core halts it.
   writeFileSync(
     script,
     `#!${process.execPath}\nrequire('node:fs').writeFileSync(${JSON.stringify(marker)}, String(process.pid));\nsetInterval(() => {}, 1000);\n`,

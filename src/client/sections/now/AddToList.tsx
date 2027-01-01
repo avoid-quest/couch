@@ -13,14 +13,12 @@ import { usePlaying } from "./usePlaying";
 
 type Target = { path: string; body: object; isNew?: boolean };
 
-/** Which list an item joins: one of the house's, or a new one that starts with it. */
 export function AddToList({
   place,
   entry,
   onClose,
 }: {
   place: RefObject<HTMLElement | null>;
-  /** What played when it was opened: by the time somebody has chosen, another may play. Null while it is closed. */
   entry: QueueEntry | null;
   onClose: () => void;
 }) {
@@ -45,7 +43,6 @@ export function AddToList({
       setName("");
       const undo = async () => {
         if (isNew) return removals.takeBack({ kind: "list", id, revision });
-        // Whatever else somebody changed in it since stays.
         const { playlist } = await client.fetchQuery({
           ...playlistQuery(credentials, id),
           staleTime: 0,

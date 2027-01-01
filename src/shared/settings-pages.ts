@@ -1,5 +1,3 @@
-// Settings by question. The first is about the device in hand, the others about the Couch. Who sees which:
-// settings-scope.ts.
 export const settingsPages = {
   device: { label: "This device", path: "/settings/device" },
   devices: { label: "Devices", path: "/settings/couch/devices" },
@@ -16,10 +14,8 @@ export const settingsPages = {
   updates: { label: "Updates", path: "/settings/couch/updates" },
 } as const;
 export type SettingsPage = keyof typeof settingsPages;
-/** Where a setting is found: on a page here, or on Home, whose rows are arranged where they stand. */
 export type SettingPlace = SettingsPage | "home";
 
-// Earlier addresses, kept for bookmarks, docs and older Couch apps' links.
 export const settingsAliases: Record<string, SettingsPage> = {
   "/settings/tv": "device",
   "/settings/appearance": "device",
@@ -47,7 +43,6 @@ export const settingsAliases: Record<string, SettingsPage> = {
   "/settings/device/updates": "updates",
 };
 
-// Home's rows were arranged here before Home had its own editor.
 export const homeEditorAliases = [
   "/settings/home",
   "/settings/device/home",

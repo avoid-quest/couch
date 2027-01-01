@@ -12,7 +12,6 @@ import { moved, type SavedMove } from "../../../shared/saved";
 import { isWatched, keptId, type Kept } from "./kept";
 import type { SavedTab } from "./saved-tabs";
 
-/** Everything somebody saved, from Core's lists in their one order, and a way to change that order. */
 export function useSaved() {
   const { credentials } = useShell();
   const { connected } = useSessionGate();
@@ -26,7 +25,6 @@ export function useSaved() {
     onSettled: () =>
       Promise.all([later, favorites, stations, lists].map((query) => query.refetch())),
   });
-  // A move on its way shows at once.
   const moving = reorder.isPending ? reorder.variables : undefined;
   const saved = useMemo(() => {
     const all = [
@@ -57,7 +55,6 @@ export function useSaved() {
     ].sort((a, b) => a.place - b.place);
     return (moving && moved(all, moving, keptId)) ?? all;
   }, [later.data, favorites.data, stations.data, lists.data, moving]);
-  /** Past the next one that is `shown`, up or down, whatever a filter or a search leaves out in between; undefined where it can't go. */
   const move = (kept: Kept, by: -1 | 1, shown = saved) => {
     if (isWatched(kept) || !connected || moving) return;
     const waiting = shown.filter((other) => !isWatched(other));
@@ -81,13 +78,11 @@ export function useSaved() {
   };
 }
 
-/** Everything a tab of the Saved page shows: what somebody saved, or what was played. */
 export function useKept(tab?: SavedTab) {
   const { credentials } = useShell();
   const { connected } = useSessionGate();
   const { saved, queries, ...rest } = useSaved();
   const needsPlayed = tab === "played";
-  // Only the Played tab shows history; leaving it disabled elsewhere avoids refetching and re-rendering on progress saves.
   const played = useQuery({ ...playedQuery(credentials), enabled: connected && needsPlayed });
   const all = useMemo(
     () => [
@@ -105,7 +100,6 @@ export function useKept(tab?: SavedTab) {
   return {
     ...rest,
     all,
-    /** How much is saved, whatever the tab; undefined while that isn't known. */
     savedCount: queries.some(({ query }) => query.isPending) ? undefined : saved.length,
     isPending: named.some(({ query }) => query.isPending),
     failed: named.filter(({ query }) => query.error && !query.data),

@@ -29,11 +29,9 @@ export interface RadioPlaylist {
 
 export type RadioPlaylistSummary = Omit<RadioPlaylist, "url" | "guideUrl" | "discoveredGuideUrl">;
 
-/** A radio station: Couch's own catalog entries say so by kind, a radio playlist's by their `radio:` source. */
 export const isRadio = (entry: { kind?: string; source: string } | null | undefined) =>
   entry?.kind === "radio" || !!entry?.source.startsWith("radio:");
 
-/** The addresses a station's queue entry can have: its Couch source, or the stream it plays. */
 export const stationSources = (station: Pick<RadioStation, "id" | "url">) =>
   [`radio:${station.id}`, station.url] as const;
 
@@ -70,7 +68,6 @@ export type RadioScheduleEntry = {
 };
 export type RadioGuide = { programmes: RadioScheduleEntry[]; live: RadioProgrammeDetails | null };
 
-/** Keep punctuation and spelling; fold only whitespace, Unicode form and case. */
 export function radioLabels(values: readonly string[]): string[] {
   const labels = new Map<string, string>();
   for (const value of values) {
@@ -97,7 +94,6 @@ export const freshRadioProgramme = (
     ? value
     : null;
 
-/** Matching titles share guide fields. A fresh different live show stays whole, without borrowing the slot's metadata or times. */
 export function radioNow(
   guide: RadioGuide | undefined,
   stationId: string,
@@ -137,14 +133,9 @@ export function radioNow(
   };
 }
 
-/**
- * What a tile says is on at each station, and when a show next begins or ends. All of Home renders for whatever changes
- * in it, so what else an answer may move stays out.
- */
 export function radioShows(guides: Record<string, RadioGuide>, now = Date.now()) {
   const shows = Object.fromEntries(
     Object.entries(guides).map(([id, { programmes, live }]) => {
-      // A live title often holds for a minute only, and would go just before the next answer brings it back.
       const latest = live && { ...live, expiresAt: Infinity };
       const show = radioNow({ programmes, live: latest }, id, now);
       if (!show) return [id, null];
@@ -167,7 +158,6 @@ export function radioShows(guides: Record<string, RadioGuide>, now = Date.now())
 
 export const radioNext = (guide: RadioGuide | undefined, now = Date.now()) =>
   guide?.programmes.filter((item) => item.start > now).sort((a, b) => a.start - b.start)[0];
-/** Only a complete list of known categories is redundant; a partial match may belong to a compound label. */
 export function radioShowLabels(
   show: Pick<RadioProgrammeDetails, "categories" | "genre"> | null | undefined,
 ) {
@@ -183,12 +173,10 @@ export function radioShowLabels(
   const repeated = unmatched !== genre && /^[\s,]*$/.test(unmatched);
   return radioLabels([...categories, repeated ? "" : genre]);
 }
-/** A show's host, unless the show is named after them ("DJ Alé" hosted by DJ Alé): its title already says it. */
 const radioHost = (show: RadioProgrammeDetails | null | undefined) =>
   show?.artist && show.artist.localeCompare(show.title, undefined, { sensitivity: "base" })
     ? show.artist
     : undefined;
-/** What a show is filed under, then who hosts it: the names people search for. */
 export const radioShowNames = (show: RadioProgrammeDetails | null | undefined) => {
   const host = radioHost(show);
   return [...radioShowLabels(show), ...(host ? [host] : [])];
@@ -210,7 +198,6 @@ export function radioMatches(
       .filter(Boolean)
       .join(" "),
   ).join(" ");
-  // Every word somewhere, in any order: "ale dj" finds DJ Alé's show.
   return searchWords(query).every((word) => text.includes(word));
 }
 

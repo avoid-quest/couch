@@ -8,29 +8,22 @@ import type { Action, MediaTrack, PlaybackClock, PlayerState } from "../../share
 import { coreNow } from "../core-clock";
 import type { LocalMedia } from "./buffered";
 
-/** What Couch knows about the Playback this window controls, as the player's controls read it. */
 export type CouchMediaSource = {
   playbackId: string | null;
   entryId: string | null;
   status: PlayerState["status"];
   buffering: boolean;
-  /** An error, or a radio waiting to retry: Play tries it again. */
   failed: boolean;
-  /** Core's position anchor. */
   clock: PlaybackClock;
-  /** The item's own length, until Core's clock has one. */
   length: number | null;
   seekable: boolean;
   endless: boolean;
   speed: number;
-  /** 0–100, as Core reports it. */
   volume: number;
   muted: boolean;
   deviceId?: string;
   tracks: MediaTrack[];
-  /** Where this device's own element has loaded to (buffered.ts). */
   loaded: number | null;
-  /** This device's own element, when it plays this Playback: its time beats the anchor's. */
   local: LocalMedia | null;
 };
 
@@ -56,7 +49,6 @@ export const onlyVolume = (deviceId: string, volume: number, muted: boolean): Co
   local: null,
 });
 
-// The adapter tells a new anchor by identity, so each of Core's clocks maps to one object.
 const clocks = new WeakMap<PlaybackClock, RemoteMediaClock>();
 const remoteClock = (clock: PlaybackClock) => {
   let mapped = clocks.get(clock);
@@ -66,7 +58,6 @@ const remoteClock = (clock: PlaybackClock) => {
 
 const remoteSource = (source: CouchMediaSource): RemoteMediaSource => ({
   id: source.playbackId,
-  // An error reads as a stopped item; `failed` makes Play try it again.
   status: source.status === "error" ? "paused" : source.status,
   buffering: source.buffering,
   failed: source.failed,
@@ -83,7 +74,6 @@ const remoteSource = (source: CouchMediaSource): RemoteMediaSource => ({
   local: source.local,
 });
 
-// Each intent is the command Couch's controls always sent to Core.
 const volumeTarget = ({ deviceId }: CouchMediaSource) => (deviceId ? { deviceId } : {});
 const coreActions = (source: CouchMediaSource, run: Run): RemoteMediaActions => ({
   play: ({ restart, fromStart }, playbackId) =>
@@ -107,10 +97,6 @@ const coreActions = (source: CouchMediaSource, run: Run): RemoteMediaActions => 
     run({ type: "track", playbackId, kind: "subtitle", index }),
 });
 
-/**
- * The media Video.js's controls drive, on every device. Each action sends its intent to Core, which tells whatever
- * plays; state comes from this device's own element when it plays the Playback, else from Core's anchor.
- */
 export class CouchMedia extends RemoteMediaAdapter {
   #source: CouchMediaSource;
   #run: Run;
@@ -124,14 +110,12 @@ export class CouchMedia extends RemoteMediaAdapter {
     this.#run = run;
   }
 
-  /** Called on every render with what Core and this device now say. */
   sync(source: CouchMediaSource, run: Run) {
     this.#source = source;
     this.#run = run;
     this.update(remoteSource(source), coreActions(source, run));
   }
 
-  // Replay or Try again needs only the entry, even before Core names a Playback.
   override async play() {
     const { playbackId, entryId, failed, status } = this.#source;
     if (!playbackId && entryId && (status === "ended" || failed))

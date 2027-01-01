@@ -6,11 +6,6 @@ import { HitRow } from "./PaletteResults";
 
 const shown = 6;
 
-/**
- * The palette before one types, under the chips: this device's recent searches, each with its Remove, and the first of
- * what Home's Continue holds, which goes on at a press as it does there. One column under the field; on the TV two, which
- * the arrows cross.
- */
 export function PaletteStart({
   recents,
   menu,
@@ -20,11 +15,9 @@ export function PaletteStart({
   onRun,
 }: {
   recents: string[];
-  /** The row whose menu is open. */
   menu: string | null;
   onMenu: (id: string) => void;
   onRecent: (query: string) => void;
-  /** Without a query, all of them. */
   onForget: (query?: string) => void;
   onRun: (run: () => void) => void;
 }) {
@@ -44,7 +37,6 @@ export function PaletteStart({
               >
                 <History aria-hidden="true" className="text-muted-foreground" />
                 <span className="min-w-0 flex-1 truncate">{query}</span>
-                {/* The keyboard has Delete for it, and the TV the line below. */}
                 <button
                   type="button"
                   tabIndex={-1}

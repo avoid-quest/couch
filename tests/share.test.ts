@@ -63,7 +63,6 @@ describe("Play on, before anybody chooses", () => {
     expect(firstTargets(home({}), sound!, "here")).toEqual([]);
     expect(firstTargets(home(plays()), screen!, "here")).toEqual(["tv"]);
     expect(firstTargets(home(plays(true)), screen!, "here")).toEqual([]);
-    // Nor where Play goes: a share would end what plays there.
     const busy = { ...plays(true), playsOn: { deviceId: "tv" } } as Partial<ClientSessionState>;
     expect(firstTargets(home(busy), screen!, "here")).toEqual([]);
   });
@@ -201,7 +200,6 @@ describe("the devices of a running share", () => {
       playbackId: "share",
       paused: false,
     });
-    // Somebody's own Pause stays.
     const paused = house([shared("share", [on("tv")], { status: "paused" })]);
     expect(press(paused, "phone").map((action) => action.type)).toEqual(["output"]);
   });
@@ -311,7 +309,6 @@ test("a share is named by what was picked, not by what was asked for", () => {
     });
   expect(picked("monitor")).toBe("Screen");
   expect(picked("window")).toBe("Window");
-  // One that doesn't say it was asked for a window.
   expect(picked()).toBe("Window");
 });
 
@@ -341,7 +338,6 @@ describe("routes", () => {
         }),
       ),
     ).toBe("relay");
-    // Firefox has no transport's selection, only the nominated pair.
     expect(
       routeOf(
         report({

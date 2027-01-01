@@ -23,7 +23,6 @@ test("Core keeps hidden items and words, once each, until one is removed", async
     expect(word.status).toBe(201);
     const { rule } = (await word.json()) as { rule: HiddenRule };
     expect(rule).toMatchObject({ kind: "word", value: "fiorello", label: "Fiorello" });
-    // The same word in another case is the same rule.
     const again = await hidden.handle(
       request("/api/hidden", "POST", {
         rule: { kind: "word", value: "FIORELLO", label: "FIORELLO" },
@@ -110,7 +109,6 @@ test("an item rule hides that item; a word hides any title, subtitle, creator or
 });
 
 test("a word rule matches the same on a device in any locale", async () => {
-  // A Turkish device lowercases "I" to "ı"; Core and every client compare words without the locale.
   const real = String.prototype.toLocaleLowerCase;
   String.prototype.toLocaleLowerCase = function (this: string) {
     return real.call(this, "tr");

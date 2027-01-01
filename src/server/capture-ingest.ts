@@ -2,10 +2,8 @@ import type { WebSocket, RawData } from "ws";
 import { serverNowUs } from "@sonn-audio/node-sendspin";
 import { decodeCapturePacket, type CaptureAudioPacket } from "./capture-audio";
 
-// A source that sent nothing Core could use for this long has ended.
 const silentMs = 5000;
 
-/** Runs after Core authenticates origin, publication, owner and upload token. */
 export function acceptCaptureUpload(
   socket: WebSocket,
   write: (packet: CaptureAudioPacket) => boolean,
@@ -45,10 +43,8 @@ export function acceptCaptureUpload(
     if (stopped) return;
     try {
       const now = serverNowUs();
-      // Core stood still, and its timer with it: a computer that slept doesn't go on by itself.
       if (now - heardAt > silentMs * 1000) throw new Error(silent);
       if (now - windowAt > 1e6) {
-        // What was sent while Core stood still comes at once, also after a second stop.
         bytes = Math.max(bytes - (now - windowAt) * 1.6, -1600 * silentMs);
         windowAt = now;
         pings = 0;
@@ -88,7 +84,6 @@ export function acceptCaptureUpload(
       const packet = decodeCapturePacket(buffer, generation, offset);
       if (packet.capturedAtUs > now + 50_000)
         throw new Error("The capture timestamp is outside the upload window.");
-      // Core stood still for a moment: this is too old to be heard. A source begins with its first packet, however old.
       if (begun && packet.capturedAtUs < now - 2_000_000) return;
       if (!write(packet)) throw new Error("This timestamped source is no longer available.");
       begun = true;

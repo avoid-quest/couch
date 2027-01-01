@@ -4,7 +4,6 @@ import { SelectList } from "@/components/SelectList";
 import { cn } from "@/lib/utils";
 import type { Option } from "./ContentFilters";
 
-/** Many choices: a Select whose value names itself, so it needs no label above it. */
 export function FilterSelect<T extends string>({
   label,
   value,

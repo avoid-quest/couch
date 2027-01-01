@@ -58,14 +58,9 @@ export function knownConnection(): KnownConnection | null {
   }
 }
 
-/** Whether the page that sent this browser here is a Couch it already saved at this origin, read before any hint is taken. */
 export const fromSavedCouch =
   typeof location !== "undefined" && knownConnections().some((item) => item.origin === referrer());
 
-/**
- * The name a browser switching from another Couch carried here, read before device-id.ts takes it.
- * Any page may suggest it for pairing, where it shows in the name field; only a saved Couch may save it.
- */
 export const suggestedDeviceName = (() => {
   try {
     return typeof location === "undefined"
@@ -76,8 +71,6 @@ export const suggestedDeviceName = (() => {
   }
 })();
 
-// A deliberate browser switch carries public labels, while pairing stays in each origin's storage. A
-// saved Couch may share its whole list; any other page adds at most itself, so a link cannot plant others.
 if (typeof location !== "undefined") {
   const fragment = new URLSearchParams(location.hash.slice(1));
   if (fragment.has("couches")) {
@@ -88,9 +81,7 @@ if (typeof location !== "undefined") {
     try {
       if (accepted.length)
         save(couchesKey, unique([...couches(localStorage.getItem(couchesKey)), ...accepted]));
-    } catch {
-      /* The current address still works without a saved list. */
-    }
+    } catch {}
     fragment.delete("couches");
     history.replaceState(
       history.state,
@@ -112,7 +103,6 @@ export function knownConnections(): KnownCouch[] {
   }
 }
 
-// The saved list goes only to a Couch already on it; a new address learns just where this browser came from.
 export function connectionHash(nameHash: string, current: KnownCouch, target: string) {
   const fragment = new URLSearchParams(nameHash.replace(/^#/, ""));
   const saved = unique([...knownConnections(), current]);
@@ -128,9 +118,7 @@ export function rememberConnection(origin: string, details: ConnectionDetails) {
   try {
     save(key, { origin, details });
     save(couchesKey, unique([...previous, { origin, name: details.name }]));
-  } catch {
-    /* The current address still works without saved labels. */
-  }
+  } catch {}
 }
 
 export function forgetConnection(origin: string) {
@@ -138,7 +126,5 @@ export function forgetConnection(origin: string) {
   try {
     if (knownConnection()?.origin === origin) localStorage.removeItem(key);
     localStorage.setItem(couchesKey, JSON.stringify(saved));
-  } catch {
-    /* Storage may be unavailable. */
-  }
+  } catch {}
 }

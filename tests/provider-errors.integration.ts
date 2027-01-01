@@ -111,7 +111,6 @@ for (const declared of [false, true])
     assert.equal(cancelled, true);
   });
 
-// The player offers Try again only for an error that can pass: not when the source said it can't play here.
 for (const lasting of [true, false])
   test(`a source that ${lasting ? "can't play here is marked lasting" : "failed otherwise can be tried again"}, until the next item`, async () => {
     const store = openStore(":memory:");

@@ -8,7 +8,6 @@ const typed: Typed = { kind: "find", token: "one", text: "south pa" };
 
 test("a text one was typing survives a lost connection, once, in the same kind of field", () => {
   const lost = { ...typed, token: null };
-  // The TV has no field yet.
   expect(typedFor(lost, null)).toEqual(lost);
   expect(typedFor(lost, field("two"))).toEqual({ ...typed, token: "two" });
   expect(typedFor(lost, field("two", "device-name"))).toBeNull();

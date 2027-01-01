@@ -7,10 +7,6 @@ export const TV_PAIRING_TTL = 10 * 60_000;
 
 type Pending = { secret: string; id: string; name: string; expiresAt: number; token?: string };
 
-/**
- * A TV asks to pair and shows its code; an admin approves that code from a paired device; the TV, which alone holds
- * the request's secret, collects its token. Requests live in memory and expire unused after ten minutes.
- */
 export function createTvPairing(store: Store, onPaired: () => void) {
   const pending = new Map<string, Pending>();
   let window = Date.now(),
@@ -22,7 +18,6 @@ export function createTvPairing(store: Store, onPaired: () => void) {
     throw new ControllerError("This code expired. Use the one the TV shows now.", 404);
   };
   return {
-    /** Unauthenticated, so at most 20 a minute. */
     request(id: unknown, name: unknown) {
       if (Date.now() - window >= 60_000) {
         window = Date.now();
@@ -47,7 +42,6 @@ export function createTvPairing(store: Store, onPaired: () => void) {
       pending.set(code, request);
       return { code, secret: request.secret, expiresAt: request.expiresAt };
     },
-    /** The TV's poll: waiting until approved, then its credentials, once. */
     collect(code: unknown, secret: unknown) {
       const request = find(code);
       if (
@@ -64,15 +58,12 @@ export function createTvPairing(store: Store, onPaired: () => void) {
         installationId: store.installationId(),
       };
     },
-    /** For admins only: what they are about to pair. */
     describe: (code: unknown) => ({ name: find(code).name }),
-    /** For admins only, the same trust as reading the pairing code. */
     approve(code: unknown) {
       const request = find(code);
       if (request.token || store.device(request.id))
         throw new ControllerError(`${request.name} is already paired.`, 409);
       request.token = store.pair(request.id, request.name);
-      // An approval near expiry still gives the TV a minute to collect, or it would be paired without its token.
       request.expiresAt = Math.max(request.expiresAt, Date.now() + 60_000);
       onPaired();
       return { device: store.deviceForToken(request.token) };

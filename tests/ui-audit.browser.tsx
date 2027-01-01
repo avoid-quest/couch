@@ -1,5 +1,3 @@
-// Production route tree with deterministic read responses for the performance harnesses.
-// No API writes or playback commands leave this fixture.
 import { Profiler, useState, type PropsWithChildren, type ProfilerOnRenderCallback } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

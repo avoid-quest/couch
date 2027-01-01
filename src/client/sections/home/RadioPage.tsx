@@ -22,15 +22,12 @@ import { radioBrowseLocation, radioBrowseSources } from "@/radio-navigation";
 import { collectionPagination } from "@/collection-pagination";
 import { BrowsePagination } from "@/components/BrowsePagination";
 
-// The sources as tabs under Radio, which names them already: Couch's built-in station list, the admin's playlists, and
-// the public directory.
 const sourceLabels = {
   "avoid radio": "Built-in",
   "Radio playlists": "Playlists",
   "Radio directory": "Directory",
 } as const satisfies Record<(typeof radioBrowseSources)[number], string>;
 
-/** Every station, which Home's Radio heading opens: its source and Filter, then the stations and, past one page, a pager. */
 export function RadioPage() {
   const { credentials, available, focusSearch } = useShell();
   const { connected, run } = useSessionGate();
@@ -46,11 +43,8 @@ export function RadioPage() {
     typeof search.page === "number" && Number.isSafeInteger(search.page) && search.page > 0
       ? search.page
       : 1;
-  // The directory lists only its most-clicked stations, so its filter searches it, from three characters as Search's
-  // suggestions do; Core takes at most 100.
   const typed = filter.trim().slice(0, 100);
   const wanted = source === "Radio directory" && typed.length >= 3 ? typed : "";
-  // Each search is two reads of a public directory, and what is listed filters at once, so slow typing counts as one.
   const [settled] = useDebouncedValue(wanted, { wait: 500 });
   const asked = wanted && settled;
   const [reported, setReported] = useState<{
@@ -58,7 +52,6 @@ export function RadioPage() {
     asked: string;
     summary: SearchResultSummary;
   } | null>(null);
-  // The stations shown stay, filtered here, until the directory answers the next search; while Couch is away it can't.
   const report = useCallback(
     (name: string, summary: SearchResultSummary) =>
       setReported((current) => {

@@ -16,8 +16,6 @@ export class ProviderError extends StatusError {
   }
 }
 
-/** A JSON object a site returned, as opposed to an array, null or a scalar. */
-/** A site's text on one line, without control characters, at most `limit` long. */
 export const label = (value: unknown, limit = 200) =>
   typeof value === "string"
     ? value
@@ -26,20 +24,14 @@ export const label = (value: unknown, limit = 200) =>
         .slice(0, limit) || undefined
     : undefined;
 
-/** Catalogue requests leave through Core's public network boundary; tests put their own site in its place. */
 export const catalogueTransport: { fetch: typeof fetch } = { fetch: publicFetch };
 
 export const providerItemId = (provider: ProviderId, url: string) =>
   `${provider}-${createHash("sha256").update(url).digest("hex").slice(0, 32)}`;
 
-/**
- * What New knows a page by, the same whether somebody saved it or the house only plays it often: StreamingCommunity's
- * address moves, a title's number stays. Every other page keeps the ID it was saved with, and with it what New has seen.
- */
 export const pageItemId = (provider: ProviderId, url: string) =>
   providerItemId(provider, mediaIdentity(url) ?? url);
 
-/** The browsed target is independently saveable after a direct page load. */
 export function withProviderItem(
   provider: ProviderId,
   url: string,
@@ -64,14 +56,9 @@ export function withProviderItem(
   };
 }
 
-/** The caller's signal, or none, ending after `ms` at the latest. */
 export const withDeadline = (signal: AbortSignal | undefined, ms: number) =>
   AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(ms)]);
 
-/**
- * The wait a server's Retry-After asks for, held between 30 s and 15 min; undefined when it gives none. 30 s keeps a
- * `Retry-After: 1` from refetching a guide on every look; 15 min is how long a guide that loaded is kept.
- */
 export function retryAfter(header: string | null, now: number): number | undefined {
   const delay = parseRetryAfterMs(header, now);
   return delay === undefined ? undefined : Math.max(30_000, Math.min(15 * 60_000, delay));
@@ -132,12 +119,9 @@ export async function readProviderText(
   );
 }
 
-// Only text and attributes from the site's public catalogue are read. Scripts,
-// event handlers and page markup never enter Couch's UI.
 function htmlText(value: string): string {
   if (!/[<&]/.test(value)) return value;
   let text = "";
-  // Stations mix HTML with plain text. Escape bare ampersands such as "&notes".
   const html = value.replace(/&(?!(?:[a-z][a-z0-9]*|#(?:[0-9]+|x[0-9a-f]+));)/gi, "&amp;");
   let hiddenStart = 0;
   new Parser({
@@ -145,7 +129,6 @@ function htmlText(value: string): string {
       if (name === "script" || name === "style") hiddenStart = text.length;
     },
     onclosetag(name, implied) {
-      // A literal, unmatched tag in a station label must not hide the rest of the name.
       if (!implied && (name === "script" || name === "style")) text = text.slice(0, hiddenStart);
     },
     ontext(part) {

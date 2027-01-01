@@ -71,7 +71,6 @@ test(
         Buffer.from("000100082112a4420102030405060708090a0b0c0006000461626364", "hex"),
       ])
         local.send(malformed, server.port, "127.0.0.1");
-      // Core answers in turn: the first reply here belongs to this one if it ignored the others.
       local.send(
         Buffer.from("000100002112a442ffffffffffffffffffffffff", "hex"),
         server.port,

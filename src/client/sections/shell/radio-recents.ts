@@ -13,7 +13,5 @@ export const readRadioRecents = (installationId: string): RadioStation[] => {
 export const writeRadioRecents = (installationId: string, stations: RadioStation[]) => {
   try {
     localStorage.setItem(radioRecentsKey(installationId), JSON.stringify(stations));
-  } catch {
-    /* Recents are best-effort. */
-  }
+  } catch {}
 };

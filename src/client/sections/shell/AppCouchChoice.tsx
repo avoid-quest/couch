@@ -12,7 +12,6 @@ import {
   usePlaybackDevice,
 } from "./PlaybackDevice";
 
-/** Settings → This device in the app: This computer, the Couches it knows, or another Couch's address. */
 export function AppCouchChoice({ installationName }: { installationName?: string }) {
   const device = usePlaybackDevice();
   const [dialog, setDialog] = useState<"confirmation" | "forget" | null>(null);
@@ -21,7 +20,6 @@ export function AppCouchChoice({ installationName }: { installationName?: string
   const [names, setNames] = useState(targetNames);
   if (!device) return null;
   const close = () => setDialog(null);
-  // A known Couch that can't be reached puts its address in the field, beside the error.
   const select = async (mode: "local" | "remote", target?: string, confirmed = false) => {
     try {
       if (await device.choose(mode, target, confirmed)) close();

@@ -57,7 +57,6 @@ export async function recognizeSong(
   const signature = await runtime.runPromise(generateShazamSignature(pcm), { signal });
   signal.throwIfAborted();
   if (!signature.peakCount) return null;
-  // Fingerprinting yields to Core, so a device may have been revoked since sampling.
   beforeRequest();
   try {
     return await runtime.runPromise(

@@ -23,9 +23,7 @@ const list: Action = {
 };
 
 test("Try again stands only where a second time is right, or harmless when the first happened after all", () => {
-  // Core said no: nothing happened.
   expect(canRepeat(list, refused, state("a"))).toBe(true);
-  // Nobody knows: a list has no id of its own, so it would come twice.
   expect(canRepeat(list, silent, state("a"))).toBe(false);
   expect(canRepeat({ type: "clearUpNext" }, silent, state("a"))).toBe(false);
   expect(canRepeat({ type: "enqueue", entry: entry("new") }, silent, state("a"))).toBe(true);

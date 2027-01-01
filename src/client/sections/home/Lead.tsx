@@ -14,7 +14,6 @@ import { Shelf } from "@/components/Shelf";
 import { isTvPresentation } from "@/session/presentation";
 import type { CoverSizes } from "../../../shared/media";
 
-/** An item that can stand large at the top of Home, and its tile in the row under it. */
 export type Leading = {
   id: string;
   title: string;
@@ -23,7 +22,6 @@ export type Leading = {
   images?: CoverSizes;
   shape: ArtShape;
   logo?: boolean;
-  /** Its Details, behind its title. */
   href: string;
   play: { label: string; run: () => void; disabled?: boolean };
   menu: MenuAction[];
@@ -31,9 +29,6 @@ export type Leading = {
   tile: ReactElement;
 };
 
-/**
- * The top of Home: the first of a row, large, and the others under it. It keeps its place whatever one points at.
- */
 export function Lead({
   label,
   heading,
@@ -41,9 +36,7 @@ export function Lead({
   items,
 }: {
   label: string;
-  /** The row's name, where its tiles don't tell what they are. */
   heading?: string;
-  /** All of the row. */
   href?: string;
   items: [Leading, ...Leading[]];
 }) {
@@ -62,7 +55,6 @@ export function Lead({
         <ContentLink
           href={shown.href}
           className="no-underline"
-          // On a TV its Details are in the "…".
           tabIndex={isTvPresentation() ? -1 : undefined}
         >
           {shown.title}
@@ -84,7 +76,6 @@ export function Lead({
 
 function Verbs({ item }: { item: Leading }) {
   const playing = waysOf(item.menu);
-  // The arrow has the ways to play it, and Details stands beside.
   const options = useItemMenu([
     ...item.menu.filter(
       (action) => !playing.includes(action) && ![item.play.label, "Details"].includes(action.label),
@@ -116,5 +107,4 @@ function Verbs({ item }: { item: Leading }) {
   );
 }
 
-/** Its place while nobody knows yet what leads. */
 export const LeadSkeleton = () => <BigPictureSkeleton />;

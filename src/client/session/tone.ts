@@ -2,7 +2,6 @@ import { toneBands, type Tone } from "../../shared/tone";
 
 const glideSec = 0.015;
 
-/** Bass and Treble between two nodes, without delay. Until there is some, the sound goes straight on, at no cost. */
 export function createTone(context: BaseAudioContext, from: AudioNode, to: AudioNode) {
   let filters: BiquadFilterNode[] | undefined;
   return (tone: Tone | undefined) => {

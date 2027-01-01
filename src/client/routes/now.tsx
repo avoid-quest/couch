@@ -8,7 +8,6 @@ import { useSessionGate } from "../session/session-context";
 
 export const Route = createFileRoute("/now")({
   validateSearch: readPlayerSearch,
-  // The page one comes from stays until the player is there.
   loader: async ({ context }) => {
     if (context.isLive === false) await loadPlayerPage();
   },
@@ -18,7 +17,6 @@ export const Route = createFileRoute("/now")({
 function NowRoute() {
   const { state, playerTarget } = useSessionGate();
   if (state && livePlayback(state)) return <LivePage state={state} />;
-  // Until Core has said what plays, it may be a Live.
   return state || playerTarget ? <Player /> : null;
 }
 

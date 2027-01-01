@@ -1,22 +1,18 @@
 import type { QueueEntry } from "../shared/protocol";
 
-/** Couch speaks English whatever the browser does, so its dates and numbers do too: day first, 24 hours. */
 export const language = "en-GB";
 
-// One for all: Up next says up to 500 times each second, and making a formatter is what costs.
 const clock = new Intl.DateTimeFormat(language, {
   hour: "2-digit",
   minute: "2-digit",
   hour12: false,
 });
-/** A clock time as Couch says it everywhere, 24-hour ("18:05"). */
 export const formatClock = (at: number) => clock.format(at);
 
 export function formatEndTime(seconds: number, now = Date.now()) {
   return formatClock(now + Math.max(0, seconds) * 1000);
 }
 
-/** When a device was last seen, as people say it: just now, 10 min ago, 3 hours ago, yesterday, Tuesday, 3 Oct. */
 export function formatSeen(at: number, now = Date.now()) {
   const minutes = Math.floor((now - at) / 60_000);
   if (minutes < 1) return "just now";
@@ -39,27 +35,22 @@ export function formatSeen(at: number, now = Date.now()) {
 export const isToday = (at: number, now = Date.now()) =>
   new Date(at).toDateString() === new Date(now).toDateString();
 
-// One for all: search results format every dated hit on each render, and constructing a formatter is what costs.
 const dayFormat = new Intl.DateTimeFormat(language, {
   day: "numeric",
   month: "short",
   year: "numeric",
 });
-/** A day ("2026-10-22", or a time in it) as a meta line says it, "22 Oct 2026": day first, so it holds no comma of its own. */
 export const formatDay = (day: string | number) => {
   const date = new Date(typeof day === "string" ? `${day}T00:00` : day);
-  // A source may send a day that doesn't exist, which a formatter throws at.
   return Number.isNaN(date.getTime()) ? String(day) : dayFormat.format(date);
 };
 
-/** How long an entry plays, where that is known. */
 export function knownLength(entry: QueueEntry): number | null {
   return entry.endless || entry.duration == null || !Number.isFinite(entry.duration)
     ? null
     : Math.max(0, entry.duration);
 }
 
-/** Browsing reads runtime in minutes; the playback timeline keeps exact seconds. */
 export function formatRuntime(seconds: number) {
   const minutes = Math.max(0, Math.ceil(seconds / 60));
   const hours = Math.floor(minutes / 60),

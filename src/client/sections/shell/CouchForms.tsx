@@ -3,7 +3,6 @@ import { Button, Input, Confirm } from "@avoid.quest/ui";
 import { Problem } from "@/components/Problem";
 import { SettingsRow } from "@/components/SettingsRow";
 
-/** Another Couch's address, in first run, Settings and the Couch switch. children replace Connect, as first run's confirmation does. */
 export function AnotherCouchForm({
   description,
   address,
@@ -61,7 +60,6 @@ export function AnotherCouchForm({
   );
 }
 
-/** Forgetting a saved Couch drops this device's pairing with it; that Couch keeps playing. Open while name is set. */
 export function ForgetCouchDialog({
   name,
   onForget,

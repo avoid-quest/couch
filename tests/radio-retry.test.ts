@@ -13,7 +13,6 @@ const playing: PlayerState = {
   seekable: false,
   error: null,
 };
-/** How long it waits before each try, until it gives up. */
 const waits = (retry: ReturnType<typeof createRadioRetry>) => {
   const all: number[] = [];
   for (;;) {
@@ -32,19 +31,15 @@ test("a station that has played is tried for a minute, one that never did for se
 
   retry.cancel();
   retry.observe(playing);
-  // It stopped, and says so.
   retry.observe({ ...playing, status: "error" });
   const all = waits(retry);
   expect(all.reduce((sum, wait) => sum + wait)).toBeGreaterThan(60_000);
-  // Nobody waits long once the connection is back.
   expect(Math.max(...all)).toBe(4000);
 
-  // The next station has to play first.
   retry.cancel();
   expect(waits(retry)).toHaveLength(3);
 });
 
-/** A Playback whose station played and broke off, and how often it's tried until Core gives up. */
 const broken = async (tried: (session: ReturnType<typeof createSession>) => Promise<void>) => {
   jest.useFakeTimers();
   const store = openStore(":memory:");
@@ -65,7 +60,6 @@ const broken = async (tried: (session: ReturnType<typeof createSession>) => Prom
     tell("error");
     await tried(session);
     loads = 0;
-    // Each try is refused at once.
     while (session.state.player.status !== "error" && loads < 50) {
       const retry = session.state.radioRetry;
       if (retry?.retryAt == null) tell("error");

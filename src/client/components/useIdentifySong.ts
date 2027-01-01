@@ -5,10 +5,6 @@ import { identifiedSongsQuery, identifySong } from "@/api/identified-songs";
 import type { ApiCredentials } from "@/api/client";
 import type { IdentifiedSong } from "../../shared/identified-song";
 
-/**
- * Asks Core which song plays, one question at a time, and says what came of it. Its component is keyed to the Couch, the
- * item and the playback: leaving it, or losing the connection, ends the question.
- */
 export function useIdentifySong({
   credentials,
   playbackId,

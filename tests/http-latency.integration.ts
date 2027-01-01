@@ -16,8 +16,6 @@ import { createPassThrough } from "../src/server/pass-through";
 import { createSendspin } from "../src/server/sendspin";
 import { percentile, writeEvidence } from "./evidence";
 
-// A shared HTTP/HTTPS listener must not add a delayed-ACK round trip to every
-// small response. Linux exposed this as a repeatable ~44ms cost on the TV.
 test(
   "shared HTTP and HTTPS keep-alive responses retain plain HTTP latency",
   { skip: process.platform !== "linux" },
@@ -37,7 +35,6 @@ test(
           websocket: { maxPayload: 4096, open() {}, message() {}, close() {} },
         });
         const secure = mode === "shared-https";
-        // Trust only this fixture's leaf, including Electron's BoringSSL runtime.
         const agent = secure
           ? new https.Agent({ keepAlive: true, ca: tls.cert, allowPartialTrustChain: true })
           : new http.Agent({ keepAlive: true });
@@ -139,7 +136,6 @@ test("the sound Core passes on goes out between the questions of pages that ask 
     for (const page of pages) page.write("GET / HTTP/1.1\r\nHost: couch\r\n\r\n");
     return Promise.all(answers);
   };
-  // New connections come in one by one, open ones all at once.
   await ask();
   heard.length = 0;
   await ask();
@@ -172,7 +168,6 @@ test("text is compressed as the browser offers it, and pictures and finished enc
   };
   try {
     assert.equal(await read("/items", "gzip, deflate, br, zstd"), "br");
-    // Browsers don't offer Brotli over plain HTTP.
     assert.equal(await read("/items", "gzip, deflate"), "gzip");
     assert.equal(await read("/items", "identity"), null);
     assert.equal(await read("/picture", "gzip, br"), null);
@@ -206,7 +201,6 @@ test(
   },
 );
 
-// Couch's web server with its sound behind it: a Device's sound connection is /<its ID>.
 async function soundServer(t: TestContext) {
   const directory = await mkdtemp(join(tmpdir(), "couch-sound-server-"));
   const tls = await certificate(directory, ["127.0.0.1"]);
@@ -241,7 +235,6 @@ async function soundServer(t: TestContext) {
   return {
     core,
     port: server.port,
-    /** Core's ends of the sound connections. */
     taken,
     connect(scheme: "ws" | "wss", device: string) {
       const socket = new WebSocket(`${scheme}://127.0.0.1:${server.port}/${device}`, {
@@ -254,8 +247,6 @@ async function soundServer(t: TestContext) {
   };
 }
 
-// Core reads what it passes on into two buffers that take turns. One it used again too early would send later bytes in
-// place of earlier ones. Over HTTPS Node encrypts each packet at once: only over HTTP does one wait in its buffer.
 for (const [scheme, stops] of [
   ["wss", false],
   ["wss", true],
@@ -270,7 +261,6 @@ for (const [scheme, stops] of [
       await once(listener, "open");
       const asked: string[] = [],
         answered: string[] = [];
-      // The answer to a question about Core's clock repeats what the listener wrote as its own time.
       listener.on("message", (data) => {
         const answer =
           /^{"type":"server\/time","payload":{"client_transmitted":"(.*)","server_received":\d+,"server_transmitted":\d+}}$/.exec(
@@ -293,7 +283,7 @@ for (const [scheme, stops] of [
         name: "Listener",
         supported_roles: ["metadata@v1"],
       });
-      await once(listener, "message"); // Core greets back, and takes questions from then on.
+      await once(listener, "message");
       if (stops) {
         listener.pause();
         const socket = taken[0]!;
@@ -322,7 +312,6 @@ for (const [scheme, stops] of [
     },
   );
 
-// Node says yes to a mark on a TLS socket and the packets leave without it: ask the kernel.
 test(
   "Wi-Fi sends a Device's sound first while it plays Live, and only then",
   { skip: !!spawnSync("ss", ["-V"]).error, timeout: 20_000 },

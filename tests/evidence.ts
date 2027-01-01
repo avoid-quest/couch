@@ -3,9 +3,6 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { environment, record } from "../packaging/tv/evidence.js";
 
-// With COUCH_EVIDENCE=<directory>, a measuring test also writes its result in the
-// record `couch-session diagnose` uses (docs/native-tv.md), naming the checkout,
-// runtime and machine it ran on, its input route and what it left untested.
 export async function writeEvidence(
   kind: string,
   fields: { input: string; measured: Record<string, unknown>; untested: string[] },

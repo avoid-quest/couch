@@ -25,8 +25,6 @@ const command = (file: string, args: string[]): Promise<string> =>
     );
   });
 
-// LightDM prints its merged configuration on stderr, with source IDs before keys.
-// Seat:* applies first, then matching seat sections in their printed order.
 function startupEnabled(configuration: string): boolean {
   if (/^Failed to (?:load configuration from|open configuration directory) /m.test(configuration))
     throw new Error(`Couldn't read the complete LightDM configuration. ${help}`);
@@ -69,7 +67,6 @@ function startupEnabled(configuration: string): boolean {
 }
 
 function startupBootReady(service: string, target: string, manager: string) {
-  // Ubuntu's display-manager alias makes LightDM "indirect", not "enabled".
   return (
     service.split("\n").includes("LoadState=loaded") &&
     /^(?:UnitFileState=)(?:enabled|indirect)$/m.test(service) &&

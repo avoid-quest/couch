@@ -87,7 +87,6 @@ export function BluetoothSettings({
           : current.message || "Connecting…"
       : current.message || (current.kind === "scan" ? "Search done." : "Device updated.");
 
-  // One section: the adapter's row (Turn on, or Search), what it is doing, then its devices.
   return (
     <>
       <SettingsSection title="Bluetooth">
@@ -155,7 +154,6 @@ export function BluetoothSettings({
             const selected =
               sound.data?.routing?.selectedBluetoothAddress === device.address ||
               outputs.some((output) => output.id === sound.data?.routing?.selectedOutput);
-            // The address only tells apart devices that share a name.
             const twin = state.devices.some(
               (other) => other !== device && other.name === device.name,
             );

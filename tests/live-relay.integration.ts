@@ -182,7 +182,6 @@ test(
       updates.some((values) => values.length === 0),
       "old credentials are withdrawn during rotation",
     );
-    // A replacement failure must still retire the previous helper and never use external fallback.
     await rename(executable, `${executable}.retired`);
     assert.equal((await request(`/api/devices/${survivorId}`, hostToken, "DELETE")).status, 200);
     await admitted.released();
@@ -295,7 +294,6 @@ test(
         headers: { Origin: hub.origin, "Content-Type": "application/json" },
         body: JSON.stringify({ code: hub.pairingCode, id, name: "Receiver" }),
       }).then((response) => response.json());
-    // The first paired device is the admin, which manages the relay from there; a controller can't read or change it.
     const admin = await pair("p".repeat(43)),
       controller = await pair("q".repeat(43));
     assert.ok(admin.token && controller.token);

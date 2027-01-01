@@ -125,7 +125,6 @@ test("app evidence redacts JSON credential keys and escaped HTTP error descripti
   }
 });
 
-// couch-session diagnose shares this rule (packaging/tv/redact.js); these once leaked from its own copy.
 test("prefixed credential keys and PINs, quoted values with spaces, home paths and hardware addresses are redacted", () => {
   for (const message of [
     '{"token":"synthetic"}',
@@ -263,7 +262,6 @@ test("error reporting keeps the Chromium features that Couch turned on", async (
     external: ["electron"],
   });
   if (!bundle.success) throw new AggregateError(bundle.logs, "The app's Sentry did not build.");
-  // Sentry patches the process it starts in, so it starts in one of its own, on a stand-in for Electron.
   const script = `
     const { EventEmitter } = require("node:events");
     process.versions.electron = "45.0.0";

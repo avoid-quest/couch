@@ -3,15 +3,12 @@ import { failed } from "../toasts";
 import { ALREADY_QUEUED } from "../../shared/play-on";
 import { TOO_LATE } from "../../shared/undo";
 
-/** Nobody answered a command in time: it may have happened all the same. */
 // @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
 export class Unanswered extends Error {}
 
-/** Whether Core said no, so that nothing happened. Without its answer (also fetch's own errors) nobody knows. */
 export const wasAnswered = (reason: unknown) =>
   !(reason instanceof Unanswered || reason instanceof TypeError || reason instanceof DOMException);
 
-/** What a refused or unanswered action was to do, for the line that says so: Core's reason follows it. */
 export function whatFailed(action: Action): string {
   switch (action.type) {
     case "play":
@@ -61,7 +58,6 @@ type Seen =
   | null
   | undefined;
 
-/** Whether what the action names is still there to be meant, not whatever plays by now. */
 function isStillNamed(action: Action, state: Seen) {
   const named = "playbackId" in action ? action.playbackId : undefined;
   return (
@@ -71,10 +67,6 @@ function isStillNamed(action: Action, state: Seen) {
   );
 }
 
-/**
- * The action for a second time. A Playback's own id means whatever it plays once the command arrives, so this names the
- * item that was meant: by then another may play there.
- */
 export function sameItem(action: Action, state: Seen): Action {
   switch (action.type) {
     case "pause":
@@ -89,16 +81,10 @@ export function sameItem(action: Action, state: Seen): Action {
   }
 }
 
-/**
- * Whether Try again may stand beside what failed: only where a second time is certainly right, or does no harm when the
- * first one happened after all.
- */
 export function canRepeat(action: Action, reason: unknown, state: Seen) {
   if (!isStillNamed(action, state)) return false;
   if (wasAnswered(reason)) return true;
   switch (action.type) {
-    // These set something, or name what they are about: twice is as good as once. What was queued by its own id is
-    // refused the second time.
     case "stop":
     case "pause":
     case "next":
@@ -130,14 +116,11 @@ export function canRepeat(action: Action, reason: unknown, state: Seen) {
   }
 }
 
-/** Whether a second time was refused because the first one, which nobody answered, did happen. */
 export const hadHappened = (reason: unknown) =>
   reason instanceof Error && reason.message === ALREADY_QUEUED;
 
-/** Whether an Undo was refused for good: Couch doesn't keep it any longer, or it was done already. */
 const isTooLate = (reason: unknown) => reason instanceof Error && reason.message === TOO_LATE;
 
-/** The press on Undo. Try again stands beside what failed where the Undo `repeats`: a second time does no harm. */
 export function undoPress(undo: () => Promise<unknown>, isCurrent: () => boolean, repeats = false) {
   const press = () => {
     if (!isCurrent()) return;

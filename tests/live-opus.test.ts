@@ -23,7 +23,6 @@ type Encoder = {
     most: number,
   ): number;
 };
-// As Core's encoder: 48 kHz stereo in frames of 5 ms.
 const frames = 240;
 async function encode(count: number, sound: (frame: number, channel: number) => number) {
   Object.assign(globalThis, {
@@ -33,7 +32,6 @@ async function encode(count: number, sound: (frame: number, channel: number) => 
   });
   const lib = require("opus-encdec/dist/libopus-encoder.wasm.min.js") as Encoder;
   if (!lib.isReady) await new Promise<void>((resolve) => (lib.onready = resolve));
-  // 2051: restricted low delay, music without the speech part.
   const encoder = lib._opus_encoder_create(48_000, 2, 2051, lib._malloc(4)),
     input = lib._malloc(frames * 2 * 4),
     output = lib._malloc(4000);
@@ -46,7 +44,6 @@ async function encode(count: number, sound: (frame: number, channel: number) => 
 }
 
 test("Live's Opus packets come out as the sound that went in, each at once and on its own side", async () => {
-  // The left side is a note, the right one silent.
   const note = (frame: number) => 0.5 * Math.sin((2 * Math.PI * 440 * frame) / 48_000),
     packets = await encode(100, (frame, channel) => (channel ? 0 : note(frame))),
     { decode } = await loadOpusDecoder(),
@@ -57,7 +54,6 @@ test("Live's Opus packets come out as the sound that went in, each at once and o
       sides[side]!.set(samples, i * frames);
     }),
   );
-  // The low delay coder holds 2.5 ms back.
   const behind = 120;
   let off = 0;
   for (let frame = 4800; frame < 100 * frames; frame++)

@@ -11,7 +11,6 @@ import { providerForUrl } from "../../../shared/providers";
 import { usePlayerCopy } from "./usePlayerCopy";
 import { usePlaying } from "./usePlaying";
 
-/** What it is about: the show's own words, the item's, else its page's at the source, which only Info asks for. */
 function useDescription(archive: ReturnType<typeof usePlayerCopy>["archive"]) {
   const { credentials, connected, current, show } = usePlaying();
   const url = current && queuePageUrl(current);
@@ -28,7 +27,6 @@ function useDescription(archive: ReturnType<typeof usePlayerCopy>["archive"]) {
   };
 }
 
-/** What Info says, beside artwork in place and over a picture. */
 export function InfoText() {
   const { byline, archive } = usePlayerCopy();
   const { text, isLoading } = useDescription(archive);
@@ -45,12 +43,10 @@ export function InfoText() {
   );
 }
 
-// Info over a picture opens on its first button, as the controls it hides would have held focus.
 const focusFirstButton = (element: HTMLElement | null) => {
   element?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
 };
 
-/** Info over a picture, in the place of the controls. */
 export function PlayerInfo({
   region,
   onClose,
@@ -92,7 +88,6 @@ export function PlayerInfo({
   );
 }
 
-// Clock ticks update their label without re-rendering the player, artwork and menus.
 export function PlayerEndTime({
   state,
   className,

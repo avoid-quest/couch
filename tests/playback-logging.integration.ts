@@ -30,9 +30,6 @@ async function fixture(t: TestContext, name = "Test TV") {
   const directory = mkdtempSync(join(tmpdir(), "couch-playback-logging-")),
     databasePath = join(directory, "couch.sqlite");
   const lines: string[] = [];
-  // The audio worker forwards its output through Core's stdout. Observe that
-  // public log boundary, including lines split across writes, rather than only
-  // calls to the main thread's console object.
   const write = process.stdout.write.bind(process.stdout);
   let partial = "";
   t.mock.method(process.stdout, "write", (chunk: string | Uint8Array, ...args: unknown[]) => {
@@ -43,7 +40,6 @@ async function fixture(t: TestContext, name = "Test TV") {
     lines.push(...complete);
     return Reflect.apply(write, undefined, [chunk, ...args]);
   });
-  // Keep unrelated startup origin discovery at the external network boundary.
   const fetch = globalThis.fetch;
   t.mock.method(globalThis, "fetch", (input: RequestInfo | URL, init?: RequestInit) =>
     new URL(input instanceof Request ? input.url : String(input)).hostname === "127.0.0.1"
@@ -113,14 +109,12 @@ async function fixture(t: TestContext, name = "Test TV") {
             },
           }),
         ),
-      // A command acknowledged after a report proves Core handled the report first.
       barrier: () => command({ type: "volume", volume: 100 }),
     };
   };
   t.after(async () => {
     for (const socket of sockets) socket.terminate();
     await hub.close();
-    // startHelpers may still be writing there.
     rmSync(directory, { recursive: true, force: true, maxRetries: 5 });
   });
   const tv = await connect(deviceId, token);
@@ -294,7 +288,6 @@ test(
     const next = playlist.split("\n").filter((line) => line && !line.startsWith("#"))[1]!;
     const ask = async () => assert.equal((await fetch(next)).status, 404);
     const { playbackId } = load;
-    // What it has loaded plays to its end first.
     f.report({ playbackId, status: "playing" });
     await f.barrier();
     await ask();
@@ -308,7 +301,6 @@ test(
     assert.match(f.state.player.error!, /^This doesn't play at the website right now\./);
     assert.equal(f.errors().length, 1);
     await until(() => f.commands.some((command) => command.type === "stop"));
-    // What the page said before it heard of that doesn't bring the loading back.
     f.report({ playbackId, status: "loading" });
     await f.barrier();
     assert.equal(f.state.player.status, "error");

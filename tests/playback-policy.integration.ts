@@ -303,7 +303,6 @@ for (const relative of [false, true])
         true,
       );
       f.receiver.report({ position: 0, duration: 60, seekable: true, status: "paused", speed: 2 });
-      // A throttled observation at double speed can skip the entire confirmation window.
       f.receiver.report({ position: 3, duration: 60, seekable: true, status: "playing", speed: 2 });
       assert.equal(
         (await f.receiver.command({ type: "seek", playbackId, position: 10, relative: true })).ok,

@@ -3,10 +3,8 @@ import { deviceId } from "@/session/device-id";
 import { deviceKind } from "@/session/presentation";
 import type { DeviceSummary } from "../../shared/protocol";
 
-// Core knows of the others only whether one is a TV.
 const ownIcons = { phone: Smartphone, tablet: Tablet, computer: Laptop, TV: TvIcon };
 
-/** A device as a small sign beside its name; a speaker for none. */
 export function DeviceIcon({
   device,
   ...props

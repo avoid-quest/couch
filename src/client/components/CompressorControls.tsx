@@ -18,7 +18,6 @@ import {
 } from "@avoid.quest/media/effects";
 import type { Action } from "../../shared/protocol";
 
-// The controls' names, in their order; kit gives the units and bounds.
 const parameters: readonly (readonly [CompressorParameter, string])[] = [
   ["threshold", "Threshold"],
   ["ratio", "Ratio"],
@@ -28,7 +27,6 @@ const parameters: readonly (readonly [CompressorParameter, string])[] = [
   ["gain", "Output gain"],
 ];
 
-/** The compressor, by what one hears of it; its values are for who knows them. */
 export function CompressorControls({
   settings,
   playbackId,
@@ -56,7 +54,6 @@ export function CompressorControls({
   const disabled = !!unavailable || pending;
   const save = async (patch: Partial<CompressorSettings>, applied = false) => {
     setPending(true);
-    // `run` says why it failed.
     if ((await run({ type: "compressor", playbackId, settings: patch })) && applied) setDraft({});
     setPending(false);
   };
@@ -118,7 +115,6 @@ export function CompressorControls({
                 value={display}
                 disabled={disabled}
                 fineStep={step}
-                // The knob's large steps land between the field's steps; keep values the field accepts.
                 onChange={(knob) =>
                   setDraft((current) => ({
                     ...current,

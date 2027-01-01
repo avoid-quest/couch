@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { build } from "../package.json";
 
-// electron-builder loads afterPack with Node, whose loader, unlike Bun's, needs each import's extension.
 test("Node loads the afterPack hook as electron-builder does", () => {
   const builder = dirname(
     createRequire(Bun.resolveSync("electron-builder/package.json", import.meta.dir)).resolve(
@@ -18,8 +17,6 @@ test("Node loads the afterPack hook as electron-builder does", () => {
   expect(result.exitCode).toBe(0);
 });
 
-// Contract with the builder/updater: a single Mac build must keep both
-// DMGs and both updater ZIPs in one feed, on production and preview alike.
 test("Mac update metadata merges architectures and the updater selects the matching zip", async () => {
   const require = createRequire(Bun.resolveSync("electron-builder/package.json", import.meta.dir));
   const builder = dirname(require.resolve("app-builder-lib/package.json"));

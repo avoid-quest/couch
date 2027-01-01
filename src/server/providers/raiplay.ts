@@ -70,8 +70,6 @@ export async function browseRaiPlay(
   return target ? withProviderItem("raiplay", target.url, "collection", page) : page;
 }
 
-// Keep one session of page reads per queue expansion. A season is one JSON
-// document even when its visible rows span several pages.
 const readProgramme = Effect.fn("Couch.readProgramme")(function* (url: string) {
   const entries: SourceItem[] = [];
   let cursor: string | undefined;
@@ -125,8 +123,6 @@ export function createRaiPlayProgrammeLoader(browse: typeof browseRaiPlay = prog
     if (!ref) throw new ProviderError("Couch can't open this RaiPlay link.", 400);
     const source = new URL(ref.url);
     source.hash = "";
-    // Only programmes and their season sets are lists of episodes; other catalog
-    // pages mix live channels, guides, and genres that do not belong in a playlist.
     if (
       !/^\/(?:programmi|collezioni)\/[a-z0-9_%.-]+(?:\/ContentSet-[a-f0-9-]+\.json)?$/i.test(
         source.pathname,
@@ -138,7 +134,6 @@ export function createRaiPlayProgrammeLoader(browse: typeof browseRaiPlay = prog
       );
     }
     const { title, items } = await allItems(source.href, signal);
-    // The programme's first episode may also appear in its newest season.
     const episodes = new Map(
       items.filter((item) => item.kind === "media").map((item) => [item.id, item]),
     );

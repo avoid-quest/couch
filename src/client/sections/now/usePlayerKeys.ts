@@ -9,10 +9,8 @@ import type { usePlayerFullscreen } from "./usePlayerFullscreen";
 import { hasUpNext } from "./UpNextButton";
 import { usePlaying } from "./usePlaying";
 
-/** Try again, another device or the next item, where what plays can't (CantPlay). */
 export const wayOnButton = "[data-player-status] button:not(:disabled)";
 
-/** The keys the page itself answers: Back in its order, a TV's on its picture, and any key that shows the controls. */
 export function usePlayerKeys({
   root,
   surface,
@@ -63,7 +61,6 @@ export function usePlayerKeys({
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.key === "Escape" || (tvPresentation && event.key === "BrowserBack")) {
-        // The time or the loudness being dragged is taken back first, before Back hides or leaves the player.
         if (
           event.target instanceof Element &&
           event.target.closest(
@@ -72,7 +69,6 @@ export function usePlayerKeys({
         )
           return;
         if (document.querySelector(openLayer)) return;
-        // Back on the line's button only leaves it (navigation.ts).
         if (isInNotice(event.target)) return;
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -93,7 +89,6 @@ export function usePlayerKeys({
       const inPlayer =
         root.current?.contains(document.activeElement) || document.activeElement === document.body;
       const isOk = event.key === "Enter" || event.key === " ";
-      // Never to Stop: the next OK would end it all.
       const toControls = (
         others = '[data-player-band] button:not(:disabled, [aria-label="Stop"])',
       ) => {
@@ -108,10 +103,7 @@ export function usePlayerKeys({
       const onPicture =
         at === surface() ||
         at === document.body ||
-        // What stands over the picture where it can't play keeps Left, Right and OK for its own buttons.
         (["ArrowUp", "ArrowDown"].includes(event.key) && !!at?.closest("[data-player-status]"));
-      // On a TV the keys act on the picture: Left and Right seek, OK pauses, Down opens Up next and Up the controls. One
-      // that has nothing to do shows what plays, and goes to the way on where it can't.
       if (tvPresentation && osd && !panel && !queueOpen && !infoOverPicture && onPicture) {
         const isSeek = event.key === "ArrowLeft" || event.key === "ArrowRight";
         if (event.key === "ArrowDown" && canQueue) {
@@ -126,7 +118,6 @@ export function usePlayerKeys({
         }
         wake(false);
         if (!isSeek && !isOk) return;
-        // The picture's Hotkeys hear it next (PlayerPicture); one that came without the focus there is passed on.
         const acts = transportReady && (isOk ? canTogglePaused : seekable);
         if (event.target === surface() && acts) return;
         event.preventDefault();
@@ -136,7 +127,6 @@ export function usePlayerKeys({
         (wayOn ?? surface())?.focus({ preventScroll: true });
         return;
       }
-      // Beside artwork a TV's first key goes to Pause. OK waits for it while it loads, or one more would press Next.
       if (
         tvPresentation &&
         !panel &&
@@ -165,8 +155,6 @@ export function usePlayerKeys({
         event.preventDefault();
         void run({ type: "pause", playbackId: player.playbackId, paused: playing });
       }
-      // Any other key shows the controls for a while and leaves focus where it is. Hidden bands are inert, so Tab off
-      // the TV shows them before the browser moves focus, and enters them in their order.
       if (inPlayer) {
         if (event.key === "Tab" && !shown) flushSync(() => wake());
         else wake();

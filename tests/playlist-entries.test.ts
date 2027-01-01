@@ -93,7 +93,6 @@ test("an evening is saved whole, named by the day it began, and can be named aft
     "waiting",
   ]);
   expect((await send("", {})).playlist.id, "a second press").toBe(playlist.id);
-  // The party goes on past midnight.
   evening.push(song("later"));
   setSystemTime(new Date(2027, 0, 1, 4, 30));
   expect((await send("", {})).playlist.name).toBe("31 December 2");

@@ -36,7 +36,6 @@ export function target(value: unknown): Target {
     );
   if (typeof value !== "string" || value.length > 2_048 || /[\u0000-\u0020\u007f\\]/.test(value))
     throw invalid();
-  // Match the original authority as well: URL.port removes explicitly supplied default ports.
   const match =
     /^https?:\/\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.bandcamp\.com)\/(track|album)\/([a-z0-9_-]+)\/?(?:[?#].*)?$/i.exec(
       value,
@@ -66,7 +65,6 @@ function bcbitsImage(value: unknown): string | undefined {
   if (match) return `https://${match[1]!.toLowerCase()}${match[2]}`;
 }
 
-/** Its cover in every size, when it is on Bandcamp's own picture host. */
 export function bandcampCover(
   item: Pick<SourceItem, "images">,
 ): Pick<ProviderItem, "thumbnail" | "images"> {

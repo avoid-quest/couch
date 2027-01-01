@@ -7,7 +7,6 @@ import { formatClock, formatDay, isToday, language } from "@/time-format";
 import { MediaArtwork } from "./MediaArtwork";
 import { Button, Item, formatMediaDuration } from "@avoid.quest/ui";
 
-/** A found song searches Couch's audio sources, including music videos. */
 export function IdentifiedSongItem({
   entry,
   history = false,
@@ -16,7 +15,6 @@ export function IdentifiedSongItem({
 }: {
   entry: IdentifiedSong;
   history?: boolean;
-  /** Goes back to where it was heard; undefined where nothing can play it again. */
   onPlayFrom?: (position: number) => void;
   onDismiss?: () => void;
 }) {

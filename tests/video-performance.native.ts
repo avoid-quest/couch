@@ -1,7 +1,3 @@
-// COUCH_PERF_MEDIA=/absolute/1080p60.mp4 bun tests/video-performance.native.ts .artifacts/video [--modes=playback,controls,live] [--fps=60] [--quality=1080p] [--seconds=10] [--rounds=3] [--assert-fps=55]
-// Use a real display to qualify hardware. xvfb-run measures software playback and capture only.
-// --screen requires a controlled 1920×1080 test display; otherwise require the generated-video window. Experimental --codec=h264, --hint=motion, --bitrate=8000000, --jitter=50 and --bare are benchmark-only.
-// --diagnostics adds bounded frame/stage probes; compare without it. --bitrate-at-offer applies the diagnostic bitrate before initial negotiation.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { cpus, release } from "node:os";

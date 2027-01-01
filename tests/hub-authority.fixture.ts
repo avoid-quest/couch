@@ -17,7 +17,6 @@ export async function until(predicate: () => boolean) {
   }
 }
 
-// Real Core/HTTP/socket boundaries; no capture devices or renderer are opened.
 export async function authorityFixture(
   t: TestContext,
   options: Partial<Parameters<typeof createHub>[0]> = {},
@@ -142,7 +141,6 @@ export async function authorityFixture(
         await hub.close();
       } finally {
         for (const socket of sockets) socket.terminate();
-        // Forget nested mocks so automatic teardown cannot reinstall our fetch wrapper.
         t.mock.reset();
         globalThis.fetch = fetchLocal;
         rmSync(directory, { recursive: true, force: true });

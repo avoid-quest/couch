@@ -7,7 +7,6 @@ import {
   type PreviewSource,
 } from "../src/server/playback-preview";
 
-// A YouTube storyboard: six 5×5 sheets of 160×90 frames.
 const source = (): PreviewSource => ({
   metadata: {
     kind: "grid",

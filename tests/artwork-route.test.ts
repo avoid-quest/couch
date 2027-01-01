@@ -107,7 +107,6 @@ test("a picture read before comes from Core's memory, not its host, and still on
       )
     ).status,
   ).toBe(401);
-  // What isn't a picture is never kept: the next read asks the host again.
   await artworkResponse(
     ask("https://img.example/page"),
     paired,
@@ -129,7 +128,6 @@ test("a picture read before comes from Core's memory, not its host, and still on
 });
 
 test("the cache keeps the newest pictures within its byte budget, counting their addresses", () => {
-  // Each entry costs its one-letter address and its 100 bytes.
   const cache = createArtworkCache(404);
   cache.set("a", "image/png", new Uint8Array(100));
   cache.set("b", "image/png", new Uint8Array(100));

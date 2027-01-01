@@ -12,15 +12,10 @@ import { openStore } from "../src/server/store";
 import { liveFixture, until } from "./live-input.fixture";
 import { youtubeFixture } from "./youtube.fixture";
 
-// Replace only YouTube's HTTP transport (youtube.fixture.ts), retaining Hub, resolver selection,
-// source preparation, protected relay, Session and the actual scheduled worker. The receiver
-// plays VP9, so YouTube offers it a picture-only and a sound-only stream.
 async function webFixture(t: TestContext) {
   const directory = mkdtempSync(join(tmpdir(), "couch-routing-web-"));
   const youtube = youtubeFixture(t, "Separate tracks", 60, { separate: true });
   const f = await liveFixture({ receiverQuery: "&vp9=1" });
-  // This ordinary-media decoder fixture reports a finite, seekable duration.
-  // liveFixture's default decoder deliberately has no duration for captures.
   const decodeLog = join(directory, "decodes.jsonl");
   writeFileSync(
     f.executable,
@@ -120,7 +115,6 @@ test("a video whose phone left while Core resolved it says so, and plays once th
     await until(() => f.receiver.state.playbacks!.some(({ status }) => status === "unavailable"));
     const back = await f.connect(2, "&video=1&audio=1&vp9=1");
     assert.equal(back.state.player.error, "Other is offline.");
-    // A page says at once that nothing plays in it.
     back.report({ playbackId: null, status: "idle", error: null });
     await until(() => back.state.player.error === null);
     const play = await back.command({ type: "play", entryId: "video" });
@@ -236,7 +230,6 @@ test(
       response.setHeader("Content-Length", bytes.length);
       if (path.endsWith("segment06.ts") && !interrupted) {
         interrupted = true;
-        // Twenty-four transport packets pass the relay sniff before the connection drops.
         response.write(bytes.subarray(0, 4512));
         release = () => response.destroy();
       } else {
@@ -279,7 +272,6 @@ test(
       deviceId: f.receiver.id,
     });
     await until(() => !!f.receiver.load());
-    // It doesn't say how long it is, so the group plays it from there on and not from where the receiver is by then.
     f.receiver.report({ position: 0, duration: null, seekable: true });
     await until(() => f.receiver.state.player.status === "playing");
     const other = await f.connect(2, "&video=1&audio=1");
@@ -287,7 +279,6 @@ test(
       (await f.receiver.command({ type: "output", deviceId: other.id, picture: true })).ok,
       true,
     );
-    // Exercise both a direct programme becoming shared and a new programme on that shared route.
     for (const id of ["first", "next"]) {
       if (id === "next") {
         frames.length = 0;
@@ -373,7 +364,6 @@ test(
       const joined = await f.receiver.command({ type: "output", deviceId: other.id, level: 80 });
       assert.equal(joined.ok, true, joined.error ?? "");
       await until(() => f.youtube.runs.length > resolutions);
-      // The new resolution asked for the sound the picture-only one left out.
       await until(() => f.youtube.sounds().length > sounds);
       await until(() => f.heard(2) > 0);
       assert.equal(f.receiver.state.player.playbackId, playbackId);

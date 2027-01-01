@@ -2,10 +2,6 @@ import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger, useIsDesktop } from "@avoid.quest/ui";
 import { isTvPresentation } from "@/session/presentation";
 
-/**
- * A list at the player's right side, from top to bottom: the player (`beside-sheet`) makes room, so nothing of the picture
- * is covered and its controls go on working. From below where a finger holds the screen.
- */
 export function SidePanel({
   title,
   trigger,

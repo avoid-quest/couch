@@ -449,7 +449,6 @@ test("a list goes on from a video whose place in it has shifted", async () => {
       id: "played",
       source: `web:${played.url}`,
       title: played.title,
-      // Its page also counted one that is gone.
       collection: { ...played.collection!, index: 2 },
     },
     new AbortController().signal,
@@ -478,7 +477,6 @@ test("a playlist plays what it still has, and an empty or mismatched one is reje
   )(playlist);
   assert.equal(full.items.length, 500);
   assert.equal(full.items.at(-1)?.collection?.index, 499);
-  // A longer playlist queues its first 500, and says how long it is.
   const long = await createYouTubePlaylistLoader(
     runner(
       playlistPage(

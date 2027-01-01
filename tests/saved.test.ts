@@ -129,7 +129,6 @@ test("two people who move things at once each keep theirs", () => {
   const up = { item: id(list), past: id(channel), by: -1 } as const;
   const once = moved(order, up, keptId) ?? [];
   expect(once).toEqual([film, song, list, channel, artist]);
-  // Somebody else put it on top meanwhile; an answer that got lost is asked for again.
   const top = { item: id(list), past: id(film), by: -1 } as const;
   const both = moved(once, top, keptId) ?? [];
   expect(both[0]).toBe(list);

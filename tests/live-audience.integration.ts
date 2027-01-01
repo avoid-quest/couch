@@ -136,8 +136,6 @@ test(
       );
       await until(() => f.receiver.state.outputs?.length === 2);
       assert.equal(other.state.playback, playback);
-      // The device that shares sees every listener, though each listens privately. A third device sees only which devices
-      // the private playback uses, as for any private playback, and nothing of what it is.
       await until(
         () => host.state.playbacks?.find((item) => item.id === playback)?.outputs.length === 2,
       );
@@ -175,7 +173,6 @@ test(
         other.state.playbacks?.find((item) => item.id === playback)?.delivery,
         "scheduled",
       );
-      // Its own Play leaves the Live for what it plays, and the Live goes on.
       const own = { id: "own", title: "Own", source: `${f.hub.origin}/api/health` };
       assert.equal((await other.command({ type: "enqueue", entry: own, playNow: true })).ok, true);
       await until(() => other.state.currentEntryId === "own");
@@ -424,7 +421,6 @@ test(
   },
 );
 
-// Fifty lists of fifty listeners at once held up Live's sound on the network.
 test("a listener who joins costs the others less than one whole list", async () => {
   const f = await liveFixture({ extraDevices: 12 });
   const listen = async (index: number) => {
@@ -476,7 +472,6 @@ test("a listener who joins costs the others less than one whole list", async () 
   }
 });
 
-// Each who joined had Core write the room to every listener some four times, and each phone draw it.
 test("listeners hear together who else came, joined and went, and whoever joins hears it at once", async () => {
   const f = await liveFixture({ extraDevices: 8 });
   const listen = async (device: Awaited<ReturnType<typeof f.connect>>) => {
@@ -511,7 +506,6 @@ test("listeners hear together who else came, joined and went, and whoever joins 
     const isOnline = (id: string) =>
       first.state.devices!.find((device) => device.id === id)!.online;
     await until(() => first.state.outputs?.length === 9 && others.every(({ id }) => !isOnline(id)));
-    // One more, as a page's moment comes again a little before the second is over.
     const seconds = Math.ceil((performance.now() - began) / 1000) + 1;
     assert.ok(heard <= seconds, `told ${heard} times in ${seconds} s of eight who came`);
   } finally {
@@ -519,7 +513,6 @@ test("listeners hear together who else came, joined and went, and whoever joins 
   }
 });
 
-// Told in one go, fifty pages filled the computer's line and Live's sound waited behind them.
 test("while people keep coming every page hears of each within a second, and not all pages at the same time", async () => {
   const f = await liveFixture({ extraDevices: 69 });
   try {
@@ -543,7 +536,6 @@ test("while people keep coming every page hears of each within a second, and not
     await until(() => heard.every((at) => [...cameAt.keys()].every((id) => at.has(id))));
     for (const at of heard) for (const [id, came] of cameAt) waits.push(at.get(id)! - came);
     const longest = Math.max(...waits);
-    // Half a second to spare, for a slow computer.
     assert.ok(longest < 1_500, `a page heard of someone only after ${Math.round(longest)} ms`);
     const last = [...cameAt.keys()].at(-1)!,
       times = heard.map((at) => at.get(last)!),
@@ -614,7 +606,6 @@ test("who left a Live, or was taken out of it, shows nothing of it, and queues w
     }
     assert.equal(stays.state.playback, live);
     assert.equal(stays.state.queue.length, 1);
-    // The last one, too, though the Live goes on without anybody.
     assert.equal((await stays.command({ type: "leave", playbackId: live })).ok, true);
     await until(() => stays.state.playback !== live);
   } finally {

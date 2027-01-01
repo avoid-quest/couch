@@ -12,7 +12,6 @@ import {
   useShellReady,
 } from "./PlaybackDevice";
 
-// Where the app's icon lives while its window is closed (app/main.ts makes it).
 const trayName = /Mac/.test(navigator.platform) ? "menu bar" : "tray";
 
 export default function DeviceForm() {
@@ -22,11 +21,8 @@ export default function DeviceForm() {
   const [confirm, setConfirm] = useState<string | null>(null);
   const [forgetting, setForgetting] = useState<string | null>(null);
   const [names] = useState(targetNames);
-  // The shell isn't mounted before a mode is chosen, so the chooser brings the TV remote's arrow keys itself (#644 ticket 12).
   useNavigation(() => {});
   if (!device) return null;
-  // A known Couch that needs confirmation puts its address in the field, beside Stop and switch.
-  // Leaving first run interrupts nobody.
   const selectRemote = async (target: string, confirmed = !device.localSetupComplete) => {
     try {
       await device.choose("remote", target, confirmed);

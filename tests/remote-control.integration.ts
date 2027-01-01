@@ -11,7 +11,6 @@ import type { Action, ServerMessage, SessionState } from "../src/shared/protocol
 import { atOnce, liveFixture } from "./live-input.fixture";
 import { withState } from "./whole-state.fixture";
 
-// Remote tests exercise local Core only; source discovery must not depend on the Internet.
 const fetchLocal = globalThis.fetch;
 globalThis.fetch = ((input, init) =>
   /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/.test(String(input))
@@ -141,7 +140,6 @@ test(
       await until(() =>
         f.tv.messages.some((message) => message.type === "navigation" && message.key === "down"),
       );
-      // OK held on the Remote reaches the TV as "menu", which opens its focused item's menu; unknown keys don't.
       assert.equal(
         (await f.phone.command({ type: "navigate", key: "menu", deviceId: tvId }, tvId)).ok,
         true,
@@ -216,7 +214,6 @@ test(
       f.tv.socket.send(JSON.stringify({ type: "textFocus", field: null }));
       await until(() => !f.phone.state.textField);
       assert.equal((await f.phone.command(action, tvId)).ok, false);
-      // A controller cannot report the TV's focus, and unsupported admin/password kinds never become capabilities.
       f.phone.socket.send(
         JSON.stringify({ type: "textFocus", field: { kind: "find", token: "claimed", value: "" } }),
       );

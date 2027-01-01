@@ -19,8 +19,6 @@ import {
 import type { DeviceSummary, Output, PlaybackSummary } from "../src/shared/protocol";
 import type { LiveSource } from "../src/shared/live-input";
 
-// The rules in src/client/session/where-it-plays.ts. "here" is this device; every other device
-// shares its speakers and screen unless a test says otherwise.
 const here = "here";
 const shared = { audio: true, video: true };
 const device = (id: string, extra: Partial<DeviceSummary> = {}): DeviceSummary => ({
@@ -50,7 +48,6 @@ const picture = (deviceId: string, extra: Partial<Output> = {}): Output => ({
   sound: false,
   ...extra,
 });
-// The looked-at playback "film" plays on `outputs`; `others` are every other playback.
 function session({
   outputs = [],
   devices = [
@@ -205,7 +202,6 @@ describe("Picture and Sound", () => {
       deviceId: "tv",
       picture: false,
     });
-    // Radio: the picture it chose shows nothing, so Sound is its last channel and takes both out.
     expect(
       row(session({ outputs: [both("tv")], film: { audioOnly: true } }), "tv").sound.action,
     ).toEqual({ type: "output", deviceId: "tv", picture: false, level: 0 });
@@ -343,14 +339,12 @@ describe("consent", () => {
     const silent = row({ ...state, devices: [device(here), device("tv", { volume: 0 })] }, "tv");
     expect(silent.level).toMatchObject({ enabled: true, sound: true, value: 0 });
     expect(volumeAction(silent, 30)).toEqual({ type: "output", deviceId: "tv", level: 30 });
-    // A drag that is taken back.
     const own = row(state, "tv").level.value;
     expect(volumeAction(row(state, "tv"), own)).toEqual({
       type: "volume",
       deviceId: "tv",
       volume: own,
     });
-    // Its Sound sign is what takes the sound out.
     expect(silent.sound.action).toEqual({ type: "output", deviceId: "tv", level: 0 });
   });
 
@@ -500,7 +494,6 @@ describe("whether a device plays it", () => {
       enabled: true,
       action: { type: "output", deviceId: "tv", picture: false, level: 0 },
     });
-    // Its owner's picture is private, so nobody else takes it out.
     const own = session({
       devices: [device("phone", { sharing: { audio: true, video: false } })],
       outputs: [both("phone", { local: true })],
@@ -544,7 +537,6 @@ describe("whether a device plays it", () => {
       );
     expect(order([both("kitchen"), both(here)])).toEqual([here, "kitchen", "tv"]);
     expect(order([both("kitchen")])).toEqual(["kitchen", here, "tv"]);
-    // As the bar names them: after the one that shows the picture.
     expect(order([both("kitchen"), sound("tv")])).toEqual(["kitchen", "tv", here]);
   });
 });
@@ -621,7 +613,6 @@ test("Stop asks where only while this device plays along with another that's on,
   const plays = (outputs: Output[], tv: Partial<DeviceSummary> = {}, volume = 30) =>
     stopsHere(session({ outputs, devices: [device(here, { volume }), device("tv", tv)] }), here);
   const output = { type: "output", playbackId: "film", deviceId: here } as const;
-  // Never "leave", which hands the window something else to control.
   expect(plays([both(here), sound("tv")])).toEqual({
     stop: { ...output, picture: false, level: 0 },
     undo: [{ ...output, picture: true, level: 30 }],
@@ -633,12 +624,10 @@ test("Stop asks where only while this device plays along with another that's on,
   expect(plays([both(here)])).toBeNull();
   expect(plays([both("tv"), sound("kitchen")])).toBeNull();
   expect(plays([both(here), sound("tv")], { online: false })).toBeNull();
-  // A device that was turned down comes back turned down.
   expect(plays([both(here), sound("tv")], {}, 0)?.undo).toEqual([
     { ...output, picture: true, level: 1 },
     { type: "volume", volume: 0, deviceId: here },
   ]);
-  // Core lets a device back in only where another one shares all it plays there.
   const lendsScreen = { sharing: { audio: false, video: true } };
   expect(plays([both(here), sound("tv")], lendsScreen)).toMatchObject({ undo: undefined });
   expect(plays([both(here), both("tv")], lendsScreen)).toMatchObject({ undo: undefined });
@@ -649,10 +638,8 @@ test("the mixer chooses where Play goes while nothing plays, or while what waits
   const nothing = session({ queue: [], currentEntryId: null, playback: null });
   expect(choosesPlace(nothing, false)).toBe(true);
   expect(choosesPlace(nothing, true)).toBe(true);
-  // What was just stopped keeps its devices for its Undo.
   expect(choosesPlace({ ...nothing, outputs: [both("tv")] }, true)).toBe(true);
   expect(choosesPlace(session(), false)).toBe(true);
-  // On a TV what waits goes on there, whatever its Play goes to.
   expect(choosesPlace(session(), true)).toBe(false);
   expect(choosesPlace(session({ outputs: [both("tv")] }), false)).toBe(false);
   const share = session({
@@ -678,15 +665,12 @@ test("Bass and Treble say where they do nothing: in a Live, a share straight fro
     /don't work in a Live\. What you set/,
   );
   expect(why({ delivery: "webrtc" })).toMatch(/with a shared screen or sound/);
-  // In sync, and as sound alone, a share goes through Couch.
   expect(why({ liveSourceId: "share", delivery: "scheduled" })).toBeUndefined();
   expect(why({ delivery: "direct" })).toBeUndefined();
   const blocked = { cantMix: true };
   expect(why({ delivery: "direct" }, blocked)).toMatch(/in this device's browser/);
-  // In a group each device has them, and what this window looks at says nothing of another playback.
   expect(why({ delivery: "scheduled" }, blocked)).toBeUndefined();
   expect(why({ delivery: "direct" }, blocked, "radio")).toBeUndefined();
-  // Core keeps them for a device that plays nothing or is off, too.
   expect(noTone(session({ outputs: [], playbacks: [] }), "tv")).toBeUndefined();
 });
 

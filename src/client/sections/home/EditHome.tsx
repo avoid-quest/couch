@@ -23,10 +23,6 @@ import { AddToHome } from "./AddToHome";
 import { rowName } from "./home-rows";
 import { RowPreview } from "./RowPreview";
 
-/**
- * Home, turned into its editor: every row small, with a handle to carry it, and what it can do. Each change is the
- * house's at once; Undo takes back what was done here, one press at a time.
- */
 export default function EditHome({
   rows,
   isFilled,
@@ -35,7 +31,6 @@ export default function EditHome({
 }: {
   rows: HomeRow[];
   isFilled: (id: HomeRow["id"]) => boolean | undefined;
-  /** The row as Home shows it. */
   preview: (row: HomeRow) => ReactNode;
   onDone: () => void;
 }) {
@@ -55,7 +50,6 @@ export default function EditHome({
     setPast(past.slice(0, -1));
     send(last);
   };
-  // The row just added, or the one that took a removed one's place.
   useEffect(() => {
     if (!focused) return;
     const row = [...(list.current?.children ?? [])].find(
@@ -70,7 +64,6 @@ export default function EditHome({
     change({ remove: row.id });
     setFocused((rows[index + 1] ?? rows[index - 1])?.id);
   };
-  // The added rows stay, after the first as when they were added.
   const reset = () => {
     const pages = rows.filter((row) => isHomePage(row.id));
     const next = defaultHomeRows.toSpliced(1, 0, ...pages);
@@ -117,7 +110,6 @@ export default function EditHome({
         onMove={({ id, ids }) => change({ id, after: ids.slice(0, ids.indexOf(id)).toReversed() })}
       >
         {(ordered) => (
-          // A row that is put down stands under the eye: the page doesn't follow those that made room.
           <ol
             ref={list}
             aria-label="Rows of Home"
@@ -156,7 +148,6 @@ function EditedRow({
   children,
 }: {
   row: HomeRow;
-  /** Its handle is where the page starts. */
   pageFirst: boolean;
   isEmpty: boolean;
   onShow: (shown: boolean) => void;

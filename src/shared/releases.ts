@@ -1,7 +1,6 @@
 export type ReleaseNotes = { version: string; publishedAt: string; url: string; items: string[] };
 export type ReleaseHistory = { releases: ReleaseNotes[]; more: boolean };
 
-/** Couch releases use x.y.z or x.y.z-preview.n; stable follows its previews. */
 export function compareUpdateVersions(a: string, b: string) {
   const parts = (value: string) => value.split(/\.|-preview\./).map(Number);
   const left = parts(a),

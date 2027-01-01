@@ -10,7 +10,6 @@ export type Choice<T extends string> = {
   disabled?: boolean;
 };
 
-/** The `tabIndex` of a group's option: Tab and a remote's arrows enter at the chosen one, not at the first. */
 export function choiceTabIndex(
   options: { value: string; disabled?: boolean }[],
   chosen: string,
@@ -20,10 +19,6 @@ export function choiceTabIndex(
   return own === chosen ? 0 : -1;
 }
 
-/**
- * Inline choices where the selected option carries a check (Clock). Focus
- * inversion stays unambiguous because selection never fills the background.
- */
 export function ChoiceGroup<T extends string>({
   label,
   value,

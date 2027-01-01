@@ -2,10 +2,6 @@ import { TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DeviceIcon } from "./DeviceIcon";
 
-/**
- * A Device in a list to choose from: its sign, its name, and under it what plays there now, so nobody interrupts it
- * unknowingly, or why it can't play.
- */
 export function DeviceName({
   id,
   tv,
@@ -18,7 +14,6 @@ export function DeviceName({
   tv?: boolean;
   name: string;
   status?: string;
-  /** For what the status describes. */
   statusId?: string;
   failed?: boolean;
 }) {

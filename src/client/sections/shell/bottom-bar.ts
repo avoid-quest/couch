@@ -2,8 +2,6 @@ import { useLayoutEffect, type RefObject } from "react";
 import type { AnyRouter } from "@tanstack/react-router";
 import { focusPageControl } from "@/navigation";
 
-// Bars at the bottom of the viewport (the shell's footer, the player band) can overlap
-// for a commit during navigation, so the tallest registered one wins.
 const bars = new Map<HTMLElement, number>();
 function publishBars() {
   const height = Math.max(0, ...bars.values());
@@ -11,7 +9,6 @@ function publishBars() {
   else document.documentElement.style.removeProperty("--bottom-bar");
 }
 
-/** Publishes --bottom-bar before paint; contentKey also measures when the shell adds/removes its playing bar. */
 export function useBottomBar(
   ref: RefObject<HTMLElement | null>,
   shown = true,
@@ -28,7 +25,6 @@ export function useBottomBar(
       bars.set(element, Math.round(entry!.borderBoxSize[0]!.blockSize));
       publishBars();
     });
-    // The border box: the player band drops its scrim's padding when Up next opens.
     observer.observe(element, { box: "border-box" });
     measure();
     return () => {
@@ -39,8 +35,6 @@ export function useBottomBar(
   }, [ref, shown, contentKey]);
 }
 
-// Stop may reveal a loading page. Its heading/other controls are provisional
-// until the primary control arrives, unless the user chooses or navigates away.
 function recoverPageFocus(page: HTMLElement, router: AnyRouter) {
   let provisional: Element | null = document.body;
   let restoring = false;
@@ -84,12 +78,9 @@ function recoverPageFocus(page: HTMLElement, router: AnyRouter) {
   restore();
 }
 
-/** Call while a commit removes the focused control: after it, return lost focus to the
- * same page, leaving navigation and any deliberately chosen target alone. */
 export function returnLostFocus(router: AnyRouter) {
   const page = document.querySelector<HTMLElement>("[data-page]");
   const location = router.state.location;
-  // The player puts focus on its own picture.
   queueMicrotask(() => {
     if (
       page?.isConnected &&

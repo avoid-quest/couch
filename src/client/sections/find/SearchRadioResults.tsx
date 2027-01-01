@@ -129,7 +129,6 @@ function buildRadioHits({
     const value = programmes?.[station.id];
     const programme = radioNow(value, station.id, now);
     const next = radioNext(value, now);
-    // A row says what it plays: the show and its categories, else the station's tags and group; the next show has a line of its own.
     return {
       id: `${title}:${station.id}`,
       source: title,
@@ -312,10 +311,6 @@ function useRadioSearchSource({
   }, [enabled, connected, search.data, results.length, hits, loading, error, saveError]);
 }
 
-/**
- * All three radio search sources for `useSearch`, sharing one programmes read, boundary clock, favorites set, and
- * action state instead of mounting three separate components.
- */
 export function useRadioSearchSources({
   query,
   enabled,
@@ -421,7 +416,6 @@ export function SearchRadioResults(props: Props) {
     />
   );
 }
-/** One source on a page of its own, which hears of it from the first moment on. */
 function RadioResults(props: Props) {
   const { source, connected, onResults } = props;
   const actions = useSearchAction(props);

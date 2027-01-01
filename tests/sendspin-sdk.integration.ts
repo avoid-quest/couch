@@ -27,7 +27,7 @@ for (const intent of ["live", "relaxed"] as const)
         },
       };
       identity.id = loadSendspinClientIdentity(storage).clientId;
-      const receiver = await f.connect(1); // Existing Couch token rebinds the new SDK identity.
+      const receiver = await f.connect(1);
       const authorization = await fetch(`${f.hub.origin}/api/audio/session`, {
         method: "POST",
         headers: { Authorization: `Bearer ${identity.token}` },
@@ -35,7 +35,6 @@ for (const intent of ["live", "relaxed"] as const)
       assert.equal(authorization.status, 204);
       const cookie = authorization.headers.get("set-cookie")!.split(";")[0]!;
       const originalSocket = globalThis.WebSocket;
-      // Node has no browser cookie jar. Supply the HTTP cookie at the public socket boundary.
       Object.defineProperty(globalThis, "WebSocket", {
         configurable: true,
         writable: true,
@@ -107,7 +106,6 @@ for (const intent of ["live", "relaxed"] as const)
       assert.equal(player.currentFormat?.codec, "pcm");
       assert.equal(chunks[0]!.sampleRate, 48000);
       assert.equal(chunks[0]!.samples.length, 2);
-      // Live sends the capture's 10 ms blocks; a relaxed capture uses the relaxed decoder's 100 ms PCM chunks.
       const length = intent === "live" ? 480 : 4800;
       assert.ok(chunks.every((chunk) => chunk.samples[0]!.length === length));
       assert.ok(chunks.every((chunk) => Number.isSafeInteger(chunk.serverTimeUs)));
@@ -122,11 +120,8 @@ for (const intent of ["live", "relaxed"] as const)
         "the two input channels retain their opposite polarities",
       );
       const lead = intent === "live" ? 150_000 : 1_000_000;
-      // The decoder can skip early packets during startup; surviving chunks
-      // still belong to the source timeline plus the configured presentation lead.
       assert.ok(chunks[0]!.serverTimeUs - input.origin >= lead);
       assert.ok(chunks.every((chunk) => (chunk.serverTimeUs - input.origin - lead) % 1_000 === 0));
-      // Core tells the official player the number its own curve plays at the gain a lone Device plays.
       assert.equal(
         (await receiver.command({ type: "volume", deviceId: identity.id, volume: 50 })).ok,
         true,
@@ -149,7 +144,7 @@ test(
       },
     };
     f.identities[0]!.id = loadSendspinClientIdentity(storage).clientId;
-    await f.connect(0); // This key belongs to a different, legitimately paired Device.
+    await f.connect(0);
     const player = new SendspinCore({
       suite: "aesgcm",
       storage,

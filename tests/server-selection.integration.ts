@@ -43,7 +43,6 @@ const outputsOf = (state: SessionState) =>
 async function fixture(seed?: (store: ReturnType<typeof openStore>, media: string) => void) {
   const directory = mkdtempSync(join(tmpdir(), "couch-server-selection-")),
     databasePath = join(directory, "couch.sqlite");
-  // Hold resolution until shutdown so routing tests never start a decoder or fetch external media.
   const source = createServer(() => {});
   await new Promise<void>((resolve) => source.listen(0, "127.0.0.1", resolve));
   const address = source.address();
@@ -131,7 +130,6 @@ async function fixture(seed?: (store: ReturnType<typeof openStore>, media: strin
       await until(() => phone.socket.readyState === WebSocket.CLOSED);
       return connect(phoneToken, phoneId);
     },
-    // Core stops and starts again, and the phone comes back.
     restart: async () => {
       for (const socket of sockets.splice(0)) socket.terminate();
       await hub.close();
@@ -205,7 +203,6 @@ test("Stop returns to this Device's film and Undo returns to the stopped Playbac
     assert.equal(f.phone.state.currentEntryId, "film");
     const undo = undoPlan({ type: "stop", playbackId: stoppedId }, radio, f.phone.state);
     assert.ok(undo);
-    // The page looks at the film by now, and what it stopped can still be undone.
     const stands = undoStands(undo, radio.playback);
     assert.equal(stands(f.phone.state), true);
     await applyUndo(undo, f.phone.command, () => f.phone.state);
@@ -277,7 +274,6 @@ test("Clear Up next has its Undo while something plays elsewhere, which the page
     assert.ok(undo);
     assert.equal(undoStands(undo, before.playback)(f.phone.state), true);
     await applyUndo(undo, f.phone.command, () => f.phone.state);
-    // Back in sight, as it was.
     await until(() => f.phone.state.playback === before.playback);
     assert.deepEqual(
       f.phone.state.queue.map((entry) => entry.id),
@@ -387,7 +383,6 @@ test("what was removed or queued can be undone while this page looks at another 
     assert.equal(undoStands(removal, film)(f.phone.state), true);
     await applyUndo(removal, f.phone.command, () => f.phone.state);
     assert.equal(waiting(f.phone.state), true);
-    // A whole list goes back out at once, however the page got away from it.
     await f.phone.command({ type: "unqueue", entryIds: ["two", "three"] });
     assert.deepEqual(
       f.phone.state.queue.map((entry) => entry.id),
@@ -401,7 +396,6 @@ test("what was removed or queued can be undone while this page looks at another 
       ["film", "one"],
     );
     assert.equal(waiting(f.phone.state), false);
-    // What plays by now stays: only what still waits can be taken back.
     await assert.rejects(
       f.phone.command({ type: "unqueue", entryIds: ["film", "two"] }),
       /too late to undo/,
@@ -429,7 +423,6 @@ for (const isTv of [true, false])
         await until(() => own.state.currentEntryId !== "film");
         for (const page of [own, stopper]) {
           await until(() => page.state.currentEntryId === null);
-          // It stands under Playing now.
           const elsewhere = page.state.playbacks?.find((item) => item.title === "elsewhere");
           assert.equal(elsewhere?.running, true);
           assert.notEqual(page.state.playback, elsewhere.id);
@@ -445,7 +438,6 @@ for (const isTv of [true, false])
 
 const visitorId = "v".repeat(43),
   guestId = "g".repeat(43);
-/** The house with two more people, who have done nothing yet. */
 async function party() {
   const tokens: string[] = [];
   const f = await fixture((store) => {
@@ -457,7 +449,6 @@ async function party() {
   ];
   return { ...f, guest, visitor };
 }
-/** Whether a page still shows what it did, once it has heard what else plays. */
 const staysOn = async (page: { state: SessionState }, id: string | null, heard: string) => {
   await until(() => !!page.state.playbacks?.some((item) => item.title === heard));
   await new Promise((resolve) => setTimeout(resolve, 100));
@@ -538,7 +529,6 @@ test("a phone that comes back after its Stop is the same phone: nothing of what 
     await f.play(f.host, "film", hostId);
     const second = await f.tab("second");
     assert.equal(second.state.currentEntryId, null);
-    // It's locked as what it stopped ends.
     second.socket.close();
     f.phone.socket.close();
     await until(() => !f.host.state.playbacks?.some((item) => item.id === own), 12_000);
@@ -656,7 +646,6 @@ for (const undone of [false, true])
       await f.host.command({ type: "enqueue", entry: f.entry("later") });
       await f.phone.command({ type: "selectPlayback", playbackId: f.host.state.playback! });
       const stoppedId = f.host.state.player.playbackId!;
-      // One page picked it, the other had just opened.
       await f.guest.command({ type: "stop" });
       const looking = [f.phone, f.guest];
       await until(() => looking.every((page) => page.state.currentEntryId === null));
@@ -777,7 +766,6 @@ test("what a person at a Device chose to look at stays while it plays, whatever 
     await f.play(f.phone, "new", speakerId);
     await until(() => f.phone.state.currentEntryId === "new");
     assert.equal(f.speaker.state.currentEntryId, "radio");
-    // Once that is over, the Device shows what it plays itself.
     await f.host.command({ type: "stop" });
     await until(() => f.speaker.state.currentEntryId === "new");
     assert.equal(f.speaker.state.controlling, speakerId);
@@ -854,7 +842,6 @@ test("leaving Remote never hands a window a Playback it did not control before",
     await f.phone.command({ type: "control", deviceId: hostId });
     await f.phone.command({ type: "control", deviceId: null });
     await new Promise((resolve) => setTimeout(resolve, 200));
-    // Still nothing chosen: its own Device, and what an idle window looks at.
     assert.equal(f.phone.state.controlling, phoneId);
     assert.equal(f.phone.state.playback, idle);
   } finally {
@@ -868,7 +855,6 @@ test("an idle window reaches what plays elsewhere, and its Play starts on its ow
     await f.play(f.speaker, "elsewhere", speakerId);
     await until(() => f.phone.state.currentEntryId === "elsewhere");
     assert.equal(f.phone.state.controls?.programme, true);
-    // The Couch's own window, a TV, keeps to its own Playback.
     assert.equal(f.host.state.playback, null);
     await f.phone.command({ type: "enqueue", entry: f.entry("film"), playNow: true });
     await until(() => f.phone.state.currentEntryId === "film");
@@ -961,7 +947,6 @@ test("an idle Device chosen for Play keeps it across a restart, and another wind
     await assert.rejects(f.speaker.command({ type: "playsOn", deviceId: phoneId }), /let others/);
 
     const again = await f.restart();
-    // The speaker isn't back yet: Play goes to the phone meanwhile, which says why.
     assert.deepEqual(again.phone.state.playsOn, {
       deviceId: phoneId,
       missing: { deviceId: speakerId, reason: "offline" },
@@ -1042,7 +1027,6 @@ test("Play on several Devices starts one Playback there, picture and sound apart
     );
     assert.equal(f.phone.state.playsOn?.deviceId, speakerId);
     assert.equal(f.host.state.currentEntryId, "cartoons");
-    // The same Devices go on in their Playback, now with everything on both.
     await f.phone.command({
       type: "enqueue",
       entry: f.entry("second"),
@@ -1081,7 +1065,6 @@ test("everyone who queues before anything plays fills one Up next on the Couch, 
       await until(() => who.state.queue.map((entry) => entry.id).join() === "one,two,three");
     assert.equal(f.phone.state.playbacks?.length, 1);
     assert.deepEqual(outputsOf(f.phone.state), [[hostId, true, true]]);
-    // Where Play goes stays this Device.
     assert.deepEqual(f.phone.state.playsOn, { deviceId: phoneId });
   } finally {
     await f.close();
@@ -1104,7 +1087,6 @@ test("an idle Device queues on the Couch, not on what somebody plays on a Device
     await f.speaker.command({ type: "enqueue", entry: f.entry("waits") });
     await until(() => f.phone.state.queue.length === 2);
     const theirs = f.phone.state.playback!;
-    // It still controls what it sees.
     await f.phone.command({ type: "clearUpNext" });
     await until(() => f.speaker.state.queue.length === 1);
     await f.phone.command({ type: "enqueue", entry: f.entry("mine") });
@@ -1168,7 +1150,6 @@ for (const when of ["while its Undo stands", "later", "and the place it chose is
       await f.phone.command({ type: "stop" });
       if (when === "later") {
         await until(() => !f.phone.state.playbacks?.some((item) => item.id === own), 12_000);
-        // What it saves in Settings meanwhile brings nothing into view.
         await f.phone.command({
           type: "preferences",
           profileId: "household",
@@ -1180,7 +1161,6 @@ for (const when of ["while its Undo stands", "later", "and the place it chose is
       }
       await f.phone.command({ type: "enqueue", entry: f.entry("mine") });
       await until(() => guest.state.queue.map((entry) => entry.id).join() === "music,mine");
-      // It looks at the list it added to.
       await until(() => f.phone.state.playback === guest.state.playback);
       assert.equal(f.phone.state.currentEntryId, "music");
     } finally {
@@ -1196,7 +1176,6 @@ test("what a Device queues goes to its pick, then to its own, then to the house,
       await until(() => f.phone.state.queue.some((entry) => entry.id === id));
       return f.phone.state.currentEntryId;
     };
-    // The house hears the Couch computer before a speaker that started later.
     await f.play(f.host, "couch", hostId);
     await f.play(f.speaker, "radio", speakerId);
     const radio = f.speaker.state.playback!;
@@ -1205,14 +1184,12 @@ test("what a Device queues goes to its pick, then to its own, then to the house,
     await f.phone.command({ type: "selectPlayback", playbackId: radio });
     await until(() => f.phone.state.currentEntryId === "radio");
     assert.equal(await queue("for-pick"), "radio");
-    // The pick is over, so the window shows its own again.
     await f.speaker.command({ type: "stop" });
     await until(() => f.phone.state.currentEntryId === "own");
     assert.equal(await queue("for-own"), "own");
     await f.phone.command({ type: "stop" });
     assert.equal(await queue("for-house"), "couch");
 
-    // Nobody hears anything any more: it goes back to what this Device stopped last.
     await f.phone.command({ type: "stop" });
     await until(() => f.phone.state.currentEntryId === null);
     const stopped = f.phone.state.playback;
@@ -1321,7 +1298,6 @@ for (const [how, gone] of [
       assert.deepEqual(await play("second"), [speakerId, true, false], "the split goes on");
       await gone(f);
       assert.deepEqual(await play("third"), [speakerId, true, true]);
-      // Turned off on purpose, it stays off.
       await f.speaker.command({ type: "output", deviceId: speakerId, level: 0 });
       assert.deepEqual(await play("fourth"), [speakerId, true, false]);
     } finally {
@@ -1353,11 +1329,9 @@ test("a split of picture and sound is for its own Play: the next one plays every
     ];
     await play("film", apart);
     await until(() => f.phone.state.currentEntryId === "film");
-    // Music, which names no channels.
     await play("music", [{ deviceId: speakerId }, { deviceId: phoneId }]);
     await until(() => f.phone.state.currentEntryId === "music");
     assert.deepEqual(outputsOf(f.phone.state), everything);
-    // A film with both on, as history, For later and Live TV send it.
     await play("again", apart);
     await until(() => f.phone.state.currentEntryId === "again");
     const both = playOnQuery(
@@ -1371,7 +1345,6 @@ test("a split of picture and sound is for its own Play: the next one plays every
       profileId: "household",
     });
     await until(() => JSON.stringify(outputsOf(f.phone.state)) === JSON.stringify(everything));
-    // A film on one Device that showed only the last one's picture.
     await play("silent", [{ deviceId: speakerId, picture: true, sound: false }]);
     await until(() => f.phone.state.currentEntryId === "silent");
     assert.deepEqual(outputsOf(f.phone.state), [[speakerId, true, false]]);
@@ -1505,7 +1478,6 @@ test(
           ?.outputs.map((output) => output.deviceId),
         [speakerId],
       );
-      // The host's own window follows its Device into the new Playback.
       assert.equal(f.host.state.controlling, hostId);
       await until(() => f.host.state.playback === f.phone.state.playback);
     } finally {
@@ -1534,7 +1506,6 @@ test(
             playNow: true,
             deviceId: speakerId,
           }),
-        // A provider list fails only once it has loaded.
         () =>
           f.phone.command({
             type: "enqueueProvider",
@@ -1570,7 +1541,6 @@ test(
   "what is pressed in the player goes to what it shows, wherever this Device's own Play goes",
   { timeout: 15_000 },
   async (t) => {
-    // Bandcamp never answers: nothing here depends on what the song is.
     t.mock.method(catalogueTransport, "fetch", () => new Promise<Response>(() => {}));
     const f = await fixture();
     try {
@@ -1604,7 +1574,6 @@ test(
         ]),
         [[id, [speakerId]]],
       );
-      // Unlike Play on, it doesn't move where this phone's next Play goes.
       assert.equal(f.phone.state.playsOn?.deviceId, phoneId);
       await f.phone.command({ type: "enqueue", entry: f.entry("mine"), playNow: true });
       await until(() => f.phone.state.playbacks?.length === 2);
@@ -1661,9 +1630,7 @@ test("a cover that a device may not see reaches it in no size", { timeout: 15_00
       f.speakerToken,
     );
     const cover = () => f.phone.state.playbacks?.find(({ title }) => title === "film")?.thumbnail;
-    // Another device gets the small one, for a row.
     await until(() => cover() === images[2]!.url);
-    // It moves to the speaker's own screen, which then stops sharing.
     await f.speaker.command({ type: "output", deviceId: speakerId, picture: true, level: 30 });
     await f.speaker.command({ type: "output", deviceId: hostId, picture: false, level: 0 });
     await f.speaker.command({ type: "sharing", sharing: { audio: false, video: false } });
@@ -1717,7 +1684,6 @@ test(
       assert.equal(summary(f.speaker.state)?.title, "film");
       assert.ok(summary(f.speaker.state)?.mediaId);
       assert.equal(summary(f.speaker.state)?.private, undefined);
-      // The phone still selects this device for its shared speakers, but the film uses its private screen too.
       assert.equal(f.phone.state.controlling, speakerId);
       await until(() => !f.phone.state.queue.length);
       await assert.rejects(f.rest("/api/playlists", { name: "Copy" }), /can't control/);
@@ -1850,7 +1816,6 @@ test("a command that names its Playback reaches it, whatever the window looks at
     await until(() => devicesOf(elsewhere)?.length === 1);
     assert.equal(f.phone.state.playback, inView);
 
-    // A client that names nothing still means what it looks at.
     await f.phone.command({ type: "output", deviceId: phoneId, level: 40 });
     await until(() => devicesOf(inView)?.length === 2);
 
@@ -1880,7 +1845,6 @@ test("a Device that stops alone goes on looking at what it left, and comes back 
     await until(() => f.phone.state.outputs?.length === 2);
     const album = f.phone.state.playback;
     const volume = () => f.phone.state.devices?.find((device) => device.id === phoneId)?.volume;
-    // Turned down, it comes back turned down, with its sound in.
     for (const level of [40, 0]) {
       await f.phone.command({ type: "volume", deviceId: phoneId, volume: level });
       await until(() => volume() === level);
@@ -1935,7 +1899,6 @@ test("an arrangement changes every Device of a Playback at once, or none of them
     await f.play(f.phone, "film", hostId);
     await until(() => f.phone.state.currentEntryId === "film");
     const film = f.phone.state.playback!;
-    // It joins by itself, so what it plays stays its own once it isn't shared.
     await f.speaker.command({
       type: "output",
       playbackId: film,
@@ -1955,11 +1918,9 @@ test("an arrangement changes every Device of a Playback at once, or none of them
         { deviceId: hostId, sound: false },
       ],
     };
-    // The speaker's owner lets nobody touch its sound now, so the phone doesn't get its own either.
     await f.speaker.command({ type: "sharing", sharing: { audio: false, video: true } });
     await assert.rejects(f.phone.command(soundHere), /Speaker doesn't let others use its speakers/);
     assert.deepEqual(outputsOf(f.phone.state), everywhere);
-    // A picture that is its owner's own may stay while the shared sound goes.
     await f.speaker.command({ type: "sharing", sharing: { audio: true, video: false } });
     await f.phone.command({
       type: "arrange",

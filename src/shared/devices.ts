@@ -10,20 +10,12 @@ export type ConnectionDetails = {
   remoteControlEnabled?: boolean;
   tvPresentation?: boolean;
   tvAppliance?: boolean;
-  /** An admin can switch TV mode: the Couch app hosts it and no TV launcher locks it. */
   tvModeChangeable?: boolean;
-  /** Couch controls this computer's sound outputs and Bluetooth (Linux, #644 ticket 3). */
   systemAudio?: boolean;
-  /** Public AirPlay capability; settings, code and sender remain admin-only. */
   airplay?: AirPlayAvailability;
-  /** Main can update this Couch through an authenticated administrator request. */
   updates?: boolean;
 };
 
-/**
- * A connected client with its screen and speakers (#644). Its stable opaque id is also its Sendspin client_id. "host" is the app window that runs this Couch; its
- * name is this Couch's name.
- */
 export type Device = {
   id: string;
   name: string;
@@ -32,7 +24,6 @@ export type Device = {
   lastSeenAt: number | null;
 };
 
-/** Offline devices that share a name with another seen since, or online: the same screen paired again, left behind. */
 export function staleDuplicates(devices: Device[], online: ReadonlySet<string>, selfId?: string) {
   const name = (device: Device) => device.name.trim().toLowerCase();
   const paired = devices.filter((device) => device.role !== "host");
@@ -55,7 +46,6 @@ export type DeviceIdentity = {
   claimAvailable: boolean;
 };
 
-/** A stable opaque device ID, encoded as 32 base64url bytes. */
 export const isDeviceId = (value: unknown): value is string =>
   typeof value === "string" && /^[\w-]{43}$/.test(value);
 
@@ -112,14 +102,12 @@ const animals = [
   "Wolf",
 ];
 
-/** The name a Device gets when its user skips naming it: random, since its ID is. */
 export function defaultDeviceName(id: string) {
   let hash = 0;
   for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return `${adjectives[hash % adjectives.length]} ${animals[Math.floor(hash / adjectives.length) % animals.length]}`;
 }
 
-/** A device's one name, which every Couch it joins shows. */
 export function normalizeDeviceName(value: unknown): string {
   if (typeof value !== "string" || /\p{Cc}/u.test(value))
     throw new Error("Use a name with 1 to 60 characters.");
@@ -128,5 +116,4 @@ export function normalizeDeviceName(value: unknown): string {
   return name;
 }
 
-/** The name Core gives a Couch nobody named; it counts as unnamed. */
 export const UNNAMED_COUCH = "Couch";

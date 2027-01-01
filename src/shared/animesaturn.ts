@@ -3,7 +3,6 @@ export const animesaturnOrigin = "https://animesaturn.ro";
 export const isAnimeSaturnHost = (hostname: string) =>
   /^(?:www\.)?animesaturn\.ro$/i.test(hostname);
 
-/** Public anime and episode pages, never player embeds or signed stream URLs. */
 export function animeSaturnPageUrl(value: string): URL | undefined {
   if (value.length > 2048 || /[\u0000-\u0020\u007f\\]/.test(value)) return;
   try {

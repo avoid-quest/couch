@@ -7,7 +7,6 @@ import { SettingsRow, SettingsSection, SwitchRow } from "@/components/SettingsRo
 import { Button, Confirm } from "@avoid.quest/ui";
 import type { AirPlayAvailability, AirPlayState } from "../../../../shared/airplay";
 
-/** The Couch receives AirPlay sound as a shared source; only an admin turns it on. */
 export function AirPlaySettings({
   availability,
   credentials,
@@ -63,7 +62,6 @@ function AirPlayControls({
           : state.status === "waiting"
             ? "Waiting for Share on network, in Network."
             : null;
-  // Off where it can't run: another platform hides it, a build or computer without the receiver says why in one line.
   if (state?.status === "unsupported" && !state.enabled) return null;
   if (state?.status === "unavailable" && !state.enabled)
     return (
@@ -117,7 +115,6 @@ function AirPlayControls({
           problem={<Problem what="Couldn't change the code." error={renew.error} />}
         >
           <span className="text-body tabular-nums">{state.code}</span>
-          {/* It takes the focus back when the dialog closes, so it stays enabled while the change is sent. */}
           <Button
             variant="secondary"
             disabled={!connected || toggle.isPending || askCode.isPending}

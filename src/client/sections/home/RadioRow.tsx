@@ -14,10 +14,6 @@ import { RowPlace } from "./RowPlace";
 
 const title = homeRowLabels.radio;
 
-/**
- * The stations on air, yours (saved, then played here lately) first; the heading opens every station. It leads Home where
- * nothing was left halfway, so that there is something to play.
- */
 export const RadioRow = memo(function RadioRow({ lead }: { lead: boolean }) {
   const { recentRadio, available, enqueueRadio } = useShell();
   const { stations: all, show, meta, loading, favorites, builtIn } = useOnAir(true, recentRadio);
@@ -39,7 +35,6 @@ export const RadioRow = memo(function RadioRow({ lead }: { lead: boolean }) {
     const picture = {
       thumbnail: now?.artworkUrl ?? station.logoUrl,
       images: now?.images,
-      // A logo keeps its margins; a show's picture fills its place.
       logo: !now?.artworkUrl || now.artworkUrl === station.logoUrl,
       shape: "square",
     } as const;
@@ -74,7 +69,6 @@ export const RadioRow = memo(function RadioRow({ lead }: { lead: boolean }) {
       id="radio"
       title={title}
       lead={lead}
-      // Not before the saved ones are there: they lead.
       loading={favorites.isPending || (loading && !first)}
       error={error}
       onRetry={retry}

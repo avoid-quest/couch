@@ -9,7 +9,6 @@ import { DeviceList } from "./DeviceList";
 import { RemoteLink } from "./DeviceRow";
 import { nameOf, pageLine, type MixerProps } from "./parts";
 
-/** While nothing plays, the devices choose where Play goes, as the arrow beside Play does for one item. */
 export function PlaceList({
   state,
   connected,

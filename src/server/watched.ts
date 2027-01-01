@@ -9,7 +9,6 @@ import type { QueueEntry } from "../shared/protocol";
 import type { Database } from "./sqlite";
 
 const pageOf = (source: string) => source.replace(/^web:/, "");
-/** Music and links are saved to have them again, so only a film or video of a source Couch knows is ever done with. */
 const isFilm = (entry: QueueEntry) => {
   const provider = providerForUrl(pageOf(entry.source));
   return !!provider && !musicProviders.has(provider) && canIdentify(entry);
@@ -19,7 +18,6 @@ const identityOf = (source: string) => {
   return mediaIdentity(providerMediaPage(page) ?? page) ?? source;
 };
 
-/** Something was seen to the end: whether it was a film or video that waited in Saved. */
 export function markWatched(db: Database, entry: QueueEntry) {
   if (!isFilm(entry)) return false;
   const identity = identityOf(entry.source);

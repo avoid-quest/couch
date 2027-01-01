@@ -27,12 +27,9 @@ async function until(predicate: () => boolean, message: string, timeout = 15_000
   }
 }
 
-// Core and a WAV server for one test: receivers connect as Sendspin players with the codec they ask for.
-// opusLate: FFmpeg's Opus reaches Core so many seconds after its PCM.
 async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "couch-sendspin-ahead-"));
   const late = join(directory, "ffmpeg-opus-late");
-  // It becomes FFmpeg, so stopping it leaves nothing running.
   writeFileSync(
     late,
     decoderLate
@@ -61,7 +58,6 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
     }
     response.setHeader("Content-Type", "audio/wav");
     if (request.url === "/slow.wav") {
-      // It only comes as fast as it plays.
       const wav = readFileSync(join(directory, "tone.wav"));
       let sent = 0;
       const more = () => response.write(wav.subarray(sent, (sent += 19_200)));
@@ -71,7 +67,6 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
       return;
     }
     if (request.url === "/station") {
-      // Four seconds at once, as stations send whoever connects, and then as fast as it plays.
       const wav = counting(30),
         second = 192_000;
       response.write(wav.subarray(0, 44 + 4 * second));
@@ -84,16 +79,26 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
     }
     if (request.url === "/ends") return void response.end(counting(0.5));
     if (request.url === "/breaks") {
-      // Without a length, so that only its picture's can tell that more should have come.
       response.write(counting(30));
       return void response.end();
     }
     if (request.url === "/paced") {
-      // Nothing at once: every page as it is played.
       const child = spawn(
         ffmpeg,
-        // prettier-ignore
-        ["-v", "error", "-re", "-i", join(directory, "tone.wav"), "-c:a", "libopus", "-page_duration", "60000", "-f", "ogg", "pipe:1"],
+        [
+          "-v",
+          "error",
+          "-re",
+          "-i",
+          join(directory, "tone.wav"),
+          "-c:a",
+          "libopus",
+          "-page_duration",
+          "60000",
+          "-f",
+          "ogg",
+          "pipe:1",
+        ],
         { stdio: ["ignore", "pipe", "ignore"] },
       );
       child.stdout.pipe(response);
@@ -107,7 +112,6 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
       );
       return;
     }
-    // FFmpeg reads ahead before it goes to its place, so it has to ask for that again.
     const wav = counting(30),
       from = Number(/^bytes=(\d+)-/.exec(request.headers.range ?? "")?.[1] ?? 0);
     response.writeHead(206, {
@@ -115,7 +119,6 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
       "Content-Range": `bytes ${from}-${wav.length - 1}/${wav.length}`,
     });
     if (request.url === "/barely.wav") {
-      // At once up to 0.7 s past the place the group begins from (20 s), and then as fast as it plays.
       let at = 44 + 20.7 * 192_000;
       response.write(wav.subarray(from, at));
       const timer = setInterval(() => response.write(wav.subarray(at, (at += 19_200))), 100);
@@ -155,8 +158,21 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
   );
   execFileSync(
     ffmpeg,
-    // prettier-ignore
-    ["-v", "error", "-f", "lavfi", "-i", "testsrc=size=64x64:rate=10", "-t", "30", "-pix_fmt", "yuv420p", "-movflags", "+faststart", join(directory, "silent.mp4")],
+    [
+      "-v",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      "testsrc=size=64x64:rate=10",
+      "-t",
+      "30",
+      "-pix_fmt",
+      "yuv420p",
+      "-movflags",
+      "+faststart",
+      join(directory, "silent.mp4"),
+    ],
     { stdio: "pipe" },
   );
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -168,7 +184,6 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
       frames: { timestamp: number; bytes: Buffer }[] = [],
       streams: string[] = [],
       progress: { timestamp: number; place: number; speed: number }[] = [];
-    // What it has to play, in order: a clear takes everything, or only what's from a time on.
     let kept: typeof frames = [];
     let most = 0;
     const roles = [Roles.PLAYER, Roles.METADATA];
@@ -180,7 +195,6 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
       },
     });
     clients.push(client);
-    // Where the sound is for a picture that follows it (s), and when that was so.
     client.addMetadataListener(({ metadata }) => {
       const { track_progress, playback_speed } = metadata?.progress ?? {};
       if (track_progress === undefined || playback_speed === undefined) return;
@@ -189,7 +203,6 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
     });
     client.addStreamStartListener(() => streams.push("start"));
     client.addStreamClearListener(() => streams.push("clear"));
-    // The client's own listener isn't told from when on.
     const raw = client as unknown as {
       handleStreamClear(message: { payload: { from_timestamp?: number } }): void;
     };
@@ -203,7 +216,6 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
     client.addAudioChunkListener((timestamp, bytes) => {
       frames.push({ timestamp, bytes: Buffer.from(bytes) });
       kept.push(frames.at(-1)!);
-      // Held: chunks not yet played, with their 13-byte headers. A PCM chunk is 100 ms; Opus here is 60 ms.
       const now = serverNowUs();
       most = Math.max(
         most,
@@ -221,7 +233,6 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
       frames,
       streams,
       progress,
-      // Every sound it heard so far: from which ms of its source to which (PCM of `counts`), and when.
       get heard() {
         const heard: { from: number; to: number; at: number; end: number }[] = [];
         for (const { timestamp, bytes } of kept)
@@ -230,7 +241,6 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
               ms = bytes.readInt16LE(i),
               last = heard.at(-1);
             if (at > serverNowUs()) return heard;
-            // Core fades the first item in, as it starts in its middle.
             if (at < kept[0]!.timestamp + 5000) continue;
             if (last && ms - last.to <= 1 && ms >= last.to && at - last.end < 100)
               Object.assign(last, { to: ms, end: at });
@@ -259,7 +269,6 @@ async function fixture(t: TestContext, { opusLate = 0, decoderLate = false } = {
     receiver,
   };
 }
-// Every sample says which millisecond it is.
 const counting = (seconds: number) => {
   const rate = 48_000,
     wav = Buffer.alloc(44 + seconds * rate * 4);
@@ -284,10 +293,6 @@ const counting = (seconds: number) => {
 };
 const skip = !available && "Set COUCH_TEST_FFMPEG to run the send-ahead test.";
 
-// A locked Android phone runs its page's timers late and its Wi-Fi dozes. Speakers are filled toward
-// their buffer_capacity, up to 30 s, and a speaker that joins late gets that sound too. A speaker never
-// holds more than its buffer_capacity: 512 KiB is under 3 s of PCM. The song has 30 s: at the pace speakers are filled,
-// 12 s ahead is as far as both get before it ends.
 const cases = [
   { codec: AudioCodec.OPUS, capacity: 2_000_000, lead: 12_000_000, interval: 60_000 },
   { codec: AudioCodec.PCM, capacity: 512 * 1024, lead: 2_000_000, interval: 100_000 },
@@ -331,8 +336,6 @@ for (const { codec, capacity, lead, interval } of cases)
         second.frames[0]!.timestamp - joinedAt < 500_000,
         "a late speaker must start with the sound that plays next",
       );
-      // An existing speaker still holds its partly played chunk; the fresh one can
-      // hold one more future chunk. Wait for this fixed snapshot on the first socket.
       const joined = [...second.frames];
       await until(
         () => first.frames.at(-1)!.timestamp >= joined.at(-1)!.timestamp,
@@ -419,7 +422,6 @@ for (const source of [
       const opusFrames: number[] = [];
       const frames: { timestamp: number; bytes: Buffer }[] = [];
       const states: (PlayerState & { at: number })[] = [];
-      // The clock pictures follow, with the time Core read it at: its states reach this process later.
       const clocks: { at: number; position: number; playing: boolean }[] = [];
       let release: (() => void) | undefined;
       const heldResponses: (() => void)[] = [];
@@ -460,8 +462,6 @@ for (const source of [
           (!hls || path === "segment06.ts")
         ) {
           heldAt ||= Date.now();
-          // Six seconds lets FFmpeg finish probing, then its decoded sound runs out.
-          // A partial TS response must reach the decoder before its socket drops.
           const prefix = disconnectedHls ? 24 * 188 : hls ? 0 : 6 * 192_000;
           response.flushHeaders();
           response.write(media.subarray(from, prefix));
@@ -474,7 +474,6 @@ for (const source of [
               setTimeout(() => response.end(media.subarray(6.4 * 192_000)), 1_600);
             } else response.end(media.subarray(prefix));
           });
-          // FFmpeg may reopen a WAV after probing its header; that range must stall too.
           release = () => {
             recovered = true;
             for (const finish of heldResponses) finish();
@@ -487,7 +486,6 @@ for (const source of [
         changed: () => {},
         ffmpeg: async () => ffmpeg,
       });
-      // The fixture supplies local upstream media; the real relay and FFmpeg proxy still run.
       const relay = disconnectedHls ? createPassThrough(() => true, fetch) : undefined;
       const group = core.group("buffering", (state) =>
         states.push({ ...state, at: serverNowUs() }),
@@ -577,7 +575,6 @@ for (const source of [
       const boundary = frames.length,
         opusBoundary = opusFrames.length;
       if (source === "stalled HLS") {
-        // An eleven-second read stall must preserve the whole segment.
         await new Promise((resolve) =>
           setTimeout(resolve, Math.max(0, heldAt + 11_000 - Date.now())),
         );
@@ -651,11 +648,9 @@ for (const source of [
           for (const frame of frames) {
             const duration = frame.bytes.length / 192_000;
             const elapsed = (clock.at - frame.timestamp) / 1e6;
-            // Told before its sound starts, it goes on to where that does.
             if (elapsed >= 0 || clock.playing) heard += Math.min(elapsed, duration);
             if (elapsed < duration) break;
           }
-          // A buffered picture corrects errors above 25 ms; codec boundaries must not trigger it.
           assert.ok(
             Math.abs(clock.position - heard) < 0.025,
             `The picture clock was ${clock.position} while its sound was ${heard}`,
@@ -668,7 +663,6 @@ for (const source of [
       );
     },
   );
-// Firefox's player takes only PCM. Joining a Playback whose speakers take Opus must not restart their sound.
 test(
   "a PCM speaker joins without restarting an Opus speaker",
   { timeout: 20_000, skip },
@@ -699,7 +693,6 @@ test(
   },
 );
 
-// Opus starts a few ms before PCM (its pre-skip), and either can reach Core first.
 test(
   "an Opus speaker gets the first sound when PCM is ready before it",
   { timeout: 20_000, skip },
@@ -721,7 +714,6 @@ test(
   },
 );
 
-// Nobody hears Opus here, so it can't move the sound that the group has.
 test(
   "a group without an Opus speaker plays on when Opus begins late",
   { timeout: 20_000, skip },
@@ -741,7 +733,6 @@ test(
   },
 );
 
-// Clearing paused sound keeps the phone's audio element alive; Stop still ends the stream.
 test(
   "pause ends the player stream and keeps the cover, Play starts a new one, and Stop ends every stream",
   { timeout: 20_000, skip },
@@ -752,7 +743,6 @@ test(
     group.send({ type: "load", playbackId: "pause", source });
     await until(() => speaker.frames.length > 0, "The speaker never got sound");
     group.send({ type: "pause", playbackId: "pause", paused: true });
-    // Sendspin: a paused group ends its player and visualizer streams, not the artwork stream.
     await until(() => speaker.streams.length > 1, "Pausing never ended the player stream");
     assert.deepEqual(speaker.streams, ["start", "end player,visualizer"]);
     const pausedFrames = speaker.frames.length;
@@ -765,7 +755,6 @@ test(
   },
 );
 
-// A picture needs a moment to start, so its page is told when the sound will, not once it did.
 for (const startPosition of [0, 5])
   test(
     `a screen is told ahead when a song starts at ${startPosition} s`,
@@ -795,7 +784,6 @@ for (const startPosition of [0, 5])
     },
   );
 
-// A relaxed start waits for each player's declared startup lead, a hint Core honours up to 5 s.
 for (const { declared, expected } of [
   { declared: 3_000, expected: 3_000 },
   { declared: 60_000, expected: 5_000 },
@@ -821,8 +809,6 @@ for (const { declared, expected } of [
     },
   );
 
-// A second in hand gets a source that only comes as fast as it plays through a busy moment. A song that's ahead anyway
-// needs no wait. Each bound holds however busy this computer is.
 for (const [what, options] of [
   ["a song", {}],
   ["a file that comes no faster than it plays", {}],
@@ -858,7 +844,6 @@ for (const [what, options] of [
     },
   );
 
-// Late receivers warm up on the existing programme; skipped sound never occupies their buffer.
 for (const { codec, startup, buffer, delay, expected, capacity, interval } of [
   {
     codec: AudioCodec.OPUS,
@@ -950,11 +935,8 @@ for (const { codec, startup, buffer, delay, expected, capacity, interval } of [
     },
   );
 
-// Which millisecond of the counting song a chunk begins with, read 5 ms into it: Core fades in what it cuts.
 const beginsAt = ({ bytes }: { bytes: Buffer }) => bytes.readInt16LE(240 * 4) - 5;
 
-// Somebody hears the song on one Device already. When others join, that Device plays on until the group is heard, so
-// the group has to be where that Device is by then, however long FFmpeg took to begin.
 for (const [startPosition, delay, description] of [
   [5, {}, ""],
   [5, { opusLate: 0.3 }, ", also when Opus begins late"],
@@ -984,14 +966,12 @@ for (const [startPosition, delay, description] of [
       assert.ok(Math.abs(beginsAt(first) - due) <= 3, `${beginsAt(first)} at ${due}`);
       const lead = (first.timestamp - serverNowUs()) / 1000;
       assert.ok(lead > 0, `its first sound came ${-lead} ms late`);
-      // It says that it plays once it is heard, not when the song would have begun.
       await until(() => states.at(-1)?.status === "playing", "The group never played.");
       const told = (states.find(({ status }) => status === "playing")!.at - first.timestamp) / 1000;
       assert.ok(told >= 0 && told < 100, `told ${told} ms after its first sound`);
     },
   );
 
-// A group that opened with less than a second in hand would run dry at once and go silent in every room.
 test(
   "a group that joins a file that comes no faster than it plays has no hole",
   { timeout: 20_000, skip },
@@ -1019,12 +999,9 @@ test(
   },
 );
 
-// The group is heard a second after its own first sound. The Device that plays the station didn't wait for that, so the
-// group leaves the second out, less what that Device is behind: else everybody hears some of it twice, or none of it.
 for (const [behind, from, to] of [
   [undefined, 0, 0],
   [0, 900, 1500],
-  // A browser tells its place, and so this, with a fraction.
   [900.4, 0, 1500],
   [5000, 0, 0],
 ] as const)
@@ -1049,10 +1026,8 @@ for (const [behind, from, to] of [
         ms = beginsAt(first!),
         lead = (first!.timestamp - serverNowUs()) / 1000;
       assert.ok(ms >= from && ms <= to, `it began at ${ms}`);
-      // The station's first sound was due when that Device heard it, or later, if Core got it later.
       const due = Date.now() + lead - ms - sentAt;
       if (behind === 900.4) assert.ok(due > behind - 60, `its first sound was due after ${due} ms`);
-      // Nobody waits longer for it.
       assert.ok(lead > 700 && lead < 1200, `its first sound came ${lead} ms ahead`);
     },
   );
@@ -1073,7 +1048,6 @@ test(
       since: Date.now(),
     });
     await until(() => states.some(({ status }) => status === "playing"), "It never played.");
-    // The first room stops then.
     const early =
       (speaker.frames[0]?.timestamp ?? Infinity) -
       states.find(({ status }) => status === "playing")!.at;
@@ -1119,13 +1093,11 @@ test(
     await until(() => states.at(-1)?.status === "ended", "The group never finished.");
     const took = (Date.now() - since) / 1000;
     assert.ok(Math.abs(took - 1.7) < 0.4, `it ended after ${took} s`);
-    // The speaker needs 250 ms, and the Device that plays it goes on meanwhile.
     const ms = beginsAt(speaker.frames[0]!);
     assert.ok(ms >= 28_300 + 250 - 3, `the group began at ${ms}`);
   },
 );
 
-// The last seconds of an item, with another one ready behind it.
 async function lastSeconds(
   t: TestContext,
   {
@@ -1141,14 +1113,12 @@ async function lastSeconds(
   const { group, states, counts, receiver, ...sources } = await fixture(t);
   const speaker = await receiver(0, AudioCodec.PCM, 2_000_000, 100_000),
     load = { type: "load", source: counts } as const,
-    // Its sound says 10,000 and more.
     wrong = { ...load, playbackId: "wrong", startPosition: 10, duration: 30 };
   await speaker.client.sendPlayerState({ required_lead_time_ms: needMs, min_buffer_ms: needMs });
   group.members([{ deviceId: speaker.id, level: 100 }]);
   const source = { counts, ...sources }[address];
   group.send({ ...load, source, playbackId: "last", duration: 30, startPosition });
   await until(() => states.at(-1)?.status === "playing", "The group never played.");
-  // How long until its last sample.
   const left = () => 30 - states.at(-1)!.position - (serverNowUs() - states.at(-1)!.at) / 1e6;
   return {
     group,
@@ -1162,14 +1132,12 @@ async function lastSeconds(
       await until(() => states.at(-1)?.status === "ended", "The group never finished.");
       group.send({ ...load, playbackId: "next" });
     },
-    // All of the last item, then the next one from its beginning. Gives the silence between them (ms).
     silence: (heard = speaker.heard) => {
       const sounds = heard.filter(({ to }) => to > 0);
       assert.equal(sounds.length, 2, JSON.stringify(sounds));
       const [last, next] = sounds as [(typeof sounds)[0], (typeof sounds)[0]];
       assert.equal(last.to, 29_999);
       assert.ok(next.from <= 1);
-      // Silence reads as its first millisecond.
       return (next.end - last.end) / 1000 - next.to;
     },
   };
@@ -1183,28 +1151,23 @@ test(
     const opus = await receiver(1, AudioCodec.OPUS, 2_000_000, 60_000);
     group.members([speaker, opus].map(({ id }) => ({ deviceId: id, level: 100 })));
     group.screens([speaker.id]);
-    // Another order: the first one goes, and nobody hears of that either.
     group.send({ type: "next", load: wrong });
     await new Promise((resolve) => setTimeout(resolve, 500));
     group.send({ type: "next", load: { ...load, playbackId: "next" } });
     await turn();
     const ended = states.findLast(({ status }) => status === "ended")!;
-    // Core hears of the end, not of the place at the turn.
     assert.ok(ended.position > 29.99);
     await new Promise((resolve) => setTimeout(resolve, 3000));
     assert.ok(silence() < 80);
-    // A load that takes 180 ms to its page still comes 66 ms before the end.
     assert.ok(speaker.heard.at(-1)!.at - ended.at > 246_000);
     for (const { frames, streams, codec } of [speaker, opus]) {
       assert.deepEqual(streams, ["start"]);
-      // A player that finds a short gap between two chunks plays on too early.
       const gaps = frames.slice(1).map(({ timestamp }, i) => {
         const { timestamp: before, bytes } = frames[i]!;
         return timestamp - before - (codec === AudioCodec.OPUS ? 60_000 : bytes.length / 0.192);
       });
       assert.ok(Math.max(...gaps.map(Math.abs)) < 100);
     }
-    // The clock its picture follows never stops in between.
     const { progress } = speaker,
       plays = progress.findIndex(({ speed }) => speed > 0);
     assert.ok(plays >= 0 && progress.slice(plays).every(({ speed }) => speed > 0));
@@ -1214,7 +1177,6 @@ test(
   },
 );
 
-// As five of six songs do. An older Sendspin wire takes only whole microseconds.
 test(
   "what comes next follows an item that ends between two microseconds",
   { timeout: 15_000, skip },
@@ -1234,7 +1196,6 @@ test(
     const needMs = 3000,
       last = await lastSeconds(t, { startPosition: 21, needMs });
     await last.until(needMs / 1000 + 0.7);
-    // How far ahead of its time each of its chunks comes (ms).
     const ahead: number[] = [];
     last.speaker.client.addAudioChunkListener((timestamp) =>
       ahead.push((timestamp - serverNowUs()) / 1000),
@@ -1261,7 +1222,6 @@ for (const seconds of [1, 0.3])
       await turn();
       await new Promise((resolve) => setTimeout(resolve, 1500));
       silence();
-      // Its Opus decoder would play the end of what it decoded into the next packet.
       assert.deepEqual(speaker.streams, ["start", "clear", "end", "start"]);
     },
   );
@@ -1345,7 +1305,6 @@ test(
       playbackId: "count",
       source: counts,
       duration: 30,
-      // Its speaker needs 250 ms.
       startPosition: 29.85,
       since,
     });
@@ -1364,7 +1323,6 @@ for (const startPosition of [29.3, 30.1])
       const { group, states, counts, receiver } = await fixture(t);
       const speaker = await receiver(0, AudioCodec.PCM, 2_000_000, 100_000);
       group.members([{ deviceId: speaker.id, level: 100 }]);
-      // The picture lasts 32 seconds, but the sound ends at 30, before the group can be heard.
       group.send({
         type: "load",
         playbackId: "count",
@@ -1414,8 +1372,6 @@ for (const [when, address] of [
     },
   );
 
-// Core has only the address of a film, and its sound is asked for: only FFmpeg finds that there is none. The Device that
-// shows it already plays on, and the group keeps its time.
 test(
   "a film without a sound track plays on when a room joins",
   { timeout: 10_000, skip },
@@ -1430,12 +1386,10 @@ test(
     const { position } = states.at(-1)!,
       at = 5 + (Date.now() - since) / 1000;
     assert.ok(Math.abs(position - at) < 0.2, `at ${position} instead of ${at}`);
-    // A level, or another speaker, doesn't ask for its sound again.
     group.members([{ deviceId: speaker.id, level: 50 }]);
     await new Promise((resolve) => setTimeout(resolve, 300));
     assert.ok(!states.some(({ status }) => status === "error"));
     assert.equal(states.at(-1)?.status, "playing");
-    // Sound that comes apart from its picture has to be there.
     group.send({ ...film, playbackId: "apart", source: counts, audioSource: silent });
     await until(() => states.at(-1)?.status === "error", "The missing sound was hidden.");
   },

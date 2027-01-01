@@ -6,7 +6,6 @@ import { playbackControls } from "@/session/playback-controls";
 import type { usePlayerFullscreen } from "./usePlayerFullscreen";
 import { usePlaying } from "./usePlaying";
 
-/** Beside artwork it is an empty ground that only takes focus. */
 export function PlayerPicture({
   shown,
   autoHide,
@@ -20,9 +19,7 @@ export function PlayerPicture({
   autoHide: boolean;
   hide: () => void;
   wake: () => void;
-  /** Options is open: a press beside it only closes it. */
   panel: boolean;
-  /** While Info covers the picture, a press beside it only closes it. */
   closeInfo?: () => void;
   fullscreen: ReturnType<typeof usePlayerFullscreen>;
 }) {
@@ -70,7 +67,6 @@ export function PlayerPicture({
         controls.programme &&
         !!player?.tracks?.some((track) => track.kind === "subtitle")
       }
-      // Beside artwork there is no picture to press: a film may play on another device or in mpv's own window.
       clickPauses={!artworkStage && active && transportReady && pausable}
       isTouchable={!tvPresentation && !panel && osd}
       onPointerDown={() => void (shownAtTouch.current = shown)}

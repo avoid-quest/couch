@@ -18,7 +18,6 @@ const updated = (at: number | null) =>
     : "hasn't loaded yet";
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
-/** A source's Edit and Remove beside its Refresh, behind its "…". Edit reveals the form after the menu closes. */
 function Options({
   source,
   disabled,
@@ -54,7 +53,6 @@ export function GuideSources({ request, sources, connected }: Props) {
   const [guideUrl, setGuideUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
-  // Where the last error belongs: "form", or the id of the source it is about.
   const [error, setError] = useState<{ at: string; reason: unknown } | null>(null);
 
   async function mutate(path: string, method: string, at: string, value?: unknown) {
@@ -72,7 +70,6 @@ export function GuideSources({ request, sources, connected }: Props) {
               skipped?: { headers: number; duplicates: number };
             })
           : {};
-      // The list shows what was added; only what was left out is unexpected.
       if (source && skipped && skipped.headers + skipped.duplicates) {
         const count = skipped.headers + skipped.duplicates,
           channels = `${count} channel${count === 1 ? "" : "s"}`;
@@ -101,7 +98,6 @@ export function GuideSources({ request, sources, connected }: Props) {
   };
   async function save(event?: FormEvent, removeGuide = false) {
     event?.preventDefault();
-    // null tells Core to remove the saved guide; a blank URL keeps it.
     if (
       await mutate(editing ? `sources/${editing.id}` : "sources", "POST", "form", {
         name,
@@ -112,7 +108,6 @@ export function GuideSources({ request, sources, connected }: Props) {
       edit(null);
   }
   const disabled = busy || !connected;
-  // Saved URLs never come back from Core, so Edit keeps them unless a new one is typed.
   const placeholder = editing ? "Leave blank to keep it" : "https://…";
   return (
     <div className="flex min-w-0 flex-col gap-8">

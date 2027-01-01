@@ -17,23 +17,10 @@ import { ListenButton } from "./ListenButton";
 import { LiveMark } from "./LiveMark";
 import { useListening } from "./useListening";
 
-/**
- * A Live on a device that joined it, or can: its title, what plays in it now, how listening goes, one's own volume, and
- * Leave. Nobody here can pause it or turn it down for the others. While it plays only the clock's own text changes
- * (docs/live-audio.md): a phone needs its time for the sound.
- */
-export function LivePage({
-  state,
-  onBack,
-}: {
-  state: ClientSessionState;
-  /** In place of what opened the player. */
-  onBack?: () => void;
-}) {
+export function LivePage({ state, onBack }: { state: ClientSessionState; onBack?: () => void }) {
   const { connected, run, tvPresentation } = useSessionGate();
   const { leavePlayer, playerBackLabel } = useShell();
   const top = useRef<HTMLElement>(null);
-  // Couch's line stands under this row (NoticeLine), so that Back stays in reach.
   useLayoutEffect(() => {
     const root = document.documentElement.style;
     if (top.current) root.setProperty("--player-top", `${top.current.offsetHeight}px`);
@@ -45,7 +32,6 @@ export function LivePage({
   const fullscreen = usePlayerFullscreen();
   const { exit } = fullscreen;
   const canFullscreen = fullscreen.supported && !tvPresentation;
-  // Leaving the page, by any route, leaves the full screen it entered.
   useEffect(() => () => void exit(), [exit]);
   useCouchHotkeys([{ hotkey: "F", enabled: canFullscreen, action: fullscreen.toggle }]);
   if (!source) return null;
@@ -111,10 +97,8 @@ export function LivePage({
           )}
           <ListenButton
             listening={listening}
-            // A remote starts here. A laptop doesn't: its Space bar would leave the concert.
             autoFocus={tvPresentation}
             className="max-sm:w-full sm:justify-self-start"
-            // The bar holds Join from there on.
             onLeft={back}
           />
           <div className="hidden gap-1 border-t pt-4 has-[[data-playing-now]]:grid">

@@ -32,9 +32,7 @@ import {
 } from "@/session/play-ways";
 
 type Row = { disabled?: boolean; children: ReactNode };
-/** What the list is drawn with: a menu's rows, or a sheet's controls. `stays` keeps the menu open. */
 type Parts = {
-  /** `head` stands in for the label's own line. */
   Group: (props: { label: string; head?: ReactNode; children: ReactNode }) => ReactNode;
   Separator: () => ReactNode;
   Verb: (
@@ -75,7 +73,6 @@ export const menuParts: Parts = {
       onCheckedChange={onChange}
       className={cn("min-w-0 flex-1 gap-3 pr-1.5", ownMark, !checked && "text-muted-foreground")}
     >
-      {/* The shared Checkbox draws the tick; the row takes the press. */}
       <Checkbox
         aria-hidden="true"
         tabIndex={-1}
@@ -153,7 +150,6 @@ const channels = {
   sound: { label: "Sound", on: Volume2, off: VolumeX },
 } as const;
 
-/** The list's second step: a tick per Device, its picture and sound apart where it can play both, then one Play. */
 function Several({
   action,
   parts,
@@ -164,7 +160,6 @@ function Several({
   const { devices, on, place } = usePlayOn();
   const shown = devicesFor(action, devices),
     picture = !action.soundOnly;
-  // It starts from where Play goes now.
   const [ticks, setTicks] = useState<Ticks>(
     () =>
       new Map(shown.filter(({ id }) => place.includes(id)).map((device) => [device.id, device])),
@@ -197,7 +192,6 @@ function Several({
                     pressed={ticked[channel]}
                     onChange={() => {
                       const next = tickChannel(ticks, device.id, channel);
-                      // The last one off unticks the Device and takes both away: the focus stays in its row.
                       if (!next.has(device.id))
                         document.activeElement
                           ?.closest("[data-line]")
@@ -235,7 +229,6 @@ function Several({
   );
 }
 
-/** A step's name, which leads back. */
 const Back = ({
   parts: { Verb },
   label,
@@ -253,7 +246,6 @@ const Back = ({
 
 const nameOf = ({ id, tv, name, status }: PlayDevice) => ({ id, tv, name, status });
 
-/** One press on a Device plays there; Several devices… chooses more. */
 function PlayDevices({
   action,
   parts: { Group, Verb },
@@ -263,7 +255,6 @@ function PlayDevices({
 }: WaysProps & { action: MenuAction; several: () => void; head?: ReactNode }) {
   const { devices: all, groups } = usePlayOn();
   const shown = devicesFor(action, all);
-  // Groups first: one press for the room. With one device on, that device says it better.
   const rooms = action.oneDevice
     ? []
     : groups
@@ -304,10 +295,6 @@ function PlayDevices({
 
 type WaysProps = { parts: Parts; act: (run: () => void) => void };
 type Step = "devices" | "several" | "back";
-/**
- * Every way to play an item. Its Play button lists the Devices first; an item's menu keeps them behind "Play on…",
- * among its other verbs (`menu`). Each step replaces the last in the same menu or sheet.
- */
 export function PlayWays({
   actions,
   parts,
@@ -321,7 +308,6 @@ export function PlayWays({
   const [step, setStep] = useState<Step>();
   const list = useRef<HTMLDivElement>(null);
   const left = useRef<Step | undefined>(undefined);
-  // What was pressed goes with its step, so the focus goes on: into the new step's first Device, or back to its row.
   useLayoutEffect(() => {
     const from = left.current;
     left.current = step;
@@ -353,7 +339,6 @@ export function PlayWays({
   return (
     <div
       ref={list}
-      // Escape, and a TV's Back, go back one step before they close it.
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !step) return;
         event.preventDefault();
@@ -392,10 +377,6 @@ export function PlayWays({
   );
 }
 
-/**
- * A menu whose lines hold more than one stop: Up and Down go from line to line in the same column, Left and Right along
- * one. The menu's own keys would stop at every box on the way down.
- */
 export function MenuLines({ children }: { children: ReactNode }) {
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     const from = (event.target as Element).closest<HTMLElement>('[role^="menuitem"]');

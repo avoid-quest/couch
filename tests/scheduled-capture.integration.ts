@@ -137,14 +137,12 @@ test("an input whose blocks get longer and shorter again leaves listeners where 
   begin(0, 120);
   measure(4);
   assert.equal(lead.leadMs("phone", "pcm", 5), 9);
-  // Each before Core has measured the input again.
   for (let round = 0; round < 3; round++) {
     begin(round * 2 + 1, 1024);
     assert.equal(lead.leadMs("phone", "pcm", 5), 28, "a longer block arrives that much later");
     begin(round * 2 + 2, 120);
     assert.equal(lead.leadMs("phone", "pcm", 5), 9);
   }
-  // Shorter blocks needn't come as much sooner as they are shorter: listeners keep their place until it's measured.
   begin(7, 1024);
   measure(24);
   begin(8, 120);
@@ -167,7 +165,6 @@ test(
     source.subscribe((event) => {
       if (event.type === "chunk" && event.wire === "opus") encodedUs = event.at + event.duration;
     });
-    // A sound card's 120-frame blocks.
     const rate = 48_000,
       block = 120,
       startUs = (performance.timeOrigin + performance.now()) * 1000 - 1e6;
@@ -185,8 +182,6 @@ test(
         });
     };
     const heldMs = () => (startUs + (position / rate) * 1e6 - encodedUs) / 1000;
-    // Nothing follows until the encoder has sent all but a frame. The muxer gathered up to 120 ms
-    // of silence, which never comes then, however long the wait.
     capture(1, 0.1);
     for (let i = 0; i < 25; i++) {
       await until(() => heldMs() < 10, "the encoder held sound back").catch((error) => {
@@ -202,7 +197,6 @@ test(
   "a chunk of Live keeps only its own memory while it waits for everyone to play it",
   { timeout: 20_000 },
   async (t) => {
-    // FFmpeg makes the PCM of any other rate than 48 kHz.
     for (const sampleRate of [48_000, 44_100]) {
       const source = createScheduledCapture(
         async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",

@@ -9,8 +9,6 @@ import { publicSite } from "./public-site.fixture";
 
 const entry = (id: string) => ({ id, title: id, source: `web:https://songs.example/${id}` });
 
-// Real Core between a site and a device's window. asked: the pages Core has read, each once per resolution.
-// A page in `broken` answers with an error, and one in `slow` once the test says so.
 async function songs(t: TestContext) {
   const asked: string[] = [],
     broken = new Set<string>(),
@@ -54,10 +52,8 @@ async function songs(t: TestContext) {
     answer: (id: string) => page(id, slow.get(id)!),
     commands,
     loads,
-    // What the window was told to have ready.
     ready: () => commands().flatMap((command) => (command.type === "next" ? [command.load] : [])),
     loaded: (id: string) => until(() => !!loads().at(-1)?.source.includes(id)),
-    // Core has taken the window's report once it answers the command that follows it.
     plays: async (position: number, status: "playing" | "ended" = "playing") => {
       window.report({ status, position });
       await run({ type: "mute", muted: false });
@@ -93,13 +89,11 @@ test("what comes next is resolved before the end, once, and nobody notices", asy
   assert.equal(loads().length, 1);
   await plays(60, "ended");
   await loaded("two");
-  // Next takes it too.
   await plays(41);
   await until(() => asked.includes("three"));
   await run({ type: "next", playbackId: window.state.player.playbackId! });
   await loaded("three");
   assert.deepEqual(asked, ["one", "two", "three"]);
-  // Played again, perhaps as its link failed, it gets a new one.
   await run({ type: "play", entryId: "three" });
   await until(() => loads().length === 4);
   assert.equal(times(asked, "three"), 2);
@@ -176,7 +170,6 @@ test("an item resolved long before its turn is resolved again", async (t) => {
   await until(() => asked.includes("two"));
   const now = Date.now;
   t.mock.method(Date, "now", () => now() + 31_000);
-  // Not before that: what is said to end soon, and doesn't, would be asked for again and again.
   await plays(42);
   await new Promise((resolve) => setTimeout(resolve, 200));
   assert.equal(times(asked, "two"), 1);
@@ -185,7 +178,6 @@ test("an item resolved long before its turn is resolved again", async (t) => {
   assert.equal(times(asked, "two"), 2);
 });
 
-// A song that is a file, which Core knows to be one by its name.
 async function files(t: TestContext) {
   const server = createServer((_request, response) =>
     response.writeHead(200, { "Content-Type": "audio/mpeg" }).end("song"),
@@ -217,7 +209,6 @@ test("a song that comes next is made ready, and plays only once the last one has
   assert.deepEqual(window.state.player, { ...player, position: window.state.player.position });
   await plays(60, "ended");
   await loaded("two");
-  // The same item to its player, which goes on without a stop in between.
   assert.equal(window.state.player.playbackId, ready()[0]!.playbackId);
   const load = commands().at(-2)!;
   assert.deepEqual(load.type === "load" && load.playbackId, ready()[0]!.playbackId);
@@ -247,7 +238,6 @@ test("what was made ready is forgotten with a press or another order", async (t)
   await run({ type: "remove", entryId: "three" });
   await run({ type: "pause", playbackId, paused: false });
   await plays(60, "ended");
-  // It waits for the Undo of what was removed, and plays nothing.
   assert.equal(window.state.player.status, "ended");
   assert.equal(loads().length, 1);
 });

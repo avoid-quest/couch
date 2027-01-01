@@ -15,10 +15,7 @@ export const uxplay = {
   version: "1.74",
 };
 const patches = ["uxplay-sender-address.patch", "uxplay-sender-time.patch"];
-// No X11: Couch renders nothing through UxPlay. No -march=native, which UxPlay's lib/CMakeLists.txt
-// otherwise adds on x86, so the package runs on any x86-64 machine, not only the one that built it.
 const cmakeFlags = ["-DCMAKE_BUILD_TYPE=Release", "-DNO_X11_DEPS=ON", "-DNO_MARCH_NATIVE=ON"];
-// Its build headers. At run time it needs only their libraries and GStreamer's plugins.
 export const uxplayBuildPackages = [
   "cmake",
   "pkg-config",
@@ -71,7 +68,6 @@ export async function buildAirPlay(platform: string, arch: string, destination: 
     throw new Error(
       `${source} is not UxPlay ${uxplay.commit} as published. Remove it and package again.`,
     );
-  // A fresh build never mixes another machine's configuration.
   await rm(build, { recursive: true, force: true });
   for (const patch of patches)
     await run("git", ["apply", join(root, "native", "airplay", patch)], source);

@@ -8,10 +8,6 @@ import type { Action } from "../../../shared/protocol";
 import { isRadio } from "../../../shared/radio";
 import { comesNext } from "./player-presentation";
 
-/**
- * Near the end of an item, what plays next, over the picture at the right above the band, as Prime Video's "Next up"
- * card and Netflix's Next Episode: one target that skips to it now. Couch moves on by itself at the end either way.
- */
 export function NextUp({
   state,
   run,

@@ -20,8 +20,6 @@ if (process.argv.includes("--version")) {
   process.exit(0);
 }
 
-// Inside the Couch app, Core runs in Electron's utilityProcess and talks to
-// Main over its parent port. `node build/core.mjs` runs it standalone.
 type ParentPort = {
   postMessage(message: CoreMessage): void;
   on(event: "message", listener: (event: { data: AppMessage }) => void): void;
@@ -31,7 +29,6 @@ const native = !!app;
 setCoreReporting(native && process.env.COUCH_ERROR_REPORTING === "1");
 const allowLanHttp = process.env.COUCH_ALLOW_HTTP === "1";
 const adminRecoveryCode = process.env.COUCH_ADMIN_RECOVERY_CODE;
-// The one-time recovery secret must not reach media-helper subprocesses.
 delete process.env.COUCH_ADMIN_RECOVERY_CODE;
 const liveTurn = liveTurnFromEnvironment(process.env);
 delete process.env.COUCH_LIVE_TURN_CREDENTIAL;
@@ -50,7 +47,6 @@ const nativeTvMode = createNativeTvMode(
   app && ((requestId, enabled) => app.postMessage({ type: "tvMode", requestId, enabled })),
 );
 await mkdir(dataDir, { recursive: true, mode: 0o700 });
-// Preserve the administrator's permissions on data shared with us through an ACL.
 if (process.geteuid && (await stat(dataDir)).uid === process.geteuid()) await chmod(dataDir, 0o700);
 startHelpers(join(dataDir, "helpers"));
 const helperUpdates = createHelperUpdates(join(dataDir, "helpers"));
@@ -108,7 +104,6 @@ async function close() {
   try {
     await hub.close();
   } finally {
-    // Ends the kit sources' requests and caches once nothing in Core can start one.
     await runtime.dispose();
     process.exit(0);
   }

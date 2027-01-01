@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { createTypedText } from "../src/client/sections/settings/typed-text";
 
-/** A Couch that answers each save when told to. */
 function field() {
   const lost: unknown[] = [];
   const asked: { text: string; answer: (error?: Error) => Promise<void> }[] = [];
@@ -29,7 +28,6 @@ test("what is typed while a save runs stays, and is saved after it", async () =>
   expect(typed.get().text).toBe("Casa Rossi");
   typed.save("Casa", onSave);
   typed.type("Casa Rossi 2");
-  // Left while the second save still runs.
   typed.save("Casa", onSave);
   expect(asked.map(({ text }) => text)).toEqual(["Casa", "Casa Rossi"]);
   await asked[1]?.answer();
@@ -52,7 +50,6 @@ test("a page left with the field on it saves what is typed, once, and says elsew
   const { typed, onSave, asked, lost } = field();
   typed.type("Casa");
   typed.leave("Couch", onSave);
-  // Some browsers tell of a field that goes away, too.
   typed.save("Couch", onSave);
   expect(asked.map(({ text }) => text)).toEqual(["Casa"]);
   const error = new Error("offline");

@@ -218,7 +218,6 @@ describe("Twitch playback and inspect", () => {
       endless: true,
     });
 
-    // Sound-only selects Twitch's audio_only variant without marking the video item audioOnly.
     const soundOnly = await resolveKitVideo("https://www.twitch.tv/pgl", {
       output: { picture: false, sound: true },
       fetch: twitchFixture().fetch,
@@ -333,7 +332,6 @@ describe("Twitch playback and inspect", () => {
       endless: false,
     });
 
-    // When nothing is under 480p, selects the smallest format above the cap.
     const aboveCap = await resolveKitVideo("https://www.twitch.tv/pgl/clip/GreatPlaySlug", {
       quality: "480p",
       fetch: twitchFixture({

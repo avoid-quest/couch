@@ -29,37 +29,28 @@ type Device = Choice & {
   forget: (address: string) => Promise<boolean>;
   completeLocalSetup: () => Promise<void>;
   chooseAgain: () => void;
-  /** This page chose to host, on a computer that never chose: its Couch goes on the network by itself. */
   isNew: boolean;
 };
 const Context = createContext<Device | null>(null);
 export const message = (reason: unknown) =>
   reason instanceof Error ? reason.message : String(reason);
-/** What went wrong with the last choice. A question the app asks back comes as an error too, and isn't one. */
 export const failureOf = ({ error }: Pick<Device, "error">) =>
   error?.startsWith("confirmation-required:") ? null : error;
 export const usePlaybackDevice = () => useContext(Context);
 
-/** A computer that just became a Couch shows its first page until somebody starts it. */
 export function useFirstRun(credentials: Credentials | null) {
   const device = usePlaybackDevice();
   return !!credentials && device?.mode === "local" && !device.localSetupComplete;
 }
 
-// Tells the app window that a usable screen committed: the mode chooser, or the shell
-// once every startup gate passed (`usable`). Their loading, errors and failed renders
-// never do (app/renderer-status.ts).
 export function useShellReady(usable = true) {
   useEffect(() => {
     if (usable) void couchApp?.shellReady?.().catch(() => {});
   }, [usable]);
 }
 
-// Asked once per page: a second answer would find the choice the first one made, and no new computer.
 let first: ReturnType<typeof firstChoice> | undefined;
 
-// The app window shows this computer's Couch (Full mode) or another Couch's own
-// page (Client mode). Switching reloads the window, so the page never outlives its mode.
 export function NativeModeGate({ children }: PropsWithChildren) {
   const [choice, setChoice] = useState<Choice | null>(null);
   const [isNew, setIsNew] = useState(false);
@@ -69,7 +60,6 @@ export function NativeModeGate({ children }: PropsWithChildren) {
   useEffect(() => {
     if (!couchApp) return;
     let disposed = false;
-    // The name loads beside the mode; a couch.sqlite failure must not keep the app from starting.
     void loadLocalDeviceName().catch(() => {});
     void (first ??= firstChoice(couchApp))
       .then((value) => {
@@ -117,7 +107,6 @@ export function NativeModeGate({ children }: PropsWithChildren) {
       setPending(true);
       setError(null);
       try {
-        // No answer means the window is loading the chosen Couch.
         const next = await app.choose(mode, address ?? null, confirm);
         if (next) {
           setChoice(next);
@@ -145,9 +134,7 @@ export function NativeModeGate({ children }: PropsWithChildren) {
           const names = targetNames();
           delete names[address];
           localStorage.setItem(namesKey, JSON.stringify(names));
-        } catch {
-          /* Storage may be unavailable. The app still forgets the address. */
-        }
+        } catch {}
         forgetConnection(address);
         if (next) setChoice(next);
         return true;
@@ -160,7 +147,6 @@ export function NativeModeGate({ children }: PropsWithChildren) {
       }
     },
     completeLocalSetup: async () => setChoice(await app.completeLocalSetup()),
-    // From first run: Main keeps This computer until another choice.
     chooseAgain: () => setChoice({ ...choice, mode: null }),
     isNew,
   };
@@ -185,7 +171,6 @@ export function NativeModeGate({ children }: PropsWithChildren) {
 }
 
 export const hostOf = (address: string) => address.replace(/^https?:\/\//i, "").replace(/\/$/, "");
-// Native choices remember only addresses, so each Couch's name is kept here once seen.
 const namesKey = "couch.target-names";
 export const targetNames = (): Record<string, string> => {
   try {
@@ -205,7 +190,6 @@ export const confirmationText = (reason: string) =>
       ? "Playback here stops."
       : "Other devices can't reach this Couch until you switch back.";
 
-// Native choices remember only addresses, so the shell records each Couch's name once it is seen.
 export function useRememberCouchName(installationName?: string) {
   const device = usePlaybackDevice();
   useEffect(() => {
@@ -217,8 +201,6 @@ export function useRememberCouchName(installationName?: string) {
         namesKey,
         JSON.stringify({ ...names, [device.address]: installationName }),
       );
-    } catch {
-      /* Names are a convenience; addresses still work. */
-    }
+    } catch {}
   }, [device?.mode, device?.address, installationName]);
 }

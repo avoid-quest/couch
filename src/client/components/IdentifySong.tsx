@@ -6,7 +6,6 @@ import { IdentifiedSongItem } from "./IdentifiedSongItem";
 import { useIdentifySong } from "./useIdentifySong";
 import { Button, Spinner } from "@avoid.quest/ui";
 
-/** Over a picture: a sign among its controls, and what it found in place. */
 export function IdentifySong({
   credentials,
   playbackId,

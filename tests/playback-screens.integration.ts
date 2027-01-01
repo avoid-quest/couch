@@ -20,8 +20,6 @@ import { withState } from "./whole-state.fixture";
 import { liveFixture } from "./live-input.fixture";
 import { addStation, joined, until } from "./joined-rooms.fixture";
 
-// A sleeping laptop's tab reconnects on every DarkWake, becomes a screen again and reports before its
-// media has loaded. The TV's state must keep the picture, or its player shows the HUD (user-1).
 test(
   "a screen still loading doesn't take the picture out of a Synced Playback",
   { timeout: 20_000 },
@@ -117,7 +115,6 @@ test(
         { id: "video", index: 0, kind: "video", label: "Video", language: "", selected: true },
         { id: "audio", index: 0, kind: "audio", label: "Audio", language: "", selected: true },
       ];
-      // Paused, so the Sendspin group needs no FFmpeg when the laptop's picture makes it Synced.
       tv.report({ playbackId, status: "paused", tracks: picture });
       await until(() => tv.state.player.status === "paused");
       assert.equal(
@@ -138,7 +135,6 @@ test(
   },
 );
 
-// Adding an output starts a new output generation; screens already showing the item keep playing.
 test("a playing screen stays Playing when another output joins", { timeout: 20_000 }, async () => {
   const f = await liveFixture({ extraDevices: 1 });
   try {
@@ -182,8 +178,6 @@ test("a playing screen stays Playing when another output joins", { timeout: 20_0
   }
 });
 
-// Back to Direct, the TV's follower loses the group's clock and pauses its picture before its own
-// load arrives: the Playback still plays on as it did.
 test(
   "a film playing on two screens plays on when one of them leaves",
   { timeout: 20_000 },
@@ -218,8 +212,6 @@ test(
   },
 );
 
-// Someone presses Pause on the TV while the film goes back to Direct and the TV confirms it before
-// its load: the reload keeps it paused, not the play the group had when the handover began.
 test(
   "a Pause pressed while a film goes back to one screen holds",
   { timeout: 20_000 },
@@ -264,10 +256,8 @@ test(
     try {
       const { tv, playbackId, told, from } = await joined(f);
       assert.deepEqual(told(from), []);
-      // It plays on, and so does what everybody sees.
       const played = performance.now();
       tv.report({ playbackId, position: 40, duration: 100 });
-      // A late tick for the preceding item cannot move the group's starting point.
       tv.report({ playbackId: "previous", position: 75, duration: 100 });
       await until(() => f.receiver.state.player.position >= 40);
       const statuses = new Set<string>();
@@ -283,8 +273,6 @@ test(
           ["volume", 0],
         ],
       );
-      // The group began at least the second later that it took to be heard, where the film was by then.
-      // The fixture's FFmpeg only sends in real time, so its own start (up to half a second) is never made up.
       await until(() => f.receiver.state.player.position !== 40);
       const { position } = f.receiver.state.player,
         at = 40 + (performance.now() - played) / 1000;
@@ -300,7 +288,6 @@ test(
         picture: false,
       });
       await until(() => told(back).length > 0);
-      // Its group's sound ends a moment after its own begins.
       const listens = () =>
         tv.messages.findLast((m) => m.type === "sendspin" && m.listen) ===
         tv.messages.findLast((m) => m.type === "sendspin");
@@ -340,7 +327,6 @@ test(
   },
 );
 
-// Its place counts from when it plays there, not from when it said that it loads there.
 test("a group formed as a film begins is where the film is", { timeout: 20_000 }, async () => {
   const f = await liveFixture();
   try {
@@ -413,9 +399,7 @@ for (const action of [
     },
   );
 
-// A group that plays the first of some songs of 100 seconds, with its own FFmpeg.
 async function songs(t: TestContext) {
-  // 8 kHz, one byte a sample.
   const wav = Buffer.alloc(44 + 800_000, 128);
   wav.write("RIFF", 0);
   wav.writeUInt32LE(wav.length - 8, 4);
@@ -425,7 +409,6 @@ async function songs(t: TestContext) {
   wav.write("data", 36);
   wav.writeUInt32LE(wav.length - 44, 40);
   const asked: string[] = [],
-    // Who still reads the one that never comes whole.
     readers = new Set<object>();
   const server = createServer((request, response) => {
     asked.push(request.url!);
@@ -463,7 +446,6 @@ async function songs(t: TestContext) {
       await until(() => tv.state.player.seekable);
       await run({ type: "seek", playbackId: playbackId!, position });
     },
-    // What its page has ready.
     ready: async (id: string) => {
       const next = () =>
         told(from).findLast(
@@ -477,13 +459,11 @@ async function songs(t: TestContext) {
   };
 }
 
-// The group's clock is the next item's from its turn on, and a picture still there would go back to its beginning.
 test(
   "a group's next picture is ready before its turn, and the last one goes at once where it isn't",
   { timeout: 20_000 },
   async (t) => {
     const { tv, told, asked, run, add, seek, ready } = await songs(t);
-    // What its page is told from now on until it has this one.
     const turnTo = async (id: string, turn = tv.messages.length) => {
       await until(() => tv.load()!.source.includes(id));
       return told(turn).map((command) => command.type);
@@ -495,14 +475,12 @@ test(
     assert.equal(follow?.timeline?.generation, playbackId);
     const { id: profileId } = tv.state.activeProfile;
     await run({ type: "preferences", profileId, preferences: { subtitles: "off" } });
-    // Its FFmpeg has opened it by then, too.
     await new Promise((resolve) => setTimeout(resolve, 1000));
     const before = asked.length;
     assert.equal((await turnTo("two"))[0], "load");
     assert.deepEqual([tv.load()!.playbackId, tv.load()!.source], [playbackId, source]);
     assert.equal(tv.load()!.preferences?.subtitles, "off");
     assert.deepEqual(asked.slice(before), [], "nothing is looked for once more");
-    // Next doesn't wait for the end.
     await add("three");
     await seek(85);
     await ready("three");
@@ -512,7 +490,6 @@ test(
   },
 );
 
-// Its speakers may have its first seconds already, and would play them at the end.
 for (const [what, action, keeps] of [
   ["forgotten as soon as it's taken out of Up next", { type: "remove", entryId: "slow" }, false],
   ["what Next plays", { type: "next" }, true],
@@ -523,7 +500,6 @@ for (const [what, action, keeps] of [
     await add("slow");
     await seek(action ? 85 : 95);
     const { playbackId } = await ready("slow");
-    // Long enough for a place of the current one that Next has to save first.
     await new Promise((resolve) => setTimeout(resolve, 1500));
     const [reader] = readers;
     assert.equal(readers.size, 1);
@@ -594,8 +570,6 @@ test(
   },
 );
 
-// Its first room began with the station's first sound at once, so a group leaves out the second it is late. Not so when
-// that room is only loading it, or began a second late itself, or doesn't know (an Ogg station's own time).
 const isInStep = (began: string) =>
   ["at once", "again after a pause", "once its player was there"].includes(began);
 for (const began of [
@@ -630,14 +604,12 @@ for (const began of [
         tv.report({ playbackId, status: "loading", position: 0, tracks: [] });
         if (began === "late") {
           await new Promise((resolve) => setTimeout(resolve, 1500));
-          // Whatever else it says meanwhile, it still loads.
           tv.report({ playbackId, status: "loading", position: 0, volume: 40 });
         }
         tv.report({ playbackId, position: began === "at a time of its own" ? 178_047 : 0 });
         if (began === "again after a pause") {
           tv.report({ playbackId, status: "paused", position: 0 });
           await new Promise((resolve) => setTimeout(resolve, 1500));
-          // Its page loads the station again by itself.
           tv.report({ playbackId, status: "loading", position: 0 });
           tv.report({ playbackId, position: 0 });
         }
@@ -647,7 +619,6 @@ for (const began of [
           await until(() => !!tab.load());
         }
         await f.receiver.command({ type: "output", deviceId: f.receiver.id, level: 50 });
-        // The first room stops when the group is heard.
         await until(
           () =>
             tv.messages.some((m) => m.type === "player" && m.command.type === "stop") &&

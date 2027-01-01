@@ -1,16 +1,11 @@
 import { useEffect, useSyncExternalStore } from "react";
 
-/**
- * What lights the page (docs/design.md, Light): the picture one points at, else the page's own, else what plays. One for
- * the whole app, outside React, so that a tile under the pointer draws nothing again.
- */
 const pages: { picture: string | undefined }[] = [];
 let pointed: string | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 const tell = () => listeners.forEach((listener) => listener());
 
-// Long enough that a pointer on its way, or a held arrow, lights nothing.
 const restsMs = 220;
 let asked: string | undefined;
 const forget = () => {
@@ -27,16 +22,11 @@ const point = (picture: string | undefined) => {
     tell();
   }, restsMs);
 };
-/**
- * Spread on what has a picture: it lights the page once a pointer or the focus rests on it. A pointer counts as it moves,
- * not as it enters: a page that scrolls under a still one says that too.
- */
 export const lights = (picture: string | undefined) => ({
   onPointerMove: () => point(picture),
   onFocus: () => point(picture),
 });
 
-/** The picture a page is about; undefined leaves the light to what plays. */
 export function usePageLight(picture: string | undefined) {
   useEffect(() => {
     const page = { picture };

@@ -9,7 +9,6 @@ const text = (value: unknown, max: number) =>
     ? value.trim().slice(0, max)
     : "";
 
-/** The Couch's hidden items and words, shared by every paired device. */
 export function createHidden({
   databasePath,
   onChange,
@@ -40,7 +39,6 @@ export function createHidden({
           const rule = (await settingField(request, "rule")) as Partial<HiddenRule> | null;
           authorize();
           const kind = rule?.kind;
-          // Words match case-insensitively, so one word is one rule whatever its case.
           const value =
             kind === "word" ? text(rule?.value, 100).toLowerCase() : text(rule?.value, 2100);
           if ((kind !== "item" && kind !== "word") || !value)

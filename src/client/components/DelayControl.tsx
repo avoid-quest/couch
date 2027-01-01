@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Button, Input } from "@avoid.quest/ui";
 
-/** A seconds field with Apply, under the label of its settings row. */
 export function DelayControl({
   id,
   value,

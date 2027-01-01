@@ -18,7 +18,6 @@ import type { Action, ServerMessage, SessionState } from "../src/shared/protocol
 import { sendspinVolume } from "../src/shared/volume";
 import { withState } from "./whole-state.fixture";
 
-// Only startup discovery is synthetic. Core, SQLite, playback HTTP and Sendspin are real.
 const originalFetch = globalThis.fetch;
 before(() => {
   globalThis.fetch = (async (input, init) => {

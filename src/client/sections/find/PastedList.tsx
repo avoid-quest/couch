@@ -27,7 +27,6 @@ import { SearchOnlineResults, type SearchResultSummary } from "./SearchOnlineRes
 import type { Props } from "./SearchPanel";
 import { useFirstVerb } from "./useFirstVerb";
 
-/** A pasted list's cold load in the geometry it becomes. */
 function ListSkeleton() {
   return (
     <div role="status" aria-label="Loading this list…" data-loading="search" className="space-y-8">
@@ -44,11 +43,6 @@ function ListSkeleton() {
   );
 }
 
-/**
- * A pasted list (a set, an album, a show, a station's style page) as its own page: its title set large, what
- * it holds, then Play all with every other way to play it (focused first) and Open; then its items, a shelf per show when a radio
- * list gathers several, else as rows.
- */
 export function PastedList({
   url,
   quality,
@@ -66,7 +60,6 @@ export function PastedList({
   const hits = (summary?.hits ?? []).map(pressPlays);
   usePageLight(page?.thumbnail ?? hits[0]?.thumbnail);
   const title = list.title ?? page?.title ?? new URL(url).hostname;
-  // A radio list of several shows (a station's style page) shelves each show's episodes.
   const shows =
     target.provider === "archives"
       ? [...new Set(hits.map((hit) => hit.creator?.url))].map((show) => ({
@@ -79,7 +72,6 @@ export function PastedList({
     list.count !== undefined && listUnit(target.provider, list.count),
   );
   const listCommand = useListCommand(props.onCommand);
-  // A command sent to another Core, or before a reconnect, no longer changes this one's controls (as PastedLink).
   const lifetime = useRef<AbortController | null>(null);
   useEffect(() => {
     const controller = new AbortController();

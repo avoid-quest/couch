@@ -15,7 +15,6 @@ for (const guarded of [true, false])
         otherIdentity = f.devices[3]!;
       const tv = await f.connect(tvIdentity, "&tv=1&audio=1&video=1"),
         other = await f.connect(otherIdentity, "&tv=1&audio=1");
-      // Synthetic publication and audience admission only: no capture/upload or audio player.
       resultOk(
         await host.command({
           type: "publishLive",

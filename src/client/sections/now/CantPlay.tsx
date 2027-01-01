@@ -7,10 +7,8 @@ import { whyParts } from "@/playback-status";
 import { cn } from "@/lib/utils";
 import type { QueueEntry } from "../../../shared/protocol";
 
-// A title longer than this makes a button of two lines, on a phone too.
 const longTitle = 24;
 
-/** What plays can't: why, big, and the ways on. Over a picture it stands in the middle; beside artwork, after the title. */
 export function CantPlay({
   why,
   osd,
@@ -20,14 +18,12 @@ export function CantPlay({
   onNext,
   children,
 }: {
-  /** What happened, then what to do about it. */
   why: string;
   osd: boolean;
   disabled: boolean;
   onRetry?: () => void;
   next?: QueueEntry;
   onNext: (entry: QueueEntry) => void;
-  /** Another remedy than trying again. */
   children?: ReactNode;
 }) {
   const [what, rest] = whyParts(why);

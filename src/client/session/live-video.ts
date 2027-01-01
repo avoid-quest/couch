@@ -14,7 +14,6 @@ const pictureSize = (track: MediaStreamTrack, quality: LiveVideoQuality) => {
   return { width: Math.round(width * scale), height: Math.round(height * scale) };
 };
 
-/** A per-receiver ceiling, not a reservation; WebRTC still controls congestion. */
 export async function configureLiveVideo(
   sender: RTCRtpSender,
   quality: LiveVideoQuality,
@@ -32,12 +31,10 @@ export async function configureLiveVideo(
   );
   for (const encoding of parameters.encodings)
     Object.assign(encoding, { maxBitrate, maxFramerate: frameRate });
-  // Keep text readable when congestion requires adaptation.
   parameters.degradationPreference = "maintain-resolution";
   await sender.setParameters(parameters);
 }
 
-/** Codec support alone says nothing about hardware. Keep all negotiated fallbacks. */
 export async function preferLiveVideoCodec(
   transceiver: RTCRtpTransceiver,
   quality: LiveVideoQuality,
@@ -45,7 +42,6 @@ export async function preferLiveVideoCodec(
 ) {
   if (!transceiver.setCodecPreferences || !navigator.mediaCapabilities?.encodingInfo) return;
   const size = pictureSize(transceiver.sender.track!, quality);
-  // Unsupported queries keep the browser's codec order (the kit counts a rejection as not accepted).
   let accepted = false;
   const codecs = await preferCodec(RTCRtpSender.getCapabilities("video")?.codecs ?? [], {
     accept: async (_codec, contentType) => {
@@ -65,8 +61,6 @@ export async function preferLiveVideoCodec(
   if (accepted) {
     try {
       transceiver.setCodecPreferences(codecs);
-    } catch {
-      // Some browsers reject a probed codec order; retain browser defaults.
-    }
+    } catch {}
   }
 }

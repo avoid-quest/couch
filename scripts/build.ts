@@ -13,8 +13,6 @@ const buildInfo = JSON.stringify({
 });
 await Bun.write("build/build-info.json", buildInfo);
 
-// One client graph: Vite emits dist, which Core serves from disk to every
-// client, the app window included.
 await viteBuild();
 await buildCore(buildInfo);
 await buildApp();

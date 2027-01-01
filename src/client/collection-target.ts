@@ -1,7 +1,6 @@
 import type { PlaybackCollection } from "../shared/protocol";
 import { providerForUrl, type ProviderItem } from "../shared/providers";
 
-/** Named destinations, outermost first. Old episode metadata already contains the series URL. */
 export function collectionLinks(collection?: PlaybackCollection): ProviderItem[] {
   if (!collection) return [];
   const provider = providerForUrl(collection.url);

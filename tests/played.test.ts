@@ -55,7 +55,6 @@ test("a programme of every day is one thing, however its episodes are filed", ()
 test("Continue says how much is left, and which one is the next episode", () => {
   const left = { ...episode(2, hour), position: 600, watched: false };
   expect(continueCaption(left)).toEqual({ title: "Harbour", meta: "S1 E2, Part 2, 20 min left" });
-  // Core has it wait there: nobody played it yet.
   expect(timeLeft({ ...episode(3, 0), lastPlayedAt: null })).toBe("next episode");
 });
 

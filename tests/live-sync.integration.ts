@@ -8,7 +8,6 @@ async function grouped() {
   await f.receiver.command({ type: "sharing", sharing: { audio: true, video: true } });
   await f.publisher.command({ type: "playLive", sourceId: "screen", deviceId: f.receiver.id });
   await until(() => !!f.receiver.load());
-  // Live inputs play in sync only when chosen (docs/adr/0001).
   assert.equal((await f.publisher.command({ type: "inSync", inSync: true })).ok, true);
   const delays = await f.speaker(1);
   const other = await f.connect(2, "&audio=1&video=1");

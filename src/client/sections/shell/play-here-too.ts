@@ -3,7 +3,6 @@ import { playOnToo } from "@/session/first-minute";
 import { useSessionGate } from "@/session/session-context";
 import type { PlaybackSummary } from "../../../shared/protocol";
 
-/** Puts this device into a Playback, heard: one muted before is unmuted. */
 export const usePlayHereToo = () => {
   const { state, run } = useSessionGate();
   return async (playback: PlaybackSummary) => {

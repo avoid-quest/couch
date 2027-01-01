@@ -10,7 +10,6 @@ import { ListenButton } from "./ListenButton";
 import { LiveMark } from "./LiveMark";
 import { listeningWords, useListening } from "./useListening";
 
-/** A Live in the now-playing bar: nobody here can pause it, so there is only one's own volume, Leave, and its page. */
 export function LiveBar({
   state,
   connected,
@@ -55,10 +54,8 @@ export function LiveBar({
       }
       choices={
         <>
-          {/* On a phone it stands on the page. */}
           <ToolVolume state={state} connected={connected} run={run} />
           <PlayerControl onPhone={1}>
-            {/* The last sign of a bar ends at the page's edge, not its button; this one has a ground. */}
             <ListenButton listening={listening} className="mr-3.5" />
           </PlayerControl>
         </>

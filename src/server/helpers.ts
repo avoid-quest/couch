@@ -8,18 +8,11 @@ import { unzip, type AsyncUnzipOptions, type Unzipped } from "fflate";
 import type { HelperUpdate } from "../shared/helper-updates";
 import { readStatus, updateStatus, type SelectedHelper } from "./helper-status";
 
-// Core's media helpers. It uses the system's copy when it is recent enough.
-// Otherwise it downloads the official build into <data>/helpers/<name>/<version>,
-// checks its SHA-256 and that it runs. A helper that goes missing or stops working is
-// downloaded again. mpv is fetched only when a channel needs it (#644 ticket 1); Linux
-// has no official build, so it uses the system's.
 export type Helper = "ffmpeg" | "mpv";
 type Release = { version: string; url: string; sha256: string };
 
 const names: Helper[] = ["ffmpeg"];
 const exe = process.platform === "win32" ? ".exe" : "";
-// Official builds per system: for ffmpeg, which publishes source only, Martin Riedl's
-// builds on macOS and Linux and BtbN's (linked from ffmpeg.org) on Windows; mpv's own releases.
 const assets = (
   {
     "darwin-arm64": ["macos/arm64", "macos-14-arm"],
@@ -53,7 +46,6 @@ async function github(
   const asset = release.assets
     .filter((asset) => pick(asset.name))
     .sort((a, b) => b.name.localeCompare(a.name, "en", { numeric: true }))[0];
-  // GitHub records each asset's SHA-256 when it is uploaded.
   if (!asset?.digest?.startsWith("sha256:"))
     throw new Error(`${repo} has no verifiable build for this system`);
   return {
@@ -82,8 +74,6 @@ async function latest(name: Helper): Promise<Release> {
     );
     return { ...build, version: build.name.split("-")[1]! };
   }
-  // Martin Riedl publishes a .sha256 beside each build; the macOS build is also signed (see verify).
-  // Its "latest" link redirects to the versioned build; HEAD requests there can answer 404.
   const redirect = await fetch(
     `https://ffmpeg.martin-riedl.de/redirect/latest/${ffmpeg}/release/ffmpeg.zip`,
     { redirect: "manual", signal: AbortSignal.timeout(30_000) },
@@ -96,8 +86,6 @@ async function latest(name: Helper): Promise<Release> {
 }
 
 function run(path: string, args: string[]): Promise<string | null> {
-  // A fresh macOS download takes seconds to pass its first security scan.
-  // A file that isn't a program throws from execFile itself on macOS (ENOEXEC).
   return new Promise((resolve) => {
     try {
       execFile(path, args, { timeout: 60_000 }, (error, stdout) =>
@@ -137,8 +125,6 @@ async function onPath(name: Helper) {
   return null;
 }
 
-// The executable is the one top-level file. mpv ships an app bundle on macOS and its DLLs
-// beside mpv.exe on Windows.
 async function executable(directory: string, name: Helper) {
   if (name === "mpv") {
     const path = join(
@@ -157,7 +143,6 @@ async function executable(directory: string, name: Helper) {
 }
 
 let root = "";
-// Executables a run is still using; pruning leaves their copies for a later check.
 const inUse = new Map<string, number>();
 type Copy = { version: string; path: string };
 type Choice = Copy & {
@@ -176,7 +161,6 @@ async function remove(name: Helper, entry: string) {
   return true;
 }
 
-// The installed copies that run, newest first. Interrupted downloads and copies that don't run are removed.
 async function installed(name: Helper) {
   if (!root) return [];
   const directory = join(root, name);
@@ -203,15 +187,12 @@ async function verify(name: Helper, path: string) {
     throw new Error("the downloaded ffmpeg isn't signed by Martin Riedl");
 }
 
-// In a thread of its own.
 const unpack = promisify<Uint8Array, AsyncUnzipOptions, Unzipped>(unzip);
 async function install(name: Helper, release: Release) {
   if (!root) throw new Error("Couch's helpers aren't set up, so nothing can be downloaded.");
   console.error(`Couch helpers: downloading ${name} ${release.version}`);
-  // Piece by piece, as all sound passes through this thread.
   const { body, headers } = await get(release.url),
     hash = createHash("sha256"),
-    // What a server or proxy packs on its way comes out longer than its length says.
     length = headers.has("content-encoding") ? 0 : Number(headers.get("content-length")),
     data = new Uint8Array(length || 2 ** 29);
   let size = 0;
@@ -235,7 +216,6 @@ async function install(name: Helper, release: Release) {
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, content, { mode: 0o755 });
   }
-  // macOS mpv zips hold one tarball with the app bundle.
   if (name === "mpv" && files["mpv.tar.gz"]) {
     await tar(join(partial, "mpv.tar.gz"), partial);
     await rm(join(partial, "mpv.tar.gz"));
@@ -255,9 +235,7 @@ async function install(name: Helper, release: Release) {
   };
 }
 
-// Records what was selected and removes the other copies.
 async function select(name: Helper, choice: Choice, copies: Copy[] | null) {
-  // Before startHelpers (tests, one-off tools) there's no helper directory to record in or clean.
   if (!root) return choice;
   const kept = new Set(choice.origin === "managed" ? [choice.version] : []);
   for (const copy of copies ?? [])
@@ -292,8 +270,6 @@ async function check(name: Helper, update = false): Promise<Choice> {
   if (system && systemVersion && recentEnough(name, systemVersion))
     return select(name, { origin: "system", path: system, version: systemVersion }, copies);
   const copy = (await managed())[0];
-  // Ask macOS for its product version, not Darwin's differently numbered kernel.
-  // The official Intel mpv requires 15; older Macs can keep a compatible local copy.
   if (
     name === "mpv" &&
     process.platform === "darwin" &&
@@ -309,8 +285,6 @@ async function check(name: Helper, update = false): Promise<Choice> {
       "This channel needs mpv. Automatic Intel mpv downloads require macOS 15 or later. Install a compatible mpv 0.35 or later on PATH, then try this channel again.",
     );
   }
-  // Manual checks also refresh managed builds. Compatible PATH copies stay with their
-  // package manager, and startup/daily checks retain their compatibility-only policy.
   let error: string | undefined;
   const current = update
     ? await latest(name).catch((failure: Error) => {
@@ -348,7 +322,6 @@ async function check(name: Helper, update = false): Promise<Choice> {
 
 const chosen = new Map<Helper, Promise<string>>();
 
-// Checks run one at a time per helper, so a repair never races an update.
 function queueCheck(name: Helper, run: () => Promise<string>) {
   const previous =
     chosen.get(name)?.then(
@@ -373,7 +346,6 @@ export function checkHelper(name: Helper) {
   return queueCheck(name, () => check(name).then((choice) => choice.path));
 }
 
-// mpv is optional: an update must not install it on a Core that has never needed it.
 export async function helpersToUpdate(directory: string): Promise<Helper[]> {
   const { selected } = await readStatus(directory);
   const needed = root && resolve(root) === resolve(directory) && chosen.has("mpv");
@@ -390,8 +362,6 @@ export async function updateHelper(directory: string, name: Helper): Promise<Hel
     error: string | null = null,
     before: string | undefined;
   try {
-    // Core initializes the helper directory. A status/check route in a test or a server
-    // without helper setup must never fall through to paths relative to an empty root.
     if (!root || resolve(root) !== resolve(directory))
       throw new Error("Couch's media helpers have not been started for this directory.");
     await queueCheck(name, async () => {
@@ -423,11 +393,8 @@ export async function updateHelper(directory: string, name: Helper): Promise<Hel
 
 export function startHelpers(directory: string) {
   root = directory;
-  // What Couch kept for yt-dlp, which it no longer uses.
   for (const entry of ["yt-dlp", "hold.json", "pins"])
     void rm(join(directory, entry), { recursive: true, force: true }).catch(() => {});
-  // Martin Riedl's ffmpeg links a static OpenSSL that doesn't know where the system keeps its
-  // certificates, so every https read failed ("certificate verify failed"). Point it there.
   const certificates = ["/etc/ssl/cert.pem", "/etc/ssl/certs/ca-certificates.crt"].find((file) =>
     existsSync(file),
   );
@@ -439,8 +406,6 @@ export function startHelpers(directory: string) {
   setInterval(all, 24 * 60 * 60 * 1000).unref();
 }
 
-// The helper's path, repaired first if it has gone missing since the last check. Its copy
-// stays on disk until release().
 export async function useHelper(name: Helper) {
   const use = (path: string) => {
     let released = false;

@@ -9,10 +9,6 @@ import { useSessionGate } from "@/session/session-context";
 import { defaultDeviceName } from "../../../shared/devices";
 import { settingsPages, type SettingPlace } from "../../../shared/settings-pages";
 
-/**
- * Who is looking at Settings: this device's name, the Couch's name and whether this device can change the Couch. `known`
- * is false until a remote app's identity arrives, when `administrator` is still a guess.
- */
 export function useSettingsScope() {
   const { identity, localHost, state, details } = useSessionGate();
   const savedName = useLocalDeviceName();
@@ -25,22 +21,16 @@ export function useSettingsScope() {
   return { device, couch, host, administrator, known: !!identity || localHost };
 }
 
-/** What a page is called, in the list, as its title and in the browser's: "This phone". */
 export const pageLabel = (page: SettingPlace) => {
   if (page === "home") return "Home";
   return page === "device" ? lineStart(thisDevice()) : settingsPages[page].label;
 };
 
-/** Whether a TV shows this Couch, the Couch computer's own or one that joined: all of them share one text size. */
 export function useHasTv() {
   const { details, state } = useSessionGate();
   return !!details?.tvPresentation || !!state?.devices?.some((device) => device.tv);
 }
 
-/**
- * Whether this device can use a page. What it may not change isn't shown to it: TV and sound, Network, the lists of
- * channels and stations and the Couch's updates are an admin's. TV and sound needs one of them.
- */
 export function useCanOpen() {
   const { details } = useSessionGate();
   const { administrator } = useSettingsScope();
@@ -57,7 +47,6 @@ export function useCanOpen() {
   };
 }
 
-/** Who can change more than this device can: "Kitchen TV and Marta's phone". Nothing for an admin, or while unknown. */
 export function useCaretakers() {
   const { credentials, connected } = useSessionGate();
   const { administrator, known } = useSettingsScope();

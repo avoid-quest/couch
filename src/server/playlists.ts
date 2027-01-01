@@ -17,7 +17,6 @@ type Options = {
   databasePath: string;
   onChange: () => void;
   queue: (playedBy?: PlaybackActor) => readonly QueueEntry[];
-  /** The queue with what Autoplay goes on with, which can be longer than a list. */
   evening?: (playedBy?: PlaybackActor) => readonly QueueEntry[];
   upNext?: (playedBy?: PlaybackActor) => readonly QueueEntry[];
   loadQueue: (
@@ -57,10 +56,8 @@ function playlistName(value: unknown) {
   return name;
 }
 
-// Made as Core starts: the first one takes 10 ms, and a concert's sound may be waiting by then.
 const eveningDay = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" });
 eveningDay.format();
-/** What a list is called until somebody names it: the day its evening began, which goes on until five. */
 function eveningName(now: Date) {
   const began = new Date(now);
   began.setHours(began.getHours() - 5);
@@ -149,8 +146,6 @@ function resolvedSource(
   });
 }
 
-// Queue sources are original catalog references or user-selected URLs. Resolved
-// provider streams belong to player loads and never enter this table.
 export function capturePlaylistEntries(queue: readonly QueueEntry[]): QueueEntry[] {
   queue = queue.filter((entry) => !entry.liveSourceId);
   if (!queue.length) throw new PlaylistError("Up next is empty. Add something first.");
@@ -232,7 +227,6 @@ export function createPlaylists({
   resolveSource,
 }: Options) {
   const db = openSaved(databasePath);
-  // Saved items with no end said `live`; "Live" now names only the Live mode.
   db.exec(
     `UPDATE saved_playlists SET entries = replace(entries, '"live":true', '"endless":true') WHERE entries LIKE '%"live":true%'`,
   );
@@ -265,8 +259,6 @@ export function createPlaylists({
         : null,
     };
   };
-  // How much each list holds, by its state: every window asks after each change, and reading a hundred long lists for it
-  // takes 45 ms, in which a concert's sound waits.
   let sizes = new Map<string, Size>();
   const summaries = () => {
     const known = new Map<string, Size>();
@@ -282,13 +274,12 @@ export function createPlaylists({
           known.set(state, size);
           return [{ ...list, source: sourceOf(source), ...size }];
         } catch {
-          return []; // One that can't be read doesn't hide the others.
+          return [];
         }
       });
     sizes = known;
     return lists;
   };
-  /** The name, or the name with a number where another list has it. */
   const freeName = (wanted: string) => {
     let name = wanted;
     for (let number = 2; isTaken(name); number++) name = `${wanted.slice(0, 75)} ${number}`;
@@ -305,7 +296,6 @@ export function createPlaylists({
     return upNext(playedBy);
   };
 
-  /** What plays or waits, as an entry of its own: the same thing can be in several lists. */
   const queuedEntry = (entryId: unknown, playedBy?: PlaybackActor): QueueEntry => {
     const entry = queue(playedBy).find(({ id }) => id === entryId);
     if (!entry) throw new PlaylistError("This isn't playing anymore.", 404);
@@ -314,10 +304,8 @@ export function createPlaylists({
   };
 
   return {
-    /** Takes several out at once (saved.ts). */
     take(asked: Parameters<Take>[0]) {
       const taken = takeRows(db, "saved_playlists", asked, (row) => {
-        // Another list can have its name by now.
         const name = freeName(String(row.name));
         return { ...row, name, name_key: name.toLowerCase() };
       });
@@ -347,8 +335,6 @@ export function createPlaylists({
           const source = input.source === undefined ? undefined : playlistSource(input.source);
           const starts = input.entryId !== undefined;
           fields(input, source ? ["source"] : starts ? ["name", "entryId"] : ["name", "scope"]);
-          // Resolve source lists before opening the write transaction so a vanished
-          // playlist or a failed resolver leaves no partial save behind.
           const resolution = source
             ? await resolvedSource(resolveSource, source)
             : {
@@ -362,7 +348,6 @@ export function createPlaylists({
             source || input.name !== undefined ? playlistName(resolution.name) : undefined;
           const entries = JSON.stringify(capturePlaylistEntries(resolution.entries));
           const row = db.transaction(() => {
-            // A second press on Save finds the evening as it was saved.
             const same =
               !chosen &&
               db

@@ -64,7 +64,6 @@ describe("StreamingCommunity playback and inspect", () => {
       fetch: fetchImpl,
     });
     expect(media!.source).toBe(masterUrl);
-    // get() and getMedia() share one GET of the watch page.
     expect(seen.filter((url) => url === watchPage)).toHaveLength(1);
     expect(media!.hls).toBe(true);
     expect(media!.hlsMaxHeight).toBe(480);
@@ -74,7 +73,6 @@ describe("StreamingCommunity playback and inspect", () => {
       "720p": "Up to 720p",
       "480p": "Up to 480p",
     });
-    // In-band HLS subtitles play via hls.js and must not be duplicated as external tracks.
     expect(media!.subtitles).toBeUndefined();
     expect(media!.preview?.metadata?.kind).toBe("cues");
     expect(media!.headers?.referer).toBe(VIX_EMBED);
@@ -186,13 +184,11 @@ describe("StreamingCommunity playback and inspect", () => {
       output: { picture: false, sound: true },
       fetch: fetchImpl,
     });
-    // Multi-audio master stays intact so Core preserves Italian/English audio selection.
     expect(media!.source).toBe(masterUrl);
     expect(media!.hls).toBe(true);
     expect(media!.hlsMaxHeight).toBeUndefined();
     expect(media!.audioOnly).toBeUndefined();
 
-    // Untrusted iframe host or altered VixCloud playlist query parameters fail closed.
     for (const [iframeBody, embedBody] of [
       [`<iframe src="https://evil.example/embed/803748"></iframe>`, vixHtml],
       [

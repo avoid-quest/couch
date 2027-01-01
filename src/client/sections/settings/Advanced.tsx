@@ -3,7 +3,6 @@ import { useLocation } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
 import { Button, Collapsible, CollapsibleContent, CollapsibleTrigger } from "@avoid.quest/ui";
 
-/** What a section holds for the rare day, folded away under its other rows until one presses it or searches for a row. */
 export function Advanced({ children }: { children: ReactNode }) {
   const { setting, __TSR_key: visit } = useLocation({ select: ({ state }) => state });
   const [isOpen, setIsOpen] = useState(!!setting?.advanced);

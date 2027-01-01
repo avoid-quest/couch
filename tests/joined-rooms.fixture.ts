@@ -32,8 +32,6 @@ export const addStation = (f: Awaited<ReturnType<typeof liveFixture>>) => {
   return id;
 };
 
-// Someone hears a film on the TV and adds a speaker. The TV's own sound goes on until the group is heard, a second later:
-// told to follow it before, the TV would be silent for that long. Back alone, it is in step already and only opens its sound.
 export const joined = async (
   f: Awaited<ReturnType<typeof liveFixture>>,
   {
@@ -80,13 +78,13 @@ export const joined = async (
   return { tv, playbackId, told, from, played };
 };
 
-// The speaker never loaded the film itself. It hears the group, which plays on for it until its sound is interrupted anyway.
 export const loadsSince = (client: { messages: ServerMessage[] }, from: number) =>
-  client.messages.slice(from).filter(
-    // The picture that a screen of the group shows is muted.
-    ({ type, ...message }) =>
-      type === "player" &&
-      "command" in message &&
-      message.command.type === "load" &&
-      message.command.output?.sound,
-  ).length;
+  client.messages
+    .slice(from)
+    .filter(
+      ({ type, ...message }) =>
+        type === "player" &&
+        "command" in message &&
+        message.command.type === "load" &&
+        message.command.output?.sound,
+    ).length;

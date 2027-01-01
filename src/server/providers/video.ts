@@ -16,7 +16,6 @@ const videoSites = {
     source: AnimeUnity,
     page: animeUnityPageUrl,
     chunk: 120,
-    // Kit keeps the site's current mirrors.
     options: {},
   },
   animesaturn: {
@@ -89,7 +88,6 @@ function videoCatalogue(provider: VideoSite) {
     const result = sourcePage(provider, value);
     const count = result.count ?? 0;
     if (chunk && count > chunk) {
-      // AnimeUnity's pages go by their first episode, AnimeSaturn's by their place.
       const cursor = (page: number) => String(provider === "animeunity" ? page * chunk + 1 : page);
       result.nextCursor = cursor(1);
       result.lastCursor = cursor(Math.ceil(count / chunk) - 1);
@@ -126,7 +124,6 @@ function videoCatalogue(provider: VideoSite) {
   }
   return { title, browse, load };
 }
-/** A title and its stream, read one after the other so the second reuses the first's page. */
 export function videoEffects(provider: VideoSite, url: string, subtitleLanguage: string) {
   const { source, options } = videoSites[provider];
   return Effect.all([

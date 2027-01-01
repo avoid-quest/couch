@@ -1,15 +1,10 @@
 export type TypedText = {
-  /** What is typed and not saved yet; null while the field shows what is. */
   text: string | null;
   isSaved: boolean;
   error: unknown;
 };
 type Save = (text: string) => Promise<unknown>;
 
-/**
- * A text that is saved once its field is left. One save runs at a time; what is typed meanwhile stays, and is saved
- * after it if the field is left by then. `onLost` hears of a save that fails when nobody sees the field any more.
- */
 export function createTypedText(onLost: (error: unknown) => void) {
   let state: TypedText = { text: null, isSaved: false, error: null };
   let running: string | null = null;
@@ -56,7 +51,6 @@ export function createTypedText(onLost: (error: unknown) => void) {
       set({ text, isSaved: false, error: null });
     },
     save,
-    /** Back to what is saved. */
     undo: () => {
       next = null;
       set({ text: null, error: null });
@@ -64,7 +58,6 @@ export function createTypedText(onLost: (error: unknown) => void) {
     shown: () => {
       isGone = false;
     },
-    /** The page is left with the field on it, as by the browser's Back, which takes the focus from nothing. */
     leave: (saved: string, onSave: Save) => {
       isGone = true;
       save(saved, onSave);

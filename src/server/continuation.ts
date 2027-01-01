@@ -23,8 +23,6 @@ function streamingEpisode(value: string) {
   return title && episode ? { origin: url.origin, title, episode } : null;
 }
 
-// RaiPlay lists what is on every day from its latest episode and a series from its first; what follows an episode is what
-// came out after it. Its title says when: "Puntata del 30/12/2026", or "S11E73" for a soap.
 const aired = ({ title }: ProviderItem) => {
   const [, day, month, year] = /\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/.exec(title) ?? [];
   if (year) return Date.UTC(Number(year), Number(month) - 1, Number(day));
@@ -32,15 +30,12 @@ const aired = ({ title }: ProviderItem) => {
   return episode ? Number(season) * 10_000 + Number(episode) : undefined;
 };
 function firstToLast(items: ProviderItem[]) {
-  // From one to the next, as a programme can hold its seasons from the latest, each from its first episode.
   const steps = items
     .flatMap((item) => aired(item) ?? [])
     .map((at, index, all) => Math.sign(at - (all[index - 1] ?? at)));
   return steps.reduce((sum, step) => sum + step, 0) < 0 ? items.toReversed() : items;
 }
 
-// Only a source's album or numbered series defines automatic continuation.
-// Results stay private to playback; resolving them never edits the manual queue.
 export function createContinuationResolver(loadList = loadProviderList) {
   return async (entry: QueueEntry, signal: AbortSignal): Promise<PlaybackContinuation | null> => {
     signal.throwIfAborted();
@@ -54,7 +49,6 @@ export function createContinuationResolver(loadList = loadProviderList) {
       ? { title: entry.title, url: `${movies123.origin}${movies123.pathname}`, index: undefined }
       : null;
     const provider = providerForUrl(url);
-    // A pasted episode continues through its series or show.
     const anime =
       !entry.collection &&
       (provider === "animesaturn" || provider === "animeunity" || provider === "archives")
@@ -86,7 +80,6 @@ export function createContinuationResolver(loadList = loadProviderList) {
       const container = new URL(collection.url);
       if (/\/season-\d+$/.test(container.pathname)) {
         container.pathname = container.pathname.replace(/\/season-\d+$/, "");
-        // A browsed episode continues its series, not just the visible season.
         collection = { ...collection, url: container.href, index: undefined };
       }
     }
@@ -108,7 +101,6 @@ export function createContinuationResolver(loadList = loadProviderList) {
       );
     };
     const matches = items.flatMap((item, index) => (sameItem(item.url) ? [index] : []));
-    // A video that is gone, or a list that changed, moves an item: where there is only one of it, it's still that one.
     const index =
       matches.find((match) => match === collection.index) ??
       (matches.length === 1 ? matches[0] : undefined);
@@ -136,10 +128,6 @@ export function createContinuationResolver(loadList = loadProviderList) {
   };
 }
 
-/**
- * The episode after one, for Continue. StreamingCommunity has a page for each season, so it is asked for the episode's
- * and, after the last of that, for the next one, not for all thirty.
- */
 export async function nextEpisode(
   finished: QueueEntry,
   signal: AbortSignal,
@@ -156,7 +144,6 @@ export async function nextEpisode(
       if (error instanceof ProviderError && error.status === 404) return;
       throw error;
     });
-    // Asked for a season it doesn't have, a site can show another.
     const isAfter = ({ title }: ProviderItem) => Number(/^S(\d+)E/.exec(title)?.[1]) === season + 1;
     return { ...list, items: [...page.items, ...(after?.items.filter(isAfter) ?? [])] };
   });

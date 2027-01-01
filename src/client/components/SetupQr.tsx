@@ -11,7 +11,6 @@ export function SetupQr({
   address = false,
 }: {
   url: string;
-  /** Says the address too, for a page that doesn't. */
   address?: boolean;
   credentials: { origin: string; token: string };
 }) {
@@ -29,7 +28,6 @@ export function SetupQr({
         Loading…
       </p>
     );
-  // The QR keeps a light ground so every phone camera can read it.
   return (
     <figure className="grid min-w-0 justify-items-center gap-5">
       <div className="rounded-sm bg-foreground p-3 shadow-(--object-shadow)">

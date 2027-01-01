@@ -15,7 +15,6 @@ export const forLaterQuery = (credentials: ApiCredentials) =>
       ),
   });
 
-/** Plays (on the Devices Play on names) or queues a saved item, from its Details, its tile and its Home tile. */
 export const loadForLater = (
   credentials: ApiCredentials,
   id: string,

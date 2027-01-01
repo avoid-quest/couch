@@ -9,7 +9,6 @@ export { canCaptureAudioData as canCaptureAudio } from "@avoid.quest/media/captu
 
 export const SOUND_STOPPED = "The sound stopped. Start sharing again.";
 
-/** What a person reads. `thrown` stands for what the browser threw, which is for the log. */
 function words({ code, message }: AudioDataFailure, thrown: string) {
   if (code === "SAMPLE_RATE_MISMATCH") return `${message} Choose Automatic or another input.`;
   if (code === "CHANNEL_MISMATCH") return "Live audio needs a stereo input. Choose another one.";
@@ -20,7 +19,6 @@ function words({ code, message }: AudioDataFailure, thrown: string) {
   return message;
 }
 
-/** Probe real audio frames before advertising PCM. Never infer audio support from the API symbol. */
 export async function prepareCaptureAudio(
   track: MediaStreamTrack,
   live: boolean,
@@ -30,7 +28,6 @@ export async function prepareCaptureAudio(
   const probe = await probeAudioDataCapturePlain(track, {
     expectedSampleRate,
     channels: live ? 2 : undefined,
-    // A page that is busy for a moment, as when its dialog closes, must not lose what comes meanwhile.
     maxBufferSize: 16,
   });
   if (!probe.ok) throw new Error(words(probe, "The sound couldn't start. Try again."));

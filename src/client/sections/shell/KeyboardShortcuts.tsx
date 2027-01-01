@@ -47,11 +47,9 @@ export function KeyboardShortcuts({
   const seek = transportReady && seekable && !live;
   const seekBy = (seconds: number) => store.state.seek(store.state.currentTime + seconds);
   const toggle = () => (store.state.paused ? store.state.play() : store.state.pause());
-  // On the player the picture's own keys act, which also show what they did.
   const onPicture = (key: string, elsewhere: () => void) => () => {
     if (section !== "Now" || live || !pressOnPicture(key)) elsewhere();
   };
-  // A Live listener controls its own sound, even while controlling a TV.
   const own = live ? state?.devices?.find((device) => device.id === deviceId()) : undefined;
   const canVolume = live ? connected && !!own?.online : available && audioReady;
   const liveArrows = section === "Now" && live && canVolume;

@@ -2,7 +2,6 @@ import { afterAll, beforeEach, expect, mock, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-// Where a TV's keys go on the player, with the page as small as it can be. What they do on the picture is the kit's.
 class Place {
   constructor(readonly inside?: string) {}
   closest = (selector: string) => (selector === this.inside ? this : null);
@@ -92,7 +91,6 @@ beforeEach(() => {
 const nothing = () => {};
 const surface = () => picture as unknown as HTMLElement;
 
-/** A key on a TV, with the focus wherever it is: where that is afterwards. */
 function press(key: string) {
   function Keys() {
     usePlayerKeys({

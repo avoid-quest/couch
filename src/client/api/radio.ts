@@ -63,7 +63,6 @@ export const radioSearchQuery = (
   refresh = false,
 ) =>
   queryOptions({
-    // The external directory is independent of local favorites/source revisions.
     queryKey: [
       source === "Radio directory" ? "radio-directory" : "radio",
       "search",
@@ -71,7 +70,6 @@ export const radioSearchQuery = (
       source === "Radio directory" ? query : "",
     ] as const,
     staleTime: 30_000,
-    // The built-in catalogue is shared; each observer selects its own search.
     select: (data: { stations: RadioStation[]; error?: string }) => {
       if (query.length > 100) throw new Error("Search radio with at most 100 characters.");
       return data;
@@ -100,7 +98,6 @@ export const radioSearchQuery = (
       const results: RadioStation[][] = Array.from({ length: playlists.length }, () => []);
       const failures: string[] = [];
       let index = 0;
-      // Preserve bounded concurrency and usable partial configured-source results.
       await Promise.all(
         Array.from({ length: Math.min(3, playlists.length) }, async () => {
           while (index < playlists.length && !signal.aborted) {

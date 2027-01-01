@@ -8,12 +8,6 @@ import { logMediaDiagnostic, mediaAddress, mediaHeaders } from "./media-diagnost
 import type { WebMediaSource } from "./web-media";
 import { playlistText, playlistTurn, type AudioManifest } from "./source-preparation";
 
-// Pass-through (#644 Delivery): a Device that can't fetch a source itself because of its
-// Origin, CORS or headers gets the bytes through Core. Every source is probed for the
-// destination's access; a web provider's playlists always go through Core, and its files
-// and segments go direct only over HTTPS on the public internet. `relay` sends everything
-// through Core: Core's own decoder, or a Device that failed on a direct address.
-// Playlists are rewritten, other bytes stream through with their Range. Nothing is transcoded.
 type Target = { origin: string; userAgent: string; relay?: boolean };
 type Media = {
   source: string;
@@ -28,9 +22,6 @@ type Media = {
   publicNetwork?: boolean;
   renewal?: WebMediaSource["renewal"];
 };
-// refused: the last error status the source answered, which a browser reports as an unsupported format.
-// limit: the playlist that met a limit of Couch's own, and what to tell people about it.
-// mimeType: what the source's server calls its sound, if it names one.
 type Relay = {
   id: string;
   playbackId: string;
@@ -41,12 +32,7 @@ type Relay = {
   audioCors?: boolean;
   audioManifest?: AudioManifest;
   createdAt: number;
-  // The address it gave the Device, its own or Core's.
   given?: string;
-  // Shared by every request on this route: one probe of the first segment decides them all.
-  // origin: the probed segment's, the only one a web provider's segments may be read from directly.
-  // missing: a finished item's segments that the source fails to send, and when the Device last asked for each.
-  // subtitles: the subtitles' playlists and their segments.
   segments: {
     direct?: Promise<boolean>;
     origin?: string;
@@ -64,13 +50,9 @@ type Relay = {
   hlsMaxHeight?: number;
   renewal?: Media["renewal"];
   logged: Set<string>;
-  // Hears that a playlist's answer broke off, too late for an error status.
   brokeOff?: () => void;
 };
 type Kind = "playlist" | "bytes";
-// One upstream read of a playlist, shared by every route of its Playback: Core's sound decoder and
-// every screen get the same text, so one provider session serves them all (Twitch: the same ads).
-// text: the playlist, when the source answered one.
 type Read = {
   playbackId: string;
   at: number;
@@ -78,9 +60,6 @@ type Read = {
   answer: Promise<{ status: number; url: string; response: Response; text?: string }>;
 };
 
-// Upstream addresses a renewal replaced, for one Playback. A finished playlist can name 32,000 of 1.3 kB, anew every
-// six hours, so only its current ones are kept whole; an older one is known by its digest, as a place in the list.
-// lists: by the playlist's current address.
 type List = { urls: string[] };
 type Renewed = {
   aliases: Map<string, string>;
@@ -88,21 +67,13 @@ type Renewed = {
   places: Map<string, { list: List; at: number }>;
 };
 
-// A master, or a media playlist that won't change (VOD, ENDLIST), is read once for the item. An
-// endless one at most every half target duration: a client that reloads and sees no change asks
-// again after half the target duration (RFC 8216 §6.3.4), so a screen waits no longer for news.
 const playlistAge = (text: string) => {
   if (/^#EXT-X-(?:STREAM-INF:|MEDIA:|ENDLIST|PLAYLIST-TYPE:VOD)/m.test(text)) return Infinity;
   const target = Number(/^#EXT-X-TARGETDURATION:(\d+(?:\.\d+)?)/m.exec(text)?.[1]);
   return target > 0 ? target * 500 : 0;
 };
-// A refused address may be a link that expired, so Core resolves the item again once. A 404
-// counts only when a fresh read repeats it (playlistOf); a segment's 404 is one an endless
-// playlist dropped, not an expired link.
 const refusal = (status: number, segment = false) =>
   [401, 403, 410].includes(status) || (!segment && status === 404);
-// The expiry a link names, in ms: googlevideo's expire= (or /expire/<s>/ in its playlists'
-// paths), or "expires" in a token parameter (Twitch's usher).
 const linkExpiry = (url: string) => {
   const address = URL.parse(url);
   if (!address) return undefined;
@@ -114,11 +85,7 @@ const linkExpiry = (url: string) => {
   ].find((value) => !!value && /^\d{9,11}$/.test(value));
   return named ? Number(named) * 1000 : undefined;
 };
-// Core renews this long before a link's expiry: resolving a page takes seconds, and a hung one gives
-// up after 30 s (the resolution's own timeout), so a second try still fits before the link fails.
 const renewAhead = 60_000;
-// The masters' variants and renditions, each with what identifies it across two resolutions of
-// one item: its tag without its address and bandwidth, which a provider may re-measure.
 const variantsOf = (text: string, base: string) => {
   const lines = text.split(/\r?\n/).map((line) => line.trim());
   return lines.flatMap((line, index) => {
@@ -150,16 +117,11 @@ const limitMessage = (error: unknown) => {
     return "The website took too long to send this. Try again.";
 };
 
-// hls.js takes a 5xx for a hiccup and asks for the segment for 15 s before it plays another quality; after a 404 it
-// does at once. So Core reads a failed segment of a finished item once more, a second later as hls.js would, and
-// then calls it missing. hls.js asks for that one again only when it has nothing else to play, after 8 s at most (its
-// fragLoadPolicy), plus the time a slow source takes to answer. Later than that somebody went back to it.
 const hiccup = 1000;
 const asksAgainWithin = 12_000;
 
 const playlistType = (type: string | null, url: string) =>
   /mpegurl/i.test(type ?? "") || /\.m3u8$/i.test(new URL(url).pathname);
-// Tags whose URI is another playlist; every other URI is a segment, key or map.
 const playlistTag = /^#EXT-X-(?:MEDIA|I-FRAME-STREAM-INF|RENDITION-REPORT):/;
 const forwarded = [
   "content-type",
@@ -170,8 +132,6 @@ const forwarded = [
   "last-modified",
   "etag",
 ];
-// Native HLS decoders check segment extensions before reading bytes. Preserve a
-// media suffix outside the encoded upstream query (which may end in a token).
 const mediaExtension = (url: string) => {
   try {
     return (
@@ -181,11 +141,9 @@ const mediaExtension = (url: string) => {
     );
   } catch {
     return "ts";
-  } // Malformed unsigned requests still fail capability validation.
+  }
 };
 
-// Variants taller than the chosen quality leave the master; those without a RESOLUTION
-// (audio only) stay, and a master with nothing at or below it stays whole.
 const capVariants = (lines: string[], maxHeight: number) => {
   const height = (line: string) => Number(/RESOLUTION=\d+x(\d+)/.exec(line)?.[1] ?? 0);
   const variants = lines.filter((line) => line.startsWith("#EXT-X-STREAM-INF:"));
@@ -201,8 +159,6 @@ const capVariants = (lines: string[], maxHeight: number) => {
   });
 };
 
-// A server can mislabel an extensionless playlist. Inspect a small prefix before
-// giving bytes to a decoder, which otherwise may follow the original HLS URIs.
 async function sniffPlaylist(
   response: Response,
 ): Promise<{ response: Response; playlist: boolean }> {
@@ -240,9 +196,6 @@ async function sniffPlaylist(
   return { response: replay, playlist: /^\uFEFF?#EXTM3U/.test(prefix.toString("utf8")) };
 }
 
-// Keep source credentials on their original origin, including when a playlist
-// names another host, port or scheme. Provider context may follow CDN children.
-// A renewed item's fresh headers (cookies, authorization) replace the ones it was prepared with.
 const relayHeaders = (relay: Relay, url: string) => {
   const headers = new Headers(relay.renewal?.headers ?? relay.headers);
   if (!headers.has("user-agent")) headers.set("user-agent", relay.target.userAgent);
@@ -251,10 +204,6 @@ const relayHeaders = (relay: Relay, url: string) => {
   return Object.fromEntries(headers);
 };
 
-// Asks as the Device would, with its Origin and User-Agent. hls.js and mpegts.js read with
-// CORS, so they also need the source to share it. A source Core can't fetch either stays
-// direct, so the Device reports the source's own error. An HTTPS page can't load http://
-// media at all (mixed content), so Core relays those whenever it can fetch them (#644 ticket 8).
 async function probe(
   url: string,
   relay: Relay,
@@ -294,10 +243,6 @@ async function probe(
   return { direct: sameOrigin || shared || !(cors || playlist), playlist };
 }
 
-// A web provider's file is direct only over HTTPS, when Core's pinned request, asking as the
-// Device would, reached a public address that answered and allows the Device to read it.
-// Its playlists never are: Core reads each one and checks every address in it. A provider
-// that needs Core's headers or cookies refuses this request, so it stays relayed.
 async function probePublic(
   url: string,
   relay: Relay,
@@ -306,8 +251,6 @@ async function probePublic(
   publicRequest: typeof fetch,
 ) {
   const named = playlistType(null, url);
-  // Core follows each redirect itself: publicFetch upgrades a googlevideo hop to http://, which
-  // the Device would follow as it is and then block as mixed content. Every hop must be HTTPS.
   const result = await fetchWithValidatedRedirectResult({
     url,
     httpsOnly: true,
@@ -325,7 +268,6 @@ async function probePublic(
     return { direct: false, playlist: named };
   }
   const { response, resolvedUrl: address } = result;
-  // A mislabelled playlist is found by its first bytes, as the relay does.
   const sniffed = await sniffPlaylist(response).catch(() => null);
   await sniffed?.response.body?.cancel().catch(() => {});
   const playlist =
@@ -339,11 +281,6 @@ async function probePublic(
   };
 }
 
-// Relay addresses are signed for one Playback, so Core relays only what it resolved for the
-// current Playback and the playlists it relayed; it is never an open proxy. Only Devices
-// that were sent a load command learn them, like subtitle paths.
-// `current` says whether a transport still plays, in whichever Playback (#644 ticket 9).
-// `stuck` hears of the load, by the address it gave, whose Device needs a segment that the source fails to send.
 export function createPassThrough(
   current: (playbackId: string) => boolean,
   publicRequest: typeof fetch = publicFetch,
@@ -351,8 +288,7 @@ export function createPassThrough(
 ) {
   const key = randomBytes(32);
   const relays = new Map<string, Relay>();
-  const linesPerTurn = 32; // About half a millisecond of work.
-  // A media playlist's segments, init files and keys, in order.
+  const linesPerTurn = 32;
   const resourcesOf = async (text: string, base: string) => {
     const named = text
       .split(/\r?\n/)
@@ -377,12 +313,10 @@ export function createPassThrough(
     return relay?.playbackId === playbackId ? relay : undefined;
   };
   const reads = new Map<string, Read>();
-  // Per Playback: every link Core gave keeps working.
   const renewed = new Map<string, Renewed>();
   const renewedAddress = (playbackId: string, url: string) => {
     const known = renewed.get(playbackId);
     if (!known) return url;
-    // A place may lead to a list that ended, whose address another list renews: a key that both name.
     for (let hops = 0; hops < 64; hops++) {
       const place = known.places.get(hash("sha256", url, "base64url"));
       const next = known.aliases.get(url) ?? place?.list.urls[place.at];
@@ -400,9 +334,6 @@ export function createPassThrough(
         reads.delete(key);
     for (const playbackId of renewed.keys()) if (!current(playbackId)) renewed.delete(playbackId);
   };
-  // hls.js gives up on a playlist that hasn't answered in 10 s (its playlistLoadPolicy), so one
-  // slow read never holds every screen's reload longer than that. It asks three times, though, and
-  // joins the same read: a long video's playlist, megabytes once, has all 30 s to arrive.
   const shared = (
     playbackId: string,
     url: string,
@@ -422,7 +353,7 @@ export function createPassThrough(
     const read: Read = {
       playbackId,
       at: Date.now(),
-      maxAge: Infinity, // Until it answers, every request waits for this one read.
+      maxAge: Infinity,
       answer: (async () => {
         const expiry = linkExpiry(url);
         if (expiry !== undefined && expiry - Date.now() < renewAhead) expiring?.();
@@ -434,7 +365,6 @@ export function createPassThrough(
           await response.body?.cancel().catch(() => {});
           return answer;
         }
-        // Media that says so ends here unread; any other answer is a playlist by its first bytes.
         const type = response.headers.get("content-type") ?? "";
         const named = playlistType(type, answer.url);
         const sniffed =
@@ -461,14 +391,6 @@ export function createPassThrough(
     );
     return read.answer;
   };
-  // Core resolves the item again, once at a time for every route of its resolution, and maps each
-  // old address (the master, its variants and renditions, a file, a finished playlist's segments,
-  // init files and keys) onto the new one. Each address renews the item once, so an address and the
-  // expiry it names never renew it twice; a renewal that leaves its address as it was, or as close
-  // to expiry, is the last, except an endless stream's segment: the stream's next playlist read
-  // names new ones. Until one of its segments answers, a segment its playlists named before that
-  // renewal is passed on refused, and one they named since spends it: a fresh resolution didn't
-  // cure that refusal. One that fails (the provider or network) may be tried once more.
   const renew = (relay: Relay, trigger: string, segment = false): Promise<boolean> => {
     const renewal = relay.renewal;
     if (!renewal || renewal.spent) return Promise.resolve(false);
@@ -484,8 +406,6 @@ export function createPassThrough(
       const previous = renewal.current;
       const fresh = await renewal.renew(AbortSignal.timeout(30_000));
       renewal.headers = fresh.headers ?? {};
-      // Every playlist of the item is read afresh: one whose address stayed the same may name
-      // addresses that changed (a master's signed variants, a finished playlist's segments).
       const cached = [...reads].filter(([, read]) => read.playbackId === relay.playbackId);
       for (const [key] of cached) reads.delete(key);
       const old = new Map<string, Awaited<Read["answer"]> & { text: string }>();
@@ -525,8 +445,6 @@ export function createPassThrough(
         }
       }
       for (const [from, to] of pairs) if (from && to && from !== to) aliases.set(from, to);
-      // A finished media playlist keeps its segments in order: each old one maps to the fresh
-      // one in its place, so a picture paused past its links' expiry continues where it was.
       const finished = new Set<string>();
       for (const [url, answer] of old) {
         if (playlistAge(answer.text) !== Infinity || variantsOf(answer.text, answer.url).length)
@@ -543,7 +461,6 @@ export function createPassThrough(
           if (!same) continue;
           places.set(hash("sha256", segment, "base64url"), { list, at });
         }
-        // A list that changed its length ends here: its places would name other pieces of a later one.
         lists.delete(url);
         if (!same) continue;
         list.urls = to;
@@ -578,11 +495,8 @@ export function createPassThrough(
       .finally(() => (renewal.pending = undefined));
     return renewal.pending;
   };
-  // Whether a refused address now reads from a renewed one: this request renewed the item, or
-  // another just did. A renewed item refused again is spent.
   const renewedFor = async (relay: Relay, url: string, address: string, segment = false) =>
     (await renew(relay, address, segment)) || renewedAddress(relay.playbackId, url) !== address;
-  // A playlist through the shared read; a refusal renews the link once and reads again.
   const playlistOf = async (relay: Relay, url: string) => {
     let address = url;
     const read = () => {
@@ -596,15 +510,12 @@ export function createPassThrough(
       );
     };
     let answer = await read();
-    // A 404 is a refusal only when a fresh read repeats it.
     if (answer.status === 404) answer = await read();
     if (!refusal(answer.status)) return answer;
     if (await renewedFor(relay, url, address)) {
       answer = await read();
       if (refusal(answer.status) && relay.renewal) relay.renewal.spent = true;
     }
-    // A source Core can't renew (radio, Live TV) may have expired its master's addresses, and a
-    // spent renewal leaves the item dead: the next load resolves it and reads them afresh.
     if (refusal(answer.status) && (!relay.renewal || relay.renewal.spent)) {
       if (relay.renewal) relay.renewal.dead = true;
       for (const [key, saved] of reads)
@@ -613,16 +524,12 @@ export function createPassThrough(
     return answer;
   };
 
-  // asked: the address the Device has of this playlist.
   async function rewrite(text: string, base: string, relay: Relay, asked: string) {
     await playlistTurn();
     let lines = text.split(/\r?\n/);
     await playlistTurn();
     const master = lines.some((line) => /^#EXT-X-(?:STREAM-INF|MEDIA):/.test(line));
     if (master && relay.hlsMaxHeight) lines = capVariants(lines, relay.hlsMaxHeight);
-    // Public providers never hand a player an unchecked URI, including keys, maps,
-    // low-latency parts and renditions. Variable substitution and content steering
-    // can introduce destinations after rewriting, so fail closed on those features.
     if (
       relay.publicNetwork &&
       (/#EXT-X-(?:DEFINE|CONTENT-STEERING):/.test(text) || text.includes("{$"))
@@ -632,9 +539,7 @@ export function createPassThrough(
       try {
         const url = new URL(uri, base);
         if (/^https?:$/.test(url.protocol) && !url.username && !url.password) return url.href;
-      } catch {
-        /* Reject malformed public media references. */
-      }
+      } catch {}
       if (relay.publicNetwork)
         throw new Error("This playlist contains an unsupported destination.");
       return null;
@@ -644,7 +549,6 @@ export function createPassThrough(
     const finished = !master && playlistAge(text) === Infinity;
     if (finished) relay.segments.finished = true;
     const isSubtitles = finished && relay.segments.subtitles.has(asked);
-    // Segments stay direct when the Device may read them (Twitch's allow every Origin).
     if (!relayed && first && absolute(first.trim()) && !relay.segments.direct) {
       const url = absolute(first.trim())!;
       relay.segments.origin = new URL(url).origin;
@@ -657,7 +561,6 @@ export function createPassThrough(
       ).then((answer) => (relay.segments.answered = answer.direct));
     }
     const segments = relayed ? false : ((await relay.segments.direct) ?? !relay.publicNetwork);
-    // A web provider's segments elsewhere than the probed origin stay relayed.
     const direct = (url: string) =>
       segments && (!relay.publicNetwork || new URL(url).origin === relay.segments.origin);
     const to = (uri: string, playlist: boolean, subtitles = isSubtitles) => {
@@ -673,11 +576,9 @@ export function createPassThrough(
     };
     const rewritten = (raw: string) => {
       const line = raw.trim();
-      // Players end a line at these too, and would read an address behind one that nobody checked.
       if (relay.publicNetwork && /[\r\0\u2028\u2029]/.test(line))
         throw new Error("This playlist contains an unsupported line break.");
       if (!line.startsWith("#")) return line ? to(line, master) : line;
-      // One URI a line, as HLS has it: thousands would each become a long link within one turn.
       if (relay.publicNetwork && /[:,]\s*[\w-]*URI\s*=/.test(line.replace(/([:,]URI=)"[^"]+"/, "")))
         throw new Error("This playlist contains an unsupported destination attribute.");
       return line.replace(
@@ -686,9 +587,6 @@ export function createPassThrough(
           `${name}"${to(uri, playlistTag.test(line), isSubtitles || line.includes("TYPE=SUBTITLES"))}"`,
       );
     };
-    // Each piece is made when the Device takes it: none waits in memory, and none is made once it has left.
-    // A later piece that can't be relayed breaks the answer off. hls.js then drops all of it; FFmpeg plays what came
-    // before, which was checked.
     let at = 0;
     const piece = () => {
       const part = lines.slice(at, (at += linesPerTurn));
@@ -714,9 +612,6 @@ export function createPassThrough(
   }
 
   const api = {
-    // Native decoders always reach a literal loopback address, independently of
-    // the UI listener's COUCH_HOST/TLS configuration. This listener serves only
-    // the same signed, active playback capabilities as the public relay route.
     async coreOrigin(): Promise<string> {
       if (closed) throw new Error("The media relay is closed.");
       internal ??= serve({
@@ -738,14 +633,11 @@ export function createPassThrough(
       relays.clear();
       await (await internal)?.stop();
     },
-    // Core's own playlist reads while it prepares a Playback (the master its sound is chosen from)
-    // share the relay's reads, so Core and the screens start from one provider session.
     reader:
       (playbackId: string) =>
       (url: string, headers: Record<string, string>, publicNetwork: boolean) =>
         shared(playbackId, renewedAddress(playbackId, url), publicNetwork, headers).then(
           ({ status, url: answered, text, response: { ok } }) => {
-            // An answer that isn't a playlist reads as one Core can't use (415).
             const response =
               text === undefined
                 ? new Response(null, { status: ok ? 415 : status })
@@ -757,20 +649,15 @@ export function createPassThrough(
             return response;
           },
         ),
-    // The reporting window names its loaded capability, not another Core or screen relay.
     refused(playbackId: string, source: string) {
       const relay = relayOf(playbackId, source);
       return relay?.playbackId === playbackId ? relay.refused : undefined;
     },
-    // What to tell people when a load met one of Couch's own limits, which its Device reads as a refusal.
     limit: (playbackId: string, source: string) => relayOf(playbackId, source)?.limit?.message,
-    // Once it plays, a limit it met on the way explains no later error.
     plays(playbackId: string, source: string) {
       const relay = relayOf(playbackId, source);
       if (relay) relay.limit = undefined;
     },
-    // Whether a Device's load reads anything straight from its source: a source or audio
-    // address of its own, or a relayed playlist whose segments it reads directly.
     direct(playbackId: string, sources: Array<string | undefined>) {
       return sources.some((source) => {
         const address = source ? URL.parse(source) : null;
@@ -779,7 +666,6 @@ export function createPassThrough(
         return !!relayOf(playbackId, source!)?.segments.answered;
       });
     },
-    // Whether a page may read a load's sound for Web Audio: it was prepared for that, or all of it comes through Core.
     readable(playbackId: string, { source, audioSource }: Pick<Media, "source" | "audioSource">) {
       return (
         [...relays.values()].some(
@@ -787,7 +673,6 @@ export function createPassThrough(
         ) || !api.direct(playbackId, [source, audioSource])
       );
     },
-    // Chooses Direct or Pass-through for each stream this Device will fetch, and says whether the source is HLS.
     async prepare<T extends Media>(
       playbackId: string,
       media: T,
@@ -805,15 +690,10 @@ export function createPassThrough(
           throw new Error("Public media requires a protected playback route.");
         return media;
       }
-      // Core and Devices can prepare the same Playback with different upstream
-      // headers. One capability per preparation keeps every child on its route.
-      // The single source-header map authorizes only the main source's origin;
-      // a separate audio URL or redirected playlist cannot expand that trust.
       const relay: Relay = {
         id: randomBytes(16).toString("hex"),
         playbackId,
         credentialOrigin: new URL(media.credentialOrigin ?? media.source).origin,
-        // A native player (mpv) would fetch outside Core's pinned request, so it reads only the relay.
         target: media.mpv && media.publicNetwork ? { ...target, relay: true } : target,
         headers,
         publicNetwork: media.publicNetwork,
@@ -829,10 +709,7 @@ export function createPassThrough(
         logged: new Set(),
       };
       const route = async (resolved: string) => {
-        // A renewed item's late preparation reads its current address.
         const url = renewedAddress(playbackId, resolved);
-        // A web provider's playlist always goes through Core, and its extractor already knows
-        // the transport; nothing at all is probed for a target the relay must serve.
         const named =
           (resolved === media.source && !!(media.hls || media.hlsSelection)) ||
           playlistType(null, url);
@@ -840,7 +717,6 @@ export function createPassThrough(
           relay.publicNetwork && (named || relay.target.relay)
             ? { direct: false, playlist: named }
             : await probe(url, relay, !!media.mpegts || audioCors, signal, publicRequest);
-        // Web Audio needs readable audio, including every HLS child; a native media element alone does not.
         return {
           url:
             answer.direct && !relay.target.relay && !(audioCors && answer.playlist)
@@ -859,7 +735,6 @@ export function createPassThrough(
       if (closed) throw new Error("The media relay is closed.");
       const source = main.url,
         audioSource = audio?.url;
-      // Quality changes prepare a new transport before it becomes current.
       for (const [id, saved] of relays)
         if (!current(saved.playbackId) && Date.now() - saved.createdAt > 60_000) relays.delete(id);
       relay.given = source;
@@ -878,7 +753,6 @@ export function createPassThrough(
         ...(main.playlist ? { hls: true } : {}),
       };
     },
-    // GET /api/relay/<playbackId>/<kind>/<signature>?url=<source>
     async serve(request: Request): Promise<Response> {
       const address = new URL(request.url);
       const [playbackId = "", kind = "", signature = ""] = address.pathname.split("/").slice(3);
@@ -896,8 +770,6 @@ export function createPassThrough(
       )
         return new Response(null, { status: 404 });
       const range = request.headers.get("range");
-      // The same Playback can have a loopback decoder and multiple browser origins.
-      // Keep child links on the origin serving this request, not the last prepared Device.
       const destination: Relay = {
         ...relay,
         target: { ...relay.target, origin: address.origin },
@@ -914,7 +786,6 @@ export function createPassThrough(
         const stream =
           url === relay.source ? "main" : url === relay.audioSource ? "audio" : "child";
         const entry = `${stream}:${status}:${failure}`;
-        // First answer and distinct failures, bounded per route; never log every range or HLS segment.
         if (
           (stream === "child" && status < 400) ||
           relay.logged.has(entry) ||
@@ -944,13 +815,9 @@ export function createPassThrough(
         });
       };
       destination.brokeOff = () => diagnostic(502, undefined, true);
-      // The last answer stands: a refusal is forgotten once the source answers again.
       const answered = (status: number) =>
         (relay.refused = status >= 400 && status <= 599 && status !== 416 ? status : undefined);
       const playlistResponse = async (text: string, base: string) => {
-        // YouTube refreshes child signatures on each master request. Build one
-        // standard HLS variant from the exact pair Core selected, retaining
-        // its quality and language without comparing fresh signed URLs.
         const selection = url === relay.source ? relay.hlsSelection : undefined;
         if (selection)
           text = `#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Audio",DEFAULT=YES,AUTOSELECT=YES,URI="${selection.audio}"\n#EXT-X-STREAM-INF:BANDWIDTH=${selection.bandwidth},AUDIO="audio"\n${selection.video}\n`;
@@ -969,8 +836,6 @@ export function createPassThrough(
           if (relay.limit?.url === url) relay.limit = undefined;
           return await playlistResponse(answer.text, answer.url);
         }
-        // A file of the item renews like a playlist when it is refused, and a segment when its
-        // link is (401, 403, 410): a finished playlist's segments map onto the renewed ones.
         const file = url === relay.source || url === relay.audioSource;
         let address = url;
         const read = () => {
@@ -983,12 +848,10 @@ export function createPassThrough(
           });
         };
         upstream = await read();
-        // A file's 404 is a refusal only when a fresh read repeats it.
         if (file && upstream.status === 404) {
           await upstream.body?.cancel().catch(() => {});
           upstream = await read();
         }
-        // An endless stream's segment keeps its refused address: the player reads new ones.
         if (
           refusal(upstream.status, !file) &&
           (await renewedFor(relay, url, address, !file)) &&
@@ -1004,7 +867,6 @@ export function createPassThrough(
           relay.renewal.dead = true;
         if (!file && upstream.ok && relay.renewal) relay.renewal.stale = undefined;
         const asked = relay.segments.missing.get(url);
-        // Subtitles have no other quality, and hls.js ends the film at once over a 404 of theirs.
         const mayMiss = !file && relay.segments.finished && !relay.segments.subtitles.has(url);
         const missing = () => mayMiss && upstream.status >= 500;
         if (missing() && asked === undefined) {
@@ -1044,7 +906,6 @@ export function createPassThrough(
         const value = upstream.headers.get(name);
         if (value) headers.set(name, value);
       }
-      // Media goes on as it comes. Some servers call a live stream text, and compressing one holds its sound back.
       headers.append("Cache-Control", "no-transform");
       return new Response(upstream.body, { status: upstream.status, headers });
     },

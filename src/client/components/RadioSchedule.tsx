@@ -7,7 +7,6 @@ import { metaLine } from "@/media-caption";
 import { isToday, language } from "@/time-format";
 import { cn } from "@/lib/utils";
 
-/** Couch's clock (time-format.ts): local hours and minutes, with the weekday only when it isn't today. */
 export const radioTime = (at: number, now = Date.now()) =>
   new Date(at).toLocaleString(language, {
     ...(isToday(at, now) ? {} : { weekday: "short" }),
@@ -16,7 +15,6 @@ export const radioTime = (at: number, now = Date.now()) =>
     hour12: false,
   });
 
-/** A broadcast's progress as the Stage's progress line, with what's left and its local window; never a seek control. */
 export function RadioProgress({
   show,
   className,
@@ -37,7 +35,6 @@ export function RadioProgress({
   );
 }
 
-/** A schedule line, as Live TV's guide says it: the start time, light, then the title. */
 export function RadioSlot({
   show,
   className,
@@ -55,7 +52,6 @@ export function RadioSlot({
   );
 }
 
-/** What follows the show: a schedule line, its categories and end, then its synopsis. Nothing of the live show carries over. */
 export function RadioNext({ show, className }: { show?: RadioScheduleEntry; className?: string }) {
   if (!show) return null;
   return (
@@ -89,7 +85,6 @@ export function RadioNext({ show, className }: { show?: RadioScheduleEntry; clas
   );
 }
 
-/** A station under its show: its link (or its name on its own page), then its tags. */
 export function RadioStationLine({
   station,
   tags = [],

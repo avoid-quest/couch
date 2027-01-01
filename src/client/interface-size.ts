@@ -95,8 +95,6 @@ export function useInterfaceSize(appearance = defaultTvAppearance) {
       ? appearance.confirmedSize
       : appearance.size
     : remote;
-  // Keep persisted choices and remote scaling. The old wider TV steps
-  // (1.35/1.75) predate the deduplicated scaling and read as bloat now.
   const scale = size;
   useLayoutEffect(() => {
     document.documentElement.style.setProperty("--interface-scale", String(scale));

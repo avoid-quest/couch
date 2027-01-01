@@ -62,7 +62,6 @@ test(
     const rebound = await f.connect(0);
     assert.equal(rebound.id, identity.id);
     assert.equal((await f.api("/api/devices/me")).status, 200, "rebinding preserves the token");
-    // Keep sending valid PCM: a stalled or malformed upload must not explain its closure.
     await until(
       () =>
         f.publisher.socket.readyState === WebSocket.CLOSED &&

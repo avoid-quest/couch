@@ -41,7 +41,6 @@ function fixture(t: TestContext, resolve: () => MediaSource["chapters"]) {
       });
       await setImmediate();
     },
-    // As a Device reports: it knows nothing of chapters.
     report: () => {
       const { chapters: _chapters, ...player } = session.state.player;
       session.observe({
@@ -61,7 +60,7 @@ test("an item keeps its chapters through reports and another quality", async (t)
   let resolved: MediaSource["chapters"] = chapters;
   const f = fixture(t, () => resolved);
   await f.play("abcdefghijk");
-  resolved = undefined; // Only the first resolution has them: nothing gives them again.
+  resolved = undefined;
   assert.deepEqual(f.session.state.player.chapters, chapters);
   f.report();
   assert.deepEqual(f.session.state.player.chapters, chapters);

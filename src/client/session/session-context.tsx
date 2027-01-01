@@ -68,7 +68,6 @@ const domains: readonly Domain[] = [
   "display",
 ];
 
-// These change how the current item plays, never what an Undo brings back, so a coming Undo is still offered.
 const keepsUndo = new Set<Action["type"]>([
   "volume",
   "mute",
@@ -87,7 +86,6 @@ const queues = (action: Action) =>
     : ["enqueue", "enqueueProvider", "enqueueRadio", "enqueueWeb"].includes(action.type) &&
       !("playNow" in action && action.playNow);
 
-/** What a finished command changed: its answer can come before the snapshot that shows it. */
 async function untilFound<Found>(find: () => Found[], isCurrent: () => boolean) {
   let found = find();
   for (let tries = 0; !found.length && tries < 20 && isCurrent(); tries++) {
@@ -142,23 +140,17 @@ export type SessionGateValue = SessionBag & {
   run: (action: Action, targetDeviceId?: string) => Promise<boolean>;
   queue: <T>(work: () => Promise<T>) => Promise<T>;
   offerUndo: (text: string, undo: () => Promise<unknown>, limits?: UndoLimits) => void;
-  // Pairing origin for a new remote, and the code from a scanned pairing link.
   pairingOrigin: string;
   linkedPairingCode: string;
   savePairing: (credentials: Required<Credentials>) => void;
   unpair: () => void;
-  // `quality` is what to ask for where Play goes, `own` what somebody chose for this Device's screen.
   videoQualityPreference: ReturnType<typeof useVideoQualityPreference> & { own: VideoQuality };
   screenWakeLock: ReturnType<typeof useScreenWakeLock>;
   remoteControlEnabled: boolean;
   playerTarget?: { id: string; status: string };
-  // The request to choose where a shared source plays that was last closed. It outlives the player
-  // surfaces, so moving between the now-playing bar and Now Playing does not reopen it.
   dismissedChooser: string | null;
   dismissChooser: (request: string) => void;
-  // This window's own request after Play on a source's publisher, unless Core asks everyone (choosesHere).
   requestedChooser: string | null;
-  // Opens the mixer for the playback this window views, as this window's own request.
   openMixer: () => void;
 };
 
@@ -174,7 +166,6 @@ export function useOptionalSessionGate(): SessionGateValue | null {
 
 export function SessionGate({ children }: PropsWithChildren) {
   const device = usePlaybackDevice();
-  // In Full mode this page is this computer's Core and connects as its host.
   const localHost = nativeHost && device?.mode === "local";
   const [credentials, setCredentials] = useState<Credentials | null>(() =>
     localHost ? null : storedCredentials(),
@@ -189,7 +180,6 @@ export function SessionGate({ children }: PropsWithChildren) {
   const [dismissedChooser, setDismissedChooser] = useState<string | null>(null);
   const [requestedChooser, setRequestedChooser] = useState<string | null>(null);
   const chooserRequests = useRef(0);
-  // Closing the mixer answers this window's request too.
   const dismissChooser = useCallback((request: string) => {
     setDismissedChooser(request);
     setRequestedChooser(null);
@@ -209,8 +199,6 @@ export function SessionGate({ children }: PropsWithChildren) {
     }
     dispatchTvRoute(key);
   }
-  // A controller's key applies at once, in the frame that read it while Couch had focus, never after it lost focus.
-  // It is the TV's own input, not a phone's Remote.
   const navigateByGamepad = useEffectEvent((key: NavigationKey) => {
     if (wakeTvRest()) return;
     document.documentElement.setAttribute("data-keyboard", "");
@@ -225,7 +213,6 @@ export function SessionGate({ children }: PropsWithChildren) {
         ({ readGamepads }) => {
           if (!isOver) stop = readGamepads(navigateByGamepad);
         },
-        // The next controller asks for it again.
         () => {
           if (!isOver) window.addEventListener("gamepadconnected", load, { once: true });
         },
@@ -238,8 +225,6 @@ export function SessionGate({ children }: PropsWithChildren) {
     };
   }, []);
 
-  // Session snapshots invalidate Query directly without re-rendering SessionGate when only
-  // domain versions changed (for example periodic playback progress saves).
   const revisions = useRef<{ client: QueryClient; versions: SessionState["versions"] } | null>(
     null,
   );
@@ -287,13 +272,11 @@ export function SessionGate({ children }: PropsWithChildren) {
   );
   const qualities = useRef(videoQualityPreference);
   qualities.current = videoQualityPreference;
-  // Core takes 1080p for a screen that said nothing, so most of them say nothing.
   const toldQuality = useRef<VideoQuality>("auto");
   useEffect(() => {
     if (!connected) toldQuality.current = "auto";
     else if (toldQuality.current !== ownQuality.quality) {
       toldQuality.current = ownQuality.quality;
-      // An older Couch doesn't know it, and plays 1080p here.
       void command({ type: "screenQuality", quality: ownQuality.quality }).catch(() => {});
     }
   }, [connected, ownQuality.quality]);
@@ -301,8 +284,6 @@ export function SessionGate({ children }: PropsWithChildren) {
   const ownName = state?.devices?.find((device) => device.id === deviceId())?.name;
   useEffect(() => {
     if (!connected || !credentials || !ownName) return;
-    // The host's name is this app's installation name: reread it after an administrator renames it.
-    // Elsewhere an unnamed device adopts its pairing name; a named one gives the Couch its name.
     const unsaved = (reason: unknown) => failed("Couldn't save this device's name", reason);
     if (localHost) void loadLocalDeviceName().catch(unsaved);
     else if (!localName) void saveLocalDeviceName(ownName).catch(unsaved);
@@ -311,12 +292,6 @@ export function SessionGate({ children }: PropsWithChildren) {
         unsaved,
       );
   }, [connected, credentials, ownName, localName, localHost]);
-  // A cache belongs to one authenticated connection/authority, never to storage.
-  // The new provider is selected during render, before old responses can become
-  // visible under new credentials. Cleanup cancels the retired queries; its
-  // detached client cannot populate the replacement client even if I/O ignores abort.
-  // Local/loopback reachability comes from the session, not the browser's offline
-  // indicator. Disconnected reads are disabled/cancelled below, never queued for replay.
   const cacheOwner = [
     credentials?.origin,
     credentials?.token,
@@ -344,12 +319,9 @@ export function SessionGate({ children }: PropsWithChildren) {
   useLayoutEffect(() => () => queryClient.clear(), [queryClient]);
   const remoteControlEnabled = details?.remoteControlEnabled === true;
 
-  // The first snapshot after a reconnect or cache replacement outdates everything,
-  // including revisions reset by a server restart; subsequent version bumps run in handleVersions.
   useEffect(() => {
     if (!connected || !state) {
       revisions.current = null;
-      // Pairing requests must run before there is an authenticated session.
       if (!pairingRequired) void queryClient.cancelQueries();
       return;
     }
@@ -402,7 +374,6 @@ export function SessionGate({ children }: PropsWithChildren) {
     setRequestedChooser(null);
     return dismissAll;
   }, [credentials?.origin, credentials?.token, credentials?.installationId]);
-  // A request belongs to the playback it was made for; viewing another one retires it.
   useEffect(
     () =>
       setRequestedChooser((request) =>
@@ -465,7 +436,6 @@ export function SessionGate({ children }: PropsWithChildren) {
 
   const run = useCallback(
     async function send(asked: Action, targetDeviceId?: string, isAgain = false): Promise<boolean> {
-      // A step of a volume that still moves: the last one says what there is to say.
       if (asked.type === "volume" && asked.moving)
         return command(asked, targetDeviceId).then(
           () => true,
@@ -478,7 +448,6 @@ export function SessionGate({ children }: PropsWithChildren) {
       const started = Date.now();
       const before = readObservation();
       const keeps = keepsUndo.has(action.type);
-      // Stop and its Undo mean the same item, also when another controller advances the queue meanwhile.
       const pinned: Action =
         action.type === "stop"
           ? {
@@ -516,14 +485,12 @@ export function SessionGate({ children }: PropsWithChildren) {
               () =>
                 applyUndo(
                   plan,
-                  // Only playing it again needs the TV a Remote controls; the rest says itself what it is about.
                   (action) => command(action, plan.resume ? targetDeviceId : undefined),
                   readObservation,
                 ),
               {
                 stands: undoStands(plan, before.playback),
                 until: started + undoMs,
-                // Playing it again takes several steps.
                 repeats: !plan.resume,
               },
             );
@@ -548,9 +515,7 @@ export function SessionGate({ children }: PropsWithChildren) {
     try {
       localStorage.setItem(tokenKey, value.token);
       localStorage.setItem(installationKey, value.installationId);
-    } catch {
-      /* Pairing still works for this tab. */
-    }
+    } catch {}
     void shareOncePaired().catch((reason) => failed("Others can't play here yet", reason));
     setCredentials(value);
   }, []);
@@ -560,9 +525,7 @@ export function SessionGate({ children }: PropsWithChildren) {
       localStorage.removeItem(tokenKey);
       localStorage.removeItem(installationKey);
       localStorage.removeItem("modern-kodi.remote-token");
-    } catch {
-      /* Storage may be disabled. */
-    }
+    } catch {}
     forgetConnection(location.origin);
     setCredentials(null);
   }, []);

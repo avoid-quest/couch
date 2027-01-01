@@ -44,10 +44,6 @@ type Props = {
   run: (action: Action) => Promise<boolean>;
 };
 
-/**
- * It loads, and one can pause and seek all the same: in a stall, after a seek, which a group's sound reports as loading
- * alone, and just before it starts, once its length is known. Core's session takes both meanwhile.
- */
 export const stalls = (player: ClientSessionState["player"] | undefined) =>
   player?.status === "loading" && (player.buffering === true || player.seekable);
 
@@ -61,14 +57,11 @@ export function playbackCapabilities(state: ClientSessionState | null, connected
     available &&
     !!player?.playbackId &&
     (["playing", "paused"].includes(player.status) || stalls(player));
-  // Everything with programme controls pauses, live media too: it resumes at the live edge (renderer.ts, mpv.ts,
-  // scheduled-audio.ts).
   const pausable = controls.programme;
   return {
     available,
     active: !!player?.playbackId && ["loading", "playing", "paused"].includes(player.status),
     playing: player?.status === "playing" || stalls(player),
-    // Stop clears whatever is current: loading or playing, paused, finished or failed.
     stoppable:
       controls.programme &&
       available &&
@@ -97,10 +90,6 @@ export function playbackCapabilities(state: ClientSessionState | null, connected
   };
 }
 
-/**
- * Secondary timing for what plays: "ends 21:42" in clock time; nothing for live media, without a length or once
- * it has ended. The duration clock keeps a paused item's end time moving.
- */
 export function useEndTime(state: ClientSessionState | null | undefined) {
   const playbackClock = usePlaybackClock();
   useDurationClock();
@@ -118,18 +107,12 @@ export function useEndTime(state: ClientSessionState | null | undefined) {
     : undefined;
 }
 
-/**
- * Where it is and the way to another second, only where that means something: media that seeks, or has a length to seek
- * through once loaded (the line stays, disabled, meanwhile). Live media that can't seek shows nothing. CouchPlayer's
- * media feeds it, and a drag sends one seek as it is let go.
- */
 export function PlaybackTimeline({
   state,
   connected,
   picture,
   ...shown
 }: Omit<Props, "run"> & {
-  /** How large the picture of the second pointed at is. */
   picture?: string;
 } & Pick<ComponentProps<typeof SeekBar>, "times" | "timesClassName" | "tellsSeeks" | "className">) {
   const playbackClock = usePlaybackClock();
@@ -157,7 +140,6 @@ export function PlaybackTimeline({
       }
       onKeyDownCapture={(event) => {
         if (/^Arrow(Left|Right)$/.test(event.key) && media instanceof CouchMedia) media.seekKey();
-        // Down leaves the timeline for Play/Pause, as on a TV remote, rather than seeking back.
         if (event.key !== "ArrowDown" || event.altKey || event.ctrlKey || event.metaKey) return;
         const play = event.currentTarget
           .closest(".player-page")
@@ -181,7 +163,6 @@ export function PlaybackTimeline({
   );
 }
 
-/** Where it is and how long it is, "22:52 / 1:02:44", beside Pause; of what has no end, only where it is. */
 export function PlayerClock({
   state,
   connected,
@@ -206,10 +187,6 @@ export function PlayerClock({
   );
 }
 
-/**
- * Play, Pause, Replay once it has ended, Try again after an error: one button in its place for every kind of media. With
- * `pageFirst`, a page change's first key lands on it, never on Stop beside it. CouchMedia sends each to Core.
- */
 export function PlayButton({
   state,
   connected,
@@ -218,7 +195,6 @@ export function PlayButton({
 }: Omit<Props, "run"> & { pageFirst?: boolean; iconClassName?: string }) {
   const { player } = state;
   const { available, transportReady, pausable, programme } = playbackCapabilities(state, connected);
-  // A Live has its own bar and page (sections/live).
   if (livePlayback(state)) return null;
   const isCurrent = state.queue.some((entry) => entry.id === state.currentEntryId);
   const hasEnded = player.status === "ended" && isCurrent;
@@ -235,13 +211,11 @@ export function PlayButton({
       data-page-first={(pageFirst && enabled) || undefined}
       data-play-button
       disabled={!enabled}
-      // An error that trying again won't pass (DRM, region, offline) offers no Try again: the place stays, a disabled Play.
       canRetry={hasFailed && !player.lasting}
     />
   );
 }
 
-/** Stop, beside Pause. `asksHere` lets it ask whether only this device stops; a Remote stops what its TV plays. */
 export function StopPlayback({
   state,
   connected,
@@ -252,7 +226,6 @@ export function StopPlayback({
   const { stoppable } = playbackCapabilities(state, connected);
   if (livePlayback(state)) return null;
   return (
-    // Its question is about what plays now: with something else in view it closes.
     <StopButton
       key={state.playback}
       here={asksHere ? stopsHere(state, deviceId()) : null}
@@ -263,7 +236,6 @@ export function StopPlayback({
   );
 }
 
-/** Both in a row of their own: Remote's and the mixer's, which covers a phone's bar. */
 export function PlaybackTransport({ asksHere, ...props }: Props & { asksHere?: boolean }) {
   return (
     <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Playback controls">
@@ -273,11 +245,9 @@ export function PlaybackTransport({ asksHere, ...props }: Props & { asksHere?: b
   );
 }
 
-/** Goes to what comes next, which its name says; there is none while nothing does. */
 export function NextButton({ state, connected, run, className }: Props & { className?: string }) {
   const { nextReady, hasNext } = playbackCapabilities(state, connected);
   const playbackId = state.player.playbackId;
-  // After the last one there is none any more, and the keys that pressed it go on beside it, never to the page.
   const row = useRef<Element | null>(null);
   useLayoutEffect(() => {
     if (hasNext || !row.current) return;
@@ -311,10 +281,6 @@ export function NextButton({ state, connected, run, className }: Props & { class
   );
 }
 
-/**
- * Whether the controlled Devices are muted: every one in the controlled Playback's sound, else the controlled Device.
- * Like Core's Volume, it reads only the sound this device may control while there is any, since that is what Mute moves.
- */
 export function muted(state: ClientSessionState | null | undefined) {
   if (livePlayback(state))
     return state?.devices?.find((device) => device.id === deviceId())?.muted ?? false;
@@ -328,7 +294,6 @@ export function muted(state: ClientSessionState | null | undefined) {
   return read.length > 0 && read.every((device) => device.muted);
 }
 
-/** The controlled Devices' volume: the loudest one this device may control, as Core reports it; moving it scales those. */
 export function PlaybackVolume({
   state,
   connected,
@@ -354,12 +319,10 @@ export function PlaybackVolume({
       className={cn("flex min-w-0 items-center gap-2", className)}
     >
       <VolumeControl
-        // Another playback's volume is another one.
         key={target ?? state.playback}
         className={cn(slider === "always" && "flex-1 gap-2")}
         slider={slider}
         disabled={!(target ? connected && !!device?.online : available && audioReady)}
-        // A remote's press moves it 2, fine enough for a level between quiet and loud.
         step={isTvPresentation() ? 2 : 1}
       />
       {showValue && (
@@ -397,10 +360,6 @@ export function DevicePlayer({
   return <VideoPlayer media={media}>{children}</VideoPlayer>;
 }
 
-/**
- * The band's and the now-playing bar's volume, beside their other tools where a desktop has room. Elsewhere it stands in
- * the mixer; who listens to a Live has none, so there a speaker opens it.
- */
 export function ToolVolume({ state, connected, run }: Props) {
   const isWide = useWideDesktop() && !isTvPresentation();
   const sourceId = state.playbacks?.find(
@@ -428,11 +387,9 @@ export function ToolVolume({ state, connected, run }: Props) {
   ) : null;
 }
 
-/** A speaker that opens the slider and Mute in a Popover. */
 function VolumeButton({ state, connected, run }: Props) {
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  // Controlled, so it places itself as it opens (toolPanel).
   const [open, setOpen] = useState(false);
   const tv = isTvPresentation();
   return (
@@ -451,7 +408,6 @@ function VolumeButton({ state, connected, run }: Props) {
           {...toolPanel(trigger.current)}
           aria-label="Volume controls"
           className="p-3"
-          // A remote opens Volume on its level, the slider already taking Left and Right, rather than on Mute.
           initialFocus={() => {
             const slider = tv ? panel.current?.querySelector<HTMLElement>(sliders) : null;
             if (slider) adjust(slider);

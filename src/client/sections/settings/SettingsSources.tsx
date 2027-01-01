@@ -15,7 +15,6 @@ import { HiddenSettings } from "./sources/HiddenSettings";
 import { language } from "@/time-format";
 import type { SourceKind, SourceSettingsProps } from "@/components/sourceTypes";
 
-// Sharing this device is on This device; these are the Couch's own sources.
 const plural = (count: number, one: string) =>
   `${count.toLocaleString(language)} ${one}${count === 1 ? "" : "s"}`;
 
@@ -92,7 +91,6 @@ function SourcesOverview({ credentials, connected, canManage }: SourceSettingsPr
   );
 }
 
-/** A row that opens a source's own page. */
 function SourceLink({
   page,
   status,

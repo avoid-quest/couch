@@ -10,12 +10,10 @@ import { MAX_TONE, type Tone } from "../../../shared/tone";
 import { RemoteLink } from "./DeviceRow";
 import { pageLine, rowName, type MixerProps } from "./parts";
 
-// FX's controls bring kit's openDAW catalog, which a page that never shows them doesn't load.
 const FxControls = lazy(() =>
   import("@/components/FxControls").then(({ FxControls }) => ({ default: FxControls })),
 );
 
-/** What is rare: how all of it sounds, then each device's own page. */
 export function SoundPage({
   state,
   connected,
@@ -28,7 +26,6 @@ export function SoundPage({
   const { playbackId } = state.player;
   const isShare = !!state.queue.find((entry) => entry.id === state.currentEntryId)?.liveSourceId;
   const playback = state.playbacks?.find((item) => item.id === state.playback);
-  // Core changes the sound of a Playback for whoever may control one of its devices.
   const isPrivate =
     !!state.outputs?.length &&
     !state.outputs.some((output) => {
@@ -104,7 +101,6 @@ export function SoundPage({
   );
 }
 
-/** One device's own page, whether it plays or not: a line for each setting, and all of it moved there. */
 export function DevicePage({ row, state, connected, run }: { row: Row } & MixerProps) {
   const { device, mine, sync, move } = row;
   return (
@@ -164,12 +160,9 @@ const Setting = ({
   </div>
 );
 
-// It counts as it is let go. A finger that turns out to scroll, and Escape in the middle, take the move back.
 const settingSlider =
   "touch:min-h-11 data-[orientation=horizontal]:px-0 [&_[data-slot=slider-thumb]]:size-3";
 
-// A speaker that sounds late plays this much earlier to line up with the others: Sendspin's static delay, to the
-// picture too where another device shows one. It applies only while the device plays in sync.
 function Earlier({
   delay,
   disabled,
@@ -210,7 +203,6 @@ function Earlier({
 const flat: Tone = { bass: 0, treble: 0 };
 const signed = (value: number) => (value > 0 ? `+${value}` : String(value));
 
-/** Sent as it is let go: Core keeps each turn and tells every page, and may load the item once more for the first. */
 function BassAndTreble({
   tone = flat,
   unavailable,
@@ -222,7 +214,6 @@ function BassAndTreble({
   disabled: boolean;
   onTurn: (tone: Tone) => Promise<boolean>;
 }) {
-  // Both, since each turn names both: the other one may just have been turned, too.
   const [draft, setDraft] = useState<Tone | null>(null);
   const sent = useRef<Tone | null>(null);
   const value = draft ?? tone;
@@ -247,7 +238,6 @@ function BassAndTreble({
               wheelStep={1}
               rangeOriginValue={0}
               defaultMarkerValue={0}
-              // A double-click or a double tap goes back there.
               resetValue={[0]}
               disabled={disabled || !!unavailable}
               className={settingSlider}

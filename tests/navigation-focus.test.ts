@@ -1,7 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { keepFocus, returnFocus } from "../src/client/navigation";
 
-// As much of a page as the focus needs: a control that can be disabled, and what is told of it.
 const {
   document,
   getComputedStyle,
@@ -85,7 +84,6 @@ test("the focus stays where somebody took it meanwhile, and a pointer's is left 
   expect(passing.document.activeElement).toBe(passing.document.body);
 });
 
-/** A shelf of tiles beside each other, on a page whose focus is on one of them. */
 function shelf(names: string[]) {
   let changed = () => {};
   let frame = () => {};
@@ -135,7 +133,6 @@ function shelf(names: string[]) {
     tiles.find((tile) => tile.name === name)!.focus();
     listeners.get("click")!();
   };
-  /** It leaves, and before the next frame the page's own rules may do something. */
   const leave = (name: string, own: () => unknown = () => {}) => {
     frame = () => {};
     tiles.splice(
@@ -169,7 +166,6 @@ test("a page's own rule for the focus goes before the neighbour", () => {
   const { focused, leave, press, take } = shelf(["Resume", "Lyl", "Stop", "NTS"]);
   const stop = keepFocus();
   press("Stop");
-  // As the bar's (NowPlayingBar.tsx): only a focus that is lost goes to the page's first control.
   leave("Stop", () => focused() === "body" && take("Resume"));
   expect(focused()).toBe("Resume");
   stop();

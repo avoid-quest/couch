@@ -44,7 +44,6 @@ import { collectionLabel } from "./collection-label";
 import type { SearchHit, SharedOnlineCatalogs } from "./SearchOnlineResults";
 import { pressPlays, watchedChannel } from "./search-hits";
 
-// A word in progress reads the history once it pauses; what is already here follows every key.
 const pause = 120;
 
 type Ways = {
@@ -54,7 +53,6 @@ type Ways = {
   play: (on?: PlayOutput[]) => void;
   queue?: (placement?: "next") => void;
 };
-/** The ways to play something, in the words and the order every menu has them. */
 const waysToPlay = ({ verb, disabled, soundOnly, play, queue }: Ways): MenuAction[] => [
   { label: verb, disabled, run: () => play() },
   { label: "Play on", disabled, soundOnly, playOn: play },
@@ -66,7 +64,6 @@ const waysToPlay = ({ verb, disabled, soundOnly, play, queue }: Ways): MenuActio
     : []),
 ];
 
-/** As the sources give it, so its parts read the same (a date as a day). */
 const byline = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(" · ");
 
 type Held = Partial<SearchHit> & Pick<SearchHit, "id" | "source" | "title" | "actions">;
@@ -78,7 +75,6 @@ const heldHit = (hit: Held): SearchHit => ({
   held: true,
 });
 
-/** What a held hit's verbs act with, as it is when one is pressed: the hits don't change with everything that plays. */
 function useActs() {
   const { connected, credentials, state, run, queue } = useSessionGate();
   const shell = useShell();
@@ -119,7 +115,6 @@ function fromHistory(
   isInContinue = false,
 ): SearchHit {
   const { title, lead, subtitle } = mediaCaption(item);
-  // What was left in its first minute was skipped, but for an episode whose turn it is.
   const isLeft = !item.watched && item.position >= (isInContinue ? 1 : continueFrom);
   return heldHit({
     id: `played:${item.mediaId}`,
@@ -173,7 +168,6 @@ function fromHistory(
   });
 }
 
-/** What Continue holds as hits, a film too going on at a press. */
 export function useHistoryHits(items: HistoryItem[] | undefined) {
   const { latest, canPlay } = useActs();
   return useMemo(
@@ -197,11 +191,6 @@ export type HouseSearchCatalogs = SharedOnlineCatalogs & {
   radioSaveError: string;
 };
 
-/**
- * What the house has of a search, for `useSearch` to rank and show first: Up next, everything ever played, what is saved
- * (items, channels, stations, lists) and the songs it identified. Each thing once, where it can go on from. `isReading`:
- * Core hasn't said all of it yet. Also shares its saved/hidden/home reads with the remote search sources.
- */
 export function useHouseHits(query: string): {
   hits: SearchHit[];
   isReading: boolean;
@@ -599,7 +588,6 @@ export function useHouseHits(query: string): {
 
   const hits = useMemo(() => {
     if (!hasQuery) return [];
-    // The first of these stands for one thing: what comes next, what was left halfway, what was kept, what was played.
     const all = [
       ...watchedHit,
       ...upcomingHits,

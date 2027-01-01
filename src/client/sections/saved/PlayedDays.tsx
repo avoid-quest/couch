@@ -14,7 +14,6 @@ export function PlayedTile({
   pageFirst,
 }: {
   played: Played;
-  /** The heading it stands under. */
   stretch?: string;
   pageFirst: boolean;
 }) {
@@ -40,7 +39,6 @@ export function PlayedTile({
   );
 }
 
-/** What was played, latest first. */
 export function PlayedDays({ items }: { items: HistoryItem[] }) {
   const stretches = useMemo(() => playedIn(items), [items]);
   return (

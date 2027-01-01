@@ -15,13 +15,11 @@ import { usePlaying } from "./usePlaying";
 
 const target = "shrink-0";
 
-/** What one can do with what plays, as with any item: Save beside it, the rest in its menu. */
 export function PlayingMenu({ infoShown, onInfo }: { infoShown: boolean; onInfo: () => void }) {
   const { credentials, current, title, station, connected, osd, canIdentify } = usePlaying();
   const { page, stationInfo } = usePlayerCopy();
   const homeVerb = useHomeVerb();
   const save = useSave(credentials);
-  // Over a picture a phone's title needs the room, so there Save is in the menu.
   const hasSign = useRoomForText() || !osd;
   const [listing, setListing] = useState<QueueEntry | null>(null);
   const place = useRef<HTMLSpanElement>(null);
@@ -35,7 +33,6 @@ export function PlayingMenu({ infoShown, onInfo }: { infoShown: boolean; onInfo:
     save(stationInfo ? { kind: "station", item: stationInfo } : { kind: "queued", item: current });
   const actions: MenuAction[] = [
     ...(hasSign || !keep ? [] : [keep]),
-    // Its button is there, only without room on a phone's line.
     ...(hasSign || !canIdentify
       ? []
       : [

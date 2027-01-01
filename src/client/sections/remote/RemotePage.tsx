@@ -47,7 +47,6 @@ export function RemotePage() {
   const shell = useShell();
   const { title, episode, byline, artwork, station } = useWhatPlays();
   const tvs = state?.devices?.filter((device) => device.tv) ?? [];
-  // With every TV off, the one seen last.
   const seen = useQuery({
     ...devicesQuery(credentials ?? { origin: "", token: "" }),
     enabled: connected && !!credentials && tvs.length > 1 && !tvs.some((tv) => tv.online),
@@ -117,10 +116,8 @@ export function RemotePage() {
         <p>Open Remote on a paired phone or computer to control this TV.</p>
       </>
     );
-  // Laid out like the remote it stands in for: the TV, the pad, what plays, then text.
   return (
     <div data-remote-page className="mx-auto grid w-full max-w-sm gap-5">
-      {/* The current tab names the page, as Home's does. */}
       <PageHeader title="Remote" hidden />
       <div className="grid gap-1">
         {tvs.length > 1 ? (
@@ -159,7 +156,6 @@ export function RemotePage() {
             {target?.name ?? "No TV connected"}
           </p>
         )}
-        {/* What is wrong, or the TV's field while one is chosen there: the line keeps its room, so the pad stays put. */}
         <div className="flex min-h-11 items-center">
           {target && (
             <RemoteText
@@ -264,7 +260,6 @@ export function RemotePage() {
   );
 }
 
-/** The time with what it leads to: the chapter it is in, and when it ends. */
 function Timeline({ state, connected }: { state: ClientSessionState; connected: boolean }) {
   const { position } = usePlaybackClock();
   const says = metaLine(chapterAt(state.player.chapters, position).name, useEndTime(state));
@@ -283,10 +278,6 @@ function Timeline({ state, connected }: { state: ClientSessionState; connected: 
   );
 }
 
-/**
- * A keyboard for the field chosen on the TV: what one sends takes the field's place there, and searches or saves; an
- * empty one clears it.
- */
 function RemoteText({
   field,
   connected,

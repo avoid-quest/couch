@@ -11,7 +11,6 @@ export async function browseTwitch(
   const search = request.query?.trim() ?? "";
   if (search.length > 200 || /[\u0000-\u001f\u007f]/.test(search))
     throw new ProviderError("Use a Twitch search of up to 200 characters.", 400);
-  // Twitch gives other sites one page, of a search as of its streams.
   if (request.cursor)
     throw new ProviderError(
       "Search for a channel or choose a Twitch category to narrow the results.",
@@ -34,7 +33,6 @@ export async function browseTwitch(
   const value = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
   const page = sourcePage("twitch", value);
   if (value.kind === "channel" && page.item) {
-    // Preserve the 50-broadcast window. The detail response includes 20.
     if (page.items.filter((row) => !row.live).length >= 20) {
       const read = Twitch.list(value.url, { limit: 50 });
       const broadcasts = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));

@@ -142,11 +142,9 @@ test("a link shared with extras plays the same media; another clip with the same
   expect(playing("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42&si=share")).toBe(clip);
   expect(playing("https://youtu.be/dQw4w9WgXcQ?si=share")).toBe(clip);
   expect(playing("https://www.youtube.com/watch?v=9bZkp7q19f0")).not.toBe(clip);
-  // Only YouTube's extras are known to be harmless: a private SoundCloud link never becomes its public page.
   expect(
     providerMediaPage("https://soundcloud.com/artist/track?secret_token=s-example"),
   ).toBeUndefined();
-  // Any other extra or a fragment may be private: no public page.
   expect(providerMediaPage("https://www.youtube.com/watch?v=dQw4w9WgXcQ&token=x")).toBeUndefined();
   expect(providerMediaPage("https://www.youtube.com/watch?v=dQw4w9WgXcQ#x")).toBeUndefined();
   expect(playing("https://example.com/trailer.mp4")).toBeUndefined();
@@ -190,12 +188,9 @@ test("series starts with its latest unfinished episode, otherwise the first unwa
       history.map((item) => ({ ...item, watched: true })),
     ),
   ).toBe(first);
-  // The episode already playing is in the player: Play offers the one after it, never it or an earlier one,
-  // even when an earlier one is unfinished.
   const third = { ...first, id: "third", url: "https://streamingcommunityz.rip/it/watch/42?e=12" };
   expect(nextEpisode([first, second, third], history, mediaIdentity(second.url))).toBe(third);
   expect(nextEpisode([first, second], [], mediaIdentity(first.url))).toBe(second);
-  // After the last, nothing: its page then offers no Play all that would start the series again.
   expect(
     nextEpisode([first, second, third], history.slice(1), mediaIdentity(third.url)),
   ).toBeUndefined();

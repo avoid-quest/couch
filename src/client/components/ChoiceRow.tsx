@@ -3,7 +3,6 @@ import { Select, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui"
 import { SelectList } from "./SelectList";
 import { SettingsRow, type SettingsRowProps } from "./SettingsRow";
 
-/** A setting with one answer of several: it shows the one that is chosen, and a press lists them. */
 export function ChoiceRow<Value extends string>({
   value,
   options,
@@ -17,7 +16,6 @@ export function ChoiceRow<Value extends string>({
   options: { value: Value; label: ReactNode }[];
   disabled?: boolean;
   onValueChange: (value: Value) => void;
-  /** Where none of them is chosen. */
   placeholder?: string;
 }) {
   const id = useId();

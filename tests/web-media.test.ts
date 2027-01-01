@@ -10,7 +10,6 @@ import { videoQualityOffers } from "../src/client/video-quality";
 import { supportsWebVideoQuality } from "../src/shared/video-quality";
 
 test("the player offers each picture once, as its strictest choice", () => {
-  // YouTube with 1440p and 720p: 1080p and 720p both play 720p, and only 720p keeps it.
   const labels = { best: "1440p", "1080p": "720p", "720p": "720p", "480p": "720p" };
   expect(videoQualityOffers(labels, "auto")).toEqual({
     options: [
@@ -20,7 +19,6 @@ test("the player offers each picture once, as its strictest choice", () => {
     value: "480p",
     label: "720p",
   });
-  // An unnamed current choice keeps the others and checks none of them.
   expect(videoQualityOffers({ best: "1080p60", "480p": "720p60" }, "720p")).toEqual({
     options: [
       { value: "best", label: "1080p60" },
@@ -154,7 +152,6 @@ test("a page that doesn't answer this time can be tried again; a refused page ca
     expect((error as Error).message).toBe("The website didn't answer. Try again shortly.");
     await expect(inspectOtherSite(url)).rejects.not.toBeInstanceOf(UnavailableError);
   }
-  // Kit pinned transport refusals (a refused redirect, a non-public address) and a missing page stay lasting.
   for (const fetch of [
     async () =>
       Promise.reject(
@@ -244,7 +241,6 @@ test("generic web media resolution honors its configured timeoutMs deadline", as
 });
 
 test("HTML-discovered HLS playlists fail closed on errors, preserve live/audio-only metadata, and reject DASH", async () => {
-  // 1. Failing secondary playlist fetch must not silently succeed.
   catalogueTransport.fetch = Object.assign(
     async (input: RequestInfo | URL) => {
       const target = String(input);
@@ -268,7 +264,6 @@ test("HTML-discovered HLS playlists fail closed on errors, preserve live/audio-o
     "The website didn't answer.",
   );
 
-  // 2. Live audio-only HLS playlist discovered from HTML keeps endless + audioOnly + page title.
   const liveAudioPlaylist = [
     "#EXTM3U",
     "#EXT-X-VERSION:3",
@@ -296,7 +291,6 @@ test("HTML-discovered HLS playlists fail closed on errors, preserve live/audio-o
   expect(liveAudio.metadata?.title).toBe("Late Night Radio");
   expect(liveAudio.metadata?.endless).toBe(true);
 
-  // 3. DNS outage on a hostname containing "redirect" stays retryable, not unsupported.
   catalogueTransport.fetch = Object.assign(
     async () => {
       throw new Error("getaddrinfo ENOTFOUND redirect.invalid");
@@ -307,7 +301,6 @@ test("HTML-discovered HLS playlists fail closed on errors, preserve live/audio-o
     "The website didn't answer.",
   );
 
-  // 4. DASH manifests are rejected as unsupported (lasting) rather than retryable ExtractionError.
   catalogueTransport.fetch = Object.assign(
     async () =>
       new Response('<video src="https://cdn.example/video.mpd"></video>', {

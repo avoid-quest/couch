@@ -24,7 +24,6 @@ const DevicePage = lazyPart(() =>
 
 const depthOf = (view: View): number => (view === "devices" ? 0 : 1 + depthOf(parentOf(view)));
 
-/** A page starts at its top, on what leads back; back from one, the focus is on what opened it. */
 function usePages(view: View) {
   const mixer = useRef<HTMLDivElement>(null);
   const last = useRef(view);
@@ -47,10 +46,6 @@ function usePages(view: View) {
   return mixer;
 }
 
-/**
- * Which devices play, what each plays of it and how loud, for one playback. What is rare is a press further, under
- * Sound and behind each device's name. The rules are the session's (where-it-plays.ts).
- */
 export function Mixer({
   state,
   connected,
@@ -67,7 +62,6 @@ export function Mixer({
   choosesPlace: boolean;
   onClose: () => void;
 }) {
-  // Another window may take this one elsewhere meanwhile, so what the mixer changes names its playback.
   const run = (action: Action) =>
     send(
       state.playback &&
@@ -80,8 +74,6 @@ export function Mixer({
     );
   const props = { state, connected, run };
   const pages = usePages(view);
-  // On a cold open, the popover or sheet may take initial focus before Mixer mounts; hand it to the first volume or chosen
-  // row, a frame later: until then what has just loaded is hidden, and takes none.
   useEffect(() => {
     const panel = pages.current?.closest<HTMLElement>(
       '[data-slot="popover-content"], [data-slot="sheet-content"]',
@@ -95,7 +87,6 @@ export function Mixer({
     });
     return () => cancelAnimationFrame(frame);
   }, []);
-  // Where Play goes is chosen for what comes, whatever was stopped there.
   const { choose, inSync, rows } = picker(
     choosesPlace ? { ...state, playback: null, outputs: [] } : state,
     { here: deviceId() },
@@ -109,16 +100,13 @@ export function Mixer({
   const row =
     typeof view === "object" ? rows.find((item) => item.device.id === view.device) : undefined;
   const sounding = rows.filter((item) => item.output && item.level.sound);
-  // A group's row has the loudness of all that plays.
   const ids = (state.outputs ?? []).map((output) => output.deviceId);
   const playsInGroup = !!groupAmong(state, ids);
   const isList = view === "devices" || (typeof view === "object" && !row);
   return (
     <div ref={pages} className="grid">
-      {/* The list stays behind its pages, with its order, its search and what was opened in it. */}
       <div data-page-at hidden={!isList} onPointerEnter={DevicePage.preload}>
         {choose && <p className="px-1 py-2 text-body [overflow-wrap:anywhere]">{choose}</p>}
-        {/* Where the bar has no volume of its own. With one device its own is the same. */}
         {volume && sounding.length > 1 && !playsInGroup && (
           <div data-nav-row>
             <PlaybackVolume {...props} showValue={false} className="-ml-1.5 pr-1" />

@@ -13,8 +13,6 @@ export function readPlayerSearch(search: Record<string, unknown>): {
   };
 }
 
-// This scope belongs to the player route, so navigating away restores ordinary control.
-// Each run captures its route's target; SessionGate keeps that same target for Undo.
 export function remotePlayerSession(
   session: SessionGateValue,
   targetDeviceId: string,

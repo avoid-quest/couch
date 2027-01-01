@@ -4,7 +4,6 @@ import { choiceTabIndex } from "@/components/ChoiceGroup";
 
 export type Option<T extends string> = { value: T; label: string; detail?: ReactNode };
 
-/** Strip: a page's filters, then at most two things to do after a line (`actions`). One line, under the header. */
 export function Strip({
   label,
   actions,
@@ -14,7 +13,6 @@ export function Strip({
   actions?: ReactNode;
   children: ReactNode;
 }) {
-  // What is chosen is in sight, however far along the line it stands.
   const line = useRef<HTMLDivElement>(null);
   const shown = useRef<string>(undefined);
   useLayoutEffect(() => {
@@ -34,7 +32,6 @@ export function Strip({
   );
 }
 
-/** One of a few words, in a Strip or in a glass of its own (`tabs`). With `onClear` a press on the chosen one takes it back. */
 export function FilterChoice<T extends string>({
   label,
   value,

@@ -2,8 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { liveFixture, until } from "./live-input.fixture";
 
-// These requests cross the real HTTP authorization boundary. Real encoded track
-// contents and timestamps are checked separately in live-stream.integration.ts.
 async function granted(link: string, rendition: string) {
   assert.ok(link.includes(`/${rendition}/`), link);
   assert.equal((await fetch(link)).status, 200);

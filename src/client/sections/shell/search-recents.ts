@@ -1,4 +1,3 @@
-// The last queries typed into the header's field, per Couch, so a TV's remote can reach one without typing it again.
 const key = (installationId: string) => `couch.search-recents:${installationId}`;
 export const readSearchRecents = (installationId: string): string[] => {
   try {
@@ -19,7 +18,6 @@ export function rememberSearch(installationId: string, query: string) {
   ].slice(0, 8);
   return write(installationId, next);
 }
-/** Forgets one search, or all of them. */
 export const forgetSearch = (installationId: string, query?: string) =>
   write(
     installationId,
@@ -28,8 +26,6 @@ export const forgetSearch = (installationId: string, query?: string) =>
 function write(installationId: string, recents: string[]) {
   try {
     localStorage.setItem(key(installationId), JSON.stringify(recents));
-  } catch {
-    /* Recents are best-effort. */
-  }
+  } catch {}
   return recents;
 }

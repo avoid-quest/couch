@@ -83,10 +83,6 @@ export function undoPlan(
   return null;
 }
 
-/**
- * What is left after something was removed. Once that emptied Up next, the page may show another Playback already, and only
- * Core's answer (`removal`) says how to bring it back. What played would play again there, which only a page on it does.
- */
 export const emptied = (
   before: SessionState,
   after: SessionState,
@@ -96,7 +92,6 @@ export const emptied = (
     ? { ...before, queue: [], queueRemoval: removal }
     : after;
 
-/** Whether it can still be done, whatever this page looks at: Core knows what it is about by itself. */
 export function undoStands(plan: UndoPlan, playbackId: string | null | undefined) {
   return (state: SessionState) => {
     const playback = state.playbacks?.find(({ id }) => id === playbackId);
@@ -109,7 +104,6 @@ export function undoStands(plan: UndoPlan, playbackId: string | null | undefined
           ? same(ids(state), plan.expectedQueueIds)
           : !!playback.outputs.length || !!playback.held)
       );
-    // Putting back what played plays it again, which this page does step by step.
     if (!isShown) return !plan.resume;
     return (
       plan.expectedQueueIds.every((id, index) => state.queue[index]?.id === id) &&
@@ -118,9 +112,7 @@ export function undoStands(plan: UndoPlan, playbackId: string | null | undefined
   };
 }
 
-/** Whether a device that stopped alone can still come back: what it left goes on, and it plays nothing else by now. */
 export const leftStands = (playbackId: string | null | undefined, deviceId: string) => {
-  // Core's answer can come before the state in which it is out.
   let isOut = false;
   return (state: SessionState) => {
     const isIn = !!state.playbacks?.some(({ outputs }) =>

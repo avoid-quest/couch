@@ -2,10 +2,6 @@ import { createSocket } from "node:dgram";
 import { crc32 } from "node:zlib";
 import type { LanNetwork } from "./lan-listener";
 
-// IPv4 Binding discovery on Couch's selected LAN address, for local and routed
-// clients alike, supplies address candidates
-// without a microphone prompt or an Internet service. Browser candidate policies
-// vary; authenticated TURN remains available when direct connectivity fails.
 export async function serveLiveStun(network: LanNetwork, port: number) {
   const socket = createSocket("udp4");
   socket.on("message", (request, peer) => {
@@ -18,8 +14,6 @@ export async function serveLiveStun(network: LanNetwork, port: number) {
       request.length % 4
     )
       return;
-    // This endpoint accepts only unauthenticated Binding discovery, not ICE
-    // connectivity checks, authentication, TURN, or legacy STUN extensions.
     for (let offset = 20; offset < request.length;) {
       if (offset + 4 > request.length) return;
       const type = request.readUInt16BE(offset),
@@ -40,7 +34,7 @@ export async function serveLiveStun(network: LanNetwork, port: number) {
     response.writeUInt16BE(0x0101, 0);
     response.writeUInt16BE(20, 2);
     request.copy(response, 4, 4, 20);
-    response.writeUInt16BE(0x0020, 20); // XOR-MAPPED-ADDRESS, RFC 8489 §14.2.
+    response.writeUInt16BE(0x0020, 20);
     response.writeUInt16BE(8, 22);
     response[25] = 1;
     response.writeUInt16BE(peer.port ^ 0x2112, 26);

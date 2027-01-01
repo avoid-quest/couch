@@ -52,7 +52,6 @@ export async function bluetoothSettings(
     } else return json({ error: "Not found." }, 404);
     if (!invoke) return json({ error: "Bluetooth isn't available on this Couch." }, 503);
     const result = await invoke(action);
-    // A revoked administrator cannot retain a pending agent or discovery lease.
     try {
       authorize();
     } catch (error) {

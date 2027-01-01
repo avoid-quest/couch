@@ -81,7 +81,6 @@ test("a station's link says what it is, from the link alone", () => {
   );
   for (const url of ["https://www.nts.live/shows/episodes", "https://lyl.live/episode/episodes"])
     expect(archiveLink(url)?.url).toBe(url);
-  // A WordPress slug keeps the station's own lower-case escapes, so a pasted link matches its show's list.
   expect(archiveLink("https://radioblackout.org/podcast/flinta-☽")?.url).toBe(
     "https://radioblackout.org/podcast/flinta-%e2%98%bd/",
   );
@@ -90,14 +89,12 @@ test("a station's link says what it is, from the link alone", () => {
   );
   expect(archiveLink(`https://lyl.live/episode/${"a".repeat(300)}`)).toBeDefined();
   expect(archiveLink(`https://lyl.live/episode/${"a".repeat(301)}`)).toBeUndefined();
-  // All of a station's shows are a page to choose from, not one list to play.
   expect(archiveLink("http://www.cashmereradio.com/shows")).toEqual({
     provider: "archives",
     shape: "page",
     url: "https://cashmereradio.com/shows/",
   });
   expect(archiveLink("https://lyl.live/about")).toBeUndefined();
-  // Radio Alhara's archive opens as the Mixcloud user it is.
   expect(archiveLink("https://www.mixcloud.com/RadioAlhara/")).toBeUndefined();
   expect(onStationSite("https://www.lyl.live/about", "https://icecast.lyl.live/live")).toBe(true);
   expect(onStationSite("https://lyl.live/", "https://notlyl.live/live")).toBe(false);
@@ -115,7 +112,6 @@ test("a station's link says what it is, from the link alone", () => {
   ).toMatchObject({
     kind: "playlist",
   });
-  // A user's playlists are a page to choose from, not one list to play.
   expect(mixcloudLink("https://www.mixcloud.com/lylradio/playlists/")).toMatchObject({
     kind: "playlists",
     shape: "page",
@@ -154,8 +150,6 @@ test("LYL's residents for a style list every past episode of their shows once, n
   expect((await loadArchiveList(url)).items).toHaveLength(44);
 });
 
-// Radio BlackOut's own answers for one show, whose newest episode doesn't carry its name.
-// Not ARSIDER, which other tests read: Core's radio session keeps a show's pages for 30 s.
 const blackoutShow: Route = (url) => {
   if (url.hostname !== "radioblackout.org") return;
   const episode = (slug: string, title: string, recording_date: string) => ({
@@ -196,7 +190,6 @@ test("a show's page says what it is: its station, its words and its picture", as
     { title: "BOBINA", url: "https://radioblackout.org/shows/bobina/", index: 0 },
     { title: "BOBINA", url: "https://radioblackout.org/shows/bobina/", index: 1 },
   ]);
-  // What the show is and what it holds come from the same requests.
   expect(new Set(asked).size).toBe(asked.length);
 });
 
@@ -271,7 +264,6 @@ test("Radio archives finds an episode by its DJ with or without accents, and nam
 
 test("an episode plays from the station's own file, else the recording its post embeds", async () => {
   const mixcloudStream = "https://aod.mixcloud.com/secure/c/m4a/64/a/b/c.m4a";
-  // Kit's Mixcloud source decodes stream URLs with this upstream obfuscation key; the fixture must stay in sync.
   const key = "IFYOUWANTTHEARTISTSTOGETPAIDDONOTDOWNLOADFROMMIXCLOUD";
   const xorEncode = (text: string) => {
     const out = new Uint8Array(text.length);
@@ -311,7 +303,6 @@ test("an episode plays from the station's own file, else the recording its post 
       url: "https://radioblackout.org/shows/arsider/",
     },
   });
-  // HKCR's broadcast has no file, only a Mixcloud player; Kit resolves it directly to audio.
   const hkcr = await resolve("https://hkcr.live/shows/gussief1-11-25-2026");
   expect(hkcr.source).toBe(mixcloudStream);
   expect(hkcr.audioOnly).toBe(true);
@@ -455,7 +446,6 @@ test("a pasted episode continues through its show, however the link was spelled"
   ]);
 });
 
-// Each show is its own: Core's radio session keeps a show's pages for 30 s.
 test("a WordPress show of exactly 100 episodes ends on its full page", async () => {
   const asked = serve((url) => {
     if (url.pathname.endsWith("/podcastfilter"))
@@ -469,7 +459,6 @@ test("a WordPress show of exactly 100 episodes ends on its full page", async () 
         })),
         { headers: { "X-WP-TotalPages": "1" } },
       );
-    // WordPress rejects a page past its last.
     return Response.json({ code: "rest_post_invalid_page_number" }, { status: 400 });
   });
   const page = await loadArchiveList("https://radioblackout.org/shows/full-page/");
@@ -535,7 +524,6 @@ test("an item on a later page of a remote list is found on that page", () => {
   expect(
     providerCollectionCursor("archives", at("https://www.nts.live/shows/minimal-effort", 11)),
   ).toBeUndefined();
-  // A station without upstream paging is one page.
   expect(
     providerCollectionCursor("archives", at("https://radioblackout.org/shows/arsider/", 130)),
   ).toBeUndefined();

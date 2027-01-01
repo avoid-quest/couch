@@ -68,7 +68,6 @@ for (const sound of [true, false]) {
         assert.equal(picture.load()!.liveOutput!.picture, true);
         assert.equal(picture.load()!.liveOutput!.sound, sound);
         picture.report({ tracks: sound ? [audio, video] : [video] });
-        // A command on the same socket is a barrier after its report.
         await picture.command({ type: "volume", deviceId: picture.id, volume: 38 });
         await until(
           () => picture.state.devices?.find((device) => device.id === picture.id)?.volume === 38,
@@ -91,7 +90,6 @@ for (const sound of [true, false]) {
         assert.deepEqual(picture.state.player.tracks, [updatedAudio]);
         assert.equal(audioOnly(picture.state), false);
 
-        // Losing the local picture still selects artwork via showsPicture.
         assert.equal(
           (
             await f.publisher.command({

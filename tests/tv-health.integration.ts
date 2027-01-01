@@ -27,8 +27,6 @@ async function check({
     JSON.stringify({ mode: remote ? "remote" : "local" }),
   );
   if (linkedData) await symlink(directory, `${directory}-link`);
-  // Electron's runtime environment need not be visible in /proc/<pid>/environ.
-  // The child owns a real database descriptor and HTTP socket, as Core does.
   const child = `
     import { openSync, readFileSync } from 'node:fs';
     import { createServer } from 'node:http';

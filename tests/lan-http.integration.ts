@@ -42,7 +42,6 @@ async function fixture(t: TestContext, allowLanHttp = false) {
     if (previousAddress === undefined) delete process.env.COUCH_LAN_ADDRESS;
     else process.env.COUCH_LAN_ADDRESS = previousAddress;
   });
-  // Keep provider discovery offline without mocking local transport or the LAN inventory.
   const fetchLocal = globalThis.fetch;
   t.mock.method(globalThis, "fetch", (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
     ["127.0.0.1", "localhost", address].includes(new URL(String(input)).hostname)
@@ -162,7 +161,6 @@ test(
     assert.equal((await f.pair("123456", "http://foreign.example")).status, 403);
     for (const path of ["/", "/api/health", "/api/subtitles/example.vtt", `${f.https}/`]) {
       for (const headers of [{ Host: "foreign.example" }, { Origin: "http://foreign.example" }]) {
-        // Node's fetch replaces Host; send the actual hostile header over the wire.
         const status = await new Promise<number | undefined>((resolve, reject) => {
           getPlain(f.http, { path, headers, agent: false }, (response) => {
             response.resume();
@@ -184,7 +182,6 @@ test(
         if (JSON.parse(String(data)).type === "playback") resolve();
       }),
     );
-    // A controller can't disable sharing; the admin can from its own device, over the LAN listener it is about to stop.
     const controller = (await (await f.pair("123456", f.http, "v".repeat(43))).json()).token;
     const sharing = (bearer: string) =>
       fetch(`${f.http}/api/settings/sharing`, {
@@ -256,13 +253,11 @@ test(
         headers: { Authorization: `Bearer ${bearer}`, "Content-Type": "application/json" },
         ...(body ? { body } : {}),
       });
-    // Every paired device reads the transport policy; only an admin changes it, from any paired device.
     assert.deepEqual(await (await http(secureToken)).json(), { enabled: true });
     assert.equal((await http(secureToken, '{"enabled":false}')).status, 403);
     const secure = f.ws(secureToken, f.https, secureId, true);
     await once(secure, "message");
     const closed = once(plain, "close");
-    // Over HTTP, the admin still gets its reply; then its plaintext connections close.
     const off = await http(token, '{"enabled":false}');
     assert.equal(off.status, 200);
     assert.deepEqual(await off.json(), { enabled: false });
@@ -275,7 +270,6 @@ test(
     secure.ping();
     await pong;
     assert.equal(secure.readyState, WebSocket.OPEN);
-    // Persisted off wins over a legacy launch flag; persisted on needs no flag.
     await f.restart(true);
     assert.deepEqual(await (await f.settings()).json(), { enabled: false });
     assert.equal((await fetch(`${f.http}/api/health`, { redirect: "manual" })).status, 308);
@@ -283,7 +277,6 @@ test(
     await f.restart();
     assert.deepEqual(await (await f.settings()).json(), { enabled: true });
     assert.equal((await fetch(`${f.http}/api/health`, { redirect: "manual" })).status, 200);
-    // Choosing HTTP while sharing is off must not expose either LAN transport.
     assert.equal((await f.settings(false, "sharing")).status, 200);
     assert.equal((await f.settings(false)).status, 200);
     assert.equal((await f.settings(true)).status, 200);

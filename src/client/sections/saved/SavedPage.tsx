@@ -61,7 +61,6 @@ const tabOptions = options(tabLabels, [
 ]);
 const sortKey = "couch.saved-sort";
 const lastSort = () => savedSorts.find((sort) => sort === storage.getItem(sortKey)) ?? "newest";
-// A screen or two: a row costs more to make than to scroll past, and the next ones come before the end is in sight.
 const pageLength = 60;
 
 const empty: Partial<Record<SavedTab | "all", [title: string, help: string]>> = {
@@ -73,7 +72,6 @@ const empty: Partial<Record<SavedTab | "all", [title: string, help: string]>> = 
   played: ["Nothing played yet", "What you watch and hear shows up here."],
 };
 
-/** What was saved, as one list to filter, search and sort; a list of one's own opens in its place. */
 export function SavedPage() {
   const { list } = route.useSearch();
   const navigate = route.useNavigate();
@@ -96,7 +94,6 @@ function SavedList() {
   const { tab: asked, q = "" } = route.useSearch();
   const navigate = route.useNavigate();
   const history = useQuery({ ...historyQuery(credentials), enabled: connected });
-  // Taken once, as the page opens: a first save or play elsewhere changes no page somebody looks at.
   const [opened, setOpened] = useState<SavedTab | "all">();
   const shownTab = asked ?? opened ?? "all";
   const tab = shownTab === "all" ? undefined : shownTab;
@@ -127,7 +124,6 @@ function SavedList() {
   };
   const isIdentified = tab === "identified";
   const chosen = shown.filter((kept) => picked?.has(kept.key));
-  // They stand last.
   const watched = shown.filter(isWatched);
   const waiting = shown.length - watched.length;
   const toggle = (key: string) => {
@@ -147,7 +143,6 @@ function SavedList() {
           return {
             label: by < 0 ? "Move up" : "Move down",
             disabled: !run,
-            // What failed stands above the list.
             run: () => void run?.().catch(() => {}),
           };
         });
@@ -156,7 +151,6 @@ function SavedList() {
     "Choose Save on anything you find, and it waits here.",
   ];
 
-  /** `start` is how many rows stand above them. */
   const rows = (some: Kept[], label: string, start = 0) => (
     <MediaList aria-label={label} className="gap-x-section lg:grid-cols-2 tv:grid-cols-2">
       {some.map((kept, offset) => (
@@ -182,7 +176,6 @@ function SavedList() {
     <div
       className={cn(
         "grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4",
-        // What has the focus stands clear of the bar that acts on the chosen ones.
         picked && "pb-20 **:scroll-mb-20",
       )}
     >
@@ -245,7 +238,6 @@ function SavedList() {
               onRetry={() => query.refetch()}
             />
           ))}
-          {/* All of Core's lists at once, so that nothing moves as the next one comes. */}
           {isPending ? (
             <MediaRowsSkeleton />
           ) : shown.length && tab === "played" && !picked && sort === "newest" ? (
@@ -353,7 +345,6 @@ function KeptRow({
   pageFirst: boolean;
   primary: NonNullable<Parameters<typeof MediaRow>[0]["primary"]>;
   menu: MenuAction[];
-  /** While several are being selected, a press selects. */
   pick?: { isPicked: boolean; toggle: () => void };
 }) {
   const { title, meta, shape } = factsOf(kept);
@@ -406,7 +397,6 @@ function KeptRow({
   );
 }
 
-/** Asks for more rows once the end of the list comes near. */
 function More({ onNear }: { onNear: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const near = useRef(onNear);

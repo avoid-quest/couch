@@ -4,7 +4,6 @@ import { apiFetch, type ApiCredentials } from "./client";
 
 const path = "/api/identified-songs";
 
-// Core listens for up to 12 seconds before it looks the song up, longer than a normal request's deadline.
 export const identifySong = (
   credentials: ApiCredentials,
   playbackId: string,

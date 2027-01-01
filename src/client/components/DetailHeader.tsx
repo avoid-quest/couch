@@ -15,17 +15,14 @@ import type { PlayOutput } from "../../shared/play-on";
 
 type Verb = { label: string; run: () => void; disabled?: boolean };
 
-/** A header's verbs, in one row: on a phone the first takes what the others leave. */
 export const verbRow = "verbs";
 
-/** A synopsis without bare addresses, three lines until More. */
 export function Description({ text, className }: { text?: string | null; className?: string }) {
   const shown = withoutUrls(text);
   const [open, setOpen] = useState(false);
   const [long, setLong] = useState(false);
   const body = useRef<HTMLParagraphElement>(null);
   const id = useId();
-  // Measured again as its width or font changes (a resize, a rotation, a late font), so More comes and goes with it.
   useLayoutEffect(() => {
     const node = body.current;
     if (!node || open) return;
@@ -63,10 +60,6 @@ export function Description({ text, className }: { text?: string | null; classNa
   );
 }
 
-/**
- * An item's or a collection's page begins with its big picture: the trail, the title, one line ending in its links, how far
- * one got, then the verbs before the synopsis. The first verb one can press is where the page starts.
- */
 export function DetailHeader({
   title,
   titleHref,
@@ -91,7 +84,6 @@ export function DetailHeader({
   children,
 }: {
   title: string;
-  /** Where pressing the title goes (a station's show searches for it). */
   titleHref?: string;
   meta?: string;
   context?: ReactNode;
@@ -99,22 +91,17 @@ export function DetailHeader({
   thumbnail?: string;
   images?: CoverSizes;
   shape?: ArtShape;
-  /** A mark, which keeps its margins. */
   logo?: boolean;
   duration?: number | null;
   position?: number;
-  /** Progress the item's own position doesn't give (a broadcast's window), in the progress line's place. */
   progress?: ReactNode;
-  /** Play, Continue or Play all; `aria` names what plays when it isn't the title (a station's show). */
   play?: Verb & { aria?: string };
   fromStart?: Omit<Verb, "label">;
   next?: Omit<Verb, "label">;
   queue?: Verb;
   save?: { saved: boolean; run: () => void; disabled?: boolean };
   playOn?: { run: (on: PlayOutput[]) => void; disabled?: boolean; soundOnly?: boolean };
-  /** Every other verb (Remove, ordering), in one "…" menu. */
   more?: MenuAction[];
-  /** The page's ancestors (ContentBreadcrumb), above the title. */
   trail?: ReactNode;
   children?: ReactNode;
 }) {
@@ -136,7 +123,6 @@ export function DetailHeader({
     ...(queue ? [queue] : []),
   ];
   const rest = useItemMenu(more);
-  // Navigation passes disabled controls by, so the page starts on the first verb you can press.
   const first = [
     !play?.disabled && play && "play",
     !play && !queueDisabled && queue && "queue",
@@ -187,7 +173,6 @@ export function DetailHeader({
               actions={ways}
             />
           ) : (
-            // Nothing to play now, as while a series' last episode plays: what it can still do stands for itself.
             <>
               {queue && (
                 <Button

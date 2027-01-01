@@ -14,7 +14,6 @@ export const catalogues = ["StreamingCommunity", "123MoviesFree", "AnimeSaturn",
 export const names = (sources: string[]) =>
   sources.length > 1 ? `${sources.slice(0, -1).join(", ")} and ${sources.at(-1)}` : sources[0];
 
-/** A hit's own artwork shape (art-shape.ts). */
 export const shapeOf = (hit: SearchHit): ArtShape =>
   artShape(
     hit.source,
@@ -29,8 +28,6 @@ export const shapeOf = (hit: SearchHit): ArtShape =>
             : "media",
   );
 
-// A radio archive's list is one of a station's shows (its residents, series and styles read as shows too); a Spotify
-// list is an artist, an album or a playlist.
 export const collectionName = (hit: SearchHit) =>
   hit.collection !== "List"
     ? hit.collection
@@ -40,7 +37,6 @@ export const collectionName = (hit: SearchHit) =>
         ? (spotifyLink(hit.url ?? "")?.kind ?? hit.collection)
         : hit.collection;
 const day = /^\d{4}-\d{2}-\d{2}$/;
-// The byline, without what the collection's name already says (a Spotify artist's "Artist").
 const hitContext = (hit: SearchHit) =>
   metaLine(
     ...(collectionSubtitle(hit.meta, hit.collection, hit.source) ?? "")
@@ -53,7 +49,6 @@ const hitContext = (hit: SearchHit) =>
       )
       .map((part) => (day.test(part) ? formatDay(part) : part)),
   );
-/** One meta line by the caption rules: the byline the links don't already give, what an openable hit is, its length, then where else it is. */
 export const hitMeta = (hit: SearchHit, showCollection = true) =>
   metaLine(
     hitContext(hit),
@@ -68,10 +63,6 @@ const lengthOf = (hit: SearchHit) => {
     : formatRuntime(hit.duration);
 };
 
-/**
- * A result's one line, among others of every source: what it is (unless its `group` says so), who it is by, its length,
- * and where it is. That a song plays from elsewhere is its page's to say.
- */
 export function resultMeta(hit: SearchHit, group?: string) {
   const what = collectionName(hit);
   const isSaid = group === "albums" && what?.toLowerCase() === "album";
@@ -82,22 +73,16 @@ export function resultMeta(hit: SearchHit, group?: string) {
       .split(", ")
       .filter((part) => !part.startsWith("plays from ")),
     lengthOf(hit),
-    // A share says whose it is, and its group that it is one.
     hit.source !== "Shared sources" && names([hit.source, ...(hit.also ?? [])].filter(Boolean)),
   );
 }
 
-/** A hit's addresses, for the level while it plays: its page, or its station (by its source or its stream). */
 export const hitSources = (hit: SearchHit) => [
   hit.url,
   ...(hit.radio ? stationSources(hit.radio) : []),
   hit.channel && `iptv:${hit.channel.id}`,
 ];
 
-/**
- * A hit as Search presses it: an episode, track, video or stream plays, an album, set or show plays all, and Open (its
- * page) moves to its menu; a film, series or channel keeps Open.
- */
 export function pressPlays(hit: SearchHit): SearchHit {
   if (!["Open", "Details"].includes(hit.primary.label) || catalogues.includes(hit.source))
     return hit;
@@ -115,7 +100,6 @@ export function pressPlays(hit: SearchHit): SearchHit {
   };
 }
 
-/** The channel a query names of which somebody watched more than one video, the most watched first: that is who is meant. */
 export function watchedChannel(query: string, played: readonly HistoryItem[]) {
   const { strength } = searchRelevance(query);
   const times = new Map<string, { channel: CollectionLink; count: number }>();

@@ -17,7 +17,6 @@ import type { Action, ServerMessage, SessionState } from "../src/shared/protocol
 import { sendspinVolume } from "../src/shared/volume";
 import { routes, withState } from "./whole-state.fixture";
 
-// Keep origin discovery local; playback requests still go through the real HTTP server.
 const originalFetch = globalThis.fetch;
 before(() => {
   globalThis.fetch = (async (input, init) => {
@@ -54,7 +53,6 @@ async function fixture() {
   });
   const sockets: WebSocket[] = [],
     speakers: SendspinClient[] = [];
-  // A Device's Sendspin player: the levels Core sends it while its sound is synced.
   async function speaker(key: Identity) {
     const levels: number[] = [],
       client = new SendspinClient(key.peerId, "Test speaker", [Roles.PLAYER], {
@@ -141,7 +139,6 @@ async function until(predicate: () => boolean) {
   }
 }
 
-// Real Core WebSockets and official Sendspin clients; paused before the mix spans Devices.
 const setupMix = async () => {
   const f = await fixture();
   await f.admin.command({ type: "sharing", sharing: { audio: true, video: true } });
@@ -156,7 +153,6 @@ const setupMix = async () => {
       (message) => message.type === "player" && message.command.type === "load",
     ),
   );
-  // Keep it paused before joining so the fixture exercises routing without FFmpeg media decoding.
   f.admin.socket.send(
     JSON.stringify({
       type: "player",
@@ -193,7 +189,6 @@ test(
         assert.deepEqual(routes(f.device.state.outputs), outputs);
         assert.equal(f.levels[0]!.at(-1), 0);
       }
-      // A Device's own All remains its choice even when it subsequently revokes sharing.
       await f.device.command({ type: "sharing", sharing: { audio: true, video: false } });
       await f.device.command({ type: "allSpeakers", level: 25 });
       await until(() => f.levels[1]!.at(-1) === sendspinVolume(10));

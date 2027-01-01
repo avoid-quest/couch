@@ -5,7 +5,6 @@ import WebSocket from "ws";
 import { directUploadHeader } from "../src/shared/capture";
 import { liveFixture, until } from "./live-input.fixture";
 
-// Real Core authorization route; no microphone, installed data, or external service.
 test(
   "PCM upload belongs to one authenticated current publication request",
   { timeout: 15_000 },
@@ -87,7 +86,6 @@ test(
       assert.equal(response.status, 403);
       replacement.close();
       await once(replacement, "close");
-      // The native reader's upload goes to the audio worker itself, with a ticket for one connection.
       const direct = async () => {
         const answer = await new Promise<{ status?: number; location?: string }>((resolve) => {
           const socket = new WebSocket(url, {
@@ -111,7 +109,6 @@ test(
       const [refused] = await once(second, "close");
       assert.equal(refused, 1008, "a second ticket cannot take over the source's upload");
       assert.equal((await exchange(own)).type, "clock");
-      // A busy worker can get the next reader's ticket before it sees that this upload has closed.
       const older = await direct(),
         next = await direct();
       own.close();

@@ -26,14 +26,8 @@ import { UpNextTool } from "./UpNextTool";
 import type { usePlayerFullscreen } from "./usePlayerFullscreen";
 import { usePlaying } from "./usePlaying";
 
-// The band's controls that open something to take focus (Popovers, Up next).
 const opened = '[aria-expanded="true"]';
 
-/**
- * A pointer leaves the keys to the shortcuts: once a click in the band has done its job, focus returns to the
- * picture; what it opened returns focus to the picture once it closes, off the TV. A keyboard's click (detail 0)
- * keeps focus where the keyboard put it, and what it opened returns focus to its control.
- */
 export function PlayerBand({
   surface,
   shown,
@@ -52,14 +46,11 @@ export function PlayerBand({
 }: {
   surface: () => HTMLElement | null | undefined;
   shown: boolean;
-  /** Only what plays and where it is: a TV's keys act on the picture, and Up asks for the controls. */
   peek: boolean;
-  /** The band's control a click opened (a Popover, Up next), whose return of focus hands it to the picture. */
   clickOpened: RefObject<Element | null>;
   queueTrigger: RefObject<HTMLButtonElement | null>;
   queueOpen: boolean;
   setQueueOpen: (open: boolean) => void;
-  /** What has the focus once Up next closes; true for its button. */
   queueFocus: () => HTMLElement | boolean;
   chaptersFocus: () => HTMLElement | boolean;
   panel: boolean;
@@ -100,8 +91,6 @@ export function PlayerBand({
         !shown && "opacity-0",
       )}
     >
-      {/* The timeline over one row, as on YouTube: what plays at the left (Pause, Stop, loudness, time, chapter), what one
-        can choose at the right (Next, its list, devices, subtitles, options, full screen). A phone's row has five. */}
       {state && (
         <div className="grid gap-1">
           <div className="relative empty:hidden">
@@ -120,10 +109,8 @@ export function PlayerBand({
               />
             )}
           </div>
-          {/* On air there is nothing to seek: how far the show got stands in the timeline's place. */}
           {!player?.seekable && <RadioProgress show={show} className="h-6 max-w-none" />}
           {peek && <PeekKeys queueOpen={queueOpen} />}
-          {/* It stays while it is hidden: Core may ask from its devices button where something plays. */}
           <div hidden={peek}>
             <PlayerControls
               choices={
@@ -154,7 +141,6 @@ export function PlayerBand({
                     />
                   </PlayerControl>
                   <CaptionsButton disabled={!transportReady} />
-                  {/* A phone has them at the top. */}
                   {!isPhone && (
                     <PlaybackGear
                       state={state}
@@ -202,7 +188,6 @@ export function PlayerBand({
   );
 }
 
-/** On a TV with its keys on the picture: what the two that open something are for. */
 function PeekKeys({ queueOpen }: { queueOpen: boolean }) {
   const { state, player } = usePlaying();
   const next = comesNext(state);

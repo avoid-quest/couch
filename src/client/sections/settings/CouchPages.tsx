@@ -23,9 +23,6 @@ import { StartupSettings } from "./couch/StartupSettings";
 import { TvInterfaceSize } from "./couch/TvInterfaceSize";
 import { TvModeSettings } from "./couch/TvModeSettings";
 
-// The Couch's own pages. SettingsLayout shows each only to a device that may change it, and the server enforces it. The
-// Couch's name is its host's row in Devices (or This device's Name on the host itself).
-
 export function DevicesPage({
   pairing,
   onPairingShown,
@@ -62,7 +59,6 @@ export function DevicesPage({
   );
 }
 
-/** How the Couch reaches the network. */
 export function NetworkPage() {
   const { credentials } = useShell();
   const { connected, details, host, remoteControlEnabled } = useSessionGate();
@@ -87,8 +83,6 @@ export function NetworkPage() {
   );
 }
 
-// Languages, Autoplay and Speed belong to the active watching profile, and any paired device changes them. The quality is
-// this device's own, for what plays on its screen, whoever starts it.
 export function PlaybackPage() {
   const { credentials } = useShell();
   const { connected, state, run, command, videoQualityPreference } = useSessionGate();
@@ -151,7 +145,6 @@ export function SourcesPage({ section }: { section: SettingsPage }) {
   );
 }
 
-/** The speakers and the TV of the computer that runs the Couch. */
 export function TvAndSoundPage() {
   const { credentials } = useShell();
   const { connected, details, state, tvPresentation } = useSessionGate();

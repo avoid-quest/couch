@@ -22,7 +22,6 @@ import { useRemovals } from "./removals";
 
 const listPath = (id: string) => `/api/playlists/${encodeURIComponent(id)}`;
 
-/** One list: play it, put its items in another order, take some out, name it, or fill it again from Up next. */
 export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void }) {
   const { credentials, available: canPlay } = useShell();
   const { state, connected, queue } = useSessionGate();
@@ -32,9 +31,7 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
   const [rename, setRename] = useState<string | null>(null);
   const [replacing, setReplacing] = useState(false);
   const section = useRef<HTMLElement>(null);
-  // The server bumps the playlists revision after every change, from any remote.
   const detail = useQuery({ ...playlistQuery(credentials, id), enabled: connected });
-  // Deleted on another remote, it can't be tried again.
   const isGone = detail.error instanceof ApiError && detail.error.status === 404;
   const playlist = isGone ? null : (detail.data?.playlist ?? null);
   const loading = connected && detail.isPending;
@@ -55,7 +52,6 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
     connected && !pending
       ? mutation.mutateAsync({ path, body }).catch(() => false as const)
       : Promise.resolve(false as const);
-  // Focus the first selector that matches, after React commits.
   const focus = (...selectors: string[]) =>
     requestAnimationFrame(() => {
       for (const selector of selectors) {
@@ -127,7 +123,6 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
                 title={`Replace ${playlist.name}?`}
                 description={`Its items become the ${upNextCount} in Up next.`}
                 verb="Replace"
-                // Its button can be off by then, when Up next ran out meanwhile.
                 finalFocus={() =>
                   disabled || !upNextCount
                     ? document.querySelector<HTMLElement>("[data-back]")
@@ -207,7 +202,6 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
                                 operation: "remove",
                                 entryId: entry.id,
                               }).then((ok) => {
-                                // Focus the row that took this one's place, or Back.
                                 if (ok)
                                   focus(
                                     `[aria-label="List items"] > li:nth-child(${Math.min(index + 1, playlist.entries.length - 1)}) button:not(:disabled)`,

@@ -8,10 +8,8 @@ import { MenuLines, menuParts, PlayWays } from "./PlayWays";
 import type { MenuAction } from "./RowMenu";
 
 const playVerbs = ["Play", "Continue", "Play all"];
-// A Live source is joined here, or already shared from here.
 const liveVerbs = ["Join", "Sharing"];
 
-// Its verbs in one order: Play, Play on… and the other ways to play it, Save, Details, then the rest.
 export default function RowMenuItems({
   open,
   opener,
@@ -54,11 +52,9 @@ export default function RowMenuItems({
   return (
     <DropdownMenu
       loopFocus={false}
-      // A finger beside it only closes it, as in an app; a mouse also presses what is there.
       modal={open && isTouch()}
       open={open}
       opener={trigger}
-      // By the keys: a held OK, the menu key, or Enter, Space or an arrow on "…".
       isByKeys={isByKeys}
       onOpenChange={(next, { reason }) => {
         outside.current = reason === "outside-press";
@@ -70,7 +66,6 @@ export default function RowMenuItems({
         align="end"
         className={cn(actions.some((action) => action.playOn) && "w-64")}
         data-tv-local-only={tvLocalOnly ? "" : undefined}
-        // Back to the item or its "…", unless a press went elsewhere or Remove took the row away (its list moves focus on).
         finalFocus={() => {
           const to = opener.current ?? trigger.current;
           return !outside.current && to?.isConnected ? to : false;

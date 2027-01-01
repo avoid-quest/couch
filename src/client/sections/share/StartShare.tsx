@@ -9,15 +9,12 @@ import { useSessionGate } from "@/session/session-context";
 import { ShareForm } from "./ShareForm";
 import { shareKinds, unavailable, type ShareKind } from "./share";
 
-/** What to share, then which one and where it plays. What this device can't do keeps its place, and says why. */
 export function StartShare({ onDone }: { onDone: () => void }) {
-  // The browser's picker must open within the click on Start sharing, so what opens it is there by then.
   useEffect(() => prepare(loadLive), []);
   const [picked, setPicked] = useState<ShareKind | null>(null);
   const { localHost } = useSessionGate();
   const root = useRef<HTMLDivElement>(null);
   const before = useRef<ShareKind | null>(null);
-  // A step starts on what leads back; back from one, the focus is on what opened it.
   useEffect(() => {
     const last = before.current;
     before.current = picked;
@@ -36,7 +33,6 @@ export function StartShare({ onDone }: { onDone: () => void }) {
   return (
     <div
       ref={root}
-      // Back leaves a step first, as in the mixer.
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !picked) return;
         event.preventDefault();

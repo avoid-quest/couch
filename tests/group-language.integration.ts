@@ -52,8 +52,6 @@ async function fixture(t: TestContext, preference = "en") {
   const f = await liveFixture();
   t.after(() => f.close());
   const executable = f.executable;
-  // Substitute only the external codec process. The real worker selects its
-  // source, supplies transport filters and sends the paced PCM to an SDK client.
   writeFileSync(
     executable,
     `#!${process.execPath}\n${[

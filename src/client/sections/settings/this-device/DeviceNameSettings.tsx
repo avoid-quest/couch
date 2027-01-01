@@ -12,7 +12,6 @@ export function DeviceNameSettings() {
       data-remote-field="device-name"
       label="Name"
       description={localHost ? "Also this Couch's name on every device." : undefined}
-      // An unnamed host shows the name every other device sees rather than a random one.
       value={savedName ?? (localHost ? "" : defaultDeviceName(deviceId()))}
       placeholder={localHost ? state?.installationName : undefined}
       onSave={saveLocalDeviceName}

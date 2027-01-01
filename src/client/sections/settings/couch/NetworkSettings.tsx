@@ -15,19 +15,16 @@ type Props = {
   remoteControlEnabled: boolean;
   managedLan: boolean;
   lanError?: string | null;
-  /** This device and the Couch, by name; host is true when this device runs the Couch. */
   device: string;
   couch: string;
   host: boolean;
 };
 
-// Plain HTTP to another computer; the host's own window uses loopback, which never loses HTTP.
 const overHttp = (origin: string) => {
   const url = new URL(origin);
   return url.protocol === "http:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
 };
 
-/** How the Couch reaches the network: sharing, transports, its address and the live relay. Admins change it from any paired device. */
 export function NetworkSettings({
   credentials,
   connected,
@@ -50,7 +47,6 @@ export function NetworkSettings({
   const savedDomain = originDomain.data?.domain || originDomain.data?.suggested || "";
   const domain = domainDraft ?? savedDomain;
   const open = urls[0] ? new URL(urls[0]) : null;
-  // The server bumps the devices revision, which refreshes remoteControlEnabled.
   const sharing = useMutation({
     mutationFn: (enabled: boolean) => apiSend(credentials, "/api/settings/sharing", { enabled }),
   });

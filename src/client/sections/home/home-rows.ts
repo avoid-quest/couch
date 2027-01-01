@@ -35,17 +35,12 @@ export const homeRowLabels = {
 } as const satisfies Record<HomeRowId, string>;
 export const rowName = ({ id, name = "" }: HomeRow) => (isHomeRowId(id) ? homeRowLabels[id] : name);
 
-/** The house's Home. */
 export function useHomeRows() {
   const { credentials } = useShell();
   const { connected } = useSessionGate();
   return useQuery({ ...homeQuery(credentials), enabled: connected });
 }
 
-/**
- * A page's verb for Home, in its menus: Add to Home, or Remove from Home once it shows there. A part of the page
- * `within` is named with it ("Blob, Puntate"): on Home, "Season 2" alone says nothing.
- */
 export function useHomeVerb() {
   const { credentials } = useShell();
   const rows = useHomeRows().data?.rows;
@@ -59,7 +54,6 @@ export function useHomeVerb() {
         change(changes);
         undoable(text, () => change(undoOf(rows, changes)));
       };
-      // Right under Continue, where it is seen; one hidden there comes back the same way.
       const after = ["continue"];
       return [
         row?.shown
@@ -83,7 +77,6 @@ export function useHomeVerb() {
   );
 }
 
-/** Items in the order Home first showed them: known ones keep their place, new ones follow in their own order. */
 export function keptOrder<T>(
   order: readonly string[],
   items: readonly T[],
@@ -96,20 +89,13 @@ export function keptOrder<T>(
     .map(({ item }) => item);
 }
 
-/** A row's order, taken once its data is ready, so nothing moves under the focus while Home stays open. */
 export function useKeptOrder<T>(items: T[], key: (item: T) => string, ready = true): T[] {
-  // State set while rendering, as React suggests for remembering a render: an abandoned render takes its snapshot with it.
   const [kept, setKept] = useState<string[] | null>(null);
-  // An empty first answer takes no order, or the items that arrive later would never be kept.
   const order = kept ?? (ready && items.length ? items.map(key) : null);
   if (order && !kept) setKept(order);
   return order ? keptOrder(order, items, key) : items;
 }
 
-/**
- * Home's rows in order, and which one leads: the first that has something, or may still have (`isFilled` doesn't know yet),
- * so that nothing jumps to the top later. On a first visit something to play leads, and what one follows shows under it.
- */
 export function arrangeHome(
   rows: readonly HomeRow[],
   isFilled: (id: HomeRow["id"]) => boolean | undefined,

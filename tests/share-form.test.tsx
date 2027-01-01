@@ -3,7 +3,6 @@ import { isValidElement, type ReactNode } from "react";
 import type { ClientSessionState } from "../src/client/session/session";
 import type { Action, DeviceSummary, PlaybackSummary } from "../src/shared/protocol";
 
-// The form's own state over several renders, without a page: as much of React's hooks as it uses.
 let hooks: { current: unknown }[] = [],
   at = 0;
 const hook = (first: () => unknown) => (hooks[at++] ??= { current: first() });

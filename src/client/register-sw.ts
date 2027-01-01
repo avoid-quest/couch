@@ -1,8 +1,5 @@
 import { isNativeHost } from "./session/native-context";
 
-// One root-scoped app-shell worker for browser remotes. The app window loads
-// Core directly. Chrome refuses the worker while Core's self-signed certificate is
-// only clicked through (#644 ticket 8), and the rejection is ignored.
 export function registerAppShellWorker(document: Document = window.document) {
   const view = document.defaultView;
   if (
@@ -20,13 +17,10 @@ export function registerAppShellWorker(document: Document = window.document) {
   return true;
 }
 
-// A cached worker can keep serving an older build when its own update fails.
 export async function reloadAppShell() {
   try {
     const registration = await window.navigator.serviceWorker?.getRegistration("/");
     await registration?.unregister();
-  } catch {
-    /* A blocked worker API must not prevent a network reload. */
-  }
+  } catch {}
   window.location.reload();
 }

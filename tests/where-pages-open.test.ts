@@ -27,7 +27,6 @@ test("a channel opens on its videos, and a series on the season somebody is in",
   const [first, second] = seasons;
   const played = [
     playedFrom("https://elsewhere.example/list"),
-    // Its site has moved since.
     playedFrom("https://streamingcommunity.example/it/titles/77-harbour/season-2"),
     playedFrom(first?.url ?? ""),
   ];
@@ -43,7 +42,6 @@ test("a show's title leads to all its episodes; an episode of nobody's show lead
   const episode = { kind: "media", title: "Harbour, 31 December", url } as const;
   expect(target({ ...episode, collection: show })).toBe(show.url);
   expect(target({ kind: "collection", ...show })).toBe(show.url);
-  // Every guest of a station is filed there.
   const guests = { title: "Guests", url: "https://www.nts.live/shows/guests" };
   expect(target({ ...episode, collection: guests })).toBe(url);
   expect(archiveOf({ ...episode, collection: guests }).collection).toBeUndefined();
@@ -56,7 +54,6 @@ test("Search leads with the channel that is asked for by name and watched often,
   const most = from("Kitchen Radio", "UC2222222222222222222222");
   const played = [most, often, most, often, most];
   expect(watchedChannel("harbour films", played)?.title).toBe("Harbour Films");
-  // Once is no habit, and a word in a video's title is no channel.
   expect(watchedChannel("harbour films", [often])).toBeUndefined();
   expect(watchedChannel("sunrise", played)).toBeUndefined();
 });

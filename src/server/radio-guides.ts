@@ -1,7 +1,6 @@
 import type { RadioPlaylist, RadioScheduleEntry, RadioStation } from "../shared/radio";
 import { GuideError, guideFetch, guideLimits, parseGuidePrograms } from "./iptv-feeds";
 
-/** One bounded, shared guide fetch per source, including failed reads. */
 export function createRadioGuides({
   fetch: request,
   signal,
@@ -15,7 +14,6 @@ export function createRadioGuides({
   const cache = new Map<string, Result>();
   const pending = new Map<string, Promise<Result>>();
   return {
-    /** Reads again on the next request (one may have failed while the network was down), keeping what loaded. */
     expire() {
       for (const [key, result] of cache) cache.set(key, { ...result, retryAt: 0 });
     },

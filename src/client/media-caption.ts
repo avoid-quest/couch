@@ -2,10 +2,6 @@ import { formatDay } from "@/time-format";
 import { episodeSeries, episodeTitle, type MediaCollection } from "../shared/media";
 import type { HistoryItem } from "../shared/viewing";
 
-/**
- * A tile's or a row's title and the start of its meta line. An episode leads with its series ("Phony") and its meta
- * starts "S1 E1, Episodio 1"; anything else keeps its own title.
- */
 export function mediaCaption({
   title,
   subtitle,
@@ -25,7 +21,6 @@ export function mediaCaption({
   };
 }
 
-// A caption leads with the series for an episode ("Phony", then "S1 E1, Episodio 1"), then its subtitle and source.
 export const historyCaption = (item: HistoryItem) => {
   const caption = mediaCaption(item);
   return {
@@ -37,10 +32,6 @@ export const historyCaption = (item: HistoryItem) => {
     ),
   };
 };
-/**
- * One meta line, one separator: its parts (a provider's own "Game · 1,204 viewers" among them) joined by commas, each
- * once, a day in words (a show named as its collection and its creator reads "One Off", not "One Off, One Off").
- */
 export const metaLine = (...parts: (string | false | null | undefined)[]) =>
   [
     ...new Set(
@@ -52,7 +43,6 @@ export const metaLine = (...parts: (string | false | null | undefined)[]) =>
     ),
   ].join(", ");
 
-/** Only these catalogues put type labels in subtitles; other sources put creator names there. */
 export function collectionSubtitle(
   subtitle: string | undefined,
   type: string | undefined,
@@ -68,16 +58,10 @@ export function collectionSubtitle(
     .join(" · ");
 }
 
-// A bare address says nothing on screen, nor does the label in front of it ("Listen to Miles Davis: https://…").
 const address = /(?:https?:\/\/|www\.)[^\s<>"]+/gi;
 const label = /(?:^|\s)(?:[^\s:]+\s+){0,3}[^\s:]+:\s*$/u;
 const words = (text: string) =>
   text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
-/**
- * A description without bare URLs. A line with one keeps its own words; a line of several (a snippet's link list) keeps
- * what came before the first. A label ending in a colon goes with its address, and a line left with three words or
- * fewer goes.
- */
 export const withoutUrls = (text?: string | null) =>
   (text ?? "")
     .split("\n")
@@ -95,15 +79,11 @@ export const withoutUrls = (text?: string | null) =>
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
-// YouTube names a channel's tab "Stanford - Videos"; the page is the channel.
 const channelTab =
   /\s+[-–]\s+(?:Videos|Shorts|Live|Streams|Playlists|Podcasts|Releases|Courses|Home|Featured|Community)$/;
-/** A page's own name, without the channel tab it opened on. */
 export const pageTitle = (title: string) => title.replace(channelTab, "");
-/** The page is one of a channel's tabs. */
 export const isChannelTab = (title: string) => channelTab.test(title);
 
-/** An episode in its own series' list: its name ("Episodio 1", or "S1 E1" without one) and "S1 E1" to lead its meta. */
 export function episodeRow(title: string): { title: string; lead?: string } {
   const episode = episodeTitle.exec(title);
   if (!episode) return { title };
@@ -111,7 +91,6 @@ export function episodeRow(title: string): { title: string; lead?: string } {
   return episode[3] ? { title: episode[3], lead: label } : { title: label };
 }
 
-/** "S1 E2" for an episode, from its title ("S01E02 · …") or its place in a numbered season; nothing otherwise. */
 export function episodeLabel({
   title,
   collection,

@@ -9,11 +9,6 @@ import type { CoverSizes } from "../../shared/media";
 import { ArtLevel, useLevel } from "./Level";
 import { ItemMenu, useItemMenu, type MenuAction } from "./RowMenu";
 
-/**
- * Tile: a picture with its name and one line, an item of a Shelf's or a Wall's list. Its place says how high the picture
- * stands (`--tile-h`, index.css), the picture's own shape how wide. It is one focus stop whose press does its main verb;
- * its other verbs wait in its menu: its "…", right-click, a long press or a held OK.
- */
 export function MediaTile({
   title,
   meta,
@@ -34,22 +29,16 @@ export function MediaTile({
   meta?: string;
   thumbnail?: string;
   images?: CoverSizes;
-  /** Its kind's shape, until the picture's own is known. */
   shape: ArtShape;
-  /** A mark keeps its margins, on a ground that shows dark and light ink. */
   logo?: boolean;
-  /** What comes next. */
   after?: string;
-  /** How far one got, 0 to 1. */
   progress?: number;
-  /** Its addresses (a page's URL; a station's `radio:{id}` and stream URL): while it is what plays, its picture says so. */
   source?: string | readonly (string | undefined)[];
   href?: string;
   onClick?: MouseEventHandler<HTMLElement>;
   menu?: MenuAction[];
   disabled?: boolean;
 } & Omit<HTMLAttributes<HTMLElement>, "title" | "children" | "onClick" | "className">) {
-  // Where it leads, and its page at the source, stand on its Details.
   const options = useItemMenu(menu.filter(({ label }) => !/^(Play next|Open in)/.test(label)));
   const level = useLevel(source);
   const [art, ratio] = useArtRatio(logo ? undefined : thumbnail, shapeRatio[shape], images);
@@ -69,7 +58,6 @@ export function MediaTile({
       <span title={title} className="mt-2.5 line-clamp-2 text-body">
         {title}
       </span>
-      {/* Its line keeps its place, so that a row of tiles stands level. */}
       <span title={meta} className="line-clamp-2 min-h-[1lh] text-meta text-muted-foreground">
         {meta}
       </span>
@@ -100,8 +88,6 @@ export function MediaTile({
           {body}
         </button>
       )}
-      {/* On the TV it is no focus stop, so Up and Down go shelf to shelf and a held OK opens it, unless nothing can play:
-        then it is the tile's one stop. A finger's long press opens it, and a screen reader finds it. */}
       <ItemMenu
         data-tile-menu
         menu={options}

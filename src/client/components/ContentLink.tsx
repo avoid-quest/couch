@@ -2,7 +2,6 @@ import type { ComponentProps } from "react";
 import { detailHref, useDetailNavigation } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
 
-/** Internal content navigation with the same Back/focus behavior as Details. */
 export function ContentLink({
   href,
   className,

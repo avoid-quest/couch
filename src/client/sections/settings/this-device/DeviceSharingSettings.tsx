@@ -15,7 +15,6 @@ const choices: { capability: keyof DeviceSharing; label: string }[] = [
   { capability: "video", label: "Screen" },
 ];
 
-/** What others may use of this device. Core accepts it only from the device's own connection, never from an admin. */
 export function DeviceSharingSettings() {
   const sharing = useLocalDeviceSharing();
   const saving = useMutation({

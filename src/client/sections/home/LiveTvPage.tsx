@@ -24,9 +24,7 @@ import { channelMeta, useChannelActions, useChannelLogo } from "./live-tv-channe
 type LiveTvSearch = { page?: number; filter?: string; group?: string };
 const liveTvLocation = ({ page = 1, filter = "", group = "" }: LiveTvSearch = {}) =>
   `/live-tv${defaultStringifySearch({ group: group || undefined, page: page > 1 ? page : undefined, filter: filter || undefined })}`;
-// Guide groups are display text without control characters, so this can't name one.
 const allGroups = "\u0000";
-/** Every Live TV channel, which Home's Live TV heading opens: the guide's channels with what's on now and next, a page at a time. */
 export function LiveTvPage() {
   const { credentials, focusSearch } = useShell();
   const { connected } = useSessionGate();
@@ -39,8 +37,6 @@ export function LiveTvPage() {
     typeof search.page === "number" && Number.isSafeInteger(search.page) && search.page > 0
       ? search.page
       : 1;
-  // Now and next move on while the page is open.
-  // Core accepts at most eight sources of 5,000 channels each.
   const guide = useQuery({
     ...iptvGuideQuery(credentials, {
       offset: Math.min((requested - 1) * providerPageSize, 40_000),
@@ -64,7 +60,6 @@ export function LiveTvPage() {
       });
   }, [guide.data, updating, requested, pages, filter, group, navigate]);
   const actions = useChannelActions();
-  // No channels at all, unfiltered: nothing to choose or filter yet.
   const none = !!guide.data && !updating && !guide.error && !total && !filter && !group;
   const go = (next: LiveTvSearch, replace = false) =>
     navigate({
@@ -80,7 +75,6 @@ export function LiveTvPage() {
   return (
     <section data-page="Live TV" className="min-w-0 space-y-item">
       <PageHeader breadcrumb={<ContentBreadcrumb />} title="Live TV" />
-      {/* The filters wait for the guide, so an empty one never offers a choice. */}
       {none ? (
         <NoPlaylists what="channels" settings="/settings/couch/sources/live-tv" />
       ) : (
@@ -122,7 +116,6 @@ export function LiveTvPage() {
         >
           {channels.map((channel, index) => {
             const { disabled, play, menu } = actions(channel);
-            // A channel has no page, so its row keeps its "…".
             return (
               <MediaRow
                 key={channel.id}

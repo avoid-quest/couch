@@ -31,7 +31,6 @@ for (const change of ["selection", "disconnect", "consent", "unchanged", "explic
         response = Promise.withResolvers<Response>();
       const localFetch = globalThis.fetch;
       t.mock.method(catalogueTransport, "fetch", (input: RequestInfo | URL, init?: RequestInit) => {
-        // One programme per case: Core's RaiPlay session keeps a programme's pages for 30 s.
         if (String(input) === `https://www.raiplay.it/programmi/authority-${change}.json`) {
           entered.resolve();
           return response.promise;

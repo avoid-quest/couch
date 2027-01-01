@@ -1,10 +1,8 @@
 import type { PlayerState, RadioRetry } from "../shared/protocol";
 
 const delays = [1000, 2000, 4000];
-// A station that has played is there again once the connection is: that's waited for, a minute long.
 const playedDelays = [...delays, ...Array<number>(14).fill(4000)];
 
-// Short-lived connections share a budget. Only sustained, observed playback earns a new one.
 export function createRadioRetry(now = Date.now) {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let attempt = 0;

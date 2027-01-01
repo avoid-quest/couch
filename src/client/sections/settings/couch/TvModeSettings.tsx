@@ -12,7 +12,6 @@ type Props = {
   enabled: boolean;
 };
 
-/** The Couch app's TV mode. Core asks the app to save it and restart. Where a TV launcher keeps it on, there is nothing to change. */
 export function TvModeSettings({ credentials, connected, couch, enabled }: Props) {
   const [requested, setRequested] = useState<boolean | null>(null);
   const saving = useMutation({

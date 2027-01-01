@@ -32,7 +32,6 @@ const isSoundOnly = (kept: Kept) => {
   );
 };
 
-/** What one can do with what Saved holds, one at a time or several together. */
 export function useKeptActions(onOpenList: (id: string) => void) {
   const { credentials, available, openProvider, enqueueProvider, enqueueRadio, playHistory } =
     useShell();
@@ -76,7 +75,6 @@ export function useKeptActions(onOpenList: (id: string) => void) {
         return false;
       }
     }, on);
-  /** Puts one in Up next, without a word. */
   const add = (kept: Kept, placement?: "next"): Promise<unknown> => {
     if (kept.kind === "provider") {
       const { quality, own } = videoQualityPreference;
@@ -92,9 +90,7 @@ export function useKeptActions(onOpenList: (id: string) => void) {
       placement,
     });
   };
-  /** Several are queued one after another, with one Undo. Try again goes on where it was refused. */
   const enqueue = (all: Kept[], placement?: "next") => {
-    // Each one that comes next goes before the others, so the last is queued first.
     const left = placement ? all.toReversed() : [...all];
     const send = (): Promise<unknown> =>
       queue(async () => {
@@ -110,7 +106,6 @@ export function useKeptActions(onOpenList: (id: string) => void) {
     return send();
   };
 
-  /** Its press: what has a page opens it, anything else plays. */
   const primary = (kept: Kept) => {
     if (kept.kind === "later" || kept.kind === "played") {
       const href =
@@ -124,7 +119,6 @@ export function useKeptActions(onOpenList: (id: string) => void) {
       return { label: "Open", disabled: !connected, onClick: () => openProvider(kept.item) };
     return { label: "Play", disabled: !canPlay(kept), onClick: () => void play(kept) };
   };
-  /** `moves` are there where Saved stands in its own order. */
   const menu = (kept: Kept, moves: MenuAction[]): MenuAction[] => {
     const { kind, item } = kept;
     const isPlayable = canPlay(kept);
@@ -162,7 +156,6 @@ export function useKeptActions(onOpenList: (id: string) => void) {
     canPlay,
     primary,
     menu,
-    /** Plays the first and queues the others after it. */
     playAll: async (all: Kept[]) => {
       const [first, ...rest] = all;
       if (first && (await play(first)) !== false && rest.length) await enqueue(rest);

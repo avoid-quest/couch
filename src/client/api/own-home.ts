@@ -1,6 +1,5 @@
 import { defaultHomeRows, isHomePage, isHomeRowId, type HomeRow } from "../../shared/home";
 
-// The Home this browser had while each device kept its own: its rows, and before those the ones of Discover.
 const storageKey = "couch.home-rows";
 const discoverKey = "couch.discover-rows";
 const moved = "moved";
@@ -23,16 +22,11 @@ function saved(storage: Pick<Storage, "getItem">, key: string): HomeRow[] {
   return known.filter((row, index) => known.findIndex((other) => other.id === row.id) === index);
 }
 
-/**
- * What this browser showed on its own Home, for the house's to take over; undefined once it has. Of an arranged one only
- * the rows it kept: any that Couch got since stands in the house's Home at its own place, not at the end.
- */
 export function ownHome(storage: Pick<Storage, "getItem">) {
   if (storage.getItem(storageKey) === moved) return;
   const home = saved(storage, storageKey);
   const discover = saved(storage, discoverKey);
   if (home.length) return { rows: home, arranged: true };
-  // Discover's rows followed the house's own, which end with Up next.
   const end = defaultHomeRows.findIndex((row) => row.id === "upNext") + 1;
   const own = defaultHomeRows
     .slice(0, end)

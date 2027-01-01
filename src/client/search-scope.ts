@@ -1,12 +1,10 @@
 import { searchWords } from "@avoid.quest/sources";
 import { canReturn, houseSource, type SearchKind, type SearchRouteState } from "./search-route";
 
-/** What a search is narrowed to before it runs: the results page's kind and source, or none. */
 export type SearchScope = Pick<SearchRouteState, "kind" | "source">;
 export type Scope = {
   label: string;
   words: string[];
-  /** It answers to its name, and stands in the row only while it is chosen. */
   typed?: boolean;
 } & ({ kind: SearchKind; source?: never } | { source: string; kind?: never });
 
@@ -23,7 +21,6 @@ const kindLabels: Record<SearchKind, string> = {
   radio: "Radio",
   live: "Streams",
 };
-// The kinds in the results' order, then the sources; each answers to its name and the short forms people type.
 const scopes: Scope[] = [
   { kind: "songs", label: kindLabels.songs, words: ["song", "tracks", "track"] },
   { kind: "albums", label: kindLabels.albums, words: ["album"] },
@@ -57,7 +54,6 @@ const scopes: Scope[] = [
 ];
 
 const squash = (value: string) => searchWords(value).join("");
-/** The scopes the typed text names, best first: an exact name or short form, then those it starts. Two letters at least. */
 function matchScopes(text: string): Scope[] {
   const typed = squash(text);
   if (typed.length < 2) return [];
@@ -70,10 +66,8 @@ function matchScopes(text: string): Scope[] {
     ),
   ];
 }
-/** What Tab completes the field's text to: the best scope, when the text is all one scope's name. */
 export const completeScope = (text: string): Scope | undefined => matchScopes(text)[0];
 
-/** The row under the field: the kinds, then the sources that can answer. */
 export const chipScopes = (current: SearchScope) =>
   scopes.filter((scope) =>
     scope.kind ? !scope.typed || isChosen(current, scope) : canReturn(scope.source, current.kind),
@@ -81,10 +75,6 @@ export const chipScopes = (current: SearchScope) =>
 
 export const isChosen = (current: SearchScope, scope: Scope) =>
   scope.kind ? current.kind === scope.kind : current.source === scope.source;
-/**
- * Choosing a scope narrows the field: a kind keeps the source when it can return that kind, a source keeps the kind it
- * can return, so no combination comes out impossible. Choosing a chosen scope removes it.
- */
 export function chooseScope(current: SearchScope, scope: Scope): SearchScope {
   if (isChosen(current, scope))
     return scope.kind
@@ -100,12 +90,10 @@ export function chooseScope(current: SearchScope, scope: Scope): SearchScope {
     source: scope.source,
   };
 }
-/** Backspace in an empty field: the source goes first, then the kind. */
 export const dropScope = (current: SearchScope): SearchScope =>
   current.source !== "All"
     ? { kind: current.kind, source: "All" }
     : { kind: undefined, source: "All" };
-/** The field's tokens, kind first. */
 export const scopeLabels = (current: SearchScope) => [
   ...(current.kind ? [kindLabels[current.kind]] : []),
   ...(current.source !== "All" ? [current.source] : []),

@@ -13,7 +13,6 @@ test("clients own their name, and administrators name only the host", async () =
   try {
     const adminToken = store.pair("a".repeat(43), "Admin");
     const clientToken = store.pair("b".repeat(43), "Laptop");
-    // An existing pairing survives a key change with its name.
     assert.equal(store.identify(clientToken, "c".repeat(43)), true);
     assert.equal(store.deviceForToken(clientToken)?.name, "Laptop");
     const devices = createDevices({ store, onChange: () => {} });

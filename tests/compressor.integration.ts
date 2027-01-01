@@ -119,10 +119,8 @@ test(
   { timeout: 20_000 },
   async () => {
     const f = await liveFixture();
-    // It shares nothing with other sites, and takes its time for what is slow.
     const asked: (string | undefined)[] = [];
     const files = createServer(({ headers, url }, response) => {
-      // Core asks as the page would, to learn whether that may read it.
       if (headers.origin) asked.push(url);
       setTimeout(
         () => response.writeHead(200, { "content-type": "audio/wav" }).end("RIFF"),
@@ -163,7 +161,6 @@ test(
         seekable: true,
       });
       await until(() => client.state.player.status === "paused");
-      // Two steps of one turn: the second comes while the first is still being prepared.
       await Promise.all([turn(1, 0), turn(3, 0)]);
       await until(isReadable);
       assert.equal(client.load()!.startPosition, 12.5);
@@ -175,7 +172,6 @@ test(
       );
       assert.deepEqual(tones.slice(-2), [{ bass: 3, treble: 2 }, undefined]);
 
-      // Its speed changes while the first turn is being prepared.
       await play("slow-one");
       await until(() => client.load()?.source === `${origin}/slow-one`);
       const slow = client.load()!.playbackId;
@@ -197,7 +193,6 @@ test(
       assert.equal(client.load()!.preferences?.speed, 1.5);
       await turn(0, 0);
 
-      // Turned while the item is still being prepared, and while the Device is away.
       void play("slow");
       await until(() => asked.includes("/slow"));
       await turn(3, 0);
@@ -213,7 +208,6 @@ test(
       await until(isReadable);
       assert.equal(client.load()!.tone?.bass, 3);
 
-      // The compressor, turned on while it's away, too.
       await turn(0, 0);
       await play("last");
       await until(() => client.load()?.source === `${origin}/last`);
@@ -230,7 +224,6 @@ test(
       client = await f.connect(0, "&audio=1&video=1");
       await until(() => !!client.load()?.compressor?.enabled && isReadable());
 
-      // Where a browser can't have them, nothing is held back for them.
       await client.command({ type: "volume", deviceId: id, volume: 100 });
       await turn(6, 0);
       const level = () =>
@@ -256,7 +249,6 @@ test(
   async () => {
     const f = await liveFixture();
     try {
-      // A secure page can't read plain HTTP, so Core passes it through.
       const client = await f.connect(0, "", true);
       const entry = { id: "song", title: "Song", source: `${f.hub.origin}/api/health` };
       await client.command({ type: "enqueue", playNow: true, deviceId: client.id, entry });

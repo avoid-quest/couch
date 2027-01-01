@@ -15,18 +15,12 @@ export type SettingsRowProps = Omit<ComponentProps<"div">, "children"> & {
   label: ReactNode;
   htmlFor?: string;
   description?: ReactNode;
-  /** What didn't work here (`Problem`): under the row. */
   problem?: ReactNode;
   children?: ReactNode;
 };
 
-/** By its name a search finds a setting on its page (settings-list.ts). */
 const settingName = (label: ReactNode) => (typeof label === "string" ? label : undefined);
 
-/**
- * One setting: its name on the left and its answer on the right, divided from the next. A field takes a line of its own
- * where the two don't fit beside each other.
- */
 export function SettingsRow({
   label,
   htmlFor,
@@ -75,11 +69,9 @@ export function SettingsRow({
   );
 }
 
-// The whole row takes the press: the name lies over it, under what else can be pressed there.
 const wholeRow =
   "[&_[data-slot=field-label]]:after:absolute [&_[data-slot=field-label]]:after:inset-0 [&_[data-slot=field-label]]:after:cursor-pointer [&_:is(button,a)]:relative [&_:is(button,a)]:z-1";
 
-/** A setting that is on or off. */
 export function SwitchRow({
   checked,
   disabled,
@@ -101,7 +93,6 @@ export function SwitchRow({
   );
 }
 
-/** Settings that belong together inside a section: one name for all, and why. */
 export function SettingsGroup({
   title,
   description,
@@ -127,10 +118,6 @@ export function SettingsGroup({
   );
 }
 
-/**
- * A titled group of settings. Rows sit flush and divided; anything else
- * (status lines, alerts, short text) gets breathing room above it.
- */
 export function SettingsSection({
   title,
   description,
@@ -158,7 +145,6 @@ export function SettingsSection({
           {description}
         </FieldDescription>
       )}
-      {/* Space separates the heading; fine rules separate settings from each other. */}
       {Children.toArray(children).length > 0 && (
         <div className="@container flex min-w-0 flex-col [&>:not([data-slot=field],[data-slot=settings-group])]:mt-4 [&>:last-child]:border-b-0">
           {children}

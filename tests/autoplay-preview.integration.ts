@@ -64,7 +64,6 @@ test("playing an Autoplay pick keeps queued items and continues after the chosen
     );
     assert.equal(loads.at(-1), "https://media.example/two.mp4");
 
-    // Manual entries still play before the rest of the collection.
     session.command({ type: "next", playbackId: session.state.player.playbackId! });
     assert.equal(session.state.currentEntryId, "manually-queued");
     session.command({ type: "next", playbackId: session.state.player.playbackId! });
@@ -426,7 +425,6 @@ test("Pause and Play pressed while the next item is resolved hold for it", async
   );
   const press = (paused: boolean) =>
     session.command({ type: "pause", playbackId: session.state.player.playbackId!, paused });
-  // The item resolves and plays to its end, so that the next one is being resolved.
   const playOut = async () => {
     resolving.get(session.state.currentEntryId!)!();
     await flush();
@@ -444,7 +442,6 @@ test("Pause and Play pressed while the next item is resolved hold for it", async
     press(true);
     press(false);
     await playOut();
-    // Next asks for the item after it, twice for the one after that. Neither is paused.
     press(true);
     for (let i = 0; i < 2; i++)
       session.command({ type: "next", playbackId: session.state.player.playbackId! });

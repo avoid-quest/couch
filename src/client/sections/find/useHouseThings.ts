@@ -7,15 +7,9 @@ import { useSessionGate } from "@/session/session-context";
 import { picker } from "@/session/where-it-plays";
 import { isCalled } from "./called";
 
-// One letter begins a word of nearly every setting.
 const shortest = 2;
-/** What people leave out of a device's name: "kitchen" for "Kitchen speaker". */
 const kindOfDevice = /\b(?:speakers?|tv|laptop|phone|tablet|computer)\b/gi;
 
-/**
- * The devices and settings a search finds: nothing to play, so they stand apart from its hits. `isNamed`: the search is
- * the name of one, which then leads it. A setting found by a word people use for it doesn't: "sleep" and "game" are songs.
- */
 export function useHouseThings(
   query: string,
   { typing, enabled }: { typing: boolean; enabled: boolean },

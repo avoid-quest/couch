@@ -14,8 +14,6 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-// Run the shipped diagnosis with its OS commands replaced and fixed system paths
-// read from a fixture tree. Every secret seeded here must stay out of the report.
 const diagnose = resolve("packaging/tv/diagnose.js");
 const options = { skip: process.platform !== "linux", timeout: 20_000 };
 const secrets = [
@@ -32,8 +30,6 @@ const secrets = [
 ];
 const now = Date.now();
 
-// Each failure here carries a credential the report must drop: JSON, quoted with spaces,
-// prefixed (access_token), in a parse error's quoted input, behind a control sequence.
 const leaks = {
   update: `Couch 0.3.2 is unhealthy: {"token":"SECRET-JSON"} password="two SECRET words" access_token=SECRET-ACCESS {"pin":"683927","pairing_pin":"329786"} pin="123456"`,
   stderr: `dpkg-query: {"password": "SECRET with spaces"} pin: 471205 client_secret='SECRET quoted' \x1b[31m/home/SECRET-USER/x`,
@@ -51,7 +47,6 @@ async function report(scenario: Scenario = {}, json = true) {
     mkdirSync(join(path, ".."), { recursive: true });
     writeFileSync(path, text);
   };
-  // The TV service's process: a real one, so its kernel identity is real.
   const service = spawn("sleep", ["60"], { stdio: "ignore" });
   const stat = readFileSync(`/proc/${service.pid}/stat`, "utf8");
   const owner = {
@@ -80,7 +75,6 @@ async function report(scenario: Scenario = {}, json = true) {
     file(join(root, "sys/class/drm/card0-HDMI-A-1/modes"), "3840x2160\n1920x1080\n");
     file(join(data, "couch.sqlite"), "SECRET-DATABASE");
     file(join(data, "tls/key.pem"), "SECRET-PRIVATE-KEY");
-    // A damaged record: JSON.parse would quote the pin in its error.
     file(
       join(data, "operating-mode.json"),
       scenario.leaks
@@ -172,7 +166,6 @@ async function report(scenario: Scenario = {}, json = true) {
       "xrandr",
       '[[ $DISPLAY = :0 && -z $COUCH_HOST_TOKEN ]] || exit 1\nprintf "HDMI-A-1 connected primary 1920x1080+0+0 (normal) 1600mm x 900mm\\n   3840x2160     60.00 +\\n   1920x1080     60.00*   50.00\\neDP-1 disconnected (normal)\\n"',
     );
-    // A hung sound server, as an unresponsive PipeWire can be.
     command(
       "pactl",
       scenario.hang
@@ -345,7 +338,6 @@ test(
 test("one hung observation times out alone without holding up the report", options, async () => {
   const { report: result, elapsed, running } = await report({ hang: true });
   assert.equal(result.observations.audio.status, "timeout");
-  // A FIFO in place of the log, which a blocking open would wait on forever.
   assert.equal(result.observations.log.status, "unavailable");
   for (const name of [
     "package",

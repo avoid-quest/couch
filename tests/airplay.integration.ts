@@ -18,16 +18,12 @@ import type { AirPlayState } from "../src/shared/airplay";
 import type { Action, PlaybackCommand, ServerMessage, SessionState } from "../src/shared/protocol";
 import { withState } from "./whole-state.fixture";
 
-// Real Core, HTTP, WebSockets, setpriv, stdbuf and FFmpeg. UxPlay is a script that speaks its
-// interface: the log lines Couch reads and RFC 4571-framed L16 RTP on fd 3, which the test drives.
-// No AirPlay sender or network discovery is involved; that needs real Apple hardware (docs/airplay.md).
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const hasFfmpeg = spawnSync(ffmpeg, ["-version"], { stdio: "ignore" }).status === 0;
 const linux =
   process.platform === "linux" &&
   spawnSync("setpriv", ["--version"], { stdio: "ignore" }).status === 0;
 
-// A stand-in Core for the test that kills one: it runs only the receiver, until killed.
 if (process.env.COUCH_TEST_AIRPLAY_CORE) {
   const { executable, directory } = JSON.parse(process.env.COUCH_TEST_AIRPLAY_CORE) as {
     executable: string;
@@ -133,7 +129,6 @@ type Fake = {
   send: (command: object) => void;
   closed: Promise<unknown>;
 };
-// A process nobody has reaped yet (a container's init may not) has still ended.
 const alive = (pid: number) => {
   try {
     process.kill(pid, 0);
@@ -151,7 +146,6 @@ async function until(check: () => boolean | Promise<boolean>, timeout = 8_000) {
 }
 
 async function fixture(t: TestContext, { uxplay: replacement }: { uxplay?: string } = {}) {
-  // Core's provider checks stay offline.
   const fetchLocal = globalThis.fetch;
   globalThis.fetch = ((input, init) =>
     /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/.test(String(input))
@@ -165,13 +159,11 @@ async function fixture(t: TestContext, { uxplay: replacement }: { uxplay?: strin
         ? String.raw`\\.\pipe\couch-airplay-${crypto.randomUUID()}`
         : join(directory, "control.sock");
   await writeFile(uxplay, replacement ?? fakeUxPlay, { mode: 0o755 });
-  await writeFile(join(directory, "package.json"), '{ "type": "commonjs" }'); // Wherever the checkout puts temporary files
-  // Real FFmpeg, found through Couch's own helper lookup.
+  await writeFile(join(directory, "package.json"), '{ "type": "commonjs" }');
   const previousPath = process.env.PATH,
     previousControl = process.env.COUCH_TEST_UXPLAY_CONTROL;
   if (process.env.COUCH_TEST_FFMPEG)
     process.env.PATH = `${dirname(process.env.COUCH_TEST_FFMPEG)}${delimiter}${previousPath ?? ""}`;
-  // Keep helper status and downloads in this run's directory, not the working directory.
   startHelpers(join(directory, "helpers"));
   await Promise.allSettled([helper("ffmpeg")]);
   process.env.COUCH_TEST_UXPLAY_CONTROL = control;
@@ -296,7 +288,6 @@ async function fixture(t: TestContext, { uxplay: replacement }: { uxplay?: strin
     airplay,
     player,
     connect,
-    // listen: each chunk with its play time, on Core's clock (this process's performance.now()).
     hear: async (listen?: (timestampUs: number, bytes: Buffer) => void) => {
       const chunks: Buffer[] = [];
       const speaker = new SendspinClient(receiverId, "AirPlay receiver", [Roles.PLAYER], {
@@ -333,9 +324,6 @@ const ready = async (fake: Fake, airplay: () => Promise<AirPlayState>) => {
   fake.send({ log: "Initialized server socket(s)" });
   await until(async () => (await airplay()).status === "ready");
 };
-// What UxPlay 1.74 logs with -d 1 (lib/httpd.c, lib/raop.c, lib/raop_handlers.h): any TCP connection,
-// then the one it takes as its RTSP sender, which it refuses to a second while one is open, that sender
-// setting up audio once admitted, and each connection's removal.
 const accepted = (fake: Fake, socket: number) =>
   fake.send({ log: `Accepted IPv4 client on socket ${socket}, port 7000` });
 const sender = (fake: Fake, socket: number, name?: string, admitted = true) => {
@@ -345,7 +333,6 @@ const sender = (fake: Fake, socket: number, name?: string, admitted = true) => {
     fake.send({
       log: `connection request from ${name} (iPhone15,3) with deviceID = 11:22:33:44:55:${socket}`,
     });
-  // An admitted sender passes UxPlay's password check, then sets up its audio stream.
   if (admitted) {
     fake.send({ log: "Client authentication success" });
     fake.send({ log: "RAOP initialized success" });
@@ -366,7 +353,6 @@ test("Ask for a code is saved apart from the identity an older build writes", as
   store.saveAirPlayAskCode(false);
   store.close();
 
-  // The previous preview writes the identity row as it always has.
   const previous = new DatabaseSync(path);
   previous
     .prepare("INSERT OR IGNORE INTO installation_airplay VALUES (1, 0, ?, ?)")
@@ -496,8 +482,6 @@ test(
     );
     assert.ok(fake.argv.includes("-async"), "audio-only AirPlay keeps the sender's timing");
     assert.equal(option("-vsync"), "no", "mirroring's sound, whose picture is discarded, doesn't");
-    // The code is UxPlay's password, which it requires before it sets up any sound. It is in a file
-    // only Couch can read, not on a command line everyone on the computer can see.
     assert.ok(
       !fake.argv.includes("-pin") && !fake.argv.includes("-reg"),
       "-pin pairing doesn't stop a sender that skips it",
@@ -516,7 +500,6 @@ test(
     await ready(fake, airplay);
     const identity = option("-m");
 
-    // Off stops the receiver; on again keeps the same identity and code.
     assert.equal(
       (await request("/api/settings/airplay", { body: { enabled: false } })).status,
       200,
@@ -529,7 +512,6 @@ test(
     assert.equal(again.argv[again.argv.indexOf("-m") + 1], identity);
     assert.equal(await readFile(join(own, "uxplayrc"), "utf8"), `pw ${initial.code}\n`);
 
-    // UxPlay listens on every interface: it runs only while the Couch is shared on the network.
     await ready(again, airplay);
     assert.equal(
       (await request("/api/settings/sharing", { body: { enabled: false } })).status,
@@ -552,10 +534,8 @@ test(
     await ready(fake, airplay);
     const host = await connect(Identity.generate().peerId, hostToken);
 
-    // Connecting, naming itself, even being asked for the code: none of it is a session.
     sender(fake, 31, "Mallory", false);
     fake.send({ log: '*** CLIENT MUST NOW ENTER PIN = "1234" AS AIRPLAY PASSWORD' });
-    // Sound while it is connected isn't its: it never set up audio.
     fake.send({ tone: { frequency: 440 } });
     await new Promise((resolve) => setTimeout(resolve, 300));
     fake.send({ quiet: true });
@@ -563,7 +543,6 @@ test(
     assert.equal(await player(), "idle", "an unadmitted connection never holds off updates");
     assert.deepEqual(host.state.liveSources ?? [], []);
     assert.deepEqual(host.state.playbacks ?? [], []);
-    // Sound flushed after every connection closed is not a sender either.
     closed(fake, 31);
     fake.send({ tone: { frequency: 440 } });
     await new Promise((resolve) => setTimeout(resolve, 300));
@@ -603,7 +582,6 @@ test(
     );
     assert.equal(host.state.playbacks?.length, 1, "the sender starts one playback on the host");
 
-    // Another sender trying meanwhile changes nothing; UxPlay refuses it (no -nohold).
     accepted(fake, 40);
     fake.send({ log: "*** WARNING: rejecting new connection request from 192.168.1.9" });
     closed(fake, 40, "Unknown");
@@ -611,7 +589,6 @@ test(
     assert.equal((await airplay()).sender, "Kitchen iPhone");
     assert.equal(host.state.liveSources?.length, 1);
 
-    // No device can end Core's source or send it media; the host included.
     const other = await connect(receiver.id, receiver.token);
     assert.equal((await other.command({ type: "endLive", sourceId: source!.id })).ok, false);
     for (const token of [receiver.token, hostToken])
@@ -663,13 +640,11 @@ test(
     assert.ok(Math.abs(frequency - 440) < 15, `scheduled sender tone (${frequency.toFixed(1)} Hz)`);
     const rms = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
     assert.ok(rms > 3000, `at the sender's level (${rms.toFixed(0)})`);
-    // Where it plays shows what it plays, not the browser fallback's relayed route.
     assert.notEqual(
       device.state.outputs?.find((output) => output.deviceId === receiver.id)?.state,
       "relayed",
     );
 
-    // The sender stops AirPlay: its connections close. The source, its playback and busy-ness end.
     fake.send({ quiet: true });
     closed(fake, 32);
     await until(() => !device.state.liveSources?.length);
@@ -678,7 +653,6 @@ test(
     );
     await until(async () => (await player()) === "idle");
     assert.equal((await airplay()).sender, null);
-    // A fresh UxPlay serves the next sender, so nothing the last one left behind reaches it.
     await ready(await next(2), airplay);
   },
 );
@@ -698,7 +672,6 @@ test(
     fake.send({ steps: { start } });
     await until(() => !!device.state.liveSources?.length);
     await until(() => scheduled(host)?.status === "playing", 5_000);
-    // The receiver joins a second into the sound.
     await new Promise((resolve) => setTimeout(resolve, 1_000));
     assert.equal(
       (
@@ -710,21 +683,17 @@ test(
       ).ok,
       true,
     );
-    // Each step's first sample, at the time the speaker is told to play it, against the time the
-    // sender gave it (both in ms on Core's clock).
     const offsetMs = Date.now() - performance.now();
     const errors: number[] = [];
     await hear((timestampUs, bytes) => {
       const levels = Array.from({ length: bytes.length / 4 }, (_, index) =>
         Math.round(bytes.readInt16LE(index * 4) / 100),
       );
-      // A step holds 10 ms (480 samples): 2 ms either side of it keeps out the resampler's ringing.
       for (let index = 96; index + 96 < levels.length; index++) {
         const step = levels[index]!;
         if (step !== levels[index - 1]! + 1 || levels[index - 96] !== step - 1) continue;
         if (levels[index + 96] !== step) continue;
         const heard = timestampUs / 1000 + (index * 1000) / 48_000;
-        // The packet with that level nearest the time heard.
         const near = Math.round(((heard + offsetMs) * 44.1 - start) / 441);
         const packet = near + ((((step - near) % 300) + 450) % 300) - 150;
         errors.push(heard - ((start + packet * 441) / 44.1 - offsetMs));
@@ -775,7 +744,6 @@ test(
         if (step !== levels[index - 1]! + 1 || levels[index - 96] !== step - 1) continue;
         if (levels[index + 96] !== step) continue;
         const heard = timestampUs / 1000 + (index * 1000) / 48_000;
-        // Only the new time's sound: after the half second that overlaps what already went out.
         if ((heard + offsetMs) * 44.1 < start + 22_050 + 441) continue;
         const near = Math.round(((heard + offsetMs) * 44.1 - start) / 441);
         const packet = near + ((((step - near) % 300) + 450) % 300) - 150;
@@ -783,8 +751,6 @@ test(
       }
     });
     await new Promise((resolve) => setTimeout(resolve, 1_000));
-    // The sender's clock steps back: its next packet, in sequence, is meant heard half a second
-    // before the one it follows.
     start = Math.round((Date.now() + 1250) * 44.1);
     fake.send({ steps: { start, ahead: 1250, first: 10_000 } });
     await until(() => errors.length >= 100, 15_000);
@@ -793,7 +759,6 @@ test(
       worst < 3,
       `played within 3 ms of the sender's new time (worst ${worst.toFixed(2)} ms)`,
     );
-    // Each chunk the speaker is sent starts where the one before ends.
     const gaps = chunks.slice(1).map((chunk, index) => Math.abs(chunk.at - chunks[index]!.end));
     assert.ok(Math.max(...gaps) < 1_000, `no gap (largest ${Math.max(...gaps)} µs)`);
     assert.equal(host.state.liveSources?.length, 1);
@@ -812,7 +777,6 @@ test(
     await ready(fake, airplay);
     const host = await connect(Identity.generate().peerId, hostToken);
     sender(fake, 32, "Mac");
-    // A sender that never answers UxPlay's clock requests: its sound is due as it arrives.
     fake.send({ steps: { start: Math.round(Date.now() * 44.1), ahead: 0 } });
     await until(() => scheduled(host)?.status === "playing", 5_000);
     assert.equal(host.state.liveSources?.length, 1);
@@ -831,7 +795,6 @@ test(
     const host = await connect(Identity.generate().peerId, hostToken);
     sender(fake, 32, "Mac");
     fake.send({ mixed: { start: Math.round((Date.now() + 1750) * 44.1) } });
-    // The tone, timed by its arrival, is the source that plays.
     await until(
       () =>
         host.state.liveSources?.length === 1 &&
@@ -994,7 +957,6 @@ test(
     await request("/api/settings/airplay", { body: { enabled: true } });
     fake = await next(2);
     await ready(fake, airplay);
-    // A crash in a session ends it, then UxPlay starts again.
     sender(fake, 32);
     fake.send({ tone: { frequency: 440 } });
     await until(() => !!host.state.liveSources?.length);
@@ -1009,7 +971,6 @@ test(
     assert.match((await airplay()).error!, /keeps stopping/);
     await new Promise((resolve) => setTimeout(resolve, 1_500));
     assert.equal(fakes.length, 5, "restarts are bounded");
-    // Off and on retries.
     await request("/api/settings/airplay", { body: { enabled: false } });
     await request("/api/settings/airplay", { body: { enabled: true } });
     await next(6);
@@ -1028,7 +989,6 @@ test("a new code restarts AirPlay with it", { skip: !linux }, async (t) => {
   assert.notEqual(after, before);
   await until(() => !alive(fake.pid));
   fake = await next(2);
-  // Devices that stored the old password fail UxPlay's check and ask for the new one.
   assert.equal(
     await readFile(join(directory, "data", "airplay", "uxplayrc"), "utf8"),
     `pw ${after}\n`,
@@ -1064,16 +1024,13 @@ test(
     assert.equal(await readFile(startup, "utf8"), "");
     await ready(fake, airplay);
 
-    // UxPlay logs no authentication without a password; the sender's sound still publishes it.
     const host = await connect(Identity.generate().peerId, hostToken);
     sender(fake, 31, "First guest", false);
     fake.send({ log: "RAOP initialized success" });
     closed(fake, 31);
-    // Stream setup commits this process to its sender before any sound arrives on fd 3.
     fake = await next(3);
     await ready(fake, airplay);
     assert.deepEqual(host.state.liveSources ?? [], []);
-    // Browsing alone leaves the same receiver ready for a sender.
     sender(fake, 30, undefined, false);
     closed(fake, 30);
     sender(fake, 32, "Guest", false);
@@ -1111,7 +1068,6 @@ test("UxPlay ends with Core however Core ends", { skip: !linux }, async (t) => {
   assert.equal(fakes.length, 1);
 });
 
-// GStreamer's own payloader and framing, exactly as Couch asks UxPlay to configure them.
 const gstLaunch = process.env.COUCH_TEST_GST_LAUNCH;
 test(
   "sound framed by GStreamer's rtpL16pay and rtpstreampay plays as sent",
@@ -1161,7 +1117,6 @@ exec ${gstLaunch} -q ${pipeline}
       Math.abs(frequency - 440) < 15,
       `GStreamer's 440 Hz tone (${frequency.toFixed(1)} Hz)`,
     );
-    // A continuous tone: no gaps from framing, timestamps or pacing.
     const quiet = samples.findIndex(
       (_, index) =>
         index + 480 <= samples.length &&
@@ -1171,7 +1126,6 @@ exec ${gstLaunch} -q ${pipeline}
   },
 );
 
-// The UxPlay build Couch ships, with the arguments Couch gives it. No sender is involved.
 const realUxPlay = process.env.COUCH_TEST_UXPLAY;
 const listening = async (pid: number) => {
   const sockets = new Set(
@@ -1224,7 +1178,6 @@ test(
         .split("\0")
         .includes(`HOME=${join(directory, "data", "airplay")}`),
     );
-    // Speak to it as senders that haven't paired: it answers, but Couch publishes nothing.
     const { createConnection } = await import("node:net");
     const logged = (line: string) =>
       log.mock.calls.filter((call) => String(call.arguments[0]).endsWith(` ${line}`)).length;
@@ -1241,21 +1194,18 @@ test(
       second = await open();
     assert.match(await ask(first, 1), /^RTSP\/1\.0 200/);
     await until(() => logged("airplay sender connected") === 1);
-    // UxPlay holds one sender connection: the other is refused, and its open socket is no sender.
     assert.match(await ask(second, 1), /^RTSP\/1\.0 409/);
     await new Promise((resolve) => setTimeout(resolve, 500));
     assert.equal(await player(), "idle");
     assert.deepEqual(host.state.liveSources ?? [], []);
     first.end();
     await until(() => logged("airplay sender disconnected") === 1);
-    // Once the first has gone, the next connection to speak is UxPlay's sender in turn.
     assert.match(await ask(second, 2), /^RTSP\/1\.0 200/);
     await until(() => logged("airplay sender connected") === 2);
     second.end();
     await until(() => logged("airplay sender disconnected") === 2);
     assert.deepEqual(host.state.liveSources ?? [], []);
     assert.equal((await airplay()).status, "ready");
-    // Off ends it promptly, through its own shutdown.
     const stopped = Date.now();
     await request("/api/settings/airplay", { body: { enabled: false } });
     await until(() => !alive(pid));
@@ -1263,24 +1213,18 @@ test(
   },
 );
 
-// A sender that never learns the code, against the real UxPlay with Couch's arguments: the attack on
-// UxPlay's own -pin mode, which sets up audio for a sender that skips pairing. Its first SETUP carries
-// all-zero keys, which UxPlay's FairPlay can't decrypt and so leaves as a zero AES key (lib/raop_handlers.h),
-// then an ALAC stream encrypted with it. A sender that knows the code answers UxPlay's Digest challenge
-// the same way and plays, which shows the same path admits the sender that does; FairPlay, pairing and
-// an Apple device's own behaviour are not exercised.
 const setupKeys = Buffer.from(
   "YnBsaXN0MDDXAQIDBAUGBwgJCgsMDQ5YZGV2aWNlSURTZWl2VGVrZXlVbW9kZWxUbmFtZVp0aW1pbmdQb3J0XnRpbWluZ1Byb3RvY29sXxARMDI6MDA6MDA6MDA6MDA6MDlPEBAAAAAAAAAAAAAAAAAAAAAATxBIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVFRlc3RdTm8gUElOIHNlbmRlchGyblNOVFAIFyAkKS80P05idcDF09YAAAAAAAABAQAAAAAAAAAPAAAAAAAAAAAAAAAAAAAA2g==",
   "base64",
-); // deviceID, zero eiv/ekey, name "No PIN sender", NTP timing
+);
 const setupAudio = Buffer.from(
   "YnBsaXN0MDDRAQJXc3RyZWFtc6ED1gQFBgcICQoLDA0OD1thdWRpb0Zvcm1hdFtjb250cm9sUG9ydFJjdFdpc01lZGlhU3NwZlR0eXBlEgAEAAAQABACCREBYBBgCAsTFSIuOj1FSU5TVVdYWwAAAAAAAAEBAAAAAAAAABAAAAAAAAAAAAAAAAAAAABd",
   "base64",
-); // one ALAC stream, type 96, ct 2, spf 352
+);
 const alacFrame = Buffer.from(
   "IAAQAAACwAACDQoBYf6SAN//jAAkDwgBAAAAAAAAAA/4Baf+AWj/gFo+o+iBhAAAAAgccOgKMAAgpgAMAII4ygQtxYFmFqpK/D7PVMTpFotGcYZ5vWkKCdA7h0SVzrKqzMIZKmXn291aWSkZKTTVaGnHHXC6tzLXvXiAz9S0EtlE+U92lpK7wFSKIaSrJHMmIirhxopVdRl0jPTJV7+byer3eCtlRgpUCoQmdrAripmRhDPixuxkaDPj5Pc0WrsSsoU5x9DI0Gl1zc5qwpxTQU2po+kqms7RSKIDiVaRTQrvCGhk97bUhTR/wFf4",
   "base64",
-); // one 352-sample ALAC frame of a tone
+);
 test(
   "the real UxPlay sets up sound only for a sender that answers with the code",
   { skip: !linux || !realUxPlay, timeout: 60_000 },
@@ -1347,7 +1291,6 @@ test(
         uri = "rtsp://127.0.0.1/1";
       return `Digest username="AirPlay", realm="raop", nonce="${nonce}", uri="${uri}", response="${md5(`${md5(`AirPlay:raop:${password}`)}:${nonce}:${md5(`SETUP:${uri}`)}`)}"`;
     };
-    // The data and control ports from UxPlay's binary plist answer to the audio SETUP.
     const ports = (plist: Buffer) => {
       const size = plist.at(-26)!,
         ref = plist.at(-25)!,
@@ -1420,17 +1363,14 @@ test(
       }
     };
 
-    // Without the code: UxPlay challenges the key SETUP and sets up no stream to play.
     const stranger = await open();
     const challenged = await stranger.setup(setupKeys);
     assert.equal(challenged.status, 401);
     assert.match(challenged.headers, /WWW-Authenticate: Digest realm="raop", nonce="/);
-    // A wrong code is challenged again.
     assert.equal(
       (await stranger.setup(setupKeys, digest(challenged.headers, "wrong-code-here"))).status,
       401,
     );
-    // Skipping to the audio SETUP gets no stream: UxPlay drops the connection.
     const closed = once(stranger.socket, "close");
     void stranger.setup(setupAudio).catch(() => {});
     await closed;
@@ -1439,7 +1379,6 @@ test(
     assert.equal(await player(), "idle", "a sender without the code holds no update off");
     assert.equal((await airplay()).status, "ready");
 
-    // With the code, the same requests set up a stream, and its sound becomes a source.
     const { code } = await airplay();
     const known = await open();
     const challenge = await known.setup(setupKeys);
@@ -1447,9 +1386,6 @@ test(
     assert.equal((await known.setup(setupKeys, digest(challenge.headers, code))).status, 200);
     const audio = await known.setup(setupAudio);
     assert.equal(audio.status, 200);
-    // While it is connected, another address that knows neither the code nor the stream's key sends a
-    // frame shorter than one AES block, which UxPlay never decrypts (lib/raop_buffer.c): one stereo sample,
-    // in ALAC's uncompressed form. Couch's patch drops packets that aren't from the sender's address.
     const stream = ports(audio.body);
     await sync(stream);
     const elsewhere = Object.values(networkInterfaces())
@@ -1481,8 +1417,6 @@ test(
     );
     await play(stream);
     await until(() => host.state.liveSources?.[0]?.name === "AirPlay · No PIN sender", 5_000);
-    // This sender doesn't answer UxPlay's clock requests, so UxPlay makes its sound due as it
-    // arrives, too late to have started; it still holds updates off.
     assert.ok(["loading", "playing"].includes(await player()));
     known.socket.destroy();
     await until(() => !host.state.liveSources?.length, 10_000);

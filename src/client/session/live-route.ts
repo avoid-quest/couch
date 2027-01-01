@@ -1,8 +1,5 @@
-/** How a receiver's direct connection runs: straight across the network, or through the TURN relay. */
 export type LiveRoute = "direct" | "relay";
 
-// The pair the publisher's connection selected (the transport's, else the nominated one): relayed when either end's
-// candidate is the TURN relay's.
 export function routeOf(stats: RTCStatsReport): LiveRoute | undefined {
   let pair: { localCandidateId?: string; remoteCandidateId?: string } | undefined;
   stats.forEach((entry) => {

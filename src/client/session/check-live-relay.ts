@@ -1,7 +1,5 @@
 import type { LiveRelay } from "../../shared/live-relay";
 
-// A relay candidate proves an authenticated allocation from this browser, not
-// receiver reachability or end-to-end playback. No capture or media is needed.
 export async function checkLiveRelay(relay: LiveRelay, signal?: AbortSignal): Promise<void> {
   const connection = new RTCPeerConnection({ iceServers: [relay] });
   try {

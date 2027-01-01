@@ -51,8 +51,6 @@ export function selectLan(
   );
   return networks[0]!;
 }
-// The LAN reaches Couch over HTTPS on its port (#644 ticket 8). A saved http:// name keeps
-// working: plain HTTP, including a bare name on port 80, redirects there.
 export function secureOrigin(value: string, port: number) {
   const url = new URL(value);
   if (url.protocol === "https:") return url.origin;
@@ -149,7 +147,6 @@ export function createLanListener<T extends { stop(): Promise<void> }>(options: 
   let last = "";
   const selectedNetwork = () => {
     const interfaces = (options.interfaces ?? networkInterfaces)();
-    // Keep the automatic choice through outages; never migrate sharing to another LAN.
     if (automaticNetwork)
       return selectLan(interfaces, automaticNetwork.name, automaticNetwork.address);
     return selectLan(interfaces, options.selected, options.address, priorities);
@@ -183,8 +180,6 @@ export function createLanListener<T extends { stop(): Promise<void> }>(options: 
             }
           });
         try {
-          // Discover hardware when sharing first needs it, after any adapters added
-          // while sharing was off. Polls keep using the cached priorities.
           if (
             enabled &&
             !priorities &&
@@ -211,8 +206,6 @@ export function createLanListener<T extends { stop(): Promise<void> }>(options: 
               throw new Error(`Couch can't use port ${options.port}. Another app may be using it.`);
             }
           }
-          // Port 80 is a best-effort extra listener: platforms that refuse the bind
-          // keep the direct port and drop only the bare-name aliases.
           if (enabled && wantsPort80 && !port80) {
             try {
               port80 = await options.start(next, 80);
@@ -236,7 +229,6 @@ export function createLanListener<T extends { stop(): Promise<void> }>(options: 
           const defaults = candidates.length
             ? await lanUrls(next, options.port, candidates, options.resolve)
             : null;
-          // An unavailable automatic name is normal: keep the IP without a setup warning.
           const suggested =
             defaults?.urls.find((url) =>
               candidates.some((candidate) => secureOrigin(candidate, options.port) === url),
@@ -254,8 +246,6 @@ export function createLanListener<T extends { stop(): Promise<void> }>(options: 
           throw error;
         }
       }));
-  // DHCP can arrive after Core starts. Check the selected interface promptly,
-  // without repeating alias DNS or queuing refreshes behind a slow lookup.
   let polling = false;
   const poll = () => {
     if (closed || polling) return;
@@ -307,9 +297,6 @@ export function createLanListener<T extends { stop(): Promise<void> }>(options: 
             }
           }
         })),
-    // A disable takes effect at its turn in the queue, optionally after something it waits for,
-    // such as its own reply: refreshes queued before it keep listening, and later changes queue
-    // behind its stop. It and a failed enable clear `enabled` only if no later enable replaced them.
     async setEnabled(value: boolean, after?: Promise<unknown>) {
       const change = ++changes;
       if (!value)

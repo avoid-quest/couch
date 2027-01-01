@@ -10,8 +10,6 @@ import { createLiveStreams } from "../src/server/live-stream";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const hasFfmpeg = spawnSync(ffmpeg, ["-version"], { stdio: "ignore" }).status === 0;
-// libvpx makes the recordings here on one thread: left to choose, it takes ten times the processor
-// time, which is most of the test's.
 const run = (args: string[]) =>
   new Promise<Buffer>((resolve, reject) =>
     execFile(ffmpeg, args, { encoding: "buffer", maxBuffer: 8 * 1024 * 1024 }, (error, stdout) =>
@@ -81,7 +79,6 @@ async function until(check: () => Promise<boolean>, timeout = 10_000) {
 }
 
 async function fixture(t: TestContext) {
-  // Observe the real encoder without a POSIX shell wrapper, so Windows runs it too.
   const spawn = childProcess.spawn,
     encoders: { pid: number | undefined; directory: string }[] = [];
   t.mock.method(childProcess, "spawn", (...args: Parameters<typeof spawn>) => {
@@ -123,9 +120,6 @@ async function fixture(t: TestContext) {
   return { streams, upload, failures, encoders };
 }
 
-// MediaRecorder's timeslices form one recording, not independently playable
-// files. Feed continuous WebM in many small ordered WebSocket frames and leave
-// the upload open: HLS must become playable before EOF.
 test(
   "one continuous upload becomes bounded HLS with real audio and video before EOF",
   { skip: !hasFfmpeg, timeout: 25_000 },
@@ -312,9 +306,6 @@ for (const rate of [10, 60])
         "webm",
         "pipe:1",
       ]);
-      // A MediaRecorder WebM can advertise 1000 fps while delivering fewer timestamped
-      // frames per second. Change only the Matroska DefaultDuration element; every
-      // packet and its audio/video timestamps remain those of the real recording.
       const duration = recording.indexOf(Buffer.from("23e383", "hex"));
       assert.ok(duration > 0);
       const size = recording[duration + 3]! & 0x7f;
@@ -338,8 +329,6 @@ for (const rate of [10, 60])
         Math.abs(frames - seconds * rate) <= 1,
         `${frames} encoded frames in a ${seconds}s HLS segment must retain ${rate} fps without duplication`,
       );
-      // FFmpeg's audio and video filter threads can interleave stderr mid-line.
-      // Measure each track alone so their timestamp diagnostics cannot mix.
       const timestamps = (track: "a" | "v") => {
         const timing = spawnSync(
           ffmpeg,

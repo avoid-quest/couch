@@ -1,8 +1,6 @@
 import { knobsOf, type NumberParameter, type OpenDawEffectType } from "@avoid.quest/media/opendaw";
 import { Predicate } from "effect";
 
-// FX saved until December 2026 has kit's own names for the six effects it offered. Only their knobs could be
-// turned; the rest is here as it was then, a time as its place in openDAW's list.
 const OLD: Record<string, [type: OpenDawEffectType, fixed: Record<string, unknown>]> = {
   compressor: [
     "Compressor",
@@ -28,13 +26,11 @@ const OLD: Record<string, [type: OpenDawEffectType, fixed: Record<string, unknow
   tidal: ["Tidal", { rate: 3 }],
 };
 
-/** `highPassFrequency` was `highPass.frequency`, and the reverb's `preDelayMillis` is `preDelay`. */
 const oldName = (key: string) =>
   key === "preDelay"
     ? "preDelayMillis"
     : key.replace(/\.(.)/, (_, first: string) => first.toUpperCase());
 
-/** A saved effect under openDAW's names; any other value as it is. */
 export function withNewNames(saved: unknown): unknown {
   if (!Predicate.isObject(saved) || typeof saved.type !== "string") return saved;
   const [type, fixed] = (Object.hasOwn(OLD, saved.type) && OLD[saved.type]) || [];
@@ -44,7 +40,6 @@ export function withNewNames(saved: unknown): unknown {
   return { id, order, enabled, type, ...fixed, ...Object.fromEntries(knobs) };
 }
 
-// openDAW's knobs end sooner than kit's did, and it plays what lies beyond as it is: such a chain keeps its sound.
 const WENT_TO: Partial<Record<OpenDawEffectType, [keys: RegExp, min: number, max: number][]>> = {
   DattorroReverb: [
     [/^(dry|wet)$/, -72, 12],
@@ -57,7 +52,6 @@ const WENT_TO: Partial<Record<OpenDawEffectType, [keys: RegExp, min: number, max
   ],
 };
 
-/** Whether a knob, then or now, could be at `value`. */
 export function withinReach(
   type: OpenDawEffectType,
   { key, max, min }: NumberParameter,

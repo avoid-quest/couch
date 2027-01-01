@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { createServer } from "vite";
 
-// Vite's own `server.headers` don't reach files a plugin's middleware answers first, as openDAW's does.
 test("the dev server serves openDAW's worklets and workers typed and cross-origin isolated", async () => {
   const server = await createServer({
     configFile: "vite.config.ts",

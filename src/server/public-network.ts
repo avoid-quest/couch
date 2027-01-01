@@ -13,8 +13,6 @@ export class PublicNetworkError extends TypeError {
   }
 }
 
-// Kit's lookup, which Node calls at socket creation: it connects to exactly the answers Kit
-// checked, so no separate preflight can race a later DNS resolution. Its refusal keeps Couch's words.
 export const publicLookup: LookupFunction = (hostname, options, callback) =>
   publicSocketLookup(hostname, options, (error, address, family) =>
     error
@@ -31,10 +29,8 @@ export const lookupPublic = (hostname: string) =>
 
 const isRefusal = Schema.is(PublicNodeFetchError);
 
-// Kit checks every hop (IP literals included, which Node never looks up) and strips cross-origin headers.
 const kit = createPublicNodeFetch({
   lookup: publicLookup,
-  // A googlevideo cache node can redirect a signed requiressl=yes URL to http://, which then answers 403.
   rewriteRedirect: (next, current) => {
     if (
       current.protocol === "https:" &&
@@ -46,13 +42,11 @@ const kit = createPublicNodeFetch({
   },
 });
 
-/** Internal evidence for the final hop; never expose it as response headers to a Device. */
 export const publicResponseContext = (response: Response) => {
   const headers = kit.sentHeaders(response);
   return headers && { headers: { ...headers } };
 };
 
-/** Fetch for untrusted internet media. Every socket and redirect stays public. */
 export async function publicFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   try {
     return await kit.fetch(input, init);

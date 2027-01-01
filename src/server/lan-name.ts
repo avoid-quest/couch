@@ -4,7 +4,6 @@ import { hostname } from "node:os";
 import { isIP } from "node:net";
 import { promisify } from "node:util";
 
-// resolv.conf uses the last search/domain directive; LOCALDOMAIN overrides it.
 export function resolverSearchDomains(text: string, localDomain?: string) {
   let domains: string[] = [];
   for (const line of text.split("\n")) {
@@ -69,8 +68,6 @@ export async function systemLanNames() {
         (value): value is string => typeof value === "string",
       );
     }
-  } catch {
-    /* Missing resolver settings leave the qualified hostname and IP fallback. */
-  }
+  } catch {}
   return lanNames(hostname(), domains);
 }

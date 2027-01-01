@@ -11,7 +11,6 @@ export const livePlayback = (state: State) => {
   );
 };
 
-// Core supplies actor-specific rights. Older sessions keep their ordinary controls.
 export function playbackControls(state: Pick<ClientSessionState, "controls"> | null | undefined) {
   return (
     state?.controls ?? {

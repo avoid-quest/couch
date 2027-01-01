@@ -3,7 +3,6 @@ import { cachedArt, holdPicture, readArt, type Art } from "@/artwork-light";
 import { useLitBy } from "@/light";
 import { SessionGateContext } from "@/session/gate-context";
 
-/** What was read of a picture, at once when this page has read it before; null while reading or unreadable. */
 export function useArtwork(picture: string | undefined) {
   const credentials = useContext(SessionGateContext)?.credentials;
   const src = picture && /^(https?|blob):/.test(picture) ? picture : undefined;
@@ -24,10 +23,6 @@ export function useArtwork(picture: string | undefined) {
   return cachedArt(src) ?? (art.src === src ? art.art : null);
 }
 
-/**
- * The one light behind the page. A new one fades in over the last, by opacity alone, and the last goes once it is
- * covered. While a picture is read the light stays as it is.
- */
 export function Light({ playing }: { playing: string | undefined }) {
   const picture = useLitBy() ?? playing;
   const light = useArtwork(picture)?.light;

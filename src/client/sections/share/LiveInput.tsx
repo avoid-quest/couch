@@ -19,7 +19,6 @@ import {
 } from "../../../shared/audio-settings";
 import { Setting } from "./Fold";
 
-/** The saved Live audio settings: Couch-wide, applied to every Live share and its listeners. */
 function useLiveAudioSettings() {
   const { credentials, connected } = useSessionGate();
   const client = useQueryClient();
@@ -27,8 +26,6 @@ function useLiveAudioSettings() {
     ...liveAudioSettingsQuery(credentials!),
     enabled: !!credentials,
   });
-  // Saves carry only the changed field and merge it into the settings current when sent, so Try again can't
-  // write back another admin's later change.
   const key = liveAudioSettingsQuery(credentials!).queryKey;
   const save = useMutation({
     mutationFn: (change: Partial<LiveAudioSettings>) =>
@@ -124,7 +121,6 @@ export function CaptureChannelsSelect({
   );
 }
 
-/** Public Sendspin options for the running share; playback timing/recovery stays upstream. */
 export function LiveSettings({
   sharing,
   onCaptureChange,
@@ -172,7 +168,6 @@ export function LiveSettings({
         <Setting
           label="Buffer"
           htmlFor="live-capture-buffer"
-          // The device's own size, when it isn't the one asked for.
           help={
             native.reportedFrames !== native.requestedFrames &&
             `The device uses ${native.reportedFrames} frames`

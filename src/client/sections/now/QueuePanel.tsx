@@ -46,10 +46,8 @@ import { browserActions, queuePageUrl } from "@/original-page";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
 import { queueCursorIndex } from "../../../shared/queue";
 
-// A few screens of rows: a queue holds up to 500, and drawing them all holds a phone up for seconds.
 const rowsAtOnce = 50;
 const rows = "-mx-2.5 row-menus-always";
-// A title that is a link has no place to break, and may not widen the list.
 const column = "grid min-w-0 grid-cols-[minmax(0,1fr)]";
 
 type Props = {
@@ -58,9 +56,7 @@ type Props = {
   connected: boolean;
   available: boolean;
   run: (action: Action) => Promise<boolean>;
-  /** Its own heading; what comes from below on a phone has one. */
   titled?: boolean;
-  /** Where it opens over something: a press on what plays goes back to it. */
   onClose?: () => void;
 };
 
@@ -98,7 +94,6 @@ export function QueuePanel({
     index: number;
     label: string | null;
   } | null>(null);
-  // Back from a row's Details needs that row at once, wherever it is.
   const returning = useLocation({ select: (location) => !!location.state.detailFocus });
   const [drawn, setDrawn] = useState(returning ? Infinity : rowsAtOnce);
   const queue = state?.queue ?? [];
@@ -140,7 +135,6 @@ export function QueuePanel({
     const length = knownLength(entry);
     return seconds == null || length == null ? null : seconds + length;
   }, startsIn);
-  // Each row is a board line starting when the one before it ends: the queued rows, then Autoplay's.
   const board = (entry: QueueEntry, startsIn: number | null) => {
     const length = knownLength(entry);
     return {
@@ -152,13 +146,11 @@ export function QueuePanel({
   const autoplay = state?.autoplay;
   const autoplayList = useAutoplayList(credentials, state?.playback, autoplay);
   const autoplayUpcoming = autoplayList.entries;
-  // The list takes its rows' majority shape, as Home's Up next does; a row of another shape is contained in that frame.
   const shape = majorityShape(
     [...upNext, ...autoplayUpcoming, ...previous].map(entryShape),
     current ? entryShape(current) : "video",
   );
   let autoplayStarts = doneIn;
-  // What a device shares ends with it.
   const canSave = queue.some((entry) => !entry.liveSourceId);
   const autoplayFinding = !!autoplay?.enabled && !!autoplay.pending && !autoplayUpcoming.length;
 
@@ -170,7 +162,6 @@ export function QueuePanel({
     ];
     const row = rows.find((row) => row.dataset.queueEntryId === focused.id);
     const adjacent = rows[Math.min(focused.index, rows.length - 1)];
-    // A removed row leaves focus on the adjacent one, on the control that opened its menu: its "…", else its one target.
     const replacement =
       [...(row?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find(
         (button) => button.getAttribute("aria-label") === focused.label,
@@ -241,7 +232,6 @@ export function QueuePanel({
       <Problem error={state?.queueError} />
       {upNext.length > 0 || canSave ? (
         <section className={cn(column, "gap-2")}>
-          {/* The list's status line, with what one can do with all of it. */}
           <div data-nav-row className="flex min-h-9 flex-wrap items-center justify-between gap-x-4">
             {(upNext.length > 0 || (!autoplayUpcoming.length && !autoplayFinding)) && (
               <h3 className="text-sm text-muted-foreground">
@@ -264,7 +254,6 @@ export function QueuePanel({
                   Save
                 </Button>
               )}
-              {/* Undone from its line as Remove is. The button goes with the list, so the focus waits on the heading. */}
               {upNext.length > 0 && (
                 <Button
                   variant="ghost"
@@ -332,8 +321,6 @@ export function QueuePanel({
       ) : (
         <p className="text-sm text-muted-foreground">Nothing queued.</p>
       )}
-      {/* What Autoplay picked continues the list, quieter than what someone queued. The switch shows only where Autoplay
-        has something to go on with; Settings, Playback always holds it. */}
       {wholeQueue && autoplay && autoplay.upcoming.length > 0 && (
         <section className={cn(column, "gap-2")}>
           <div data-nav-row className="flex min-h-9 items-center justify-between gap-4">
@@ -405,11 +392,6 @@ export function QueuePanel({
   );
 }
 
-/**
- * One press plays the entry; its other verbs are in its menu, where it leads (its series, channel, station) last, as a
- * tile's. Its start time ends the row as a board line does. `quiet` mutes what Autoplay picked.
- * memo: the list is drawn again with every change of what plays, and a queue holds up to 500 rows.
- */
 const QueueRow = memo(function QueueRow({
   entry,
   sign,
@@ -427,19 +409,16 @@ const QueueRow = memo(function QueueRow({
   ...sorted
 }: {
   entry: QueueEntry;
-  /** For what is shared, which has no picture. */
   sign?: LucideIcon;
   shape: ArtShape;
   meta?: string;
   time?: string;
   onPlay?: (entry: QueueEntry) => void;
-  /** For what plays, in place of onPlay. */
   onClose?: () => void;
   disabled?: boolean;
   index?: number;
   verbs?: Omit<QueueActionsProps, "entry" | "index">;
   quiet?: boolean;
-  /** It can be dragged by its handle; a remote moves it with its menu. */
   moves?: boolean;
 } & Pick<ComponentProps<"li">, "ref" | "style" | "className">) {
   const details = useDetailNavigation();
@@ -460,7 +439,6 @@ const QueueRow = memo(function QueueRow({
         ]),
     ...related,
   ]);
-  // The picture fills the list's frame only when it has that shape (a letterboxed frame counts, useArtRatio); else it is contained.
   const [art, ratio] = useArtRatio(entry.thumbnail, shapeRatio[entryShape(entry)]);
   const fills = Math.abs(Math.log(ratio / shapeRatio[shape])) < 0.1;
   const press = onPlay
@@ -509,7 +487,6 @@ const QueueRow = memo(function QueueRow({
   );
 });
 
-/** Asks for more as it nears the view: more of the queue draws, and Autoplay's next page loads, before Up next's end shows. */
 function LoadMore({ onVisible }: { onVisible: () => void }) {
   return (
     <div
@@ -520,7 +497,6 @@ function LoadMore({ onVisible }: { onVisible: () => void }) {
           (items) => {
             if (items.some((item) => item.isIntersecting)) onVisible();
           },
-          // Up next scrolls in its own box, which rootMargin doesn't widen.
           { rootMargin: "400px", scrollMargin: "400px" },
         );
         observer.observe(element);

@@ -12,22 +12,15 @@ import { defaultDeviceName, UNNAMED_COUCH } from "../../../shared/devices";
 import { Onboarding } from "./Onboarding";
 import { usePlaybackDevice } from "./PlaybackDevice";
 
-// How often a Couch that couldn't go on the network tries again, as Main does for one it can't reach.
 const againMs = 5_000;
-// One after another, so a try still on its way never undoes Only this computer.
 const scope = { id: "first-run" };
 
-/**
- * The computer or TV that runs Couch, the first time: it shows its code, and says so when a phone arrives. Whatever that
- * phone plays here opens Couch too. A new computer goes on the network by itself; one that chose before is asked.
- */
 export function FirstRun({ credentials }: { credentials: Credentials }) {
   const device = usePlaybackDevice()!;
   const { host, state, details, connected, remoteControlEnabled } = useSessionGate();
   const saveShared = (enabled: boolean) =>
     apiSend(credentials, "/api/settings/sharing", { enabled }, "POST", 10_000);
   const finish = useMutation({ mutationFn: () => device.completeLocalSetup() });
-  // Kept through the next try, so the page doesn't flicker.
   const [shareError, setShareError] = useState<Error | null>(null);
   const share = useMutation({
     scope,
@@ -35,7 +28,6 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
     onSuccess: () => setShareError(null),
     onError: setShareError,
   });
-  // Both leave the network first: only this page put Couch on it.
   const leave = useMutation({
     scope,
     mutationFn: async (then: () => void | Promise<void>) => {
@@ -49,19 +41,16 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
     if (device.isNew && connected && isShared === false && share.isIdle && leave.isIdle)
       share.mutate();
   }, [connected, isShared]);
-  // Without a network it waits for one.
   useEffect(() => {
     if (!share.isError || busy) return;
     const again = setTimeout(() => share.mutate(), againMs);
     return () => clearTimeout(again);
   }, [share.isError, share.submittedAt, busy]);
-  // Phones and TVs show its name from the start; saving another one is the field's.
   const isUnnamed = state?.installationName === UNNAMED_COUCH;
   const name = useMutation({ mutationFn: saveLocalDeviceName });
   useEffect(() => {
     if (isUnnamed) name.mutate(defaultDeviceName(deviceId()));
   }, [isUnnamed]);
-  // Nobody could join before this page, so whoever is here came through it. The newest is last.
   const joined = state?.devices?.findLast((item) => item.id !== deviceId());
   const isPlayingHere = !!state?.playbacks?.some(
     ({ running, outputs }) => running && outputs.some((output) => output.deviceId === deviceId()),
@@ -106,7 +95,6 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
       </Small>
     </div>
   );
-  // The window's own loopback origin stays first until the LAN address arrives over IPC.
   const url =
     remoteControlEnabled &&
     host?.urls.find((value) => !["127.0.0.1", "localhost"].includes(new URL(value).hostname));

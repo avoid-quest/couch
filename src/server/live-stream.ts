@@ -6,7 +6,6 @@ import { WebSocket, type RawData } from "ws";
 import { useHelper } from "./helpers";
 
 export type LiveRendition = "av" | "audio" | "video";
-// Retained for recorder/video compatibility. Timestamped PCM uses scheduled audio.
 type Stream = {
   directory?: string;
   child?: ChildProcessWithoutNullStreams;
@@ -28,9 +27,6 @@ type Stream = {
 const uploadLimit = 4 * 1024 * 1024;
 const timeoutMs = 30_000;
 
-// Capture enters Couch once, and only while something plays it buffered. The resulting
-// rolling HLS source uses the same URL renderer, Sendspin audio and picture clock as a
-// TV stream. The caller owns publication authorization and gates every upload and media request.
 export function createLiveStreams(options: {
   ffmpeg?: () => Promise<string>;
   failed?: (sourceId: string, error: string) => void;
@@ -81,12 +77,9 @@ export function createLiveStreams(options: {
         resolve: pending.resolve,
         reject: pending.reject,
       };
-      // Readiness can fail before a receiver asks for the URL.
       void stream.ready.catch(() => {});
       streams.set(sourceId, stream);
       stream.setup = (async () => {
-        // Assign the directory before awaiting the helper so cancellation also
-        // cleans up a download or executable lookup still in flight.
         stream.directory = await mkdtemp(join(tmpdir(), "couch-live-stream-"));
         const ffmpeg = options.ffmpeg
           ? { path: await options.ffmpeg(), release() {} }
@@ -98,12 +91,6 @@ export function createLiveStreams(options: {
           : ["av", "audio"];
         await Promise.all(renditions.map((rendition) => mkdir(join(stream.directory!, rendition))));
         if (stream.ended) throw new Error("This isn't shared anymore.");
-        // Tee encodes once, then muxes only the selected packets into each HLS
-        // output. Keep the encoded timestamps in every muxer so filtered picture
-        // retains the audio clock (including AAC encoder delay). Relative paths
-        // keep platform temp-directory syntax out of tee's parser.
-        // A new MediaRecorder starts at zero even when the publication continues.
-        // Offset every rendition on the same publication clock after provisioning.
         const offset = position();
         const outputs = renditions
           .map(
@@ -127,12 +114,7 @@ export function createLiveStreams(options: {
             "1000000",
             "-i",
             "pipe:0",
-            // Adapter constraint: retained captured-video HLS provides AAC PTS to
-            // the legacy follower until its video PTS reaches the shared clock.
-            // Ordinary picture-only groups use a timeline without any audio track.
             ...(source.audio ? [] : ["-re", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]),
-            // MediaRecorder can advertise 1000 fps. Use its actual timestamps and
-            // variable-rate output so slower or idle screen frames aren't duplicated.
             ...(source.video
               ? [
                   "-map",
@@ -182,8 +164,6 @@ export function createLiveStreams(options: {
         ));
         stream.exited = new Promise((resolve) => child.once("close", () => resolve()));
         child.stdout.resume();
-        // Decoder diagnostics may contain attacker-controlled bytes; only the
-        // stable error below crosses back into the client.
         child.stderr.resume();
         child.stdin.on("error", () =>
           fail(sourceId, stream, "Couch can't play what this device sends. Share it again."),
@@ -229,7 +209,6 @@ export function createLiveStreams(options: {
         }, 250);
         stream.timer.unref();
       })();
-      // Ending the input answers at once; a helper lookup still in flight is cleaned up after it.
       try {
         await Promise.race([stream.setup, stream.ready]);
       } catch (error) {
@@ -238,7 +217,6 @@ export function createLiveStreams(options: {
       }
     },
     has: (sourceId: string) => streams.has(sourceId),
-    // Its first segment is playable.
     available: (sourceId: string) => !!streams.get(sourceId)?.available,
     fail(sourceId: string, message: string) {
       const stream = streams.get(sourceId);
@@ -272,8 +250,6 @@ export function createLiveStreams(options: {
     async ready(sourceId: string, signal?: AbortSignal) {
       const stream = streams.get(sourceId);
       if (!stream || stream.ended) throw new Error("This isn't shared anymore.");
-      // The stream's media deadline starts after helper provisioning. Every
-      // waiter shares it; only its caller's cancellation can end this wait early.
       if (!signal) return stream.ready;
       signal.throwIfAborted();
       await new Promise<void>((resolve, reject) => {

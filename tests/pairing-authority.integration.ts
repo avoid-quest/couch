@@ -67,7 +67,6 @@ test(
 test("a crowd pairs at once, and wrong codes stop after 20 a minute", async (t) => {
   const f = await authorityFixture(t);
   t.after(() => f.close());
-  // All at once, as when everybody scans the code at a concert, or somebody tries many codes.
   const pair = async (count: number, code: string) =>
     (
       await Promise.all(
@@ -89,7 +88,6 @@ test("a name set in the app reaches every page, for Couch and for its host", asy
   t.after(() => f.close());
   const host = await f.connect(f.host),
     phone = await f.connect();
-  // The app writes it to the database itself, then tells Core.
   saveDeviceName(f.databasePath, "Kitchen");
   f.hub.renamed();
   await until(() =>
@@ -161,20 +159,17 @@ test("a TV that shares from its own pairing on answers the admin's Remote at onc
     token: string;
   };
   const control = () => admin.command({ type: "control", deviceId: id });
-  // The approval alone grants nothing: only the TV's own page may say so.
   const tv = await f.connect({ id, token }, "&tv=1");
   assert.equal((await control()).ok, false);
   await tv.command({ type: "sharing", sharing: { audio: true, video: true } });
   resultOk(await control());
   resultOk(await admin.command({ type: "navigate", key: "down", deviceId: id }));
   await until(() => tv.messages.some((message) => message.type === "navigation"));
-  // Pages know which device is the Couch computer.
   const host = await f.connect(f.host);
   assert.deepEqual(
     host.state.devices?.filter((device) => device.host).map((device) => device.id),
     [host.id],
   );
-  // Its page can take it back.
   await tv.command({ type: "sharing", sharing: { audio: false, video: false } });
   assert.equal((await control()).ok, false);
 });

@@ -17,7 +17,6 @@ function startClientMonitoring() {
         traceXHR: false,
       }),
     ],
-    // The player loads private media and artwork directly from providers.
     ignoreSpans: [{ op: /^resource\./ }],
     tracePropagationTargets: [],
   });

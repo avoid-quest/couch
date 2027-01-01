@@ -37,7 +37,6 @@ export function PlayerPage({
   onQueueOpenChange,
 }: { queueOpen?: boolean; onQueueOpenChange?: (open: boolean) => void } = {}) {
   const fullscreen = usePlayerFullscreen();
-  // Leaving the player, by any route, leaves the full screen it entered.
   const exitFullscreen = fullscreen.exit;
   useEffect(() => () => void exitFullscreen(), [exitFullscreen]);
   const { nativeHost } = useSessionGate();
@@ -61,19 +60,15 @@ export function PlayerPage({
   const location = useLocation();
   const root = useRef<HTMLElement>(null);
   const isPhone = !useRoomForText();
-  // Only Pause, never Stop: until it can be pressed, the next OK would stop it all.
   const firstTransport = () =>
     root.current?.querySelector<HTMLElement>("button[data-play-button]:not(:disabled)");
   const surface = () => root.current?.querySelector<HTMLElement>("[data-player-surface]");
 
   const [localQueueOpen, setLocalQueueOpen] = useState(false);
   const queueOpen = playbackControls(state).queue && (requestedQueueOpen ?? localQueueOpen);
-  // The chapters are those of what plays: another item, which may have none, closes them. Of the two lists at the side one
-  // is open at a time.
   const [chaptersFor, setChaptersFor] = useState<string | null>(null);
   const chaptersOpen =
     !!chaptersFor && chaptersFor === player?.playbackId && hasChapters(player) && !queueOpen;
-  // The list that takes the other's place has the focus, so the one that goes leaves it alone.
   const isReplaced = useRef(false);
   const setQueueOpen = useCallback(
     (open: boolean) => {
@@ -94,10 +89,8 @@ export function PlayerPage({
   const queueTrigger = useRef<HTMLButtonElement>(null);
   const clickOpened = useRef<Element | null>(null);
   const closeQueue = useCallback(() => setQueueOpen(false), [setQueueOpen]);
-  // A TV's Down opened it from the picture, which gets the focus back.
   const openedFromPicture = useRef(false);
 
-  // The gear's menu belongs to what plays: another item closes it.
   const [panelFor, setPanelFor] = useState<string | null>(null);
   const panel = !!current && active && !!panelFor && panelFor === player?.playbackId;
   useEffect(() => {
@@ -105,7 +98,6 @@ export function PlayerPage({
   }, [active, player?.playbackId]);
 
   const info = usePlayerInfo(surface);
-  // While this device shares, the bands stay up, so the top band's Stop sharing stays on screen.
   const autoHide = connected && player?.status === "playing" && !artworkStage && !sharing;
   const { shown, peek, hide, wake } = useControlsShown({
     root,
@@ -117,21 +109,16 @@ export function PlayerPage({
     covered: info.overPicture,
   });
   const { transportReady } = playbackCapabilities(state, connected);
-  // Unattended playback starts on the picture so automatic focus cannot pin the bands open.
-  // A TV's keys act on a picture; beside artwork, and where something is wrong, they start on what can be pressed.
   useEffect(() => {
     if (queueOpen) return;
     const frame = requestAnimationFrame(() => {
-      // An open panel keeps the keys, also while its own control is busy: one more OK would press Stop beneath it.
       if (document.querySelector(openLayer)) return;
       const wayOn = root.current?.querySelector<HTMLElement>(wayOnButton);
       const start = isByKeys() && tvPresentation && (wayOn ?? (osd ? null : firstTransport()));
       const at = document.activeElement;
-      // The picture only holds the focus until something can be pressed.
       if (
         at instanceof HTMLElement &&
         root.current?.contains(at) &&
-        // Controls that hide with the focus in them lose it a moment later.
         !at.matches(":disabled, [inert] *") &&
         !(start && at === surface())
       )
@@ -171,8 +158,6 @@ export function PlayerPage({
     closeInfo: () => info.show(false),
     fullscreen,
   });
-  // Info, from the I key, the menu or a remote's Info key (dispatchTvRoute), over Up next shows Info. Over a picture
-  // it opens over the bottom of the picture with the controls hidden, focus on its first button.
   const toggleInfo = () => {
     if (!artworkStage) {
       if (!info.info) hide();
@@ -196,10 +181,8 @@ export function PlayerPage({
   const pictureUnmapped =
     useHere(player?.playbackId).unaligned || player?.timeline?.mapping === "unavailable";
   const [identifyControls, setIdentifyControls] = useState<HTMLDivElement | null>(null);
-  // Beside artwork stands what belongs to it, once there is any.
   const { guide } = usePlayerCopy();
   const songs = useHeardHere(artworkStage && canIdentify);
-  // An explicitly opened queue remains available after playback stops.
   if (!current && !queueOpen && !playerTarget) return null;
 
   const identifyKey = JSON.stringify([
@@ -235,8 +218,6 @@ export function PlayerPage({
       onFocus={(event) =>
         wake(!!event.target.closest("[data-player-band], [data-player-top]") || undefined)
       }
-      // A press on the line takes the focus from the picture. The controls would push it away from under the finger,
-      // and "Tap to hear" would hear nothing.
       onBlur={(event) => {
         if (!isInNotice(event.relatedTarget)) wake();
       }}
@@ -298,7 +279,6 @@ export function PlayerPage({
             <PlayerSummary info={info.info} infoRegion={info.region} songs={songs} guide={guide} />
           )}
         </div>
-        {/* What waits stays after the last thing played, where there is no button for it any more. */}
         {queueOpen && !current && (
           <aside data-player-queue className="player-queue">
             <QueuePanel

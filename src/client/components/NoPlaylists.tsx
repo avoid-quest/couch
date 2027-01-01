@@ -2,10 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { useSettingsScope } from "@/sections/settings/settings-scope";
 import { ButtonLink, Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@avoid.quest/ui";
 
-/**
- * A list that stays empty until an admin adds a playlist (Live TV, Radio's playlists): an admin gets the way there,
- * anyone else one plain line.
- */
 export function NoPlaylists({
   what,
   settings,

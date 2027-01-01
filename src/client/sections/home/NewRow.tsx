@@ -15,10 +15,6 @@ import { DidntLoadShelf, shelfLength } from "./HomeSources";
 import { useFoundActions } from "./item-menus";
 import { RowPlace } from "./RowPlace";
 
-/**
- * The newest from the channels, artists and shows people saved, latest first; a press plays it. It says when something
- * came out only where its source does.
- */
 export const NewRow = memo(function NewRow() {
   const { credentials, available } = useShell();
   const { connected } = useSessionGate();

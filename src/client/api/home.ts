@@ -9,12 +9,10 @@ import { ownHome, ownHomeMoved } from "./own-home";
 type Rows = { rows: HomeRow[] };
 const path = "/api/home";
 
-// Changes on their way to Core, in order, so that an answer from before them doesn't take them back on screen.
 const waiting: HomeChange[][] = [];
 let last: Promise<unknown> = Promise.resolve();
 const withWaiting = ({ rows }: Rows): Rows => ({ rows: waiting.flat().reduce(changeRows, rows) });
 
-/** The house's Home. This browser first brings the one of its own it had, once. The session invalidates ["home"] whenever any device changes it. */
 export const homeQuery = (credentials: ApiCredentials) =>
   queryOptions({
     queryKey: ["home"],
@@ -27,14 +25,12 @@ export const homeQuery = (credentials: ApiCredentials) =>
           ownHomeMoved(storage);
           return withWaiting(rows);
         } catch (error) {
-          // It comes along the next time; the house's Home shows meanwhile.
           console.warn(error);
         }
       return withWaiting(await apiJson<Rows>(credentials, path, { signal }));
     },
   });
 
-/** Changes Home for the house: at once on this screen, and on the others once Core has it. */
 export function useChangeHome(credentials: ApiCredentials) {
   const client = useQueryClient();
   return useCallback(

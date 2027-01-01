@@ -45,7 +45,6 @@ test("an edit with a null guide URL removes the guide and its programmes; a blan
     const { source } = (await created.json()) as { source: { id: string } };
     assert.deepEqual(await listed(), { ...(await listed()), hasGuide: true, programCount: 1 });
     assert.equal(JSON.stringify(await listed()).includes("guide.xml"), false);
-    // A playing channel's programme comes from the guide.
     const { channels: guided } = (await (await call("/guide")).json()) as {
       channels: { id: string }[];
     };

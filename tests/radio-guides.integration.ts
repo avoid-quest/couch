@@ -20,7 +20,6 @@ test("generic source-scoped guides, explicit override, favourites, directory tag
   const request: typeof fetch = async (input) => {
     const url = String(input);
     calls.push(url);
-    // avoid radio's stations read their own services through Kit; none answer here.
     if (!url.includes(".example") && !url.includes(".api.radio-browser.info"))
       return new Response(null, { status: 404 });
     if (url.includes(".api.radio-browser.info"))
@@ -219,7 +218,6 @@ test("avoid radio lists Kit's stations under their saved IDs; browsing and playb
 });
 
 test("the shows of all stations are read one station at a time, so Core passes on sound in between", async () => {
-  // How many reads began since Core last had a turn for anything else.
   let together = 0,
     most = 0,
     reads = 0;
@@ -236,7 +234,6 @@ test("the shows of all stations are read one station at a time, so Core passes o
     await radio.avoid();
     reads = most = 0;
     await radio.programmes();
-    // An answer may ask a station again while the next one's read begins.
     assert.ok(reads > 5 && most < reads / 2, `${most} of ${reads} reads in one go`);
   } finally {
     radio.close();
@@ -294,7 +291,6 @@ test("a station whose service got slow and broken keeps its coming shows, and is
   const ends = `${new Date(Date.now() + 1_500).toISOString().slice(0, 19)}Z`;
   const radio = createRadio({
     databasePath: ":memory:",
-    // As Home does: a change of the catalog asks for the shows again.
     onChange: () => void look(),
     fetch: async (input) => {
       if (new URL(String(input)).hostname !== "www.nts.live")

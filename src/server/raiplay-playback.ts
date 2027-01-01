@@ -19,14 +19,12 @@ import { runtime } from "./runtime";
 import type { WebMediaMetadata, WebMediaSource } from "./web-media";
 
 const RAI_HOST_RE = /^(?:[a-z\d-]+\.)*(?:raiplay\.it|rai\.it|rai\.tv)$/i;
-// Rai directs live broadcasts to Akamai, and recordings and preview sheets to Akamai or NetRW.
 const RAI_CDN_RE =
   /^(?:(?:rai[a-z\d-]*-live|[a-z\d-]+-rai-it|creativemedia)\.akamaized\.net|rai-vod\d+\.cdn\.netrw\.it)$/i;
 
 function parseRaiPlayTarget(source: string): Extract<RaiPlayRef, { kind: "video" | "channel" }> {
   const parsed = new URL(source);
   if (parsed.port) throw new ExtractionError("Open a specific RaiPlay video or live channel.");
-  // Strip harmless share tracking (?wt_mc=...) on playable RaiPlay pages before Kit parses them.
   if (
     ["raiplay.it", "www.raiplay.it"].includes(parsed.hostname.toLowerCase()) &&
     (/^\/video\/\d{4}\/\d{2}\/[a-z0-9_%.-]+\.(?:html|json)$/i.test(parsed.pathname) ||
@@ -68,7 +66,6 @@ export async function resolveRaiPlay(
   const guarded = createGuardedFetch({
     maxRedirects: 5,
     transformUrl: upgradeRaiHttp,
-    // RaiPlay's mediapolis preview VTT endpoint answers 403 when User-Agent is omitted.
     defaultUserAgent: "Couch",
     allow: (url, method) => method === "GET" && allowed(url),
     sanitizeHeaders(url, headers) {
@@ -92,8 +89,6 @@ export async function resolveRaiPlay(
     { preconnect: () => {} },
   );
 
-  // Sequential execution lets getMedia reuse the single item JSON GET fetched by get().
-  // The player data and the stream's playlist share one deadline.
   const deadline = AbortSignal.timeout(RESOLVE_TIMEOUT_MS);
   const cancellation = AbortSignal.any([...(options.signal ? [options.signal] : []), deadline]);
   const read = Effect.all([
@@ -101,8 +96,6 @@ export async function resolveRaiPlay(
     RaiPlay.getMedia(ref.url),
   ]).pipe(
     withPageCache,
-    // Its own session: the item JSON
-    // read serves get() and getMedia() and no other call, so every request passes these host rules.
     Effect.provide(Session.layer),
     Effect.provideService(FetchHttpClient.Fetch, marking),
   );
@@ -120,7 +113,6 @@ export async function resolveRaiPlay(
     primary.protocol === "hls"
       ? await fetchHlsMaster(streamUrl.href, {}, guarded, cancellation, endless)
       : undefined;
-  // Keep the relinker master URL (never a child playlist carrying an Akamai session token).
   return buildKitWebMedia({
     extractor: "raiplay",
     url: streamUrl.href,

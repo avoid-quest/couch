@@ -2,7 +2,6 @@ import type { APIRoute } from "astro";
 
 export const prerender = false;
 
-// Same-origin tracking, as in avoid-quest/avoid.quest's web package.
 export const ALL: APIRoute = async ({ params, request }) => {
   const isScript = params.path === "script.js";
   if (!isScript && params.path !== "api/send") return new Response("Not found", { status: 404 });
@@ -31,8 +30,6 @@ export const ALL: APIRoute = async ({ params, request }) => {
       const event = await request.json();
       if (!event?.payload || typeof event.payload !== "object" || Array.isArray(event.payload))
         throw new Error("Invalid event");
-      // Cloudflare rewrites visitor headers on cross-zone Worker requests.
-      // Umami's payload.ip takes precedence; trust only Cloudflare's incoming IP.
       event.payload.ip = request.headers.get("cf-connecting-ip") ?? undefined;
       body = JSON.stringify(event);
     } catch {

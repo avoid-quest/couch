@@ -1,4 +1,3 @@
-// Real Hub/Session with direct HLS; only upstream HTTP is a deterministic fixture.
 import { publicSite } from "./public-site.fixture";
 import assert from "node:assert/strict";
 import { test } from "node:test";

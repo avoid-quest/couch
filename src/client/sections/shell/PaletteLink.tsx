@@ -16,11 +16,6 @@ import { useSessionGate } from "@/session/session-context";
 import { linkTarget } from "../../../shared/providers";
 import type { RadioStation } from "../../../shared/radio";
 
-/**
- * The palette for a pasted link: a list's Play all and Queue all, one thing's Play, Queue and Play next, a page's Open,
- * each named by what it plays once its page says, a station's page its station's Play; then Add to Home for
- * a list or a page and, for a link that plays, Choose how to play, on the results page.
- */
 export function PaletteLink({
   url,
   connected,
@@ -43,11 +38,8 @@ export function PaletteLink({
   const target = linkTarget(url);
   const list = usePastedList(credentials, url, target);
   const station = useLinkStation(credentials, url, target);
-  // An offline Twitch channel opens (its page saves it and lists past broadcasts); nothing plays.
   const live = useChannelLive(credentials, url, target);
   const plays = linkPlays(target, live);
-  // Enter before Couch has found the station waits for it, then plays it (or opens the page when there's none); the press
-  // belongs to the link it was made on, so editing the field drops it.
   const [waitingFor, setWaitingFor] = useState<string | null>(null);
   const waiting = waitingFor === url;
   useEffect(() => {
@@ -61,7 +53,6 @@ export function PaletteLink({
   }, [waiting, station]);
   const where = url.replace(/^https?:\/\//i, "");
   const shape = target?.shape ?? "atom";
-  // The first row reads as the link itself; the verbs after it are plain rows.
   const lead = "min-h-11! text-body! font-medium tv:min-h-14! tv:text-heading!";
   const open = target && (
     <CommandItem
@@ -98,7 +89,6 @@ export function PaletteLink({
       )}
     </CommandItem>
   );
-  // A list, a channel or a programme can go on Home once Couch has read its name.
   const home =
     shape !== "atom" &&
     list.url &&
@@ -108,15 +98,11 @@ export function PaletteLink({
         {label}
       </CommandItem>
     ));
-  // The results page chooses a quality and where it plays: nothing to choose for a page that only opens or a station's
-  // site.
   const choose = plays && (
     <CommandItem value="query" onSelect={onSearch}>
       Choose how to play
     </CommandItem>
   );
-  // A station's page plays its station live, once Couch finds it, else opens in the browser; nothing here plays the
-  // page itself.
   if (shape === "station")
     return (
       <CommandGroup>
@@ -161,7 +147,6 @@ export function PaletteLink({
     );
   return (
     <CommandGroup>
-      {/* A live channel leads with Play (HeaderSearch selects it), then Open. */}
       {shape === "page" && !live && open}
       {shape === "playlist" ? (
         <>

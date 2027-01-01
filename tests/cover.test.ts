@@ -27,7 +27,6 @@ test("an item and its place in history carry their cover's sizes, when there are
     url: "https://www.nts.live/shows/bonobo/episodes/bonobo-24th-december-2026",
     images,
   });
-  // A pasted link has them from the page it opens.
   expect(sourceMetadata(item(nts))).toMatchObject({ thumbnail: nts[0]!.url, images: nts });
   expect(sourceMetadata(item(nts.slice(0, 1)))).not.toHaveProperty("images");
   const several = sourceItem("archives", item(nts));

@@ -5,11 +5,8 @@ import createSentrySDK from "sentry";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 
-// Bundles Core and its audio worker for Node and the app's utilityProcess.
 export const coreBundle = "build/core.mjs";
 
-// Bun writes a debug ID comment, but Node and Electron need the SDK's runtime snippet too. The upload adds it to
-// the bundle, and takes a directory: one of its own holds only this bundle and its map.
 async function bunBundleText(result: Bun.BuildOutput, output: string, project: string) {
   const bundle = await result.outputs[0]!.text();
   const map = result.outputs.find((file) => file.kind === "sourcemap");
@@ -26,11 +23,6 @@ async function bunBundleText(result: Bun.BuildOutput, output: string, project: s
   }
 }
 
-// Unminified, so the installed app's log has readable stack traces.
-// A release build passes the identity of the dist it serves, so browsers loading
-// that dist see a matching build. Development builds carry none, like Vite's dev
-// server. Rewrite Core when either bundle changes so `node --watch` also
-// replaces the running audio worker after worker-only edits.
 export async function buildCore(identity?: string) {
   let workerChanged = false;
   for (const [entry, output] of [
@@ -56,8 +48,6 @@ export async function buildCore(identity?: string) {
   }
 }
 
-// Electron's main process (ESM), the native input's reader process (ESM) and the
-// window's sandboxed preload (CommonJS).
 export async function buildApp() {
   for (const [entry, format, output] of [
     ["app/main.ts", "esm", "build/main.mjs"],
@@ -86,7 +76,6 @@ export function watchCore() {
   });
 }
 
-// `bun scripts/core.ts --watch` also runs Core under `node --watch`.
 if (import.meta.main) {
   await buildCore();
   if (process.argv.includes("--watch")) {

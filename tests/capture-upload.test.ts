@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 
-// The worker's own realm: what it posts to the page, and a connection that tells how much it still has to send.
 const posted: { ready?: boolean; consumed?: boolean; error?: string }[] = [];
 const scope = globalThis as unknown as {
   self: { onmessage?: (event: { data: unknown }) => Promise<void> };
@@ -47,7 +46,6 @@ test("a connection that takes nothing for a moment costs only that sound; one th
   const send = (data: unknown) => scope.self.onmessage!({ data });
   await send({ url: "ws://couch" });
   expect(posted).toEqual([{ ready: true }]);
-  // 10 ms of a stereo input every 10 ms, on a clock of the test's own.
   let ms = performance.now();
   const clock = spyOn(performance, "now").mockImplementation(() => ms);
   try {
@@ -72,17 +70,14 @@ test("a connection that takes nothing for a moment costs only that sound; one th
     for (let i = 0; i < 2; i++) {
       connection.bufferedAmount = 192_000;
       await share(3);
-      // It never catches up all the way, but it loses nothing.
       connection.bufferedAmount = 100_000;
       await share(5);
     }
     expect(errors()).toEqual([]);
-    // Nothing is sent again or moved: the positions say what is missing.
     expect(starts()).toEqual([
       ...Array.from({ length: 100 }, (_, i) => i),
       ...[400, 1200].flatMap((from) => Array.from({ length: 500 }, (_, i) => from + i)),
     ]);
-    // Even one that has sent everything now and then is too slow if it goes on losing sound.
     for (let i = 0; i < 6; i++) {
       connection.bufferedAmount = i % 2 ? 0 : 192_000;
       await share(0.75);

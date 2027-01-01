@@ -63,7 +63,6 @@ test("RaiPlay queue expansion rejects a 501st episode even on the final page", a
     }),
   );
   try {
-    // Another season: Core's RaiPlay session still holds the first test's for 30 s.
     await expect(
       createRaiPlayProgrammeLoader()(`${programme}/ContentSet-ef01.json`),
     ).rejects.toThrow("more than 500 episodes");

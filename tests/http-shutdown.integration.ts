@@ -12,7 +12,6 @@ import { afterResponse, serve } from "../src/server/http";
 
 type Mode = "plain" | "shared-http" | "shared-https";
 const modes: Mode[] = ["plain", "shared-http", "shared-https"];
-// Deadlines diagnose a stuck listener; cleanup destroys clients even on the red baseline.
 async function bounded<T>(promise: Promise<T>, label: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
   try {
@@ -182,7 +181,6 @@ for (const mode of modes) {
     await bounded(aborted.promise, "request cancellation");
   });
 
-  // Turning sharing off waits for this before the listener stops.
   test(
     `${mode}: what waits for an answer runs when its page has left`,
     { timeout: 5000 },

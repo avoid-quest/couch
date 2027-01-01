@@ -19,7 +19,6 @@ const playing = (outputs: Output[], more: Partial<PlaybackSummary> = {}): Playba
   outputs,
   ...more,
 });
-// A phone that saves its data.
 const phone = { usual: "480p" as const, own: "480p" as const };
 const film = {
   type: "enqueueWeb" as const,
@@ -43,7 +42,6 @@ test("what a phone queues for the film on the TV is for the TV", () => {
   const state = { devices, outputs, playbacks: [playing(outputs)], playsOn: { deviceId: "phone" } };
   expect(asked(film, state)).toEqual({ ...film, quality: "best" });
   expect(asked({ ...film, placement: "next" }, state)).toMatchObject({ quality: "best" });
-  // Play starts on the phone itself.
   expect(asked({ ...film, playNow: true }, state)).toMatchObject({ quality: "480p" });
 });
 
@@ -66,7 +64,6 @@ test("Play after Sound here is for the screen that keeps the picture", () => {
   const outputs = [sound("phone"), { ...picture("tv"), sound: false }];
   const state = { devices, outputs, playbacks: [playing(outputs)], playsOn: { deviceId: "phone" } };
   expect(asked({ ...film, playNow: true }, state)).toMatchObject({ quality: "best" });
-  // Its screen is off, so the phone shows it.
   const off = devices.map((item) => (item.id === "tv" ? { ...item, online: false } : item));
   expect(asked({ ...film, playNow: true }, { ...state, devices: off })).toMatchObject({
     quality: "480p",
@@ -78,7 +75,6 @@ test("Play leaves a Live on one's own device, and Queue where nothing plays is t
   const state = { devices, outputs: [], playbacks: [live], playsOn: { deviceId: "phone" } };
   expect(screenFor(state, "phone", true)).toBe("phone");
   expect(screenFor({ ...state, playbacks: [] }, "phone", false)).toBe("host");
-  // A list without a device is in view: it plays where Play goes.
   expect(screenFor({ ...state, playback: "waiting", playbacks: [] }, "phone", false)).toBe("phone");
   const chosen = { ...state, playbacks: [], playsOn: { deviceId: "laptop" } };
   expect(screenFor(chosen, "phone", false)).toBe("laptop");

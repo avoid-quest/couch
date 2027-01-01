@@ -13,7 +13,6 @@ import { Onboarding } from "./Onboarding";
 import { useShell } from "./shell-context";
 export { usePlayHereToo } from "./play-here-too";
 
-/** The page's one layout: what plays stands at the right, or under the title on a narrow screen, and lights the room. */
 export function WelcomeStage({
   playback,
   title,
@@ -24,7 +23,6 @@ export function WelcomeStage({
   playback?: PlaybackSummary | null;
   title: string;
   description?: ReactNode;
-  /** The page shows its own small picture on a narrow screen. */
   small?: boolean;
   children: ReactNode;
 }) {
@@ -50,7 +48,6 @@ export function WelcomeStage({
   );
 }
 
-/** The picture whole, at its own shape, as high as `--art-height` unless its place is too narrow. */
 export function Artwork({
   className,
   ...artwork
@@ -67,7 +64,6 @@ export function Artwork({
   );
 }
 
-/** What a Playback plays, as the bar names it where this window looks at it: another one tells only its item. */
 export function useShownItem(playback: PlaybackSummary | null | undefined) {
   const { state } = useSessionGate();
   const { current } = useShell();
@@ -87,7 +83,6 @@ export function useShownItem(playback: PlaybackSummary | null | undefined) {
   };
 }
 
-/** Home, in this page's place: Back from there leaves Couch rather than return here. */
 export const useLeave = () => {
   const navigate = useNavigate();
   return () => void navigate({ to: "/", replace: true });

@@ -15,20 +15,13 @@ import type { CoverSizes } from "../../shared/media";
 import { useArtwork } from "./Light";
 import { letterboxed, MediaArtwork, useArtRatio } from "./MediaArtwork";
 
-// A picture narrower than this would be blown up across a window, and one less wide than this isn't a landscape.
 const widePixels = 900,
   wideRatio = 1.3;
-// How dark the page's ground lies over a picture so that ink keeps 4.5:1: `ink` is the brightest grey it still reads on.
 const shade = (glare: number, ink: number) => {
   const grey = 255 * (glare <= 0.0031308 ? glare * 12.92 : 1.055 * glare ** (1 / 2.4) - 0.055);
   return Math.max(0, (grey - ink) / (grey - 8 || 1));
 };
 
-/**
- * Big picture: the top of Home and of every item's page. A large landscape spans the window and melts into the page. A
- * small one, a poster, a cover or a logo stands at the right in its own shape, and the light has the space. The title,
- * one line and the verbs stand at the lower left, dark enough behind for any picture; `below` is what follows from it.
- */
 export function BigPicture({
   thumbnail,
   images,
@@ -47,21 +40,15 @@ export function BigPicture({
 }: {
   thumbnail?: string;
   images?: CoverSizes;
-  /** Its kind's shape, until the picture's own is known. */
   shape: ArtShape;
-  /** A mark, which keeps its margins. */
   logo?: boolean;
   title: string;
-  /** The title as a link, where it leads somewhere. */
   titled?: ReactNode;
   as?: "h1" | "h2";
   line?: ReactNode;
-  /** Where the page is, over the title. */
   above?: ReactNode;
   below?: ReactNode;
-  /** An item's page, which has more to say under it than Home. */
   low?: boolean;
-  /** The verbs, and what stands under them. */
   children?: ReactNode;
 } & Omit<ComponentProps<"section">, "title">) {
   const large = largestCover(thumbnail, images);
@@ -69,7 +56,6 @@ export function BigPicture({
   const art = useArtwork(small);
   usePageLight(small);
   const [ref, ownRatio] = useArtRatio(large.thumbnail, shapeRatio[shape], large.images);
-  // A film's black bars aren't of its picture. YouTube cuts them off its small ones, so they are read from what shows.
   const { crop } = useArtwork(shape === "video" ? large.thumbnail : undefined) ?? {};
   const whole = letterboxed.test(large.thumbnail ?? "") ? 4 / 3 : ownRatio;
   const ratio = crop ? shapeWithin(whole, crop) : ownRatio;
@@ -80,7 +66,6 @@ export function BigPicture({
   const [measured, setMeasured] = useState<{ src: string; width: number }>();
   const width = told || (measured?.src === large.thumbnail ? measured?.width : undefined);
   const frame = useRef<HTMLDivElement>(null);
-  // One that can't be had leaves no gap, unless it comes after all.
   const [missing, setMissing] = useState<string>();
   const measure = () => {
     const image = frame.current?.querySelector("img");
@@ -89,10 +74,8 @@ export function BigPicture({
       setMeasured({ src: large.thumbnail, width: image.naturalWidth });
   };
   useLayoutEffect(measure, [large.thumbnail]);
-  // What somebody drew for a video site has faces and words on it: it stands whole.
   const isCover = /ytimg\.com|jtvnw\.net|twitchcdn\.net/.test(large.thumbnail ?? "");
   const isMark = logo || art?.clear || /\.svg(\?|#|$)/i.test(large.thumbnail ?? "");
-  // Nobody knows yet how large it is: it waits out of sight rather than change its place.
   const form =
     !large.thumbnail || missing === large.thumbnail
       ? "none"
@@ -152,7 +135,6 @@ export function BigPicture({
   );
 }
 
-/** A title in the big size, which is for names: a sentence, or a word too long for a phone at that size, takes a page's. */
 export function BigTitle({
   title,
   as: Heading = "h1",
@@ -180,7 +162,6 @@ export function BigTitle({
   );
 }
 
-/** Its place while nobody knows yet what it shows. */
 export function BigPictureSkeleton({ low, above }: { low?: boolean; above?: ReactNode }) {
   return (
     <div

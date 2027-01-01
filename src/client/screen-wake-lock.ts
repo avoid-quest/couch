@@ -21,8 +21,6 @@ const readEnabled = () => {
   }
 };
 
-// Own one visible document's lock. Requests can finish after hiding, stopping
-// playback or React StrictMode cleanup; those grants must be released as well.
 export function keepScreenAwake(document: Document, onStatus: (status: LockStatus) => void) {
   const view = document.defaultView;
   if (!view?.isSecureContext || !view.navigator.wakeLock) return () => {};
@@ -55,22 +53,16 @@ export function keepScreenAwake(document: Document, onStatus: (status: LockStatu
         () => {
           if (lock !== granted) return;
           lock = null;
-          // Hiding the page takes it back too, in Chrome and Safari before visibilitychange. That's no refusal, and telling
-          // it would draw all of Couch anew: on return it's asked for again.
           if (document.visibilityState !== "visible") return;
-          // A browser may revoke the lock for battery or permission reasons.
-          // Retry on returning to Couch or explicitly, never in a rejection loop.
           onStatus("released");
         },
         { once: true },
       );
       onStatus("active");
     } catch {
-      // Hidden before the browser answered: no refusal either.
       if (!stopped && document.visibilityState === "visible") onStatus("blocked");
     } finally {
       pending = false;
-      // Returning may have happened while this now-invalid request was pending.
       if (requestedAt !== visibilityVersion) void request();
     }
   };

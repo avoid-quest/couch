@@ -19,23 +19,15 @@ import { label, ProviderError, providerItemId, withDeadline, withProviderItem } 
 import { providerFailure, withPageCache } from "./source";
 
 type Fan = NonNullable<ReturnType<typeof bandcampFanUrl>>;
-/** A release on a fan's list, with how many tracks Bandcamp says it streams. */
 type Release = { item: ProviderItem; tracks: number };
 const maxTracks = 500;
-// Play all pages through the list and reads its albums within one deadline, as long as one list request may take.
 const loadTime = 30_000;
-// Reading a list whole, each paging request asks for this many releases (Bandcamp's own page asks for 20).
 const loadCount = 100;
-// Four concurrent HTTP album reads let the head albums finish in one wave without bursting Bandcamp.
 const albumLanes = 4;
-// Play all starts on the first page's first few albums while the rest is read in the background.
 const headAlbums = 4;
-// Releases read past those that fill the list by Bandcamp's counts, so an album that fails to read is replaced.
 const spareReleases = 4;
-/** The rest of a fan's list, after its first albums, and whether it ends under 500 tracks while the fan has more. */
 export type FanListRest = { items: ProviderItem[]; short: boolean };
 
-/** The releases up to the first few albums: they play while the rest is read. */
 function headOf(releases: Release[]) {
   let albums = 0;
   const end = releases.findIndex(
@@ -44,7 +36,6 @@ function headOf(releases: Release[]) {
   return end === -1 ? releases : releases.slice(0, end);
 }
 
-/** How many releases fill the list by Bandcamp's track counts, with the spares; all of them when they don't. */
 function wanted(listed: Release[]) {
   let tracks = 0;
   let index = 0;
@@ -52,7 +43,6 @@ function wanted(listed: Release[]) {
   return tracks < maxTracks ? Infinity : index + spareReleases;
 }
 
-/** Runs tasks so that at most `count` are underway at once, the rest in the order they came, `first` ones first. */
 function lanes(count: number) {
   let running = 0;
   const waiting: (() => void)[] = [];
@@ -115,12 +105,7 @@ async function firstPage(fan: Fan, limit: number, signal?: AbortSignal) {
   const read = Effect.all({
     info: Bandcamp.get(fan.url),
     page: Bandcamp.list(fan.url, { limit }),
-  }).pipe(
-    withPageCache,
-    // The fan's page answers both reads, in this call's own session.
-    Effect.provide(Session.layer),
-    Effect.mapError(unavailable),
-  );
+  }).pipe(withPageCache, Effect.provide(Session.layer), Effect.mapError(unavailable));
   const { info, page } = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
   return {
     title: label(info.title) ?? `${fan.fan}'s ${fan.list}`,
@@ -203,7 +188,6 @@ async function readAlbum(
   }
 }
 
-/** Each release's tracks: a track as it is, an album's as read, none for one that wasn't. */
 const expand = (chosen: Release[], tracks: Map<string, ProviderItem[]>) =>
   chosen.flatMap(({ item }) => (item.kind === "media" ? [item] : (tracks.get(item.url) ?? [])));
 const albumsOf = (chosen: Release[]) =>
@@ -223,12 +207,6 @@ async function readAlbums(
   );
 }
 
-/**
- * Play all: the tracks of the fan's list, newest first, each album's in order, up to 500. The first page's first
- * albums come at once, so the list starts playing in seconds; `more` pages through the list and reads the albums
- * that fill it, and says whether the list is `short` (under 500 tracks while the fan has more). Whatever is read
- * when the deadline passes is what plays.
- */
 export async function startBandcampFan(
   url: string,
   signal?: AbortSignal,
@@ -247,7 +225,6 @@ export async function startBandcampFan(
       try {
         page = await lane(() => nextPage(fan, cursor!, loadCount, deadline));
       } catch (error) {
-        // A later page that fails or comes too late ends the list where it is.
         signal?.throwIfAborted();
         if (deadline.aborted || error instanceof ProviderError) break;
         throw error;
@@ -261,7 +238,7 @@ export async function startBandcampFan(
     signal?.throwIfAborted();
     return { chosen, tracks, unread: !!cursor || head.length + chosen.length < listed.length };
   })();
-  rest.catch(() => {}); // Awaited through `more`, unless reading the first albums fails first.
+  rest.catch(() => {});
   const headTracks = await headRead;
   signal?.throwIfAborted();
   const items = expand(head, headTracks).slice(0, maxTracks);
@@ -278,7 +255,6 @@ export async function startBandcampFan(
   return { title: first.title, items: later };
 }
 
-/** The whole list at once, for Queue all and saved lists. */
 export async function loadBandcampFan(url: string, signal?: AbortSignal): Promise<ProviderPage> {
   const { more, ...page } = await startBandcampFan(url, signal);
   return more ? { ...page, items: [...page.items, ...(await more).items] } : page;

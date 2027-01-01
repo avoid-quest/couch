@@ -5,7 +5,6 @@ import { isRemoteField, remoteFields, type TextFocus } from "../shared/remote";
 import type { ServerMessage } from "../shared/protocol";
 import { settingsPages } from "../shared/settings-pages";
 
-// Only explicitly annotated, ordinary inputs can receive text. Identity rotates on every focus lifecycle.
 export function connectRemoteText(report: (field: TextFocus | null) => void) {
   let focused: { element: HTMLInputElement; field: TextFocus } | null = null;
   let active = true;
@@ -29,7 +28,6 @@ export function connectRemoteText(report: (field: TextFocus | null) => void) {
       element.id !== (kind === "find" ? "media-search" : "local-device-name")
     )
       return null;
-    // Search is the header's field, on every page; the device name lives on This device.
     if (kind === "device-name" && location.pathname !== settingsPages.device.path) return null;
     return { element, kind };
   };
@@ -93,7 +91,6 @@ export function connectRemoteText(report: (field: TextFocus | null) => void) {
         message.text.length > remoteFields[before.field.kind].maxLength
       )
         return false;
-      // The native setter fires React's existing onChange rather than creating a second form model.
       flushSync(() => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
           before.element,

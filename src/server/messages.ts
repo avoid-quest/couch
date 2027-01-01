@@ -1,6 +1,3 @@
-// Server messages that reach the app UI. Copy rules: docs/design.md#copy.
-
-/** A message for the UI with the HTTP status Core answers it with. Each module throws its own subclass. */
 // @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
 export class StatusError extends Error {
   constructor(

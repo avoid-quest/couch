@@ -66,14 +66,12 @@ test("everything Select can hold goes with one request and comes back with one U
       id: mediaId,
     })),
   ];
-  // The same one that arrives twice at once hears the same.
   const twice = crypto.randomUUID();
   const both = await Promise.all(
     [1, 2].map(() => ask("/api/saved/remove", { items: items.slice(0, 1), token: twice })),
   );
   assert.deepEqual(both, Array(2).fill({ status: 200, body: { removed: 1 } }));
   await ask("/api/saved/restore", { token: twice });
-  // Every other one of each, so that their places matter.
   const half = items.filter((_, index) => index % 2);
   const token = crypto.randomUUID();
   const removal = await ask("/api/saved/remove", { items: half, token });
@@ -83,7 +81,6 @@ test("everything Select can hold goes with one request and comes back with one U
     left.later.items.length + left.favorites.favorites.length + left.played.items.length,
     items.length - half.length,
   );
-  // Asked again, as a page does that heard no answer, Core says what it did and does nothing more; so for Undo.
   assert.deepEqual(await ask("/api/saved/remove", { items: half, token }), removal);
   for (const _ of [1, 2]) {
     assert.equal((await ask("/api/saved/restore", { token })).status, 200);
@@ -94,7 +91,6 @@ test("everything Select can hold goes with one request and comes back with one U
   const unknown = await ask("/api/saved/restore", { token: crypto.randomUUID() });
   assert.equal(unknown.status, 410);
 
-  // Somebody saved one of them again, and put the rest in another order: Undo changes neither.
   const [first, second, third] = before.later.items;
   const again = crypto.randomUUID();
   await ask("/api/saved/remove", { items: [{ kind: "later", id: second.id }], token: again });
@@ -175,7 +171,6 @@ test("what leaves Continue stays in Played, and Undo brings back where it was le
 
 const video = (id: string) => `https://www.youtube.com/watch?v=${id.padStart(11, "x")}`;
 
-/** What Core's lists hold, in the one order the pages show it in. */
 async function savedNames(couch: Awaited<ReturnType<typeof authorityFixture>>) {
   const read = async (path: string) => (await couch.api(path, couch.devices[1]!.token)).json();
   const lists = [
@@ -200,7 +195,6 @@ async function savedNames(couch: Awaited<ReturnType<typeof authorityFixture>>) {
 test("lists that each had an order of their own become one, and keep it", async (t) => {
   const directory = mkdtempSync(join(process.env.COUCH_DATA_DIR ?? tmpdir(), "older-"));
   const databasePath = join(directory, "couch.sqlite");
-  // As v0.4.0-preview.12 left it, which didn't remember when channels and stations were saved.
   const db = openDatabase(databasePath);
   db.exec(`
     CREATE TABLE for_later (id TEXT PRIMARY KEY, source TEXT NOT NULL UNIQUE, entry TEXT NOT NULL, savedAt INTEGER NOT NULL, position INTEGER NOT NULL DEFAULT 0);
@@ -212,7 +206,6 @@ test("lists that each had an order of their own become one, and keep it", async 
     db
       .query("INSERT INTO for_later VALUES (?, ?, ?, ?, ?)")
       .run(title, title, JSON.stringify({ id: title, title, source: title }), savedAt, position);
-  // Somebody put an old film on top.
   film("Old film", 10, -2);
   film("New film", 50, -1);
   film("Older film", 20, 1);
@@ -253,20 +246,10 @@ test("lists that each had an order of their own become one, and keep it", async 
     db.close();
     return rows.map(({ name }) => name);
   };
-  const merged = [
-    "Old film",
-    "New film",
-    "List",
-    "Radio",
-    "Older film",
-    // Nobody knows when.
-    "First",
-    "Second",
-  ];
+  const merged = ["Old film", "New film", "List", "Radio", "Older film", "First", "Second"];
   assert.deepEqual(order(), merged);
   assert.deepEqual(order(), merged, "It is merged once.");
 
-  // The older Couch runs again and writes lists its own way; what it saved is new here.
   const older = openDatabase(databasePath);
   older.query("DELETE FROM saved_playlists WHERE id = 'list'").run();
   for (const [index, name] of ["Older", "Newer"].entries())
@@ -282,7 +265,6 @@ test("a station nobody can read doesn't keep Core from starting", (t) => {
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const databasePath = join(directory, "couch.sqlite");
   const db = openDatabase(databasePath);
-  // Before stations had an own order.
   db.exec(`
     CREATE TABLE radio_favorites (id TEXT PRIMARY KEY, station TEXT NOT NULL);
     INSERT INTO radio_favorites VALUES ('b', '{"name":"B"}'), ('broken', '{'), ('a', '{"name":"a"}');
@@ -335,14 +317,12 @@ test("new things stand on top, moves go past every kind, and Undo brings each ba
   const list = { kind: "list", id: "list" };
   assert.deepEqual(await savedNames(couch), ["C", "B", "A", "List"]);
 
-  // Two devices at once: both moves hold.
   await Promise.all([
     ask("/api/saved/move", { item: list, past: b, by: -1 }),
     ask("/api/saved/move", { item: c, past: a, by: 1 }, 2),
   ]);
   assert.deepEqual(await savedNames(couch), ["List", "B", "A", "C"]);
 
-  // While two are gone, the rest moves and something new comes: each still comes back to its place.
   const token = crypto.randomUUID();
   await ask("/api/saved/remove", { items: [{ ...list, revision: 1 }, a], token });
   await film("D");
@@ -351,7 +331,6 @@ test("new things stand on top, moves go past every kind, and Undo brings each ba
   await ask("/api/saved/restore", { token });
   assert.deepEqual(await savedNames(couch), ["D", "List", "C", "A", "B"]);
 
-  // What was on top comes back under what was saved since.
   await ask("/api/saved/remove", { items: [c], token: crypto.randomUUID() });
   const e = await film("E");
   const again = crypto.randomUUID();
@@ -399,7 +378,6 @@ test("a film seen to the end after it was saved is watched; one saved once it wa
   assert.equal(see("liked"), false, "Seen before it was saved, it stays.");
   assert.deepEqual(await watched(), ["first"]);
 
-  // Undo brings it back as it was, among the watched ones.
   const [first] = (await ask("/api/for-later")).items.filter(
     (item: { watched?: true }) => item.watched,
   );
@@ -410,7 +388,6 @@ test("a film seen to the end after it was saved is watched; one saved once it wa
   assert.deepEqual(await watched(), ["first"]);
   assert.deepEqual(await order(), ["liked", "second", "first"]);
 
-  // Music and links are there to be had again.
   const minute = 60;
   for (const [title, page, duration, by, isWatched] of [
     ["track", "https://soundcloud.com/artist/song", 4 * minute, "Artist", false],

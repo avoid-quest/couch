@@ -28,12 +28,6 @@ import { compressorFilter } from "../shared/compressor";
 import { liveTitle, type LiveSource } from "../shared/live-input";
 import { sendspinVolume } from "../shared/volume";
 
-// Synced sound (#644 Delivery). Every Device plays sound over Sendspin with the official JS player;
-// Core runs the server. One FFmpeg per Playback decodes the source once and encodes it once per
-// wire format, and fan-out writes the same chunks with the same timestamps to every speaker. Each
-// player applies its own level and delay. Muted pictures follow the same clock (ticket 11).
-// live: the clock is the source's own timestamps, so a picture that joins the stream anywhere
-// lines up with the sound (the RaiPlay stall of #643).
 export type SyncedLoad = Extract<PlaybackCommand, { type: "load" }> & {
   headers?: Record<string, string>;
   live?: boolean;
@@ -43,96 +37,61 @@ export type SyncedLoad = Extract<PlaybackCommand, { type: "load" }> & {
   duration?: number;
   audioSelection?: AudioSelection;
   credentialOrigin?: string;
-  // It plays on one Device already, which was at startPosition at this time (ms): the group joins it at the same place.
-  // A station has no place. It sends whoever connects the same sound to begin with: this is when that Device would begin
-  // with it, had it connected as this load was sent.
   since?: number;
 };
-/** What a group is sent. next: what comes after its item, to have ready. Without a load: that comes no more. */
 export type GroupCommand =
   | SyncedLoad
   | Exclude<PlaybackCommand, { type: "load" | "next" }>
   | { type: "next"; load?: SyncedLoad };
 export type Member = { deviceId: string; level: number };
-// A speaker's level plays as it does on a lone Device: the player's own curve gets the number for that gain.
 const volumeCommand = (level: number) => ({
   player: { command: PlayerCommand.VOLUME, volume: sendspinVolume(level) },
 });
-// Every run encodes both wires, so a speaker that joins never restarts everyone's sound for its format.
 const wires = ["opus", "pcm"] as const;
 type Wire = (typeof wires)[number];
-// offset and duration are microseconds of audio from where this FFmpeg started.
 type Chunk = { offset: number; duration: number; data: Buffer };
 type SentChunk = { at: number; end: number; data: Buffer };
-// start: the position of the first sample, which a live run learns from FFmpeg (the source's timestamp).
-// sent: released chunks that have not played yet, at their play times, so a speaker that joins late gets them too.
-// cursors: each speaker's startup deadline and last transmitted chunk; skipped warmup is never buffered.
 type Run = {
   child?: ChildProcess;
   dispose?: () => void;
   fixed?: boolean;
-  // A relaxed capture's send-ahead, which only rises; Live audio keeps its own.
   captureLead?: number;
   live?: ReturnType<typeof createLiveLead>;
-  // Its sound is stamped with a time still to come, so it plays before its input side is measured.
   senderTimed?: boolean;
   timelineOnly?: boolean;
-  // An endless URL stream (Twitch, Live TV; not Live audio, which captures) keeps the source's time:
-  // a gap is silence on every speaker while the clock and its pictures run on, and audio that
-  // arrives after its time is dropped instead of moving everyone's timeline.
   sourceTimed?: boolean;
   start: number;
   anchored: boolean;
   speed: number;
   queues: Record<Wire, Chunk[]>;
   sent: Record<Wire, SentChunk[]>;
-  // A captured source: how long after its capture the latest listener on a wire, if any, plays a sound.
   playsUs?: Partial<Record<Wire, number>>;
   cursors: Map<SendspinSession, { start: number; since: number; sent?: SentChunk }>;
   pipes: Partial<Record<Wire, Readable>>;
   base?: number;
-  // When its first sample would be due beside the Device that plays it already; and when the group is first heard.
   joins?: number;
   catchUpUntil?: number;
-  // When it starts even if its source isn't ahead, or a speaker isn't there yet.
   waitsUntil?: number;
   opens?: number;
-  // A buffered source can resume after a gap. Earlier sound keeps its original play times.
   clock?: { at: number; offset: number }[];
   released: number;
   decodedEnd?: number;
-  // From when on its speakers have the sound of what comes next, once they do; false once that was taken back. That
-  // one's: what it lent them, by the number of chunks, and when its first sample plays.
   followed?: number | false;
   lent?: Record<Wire, number> & { base: number };
   exit?: number | null;
   timer: ReturnType<typeof setInterval>;
 };
 
-// How long after Core has the first of it relaxed sound is heard at the latest: a source that only arrives in real time
-// then has a second in hand for a busy moment. Live has none.
 const reserveUs = 1_000_000;
-// With this much of a file decoded, a group starts at what its speakers need instead. FFmpeg gives nearly two seconds at
-// once from any source, those it read to know what it is.
 const aheadToStartUs = 2_000_000;
-// What comes next has its turn this long before its first sample, which its speakers have by then: a page throws away the
-// picture it has ready once the last one ends, up to 66 ms before that, and over Wi-Fi the load can take 200 ms to it.
 const turnUs = 400_000;
-// What a speaker that hasn't declared its need counts with: the SDK's own buffer.
 const undeclaredMs = 250;
-// Chunks go out this far ahead of their play time, within each player's buffer_capacity: Sendspin prefers
-// filling buffered streams near capacity, and sendspin-js sizes it for 30 s. Players schedule what they
-// hold, so a page whose timers stall or a radio that dozes (a locked Android phone) keeps playing.
 const sendUs = 30_000_000;
-// A speaker that starts gets this much beyond its own lead, then fillRate seconds more each second until it's sendUs
-// ahead. All of it at once fills a weak Wi-Fi: a seek and the clock sync wait behind it on the same connection. With
-// 50 speakers and little processor, 4 made their clocks worse than no pace at all, 1 and 2 didn't.
 const startUs = 3_000_000;
-// Its first round gets only this much, so that no speaker's first packet waits behind seconds of the others'.
 const firstUs = 500_000;
 const fillRate = 2;
-const aheadUs = 8_000_000; // Decoded audio that may wait in Core before FFmpeg is held back.
-const pcmBytes = 19_200; // 100 ms of 48 kHz 16-bit stereo.
+const aheadUs = 8_000_000;
+const pcmBytes = 19_200;
 const emptyMetadata = {
   title: null,
   artist: null,
@@ -143,18 +102,9 @@ const emptyMetadata = {
   track: null,
   progress: null,
 };
-// A speaker whose socket holds more than this unsent has stopped reading (a frozen tab, a dozing radio).
-// It gets nothing more until it drains; what it missed expires from sent, so it resumes at audio that can still play.
 const backlogBytes = 64 * 1024;
-// One held-back check is ordinary back-pressure; a speaker that took no new sound in most of the last
-// five seconds while some waited for it (its socket backed up, or its declared capacity full) is stalled.
 const stallSeconds = 5;
-// A Sendspin client starts a burst of clock-sync requests at least every 10 s (messaging.md "Clock
-// Synchronization"). One that sent Core nothing for longer is frozen (a paused or suspended tab),
-// even while its browser still drains its socket; such a second counts toward stalled too.
 const quietUs = 10_000_000;
-// Takes back what a player has from this time on (Sendspin stream/clear with from_timestamp). The SDK has no call for it
-// yet, and its own clear would take the sound before that, too.
 const clearFrom = (session: SendspinSession, fromUs: number) =>
   (session as unknown as { sendJson(message: object): void }).sendJson({
     type: "stream/clear",
@@ -164,7 +114,6 @@ const clearFrom = (session: SendspinSession, fromUs: number) =>
       from_timestamp: Math.floor(fromUs),
     },
   });
-// A player with an output delay plays that much ahead of the stamps.
 const ownDelayUs = (session: SendspinSession) =>
   (session.getPlayerTiming().staticDelayMs ?? 0) * 1000;
 const wireFormat = (wire: Wire) => ({
@@ -178,8 +127,6 @@ const wireIn = (format: ReturnType<SendspinSession["getPlayerPreferredFormat"]>)
   if (format.codec === AudioCodec.OPUS) return "opus";
   if (format.codec === AudioCodec.PCM && format.bitDepth === 16) return "pcm";
 };
-// The wires a player offers, preferred first. Outputs prefer Opus (#644 Fan-out), Live listeners on Automatic PCM
-// where Core is near (sendspin.ts). Firefox's player offers only FLAC and PCM, so PCM is the second wire.
 const offered = (session: SendspinSession) =>
   session.getPlayerSupportedFormats().flatMap(
     (format): Wire | Wire[] =>
@@ -190,14 +137,8 @@ const offered = (session: SendspinSession) =>
         bitDepth: format.bit_depth,
       }) ?? [],
   );
-// What a session is sent: what its stream says. Nothing while that's a format Core doesn't send.
 const wireOf = (session: SendspinSession) => wireIn(session.getStreamFormat());
-// PCM listeners one Live source serves before those who also take Opus get it. PCM takes about four times
-// Opus's bandwidth: with fifty listeners, ten on PCM delayed nobody, twenty made every Opus listener later.
 const pcmCrowd = 10;
-// An endless stream's samples follow its timestamps: a forward jump of up to three minutes from
-// the previous frame (the longest Twitch ad break, whose audio FFmpeg's HLS reader drops) becomes
-// that much silence. Any other jump (an encoder restart, a misread wraparound) continues the samples.
 const sourceTime =
   "asetpts=if(isnan(PREV_INPTS)\\,0\\,PREV_OUTPTS+if(between(PTS-PREV_INPTS-NB_SAMPLES/SR/TB\\,0\\,180/TB)\\,PTS-PREV_INPTS\\,NB_SAMPLES/SR/TB))";
 const tempo = (speed: number) =>
@@ -229,13 +170,10 @@ export function createScheduledAudio(options: {
   const sockets = new Set<WebSocket>();
   const socketOf = new Map<SendspinSession, WebSocket>();
   const receiverErrors = new Map<string, { group: string; error: string }>();
-  // Each speaker's sends: whether this second held sound back and sent some, or found it quiet,
-  // and whether each of the last few seconds held back without sending any or was quiet.
   const backlogs = new Map<
     string,
     { second: number; held: boolean; sent: boolean; quiet: boolean; seconds: boolean[] }
   >();
-  // When Core last received anything on each speaker's socket.
   const heard = new WeakMap<WebSocket, number>();
   const stalled = (clientId: string) =>
     (backlogs.get(clientId)?.seconds.filter(Boolean).length ?? 0) > stallSeconds / 2;
@@ -275,7 +213,6 @@ export function createScheduledAudio(options: {
     {
       capture: ReturnType<typeof createScheduledCapture>;
       details?: LiveSource;
-      // Who listens to it Live, in every group.
       listeners: Set<SendspinSession>;
     }
   >();
@@ -300,21 +237,17 @@ export function createScheduledAudio(options: {
     const next = candidates.at(-1),
       previous = sessions.get(clientId);
     if (next === previous) return false;
-    // A connection that closed or was replaced listens no more.
     if (previous) for (const { listeners } of sources.values()) listeners.delete(previous);
     if (next) sessions.set(clientId, next);
     else sessions.delete(clientId);
     return true;
   };
-  // Sendspin bounds output delay and min buffer to 5 s.
   const timingLimitMs = 5000;
   const validTiming = (ms: number) => Number.isInteger(ms) && ms >= 0 && ms <= timingLimitMs;
-  // A failed handler retires its connection, so the device reconnects into a clean session.
   const retire = (socket: WebSocket | undefined, error: unknown) => {
     logCrash("Sendspin session", error);
     socket?.terminate();
   };
-  // The SDK contains errors thrown by its hooks without reporting them.
   const contained =
     <Rest extends unknown[]>(hook: (session: SendspinSession, ...rest: Rest) => void) =>
     (session: SendspinSession, ...rest: Rest) => {
@@ -324,7 +257,6 @@ export function createScheduledAudio(options: {
         retire(socketOf.get(session), error);
       }
     };
-  // What a listener is told: an error there ends only its connection.
   const tell = (clientId: string, action: (session: SendspinSession) => void) => {
     const session = sessions.get(clientId);
     if (session) contained(action)(session);
@@ -342,8 +274,6 @@ export function createScheduledAudio(options: {
       }
     }),
     onPlayerState: contained((_session, update) => {
-      // The SDK exposes declarations unchanged. Reject invalid timing before it can
-      // poison a shared capture timeline.
       if (
         [update.minBufferMs, update.staticDelayMs].some(
           (value) => value !== undefined && !validTiming(value),
@@ -370,8 +300,6 @@ export function createScheduledAudio(options: {
     }),
   };
 
-  // One item for a Playback's speakers. giveUp: it comes next, so it's decoded and nobody hears of it until its
-  // turn. Called if it can't play. before: the run it can go on behind (see lend).
   function item(
     id: string,
     observe: (state: PlayerState) => void,
@@ -382,11 +310,8 @@ export function createScheduledAudio(options: {
     const groupId = sendspinGroup(id);
     let members: Member[] = [];
     let screens: string[] = [];
-    // Couch caps startup hints at the same five seconds as its other timing
-    // declarations. Live capture needs only its ongoing buffer.
     const playerLead = (session: SendspinSession | undefined, minimum: number) => {
       const timing = session?.getPlayerTiming();
-      // The SDK stores declarations before the validation hook can reject them.
       const declared = (value?: number) => (value !== undefined && validTiming(value) ? value : 0);
       const startup =
         load?.captureIntent === "live"
@@ -396,8 +321,6 @@ export function createScheduledAudio(options: {
         Math.max(minimum, declared(timing?.minBufferMs), startup) + declared(timing?.staticDelayMs)
       );
     };
-    // How far ahead of its time a group's sound has to leave: what the speaker that needs the most declared (ms).
-    // Screens declare nothing: with no speaker they get the whole reserve.
     const sendAhead = () => {
       if (!members.length) return reserveUs / 1000;
       return Math.max(
@@ -408,7 +331,6 @@ export function createScheduledAudio(options: {
         }),
       );
     };
-    // The same for sound of which none is decoded ahead: it waits the reserve out.
     const waitAhead = () => Math.max(reserveUs / 1000, sendAhead());
     let load: SyncedLoad | undefined;
     let input: ReturnType<typeof audioInput> | undefined;
@@ -450,15 +372,11 @@ export function createScheduledAudio(options: {
       );
       for (const screen of screens) tell(screen, (session) => session.sendMetadata(metadata()));
     };
-    // Where the sound is on the Sendspin clock (Sendspin metadata progress): pictures follow it.
-    // None until a live source has given its first timestamp. Sound that has its time but isn't heard yet is told as
-    // far before its place as it's early, so that they start with it.
     const timeline = () => {
       if (!load || (run ? !run.anchored : load.live && !load.radio && !state.position)) return null;
       const speed = run?.speed ?? 1,
         early = run?.joins === undefined && run?.base !== undefined ? run.base - serverNowUs() : 0,
         isDue = state.status === "loading" && early > 0,
-        // Ended, it still plays until what comes next has its turn: a page told to stop would drop the picture it has ready.
         isPlaying =
           state.status === "playing" || isDue || (state.status === "ended" && !!run?.followed);
       return {
@@ -485,7 +403,6 @@ export function createScheduledAudio(options: {
           }
         : { ...emptyMetadata, progress: timeline() };
     };
-    // A screen learns its group, so it never follows another Playback's clock.
     const watch = (clientId: string) =>
       tell(clientId, (session) => {
         session.sendGroupUpdate(
@@ -508,7 +425,6 @@ export function createScheduledAudio(options: {
         buffering: !!next && elapsed >= next.offset,
       };
     };
-    // The Device that plays the item already goes on from state.position while its source is prepared for the group.
     let playedSince: number | undefined;
     const playedOn = () =>
       state.position +
@@ -516,7 +432,6 @@ export function createScheduledAudio(options: {
     const position = () => {
       if (!run) return Math.min(state.duration ?? Infinity, playedOn());
       const now = serverNowUs();
-      // Before the group starts, Pause and speed changes act where the first room is playing.
       if (run.joins !== undefined && (run.base === undefined || now < run.joins))
         return Math.min(
           state.duration ?? Infinity,
@@ -536,9 +451,6 @@ export function createScheduledAudio(options: {
       );
     const liveListeners = () =>
       load?.captureIntent === "live" ? sources.get(load.liveSourceId ?? "")?.listeners : undefined;
-    // The wire a session starts on: the one its player asks for (Sendspin client/state), else its first offer. But
-    // a Live listener that offers PCM first and Opus too gets Opus once pcmCrowd of the source's have PCM. One that
-    // listens already, as when the input starts again, goes on with its stream's.
     const firstWire = (session: SendspinSession) => {
       const listeners = liveListeners(),
         [first, ...others] = offered(session),
@@ -552,8 +464,6 @@ export function createScheduledAudio(options: {
       const session = listening(clientId);
       const member = members.find((member) => member.deviceId === clientId);
       if (!member) return;
-      // A session that ended or was replaced ends its Live step: a reloaded page starts with no late
-      // steps, so Core places it afresh too. A player that only reconnected declares the steps it kept.
       for (const previous of run?.cursors.keys() ?? [])
         if (previous.getClientId() === clientId && previous !== session) {
           run!.cursors.delete(previous);
@@ -578,12 +488,8 @@ export function createScheduledAudio(options: {
         session.sendGroupUpdate(PlaybackStateType.PLAYING, groupId, options.name);
         session.sendMetadata(metadata());
       })(session);
-      // Live already has a common capture-derived lead. Adding a receiver-local
-      // deadline would discard different prefixes after capture's encoding delay.
       const warmup = load?.captureIntent === "live" ? 0 : playerLead(session, 0) * 1000;
       run.cursors.set(session, {
-        // A relaxed receiver warms up against existing timestamps; skipped sound
-        // never consumes its buffer or moves the other receivers' programme.
         start: notBefore ?? serverNowUs() + warmup,
         since: serverNowUs(),
       });
@@ -595,9 +501,6 @@ export function createScheduledAudio(options: {
         if (session) contained(action)(session);
       }
     };
-    // Ends FFmpeg. Speakers drop what they buffered: a paused or seeking Playback goes quiet at once.
-    // A pause ends the player stream and keeps the cover (Sendspin stream/end); Play starts a new one.
-    // "stay": what comes next plays on in the same streams.
     const halt = (how: "clear" | "pause" | "end" | "stay" = "clear") => {
       generation++;
       playedSince = undefined;
@@ -616,8 +519,6 @@ export function createScheduledAudio(options: {
         else session.sendStreamClear();
       });
     };
-    // Plays the timeline with no decoder: a picture-only item, or a live one whose pictures can't
-    // follow its timestamps.
     const timelineOnly = (
       current: SyncedLoad,
       start = state.position,
@@ -641,7 +542,6 @@ export function createScheduledAudio(options: {
       run = next;
       state = {
         ...state,
-        // A recording still in progress (a Twitch VOD of a running stream) has no end yet.
         duration: current.live ? null : (current.duration ?? state.duration),
         seekable: !current.live,
         timeline: {
@@ -658,8 +558,6 @@ export function createScheduledAudio(options: {
       if (logError) logError(load?.audioSource ?? load?.source, message);
       else if (options.logError) options.logError(id, load?.audioSource ?? load?.source, message);
       else logPlaybackError(id, "Synced", load?.audioSource ?? load?.source, message);
-      // A decoder that runs only for its pictures' clock (no speaker) costs them only that clock,
-      // whatever failed (a stream with no sound, a link): they play on the plain timeline.
       if (load && !members.length && !load.liveSourceId && !run?.timelineOnly) {
         halt();
         timelineOnly(load);
@@ -669,7 +567,6 @@ export function createScheduledAudio(options: {
       state = { ...state, status: "error", buffering: false, error: message };
       report();
     };
-    // An error of its own ends this group, not the sound of every other.
     const broke = (error: unknown) => {
       logCrash("Synced sound", error);
       fail("The sound stopped. Try again.");
@@ -684,10 +581,8 @@ export function createScheduledAudio(options: {
       const current = load!,
         attempt = ++generation;
       playedSince = since;
-      // Where the Device that plays it already will be once a group that starts now is heard.
       const joining = (aheadMs: number) =>
         playedOn() + (since === undefined ? 0 : (aheadMs / 1000) * (state.speed ?? 1));
-      // The item has no sound track at all, which only its decoder could tell: its pictures play on the plain timeline.
       const startSilent = () => {
         if (giveUp) return giveUp();
         halt();
@@ -695,7 +590,6 @@ export function createScheduledAudio(options: {
         state = { ...state, tracks: [] };
         void start(since);
       };
-      // A decoder that runs again (a speaker joined a picture-only run) gives back its timestamps.
       state = { ...state, status: "loading", buffering: false, error: null, timeline: undefined };
       const signal = AbortSignal.timeout(15_000);
       const inputUrl = current.audioSource ?? current.source;
@@ -709,11 +603,8 @@ export function createScheduledAudio(options: {
           new URL(inputUrl).origin !== new URL(credentialOrigin).origin
         )
           stripCrossOriginHeaders(headers);
-        // An endless stream's decoder runs with no speaker too: its timestamps are the clock its
-        // pictures follow. Raw MPEG-TS screens can't map them, so those keep the plain timeline.
         const clock = !!current.live && !current.radio && !current.mpegts;
         if (((!members.length && !clock) || current.hasAudio === false) && !current.liveSourceId) {
-          // A picture already playing has no sound to buffer. Advancing by the lead could skip its end.
           if (since !== undefined) timelineOnly(current, joining(0), serverNowUs());
           else timelineOnly(current);
           return;
@@ -721,8 +612,6 @@ export function createScheduledAudio(options: {
         if (current.liveSourceId && sources.has(current.liveSourceId)) {
           const { capture: source, details } = sources.get(current.liveSourceId)!;
           const live = current.captureIntent === "live";
-          // Sender-timed AirPlay plays at its capture times, the sender's, as Live does: a speaker
-          // that joins doesn't move it, and each plays at its own step.
           const log = (line: string) =>
             console.log(
               `${new Date().toISOString()} ${id.slice(0, 8)} ${line}`.replace(
@@ -778,7 +667,6 @@ export function createScheduledAudio(options: {
                 duration: event.duration,
                 data: event.data,
               });
-              // It goes out as it arrives, to the listeners on its wire; the timer only keeps status.
               tick(next, event.wire);
             },
             (wire) => next.playsUs![wire] ?? -Infinity,
@@ -838,7 +726,6 @@ export function createScheduledAudio(options: {
           };
         if (/^https?:/.test(source) && new URL(source).origin !== new URL(credentialOrigin).origin)
           stripCrossOriginHeaders(headers);
-        // Read through a master, the selected media playlist says where its picture starts.
         const segmentsBack =
           pictureStart ??
           (hls && current.live && !current.radio && source !== inputUrl
@@ -855,13 +742,10 @@ export function createScheduledAudio(options: {
         }
         const speed = state.speed ?? 1,
           live = !!current.live && !current.radio,
-          // The Device that plays it goes on until then, so a source that only arrives in real time gets the time to have
-          // its reserve in hand.
           ahead = waitAhead();
         const joins =
           since !== undefined && current.duration ? serverNowUs() + ahead * 1000 : undefined;
         const start = joins === undefined ? state.position : joining(ahead);
-        // It is over before the group would be heard: the Device that plays it goes on to the end.
         if (joins !== undefined && start >= current.duration!) {
           await proxy?.close();
           if (attempt === generation) timelineOnly(current, start, joins, joins);
@@ -873,10 +757,7 @@ export function createScheduledAudio(options: {
             !current.radio &&
             !live &&
             (state.duration !== null || !!current.startPosition));
-        // A live run keeps the source's timestamps and prints its first one with ashowinfo.
         const compressed = current.compressor?.enabled && !current.liveSourceId;
-        // Sound that starts in the middle of a wave clicks. A player's own fade can't cure that in Opus, which starts
-        // with 6.5 ms of the encoder's silence.
         const begins = seek || current.radio ? ["afade=t=in:d=0.005"] : [];
         const graph = `[0:a:${audioStream}]${[...(live ? ["ashowinfo", sourceTime] : []), ...(speed === 1 ? [] : [tempo(speed)]), live ? "aresample=48000:async=1" : "aresample=48000", ...begins, toStereo, ...(compressed ? [compressorFilter(current.compressor!)] : []), `asplit=${wires.length}`].join(",")}${wires.map((wire) => `[${wire}]`).join("")}`;
         const shape = (wire: Wire) => [
@@ -890,8 +771,6 @@ export function createScheduledAudio(options: {
           "-ac",
           "2",
         ];
-        // A read timeout makes FFmpeg end partial files or skip HLS segments. Let reads
-        // buffer until they resume; halting this run kills the decoder and closes its proxy.
         const child = spawn(
           executable.path,
           [
@@ -902,7 +781,6 @@ export function createScheduledAudio(options: {
             "info",
             "-protocol_whitelist",
             "http,https,tcp,tls,crypto,httpproxy",
-            // Retry interrupted seekable HTTP responses at their byte offset, using FFmpeg's policy.
             "-reconnect",
             "1",
             ...(proxy
@@ -916,8 +794,6 @@ export function createScheduledAudio(options: {
             ...([...headers].length
               ? ["-headers", [...headers].map(([name, value]) => `${name}: ${value}\r\n`).join("")]
               : []),
-            // Start live HLS where its pictures start (FFmpeg's own default without a media
-            // playlist), and anchor the clock on the first packet instead of probing ahead.
             ...(live && hls
               ? [
                   "-live_start_index",
@@ -972,20 +848,19 @@ export function createScheduledAudio(options: {
               : {}),
           },
         );
-        // Before its pipes are used: without a free file handle it has none, and the error comes later.
         child.on("error", () => {
           if (attempt === generation) fail("Couch couldn't start FFmpeg.");
         });
         childStarted(child);
         child.once("close", executable.release);
-        ffmpeg = undefined; // The child owns the lease until its process and pipes close.
+        ffmpeg = undefined;
         if (proxy) {
           const activeProxy = proxy;
           child.once("close", () => {
             void activeProxy.close();
           });
         }
-        if (!child.stdout) return; // Without pipes it didn't start: the error says so.
+        if (!child.stdout) return;
         const next: Run = {
           child,
           start,
@@ -1010,7 +885,6 @@ export function createScheduledAudio(options: {
           const lines = (partial + text).split("\n");
           partial = lines.pop()!;
           for (const line of lines) {
-            // Where the sound comes apart, or from a playlist's own choice, a missing track is a failure.
             if (
               !live &&
               !current.radio &&
@@ -1023,8 +897,6 @@ export function createScheduledAudio(options: {
               startSilent();
               return;
             }
-            // HLS can skip an inaccessible segment and still exit successfully.
-            // Keep its retries and live catch-up, but never silently shorten a recording.
             if (
               !current.live &&
               !current.radio &&
@@ -1042,7 +914,6 @@ export function createScheduledAudio(options: {
               continue;
             }
             const duration = /Duration: (\d+):(\d\d):(\d\d(?:\.\d+)?)/.exec(line);
-            // FFmpeg gives a growing playlist (EVENT) its length so far, which would stop the clock there.
             if (duration && state.duration === null && !live)
               state = {
                 ...state,
@@ -1061,26 +932,20 @@ export function createScheduledAudio(options: {
             );
         });
         const queue = (wire: Wire, pipe: Readable, chunk: Chunk) => {
-          // The group begins a lead after its first sound. The Device that plays the station didn't, so skip that much, less
-          // what it is behind. Behind by more than the lead it hears the first chunk (100 ms) then: nobody waits longer.
           if (since !== undefined && current.radio)
             next.joins ??=
               serverNowUs() + Math.min(Math.max(since - Date.now(), 0), waitAhead() + 100) * 1000;
-          // A slow connection can take longer than the lead to open. Give the decoder the reserve from its
-          // first output to catch up, so a source that only arrives in real time can still play.
           if (next.joins !== undefined) next.catchUpUntil ??= serverNowUs() + waitAhead() * 1000;
           const list = next.queues[wire];
           list.push(chunk);
           if (list.at(-1)!.offset - list[0]!.offset > aheadUs) pipe.pause();
         };
-        // A group that waits for its sound starts as soon as there is enough of it, not at the next tick.
         const decoded = () => {
           if (run === next && next.base === undefined) tick(next);
         };
         const opus = (next.pipes.opus = child.stdout!);
         let opusOffset = 0;
         const packets = oggPackets((packet) => {
-          // OpusHead's pre-skip is the encoder's delay; timestamps drop it so every wire lines up.
           const magic = packet.toString("latin1", 0, 8);
           if (magic === "OpusHead") {
             opusOffset = (-packet.readUInt16LE(10) / 48_000) * 1e6;
@@ -1118,7 +983,6 @@ export function createScheduledAudio(options: {
         pcm.on("end", () => {
           if (pending.length >= 4)
             flush(pending.subarray(0, pending.length - (pending.length % 4)));
-          // Opus pads its final frame; the PCM samples mark where the actual sound ends.
           next.decodedEnd = pcmOffset;
         });
       } catch (error) {
@@ -1136,7 +1000,6 @@ export function createScheduledAudio(options: {
         );
       }
     };
-    // The sound that waits on the wires somebody hears: when another wire gets its own says nothing about theirs.
     const heardLists = (current: Run) => {
       const used = new Set(
         members.flatMap(({ deviceId }) => {
@@ -1155,20 +1018,15 @@ export function createScheduledAudio(options: {
         const { offset, duration } = list.at(-1)!;
         return offset + duration - list[0]!.offset >= neededUs;
       });
-    // What comes next plays right behind the last sample of the item before it: that one's run sends what is decoded of
-    // it, on the same streams, as early as its speakers need a start. If it isn't ready by then, it waits for its turn.
     const lend = (current: Run) => {
       const last = !current.lent && before?.(sendAhead() * 1000),
         lists = Object.values(current.queues);
       if (!last || lists.some((list) => !list.length)) return;
-      // Nothing more of it leaves before its turn.
       if (!isAhead(current, lists, Math.max(aheadToStartUs, sendAhead() * 1000 + reserveUs)))
         return;
       const first = Math.min(...lists.map(startOf)),
         base = last.base! + last.released - first,
         ended = Math.round(last.base! + last.decodedEnd!);
-      // Opus fills its last packet with silence. PCM gets as much: the SDK's player takes a short gap for a clock that's
-      // off, and plays on too early.
       const data = Buffer.alloc(Math.round((base - ended) * 0.048) * 4);
       last.sent.pcm.push({ at: ended, end: base, data });
       for (const wire of wires)
@@ -1176,23 +1034,18 @@ export function createScheduledAudio(options: {
           last.sent[wire].push({ at: base + offset, end: base + offset + duration, data });
       last.followed = base + first;
       current.lent = { base, opus: current.queues.opus.length, pcm: current.queues.pcm.length };
-      // They get it at the pace of a start.
       for (const cursor of last.cursors.values()) cursor.since = serverNowUs();
     };
-    // Sends every chunk that is due to every speaker on its wire: one write per speaker.
-    // arrived: a captured chunk's wire, which only its own listeners wait for.
     const advance = (current: Run, arrived?: Wire) => {
       const now = serverNowUs();
       for (const session of current.cursors.keys())
         if (sessions.get(session.getClientId()!) !== session) current.cursors.delete(session);
         else if (!wireOf(session))
-          // Its player asked for a format Core doesn't send while its stream was closed.
           contained(() => session.sendStreamStart(wireFormat(firstWire(session)!)))(session);
       if (current.timelineOnly) {
         const ended = state.duration !== null && position() >= state.duration;
         if (ended) {
           const at = position();
-          // Before anybody hears of it: Core answers at once with what is ready, and that would be halted.
           halt("end");
           state = { ...state, position: at, status: "ended", buffering: false };
           return report();
@@ -1210,8 +1063,6 @@ export function createScheduledAudio(options: {
         now < current.catchUpUntil
           ? current.joins
           : undefined;
-      // A station is never ahead of itself: it's sent at once, and what it has in hand is what it waits. A group that joins
-      // a Device waits as long: it plays on meanwhile, and nobody knows yet whether the source is any faster.
       const waits = load?.live || current.joins !== undefined;
       const ahead = (waits ? waitAhead() : sendAhead()) * 1000;
       if (joins !== undefined) {
@@ -1219,18 +1070,15 @@ export function createScheduledAudio(options: {
         for (const wire of wires) {
           const list = current.queues[wire];
           while (list[0] && list[0].offset < needed) list.shift();
-          // A long wait can put even the whole read-ahead buffer in the past.
           if (!list.length && current.pipes[wire]?.isPaused()) current.pipes[wire].resume();
         }
       }
       if (current.base === undefined) {
         if (giveUp) return lend(current);
-        // Every speaker hears it from the first chunk on, whichever wire that comes on.
         const lists = heardLists(current),
           firsts = lists.map(startOf),
           first = Math.min(...firsts),
           last = Math.max(...firsts);
-        // A join can seek past the sound or discard its last samples. The picture still has an end; a station is over.
         if (first === Infinity && current.exit === 0) {
           if (load?.radio) return fail("The radio stream disconnected.");
           if (load?.duration && !load.live) {
@@ -1241,17 +1089,14 @@ export function createScheduledAudio(options: {
         }
         if (last === Infinity || !current.anchored) return;
         current.waitsUntil ??= now + reserveUs - ahead;
-        // A page connects its speaker only once it's asked to play, and the Device that plays already goes on till then.
         const areThere = members.every(
           ({ deviceId }) => sessions.get(deviceId)?.isAvailable() !== undefined,
         );
         if (!(isAhead(current, lists) && areThere) && now < current.waitsUntil) return;
-        // Chunk timestamps are shared by the group; each player adds its own delay.
         current.base = joins ?? now + ahead - first;
         current.opens = current.base + last;
         if (!current.fixed && !current.sourceTimed)
           current.clock = [{ at: current.base, offset: 0 }];
-        // From any time on: the other wire's first chunk can still come, a little earlier than this one.
         for (const member of members) begin(member.deviceId, 0);
         if (run !== current) return;
         report();
@@ -1259,15 +1104,11 @@ export function createScheduledAudio(options: {
         const ahead = waitAhead() * 1000,
           first = Math.min(...heardLists(current).map(startOf));
         if (current.base + first < now + ahead / 2) {
-          // Only future sound moves. Pictures finish the sound already scheduled, wait through
-          // the gap and resume when the recovered sound actually starts.
           const offset = Math.max(first, current.released);
           current.base = now + ahead - first;
-          // PCM and Opus have different chunk boundaries; neither can rewind the shared clock.
           current.clock!.push({ at: current.base + offset, offset });
         }
       }
-      // How much later than its capture the latest Live listener plays, and one that finds its place itself would.
       let latest = 0,
         own = 0;
       for (const wire of arrived ? [arrived] : wires) {
@@ -1275,10 +1116,6 @@ export function createScheduledAudio(options: {
           sent = current.sent[wire],
           ownUs = current.live ? (ownPlaceMs + (current.live.inputMs(wire) ?? 0)) * 1000 : 0;
         own = Math.max(own, ownUs);
-        // Each Live listener gets the same chunks, stamped later by its own step. Couch's own declares a
-        // buffer of 0 and finds its place itself (ownPlaceMs). A player that hasn't reported its state has
-        // no need yet. One whose state declares no buffer at all (another Sendspin player) needs at least
-        // Core's input side.
         const later = new Map<SendspinSession, number>(),
           places = new Set<SendspinSession>();
         for (const session of current.cursors.keys()) {
@@ -1303,16 +1140,11 @@ export function createScheduledAudio(options: {
           );
           later.set(session, Math.round(ms * 1000));
         }
-        // Its own output's delay is no concern of the stamps of one that finds its place itself.
         const delayUs = (session: SendspinSession) =>
           places.has(session) ? 0 : ownDelayUs(session);
-        // Until the wire's input side is measured any other Live listener has no place, so it gets no chunk to play, not
-        // even one whose capture time a clock measured a little ahead puts in the future.
         const unplaced =
           !!current.live && !current.senderTimed && current.live.inputMs(wire) === undefined;
         if (current.playsUs) {
-          // The longest need in the group: relaxed speakers play by it from the encoder's next sound on, and a Live
-          // listener that has no place yet hardly later.
           const longestUs = Math.max(current.captureLead ?? 0, waitAhead()) * 1000;
           current.playsUs[wire] = Math.max(
             ...[...later].map(
@@ -1321,28 +1153,20 @@ export function createScheduledAudio(options: {
             ),
           );
         }
-        // Chunks stay until the latest listener on this wire has played them.
         const kept = Math.max(0, ...later.values());
         latest = Math.max(latest, kept);
         while (sent[0] && sent[0].end + kept <= now) sent.shift();
         while (list[0] && (current.fixed || current.base + list[0].offset - sendUs <= now)) {
           const chunk = list.shift()!,
-            // A group that joins a station can begin at a fraction, which an older player's stamps can't hold.
             at = Math.round(current.base + chunk.offset);
           current.released = Math.max(current.released, chunk.offset + chunk.duration);
           if (current.sourceTimed && at + chunk.duration <= now) continue;
           sent.push({ at, end: at + chunk.duration, data: chunk.data });
         }
-        // Output delay advances a player's playback, so its missed deadlines use that compensated
-        // time. The SDK counts what each player holds (Sendspin Player Buffer Accounting).
-        // Cursors already contain only this run's active members.
         for (const [session, cursor] of current.cursors) {
           try {
             const lateUs = later.get(session);
             if (lateUs === undefined) continue;
-            // The SDK holds a player's stream until it may play (its first state, available) and
-            // drops audio meanwhile, so nothing counts as sent before the stream is open. A stream it
-            // ended (an unavailable player) took its held audio along, so that audio goes again.
             if (!session.getActiveStreams().includes("player")) {
               cursor.sent = undefined;
               cursor.since = now;
@@ -1358,8 +1182,6 @@ export function createScheduledAudio(options: {
               playerLead(session, 0) * 1000 +
               (first ? firstUs : startUs) +
               (now - cursor.since) * fillRate;
-            // What follows the last chunk it got, in order: measured capture times can step back a little.
-            // One that has played already left the list, and everything in it follows.
             for (const chunk of unplaced && !places.has(session)
               ? []
               : sent.slice(cursor.sent ? sent.lastIndexOf(cursor.sent) + 1 : 0)) {
@@ -1382,14 +1204,11 @@ export function createScheduledAudio(options: {
               });
               cursor.sent = chunk;
             }
-            // A speaker at level 0 is silent, so Chrome may run a hidden tab's timers once a minute
-            // (intensive throttling) and space its bursts far apart: quiet doesn't count for it.
             const quiet =
               socket !== undefined &&
               members.find((member) => member.deviceId === session.getClientId())?.level !== 0 &&
               serverNowUs() - (heard.get(socket) ?? 0) > quietUs;
             took(session.getClientId()!, { held, sent: cursor.sent !== before, quiet }, now);
-            // Its first sound in this run: it no longer joins.
             if (first && cursor.sent) options.changed();
           } catch (error) {
             retire(socketOf.get(session), error);
@@ -1401,10 +1220,7 @@ export function createScheduledAudio(options: {
         )
           current.pipes[wire]!.resume();
       }
-      // Ended, it only sends what comes next until that has its turn.
       if (arrived || state.status === "ended") return;
-      // Waiting for the source: the speakers, Live listeners at their steps, have played everything they were sent. With
-      // no Live listener there it waits as long as for one: sound comes once it's captured, so the last is always over.
       const drained =
         Object.values(current.queues).every((list) => !list.length) &&
         now + (current.followed ? turnUs : 0) >= current.base + current.released + (latest || own);
@@ -1415,7 +1231,6 @@ export function createScheduledAudio(options: {
           ? "playing"
           : "loading";
       if (current.exit === 0 && drained) {
-        // Its last moment plays on past the turn. Told of the place it has now, Core could think that it broke off.
         const at = current.followed ? endOf(current) : position();
         if (!current.followed) halt("end");
         state = { ...state, position: at, status: "ended", buffering: false };
@@ -1445,7 +1260,6 @@ export function createScheduledAudio(options: {
 
     const synced = {
       broke,
-      // Whether this speaker has been sent sound in the current run.
       started: (clientId: string) =>
         [...(run?.cursors ?? [])].some(
           ([session, cursor]) => session.getClientId() === clientId && !!cursor.sent,
@@ -1453,7 +1267,6 @@ export function createScheduledAudio(options: {
       sourceChanged(sourceId: string) {
         if (load?.liveSourceId === sourceId) each((session) => session.sendMetadata(metadata()));
       },
-      // A screen can learn a film's length before the decoder does, or be its only source.
       duration(playbackId: string, seconds: number) {
         if (
           load?.playbackId !== playbackId ||
@@ -1465,14 +1278,12 @@ export function createScheduledAudio(options: {
         state = { ...state, duration: seconds, seekable: !load.live && !load.radio };
         report();
       },
-      // The screens: Devices whose picture follows this group's clock.
       screens(next: string[]) {
         const added = next.filter((clientId) => !screens.includes(clientId));
         screens = next;
         if (giveUp) return;
         for (const clientId of added) watch(clientId);
       },
-      // The speakers: Devices whose sound is in this Playback, each with its level.
       members(next: Member[]) {
         const before = members;
         members = next;
@@ -1504,8 +1315,6 @@ export function createScheduledAudio(options: {
           begin(member.deviceId);
         }
         options.changed();
-        // Only a picture-only run needs a decoder when sound joins. Removing
-        // speakers keeps the running clock and a live source's measured PTS.
         if (run?.timelineOnly && load?.hasAudio !== false && next.length) {
           void restart();
           return;
@@ -1513,7 +1322,6 @@ export function createScheduledAudio(options: {
         if (state.playbackId) report();
       },
       formatChanged(session: SendspinSession) {
-        // An older connection's player isn't heard.
         if (sessions.get(session.getClientId()!) !== session) return;
         const start = run?.cursors.get(session)?.start;
         run?.cursors.delete(session);
@@ -1527,8 +1335,6 @@ export function createScheduledAudio(options: {
         sessions.get(clientId)?.sendMetadata(metadata());
         begin(clientId);
       },
-      // Its run, while what comes next can still follow it without a gap: that has to leave in the next second. Not one
-      // that breaks off, as Core may try it again.
       ending(aheadUs: number) {
         if (
           run?.exit !== 0 ||
@@ -1543,8 +1349,6 @@ export function createScheduledAudio(options: {
           ? run
           : undefined;
       },
-      // What comes next is something else, or nothing: its speakers haven't heard any of it yet. Whatever does come waits
-      // for its turn and a stream of its own: the Opus decoders still hold the end of what they decoded.
       takeBack() {
         const from = run?.followed;
         if (!run || !from) return;
@@ -1559,13 +1363,11 @@ export function createScheduledAudio(options: {
         halt("end");
         report();
       },
-      // Another item takes its place. Gives its run if that plays already.
       leave() {
         const last = state.status === "ended" && run?.followed ? run : undefined;
         halt(last ? "stay" : "clear");
         return last;
       },
-      // Its turn has come.
       begin(last?: Run) {
         giveUp = undefined;
         if (run?.lent && last) {
@@ -1665,14 +1467,12 @@ export function createScheduledAudio(options: {
     return synced;
   }
 
-  // One Playback's speakers: its Sendspin group. It is the Playback's player while its outputs span Devices.
   function group(
     id: string,
     observe: (state: PlayerState) => void,
     logError?: (source: string | undefined, error: string) => void,
   ) {
     const heed = (state: PlayerState) => {
-      // What comes next waits for somebody's word now.
       if (state.status === "error") drop();
       observe(state);
     };
@@ -1735,7 +1535,6 @@ export function createScheduledAudio(options: {
   }
 
   return {
-    // Couch authorizes the token and device ID; the SDK owns Noise and legacy plaintext.
     accept(socket: WebSocket, request: IncomingMessage, deviceId?: string) {
       sockets.add(socket);
       let session: SendspinSession | undefined;
@@ -1783,8 +1582,6 @@ export function createScheduledAudio(options: {
             );
             socketOf.set(session, socket);
           }
-          // Public dispatch APIs need an application exception boundary: an SDK
-          // parser/handler failure must retire this connection, never the worker.
           if (binary) session.handleBinary(data as Buffer);
           else session.handleText(String(data));
         } catch (error) {
@@ -1795,7 +1592,6 @@ export function createScheduledAudio(options: {
         heard.set(socket, serverNowUs());
         if (socket.readyState !== 1) return;
         if (socket.bufferedAmount <= backlogBytes && !pending.length) return dispatch(data, binary);
-        // Pause requests while replies cannot drain. Keep their order: dropping a Noise frame loses its nonce.
         pending.push({ data, binary });
         socket.pause();
         drain ??= setInterval(() => {
@@ -1816,8 +1612,6 @@ export function createScheduledAudio(options: {
       });
     },
     group,
-    // A speaker's own delay, which its player applies and keeps (Sendspin static delay). Core saves its last
-    // report, so it shows across disconnects and restarts until the speaker reports again.
     delay: (clientId: string) =>
       delays.get(clientId) ??
       options.savedDelay?.(clientId) ??
