@@ -16,7 +16,7 @@ import { MediaArtwork } from "@/components/MediaArtwork";
 import { NotSaved, Problem } from "@/components/Problem";
 import { othersPlayHere } from "@/copy";
 import { metaLine } from "@/media-caption";
-import { useOnAir } from "@/sections/home/on-air";
+import { useFirstStations, useOnAir } from "@/sections/home/on-air";
 import { LivePage } from "@/sections/live/LivePage";
 import { listeningWords } from "@/sections/live/useListening";
 import { joinHere } from "@/sections/share/share";
@@ -174,15 +174,7 @@ function Stations({ state }: { state: ClientSessionState }) {
   const { enqueueRadio } = useShell();
   const onAir = useOnAir();
   const leave = useLeave();
-  const [stations, setStations] = useState<RadioStation[]>();
-  if (!stations && !onAir.pending)
-    setStations(
-      onAir.stations
-        .toSorted(
-          (a, b) => Number(!onAir.show(a.id)) - Number(!onAir.show(b.id))
-        )
-        .slice(0, 3)
-    );
+  const stations = useFirstStations(onAir);
   const other = playsAlong(state, deviceId());
   const play = useMutation({
     mutationFn: (station: RadioStation) =>

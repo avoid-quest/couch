@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 
+import { useFirstStations } from "../src/client/sections/home/on-air";
 import { firstChoice } from "../src/client/session/first-choice";
 import {
   liveInTheHouse,
@@ -12,6 +13,7 @@ import { linkedCodeAfter } from "../src/client/session/pairing-link";
 import type { AppMode } from "../src/shared/app-bridge";
 import type { DeviceSummary, PlaybackSummary } from "../src/shared/protocol";
 import type { RadioStation } from "../src/shared/radio";
+import { renderHook } from "./hook.fixture";
 
 const here = "here";
 const device = (
@@ -197,4 +199,29 @@ test("the first station is an ordinary Play, so it chooses no place, and the oth
     [station, true],
     [{ type: "output", deviceId: "tv", picture: true, level: 50 }],
   ]);
+});
+
+test("the first stations come after a failed first try too, and then stand still", () => {
+  let offered: string[] | undefined;
+  const radio = (names: string[], pending = false, live?: string) => ({
+    pending,
+    stations: names.map((name) => ({ id: name, name, url: "" })),
+    show: (id: string) =>
+      id === live ? { title: "", start: 0, end: 1 } : null,
+  });
+  const page = renderHook(
+    (onAir: ReturnType<typeof radio>) => {
+      offered = useFirstStations(onAir)?.map(({ id }) => id);
+    },
+    radio([], true)
+  );
+  expect(offered).toBeUndefined();
+  page.render(radio([]));
+  expect(offered).toEqual([]);
+  page.render(radio([], true));
+  page.render(radio(["a", "b", "c", "d"], false, "c"));
+  expect(offered).toEqual(["c", "a", "b"]);
+  page.render(radio(["a", "b", "c", "d"], false, "d"));
+  expect(offered).toEqual(["c", "a", "b"]);
+  page.end();
 });

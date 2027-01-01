@@ -9,7 +9,7 @@ export function useStateFor<T>(
 ) {
   const [held, setHeld] = useState(() => ({ key, value: first() }));
   let { value } = held;
-  if (held.key !== key) {
+  if (!Object.is(held.key, key)) {
     value = first();
     setHeld({ key, value });
   }
