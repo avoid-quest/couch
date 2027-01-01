@@ -1,6 +1,7 @@
-import { useCallback, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Button } from "@avoid.quest/ui";
+import { useQuery } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
+
 import { historyQuery } from "@/api/progress";
 import { collectionLinks } from "@/collection-target";
 import { FilterChoice, Strip } from "@/components/ContentFilters";
@@ -9,6 +10,7 @@ import { Wall } from "@/components/Shelf";
 import { SearchHere } from "@/page-field";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
+
 import type { ProviderId, ProviderItem } from "../../../shared/providers";
 import type { HistoryItem } from "../../../shared/viewing";
 import { HitTile, SourceProblems } from "./Hits";

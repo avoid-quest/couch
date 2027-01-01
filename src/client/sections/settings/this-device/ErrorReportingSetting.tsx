@@ -1,12 +1,13 @@
 import { useMutation } from "@tanstack/react-query";
+
 import { NotSaved } from "@/components/Problem";
 import { SwitchRow } from "@/components/SettingsRow";
-import { useSessionGate } from "@/session/session-context";
 import {
   canSetReporting,
   saveReporting,
   useErrorReporting,
 } from "@/error-reporting";
+import { useSessionGate } from "@/session/session-context";
 
 export function ErrorReportingSetting() {
   const enabled = useErrorReporting();

@@ -1,7 +1,8 @@
+import { language } from "@/time-format";
+
+import type { HelperUpdate } from "../../../shared/helper-updates";
 import type { SessionState } from "../../../shared/protocol";
 import type { UpdateState } from "../../../shared/updates";
-import { language } from "@/time-format";
-import type { HelperUpdate } from "../../../shared/helper-updates";
 
 export function mediaToolVersion({
   name,

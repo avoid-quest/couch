@@ -1,6 +1,6 @@
-import { openDatabase } from "./sqlite";
 import type { ProviderItem } from "../shared/providers";
 import { seriesOf } from "../shared/series";
+import { openDatabase } from "./sqlite";
 
 const hour = 60 * 60_000;
 const freshFor = 30 * 24 * hour;

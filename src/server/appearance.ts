@@ -1,9 +1,10 @@
 import { SecureRandom } from "effect/crypto";
+
 import { isInterfaceSize, type TvAppearance } from "../shared/appearance";
 import type { DeviceIdentity } from "../shared/devices";
 import { ControllerError, json, settingField, failure } from "./devices";
-import type { Store } from "./store";
 import { ADMIN_ONLY, STORAGE_ERROR } from "./messages";
+import type { Store } from "./store";
 
 export function createAppearance(
   store: Store,

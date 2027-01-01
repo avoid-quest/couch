@@ -1,9 +1,9 @@
-import { createSessionParts } from "../src/shared/session-parts";
 import type {
   Output,
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
+import { createSessionParts } from "../src/shared/session-parts";
 
 const parts = new WeakMap<object, ReturnType<typeof createSessionParts>>();
 export function withState(

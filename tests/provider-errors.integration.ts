@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createProviders } from "../src/server/providers/index";
 
 import { ExtractionError, UnavailableError } from "../src/server/media-errors";
+import { readProviderText } from "../src/server/providers/http";
+import { createProviders } from "../src/server/providers/index";
 import { createSession } from "../src/server/session";
 import { openStore } from "../src/server/store";
-import { readProviderText } from "../src/server/providers/http";
 
 test("the providers handler preserves a safe extraction error", async () => {
   const message = "This isn't available in your region.";

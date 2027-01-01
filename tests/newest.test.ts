@@ -1,7 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
+
 import { createNewest } from "../src/server/newest";
-import { catalogueTransport } from "../src/server/providers/http";
 import { createProviders } from "../src/server/providers";
+import { catalogueTransport } from "../src/server/providers/http";
 import { newestYouTube } from "../src/server/providers/youtube";
 import type { ProviderItem } from "../src/shared/providers";
 

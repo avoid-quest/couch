@@ -1,3 +1,5 @@
+import { Kbd, Skeleton } from "@avoid.quest/ui";
+import { Search, Settings } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -7,8 +9,7 @@ import {
   useState,
   type RefObject,
 } from "react";
-import { Search, Settings } from "lucide-react";
-import { Kbd, Skeleton } from "@avoid.quest/ui";
+
 import { DeviceName } from "@/components/DeviceName";
 import {
   Command,
@@ -34,13 +35,14 @@ import {
   type SearchScope,
 } from "@/search-scope";
 import { ScopeChips } from "@/sections/find/ScopeChips";
-import type { SearchHit } from "@/sections/find/SearchOnlineResults";
 import { groupLabels, type Group } from "@/sections/find/search-groups";
 import { names } from "@/sections/find/search-hits";
+import type { SearchHit } from "@/sections/find/SearchOnlineResults";
 import { nameOf } from "@/sections/mixer/parts";
 import { settingPlace, useOpenSetting } from "@/sections/settings/open-setting";
 import { isTvPresentation } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
+
 import { linkTarget } from "../../../shared/providers";
 import type { RadioStation } from "../../../shared/radio";
 import { PaletteLink } from "./PaletteLink";

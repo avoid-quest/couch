@@ -1,11 +1,12 @@
-import { sourceItem } from "../src/server/providers/source";
+import { afterEach, expect, test } from "bun:test";
+
+import { createProviders } from "../src/server/providers";
 import {
   catalogueTransport,
   providerItemId,
 } from "../src/server/providers/http";
-import { afterEach, expect, test } from "bun:test";
+import { sourceItem } from "../src/server/providers/source";
 import { liveTwitchChannels } from "../src/server/providers/twitch";
-import { createProviders } from "../src/server/providers";
 import type { ProviderItem } from "../src/shared/providers";
 
 const realFetch = catalogueTransport.fetch;

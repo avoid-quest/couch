@@ -1,17 +1,28 @@
+import { createHash, randomBytes, randomInt } from "node:crypto";
+
+import {
+  DEFAULT_COMPRESSOR_SETTINGS,
+  isCompressorPatch,
+  type CompressorSettings,
+} from "@avoid.quest/media/effects";
 import { Identity } from "@sonn-audio/node-sendspin";
+import { SecureRandom } from "effect/crypto";
+import { Hex } from "effect/encoding";
+
+import { isInterfaceSize, type InterfaceSize } from "../shared/appearance";
 import {
   defaultLiveAudioSettings,
   isLiveAudioSettings,
   type LiveAudioSettings,
 } from "../shared/audio-settings";
+import {
+  defaultDeviceName,
+  isDeviceId,
+  UNNAMED_COUCH,
+  type Device,
+} from "../shared/devices";
+import { DEFAULT_FX_SETTINGS, type FxSettings } from "../shared/fx";
 import type { LiveRelay } from "../shared/live-relay";
-import { streamingCommunityOrigin } from "../shared/streamingcommunity";
-import { setupSteps, type SetupStep } from "../shared/setup";
-import { openSaved } from "./saved-order";
-import { markWatched } from "./watched";
-import { createHash, randomBytes, randomInt } from "node:crypto";
-import { SecureRandom } from "effect/crypto";
-import { Hex } from "effect/encoding";
 import type {
   Action,
   DeviceGroup,
@@ -19,31 +30,22 @@ import type {
   ProfilePlaybackPreferences,
   QueueEntry,
 } from "../shared/protocol";
+import { setupSteps, type SetupStep } from "../shared/setup";
+import type { SavedSoundProfile } from "../shared/sound";
+import { streamingCommunityOrigin } from "../shared/streamingcommunity";
+import type { Tone } from "../shared/tone";
 import {
   continueFrom,
   type HistoryItem,
   type WatchingProfile,
 } from "../shared/viewing";
-import {
-  defaultDeviceName,
-  isDeviceId,
-  UNNAMED_COUCH,
-  type Device,
-} from "../shared/devices";
-import { ControllerError, deviceName } from "./devices";
-import { playbackMediaId, ViewingError } from "./progress";
-import { isInterfaceSize, type InterfaceSize } from "../shared/appearance";
-import { CHANGED_ELSEWHERE } from "./messages";
 import type { PlaybackContinuation } from "./continuation";
-import {
-  DEFAULT_COMPRESSOR_SETTINGS,
-  isCompressorPatch,
-  type CompressorSettings,
-} from "@avoid.quest/media/effects";
-import type { SavedSoundProfile } from "../shared/sound";
-import { DEFAULT_FX_SETTINGS, type FxSettings } from "../shared/fx";
+import { ControllerError, deviceName } from "./devices";
 import { readFxSettings } from "./fx";
-import type { Tone } from "../shared/tone";
+import { CHANGED_ELSEWHERE } from "./messages";
+import { playbackMediaId, ViewingError } from "./progress";
+import { openSaved } from "./saved-order";
+import { markWatched } from "./watched";
 
 type ProgressRow = Omit<HistoryItem, "watched" | "playedBy"> & {
   watched: number;

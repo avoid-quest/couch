@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { routeOf } from "../src/client/session/live-route";
-import type { ClientSessionState } from "../src/client/session/session";
+
 import {
   firstTargets,
   shareKinds,
@@ -10,6 +9,8 @@ import {
   switchActions,
   viewersOf,
 } from "../src/client/sections/share/share";
+import { routeOf } from "../src/client/session/live-route";
+import type { ClientSessionState } from "../src/client/session/session";
 import type { LiveSource } from "../src/shared/live-input";
 import type { DeviceSummary, PlaybackSummary } from "../src/shared/protocol";
 

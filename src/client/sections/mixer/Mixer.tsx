@@ -1,6 +1,7 @@
-import { useEffect, useRef, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
 import { Button, lazyPart } from "@avoid.quest/ui";
+import { ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
+
 import { LoadBoundary } from "@/components/LoadBoundary";
 import { PlaybackVolume } from "@/components/PlaybackTransport";
 import { adjust, sliders } from "@/navigation";
@@ -8,11 +9,11 @@ import { deviceId } from "@/session/device-id";
 import { groupAmong } from "@/session/play-ways";
 import { isTvPresentation } from "@/session/presentation";
 import { picker } from "@/session/where-it-plays";
+
 import type { Action } from "../../../shared/protocol";
 import { DeviceList } from "./DeviceList";
 import { Device, Here, InSync } from "./DeviceRow";
 import { Groups } from "./Groups";
-import { PlaceList } from "./PlaceList";
 import {
   pageLine,
   parentOf,
@@ -20,6 +21,7 @@ import {
   type MixerProps,
   type View,
 } from "./parts";
+import { PlaceList } from "./PlaceList";
 
 const SoundPage = lazyPart(() =>
   import("./SoundPage").then((loaded) => ({ default: loaded.SoundPage }))

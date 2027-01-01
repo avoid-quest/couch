@@ -1,17 +1,17 @@
-import { mountUiAudit } from "./ui-audit.browser";
-import { connectRenderer, play } from "../src/client/session/renderer";
+import { createLiveSession } from "../src/client/session/live";
 import {
   liveVideoPacingStats,
   type VideoPacingStats,
 } from "../src/client/session/live-video-pacer";
-import { createLiveSession } from "../src/client/session/live";
-import type { PlayerState } from "../src/shared/protocol";
+import { connectRenderer, play } from "../src/client/session/renderer";
 import type {
   LiveSignalMessage,
   LiveSource,
   LiveVideoFrameRate,
   LiveVideoQuality,
 } from "../src/shared/live-input";
+import type { PlayerState } from "../src/shared/protocol";
+import { mountUiAudit } from "./ui-audit.browser";
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const percentile = (values: number[], fraction: number) =>

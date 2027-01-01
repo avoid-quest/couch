@@ -1,5 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
+
 import { addStats, noStats } from "@avoid.quest/media/sync";
+
 import * as hiding from "../src/client/session/live-hider";
 import { createLiveSources } from "../src/client/session/live-sources";
 

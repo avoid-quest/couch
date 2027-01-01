@@ -1,5 +1,3 @@
-import { nodeExecutables } from "./executable.fixture";
-import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import {
   existsSync,
@@ -11,8 +9,11 @@ import {
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+
 import { createSendspin, type SyncedLoad } from "../src/server/sendspin";
 import type { PlayerState } from "../src/shared/protocol";
+import { nodeExecutables } from "./executable.fixture";
 
 async function until(predicate: () => boolean) {
   const deadline = Date.now() + 5_000;

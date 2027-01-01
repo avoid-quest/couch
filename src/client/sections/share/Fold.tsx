@@ -1,12 +1,14 @@
-import type { ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@avoid.quest/ui";
+import { ChevronDown } from "lucide-react";
+import type { ReactNode } from "react";
+
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { cn } from "@/lib/utils";
+
 import type {
   LiveVideoFrameRate,
   LiveVideoQuality,

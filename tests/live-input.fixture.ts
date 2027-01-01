@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
-import WebSocket from "ws";
+
 import {
   AudioCodec,
   Identity,
@@ -18,10 +18,12 @@ import {
   SendspinClient,
   serverNowUs,
 } from "@sonn-audio/node-sendspin";
+import WebSocket from "ws";
+
+import { deviceId, loadDeviceId } from "../src/client/session/device-id";
+import { helper, startHelpers } from "../src/server/helpers";
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
-import { helper, startHelpers } from "../src/server/helpers";
-import { deviceId, loadDeviceId } from "../src/client/session/device-id";
 import type {
   Action,
   PlaybackCommand,

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { createProviders } from "../src/server/providers";
-import { browseSoundCloud } from "../src/server/providers/soundcloud";
 import { catalogueTransport } from "../src/server/providers/http";
+import { browseSoundCloud } from "../src/server/providers/soundcloud";
 
 test("SoundCloud details reuse fresh search metadata without resolving again", async (t) => {
   let apiCalls = 0;

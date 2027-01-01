@@ -1,12 +1,13 @@
+import { queryOptions } from "@tanstack/react-query";
+
+import type { AirPlayState } from "../../shared/airplay";
 import type { LiveAudioSettings } from "../../shared/audio-settings";
+import type { BluetoothState } from "../../shared/bluetooth";
+import type { DisplayState } from "../../shared/display";
 import type {
   LiveRelaySettings,
   LocalRelayState,
 } from "../../shared/live-relay";
-import type { AirPlayState } from "../../shared/airplay";
-import { queryOptions } from "@tanstack/react-query";
-import type { BluetoothState } from "../../shared/bluetooth";
-import type { DisplayState } from "../../shared/display";
 import type { SoundOutput, SoundProfile, SoundState } from "../../shared/sound";
 import type { StartupState } from "../../shared/startup";
 import { validStreamingCommunityOrigin } from "../../shared/streamingcommunity";

@@ -1,5 +1,6 @@
-import type { WebSocket, RawData } from "ws";
 import { serverNowUs } from "@sonn-audio/node-sendspin";
+import type { WebSocket, RawData } from "ws";
+
 import { decodeCapturePacket, type CaptureAudioPacket } from "./capture-audio";
 
 const silentMs = 5000;

@@ -1,15 +1,16 @@
-import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { networkInterfaces } from "node:os";
 import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import * as https from "node:https";
 import { createServer, type AddressInfo } from "node:net";
+import { networkInterfaces } from "node:os";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
+
 import { certificate } from "../src/server/certificate";
-import { createLanListener, selectLan } from "../src/server/lan-listener";
 import { serve } from "../src/server/http";
+import { createLanListener, selectLan } from "../src/server/lan-listener";
 
 const interfaces = networkInterfaces();
 const candidate = (() => {

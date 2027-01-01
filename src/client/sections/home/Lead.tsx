@@ -1,5 +1,7 @@
+import { Button } from "@avoid.quest/ui";
 import { Info } from "lucide-react";
 import type { ReactElement } from "react";
+
 import type { ArtShape } from "@/art-shape";
 import { BigPicture, BigPictureSkeleton } from "@/components/BigPicture";
 import { ContentLink } from "@/components/ContentLink";
@@ -7,11 +9,11 @@ import { verbRow } from "@/components/DetailHeader";
 import { useRelatedMenu, type Related } from "@/components/MediaContext";
 import { PlayButton } from "@/components/PlayButton";
 import { waysOf } from "@/components/PlayOn";
-import { Button } from "@avoid.quest/ui";
-import { useDetailNavigation } from "@/detail-navigation";
 import { ItemMenu, useItemMenu, type MenuAction } from "@/components/RowMenu";
 import { Shelf } from "@/components/Shelf";
+import { useDetailNavigation } from "@/detail-navigation";
 import { isTvPresentation } from "@/session/presentation";
+
 import type { CoverSizes } from "../../../shared/media";
 
 export type Leading = {

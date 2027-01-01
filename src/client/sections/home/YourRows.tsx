@@ -1,6 +1,7 @@
-import { memo, useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
+import { memo, useCallback, useMemo } from "react";
+
 import { historyQuery } from "@/api/progress";
 import { historyShape } from "@/art-shape";
 import { MediaTile } from "@/components/MediaTile";
@@ -10,9 +11,12 @@ import { itemLocation } from "@/detail-navigation";
 import { mediaCaption, metaLine } from "@/media-caption";
 import { factsOf, isOnHome, type Kept } from "@/sections/saved/kept";
 import { useKeptActions } from "@/sections/saved/kept-actions";
+import { playedOnce } from "@/sections/saved/played";
+import { PlayedTile } from "@/sections/saved/PlayedDays";
 import { useSaved } from "@/sections/saved/useKept";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
+
 import type { HistoryItem } from "../../../shared/viewing";
 import {
   continueCaption,
@@ -26,8 +30,6 @@ import { DidntLoadShelf, shelfLength } from "./HomeSources";
 import { useHistoryActions } from "./item-menus";
 import { Lead, type Leading } from "./Lead";
 import { RowPlace } from "./RowPlace";
-import { playedOnce } from "@/sections/saved/played";
-import { PlayedTile } from "@/sections/saved/PlayedDays";
 
 export const ContinueRow = memo(function ContinueRow({
   items,

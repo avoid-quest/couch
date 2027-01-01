@@ -1,13 +1,15 @@
+import { spawn } from "node:child_process";
+
 import { Predicate } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { spawn } from "node:child_process";
+
 import type { HeardIn, IdentifiedSong } from "../shared/identified-song";
 import type { PlaybackActor } from "../shared/protocol";
-import { openDatabase } from "./sqlite";
 import { ControllerError, json } from "./devices";
 import { useHelper } from "./helpers";
 import { createPublicMediaProxy } from "./public-media-proxy";
 import { recognizeSong, SongRecognitionError } from "./song-recognition";
+import { openDatabase } from "./sqlite";
 
 const sampleSeconds = 12;
 const sampleRate = 16_000;

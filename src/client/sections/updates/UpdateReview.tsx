@@ -1,8 +1,3 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
-import { Problem } from "@/components/Problem";
-import { ApiError } from "@/api/client";
-import { SettingsRow } from "@/components/SettingsRow";
 import {
   Button,
   Checkbox,
@@ -12,14 +7,21 @@ import {
   Progress,
   Spinner,
 } from "@avoid.quest/ui";
+import { ChevronDown } from "lucide-react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+
+import { ApiError } from "@/api/client";
+import { Problem } from "@/components/Problem";
+import { SettingsRow } from "@/components/SettingsRow";
+import { errorText } from "@/error-text";
 import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
-import { errorText } from "@/error-text";
 import {
   useUpdateCenter,
   type UpdateCenterTarget,
 } from "@/session/update-center";
+
 import { UPDATE_INTERRUPTS_PLAYBACK } from "../../../shared/updates";
 import { ReleaseNotes } from "./ReleaseNotes";
 import {

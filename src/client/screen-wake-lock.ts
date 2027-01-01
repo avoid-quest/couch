@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+
 import type { PlaybackSummary } from "../shared/protocol";
 
 const storageKey = "couch.keep-screen-awake";

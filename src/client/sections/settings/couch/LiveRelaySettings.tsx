@@ -5,12 +5,13 @@ import {
   CollapsibleTrigger,
   Input,
 } from "@avoid.quest/ui";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { NotSaved, Problem } from "@/components/Problem";
+
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { liveRelayQuery, localRelayQuery } from "@/api/settings";
+import { NotSaved, Problem } from "@/components/Problem";
 import {
   SettingsRow,
   SettingsSection,
@@ -18,6 +19,7 @@ import {
 } from "@/components/SettingsRow";
 import { checkLiveRelay } from "@/session/check-live-relay";
 import { notice } from "@/toasts";
+
 import type {
   LiveRelay,
   LiveRelaySettings as RelaySettings,

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { saveDeviceName } from "../app/device-name";
 import { openStore } from "../src/server/store";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";

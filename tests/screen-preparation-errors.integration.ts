@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
+
+import type { ServerMessage } from "../src/shared/protocol";
 import { liveFixture, until } from "./live-input.fixture";
 import { youtubeFixture } from "./youtube.fixture";
-import type { ServerMessage } from "../src/shared/protocol";
 
 async function fixture(t: TestContext) {
   const youtube = youtubeFixture(t, "Programme", 60, { separate: true });

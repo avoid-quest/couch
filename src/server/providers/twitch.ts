@@ -1,11 +1,12 @@
 import { Twitch } from "@avoid.quest/sources/twitch";
+
 import type {
   BrowseRequest,
   ProviderItem,
   ProviderPage,
 } from "../../shared/providers";
-import { ProviderError } from "./http";
 import { runtime } from "../runtime";
+import { ProviderError } from "./http";
 import { providerFailure, sourceItem, sourcePage } from "./source";
 
 export async function browseTwitch(

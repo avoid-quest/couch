@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
-import type { ClientSessionState } from "../src/client/session/session";
+
 import { placeName, playPlace } from "../src/client/session/play-ways";
 import { placeOf, playingElsewhere } from "../src/client/session/playing-now";
+import type { ClientSessionState } from "../src/client/session/session";
 import type { LiveSource } from "../src/shared/live-input";
 import type { Output, PlaybackSummary } from "../src/shared/protocol";
 

@@ -1,6 +1,6 @@
-import { publicFetch, stripCrossOriginHeaders } from "./public-network";
-import { boundedBytes, GuideError } from "./iptv-feeds";
 import type { AudioSelection } from "../shared/protocol";
+import { boundedBytes, GuideError } from "./iptv-feeds";
+import { publicFetch, stripCrossOriginHeaders } from "./public-network";
 import { createTurns } from "./turns";
 
 export type SelectedChannels = { picture: boolean; sound: boolean };

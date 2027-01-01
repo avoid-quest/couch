@@ -1,6 +1,7 @@
 import { useSyncExternalStore, type ErrorInfo } from "react";
-import { couchApp } from "./session/native-context";
+
 import { sentryDsn } from "../shared/sentry";
+import { couchApp } from "./session/native-context";
 
 const key = "couch.error-reporting";
 const changes = new EventTarget();

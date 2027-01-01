@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
+
 import { ExtractionError } from "../src/server/media-errors";
+import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
 
 const SC_ORIGIN = "https://streamingcommunityz.place";
 const VIX_TOKEN = "aff47512f4e237ec21d794b0d15b03c7";

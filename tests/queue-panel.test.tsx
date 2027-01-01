@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -7,6 +8,7 @@ import {
   RouterContextProvider,
 } from "@tanstack/react-router";
 import { renderToStaticMarkup } from "react-dom/server";
+
 import type { ClientSessionState } from "../src/client/session/session";
 
 globalThis.matchMedia ??= (() => ({

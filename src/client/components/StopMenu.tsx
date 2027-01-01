@@ -1,9 +1,10 @@
-import type { RefObject } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
 } from "@avoid.quest/ui";
+import type { RefObject } from "react";
+
 import { isByKeys } from "@/navigation";
 import { isTouch } from "@/session/presentation";
 

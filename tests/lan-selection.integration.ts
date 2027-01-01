@@ -1,8 +1,9 @@
-import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import type { NetworkInterfaceInfo } from "node:os";
 import type { lookup } from "node:dns/promises";
+import type { NetworkInterfaceInfo } from "node:os";
+import { test, type TestContext } from "node:test";
 import { setImmediate } from "node:timers/promises";
+
 import { createLanListener, selectLan } from "../src/server/lan-listener";
 
 const a: NetworkInterfaceInfo = {

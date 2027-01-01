@@ -1,11 +1,11 @@
-import type { ClientSessionState } from "./session";
+import { heldOutOf } from "../../shared/live-input";
 import type {
   Action,
   DeviceSummary,
   PlaybackSummary,
 } from "../../shared/protocol";
-import { heldOutOf } from "../../shared/live-input";
 import type { RadioStation } from "../../shared/radio";
+import type { ClientSessionState } from "./session";
 
 type State = Pick<ClientSessionState, "playbacks" | "devices" | "liveSources">;
 const isSounding = ({ running, status }: PlaybackSummary) =>

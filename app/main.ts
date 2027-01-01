@@ -1,4 +1,24 @@
 import {
+  createHash,
+  randomBytes,
+  randomUUID,
+  X509Certificate,
+} from "node:crypto";
+import { lookup } from "node:dns/promises";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
+import { isIP } from "node:net";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { connect as connectTls } from "node:tls";
+
+import {
   app,
   autoUpdater,
   BrowserWindow,
@@ -17,44 +37,26 @@ import {
   type Rectangle,
   type UtilityProcess,
 } from "electron";
-import { desktopNavigation, loadCouch } from "./navigation";
-import {
-  createHash,
-  randomBytes,
-  randomUUID,
-  X509Certificate,
-} from "node:crypto";
-import { lookup } from "node:dns/promises";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  writeFileSync,
-} from "node:fs";
-import { isIP } from "node:net";
-import { homedir } from "node:os";
-import { connect as connectTls } from "node:tls";
-import { dirname, join, resolve } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
-import type { DisplayAction, DisplayState } from "../src/shared/display";
+
 import type { AppMode } from "../src/shared/app-bridge";
-import type { AppMessage, CoreMessage } from "../src/shared/protocol";
-import { startUpdates } from "./update";
-import { readDeviceName, saveDeviceName } from "./device-name";
+import { isTrayStatus, type TrayAction } from "../src/shared/app-bridge";
 import {
   defaultDeviceSharing,
   isDeviceSharing,
 } from "../src/shared/device-sharing";
-import { appDiagnostic, diagnosticHost, logAppError } from "./diagnostics";
+import type { DisplayAction, DisplayState } from "../src/shared/display";
+import type { AppMessage, CoreMessage } from "../src/shared/protocol";
 import { createCapture } from "./capture";
+import { readDeviceName, saveDeviceName } from "./device-name";
+import { appDiagnostic, diagnosticHost, logAppError } from "./diagnostics";
 import { createLiveAudio } from "./live-audio";
 import { createLiveOutput } from "./live-output";
-import { flushReports, setDesktopReporting } from "./sentry";
 import { startLog } from "./log-file";
+import { desktopNavigation, loadCouch } from "./navigation";
 import { rendererStatus } from "./renderer-status";
+import { flushReports, setDesktopReporting } from "./sentry";
 import { createTray } from "./tray";
-import { isTrayStatus, type TrayAction } from "../src/shared/app-bridge";
+import { startUpdates } from "./update";
 
 const isMac = process.platform === "darwin";
 if (isMac) app.commandLine.appendSwitch("audio-buffer-size", "128");

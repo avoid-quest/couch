@@ -1,16 +1,17 @@
-import { useContext, useRef, useState } from "react";
-import { SlidersVertical, X } from "lucide-react";
 import { Button, SheetClose, lazyPart, useIsDesktop } from "@avoid.quest/ui";
+import { SlidersVertical, X } from "lucide-react";
+import { useContext, useRef, useState } from "react";
+
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { LoadBoundary } from "@/components/LoadBoundary";
 import { MediaArtwork } from "@/components/MediaArtwork";
-import { NoticePlace } from "@/sections/shell/NoticeLine";
 import { Pane } from "@/components/Pane";
-import { PlaybackTransport } from "@/components/PlaybackTransport";
 import { shownPlace } from "@/components/place";
+import { PlaybackTransport } from "@/components/PlaybackTransport";
 import { cn } from "@/lib/utils";
 import { adjust, sliders } from "@/navigation";
 import { useWhatPlays } from "@/sections/now/useWhatPlays";
+import { NoticePlace } from "@/sections/shell/NoticeLine";
 import { PlayingNow } from "@/sections/shell/PlayingNow";
 import { SessionGateContext } from "@/session/gate-context";
 import { isTvPresentation } from "@/session/presentation";
@@ -22,6 +23,7 @@ import {
   reopens,
 } from "@/session/where-it-plays";
 import { useWideDesktop } from "@/useRoom";
+
 import type { Action } from "../../../shared/protocol";
 import { parentOf, type View } from "./parts";
 

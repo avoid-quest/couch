@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { arrangeHome, keptOrder } from "../src/client/sections/home/home-rows";
 
 const ids = (items: { id: string }[]) => items.map((item) => item.id);

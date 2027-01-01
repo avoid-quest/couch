@@ -1,23 +1,25 @@
-import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { useCallback, useState } from "react";
-import { Shelf } from "./Shelf";
-import { collectionLocation, keepSection } from "@/detail-navigation";
-import { collectionLinks } from "@/collection-target";
+
 import { providerCollectionCursor } from "@/collection-pagination";
-import { useShell } from "@/sections/shell/shell-context";
-import { useSessionGate } from "@/session/session-context";
+import { collectionLinks } from "@/collection-target";
+import { MediaRowsSkeleton } from "@/components/LoadingMedia";
+import { collectionLocation, keepSection } from "@/detail-navigation";
 import { HitTile, SourcesUnanswered } from "@/sections/find/Hits";
 import {
   providerNames,
   SearchOnlineResults,
   type SearchResultSummary,
 } from "@/sections/find/SearchOnlineResults";
+import { useShell } from "@/sections/shell/shell-context";
+import { useSessionGate } from "@/session/session-context";
+
 import type { CollectionLink, MediaCollection } from "../../shared/media";
 import {
   providerForUrl,
   type ProviderId,
   type ProviderItem,
 } from "../../shared/providers";
+import { Shelf } from "./Shelf";
 
 const channelVideos = (creator?: CollectionLink): ProviderItem | undefined =>
   creator &&

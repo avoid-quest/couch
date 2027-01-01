@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
+
 import { createMemoryHistory } from "@tanstack/react-router";
+
 import { scrollKey } from "../src/client/detail-navigation";
 
 test("a page keeps the key of its scroll when it keeps what was opened from it, however often", () => {

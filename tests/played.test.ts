@@ -1,13 +1,14 @@
 import { expect, test } from "bun:test";
+
+import {
+  continueCaption,
+  timeLeft,
+} from "../src/client/sections/home/continue";
 import {
   playedCaption,
   playedIn,
   playedOnce,
 } from "../src/client/sections/saved/played";
-import {
-  continueCaption,
-  timeLeft,
-} from "../src/client/sections/home/continue";
 import type { HistoryItem } from "../src/shared/viewing";
 
 const now = new Date("2026-12-31T20:00").getTime();

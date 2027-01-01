@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
 import { Button, ButtonLink } from "@avoid.quest/ui";
+import { useEffect, useRef, useState } from "react";
+
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { PlayButton } from "@/components/PlayButton";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
@@ -12,14 +13,15 @@ import {
   useLinkStation,
   type LinkVerb,
 } from "@/pasted-link";
+import type { PlayHow } from "@/sections/home/HomePage";
 import { useShell } from "@/sections/shell/shell-context";
 import { supportsWebVideoQuality, videoQualityOptions } from "@/video-quality";
+
 import { isMediaFileUrl } from "../../../shared/media";
+import type { PlayOutput } from "../../../shared/play-on";
 import { linkTarget, type VideoQuality } from "../../../shared/providers";
 import type { Props } from "./SearchPanel";
 import { useFirstVerb } from "./useFirstVerb";
-import type { PlayOutput } from "../../../shared/play-on";
-import type { PlayHow } from "@/sections/home/HomePage";
 
 export function PastedLink({
   url,

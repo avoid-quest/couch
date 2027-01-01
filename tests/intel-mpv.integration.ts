@@ -1,4 +1,3 @@
-import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import childProcess from "node:child_process";
 import { createHash } from "node:crypto";
@@ -13,6 +12,8 @@ import {
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { after, test } from "node:test";
+
 import { strToU8, zipSync } from "fflate";
 
 const linux = process.platform === "linux";

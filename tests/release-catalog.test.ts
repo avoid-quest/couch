@@ -1,4 +1,5 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
+
 import { currentCatalog } from "../apps/web/src/release-catalog";
 import fallback from "../apps/web/src/releases.json";
 

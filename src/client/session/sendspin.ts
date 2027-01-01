@@ -1,22 +1,19 @@
-import type { LiveAudioSettings } from "../../shared/audio-settings";
 import type * as Sendspin from "@sendspin/sendspin-js";
 import type {
   Codec,
   SendspinPlayer,
   SendspinPlayerConfig,
 } from "@sendspin/sendspin-js";
+
+import type { LiveAudioSettings } from "../../shared/audio-settings";
+import { median, steadyMs, windowSeconds } from "../../shared/live-need";
+import type { Tone } from "../../shared/tone";
 import { apiFetch, coreAnswerMs } from "../api/client";
-import { setSoundClock } from "./sound-clock";
-import { waitForTap } from "./tap-to-hear";
-import type { Credentials } from "./session";
-import { storage } from "./device-id";
-import { isAndroid } from "./presentation";
 import { failed } from "../toasts";
 import { reportBehind } from "./behind";
-import { median, steadyMs, windowSeconds } from "../../shared/live-need";
+import { storage } from "./device-id";
 import type { LivePlayer } from "./live-player";
-import { createTone } from "./tone";
-import type { Tone } from "../../shared/tone";
+import { isAndroid } from "./presentation";
 import {
   limitMs,
   measureRoomArrivals,
@@ -25,6 +22,10 @@ import {
   roomReportedMs,
   sampleRoomArrival,
 } from "./room-arrivals";
+import type { Credentials } from "./session";
+import { setSoundClock } from "./sound-clock";
+import { waitForTap } from "./tap-to-hear";
+import { createTone } from "./tone";
 
 type Player = SendspinPlayer | LivePlayer;
 const isOwn = (player: Player): player is LivePlayer => "sampleLoss" in player;

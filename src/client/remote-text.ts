@@ -1,9 +1,10 @@
 import { SecureRandom } from "effect/crypto";
-import { isTvPresentation } from "./session/presentation";
 import { flushSync } from "react-dom";
-import { isRemoteField, remoteFields, type TextFocus } from "../shared/remote";
+
 import type { ServerMessage } from "../shared/protocol";
+import { isRemoteField, remoteFields, type TextFocus } from "../shared/remote";
 import { settingsPages } from "../shared/settings-pages";
+import { isTvPresentation } from "./session/presentation";
 
 export function connectRemoteText(report: (field: TextFocus | null) => void) {
   let focused: { element: HTMLInputElement; field: TextFocus } | null = null;

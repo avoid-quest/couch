@@ -1,16 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { NotSaved, Problem } from "@/components/Problem";
-import { SwitchRow } from "@/components/SettingsRow";
 import {
   Button,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@avoid.quest/ui";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
 import { apiSend } from "@/api/client";
-import { startupQuery } from "@/api/settings";
-import type { StartupState } from "../../../../shared/startup";
 import type { ApiCredentials } from "@/api/client";
+import { startupQuery } from "@/api/settings";
+import { NotSaved, Problem } from "@/components/Problem";
+import { SwitchRow } from "@/components/SettingsRow";
+
+import type { StartupState } from "../../../../shared/startup";
 
 type Props = { credentials: ApiCredentials; connected: boolean };
 

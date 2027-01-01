@@ -1,7 +1,9 @@
-import { freshRadioProgramme } from "../shared/radio";
-import { useRadioClock } from "@/radio-clock";
 import { useEffect } from "react";
+
+import { useRadioClock } from "@/radio-clock";
 import type { ClientSessionState } from "@/session/session";
+
+import { freshRadioProgramme } from "../shared/radio";
 
 function nativeWindowTitle(
   state: ClientSessionState | null,

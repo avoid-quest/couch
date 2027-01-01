@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
+import { Button, NowPlayingBar } from "@avoid.quest/ui";
 import { useRouter } from "@tanstack/react-router";
 import { WifiOffIcon } from "lucide-react";
-import { Button, NowPlayingBar } from "@avoid.quest/ui";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+
 import { deviceName, TRY_AGAIN } from "@/copy";
 import { cn } from "@/lib/utils";
 import { reloadAppShell } from "@/register-sw";
 import { useSessionGate } from "@/session/session-context";
 import { close, currentLine, hold, onLine, type Line } from "@/toasts";
+
 import { returnLostFocus } from "./bottom-bar";
 
 export type Shown = Omit<Line, "id" | "kind"> & {

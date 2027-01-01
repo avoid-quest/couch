@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
-import { ChevronDown } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
 import { FullscreenButton } from "@avoid.quest/ui/video";
+import { ChevronDown } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+
 import { LiveClock } from "@/components/LiveClock";
 import { PlaybackVolume } from "@/components/PlaybackTransport";
 import { Problem } from "@/components/Problem";
@@ -9,9 +10,10 @@ import { usePlayerFullscreen } from "@/sections/now/usePlayerFullscreen";
 import { SharingInPlayer } from "@/sections/share/ShareControl";
 import { PlayingNow } from "@/sections/shell/PlayingNow";
 import { useShell } from "@/sections/shell/shell-context";
-import { useSessionGate } from "@/session/session-context";
 import type { ClientSessionState } from "@/session/session";
+import { useSessionGate } from "@/session/session-context";
 import { useCouchHotkeys } from "@/useCouchHotkeys";
+
 import { liveTitle } from "../../../shared/live-input";
 import { ListenButton } from "./ListenButton";
 import { LiveMark } from "./LiveMark";

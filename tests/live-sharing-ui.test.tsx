@@ -1,6 +1,8 @@
 import { expect, mock, test } from "bun:test";
+
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+
 import type { LiveSharing } from "../src/client/session/live";
 import type { LiveAudioSettings } from "../src/shared/audio-settings";
 

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import { createServer } from "node:http";
-import { liveFixture, until } from "./live-input.fixture";
+import { test } from "node:test";
+
 import { parseCommand } from "../src/server/validation";
+import { liveFixture, until } from "./live-input.fixture";
 
 for (const master of ["/master.m3u8", "/stream"])
   test(

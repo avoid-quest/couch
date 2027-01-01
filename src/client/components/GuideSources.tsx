@@ -1,9 +1,3 @@
-import { Problem } from "@/components/Problem";
-import { useRef, useState, type FormEvent, type RefObject } from "react";
-import { useSessionGate } from "@/session/session-context";
-import type { GuideSource } from "../../shared/iptv";
-import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { ItemMenu, useItemMenu } from "@/components/RowMenu";
 import {
   Button,
   Empty,
@@ -12,10 +6,18 @@ import {
   Input,
   Confirm,
 } from "@avoid.quest/ui";
+import { useRef, useState, type FormEvent, type RefObject } from "react";
+
+import { Problem } from "@/components/Problem";
+import { ItemMenu, useItemMenu } from "@/components/RowMenu";
+import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { deviceName } from "@/copy";
-import { notice } from "@/toasts";
-import { language } from "@/time-format";
 import { Advanced } from "@/sections/settings/Advanced";
+import { useSessionGate } from "@/session/session-context";
+import { language } from "@/time-format";
+import { notice } from "@/toasts";
+
+import type { GuideSource } from "../../shared/iptv";
 
 export type GuideRequest = (
   path: string,

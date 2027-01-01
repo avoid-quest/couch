@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+
 import {
   parseGuideChannels,
   parseGuidePrograms,
 } from "../src/server/iptv-feeds";
-import { readRadioSource } from "../src/server/radio-playlists";
-import { createRadioGuides } from "../src/server/radio-guides";
 import { retryAfter } from "../src/server/providers/http";
+import { createRadioGuides } from "../src/server/radio-guides";
+import { readRadioSource } from "../src/server/radio-playlists";
 import {
   radioNow,
   radioNext,

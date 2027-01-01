@@ -1,5 +1,6 @@
-import { useRef, useState, type ReactNode } from "react";
 import { Button, SearchInput } from "@avoid.quest/ui";
+import { useRef, useState, type ReactNode } from "react";
+
 import { FilterChoice } from "@/components/ContentFilters";
 import { cn } from "@/lib/utils";
 import {
@@ -10,6 +11,7 @@ import {
   type Filter,
   type Row,
 } from "@/session/where-it-plays";
+
 import { pageLine } from "./parts";
 
 export function DeviceList({

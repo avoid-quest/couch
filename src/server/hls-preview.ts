@@ -4,8 +4,9 @@ import {
   parseHlsImages as parseImages,
   type HlsPreviewImageTrack,
 } from "@avoid.quest/media/hls";
-import type { PreviewSource } from "./playback-preview";
+
 import { guideUrl } from "./iptv-feeds";
+import type { PreviewSource } from "./playback-preview";
 import { previewManifestLimit } from "./preview-manifest";
 
 export type HlsPreviewManifest = {

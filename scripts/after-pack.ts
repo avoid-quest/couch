@@ -1,8 +1,10 @@
 import { join } from "node:path";
+
 import { Arch, type AfterPackContext } from "electron-builder";
+
 import { buildAirPlay } from "./build-airplay.ts";
-import { buildRelay } from "./build-relay.ts";
 import { buildLiveAudio } from "./build-live-audio.ts";
+import { buildRelay } from "./build-relay.ts";
 
 export default async function afterPack(context: AfterPackContext) {
   const resources = context.packager.getResourcesDir(context.appOutDir);

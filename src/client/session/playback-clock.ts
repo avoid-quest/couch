@@ -1,5 +1,6 @@
 import { positionAt as anchorPositionAt } from "@avoid.quest/media/sync";
 import { createContext, useContext, useEffect, useState } from "react";
+
 import type { PlaybackClock, PlayerState } from "../../shared/protocol";
 import { coreNow } from "../core-clock";
 import { SessionGateContext } from "./gate-context";

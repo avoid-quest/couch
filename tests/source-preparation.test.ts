@@ -1,11 +1,12 @@
 import { afterAll, beforeEach, expect, spyOn, test } from "bun:test";
+
+import { createPassThrough } from "../src/server/pass-through";
 import {
   audioInput,
   createSourcePreparation,
   playlistLimit,
   prepareSource,
 } from "../src/server/source-preparation";
-import { createPassThrough } from "../src/server/pass-through";
 
 const request = spyOn(globalThis, "fetch");
 beforeEach(() => request.mockReset());

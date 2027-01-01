@@ -1,13 +1,15 @@
-import { Predicate } from "effect";
 import { randomInt } from "node:crypto";
+
+import { Predicate } from "effect";
+
 import {
   normalizeDeviceName,
   type Device,
   type DeviceIdentity,
 } from "../shared/devices";
-import type { Store } from "./store";
 import { ADMIN_ONLY, StatusError } from "./messages";
 import { readProviderBytes } from "./providers/http";
+import type { Store } from "./store";
 
 export class ControllerError extends StatusError {}
 

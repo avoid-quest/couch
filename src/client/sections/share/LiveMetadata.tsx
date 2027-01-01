@@ -1,10 +1,12 @@
-import { useRef, useState } from "react";
-import { Pencil } from "lucide-react";
 import { Button, Input } from "@avoid.quest/ui";
+import { Pencil } from "lucide-react";
+import { useRef, useState } from "react";
+
 import { LiveClock } from "@/components/LiveClock";
 import { Problem } from "@/components/Problem";
 import { errorText } from "@/error-text";
 import { useSessionGate } from "@/session/session-context";
+
 import type { LiveMetadata, LiveSource } from "../../../shared/live-input";
 
 const fields = {

@@ -1,12 +1,13 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button, ButtonLink } from "@avoid.quest/ui";
-import { cn } from "@/lib/utils";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+
 import {
   detailHref,
   plainClick,
   useDetailNavigation,
 } from "@/detail-navigation";
+import { cn } from "@/lib/utils";
 
 export function Shelf({
   title,

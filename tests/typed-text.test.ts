@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { createTypedText } from "../src/client/sections/settings/typed-text";
 
 function field() {

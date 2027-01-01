@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
+
 import { NotSaved } from "@/components/Problem";
 import { SettingsGroup, SwitchRow } from "@/components/SettingsRow";
 import { othersPlayHere } from "@/copy";
@@ -8,6 +9,7 @@ import {
   useLocalDeviceSharing,
 } from "@/session/device-id";
 import { thisDevice } from "@/session/presentation";
+
 import type { DeviceSharing } from "../../../../shared/device-sharing";
 
 const choices: { capability: keyof DeviceSharing; label: string }[] = [

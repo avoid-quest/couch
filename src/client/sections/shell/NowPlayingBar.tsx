@@ -1,8 +1,10 @@
-import { useState } from "react";
 import { PlayerControl } from "@avoid.quest/ui";
+import { useState } from "react";
+
 import { entryShape } from "@/art-shape";
 import { CoverFrame, MediaArtwork } from "@/components/MediaArtwork";
 import { MediaContext } from "@/components/MediaContext";
+import { shownPlace } from "@/components/place";
 import { PlaybackGear } from "@/components/PlaybackGear";
 import {
   NextButton,
@@ -11,7 +13,6 @@ import {
   StopPlayback,
   ToolVolume,
 } from "@/components/PlaybackTransport";
-import { shownPlace } from "@/components/place";
 import { cn } from "@/lib/utils";
 import { playbackStatus, statusLine } from "@/playback-status";
 import { LiveBar } from "@/sections/live/LiveBar";
@@ -21,6 +22,7 @@ import { useWhatPlays } from "@/sections/now/useWhatPlays";
 import { deviceId } from "@/session/device-id";
 import { livePlayback } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
+
 import type { Action } from "../../../shared/protocol";
 import { BarFrame, barPicture } from "./BarFrame";
 import type { Shown } from "./NoticeLine";

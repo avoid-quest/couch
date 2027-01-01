@@ -1,14 +1,16 @@
-import WebSocket from "ws";
-import { once } from "node:events";
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
-import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { createHub } from "../src/server/hub";
-import { openStore } from "../src/server/store";
+import { join } from "node:path";
+import { test } from "node:test";
+
 import { Identity } from "@sonn-audio/node-sendspin";
+import WebSocket from "ws";
+
+import { createHub } from "../src/server/hub";
 import { liveTurnFromEnvironment } from "../src/server/live-ice";
+import { openStore } from "../src/server/store";
 
 test("TURN environment configuration is optional and requires a complete TURN URL and credentials", () => {
   assert.equal(liveTurnFromEnvironment({}), undefined);

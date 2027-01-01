@@ -1,7 +1,8 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useDebouncedValue } from "@tanstack/react-pacer";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { useLayoutEffect, useMemo, useRef } from "react";
+
 import { apiSend } from "@/api/client";
 import { forLaterQuery, loadForLater } from "@/api/for-later";
 import { useHidden } from "@/api/hidden";
@@ -31,13 +32,14 @@ import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import { sourceLabel } from "@/source-label";
 import { failed } from "@/toasts";
+
 import type { ForLaterItem } from "../../../shared/for-later";
 import type { IdentifiedSong } from "../../../shared/identified-song";
+import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
 import type {
   PlaylistLoadMode,
   SavedPlaylistSummary,
 } from "../../../shared/playlists";
-import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
 import {
   providerForUrl,
   providerNames,
@@ -48,8 +50,8 @@ import type { RadioStation } from "../../../shared/radio";
 import { continueFrom, type HistoryItem } from "../../../shared/viewing";
 import { identityOf } from "../../search";
 import { collectionLabel } from "./collection-label";
-import type { SearchHit, SharedOnlineCatalogs } from "./SearchOnlineResults";
 import { pressPlays, watchedChannel } from "./search-hits";
+import type { SearchHit, SharedOnlineCatalogs } from "./SearchOnlineResults";
 
 const pause = 120;
 

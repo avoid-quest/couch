@@ -1,4 +1,5 @@
 import { expect, setSystemTime, test } from "bun:test";
+
 import { openStore } from "../src/server/store";
 
 test("what changes a paired device is read back at once", () => {

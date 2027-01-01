@@ -1,46 +1,47 @@
-import { catalogueTransport } from "./providers/http";
-import { withPageCache } from "./providers/source";
-import { runtime } from "./runtime";
+import type { Chapter } from "@avoid.quest/sources";
 import { Bandcamp } from "@avoid.quest/sources/bandcamp";
-import { SoundCloud } from "@avoid.quest/sources/soundcloud";
 import { Mixcloud } from "@avoid.quest/sources/mixcloud";
 import { Radio } from "@avoid.quest/sources/radio";
-import type { Chapter } from "@avoid.quest/sources";
+import { SoundCloud } from "@avoid.quest/sources/soundcloud";
 import { Effect, Result } from "effect";
+
+import { isAnimeSaturnHost } from "../shared/animesaturn";
+import { isAnimeUnityHost } from "../shared/animeunity";
+import { archiveLink, isArchiveHost } from "../shared/archives";
+import type { CollectionLink, CoverSizes } from "../shared/media";
+import { isMovies123Host } from "../shared/movies123";
+import type {
+  ExternalSubtitle,
+  VideoQuality,
+  VideoQualityLabels,
+} from "../shared/protocol";
+import { providerForUrl, publicProviderMediaUrl } from "../shared/providers";
 import { inspectKitVideo, resolveKitVideo } from "./kit-video";
-import {
-  INSPECT_TIMEOUT_MS,
-  playbackFailure,
-  RESOLVE_TIMEOUT_MS,
-} from "./kit-video-transport";
 import {
   buildKitWebMedia,
   mediaUrl,
   normalizeQuality,
   sourceMetadata,
 } from "./kit-video-media";
-import { resolveYouTube, inspectYouTube } from "./youtube-playback";
+import {
+  INSPECT_TIMEOUT_MS,
+  playbackFailure,
+  RESOLVE_TIMEOUT_MS,
+} from "./kit-video-transport";
 import { ExtractionError } from "./media-errors";
-import type {
-  ExternalSubtitle,
-  VideoQuality,
-  VideoQualityLabels,
-} from "../shared/protocol";
 import type { PreviewInput } from "./preview-manifest";
-import { providerForUrl, publicProviderMediaUrl } from "../shared/providers";
-import { isMovies123Host } from "../shared/movies123";
-import { isAnimeSaturnHost } from "../shared/animesaturn";
-import { isAnimeUnityHost } from "../shared/animeunity";
+import { archiveEpisode } from "./providers/archives";
+import { catalogueTransport } from "./providers/http";
+import { withPageCache } from "./providers/source";
+import { browseSpotify, matchSpotifyTrack } from "./providers/spotify";
 import {
   animeSaturnTitle,
   animeUnityTitle,
   movies123Title,
 } from "./providers/video";
-import { archiveLink, isArchiveHost } from "../shared/archives";
-import { archiveEpisode } from "./providers/archives";
+import { runtime } from "./runtime";
 import type { SelectedChannels } from "./source-preparation";
-import type { CollectionLink, CoverSizes } from "../shared/media";
-import { browseSpotify, matchSpotifyTrack } from "./providers/spotify";
+import { resolveYouTube, inspectYouTube } from "./youtube-playback";
 
 export type WebMediaMetadata = {
   creator?: CollectionLink;

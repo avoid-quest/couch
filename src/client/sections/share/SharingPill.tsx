@@ -1,12 +1,14 @@
-import { useState } from "react";
-import { Square, Users } from "lucide-react";
 import { Button, Spinner } from "@avoid.quest/ui";
+import { Square, Users } from "lucide-react";
+import { useState } from "react";
+
+import { Pane } from "@/components/Pane";
 import { cn } from "@/lib/utils";
+
 import { Preview } from "./Preview";
 import { RunningShare } from "./RunningShare";
-import type { Sharing } from "./ShareControl";
-import { Pane } from "@/components/Pane";
 import { shareTitle } from "./share";
+import type { Sharing } from "./ShareControl";
 
 export function SharingPill({
   shared,

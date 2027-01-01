@@ -1,9 +1,11 @@
-import type { ComponentProps, ReactNode } from "react";
 import { MediaRow as Row } from "@avoid.quest/ui";
+import type { ComponentProps, ReactNode } from "react";
+
 import { detailHref, plainClick } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
 import { lights } from "@/light";
 import { isTvPresentation } from "@/session/presentation";
+
 import { useLevel } from "./Level";
 import { CoverFrame } from "./MediaArtwork";
 import { useRelatedMenu, type Related } from "./MediaContext";

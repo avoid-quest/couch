@@ -1,15 +1,17 @@
-import { deviceId } from "@/session/device-id";
 import { useMemo } from "react";
+
 import { shareSign } from "@/components/share-sign";
 import { metaLine } from "@/media-caption";
 import { joinHere } from "@/sections/share/share";
+import { deviceId } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
-import type { SearchHit } from "./SearchOnlineResults";
+
 import {
   heldOutOf,
   liveTitle,
   type LiveSource,
 } from "../../../shared/live-input";
+import type { SearchHit } from "./SearchOnlineResults";
 
 export function useLiveSourceHits(query: string): SearchHit[] {
   const { state, connected, run } = useSessionGate();

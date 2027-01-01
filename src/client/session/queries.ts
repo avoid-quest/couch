@@ -1,4 +1,5 @@
 import { focusManager, QueryClient } from "@tanstack/react-query";
+
 import type { Domain } from "../../shared/protocol";
 
 export const createQueries = () =>

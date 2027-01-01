@@ -1,11 +1,9 @@
-import { Effect } from "effect";
-import { FetchHttpClient } from "effect/http";
-import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
 import { isSourceError, SourceRequestConfig } from "@avoid.quest/sources";
 import type { Collection, Media, SourceItem } from "@avoid.quest/sources";
-import { runtime } from "./runtime";
-import { providerFailure, sourceItem } from "./providers/source";
-import { publicFetch } from "./public-network";
+import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
+import { Effect } from "effect";
+import { FetchHttpClient } from "effect/http";
+
 import type {
   BrowseRequest,
   ProviderItem,
@@ -23,6 +21,9 @@ import {
   withDeadline,
   withProviderItem,
 } from "./providers/http";
+import { providerFailure, sourceItem } from "./providers/source";
+import { publicFetch } from "./public-network";
+import { runtime } from "./runtime";
 
 const SC_MOVED =
   "StreamingCommunity moved and Couch couldn't find its new address. Set it in Settings → Sources.";

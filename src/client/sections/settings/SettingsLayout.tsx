@@ -1,14 +1,15 @@
-import { useRef, type ReactNode } from "react";
+import { ButtonLink } from "@avoid.quest/ui";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { ButtonLink } from "@avoid.quest/ui";
+import { useRef, type ReactNode } from "react";
+
 import { cn } from "@/lib/utils";
 import { useSessionGate } from "@/session/session-context";
+
 import {
   settingsPages,
   type SettingsPage,
 } from "../../../shared/settings-pages";
-import { SettingsNav } from "./SettingsNav";
 import { useFoundSetting } from "./found-setting";
 import {
   pageLabel,
@@ -16,6 +17,7 @@ import {
   useCaretakers,
   useSettingsScope,
 } from "./settings-scope";
+import { SettingsNav } from "./SettingsNav";
 
 export function SettingsLayout({
   section,

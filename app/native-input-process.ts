@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+
+import { isNativeChannelMap } from "../src/shared/audio-settings";
 import type {
   AudioCaptureFormat,
   LiveAudioAction,
@@ -6,7 +8,6 @@ import type {
   NativeBufferFrames,
   NativeChannelMap,
 } from "../src/shared/capture";
-import { isNativeChannelMap } from "../src/shared/audio-settings";
 import { prepareNativeCapture } from "./native-capture";
 
 export function readNativeInput(

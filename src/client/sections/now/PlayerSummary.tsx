@@ -1,15 +1,17 @@
-import type { CSSProperties, RefObject } from "react";
-import { MonitorIcon, Music2 } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
+import { MonitorIcon, Music2 } from "lucide-react";
+import type { CSSProperties, RefObject } from "react";
+
+import { BigTitle } from "@/components/BigPicture";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { RadioStationLine } from "@/components/RadioSchedule";
 import { useDetailNavigation } from "@/detail-navigation";
-import { InfoText } from "./PlayerInfo";
-import { BigTitle } from "@/components/BigPicture";
+
 import type { IdentifiedSong } from "../../../shared/identified-song";
 import type { RadioGuide } from "../../../shared/radio";
-import { IdentifiedHere, LaterToday } from "./StationDay";
+import { InfoText } from "./PlayerInfo";
 import { PlayerStatus } from "./PlayerStatus";
+import { IdentifiedHere, LaterToday } from "./StationDay";
 import { usePlayerCopy } from "./usePlayerCopy";
 import { usePlaying } from "./usePlaying";
 

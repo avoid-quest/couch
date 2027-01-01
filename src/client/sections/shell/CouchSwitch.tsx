@@ -1,5 +1,3 @@
-import { useRef, useState } from "react";
-import { Keyboard, Plus, ScreenShare } from "lucide-react";
 import {
   Button,
   CouchMark,
@@ -9,12 +7,15 @@ import {
   lazyPart,
   useIsDesktop,
 } from "@avoid.quest/ui";
+import { Keyboard, Plus, ScreenShare } from "lucide-react";
+import { useRef, useState } from "react";
+
 import { LoadBoundary } from "@/components/LoadBoundary";
-import { useSessionGate } from "@/session/session-context";
-import { useSettingsScope } from "@/sections/settings/settings-scope";
 import { deviceName } from "@/copy";
-import type { Credentials } from "@/session/session";
+import { useSettingsScope } from "@/sections/settings/settings-scope";
 import { mayShare, ShareButton } from "@/sections/share/ShareControl";
+import type { Credentials } from "@/session/session";
+import { useSessionGate } from "@/session/session-context";
 import { failed } from "@/toasts";
 
 const CouchChoice = lazyPart(() =>

@@ -1,5 +1,5 @@
-import { mountUiAudit } from "./ui-audit.browser";
 import { setBuffered } from "../src/client/session/buffered";
+import { mountUiAudit } from "./ui-audit.browser";
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const percentile = (values: number[], fraction: number) =>

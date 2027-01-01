@@ -1,9 +1,10 @@
-import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import dns from "node:dns";
-import { syncBuiltinESMExports } from "node:module";
 import { createServer, type ServerResponse } from "node:http";
+import { syncBuiltinESMExports } from "node:module";
 import type { AddressInfo } from "node:net";
+import { test, type TestContext } from "node:test";
+
 import { authorityFixture, until } from "./hub-authority.fixture";
 import { publicSite } from "./public-site.fixture";
 

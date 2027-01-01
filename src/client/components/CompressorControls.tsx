@@ -1,6 +1,9 @@
-import { useId, useState } from "react";
-import { AudioKnob } from "@avoid.quest/ui/audio-knob";
-import { ChevronDown } from "lucide-react";
+import {
+  COMPRESSOR_PARAMETERS,
+  DEFAULT_COMPRESSOR_SETTINGS,
+  type CompressorParameter,
+  type CompressorSettings,
+} from "@avoid.quest/media/effects";
 import {
   Button,
   Collapsible,
@@ -10,12 +13,10 @@ import {
   Label,
   Switch,
 } from "@avoid.quest/ui";
-import {
-  COMPRESSOR_PARAMETERS,
-  DEFAULT_COMPRESSOR_SETTINGS,
-  type CompressorParameter,
-  type CompressorSettings,
-} from "@avoid.quest/media/effects";
+import { AudioKnob } from "@avoid.quest/ui/audio-knob";
+import { ChevronDown } from "lucide-react";
+import { useId, useState } from "react";
+
 import type { Action } from "../../shared/protocol";
 
 const parameters: readonly (readonly [CompressorParameter, string])[] = [

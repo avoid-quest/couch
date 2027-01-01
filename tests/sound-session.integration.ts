@@ -1,13 +1,14 @@
-import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import childProcess from "node:child_process";
+import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
-import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
+import { test, type TestContext } from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { createSoundRouting } from "../src/server/sound-routing";
+
 import { createSession } from "../src/server/session";
+import { createSoundRouting } from "../src/server/sound-routing";
 import { openStore } from "../src/server/store";
 import type { PlaybackCommand } from "../src/shared/protocol";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";

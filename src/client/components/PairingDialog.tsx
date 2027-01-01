@@ -1,6 +1,3 @@
-import type { ConnectionInfo } from "../../shared/protocol";
-import { useEffect, useRef, type RefObject } from "react";
-import { ChevronDown } from "lucide-react";
 import {
   Button,
   Collapsible,
@@ -11,11 +8,16 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@avoid.quest/ui";
-import { useOptionalSessionGate } from "@/session/session-context";
-import { deviceName } from "@/copy";
-import { SetupQr } from "./SetupQr";
-import { notice } from "@/toasts";
+import { ChevronDown } from "lucide-react";
+import { useEffect, useRef, type RefObject } from "react";
+
 import { LayerHeader } from "@/components/Layer";
+import { deviceName } from "@/copy";
+import { useOptionalSessionGate } from "@/session/session-context";
+import { notice } from "@/toasts";
+
+import type { ConnectionInfo } from "../../shared/protocol";
+import { SetupQr } from "./SetupQr";
 
 export function PairingDialog({
   credentials,

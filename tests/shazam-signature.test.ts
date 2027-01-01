@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { crc32 } from "node:zlib";
+
 import { generateShazamSignature } from "@avoid.quest/media/recognize";
 import { Effect } from "effect";
 

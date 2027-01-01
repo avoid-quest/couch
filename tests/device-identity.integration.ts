@@ -1,8 +1,9 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { test } from "node:test";
+
 import { readDeviceName } from "../app/device-name";
 import { createDevices } from "../src/server/devices";
 import { openStore } from "../src/server/store";

@@ -4,9 +4,10 @@ import {
   type SourceError,
 } from "@avoid.quest/sources";
 import { Cause } from "effect";
+
 import { rejectHlsDrm, type VideoDeliveryOptions } from "./kit-video-media";
-import { catalogueTransport, readProviderText } from "./providers/http";
 import { ExtractionError, UnavailableError } from "./media-errors";
+import { catalogueTransport, readProviderText } from "./providers/http";
 
 export type KitVideoOptions = KitInspectOptions & VideoDeliveryOptions;
 

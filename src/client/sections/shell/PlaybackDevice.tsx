@@ -1,3 +1,4 @@
+import { lazyPart } from "@avoid.quest/ui";
 import {
   createContext,
   useContext,
@@ -6,7 +7,7 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
-import { lazyPart } from "@avoid.quest/ui";
+
 import { LoadBoundary } from "@/components/LoadBoundary";
 import { DidntLoad } from "@/components/Problem";
 import { forgetConnection } from "@/session/connection";
@@ -14,6 +15,7 @@ import { loadLocalDeviceName } from "@/session/device-id";
 import { firstChoice } from "@/session/first-choice";
 import { couchApp, type AppMode } from "@/session/native-context";
 import type { Credentials } from "@/session/session";
+
 import { StatusLine } from "./StatusLine";
 
 const DeviceForm = lazyPart(() => import("./DeviceForm"));

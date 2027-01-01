@@ -1,16 +1,18 @@
-import { useState } from "react";
-import { Settings } from "lucide-react";
 import { lazyPart } from "@avoid.quest/ui";
+import { Settings } from "lucide-react";
+import { useState } from "react";
+
 import { LoadBoundary } from "@/components/LoadBoundary";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { ShelfHeading } from "@/components/Shelf";
 import { Device } from "@/sections/mixer/DeviceRow";
 import { PlaceList } from "@/sections/mixer/PlaceList";
-import type { Setting } from "@/sections/settings/settings-list";
 import { settingPlace, useOpenSetting } from "@/sections/settings/open-setting";
+import type { Setting } from "@/sections/settings/settings-list";
 import { isTvPresentation } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
 import { choosesPlace, type Row } from "@/session/where-it-plays";
+
 import { settingsPages } from "../../../shared/settings-pages";
 
 const DevicePage = lazyPart(() =>

@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
-import { canIdentify } from "../src/shared/identified-song";
+
 import {
   recognizeSong,
   SongRecognitionError,
 } from "../src/server/song-recognition";
+import { canIdentify } from "../src/shared/identified-song";
 
 function audio(silence = false) {
   const pcm = Buffer.alloc(3 * 16000 * 2);

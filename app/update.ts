@@ -1,9 +1,11 @@
-import { app, Notification } from "electron";
-import updater from "electron-updater";
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
+
+import { app, Notification } from "electron";
+import updater from "electron-updater";
+
 import {
   isUpdateChannel,
   isUpdateVersion,

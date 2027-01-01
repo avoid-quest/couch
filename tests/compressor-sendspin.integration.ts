@@ -1,19 +1,21 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { WebSocketServer } from "ws";
+import { test } from "node:test";
+
+import { DEFAULT_COMPRESSOR_SETTINGS } from "@avoid.quest/media/effects";
 import {
   AudioCodec,
   Identity,
   Roles,
   SendspinClient,
 } from "@sonn-audio/node-sendspin";
+import { WebSocketServer } from "ws";
+
 import { createSendspin } from "../src/server/sendspin";
-import { DEFAULT_COMPRESSOR_SETTINGS } from "@avoid.quest/media/effects";
 import type { PlayerState } from "../src/shared/protocol";
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const available =

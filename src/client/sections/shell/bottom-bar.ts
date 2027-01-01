@@ -1,5 +1,6 @@
-import { useLayoutEffect, type RefObject } from "react";
 import type { AnyRouter } from "@tanstack/react-router";
+import { useLayoutEffect, type RefObject } from "react";
+
 import { focusPageControl } from "@/navigation";
 
 const bars = new Map<HTMLElement, number>();

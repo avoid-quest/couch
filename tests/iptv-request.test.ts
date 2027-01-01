@@ -1,4 +1,5 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
+
 import { iptvRequest } from "../src/client/api/iptv";
 
 const credentials = { origin: "http://couch.local", token: "test-token" };

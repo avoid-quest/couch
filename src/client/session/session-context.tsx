@@ -1,3 +1,4 @@
+import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   useCallback,
   useContext,
@@ -9,7 +10,7 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
-import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
 import type {
   Action,
   ConnectionInfo,
@@ -17,24 +18,41 @@ import type {
   NavigationKey,
   SessionState,
 } from "../../shared/protocol";
-import { applyTvNavigation } from "../navigation";
-import { wakeTvRest } from "../tv-rest";
-import { couchApp, isNativeHost } from "./native-context";
-import { isTvPresentation } from "./presentation";
-import { forgetConnection } from "./connection";
-import { linkedCodeAfter, pairingCodeFromHash } from "./pairing-link";
-import { createQueries, outdate } from "./queries";
-import { useSession, type Credentials } from "./session";
+import type { VideoQuality } from "../../shared/providers";
+import { undoMs } from "../../shared/undo";
+import { apiSend, thisTab } from "../api/client";
 import { useInterfaceSize } from "../interface-size";
+import { applyTvNavigation } from "../navigation";
+import { playingOnDevice, useScreenWakeLock } from "../screen-wake-lock";
+import { usePlaybackDevice } from "../sections/shell/PlaybackDevice";
+import {
+  dismiss,
+  dismissAll,
+  failed,
+  undoable,
+  type UndoLimits,
+} from "../toasts";
+import { wakeTvRest } from "../tv-rest";
 import {
   forItsScreen,
   qualityOn,
   useVideoQualityPreference,
 } from "../video-quality";
-import type { VideoQuality } from "../../shared/providers";
-import { playingOnDevice, useScreenWakeLock } from "../screen-wake-lock";
-import { usePlaybackDevice } from "../sections/shell/PlaybackDevice";
-import { choosesHere } from "./where-it-plays";
+import { forgetConnection } from "./connection";
+import {
+  deviceId,
+  loadLocalDeviceName,
+  saveLocalDeviceName,
+  shareOncePaired,
+  useLocalDeviceName,
+} from "./device-id";
+import { SessionGateContext } from "./gate-context";
+import { couchApp, isNativeHost } from "./native-context";
+import { linkedCodeAfter, pairingCodeFromHash } from "./pairing-link";
+import { PlaybackClockContext } from "./playback-clock";
+import { isTvPresentation } from "./presentation";
+import { createQueries, outdate } from "./queries";
+import { useSession, type Credentials } from "./session";
 import {
   applyUndo,
   emptied,
@@ -43,24 +61,6 @@ import {
   undoPlan,
   undoStands,
 } from "./undo";
-import { undoMs } from "../../shared/undo";
-import { PlaybackClockContext } from "./playback-clock";
-import { SessionGateContext } from "./gate-context";
-import {
-  deviceId,
-  loadLocalDeviceName,
-  saveLocalDeviceName,
-  shareOncePaired,
-  useLocalDeviceName,
-} from "./device-id";
-import { apiSend, thisTab } from "../api/client";
-import {
-  dismiss,
-  dismissAll,
-  failed,
-  undoable,
-  type UndoLimits,
-} from "../toasts";
 import {
   canRepeat,
   hadHappened,
@@ -68,6 +68,7 @@ import {
   sameItem,
   whatFailed,
 } from "./what-failed";
+import { choosesHere } from "./where-it-plays";
 
 const tokenKey = "couch.remote-token";
 const installationKey = "couch.remote-installation-id";

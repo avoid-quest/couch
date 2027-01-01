@@ -1,17 +1,18 @@
-import { useEffect, useMemo, useState } from "react";
-import { Pause, Play } from "lucide-react";
 import {
   Button,
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@avoid.quest/ui";
+import { Pause, Play } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+
 import { CoverFrame, MediaArtwork } from "@/components/MediaArtwork";
-import { shareSign } from "@/components/share-sign";
 import { MediaList, MediaRow } from "@/components/MediaRow";
-import type { MenuAction } from "@/components/RowMenu";
-import { ShelfHeading } from "@/components/Shelf";
 import { placeText } from "@/components/place";
+import type { MenuAction } from "@/components/RowMenu";
+import { shareSign } from "@/components/share-sign";
+import { ShelfHeading } from "@/components/Shelf";
 import { cn } from "@/lib/utils";
 import { mediaCaption, metaLine } from "@/media-caption";
 import { useLiveSourceHits } from "@/sections/find/useLiveSourceHits";
@@ -20,6 +21,7 @@ import { deviceId } from "@/session/device-id";
 import { playingElsewhere } from "@/session/playing-now";
 import { thisDevice } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
+
 import {
   heldOutOf,
   liveTitle,

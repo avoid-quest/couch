@@ -1,7 +1,9 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import { connect, type Socket } from "node:net";
+
 import { Agent, RetryAgent, type Dispatcher } from "undici";
+
 import { lookupPublic } from "./public-network";
 
 const hopHeaders = new Set([

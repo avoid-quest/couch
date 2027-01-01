@@ -1,10 +1,12 @@
 import type { CSSProperties, HTMLAttributes, MouseEventHandler } from "react";
+
 import { shapeRatio, type ArtShape } from "@/art-shape";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { coverAt } from "@/cover";
 import { detailHref, plainClick } from "@/detail-navigation";
 import { lights } from "@/light";
 import { isTvPresentation } from "@/session/presentation";
+
 import type { CoverSizes } from "../../shared/media";
 import { ArtLevel, useLevel } from "./Level";
 import { ItemMenu, useItemMenu, type MenuAction } from "./RowMenu";

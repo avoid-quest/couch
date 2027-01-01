@@ -1,4 +1,3 @@
-import type { ComponentProps, ReactElement, ReactNode } from "react";
 import {
   Sheet,
   SheetContent,
@@ -6,6 +5,8 @@ import {
   SheetTrigger,
   useIsDesktop,
 } from "@avoid.quest/ui";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
+
 import { isTvPresentation } from "@/session/presentation";
 
 export function SidePanel({

@@ -1,8 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
-import { DidntLoad } from "@/components/Problem";
-import { pairingCodeQuery } from "@/api/devices";
-import { Qr } from "@/components/Qr";
 import { Spinner } from "@avoid.quest/ui";
+import { useQuery } from "@tanstack/react-query";
+
+import { pairingCodeQuery } from "@/api/devices";
+import { DidntLoad } from "@/components/Problem";
+import { Qr } from "@/components/Qr";
 import { groupedCode } from "@/sections/shell/pairing-code";
 
 export function SetupQr({

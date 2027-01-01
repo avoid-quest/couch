@@ -1,19 +1,12 @@
 import { expect, test } from "bun:test";
+
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+
 import { answering, foldCopies, searchRelevance } from "../src/client/search";
 import { houseSource, linkOf, typedRow } from "../src/client/search-route";
 import { completeScope } from "../src/client/search-scope";
-import answers from "./fixtures/search-answers.json";
-import {
-  providerNames,
-  type ProviderId,
-  type ProviderItem,
-} from "../src/shared/providers";
-import {
-  collectionLabel,
-  type SearchHit,
-} from "../src/client/sections/find/SearchOnlineResults";
+import { isCalled } from "../src/client/sections/find/called";
 import {
   bestMatch,
   groupHits,
@@ -23,9 +16,18 @@ import {
   useSearchGroups,
   whoMayLead,
 } from "../src/client/sections/find/search-groups";
-import { isCalled } from "../src/client/sections/find/called";
+import {
+  collectionLabel,
+  type SearchHit,
+} from "../src/client/sections/find/SearchOnlineResults";
 import { matchesHidden } from "../src/shared/hidden";
+import {
+  providerNames,
+  type ProviderId,
+  type ProviderItem,
+} from "../src/shared/providers";
 import { radioMatches, type RadioStation } from "../src/shared/radio";
+import answers from "./fixtures/search-answers.json";
 
 test("one-character words participate in close and strong matches", () => {
   const x = searchRelevance("x");

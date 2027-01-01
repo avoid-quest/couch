@@ -1,20 +1,22 @@
 import { readFileSync, realpathSync } from "node:fs";
-import tailwindcss from "@tailwindcss/vite";
-import { tanstackRouter } from "@tanstack/router-plugin/vite";
-import react from "@vitejs/plugin-react";
-import { VitePWA } from "vite-plugin-pwa";
-import { defineConfig, type Plugin } from "vite";
 import { fileURLToPath } from "node:url";
-import { sentryVitePlugin } from "@sentry/vite-plugin";
+
 import {
   openDawAssetsPlugin,
   openDawManualChunks,
 } from "@avoid.quest/media/opendaw/vite";
 import { lateParts } from "@avoid.quest/ui/vite";
-import { sentryDefines, uploadSourceMaps } from "./scripts/sentry.ts";
-import { frontendPaths } from "./src/shared/page-paths.ts";
-import { isolationHeaders } from "./src/server/frontend.ts";
+import { sentryVitePlugin } from "@sentry/vite-plugin";
+import tailwindcss from "@tailwindcss/vite";
+import { tanstackRouter } from "@tanstack/router-plugin/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig, type Plugin } from "vite";
+import { VitePWA } from "vite-plugin-pwa";
+
 import { version } from "./package.json" with { type: "json" };
+import { sentryDefines, uploadSourceMaps } from "./scripts/sentry.ts";
+import { isolationHeaders } from "./src/server/frontend.ts";
+import { frontendPaths } from "./src/shared/page-paths.ts";
 
 export const devIsolationHeaders = {
   ...isolationHeaders,

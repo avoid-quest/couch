@@ -1,7 +1,8 @@
-import { useEffect, useId, useState } from "react";
+import { Button, Switch } from "@avoid.quest/ui";
 import { Link } from "@tanstack/react-router";
 import { Square } from "lucide-react";
-import { Button, Switch } from "@avoid.quest/ui";
+import { useEffect, useId, useState } from "react";
+
 import { DeviceName } from "@/components/DeviceName";
 import { metaLine } from "@/media-caption";
 import { DeviceList } from "@/sections/mixer/DeviceList";
@@ -13,12 +14,13 @@ import { useSessionGate } from "@/session/session-context";
 import type { Row } from "@/session/where-it-plays";
 import { formatClock } from "@/time-format";
 import { failed } from "@/toasts";
+
 import { Quality } from "./Fold";
 import { LivePanel } from "./LivePanel";
 import { Mute } from "./Mute";
 import { Preview } from "./Preview";
-import type { Sharing } from "./ShareControl";
 import { shareRows, shareTitle, switchActions, viewerLine } from "./share";
+import type { Sharing } from "./ShareControl";
 
 export function RunningShare({
   shared,

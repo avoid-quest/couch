@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { relatedLinks } from "../src/client/components/MediaContext";
 
 test("a name that is both who made it and the list it came from shows once, as the list's page", () => {

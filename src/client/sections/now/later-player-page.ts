@@ -1,4 +1,5 @@
 import { lazy } from "react";
+
 import type { PlayerPage } from "./PlayerPage";
 
 let loaded: typeof PlayerPage | undefined;

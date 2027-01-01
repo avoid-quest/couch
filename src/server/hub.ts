@@ -1,45 +1,48 @@
-import { Predicate } from "effect";
-import { createLocalRelay } from "./live-relay";
-import { parseLiveRelay } from "./live-ice";
-import {
-  ADMIN_ONLY,
-  LIVE_AUDIENCE_ONLY,
-  NO_LONGER_ADMIN,
-  REMOTES_OFF,
-  STORAGE_ERROR,
-  VERSION_MISMATCH,
-} from "./messages";
-import {
-  createLanListener,
-  httpOrigin,
-  loopbackPeer,
-  secureOrigin,
-} from "./lan-listener";
-import { certificate } from "./certificate";
-import { systemLanNames } from "./lan-name";
-import { lanInterfacePriorities } from "./lan-interfaces";
-import { createStreamingCommunitySettings } from "./streamingcommunity-settings";
-import { healStreamingCommunityOrigin } from "./streamingcommunity";
-import { createStartup } from "./startup";
-import {
-  afterResponse,
-  requestPeer,
-  serve,
-  type Listener,
-  type Socket,
-  type Upgrade,
-} from "./http";
-import { createFrontend } from "./frontend";
 import {
   createHmac,
   randomBytes,
   randomInt,
   timingSafeEqual,
 } from "node:crypto";
-import { SecureRandom } from "effect/crypto";
+import { isIP } from "node:net";
 import { hostname as machineName, networkInterfaces } from "node:os";
 import { dirname, join } from "node:path";
-import { isIP } from "node:net";
+
+import type { CompressorSettings } from "@avoid.quest/media/effects";
+import { positionAt } from "@avoid.quest/media/sync";
+import { pickImage } from "@avoid.quest/sources";
+import { Predicate } from "effect";
+import { SecureRandom } from "effect/crypto";
+
+import type {
+  UpdateAction,
+  UpdateState,
+  UpdateTarget,
+} from "../shared/app-bridge";
+import type { BluetoothAction, BluetoothState } from "../shared/bluetooth";
+import { buildKey } from "../shared/build";
+import { directUploadHeader } from "../shared/capture";
+import {
+  defaultDeviceSharing,
+  type DeviceSharing,
+} from "../shared/device-sharing";
+import type { DeviceIdentity } from "../shared/devices";
+import type { DisplayAction, DisplayState } from "../shared/display";
+import { fxActive, type FxSettings } from "../shared/fx";
+import type { HelperUpdates } from "../shared/helper-updates";
+import {
+  AIRPLAY_PUBLISHER,
+  heldOutOf,
+  liveTitle,
+  type LiveSource,
+} from "../shared/live-input";
+import { audioExtensions, episodeSeries } from "../shared/media";
+import { parsePlayOn, tabHeader, type PlayOutput } from "../shared/play-on";
+import {
+  playbackActionAllowed,
+  playbackControls,
+  playbackDelivery,
+} from "../shared/playback-policy";
 import {
   aliveMessage,
   type Action,
@@ -57,7 +60,6 @@ import {
   type ServerMessage,
   type SessionState,
 } from "../shared/protocol";
-import type { WatchingProfile } from "../shared/viewing";
 import {
   providerForUrl,
   providerNames,
@@ -66,65 +68,22 @@ import {
   type ProviderPage,
   type VideoQuality,
 } from "../shared/providers";
-import { audioExtensions, episodeSeries } from "../shared/media";
-import { createSession, type MediaSource } from "./session";
-import { createAppearance } from "./appearance";
-import { openStore, type ProgressSnapshot } from "./store";
-import {
-  parseCommand,
-  parseLiveFailed,
-  parseBehind,
-  parseLiveSignal,
-  parseLiveUploadFailed,
-  parsePlayer,
-} from "./validation";
-import { createLiveInputs } from "./live-input";
-import { createForwarder } from "./live-forward";
-import { createAirPlay } from "./airplay";
-import {
-  AIRPLAY_PUBLISHER,
-  heldOutOf,
-  liveTitle,
-  type LiveSource,
-} from "../shared/live-input";
-import { serveLiveStun } from "./live-stun";
-import { createLiveStreams, type LiveRendition } from "./live-stream";
-import { createContinue } from "./continue";
-import { createContinuationResolver, nextEpisode } from "./continuation";
-import { seriesOfEntry } from "./series";
-import { createRadio } from "./radio";
-import { freshRadioProgramme } from "../shared/radio";
-import { editOf, type SessionPart } from "../shared/session-parts";
-import { createRadioProgramme } from "./radio-programme";
-import { createSongIdentification } from "./identify-song";
-import { createRadioSettings } from "./radio-settings";
-import { createCatalog, type Viewing } from "./catalog";
-import { createProviderMetadata, providerMetadata } from "./provider-metadata";
-import { playbackMediaId, ViewingError } from "./progress";
-import { inspectWebMedia, resolveWebMedia } from "./web-media";
-import { playbackPreviewResponse } from "./playback-preview";
-import { hlsPreview } from "./hls-preview";
-import { logMediaDiagnostic, mediaAddress } from "./media-diagnostics";
-import {
-  createProviders,
-  loadProviderList,
-  startProviderList,
-} from "./providers";
-import { createSubtitles, subtitleSizeLimit } from "./subtitles";
-import { artworkResponse, currentPicture } from "./artwork";
-import { createPassThrough } from "./pass-through";
-import { createRepacks } from "./ts-repack";
-import { createForLater } from "./for-later";
-import { createHidden } from "./hidden";
-import { TOO_LATE } from "../shared/undo";
-import { createSaved, type Take } from "./saved";
-import { savedDomains } from "../shared/saved";
-import { createHome } from "./home";
-import { createNewest } from "./newest";
-import { createOftenPlayed } from "./often-played";
-import { createPlaylists } from "./playlists";
 import { queueCursorIndex, upcomingQueue } from "../shared/queue";
-import { parsePlayOn, tabHeader, type PlayOutput } from "../shared/play-on";
+import { freshRadioProgramme } from "../shared/radio";
+import { savedDomains } from "../shared/saved";
+import { editOf, type SessionPart } from "../shared/session-parts";
+import { heldBack, type Tone } from "../shared/tone";
+import { TOO_LATE } from "../shared/undo";
+import type { WatchingProfile } from "../shared/viewing";
+import { createAirPlay } from "./airplay";
+import { createAppearance } from "./appearance";
+import { artworkResponse, currentPicture } from "./artwork";
+import { bluetoothSettings } from "./bluetooth";
+import { buildInfo } from "./build-info";
+import { createCatalog, type Viewing } from "./catalog";
+import { certificate } from "./certificate";
+import { createContinuationResolver, nextEpisode } from "./continuation";
+import { createContinue } from "./continue";
 import {
   ControllerError,
   createDevices,
@@ -133,56 +92,98 @@ import {
   failure,
   errorAnswer,
 } from "./devices";
-import { createTvPairing } from "./tv-pairing";
-import type { DeviceIdentity } from "../shared/devices";
-import {
-  defaultDeviceSharing,
-  type DeviceSharing,
-} from "../shared/device-sharing";
-import { buildInfo } from "./build-info";
-import { buildKey } from "../shared/build";
-import { createTvRemote } from "./remote";
-import { createGuide } from "./iptv";
-
-import { createSoundRouting, soundRaised } from "./sound-routing";
-import { createMpv } from "./mpv";
-import { bluetoothSettings } from "./bluetooth";
-import type { BluetoothAction, BluetoothState } from "../shared/bluetooth";
-import { createSound } from "./sound";
 import { displaySettings } from "./display-settings";
-import { updateSettings } from "./updates-settings";
-import { createNativeUpdates } from "./updates-native";
+import { createForLater } from "./for-later";
+import { createFrontend } from "./frontend";
+import { createHidden } from "./hidden";
+import { hlsPreview } from "./hls-preview";
+import { createHome } from "./home";
+import {
+  afterResponse,
+  requestPeer,
+  serve,
+  type Listener,
+  type Socket,
+  type Upgrade,
+} from "./http";
+import { createSongIdentification } from "./identify-song";
+import { createGuide } from "./iptv";
+import { lanInterfacePriorities } from "./lan-interfaces";
+import {
+  createLanListener,
+  httpOrigin,
+  loopbackPeer,
+  secureOrigin,
+} from "./lan-listener";
+import { systemLanNames } from "./lan-name";
+import { createForwarder } from "./live-forward";
+import { parseLiveRelay } from "./live-ice";
+import { createLiveInputs } from "./live-input";
+import { createLocalRelay } from "./live-relay";
+import { createLiveStreams, type LiveRendition } from "./live-stream";
+import { serveLiveStun } from "./live-stun";
+import { logMediaDiagnostic, mediaAddress } from "./media-diagnostics";
+import { UnavailableError } from "./media-errors";
+import {
+  ADMIN_ONLY,
+  LIVE_AUDIENCE_ONLY,
+  NO_LONGER_ADMIN,
+  REMOTES_OFF,
+  STORAGE_ERROR,
+  VERSION_MISMATCH,
+} from "./messages";
+import { createMpv } from "./mpv";
+import { createNewest } from "./newest";
+import { createOftenPlayed } from "./often-played";
+import { createPassThrough } from "./pass-through";
+import { logPlaybackError, safePlaybackError } from "./playback-log";
+import { playbackPreviewResponse } from "./playback-preview";
+import { createPlaylists } from "./playlists";
+import { playbackMediaId, ViewingError } from "./progress";
+import { createProviderMetadata, providerMetadata } from "./provider-metadata";
+import {
+  createProviders,
+  loadProviderList,
+  startProviderList,
+} from "./providers";
+import { lookupPublic, PublicNetworkError } from "./public-network";
+import { createRadio } from "./radio";
+import { createRadioProgramme } from "./radio-programme";
+import { createRadioSettings } from "./radio-settings";
 import { createReleaseHistory } from "./release-notes";
-import type { HelperUpdates } from "../shared/helper-updates";
-import type {
-  UpdateAction,
-  UpdateState,
-  UpdateTarget,
-} from "../shared/app-bridge";
+import { createTvRemote } from "./remote";
+import { createSaved, type Take } from "./saved";
 import { createSendspin, type SyncedLoad } from "./sendspin";
 import { sendspinGroup } from "./sendspin-group";
+import { reportPlaybackFailure } from "./sentry";
+import { seriesOfEntry } from "./series";
+import { createSession, type MediaSource } from "./session";
+import { SongRecognitionError } from "./song-recognition";
+import { createSound } from "./sound";
+import { createSoundRouting, soundRaised } from "./sound-routing";
 import {
   audioInput,
   createSourcePreparation,
   prepareSource,
 } from "./source-preparation";
-import { SongRecognitionError } from "./song-recognition";
-import { lookupPublic, PublicNetworkError } from "./public-network";
-import { positionAt } from "@avoid.quest/media/sync";
-import { pickImage } from "@avoid.quest/sources";
+import { createStartup } from "./startup";
+import { openStore, type ProgressSnapshot } from "./store";
+import { healStreamingCommunityOrigin } from "./streamingcommunity";
+import { createStreamingCommunitySettings } from "./streamingcommunity-settings";
+import { createSubtitles, subtitleSizeLimit } from "./subtitles";
+import { createRepacks } from "./ts-repack";
+import { createTvPairing } from "./tv-pairing";
+import { createNativeUpdates } from "./updates-native";
+import { updateSettings } from "./updates-settings";
 import {
-  playbackActionAllowed,
-  playbackControls,
-  playbackDelivery,
-} from "../shared/playback-policy";
-import { logPlaybackError, safePlaybackError } from "./playback-log";
-import { reportPlaybackFailure } from "./sentry";
-import { UnavailableError } from "./media-errors";
-import type { DisplayAction, DisplayState } from "../shared/display";
-import type { CompressorSettings } from "@avoid.quest/media/effects";
-import { fxActive, type FxSettings } from "../shared/fx";
-import { heldBack, type Tone } from "../shared/tone";
-import { directUploadHeader } from "../shared/capture";
+  parseCommand,
+  parseLiveFailed,
+  parseBehind,
+  parseLiveSignal,
+  parseLiveUploadFailed,
+  parsePlayer,
+} from "./validation";
+import { inspectWebMedia, resolveWebMedia } from "./web-media";
 
 type HubOptions = {
   hostname?: string;

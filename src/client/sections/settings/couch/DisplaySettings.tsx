@@ -1,11 +1,13 @@
-import { DidntLoad, Problem } from "@/components/Problem";
-import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
-import { useEffect, useState } from "react";
+import { Button } from "@avoid.quest/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { displayQuery } from "@/api/settings";
+import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
+import { DidntLoad, Problem } from "@/components/Problem";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Button } from "@avoid.quest/ui";
+
 import type { DisplayState } from "../../../../shared/display";
 
 export function DisplaySettings({

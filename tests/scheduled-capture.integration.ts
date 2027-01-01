@@ -1,9 +1,10 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
+
 import { createLiveLead } from "../src/server/live-lead";
-import { createSendspin } from "../src/server/sendspin";
 import { createScheduledAudio } from "../src/server/scheduled-audio";
 import { createScheduledCapture } from "../src/server/scheduled-capture";
+import { createSendspin } from "../src/server/sendspin";
 import type { PlayerState } from "../src/shared/protocol";
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const until = async (check: () => boolean, message: string, ms = 5000) => {

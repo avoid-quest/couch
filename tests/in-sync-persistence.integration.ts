@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { test } from "node:test";
+
 import { Database } from "../src/server/sqlite";
 import { openStore } from "../src/server/store";
 import { liveFixture, until } from "./live-input.fixture";

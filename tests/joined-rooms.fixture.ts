@@ -1,4 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
+
 import type { ServerMessage } from "../src/shared/protocol";
 import { liveFixture } from "./live-input.fixture";
 

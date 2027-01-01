@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { mpvPlaylist } from "../src/server/iptv";
 
 const master = (...codecs: string[]) =>

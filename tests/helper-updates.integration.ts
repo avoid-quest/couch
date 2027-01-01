@@ -1,4 +1,3 @@
-import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
@@ -12,9 +11,12 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { test, type TestContext } from "node:test";
+
 import { strToU8, zipSync } from "fflate";
-import { createHelperUpdates } from "../src/server/helper-updates";
+
 import { readStatus } from "../src/server/helper-status";
+import { createHelperUpdates } from "../src/server/helper-updates";
 import {
   checkHelper,
   helper,

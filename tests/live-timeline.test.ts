@@ -1,11 +1,5 @@
-import { createLiveHider } from "../src/client/session/live-hider";
-import {
-  createLiveRing,
-  liveRingReader,
-  liveRingWriter,
-  onLiveRing,
-} from "../src/client/session/live-ring";
 import { expect, spyOn, test } from "bun:test";
+
 import {
   createLiveTimeline,
   addStats,
@@ -13,6 +7,14 @@ import {
   noStats,
   pageClock,
 } from "@avoid.quest/media/sync";
+
+import { createLiveHider } from "../src/client/session/live-hider";
+import {
+  createLiveRing,
+  liveRingReader,
+  liveRingWriter,
+  onLiveRing,
+} from "../src/client/session/live-ring";
 
 const rate = 48_000;
 const chunkFrames = 240;

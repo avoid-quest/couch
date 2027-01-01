@@ -1,27 +1,29 @@
+import { createHmac, hash, randomBytes, timingSafeEqual } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
+
 import {
   fetchWithValidatedRedirectResult,
   parseHlsManifest,
 } from "@avoid.quest/sources";
-import { createHmac, hash, randomBytes, timingSafeEqual } from "node:crypto";
-import { setTimeout as sleep } from "node:timers/promises";
-import {
-  publicFetch,
-  publicResponseContext,
-  stripCrossOriginHeaders,
-} from "./public-network";
-import { GuideError } from "./iptv-feeds";
+
 import { serve, type Listener } from "./http";
+import { GuideError } from "./iptv-feeds";
 import {
   logMediaDiagnostic,
   mediaAddress,
   mediaHeaders,
 } from "./media-diagnostics";
-import type { WebMediaSource } from "./web-media";
+import {
+  publicFetch,
+  publicResponseContext,
+  stripCrossOriginHeaders,
+} from "./public-network";
 import {
   playlistText,
   playlistTurn,
   type AudioManifest,
 } from "./source-preparation";
+import type { WebMediaSource } from "./web-media";
 
 type Target = { origin: string; userAgent: string; relay?: boolean };
 type Media = {

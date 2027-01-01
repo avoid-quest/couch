@@ -1,8 +1,10 @@
-import { useCallback, useRef } from "react";
 import { PlayerPicture as Picture } from "@avoid.quest/ui/video";
+import { useCallback, useRef } from "react";
+
 import { playbackCapabilities } from "@/components/PlaybackTransport";
 import { renderInto } from "@/session/parts";
 import { playbackControls } from "@/session/playback-controls";
+
 import type { usePlayerFullscreen } from "./usePlayerFullscreen";
 import { usePlaying } from "./usePlaying";
 

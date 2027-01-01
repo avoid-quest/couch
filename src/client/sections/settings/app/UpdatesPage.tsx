@@ -1,15 +1,17 @@
 import { useState } from "react";
-import { Problem } from "@/components/Problem";
+
 import { ChoiceRow } from "@/components/ChoiceRow";
+import { Problem } from "@/components/Problem";
 import { SettingsSection } from "@/components/SettingsRow";
 import { errorText } from "@/error-text";
-import { useUpdateCenter } from "@/session/update-center";
-import { UpdateReview } from "@/sections/updates/UpdateReview";
 import { updateBusy } from "@/sections/updates/update-presentation";
+import { UpdateReview } from "@/sections/updates/UpdateReview";
+import { useUpdateCenter } from "@/session/update-center";
+
 import type { UpdateChannel } from "../../../../shared/updates";
 import { Advanced } from "../Advanced";
-import { SettingsLayout } from "../SettingsLayout";
 import { useSettingsScope } from "../settings-scope";
+import { SettingsLayout } from "../SettingsLayout";
 
 const updateChannels: { value: UpdateChannel; label: string }[] = [
   { value: "latest", label: "Stable" },

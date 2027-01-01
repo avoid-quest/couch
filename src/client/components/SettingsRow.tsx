@@ -1,4 +1,3 @@
-import { Children, useId, type ComponentProps, type ReactNode } from "react";
 import {
   Field,
   FieldContent,
@@ -9,6 +8,8 @@ import {
   FieldTitle,
   Switch,
 } from "@avoid.quest/ui";
+import { Children, useId, type ComponentProps, type ReactNode } from "react";
+
 import { cn } from "@/lib/utils";
 
 export type SettingsRowProps = Omit<ComponentProps<"div">, "children"> & {

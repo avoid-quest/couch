@@ -1,13 +1,15 @@
-import { parseXmltv } from "@avoid.quest/sources/iptv";
+import { createHash } from "node:crypto";
+
 import {
   fetchWithValidatedRedirectResult,
   parseM3u,
 } from "@avoid.quest/sources";
-import { createHash } from "node:crypto";
+import { parseXmltv } from "@avoid.quest/sources/iptv";
+
 import type { GuideChannel, GuideProgram } from "../shared/iptv";
 import { radioLabels } from "../shared/radio";
-import { readProviderBytes, retryAfter } from "./providers/http";
 import { StatusError } from "./messages";
+import { readProviderBytes, retryAfter } from "./providers/http";
 
 export const guideLimits = {
   playlistBytes: 2 * 1024 * 1024,

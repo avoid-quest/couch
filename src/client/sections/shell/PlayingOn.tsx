@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { Button } from "@avoid.quest/ui";
 import { useMutation } from "@tanstack/react-query";
 import { Pause, Play } from "lucide-react";
-import { Button } from "@avoid.quest/ui";
+import { useEffect, useState } from "react";
+
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { PlaybackVolume } from "@/components/PlaybackTransport";
 import { TRY_AGAIN } from "@/copy";
@@ -12,7 +13,9 @@ import type { ClientSessionState } from "@/session/session";
 import { useSessionGate } from "@/session/session-context";
 import { hear, onBlocked } from "@/session/tap-to-hear";
 import { receiverStatus } from "@/session/where-it-plays";
+
 import type { PlaybackSummary } from "../../../shared/protocol";
+import { useShell } from "./shell-context";
 import {
   Artwork,
   useLeave,
@@ -20,7 +23,6 @@ import {
   useShownItem,
   WelcomeStage,
 } from "./WelcomeStage";
-import { useShell } from "./shell-context";
 
 export function PlayingOn({
   state,

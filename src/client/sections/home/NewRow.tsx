@@ -1,5 +1,6 @@
-import { memo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { memo } from "react";
+
 import { newestQuery } from "@/api/providers";
 import { providerItemShape } from "@/art-shape";
 import { MediaTile } from "@/components/MediaTile";
@@ -9,6 +10,7 @@ import { mediaCaption, metaLine } from "@/media-caption";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import { formatSeen } from "@/time-format";
+
 import { providerNames } from "../../../shared/providers";
 import { homeRowLabels, useKeptOrder } from "./home-rows";
 import { DidntLoadShelf, shelfLength } from "./HomeSources";

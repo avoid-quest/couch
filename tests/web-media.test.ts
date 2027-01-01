@@ -1,12 +1,14 @@
-import { Blocked } from "@avoid.quest/sources";
 import { expect, spyOn, test } from "bun:test";
-import { createWebMediaResolver } from "../src/server/web-media";
-import { catalogueTransport } from "../src/server/providers/http";
-import { inspectOtherSite } from "../src/server/other-sites";
-import { ExtractionError, UnavailableError } from "../src/server/media-errors";
-import * as spotify from "../src/server/providers/spotify";
-import * as youtube from "../src/server/youtube-playback";
+
+import { Blocked } from "@avoid.quest/sources";
+
 import { videoQualityOffers } from "../src/client/video-quality";
+import { ExtractionError, UnavailableError } from "../src/server/media-errors";
+import { inspectOtherSite } from "../src/server/other-sites";
+import { catalogueTransport } from "../src/server/providers/http";
+import * as spotify from "../src/server/providers/spotify";
+import { createWebMediaResolver } from "../src/server/web-media";
+import * as youtube from "../src/server/youtube-playback";
 import { supportsWebVideoQuality } from "../src/shared/video-quality";
 
 test("the player offers each picture once, as its strictest choice", () => {

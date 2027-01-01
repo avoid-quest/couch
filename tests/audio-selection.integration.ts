@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
+
 import { createSession } from "../src/server/session";
 import { openStore } from "../src/server/store";
 import type { PlaybackCommand, SessionState } from "../src/shared/protocol";

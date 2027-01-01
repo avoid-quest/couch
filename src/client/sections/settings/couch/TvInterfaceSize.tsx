@@ -1,16 +1,18 @@
-import { useMutation } from "@tanstack/react-query";
-import { Problem } from "@/components/Problem";
-import { ChoiceGroup } from "@/components/ChoiceGroup";
-import { SettingsRow } from "@/components/SettingsRow";
 import { Button } from "@avoid.quest/ui";
+import { useMutation } from "@tanstack/react-query";
+
+import { apiSend } from "@/api/client";
+import { ChoiceGroup } from "@/components/ChoiceGroup";
+import { Problem } from "@/components/Problem";
+import { SettingsRow } from "@/components/SettingsRow";
+
 import {
   interfaceSizes,
   type InterfaceSize,
   type TvAppearance,
 } from "../../../../shared/appearance";
-import type { Credentials } from "../../../session/session";
-import { apiSend } from "@/api/client";
 import { usePreviewSeconds } from "../../../interface-size";
+import type { Credentials } from "../../../session/session";
 
 const sizeChoices = interfaceSizes.map((size) => ({
   value: String(size.value),

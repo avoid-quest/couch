@@ -1,5 +1,6 @@
-import type { RefObject } from "react";
 import { useControlsShown as useShown } from "@avoid.quest/ui/video";
+import type { RefObject } from "react";
+
 import { isInNotice } from "@/toasts";
 
 const opened =

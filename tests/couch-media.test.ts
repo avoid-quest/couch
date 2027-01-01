@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
-import type { Action } from "../src/shared/protocol";
+
 import {
   CouchMedia,
   onlyVolume,
   type CouchMediaSource,
 } from "../src/client/session/couch-media";
+import type { Action } from "../src/shared/protocol";
 
 const source = (patch: Partial<CouchMediaSource> = {}): CouchMediaSource => ({
   playbackId: "playback",

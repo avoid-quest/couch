@@ -1,21 +1,3 @@
-import { DidntLoad } from "@/components/Problem";
-import { MediaRowsSkeleton } from "@/components/LoadingMedia";
-import { useDebouncedValue } from "@tanstack/react-pacer";
-import { useEffect } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import {
-  defaultStringifySearch,
-  useLocation,
-  useNavigate,
-} from "@tanstack/react-router";
-import { iptvGuideQuery } from "@/api/iptv";
-import { providerPageSize } from "../../../shared/providers";
-import { BrowsePagination } from "@/components/BrowsePagination";
-import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
-import { MediaArtwork } from "@/components/MediaArtwork";
-import { MediaList, MediaRow } from "@/components/MediaRow";
-import { NoPlaylists } from "@/components/NoPlaylists";
-import { PageHeader } from "@/components/PageHeader";
 import {
   Button,
   Empty,
@@ -23,12 +5,32 @@ import {
   EmptyDescription,
   EmptyHeader,
 } from "@avoid.quest/ui";
+import { useDebouncedValue } from "@tanstack/react-pacer";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  defaultStringifySearch,
+  useLocation,
+  useNavigate,
+} from "@tanstack/react-router";
+import { useEffect } from "react";
+
+import { iptvGuideQuery } from "@/api/iptv";
+import { BrowsePagination } from "@/components/BrowsePagination";
+import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
 import { Strip } from "@/components/ContentFilters";
 import { FilterSelect } from "@/components/FilterSelect";
+import { MediaRowsSkeleton } from "@/components/LoadingMedia";
+import { MediaArtwork } from "@/components/MediaArtwork";
+import { MediaList, MediaRow } from "@/components/MediaRow";
+import { NoPlaylists } from "@/components/NoPlaylists";
+import { PageHeader } from "@/components/PageHeader";
+import { DidntLoad } from "@/components/Problem";
 import { SearchHere } from "@/page-field";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
+
 import type { GuideChannel } from "../../../shared/iptv";
+import { providerPageSize } from "../../../shared/providers";
 import {
   channelMeta,
   useChannelActions,

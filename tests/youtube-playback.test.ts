@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
+
 import type { MediaDelivery, StreamFormat } from "@avoid.quest/sources";
-import { selectYouTubeMedia as select } from "../src/server/youtube-playback";
-import { createWebMediaResolver } from "../src/server/web-media";
-import { catalogueTransport } from "../src/server/providers/http";
+
 import { UnavailableError } from "../src/server/media-errors";
+import { catalogueTransport } from "../src/server/providers/http";
+import { createWebMediaResolver } from "../src/server/web-media";
+import { selectYouTubeMedia as select } from "../src/server/youtube-playback";
 
 type Site = { fetch: typeof fetch };
 const selectYouTubeMedia = (

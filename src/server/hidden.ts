@@ -1,7 +1,8 @@
 import { SecureRandom } from "effect/crypto";
-import { openDatabase } from "./sqlite";
+
 import type { HiddenRule } from "../shared/hidden";
 import { ControllerError, settingField, failure } from "./devices";
+import { openDatabase } from "./sqlite";
 
 const limit = 1000;
 const text = (value: unknown, max: number) =>

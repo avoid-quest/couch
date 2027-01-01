@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { readCollectionSearch } from "../src/client/collection-pagination";
 import { collectionLocation } from "../src/client/detail-navigation";
 import { partToOpen } from "../src/client/sections/find/Parts";

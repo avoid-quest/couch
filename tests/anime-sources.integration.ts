@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createProviders } from "../src/server/providers";
+
 import { createContinuationResolver } from "../src/server/continuation";
+import { createProviders } from "../src/server/providers";
 import type { ProviderItem, ProviderPage } from "../src/shared/providers";
 
 const sources = [

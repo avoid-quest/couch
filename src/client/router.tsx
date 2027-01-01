@@ -1,4 +1,5 @@
 import { createRouter } from "@tanstack/react-router";
+
 import { scrollKey } from "./detail-navigation";
 import { routeTree } from "./routeTree.gen";
 

@@ -1,12 +1,14 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
+import { test } from "node:test";
 import { isDeepStrictEqual } from "node:util";
+
 import { effect } from "@avoid.quest/media/opendaw";
+
 import { playbackCapabilities } from "../src/client/components/PlaybackTransport";
 import type { ServerMessage } from "../src/shared/protocol";
-import { liveFixture } from "./live-input.fixture";
 import { joined, loadsSince, until } from "./joined-rooms.fixture";
+import { liveFixture } from "./live-input.fixture";
 
 const isListening = (client: { messages: ServerMessage[] }) => {
   const last = client.messages.findLast(

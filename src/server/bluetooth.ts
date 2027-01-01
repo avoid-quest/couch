@@ -1,6 +1,7 @@
 import { Predicate } from "effect";
-import type { DeviceIdentity } from "../shared/devices";
+
 import type { BluetoothAction, BluetoothState } from "../shared/bluetooth";
+import type { DeviceIdentity } from "../shared/devices";
 import { ControllerError, json, settingField, errorAnswer } from "./devices";
 import { ADMIN_ONLY } from "./messages";
 

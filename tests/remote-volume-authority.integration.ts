@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
 
 for (const guarded of [true, false])

@@ -1,14 +1,16 @@
 import type { ReactNode } from "react";
+
+import { cn } from "@/lib/utils";
+import { metaLine } from "@/media-caption";
+import { useRadioClock } from "@/radio-clock";
+import { isToday, language } from "@/time-format";
+
 import type {
   RadioProgrammeDetails,
   RadioScheduleEntry,
 } from "../../shared/radio";
 import { ProgressLine } from "./DurationBar";
-import { useRadioClock } from "@/radio-clock";
 import { CoverFrame, MediaArtwork } from "./MediaArtwork";
-import { metaLine } from "@/media-caption";
-import { isToday, language } from "@/time-format";
-import { cn } from "@/lib/utils";
 
 export const radioTime = (at: number, now = Date.now()) =>
   new Date(at).toLocaleString(language, {

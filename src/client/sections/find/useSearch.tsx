@@ -1,13 +1,15 @@
+import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useDeferredValue, useMemo, useState } from "react";
+
 import { askAfter, askFrom } from "@/search";
 import { canReturn, houseSource } from "@/search-route";
 import { hasScope, type SearchScope } from "@/search-scope";
-import { useDebouncedValue } from "@tanstack/react-pacer";
-import { useSessionGate } from "@/session/session-context";
 import { useShell } from "@/sections/shell/shell-context";
+import { useSessionGate } from "@/session/session-context";
+
 import { providerNames, type ProviderId } from "../../../shared/providers";
-import { pressPlays } from "./search-hits";
 import { sourceOrder, useSearchGroups, type GroupId } from "./search-groups";
+import { pressPlays } from "./search-hits";
 import {
   useOnlineSearchSource,
   useSearchAction,
@@ -17,8 +19,8 @@ import {
 import { useRadioSearchSources } from "./SearchRadioResults";
 import { useHouseHits } from "./useHouseHits";
 import { useHouseThings } from "./useHouseThings";
-import { useLiveTvHits } from "./useLiveTvHits";
 import { useLiveSourceHits } from "./useLiveSourceHits";
+import { useLiveTvHits } from "./useLiveTvHits";
 
 const emptyHits: SearchHit[] = [];
 const pressedLists = new WeakMap<SearchHit[], SearchHit[]>();

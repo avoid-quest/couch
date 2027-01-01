@@ -1,14 +1,16 @@
-import { useState } from "react";
+import { Button, Confirm } from "@avoid.quest/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { NotSaved, Problem } from "@/components/Problem";
+import { useState } from "react";
+
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { airplayQuery } from "@/api/settings";
+import { NotSaved, Problem } from "@/components/Problem";
 import {
   SettingsRow,
   SettingsSection,
   SwitchRow,
 } from "@/components/SettingsRow";
-import { Button, Confirm } from "@avoid.quest/ui";
+
 import type {
   AirPlayAvailability,
   AirPlayState,

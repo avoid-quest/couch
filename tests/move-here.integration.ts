@@ -1,8 +1,9 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { liveFixture } from "./live-input.fixture";
+import { test } from "node:test";
+
 import { joined, loadsSince, until } from "./joined-rooms.fixture";
+import { liveFixture } from "./live-input.fixture";
 
 for (const picture of [false, true])
   test(

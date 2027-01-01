@@ -1,6 +1,7 @@
 import { readFile, readdir, readlink } from "node:fs/promises";
-import { basename } from "node:path";
 import os from "node:os";
+import { basename } from "node:path";
+
 import { redact } from "./redact.js";
 
 export const schema = "couch-evidence/1";

@@ -12,7 +12,9 @@ import {
 } from "node:fs/promises";
 import { basename, delimiter, dirname, join, resolve, sep } from "node:path";
 import { promisify } from "node:util";
+
 import { unzip, type AsyncUnzipOptions, type Unzipped } from "fflate";
+
 import type { HelperUpdate } from "../shared/helper-updates";
 import { readStatus, updateStatus, type SelectedHelper } from "./helper-status";
 

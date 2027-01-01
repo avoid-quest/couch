@@ -1,6 +1,7 @@
 import { test, expect } from "bun:test";
-import { streamingCommunityBrowse } from "../src/server/streamingcommunity";
+
 import { catalogueTransport } from "../src/server/providers/http";
+import { streamingCommunityBrowse } from "../src/server/streamingcommunity";
 
 function catalog(total?: number) {
   return (async (input: RequestInfo | URL) => {

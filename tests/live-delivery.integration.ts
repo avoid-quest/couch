@@ -1,8 +1,9 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { sendspinGroup } from "../src/server/sendspin-group";
 import type { PlaybackCommand } from "../src/shared/protocol";
 import { liveFixture, until } from "./live-input.fixture";
-import { sendspinGroup } from "../src/server/sendspin-group";
 
 type Fixture = Awaited<ReturnType<typeof liveFixture>>;
 type Receiver = Fixture["receiver"];

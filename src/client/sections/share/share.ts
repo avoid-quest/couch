@@ -5,6 +5,7 @@ import {
   Volume2,
   type LucideIcon,
 } from "lucide-react";
+
 import { metaLine } from "@/media-caption";
 import { deviceId } from "@/session/device-id";
 import type { LiveSharing } from "@/session/live";
@@ -16,6 +17,7 @@ import {
   soundActions,
   type Row,
 } from "@/session/where-it-plays";
+
 import type { CaptureKind, CaptureSource } from "../../../shared/capture";
 import {
   defaultLiveFrameRate,

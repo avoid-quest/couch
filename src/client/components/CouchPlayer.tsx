@@ -1,8 +1,7 @@
 import { VideoPlayer } from "@avoid.quest/ui/video";
 import { useContext, useLayoutEffect, useState, type ReactNode } from "react";
-import type { Action } from "../../shared/protocol";
-import { playbackSpeeds } from "../../shared/playback-default";
-import { isRadio } from "../../shared/radio";
+
+import { localMedia, useBufferedEnd } from "@/session/buffered";
 import {
   CouchMedia,
   onlyVolume,
@@ -13,9 +12,12 @@ import {
   PlaybackClockContext,
   type PlaybackClock,
 } from "@/session/playback-clock";
-import { localMedia, useBufferedEnd } from "@/session/buffered";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
+
+import { playbackSpeeds } from "../../shared/playback-default";
+import type { Action } from "../../shared/protocol";
+import { isRadio } from "../../shared/radio";
 import { muted, stalls } from "./PlaybackTransport";
 
 export function CouchPlayer({

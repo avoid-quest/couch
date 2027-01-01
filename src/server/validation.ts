@@ -1,9 +1,14 @@
+import { isCompressorPatch } from "@avoid.quest/media/effects";
 import { Predicate } from "effect";
+
+import { isDeviceSharing } from "../shared/device-sharing";
 import type {
   LiveFailedMessage,
   LiveSignalMessage,
   LiveUploadFailedMessage,
 } from "../shared/live-input";
+import type { MediaCollection } from "../shared/media";
+import { isPlayOn, type PlayOutput } from "../shared/play-on";
 import type {
   Action,
   BehindMessage,
@@ -12,18 +17,14 @@ import type {
   PlayerState,
   QueueEntry,
 } from "../shared/protocol";
-import type { MediaCollection } from "../shared/media";
 import {
   maxCollectionIndex,
   providerForUrl,
   providerNames,
 } from "../shared/providers";
-import { isDeviceSharing } from "../shared/device-sharing";
-import { isPlayOn, type PlayOutput } from "../shared/play-on";
-import { isCompressorPatch } from "@avoid.quest/media/effects";
+import { MAX_TONE } from "../shared/tone";
 import { parseFxSettings } from "./fx";
 import { safePlaybackError } from "./playback-log";
-import { MAX_TONE } from "../shared/tone";
 
 const id = (value: unknown): value is string =>
   typeof value === "string" && /^[\w-]{1,80}$/.test(value);

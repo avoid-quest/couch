@@ -1,7 +1,3 @@
-import type { LucideIcon } from "lucide-react";
-import { errorText } from "@/error-text";
-import { browserActions } from "@/original-page";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -10,13 +6,37 @@ import {
   type InfiniteData,
   type InfiniteQueryObserverResult,
 } from "@tanstack/react-query";
+import type { LucideIcon } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+
+import { useHidden } from "@/api/hidden";
+import { historyQuery } from "@/api/progress";
+import {
+  providerBrowseQuery,
+  providerPageQuery,
+  providerFavoritesQuery,
+  type ProviderSearchPage,
+} from "@/api/providers";
+import { collectionLinks } from "@/collection-target";
+import { usePlayOn } from "@/components/PlayOn";
+import type { MenuAction } from "@/components/RowMenu";
 import { collectionLocation } from "@/detail-navigation";
-import type { Action } from "../../../shared/protocol";
+import { errorText } from "@/error-text";
+import { episodeLabel } from "@/media-caption";
+import { browserActions } from "@/original-page";
+import { linkPlays } from "@/pasted-link";
+import { useHomeVerb } from "@/sections/home/home-rows";
+import { useSave, type Save } from "@/sections/saved/save";
+import { useOptionalSessionGate } from "@/session/session-context";
+import { failed } from "@/toasts";
+
+import type { GuideChannel } from "../../../shared/iptv";
 import type {
   CollectionLink,
   MediaCollection,
   CoverSizes,
 } from "../../../shared/media";
+import type { Action } from "../../../shared/protocol";
 import type {
   ProviderId,
   ProviderItem,
@@ -29,31 +49,13 @@ import {
   providerMediaPage,
   providerShape,
 } from "../../../shared/providers";
-import {
-  providerBrowseQuery,
-  providerPageQuery,
-  providerFavoritesQuery,
-  type ProviderSearchPage,
-} from "@/api/providers";
-import { useHidden } from "@/api/hidden";
-import { useHomeVerb } from "@/sections/home/home-rows";
-import { useSave, type Save } from "@/sections/saved/save";
-import { historyQuery } from "@/api/progress";
-import { usePlayOn } from "@/components/PlayOn";
-import { useOptionalSessionGate } from "@/session/session-context";
-import { failed } from "@/toasts";
-import type { MenuAction } from "@/components/RowMenu";
+import type { HistoryItem } from "../../../shared/viewing";
 import {
   listsPlaying,
   nextEpisode,
   progressFor,
   seriesResumeFor,
 } from "./provider-progress";
-import type { GuideChannel } from "../../../shared/iptv";
-import type { HistoryItem } from "../../../shared/viewing";
-import { collectionLinks } from "@/collection-target";
-import { linkPlays } from "@/pasted-link";
-import { episodeLabel } from "@/media-caption";
 
 const samePage = (a: string, b: string) => {
   try {
@@ -157,8 +159,8 @@ export type SearchPlaybackProps = {
   onCommand?: (action: Action) => Promise<boolean>;
 };
 export { providerNames } from "../../../shared/providers";
-import { providerNames } from "../../../shared/providers";
 import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
+import { providerNames } from "../../../shared/providers";
 export function useSearchAction(
   props: Pick<SearchPlaybackProps, "origin" | "token" | "connected">
 ) {

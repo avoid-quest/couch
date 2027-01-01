@@ -1,5 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
+
 import { focusManager, QueryObserver } from "@tanstack/react-query";
+
 import { createQueries, outdate } from "../src/client/session/queries";
 
 afterEach(() => focusManager.setFocused(undefined));

@@ -1,5 +1,5 @@
-import type { PlayerState } from "./protocol";
 import type { AirPlayAvailability } from "./airplay";
+import type { PlayerState } from "./protocol";
 
 export type ConnectionDetails = {
   lanError?: string | null;

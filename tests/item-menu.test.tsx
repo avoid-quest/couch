@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { startHold } from "../src/client/hold";
 
 const wait = (milliseconds: number) =>

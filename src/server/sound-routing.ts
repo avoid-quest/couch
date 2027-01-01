@@ -1,7 +1,9 @@
-import { Predicate } from "effect";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
+
+import { Predicate } from "effect";
+
 import type {
   SavedSoundProfile,
   SoundInventory,

@@ -1,4 +1,5 @@
-import { useId } from "react";
+import { Button, ButtonLink, Label, Switch, Toggle } from "@avoid.quest/ui";
+import { VolumeControl } from "@avoid.quest/ui/video";
 import { Link } from "@tanstack/react-router";
 import {
   ChevronRight,
@@ -7,8 +8,8 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { Button, ButtonLink, Label, Switch, Toggle } from "@avoid.quest/ui";
-import { VolumeControl } from "@avoid.quest/ui/video";
+import { useId } from "react";
+
 import { DeviceName } from "@/components/DeviceName";
 import { DevicePlayer } from "@/components/PlaybackTransport";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,7 @@ import {
   volumeAction,
   type Row,
 } from "@/session/where-it-plays";
+
 import type { Action } from "../../../shared/protocol";
 import { nameOf, rowName, type MixerProps } from "./parts";
 

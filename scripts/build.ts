@@ -1,5 +1,6 @@
-import { version } from "../package.json";
 import { build as viteBuild } from "vite";
+
+import { version } from "../package.json";
 import { buildApp, buildCore, coreBundle } from "./core";
 
 const revision = Bun.spawnSync(["git", "rev-parse", "HEAD"])

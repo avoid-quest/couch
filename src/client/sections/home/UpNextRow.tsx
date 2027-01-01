@@ -1,23 +1,25 @@
-import { useContext, useRef, useState } from "react";
 import { Button, formatMediaDuration, lazyPart } from "@avoid.quest/ui";
+import { useContext, useRef, useState } from "react";
+
+import { entryShape } from "@/art-shape";
 import { useDurationClock } from "@/components/DurationBar";
 import { LoadBoundary } from "@/components/LoadBoundary";
-import { entryShape } from "@/art-shape";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { Pane } from "@/components/Pane";
 import { ShelfHeading } from "@/components/Shelf";
 import { mediaCaption, metaLine } from "@/media-caption";
-import { useSave } from "@/sections/saved/save";
 import {
   useQueueActions,
   type QueueActionsProps,
 } from "@/sections/now/QueueActions";
+import { useSave } from "@/sections/saved/save";
 import { useShell } from "@/sections/shell/shell-context";
 import { PlaybackClockContext, positionAt } from "@/session/playback-clock";
 import { playbackControls } from "@/session/playback-controls";
 import { useSessionGate } from "@/session/session-context";
 import { formatEndTime, knownLength } from "@/time-format";
+
 import type { QueueEntry } from "../../../shared/protocol";
 import { homeRowLabels } from "./home-rows";
 

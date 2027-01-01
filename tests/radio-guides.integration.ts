@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import { readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { test } from "node:test";
+
 import { createRadio } from "../src/server/radio";
-import { Database } from "../src/server/sqlite";
-import { createRadioSettings } from "../src/server/radio-settings";
 import { readRadioSource } from "../src/server/radio-playlists";
+import { createRadioSettings } from "../src/server/radio-settings";
+import { Database } from "../src/server/sqlite";
 import { avoidRadioPlaylistId, radioNow } from "../src/shared/radio";
 
 const m3u = readFileSync("tests/fixtures/radio/community.m3u", "utf8");

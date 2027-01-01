@@ -1,7 +1,8 @@
-import { useId, type ComponentProps, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
 import { CouchMark } from "@avoid.quest/ui";
+import { useId, type ComponentProps, type ReactNode } from "react";
+
 import { BigTitle } from "@/components/BigPicture";
+import { cn } from "@/lib/utils";
 
 export function Onboarding({
   title,

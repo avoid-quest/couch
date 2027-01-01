@@ -1,19 +1,21 @@
-import { NotSaved } from "@/components/Problem";
-import { playbackControls } from "@/session/playback-controls";
-import type { PlaybackControls } from "../../../../shared/protocol";
 import { useMutation } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+
 import { ChoiceRow } from "@/components/ChoiceRow";
+import { NotSaved } from "@/components/Problem";
 import { SettingsSection, SwitchRow } from "@/components/SettingsRow";
-import { Advanced } from "../Advanced";
-import type { WatchingProfile } from "../../../../shared/viewing";
+import { playbackControls } from "@/session/playback-controls";
+
+import { playbackSpeeds } from "../../../../shared/playback-default";
+import type { PlaybackControls } from "../../../../shared/protocol";
 import type {
   Action,
   PlaybackPreferences as Preferences,
   ProfilePlaybackPreferences,
 } from "../../../../shared/protocol";
+import type { WatchingProfile } from "../../../../shared/viewing";
 import { playbackLanguages } from "../../../playback-languages";
-import { playbackSpeeds } from "../../../../shared/playback-default";
+import { Advanced } from "../Advanced";
 
 const original = "original";
 

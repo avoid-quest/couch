@@ -2,6 +2,7 @@ import { apiSend, type ApiCredentials } from "@/api/client";
 import { useOptionalSessionGate } from "@/session/session-context";
 import { wasAnswered } from "@/session/what-failed";
 import { failed } from "@/toasts";
+
 import type { HistoryItem } from "../../../shared/viewing";
 
 export function useQueuePlayed(credentials: ApiCredentials) {

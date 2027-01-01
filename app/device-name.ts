@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+
 import { Database } from "../src/server/sqlite";
 import { normalizeDeviceName, UNNAMED_COUCH } from "../src/shared/devices";
 

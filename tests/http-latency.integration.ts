@@ -1,15 +1,17 @@
-import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 import * as http from "node:http";
 import * as https from "node:https";
 import * as net from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
+
 import { WebSocket } from "ws";
+
 import { certificate } from "../src/server/certificate";
 import { serve } from "../src/server/http";
 import { createPassThrough } from "../src/server/pass-through";

@@ -1,11 +1,13 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
+
 import { serverNowUs } from "@sonn-audio/node-sendspin";
+
+import { opusDuration, ownMemory, tsOpusPackets } from "./audio-packets";
 import {
   validateCapturePacket,
   type CaptureAudioPacket,
 } from "./capture-audio";
-import { opusDuration, ownMemory, tsOpusPackets } from "./audio-packets";
 
 export type Ffmpeg = () => Promise<
   string | { path: string; release: () => void }

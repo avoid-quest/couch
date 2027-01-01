@@ -4,14 +4,15 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { couchApp } from "./session/native-context";
-import { isTvPresentation } from "./session/presentation";
+
 import {
   defaultTvAppearance,
   isInterfaceSize,
   type InterfaceSize,
   type TvAppearance,
 } from "../shared/appearance";
+import { couchApp } from "./session/native-context";
+import { isTvPresentation } from "./session/presentation";
 
 const key = "couch.remote-interface-size";
 const changed = "couch-interface-size";

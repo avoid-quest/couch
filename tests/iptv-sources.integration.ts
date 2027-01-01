@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { createGuide } from "../src/server/iptv";
 
 test("an edit with a null guide URL removes the guide and its programmes; a blank one keeps it", async () => {

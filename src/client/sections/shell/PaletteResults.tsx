@@ -1,20 +1,21 @@
-import { memo, useRef, type PointerEvent, type ReactNode } from "react";
+import { Kbd, Spinner } from "@avoid.quest/ui";
 import { Ellipsis } from "lucide-react";
+import { memo, useRef, type PointerEvent, type ReactNode } from "react";
+
+import { CoverFrame } from "@/components/MediaArtwork";
+import { FROM_START, usePlayOn } from "@/components/PlayOn";
 import { CommandItem } from "@/components/ui/command";
 import { TRY_AGAIN } from "@/copy";
-import { Kbd, Spinner } from "@avoid.quest/ui";
-import { FROM_START, usePlayOn } from "@/components/PlayOn";
-import { cn } from "@/lib/utils";
 import { startHold } from "@/hold";
+import { cn } from "@/lib/utils";
 import type { SearchScope } from "@/search-scope";
+import { coverOf, HitArt } from "@/sections/find/Hits";
+import { groupLabels } from "@/sections/find/search-groups";
+import { resultMeta, names } from "@/sections/find/search-hits";
 import type {
   SearchHit,
   SearchResultSummary,
 } from "@/sections/find/SearchOnlineResults";
-import { CoverFrame } from "@/components/MediaArtwork";
-import { coverOf, HitArt } from "@/sections/find/Hits";
-import { groupLabels } from "@/sections/find/search-groups";
-import { resultMeta, names } from "@/sections/find/search-hits";
 import { useSearch } from "@/sections/find/useSearch";
 
 const perKind = 3;

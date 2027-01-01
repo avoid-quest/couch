@@ -1,15 +1,17 @@
-import { memo } from "react";
 import { Button, ButtonLink, Skeleton, Spinner } from "@avoid.quest/ui";
-import { CoverFrame } from "@/components/MediaArtwork";
+import { memo } from "react";
+
 import { ContentLink } from "@/components/ContentLink";
 import { verbRow } from "@/components/DetailHeader";
 import { ArtLevel, useLevel } from "@/components/Level";
+import { CoverFrame } from "@/components/MediaArtwork";
 import { useRelatedMenu } from "@/components/MediaContext";
 import { PlayButton } from "@/components/PlayButton";
 import { waysOf } from "@/components/PlayOn";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
 import { detailHref, plainClick } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
+
 import { coverOf, HitArt, hitRelated } from "./Hits";
 import { hitSources, resultMeta } from "./search-hits";
 import type { SearchHit } from "./SearchOnlineResults";

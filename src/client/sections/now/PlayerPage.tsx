@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation } from "@tanstack/react-router";
 import { FullscreenButton } from "@avoid.quest/ui/video";
-import { usePageLight } from "@/light";
+import { useLocation } from "@tanstack/react-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+
 import { IdentifySong } from "@/components/IdentifySong";
 import { PlaybackGear } from "@/components/PlaybackGear";
 import { playbackCapabilities } from "@/components/PlaybackTransport";
 import { coverAt } from "@/cover";
 import { restoreDetailFocus } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
+import { usePageLight } from "@/light";
 import { isByKeys, openLayer } from "@/navigation";
 import { useHere } from "@/session/here";
 import { playbackControls } from "@/session/playback-controls";
@@ -15,7 +16,9 @@ import { useSessionGate } from "@/session/session-context";
 import { isInNotice } from "@/toasts";
 import { useCouchHotkeys } from "@/useCouchHotkeys";
 import { useRoomForText } from "@/useRoom";
+
 import { NextUp } from "./NextUp";
+import { hasChapters } from "./player-presentation";
 import { PlayerBand } from "./PlayerBand";
 import { PlayerInfo } from "./PlayerInfo";
 import { PlayerPicture } from "./PlayerPicture";
@@ -23,13 +26,12 @@ import { PlayerStatus } from "./PlayerStatus";
 import { PlayerSummary } from "./PlayerSummary";
 import { PlayerTop } from "./PlayerTop";
 import { QueuePanel } from "./QueuePanel";
+import { useHeardHere } from "./StationDay";
 import { useControlsShown } from "./useControlsShown";
+import { usePlayerCopy } from "./usePlayerCopy";
 import { usePlayerFullscreen } from "./usePlayerFullscreen";
 import { usePlayerInfo } from "./usePlayerInfo";
 import { usePlayerKeys, wayOnButton } from "./usePlayerKeys";
-import { useHeardHere } from "./StationDay";
-import { hasChapters } from "./player-presentation";
-import { usePlayerCopy } from "./usePlayerCopy";
 import { usePlaying } from "./usePlaying";
 
 export function PlayerPage({

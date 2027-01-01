@@ -1,12 +1,14 @@
-import type { RefObject } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Button } from "@avoid.quest/ui";
+import { useQuery } from "@tanstack/react-query";
+import type { RefObject } from "react";
+
 import { providerPageQuery } from "@/api/providers";
 import { Description } from "@/components/DetailHeader";
 import { useEndTime } from "@/components/PlaybackTransport";
 import { useDetailNavigation } from "@/detail-navigation";
 import { queuePageUrl } from "@/original-page";
 import type { ClientSessionState } from "@/session/session";
+
 import { providerForUrl } from "../../../shared/providers";
 import { usePlayerCopy } from "./usePlayerCopy";
 import { usePlaying } from "./usePlaying";

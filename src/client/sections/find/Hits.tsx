@@ -1,20 +1,22 @@
-import { DidntLoad } from "@/components/Problem";
-import { playbackStatus } from "@/playback-status";
-import { useOptionalSessionGate } from "@/session/session-context";
-import { memo } from "react";
 import { Button, formatMediaDuration } from "@avoid.quest/ui";
+import { memo } from "react";
+
+import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
+import { MediaTile } from "@/components/MediaTile";
+import { DidntLoad } from "@/components/Problem";
+import { RadioSlot } from "@/components/RadioSchedule";
+import { episodeRow, metaLine } from "@/media-caption";
+import { playbackStatus } from "@/playback-status";
+import { useChannelLogo } from "@/sections/home/live-tv-channels";
+import { useOptionalSessionGate } from "@/session/session-context";
+
+import type { GuideChannel } from "../../../shared/iptv";
+import { hitMeta, hitSources, names, shapeOf } from "./search-hits";
 import {
   type SearchHit,
   type SearchResultSummary,
 } from "./SearchOnlineResults";
-import { MediaTile } from "@/components/MediaTile";
-import { useChannelLogo } from "@/sections/home/live-tv-channels";
-import type { GuideChannel } from "../../../shared/iptv";
-import { episodeRow, metaLine } from "@/media-caption";
-import { MediaArtwork } from "@/components/MediaArtwork";
-import { RadioSlot } from "@/components/RadioSchedule";
-import { hitMeta, hitSources, names, shapeOf } from "./search-hits";
 
 export function HitArt({
   hit,

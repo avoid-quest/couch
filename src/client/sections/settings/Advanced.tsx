@@ -1,12 +1,12 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { useLocation } from "@tanstack/react-router";
-import { ChevronDown } from "lucide-react";
 import {
   Button,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@avoid.quest/ui";
+import { useLocation } from "@tanstack/react-router";
+import { ChevronDown } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 
 export function Advanced({ children }: { children: ReactNode }) {
   const { setting, __TSR_key: visit } = useLocation({

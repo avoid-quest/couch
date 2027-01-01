@@ -1,5 +1,5 @@
-import { errorText } from "../error-text";
 import { isUpdateVersion, type UpdateState } from "../../shared/updates";
+import { errorText } from "../error-text";
 
 export type UpdateBatch = {
   items: Array<{

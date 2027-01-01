@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
-import { createRequire } from "node:module";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+
 import { build } from "../package.json";
 
 test("Node loads the afterPack hook as electron-builder does", () => {

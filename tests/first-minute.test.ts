@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+
+import { firstChoice } from "../src/client/session/first-choice";
 import {
   liveInTheHouse,
   playOnToo,
@@ -6,7 +8,6 @@ import {
   playsInTheHouse,
   playStation,
 } from "../src/client/session/first-minute";
-import { firstChoice } from "../src/client/session/first-choice";
 import { linkedCodeAfter } from "../src/client/session/pairing-link";
 import type { AppMode } from "../src/shared/app-bridge";
 import type { DeviceSummary, PlaybackSummary } from "../src/shared/protocol";

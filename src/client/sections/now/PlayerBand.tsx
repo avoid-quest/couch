@@ -1,7 +1,8 @@
-import { useRef, type RefObject } from "react";
-import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { PlayerControl, PlayerControls } from "@avoid.quest/ui";
 import { CaptionsButton, FullscreenButton } from "@avoid.quest/ui/video";
+import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+import { useRef, type RefObject } from "react";
+
 import { PlaybackGear } from "@/components/PlaybackGear";
 import {
   NextButton,
@@ -14,12 +15,13 @@ import {
 } from "@/components/PlaybackTransport";
 import { RadioProgress } from "@/components/RadioSchedule";
 import { cn } from "@/lib/utils";
-import { usePlaybackClock } from "@/session/playback-clock";
-import { useRoomForText } from "@/useRoom";
 import { DevicesButton } from "@/sections/mixer/DevicesButton";
 import { useBottomBar } from "@/sections/shell/bottom-bar";
-import { chapterAt, comesNext } from "./player-presentation";
+import { usePlaybackClock } from "@/session/playback-clock";
+import { useRoomForText } from "@/useRoom";
+
 import { ChaptersTool } from "./ChaptersTool";
+import { chapterAt, comesNext } from "./player-presentation";
 import { PlayerEndTime } from "./PlayerInfo";
 import { hasUpNext } from "./UpNextButton";
 import { UpNextTool } from "./UpNextTool";

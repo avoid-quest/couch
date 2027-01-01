@@ -1,6 +1,6 @@
-import type { ClientSessionState } from "./session/session";
 import { deviceName } from "./copy";
 import { deviceId } from "./session/device-id";
+import type { ClientSessionState } from "./session/session";
 
 export function playbackStatus(
   state: ClientSessionState | null | undefined,

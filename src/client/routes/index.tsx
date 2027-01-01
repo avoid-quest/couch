@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+
 import { HomePage } from "../sections/home/HomePage";
 
 export const Route = createFileRoute("/")({

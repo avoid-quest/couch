@@ -1,3 +1,6 @@
+import { isDeviceId, type DeviceIdentity } from "../shared/devices";
+import type { HelperUpdates } from "../shared/helper-updates";
+import type { ReleaseHistory } from "../shared/releases";
 import {
   isUpdateChannel,
   isUpdateVersion,
@@ -6,9 +9,6 @@ import {
   type UpdateState,
   type UpdateTarget,
 } from "../shared/updates";
-import type { ReleaseHistory } from "../shared/releases";
-import type { HelperUpdates } from "../shared/helper-updates";
-import { isDeviceId, type DeviceIdentity } from "../shared/devices";
 import {
   ControllerError,
   json,

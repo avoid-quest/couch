@@ -1,9 +1,11 @@
-import { session } from "electron";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
+
+import { session } from "electron";
+
 import { appUpdateName, type AppManifest } from "../src/shared/updates";
 
 const releases = "https://github.com/avoid-quest/couch/releases/download";

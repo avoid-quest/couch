@@ -1,13 +1,15 @@
-import type { ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { usePageLight } from "@/light";
+import type { ReactNode } from "react";
+
+import { shapeRatio } from "@/art-shape";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { shareSign } from "@/components/share-sign";
-import { shapeRatio } from "@/art-shape";
 import { coverAt } from "@/cover";
 import { cn } from "@/lib/utils";
+import { usePageLight } from "@/light";
 import { useWhatPlays } from "@/sections/now/useWhatPlays";
 import { useSessionGate } from "@/session/session-context";
+
 import type { PlaybackSummary } from "../../../shared/protocol";
 import { Onboarding } from "./Onboarding";
 import { useShell } from "./shell-context";

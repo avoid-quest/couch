@@ -6,8 +6,10 @@ import {
   TvIcon,
   type LucideProps,
 } from "lucide-react";
+
 import { deviceId } from "@/session/device-id";
 import { deviceKind } from "@/session/presentation";
+
 import type { DeviceSummary } from "../../shared/protocol";
 
 const ownIcons = {

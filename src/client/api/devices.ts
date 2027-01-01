@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+
 import type { Device } from "../../shared/devices";
 import { apiJson, type ApiCredentials } from "./client";
 

@@ -1,10 +1,12 @@
 import { useMemo } from "react";
+
 import { historyShape } from "@/art-shape";
 import { MediaTile } from "@/components/MediaTile";
 import { ShelfHeading, Wall } from "@/components/Shelf";
 import { itemLocation } from "@/detail-navigation";
 import { howFar } from "@/sections/home/continue";
 import { useHistoryActions } from "@/sections/home/item-menus";
+
 import type { HistoryItem } from "../../../shared/viewing";
 import { playedCaption, playedIn, type Played } from "./played";
 

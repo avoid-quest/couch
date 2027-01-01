@@ -1,10 +1,12 @@
 import { expect, mock, test } from "bun:test";
+
+import type { PlayerMedia, VideoPlayerProps } from "@avoid.quest/ui/video";
 import { createElement, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { Action, PlaybackControls } from "../src/shared/protocol";
-import type { useCouchHotkeys } from "../src/client/useCouchHotkeys";
+
 import type { ClientSessionState } from "../src/client/session/session";
-import type { PlayerMedia, VideoPlayerProps } from "@avoid.quest/ui/video";
+import type { useCouchHotkeys } from "../src/client/useCouchHotkeys";
+import type { Action, PlaybackControls } from "../src/shared/protocol";
 
 const effects: (() => void | (() => void))[] = [];
 const react = await import("react");

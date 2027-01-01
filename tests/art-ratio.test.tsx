@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
+
 import { renderToStaticMarkup } from "react-dom/server";
 
 const cover = "https://media.example/cover.jpg";

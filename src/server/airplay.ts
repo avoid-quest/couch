@@ -1,16 +1,18 @@
-import { SecureRandom } from "effect/crypto";
-import type { CaptureAudioPacket } from "./capture-audio";
 import { spawn, type ChildProcess } from "node:child_process";
 import { accessSync, constants } from "node:fs";
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import type { Readable } from "node:stream";
+
+import { SecureRandom } from "effect/crypto";
+
 import type { AirPlayAvailability, AirPlayState } from "../shared/airplay";
 import {
   createAudioIngress,
   createFramer,
   type RtpPacket,
 } from "./airplay-audio";
+import type { CaptureAudioPacket } from "./capture-audio";
 
 export type AirPlaySessions = {
   started: (id: string, sender: string, timed: boolean) => void;

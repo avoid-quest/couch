@@ -1,3 +1,9 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import {
   Profiler,
   useState,
@@ -5,24 +11,19 @@ import {
   type ProfilerOnRenderCallback,
 } from "react";
 import { createRoot } from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  createMemoryHistory,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
+
 import { routeTree } from "../src/client/routeTree.gen";
+import { deviceId, loadDeviceId } from "../src/client/session/device-id";
 import { SessionGateContext } from "../src/client/session/gate-context";
-import type { SessionGateValue } from "../src/client/session/session-context";
 import {
   PlaybackClockContext,
   emptyPlaybackClock,
   type PlaybackClock,
 } from "../src/client/session/playback-clock";
-import { deviceId, loadDeviceId } from "../src/client/session/device-id";
 import { isTvPresentation } from "../src/client/session/presentation";
-import { avoidRadioPlaylistId } from "../src/shared/radio";
+import type { SessionGateValue } from "../src/client/session/session-context";
 import type { Action } from "../src/shared/protocol";
+import { avoidRadioPlaylistId } from "../src/shared/radio";
 
 const wait = (ms = 160) => new Promise((resolve) => setTimeout(resolve, ms));
 const thumbnail = "https://i.ytimg.com/vi/vWLJeqLPfSU/hqdefault.jpg";

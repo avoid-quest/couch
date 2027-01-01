@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
+
 import { playbackCapabilities } from "../src/client/components/PlaybackTransport";
+import { playbackStatus, statusLine } from "../src/client/playback-status";
 import { deviceId, loadDeviceId } from "../src/client/session/device-id";
 import type { ClientSessionState } from "../src/client/session/session";
-import { playbackStatus, statusLine } from "../src/client/playback-status";
 import { playbackControls } from "../src/shared/playback-policy";
 
 const state = (

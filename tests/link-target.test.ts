@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+
+import { isMediaFileUrl } from "../src/shared/media";
 import {
   bandcampFanUrl,
   linkTarget,
@@ -10,7 +12,6 @@ import {
   soundCloudListUrl,
   spotifyLink,
 } from "../src/shared/providers";
-import { isMediaFileUrl } from "../src/shared/media";
 
 test("a pasted link classifies from its URL alone", () => {
   const cases: [string, ReturnType<typeof linkTarget>][] = [

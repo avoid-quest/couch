@@ -2,6 +2,7 @@ import { readdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { extname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+
 import { frontendPaths } from "../shared/page-paths";
 
 const types: Record<string, string> = {

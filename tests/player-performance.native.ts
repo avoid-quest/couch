@@ -1,7 +1,9 @@
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, resolve, sep } from "node:path";
-import { build, mergeConfig } from "vite";
+
 import electron from "electron";
+import { build, mergeConfig } from "vite";
+
 import config from "../vite.config";
 
 const directory = resolve(process.argv[2] ?? ".artifacts/player-performance");

@@ -1,6 +1,7 @@
-import { Predicate } from "effect";
 import { createHmac, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
+
+import { Predicate } from "effect";
 
 const key = randomBytes(32);
 const fingerprint = (value: string | null) =>

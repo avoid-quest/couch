@@ -1,26 +1,27 @@
 import {
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
-import { useNavigate } from "@tanstack/react-router";
-import { Check, RefreshCw } from "lucide-react";
-import {
   Button,
   Spinner,
   Switch,
   ToggleGroup,
   ToggleGroupItem,
 } from "@avoid.quest/ui";
-import { ChoiceGroup } from "@/components/ChoiceGroup";
-import { DeviceIcon } from "@/components/DeviceIcon";
-import { Problem } from "@/components/Problem";
+import { useNavigate } from "@tanstack/react-router";
+import { Check, RefreshCw } from "lucide-react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+
 import {
   useNativeInputBufferPreference,
   useNativeInputChannelPreference,
 } from "@/audio-settings";
+import { ChoiceGroup } from "@/components/ChoiceGroup";
+import { DeviceIcon } from "@/components/DeviceIcon";
+import { Problem } from "@/components/Problem";
 import { errorText } from "@/error-text";
 import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
@@ -28,6 +29,7 @@ import { couchApp } from "@/session/native-context";
 import { useSessionGate } from "@/session/session-context";
 import { playsNow } from "@/session/where-it-plays";
 import { failed } from "@/toasts";
+
 import {
   nativeInputChannelMap,
   nativeInputChannelPreference,
@@ -41,8 +43,8 @@ import {
   type LiveVideoQuality,
 } from "../../../shared/live-input";
 import { Fold, Quality, Setting } from "./Fold";
-import { LiveField } from "./LiveMetadata";
 import { CaptureBufferSelect, CaptureChannelsSelect } from "./LiveInput";
+import { LiveField } from "./LiveMetadata";
 import { Pictures } from "./Pictures";
 import {
   firstTargets,

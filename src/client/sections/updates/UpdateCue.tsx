@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { ButtonLink, Spinner } from "@avoid.quest/ui";
 import { Link } from "@tanstack/react-router";
 import { CircleExclamationPoint, CircleArrowUp } from "lucide-react";
-import { ButtonLink, Spinner } from "@avoid.quest/ui";
+import { useEffect, useState } from "react";
+
 import { deviceId } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
 import { useUpdateCenter } from "@/session/update-center";
+
 import { updateInterrupts, updateReady } from "./update-presentation";
 
 export function UpdateCue() {

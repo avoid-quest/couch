@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { staleDuplicates } from "../src/shared/devices";
 
 test("An offline device named like a newer one is a duplicate left behind", () => {

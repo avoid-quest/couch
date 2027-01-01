@@ -1,6 +1,3 @@
-import { useState } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { apiJson } from "@/api/client";
 import {
   Button,
   Collapsible,
@@ -12,16 +9,21 @@ import {
   SelectValue,
   Spinner,
 } from "@avoid.quest/ui";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { apiJson } from "@/api/client";
 import { SelectList } from "@/components/SelectList";
 import { cn } from "@/lib/utils";
 import { useSessionGate } from "@/session/session-context";
 import type { UpdateCenterTarget } from "@/session/update-center";
+import { language } from "@/time-format";
+
 import {
   compareUpdateVersions,
   type ReleaseHistory,
   type ReleaseNotes as Release,
 } from "../../../shared/releases";
-import { language } from "@/time-format";
 import { isUpdateVersion } from "../../../shared/updates";
 
 function ReleaseEntry({ release }: { release: Release }) {

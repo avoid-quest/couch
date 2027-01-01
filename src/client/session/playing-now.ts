@@ -1,6 +1,6 @@
-import type { ClientSessionState } from "./session";
-import type { Output, PlaybackSummary } from "../../shared/protocol";
 import { heldOutOf, type LiveSource } from "../../shared/live-input";
+import type { Output, PlaybackSummary } from "../../shared/protocol";
+import type { ClientSessionState } from "./session";
 
 export type Elsewhere = {
   playbacks: { playback: PlaybackSummary; source?: LiveSource }[];

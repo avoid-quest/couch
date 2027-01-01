@@ -1,33 +1,34 @@
-import type { LiveAudioSettings } from "./audio-settings";
-import type { RadioProgrammeDetails } from "./radio";
-import type {
-  CollectionLink,
-  MediaCollection,
-  MediaShape,
-  CoverSizes,
-} from "./media";
-import type { ProviderId, VideoQuality } from "./providers";
-import type { WatchingProfile } from "./viewing";
+import type { CompressorSettings } from "@avoid.quest/media/effects";
+import type { Chapter } from "@avoid.quest/sources";
+
+import type { UpdateAction, UpdateState } from "./app-bridge";
 import type { TvAppearance } from "./appearance";
+import type { LiveAudioSettings } from "./audio-settings";
+import type { CaptureKind } from "./capture";
 import type { DeviceSharing } from "./device-sharing";
+import type { DisplayAction, DisplayState } from "./display";
+import type { FxSettings } from "./fx";
 import type {
   LiveMetadata,
   LivePeer,
   LiveSignalMessage,
   LiveSource,
 } from "./live-input";
-import type { CaptureKind } from "./capture";
-import type { CompressorSettings } from "@avoid.quest/media/effects";
-import type { Chapter } from "@avoid.quest/sources";
-import type { FxSettings } from "./fx";
+import type {
+  CollectionLink,
+  MediaCollection,
+  MediaShape,
+  CoverSizes,
+} from "./media";
 import type { PlayOutput } from "./play-on";
-import type { Tone } from "./tone";
+import type { ProviderId, VideoQuality } from "./providers";
+import type { RadioProgrammeDetails } from "./radio";
 import type { RemoteTextField } from "./remote";
 import type { Edit, SessionPart } from "./session-parts";
 import type { SetupStep } from "./setup";
 import type { SoundRouteState } from "./sound";
-import type { UpdateAction, UpdateState } from "./app-bridge";
-import type { DisplayAction, DisplayState } from "./display";
+import type { Tone } from "./tone";
+import type { WatchingProfile } from "./viewing";
 export type { VideoQuality } from "./providers";
 
 export type PlaybackActor = { deviceId: string; name: string; tab?: string };

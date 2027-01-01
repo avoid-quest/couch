@@ -1,7 +1,8 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { showsPicture } from "../src/client/session/device-id";
+import { test } from "node:test";
+
 import { isAudioOnly } from "../src/client/sections/now/player-presentation";
+import { showsPicture } from "../src/client/session/device-id";
 import type { MediaTrack, SessionState } from "../src/shared/protocol";
 import { liveFixture, until } from "./live-input.fixture";
 

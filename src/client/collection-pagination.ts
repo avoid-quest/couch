@@ -1,12 +1,13 @@
 import { Predicate } from "effect";
+
+import type { CollectionLink, MediaCollection } from "../shared/media";
+import { readFrom } from "../shared/page-paths";
 import {
   maxCollectionIndex,
   providerPageSize,
   providerForUrl,
   type ProviderId,
 } from "../shared/providers";
-import type { CollectionLink, MediaCollection } from "../shared/media";
-import { readFrom } from "../shared/page-paths";
 
 export function readCollectionSearch(search: Record<string, unknown>) {
   const url =

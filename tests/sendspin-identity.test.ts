@@ -2,7 +2,9 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { Identity, sendspinGroupId } from "@sonn-audio/node-sendspin";
+
 import { sendspinGroup } from "../src/server/sendspin-group";
 import { openStore } from "../src/server/store";
 

@@ -1,8 +1,6 @@
 import { Predicate } from "effect";
+
 import type { InterfaceSize } from "./appearance";
-import type { ConnectionInfo, PlayerState } from "./protocol";
-import type { DeviceSharing } from "./device-sharing";
-import type { UpdateAction, UpdateChannel, UpdateState } from "./updates";
 import type {
   AudioCaptureFormat,
   CaptureKind,
@@ -12,6 +10,9 @@ import type {
   LiveAudioError,
   NativeAudioInput,
 } from "./capture";
+import type { DeviceSharing } from "./device-sharing";
+import type { ConnectionInfo, PlayerState } from "./protocol";
+import type { UpdateAction, UpdateChannel, UpdateState } from "./updates";
 
 export type { UpdateAction, UpdateState, UpdateTarget } from "./updates";
 

@@ -1,6 +1,7 @@
+import type { SourceKind } from "@/components/sourceTypes";
 import { linkOf, type SearchRouteState } from "@/search-route";
 import { useEnqueueVideoQuality } from "@/video-quality";
-import type { SourceKind } from "@/components/sourceTypes";
+
 import type { Action } from "../../../shared/protocol";
 import {
   linkTarget,

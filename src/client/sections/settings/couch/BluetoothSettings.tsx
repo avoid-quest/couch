@@ -1,16 +1,3 @@
-import { DidntLoad, Problem } from "@/components/Problem";
-import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
-import { useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiFetch, apiSend, type ApiCredentials } from "@/api/client";
-import {
-  bluetoothQuery,
-  bluetoothView,
-  soundQuery,
-  type ListedBluetoothState,
-} from "@/api/settings";
-import { RowOptions } from "@/components/RowMenu";
-import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import {
   Button,
   Empty,
@@ -19,6 +6,21 @@ import {
   Spinner,
   Confirm,
 } from "@avoid.quest/ui";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+
+import { apiFetch, apiSend, type ApiCredentials } from "@/api/client";
+import {
+  bluetoothQuery,
+  bluetoothView,
+  soundQuery,
+  type ListedBluetoothState,
+} from "@/api/settings";
+import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
+import { DidntLoad, Problem } from "@/components/Problem";
+import { RowOptions } from "@/components/RowMenu";
+import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
+
 import type {
   BluetoothAction,
   BluetoothState,

@@ -1,6 +1,7 @@
+import type { SourceItem } from "@avoid.quest/sources";
 import { RaiPlay, parseRaiPlayUrl } from "@avoid.quest/sources/raiplay";
 import { Effect } from "effect";
-import type { SourceItem } from "@avoid.quest/sources";
+
 import type {
   BrowseRequest,
   ProviderItem,

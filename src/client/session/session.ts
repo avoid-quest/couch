@@ -1,9 +1,6 @@
+import { playsVp9 as probeVp9 } from "@avoid.quest/media/video";
 import { Predicate } from "effect";
 import { Hex } from "effect/encoding";
-import { forgetCoreAnswers, thisTab } from "../api/client";
-import { errorText } from "../error-text";
-import { endUndo, failed, notice } from "../toasts";
-import { buildKey, loadedBuild } from "../../shared/build";
 import {
   startTransition,
   useCallback,
@@ -13,6 +10,16 @@ import {
   useRef,
   useState,
 } from "react";
+
+import { buildKey, loadedBuild } from "../../shared/build";
+import type { DeviceSharing } from "../../shared/device-sharing";
+import type { ConnectionDetails, DeviceIdentity } from "../../shared/devices";
+import {
+  heldOutOf,
+  type LiveSelection,
+  type LiveVideoFrameRate,
+  type LiveVideoQuality,
+} from "../../shared/live-input";
 import {
   aliveMessage,
   type Action,
@@ -22,11 +29,27 @@ import {
   type ServerMessage,
   type SessionState,
 } from "../../shared/protocol";
+import {
+  createMessageReader,
+  createSessionParts,
+} from "../../shared/session-parts";
+import { forgetCoreAnswers, thisTab } from "../api/client";
+import { coreNow, setCoreTime } from "../core-clock";
+import { errorText } from "../error-text";
+import { reloadAppShell } from "../register-sw";
+import type { connectRemoteText } from "../remote-text";
+import { endUndo, failed, notice } from "../toasts";
 import { connectAlive } from "./alive";
-import type { ConnectionDetails, DeviceIdentity } from "../../shared/devices";
-import { emptyPlaybackClock, type PlaybackClock } from "./playback-clock";
+import { connectBehind } from "./behind";
 import { knownConnection, rememberConnection } from "./connection";
-import { playsVp9 as probeVp9 } from "@avoid.quest/media/video";
+import {
+  deviceId,
+  loadLocalDeviceSharing,
+  localDeviceSharing,
+  subscribeDeviceIdentity,
+} from "./device-id";
+import type { createLiveSession } from "./live";
+import { couchApp } from "./native-context";
 import { hearLive, loseLive } from "./now-playing";
 import {
   listen,
@@ -35,34 +58,12 @@ import {
   preparePlayer,
   readyLive,
 } from "./parts";
+import { emptyPlaybackClock, type PlaybackClock } from "./playback-clock";
 import { connectPlayer, connectSharing } from "./player-connection";
-import { connectBehind } from "./behind";
-import {
-  createMessageReader,
-  createSessionParts,
-} from "../../shared/session-parts";
-import {
-  deviceId,
-  loadLocalDeviceSharing,
-  localDeviceSharing,
-  subscribeDeviceIdentity,
-} from "./device-id";
-import type { DeviceSharing } from "../../shared/device-sharing";
-import type { connectRemoteText } from "../remote-text";
-import { couchApp } from "./native-context";
-import { coreNow, setCoreTime } from "../core-clock";
 import { isAndroid, isTvPresentation } from "./presentation";
-import type { createLiveSession } from "./live";
 import { replyDeadline } from "./reply-deadline";
 import { createRetry } from "./retry";
 import { Unanswered } from "./what-failed";
-import { reloadAppShell } from "../register-sw";
-import {
-  heldOutOf,
-  type LiveSelection,
-  type LiveVideoFrameRate,
-  type LiveVideoQuality,
-} from "../../shared/live-input";
 
 export type ClientPlayerState = Omit<
   SessionState["player"],

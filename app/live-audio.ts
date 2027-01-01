@@ -1,20 +1,22 @@
+import { join } from "node:path";
+
 import {
   BrowserWindow,
   ipcMain,
   type IpcMainEvent,
   type WebContents,
 } from "electron";
-import { join } from "node:path";
+
+import {
+  isNativeChannelMap,
+  isNativeInputBufferPreference,
+} from "../src/shared/audio-settings";
 import type {
   AudioCaptureFormat,
   LiveAudioAction,
 } from "../src/shared/capture";
 import type { createCapture } from "./capture";
 import { nativeAudioInput, nativeAudioInputs } from "./native-audio-input";
-import {
-  isNativeChannelMap,
-  isNativeInputBufferPreference,
-} from "../src/shared/audio-settings";
 
 export function createLiveAudio(
   ownerOf: () => WebContents | null,

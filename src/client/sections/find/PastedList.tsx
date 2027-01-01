@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Skeleton } from "@avoid.quest/ui";
-import { usePageLight } from "@/light";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { BigTitle } from "@/components/BigPicture";
 import { verbRow } from "@/components/DetailHeader";
 import { MediaTilesSkeleton } from "@/components/LoadingMedia";
 import { PlayButton } from "@/components/PlayButton";
 import { Shelf } from "@/components/Shelf";
-import { BigTitle } from "@/components/BigPicture";
 import { collectionLocation, useDetailNavigation } from "@/detail-navigation";
+import { usePageLight } from "@/light";
 import { metaLine } from "@/media-caption";
 import {
   linkAction,
@@ -18,6 +19,7 @@ import {
   usePastedList,
   type LinkVerb,
 } from "@/pasted-link";
+
 import type { PlayOutput } from "../../../shared/play-on";
 import {
   linkTarget,

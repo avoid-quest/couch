@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { checkLiveRelay } from "../src/client/session/check-live-relay";
 
 const relay = {

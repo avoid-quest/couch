@@ -1,5 +1,6 @@
-import { catalogueTransport } from "../src/server/providers/http";
 import { expect, spyOn, test } from "bun:test";
+
+import { catalogueTransport } from "../src/server/providers/http";
 import {
   browseRaiPlay,
   createRaiPlayProgrammeLoader,

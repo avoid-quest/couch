@@ -1,11 +1,11 @@
 import { canIdentify } from "../shared/identified-song";
+import type { QueueEntry } from "../shared/protocol";
 import {
   mediaIdentity,
   musicProviders,
   providerForUrl,
   providerMediaPage,
 } from "../shared/providers";
-import type { QueueEntry } from "../shared/protocol";
 import type { Database } from "./sqlite";
 
 const pageOf = (source: string) => source.replace(/^web:/, "");

@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
 import { Button, Input } from "@avoid.quest/ui";
+import { useState, type FormEvent } from "react";
 
 export function DelayControl({
   id,

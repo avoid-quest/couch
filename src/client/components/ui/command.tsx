@@ -1,4 +1,3 @@
-import type { ComponentProps } from "react";
 import {
   CommandGroup as GroupPrimitive,
   CommandItem as ItemPrimitive,
@@ -6,6 +5,8 @@ import {
   CommandRoot,
 } from "cmdk";
 import { CheckIcon } from "lucide-react";
+import type { ComponentProps } from "react";
+
 import { cn } from "@/lib/utils";
 
 function Command({ className, ...props }: ComponentProps<typeof CommandRoot>) {

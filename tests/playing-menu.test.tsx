@@ -1,6 +1,8 @@
 import { expect, mock, test } from "bun:test";
+
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+
 import type { MenuAction } from "../src/client/components/RowMenu";
 import type { QueueEntry } from "../src/shared/protocol";
 

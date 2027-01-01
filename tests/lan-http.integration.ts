@@ -1,13 +1,15 @@
-import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { get as getPlain } from "node:http";
+import { get } from "node:https";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
-import { get } from "node:https";
-import { get as getPlain } from "node:http";
+import { test, type TestContext } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
+
 import WebSocket from "ws";
+
 import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
 

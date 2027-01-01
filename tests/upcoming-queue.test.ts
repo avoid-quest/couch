@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { upcomingQueue } from "../src/shared/queue";
 
 const queue = ["one", "two", "three"].map((id) => ({

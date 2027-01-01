@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
+
+import { catalogueTransport } from "../src/server/providers/http";
 import {
   browseSoundCloud,
   loadSoundCloudList,
 } from "../src/server/providers/soundcloud";
-import { catalogueTransport } from "../src/server/providers/http";
 
 const onSite =
   <F>(read: F) =>

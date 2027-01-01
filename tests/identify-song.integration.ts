@@ -1,21 +1,22 @@
 import assert from "node:assert/strict";
 import childProcess, { execFileSync } from "node:child_process";
-import { syncBuiltinESMExports } from "node:module";
 import dns from "node:dns";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
+import { syncBuiltinESMExports } from "node:module";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setImmediate as immediate } from "node:timers/promises";
 import { afterEach, test } from "node:test";
+import { setImmediate as immediate } from "node:timers/promises";
+
 import { ControllerError } from "../src/server/devices";
-import { createPublicMediaProxy } from "../src/server/public-media-proxy";
-import { lookupPublic } from "../src/server/public-network";
 import {
   createSongIdentification,
   sampleSound,
 } from "../src/server/identify-song";
+import { createPublicMediaProxy } from "../src/server/public-media-proxy";
+import { lookupPublic } from "../src/server/public-network";
 import { SongRecognitionError } from "../src/server/song-recognition";
 import { openDatabase } from "../src/server/sqlite";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";

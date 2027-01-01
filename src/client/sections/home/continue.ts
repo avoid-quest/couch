@@ -1,10 +1,12 @@
-import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useCallback, useMemo, useState } from "react";
+
 import { continueQuery } from "@/api/progress";
 import { mediaCaption, metaLine } from "@/media-caption";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import { formatRuntime } from "@/time-format";
+
 import { mediaIdentity, providerMediaPage } from "../../../shared/providers";
 import { continueShown, type HistoryItem } from "../../../shared/viewing";
 import { useKeptOrder } from "./home-rows";

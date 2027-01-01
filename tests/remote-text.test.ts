@@ -1,5 +1,6 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
+
 import { createTvRemote } from "../src/server/remote";
 import type { ServerMessage } from "../src/shared/protocol";
 

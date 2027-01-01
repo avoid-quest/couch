@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import {
   Button,
   ButtonLink,
@@ -10,9 +9,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@avoid.quest/ui";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
+
 import { SelectList } from "@/components/SelectList";
 import { plainClick } from "@/detail-navigation";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 
 export function BrowsePagination({
   page,

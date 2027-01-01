@@ -1,6 +1,5 @@
-import { wasAnswered } from "@/session/what-failed";
-import { DidntLoad, Problem } from "@/components/Problem";
-import { useRadioClock } from "@/radio-clock";
+import { CouchMark, ScrollArea, lazyPart } from "@avoid.quest/ui";
+import { useMutation } from "@tanstack/react-query";
 import {
   defaultStringifySearch,
   Link,
@@ -20,75 +19,78 @@ import {
   type PropsWithChildren,
   type RefObject,
 } from "react";
-import { useMutation } from "@tanstack/react-query";
-import { CouchMark, ScrollArea, lazyPart } from "@avoid.quest/ui";
-import type { ProviderItem } from "../../../shared/providers";
-import { freshRadioProgramme, type RadioStation } from "../../../shared/radio";
-import type { HistoryPlayback, PlayHow } from "@/sections/home/HomePage";
-import type { HistorySelection } from "../../../shared/viewing";
-import { LoadBoundary } from "@/components/LoadBoundary";
-import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
-import {
-  useFirstRun,
-  usePlaybackDevice,
-  useRememberCouchName,
-  useShellReady,
-} from "@/sections/shell/PlaybackDevice";
-import { CouchSwitch } from "@/sections/shell/CouchSwitch";
-import { useSessionGate } from "@/session/session-context";
-import { useBottomBar } from "./bottom-bar";
-import { NowPlayingBar, PlaceBar } from "./NowPlayingBar";
-import { PlayingNowButton } from "./PlayingNow";
+
+import { apiSend } from "@/api/client";
 import { CouchPlayer } from "@/components/CouchPlayer";
-import { KeyboardShortcuts } from "./KeyboardShortcuts";
-import { HeaderSearch } from "./HeaderSearch";
+import { Light } from "@/components/Light";
+import { LoadBoundary } from "@/components/LoadBoundary";
+import { DidntLoad, Problem } from "@/components/Problem";
+import { deviceName } from "@/copy";
+import { coverAt } from "@/cover";
+import {
+  collectionLocation,
+  DetailFocusRestoration,
+  useDetailNavigation,
+} from "@/detail-navigation";
+import { cn } from "@/lib/utils";
+import { useNativeWindowTitle } from "@/native-window-title";
+import { useNavigation } from "@/navigation";
+import { useRadioClock } from "@/radio-clock";
 import {
   readSearchState,
   searchLocation,
   type SearchRouteState,
 } from "@/search-route";
 import type { SearchScope } from "@/search-scope";
+import type { HistoryPlayback, PlayHow } from "@/sections/home/HomePage";
+import { useWhatPlays } from "@/sections/now/useWhatPlays";
+import { ShareControl, SharingLine } from "@/sections/share/ShareControl";
+import { CouchSwitch } from "@/sections/shell/CouchSwitch";
+import {
+  useFirstRun,
+  usePlaybackDevice,
+  useRememberCouchName,
+  useShellReady,
+} from "@/sections/shell/PlaybackDevice";
+import { UpdateCue } from "@/sections/updates/UpdateCue";
+import { deviceId, showsPicture } from "@/session/device-id";
 import { providerAction, radioAction } from "@/session/enqueue";
+import { useMediaSession } from "@/session/media-session";
+import { whenIdle } from "@/session/parts";
+import { livePlayback } from "@/session/playback-controls";
+import { useSessionGate } from "@/session/session-context";
+import { hear, onBlocked } from "@/session/tap-to-hear";
+import { wasAnswered } from "@/session/what-failed";
+import { dismiss, failed, waitingForTap } from "@/toasts";
+import { useIdleCursor } from "@/useIdleCursor";
+
 import {
   browsePaths,
   pathForSection,
   sectionForPath,
   welcomePath,
 } from "../../../shared/page-paths";
+import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
+import type { ProviderItem } from "../../../shared/providers";
+import { freshRadioProgramme, type RadioStation } from "../../../shared/radio";
 import {
   settingsPageForPath,
   settingsPagePath,
   type SettingsPage,
 } from "../../../shared/settings-pages";
-import { apiSend } from "@/api/client";
-import { useIdleCursor } from "@/useIdleCursor";
-import { useTvName } from "./tv-name";
-import { useNavigation } from "@/navigation";
-import {
-  collectionLocation,
-  DetailFocusRestoration,
-  useDetailNavigation,
-} from "@/detail-navigation";
-import { Light } from "@/components/Light";
-import { coverAt } from "@/cover";
-import { useWhatPlays } from "@/sections/now/useWhatPlays";
-import { cn } from "@/lib/utils";
-import { dismiss, failed, waitingForTap } from "@/toasts";
-import { deviceName } from "@/copy";
-import { ShellContext } from "./shell-context";
-import { readRadioRecents, writeRadioRecents } from "./radio-recents";
+import type { HistorySelection } from "../../../shared/viewing";
+import { useBottomBar } from "./bottom-bar";
+import { HeaderSearch } from "./HeaderSearch";
+import { KeyboardShortcuts } from "./KeyboardShortcuts";
 import { NoticeAlone, useLine } from "./NoticeLine";
-import { StatusLine } from "./StatusLine";
-import { UpdateCue } from "@/sections/updates/UpdateCue";
-import { ShareControl, SharingLine } from "@/sections/share/ShareControl";
-import { useNativeWindowTitle } from "@/native-window-title";
-import { useTrayStatus } from "./tray-status";
-import { useMediaSession } from "@/session/media-session";
-import { livePlayback } from "@/session/playback-controls";
-import { whenIdle } from "@/session/parts";
-import { hear, onBlocked } from "@/session/tap-to-hear";
-import { deviceId, showsPicture } from "@/session/device-id";
+import { NowPlayingBar, PlaceBar } from "./NowPlayingBar";
 import { heardOrSeen, pictureFollows } from "./picture-follows";
+import { PlayingNowButton } from "./PlayingNow";
+import { readRadioRecents, writeRadioRecents } from "./radio-recents";
+import { ShellContext } from "./shell-context";
+import { StatusLine } from "./StatusLine";
+import { useTrayStatus } from "./tray-status";
+import { useTvName } from "./tv-name";
 
 const DigitalClock = lazyPart(() =>
   import("@/components/DigitalClock").then((loaded) => ({
@@ -114,8 +116,9 @@ const sections = ["Home", "Saved", "Remote", "Settings"];
 
 export type ShellValue = ReturnType<typeof useShellValue>;
 export { useShell } from "./shell-context";
-import { useShell } from "./shell-context";
 import { pageLabel } from "@/sections/settings/settings-scope";
+
+import { useShell } from "./shell-context";
 
 function useShellValue() {
   const {

@@ -1,5 +1,7 @@
 import { expect, mock, spyOn, test } from "bun:test";
+
 import { renderToStaticMarkup } from "react-dom/server";
+
 import type { HistoryItem } from "../src/shared/viewing";
 
 const context = await import("../src/client/session/session-context");

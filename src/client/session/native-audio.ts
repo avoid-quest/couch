@@ -1,6 +1,6 @@
 import { liveCaptureConstraints } from "../../shared/audio-settings";
-import { prepareCaptureAudio, uploadCaptureAudio } from "./capture-audio";
 import type { AudioCaptureFormat, LiveAudioAction } from "../../shared/capture";
+import { prepareCaptureAudio, uploadCaptureAudio } from "./capture-audio";
 
 type Command = LiveAudioAction & { request: number };
 const bridge = (

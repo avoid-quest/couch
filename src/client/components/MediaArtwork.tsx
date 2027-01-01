@@ -1,3 +1,5 @@
+import { MediaArtwork as Artwork } from "@avoid.quest/ui";
+import { Folder, type LucideIcon } from "lucide-react";
 import {
   useCallback,
   useContext,
@@ -6,14 +8,14 @@ import {
   type ComponentProps,
   type CSSProperties,
 } from "react";
+
 import { shapeRatio, type ArtShape } from "@/art-shape";
-import { Folder, type LucideIcon } from "lucide-react";
-import { MediaArtwork as Artwork } from "@avoid.quest/ui";
-import { cn } from "@/lib/utils";
-import { coverSizes } from "@/cover";
 import { holdPicture, pictureRead, readPicture } from "@/artwork-light";
-import { SessionGateContext } from "@/session/gate-context";
+import { coverSizes } from "@/cover";
+import { cn } from "@/lib/utils";
 import { storage } from "@/session/device-id";
+import { SessionGateContext } from "@/session/gate-context";
+
 import type { CoverSizes } from "../../shared/media";
 
 const hue = (title: string) => {

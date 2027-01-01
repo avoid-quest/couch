@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
-import { updateSettings } from "../src/server/updates-settings";
+
 import { createNativeUpdates } from "../src/server/updates-native";
+import { updateSettings } from "../src/server/updates-settings";
 import type { UpdateAction, UpdateState } from "../src/shared/app-bridge";
 import type { DeviceIdentity } from "../src/shared/devices";
 import {

@@ -1,29 +1,3 @@
-import { DidntLoad } from "@/components/Problem";
-import { BigPictureSkeleton } from "@/components/BigPicture";
-import {
-  MediaRowsSkeleton,
-  MediaTilesSkeleton,
-} from "@/components/LoadingMedia";
-import { MediaContext, mediaSubtitle } from "@/components/MediaContext";
-import { browserActions } from "@/original-page";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
-import {
-  readCollectionSearch,
-  collectionPagination,
-} from "@/collection-pagination";
-import {
-  collectionLocation,
-  keepSection,
-  useOwnSearch,
-} from "@/detail-navigation";
-import { useHomeVerb } from "@/sections/home/home-rows";
-import { SearchHere } from "@/page-field";
-import { useShell } from "@/sections/shell/AppShell";
-import { useSessionGate } from "@/session/session-context";
-import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
-import { RelatedCollection } from "@/components/RelatedCollection";
-import { Strip } from "@/components/ContentFilters";
 import {
   Button,
   ButtonLink,
@@ -32,27 +6,55 @@ import {
   EmptyDescription,
   EmptyHeader,
 } from "@avoid.quest/ui";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+
+import { hasOnlySound, artShape, type ArtShape } from "@/art-shape";
+import {
+  readCollectionSearch,
+  collectionPagination,
+} from "@/collection-pagination";
+import { collectionLinks } from "@/collection-target";
+import { BigPictureSkeleton } from "@/components/BigPicture";
 import { BrowsePagination } from "@/components/BrowsePagination";
+import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
+import { Strip } from "@/components/ContentFilters";
+import { DetailHeader } from "@/components/DetailHeader";
+import {
+  MediaRowsSkeleton,
+  MediaTilesSkeleton,
+} from "@/components/LoadingMedia";
+import { MediaContext, mediaSubtitle } from "@/components/MediaContext";
 import { MediaTile } from "@/components/MediaTile";
+import { DidntLoad } from "@/components/Problem";
+import { RelatedCollection } from "@/components/RelatedCollection";
 import { Wall } from "@/components/Shelf";
+import {
+  collectionLocation,
+  keepSection,
+  useOwnSearch,
+} from "@/detail-navigation";
+import { isChannelTab, metaLine, pageTitle } from "@/media-caption";
+import { browserActions } from "@/original-page";
+import { SearchHere } from "@/page-field";
+import { ItemNotFound } from "@/sections/details/ItemPage";
+import { useHomeVerb } from "@/sections/home/home-rows";
+import { useSettingsScope } from "@/sections/settings/settings-scope";
+import { useShell } from "@/sections/shell/AppShell";
+import { useSessionGate } from "@/session/session-context";
+
+import type { CollectionLink } from "../../../shared/media";
+import { movies123Origin } from "../../../shared/movies123";
+import type { ProviderId } from "../../../shared/providers";
 import { HitList, HitTile, SourceProblems } from "./Hits";
 import { filterAfter, NoItems } from "./NoItems";
 import { Parts } from "./Parts";
-import { ItemNotFound } from "@/sections/details/ItemPage";
 import {
   providerNames,
   SearchOnlineResults,
   type SearchCollection,
   type SearchResultSummary,
 } from "./SearchOnlineResults";
-import { DetailHeader } from "@/components/DetailHeader";
-import { hasOnlySound, artShape, type ArtShape } from "@/art-shape";
-import { isChannelTab, metaLine, pageTitle } from "@/media-caption";
-import { collectionLinks } from "@/collection-target";
-import { useSettingsScope } from "@/sections/settings/settings-scope";
-import type { CollectionLink } from "../../../shared/media";
-import type { ProviderId } from "../../../shared/providers";
-import { movies123Origin } from "../../../shared/movies123";
 
 export function ProviderPage() {
   const state = useOwnSearch(readCollectionSearch);

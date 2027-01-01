@@ -4,6 +4,7 @@ import { placeOf } from "@/session/playing-now";
 import { isTvPresentation, thisDevice } from "@/session/presentation";
 import type { ClientSessionState } from "@/session/session";
 import { choosesPlace } from "@/session/where-it-plays";
+
 import type { PlaybackSummary } from "../../shared/protocol";
 
 export const placeText = (

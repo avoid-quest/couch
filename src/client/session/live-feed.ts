@@ -1,12 +1,4 @@
 import {
-  SendspinCore,
-  type DecodedAudioChunk,
-  type SendspinCoreConfig,
-} from "@sendspin/sendspin-js";
-import { arrivalLateMs } from "./room-arrivals";
-import { loadOpusDecoder, type OpusDecoder } from "./live-opus";
-import { liveRingWriter, type LiveRing } from "./live-ring";
-import {
   addStats,
   contextFrame,
   noStats,
@@ -16,6 +8,15 @@ import {
   type LiveMessage,
   type LiveStats,
 } from "@avoid.quest/media/sync";
+import {
+  SendspinCore,
+  type DecodedAudioChunk,
+  type SendspinCoreConfig,
+} from "@sendspin/sendspin-js";
+
+import { loadOpusDecoder, type OpusDecoder } from "./live-opus";
+import { liveRingWriter, type LiveRing } from "./live-ring";
+import { arrivalLateMs } from "./room-arrivals";
 
 class LiveCore extends SendspinCore {
   received = new Map<number, number>();

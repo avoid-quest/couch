@@ -1,15 +1,17 @@
-import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { wasAnswered } from "@/session/what-failed";
+import { useEffect, useState } from "react";
+
 import { apiSend } from "@/api/client";
 import { iptvLogoQuery } from "@/api/iptv";
 import { usePlayOn } from "@/components/PlayOn";
 import type { MenuAction } from "@/components/RowMenu";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
-import { failed } from "@/toasts";
-import type { GuideChannel, GuideRow } from "../../../shared/iptv";
+import { wasAnswered } from "@/session/what-failed";
 import { formatClock } from "@/time-format";
+import { failed } from "@/toasts";
+
+import type { GuideChannel, GuideRow } from "../../../shared/iptv";
 import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
 
 export const channelMeta = (channel: GuideRow, group = "") =>

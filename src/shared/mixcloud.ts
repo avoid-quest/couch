@@ -1,4 +1,5 @@
 import { isMixcloudPageUrl, Mixcloud } from "@avoid.quest/sources/mixcloud";
+
 import type { MediaShape } from "./media";
 
 export type MixcloudLink = {

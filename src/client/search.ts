@@ -1,8 +1,9 @@
-import { mediaIdentity } from "../shared/providers";
 import {
   isMistyped,
   searchWords as unicodeSearchWords,
 } from "@avoid.quest/sources";
+
+import { mediaIdentity } from "../shared/providers";
 import { isUnspaced } from "../shared/search-words";
 import type { SearchHit } from "./sections/find/SearchOnlineResults";
 

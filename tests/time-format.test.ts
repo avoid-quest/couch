@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { formatDay, formatSeen } from "../src/client/time-format";
 
 test("a day a source sends that doesn't exist stands as it came, instead of breaking the page", () => {

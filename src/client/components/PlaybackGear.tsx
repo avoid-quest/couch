@@ -1,11 +1,12 @@
+import { Button, ButtonLink, lazyPart } from "@avoid.quest/ui";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Settings } from "lucide-react";
 import { useRef, useState, type MouseEvent } from "react";
-import { Button, ButtonLink, lazyPart } from "@avoid.quest/ui";
+
 import { LoadBoundary } from "@/components/LoadBoundary";
+import { Pane } from "@/components/Pane";
 import type { PlaybackView } from "@/components/PlaybackSettings";
 import { playbackCapabilities } from "@/components/PlaybackTransport";
-import { Pane } from "@/components/Pane";
 import {
   detailHref,
   queueItemLocation,
@@ -15,6 +16,7 @@ import { isAudioOnly } from "@/sections/now/player-presentation";
 import { useShell } from "@/sections/shell/shell-context";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
+
 import type { Action } from "../../shared/protocol";
 
 export const playbackMenuRow =

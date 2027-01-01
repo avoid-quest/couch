@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+
 import { openDatabase } from "../src/server/sqlite";
 import { openStore } from "../src/server/store";
 import type { Action, DeviceGroup } from "../src/shared/protocol";

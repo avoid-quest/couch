@@ -1,14 +1,15 @@
 import type { SendspinStorage } from "@sendspin/sendspin-js";
 import { useSyncExternalStore } from "react";
-import type { SessionState } from "../../shared/protocol";
-import { normalizeDeviceName } from "../../shared/devices";
-import { couchApp } from "./native-context";
-import { fromSavedCouch } from "./connection";
+
 import {
   defaultDeviceSharing,
   isDeviceSharing,
   type DeviceSharing,
 } from "../../shared/device-sharing";
+import { normalizeDeviceName } from "../../shared/devices";
+import type { SessionState } from "../../shared/protocol";
+import { fromSavedCouch } from "./connection";
+import { couchApp } from "./native-context";
 
 const nameKey = "couch.device-name";
 const changed = "couch-device-identity";

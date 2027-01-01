@@ -6,15 +6,16 @@ import {
 import { Spotify } from "@avoid.quest/sources/spotify";
 import { YouTubeDirect } from "@avoid.quest/sources/youtube-direct";
 import { Option, Stream } from "effect";
-import { runtime } from "../runtime";
-import { providerFailure, sourceItem } from "./source";
+
 import {
   spotifyLink,
   type BrowseRequest,
   type ProviderItem,
   type ProviderPage,
 } from "../../shared/providers";
+import { runtime } from "../runtime";
 import { label, ProviderError, withProviderItem } from "./http";
+import { providerFailure, sourceItem } from "./source";
 
 const changed = () =>
   new ProviderError(

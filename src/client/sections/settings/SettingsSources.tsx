@@ -1,19 +1,21 @@
-import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
-import { DidntLoad } from "@/components/Problem";
-import { SettingsSection } from "@/components/SettingsRow";
+
+import { iptvSourcesQuery } from "@/api/iptv";
 import { radioSourcesQuery } from "@/api/radio";
 import { streamingCommunityQuery } from "@/api/settings";
-import { iptvSourcesQuery } from "@/api/iptv";
+import { DidntLoad } from "@/components/Problem";
+import { SettingsSection } from "@/components/SettingsRow";
+import type { SourceKind, SourceSettingsProps } from "@/components/sourceTypes";
+import { language } from "@/time-format";
+
 import { avoidRadioPlaylistId } from "../../../shared/radio";
 import { settingsPages } from "../../../shared/settings-pages";
+import { HiddenSettings } from "./sources/HiddenSettings";
 import { IptvSettings } from "./sources/IptvSettings";
 import { RadioSettings } from "./sources/RadioSettings";
 import { StreamingCommunitySettings } from "./sources/StreamingCommunitySettings";
-import { HiddenSettings } from "./sources/HiddenSettings";
-import { language } from "@/time-format";
-import type { SourceKind, SourceSettingsProps } from "@/components/sourceTypes";
 
 const plural = (count: number, one: string) =>
   `${count.toLocaleString(language)} ${one}${count === 1 ? "" : "s"}`;

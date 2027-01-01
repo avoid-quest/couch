@@ -1,10 +1,12 @@
 import {
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+  Button,
+  Checkbox,
+  DropdownMenuCheckboxItem,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from "@avoid.quest/ui";
 import {
   ChevronLeft,
   Monitor,
@@ -15,17 +17,13 @@ import {
   MonitorSpeaker,
 } from "lucide-react";
 import {
-  Button,
-  Checkbox,
-  DropdownMenuCheckboxItem,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-} from "@avoid.quest/ui";
-import { DeviceName } from "./DeviceName";
-import type { MenuAction } from "./RowMenu";
-import { usePlayOn, waysOf } from "./PlayOn";
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+
 import { cn } from "@/lib/utils";
 import {
   devicesFor,
@@ -36,6 +34,10 @@ import {
   type PlayDevice,
   type Ticks,
 } from "@/session/play-ways";
+
+import { DeviceName } from "./DeviceName";
+import { usePlayOn, waysOf } from "./PlayOn";
+import type { MenuAction } from "./RowMenu";
 
 type Row = { disabled?: boolean; children: ReactNode };
 type Parts = {

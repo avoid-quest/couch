@@ -1,10 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
-import { streamingCommunityPreview } from "../src/server/streamingcommunity";
+
 import {
   catalogueTransport,
   ProviderError,
 } from "../src/server/providers/http";
 import { publicFetch } from "../src/server/public-network";
+import { streamingCommunityPreview } from "../src/server/streamingcommunity";
 
 const origin = "https://streamingcommunityz.place";
 const preview = `${origin}/api/titles/preview/42`;

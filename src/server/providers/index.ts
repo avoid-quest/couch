@@ -1,6 +1,11 @@
 import { Predicate } from "effect";
-import { takeRows, type Take } from "../saved";
-import { openSaved, placesIn, topPlace } from "../saved-order";
+
+import { animeSaturnPageUrl } from "../../shared/animesaturn";
+import { animeUnityPageUrl } from "../../shared/animeunity";
+import { archiveLink } from "../../shared/archives";
+import { mixcloudLink } from "../../shared/mixcloud";
+import { movies123PageUrl } from "../../shared/movies123";
+import { newestPart } from "../../shared/newest-list";
 import {
   mediaIdentity,
   publishes,
@@ -10,26 +15,39 @@ import {
   type ProviderItem,
   type ProviderPage,
 } from "../../shared/providers";
+import { bandcampFanUrl } from "../../shared/providers";
+import { streamingCommunityOrigin as defaultStreamingCommunityOrigin } from "../../shared/streamingcommunity";
+import { ControllerError } from "../devices";
+import { ExtractionError } from "../media-errors";
 import type { Latest } from "../newest";
-import { newestPart } from "../../shared/newest-list";
+import { takeRows, type Take } from "../saved";
+import { openSaved, placesIn, topPlace } from "../saved-order";
+import {
+  streamingCommunityBrowse,
+  streamingCommunityList,
+  streamingCommunityPreview,
+} from "../streamingcommunity";
+import { browseArchives, loadArchiveList } from "./archives";
+import { browseBandcamp } from "./bandcamp";
+import { loadBandcampAlbum } from "./bandcamp";
+import {
+  browseBandcampFan,
+  loadBandcampFan,
+  startBandcampFan,
+  type FanListRest,
+} from "./bandcamp-fans";
 import {
   pageItemId,
   ProviderError,
   providerItemId,
   withDeadline,
 } from "./http";
-import { streamingCommunityOrigin as defaultStreamingCommunityOrigin } from "../../shared/streamingcommunity";
-import {
-  streamingCommunityBrowse,
-  streamingCommunityList,
-  streamingCommunityPreview,
-} from "../streamingcommunity";
-import { browseYouTube, newestYouTube, youtubeChannelTitle } from "./youtube";
-import { browseTwitch, liveTwitchChannels } from "./twitch";
+import { browseMixcloud, loadMixcloudList } from "./mixcloud";
 import { browseRaiPlay } from "./raiplay";
-import { browseBandcamp } from "./bandcamp";
+import { loadRaiPlayProgramme } from "./raiplay";
 import { browseSoundCloud, loadSoundCloudList } from "./soundcloud";
 import { browseSpotify, loadSpotifyList } from "./spotify";
+import { browseTwitch, liveTwitchChannels } from "./twitch";
 import {
   browseAnimeSaturn,
   browseAnimeUnity,
@@ -38,25 +56,8 @@ import {
   loadAnimeUnityList,
   loadMovies123List,
 } from "./video";
-import { browseMixcloud, loadMixcloudList } from "./mixcloud";
-import { browseArchives, loadArchiveList } from "./archives";
-import { archiveLink } from "../../shared/archives";
-import { mixcloudLink } from "../../shared/mixcloud";
-import { animeSaturnPageUrl } from "../../shared/animesaturn";
-import { animeUnityPageUrl } from "../../shared/animeunity";
-import { movies123PageUrl } from "../../shared/movies123";
-import { loadBandcampAlbum } from "./bandcamp";
-import {
-  browseBandcampFan,
-  loadBandcampFan,
-  startBandcampFan,
-  type FanListRest,
-} from "./bandcamp-fans";
-import { bandcampFanUrl } from "../../shared/providers";
-import { loadRaiPlayProgramme } from "./raiplay";
+import { browseYouTube, newestYouTube, youtubeChannelTitle } from "./youtube";
 import { loadYouTubePlaylist } from "./youtube";
-import { ExtractionError } from "../media-errors";
-import { ControllerError } from "../devices";
 
 type Adapter = (
   request: BrowseRequest,

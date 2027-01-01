@@ -1,7 +1,9 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { test } from "node:test";
+
 import WebSocket from "ws";
+
 import { directUploadHeader } from "../src/shared/capture";
 import { liveFixture, until } from "./live-input.fixture";
 

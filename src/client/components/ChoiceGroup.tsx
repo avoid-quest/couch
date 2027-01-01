@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
-import { Check } from "lucide-react";
 import { ToggleGroup, ToggleGroupItem } from "@avoid.quest/ui";
+import { Check } from "lucide-react";
+import type { ReactNode } from "react";
+
 import { cn } from "@/lib/utils";
 
 export type Choice<T extends string> = {

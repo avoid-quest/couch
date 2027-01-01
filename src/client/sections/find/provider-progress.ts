@@ -1,11 +1,11 @@
+import { animeSaturnPageUrl } from "../../../shared/animesaturn";
+import { animeUnityPageUrl } from "../../../shared/animeunity";
 import {
   mediaIdentity,
   providerForUrl,
   publicProviderMediaUrl,
   type ProviderItem,
 } from "../../../shared/providers";
-import { animeSaturnPageUrl } from "../../../shared/animesaturn";
-import { animeUnityPageUrl } from "../../../shared/animeunity";
 import type { HistoryItem } from "../../../shared/viewing";
 import { collectionLinks } from "../../collection-target";
 

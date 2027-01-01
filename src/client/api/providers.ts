@@ -1,11 +1,12 @@
-import { errorText } from "../error-text";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+
 import type {
   BrowseRequest,
   ProviderId,
   ProviderItem,
   ProviderPage,
 } from "../../shared/providers";
+import { errorText } from "../error-text";
 import { apiFetch, apiJson, type ApiCredentials } from "./client";
 
 export type ProviderSearchPage = ProviderPage & { warning?: string };

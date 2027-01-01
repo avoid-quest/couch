@@ -1,8 +1,10 @@
-import { useRef, useState } from "react";
-import { X } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
+import { X } from "lucide-react";
+import { useRef, useState } from "react";
+
 import { useSessionGate } from "@/session/session-context";
 import { receiverStatus } from "@/session/where-it-plays";
+
 import { Fold } from "./Fold";
 import type { Viewer } from "./share";
 

@@ -1,4 +1,3 @@
-import { Predicate } from "effect";
 import {
   createServer,
   STATUS_CODES,
@@ -11,12 +10,15 @@ import {
   type AddressInfo,
   type Socket as NetSocket,
 } from "node:net";
-import type { TLSSocket } from "node:tls";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { constants, createBrotliCompress, createGzip } from "node:zlib";
 import type { ReadableStream } from "node:stream/web";
+import type { TLSSocket } from "node:tls";
+import { constants, createBrotliCompress, createGzip } from "node:zlib";
+
+import { Predicate } from "effect";
 import { WebSocketServer, type WebSocket } from "ws";
+
 import { loopbackPeer } from "./lan-listener";
 import { createTurns } from "./turns";
 

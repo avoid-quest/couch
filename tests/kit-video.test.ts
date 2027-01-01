@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
+
 import { createGuardedFetch } from "../src/server/kit-video-transport";
 import { catalogueTransport } from "../src/server/providers/http";
+import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
 
 const neverFetch = (() => {
   throw new Error("Unexpected network request");

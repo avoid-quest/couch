@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
+
 import type { SourceItem } from "@avoid.quest/sources";
+
 import { coverAt } from "../src/client/cover";
 import { sourceMetadata } from "../src/server/kit-video-media";
 import { providerMetadata } from "../src/server/provider-metadata";

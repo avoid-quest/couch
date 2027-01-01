@@ -3,6 +3,7 @@ import {
   probeAudioDataCapturePlain,
   type AudioDataFailure,
 } from "@avoid.quest/media/capture/plain";
+
 import type { AudioCaptureFormat } from "../../shared/capture";
 
 export { canCaptureAudioData as canCaptureAudio } from "@avoid.quest/media/capture/plain";

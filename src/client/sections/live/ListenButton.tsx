@@ -1,5 +1,6 @@
-import type { ComponentProps } from "react";
 import { Button } from "@avoid.quest/ui";
+import type { ComponentProps } from "react";
+
 import type { Listening } from "./useListening";
 
 export function ListenButton({

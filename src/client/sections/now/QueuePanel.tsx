@@ -1,29 +1,3 @@
-import { Problem } from "@/components/Problem";
-import { playbackControls } from "@/session/playback-controls";
-import { metaLine } from "@/media-caption";
-import { useRelatedMenu } from "@/components/MediaContext";
-import { queueItemLocation, useDetailNavigation } from "@/detail-navigation";
-import {
-  artAspect,
-  entryShape,
-  majorityShape,
-  type ArtShape,
-} from "@/art-shape";
-import { playbackStatus } from "@/playback-status";
-import { usePlaybackClock } from "@/session/playback-clock";
-import type { ClientSessionState } from "@/session/session";
-import {
-  memo,
-  type ComponentProps,
-  useCallback,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { useMutation } from "@tanstack/react-query";
-import { useLocation } from "@tanstack/react-router";
 import {
   Button,
   Collapsible,
@@ -39,21 +13,49 @@ import {
   SortableItem,
   SortableList,
 } from "@avoid.quest/ui/sortable";
-import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
-import { shapeRatio } from "@/art-shape";
-import { shareSign } from "@/components/share-sign";
+import { useMutation } from "@tanstack/react-query";
+import { useLocation } from "@tanstack/react-router";
 import { ChevronDown, type LucideIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
-import type { Action, QueueEntry } from "../../../shared/protocol";
-import type { Credentials } from "../../session/session";
-import { deviceId } from "@/session/device-id";
-import { formatEndTime, knownLength } from "@/time-format";
-import { useSave, useSaveEvening } from "@/sections/saved/save";
-import { useQueueActions, type QueueActionsProps } from "./QueueActions";
-import { useAutoplayList } from "./autoplay-list";
-import { browserActions, queuePageUrl } from "@/original-page";
+import {
+  memo,
+  type ComponentProps,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
+import {
+  artAspect,
+  entryShape,
+  majorityShape,
+  type ArtShape,
+} from "@/art-shape";
+import { shapeRatio } from "@/art-shape";
+import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
+import { useRelatedMenu } from "@/components/MediaContext";
+import { Problem } from "@/components/Problem";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
+import { shareSign } from "@/components/share-sign";
+import { queueItemLocation, useDetailNavigation } from "@/detail-navigation";
+import { cn } from "@/lib/utils";
+import { metaLine } from "@/media-caption";
+import { browserActions, queuePageUrl } from "@/original-page";
+import { playbackStatus } from "@/playback-status";
+import { useSave, useSaveEvening } from "@/sections/saved/save";
+import { deviceId } from "@/session/device-id";
+import { usePlaybackClock } from "@/session/playback-clock";
+import { playbackControls } from "@/session/playback-controls";
+import type { ClientSessionState } from "@/session/session";
+import { formatEndTime, knownLength } from "@/time-format";
+
+import type { Action, QueueEntry } from "../../../shared/protocol";
 import { queueCursorIndex } from "../../../shared/queue";
+import type { Credentials } from "../../session/session";
+import { useAutoplayList } from "./autoplay-list";
+import { useQueueActions, type QueueActionsProps } from "./QueueActions";
 
 const rowsAtOnce = 50;
 const rows = "-mx-2.5 row-menus-always";

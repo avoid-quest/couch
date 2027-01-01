@@ -1,14 +1,16 @@
+import { createHash } from "node:crypto";
+
 import { parseRetryAfterMs } from "@avoid.quest/sources";
 import { Parser } from "htmlparser2";
-import { createHash } from "node:crypto";
+
 import {
   mediaIdentity,
   type ProviderId,
   type ProviderItem,
   type ProviderPage,
 } from "../../shared/providers";
-import { publicFetch } from "../public-network";
 import { StatusError } from "../messages";
+import { publicFetch } from "../public-network";
 
 export class ProviderError extends StatusError {
   constructor(message: string, status = 502) {

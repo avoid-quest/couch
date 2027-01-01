@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
+
 import { Effect } from "effect";
-import { createSpotifyCatalog as spotifyCatalog } from "../src/server/providers/spotify";
+
 import { catalogueTransport } from "../src/server/providers/http";
+import { createSpotifyCatalog as spotifyCatalog } from "../src/server/providers/spotify";
 import spotifyArtist from "./fixtures/spotify-artist.json";
 import spotifySearch from "./fixtures/spotify-search.json";
 

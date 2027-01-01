@@ -1,8 +1,9 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { lookup } from "node:dns/promises";
-import { lanNames, resolverSearchDomains } from "../src/server/lan-name";
+import { test } from "node:test";
+
 import { createLanListener } from "../src/server/lan-listener";
+import { lanNames, resolverSearchDomains } from "../src/server/lan-name";
 
 test("the machine hostname joins the resolver search domain and keeps qualified fallback", () => {
   assert.deepEqual(

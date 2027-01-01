@@ -1,4 +1,5 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
+
 import { ALL } from "../apps/web/src/pages/u/[...path]";
 
 afterEach(() => {

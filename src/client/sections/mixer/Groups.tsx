@@ -1,6 +1,7 @@
-import { useContext, useLayoutEffect, useRef, useState } from "react";
-import { Check, MonitorSpeaker, Plus } from "lucide-react";
 import { Button, Input } from "@avoid.quest/ui";
+import { Check, MonitorSpeaker, Plus } from "lucide-react";
+import { useContext, useLayoutEffect, useRef, useState } from "react";
+
 import { PlaybackVolume } from "@/components/PlaybackTransport";
 import { Problem } from "@/components/Problem";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
@@ -14,6 +15,7 @@ import {
   isNewGroup,
 } from "@/session/play-ways";
 import { thisDevice } from "@/session/presentation";
+
 import type { Action, DeviceGroup } from "../../../shared/protocol";
 import { pageLine, type MixerProps } from "./parts";
 

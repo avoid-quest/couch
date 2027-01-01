@@ -1,15 +1,17 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { liveFixture, until } from "./live-input.fixture";
-import { openStore } from "../src/server/store";
-import { DEFAULT_COMPRESSOR_SETTINGS } from "@avoid.quest/media/effects";
-import { effect } from "@avoid.quest/media/opendaw";
-import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { test } from "node:test";
+
+import { DEFAULT_COMPRESSOR_SETTINGS } from "@avoid.quest/media/effects";
+import { effect } from "@avoid.quest/media/opendaw";
+
+import { openStore } from "../src/server/store";
+import { liveFixture, until } from "./live-input.fixture";
 
 test(
   "Direct compression prepares readable bytes without grouping, preserves position and device volume, and persists per Playback",

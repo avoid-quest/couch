@@ -1,11 +1,12 @@
+import type { LookupAddress } from "node:dns";
+import type { LookupFunction } from "node:net";
+
+import { publicSocketLookup } from "@avoid.quest/sources/node";
 import {
   createPublicNodeFetch,
   PublicNodeFetchError,
 } from "@avoid.quest/sources/node-http";
-import { publicSocketLookup } from "@avoid.quest/sources/node";
 import { Schema } from "effect";
-import type { LookupAddress } from "node:dns";
-import type { LookupFunction } from "node:net";
 
 export { stripCrossOriginHeaders } from "@avoid.quest/sources";
 

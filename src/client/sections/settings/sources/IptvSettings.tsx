@@ -1,9 +1,10 @@
-import { DidntLoad } from "@/components/Problem";
-import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
-import { useCallback, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { GuideSources, type GuideRequest } from "@/components/GuideSources";
+import { useCallback, useEffect, useRef } from "react";
+
 import { iptvRequest, iptvSourcesQuery } from "@/api/iptv";
+import { GuideSources, type GuideRequest } from "@/components/GuideSources";
+import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
+import { DidntLoad } from "@/components/Problem";
 import type { SourceSettingsProps } from "@/components/sourceTypes";
 
 export function IptvSettings({

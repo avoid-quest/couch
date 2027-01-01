@@ -8,6 +8,7 @@ import {
   type WebContents,
   type WebFrameMain,
 } from "electron";
+
 import type {
   CaptureKind,
   CaptureSelection,

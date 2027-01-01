@@ -1,7 +1,8 @@
-import electron from "electron";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+import electron from "electron";
 
 const directory = mkdtempSync(join(tmpdir(), "couch-app-shell-"));
 const bundle = await Bun.build({

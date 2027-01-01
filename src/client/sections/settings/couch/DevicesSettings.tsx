@@ -1,18 +1,3 @@
-import { DidntLoad, NotSaved, Problem } from "@/components/Problem";
-import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, apiSend, type ApiCredentials } from "@/api/client";
-import { claimCodeQuery, devicesQuery } from "@/api/devices";
-import { PairingDialog } from "@/components/PairingDialog";
-import { RowOptions } from "@/components/RowMenu";
-import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import {
   Button,
   Empty,
@@ -21,17 +6,34 @@ import {
   Input,
   Confirm,
 } from "@avoid.quest/ui";
-import { formatSeen } from "@/time-format";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Laptop, MonitorSmartphone, Plus, Smartphone, Tv } from "lucide-react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+
+import { ApiError, apiSend, type ApiCredentials } from "@/api/client";
+import { claimCodeQuery, devicesQuery } from "@/api/devices";
+import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
+import { PairingDialog } from "@/components/PairingDialog";
+import { DidntLoad, NotSaved, Problem } from "@/components/Problem";
+import { RowOptions } from "@/components/RowMenu";
+import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
+import { cn } from "@/lib/utils";
+import { lineStart } from "@/session/play-ways";
+import { isTouch, thisDevice } from "@/session/presentation";
+import { formatSeen } from "@/time-format";
+
 import {
   staleDuplicates,
   type Device,
   type DeviceIdentity,
 } from "../../../../shared/devices";
-import { cn } from "@/lib/utils";
-import { lineStart } from "@/session/play-ways";
-import { isTouch, thisDevice } from "@/session/presentation";
 import { settingsPages } from "../../../../shared/settings-pages";
 import { SavedField } from "../SavedField";
 import { isToldAt } from "./device-change";

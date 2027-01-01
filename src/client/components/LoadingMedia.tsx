@@ -1,8 +1,10 @@
 import { Skeleton } from "@avoid.quest/ui";
 import type { CSSProperties } from "react";
+
 import type { ArtShape } from "@/art-shape";
 import { shapeRatio } from "@/art-shape";
 import { cn } from "@/lib/utils";
+
 import { rowList } from "./MediaRow";
 
 const line = (height: string, bar: string) => (

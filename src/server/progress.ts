@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
-import type { HistoryItem } from "../shared/viewing";
+
 import type {
   PlaybackActor,
   PlayerState,
   QueueEntry,
 } from "../shared/protocol";
-import type { Store } from "./store";
+import type { HistoryItem } from "../shared/viewing";
 import { StatusError } from "./messages";
+import type { Store } from "./store";
 
 export class ViewingError extends StatusError {}
 

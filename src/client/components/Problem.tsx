@@ -1,6 +1,7 @@
-import type { ComponentProps, ReactNode } from "react";
-import { TriangleAlertIcon } from "lucide-react";
 import { Button, DidntLoad as Missing } from "@avoid.quest/ui";
+import { TriangleAlertIcon } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
+
 import { TRY_AGAIN } from "@/copy";
 import { errorText, isGeneric } from "@/error-text";
 import { cn } from "@/lib/utils";

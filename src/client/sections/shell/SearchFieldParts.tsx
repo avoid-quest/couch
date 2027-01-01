@@ -1,5 +1,5 @@
-import { X } from "lucide-react";
 import { InputGroupAddon, InputGroupButton } from "@avoid.quest/ui";
+import { X } from "lucide-react";
 
 export function SearchToken({
   label,

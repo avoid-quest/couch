@@ -1,13 +1,15 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Button, Field, FieldLabel, Input } from "@avoid.quest/ui";
 import { useMutation } from "@tanstack/react-query";
 import { CheckIcon } from "lucide-react";
-import { Button, Field, FieldLabel, Input } from "@avoid.quest/ui";
+import { useEffect, useState, type ReactNode } from "react";
+
+import { apiSend } from "@/api/client";
 import { Problem } from "@/components/Problem";
 import { SetupQr } from "@/components/SetupQr";
-import { apiSend } from "@/api/client";
 import { deviceId, saveLocalDeviceName } from "@/session/device-id";
 import type { Credentials } from "@/session/session";
 import { useSessionGate } from "@/session/session-context";
+
 import { defaultDeviceName, UNNAMED_COUCH } from "../../../shared/devices";
 import { Onboarding } from "./Onboarding";
 import { usePlaybackDevice } from "./PlaybackDevice";

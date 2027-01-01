@@ -1,10 +1,11 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
+
 import { createSession, type MediaSource } from "../src/server/session";
 import { openStore } from "../src/server/store";
-import type { PlaybackCommand, SessionState } from "../src/shared/protocol";
-import type { WebMediaSource } from "../src/server/web-media";
 import { createSubtitles } from "../src/server/subtitles";
+import type { WebMediaSource } from "../src/server/web-media";
+import type { PlaybackCommand, SessionState } from "../src/shared/protocol";
 
 test("only explicit starts request a new picture presentation", async () => {
   const store = openStore(":memory:");

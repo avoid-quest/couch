@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
-import { test, type TestContext } from "node:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+
 import { checkHelper, helper, startHelpers } from "../src/server/helpers";
-import { liveFixture, until } from "./live-input.fixture";
 import type { MediaTrack, PlaybackCommand } from "../src/shared/protocol";
+import { liveFixture, until } from "./live-input.fixture";
 
 type Load = Extract<PlaybackCommand, { type: "load" }>;
 const tracks = (selected: number): MediaTrack[] =>

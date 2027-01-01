@@ -1,8 +1,9 @@
 import { hasOnlySound } from "@/art-shape";
-import { sourceLabel } from "@/source-label";
 import { useShell } from "@/sections/shell/shell-context";
 import { showsPicture } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
+import { sourceLabel } from "@/source-label";
+
 import { canIdentify } from "../../../shared/identified-song";
 import { isRadio } from "../../../shared/radio";
 import { hasPicture, isAudioOnly } from "./player-presentation";

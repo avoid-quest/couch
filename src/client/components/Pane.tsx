@@ -1,5 +1,3 @@
-import type { ComponentProps, ReactElement, ReactNode, RefObject } from "react";
-import { X } from "lucide-react";
 import {
   Button,
   Popover,
@@ -12,6 +10,9 @@ import {
   SheetTrigger,
   useIsDesktop,
 } from "@avoid.quest/ui";
+import { X } from "lucide-react";
+import type { ComponentProps, ReactElement, ReactNode, RefObject } from "react";
+
 import { cn } from "@/lib/utils";
 import { isTvPresentation } from "@/session/presentation";
 

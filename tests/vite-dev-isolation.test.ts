@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { createServer } from "vite";
 
 test("the dev server serves openDAW's worklets and workers typed and cross-origin isolated", async () => {

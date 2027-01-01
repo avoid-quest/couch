@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
+
 import { ExtractionError, UnavailableError } from "../src/server/media-errors";
+import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
 
 const TWITCH_MASTER = [
   "#EXTM3U",

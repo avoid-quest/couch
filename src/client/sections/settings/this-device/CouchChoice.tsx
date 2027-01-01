@@ -1,8 +1,14 @@
-import { useState } from "react";
 import { Button } from "@avoid.quest/ui";
-import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
+import { useState } from "react";
+
 import { RowOptions } from "@/components/RowMenu";
-import type { Credentials } from "@/session/session";
+import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
+import { deviceName } from "@/copy";
+import { AppCouchChoice } from "@/sections/shell/AppCouchChoice";
+import {
+  AnotherCouchForm,
+  ForgetCouchDialog,
+} from "@/sections/shell/CouchForms";
 import {
   connectionHash,
   forgetConnection,
@@ -10,13 +16,8 @@ import {
 } from "@/session/connection";
 import { deviceNameHash } from "@/session/device-id";
 import { isNativeHost } from "@/session/native-context";
+import type { Credentials } from "@/session/session";
 import { useOptionalSessionGate } from "@/session/session-context";
-import { deviceName } from "@/copy";
-import { AppCouchChoice } from "@/sections/shell/AppCouchChoice";
-import {
-  AnotherCouchForm,
-  ForgetCouchDialog,
-} from "@/sections/shell/CouchForms";
 
 type Props = { credentials: Credentials | null; installationName?: string };
 

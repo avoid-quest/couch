@@ -1,5 +1,3 @@
-import { useEffect, useId, useLayoutEffect, useState } from "react";
-import { AudioKnob } from "@avoid.quest/ui/audio-knob";
 import {
   describeEffect,
   effect as newEffect,
@@ -7,8 +5,6 @@ import {
   type EffectConfig,
   type OpenDawEffectType,
 } from "@avoid.quest/media/opendaw";
-import { SecureRandom } from "effect/crypto";
-import { ChevronDown, X } from "lucide-react";
 import {
   Button,
   Collapsible,
@@ -21,7 +17,13 @@ import {
   SelectValue,
   Switch,
 } from "@avoid.quest/ui";
+import { AudioKnob } from "@avoid.quest/ui/audio-knob";
+import { SecureRandom } from "effect/crypto";
+import { ChevronDown, X } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useState } from "react";
+
 import { SelectList } from "@/components/SelectList";
+
 import { MAX_FX_EFFECTS, type FxSettings } from "../../shared/fx";
 import {
   isBandOff,

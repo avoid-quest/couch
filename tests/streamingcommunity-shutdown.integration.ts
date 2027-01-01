@@ -1,8 +1,9 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { test } from "node:test";
+
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
 import { healStreamingCommunityOrigin } from "../src/server/streamingcommunity";

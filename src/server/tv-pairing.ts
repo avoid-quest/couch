@@ -1,4 +1,5 @@
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+
 import { defaultDeviceName, isDeviceId } from "../shared/devices";
 import { ControllerError, deviceName } from "./devices";
 import type { Store } from "./store";

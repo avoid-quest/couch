@@ -1,6 +1,7 @@
 import { Predicate } from "effect";
-import { ControllerError } from "./devices";
+
 import type { LiveRelay } from "../shared/live-relay";
+import { ControllerError } from "./devices";
 
 export function parseLiveRelay(value: unknown): LiveRelay | null {
   if (value === null) return null;

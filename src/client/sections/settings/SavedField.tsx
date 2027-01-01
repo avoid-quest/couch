@@ -1,3 +1,5 @@
+import { Input } from "@avoid.quest/ui";
+import { Check } from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
@@ -6,11 +8,11 @@ import {
   type ComponentProps,
   type FormEvent,
 } from "react";
-import { Check } from "lucide-react";
-import { Input } from "@avoid.quest/ui";
+
 import { Problem } from "@/components/Problem";
 import { SettingsRow } from "@/components/SettingsRow";
 import { failed } from "@/toasts";
+
 import { createTypedText } from "./typed-text";
 
 export function SavedField({

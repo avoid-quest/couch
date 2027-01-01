@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
+
 import { renderToStaticMarkup } from "react-dom/server";
+
 import { Announcement } from "../src/client/sections/shell/NoticeLine";
 
 test("the lost connection is announced once: the shell's status says it already", () => {

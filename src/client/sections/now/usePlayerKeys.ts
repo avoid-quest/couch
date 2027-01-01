@@ -1,12 +1,14 @@
+import { usePictureKey } from "@avoid.quest/ui/video";
 import { useEffect } from "react";
 import { flushSync } from "react-dom";
-import { openLayer } from "@/navigation";
-import { isInNotice } from "@/toasts";
-import { usePictureKey } from "@avoid.quest/ui/video";
-import { useShell } from "@/sections/shell/shell-context";
+
 import { playbackCapabilities } from "@/components/PlaybackTransport";
-import type { usePlayerFullscreen } from "./usePlayerFullscreen";
+import { openLayer } from "@/navigation";
+import { useShell } from "@/sections/shell/shell-context";
+import { isInNotice } from "@/toasts";
+
 import { hasUpNext } from "./UpNextButton";
+import type { usePlayerFullscreen } from "./usePlayerFullscreen";
 import { usePlaying } from "./usePlaying";
 
 export const wayOnButton = "[data-player-status] button:not(:disabled)";

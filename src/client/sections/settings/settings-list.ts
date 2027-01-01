@@ -1,8 +1,10 @@
 import { isMistyped } from "@avoid.quest/sources";
 import { useMemo } from "react";
-import { useSessionGate } from "@/session/session-context";
+
 import { canSetReporting } from "@/error-reporting";
 import { couchApp } from "@/session/native-context";
+import { useSessionGate } from "@/session/session-context";
+
 import type { ConnectionDetails } from "../../../shared/devices";
 import type { SettingPlace } from "../../../shared/settings-pages";
 import {

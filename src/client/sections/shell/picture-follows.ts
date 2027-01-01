@@ -1,4 +1,5 @@
 import { hasPicture, isAudioOnly } from "@/sections/now/player-presentation";
+
 import type { PlaybackSummary, PlayerState } from "../../../shared/protocol";
 
 type PlaysAs = "heard" | "seen" | undefined;

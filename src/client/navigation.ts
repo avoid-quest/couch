@@ -1,8 +1,9 @@
-import { isInNotice } from "./toasts";
 import { useEffect, useEffectEvent } from "react";
+
 import type { NavigationKey } from "../shared/protocol";
-import { isTvPresentation } from "./session/presentation";
 import { startHold } from "./hold";
+import { isTvPresentation } from "./session/presentation";
+import { isInNotice } from "./toasts";
 
 const focusable =
   'button, a[href], input, select, textarea, [tabindex="0"], [role="option"], [role^="menuitem"]';

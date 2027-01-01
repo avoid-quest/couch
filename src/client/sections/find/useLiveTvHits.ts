@@ -1,5 +1,6 @@
-import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+
 import { iptvGuideQuery, iptvSourcesQuery } from "@/api/iptv";
 import { errorText } from "@/error-text";
 import { metaLine } from "@/media-caption";
@@ -8,6 +9,7 @@ import {
   useChannelActions,
 } from "@/sections/home/live-tv-channels";
 import { useSessionGate } from "@/session/session-context";
+
 import type { SearchHit, SearchResultSummary } from "./SearchOnlineResults";
 
 export function useLiveTvHits(query: string): SearchResultSummary | undefined {

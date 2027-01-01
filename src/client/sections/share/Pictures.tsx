@@ -1,6 +1,8 @@
 import { Spinner, ToggleGroup, ToggleGroupItem } from "@avoid.quest/ui";
+
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { cn } from "@/lib/utils";
+
 import type { CaptureSource } from "../../../shared/capture";
 
 export function Pictures({

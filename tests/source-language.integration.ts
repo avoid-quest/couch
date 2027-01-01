@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { test, type TestContext } from "node:test";
-import { liveFixture, until } from "./live-input.fixture";
+
 import type { PlaybackCommand } from "../src/shared/protocol";
+import { liveFixture, until } from "./live-input.fixture";
 
 type Load = Extract<PlaybackCommand, { type: "load" }>;
 const languages = ["en", "it"];

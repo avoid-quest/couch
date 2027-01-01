@@ -1,4 +1,5 @@
-import type { ClientSessionState } from "./session";
+import { heldOutOf } from "../../shared/live-input";
+import type { PlayOutput } from "../../shared/play-on";
 import type {
   Action,
   DeviceSummary,
@@ -7,8 +8,7 @@ import type {
   ReceiverState,
 } from "../../shared/protocol";
 import { placeOf } from "./playing-now";
-import { heldOutOf } from "../../shared/live-input";
-import type { PlayOutput } from "../../shared/play-on";
+import type { ClientSessionState } from "./session";
 
 type State = ClientSessionState | null | undefined;
 const served = (state: State, id: string) =>

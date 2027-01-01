@@ -1,12 +1,15 @@
-import { describe, test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import type { ChildProcess } from "node:child_process";
 import { EventEmitter, once } from "node:events";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { syncBuiltinESMExports } from "node:module";
+import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { WebSocket, WebSocketServer } from "ws";
+import { describe, test, type TestContext } from "node:test";
+
+import { AudioScheduler } from "@sendspin/sendspin-js";
 import {
   AudioCodec,
   Identity,
@@ -15,15 +18,14 @@ import {
   SendspinSession,
   serverNowUs,
 } from "@sonn-audio/node-sendspin";
+import { WebSocket, WebSocketServer } from "ws";
+
 import {
   createScheduledAudio,
   type Member,
 } from "../src/server/scheduled-audio";
 import { createSendspin } from "../src/server/sendspin";
-import { connect, type Socket } from "node:net";
-import { syncBuiltinESMExports } from "node:module";
 import type { LiveSource } from "../src/shared/live-input";
-import { AudioScheduler } from "@sendspin/sendspin-js";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const liveCapture: LiveSource = {

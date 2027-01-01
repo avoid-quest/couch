@@ -1,6 +1,3 @@
-import { useMemo, useState, type FormEvent } from "react";
-import { useMutation } from "@tanstack/react-query";
-import { PencilIcon } from "lucide-react";
 import {
   Button,
   Field,
@@ -10,15 +7,19 @@ import {
   Input,
   Switch,
 } from "@avoid.quest/ui";
-import { NotSaved, Problem } from "@/components/Problem";
+import { useMutation } from "@tanstack/react-query";
+import { PencilIcon } from "lucide-react";
+import { useMemo, useState, type FormEvent } from "react";
+
 import { Level } from "@/components/Level";
 import { MediaArtwork } from "@/components/MediaArtwork";
+import { NotSaved, Problem } from "@/components/Problem";
 import { othersPlayHere } from "@/copy";
 import { metaLine } from "@/media-caption";
 import { useOnAir } from "@/sections/home/on-air";
 import { LivePage } from "@/sections/live/LivePage";
-import { joinHere } from "@/sections/share/share";
 import { listeningWords } from "@/sections/live/useListening";
+import { joinHere } from "@/sections/share/share";
 import {
   deviceId,
   saveLocalDeviceName,
@@ -36,10 +37,12 @@ import { livePlayback } from "@/session/playback-controls";
 import { deviceKind, isTouch, thisDevice } from "@/session/presentation";
 import type { ClientSessionState } from "@/session/session";
 import { useSessionGate } from "@/session/session-context";
+
 import { liveTitle, type LiveSource } from "../../../shared/live-input";
 import type { PlaybackSummary } from "../../../shared/protocol";
 import type { RadioStation } from "../../../shared/radio";
 import { PlayingOn } from "./PlayingOn";
+import { useShell } from "./shell-context";
 import { StatusLine } from "./StatusLine";
 import {
   useLeave,
@@ -47,7 +50,6 @@ import {
   useShownItem,
   WelcomeStage,
 } from "./WelcomeStage";
-import { useShell } from "./shell-context";
 
 export function WelcomePage() {
   const { state } = useSessionGate();

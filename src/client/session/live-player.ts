@@ -1,5 +1,10 @@
+import { holdAudioSession } from "@avoid.quest/media/playback";
+import { addStats, noStats, type LiveClock } from "@avoid.quest/media/sync";
 import type { SendspinCoreConfig } from "@sendspin/sendspin-js";
-import workletUrl from "./live-worklet.ts?worker&url";
+
+import type { CouchApp } from "../../shared/app-bridge";
+import { median } from "../../shared/live-need";
+import { sendspinPower } from "../../shared/volume";
 import type {
   FeedStatus,
   FromFeed,
@@ -14,11 +19,7 @@ import {
   type LiveRing,
 } from "./live-ring";
 import { createLiveSources } from "./live-sources";
-import { holdAudioSession } from "@avoid.quest/media/playback";
-import { addStats, noStats, type LiveClock } from "@avoid.quest/media/sync";
-import { median } from "../../shared/live-need";
-import { sendspinPower } from "../../shared/volume";
-import type { CouchApp } from "../../shared/app-bridge";
+import workletUrl from "./live-worklet.ts?worker&url";
 import { couchApp } from "./native-context";
 
 const linuxChromium = /X11; Linux.*Chrome\//;

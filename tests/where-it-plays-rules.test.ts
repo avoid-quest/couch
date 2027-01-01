@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import type { ClientSessionState } from "../src/client/session/session";
 import {
   arrange,
@@ -16,12 +17,12 @@ import {
   stopsHere,
   volumeAction,
 } from "../src/client/session/where-it-plays";
+import type { LiveSource } from "../src/shared/live-input";
 import type {
   DeviceSummary,
   Output,
   PlaybackSummary,
 } from "../src/shared/protocol";
-import type { LiveSource } from "../src/shared/live-input";
 
 const here = "here";
 const shared = { audio: true, video: true };

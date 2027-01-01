@@ -1,23 +1,23 @@
-import { DidntLoad } from "@/components/Problem";
-import {
-  memo,
-  type HTMLAttributes,
-  useCallback,
-  useSyncExternalStore,
-} from "react";
+import { Button, ButtonLink } from "@avoid.quest/ui";
 import {
   notifyManager,
   type QueryCacheNotifyEvent,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import {
+  memo,
+  type HTMLAttributes,
+  useCallback,
+  useSyncExternalStore,
+} from "react";
+
 import { iptvGuideQuery, iptvSourcesQuery } from "@/api/iptv";
 import { providerFavoritesQuery } from "@/api/providers";
-import { Button, ButtonLink } from "@avoid.quest/ui";
-import { MediaTile } from "@/components/MediaTile";
 import { providerItemShape } from "@/art-shape";
-import { metaLine } from "@/media-caption";
+import { MediaTile } from "@/components/MediaTile";
 import { usePlayOn } from "@/components/PlayOn";
+import { DidntLoad } from "@/components/Problem";
 import type { MenuAction } from "@/components/RowMenu";
 import { Shelf, ShelfHeading } from "@/components/Shelf";
 import {
@@ -26,10 +26,12 @@ import {
   plainClick,
   useDetailNavigation,
 } from "@/detail-navigation";
-import { browserActions } from "@/original-page";
 import { cn } from "@/lib/utils";
+import { metaLine } from "@/media-caption";
+import { browserActions } from "@/original-page";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
+
 import type { GuideRow } from "../../../shared/iptv";
 import {
   pageSection,
@@ -38,12 +40,12 @@ import {
   type ProviderItem,
 } from "../../../shared/providers";
 import { homeRowLabels, useHomeVerb } from "./home-rows";
-import { RowPlace } from "./RowPlace";
 import {
   channelMeta,
   useChannelActions,
   useChannelLogo,
 } from "./live-tv-channels";
+import { RowPlace } from "./RowPlace";
 
 export const shelfLength = 12;
 export const sourceHomes = [

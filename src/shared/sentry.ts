@@ -1,6 +1,7 @@
-import { redact } from "../../packaging/tv/redact.js";
 import type { ErrorEvent } from "@sentry/react";
+
 import { version } from "../../package.json";
+import { redact } from "../../packaging/tv/redact.js";
 import { frontendPaths } from "./page-paths";
 
 declare const COUCH_SENTRY_DSN: string;

@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import WebSocket from "ws";
 import type { TestContext } from "node:test";
+
+import WebSocket from "ws";
+
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
 import type {

@@ -1,4 +1,3 @@
-import electron from "electron";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -6,7 +5,10 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+
+import electron from "electron";
 import { WebSocketServer } from "ws";
+
 import { acceptCaptureUpload } from "../src/server/capture-ingest";
 
 const blockMs = 400;

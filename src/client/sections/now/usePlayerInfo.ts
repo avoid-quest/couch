@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useLocation } from "@tanstack/react-router";
 import { useCloseOnBack } from "@avoid.quest/ui";
+import { useLocation } from "@tanstack/react-router";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+
 import { usePlaying } from "./usePlaying";
 
 export function usePlayerInfo(surface: () => HTMLElement | null | undefined) {

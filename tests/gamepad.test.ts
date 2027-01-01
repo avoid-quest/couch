@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
-import type { NavigationKey } from "../src/shared/protocol";
+
 import { gamepadReader } from "../src/client/gamepad";
 import { keyPresses } from "../src/client/key-presses";
+import type { NavigationKey } from "../src/shared/protocol";
 
 const pad = (pressed: number[] = [], axes = [0, 0], mapping = "standard") =>
   ({

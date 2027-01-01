@@ -1,21 +1,23 @@
-import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useState } from "react";
+
 import { providerPageQuery } from "@/api/providers";
 import { artShape, majorityShape } from "@/art-shape";
 import { MediaTilesSkeleton } from "@/components/LoadingMedia";
 import { Shelf } from "@/components/Shelf";
 import { collectionLocation } from "@/detail-navigation";
+import { HitTile, SourcesUnanswered } from "@/sections/find/Hits";
 import { pressPlays, shapeOf } from "@/sections/find/search-hits";
 import {
   SearchOnlineResults,
   type SearchResultSummary,
 } from "@/sections/find/SearchOnlineResults";
-import { HitTile, SourcesUnanswered } from "@/sections/find/Hits";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
+
+import { newestLast, newestPart } from "../../../shared/newest-list";
 import { providerNames, type ProviderId } from "../../../shared/providers";
 import { shelfLength } from "./HomeSources";
-import { newestLast, newestPart } from "../../../shared/newest-list";
 import { useLastHeight } from "./RowPlace";
 
 const refreshEvery = 15 * 60_000;

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+
 import { isTvPresentation } from "@/session/presentation";
 
 export function useFirstVerb(

@@ -7,10 +7,12 @@ import {
   type Server,
   type Socket,
 } from "node:net";
-import { test } from "node:test";
 import { Readable } from "node:stream";
+import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+
 import { RetryAgent } from "undici";
+
 import { createPublicMediaProxy } from "../src/server/public-media-proxy";
 import { lookupPublic } from "../src/server/public-network";
 

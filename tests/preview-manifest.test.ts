@@ -1,16 +1,18 @@
 import { expect, test } from "bun:test";
-import { previewAt } from "@avoid.quest/sources";
 import { readFileSync } from "node:fs";
+
+import { previewAt } from "@avoid.quest/sources";
+
+import {
+  playbackPreviewResponse,
+  createPreviewImages,
+} from "../src/server/playback-preview";
 import {
   createPreviewResolver,
   parsePreviewVtt,
   previewManifestLimit,
   vttPreview,
 } from "../src/server/preview-manifest";
-import {
-  playbackPreviewResponse,
-  createPreviewImages,
-} from "../src/server/playback-preview";
 
 const base = "https://images.example/track/previews.vtt";
 const signal = () => new AbortController().signal;

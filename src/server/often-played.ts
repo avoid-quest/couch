@@ -1,4 +1,5 @@
 import { setImmediate } from "node:timers/promises";
+
 import type { QueueEntry } from "../shared/protocol";
 import {
   mediaIdentity,
@@ -6,9 +7,9 @@ import {
   publishes,
   type ProviderItem,
 } from "../shared/providers";
+import { seriesPage } from "../shared/series";
 import { playsSince } from "./continue";
 import { pageItemId } from "./providers/http";
-import { seriesPage } from "../shared/series";
 import { isEpisode, publicPage } from "./series";
 import type { Store } from "./store";
 

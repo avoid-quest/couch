@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
-import { createHidden } from "../src/server/hidden";
+
 import { ControllerError } from "../src/server/devices";
+import { createHidden } from "../src/server/hidden";
 import {
   hiddenItemKey,
   matchesHidden,

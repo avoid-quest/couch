@@ -1,4 +1,5 @@
 import { SecureRandom } from "effect/crypto";
+
 import type { DisplayAction, DisplayState } from "../shared/display";
 
 export function createNativeDisplay(

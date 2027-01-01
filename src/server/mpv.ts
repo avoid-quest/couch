@@ -3,12 +3,14 @@ import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import type { PlaybackCommand, PlayerState } from "../shared/protocol";
-import { helper } from "./helpers";
+
 import type { CompressorSettings } from "@avoid.quest/media/effects";
+
 import { compressorFilter } from "../shared/compressor";
+import type { PlaybackCommand, PlayerState } from "../shared/protocol";
 import { toneFilter, type Tone } from "../shared/tone";
 import { volumeFor } from "../shared/volume";
+import { helper } from "./helpers";
 
 let nextSocketId = 0;
 const mpvVolume = (volume: number) => volumeFor(3, volume);

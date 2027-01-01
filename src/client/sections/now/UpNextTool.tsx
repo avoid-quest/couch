@@ -1,4 +1,5 @@
 import { useIsDesktop } from "@avoid.quest/ui";
+import { useLocation } from "@tanstack/react-router";
 import {
   useEffect,
   useRef,
@@ -6,12 +7,13 @@ import {
   type ComponentProps,
   type RefObject,
 } from "react";
-import { useLocation } from "@tanstack/react-router";
+
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { Pane } from "@/components/Pane";
 import { useShell } from "@/sections/shell/shell-context";
 import { isTvPresentation } from "@/session/presentation";
 import type { ClientSessionState } from "@/session/session";
+
 import type { Action } from "../../../shared/protocol";
 import type { QueuePanel } from "./QueuePanel";
 import { SidePanel } from "./SidePanel";

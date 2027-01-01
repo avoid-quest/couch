@@ -1,4 +1,16 @@
 import {
+  Button,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  Kbd,
+  Spinner,
+  lazyPart,
+} from "@avoid.quest/ui";
+import { useQueryClient } from "@tanstack/react-query";
+import { useLocation, useRouter } from "@tanstack/react-router";
+import { Search } from "lucide-react";
+import {
   useCallback,
   useEffect,
   useEffectEvent,
@@ -8,22 +20,12 @@ import {
   useSyncExternalStore,
   type ComponentProps,
 } from "react";
-import { useLocation, useRouter } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { Search } from "lucide-react";
-import {
-  Button,
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-  Kbd,
-  Spinner,
-  lazyPart,
-} from "@avoid.quest/ui";
+
 import { LoadBoundary } from "@/components/LoadBoundary";
 import { useDetailNavigation } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
 import { focusPageControl, openLayer } from "@/navigation";
+import { usePageField } from "@/page-field";
 import {
   isLink,
   linkOf,
@@ -41,18 +43,18 @@ import {
   type Scope,
   type SearchScope,
 } from "@/search-scope";
-import { usePageField } from "@/page-field";
 import { useShell } from "@/sections/shell/shell-context";
 import { isTouch, isTvPresentation } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
+
 import type { RowKeys } from "./HeaderSearchPalette";
 import { HereSearch } from "./HereSearch";
-import { ClearField, SearchToken } from "./SearchFieldParts";
 import {
   forgetSearch,
   readSearchRecents,
   rememberSearch,
 } from "./search-recents";
+import { ClearField, SearchToken } from "./SearchFieldParts";
 
 const HeaderSearchPalette = lazyPart(() => import("./HeaderSearchPalette"));
 

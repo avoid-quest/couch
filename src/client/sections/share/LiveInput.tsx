@@ -1,22 +1,24 @@
-import { useState, type ComponentProps } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { failed } from "@/toasts";
-import { Problem } from "@/components/Problem";
-import { apiSend } from "@/api/client";
-import { liveAudioSettingsQuery } from "@/api/settings";
-import {
-  useNativeInputBufferPreference,
-  useNativeInputChannelPreference,
-} from "@/audio-settings";
 import {
   Select,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@avoid.quest/ui";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type ComponentProps } from "react";
+
+import { apiSend } from "@/api/client";
+import { liveAudioSettingsQuery } from "@/api/settings";
+import {
+  useNativeInputBufferPreference,
+  useNativeInputChannelPreference,
+} from "@/audio-settings";
+import { Problem } from "@/components/Problem";
 import { SelectList } from "@/components/SelectList";
 import type { LiveSharing } from "@/session/live";
 import { useSessionGate } from "@/session/session-context";
+import { failed } from "@/toasts";
+
 import {
   isNativeInputBufferPreference,
   nativeInputBufferFrames,

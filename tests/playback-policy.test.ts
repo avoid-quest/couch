@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
+
+import { parseCommand } from "../src/server/validation";
+import type { LiveSource } from "../src/shared/live-input";
 import {
   playbackActionAllowed,
   playbackControls,
   playbackDelivery,
 } from "../src/shared/playback-policy";
-import { parseCommand } from "../src/server/validation";
 import type { Action } from "../src/shared/protocol";
-import type { LiveSource } from "../src/shared/live-input";
 
 const source: LiveSource = {
   id: "input",

@@ -1,12 +1,14 @@
-import type { LucideIcon } from "lucide-react";
 import {
   Select,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@avoid.quest/ui";
+import type { LucideIcon } from "lucide-react";
+
 import { SelectList } from "@/components/SelectList";
 import { cn } from "@/lib/utils";
+
 import type { Option } from "./ContentFilters";
 
 export function FilterSelect<T extends string>({

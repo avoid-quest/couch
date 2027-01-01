@@ -1,12 +1,4 @@
 import {
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
-import { Eye, EyeOff, Pencil, Trash2, Undo2 } from "lucide-react";
-import {
   Button,
   Input,
   Popover,
@@ -19,9 +11,19 @@ import {
   SortableItem,
   SortableList,
 } from "@avoid.quest/ui/sortable";
+import { Eye, EyeOff, Pencil, Trash2, Undo2 } from "lucide-react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+
 import { useChangeHome } from "@/api/home";
 import { cn } from "@/lib/utils";
 import { useShell } from "@/sections/shell/shell-context";
+
 import {
   defaultHomeRows,
   isHomePage,

@@ -1,4 +1,12 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
+
+import {
+  createLiveTimeline,
+  noStats,
+  pageClock,
+  type LiveStats,
+} from "@avoid.quest/media/sync";
+
 import type {
   FromFeed,
   LiveFeed as Feed,
@@ -7,12 +15,6 @@ import type {
 } from "../src/client/session/live-feed";
 import type { OpusDecoder } from "../src/client/session/live-opus";
 import { liveRingReader, type LiveRing } from "../src/client/session/live-ring";
-import {
-  createLiveTimeline,
-  noStats,
-  pageClock,
-  type LiveStats,
-} from "@avoid.quest/media/sync";
 import { sendspinVolume } from "../src/shared/volume";
 
 class FixtureCore {

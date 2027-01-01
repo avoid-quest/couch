@@ -1,3 +1,5 @@
+import { runInNewContext } from "node:vm";
+
 import { SourceRequestConfig, type SourceItem } from "@avoid.quest/sources";
 import { Feeds } from "@avoid.quest/sources/feeds";
 import { parseYouTubeUrl } from "@avoid.quest/sources/youtube";
@@ -5,11 +7,9 @@ import {
   type DirectPage,
   YouTubeDirect,
 } from "@avoid.quest/sources/youtube-direct";
-import { runInNewContext } from "node:vm";
 import { Effect } from "effect";
 import { Log, Platform } from "youtubei.js";
-import { runtime } from "../runtime";
-import { providerFailure, sourceItem } from "./source";
+
 import {
   isYouTubePlaylistUrl,
   providerPageSize as pageSize,
@@ -20,6 +20,7 @@ import type {
   ProviderItem,
   ProviderPage,
 } from "../../shared/providers";
+import { runtime } from "../runtime";
 import {
   label,
   ProviderError,
@@ -27,6 +28,7 @@ import {
   withDeadline,
   withProviderItem,
 } from "./http";
+import { providerFailure, sourceItem } from "./source";
 
 const hosts = new Set([
   "youtube.com",

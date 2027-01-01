@@ -1,21 +1,23 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import { spawn } from "node:child_process";
-import { createServer } from "node:http";
 import { once } from "node:events";
-import { dirname, join, resolve } from "node:path";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import WebSocket, { WebSocketServer } from "ws";
+
 import { serverNowUs } from "@sonn-audio/node-sendspin";
+import WebSocket, { WebSocketServer } from "ws";
+
 import { prepareNativeCapture } from "../app/native-capture";
 import { readNativeInput } from "../app/native-input-process";
-import { acceptCaptureUpload } from "../src/server/capture-ingest";
 import type { CaptureAudioPacket } from "../src/server/capture-audio";
-import { liveFixture, until } from "./live-input.fixture";
+import { acceptCaptureUpload } from "../src/server/capture-ingest";
 import { helper as mediaHelper, startHelpers } from "../src/server/helpers";
 import { executableName, nodeExecutables } from "./executable.fixture";
+import { liveFixture, until } from "./live-input.fixture";
 
 const requested = { sampleRate: 48000, requestedCallbackFrames: 120 } as const;
 const helper = (mode: string) =>

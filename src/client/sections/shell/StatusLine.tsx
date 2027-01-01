@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
 import { Spinner } from "@avoid.quest/ui";
+import type { ReactNode } from "react";
 
 export function StatusLine({
   busy = false,

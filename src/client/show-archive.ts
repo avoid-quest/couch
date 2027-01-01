@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+
 import { providerPageQuery } from "@/api/providers";
 import { collectionLocation } from "@/detail-navigation";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
+
 import { providerForUrl, type ProviderItem } from "../shared/providers";
 
 const everybody = /^(?:guests?|guest mix(?:es)?|specials?)$/i;

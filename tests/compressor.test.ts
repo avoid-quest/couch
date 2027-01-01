@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { parseCommand } from "../src/server/validation";
 
 test("compressor commands admit bounded partial edits and reject invalid DSP values", () => {

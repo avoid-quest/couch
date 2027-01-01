@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { ButtonLink, useIsDesktop } from "@avoid.quest/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Blocks,
@@ -10,16 +10,18 @@ import {
   Speaker,
   type LucideIcon,
 } from "lucide-react";
-import { ButtonLink, useIsDesktop } from "@avoid.quest/ui";
+import { useState } from "react";
+
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { PageHeader } from "@/components/PageHeader";
 import { cn } from "@/lib/utils";
 import { focusPageControl } from "@/navigation";
+import { SearchHere } from "@/page-field";
 import { updateReady } from "@/sections/updates/update-presentation";
 import { deviceId } from "@/session/device-id";
-import { SearchHere } from "@/page-field";
 import { useSessionGate } from "@/session/session-context";
 import { useUpdateCenter } from "@/session/update-center";
+
 import {
   settingsPages,
   type SettingsPage,

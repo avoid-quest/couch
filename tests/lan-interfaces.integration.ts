@@ -1,10 +1,11 @@
-import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import childProcess from "node:child_process";
 import fs from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import type { NetworkInterfaceInfo } from "node:os";
+import { test, type TestContext } from "node:test";
 import { promisify } from "node:util";
+
 import { lanInterfacePriorities } from "../src/server/lan-interfaces";
 import { selectLan } from "../src/server/lan-listener";
 

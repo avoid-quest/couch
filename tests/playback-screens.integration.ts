@@ -1,4 +1,3 @@
-import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
@@ -6,7 +5,10 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { test, type TestContext } from "node:test";
+
 import WebSocket from "ws";
+
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
 import type {
@@ -16,9 +18,9 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
-import { withState } from "./whole-state.fixture";
-import { liveFixture } from "./live-input.fixture";
 import { addStation, joined, until } from "./joined-rooms.fixture";
+import { liveFixture } from "./live-input.fixture";
+import { withState } from "./whole-state.fixture";
 
 test(
   "a screen still loading doesn't take the picture out of a Synced Playback",

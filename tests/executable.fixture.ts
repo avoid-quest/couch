@@ -1,11 +1,11 @@
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import {
   execFileSync,
   type ChildProcess,
   type ExecFileOptions,
   type SpawnOptions,
 } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { WorkerOptions } from "node:worker_threads";
 
 export const executableName = (name: string) =>

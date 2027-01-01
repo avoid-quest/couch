@@ -10,6 +10,8 @@ import {
 import { emptyQueue } from "@avoid.quest/media/queue";
 import { positionAt } from "@avoid.quest/media/sync";
 import { Effect, Scope } from "effect";
+
+import { fxActive } from "../../shared/fx";
 import type {
   ExternalSubtitle,
   Follow,
@@ -17,16 +19,15 @@ import type {
   PlaybackCommand,
   PlayerState,
 } from "../../shared/protocol";
-import { fxActive } from "../../shared/fx";
 import { toneBands } from "../../shared/tone";
+import { failed } from "../toasts";
 import { reportBehind } from "./behind";
 import { setBuffered, setLocalMedia } from "./buffered";
 import { localDeviceName } from "./device-id";
-import { takeTappedElements } from "./parts";
 import { setHere } from "./here";
+import { takeTappedElements } from "./parts";
 import { soundClock } from "./sound-clock";
 import { setPlayerBlocked } from "./tap-to-hear";
-import { failed } from "../toasts";
 
 type Load = Extract<PlaybackCommand, { type: "load" }>;
 type Item = {

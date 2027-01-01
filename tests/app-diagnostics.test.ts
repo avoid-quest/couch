@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
+
 import * as Sentry from "@sentry/node";
+
 import {
   appDiagnostic,
   logAppError,

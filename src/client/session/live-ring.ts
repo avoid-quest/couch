@@ -1,4 +1,5 @@
 import type { LiveTimeline } from "@avoid.quest/media/sync";
+
 import type { WorkletMessage } from "./live-feed";
 
 const blockFrames = 256;

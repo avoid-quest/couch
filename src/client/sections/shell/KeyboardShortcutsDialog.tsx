@@ -1,10 +1,11 @@
-import type { RefObject } from "react";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from "@avoid.quest/ui";
+import type { RefObject } from "react";
+
 import { LayerHeader } from "@/components/Layer";
 
 const help = [

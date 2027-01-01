@@ -1,29 +1,31 @@
-import { Fragment, useState, type ReactNode } from "react";
-import { getRouteApi } from "@tanstack/react-router";
 import { Button, lazyPart } from "@avoid.quest/ui";
+import { getRouteApi } from "@tanstack/react-router";
+import { Fragment, useState, type ReactNode } from "react";
+
 import { LoadBoundary } from "@/components/LoadBoundary";
-import { DidntLoad } from "@/components/Problem";
 import { PageHeader } from "@/components/PageHeader";
+import { DidntLoad } from "@/components/Problem";
 import { PlayingNow } from "@/sections/shell/PlayingNow";
-import type { PlayOutput } from "../../../shared/play-on";
+
 import {
   defaultHomeRows,
   isHomePage,
   type HomeRow,
 } from "../../../shared/home";
+import type { PlayOutput } from "../../../shared/play-on";
 import { providerForUrl } from "../../../shared/providers";
 import type { HistoryItem, HistorySelection } from "../../../shared/viewing";
 import { useContinue } from "./continue";
 import { useFilledRows } from "./filled-rows";
 import { ChannelsRow, PasteLink, useNothingYet } from "./FirstVisit";
 import { arrangeHome, useHomeRows } from "./home-rows";
-import { LeadSkeleton } from "./Lead";
 import {
   LiveTvRow,
   SavedSourceRow,
   SourcesLine,
   sourceHomes,
 } from "./HomeSources";
+import { LeadSkeleton } from "./Lead";
 import { NewRow } from "./NewRow";
 import { RadioRow } from "./RadioRow";
 import { UpNextRow } from "./UpNextRow";

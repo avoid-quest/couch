@@ -1,10 +1,11 @@
 import { SecureRandom } from "effect/crypto";
+
+import type { ServerMessage } from "../shared/protocol";
 import {
   isRemoteField,
   remoteFields,
   type RemoteTextField,
 } from "../shared/remote";
-import type { ServerMessage } from "../shared/protocol";
 
 export function createTvRemote<Socket>({
   current,

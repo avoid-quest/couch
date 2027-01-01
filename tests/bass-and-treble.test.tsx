@@ -1,8 +1,10 @@
 import { expect, mock, test } from "bun:test";
+
 import { isValidElement, type ReactElement, type ReactNode } from "react";
-import type { Action, DeviceSummary } from "../src/shared/protocol";
+
 import type { ClientSessionState } from "../src/client/session/session";
 import type { Row } from "../src/client/session/where-it-plays";
+import type { Action, DeviceSummary } from "../src/shared/protocol";
 
 let cells: unknown[] = [],
   at = 0;

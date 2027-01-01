@@ -4,8 +4,10 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { useCallback } from "react";
+
 import { storage } from "@/session/device-id";
 import { failed } from "@/toasts";
+
 import { changeRows, type HomeChange, type HomeRow } from "../../shared/home";
 import { apiJson, apiSend, type ApiCredentials } from "./client";
 import { ownHome, ownHomeMoved } from "./own-home";

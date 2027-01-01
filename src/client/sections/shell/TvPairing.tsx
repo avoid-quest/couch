@@ -1,14 +1,16 @@
-import { useEffect, useId, type ReactNode } from "react";
+import { Button, CouchMark, Spinner } from "@avoid.quest/ui";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useId, type ReactNode } from "react";
+
+import { ApiError } from "@/api/client";
 import { DidntLoad } from "@/components/Problem";
 import { Qr } from "@/components/Qr";
-import { ApiError } from "@/api/client";
-import { Button, CouchMark, Spinner } from "@avoid.quest/ui";
+import { deviceId, localDeviceName } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
+
+import { defaultDeviceName } from "../../../shared/devices";
 import { useJoin } from "./PairForm";
 import { groupedCode } from "./pairing-code";
-import { deviceId, localDeviceName } from "@/session/device-id";
-import { defaultDeviceName } from "../../../shared/devices";
 
 async function pairingPost<T>(origin: string, path: string, body: unknown) {
   const response = await fetch(`${origin}${path}`, {

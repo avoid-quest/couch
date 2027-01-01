@@ -1,25 +1,17 @@
 import { holdAudioSession } from "@avoid.quest/media/playback";
 import { SecureRandom } from "effect/crypto";
 import { Hex } from "effect/encoding";
-import type {
-  AudioInput,
-  AudioCaptureFormat,
-  LiveAudioAction,
-} from "../../shared/capture";
-import {
-  readCaptureRatePreference,
-  readNativeInputBufferPreference,
-} from "../audio-settings";
+
 import {
   captureSampleRate,
   liveCaptureConstraints,
   nativeInputBufferFrames,
 } from "../../shared/audio-settings";
 import type {
-  Action,
-  PlaybackCommand,
-  ServerMessage,
-} from "../../shared/protocol";
+  AudioInput,
+  AudioCaptureFormat,
+  LiveAudioAction,
+} from "../../shared/capture";
 import {
   defaultLiveFrameRate,
   type LiveFailedMessage,
@@ -31,18 +23,27 @@ import {
   type LiveVideoFrameRate,
   type LiveVideoQuality,
 } from "../../shared/live-input";
+import type {
+  Action,
+  PlaybackCommand,
+  ServerMessage,
+} from "../../shared/protocol";
+import {
+  readCaptureRatePreference,
+  readNativeInputBufferPreference,
+} from "../audio-settings";
 import {
   canCaptureAudio,
   prepareCaptureAudio,
   SOUND_STOPPED,
   uploadCaptureAudio,
 } from "./capture-audio";
-import { couchApp } from "./native-context";
 import { deviceId, localDeviceName } from "./device-id";
-import { attachStream, streamChanged } from "./renderer";
 import { routeOf, type LiveRoute } from "./live-route";
 import { configureLiveVideo, preferLiveVideoCodec } from "./live-video";
 import { paceLiveVideo } from "./live-video-pacer";
+import { couchApp } from "./native-context";
+import { attachStream, streamChanged } from "./renderer";
 
 type Publication = {
   captureFormat?: AudioCaptureFormat;

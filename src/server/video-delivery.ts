@@ -1,3 +1,4 @@
+import { dedupeSubtitleTitles } from "@avoid.quest/media/hls";
 import {
   isSourceError,
   SchemaDrift,
@@ -7,27 +8,27 @@ import {
 } from "@avoid.quest/sources";
 import { Effect } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { ExtractionError } from "./media-errors";
-import { dedupeSubtitleTitles } from "@avoid.quest/media/hls";
+
+import { animeSaturnPageUrl } from "../shared/animesaturn";
+import { animeUnityPageUrl, isAnimeUnityHost } from "../shared/animeunity";
+import { movies123PageUrl, movies123SiteOrigin } from "../shared/movies123";
+import type { ExternalSubtitle } from "../shared/protocol";
 import {
   MAX_HLS_MANIFEST_BYTES,
   PLAYLIST_TOO_LARGE,
   RESOLVE_TIMEOUT_MS,
 } from "./kit-video-transport";
-import { videoEffects, type VideoSite } from "./providers/video";
-import { ProviderError } from "./providers/http";
-import { catalogueFetch, sourceItem, withPageCache } from "./providers/source";
-import { runtime } from "./runtime";
-import { animeSaturnPageUrl } from "../shared/animesaturn";
-import { animeUnityPageUrl, isAnimeUnityHost } from "../shared/animeunity";
-import { movies123PageUrl, movies123SiteOrigin } from "../shared/movies123";
-import type { ExternalSubtitle } from "../shared/protocol";
-import type { WebMediaMetadata } from "./web-media";
+import { ExtractionError } from "./media-errors";
 import {
   previewFromStoryboard,
   vttPreview,
   type PreviewInput,
 } from "./preview-manifest";
+import { ProviderError } from "./providers/http";
+import { catalogueFetch, sourceItem, withPageCache } from "./providers/source";
+import { videoEffects, type VideoSite } from "./providers/video";
+import { runtime } from "./runtime";
+import type { WebMediaMetadata } from "./web-media";
 
 function playerPolicy(site: VideoSite, page: URL) {
   let embed: URL | undefined;

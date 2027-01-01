@@ -1,4 +1,8 @@
 import { expect, mock, test } from "bun:test";
+
+import type { MediaRow } from "@avoid.quest/ui";
+import type { SortableList } from "@avoid.quest/ui/sortable";
+import type { SeekBar } from "@avoid.quest/ui/video";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -8,9 +12,7 @@ import {
 } from "@tanstack/react-router";
 import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { MediaRow } from "@avoid.quest/ui";
-import type { SortableList } from "@avoid.quest/ui/sortable";
-import type { SeekBar } from "@avoid.quest/ui/video";
+
 import type { CouchMedia as Media } from "../src/client/session/couch-media";
 import type { ClientSessionState } from "../src/client/session/session";
 import type { Action } from "../src/shared/protocol";

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import { useMutation } from "@tanstack/react-query";
-import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { Button, Field, FieldLabel } from "@avoid.quest/ui";
+import { useMutation } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { REGEXP_ONLY_DIGITS } from "input-otp";
+import { useEffect, useRef, useState } from "react";
+
 import { Problem } from "@/components/Problem";
 import {
   InputOTP,
@@ -10,11 +11,12 @@ import {
   InputOTPSeparator,
   InputOTPSlot,
 } from "@/components/ui/input-otp";
-import { useSessionGate } from "@/session/session-context";
-import { deviceId, localDeviceName } from "@/session/device-id";
-import { suggestedDeviceName } from "@/session/connection";
-import type { Credentials } from "@/session/session";
 import { deviceName } from "@/copy";
+import { suggestedDeviceName } from "@/session/connection";
+import { deviceId, localDeviceName } from "@/session/device-id";
+import type { Credentials } from "@/session/session";
+import { useSessionGate } from "@/session/session-context";
+
 import { defaultDeviceName } from "../../../shared/devices";
 import { welcomePath } from "../../../shared/page-paths";
 

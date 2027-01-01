@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
+
 import { ExtractionError, UnavailableError } from "../src/server/media-errors";
+import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
 
 describe("RaiPlay playback and inspect", () => {
   const vodPage = "https://www.raiplay.it/video/2026/02/test-episode.html";

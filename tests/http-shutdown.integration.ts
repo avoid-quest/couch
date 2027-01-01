@@ -1,12 +1,14 @@
-import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
+import { connect, type Socket } from "node:net";
 import { tmpdir, networkInterfaces } from "node:os";
 import { join } from "node:path";
-import { connect, type Socket } from "node:net";
+import { test, type TestContext } from "node:test";
 import { connect as connectTLS, type TLSSocket } from "node:tls";
+
 import WebSocket from "ws";
+
 import { certificate } from "../src/server/certificate";
 import { afterResponse, serve } from "../src/server/http";
 

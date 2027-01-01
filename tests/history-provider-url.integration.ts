@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createContinue } from "../src/server/continue";
+
 import { createCatalog, type Viewing } from "../src/server/catalog";
+import { createContinue } from "../src/server/continue";
 import { playbackMediaId } from "../src/server/progress";
 import { openStore, type Store } from "../src/server/store";
 import type { QueueEntry } from "../src/shared/protocol";

@@ -8,11 +8,6 @@ import {
   resolveVideoDelivery,
 } from "./kit-video-media";
 import type { KitVideoOptions, KitInspectOptions } from "./kit-video-transport";
-import {
-  resolveAnimeSaturnLink,
-  resolveAnimeUnityLink,
-  resolveMovies123Link,
-} from "./video-delivery";
 import { inspectRaiPlay, resolveRaiPlay } from "./raiplay-playback";
 import { streamingCommunityLink } from "./streamingcommunity";
 import {
@@ -20,6 +15,11 @@ import {
   resolveStreamingCommunity,
 } from "./streamingcommunity-playback";
 import { inspectTwitch, resolveTwitch } from "./twitch-playback";
+import {
+  resolveAnimeSaturnLink,
+  resolveAnimeUnityLink,
+  resolveMovies123Link,
+} from "./video-delivery";
 import type { WebMediaMetadata, WebMediaSource } from "./web-media";
 
 export async function resolveKitVideo(

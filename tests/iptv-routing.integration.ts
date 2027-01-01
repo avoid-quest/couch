@@ -1,5 +1,5 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -10,22 +10,24 @@ import {
   copyFileSync,
   writeFileSync,
 } from "node:fs";
-import { execFileSync, spawn } from "node:child_process";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { executableName, nodeExecutables } from "./executable.fixture";
-import { createServer } from "node:http";
+import { test } from "node:test";
+
 import WebSocket from "ws";
-import { createHub } from "../src/server/hub";
+
 import { checkHelper, helper, startHelpers } from "../src/server/helpers";
+import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
 import type {
   Action,
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
-import { withState } from "./whole-state.fixture";
 import { toneFilter } from "../src/shared/tone";
+import { executableName, nodeExecutables } from "./executable.fixture";
+import { withState } from "./whole-state.fixture";
 
 async function until(predicate: () => boolean, timeout = 3_000) {
   const deadline = Date.now() + timeout;

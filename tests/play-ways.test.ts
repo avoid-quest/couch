@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { ClientSessionState } from "../src/client/session/session";
+
 import {
   groupAmong,
   groupOutputs,
@@ -11,6 +11,7 @@ import {
   tickDevice,
   tickedOutputs,
 } from "../src/client/session/play-ways";
+import type { ClientSessionState } from "../src/client/session/session";
 
 const device = (id: string, name: string, audio = true, video = true) => ({
   id,

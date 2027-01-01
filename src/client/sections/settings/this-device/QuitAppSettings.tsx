@@ -1,7 +1,8 @@
+import { Button } from "@avoid.quest/ui";
 import { useMutation } from "@tanstack/react-query";
+
 import { Problem } from "@/components/Problem";
 import { SettingsRow } from "@/components/SettingsRow";
-import { Button } from "@avoid.quest/ui";
 import { couchApp } from "@/session/native-context";
 
 export function QuitAppSettings({

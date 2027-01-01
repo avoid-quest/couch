@@ -1,7 +1,9 @@
 import { History, X } from "lucide-react";
+
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { useHistoryHits } from "@/sections/find/useHouseHits";
 import { useContinue } from "@/sections/home/continue";
+
 import { HitRow } from "./PaletteResults";
 
 const shown = 6;

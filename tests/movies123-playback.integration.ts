@@ -7,9 +7,10 @@ import {
   randomBytes,
 } from "node:crypto";
 import { test } from "node:test";
-import { resolveMovies123Link } from "./kit-video.fixture";
+
 import { ExtractionError } from "../src/server/media-errors";
 import { ProviderError } from "../src/server/providers/http";
+import { resolveMovies123Link } from "./kit-video.fixture";
 
 const movie = "https://ww8.123moviesfree.net/movie/7500-100943/";
 const season =

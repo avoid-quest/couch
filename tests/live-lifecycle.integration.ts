@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test, type TestContext } from "node:test";
+
 import { AudioCodec, Roles, SendspinClient } from "@sonn-audio/node-sendspin";
+
 import { liveFixture, until } from "./live-input.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";

@@ -1,10 +1,11 @@
 import * as Sentry from "@sentry/react";
-import { isReportingEnabled, subscribeReporting } from "./error-reporting";
+
 import {
   sentryDsn,
   sentryOptions,
   setReportingEnabled,
 } from "../shared/sentry";
+import { isReportingEnabled, subscribeReporting } from "./error-reporting";
 import { router } from "./router";
 
 function startClientMonitoring() {

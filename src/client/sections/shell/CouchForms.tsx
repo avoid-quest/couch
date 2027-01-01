@@ -1,5 +1,6 @@
-import type { ComponentProps, ReactNode } from "react";
 import { Button, Input, Confirm } from "@avoid.quest/ui";
+import type { ComponentProps, ReactNode } from "react";
+
 import { Problem } from "@/components/Problem";
 import { SettingsRow } from "@/components/SettingsRow";
 

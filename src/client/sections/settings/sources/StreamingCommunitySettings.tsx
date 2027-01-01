@@ -1,18 +1,20 @@
 import { Button, Input, Spinner } from "@avoid.quest/ui";
-import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Problem } from "@/components/Problem";
-import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
+import { useState, type FormEvent } from "react";
+
 import { apiSend } from "@/api/client";
 import { streamingCommunityQuery } from "@/api/settings";
-import {
-  streamingCommunityOrigin,
-  validStreamingCommunityOrigin,
-} from "../../../../shared/streamingcommunity";
+import { Problem } from "@/components/Problem";
+import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import type {
   SourceCredentials,
   SourceSettingsProps,
 } from "@/components/sourceTypes";
+
+import {
+  streamingCommunityOrigin,
+  validStreamingCommunityOrigin,
+} from "../../../../shared/streamingcommunity";
 
 const empty: SourceCredentials = { origin: "", token: "" };
 

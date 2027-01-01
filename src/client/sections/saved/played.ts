@@ -1,6 +1,7 @@
 import { mediaCaption, metaLine } from "@/media-caption";
 import { identityOf } from "@/sections/home/continue";
 import { formatRuntime, formatSeen, language } from "@/time-format";
+
 import { providerForUrl } from "../../../shared/providers";
 import { seriesOf } from "../../../shared/series";
 import type { HistoryItem } from "../../../shared/viewing";

@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
 import { cn } from "@/lib/utils";
-import { lineStart } from "@/session/play-ways";
 import { couchApp } from "@/session/native-context";
 import { loadLive, prepare } from "@/session/parts";
+import { lineStart } from "@/session/play-ways";
 import { thisDevice } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
-import { ShareForm } from "./ShareForm";
+
 import { shareKinds, unavailable, type ShareKind } from "./share";
+import { ShareForm } from "./ShareForm";
 
 export function StartShare({ onDone }: { onDone: () => void }) {
   useEffect(() => prepare(loadLive), []);

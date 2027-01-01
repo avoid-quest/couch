@@ -1,13 +1,15 @@
-import { SecureRandom } from "effect/crypto";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { SecureRandom } from "effect/crypto";
 import { useCallback } from "react";
+
+import { failed, undoable } from "@/toasts";
+
 import {
   hiddenItemKey,
   matchesHidden,
   type HiddenCandidate,
   type HiddenRule,
 } from "../../shared/hidden";
-import { failed, undoable } from "@/toasts";
 import { apiJson, apiSend, type ApiCredentials } from "./client";
 
 export const hiddenQuery = (credentials: ApiCredentials) =>

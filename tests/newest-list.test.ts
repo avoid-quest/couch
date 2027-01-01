@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { newestLast, newestPart } from "../src/shared/newest-list";
 import type { ProviderItem } from "../src/shared/providers";
 

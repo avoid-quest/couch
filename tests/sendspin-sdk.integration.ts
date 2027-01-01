@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { WebSocket } from "ws";
+
 import {
   SendspinCore,
   loadSendspinClientIdentity,
   type DecodedAudioChunk,
 } from "@sendspin/sendspin-js";
+import { WebSocket } from "ws";
+
 import { sendspinVolume } from "../src/shared/volume";
 import { liveFixture, until } from "./live-input.fixture";
 

@@ -1,18 +1,18 @@
+import type { QueueEntry } from "../shared/protocol";
 import { providerForUrl, type ProviderItem } from "../shared/providers";
 import type { HistoryItem } from "../shared/viewing";
-import type { QueueEntry } from "../shared/protocol";
-import type { Store } from "./store";
-import {
-  streamingCommunityList,
-  streamingCommunityWatchContext,
-} from "./streamingcommunity";
+import { archiveEpisode } from "./providers/archives";
+import { browseSpotify } from "./providers/spotify";
 import {
   animeSaturnTitle,
   animeUnityTitle,
   movies123Title,
 } from "./providers/video";
-import { archiveEpisode } from "./providers/archives";
-import { browseSpotify } from "./providers/spotify";
+import type { Store } from "./store";
+import {
+  streamingCommunityList,
+  streamingCommunityWatchContext,
+} from "./streamingcommunity";
 
 export type ProviderMetadata = Pick<
   QueueEntry,

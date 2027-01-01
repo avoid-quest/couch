@@ -1,4 +1,3 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import {
   Empty,
   EmptyContent,
@@ -6,6 +5,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@avoid.quest/ui";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 
 export function SavedEmpty({
   title,

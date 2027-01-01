@@ -1,7 +1,8 @@
 import type { MenuAction } from "@/components/RowMenu";
+
+import { animeUnitySiteOrigin } from "../shared/animeunity";
 import type { QueueEntry } from "../shared/protocol";
 import { providerForUrl } from "../shared/providers";
-import { animeUnitySiteOrigin } from "../shared/animeunity";
 
 export const queuePageUrl = (entry: QueueEntry) =>
   !entry.liveSourceId && entry.source.startsWith("web:")

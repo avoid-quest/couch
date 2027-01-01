@@ -1,3 +1,4 @@
+import { Button, useIsDesktop } from "@avoid.quest/ui";
 import { MonitorUp } from "lucide-react";
 import {
   useEffect,
@@ -6,11 +7,12 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
-import { Button, useIsDesktop } from "@avoid.quest/ui";
+
+import { Pane } from "@/components/Pane";
 import { loadShare, usePart } from "@/session/parts";
 import { useSessionGate } from "@/session/session-context";
 import { dismiss, failed, stillSharing } from "@/toasts";
-import { Pane } from "@/components/Pane";
+
 import { viewersOf } from "./share";
 import { useShowShare } from "./show-share";
 

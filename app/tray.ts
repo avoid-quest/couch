@@ -5,6 +5,7 @@ import {
   type MenuItemConstructorOptions,
   type NativeImage,
 } from "electron";
+
 import type { TrayAction, TrayStatus } from "../src/shared/app-bridge";
 import type { UpdateState } from "../src/shared/updates";
 

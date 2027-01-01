@@ -1,10 +1,12 @@
-import { useCallback, type ReactNode } from "react";
-import { ArrowLeft } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
+import { ArrowLeft } from "lucide-react";
+import { useCallback, type ReactNode } from "react";
+
 import { DigitalClock } from "@/components/DigitalClock";
 import { cn } from "@/lib/utils";
 import { SharingInPlayer } from "@/sections/share/ShareControl";
 import { useShell } from "@/sections/shell/shell-context";
+
 import { PlayerEndTime } from "./PlayerInfo";
 import { PlayingMenu } from "./PlayingMenu";
 import { usePlayerCopy } from "./usePlayerCopy";

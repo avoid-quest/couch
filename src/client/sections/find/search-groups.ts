@@ -1,5 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { namesItsSong } from "@avoid.quest/sources";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+
+import type { MenuAction } from "@/components/RowMenu";
+
+import { providerForUrl } from "../../../shared/providers";
 import {
   answering,
   foldCopies,
@@ -14,9 +18,7 @@ import {
   type ResultKind,
   type SearchKind,
 } from "../../search-route";
-import type { MenuAction } from "@/components/RowMenu";
 import type { SearchScope } from "../../search-scope";
-import { providerForUrl } from "../../../shared/providers";
 import { catalogues, collectionName } from "./search-hits";
 import type { SearchHit, SearchResultSummary } from "./SearchOnlineResults";
 

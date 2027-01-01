@@ -1,15 +1,16 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSocket } from "node:dgram";
 import { once } from "node:events";
-import { crc32 } from "node:zlib";
-import { networkInterfaces } from "node:os";
-import { serveLiveStun } from "../src/server/live-stun";
-import { createHub } from "../src/server/hub";
-import { selectLan } from "../src/server/lan-listener";
 import { mkdtemp, rm } from "node:fs/promises";
+import { networkInterfaces } from "node:os";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { test } from "node:test";
+import { crc32 } from "node:zlib";
+
+import { createHub } from "../src/server/hub";
+import { selectLan } from "../src/server/lan-listener";
+import { serveLiveStun } from "../src/server/live-stun";
 
 test("LAN STUN returns the receiver's real address and port", async () => {
   const server = await serveLiveStun(

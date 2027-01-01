@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
+import { createForLater } from "../src/server/for-later";
+import { createProviders } from "../src/server/providers";
+import { providerItemId } from "../src/server/providers/http";
 import {
   animeUnityOrigin,
   animeUnityPageUrl,
@@ -11,9 +15,6 @@ import {
   loadAnimeUnityList,
 } from "./kit-video.fixture";
 import { resolveAnimeUnityLink } from "./kit-video.fixture";
-import { createProviders } from "../src/server/providers";
-import { createForLater } from "../src/server/for-later";
-import { providerItemId } from "../src/server/providers/http";
 
 const transport = "https://animeunity.cv";
 const anime = `${animeUnityOrigin}/anime/12-one-piece`;

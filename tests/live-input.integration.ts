@@ -1,8 +1,10 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import WebSocket from "ws";
 import { channel } from "node:diagnostics_channel";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { test } from "node:test";
+
+import WebSocket from "ws";
+
 import { openStore } from "../src/server/store";
 import { parseCommand } from "../src/server/validation";
 import type { ServerMessage } from "../src/shared/protocol";

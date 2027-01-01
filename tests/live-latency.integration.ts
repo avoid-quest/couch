@@ -1,11 +1,11 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { WebSocketServer } from "ws";
+import { test } from "node:test";
+
 import {
   AudioCodec,
   Identity,
@@ -14,8 +14,10 @@ import {
   serverNowUs,
   type SessionUpdateMetadata,
 } from "@sonn-audio/node-sendspin";
-import { createSendspin } from "../src/server/sendspin";
+import { WebSocketServer } from "ws";
+
 import { physical } from "../packaging/tv/evidence.js";
+import { createSendspin } from "../src/server/sendspin";
 import { writeEvidence } from "./evidence";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";

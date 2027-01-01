@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { ApiError } from "../src/client/api/client";
 import {
   canRepeat,

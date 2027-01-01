@@ -1,16 +1,15 @@
 import { useMutation } from "@tanstack/react-query";
-import { Problem } from "@/components/Problem";
+
 import { ChoiceRow } from "@/components/ChoiceRow";
+import { Problem } from "@/components/Problem";
 import { SettingsSection, SwitchRow } from "@/components/SettingsRow";
 import type { SourceKind } from "@/components/sourceTypes";
 import { useShell } from "@/sections/shell/AppShell";
 import { thisDevice } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
 import { videoQualityOptions } from "@/video-quality";
+
 import type { SettingsPage } from "../../../shared/settings-pages";
-import { SettingsLayout } from "./SettingsLayout";
-import { SettingsSources } from "./SettingsSources";
-import { useHasTv, useSettingsScope } from "./settings-scope";
 import { Advanced } from "./Advanced";
 import { AirPlaySettings } from "./couch/AirPlaySettings";
 import { BluetoothSettings } from "./couch/BluetoothSettings";
@@ -22,6 +21,9 @@ import { SoundDelay, SoundSettings } from "./couch/SoundSettings";
 import { StartupSettings } from "./couch/StartupSettings";
 import { TvInterfaceSize } from "./couch/TvInterfaceSize";
 import { TvModeSettings } from "./couch/TvModeSettings";
+import { useHasTv, useSettingsScope } from "./settings-scope";
+import { SettingsLayout } from "./SettingsLayout";
+import { SettingsSources } from "./SettingsSources";
 
 export function DevicesPage({
   pairing,

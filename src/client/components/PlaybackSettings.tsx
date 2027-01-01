@@ -1,9 +1,9 @@
-import { chapterAt, chapterName } from "@/sections/now/player-presentation";
-import { Problem } from "@/components/Problem";
-import { errorText } from "@/error-text";
-import { playbackControls } from "@/session/playback-controls";
-import type { PlaybackControls } from "../../shared/protocol";
-import { usePlaybackClock } from "@/session/playback-clock";
+import { Button, ButtonGroup, Input } from "@avoid.quest/ui";
+import {
+  useAudioTrackOptions,
+  useCaptionsOptions,
+  usePlaybackRateOptions,
+} from "@videojs/react";
 import {
   AudioLines,
   Captions,
@@ -18,29 +18,31 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import {
-  useAudioTrackOptions,
-  useCaptionsOptions,
-  usePlaybackRateOptions,
-} from "@videojs/react";
-import { Button, ButtonGroup, Input } from "@avoid.quest/ui";
-import { playbackMenuRow } from "@/components/PlaybackGear";
+
+import { apiJson } from "@/api/client";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
-import type { WatchingProfile } from "../../shared/viewing";
+import { playbackMenuRow } from "@/components/PlaybackGear";
+import { Problem } from "@/components/Problem";
+import { errorText } from "@/error-text";
+import { chapterAt, chapterName } from "@/sections/now/player-presentation";
+import { usePlaybackClock } from "@/session/playback-clock";
+import { playbackControls } from "@/session/playback-controls";
+import type { ClientPlayerState, Credentials } from "@/session/session";
+import { videoQualityOffers } from "@/video-quality";
+
+import {
+  playbackDefault,
+  type PlaybackDefaultSetting,
+} from "../../shared/playback-default";
+import type { PlaybackControls } from "../../shared/protocol";
 import type {
   Action,
   PlaybackPreferences as Preferences,
   QueueEntry,
   VideoQualityLabels,
 } from "../../shared/protocol";
-import type { ClientPlayerState, Credentials } from "@/session/session";
-import { apiJson } from "@/api/client";
-import {
-  playbackDefault,
-  type PlaybackDefaultSetting,
-} from "../../shared/playback-default";
 import { supportsCurrentVideoQuality } from "../../shared/video-quality";
-import { videoQualityOffers } from "@/video-quality";
+import type { WatchingProfile } from "../../shared/viewing";
 
 type PlaybackSettingsProps = {
   controls?: PlaybackControls;

@@ -1,5 +1,6 @@
 import { createSocket } from "node:dgram";
 import { crc32 } from "node:zlib";
+
 import type { LanNetwork } from "./lan-listener";
 
 export async function serveLiveStun(network: LanNetwork, port: number) {

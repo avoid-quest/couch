@@ -1,10 +1,11 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { get } from "node:https";
 import { BlockList } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
-import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { get } from "node:https";
+import { test } from "node:test";
+
 import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
 

@@ -1,9 +1,11 @@
-import { useState, type ReactNode } from "react";
 import { Button } from "@avoid.quest/ui";
+import { useState, type ReactNode } from "react";
+
 import { DidntLoad, Problem } from "@/components/Problem";
 import { deviceName } from "@/copy";
 import { knownConnections } from "@/session/connection";
 import { useSessionGate } from "@/session/session-context";
+
 import { CouchSwitch } from "./CouchSwitch";
 import { Onboarding } from "./Onboarding";
 import { PairForm, usePairing } from "./PairForm";

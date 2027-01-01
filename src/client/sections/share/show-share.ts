@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+
 import { useSessionGate } from "@/session/session-context";
 
 const storageKey = "couch.show-share";

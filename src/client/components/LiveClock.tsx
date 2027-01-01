@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
 import { formatMediaDuration } from "@avoid.quest/ui";
+import { useEffect, useState } from "react";
+
 import { coreNow } from "@/core-clock";
 
 export function LiveClock({ startedAt }: { startedAt?: number }) {

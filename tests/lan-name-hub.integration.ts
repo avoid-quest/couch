@@ -1,12 +1,13 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import dns from "node:dns/promises";
-import os, { networkInterfaces, tmpdir } from "node:os";
-import { syncBuiltinESMExports } from "node:module";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { join } from "node:path";
 import { get } from "node:https";
+import { syncBuiltinESMExports } from "node:module";
+import os, { networkInterfaces, tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
+
 import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
 

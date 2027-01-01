@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { UpdateState } from "../src/shared/updates";
+
 import {
   batchActive,
   batchLifetime,
@@ -9,6 +9,7 @@ import {
   saveUpdateBatch,
   type UpdateBatch,
 } from "../src/client/session/update-batch";
+import type { UpdateState } from "../src/shared/updates";
 
 const ready: UpdateState = {
   version: "0.4.0",

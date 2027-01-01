@@ -1,12 +1,13 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createSession } from "../src/server/session";
-import { playbackMediaId } from "../src/server/progress";
-import { openStore } from "../src/server/store";
-import { createContinue } from "../src/server/continue";
+import { test } from "node:test";
+
 import { createCatalog, type Viewing } from "../src/server/catalog";
 import { createContinuationResolver } from "../src/server/continuation";
+import { createContinue } from "../src/server/continue";
 import { ControllerError } from "../src/server/devices";
+import { playbackMediaId } from "../src/server/progress";
+import { createSession } from "../src/server/session";
+import { openStore } from "../src/server/store";
 import type {
   PlaybackCommand,
   PlayerState,

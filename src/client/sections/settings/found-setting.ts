@@ -1,5 +1,6 @@
-import { useEffect, type RefObject } from "react";
 import { useLocation } from "@tanstack/react-router";
+import { useEffect, type RefObject } from "react";
+
 import { isTouch } from "@/session/presentation";
 
 const settlesWithin = 3_000;

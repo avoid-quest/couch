@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { test, type TestContext } from "node:test";
 import cp from "node:child_process";
 import {
   existsSync,
@@ -11,7 +10,10 @@ import {
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+
 import { AudioCodec, Roles, SendspinClient } from "@sonn-audio/node-sendspin";
+
 import { helper, startHelpers } from "../src/server/helpers";
 import { catalogueTransport } from "../src/server/providers/http";
 import { openStore } from "../src/server/store";

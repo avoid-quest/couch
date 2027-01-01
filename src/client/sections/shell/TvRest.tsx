@@ -1,10 +1,12 @@
+import { CouchMark } from "@avoid.quest/ui";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CouchMark } from "@avoid.quest/ui";
+
 import { DigitalClock } from "@/components/DigitalClock";
 import { claimKeyPresses } from "@/key-presses";
 import { useSessionGate } from "@/session/session-context";
 import { setTvRestWake } from "@/tv-rest";
+
 import { useTvName } from "./tv-name";
 
 const TV_REST_AFTER_MS = 5 * 60_000;

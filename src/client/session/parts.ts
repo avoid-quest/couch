@@ -1,5 +1,6 @@
-import { useState } from "react";
 import { catchTaps } from "@avoid.quest/media/player";
+import { useState } from "react";
+
 import { failed } from "../toasts";
 import { waitForTap } from "./tap-to-hear";
 

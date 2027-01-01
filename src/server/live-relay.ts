@@ -1,7 +1,8 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import type { LanNetwork } from "./lan-listener";
+
 import type { LocalRelayState, LiveRelay } from "../shared/live-relay";
+import type { LanNetwork } from "./lan-listener";
 
 async function startRelay(
   executable: string,

@@ -1,5 +1,6 @@
-import { app } from "electron";
 import * as Sentry from "@sentry/electron/main";
+import { app } from "electron";
+
 import {
   sentryDsn,
   sentryOptions,

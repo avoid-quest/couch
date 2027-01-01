@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { test } from "node:test";
-import { WebSocket } from "ws";
+
 import {
   AudioCodec,
   beginClientHandshake,
@@ -11,6 +11,8 @@ import {
   Roles,
   SendspinClient,
 } from "@sonn-audio/node-sendspin";
+import { WebSocket } from "ws";
+
 import { liveFixture, until } from "./live-input.fixture";
 
 test(

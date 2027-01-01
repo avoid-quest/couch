@@ -1,10 +1,12 @@
-import { Check } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
+import { Check } from "lucide-react";
+
 import { DeviceName } from "@/components/DeviceName";
 import { usePlayOn } from "@/components/PlayOn";
 import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
 import type { Row } from "@/session/where-it-plays";
+
 import { DeviceList } from "./DeviceList";
 import { RemoteLink } from "./DeviceRow";
 import { nameOf, pageLine, type MixerProps } from "./parts";

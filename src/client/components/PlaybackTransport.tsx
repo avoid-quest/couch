@@ -1,16 +1,3 @@
-import { mediaCaption, metaLine } from "@/media-caption";
-import { comesNext } from "@/sections/now/player-presentation";
-import { usePlaybackClock } from "@/session/playback-clock";
-import type { ClientSessionState } from "@/session/session";
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ComponentProps,
-  type ReactNode,
-} from "react";
-import { SkipForward, Volume2, VolumeX } from "lucide-react";
 import {
   Button,
   Popover,
@@ -26,25 +13,40 @@ import {
   VolumeControl,
 } from "@avoid.quest/ui/video";
 import { useMedia } from "@videojs/react";
-import type { Action } from "../../shared/protocol";
-import { isRadio } from "../../shared/radio";
-import { heldOutOf } from "../../shared/live-input";
+import { SkipForward, Volume2, VolumeX } from "lucide-react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
+
 import { cn } from "@/lib/utils";
-import { deviceId } from "@/session/device-id";
-import { isTvPresentation } from "@/session/presentation";
+import { mediaCaption, metaLine } from "@/media-caption";
 import { adjust, sliders } from "@/navigation";
-import { formatEndTime } from "@/time-format";
-import { PlaybackThumbnail } from "./PlaybackThumbnail";
-import { useDurationClock } from "./DurationBar";
-import { toolPanel } from "./Pane";
+import { comesNext } from "@/sections/now/player-presentation";
 import {
   CouchMedia,
   onlyVolume,
   type CouchMediaSource,
 } from "@/session/couch-media";
+import { deviceId } from "@/session/device-id";
+import { usePlaybackClock } from "@/session/playback-clock";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
+import { isTvPresentation } from "@/session/presentation";
+import type { ClientSessionState } from "@/session/session";
 import { stopsHere } from "@/session/where-it-plays";
+import { formatEndTime } from "@/time-format";
 import { useWideDesktop } from "@/useRoom";
+
+import { heldOutOf } from "../../shared/live-input";
+import type { Action } from "../../shared/protocol";
+import { isRadio } from "../../shared/radio";
+import { useDurationClock } from "./DurationBar";
+import { toolPanel } from "./Pane";
+import { PlaybackThumbnail } from "./PlaybackThumbnail";
 import { StopButton } from "./StopButton";
 
 type Props = {

@@ -1,6 +1,8 @@
 import { expect, mock, test } from "bun:test";
+
 import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+
 import type { ClientSessionState } from "../src/client/session/session";
 import type { SessionGateValue } from "../src/client/session/session-context";
 

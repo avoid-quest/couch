@@ -1,6 +1,6 @@
-import type { ClientSessionState } from "./session";
-import type { DeviceGroup, DeviceSummary } from "../../shared/protocol";
 import type { PlayOutput } from "../../shared/play-on";
+import type { DeviceGroup, DeviceSummary } from "../../shared/protocol";
+import type { ClientSessionState } from "./session";
 import { playOnTargets, playsNow } from "./where-it-plays";
 
 type State = ClientSessionState | null | undefined;

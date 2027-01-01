@@ -1,10 +1,12 @@
-import { useEffect, useEffectEvent } from "react";
 import { useRouter } from "@tanstack/react-router";
-import { failed } from "@/toasts";
-import { couchApp } from "@/session/native-context";
-import { useSessionGate } from "@/session/session-context";
+import { useEffect, useEffectEvent } from "react";
+
 import { useSettingsScope } from "@/sections/settings/settings-scope";
 import { sharedWhat, viewersOf } from "@/sections/share/share";
+import { couchApp } from "@/session/native-context";
+import { useSessionGate } from "@/session/session-context";
+import { failed } from "@/toasts";
+
 import {
   trayLabelLength,
   type TrayAction,

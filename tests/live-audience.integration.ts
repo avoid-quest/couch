@@ -2,13 +2,15 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test } from "node:test";
 import { isDeepStrictEqual } from "node:util";
+
 import WebSocket from "ws";
-import { atOnce, liveFixture, until } from "./live-input.fixture";
+
 import type { Action, SessionState } from "../src/shared/protocol";
 import {
   createMessageReader,
   createSessionParts,
 } from "../src/shared/session-parts";
+import { atOnce, liveFixture, until } from "./live-input.fixture";
 
 const publication = {
   type: "publishLive",

@@ -1,7 +1,8 @@
+import { Progress } from "@avoid.quest/ui";
 import { useSyncExternalStore } from "react";
+
 import { cn } from "@/lib/utils";
 import { formatRuntime } from "@/time-format";
-import { Progress } from "@avoid.quest/ui";
 
 let now = Date.now();
 let timer: ReturnType<typeof setInterval> | undefined;

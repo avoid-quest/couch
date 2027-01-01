@@ -1,4 +1,5 @@
 import type { LiveChunk } from "@avoid.quest/media/sync";
+
 import { createLiveHider, type Place } from "./live-hider";
 
 const block = 48;

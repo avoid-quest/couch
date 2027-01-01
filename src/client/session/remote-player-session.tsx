@@ -1,8 +1,9 @@
-import { useEffect, type PropsWithChildren } from "react";
 import { useLocation } from "@tanstack/react-router";
+import { useEffect, type PropsWithChildren } from "react";
+
 import { SessionGateContext } from "./gate-context";
-import { useSessionGate } from "./session-context";
 import { readPlayerSearch, remotePlayerSession } from "./player-control";
+import { useSessionGate } from "./session-context";
 
 export function RemotePlayerSession({ children }: PropsWithChildren) {
   const session = useSessionGate();

@@ -1,4 +1,5 @@
 import { memo } from "react";
+
 import { FilterChoice, Strip } from "@/components/ContentFilters";
 import { FilterSelect } from "@/components/FilterSelect";
 import { canReturn, houseSource, type SearchKind } from "@/search-route";
@@ -8,6 +9,7 @@ import {
   isChosen,
   type SearchScope,
 } from "@/search-scope";
+
 import { sourceOrder } from "./search-groups";
 
 const everywhere = "All";

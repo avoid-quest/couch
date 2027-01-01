@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { errorText } from "../src/client/error-text";
 
 test("a person reads Couch's own sentences, and never a browser's or a library's", () => {

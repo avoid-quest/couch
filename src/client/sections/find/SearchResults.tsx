@@ -1,13 +1,3 @@
-import { identityOf } from "@/search";
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
 import {
   Button,
   Collapsible,
@@ -20,9 +10,20 @@ import {
   EmptyTitle,
   Spinner,
 } from "@avoid.quest/ui";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { Shelf, ShelfHeading, Wall } from "@/components/Shelf";
 import { cn } from "@/lib/utils";
+import { identityOf } from "@/search";
 import {
   houseSource,
   searchLocation,
@@ -30,6 +31,7 @@ import {
 } from "@/search-route";
 import { hasScope, scopeLabels, type SearchScope } from "@/search-scope";
 import { useWide } from "@/useRoom";
+
 import { BestMatch, BestMatchSkeleton } from "./BestMatch";
 import { HitList, HitTile, SourcesUnanswered } from "./Hits";
 import { FoundDevices, FoundSettings } from "./HouseThings";

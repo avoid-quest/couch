@@ -1,6 +1,3 @@
-import { useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
 import {
   Button,
   Popover,
@@ -13,9 +10,14 @@ import {
   SheetTrigger,
   useIsDesktop,
 } from "@avoid.quest/ui";
+import { useQuery } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
+import { useState, type ReactNode } from "react";
+
 import { providerFavoritesQuery } from "@/api/providers";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
+
 import { homeRowIds, isHomePage, type HomeRow } from "../../../shared/home";
 import { rowName } from "./home-rows";
 import { RowPreview } from "./RowPreview";

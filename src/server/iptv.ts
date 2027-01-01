@@ -1,16 +1,20 @@
-import { SecureRandom } from "effect/crypto";
-import { Predicate } from "effect";
+import { execFile } from "node:child_process";
+
 import { parseHlsManifest } from "@avoid.quest/sources";
-import type { PlaybackActor } from "../shared/protocol";
-import { openDatabase } from "./sqlite";
+import { Predicate } from "effect";
+import { SecureRandom } from "effect/crypto";
+
 import type { DeviceIdentity } from "../shared/devices";
-import { json } from "./devices";
 import type {
   GuideChannel,
   GuidePage,
   GuideProgram,
   GuideSource,
 } from "../shared/iptv";
+import type { PlaybackActor } from "../shared/protocol";
+import { json } from "./devices";
+import { useHelper } from "./helpers";
+import { hlsPreview } from "./hls-preview";
 import {
   boundedBytes,
   GuideError,
@@ -24,9 +28,7 @@ import {
   type PrivateChannel,
 } from "./iptv-feeds";
 import { ADMIN_ONLY } from "./messages";
-import { execFile } from "node:child_process";
-import { useHelper } from "./helpers";
-import { hlsPreview } from "./hls-preview";
+import { openDatabase } from "./sqlite";
 
 const linux = process.platform === "linux";
 async function transport(

@@ -1,11 +1,13 @@
-import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import childProcess, { execFile, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { access } from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+
 import { WebSocket, WebSocketServer } from "ws";
+
 import { createLiveStreams } from "../src/server/live-stream";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";

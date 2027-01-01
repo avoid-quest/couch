@@ -1,3 +1,5 @@
+import { AudioSlider, Button } from "@avoid.quest/ui";
+import { ChevronRight } from "lucide-react";
 import {
   lazy,
   Suspense,
@@ -6,13 +8,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ChevronRight } from "lucide-react";
-import { AudioSlider, Button } from "@avoid.quest/ui";
+
 import { CompressorControls } from "@/components/CompressorControls";
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { deviceId } from "@/session/device-id";
 import { useHere } from "@/session/here";
 import { cantMix, noTone, type Row } from "@/session/where-it-plays";
+
 import { MAX_TONE, type Tone } from "../../../shared/tone";
 import { RemoteLink } from "./DeviceRow";
 import { pageLine, rowName, type MixerProps } from "./parts";

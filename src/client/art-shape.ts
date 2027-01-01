@@ -1,10 +1,10 @@
 import type { ForLaterItem } from "../shared/for-later";
+import type { QueueEntry } from "../shared/protocol";
 import {
   musicProviders,
   providerNames,
   type ProviderItem,
 } from "../shared/providers";
-import type { QueueEntry } from "../shared/protocol";
 import { isRadio } from "../shared/radio";
 import type { HistoryItem } from "../shared/viewing";
 import { savedSourceLabel } from "./saved-source";

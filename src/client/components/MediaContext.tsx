@@ -1,18 +1,19 @@
-import { radioBrowseLocation, radioBrowseSources } from "@/radio-navigation";
-import { searchLocation } from "@/search-route";
-import { providerNames } from "../../shared/providers";
-import type { ProviderId } from "../../shared/providers";
 import { collectionLinks } from "@/collection-target";
 import {
   collectionLocation,
   itemLocation,
   useDetailNavigation,
 } from "@/detail-navigation";
-import type { MenuAction } from "./RowMenu";
-import { ContentLink } from "./ContentLink";
-import type { CollectionLink, MediaCollection } from "../../shared/media";
-import { providerForUrl, raiPlaySeason } from "../../shared/providers";
 import { cn } from "@/lib/utils";
+import { radioBrowseLocation, radioBrowseSources } from "@/radio-navigation";
+import { searchLocation } from "@/search-route";
+
+import type { CollectionLink, MediaCollection } from "../../shared/media";
+import { providerNames } from "../../shared/providers";
+import type { ProviderId } from "../../shared/providers";
+import { providerForUrl, raiPlaySeason } from "../../shared/providers";
+import { ContentLink } from "./ContentLink";
+import type { MenuAction } from "./RowMenu";
 
 export type Related = {
   source?: string;

@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
-import { streamingCommunityBrowse } from "../src/server/streamingcommunity";
-import { browseRaiPlay } from "../src/server/providers/raiplay";
+
 import { providerMetadata } from "../src/server/provider-metadata";
-import { parseCommand } from "../src/server/validation";
 import { catalogueTransport } from "../src/server/providers/http";
+import { browseRaiPlay } from "../src/server/providers/raiplay";
+import { streamingCommunityBrowse } from "../src/server/streamingcommunity";
+import { parseCommand } from "../src/server/validation";
 
 test("a season and its episodes retain separate series and season destinations", async () => {
   const origin = "https://streamingcommunityz.pictures";

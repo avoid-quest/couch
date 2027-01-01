@@ -1,12 +1,14 @@
-import { DidntLoad, Problem } from "@/components/Problem";
-import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
+import { Button } from "@avoid.quest/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { soundQuery, soundView, type SoundView } from "@/api/settings";
 import { ChoiceRow } from "@/components/ChoiceRow";
-import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Button } from "@avoid.quest/ui";
 import { DelayControl } from "@/components/DelayControl";
+import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
+import { DidntLoad, Problem } from "@/components/Problem";
+import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
+
 import type { SoundState } from "../../../../shared/sound";
 
 type SoundProps = { credentials: ApiCredentials; connected: boolean };

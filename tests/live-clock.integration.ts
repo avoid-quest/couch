@@ -1,11 +1,11 @@
-import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { WebSocketServer } from "ws";
+import { test, type TestContext } from "node:test";
+
 import {
   AudioCodec,
   Identity,
@@ -13,6 +13,8 @@ import {
   SendspinClient,
   type SessionUpdateMetadata,
 } from "@sonn-audio/node-sendspin";
+import { WebSocketServer } from "ws";
+
 import { createSendspin } from "../src/server/sendspin";
 import { sendspinGroup } from "../src/server/sendspin-group";
 

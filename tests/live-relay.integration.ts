@@ -1,13 +1,15 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { copyFile, mkdtemp, rename, rm } from "node:fs/promises";
-import { join } from "node:path";
-import { networkInterfaces, tmpdir } from "node:os";
-import { createConnection } from "node:net";
 import { spawn, execFileSync } from "node:child_process";
-import { createInterface } from "node:readline";
 import { once } from "node:events";
+import { copyFile, mkdtemp, rename, rm } from "node:fs/promises";
+import { createConnection } from "node:net";
+import { networkInterfaces, tmpdir } from "node:os";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+import { test } from "node:test";
+
 import WebSocket from "ws";
+
 import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
 import { openStore } from "../src/server/store";

@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+
 import { detailHref, useDetailNavigation } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
 

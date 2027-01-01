@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { choiceTabIndex } from "../src/client/components/ChoiceGroup";
 
 const options = [

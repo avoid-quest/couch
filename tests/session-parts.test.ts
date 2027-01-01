@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
+
+import type { ServerMessage } from "../src/shared/protocol";
 import {
   applyEdit,
   createMessageReader,
   createSessionParts,
   editOf,
 } from "../src/shared/session-parts";
-import type { ServerMessage } from "../src/shared/protocol";
 
 test("a part after a clock message carries the clock's anchor, not the older one", () => {
   const parts = createSessionParts();

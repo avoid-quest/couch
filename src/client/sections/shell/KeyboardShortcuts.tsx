@@ -1,15 +1,17 @@
-import { livePlayback } from "@/session/playback-controls";
-import { deviceId } from "@/session/device-id";
-import { isTvPresentation } from "@/session/presentation";
+import { lazyPart } from "@avoid.quest/ui";
 import { usePictureKey, useVideoPlayer } from "@avoid.quest/ui/video";
-import { useCouchHotkeys } from "@/useCouchHotkeys";
 import { useState, type RefObject } from "react";
-import { useSessionGate } from "@/session/session-context";
+
+import { LoadBoundary } from "@/components/LoadBoundary";
 import { muted, playbackCapabilities } from "@/components/PlaybackTransport";
 import { hasUpNext } from "@/sections/now/UpNextButton";
-import { lazyPart } from "@avoid.quest/ui";
-import { LoadBoundary } from "@/components/LoadBoundary";
+import { deviceId } from "@/session/device-id";
+import { livePlayback } from "@/session/playback-controls";
+import { isTvPresentation } from "@/session/presentation";
+import { useSessionGate } from "@/session/session-context";
 import { failed } from "@/toasts";
+import { useCouchHotkeys } from "@/useCouchHotkeys";
+
 import { useShell } from "./shell-context";
 
 const KeyboardShortcutsDialog = lazyPart(

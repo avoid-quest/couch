@@ -2,7 +2,7 @@ import type { SourceItem } from "@avoid.quest/sources";
 import { Twitch } from "@avoid.quest/sources/twitch";
 import { Effect, Option } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { ExtractionError, UnavailableError } from "./media-errors";
+
 import {
   buildKitWebMedia,
   mediaUrl,
@@ -19,6 +19,7 @@ import {
   type KitVideoOptions,
   type KitInspectOptions,
 } from "./kit-video-transport";
+import { ExtractionError, UnavailableError } from "./media-errors";
 import { runtime } from "./runtime";
 import type { WebMediaMetadata, WebMediaSource } from "./web-media";
 

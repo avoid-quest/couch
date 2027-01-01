@@ -1,10 +1,12 @@
-import { test, mock } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { test, mock } from "node:test";
+
 import { Identity } from "@sonn-audio/node-sendspin";
 import WebSocket from "ws";
+
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
 import { TV_PAIRING_TTL } from "../src/server/tv-pairing";

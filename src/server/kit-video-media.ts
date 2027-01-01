@@ -1,4 +1,11 @@
 import {
+  buildQualityLabels as qualityLabels,
+  dedupeSubtitleTitles,
+  hasHlsDrm,
+  pickQualityVariant,
+  sanitizeMediaHeaders,
+} from "@avoid.quest/media/hls";
+import {
   parseHlsManifest,
   type HlsMasterPlaylist,
   type HlsVariantStream,
@@ -8,14 +15,8 @@ import {
 } from "@avoid.quest/sources";
 import { Twitch } from "@avoid.quest/sources/twitch";
 import { YouTubeDirect } from "@avoid.quest/sources/youtube-direct";
-import {
-  buildQualityLabels as qualityLabels,
-  dedupeSubtitleTitles,
-  hasHlsDrm,
-  pickQualityVariant,
-  sanitizeMediaHeaders,
-} from "@avoid.quest/media/hls";
 import { Result } from "effect";
+
 import type { CollectionLink } from "../shared/media";
 import type {
   ExternalSubtitle,
@@ -28,6 +29,7 @@ import {
   mediaAddress,
   mediaHeaders,
 } from "./media-diagnostics";
+import { ExtractionError, UnavailableError } from "./media-errors";
 import { previewFromStoryboard, type PreviewInput } from "./preview-manifest";
 import { stripCrossOriginHeaders } from "./public-network";
 import { runtime } from "./runtime";
@@ -35,7 +37,6 @@ import type { SelectedChannels } from "./source-preparation";
 import { sourceSubtitle } from "./subtitles";
 import type { VideoDeliveryResult } from "./video-delivery";
 import type { WebMediaMetadata, WebMediaSource } from "./web-media";
-import { ExtractionError, UnavailableError } from "./media-errors";
 
 export type VideoDeliveryOptions = {
   quality?: VideoQuality;

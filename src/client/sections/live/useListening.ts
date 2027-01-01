@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
+
+import { joinHere } from "@/sections/share/share";
 import { deviceId } from "@/session/device-id";
 import { playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
-import { joinHere } from "@/sections/share/share";
 import { onBlocked } from "@/session/tap-to-hear";
-import type { Action, ReceiverState } from "../../../shared/protocol";
+
 import { heldOutOf } from "../../../shared/live-input";
+import type { Action, ReceiverState } from "../../../shared/protocol";
 
 export const listeningWords = {
   reconnecting: "Reconnecting…",

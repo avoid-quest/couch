@@ -1,11 +1,12 @@
+import { NowPlayingBar } from "@avoid.quest/ui";
+import { useRouter } from "@tanstack/react-router";
 import {
   useLayoutEffect,
   useRef,
   type ComponentProps,
   type ReactNode,
 } from "react";
-import { useRouter } from "@tanstack/react-router";
-import { NowPlayingBar } from "@avoid.quest/ui";
+
 import { returnLostFocus } from "./bottom-bar";
 import { useNotice, type Shown } from "./NoticeLine";
 

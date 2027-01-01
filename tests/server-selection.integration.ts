@@ -1,20 +1,12 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createServer } from "node:http";
+import { test } from "node:test";
+
 import WebSocket from "ws";
-import { createHub } from "../src/server/hub";
-import { playbackMediaId } from "../src/server/progress";
-import { catalogueTransport } from "../src/server/providers/http";
-import { openStore } from "../src/server/store";
-import type {
-  Action,
-  ServerMessage,
-  SessionState,
-} from "../src/shared/protocol";
-import { playOnQuery, type PlayOutput } from "../src/shared/play-on";
+
 import {
   applyUndo,
   emptied,
@@ -24,8 +16,18 @@ import {
   undoPlan,
   undoStands,
 } from "../src/client/session/undo";
-import { stopsHere } from "../src/client/session/where-it-plays";
 import { hadHappened, sameItem } from "../src/client/session/what-failed";
+import { stopsHere } from "../src/client/session/where-it-plays";
+import { createHub } from "../src/server/hub";
+import { playbackMediaId } from "../src/server/progress";
+import { catalogueTransport } from "../src/server/providers/http";
+import { openStore } from "../src/server/store";
+import { playOnQuery, type PlayOutput } from "../src/shared/play-on";
+import type {
+  Action,
+  ServerMessage,
+  SessionState,
+} from "../src/shared/protocol";
 import { withState } from "./whole-state.fixture";
 
 const hostId = "h".repeat(43),

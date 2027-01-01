@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { EventEmitter } from "node:events";
 import { runInNewContext } from "node:vm";
+
 import type { MessageBoxOptions, Session, WebContents } from "electron";
 
 const bundle = await Bun.build({

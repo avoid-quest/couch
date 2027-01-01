@@ -1,3 +1,4 @@
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
   useContext,
@@ -6,7 +7,7 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+
 import type { HelperUpdates } from "../../shared/helper-updates";
 import {
   UPDATE_INTERRUPTS_PLAYBACK,
@@ -16,12 +17,12 @@ import {
   type UpdateTarget,
 } from "../../shared/updates";
 import { ApiError, apiJson, apiSend } from "../api/client";
+import { errorText } from "../error-text";
+import { notice } from "../toasts";
 import { deviceId, useLocalDeviceName } from "./device-id";
 import { couchApp } from "./native-context";
 import { updateApp } from "./native-updates";
-import { notice } from "../toasts";
 import { useSessionGate } from "./session-context";
-import { errorText } from "../error-text";
 import {
   batchActive,
   batchLifetime,

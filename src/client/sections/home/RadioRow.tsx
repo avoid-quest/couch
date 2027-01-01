@@ -1,10 +1,12 @@
 import { memo } from "react";
+
 import { MediaTile } from "@/components/MediaTile";
 import { usePlayOn } from "@/components/PlayOn";
 import { Shelf } from "@/components/Shelf";
 import { itemLocation } from "@/detail-navigation";
 import { metaLine } from "@/media-caption";
 import { useShell } from "@/sections/shell/shell-context";
+
 import { avoidRadioPlaylistId, stationSources } from "../../../shared/radio";
 import { homeRowLabels, useKeptOrder } from "./home-rows";
 import { DidntLoadShelf, shelfLength } from "./HomeSources";

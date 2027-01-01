@@ -1,17 +1,18 @@
 import { Bandcamp } from "@avoid.quest/sources/bandcamp";
 import { SoundCloud } from "@avoid.quest/sources/soundcloud";
+
+import { isAnimeSaturnHost, animeSaturnPageUrl } from "./animesaturn";
+import { isAnimeUnityHost, animeUnityPageUrl } from "./animeunity";
+import { archiveLink, isArchiveHost, isStationSite } from "./archives";
 import type {
   CollectionLink,
   MediaCollection,
   MediaShape,
   CoverSizes,
 } from "./media";
-import { isStreamingCommunityHost } from "./streamingcommunity";
-import { isAnimeSaturnHost, animeSaturnPageUrl } from "./animesaturn";
-import { isAnimeUnityHost, animeUnityPageUrl } from "./animeunity";
-import { isMovies123Host, movies123PageUrl } from "./movies123";
-import { archiveLink, isArchiveHost, isStationSite } from "./archives";
 import { isMixcloudHost, mixcloudLink } from "./mixcloud";
+import { isMovies123Host, movies123PageUrl } from "./movies123";
+import { isStreamingCommunityHost } from "./streamingcommunity";
 
 export type ProviderId =
   | "youtube"

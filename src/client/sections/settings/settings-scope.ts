@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+
 import { devicesQuery } from "@/api/devices";
 import { deviceName } from "@/copy";
 import { deviceId, useLocalDeviceName } from "@/session/device-id";
@@ -6,6 +7,7 @@ import { couchApp } from "@/session/native-context";
 import { lineStart } from "@/session/play-ways";
 import { thisDevice } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
+
 import { defaultDeviceName } from "../../../shared/devices";
 import {
   settingsPages,

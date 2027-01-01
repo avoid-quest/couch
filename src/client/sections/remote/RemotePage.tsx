@@ -1,20 +1,3 @@
-import { playbackStatus, statusLine } from "@/playback-status";
-import { MediaContext } from "@/components/MediaContext";
-import { ContentLink } from "@/components/ContentLink";
-import { queueItemLocation } from "@/detail-navigation";
-import { useEffect, useState } from "react";
-import { SendHorizontal } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import { devicesQuery } from "@/api/devices";
-import { Link, useSearch } from "@tanstack/react-router";
-import { useSessionGate } from "@/session/session-context";
-import { useShell } from "@/sections/shell/AppShell";
-import { RemotePad } from "@/components/RemotePad";
-import { UpNextButton } from "@/sections/now/UpNextButton";
-import { entryShape } from "@/art-shape";
-import { CoverFrame, MediaArtwork } from "@/components/MediaArtwork";
-import { useWhatPlays } from "@/sections/now/useWhatPlays";
-import { PageHeader } from "@/components/PageHeader";
 import {
   ButtonLink,
   InputGroup,
@@ -26,20 +9,39 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@avoid.quest/ui";
-import { SelectList } from "@/components/SelectList";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useSearch } from "@tanstack/react-router";
+import { SendHorizontal } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { devicesQuery } from "@/api/devices";
+import { entryShape } from "@/art-shape";
+import { ContentLink } from "@/components/ContentLink";
+import { CouchPlayer } from "@/components/CouchPlayer";
+import { CoverFrame, MediaArtwork } from "@/components/MediaArtwork";
+import { MediaContext } from "@/components/MediaContext";
+import { PageHeader } from "@/components/PageHeader";
 import {
   PlaybackTimeline,
   PlaybackTransport,
   PlaybackVolume,
   useEndTime,
 } from "@/components/PlaybackTransport";
-import { CouchPlayer } from "@/components/CouchPlayer";
-import type { Action } from "../../../shared/protocol";
-import type { RemoteTextField } from "../../../shared/remote";
+import { RemotePad } from "@/components/RemotePad";
+import { SelectList } from "@/components/SelectList";
+import { queueItemLocation } from "@/detail-navigation";
 import { metaLine } from "@/media-caption";
+import { playbackStatus, statusLine } from "@/playback-status";
 import { chapterAt } from "@/sections/now/player-presentation";
+import { UpNextButton } from "@/sections/now/UpNextButton";
+import { useWhatPlays } from "@/sections/now/useWhatPlays";
+import { useShell } from "@/sections/shell/AppShell";
 import { usePlaybackClock } from "@/session/playback-clock";
 import type { ClientSessionState } from "@/session/session";
+import { useSessionGate } from "@/session/session-context";
+
+import type { Action } from "../../../shared/protocol";
+import type { RemoteTextField } from "../../../shared/remote";
 import { typedFor, type Typed } from "./typed";
 
 export function RemotePage() {

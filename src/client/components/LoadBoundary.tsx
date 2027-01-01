@@ -1,5 +1,6 @@
-import type { ComponentProps, ReactNode } from "react";
 import { LoadBoundary as Boundary } from "@avoid.quest/ui";
+import type { ComponentProps, ReactNode } from "react";
+
 import { DidntLoad } from "./Problem";
 
 export function LoadBoundary({

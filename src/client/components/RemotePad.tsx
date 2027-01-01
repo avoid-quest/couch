@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { Button } from "@avoid.quest/ui";
 import {
   ArrowLeft,
   ChevronDown,
@@ -8,10 +8,12 @@ import {
   House,
   Info,
 } from "lucide-react";
-import { Button } from "@avoid.quest/ui";
-import type { NavigationKey } from "../../shared/protocol";
-import { cn } from "@/lib/utils";
+import { useRef, type KeyboardEvent, type ReactNode } from "react";
+
 import { startHold } from "@/hold";
+import { cn } from "@/lib/utils";
+
+import type { NavigationKey } from "../../shared/protocol";
 
 const quarters = {
   up: "inset-x-0 top-0 h-1/2 items-start [clip-path:polygon(0_0,100%_0,50%_100%)] [mask-image:radial-gradient(circle_farthest-side_at_50%_100%,transparent_44%,black_44.5%)]",

@@ -1,9 +1,11 @@
-import type { ComponentProps } from "react";
-import { ChevronRight } from "lucide-react";
 import { Button, formatMediaDuration, MediaRow } from "@avoid.quest/ui";
+import { ChevronRight } from "lucide-react";
+import type { ComponentProps } from "react";
+
 import { PlaybackThumbnail } from "@/components/PlaybackThumbnail";
 import { usePlaybackClock } from "@/session/playback-clock";
 import type { ClientSessionState } from "@/session/session";
+
 import type { Action } from "../../../shared/protocol";
 import { chapterAt, chapterName, hasChapters } from "./player-presentation";
 import { SidePanel } from "./SidePanel";

@@ -1,37 +1,49 @@
-import { wasAnswered } from "@/session/what-failed";
-import { DidntLoad } from "@/components/Problem";
-import { useRadioClock } from "@/radio-clock";
-import { useShowArchive } from "@/show-archive";
-import { RadioNext, RadioProgress } from "@/components/RadioSchedule";
-import { mediaCaption, metaLine } from "@/media-caption";
-import { BigPictureSkeleton } from "@/components/BigPicture";
-import { radioSearchQuery, radioFavoritesListQuery } from "@/api/radio";
-import { MediaContext, mediaSubtitle } from "@/components/MediaContext";
-import { SearchNames } from "@/components/SearchNames";
-import { browserActions, queuePageUrl } from "@/original-page";
-import type { ComponentProps } from "react";
-import { useRouter } from "@tanstack/react-router";
+import { Button } from "@avoid.quest/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
+import type { ComponentProps } from "react";
+
 import { ApiError, apiJson, apiSend, type ApiCredentials } from "@/api/client";
 import { forLaterQuery, loadForLater } from "@/api/for-later";
+import { radioSearchQuery, radioFavoritesListQuery } from "@/api/radio";
 import { radioProgrammesQuery } from "@/api/radio";
+import { itemShape } from "@/art-shape";
+import { hasOnlySound } from "@/art-shape";
+import { BigPictureSkeleton } from "@/components/BigPicture";
+import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
+import { DetailHeader } from "@/components/DetailHeader";
+import { MediaContext, mediaSubtitle } from "@/components/MediaContext";
+import { PageHeader } from "@/components/PageHeader";
+import { usePlayOn } from "@/components/PlayOn";
+import { DidntLoad } from "@/components/Problem";
+import { RadioNext, RadioProgress } from "@/components/RadioSchedule";
+import { RelatedCollection } from "@/components/RelatedCollection";
+import { RelatedRadio } from "@/components/RelatedRadio";
+import { SearchNames } from "@/components/SearchNames";
+import {
+  readItemSearch,
+  useDetailNavigation,
+  useOwnSearch,
+  type ItemKind,
+} from "@/detail-navigation";
+import { mediaCaption, metaLine } from "@/media-caption";
+import { browserActions, queuePageUrl } from "@/original-page";
+import { useRadioClock } from "@/radio-clock";
+import { savedSourceLabel } from "@/saved-source";
 import { useRemovals } from "@/sections/saved/removals";
 import { useSave } from "@/sections/saved/save";
 import { useSaved } from "@/sections/saved/useKept";
-import { DetailHeader } from "@/components/DetailHeader";
-import { itemShape } from "@/art-shape";
-import { hasOnlySound } from "@/art-shape";
-import { PageHeader } from "@/components/PageHeader";
-import { Button } from "@avoid.quest/ui";
-import { savedSourceLabel } from "@/saved-source";
-import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
-import { RelatedCollection } from "@/components/RelatedCollection";
-import { RelatedRadio } from "@/components/RelatedRadio";
-import { useSessionGate } from "@/session/session-context";
-import { failed } from "@/toasts";
 import { useShell } from "@/sections/shell/shell-context";
+import { useSessionGate } from "@/session/session-context";
+import { wasAnswered } from "@/session/what-failed";
+import { useShowArchive } from "@/show-archive";
+import { sourceLabel } from "@/source-label";
+import { failed } from "@/toasts";
+
 import type { ForLaterItem } from "../../../shared/for-later";
-import type { HistoryItem } from "../../../shared/viewing";
+import type { PlayOutput } from "../../../shared/play-on";
+import type { PlaybackCollection } from "../../../shared/protocol";
+import { providerForUrl } from "../../../shared/providers";
 import {
   isRadio,
   radioNow,
@@ -39,17 +51,7 @@ import {
   radioShowNames,
   type RadioStation,
 } from "../../../shared/radio";
-import type { PlaybackCollection } from "../../../shared/protocol";
-import { providerForUrl } from "../../../shared/providers";
-import { sourceLabel } from "@/source-label";
-import { usePlayOn } from "@/components/PlayOn";
-import {
-  readItemSearch,
-  useDetailNavigation,
-  useOwnSearch,
-  type ItemKind,
-} from "@/detail-navigation";
-import type { PlayOutput } from "../../../shared/play-on";
+import type { HistoryItem } from "../../../shared/viewing";
 
 type ItemDetails =
   | { kind: "history"; item: HistoryItem }

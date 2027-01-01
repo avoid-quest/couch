@@ -1,6 +1,6 @@
 import type { CollectionLink, MediaCollection, CoverSizes } from "./media";
-import type { VideoQuality } from "./providers";
 import type { PlaybackActor, PlaybackCollection } from "./protocol";
+import type { VideoQuality } from "./providers";
 
 export const continueShown = 13;
 export const continueFrom = 60;

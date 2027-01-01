@@ -1,18 +1,20 @@
 import { afterAll, afterEach, expect, spyOn, test } from "bun:test";
+
 import { QueryClient } from "@tanstack/react-query";
+
 import { providerPageQuery } from "../src/client/api/providers";
-import {
-  mediaIdentity,
-  providerMediaPage,
-  type ProviderId,
-  type ProviderPage,
-} from "../src/shared/providers";
 import {
   listsPlaying,
   nextEpisode,
   progressFor,
   seriesResumeFor,
 } from "../src/client/sections/find/provider-progress";
+import {
+  mediaIdentity,
+  providerMediaPage,
+  type ProviderId,
+  type ProviderPage,
+} from "../src/shared/providers";
 import type { HistoryItem } from "../src/shared/viewing";
 
 const series = "https://streamingcommunityz.pictures/it/titles/42-the-show";

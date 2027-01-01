@@ -1,5 +1,6 @@
-import { useEffect, useState, type ComponentProps } from "react";
 import type { QRCodeSVG } from "qrcode.react";
+import { useEffect, useState, type ComponentProps } from "react";
+
 import { loadQr } from "@/session/parts";
 
 export function Qr({ className, ...props }: ComponentProps<typeof QRCodeSVG>) {

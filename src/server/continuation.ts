@@ -1,6 +1,7 @@
 import { SecureRandom } from "effect/crypto";
-import type { QueueEntry } from "../shared/protocol";
+
 import { movies123PageUrl } from "../shared/movies123";
+import type { QueueEntry } from "../shared/protocol";
 import {
   isYouTubePlaylistUrl,
   mediaIdentity,

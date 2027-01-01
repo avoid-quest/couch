@@ -1,10 +1,12 @@
-import { useRef, useState } from "react";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@avoid.quest/ui";
+import { useRef, useState } from "react";
+
 import { cn } from "@/lib/utils";
 import { focusPageControl } from "@/navigation";
 import { searchEverywhere, type PageField } from "@/page-field";
 import { isLink } from "@/search-route";
 import { isTouch, isTvPresentation } from "@/session/presentation";
+
 import { ClearField, SearchToken } from "./SearchFieldParts";
 
 export function HereSearch({

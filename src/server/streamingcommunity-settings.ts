@@ -1,5 +1,5 @@
-import { validStreamingCommunityOrigin } from "../shared/streamingcommunity";
 import type { DeviceIdentity } from "../shared/devices";
+import { validStreamingCommunityOrigin } from "../shared/streamingcommunity";
 import {
   ControllerError,
   json,
@@ -7,8 +7,8 @@ import {
   settingField,
   failure,
 } from "./devices";
-import type { Store } from "./store";
 import { STORAGE_ERROR } from "./messages";
+import type { Store } from "./store";
 
 export function createStreamingCommunitySettings(store: Store) {
   return {

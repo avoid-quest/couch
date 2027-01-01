@@ -1,9 +1,11 @@
-import { basename, join } from "node:path";
-import { sentryDefines, uploadSourceMaps } from "./sentry";
 import { watch } from "node:fs";
-import createSentrySDK from "sentry";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
+
+import createSentrySDK from "sentry";
+
+import { sentryDefines, uploadSourceMaps } from "./sentry";
 
 export const coreBundle = "build/core.mjs";
 

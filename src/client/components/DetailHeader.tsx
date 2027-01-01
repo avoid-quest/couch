@@ -1,3 +1,4 @@
+import { Button, formatMediaDuration } from "@avoid.quest/ui";
 import {
   useId,
   useLayoutEffect,
@@ -5,17 +6,18 @@ import {
   useState,
   type ReactNode,
 } from "react";
+
+import type { ArtShape } from "@/art-shape";
 import { BigPicture } from "@/components/BigPicture";
 import { ContentLink } from "@/components/ContentLink";
-import { Button, formatMediaDuration } from "@avoid.quest/ui";
 import { ProgressLine } from "@/components/DurationBar";
-import { FROM_START, usePlayOn } from "@/components/PlayOn";
 import { PlayButton } from "@/components/PlayButton";
-import { SaveToggle } from "@/components/SaveToggle";
+import { FROM_START, usePlayOn } from "@/components/PlayOn";
 import { ItemMenu, useItemMenu, type MenuAction } from "@/components/RowMenu";
-import type { ArtShape } from "@/art-shape";
-import { metaLine, withoutUrls } from "@/media-caption";
+import { SaveToggle } from "@/components/SaveToggle";
 import { cn } from "@/lib/utils";
+import { metaLine, withoutUrls } from "@/media-caption";
+
 import type { CoverSizes } from "../../shared/media";
 import type { PlayOutput } from "../../shared/play-on";
 

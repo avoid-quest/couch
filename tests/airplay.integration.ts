@@ -1,4 +1,3 @@
-import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
@@ -16,13 +15,16 @@ import { createServer, type Socket as NetSocket } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import WebSocket from "ws";
+import { test, type TestContext } from "node:test";
+
 import {
   AudioCodec,
   Roles,
   SendspinClient,
   Identity,
 } from "@sonn-audio/node-sendspin";
+import WebSocket from "ws";
+
 import { createAirPlay } from "../src/server/airplay";
 import { helper, startHelpers } from "../src/server/helpers";
 import { createHub } from "../src/server/hub";

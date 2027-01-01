@@ -1,30 +1,3 @@
-import { flushSync } from "react-dom";
-import {
-  Fragment,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type MouseEvent,
-  type ReactElement,
-} from "react";
-import { Link, useRouter } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ChevronDown } from "lucide-react";
-import { collectionLinks } from "@/collection-target";
-import {
-  collectionLocation,
-  keepSection,
-  useDetailNavigation,
-} from "@/detail-navigation";
-import { useShell } from "@/sections/shell/shell-context";
-import { cn } from "@/lib/utils";
-import type { MediaCollection } from "../../shared/media";
-import {
-  providerForUrl,
-  providerNames,
-  type ProviderId,
-  type ProviderPage,
-} from "../../shared/providers";
 import {
   Button,
   Breadcrumb,
@@ -41,6 +14,35 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@avoid.quest/ui";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useRouter } from "@tanstack/react-router";
+import { ArrowLeft, ChevronDown } from "lucide-react";
+import {
+  Fragment,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactElement,
+} from "react";
+import { flushSync } from "react-dom";
+
+import { collectionLinks } from "@/collection-target";
+import {
+  collectionLocation,
+  keepSection,
+  useDetailNavigation,
+} from "@/detail-navigation";
+import { cn } from "@/lib/utils";
+import { useShell } from "@/sections/shell/shell-context";
+
+import type { MediaCollection } from "../../shared/media";
+import {
+  providerForUrl,
+  providerNames,
+  type ProviderId,
+  type ProviderPage,
+} from "../../shared/providers";
 
 type Sibling = { label: string; to: string; current: boolean };
 type Crumb = {

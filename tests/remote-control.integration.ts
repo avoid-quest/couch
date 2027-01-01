@@ -1,10 +1,12 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { test } from "node:test";
+
 import WebSocket from "ws";
-import { createServer } from "node:http";
+
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
 import type {

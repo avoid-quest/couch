@@ -1,8 +1,9 @@
 import { Confirm } from "@avoid.quest/ui";
-import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Problem } from "@/components/Problem";
+import { useState } from "react";
+
 import { apiSend, type ApiCredentials } from "@/api/client";
+import { Problem } from "@/components/Problem";
 import { SwitchRow } from "@/components/SettingsRow";
 
 type Props = {

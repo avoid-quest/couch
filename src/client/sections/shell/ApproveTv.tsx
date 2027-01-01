@@ -1,10 +1,11 @@
-import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { REGEXP_ONLY_DIGITS } from "input-otp";
-import { Problem } from "@/components/Problem";
-import { ApiError, apiJson, apiSend } from "@/api/client";
 import { Button, Spinner } from "@avoid.quest/ui";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { REGEXP_ONLY_DIGITS } from "input-otp";
+import { useState } from "react";
+
+import { ApiError, apiJson, apiSend } from "@/api/client";
+import { Problem } from "@/components/Problem";
 import {
   InputOTP,
   InputOTPGroup,
@@ -13,10 +14,11 @@ import {
 } from "@/components/ui/input-otp";
 import { useSessionGate } from "@/session/session-context";
 import { notice } from "@/toasts";
+
 import type { Device } from "../../../shared/devices";
-import { useShell } from "./shell-context";
 import { Onboarding } from "./Onboarding";
 import { groupedCode } from "./pairing-code";
+import { useShell } from "./shell-context";
 
 const slot = "h-14 min-w-0 w-auto flex-1 text-heading font-medium tabular-nums";
 

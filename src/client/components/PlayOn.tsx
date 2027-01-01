@@ -1,4 +1,3 @@
-import type { MenuAction } from "./RowMenu";
 import { deviceId } from "@/session/device-id";
 import {
   missingPlace,
@@ -6,10 +5,12 @@ import {
   playDevices,
   playPlace,
 } from "@/session/play-ways";
+import { playbackControls } from "@/session/playback-controls";
 import { thisDevice } from "@/session/presentation";
 import { useOptionalSessionGate } from "@/session/session-context";
-import { playbackControls } from "@/session/playback-controls";
+
 import type { PlayOutput } from "../../shared/play-on";
+import type { MenuAction } from "./RowMenu";
 
 export function usePlayOn() {
   const session = useOptionalSessionGate(),

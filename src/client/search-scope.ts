@@ -1,4 +1,5 @@
 import { searchWords } from "@avoid.quest/sources";
+
 import {
   canReturn,
   houseSource,

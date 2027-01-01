@@ -1,6 +1,5 @@
 import { Predicate } from "effect";
-import { openDatabase } from "./sqlite";
-import { ControllerError, failure, settingField } from "./devices";
+
 import {
   bringHome,
   changeHome,
@@ -12,6 +11,8 @@ import {
   type HomeChange,
   type HomeRow,
 } from "../shared/home";
+import { ControllerError, failure, settingField } from "./devices";
+import { openDatabase } from "./sqlite";
 
 const maxRows = 100;
 const maxBytes = 128 * 1024;

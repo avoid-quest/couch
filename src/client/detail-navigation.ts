@@ -1,22 +1,23 @@
 import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  type MouseEvent,
-} from "react";
-import {
   defaultStringifySearch,
   useLocation,
   useRouter,
   useSearch,
   type ParsedLocation,
 } from "@tanstack/react-router";
-import { providerForUrl, type ProviderItem } from "../shared/providers";
-import type { QueueEntry } from "../shared/protocol";
-import { isTvPresentation } from "./session/presentation";
-import { focusPageControl } from "./navigation";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  type MouseEvent,
+} from "react";
+
 import { detailFrom, readFrom, sectionForPath } from "../shared/page-paths";
+import type { QueueEntry } from "../shared/protocol";
+import { providerForUrl, type ProviderItem } from "../shared/providers";
+import { focusPageControl } from "./navigation";
+import { isTvPresentation } from "./session/presentation";
 
 type FocusTarget = { selector: string; index: number };
 type PageOpener = { href: string; index: number };
