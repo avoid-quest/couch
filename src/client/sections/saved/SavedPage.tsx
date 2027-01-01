@@ -179,7 +179,7 @@ function SavedList() {
         picked && "pb-20 **:scroll-mb-20",
       )}
     >
-      <PageHeader title="Saved" className="mb-0 sr-only" />
+      <PageHeader title="Saved" className="sr-only" />
       <SearchHere
         label="Saved"
         value={q}
