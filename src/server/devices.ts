@@ -92,11 +92,14 @@ export async function settingFields(
   return value;
 }
 
-export const settingField = async (
+export async function settingField(
   request: Request,
   field: string,
   maxBytes?: number
-) => (await settingFields(request, [field], maxBytes))[field];
+) {
+  const fields = await settingFields(request, [field], maxBytes);
+  return fields[field];
+}
 export function createDevices({
   store,
   onChange,

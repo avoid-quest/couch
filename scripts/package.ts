@@ -45,11 +45,12 @@ async function appUpdate() {
     // oxlint-disable-next-line no-await-in-loop -- holds one file in memory at a time
     files[file] = await hash(file);
   }
+  const { size } = await stat(join(unpacked, asar));
   const manifest: AppManifest = {
     version,
     asar: {
       sha256: await hash(asar),
-      size: (await stat(join(unpacked, asar))).size,
+      size,
     },
     files,
   };

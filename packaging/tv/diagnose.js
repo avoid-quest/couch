@@ -118,9 +118,8 @@ async function processIdentity(id) {
   const processStart = Number(
     stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]
   );
-  const bootId = (
-    await readFile("/proc/sys/kernel/random/boot_id", "utf8")
-  ).trim();
+  const boot = await readFile("/proc/sys/kernel/random/boot_id", "utf8");
+  const bootId = boot.trim();
   return Number.isSafeInteger(processStart) && bootId
     ? { bootId, processStart }
     : null;
@@ -166,8 +165,9 @@ async function helpers(directory) {
 }
 
 async function display() {
+  const cards = await readdir(`${root}/sys/class/drm`).catch(() => []);
   const connectors = await Promise.all(
-    (await readdir(`${root}/sys/class/drm`).catch(() => []))
+    cards
       .filter((name) => /^card\d+-/u.test(name))
       .map(async (name) => {
         const read = (file) =>
@@ -175,11 +175,14 @@ async function display() {
             (value) => value.trim(),
             () => null
           );
+        const status = await read("status");
+        const enabled = await read("enabled");
+        const modes = await read("modes");
         return {
           connector: name.replace(/^card\d+-/u, ""),
-          status: word(await read("status")),
-          enabled: word(await read("enabled")),
-          preferred: word((await read("modes"))?.split("\n")[0]),
+          status: word(status),
+          enabled: word(enabled),
+          preferred: word(modes?.split("\n")[0]),
         };
       })
   );
@@ -218,11 +221,13 @@ async function display() {
 
 async function log(path) {
   const iso = "(\\d{4}-\\d\\d-\\d\\dT[\\d:.]+Z)";
-  const heading = async (file) =>
-    new RegExp(
+  const heading = async (file) => {
+    const start = await text(file, 4096);
+    return new RegExp(
       `^${iso} main info: Couch (\\S+) run (\\S+) pid \\d+ log (\\d+)$`,
       "u"
-    ).exec((await text(file, 4096)).split("\n")[0]);
+    ).exec(start.split("\n")[0]);
+  };
   const header = await heading(path);
   const earlier =
     header &&
@@ -232,10 +237,9 @@ async function log(path) {
     !!earlier &&
     earlier[3] === header[3] &&
     Number(earlier[4]) === Number(header[4]) - 1;
-  const tail = [
-    ...(current ? (await text(`${path}.1`, 256 * 1024, true)).split("\n") : []),
-    ...(await text(path, 256 * 1024, true)).split("\n"),
-  ];
+  const before = current ? await text(`${path}.1`, 256 * 1024, true) : null;
+  const latest = await text(path, 256 * 1024, true);
+  const tail = [...(before?.split("\n") ?? []), ...latest.split("\n")];
   const delivery = tail
     .map((line) =>
       new RegExp(
@@ -291,11 +295,10 @@ async function log(path) {
 
 const observations = {
   environment: observe(limit, () => environment(root)),
-  package: observe(limit, async () => ({
-    version: word(
-      (await run("dpkg-query", ["-W", "-f=${Version}", "couch"])).trim()
-    ),
-  })),
+  package: observe(limit, async () => {
+    const version = await run("dpkg-query", ["-W", "-f=${Version}", "couch"]);
+    return { version: word(version.trim()) };
+  }),
   service,
   health: observeMain(10_000, async (main) => {
     if (!main) throw new Error("The TV service has no Couch process.");
@@ -365,15 +368,12 @@ const observations = {
       setup: word(status.setup),
     };
   }),
-  timer: observe(limit, async () => ({
-    state: word(
-      (
-        await run("systemctl", ["is-enabled", "couch-update.timer"], {
-          anyExit: true,
-        })
-      ).trim()
-    ),
-  })),
+  timer: observe(limit, async () => {
+    const state = await run("systemctl", ["is-enabled", "couch-update.timer"], {
+      anyExit: true,
+    });
+    return { state: word(state.trim()) };
+  }),
   display: observe(limit, display),
   audio: observe(limit, async () => {
     const [sink, sinks] = await Promise.all([

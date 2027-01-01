@@ -82,11 +82,9 @@ export async function buildAirPlay(
     );
     await run("git", ["checkout", "--quiet", "--detach", "FETCH_HEAD"], source);
   }
-  const head = (await run("git", ["rev-parse", "HEAD"], source)).stdout.trim();
-  if (
-    head !== uxplay.commit ||
-    (await run("git", ["status", "--porcelain"], source)).stdout.trim()
-  )
+  const head = await run("git", ["rev-parse", "HEAD"], source);
+  const changes = await run("git", ["status", "--porcelain"], source);
+  if (head.stdout.trim() !== uxplay.commit || changes.stdout.trim())
     throw new Error(
       `${source} is not UxPlay ${uxplay.commit} as published. Remove it and package again.`
     );
@@ -127,10 +125,15 @@ export async function buildAirPlay(
       copyFile(join(root, "native", "airplay", patch), join(destination, patch))
     )
   );
+  const dynamic = await run(
+    "readelf",
+    ["--dynamic", join(destination, "uxplay")],
+    work
+  );
   const libraries = [
-    ...(
-      await run("readelf", ["--dynamic", join(destination, "uxplay")], work)
-    ).stdout.matchAll(/\(NEEDED\)\s+Shared library: \[(?<library>.+)\]/gu),
+    ...dynamic.stdout.matchAll(
+      /\(NEEDED\)\s+Shared library: \[(?<library>.+)\]/gu
+    ),
   ].flatMap((match) => match.groups?.library ?? []);
   await writeFile(
     join(destination, "NOTICE.txt"),

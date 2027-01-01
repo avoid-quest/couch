@@ -468,10 +468,9 @@ export function createProviders({
       if (provider === "youtube") {
         const dated =
           feedsRestUntil > Date.now() ? [] : await feed(url, signal);
-        const items = dated.length
-          ? dated
-          : finishedMedia((await page(`${url}/videos`)).items);
-        return { items, isWhole: false };
+        if (dated.length) return { items: dated, isWhole: false };
+        const videos = await page(`${url}/videos`);
+        return { items: finishedMedia(videos.items), isWhole: false };
       }
       const all = await page(url);
       const isSeries =

@@ -57,8 +57,10 @@ const nativeTvMode = createNativeTvMode(
       app.postMessage({ type: "tvMode", requestId, enabled }))
 );
 await mkdir(dataDir, { recursive: true, mode: 0o700 });
-if (process.geteuid && (await stat(dataDir)).uid === process.geteuid())
-  await chmod(dataDir, 0o700);
+if (process.geteuid) {
+  const { uid } = await stat(dataDir);
+  if (uid === process.geteuid()) await chmod(dataDir, 0o700);
+}
 startHelpers(join(dataDir, "helpers"));
 const helperUpdates = createHelperUpdates(join(dataDir, "helpers"));
 const hub = await createHub({

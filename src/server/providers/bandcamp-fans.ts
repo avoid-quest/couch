@@ -321,7 +321,7 @@ export async function loadBandcampFan(
   signal?: AbortSignal
 ): Promise<ProviderPage> {
   const { more, ...page } = await startBandcampFan(url, signal);
-  return more
-    ? { ...page, items: [...page.items, ...(await more).items] }
-    : page;
+  if (!more) return page;
+  const rest = await more;
+  return { ...page, items: [...page.items, ...rest.items] };
 }

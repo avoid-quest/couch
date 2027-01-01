@@ -85,6 +85,7 @@ export function createOftenPlayed(store: Store, now = Date.now) {
       known = { at: now(), items };
     }
     const isSaved = new Set(saved.map(({ url }) => pageKey(url)));
-    return (await known.items).filter(({ url }) => !isSaved.has(pageKey(url)));
+    const all = await known.items;
+    return all.filter(({ url }) => !isSaved.has(pageKey(url)));
   };
 }

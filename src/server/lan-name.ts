@@ -46,13 +46,14 @@ export async function systemLanNames() {
         await readFile("/etc/resolv.conf", "utf8").catch(() => ""),
         process.env.LOCALDOMAIN
       );
-    else if (process.platform === "darwin")
+    else if (process.platform === "darwin") {
+      const resolvers = await systemCommand("/usr/sbin/scutil", ["--dns"]);
       domains = [
-        ...(await systemCommand("/usr/sbin/scutil", ["--dns"])).matchAll(
+        ...resolvers.matchAll(
           /^\s*search domain\[\d+\]\s*:\s*(?<domain>\S+)/gmu
         ),
       ].flatMap((match) => match.groups?.domain ?? []);
-    else if (process.platform === "win32") {
+    } else if (process.platform === "win32") {
       const value: unknown = JSON.parse(
         await systemCommand("powershell.exe", [
           "-NoProfile",

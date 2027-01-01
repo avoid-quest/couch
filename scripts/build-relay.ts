@@ -88,21 +88,20 @@ export async function buildRelay(
       );
     throw error;
   }
-  const modules = (
-    await exec(
-      "go",
-      [
-        "list",
-        "-mod=readonly",
-        "-deps",
-        "-f",
-        "{{with .Module}}{{if .Version}}{{.Path}}|{{.Version}}|{{.Dir}}{{end}}{{end}}",
-        ".",
-      ],
-      options
-    )
-  ).stdout;
-  const goroot = (await exec("go", ["env", "GOROOT"], options)).stdout.trim();
+  const { stdout: modules } = await exec(
+    "go",
+    [
+      "list",
+      "-mod=readonly",
+      "-deps",
+      "-f",
+      "{{with .Module}}{{if .Version}}{{.Path}}|{{.Version}}|{{.Dir}}{{end}}{{end}}",
+      ".",
+    ],
+    options
+  );
+  const environment = await exec("go", ["env", "GOROOT"], options);
+  const goroot = environment.stdout.trim();
   const runtimeLicense = await readFile(join(goroot, "LICENSE"), "utf8").catch(
     (error: unknown) => {
       if (!isMissing(error) || basename(goroot) !== "libexec") throw error;
@@ -110,10 +109,8 @@ export async function buildRelay(
     }
   );
   const entries = [...new Set(modules.split(/\r?\n/u).filter(Boolean))];
-  const notices = [
-    `Go runtime\n\n${runtimeLicense}`,
-    ...(await Promise.all(entries.map(moduleNotices))).flat(),
-  ];
+  const licenses = await Promise.all(entries.map(moduleNotices));
+  const notices = [`Go runtime\n\n${runtimeLicense}`, ...licenses.flat()];
   await writeFile(
     join(destination, "THIRD-PARTY-NOTICES.txt"),
     notices.join("\n\n--------------------\n\n")

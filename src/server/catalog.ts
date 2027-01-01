@@ -325,9 +325,8 @@ export function createCatalog({ radio, viewing }: Services) {
             throw new RequestError("Invalid provider.");
           const limit = queryInteger(searchParams, "limit", 40, 1, 100);
           if (searchParams.has("unfinished")) {
-            const items = (await viewing.continuing.unfinished(limit)).map(
-              (item) => historyView(viewing, item)
-            );
+            const unfinished = await viewing.continuing.unfinished(limit);
+            const items = unfinished.map((item) => historyView(viewing, item));
             viewing.refreshHistory?.(items.slice(0, continueShown));
             return Response.json({ items, profile: activeProfile });
           }

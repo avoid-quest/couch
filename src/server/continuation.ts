@@ -210,5 +210,6 @@ export async function nextEpisode(
       };
     }
   );
-  return (await resolve(finished, signal))?.entries[0];
+  const next = await resolve(finished, signal);
+  return next?.entries[0];
 }

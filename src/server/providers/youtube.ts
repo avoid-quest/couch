@@ -355,9 +355,11 @@ export async function newestYouTube(
   url: string,
   signal?: AbortSignal
 ): Promise<ProviderItem[]> {
-  const id =
-    channelId(url) ??
-    channelId((await browseYouTube({ url }, signal)).item?.url);
+  let id = channelId(url);
+  if (!id) {
+    const channel = await browseYouTube({ url }, signal);
+    id = channelId(channel.item?.url);
+  }
   if (!id) return [];
   const readFeed = Feeds.list(
     `https://www.youtube.com/feeds/videos.xml?channel_id=${id}`

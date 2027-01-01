@@ -42,12 +42,14 @@ async function run(args: string[], timeout: number, signal?: AbortSignal) {
         : "Bluetooth isn't running. Check that bluez is installed on this computer.")
   );
 }
-const devices = async (filter?: string) =>
-  new Set(
-    (await run(filter ? ["devices", filter] : ["devices"], 4_000))
+const devices = async (filter?: string) => {
+  const list = await run(filter ? ["devices", filter] : ["devices"], 4_000);
+  return new Set(
+    list
       .matchAll(/^Device (?<address>(?:[0-9A-F]{2}:){5}[0-9A-F]{2})/gmu)
       .map(({ groups }) => groups?.address)
   );
+};
 const blocked = () => {
   try {
     return readdirSync("/sys/class/rfkill").some(
