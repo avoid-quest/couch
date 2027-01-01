@@ -74,7 +74,7 @@ export function PaletteStart({
                 hit={hit}
                 menu={menu === hit.id}
                 onMenu={() => onMenu(hit.id)}
-                onRun={onRun}
+                onRun={(_, { run }) => run && onRun(run)}
               />
             ))}
           </CommandGroup>

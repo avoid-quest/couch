@@ -6,13 +6,13 @@ import { DidntLoad } from "./Problem";
 export function LoadBoundary({
   title,
   page,
-  wrapError = (message) => message,
+  renderError,
   onError,
   ...props
 }: Pick<ComponentProps<typeof Boundary>, "children" | "fallback"> & {
   title: string;
   page?: boolean;
-  wrapError?: (content: ReactNode) => ReactNode;
+  renderError?: (content: ReactNode) => ReactNode;
   onError?: (error: unknown) => void;
 }) {
   return (
@@ -22,18 +22,18 @@ export function LoadBoundary({
         console.error(error, info.componentStack);
         onError?.(error);
       }}
-      renderFailed={(error, onRetry) =>
-        onError
-          ? null
-          : wrapError(
-              <DidntLoad
-                page={page}
-                title={title}
-                error={error}
-                onRetry={onRetry}
-              />
-            )
-      }
+      renderFailed={(error, onRetry) => {
+        if (onError) return null;
+        const words = (
+          <DidntLoad
+            page={page}
+            title={title}
+            error={error}
+            onRetry={onRetry}
+          />
+        );
+        return renderError ? renderError(words) : words;
+      }}
     />
   );
 }
