@@ -12,6 +12,7 @@ import { createSoundRouting } from "../src/server/sound-routing";
 import { openStore } from "../src/server/store";
 import type { PlaybackCommand } from "../src/shared/protocol";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
+import { present } from "./values.fixture";
 
 function audioSession(t: TestContext) {
   let failure: "ENOENT" | "ECONNREFUSED" | "invalid" | null = "ENOENT";
@@ -138,12 +139,12 @@ void test("audio session loss interrupts playback and recovery preserves its sav
   await flush();
   assert.equal(routing.state.error, null);
   session.set("ECONNREFUSED");
-  session.subscribers[0]!.stdout.end();
+  present(session.subscribers[0]).stdout.end();
   await flush();
   t.mock.timers.tick(250);
   await flush();
   assert.equal(interruptions, 1);
-  assert.match(routing.state.error!, /pactl info/);
+  assert.match(present(routing.state.error), /pactl info/);
   session.set(null);
   t.mock.timers.tick(5_000);
   await flush();
@@ -197,7 +198,7 @@ for (const destination of ["browser", "host picture"] as const)
           })
         );
         await until(() => !!receiver.state.player.playbackId);
-        const playbackId = receiver.state.player.playbackId!;
+        const playbackId = present(receiver.state.player.playbackId);
         receiver.report({ status: "playing", playbackId });
         await until(() => receiver.state.player.status === "playing");
         resultOk(
@@ -218,7 +219,7 @@ for (const destination of ["browser", "host picture"] as const)
             deviceId: host.id,
           });
           assert.equal(local.ok, false);
-          assert.match(local.error!, /pactl/);
+          assert.match(present(local.error), /pactl/);
         }
       } finally {
         await f.close();
@@ -252,7 +253,7 @@ void test("losing an audio output while buffering preserves the paused programme
       position: 42,
       duration: 120,
     });
-    const playbackId = session.state.player.playbackId!;
+    const playbackId = present(session.state.player.playbackId);
     session.audioLost("The sound output disconnected.");
     assert.equal(session.state.player.status, "paused");
     assert.equal(session.state.player.buffering, false);

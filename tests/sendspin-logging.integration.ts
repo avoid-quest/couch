@@ -15,7 +15,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { createSendspin, type SyncedLoad } from "../src/server/sendspin";
 import type { PlayerState } from "../src/shared/protocol";
 import { nodeExecutables } from "./executable.fixture";
-import { closed, listening } from "./values.fixture";
+import { present, closed, listening } from "./values.fixture";
 
 async function until(predicate: () => boolean) {
   const deadline = Date.now() + 5_000;
@@ -150,11 +150,13 @@ for (const [separator, chunked] of [
         "synthetic-query",
       ])
         assert.equal(
-          (f.errors()[0]! + f.states.at(-1)!.error!).includes(secret),
+          (
+            present(f.errors()[0]) + present(present(f.states.at(-1)).error)
+          ).includes(secret),
           false,
           `Log and published error must omit ${secret}`
         );
-      assert.ok(f.states.at(-1)!.error!.length < 300);
+      assert.ok(present(present(f.states.at(-1)).error).length < 300);
     }
   );
 
@@ -174,8 +176,8 @@ void test(
     f.group.send(f.load);
     await until(() => f.states.at(-1)?.status === "error");
     assert.equal(f.errors().length, 1);
-    assert.match(f.errors()[0]!, /Connection refused/);
-    assert.equal(f.states.at(-1)!.duration, 20.5);
+    assert.match(present(f.errors()[0]), /Connection refused/);
+    assert.equal(present(f.states.at(-1)).duration, 20.5);
     for (const secret of [
       "synthetic-private-user",
       "/private",
@@ -183,7 +185,9 @@ void test(
       "synthetic-query",
     ])
       assert.equal(
-        (f.errors()[0]! + f.states.at(-1)!.error!).includes(secret),
+        (
+          present(f.errors()[0]) + present(present(f.states.at(-1)).error)
+        ).includes(secret),
         false
       );
   }

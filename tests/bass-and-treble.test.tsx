@@ -5,6 +5,7 @@ import { isValidElement, type ReactElement, type ReactNode } from "react";
 import type { ClientSessionState } from "../src/client/session/session";
 import type { Row } from "../src/client/session/where-it-plays";
 import type { Action, DeviceSummary } from "../src/shared/protocol";
+import { present } from "./values.fixture";
 
 let cells: unknown[] = [],
   at = 0;
@@ -85,7 +86,8 @@ function page(
       (rows.type as (props: Props) => ReactNode)(rows.props)
     );
     const slider = (label: string) =>
-      drawn.find((element) => element.props["aria-label"] === label)!.props;
+      present(drawn.find((element) => element.props["aria-label"] === label))
+        .props;
     return { bass: slider("Bass"), treble: slider("Treble") };
   };
   return { device, sent, draw, answer: (ok = true) => answer(ok) };
@@ -97,12 +99,12 @@ test("Bass and Treble are sent as they are let go, both each time, also when one
     sharing: shared,
     tone: { bass: 0, treble: -2 },
   });
-  draw()!.bass.onValueChange!([3]);
-  expect(draw()!.bass.value).toEqual([3]);
+  present(present(draw()).bass.onValueChange)([3]);
+  expect(present(draw()).bass.value).toEqual([3]);
   expect(sent).toEqual([]);
-  draw()!.bass.onValueCommit!([3]);
-  draw()!.treble.onValueChange!([1]);
-  draw()!.treble.onValueCommit!([1]);
+  present(present(draw()).bass.onValueCommit)([3]);
+  present(present(draw()).treble.onValueChange)([1]);
+  present(present(draw()).treble.onValueCommit)([1]);
   expect(sent).toEqual([
     { type: "tone", deviceId: "tv", bass: 3, treble: -2 },
     { type: "tone", deviceId: "tv", bass: 3, treble: 1 },
@@ -111,17 +113,17 @@ test("Bass and Treble are sent as they are let go, both each time, also when one
   answer();
   await Promise.resolve();
   await Promise.resolve();
-  expect(draw()!.treble.value).toEqual([5]);
+  expect(present(draw()).treble.value).toEqual([5]);
 });
 
 test("one that is refused goes back to what the device has", async () => {
   const { draw, answer } = page({ sharing: shared });
-  draw()!.bass.onValueCommit!([6]);
-  expect(draw()!.bass.value).toEqual([6]);
+  present(present(draw()).bass.onValueCommit)([6]);
+  expect(present(draw()).bass.value).toEqual([6]);
   answer(false);
   await Promise.resolve();
   await Promise.resolve();
-  expect(draw()!.bass.value).toEqual([0]);
+  expect(present(draw()).bass.value).toEqual([0]);
 });
 
 test("they stand on the page of a device one may turn, and are kept off where they do nothing", () => {
@@ -140,19 +142,22 @@ test("a move that is taken back is dropped: nothing is sent, and what the device
     sharing: shared,
     tone: { bass: 2, treble: 0 },
   });
-  draw()!.bass.onValueChange!([-4]);
-  expect(draw()!.bass.value).toEqual([-4]);
-  draw()!.bass.onValueCancel!([2]);
-  expect(draw()!.bass.value).toEqual([2]);
+  present(present(draw()).bass.onValueChange)([-4]);
+  expect(present(draw()).bass.value).toEqual([-4]);
+  present(present(draw()).bass.onValueCancel)([2]);
+  expect(present(draw()).bass.value).toEqual([2]);
   expect(sent).toEqual([]);
 
-  draw()!.treble.onValueCommit!([3]);
-  draw()!.bass.onValueChange!([-4]);
-  draw()!.bass.onValueCancel!([2]);
-  expect([draw()!.bass.value, draw()!.treble.value]).toEqual([[2], [3]]);
+  present(present(draw()).treble.onValueCommit)([3]);
+  present(present(draw()).bass.onValueChange)([-4]);
+  present(present(draw()).bass.onValueCancel)([2]);
+  expect([present(draw()).bass.value, present(draw()).treble.value]).toEqual([
+    [2],
+    [3],
+  ]);
   answer();
   await Promise.resolve();
   await Promise.resolve();
-  expect(draw()!.treble.value).toEqual([0]);
+  expect(present(draw()).treble.value).toEqual([0]);
   expect(sent).toHaveLength(1);
 });

@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { createTvRemote } from "../src/server/remote";
 import type { ServerMessage } from "../src/shared/protocol";
+import { present } from "./values.fixture";
 
 void test("TV text capabilities use Core's registry and replies belong to the current TV socket", async () => {
   let current = "tv";
@@ -40,7 +41,7 @@ void test("TV text capabilities use Core's registry and replies belong to the cu
   });
   await assert.rejects(remote.text("tv", "name", "x".repeat(61), false), /60/);
   const accepted = remote.text("tv", "name", "Caffè 日本 🍋", true);
-  const request = sent.at(-1)!;
+  const request = present(sent.at(-1));
   assert.equal(request.type, "text");
   if (request.type !== "text") throw new Error("Expected text relay");
   remote.receive(

@@ -9,7 +9,7 @@ import {
 } from "../src/server/playlists";
 import { openDatabase } from "../src/server/sqlite";
 import type { SavedPlaylist } from "../src/shared/playlists";
-import { statusOf, bodyOf } from "./values.fixture";
+import { present, statusOf, bodyOf } from "./values.fixture";
 
 afterEach(() => {
   setSystemTime();
@@ -76,17 +76,23 @@ test("what plays starts a list or joins one, once, and what a device shares join
       name: "Evening",
       entryId: "song",
     });
-    const path = `/api/playlists/${playlist!.id}`;
+    const path = `/api/playlists/${present(playlist).id}`;
     const add = (entryId: string, revision: number) =>
       send(path, { revision, operation: "add", entryId });
-    const both = await add("mix", playlist!.revision);
-    expect(both.playlist!.entries.map(({ title }) => title)).toEqual([
+    const both = await add("mix", present(playlist).revision);
+    expect(present(both.playlist).entries.map(({ title }) => title)).toEqual([
       "Pelota",
       "A mix",
     ]);
-    expect(await statusOf(add("mix", both.playlist!.revision))).toBe(409);
-    expect(await statusOf(add("shared", both.playlist!.revision))).toBe(400);
-    expect(await statusOf(add("gone", both.playlist!.revision))).toBe(404);
+    expect(await statusOf(add("mix", present(both.playlist).revision))).toBe(
+      409
+    );
+    expect(await statusOf(add("shared", present(both.playlist).revision))).toBe(
+      400
+    );
+    expect(await statusOf(add("gone", present(both.playlist).revision))).toBe(
+      404
+    );
   } finally {
     lists.close();
     rmSync(folder, { recursive: true });

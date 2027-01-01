@@ -6,7 +6,7 @@ import { createScheduledAudio } from "../src/server/scheduled-audio";
 import { createScheduledCapture } from "../src/server/scheduled-capture";
 import { createSendspin } from "../src/server/sendspin";
 import type { PlayerState } from "../src/shared/protocol";
-import { never } from "./values.fixture";
+import { present, never } from "./values.fixture";
 const sleep = (ms: number) => {
   const { promise, resolve } = Promise.withResolvers();
   setTimeout(resolve, ms);
@@ -46,7 +46,7 @@ void test("repeated resume cannot leave a picture timeline running after Stop", 
   const stopped = states.length;
   t.mock.timers.tick(100);
   assert.equal(states.length, stopped, "Stop retires every timeline callback");
-  assert.equal(states.at(-1)!.status, "idle");
+  assert.equal(present(states.at(-1)).status, "idle");
 });
 
 void test(
@@ -89,7 +89,7 @@ void test(
       () => states.at(-1)?.status === "paused",
       "picture pause failed"
     );
-    assert.ok(states.at(-1)!.position >= 12);
+    assert.ok(present(states.at(-1)).position >= 12);
     group.send({ type: "speed", playbackId: "pictures", speed: 1.5 });
     await until(() => states.at(-1)?.speed === 1.5, "picture speed failed");
     assert.equal(lookups, 0);
@@ -128,14 +128,14 @@ void test(
       () => states.at(-1)?.status === "playing",
       "picture timeline never started"
     );
-    assert.equal(states.at(-1)!.duration, null);
+    assert.equal(present(states.at(-1)).duration, null);
     group.duration("other", 0.2);
     group.duration("pictures", 0.2);
     await until(
       () => states.at(-1)?.status === "ended",
       "the timeline never ended"
     );
-    assert.equal(states.at(-1)!.duration, 0.2);
+    assert.equal(present(states.at(-1)).duration, 0.2);
   }
 );
 

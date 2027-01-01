@@ -12,7 +12,7 @@ import WebSocket from "ws";
 import { createHub } from "../src/server/hub";
 import { liveTurnFromEnvironment } from "../src/server/live-ice";
 import { openStore } from "../src/server/store";
-import { statusOf, bodyOf } from "./values.fixture";
+import { present, statusOf, bodyOf } from "./values.fixture";
 
 void test("TURN environment configuration is optional and requires a complete TURN URL and credentials", () => {
   assert.equal(liveTurnFromEnvironment({}), undefined);
@@ -170,9 +170,9 @@ void test(
         );
         await sleep(5);
       }
-      return updates
-        .filter((message) => message.type === "liveIceServers")
-        .at(-1)!.iceServers;
+      return present(
+        updates.filter((message) => message.type === "liveIceServers").at(-1)
+      ).iceServers;
     };
     try {
       await once(socket, "open");

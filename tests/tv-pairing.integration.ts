@@ -11,7 +11,7 @@ import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
 import { TV_PAIRING_TTL } from "../src/server/tv-pairing";
 import type { DeviceSummary, ServerMessage } from "../src/shared/protocol";
-import { statusOf, bodyOf } from "./values.fixture";
+import { present, statusOf, bodyOf } from "./values.fixture";
 import { withState } from "./whole-state.fixture";
 
 const hostToken = "h".repeat(64);
@@ -226,7 +226,8 @@ void test("a paired TV is still a TV after Core restarts", async () => {
           socket,
           JSON.parse(String(data)) as ServerMessage
         );
-        if (message.type === "state") told.resolve(message.state.devices!);
+        if (message.type === "state")
+          told.resolve(present(message.state.devices));
       });
       return await told.promise;
     } finally {

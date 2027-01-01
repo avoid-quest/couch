@@ -12,6 +12,7 @@ import {
   tickedOutputs,
 } from "../src/client/session/play-ways";
 import type { ClientSessionState } from "../src/client/session/session";
+import { present } from "./values.fixture";
 
 const device = (id: string, name: string, audio = true, video = true) => ({
   id,
@@ -49,7 +50,7 @@ test("Play starts on every Device that plays along where it goes, that one first
   );
   const onTv = state({ playsOn: { deviceId: "tv" } });
   expect(playPlace(onTv, "phone")).toEqual(["tv", "kitchen"]);
-  const gone = onTv.devices!.map((item) => ({
+  const gone = present(onTv.devices).map((item) => ({
     ...item,
     online: item.id !== "kitchen",
   }));
@@ -142,7 +143,7 @@ test("a group plays on its devices that are on, each as the group has it", () =>
 
 test("a group with a device that is off is still that group, on the others", () => {
   const off = state({ groups: [floor] });
-  const devices = off.devices!.map((item) => ({
+  const devices = present(off.devices).map((item) => ({
     ...item,
     online: item.id !== "tv",
   }));
@@ -159,7 +160,7 @@ test("a group with a device that is off is still that group, on the others", () 
 
 test("one device alone is never a group, neither by name nor to save", () => {
   const known = state({ groups: [room] });
-  const devices = known.devices!.map((item) => ({
+  const devices = present(known.devices).map((item) => ({
     ...item,
     online: item.id === "tv",
   }));

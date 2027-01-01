@@ -23,7 +23,7 @@ import { WebSocketServer } from "ws";
 import { createPassThrough } from "../src/server/pass-through";
 import { createSendspin } from "../src/server/sendspin";
 import type { PlayerState } from "../src/shared/protocol";
-import { progressOf, closed, listening } from "./values.fixture";
+import { present, progressOf, closed, listening } from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const available =
@@ -218,7 +218,7 @@ async function fixture(
     capacity: number,
     interval: number
   ) {
-    const key = keys[index]!,
+    const key = present(keys[index]),
       frames: { timestamp: number; bytes: Buffer }[] = [],
       streams: string[] = [],
       progress: { timestamp: number; place: number; speed: number }[] = [];
@@ -238,7 +238,7 @@ async function fixture(
     client.addMetadataListener(({ metadata }) => {
       const { track_progress, playback_speed } = progressOf(metadata) ?? {};
       if (track_progress === undefined || playback_speed === undefined) return;
-      const { timestamp } = metadata!;
+      const { timestamp } = present(metadata);
       progress.push({
         timestamp,
         place: track_progress / 1000,
@@ -263,7 +263,7 @@ async function fixture(
     );
     client.addAudioChunkListener((timestamp, bytes) => {
       frames.push({ timestamp, bytes: Buffer.from(bytes) });
-      kept.push(frames.at(-1)!);
+      kept.push(present(frames.at(-1)));
       const now = serverNowUs();
       most = Math.max(
         most,
@@ -295,7 +295,7 @@ async function fixture(
               ms = bytes.readInt16LE(i),
               last = heard.at(-1);
             if (at > serverNowUs()) return heard;
-            if (at < kept[0]!.timestamp + 5000) continue;
+            if (at < present(kept[0]).timestamp + 5000) continue;
             if (
               last &&
               ms - last.to <= 1 &&
@@ -381,7 +381,7 @@ for (const { codec, capacity, lead, interval } of cases)
         10_000
       );
       await until(
-        () => serverNowUs() > first.frames[0]!.timestamp + 1_000_000,
+        () => serverNowUs() > present(first.frames[0]).timestamp + 1_000_000,
         "The first speaker never started playing"
       );
 
@@ -402,12 +402,14 @@ for (const { codec, capacity, lead, interval } of cases)
           "a speaker that starts must not be sent all its sound at once"
         );
       assert.ok(
-        second.frames[0]!.timestamp - joinedAt < 500_000,
+        present(second.frames[0]).timestamp - joinedAt < 500_000,
         "a late speaker must start with the sound that plays next"
       );
       const joined = [...second.frames];
       await until(
-        () => first.frames.at(-1)!.timestamp >= joined.at(-1)!.timestamp,
+        () =>
+          present(first.frames.at(-1)).timestamp >=
+          present(joined.at(-1)).timestamp,
         "The original speaker did not receive the joined speaker's queued sound"
       );
       const original = new Map(
@@ -421,7 +423,8 @@ for (const { codec, capacity, lead, interval } of cases)
         );
       for (let index = 1; index < second.frames.length; index++)
         assert.equal(
-          second.frames[index]!.timestamp - second.frames[index - 1]!.timestamp,
+          present(second.frames[index]).timestamp -
+            present(second.frames[index - 1]).timestamp,
           interval,
           "a late speaker's sound must have no gap"
         );
@@ -431,7 +434,7 @@ for (const { codec, capacity, lead, interval } of cases)
           `a speaker held ${speaker.most} bytes, over its ${capacity}`
         );
       t.diagnostic(
-        `lead ${((first.frames.at(-1)!.timestamp - serverNowUs()) / 1e6).toFixed(1)} s; late speaker started ${((second.frames[0]!.timestamp - joinedAt) / 1e3).toFixed(0)} ms after joining`
+        `lead ${((present(first.frames.at(-1)).timestamp - serverNowUs()) / 1e6).toFixed(1)} s; late speaker started ${((present(second.frames[0]).timestamp - joinedAt) / 1e3).toFixed(0)} ms after joining`
       );
     }
   );
@@ -505,9 +508,10 @@ for (const source of [
       let heldAt = 0;
       let recovered = false;
       const server = createServer((request, response) => {
-        const path = new URL(request.url!, "http://localhost").pathname.slice(
-          1
-        );
+        const path = new URL(
+          present(request.url),
+          "http://localhost"
+        ).pathname.slice(1);
         const media = readFileSync(join(directory, path));
         if (forbidden && !recovered && path === "segment06.ts") {
           const reject = () => response.writeHead(403).end("Source expired");
@@ -693,25 +697,25 @@ for (const source of [
         "The stalled source never entered buffering",
         8_000
       );
-      const stalled = states.at(-1)!;
+      const stalled = present(states.at(-1));
       const boundary = frames.length,
         opusBoundary = opusFrames.length;
       if (source === "stalled HLS") {
         await sleep(Math.max(0, heldAt + 11_000 - Date.now()));
       }
-      release!();
+      present(release)();
       if (unrecoverable || forbidden) {
         await until(
-          () => ["ended", "error"].includes(states.at(-1)!.status),
+          () => ["ended", "error"].includes(present(states.at(-1)).status),
           "The interrupted programme neither ended nor reported an error",
           8_000
         );
         assert.equal(
-          states.at(-1)!.status,
+          present(states.at(-1)).status,
           "error",
           "An unreadable segment must not be skipped"
         );
-        assert.equal(states.at(-1)!.buffering, false);
+        assert.equal(present(states.at(-1)).buffering, false);
         recovered = true;
         group.send({
           type: "load",
@@ -731,7 +735,7 @@ for (const source of [
         () => frames.length > boundary,
         "The source never supplied its remaining sound"
       );
-      const resumedAt = frames[boundary]!.timestamp;
+      const resumedAt = present(frames[boundary]).timestamp;
       await until(
         () => states.at(-1)?.status === "playing",
         "The buffered programme never resumed playing"
@@ -745,7 +749,9 @@ for (const source of [
         ),
         "Buffering recovery must not rewind the shared picture clock"
       );
-      const played = recovery.find((state) => state.status === "playing")!.at,
+      const played = present(
+          recovery.find((state) => state.status === "playing")
+        ).at,
         after = (at?: number) =>
           at === undefined ? "never" : `${(at - stalled.at) / 1000} ms`;
       assert.ok(
@@ -814,8 +820,9 @@ for (const source of [
         }
       }
       assert.ok(
-        Math.abs(states.at(-1)!.position - expected.length / 192_000) < 0.001,
-        `Completion must report the final sound position: ${states.at(-1)!.position} != ${expected.length / 192_000}, duration ${states.at(-1)!.duration}`
+        Math.abs(present(states.at(-1)).position - expected.length / 192_000) <
+          0.001,
+        `Completion must report the final sound position: ${present(states.at(-1)).position} != ${expected.length / 192_000}, duration ${present(states.at(-1)).duration}`
       );
     }
   );
@@ -830,7 +837,7 @@ void test(
     await until(
       () =>
         !!opus.frames.length &&
-        serverNowUs() > opus.frames[0]!.timestamp + 1_000_000,
+        serverNowUs() > present(opus.frames[0]).timestamp + 1_000_000,
       "The Opus speaker never started playing"
     );
     const pcm = await receiver(1, AudioCodec.PCM, 512 * 1024, 100_000);
@@ -841,12 +848,13 @@ void test(
     await until(
       () =>
         !!pcm.frames.length &&
-        serverNowUs() > pcm.frames[0]!.timestamp + 1_000_000,
+        serverNowUs() > present(pcm.frames[0]).timestamp + 1_000_000,
       "The PCM speaker never started playing"
     );
     for (let index = 1; index < opus.frames.length; index++)
       assert.equal(
-        opus.frames[index]!.timestamp - opus.frames[index - 1]!.timestamp,
+        present(opus.frames[index]).timestamp -
+          present(opus.frames[index - 1]).timestamp,
         60_000,
         "the Opus speaker's sound must run on, never restart"
       );
@@ -870,7 +878,8 @@ void test(
       "The speakers were not sent sound"
     );
     const lateBy =
-      (opus.frames[0]!.timestamp - pcm.frames[0]!.timestamp) / 1000;
+      (present(opus.frames[0]).timestamp - present(pcm.frames[0]).timestamp) /
+      1000;
     assert.ok(lateBy <= 0, `Opus starts ${lateBy} ms into the sound`);
   }
 );
@@ -891,12 +900,16 @@ void test(
     await until(
       () =>
         frames.length > 0 &&
-        frames.at(-1)!.timestamp > frames[0]!.timestamp + 2_500_000,
+        present(frames.at(-1)).timestamp >
+          present(frames[0]).timestamp + 2_500_000,
       "The speaker got no 2.5 s of sound."
     );
     const holes = frames
       .slice(1)
-      .map((frame, i) => (frame.timestamp - frames[i]!.timestamp) / 1000 - 100);
+      .map(
+        (frame, i) =>
+          (frame.timestamp - present(frames[i]).timestamp) / 1000 - 100
+      );
     assert.ok(Math.max(...holes) < 2, `a hole of ${Math.max(...holes)} ms`);
   }
 );
@@ -962,8 +975,8 @@ for (const startPosition of [0, 5])
         () => !!told() && room.frames.length > 0,
         "The song never started."
       );
-      const { timestamp: heardAt } = room.frames[0]!,
-        { timestamp, place } = told()!;
+      const { timestamp: heardAt } = present(room.frames[0]),
+        { timestamp, place } = present(told());
       assert.ok(
         timestamp < heardAt,
         `told ${(timestamp - heardAt) / 1000} ms after its first sound`
@@ -998,7 +1011,8 @@ for (const { declared, expected } of [
         () => speaker.frames.length > 0,
         "The speaker never got sound"
       );
-      const lead = (speaker.frames[0]!.timestamp - startedAt!) / 1000;
+      const lead =
+        (present(speaker.frames[0]).timestamp - present(startedAt)) / 1000;
       assert.ok(
         Math.abs(lead - expected) < 100,
         `the first sound played ${lead.toFixed(0)} ms after the start, not ${expected} ms`
@@ -1042,11 +1056,11 @@ for (const [what, options] of [
       );
       if (what === "a song")
         assert.ok(
-          heardAfter! <= 300_000,
-          `sent ${heardAfter! / 1000} ms ahead`
+          present(heardAfter) <= 300_000,
+          `sent ${present(heardAfter) / 1000} ms ahead`
         );
       else {
-        const took = (speaker.frames[0]!.timestamp - asked) / 1000;
+        const took = (present(speaker.frames[0]).timestamp - asked) / 1000;
         assert.ok(took >= 1000, `heard ${took} ms after it was asked for`);
       }
     }
@@ -1092,7 +1106,7 @@ for (const { codec, startup, buffer, delay, expected, capacity, interval } of [
       await until(
         () =>
           first.frames.length > 0 &&
-          serverNowUs() > first.frames[0]!.timestamp + 1_000_000,
+          serverNowUs() > present(first.frames[0]).timestamp + 1_000_000,
         "The first speaker never started playing"
       );
       const second = await receiver(1, codec, capacity, interval);
@@ -1113,10 +1127,11 @@ for (const { codec, startup, buffer, delay, expected, capacity, interval } of [
         "The late speaker was not filled from already buffered sound"
       );
       assert.ok(
-        serverNowUs() - startedAt! < 500_000,
+        serverNowUs() - present(startedAt) < 500_000,
         "skipped warmup must not occupy the receiver's buffer and delay its initial fill"
       );
-      const lead = (second.frames[0]!.timestamp - startedAt!) / 1000;
+      const lead =
+        (present(second.frames[0]).timestamp - present(startedAt)) / 1000;
       assert.ok(
         lead >= expected - 20 && lead <= expected + interval / 1000,
         `The late speaker got ${lead.toFixed(0)} ms instead of its ${expected} ms startup window`
@@ -1128,7 +1143,9 @@ for (const { codec, startup, buffer, delay, expected, capacity, interval } of [
       );
       const late = [...second.frames];
       await until(
-        () => first.frames.at(-1)!.timestamp >= late.at(-1)!.timestamp,
+        () =>
+          present(first.frames.at(-1)).timestamp >=
+          present(late.at(-1)).timestamp,
         "The first speaker was not sent the sound the late one has"
       );
       const original = new Map(
@@ -1177,7 +1194,7 @@ for (const [startPosition, delay, description] of [
       });
       await until(() => speaker.frames.length > 0, "The speaker got no sound.");
       const wall = Date.now() * 1000 - serverNowUs(),
-        first = speaker.frames[0]!;
+        first = present(speaker.frames[0]);
       const due =
         (first.timestamp + wall) / 1000 - since + startPosition * 1000;
       assert.ok(
@@ -1191,7 +1208,7 @@ for (const [startPosition, delay, description] of [
         "The group never played."
       );
       const told =
-        (states.find(({ status }) => status === "playing")!.at -
+        (present(states.find(({ status }) => status === "playing")).at -
           first.timestamp) /
         1000;
       assert.ok(
@@ -1220,12 +1237,16 @@ void test(
     await until(
       () =>
         frames.length > 0 &&
-        frames.at(-1)!.timestamp > frames[0]!.timestamp + 2_500_000,
+        present(frames.at(-1)).timestamp >
+          present(frames[0]).timestamp + 2_500_000,
       "The speaker got no 2.5 s of sound."
     );
     const holes = frames
       .slice(1)
-      .map((frame, i) => (frame.timestamp - frames[i]!.timestamp) / 1000 - 100);
+      .map(
+        (frame, i) =>
+          (frame.timestamp - present(frames[i]).timestamp) / 1000 - 100
+      );
     assert.ok(Math.max(...holes) < 2, `a hole of ${Math.max(...holes)} ms`);
   }
 );
@@ -1237,7 +1258,7 @@ for (const [behind, from, to] of [
   [5000, 0, 0],
 ] as const)
   void test(
-    `a group that ${behind === undefined ? "begins a station" : `joins a station on a Device ${behind} ms behind`} leaves out ${to ? `about ${Math.round(1000 - behind!)} ms` : "nothing"}`,
+    `a group that ${behind === undefined ? "begins a station" : `joins a station on a Device ${behind} ms behind`} leaves out ${to ? `about ${Math.round(1000 - present(behind))} ms` : "nothing"}`,
     { timeout: 20_000, skip },
     async (t) => {
       const { group, station, receiver } = await fixture(t);
@@ -1254,8 +1275,8 @@ for (const [behind, from, to] of [
       });
       await until(() => speaker.frames.length > 0, "The speaker got no sound.");
       const [first] = speaker.frames,
-        ms = beginsAt(first!),
-        lead = (first!.timestamp - serverNowUs()) / 1000;
+        ms = beginsAt(present(first)),
+        lead = (present(first).timestamp - serverNowUs()) / 1000;
       assert.ok(ms >= from && ms <= to, `it began at ${ms}`);
       const due = Date.now() + lead - ms - sentAt;
       if (behind === 900.4)
@@ -1288,7 +1309,7 @@ void test(
     );
     const early =
       (speaker.frames[0]?.timestamp ?? Infinity) -
-      states.find(({ status }) => status === "playing")!.at;
+      present(states.find(({ status }) => status === "playing")).at;
     assert.ok(early <= 0, `${early / 1000} ms before its first sound`);
   }
 );
@@ -1334,7 +1355,7 @@ void test(
     );
     const took = (Date.now() - since) / 1000;
     assert.ok(Math.abs(took - 1.7) < 0.4, `it ended after ${took} s`);
-    const ms = beginsAt(speaker.frames[0]!);
+    const ms = beginsAt(present(speaker.frames[0]));
     assert.ok(ms >= 28_300 + 250 - 3, `the group began at ${ms}`);
   }
 );
@@ -1373,7 +1394,9 @@ async function lastSeconds(
     "The group never played."
   );
   const left = () =>
-    30 - states.at(-1)!.position - (serverNowUs() - states.at(-1)!.at) / 1e6;
+    30 -
+    present(states.at(-1)).position -
+    (serverNowUs() - present(states.at(-1)).at) / 1e6;
   return {
     group,
     states,
@@ -1416,15 +1439,15 @@ void test(
     await sleep(500);
     group.send({ type: "next", load: { ...load, playbackId: "next" } });
     await turn();
-    const ended = states.findLast(({ status }) => status === "ended")!;
+    const ended = present(states.findLast(({ status }) => status === "ended"));
     assert.ok(ended.position > 29.99);
     await sleep(3000);
     assert.ok(silence() < 80);
-    assert.ok(speaker.heard.at(-1)!.at - ended.at > 246_000);
+    assert.ok(present(speaker.heard.at(-1)).at - ended.at > 246_000);
     for (const { frames, streams, codec } of [speaker, opus]) {
       assert.deepEqual(streams, ["start"]);
       const gaps = frames.slice(1).map(({ timestamp }, i) => {
-        const { timestamp: before, bytes } = frames[i]!;
+        const { timestamp: before, bytes } = present(frames[i]);
         return (
           timestamp -
           before -
@@ -1438,10 +1461,10 @@ void test(
     assert.ok(
       plays >= 0 && progress.slice(plays).every(({ speed }) => speed > 0)
     );
-    const { at, position, status } = states.at(-1)!;
+    const { at, position, status } = present(states.at(-1));
     assert.equal(status, "playing");
     assert.ok(
-      Math.abs(position - (at - speaker.heard.at(-1)!.at) / 1e6) < 0.05
+      Math.abs(position - (at - present(speaker.heard.at(-1)).at) / 1e6) < 0.05
     );
   }
 );
@@ -1495,7 +1518,7 @@ for (const seconds of [1, 0.3])
       group.send({ type: "next", load: wrong });
       await last.until(seconds);
       assert.ok(
-        speaker.frames.at(-1)!.timestamp >
+        present(speaker.frames.at(-1)).timestamp >
           serverNowUs() + seconds * 1e6 + 100_000
       );
       group.send({ type: "next", load: { ...load, playbackId: "next" } });
@@ -1541,7 +1564,9 @@ void test(
     const heard = speaker.heard.filter(({ to }) => to > 0);
     assert.equal(heard.length, 2, JSON.stringify(heard));
     assert.ok(
-      heard[0]!.to < 29_700 && heard[1]!.from <= 1 && heard[1]!.to > 800
+      present(heard[0]).to < 29_700 &&
+        present(heard[1]).from <= 1 &&
+        present(heard[1]).to > 800
     );
   }
 );
@@ -1559,7 +1584,7 @@ void test(
       () => states.at(-1)?.status === "ended",
       "The group never finished."
     );
-    assert.equal(states.at(-1)!.duration, 40);
+    assert.equal(present(states.at(-1)).duration, 40);
     await sleep(500);
     assert.deepEqual(
       speaker.heard.map(({ to }) => to).filter(Boolean),
@@ -1703,7 +1728,7 @@ void test(
       () => states.at(-1)?.status === "playing",
       "The film never played."
     );
-    const { position } = states.at(-1)!,
+    const { position } = present(states.at(-1)),
       at = 5 + (Date.now() - since) / 1000;
     assert.ok(Math.abs(position - at) < 0.2, `at ${position} instead of ${at}`);
     group.members([{ deviceId: speaker.id, level: 50 }]);

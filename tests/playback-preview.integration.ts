@@ -19,7 +19,7 @@ import type {
 } from "../src/shared/protocol";
 import { resultOk, resultRefused } from "./hub-authority.fixture";
 import { publicSite } from "./public-site.fixture";
-import { statusOf } from "./values.fixture";
+import { present, statusOf } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const until = async (check: () => boolean) => {
@@ -37,11 +37,11 @@ void test("hls: a controller without media reads the current preview; private, r
   const execFile = cp.execFile;
   const versions = new Map<string, string>();
   for (const [name, version] of [["ffmpeg", "ffmpeg version 9.0.2"]]) {
-    const dir = join(root, name!, "fixture");
+    const dir = join(root, present(name), "fixture");
     mkdirSync(dir, { recursive: true });
     const path = join(dir, "helper");
     writeFileSync(path, "fixture", { mode: 0o755 });
-    versions.set(path, version!);
+    versions.set(path, present(version));
   }
   process.env.PATH = "";
   const downloads = t.mock.method(globalThis, "fetch", () =>
@@ -69,7 +69,7 @@ void test("hls: a controller without media reads the current preview; private, r
     failExtraction = false,
     manifests = 0;
   publicSite(t, "preview.example", (request, response) => {
-    const url = new URL(request.url!, "https://preview.example");
+    const url = new URL(present(request.url), "https://preview.example");
     if (url.pathname === "/watch") {
       extractions++;
       response.writeHead(failExtraction ? 404 : 200, {
@@ -143,14 +143,14 @@ void test("hls: a controller without media reads the current preview; private, r
     return {
       messages,
       get state() {
-        return state!;
+        return present(state);
       },
       report: () =>
         socket.send(
           JSON.stringify({
             type: "player",
             state: {
-              ...state!.player,
+              ...present(state).player,
               status: "playing",
               duration: 693,
               seekable: true,
@@ -188,7 +188,7 @@ void test("hls: a controller without media reads the current preview; private, r
       (message) => message.type === "player" && message.command.type === "load"
     )
   );
-  let playbackId = tv.state.player.playbackId!;
+  let playbackId = present(tv.state.player.playbackId);
   const read = (token = tokens[controllerId]) =>
     fetch(`${hub.origin}/api/playback-preview?playbackId=${playbackId}`, {
       headers: { Authorization: `Bearer ${token}`, Origin: hub.origin },
@@ -251,7 +251,7 @@ void test("hls: a controller without media reads the current preview; private, r
     await tv.command({ type: "videoQuality", playbackId, quality: "720p" })
   );
   await until(() => tv.state.player.playbackId !== previousId);
-  playbackId = tv.state.player.playbackId!;
+  playbackId = present(tv.state.player.playbackId);
   assert.ok(deadlines.length > 0);
   deadlines.forEach((controller) =>
     controller.abort(new DOMException("Resolution deadline", "TimeoutError"))

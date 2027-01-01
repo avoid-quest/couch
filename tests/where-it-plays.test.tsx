@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import type { ClientSessionState } from "../src/client/session/session";
 import type { SessionGateValue } from "../src/client/session/session-context";
-import { standIn } from "./values.fixture";
+import { present, standIn } from "./values.fixture";
 
 const real = { ...(await import("@avoid.quest/ui")) };
 type SheetProps = ComponentProps<typeof real.Sheet>;
@@ -90,11 +90,11 @@ test("a closed mixer stays closed when Now Playing replaces the mini player, and
       </SessionGateContext.Provider>
     );
     expect(sheets.length).toBe(1);
-    return sheets[0]!;
+    return present(sheets[0]);
   };
   const mini = mount(waiting(1));
   expect(mini.open).toBe(true);
-  mini.onOpenChange!(false, pressed);
+  present(mini.onOpenChange)(false, pressed);
   expect(mount(waiting(1), "size-11").open).toBe(false);
   expect(
     mount(
@@ -108,7 +108,7 @@ test("a closed mixer stays closed when Now Playing replaces the mini player, and
   expect(mount(waiting(1)).open).toBe(false);
   const again = mount(waiting(2), "size-11");
   expect(again.open).toBe(true);
-  again.onOpenChange!(false, pressed);
+  present(again.onOpenChange)(false, pressed);
   expect(mount(waiting(2)).open).toBe(false);
 });
 
@@ -184,7 +184,7 @@ test("with shared requests off, a waiting source opens only in the window that p
         />
       </SessionGateContext.Provider>
     );
-    return sheets[0]!.open;
+    return present(sheets[0]).open;
   };
   expect(mount(null)).toBe(false);
   expect(mount("p:here:1")).toBe(true);

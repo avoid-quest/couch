@@ -11,6 +11,7 @@ import {
   liveFixture as createLiveFixture,
   until,
 } from "./live-input.fixture";
+import { present } from "./values.fixture";
 
 async function liveFixture({
   askEveryDevice = true,
@@ -244,7 +245,7 @@ void test(
         messages: f.receiver.messages.length,
       };
       resultRefused(
-        await other.command({ type: "stop", playbackId: playbackId! })
+        await other.command({ type: "stop", playbackId: present(playbackId) })
       );
       for (const action of [
         { type: "playLive", sourceId: "screen", deviceId: other.id },
@@ -258,11 +259,11 @@ void test(
         );
       }
       resultRefused(
-        await other.command({ type: "stop", playbackId: playbackId! }),
+        await other.command({ type: "stop", playbackId: present(playbackId) }),
         "a refused join leaves Stop refused"
       );
       resultRefused(
-        await other.command({ type: "next", playbackId: playbackId! })
+        await other.command({ type: "next", playbackId: present(playbackId) })
       );
       await sleep(50);
       assert.deepEqual(
@@ -311,7 +312,7 @@ void test(
         sourceId: "screen",
         deviceId: other.id,
       });
-      assert.match(error!, /is private on Receiver/);
+      assert.match(present(error), /is private on Receiver/);
       resultRefused(
         await f.publisher.command({
           type: "playLive",
@@ -341,7 +342,7 @@ void test(
       resultOk(
         await f.receiver.command({
           type: "stop",
-          playbackId: f.receiver.load()!.playbackId,
+          playbackId: present(f.receiver.load()).playbackId,
         })
       );
       await until(() => lastCommand(f.receiver) === "stop");
@@ -411,7 +412,7 @@ void test(
       });
       await f.publisher.command({
         type: "next",
-        playbackId: f.publisher.state.player.playbackId!,
+        playbackId: present(f.publisher.state.player.playbackId),
       });
       await until(
         () =>
@@ -475,7 +476,7 @@ void test(
       });
       await f.publisher.command({
         type: "next",
-        playbackId: f.publisher.state.player.playbackId!,
+        playbackId: present(f.publisher.state.player.playbackId),
       });
       await until(
         () =>
@@ -537,14 +538,14 @@ void test("a publisher that comes back without sharing its outputs takes a priva
     await does(other, { type: "playLive", sourceId: "screen", playNow: false });
     await does(other, {
       type: "next",
-      playbackId: other.state.player.playbackId!,
+      playbackId: present(other.state.player.playbackId),
     });
     const share = () =>
       other.state.playbacks?.find(
         ({ liveSourceId }) => liveSourceId === "screen"
       );
     await until(() => share()?.held?.deviceId === f.publisher.id);
-    const { id } = share()!;
+    const { id } = present(share());
     await f.connect(0, "&audio=0&video=0");
     await atOnce(other, () => {
       const left = other.state.playbacks?.find(
@@ -611,13 +612,13 @@ void test("a share that waits for a device stays with who shares and who receive
       picture: false,
       level: 0,
     } as const;
-    resultOk(await f.receiver.command({ ...off, playbackId: share! }));
+    resultOk(await f.receiver.command({ ...off, playbackId: present(share) }));
     await until(() => sharedPlaybacks(laptop)[0]?.outputs.length === 0);
     for (const client of [f.publisher, f.receiver])
       assert.equal(client.state.playback, share);
 
     laptop.report({
-      playbackId: laptop.load()!.playbackId,
+      playbackId: present(laptop.load()).playbackId,
       status: "ended",
       position: 9,
       duration: 9,
@@ -662,7 +663,7 @@ void test("who plays in a group hears at once that one of its speakers went", as
       });
     assert.equal(ok, true, error ?? "");
     await until(() =>
-      f.receiver.state.playbacks!.some(
+      present(f.receiver.state.playbacks).some(
         ({ delivery, outputs }) =>
           delivery === "scheduled" && outputs.length === 2
       )
@@ -671,7 +672,9 @@ void test("who plays in a group hears at once that one of its speakers went", as
     await atOnce(
       f.receiver,
       () =>
-        !f.receiver.state.devices!.find(({ id }) => id === speaker.id)!.online
+        !present(
+          present(f.receiver.state.devices).find(({ id }) => id === speaker.id)
+        ).online
     );
   } finally {
     await f.close();
@@ -703,7 +706,7 @@ void test("a publisher that joins a Live takes a private share from everybody's 
         other.state.playbacks?.find(
           ({ id }) => id === f.receiver.state.playback
         );
-    await until(() => !!share() && !share()!.private);
+    await until(() => !!share() && !present(share()).private);
     const { ok } = await host.command({
       type: "publishLive",
       sourceId: "concert",
@@ -753,7 +756,7 @@ void test(
       assert.deepEqual(titles(f.publisher), ["Screen"]);
       const pause = await f.publisher.command({
         type: "pause",
-        playbackId: f.publisher.state.player.playbackId!,
+        playbackId: present(f.publisher.state.player.playbackId),
         paused: true,
       });
       assert.equal(pause.ok, true, pause.error ?? "");
@@ -786,11 +789,11 @@ void test(
         sourceId: "screen",
         deviceId: other.id,
       });
-      assert.match(error!, /is private on Receiver/);
+      assert.match(present(error), /is private on Receiver/);
       resultRefused(
         await other.command({
           type: "stop",
-          playbackId: f.publisher.state.player.playbackId!,
+          playbackId: present(f.publisher.state.player.playbackId),
         })
       );
       assert.deepEqual(receivers(f.publisher), [f.receiver.id]);
@@ -820,7 +823,7 @@ void test(
       resultRefused(
         await f.publisher.command({
           type: "pause",
-          playbackId: playbackId!,
+          playbackId: present(playbackId),
           paused: true,
         })
       );
@@ -852,7 +855,10 @@ void test(
       await until(() => !!other.state.playbacks?.length);
       assertPrivateScreen(other, f.receiver);
       resultRefused(
-        await f.publisher.command({ type: "stop", playbackId: playbackId! })
+        await f.publisher.command({
+          type: "stop",
+          playbackId: present(playbackId),
+        })
       );
       assert.equal(f.receiver.state.player.status, "playing");
     } finally {

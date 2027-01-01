@@ -8,6 +8,7 @@ import WebSocket from "ws";
 import { directUploadHeader } from "../src/shared/capture";
 import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
+import { present } from "./values.fixture";
 
 const typeOf = async (found: Promise<{ type: string }>) => {
   const { type } = await found;
@@ -122,7 +123,7 @@ void test(
         const answer = await answered.promise;
         socket.terminate();
         assert.equal(answer.statusCode, 307);
-        return answer.headers.location!;
+        return present(answer.headers.location);
       };
       const ticket = await direct();
       assert.notEqual(new URL(ticket).port, url.port);

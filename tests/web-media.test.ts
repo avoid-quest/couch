@@ -10,6 +10,7 @@ import * as spotify from "../src/server/providers/spotify";
 import { createWebMediaResolver } from "../src/server/web-media";
 import * as youtube from "../src/server/youtube-playback";
 import { supportsWebVideoQuality } from "../src/shared/video-quality";
+import { present } from "./values.fixture";
 
 test("the player offers each picture once, as its strictest choice", () => {
   const labels = {
@@ -102,7 +103,7 @@ test("a page whose only player is a YouTube embed plays through YouTube", async 
   try {
     const media = await createWebMediaResolver()("https://media.example/talk");
     expect(resolveYouTube).toHaveBeenCalledTimes(1);
-    expect(resolveYouTube.mock.calls[0]![0]).toBe(
+    expect(present(resolveYouTube.mock.calls[0])[0]).toBe(
       "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
     );
     expect(media.source).toBe(played.source);
@@ -146,7 +147,7 @@ test("a Spotify track plays as a song: its own artist, and nothing of its upload
   });
   try {
     const media = await createWebMediaResolver()(track);
-    expect(resolveYouTube.mock.calls[0]![1].output).toEqual({
+    expect(present(resolveYouTube.mock.calls[0])[1].output).toEqual({
       picture: false,
       sound: true,
     });
@@ -154,7 +155,7 @@ test("a Spotify track plays as a song: its own artist, and nothing of its upload
       audioOnly: true,
       metadata: { title: "The Song", subtitle, duration: 223 },
     });
-    expect(media.metadata!.creator).toBeUndefined();
+    expect(present(media.metadata).creator).toBeUndefined();
     expect(
       media.videoQualities ?? media.subtitles ?? media.preview
     ).toBeUndefined();

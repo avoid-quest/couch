@@ -8,7 +8,7 @@ import {
   prepareSource,
 } from "../src/server/source-preparation";
 import type { WebMediaSource } from "../src/server/web-media";
-import { statusOf } from "./values.fixture";
+import { present, statusOf } from "./values.fixture";
 
 const request = spyOn(globalThis, "fetch");
 beforeEach(() => request.mockReset());
@@ -68,7 +68,7 @@ test("sound-only preparation and protected delivery never fetch a separate video
   );
   await relay.serve(new Request(routed.source));
   expect(fetched.every((url) => url === media.audioSource)).toBe(true);
-  expect(sent.at(-1)!.has("authorization")).toBe(false);
+  expect(present(sent.at(-1)).has("authorization")).toBe(false);
   expect(request).not.toHaveBeenCalled();
   expect(
     await prepareSource(media, { picture: true, sound: true }, signal())
@@ -106,7 +106,7 @@ test("HLS sound-only selects its single audio rendition with one manifest read a
   const selected = await prepareSource(media, channels, signal());
   expect(selected.source).toBe("https://media.example/main.m3u8");
   expect(request).toHaveBeenCalledTimes(1);
-  expect(String(request.mock.calls[0]![0])).toBe(media.source);
+  expect(String(present(request.mock.calls[0])[0])).toBe(media.source);
 });
 
 test("audio-only HLS retains the language choices and classifies only audio without replacing the cached master", async () => {
@@ -182,7 +182,7 @@ test("synthetic classification uses redirected audio destinations without granti
     source,
     "https://redirected.example/path/en.m3u8",
   ]);
-  const sent = new Headers(request.mock.calls[1]![1]?.headers);
+  const sent = new Headers(present(request.mock.calls[1])[1]?.headers);
   expect(sent.has("authorization")).toBe(false);
   expect(sent.has("cookie")).toBe(false);
 });
@@ -233,8 +233,8 @@ test("synthetic HLS protects every audio choice and child with playback signatur
     expect(response.status).toBe(200);
     const text = await response.text();
     expect(text).not.toContain("video");
-    const choices = [...text.matchAll(/URI="([^"]+)"/g)].map(
-      (match) => match[1]!
+    const choices = [...text.matchAll(/URI="([^"]+)"/g)].map((match) =>
+      present(match[1])
     );
     expect(choices).toHaveLength(2);
     expect(choices.map((uri) => new URL(uri).searchParams.get("url"))).toEqual([
@@ -248,18 +248,22 @@ test("synthetic HLS protects every audio choice and child with playback signatur
       expect(new URL(choice).origin).toBe("https://couch.example");
       const child = await relay.serve(new Request(choice));
       expect(child.status).toBe(200);
-      expect(fetched.at(-1)!.headers.has("authorization")).toBe(index === 0);
-      expect(fetched.at(-1)!.headers.has("cookie")).toBe(index === 0);
+      expect(present(fetched.at(-1)).headers.has("authorization")).toBe(
+        index === 0
+      );
+      expect(present(fetched.at(-1)).headers.has("cookie")).toBe(index === 0);
       const all = await child.text();
-      const segment = all
-        .split("\n")
-        .find((line) => line && !line.startsWith("#"))!;
+      const segment = present(
+        all.split("\n").find((line) => line && !line.startsWith("#"))
+      );
       expect(new URL(segment).pathname).toContain("/api/relay/playing/bytes/");
       expect(await statusOf(relay.serve(new Request(segment)))).toBe(206);
-      expect(fetched.at(-1)!.headers.has("authorization")).toBe(index === 0);
+      expect(present(fetched.at(-1)).headers.has("authorization")).toBe(
+        index === 0
+      );
     }
     const count = fetched.length;
-    const tampered = new URL(choices[0]!);
+    const tampered = new URL(present(choices[0]));
     tampered.searchParams.set("url", "https://media.example/video.m3u8");
     expect(await statusOf(relay.serve(new Request(tampered.href)))).toBe(404);
     active = false;
@@ -289,7 +293,7 @@ test("classification keeps selected-rendition credentials on their original orig
   const preparation = createSourcePreparation(signal());
   const selected = await preparation.select(source, channels);
   expect(await preparation.live(selected.source, selected)).toBe(true);
-  const sent = new Headers(request.mock.calls[0]![1]?.headers);
+  const sent = new Headers(present(request.mock.calls[0])[1]?.headers);
   expect(sent.has("authorization")).toBe(false);
   expect(sent.get("referer")).toBe("https://player.example/");
 });

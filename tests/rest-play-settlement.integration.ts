@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { catalogueTransport } from "../src/server/providers/http";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
-import { statusOf } from "./values.fixture";
+import { present, statusOf } from "./values.fixture";
 
 void test(
   "completing an unrelated REST request preserves a pending catalogue Playback",
@@ -11,7 +11,7 @@ void test(
   async (t) => {
     const f = await authorityFixture(t);
     t.after(() => f.close());
-    const tv = await f.connect(f.devices[2]!, "&tv=1&audio=1&video=1");
+    const tv = await f.connect(present(f.devices[2]), "&tv=1&audio=1&video=1");
     const browsing = Promise.withResolvers<void>(),
       loading = Promise.withResolvers<void>();
     const search = Promise.withResolvers<Response>(),

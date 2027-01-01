@@ -7,6 +7,7 @@ import {
 } from "../src/client/session/player-control";
 import type { SessionGateValue } from "../src/client/session/session-context";
 import type { Action } from "../src/shared/protocol";
+import { present } from "./values.fixture";
 
 const tvB = "b".repeat(43),
   tvA = "a".repeat(43);
@@ -47,14 +48,14 @@ void test("a captured queue handler and shortcut keep the route's TV after anoth
   const { session, calls } = fixture();
   const route = readPlayerSearch({ queue: "true", targetDeviceId: tvB });
   assert.deepEqual(route, { queue: true, targetDeviceId: tvB });
-  const selected = remotePlayerSession(session, route.targetDeviceId!);
+  const selected = remotePlayerSession(session, present(route.targetDeviceId));
   const remove = () => selected.run({ type: "remove", entryId: "waiting" });
   const seek = () =>
     selected.run({ type: "seek", playbackId: "programme", position: 22 });
   const changed = {
     ...session,
     state: {
-      ...session.state!,
+      ...present(session.state),
       controlling: tvA,
       outputs: [{ deviceId: tvA, picture: true, sound: true }],
     },
@@ -73,7 +74,7 @@ void test("a captured queue handler and shortcut keep the route's TV after anoth
 
 void test("stale/foreign player snapshots, offline, private and disconnected targets disable the whole scoped journey", async () => {
   const { session, calls } = fixture();
-  const state = session.state!;
+  const state = present(session.state);
   for (const changed of [
     { ...session, state: { ...state, controlling: tvA } },
     {
@@ -87,14 +88,17 @@ void test("stale/foreign player snapshots, offline, private and disconnected tar
       ...session,
       state: {
         ...state,
-        devices: state.devices!.map((device) => ({ ...device, online: false })),
+        devices: present(state.devices).map((device) => ({
+          ...device,
+          online: false,
+        })),
       },
     },
     {
       ...session,
       state: {
         ...state,
-        devices: state.devices!.map((device) => ({
+        devices: present(state.devices).map((device) => ({
           ...device,
           sharing: { audio: false, video: false },
         })),

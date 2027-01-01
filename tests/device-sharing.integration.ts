@@ -22,7 +22,7 @@ import {
   resultOk,
   resultRefused,
 } from "./hub-authority.fixture";
-import { closed, listening, statusOf } from "./values.fixture";
+import { present, closed, listening, statusOf } from "./values.fixture";
 import { routes, withState, type WholeMessage } from "./whole-state.fixture";
 
 async function fixture() {
@@ -76,7 +76,7 @@ async function fixture() {
       socket,
       messages,
       get state() {
-        return state!;
+        return present(state);
       },
       command: (action: Action) => {
         const { promise, resolve } =
@@ -255,7 +255,7 @@ void test(
             message.type === "player" && message.command.type === "load"
         )
       );
-      const playbackId = f.device.state.player.playbackId!;
+      const playbackId = present(f.device.state.player.playbackId);
       assert.equal(f.device.state.outputs?.[0]?.local, true);
       resultRefused(
         await f.admin.command({ type: "pause", playbackId, paused: true })
@@ -400,7 +400,7 @@ void test(
         type: "sharing",
         sharing: defaultDeviceSharing,
       });
-      release!();
+      present(release)();
       await until(
         () =>
           f.admin.state.playbacks?.some(
@@ -437,7 +437,7 @@ void test(
     const f = await fixture();
     const requests: string[] = [];
     const source = createServer((request, response) => {
-      requests.push(request.url!);
+      requests.push(present(request.url));
       response.setHeader("Content-Type", "application/vnd.apple.mpegurl");
       response.setHeader("Access-Control-Allow-Origin", "*");
       response.end(
@@ -482,10 +482,13 @@ void test(
           : []
       );
       assert.equal(loads.length, 1);
-      assert.equal(loads[0]!.playbackId, playbackId);
-      assert.deepEqual(loads[0]!.output, { picture: false, sound: true });
+      assert.equal(present(loads[0]).playbackId, playbackId);
+      assert.deepEqual(present(loads[0]).output, {
+        picture: false,
+        sound: true,
+      });
       assert.equal(
-        loads[0]!.source,
+        present(loads[0]).source,
         `${origin}/audio.m3u8`,
         "the current output channels must select the available audio rendition, independently of resolved coverage"
       );

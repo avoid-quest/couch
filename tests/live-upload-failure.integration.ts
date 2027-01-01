@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { parseLiveUploadFailed } from "../src/server/validation";
 import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
-import { statusOf, firstOf } from "./values.fixture";
+import { present, statusOf, firstOf } from "./values.fixture";
 
 type Fixture = Awaited<ReturnType<typeof liveFixture>>;
 type Client = Fixture["publisher"];
@@ -70,7 +70,7 @@ async function fallback(f: Fixture, owner: Client) {
   f.receiver.socket.send(
     JSON.stringify({
       type: "liveFailed",
-      peerId: f.receiver.load()!.livePeerId,
+      peerId: present(f.receiver.load()).livePeerId,
       error: "Unreachable.",
     })
   );
@@ -120,7 +120,7 @@ void test(
     try {
       const owner = await start(f),
         other = await addOther(f, owner);
-      const peer = other.load()!.livePeerId,
+      const peer = present(other.load()).livePeerId,
         before = { loads: loads(other), messages: other.messages.length };
       await fallback(f, owner);
       fail(owner);
@@ -133,7 +133,7 @@ void test(
       assert.equal(owner.state.player.status, "playing");
       assert.equal(owner.state.liveSources?.[0]?.id, "screen");
       assert.equal(loads(other), before.loads);
-      assert.equal(other.load()!.livePeerId, peer);
+      assert.equal(present(other.load()).livePeerId, peer);
       assert.equal(
         other.messages
           .slice(before.messages)
@@ -164,9 +164,12 @@ void test(
         })
       );
       await until(() => !!f.receiver.load()?.hls && uploadRequested(owner));
-      assert.equal(await statusOf(fetch(f.receiver.load()!.source)), 200);
+      assert.equal(
+        await statusOf(fetch(present(f.receiver.load()).source)),
+        200
+      );
       assert.equal(loads(other), before.loads);
-      assert.equal(other.load()!.livePeerId, peer);
+      assert.equal(present(other.load()).livePeerId, peer);
       assert.equal(
         owner.state.outputs?.find((output) => output.deviceId === f.receiver.id)
           ?.error,
@@ -192,7 +195,7 @@ void test(
       for (const device of [0, 2]) {
         const intruder = await f.connect(device);
         const closed = once(intruder.socket, "close");
-        fail(intruder, "screen", uploadRequest(owner)!.uploadId);
+        fail(intruder, "screen", present(uploadRequest(owner)).uploadId);
         const code = await firstOf(closed);
         assert.deepEqual(
           code,
@@ -276,7 +279,7 @@ const failSound = (owner: Client) =>
     JSON.stringify({
       type: "liveUploadFailed",
       sourceId: "mic",
-      uploadId: uploadRequest(owner)!.uploadId,
+      uploadId: present(uploadRequest(owner)).uploadId,
       error: clock,
     })
   );

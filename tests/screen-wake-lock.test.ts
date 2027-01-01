@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { keepScreenAwake } from "../src/client/screen-wake-lock";
+import { present } from "./values.fixture";
 
 class ScreenLock extends EventTarget {
   released = false;
@@ -58,12 +59,12 @@ test("releases on hiding, reacquires on return, and removes listeners at cleanup
   await flush();
   expect(f.requests).toHaveLength(1);
   f.visibility("hidden");
-  expect(f.locks[0]!.released).toBe(true);
+  expect(present(f.locks[0]).released).toBe(true);
   f.visibility("visible");
   await flush();
   expect(f.requests).toHaveLength(2);
   stop();
-  expect(f.locks[1]!.released).toBe(true);
+  expect(present(f.locks[1]).released).toBe(true);
   f.visibility("hidden");
   f.visibility("visible");
   f.view.dispatchEvent(new Event("pageshow"));
@@ -76,13 +77,13 @@ test("a browser that takes the lock back as the page is hidden hasn't refused it
   const stop = f.start();
   await flush();
   f.document.visibilityState = "hidden";
-  await f.locks[0]!.release();
+  await present(f.locks[0]).release();
   f.visibility("hidden");
   f.visibility("visible");
   await flush();
   expect(f.requests).toHaveLength(2);
   expect(f.statuses).toEqual(["active", "active"]);
-  await f.locks[1]!.release();
+  await present(f.locks[1]).release();
   expect(f.statuses).toEqual(["active", "active", "released"]);
   stop();
 });
@@ -92,7 +93,7 @@ test("after a quick look away the lock taken back is asked for again", async () 
   const stop = f.start();
   await flush();
   f.document.visibilityState = "hidden";
-  await f.locks[0]!.release();
+  await present(f.locks[0]).release();
   f.visibility("visible");
   await flush();
   expect(f.requests).toHaveLength(2);

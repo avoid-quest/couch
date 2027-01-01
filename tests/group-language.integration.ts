@@ -9,7 +9,7 @@ import { checkHelper, helper, startHelpers } from "../src/server/helpers";
 import type { MediaTrack, PlaybackCommand } from "../src/shared/protocol";
 import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
-import { closed, listening } from "./values.fixture";
+import { present, closed, listening } from "./values.fixture";
 
 type Load = Extract<PlaybackCommand, { type: "load" }>;
 const tracks = (selected: number): MediaTrack[] =>
@@ -33,7 +33,7 @@ async function fixture(t: TestContext, preference = "en") {
     log = join(directory, "decoder.jsonl");
   writeFileSync(log, "");
   const media = createServer((request, response) => {
-    requests.push(request.url!);
+    requests.push(present(request.url));
     response.setHeader("Content-Type", "application/vnd.apple.mpegurl");
     response.end(
       request.url === "/master.m3u8"
@@ -90,8 +90,8 @@ async function fixture(t: TestContext, preference = "en") {
       .filter(Boolean)
       .map((line) => JSON.parse(line) as string[]);
   const decodedSource = (index = invocations().length - 1) => {
-    const args = invocations()[index]!;
-    return upstream(args[args.indexOf("-i") + 1]!);
+    const args = present(invocations()[index]);
+    return upstream(present(args[args.indexOf("-i") + 1]));
   };
   const play = async (id = "programme") => {
     const previous = f.receiver.load();
@@ -143,7 +143,7 @@ void test(
     const f = await fixture(t);
     await f.play();
     await until(() => !!f.receiver.load());
-    const original = f.receiver.load()!;
+    const original = present(f.receiver.load());
     f.receiver.report({
       position: 13,
       duration: 60,
@@ -203,7 +203,7 @@ void test(
       false,
       "the group must reject unsupported track-switch commands"
     );
-    assert.match(trackReply.error!, /can't be changed here/);
+    assert.match(present(trackReply.error), /can't be changed here/);
     resultOk(
       await f.receiver.command({
         type: "pause",
@@ -234,7 +234,7 @@ void test(
       `${f.origin}/it/index.m3u8`,
       "seek must retain explicit audio selection"
     );
-    assert.ok(f.invocations().at(-1)!.includes("23"));
+    assert.ok(present(f.invocations().at(-1)).includes("23"));
     before = f.invocations().length;
     resultOk(
       await f.receiver.command({
@@ -249,7 +249,7 @@ void test(
       `${f.origin}/it/index.m3u8`,
       "decoder restart must retain explicit audio selection"
     );
-    assert.match(f.invocations().at(-1)!.join(" "), /atempo=1\.25/);
+    assert.match(present(f.invocations().at(-1)).join(" "), /atempo=1\.25/);
     resultOk(
       await f.receiver.command({
         type: "pause",
@@ -273,7 +273,7 @@ void test(
         f.receiver.load() !== previous &&
         f.receiver.load()?.follow === undefined
     );
-    const restored: Load = f.receiver.load()!;
+    const restored: Load = present(f.receiver.load());
     assert.equal(
       restored.audioTrack,
       1,
@@ -315,7 +315,7 @@ void test(
         f.receiver.state.currentEntryId === "next"
     );
     assert.equal(
-      f.receiver.load()!.audioTrack,
+      present(f.receiver.load()).audioTrack,
       undefined,
       "Next must not carry a previous item's explicit index"
     );

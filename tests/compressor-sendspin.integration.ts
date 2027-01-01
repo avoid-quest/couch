@@ -18,7 +18,7 @@ import { WebSocketServer } from "ws";
 
 import { createSendspin } from "../src/server/sendspin";
 import type { PlayerState } from "../src/shared/protocol";
-import { closed, listening } from "./values.fixture";
+import { present, closed, listening } from "./values.fixture";
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const available =
   spawnSync(ffmpeg, ["-version"], { stdio: "ignore" }).status === 0;
@@ -85,7 +85,7 @@ void test(
     assert.ok(address && typeof address === "object");
     const origin = `http://127.0.0.1:${address.port}`;
     async function receiver(index: number, codec: AudioCodec) {
-      const key = keys[index]!,
+      const key = present(keys[index]),
         frames: { timestamp: number; bytes: Buffer }[] = [];
       let starts = 0,
         clears = 0,
@@ -151,7 +151,7 @@ void test(
     });
     await until(() => pcm.frames.length > 10 && opus.frames.length > 10);
     const rms = (channel: number) => {
-      const bytes = pcm.frames[10]!.bytes;
+      const bytes = present(pcm.frames[10]).bytes;
       let sum = 0;
       for (let i = channel * 2; i < bytes.length; i += 4)
         sum += (bytes.readInt16LE(i) / 32768) ** 2;
@@ -168,12 +168,13 @@ void test(
     );
     for (let i = 1; i < pcm.frames.length; i++)
       assert.equal(
-        pcm.frames[i]!.timestamp - pcm.frames[i - 1]!.timestamp,
+        present(pcm.frames[i]).timestamp - present(pcm.frames[i - 1]).timestamp,
         100_000
       );
     for (let i = 1; i < opus.frames.length; i++)
       assert.equal(
-        opus.frames[i]!.timestamp - opus.frames[i - 1]!.timestamp,
+        present(opus.frames[i]).timestamp -
+          present(opus.frames[i - 1]).timestamp,
         60_000
       );
     const late = await receiver(2, AudioCodec.PCM);
@@ -232,7 +233,7 @@ void test(
     group.send({ type: "seek", playbackId: "tone", position: 5.0003 });
     await until(() => pcm.clears > cuts && pcm.frames.length > 0);
     const begins = Array.from({ length: 12 }, (_, i) =>
-      pcm.frames[0]!.bytes.readInt16LE(i * 4)
+      present(pcm.frames[0]).bytes.readInt16LE(i * 4)
     );
     assert.ok(
       Math.max(...begins.map(Math.abs)) < 0.1 * 0.8 * 32768,

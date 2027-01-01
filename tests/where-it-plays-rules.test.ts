@@ -24,6 +24,7 @@ import type {
   Output,
   PlaybackSummary,
 } from "../src/shared/protocol";
+import { present } from "./values.fixture";
 
 const here = "here";
 const shared = { audio: true, video: true };
@@ -32,7 +33,7 @@ const device = (
   extra: Partial<DeviceSummary> = {}
 ): DeviceSummary => ({
   id,
-  name: id[0]!.toUpperCase() + id.slice(1),
+  name: present(id[0]).toUpperCase() + id.slice(1),
   online: true,
   volume: 50,
   muted: false,
@@ -103,7 +104,7 @@ function session({
 }
 const rows = (state: ClientSessionState) => picker(state, { here }).rows;
 const row = (state: ClientSessionState, id: string) =>
-  rows(state).find((item) => item.device.id === id)!;
+  present(rows(state).find((item) => item.device.id === id));
 const other = (
   summary: Omit<PlaybackSummary, "mode" | "plays"> & Partial<PlaybackSummary>
 ): PlaybackSummary => ({ mode: "direct", plays: "media", ...summary });
@@ -841,7 +842,12 @@ test("Bass and Treble say where they do nothing: in a Live, a share straight fro
         ...state,
         player: { ...state.player, ...player },
         playbacks: [
-          { ...state.playbacks![0]!, id: "film", outputs, ...playback },
+          {
+            ...present(present(state.playbacks)[0]),
+            id: "film",
+            outputs,
+            ...playback,
+          },
         ],
       },
       "tv"
@@ -868,7 +874,7 @@ test("a browser that can't mix keeps the compressor off only while one device pl
     return {
       ...now,
       player: { ...now.player, cantMix: true },
-      playbacks: [{ ...now.playbacks![0]!, delivery }],
+      playbacks: [{ ...present(present(now.playbacks)[0]), delivery }],
     };
   };
   expect(cantMix(state("direct"))).toBe(true);

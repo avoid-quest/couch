@@ -19,7 +19,7 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { executableName, nodeExecutables } from "./executable.fixture";
-import { statusOf, bodyOf } from "./values.fixture";
+import { present, statusOf, bodyOf } from "./values.fixture";
 import { withState } from "./whole-state.fixture";
 import { youtubeFixture } from "./youtube.fixture";
 
@@ -64,7 +64,7 @@ void test(
     );
     for (const [name, version] of [["ffmpeg", "ffmpeg version 9.0.2"]]) {
       writeFileSync(
-        join(bin, executableName(name!)),
+        join(bin, executableName(present(name))),
         `#!${process.execPath}\nconsole.log(${JSON.stringify(version)});\n`,
         { mode: 0o755 }
       );
@@ -91,7 +91,7 @@ void test(
         title: "Video",
         collection: { ...collection, index: 0 },
       };
-      const mediaId = playbackMediaId(entry)!;
+      const mediaId = present(playbackMediaId(entry));
       store.saveProgress(
         store.activeProfile().id,
         {
@@ -179,12 +179,12 @@ void test(
     };
     await until(() => !!state);
     const request = (path: string, body?: unknown, token = hostToken) =>
-      fetch(`${hub!.origin}${path}`, {
+      fetch(`${present(hub).origin}${path}`, {
         method: body === undefined ? "GET" : "POST",
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
-          Origin: hub!.origin,
+          Origin: present(hub).origin,
           "X-Couch-Device": hostId,
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -203,7 +203,7 @@ void test(
         const response = await request(
           `/api/progress/${encodeURIComponent(mediaId)}/play?on=${tvId}`,
           {
-            profileId: state!.activeProfile.id,
+            profileId: present(state).activeProfile.id,
             fromStart,
             selection: { collection, quality: "720p" },
           }
@@ -222,10 +222,15 @@ void test(
                 current.collection?.index === 2
             )
         );
-        assert.equal(loads.at(-1)!.startPosition ?? 0, fromStart ? 0 : 45);
-        const current = state!.queue.find(
-          (current) => current.id === state!.currentEntryId
-        )!;
+        assert.equal(
+          present(loads.at(-1)).startPosition ?? 0,
+          fromStart ? 0 : 45
+        );
+        const current = present(
+          present(state).queue.find(
+            (current) => current.id === present(state).currentEntryId
+          )
+        );
         assert.equal(current.source, entry.source);
         assert.equal(playbackMediaId(current), mediaId);
         assert.deepEqual(current.collection, collection);
@@ -236,8 +241,11 @@ void test(
     assert.equal(
       await statusOf(
         request(
-          `/api/progress/${encodeURIComponent(saved[0]!.mediaId)}/play?on=${tvId}`,
-          { profileId: state!.activeProfile.id, selection: { collection } },
+          `/api/progress/${encodeURIComponent(present(saved[0]).mediaId)}/play?on=${tvId}`,
+          {
+            profileId: present(state).activeProfile.id,
+            selection: { collection },
+          },
           "invalid-fixture-token"
         )
       ),

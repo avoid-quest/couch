@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { relatedLinks } from "../src/client/components/MediaContext";
+import { present } from "./values.fixture";
 
 test("a name that is both who made it and the list it came from shows once, as the list's page", () => {
   const url = "https://soundcloud.com/hyperdub";
@@ -14,7 +15,7 @@ test("a name that is both who made it and the list it came from shows once, as t
     creator: { title: "Hyperdub Records", url },
   });
   expect(links.map(({ title }) => title)).toEqual(["Hyperdub Records"]);
-  expect(links[0]!.href).toStartWith("/collection");
+  expect(present(links[0]).href).toStartWith("/collection");
   const other = relatedLinks({
     collection: profile,
     creator: { title: "Burial", url },

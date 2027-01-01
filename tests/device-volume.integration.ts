@@ -26,6 +26,7 @@ import type {
 } from "../src/shared/protocol";
 import { heldBack } from "../src/shared/tone";
 import { sendspinVolume } from "../src/shared/volume";
+import { present } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 async function fixture() {
@@ -78,14 +79,14 @@ async function fixture() {
       ...identity,
       messages,
       get state() {
-        return state!;
+        return present(state);
       },
       report: (player: Partial<PlayerState>) =>
         socket.send(
           JSON.stringify({
             type: "player",
             state: {
-              ...state!.player,
+              ...present(state).player,
               status: "playing",
               speed: 1,
               buffering: false,
@@ -127,7 +128,7 @@ async function fixture() {
   };
   return {
     devices: await start(),
-    tab: (index: number) => connect(identities[index]!),
+    tab: (index: number) => connect(present(identities[index])),
     remove: async (id: string) => {
       const headers = { Authorization: `Bearer ${"h".repeat(64)}` };
       const { ok } = await fetch(`${hub.origin}/api/devices/${id}`, {
@@ -141,7 +142,7 @@ async function fixture() {
       entry: { id, title: id, source: `${hub.origin}/api/health` },
     }),
     speaker: async (index: number) => {
-      const identity = identities[index]!,
+      const identity = present(identities[index]),
         levels: number[] = [];
       const speaker = new SendspinClient(
         identity.id,
@@ -165,7 +166,7 @@ async function fixture() {
       speakers.push(speaker);
       speaker.addServerCommandListener((command) => {
         if (command.player?.command === PlayerCommand.VOLUME)
-          levels.push(command.player.volume!);
+          levels.push(present(command.player.volume));
       });
       await speaker.connect(
         `${hub.origin.replace("http:", "ws:")}/api/audio/${identity.token}/sendspin`,
@@ -207,7 +208,7 @@ void test(
   { timeout: 10_000 },
   async () => {
     const f = await fixture(),
-      device = f.devices[0]!;
+      device = present(f.devices[0]);
     try {
       assert.equal(device.state.player.volume, 70);
       await device.command({ type: "mute", muted: true });
@@ -235,7 +236,7 @@ void test(
   { timeout: 15_000 },
   async () => {
     const f = await fixture(),
-      device = f.devices[0]!;
+      device = present(f.devices[0]);
     try {
       await device.command(f.queue("first"));
       assert.equal(device.state.mixTrim, 100);
@@ -293,35 +294,44 @@ void test(
     const f = await fixture(),
       [a, b, c, d] = f.devices;
     try {
-      await a!.command(f.queue("mix"));
-      await d!.command(f.queue("elsewhere"));
-      const elsewhere = d!.state.playback;
-      await a!.command({ type: "output", deviceId: b!.id, level: 40 });
-      await a!.command({ type: "output", deviceId: c!.id, picture: true });
+      await present(a).command(f.queue("mix"));
+      await present(d).command(f.queue("elsewhere"));
+      const elsewhere = present(d).state.playback;
+      await present(a).command({
+        type: "output",
+        deviceId: present(b).id,
+        level: 40,
+      });
+      await present(a).command({
+        type: "output",
+        deviceId: present(c).id,
+        picture: true,
+      });
       const aLevels = await f.speaker(0),
         bLevels = await f.speaker(1);
       await until(
         () =>
           aLevels.at(-1) === sendspinVolume(70) &&
           bLevels.at(-1) === sendspinVolume(40) &&
-          a!.state.outputs?.filter((output) => output.delayActive).length === 2
+          present(a).state.outputs?.filter((output) => output.delayActive)
+            .length === 2
       );
-      const outputs = a!.state.outputs,
-        deviceLevels = a!.state.devices?.map((device) => [
+      const outputs = present(a).state.outputs,
+        deviceLevels = present(a).state.devices?.map((device) => [
           device.id,
           device.volume,
           device.muted,
         ]);
       for (const trim of [50, 0, 100]) {
-        await a!.command({ type: "allSpeakers", level: trim });
+        await present(a).command({ type: "allSpeakers", level: trim });
         await until(
           () =>
             aLevels.at(-1) === sendspinVolume(Math.round((70 * trim) / 100)) &&
             bLevels.at(-1) === sendspinVolume(Math.round((40 * trim) / 100))
         );
-        assert.deepEqual(a!.state.outputs, outputs);
+        assert.deepEqual(present(a).state.outputs, outputs);
         assert.deepEqual(
-          a!.state.devices?.map((device) => [
+          present(a).state.devices?.map((device) => [
             device.id,
             device.volume,
             device.muted,
@@ -329,26 +339,42 @@ void test(
           deviceLevels
         );
         assert.equal(
-          a!.state.outputs?.find((output) => output.deviceId === c!.id)?.sound,
+          present(a).state.outputs?.find(
+            (output) => output.deviceId === present(c).id
+          )?.sound,
           false
         );
         assert.equal(
-          a!.state.outputs?.some((output) => output.deviceId === d!.id),
+          present(a).state.outputs?.some(
+            (output) => output.deviceId === present(d).id
+          ),
           false
         );
         await until(
-          () => d!.state.playback === elsewhere && d!.state.mixTrim === 100
+          () =>
+            present(d).state.playback === elsewhere &&
+            present(d).state.mixTrim === 100
         );
       }
-      await a!.command({ type: "allSpeakers", level: 50 });
-      await a!.command(f.queue("next"));
-      assert.equal(a!.state.mixTrim, 50);
-      await a!.command({ type: "output", deviceId: c!.id, picture: false });
-      await a!.command({ type: "output", deviceId: b!.id, level: 0 });
-      assert.equal(level(a!.messages), 35);
-      await a!.command({ type: "allSpeakers", level: 100 });
+      await present(a).command({ type: "allSpeakers", level: 50 });
+      await present(a).command(f.queue("next"));
+      assert.equal(present(a).state.mixTrim, 50);
+      await present(a).command({
+        type: "output",
+        deviceId: present(c).id,
+        picture: false,
+      });
+      await present(a).command({
+        type: "output",
+        deviceId: present(b).id,
+        level: 0,
+      });
+      assert.equal(level(present(a).messages), 35);
+      await present(a).command({ type: "allSpeakers", level: 100 });
       assert.equal(
-        a!.state.outputs?.some((output) => output.deviceId === b!.id),
+        present(a).state.outputs?.some(
+          (output) => output.deviceId === present(b).id
+        ),
         false
       );
     } finally {
@@ -364,28 +390,41 @@ void test(
     const f = await fixture(),
       [a, b] = f.devices;
     try {
-      await a!.command(f.queue("mix"));
-      await a!.command({ type: "output", deviceId: b!.id, level: 40 });
+      await present(a).command(f.queue("mix"));
+      await present(a).command({
+        type: "output",
+        deviceId: present(b).id,
+        level: 40,
+      });
       const aLevels = await f.speaker(0),
         bLevels = await f.speaker(1);
-      await a!.command({ type: "mute", deviceId: b!.id, muted: true });
+      await present(a).command({
+        type: "mute",
+        deviceId: present(b).id,
+        muted: true,
+      });
       for (const raise of [
         [{ type: "volume", volume: 35 }],
-        [{ type: "output", deviceId: a!.id, level: 50 }],
+        [{ type: "output", deviceId: present(a).id, level: 50 }],
         [
-          { type: "mute", muted: true, deviceId: a!.id },
-          { type: "mute", muted: false, deviceId: a!.id },
+          { type: "mute", muted: true, deviceId: present(a).id },
+          { type: "mute", muted: false, deviceId: present(a).id },
         ],
       ] satisfies Action[][]) {
-        await a!.command({ type: "allSpeakers", level: 0 });
+        await present(a).command({ type: "allSpeakers", level: 0 });
         await until(() => aLevels.at(-1) === 0 && bLevels.at(-1) === 0);
-        for (const action of raise) await a!.command(action);
-        assert.equal(a!.state.mixTrim, 100);
-        await until(() => aLevels.at(-1)! > 0);
-        assert.equal(sendspinVolume(a!.state.player.volume), aLevels.at(-1));
+        for (const action of raise) await present(a).command(action);
+        assert.equal(present(a).state.mixTrim, 100);
+        await until(() => present(aLevels.at(-1)) > 0);
+        assert.equal(
+          sendspinVolume(present(a).state.player.volume),
+          aLevels.at(-1)
+        );
         assert.equal(bLevels.at(-1), 0);
         assert.equal(
-          a!.state.devices?.find((device) => device.id === b!.id)?.muted,
+          present(a).state.devices?.find(
+            (device) => device.id === present(b).id
+          )?.muted,
           true
         );
       }
@@ -402,34 +441,40 @@ void test(
     const f = await fixture(),
       [a, b] = f.devices;
     try {
-      await a!.command(f.queue("mix"));
-      await a!.command({ type: "output", deviceId: b!.id, level: 40 });
+      await present(a).command(f.queue("mix"));
+      await present(a).command({
+        type: "output",
+        deviceId: present(b).id,
+        level: 40,
+      });
       const volumes = () =>
         [a, b].map(
           (device) =>
-            a!.state.devices?.find((item) => item.id === device!.id)?.volume
+            present(a).state.devices?.find(
+              (item) => item.id === present(device).id
+            )?.volume
         );
-      await a!.command({ type: "allSpeakers", level: 50 });
-      assert.equal(a!.state.player.volume, 35);
-      await a!.command({ type: "volume", volume: 70 });
+      await present(a).command({ type: "allSpeakers", level: 50 });
+      assert.equal(present(a).state.player.volume, 35);
+      await present(a).command({ type: "volume", volume: 70 });
       assert.deepEqual(volumes(), [70, 40]);
-      assert.equal(a!.state.mixTrim, 100);
-      await a!.command({ type: "allSpeakers", level: 0 });
-      assert.equal(a!.state.player.volume, 0);
-      await a!.command({ type: "volume", volume: 35 });
+      assert.equal(present(a).state.mixTrim, 100);
+      await present(a).command({ type: "allSpeakers", level: 0 });
+      assert.equal(present(a).state.player.volume, 0);
+      await present(a).command({ type: "volume", volume: 35 });
       assert.deepEqual(volumes(), [35, 20]);
-      assert.equal(a!.state.mixTrim, 100);
-      assert.equal(a!.state.player.volume, 35);
-      await a!.command({ type: "allSpeakers", level: 0 });
-      await a!.command({ type: "volume", volume: 0 });
+      assert.equal(present(a).state.mixTrim, 100);
+      assert.equal(present(a).state.player.volume, 35);
+      await present(a).command({ type: "allSpeakers", level: 0 });
+      await present(a).command({ type: "volume", volume: 0 });
       assert.deepEqual(volumes(), [0, 0]);
-      assert.equal(a!.state.mixTrim, 100);
-      await a!.command({ type: "volume", volume: 70 });
+      assert.equal(present(a).state.mixTrim, 100);
+      await present(a).command({ type: "volume", volume: 70 });
       assert.deepEqual(volumes(), [70, 40]);
-      await a!.command({ type: "allSpeakers", level: 50 });
-      await a!.command({ type: "volume", volume: 28, moving: true });
+      await present(a).command({ type: "allSpeakers", level: 50 });
+      await present(a).command({ type: "volume", volume: 28, moving: true });
       assert.deepEqual(volumes(), [28, 16]);
-      assert.equal(a!.state.mixTrim, 100);
+      assert.equal(present(a).state.mixTrim, 100);
     } finally {
       await f.close();
     }
@@ -445,21 +490,23 @@ void test(
     const volumes = (page = elsewhere) =>
       [a, b].map(
         (device) =>
-          page!.state.devices?.find((item) => item.id === device!.id)?.volume
+          present(page).state.devices?.find(
+            (item) => item.id === present(device).id
+          )?.volume
       );
     const move = (volume: number, deviceId?: string) =>
-      a!.command({ type: "volume", volume, deviceId, moving: true });
+      present(a).command({ type: "volume", volume, deviceId, moving: true });
     const last = (volume: number, deviceId?: string) =>
-      a!.command({ type: "volume", volume, deviceId });
+      present(a).command({ type: "volume", volume, deviceId });
     const shares = (audio: boolean) =>
-      b!.command({ type: "sharing", sharing: { audio, video: true } });
+      present(b).command({ type: "sharing", sharing: { audio, video: true } });
     try {
-      await a!.command(f.queue("mix"));
-      const playbackId = a!.state.playback!;
-      await b!.command({
+      await present(a).command(f.queue("mix"));
+      const playbackId = present(present(a).state.playback);
+      await present(b).command({
         type: "output",
         playbackId,
-        deviceId: b!.id,
+        deviceId: present(b).id,
         level: 40,
       });
       const aLevels = await f.speaker(0),
@@ -468,18 +515,18 @@ void test(
         until(() =>
           levels.every(
             (level, i) =>
-              [aLevels, bLevels][i]!.at(-1) === sendspinVolume(level)
+              present([aLevels, bLevels][i]).at(-1) === sendspinVolume(level)
           )
         );
       await play(70, 40);
-      await move(60, b!.id);
+      await move(60, present(b).id);
       await play(70, 60);
-      await elsewhere!.command({ type: "mute", muted: true });
+      await present(elsewhere).command({ type: "mute", muted: true });
       assert.deepEqual([volumes(a), volumes()].flat(), [70, 40, 70, 40]);
-      await b!.command({ type: "mute", muted: true });
-      await b!.command({ type: "mute", muted: false });
+      await present(b).command({ type: "mute", muted: true });
+      await present(b).command({ type: "mute", muted: false });
       await play(70, 60);
-      await last(40, b!.id);
+      await last(40, present(b).id);
       await play(70, 40);
       const tab = await f.tab(0);
       for (const low of [1, 0]) {
@@ -490,12 +537,16 @@ void test(
       }
       await last(35);
       await until(() => volumes().join() === "35,20");
-      await move(3, b!.id);
-      await a!.command({ type: "output", deviceId: b!.id, level: 0 });
-      await b!.command({
+      await move(3, present(b).id);
+      await present(a).command({
+        type: "output",
+        deviceId: present(b).id,
+        level: 0,
+      });
+      await present(b).command({
         type: "output",
         playbackId,
-        deviceId: b!.id,
+        deviceId: present(b).id,
         level: 20,
       });
       await play(35, 20);
@@ -505,45 +556,55 @@ void test(
       await last(7);
       await play(7, 20);
       await shares(true);
-      await move(35, b!.id);
+      await move(35, present(b).id);
       await play(7, 35);
       await shares(false);
-      await assert.rejects(last(35, b!.id), /let others use its speakers/);
+      await assert.rejects(
+        last(35, present(b).id),
+        /let others use its speakers/
+      );
       await play(7, 20);
       assert.deepEqual(volumes(), [7, 20]);
       await shares(true);
-      await last(35, a!.id);
+      await last(35, present(a).id);
       await move(0);
-      await a!.close();
+      await present(a).close();
       await until(() => volumes().join() === "0,0");
-      await b!.command({ type: "volume", volume: 70 });
+      await present(b).command({ type: "volume", volume: 70 });
       await until(() => volumes().join() === "70,40");
       a = await f.tab(0);
       await last(0);
-      await last(70, a!.id);
+      await last(70, present(a).id);
       await move(0);
-      await a!.close();
+      await present(a).close();
       await until(() => volumes().join() === "0,0");
-      await b!.command({ type: "volume", volume: 70 });
+      await present(b).command({ type: "volume", volume: 70 });
       await until(() => volumes().join() === "70,0");
-      await b!.command({ type: "volume", volume: 40, deviceId: b!.id });
+      await present(b).command({
+        type: "volume",
+        volume: 40,
+        deviceId: present(b).id,
+      });
       a = await f.tab(0);
       await move(7);
       await play(7, 4);
       await shares(false);
-      await a!.close();
+      await present(a).close();
       await play(7, 40);
       [a, b, c, elsewhere] = await f.restart();
       assert.deepEqual(volumes(), [7, 40]);
-      await c!.command({ type: "volume", volume: 5, moving: true });
-      await f.remove(c!.id);
-      await move(20, b!.id);
-      await f.remove(b!.id);
-      await a!.close();
+      await present(c).command({ type: "volume", volume: 5, moving: true });
+      await f.remove(present(c).id);
+      await move(20, present(b).id);
+      await f.remove(present(b).id);
+      await present(a).close();
       await until(
-        () => !elsewhere!.state.devices?.some(({ id }) => id === b!.id)
+        () =>
+          !present(elsewhere).state.devices?.some(
+            ({ id }) => id === present(b).id
+          )
       );
-      await elsewhere!.command({ type: "volume", volume: 30 });
+      await present(elsewhere).command({ type: "volume", volume: 30 });
     } finally {
       await f.close();
     }
@@ -557,18 +618,30 @@ void test(
     const f = await fixture();
     let [a, b, , elsewhere] = f.devices;
     const soundOf = (page = elsewhere) => {
-      const { volume, tone } = page!.state.devices!.find(
-        (item) => item.id === b!.id
-      )!;
+      const { volume, tone } = present(
+        present(present(page).state.devices).find(
+          (item) => item.id === present(b).id
+        )
+      );
       return { volume, tone };
     };
     const playsWith = (page = b) =>
-      page!.messages.findLast((message) => message.type === "sendspin")?.tone;
+      present(page).messages.findLast((message) => message.type === "sendspin")
+        ?.tone;
     const turn = (bass: number, treble: number) =>
-      a!.command({ type: "tone", deviceId: b!.id, bass, treble });
+      present(a).command({
+        type: "tone",
+        deviceId: present(b).id,
+        bass,
+        treble,
+      });
     try {
-      await a!.command(f.queue("mix"));
-      await a!.command({ type: "output", deviceId: b!.id, level: 100 });
+      await present(a).command(f.queue("mix"));
+      await present(a).command({
+        type: "output",
+        deviceId: present(b).id,
+        level: 100,
+      });
       const levels = await f.speaker(1);
       await until(() => levels.at(-1) === 100);
       await turn(6, -2);
@@ -584,12 +657,12 @@ void test(
         volume: 100,
         tone: { bass: 6, treble: -2 },
       });
-      await a!.command({ type: "allSpeakers", level: 40 });
+      await present(a).command({ type: "allSpeakers", level: 40 });
       await until(
         () =>
           levels.at(-1) === sendspinVolume(heldBack(40, { bass: 6, treble: 0 }))
       );
-      await a!.command({ type: "allSpeakers", level: 100 });
+      await present(a).command({ type: "allSpeakers", level: 100 });
       await turn(-6, 0);
       await until(() => levels.at(-1) === 100);
       [a, b] = await f.restart();
@@ -597,8 +670,11 @@ void test(
         volume: 100,
         tone: { bass: -6, treble: 0 },
       });
-      const outputs = [{ deviceId: a!.id }, { deviceId: b!.id }];
-      await a!.command({
+      const outputs = [
+        { deviceId: present(a).id },
+        { deviceId: present(b).id },
+      ];
+      await present(a).command({
         ...f.queue("both"),
         playNow: true,
         outputs,
@@ -608,20 +684,34 @@ void test(
       await turn(0, 0);
       await until(() => soundOf(a).tone === undefined);
       const tone = { bass: 6, treble: 0 };
-      await a!.command({ type: "volume", deviceId: a!.id, volume: 100 });
-      await a!.command({ type: "tone", deviceId: a!.id, ...tone });
-      await a!.command({
+      await present(a).command({
+        type: "volume",
+        deviceId: present(a).id,
+        volume: 100,
+      });
+      await present(a).command({
+        type: "tone",
+        deviceId: present(a).id,
+        ...tone,
+      });
+      await present(a).command({
         ...f.queue("alone"),
         playNow: true,
-        deviceId: a!.id,
+        deviceId: present(a).id,
       } as Action);
       await until(
-        () => a!.state.outputs?.length === 1 && !!a!.state.player.playbackId
+        () =>
+          present(a).state.outputs?.length === 1 &&
+          !!present(a).state.player.playbackId
       );
-      a!.report({ cantMix: true });
-      await until(() => level(a!.messages) === 100);
+      present(a).report({ cantMix: true });
+      await until(() => level(present(a).messages) === 100);
       const own = await f.speaker(0);
-      await a!.command({ type: "output", deviceId: b!.id, level: 50 });
+      await present(a).command({
+        type: "output",
+        deviceId: present(b).id,
+        level: 50,
+      });
       await until(() => own.at(-1) === sendspinVolume(heldBack(100, tone)));
     } finally {
       await f.close();
@@ -652,13 +742,13 @@ void test(
   async () => {
     const f = await fixture();
     try {
-      const a = f.devices[0]!;
+      const a = present(f.devices[0]);
       await a.command(f.queue("first"));
       await a.command(f.queue("second"));
       await a.command({ type: "allSpeakers", level: 20 });
-      const entryId = a.state.queue[0]!.id;
+      const entryId = present(a.state.queue[0]).id;
       const [first] = await f.restart();
-      const restarted = first!;
+      const restarted = present(first);
       await restarted.command({ type: "play", entryId });
       assert.equal(restarted.state.mixTrim, 20);
       await until(() => level(restarted.messages) === 14);

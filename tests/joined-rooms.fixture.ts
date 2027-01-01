@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { liveFixture } from "./live-input.fixture";
+import { present } from "./values.fixture";
 import type { WholeMessage } from "./whole-state.fixture";
 
 export async function until(predicate: () => boolean) {
@@ -65,7 +66,7 @@ export const joined = async (
         }
   );
   await until(() => !!tv.load());
-  const { playbackId } = tv.load()!;
+  const { playbackId } = present(tv.load());
   tv.report({ playbackId, status: "loading", position: 10 });
   await sleep(loadsForMs);
   const played = performance.now();

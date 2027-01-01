@@ -17,6 +17,7 @@ import type {
   DeviceSummary,
   PlaybackSummary,
 } from "../src/shared/protocol";
+import { present } from "./values.fixture";
 
 const device = (
   id: string,
@@ -73,20 +74,28 @@ describe("Play on, before anybody chooses", () => {
   } as Partial<ClientSessionState>;
 
   test("is where Play goes", () => {
-    expect(firstTargets(home(kitchen), screen!, "here")).toEqual(["kitchen"]);
-    expect(firstTargets(home(kitchen), sound!, "here")).toEqual(["kitchen"]);
+    expect(firstTargets(home(kitchen), present(screen), "here")).toEqual([
+      "kitchen",
+    ]);
+    expect(firstTargets(home(kitchen), present(sound), "here")).toEqual([
+      "kitchen",
+    ]);
   });
 
   test("is else the TV for a picture, but never one that plays something", () => {
-    expect(firstTargets(home({}), screen!, "here")).toEqual(["tv"]);
-    expect(firstTargets(home({}), sound!, "here")).toEqual([]);
-    expect(firstTargets(home(plays()), screen!, "here")).toEqual(["tv"]);
-    expect(firstTargets(home(plays(true)), screen!, "here")).toEqual([]);
+    expect(firstTargets(home({}), present(screen), "here")).toEqual(["tv"]);
+    expect(firstTargets(home({}), present(sound), "here")).toEqual([]);
+    expect(firstTargets(home(plays()), present(screen), "here")).toEqual([
+      "tv",
+    ]);
+    expect(firstTargets(home(plays(true)), present(screen), "here")).toEqual(
+      []
+    );
     const busy = {
       ...plays(true),
       playsOn: { deviceId: "tv" },
     } as Partial<ClientSessionState>;
-    expect(firstTargets(home(busy), screen!, "here")).toEqual([]);
+    expect(firstTargets(home(busy), present(screen), "here")).toEqual([]);
   });
 });
 
@@ -226,7 +235,7 @@ describe("the devices of a running share", () => {
   const press = (state: ClientSessionState, id: string) => {
     const { rows, playbacks } = shareRows(state, source, "here");
     return switchActions(
-      rows.find((row) => row.device.id === id)!,
+      present(rows.find((row) => row.device.id === id)),
       playbacks.get(id),
       source
     );

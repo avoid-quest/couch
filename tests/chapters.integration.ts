@@ -5,6 +5,7 @@ import { setImmediate } from "node:timers/promises";
 import { createSession, type MediaSource } from "../src/server/session";
 import { openStore } from "../src/server/store";
 import type { PlaybackCommand } from "../src/shared/protocol";
+import { present } from "./values.fixture";
 
 const chapters = [
   { startSec: 0, title: "Intro" },
@@ -82,7 +83,7 @@ void test("an item keeps its chapters through reports and another quality", asyn
   const { playbackId } = f.session.state.player;
   await f.session.command({
     type: "videoQuality",
-    playbackId: playbackId!,
+    playbackId: present(playbackId),
     quality: "720p",
   });
   assert.notEqual(f.session.state.player.playbackId, playbackId);
@@ -109,10 +110,10 @@ void test("an item starts before its chapters are there, and only it gets them",
 
   await f.play("bcdefghijkl");
   f.report();
-  answers[0]!(chapters);
+  present(answers[0])(chapters);
   await setImmediate();
   assert.deepEqual(f.session.state.player.chapters, []);
-  answers[1]!(chapters);
+  present(answers[1])(chapters);
   await setImmediate();
   assert.deepEqual(f.session.state.player.chapters, chapters);
 });

@@ -11,6 +11,7 @@ import { test } from "node:test";
 import { ExtractionError } from "../src/server/media-errors";
 import { ProviderError } from "../src/server/providers/http";
 import { resolveMovies123Link } from "./kit-video.fixture";
+import { present } from "./values.fixture";
 
 const movie = "https://ww8.123moviesfree.net/movie/7500-100943/";
 const season =
@@ -34,12 +35,12 @@ function decodeRequest(url: string): string {
     .map((value) => Buffer.from(value, "hex"));
   const decipher = createDecipheriv(
     "aes-256-gcm",
-    pbkdf2Sync("player", salt!, 1000, 32, "sha256"),
-    iv!
+    pbkdf2Sync("player", present(salt), 1000, 32, "sha256"),
+    present(iv)
   );
-  decipher.setAuthTag(encrypted!.subarray(-16));
+  decipher.setAuthTag(present(encrypted).subarray(-16));
   return Buffer.concat([
-    decipher.update(encrypted!.subarray(0, -16)),
+    decipher.update(present(encrypted).subarray(0, -16)),
     decipher.final(),
   ]).toString();
 }
@@ -79,15 +80,18 @@ for (const series of [false, true])
       request
     );
     assert.equal(calls.length, 4);
-    assert.equal(calls.filter((call) => call.url === calls[0]!.url).length, 1);
     assert.equal(
-      calls[0]!.url,
+      calls.filter((call) => call.url === present(calls[0]).url).length,
+      1
+    );
+    assert.equal(
+      present(calls[0]).url,
       (series ? season : movie).replace("ww8.", "ww9."),
       "Couch's episode marker must not be sent to the catalogue"
     );
-    const [id, episode, server, timestamp] = decodeRequest(calls[1]!.url).split(
-      "+"
-    );
+    const [id, episode, server, timestamp] = decodeRequest(
+      present(calls[1]).url
+    ).split("+");
     assert.deepEqual(
       [id, episode, server],
       [series ? "1630856705" : "100943", series ? "2" : "1", "1"]
@@ -104,7 +108,7 @@ for (const series of [false, true])
     assert.equal(result.metadata.duration, series ? 1260 : 5520);
     assert.equal(result.headers.Referer, "https://ployan.me/watch/");
     assert.deepEqual(
-      Object.fromEntries(new Headers(calls[2]!.init?.headers)),
+      Object.fromEntries(new Headers(present(calls[2]).init?.headers)),
       Object.fromEntries(
         new Headers({
           ...result.headers,
@@ -157,7 +161,7 @@ void test("123MoviesFree discovers alternate, SDH and forced subtitle tracks wit
       language: "it",
     },
   ]);
-  assert.equal(calls[3]!.url, `${movieSubtitles}index.json`);
+  assert.equal(present(calls[3]).url, `${movieSubtitles}index.json`);
 });
 
 void test("123MoviesFree rejects foreign, traversing and non-subtitle files and deduplicates URLs", async () => {
@@ -309,7 +313,7 @@ function embedFixture({
           series ? "/flixhq/tv/214162/2/2" : "/flixhq/movie/509585"
         );
         const nonce = parsed.searchParams.get("_n");
-        assert.match(nonce!, /^[\w-]{22}$/);
+        assert.match(present(nonce), /^[\w-]{22}$/);
         const key = createHash("sha256")
           .update(`${nonce}|K3p8vQ2mX9rL5wZ0fN7bG1sH4tJ6dC9_y8S3wM1nQ5pL2`)
           .digest();
@@ -355,11 +359,11 @@ for (const series of [false, true])
         : "https://vidnest.fun/movie/509585"
     );
     assert.equal(
-      new Headers(calls[4]!.init?.headers).get("Origin"),
+      new Headers(present(calls[4]).init?.headers).get("Origin"),
       "https://vidnest.fun"
     );
     assert.equal(
-      new Headers(calls[5]!.init?.headers).get("Referer"),
+      new Headers(present(calls[5]).init?.headers).get("Referer"),
       result.headers.Referer
     );
   });
@@ -369,7 +373,7 @@ void test("123MoviesFree can use advertised Server 2 when Server 1 is absent", a
   const result = await resolveMovies123Link(movie, undefined, request);
   assert.equal(result.url, alternate);
   assert.equal(calls.length, 5);
-  assert.equal(decodeRequest(calls[1]!.url).split("+")[2], "2");
+  assert.equal(decodeRequest(present(calls[1]).url).split("+")[2], "2");
 });
 
 void test("123MoviesFree uses its advertised alternate when the direct lookup returns 404", async () => {

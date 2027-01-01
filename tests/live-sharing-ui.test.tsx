@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import type { LiveSharing } from "../src/client/session/live";
 import type { LiveAudioSettings } from "../src/shared/audio-settings";
+import { present } from "./values.fixture";
 
 void mock.module("../src/client/session/session-context", () => ({
   useSessionGate: () => ({
@@ -84,7 +85,7 @@ test("a settings save sends only its change, merged into the settings current wh
     })
   );
   cached = { codec: "pcm" };
-  await mutationOptions!.mutationFn({ codec: "opus" });
+  await present(mutationOptions).mutationFn({ codec: "opus" });
   expect(sentBodies).toEqual([{ settings: { codec: "opus" } }]);
 });
 

@@ -20,6 +20,7 @@ import { helper as mediaHelper, startHelpers } from "../src/server/helpers";
 import { executableName, nodeExecutables } from "./executable.fixture";
 import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
+import { present } from "./values.fixture";
 
 const requested = { sampleRate: 48000, requestedCallbackFrames: 120 } as const;
 const helper = (mode: string) =>
@@ -190,7 +191,7 @@ for (const mode of ["ordered", "mono", "duplicate", "revoked"] as const) {
         await waitFor(() => errors.length > 0);
         await capture.closed;
         if (mode === "duplicate") {
-          assert.match(errors[0]!.message, /sample order/);
+          assert.match(present(errors[0]).message, /sample order/);
           assert.ok(
             packets.every((packet) => packet.sequence < 2),
             "duplicate and later packets never uploaded"
@@ -256,11 +257,11 @@ void test(
       .slice(1)
       .map(
         ({ samplePosition }, i) =>
-          samplePosition - packets[i]!.samplePosition - 120
+          samplePosition - present(packets[i]).samplePosition - 120
       )
       .filter(Boolean);
     assert.equal(jumps.length, 1);
-    assert.ok(jumps[0]! >= 80 * 120, `${jumps[0]} samples are missing`);
+    assert.ok(present(jumps[0]) >= 80 * 120, `${jumps[0]} samples are missing`);
   }
 );
 
@@ -335,7 +336,9 @@ void test(
     });
     await waitFor(() => packets[0]?.length === 6);
     assert.ok(
-      packets[0]!.every((packet) => packet.pcm.every((sample) => sample === 0))
+      present(packets[0]).every((packet) =>
+        packet.pcm.every((sample) => sample === 0)
+      )
     );
     await source.command({
       op: "stop-upload",
@@ -355,11 +358,14 @@ void test(
       uploadId: "first",
     });
     await waitFor(() => packets[1]?.length === 6);
-    assert.equal(packets[1]![0]!.sequence, 0);
-    assert.equal(packets[1]![0]!.samplePosition, 0);
-    assert.notEqual(packets[0]![0]!.generation, packets[1]![0]!.generation);
-    assert.equal(packets[1]![0]!.pcm[0], 1 / 16);
-    assert.equal(packets[1]![0]!.pcm[1], -1 / 32);
+    assert.equal(present(present(packets[1])[0]).sequence, 0);
+    assert.equal(present(present(packets[1])[0]).samplePosition, 0);
+    assert.notEqual(
+      present(present(packets[0])[0]).generation,
+      present(present(packets[1])[0]).generation
+    );
+    assert.equal(present(present(packets[1])[0]).pcm[0], 1 / 16);
+    assert.equal(present(present(packets[1])[0]).pcm[1], -1 / 32);
     const mono = await source.command({
       op: "channels",
       id: "source",
@@ -368,11 +374,14 @@ void test(
     assert.equal(mono?.channels, 1);
     assert.deepEqual(mono?.native?.channelMap, [1]);
     await waitFor(() => packets[2]?.length === 6);
-    assert.equal(packets[2]![0]!.sequence, 0);
-    assert.equal(packets[2]![0]!.samplePosition, 0);
-    assert.notEqual(packets[2]![0]!.generation, packets[1]![0]!.generation);
-    assert.equal(packets[2]![0]!.pcm.length, 120);
-    assert.equal(packets[2]![0]!.pcm[0], -1 / 32);
+    assert.equal(present(present(packets[2])[0]).sequence, 0);
+    assert.equal(present(present(packets[2])[0]).samplePosition, 0);
+    assert.notEqual(
+      present(present(packets[2])[0]).generation,
+      present(present(packets[1])[0]).generation
+    );
+    assert.equal(present(present(packets[2])[0]).pcm.length, 120);
+    assert.equal(present(present(packets[2])[0]).pcm[0], -1 / 32);
     await assert.rejects(
       source.command({ op: "channels", id: "source", channelMap: [4] }),
       /available channel/
@@ -387,7 +396,9 @@ void test(
     assert.deepEqual(stereo?.native?.channelMap, [2, 3]);
     await waitFor(() => packets[3]?.length === 6);
     assert.ok(
-      packets[3]!.every((packet) => packet.pcm.every((sample) => sample === 0)),
+      present(packets[3]).every((packet) =>
+        packet.pcm.every((sample) => sample === 0)
+      ),
       "mute survives a channel change"
     );
     const buffered = await source.command({
@@ -398,7 +409,10 @@ void test(
     assert.deepEqual(buffered?.native?.channelMap, [2, 3]);
     assert.equal(buffered?.native?.requestedFrames, 512);
     await waitFor(() => packets[4]?.length === 6);
-    assert.notEqual(packets[4]![0]!.generation, packets[3]![0]!.generation);
+    assert.notEqual(
+      present(present(packets[4])[0]).generation,
+      present(present(packets[3])[0]).generation
+    );
     assert.deepEqual(errors, []);
     await source.stop();
   }

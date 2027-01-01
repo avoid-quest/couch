@@ -26,6 +26,7 @@ import {
   resultRefused,
 } from "./hub-authority.fixture";
 import {
+  present,
   closed,
   listening,
   connects,
@@ -46,7 +47,7 @@ for (const privatePlayback of [true, false]) {
       Promise.resolve([{ address: "127.0.0.1", family: 4 }])
     );
     const phone = await f.connect();
-    const tv = await f.connect(f.devices[2]!);
+    const tv = await f.connect(present(f.devices[2]));
     const receiver = privatePlayback ? tv : phone;
     resultOk(
       await receiver.command({
@@ -62,7 +63,7 @@ for (const privatePlayback of [true, false]) {
       })
     );
     await until(() => !!receiver.state.player.playbackId);
-    const playbackId = receiver.state.player.playbackId!;
+    const playbackId = present(receiver.state.player.playbackId);
     if (privatePlayback) {
       resultOk(
         await tv.command({
@@ -92,9 +93,13 @@ for (const privatePlayback of [true, false]) {
       t.mock.restoreAll();
       syncBuiltinESMExports();
     });
-    const response = await f.api("/api/identified-songs", f.devices[1]!.token, {
-      playbackId,
-    });
+    const response = await f.api(
+      "/api/identified-songs",
+      present(f.devices[1]).token,
+      {
+        playbackId,
+      }
+    );
     assert.equal(
       response.status,
       privatePlayback ? 403 : 409,
@@ -455,7 +460,7 @@ void test("history survives reopening, and keeps what was found when only statio
     .get(entry.id);
   saved.close();
   const older: { station: { name: string }; programme: string } = JSON.parse(
-    row!.entry
+    present(row).entry
   );
   assert.deepEqual(
     [older.station.name, older.programme],
@@ -486,7 +491,7 @@ void test(
   "FFmpeg sampling caps audio and protects nested requests",
   { skip: !process.env.COUCH_TEST_FFMPEG, timeout: 20_000 },
   async (t) => {
-    const ffmpeg = process.env.COUCH_TEST_FFMPEG!;
+    const ffmpeg = present(process.env.COUCH_TEST_FFMPEG);
     const input = execFileSync(
       ffmpeg,
       [
@@ -604,7 +609,7 @@ void test(
           "capture time excludes helper and proxy preparation"
         );
         assert.equal(released, 1);
-        await closedProxy(proxies.at(-1)!);
+        await closedProxy(present(proxies.at(-1)));
       }
     );
     await t.test(
@@ -642,7 +647,7 @@ void test(
         );
         assert.equal(pcm.length, 12 * 16_000 * 2);
         assert.ok(
-          Math.abs(showReads.at(-1)! / show.length - 240 / 300) < 0.01,
+          Math.abs(present(showReads.at(-1)) / show.length - 240 / 300) < 0.01,
           `${showReads}`
         );
       }
@@ -662,7 +667,7 @@ void test(
             ),
             /Couldn't listen to this/
           );
-          await closedProxy(proxies.at(-1)!);
+          await closedProxy(present(proxies.at(-1)));
         }
         assert.ok(checked.includes("127.0.0.1"));
         assert.equal(privateContacts, 0);

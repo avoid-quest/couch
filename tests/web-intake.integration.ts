@@ -18,6 +18,7 @@ import type {
 } from "../src/shared/protocol";
 import { executableName, nodeExecutables } from "./executable.fixture";
 import { publicSite } from "./public-site.fixture";
+import { present } from "./values.fixture";
 import { withState } from "./whole-state.fixture";
 import { youtubeFixture } from "./youtube.fixture";
 
@@ -66,7 +67,7 @@ async function fixture(t: TestContext) {
   });
   for (const [name, version] of [["ffmpeg", "ffmpeg version 9.0.2"]]) {
     writeFileSync(
-      join(bin, executableName(name!)),
+      join(bin, executableName(present(name))),
       `#!${process.execPath}\nconsole.log(${JSON.stringify(version)});\n`,
       { mode: 0o755 }
     );
@@ -148,7 +149,7 @@ async function fixture(t: TestContext) {
   await until(() => !!state, "Core published its state");
   return {
     get state() {
-      return state!;
+      return present(state);
     },
     get upstreamRequests() {
       return upstreamRequests;
@@ -195,7 +196,7 @@ for (const intake of ["enqueueWeb", "enqueueProvider"] as const)
         () => f.state.player.status === "playing",
         "pasted video played"
       );
-      const entry = f.state.queue[0]!;
+      const entry = present(f.state.queue[0]);
       assert.equal(entry.title, "Title abcdefghijk");
       assert.equal(entry.duration, 60);
       assert.equal(

@@ -23,6 +23,7 @@ import type {
 } from "../src/shared/protocol";
 import { streamingCommunityOrigin } from "../src/shared/streamingcommunity";
 import { sendspinVolume } from "../src/shared/volume";
+import { present } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const originalFetch = globalThis.fetch;
@@ -95,7 +96,7 @@ async function fixture() {
       socket,
       messages,
       get state() {
-        return state!;
+        return present(state);
       },
       command: (action: Action) => {
         const { promise, resolve, reject } = Promise.withResolvers<void>();
@@ -133,7 +134,7 @@ async function fixture() {
       playNow: !!deviceId,
     }),
     speaker: async (index: number) => {
-      const identity = identities[index]!,
+      const identity = present(identities[index]),
         levels: number[] = [];
       const client = new SendspinClient(
         identity.id,
@@ -157,7 +158,7 @@ async function fixture() {
       speakers.push(client);
       client.addServerCommandListener((command) => {
         if (command.player?.command === PlayerCommand.VOLUME)
-          levels.push(command.player.volume!);
+          levels.push(present(command.player.volume));
       });
       await client.connect(
         `${hub.origin.replace("http:", "ws:")}/api/audio/${identity.token}/sendspin`,
@@ -224,24 +225,28 @@ void test(
   async () => {
     const f = await fixture();
     try {
-      const original = f.devices[0]!;
+      const original = present(f.devices[0]);
       await original.command(f.queue("saved"));
       await original.command({ type: "allSpeakers", level: 20 });
       const [a, b] = await f.restart();
-      await a!.command({ type: "play", entryId: "saved" });
-      await until(() => directLevel(a!.messages) === 14);
-      await b!.command({
+      await present(a).command({ type: "play", entryId: "saved" });
+      await until(() => directLevel(present(a).messages) === 14);
+      await present(b).command({
         type: "sharing",
         sharing: { audio: false, video: false },
       });
-      await b!.command(f.queue("next", a!.id));
-      await pause(a!);
-      await b!.command({ type: "output", deviceId: b!.id, level: 40 });
+      await present(b).command(f.queue("next", present(a).id));
+      await pause(present(a));
+      await present(b).command({
+        type: "output",
+        deviceId: present(b).id,
+        level: 40,
+      });
       const levels = await Promise.all([f.speaker(0), f.speaker(1)]);
       await until(() => levels.every((wire) => wire.length > 0));
-      assert.equal(levels[1]!.at(-1), sendspinVolume(40));
-      assert.equal(levels[0]!.at(-1), sendspinVolume(14));
-      assert.equal(b!.state.mixTrim, 20);
+      assert.equal(present(levels[1]).at(-1), sendspinVolume(40));
+      assert.equal(present(levels[0]).at(-1), sendspinVolume(14));
+      assert.equal(present(b).state.mixTrim, 20);
     } finally {
       await f.close();
     }

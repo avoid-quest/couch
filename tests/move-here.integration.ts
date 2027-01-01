@@ -5,7 +5,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { joined, loadsSince, until } from "./joined-rooms.fixture";
 import { liveFixture } from "./live-input.fixture";
-import { listening } from "./values.fixture";
+import { present, listening } from "./values.fixture";
 
 for (const picture of [false, true])
   void test(
@@ -54,7 +54,7 @@ for (const picture of [false, true])
         });
         assert.ok(moved.ok, moved.error);
         await until(() => f.receiver.load()?.output?.sound === true);
-        const load = f.receiver.load()!;
+        const load = present(f.receiver.load());
         assert.deepEqual(load.output, { picture: true, sound: true });
         assert.equal(load.subtitleTrack, 1);
         assert.equal(load.subtitleDelay, 2);
@@ -125,9 +125,9 @@ void test(
       });
       assert.ok(moved.ok, moved.error);
       await until(() => (f.receiver.load()?.startPosition ?? 0) > 0);
-      const { startPosition } = f.receiver.load()!;
+      const { startPosition } = present(f.receiver.load());
       assert.ok(
-        startPosition! >= 40.6 && startPosition! < 41.2,
+        present(startPosition) >= 40.6 && present(startPosition) < 41.2,
         `at ${startPosition}`
       );
     } finally {
@@ -189,9 +189,9 @@ void test(
       assert.equal(room.load(), undefined);
       answer();
       await until(() => !!room.load());
-      const { startPosition } = room.load()!;
+      const { startPosition } = present(room.load());
       assert.ok(
-        startPosition! >= 10.4 && startPosition! < 11.2,
+        present(startPosition) >= 10.4 && present(startPosition) < 11.2,
         `at ${startPosition}`
       );
     } finally {
@@ -242,14 +242,14 @@ const switchedOff = async (
     deviceId: tv.id,
   });
   await until(() => !!tv.load());
-  const first = tv.load()!.playbackId;
+  const first = present(tv.load()).playbackId;
   tv.report({ playbackId: first, position: 40, duration: 100, seekable: true });
   await until(() => f.receiver.state.player.status === "playing");
   if (again) {
     await f.receiver.command({ type: "stop", playbackId: first });
     await f.receiver.command({ type: "play", entryId: "film" });
-    await until(() => tv.load()!.playbackId !== first);
-    assert.equal(tv.load()!.startPosition, 40);
+    await until(() => present(tv.load()).playbackId !== first);
+    assert.equal(present(tv.load()).startPosition, 40);
   }
   await f.receiver.command({
     type: "output",
@@ -258,7 +258,7 @@ const switchedOff = async (
     level: 0,
   });
   await until(() => f.receiver.state.outputs?.length === 0);
-  return { tv, playbackId: f.receiver.state.player.playbackId! };
+  return { tv, playbackId: present(f.receiver.state.player.playbackId) };
 };
 
 void test(
@@ -275,10 +275,10 @@ void test(
       });
       assert.ok(played.ok, played.error);
       await until(() => tv.load()?.playbackId !== playbackId);
-      const { paused, startPosition } = tv.load()!;
+      const { paused, startPosition } = present(tv.load());
       assert.equal(paused, false);
       assert.ok(
-        startPosition! >= 40 && startPosition! < 42,
+        present(startPosition) >= 40 && present(startPosition) < 42,
         `at ${startPosition}`
       );
       assert.deepEqual(
@@ -309,14 +309,14 @@ void test(
         deviceId: tv.id,
       });
       await until(() => tv.state.currentEntryId === "song");
-      const { playbackId: song } = tv.load()!;
+      const { playbackId: song } = present(tv.load());
       const played = await f.receiver.command({
         type: "pause",
         playbackId,
         paused: false,
       });
       assert.equal(played.ok, false);
-      assert.match(played.error!, /^Other is playing something else/);
+      assert.match(present(played.error), /^Other is playing something else/);
       assert.equal(tv.load()?.playbackId, song);
       const film = f.receiver.state.playbacks?.find(
         ({ title }) => title === "Film"
@@ -346,7 +346,7 @@ for (const after of ["nothing", "another film"])
           });
           await until(() => !!room.load());
           room.report({
-            playbackId: room.load()!.playbackId,
+            playbackId: present(room.load()).playbackId,
             position: 30,
             duration: 100,
           });
@@ -368,7 +368,7 @@ for (const after of ["nothing", "another film"])
           level: 0,
         });
         await until(() => f.receiver.state.outputs?.length === 0);
-        const playbackId = f.receiver.state.player.playbackId!;
+        const playbackId = present(f.receiver.state.player.playbackId);
         const played = await f.receiver.command({
           type: "pause",
           playbackId,
@@ -379,7 +379,7 @@ for (const after of ["nothing", "another film"])
         assert.equal(room.load(), before);
         answer();
         await until(() => room.load() !== before);
-        assert.notEqual(room.load()!.paused, true);
+        assert.notEqual(present(room.load()).paused, true);
       } finally {
         film.close();
         await f.close();
@@ -400,7 +400,7 @@ void test(
         deviceId: f.publisher.id,
       });
       await until(() => !!f.publisher.state.player.playbackId);
-      const playbackId = f.publisher.state.player.playbackId!;
+      const playbackId = present(f.publisher.state.player.playbackId);
       const played = await f.receiver.command({
         type: "pause",
         playbackId,
@@ -429,7 +429,7 @@ void test(
       });
       assert.ok(played.ok, played.error);
       await until(() => tv.load()?.playbackId !== playbackId);
-      assert.equal(tv.load()!.startPosition, 40);
+      assert.equal(present(tv.load()).startPosition, 40);
     } finally {
       await f.close();
     }
@@ -454,7 +454,7 @@ void test(
         deviceId: tv.id,
       });
       await until(() => !!tv.load());
-      const first = tv.load()!.playbackId;
+      const first = present(tv.load()).playbackId;
       tv.report({
         playbackId: first,
         position: 40,
@@ -464,10 +464,10 @@ void test(
       await until(() => tv.state.player.status === "playing");
       await tv.command({ type: "stop", playbackId: first });
       await tv.command({ type: "play", entryId: "film" });
-      await until(() => tv.load()!.playbackId !== first);
+      await until(() => present(tv.load()).playbackId !== first);
       const page = await f.connect(2, "&video=1&audio=1");
       await until(() => !!page.load());
-      assert.equal(page.load()!.startPosition, 40);
+      assert.equal(present(page.load()).startPosition, 40);
       assert.equal(page.state.player.position, 40);
     } finally {
       await f.close();
@@ -495,7 +495,7 @@ for (const status of ["loading", "error"] as const)
             deviceId: page.id,
           });
           await until(() => !!page.load());
-          const first = page.load()!.playbackId;
+          const first = present(page.load()).playbackId;
           page.report({
             playbackId: first,
             position: 40,
@@ -505,8 +505,8 @@ for (const status of ["loading", "error"] as const)
           await until(() => page.state.player.status === "playing");
           await page.command({ type: "stop", playbackId: first });
           await page.command({ type: "play", entryId: "film" });
-          await until(() => page.load()!.playbackId !== first);
-          const { playbackId, startPosition } = page.load()!;
+          await until(() => present(page.load()).playbackId !== first);
+          const { playbackId, startPosition } = present(page.load());
           assert.equal(startPosition, 40);
           const film = { playbackId, duration: 100, seekable: true };
           page.report({ ...film, status: "loading", position: 40 });
@@ -534,7 +534,7 @@ for (const status of ["loading", "error"] as const)
           );
           const back = await f.connect(2, "&video=1&audio=1");
           await until(() => !!back.load());
-          assert.equal(back.load()!.startPosition, position);
+          assert.equal(present(back.load()).startPosition, position);
         } finally {
           await f.close();
         }
@@ -561,7 +561,7 @@ void test(
       await until(
         () => tv.state.controlling === tv.id && tv.state.outputs?.length === 1
       );
-      assert.equal(tv.state.outputs![0]!.deviceId, tv.id);
+      assert.equal(present(present(tv.state.outputs)[0]).deviceId, tv.id);
     } finally {
       await f.close();
     }
@@ -592,9 +592,11 @@ void test(
         });
         assert.ok(played.ok, played.error);
         await until(() => on.state.currentEntryId === id && !!on.load());
-        await until(() => on.load()!.playbackId === on.state.player.playbackId);
+        await until(
+          () => present(on.load()).playbackId === on.state.player.playbackId
+        );
         on.report({
-          playbackId: on.load()!.playbackId,
+          playbackId: present(on.load()).playbackId,
           position: 10,
           duration: 100,
         });
@@ -603,7 +605,7 @@ void test(
       await play(phone, "elsewhere", phone.id, phone);
       await play(tv, "first", tv.id);
       tv.report({
-        playbackId: tv.load()!.playbackId,
+        playbackId: present(tv.load()).playbackId,
         status: "ended",
         position: 100,
         duration: 100,
@@ -651,7 +653,7 @@ void test(
       answer();
       const played = await playing;
       assert.equal(played.ok, false);
-      assert.doesNotMatch(played.error!, /Can't move it here/);
+      assert.doesNotMatch(present(played.error), /Can't move it here/);
       await until(
         () => f.receiver.state.player.error === "Waiting for a device."
       );
@@ -663,7 +665,7 @@ void test(
       });
       assert.ok(joined.ok, joined.error);
       await until(() => !!back.load());
-      assert.equal(back.load()!.paused, true);
+      assert.equal(present(back.load()).paused, true);
     } finally {
       film.close();
       await f.close();
@@ -719,7 +721,7 @@ for (const fails of [false, true])
           );
         } else {
           await until(() => tv.load()?.playbackId !== playbackId);
-          assert.equal(tv.load()!.paused, false);
+          assert.equal(present(tv.load()).paused, false);
           assert.equal(loadsSince(tv, before), 1);
         }
       } finally {

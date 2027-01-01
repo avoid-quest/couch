@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { createContinuationResolver } from "../src/server/continuation";
 import { createProviders } from "../src/server/providers";
 import type { ProviderItem, ProviderPage } from "../src/shared/providers";
-import { standIn, statusOf } from "./values.fixture";
+import { present, standIn, statusOf } from "./values.fixture";
 
 type Browse = NonNullable<Parameters<typeof createProviders>[0]["browse"]>;
 
@@ -104,7 +104,7 @@ for (const source of sources) {
         return page;
       })
     );
-    const first = page.items[0]!;
+    const first = present(page.items[0]);
     for (const url of [
       first.url,
       first.url.replace("https:", "http:").replace("www.", ""),

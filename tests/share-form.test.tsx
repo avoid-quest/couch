@@ -9,6 +9,7 @@ import type {
   DeviceSummary,
   PlaybackSummary,
 } from "../src/shared/protocol";
+import { present } from "./values.fixture";
 
 let hooks: { current: unknown }[] = [],
   at = 0;
@@ -65,21 +66,21 @@ const render = () => {
   at = 0;
   const all = elements(
     ShareForm({
-      kind: shareKinds[0]!,
+      kind: present(shareKinds[0]),
       canShareSound: true,
       title: "Screen",
       onBack() {},
       onDone() {},
     })
   );
-  const places = all.find(
-    (props) => props["aria-labelledby"] === "share-play-on"
-  )!;
+  const places = present(
+    all.find((props) => props["aria-labelledby"] === "share-play-on")
+  );
   return {
     chosen: places.value,
     choose: places.onValueChange as (ids: string[]) => void,
-    canStart: !all.find((props) => props.type === "submit")!.disabled,
-    start: all.find((props) => props.onSubmit)!.onSubmit as (
+    canStart: !present(all.find((props) => props.type === "submit")).disabled,
+    start: present(all.find((props) => props.onSubmit)).onSubmit as (
       event: object
     ) => void,
   };
@@ -156,15 +157,19 @@ test("the pencil rests while a new title is on its way, so closing it can't take
       })
     );
     return {
-      pencil: all.find((props) => props["aria-label"] === "Change the title")!,
+      pencil: present(
+        all.find((props) => props["aria-label"] === "Change the title")
+      ),
       fields: all.filter((props) => typeof props.of === "string"),
-      submit: all.find((props) => props.onSubmit)!.onSubmit as (
+      submit: present(all.find((props) => props.onSubmit)).onSubmit as (
         event: object
       ) => void,
     };
   };
   (details().pencil.onClick as () => void)();
-  (details().fields[0]!.onChange as (value: object) => void)({ title: "New" });
+  (present(details().fields[0]).onChange as (value: object) => void)({
+    title: "New",
+  });
   let answer = () => {};
   command = (action) => {
     sent.push(action);
@@ -177,5 +182,5 @@ test("the pencil rests while a new title is on its way, so closing it can't take
   answer();
   await Bun.sleep(1);
   expect(details().pencil.disabled).toBe(false);
-  expect(details().fields[0]!.value).toEqual({ title: "New" });
+  expect(present(details().fields[0]).value).toEqual({ title: "New" });
 });

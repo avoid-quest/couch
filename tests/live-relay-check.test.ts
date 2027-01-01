@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { checkLiveRelay } from "../src/client/session/check-live-relay";
+import { present } from "./values.fixture";
 
 const relay = {
   urls: "turn:relay.example:3478",
@@ -42,19 +43,19 @@ test("relay check requires an allocated relay candidate, releases its peer, and 
     FakePeer as unknown as typeof RTCPeerConnection;
   try {
     await checkLiveRelay(relay);
-    expect(peers[0]!.configuration).toEqual({ iceServers: [relay] });
-    expect(peers[0]!.closed).toBe(true);
+    expect(present(peers[0]).configuration).toEqual({ iceServers: [relay] });
+    expect(present(peers[0]).closed).toBe(true);
     candidateType = "host";
     await expect(checkLiveRelay(relay)).rejects.toThrow(
       "Couldn't reach the relay with these credentials."
     );
-    expect(peers[1]!.closed).toBe(true);
+    expect(present(peers[1]).closed).toBe(true);
     const canceled = new AbortController();
     canceled.abort();
     await expect(checkLiveRelay(relay, canceled.signal)).rejects.toThrow(
       "canceled"
     );
-    expect(peers[2]!.closed).toBe(true);
+    expect(present(peers[2]).closed).toBe(true);
   } finally {
     globalThis.RTCPeerConnection = original;
   }

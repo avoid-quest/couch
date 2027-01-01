@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { createGuardedFetch } from "../src/server/kit-video-transport";
 import { catalogueTransport } from "../src/server/providers/http";
 import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
+import { present } from "./values.fixture";
 
 const neverFetch = (() => {
   throw new Error("Unexpected network request");
@@ -142,17 +143,21 @@ test("uses the AnimeSaturn HLS master for picture quality and previews", async (
         throw new Error(`Unexpected AnimeSaturn fetch: ${url}`);
       })) as typeof fetch,
   });
-  expect(media!.source).toBe(liveStream);
-  expect(media!.hls).toBe(true);
-  expect(media!.hlsMaxHeight).toBe(480);
-  expect(media!.audioSource).toBeUndefined();
-  expect(media!.videoQualities).toEqual({
+  expect(present(media).source).toBe(liveStream);
+  expect(present(media).hls).toBe(true);
+  expect(present(media).hlsMaxHeight).toBe(480);
+  expect(present(media).audioSource).toBeUndefined();
+  expect(present(media).videoQualities).toEqual({
     best: "Up to 720p",
     "1080p": "Up to 720p",
     "720p": "Up to 720p",
     "480p": "Up to 480p",
   });
-  expect(media!.preview).toEqual({ kind: "hls", url: liveStream, text: hls });
+  expect(present(media).preview).toEqual({
+    kind: "hls",
+    url: liveStream,
+    text: hls,
+  });
 });
 
 test("video-delivery stops reading a chunked oversized HLS playlist early", async () => {

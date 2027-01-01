@@ -3,6 +3,7 @@ import { afterEach, expect, test } from "bun:test";
 import { keepFocus, returnFocus } from "../src/client/navigation";
 import { useTvKeys } from "../src/client/sections/shell/tv-keys";
 import { renderHook } from "./hook.fixture";
+import { present } from "./values.fixture";
 
 const {
   document,
@@ -143,8 +144,8 @@ function shelf(names: string[]) {
   });
   tiles.push(...names.map((name) => new Tile(name)));
   const press = (name: string) => {
-    tiles.find((tile) => tile.name === name)!.focus();
-    listeners.get("click")!();
+    present(tiles.find((tile) => tile.name === name)).focus();
+    present(listeners.get("click"))();
   };
   const leave = (name: string, own: () => unknown = () => {}) => {
     frame = () => {};
@@ -158,7 +159,7 @@ function shelf(names: string[]) {
     frame();
   };
   const take = (name: string) =>
-    void tiles.find((tile) => tile.name === name)!.focus();
+    void present(tiles.find((tile) => tile.name === name)).focus();
   const tile = (name: string) => new Tile(name);
   return {
     focused: () => document.activeElement.name,

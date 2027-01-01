@@ -7,6 +7,7 @@ import {
   createSessionParts,
   editOf,
 } from "../src/shared/session-parts";
+import { present } from "./values.fixture";
 
 test("a part after a clock message carries the clock's anchor, not the older one", () => {
   const parts = createSessionParts();
@@ -32,7 +33,7 @@ test("a part after a clock message carries the clock's anchor, not the older one
       rate: 1,
     })
   ).toBeNull();
-  const whole = parts({ type: "outputs", outputs: [] })!;
+  const whole = present(parts({ type: "outputs", outputs: [] }));
   expect([whole.player.position, whole.positionAt]).toEqual([40, 5_000]);
 });
 
@@ -113,8 +114,8 @@ test("a window reads an edit as the whole part, and the next one on top of it", 
     part("a", "c", "b"),
     part("c", "b"),
   ];
-  expect(read(JSON.stringify(one))).toEqual(one!);
+  expect(read(JSON.stringify(one))).toEqual(present(one));
   expect(read(JSON.stringify({ type: "alive" }))).toEqual({ type: "alive" });
-  expect(read(change(one!, two!))).toEqual(two!);
-  expect(read(change(two!, three!))).toEqual(three!);
+  expect(read(change(present(one), present(two)))).toEqual(present(two));
+  expect(read(change(present(two), present(three)))).toEqual(present(three));
 });

@@ -11,7 +11,7 @@ import type { Worker, WorkerOptions } from "node:worker_threads";
 import { createSendspin } from "../src/server/sendspin";
 import type { PlayerState } from "../src/shared/protocol";
 import { nodeExecutables } from "./executable.fixture";
-import { closed, listening } from "./values.fixture";
+import { present, closed, listening } from "./values.fixture";
 
 const until = async (check: () => boolean) => {
   const deadline = Date.now() + 5000;
@@ -99,7 +99,7 @@ void test(
     bad.members([{ deviceId: "unconnected", level: 100 }]);
     bad.send(f.load);
     await until(() => f.states.some((state) => state.status === "error"));
-    assert.match(f.states.at(-1)!.error!, /broken Ogg stream/);
+    assert.match(present(present(f.states.at(-1)).error), /broken Ogg stream/);
     assert.deepEqual(
       f.failures,
       [],
@@ -114,7 +114,7 @@ void test(
     group.send({ ...f.load, paused: true, startPosition: 4 });
     await until(() => healthy.at(-1)?.position === 4);
     assert.equal(
-      healthy.at(-1)!.status,
+      present(healthy.at(-1)).status,
       "paused",
       "an independent group remains usable after the malformed encoder"
     );

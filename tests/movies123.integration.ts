@@ -12,6 +12,7 @@ import {
   loadMovies123List,
   movies123Title,
 } from "./kit-video.fixture";
+import { present } from "./values.fixture";
 
 const origin = "https://ww8.123moviesfree.net";
 const site = "https://ww9.123moviesfree.net";
@@ -140,7 +141,7 @@ void test("search maps films and seasons and advances a bounded offset", async (
     undefined,
     fixture(body, requests)
   );
-  const request = new URL(requests[0]!);
+  const request = new URL(present(requests[0]));
   assert.equal(request.origin, site);
   assert.equal(request.pathname, "/searching");
   assert.equal(request.searchParams.get("q"), "Example & friend");
@@ -240,7 +241,7 @@ void test("invalid targets and changed upstream markup fail without queueing unr
 
 void test("automatic continuation advances within the selected season only", async () => {
   const page = await loadMovies123List(season, undefined, fixture(series));
-  const first = page.items[0]!;
+  const first = present(page.items[0]);
   const resolve = createContinuationResolver((provider, url) =>
     Promise.try(() => {
       assert.equal(provider, "movies123");
@@ -275,7 +276,7 @@ void test("automatic continuation advances within the selected season only", asy
 
 void test("continuation never matches the same episode number from another season", async () => {
   const page = await loadMovies123List(season, undefined, fixture(series));
-  const first = page.items[0]!;
+  const first = present(page.items[0]);
   const otherSeason = `${origin}/season/example-season-3-789/`;
   const requests: string[] = [];
   const resolve = createContinuationResolver((provider, url) =>

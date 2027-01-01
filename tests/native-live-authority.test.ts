@@ -3,6 +3,8 @@ import { EventEmitter } from "node:events";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 
+import { present } from "./values.fixture";
+
 const bundle = await Bun.build({
   entrypoints: ["app/live-audio.ts"],
   target: "node",
@@ -21,7 +23,7 @@ const bundle = await Bun.build({
   ],
 });
 if (!bundle.success) throw new Error("Live audio module did not build.");
-const code = await bundle.outputs[0]!.text();
+const code = await present(bundle.outputs[0]).text();
 const format = {
   sampleRate: 48000,
   channels: 2,

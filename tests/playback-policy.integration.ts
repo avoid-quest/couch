@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { parseCommand } from "../src/server/validation";
 import { resultOk, resultRefused } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
-import { closed, listening } from "./values.fixture";
+import { present, closed, listening } from "./values.fixture";
 
 for (const master of ["/master.m3u8", "/stream"])
   void test(
@@ -14,7 +14,7 @@ for (const master of ["/master.m3u8", "/stream"])
     async () => {
       const requested: string[] = [];
       const media = createServer((request, response) => {
-        requested.push(request.url!);
+        requested.push(present(request.url));
         response.setHeader("Access-Control-Allow-Origin", "*");
         response.setHeader("Content-Type", "application/vnd.apple.mpegurl");
         if (request.url === master)
@@ -69,7 +69,7 @@ for (const master of ["/master.m3u8", "/stream"])
         await until(
           () => f.receiver.load()?.source.includes("sound.m3u8") === true
         );
-        const command = f.receiver.load()!;
+        const command = present(f.receiver.load());
         assert.deepEqual(command.output, { picture: false, sound: true });
         assert.equal(command.audioSource, undefined);
         assert.equal(command.follow, undefined);
@@ -142,7 +142,7 @@ for (const master of ["/master.m3u8", "/stream"])
           f.receiver.state.queue.map((entry) => entry.id),
           queue
         );
-        assert.equal(f.receiver.load()!.playbackId, command.playbackId);
+        assert.equal(present(f.receiver.load()).playbackId, command.playbackId);
         assert.equal(
           f.receiver.load()?.source,
           source,
@@ -193,7 +193,7 @@ void test(
         buffering: true,
       });
       await until(() => f.receiver.state.player.position === 12);
-      let playbackId = f.receiver.state.player.playbackId!;
+      let playbackId = present(f.receiver.state.player.playbackId);
       const relative = async (position: number) => {
         const result = await f.receiver.command({
           type: "seek",
@@ -271,7 +271,7 @@ void test(
         playNow: true,
       });
       await until(() => f.receiver.load()?.playbackId !== playbackId);
-      playbackId = f.receiver.load()!.playbackId;
+      playbackId = present(f.receiver.load()).playbackId;
       f.receiver.report({
         playbackId,
         position: 5,
@@ -318,7 +318,7 @@ for (const relative of [false, true])
         deviceId: f.receiver.id,
       });
       await until(() => !!f.receiver.load());
-      const playbackId = f.receiver.load()!.playbackId;
+      const playbackId = present(f.receiver.load()).playbackId;
       f.receiver.report({
         position: 0,
         duration: 60,
@@ -386,7 +386,7 @@ void test("a speed hold restores the chosen speed on disconnect and yields to an
       deviceId: f.receiver.id,
     });
     await until(() => !!f.receiver.load());
-    const playbackId = f.receiver.load()!.playbackId;
+    const playbackId = present(f.receiver.load()).playbackId;
     f.receiver.report({
       position: 5,
       duration: 60,

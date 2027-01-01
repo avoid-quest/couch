@@ -16,6 +16,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { CouchMedia as Media } from "../src/client/session/couch-media";
 import type { ClientSessionState } from "../src/client/session/session";
 import type { Action } from "../src/shared/protocol";
+import { present } from "./values.fixture";
 
 globalThis.matchMedia ??= (() => ({
   matches: false,
@@ -133,7 +134,7 @@ test("a chapter goes to its first second", async () => {
   await draw(
     <ChaptersTool state={state} run={run} open onOpenChange={() => {}} />
   );
-  const { render } = rows[1]!;
+  const { render } = present(rows[1]);
   (render as { props: { onClick: () => void } }).props.onClick();
   expect(sent).toEqual([{ type: "seek", playbackId: "film", position: 42 }]);
 });

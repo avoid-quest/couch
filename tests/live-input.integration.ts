@@ -10,7 +10,7 @@ import { openStore } from "../src/server/store";
 import { parseCommand } from "../src/server/validation";
 import { resultRefused, resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
-import { statusOf, bodyOf } from "./values.fixture";
+import { present, statusOf, bodyOf } from "./values.fixture";
 import type { WholeMessage } from "./whole-state.fixture";
 
 const rejectedUpload = (url: string, origin: string) => {
@@ -23,7 +23,7 @@ const rejectedUpload = (url: string, origin: string) => {
   socket.once("unexpected-response", (_request, response) => {
     response.resume();
     socket.terminate();
-    resolve(response.statusCode!);
+    resolve(present(response.statusCode));
   });
   socket.on("error", () => {});
   return promise;
@@ -177,7 +177,7 @@ void test(
         })
       );
       await until(() => !!removed.load());
-      const direct = removed.load()!;
+      const direct = present(removed.load());
       assert.ok(direct.livePeerId);
       assert.equal(direct.source, "");
       assert.equal(direct.hls, undefined);
@@ -200,11 +200,11 @@ void test(
       );
       for (const client of screens) client.report();
       await until(() => f.heard(1) > 0);
-      const links = screens.map((client) => client.load()!.source),
+      const links = screens.map((client) => present(client.load()).source),
         [saved, receiving, watching] = links as [string, string, string];
       assert.equal(new Set(links).size, 3, "each screen has its own link");
       screens.forEach((client, index) =>
-        assert.ok(links[index]!.includes(`/${client.id}/`))
+        assert.ok(present(links[index]).includes(`/${client.id}/`))
       );
       for (const link of links)
         assert.deepEqual(
@@ -247,7 +247,10 @@ void test(
       );
       const fresh = await after(receiving, before.segment);
       assert.equal(await statusOf(fetch(saved)), 404);
-      assert.equal(await statusOf(fetch(new URL(fresh.segment!, saved))), 404);
+      assert.equal(
+        await statusOf(fetch(new URL(present(fresh.segment), saved))),
+        404
+      );
       assert.equal(fresh.status, 200);
       assert.equal(await statusOf(after(watching, before.segment)), 200);
       const heard = f.heard(1);
@@ -295,7 +298,7 @@ void test(
         deviceId: f.receiver.id,
       });
       await until(() => !!f.receiver.load());
-      const load = f.receiver.load()!;
+      const load = present(f.receiver.load());
       resultOk(
         await f.publisher.command({
           type: "pause",
@@ -461,7 +464,7 @@ void test(
         deviceId: f.publisher.id,
       });
       assert.equal(result.ok, false);
-      assert.match(result.error!, /Publisher shares this/);
+      assert.match(present(result.error), /Publisher shares this/);
       assert.equal(f.publisher.state.outputs?.[0]?.deviceId, f.receiver.id);
     } finally {
       await f.close();

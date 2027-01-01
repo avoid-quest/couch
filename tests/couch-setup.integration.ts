@@ -18,6 +18,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 
+import { present } from "./values.fixture";
+
 const setup = resolve("packaging/couch-setup");
 const namespace = spawnSync("unshare", ["-r", "true"]).status === 0;
 const options = {
@@ -215,8 +217,7 @@ function inspect(environment: ReturnType<typeof fixture>, asRoot = true) {
     "Inspection must not run a mutating command"
   );
   const section = (title: string) =>
-    (result.stdout.split(`${title}:\n`)[1] ?? "")
-      .split(/\n(?! )/)[0]!
+    present((result.stdout.split(`${title}:\n`)[1] ?? "").split(/\n(?! )/)[0])
       .split("\n")
       .map((line) => line.trim())
       .filter(Boolean);
@@ -279,7 +280,7 @@ void test(
       assert.match(applied.events, new RegExp(`^${expected}`, "m"));
     const created = snapshot(environment.root)
       .filter((line) => / -> |^\S+ 100/.test(line))
-      .map((line) => line.split(" ")[0]!)
+      .map((line) => present(line.split(" ")[0]))
       .filter(
         (path) =>
           !before.has(path) &&

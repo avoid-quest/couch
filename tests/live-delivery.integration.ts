@@ -6,7 +6,7 @@ import { sendspinGroup } from "../src/server/sendspin-group";
 import type { PlaybackCommand } from "../src/shared/protocol";
 import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
-import { statusOf, firstOf } from "./values.fixture";
+import { present, statusOf, firstOf } from "./values.fixture";
 
 type Fixture = Awaited<ReturnType<typeof liveFixture>>;
 type Receiver = Fixture["receiver"];
@@ -82,7 +82,7 @@ async function start(f: Fixture) {
     })
   );
   await until(() => !!f.receiver.load());
-  rtc(f.receiver.load()!);
+  rtc(present(f.receiver.load()));
   f.receiver.report();
   await until(() => f.publisher.state.player.status === "playing");
 }
@@ -94,7 +94,7 @@ void test(
     const f = await liveFixture();
     try {
       await start(f);
-      const group = f.publisher.state.playback!,
+      const group = present(f.publisher.state.playback),
         entry = f.publisher.state.currentEntryId;
       await f.speaker(1);
       const other = await addOther(f);
@@ -102,11 +102,11 @@ void test(
       resultOk(await f.publisher.command({ type: "inSync", inSync: true }));
       await until(
         () =>
-          loads(f.receiver).length > before[0]! &&
-          loads(other).length > before[1]!
+          loads(f.receiver).length > present(before[0]) &&
+          loads(other).length > present(before[1])
       );
       for (const receiver of [f.receiver, other])
-        synced(receiver.load()!, group);
+        synced(present(receiver.load()), group);
       assert.equal(
         f.publisher.state.playbacks?.find((playback) => playback.id === group)
           ?.inSync,
@@ -123,9 +123,10 @@ void test(
       resultOk(await f.publisher.command({ type: "inSync", inSync: false }));
       await until(
         () =>
-          loads(f.receiver).length > back[0]! && loads(other).length > back[1]!
+          loads(f.receiver).length > present(back[0]) &&
+          loads(other).length > present(back[1])
       );
-      for (const receiver of [f.receiver, other]) rtc(receiver.load()!);
+      for (const receiver of [f.receiver, other]) rtc(present(receiver.load()));
       await until(() => !uploadRequested(f) && !f.uploads.size);
       await until(
         () =>
@@ -150,8 +151,8 @@ void test(
     const f = await liveFixture();
     try {
       await start(f);
-      const peerId = rtc(f.receiver.load()!);
-      const group = f.publisher.state.playback!;
+      const peerId = rtc(present(f.receiver.load()));
+      const group = present(f.publisher.state.playback);
       const source = `${f.hub.origin}/api/health`;
       await f.publisher.command({ type: "playsOn", deviceId: f.receiver.id });
       resultOk(
@@ -162,7 +163,7 @@ void test(
         })
       );
       await until(() => f.receiver.load()?.source === source);
-      assert.equal("livePeerId" in f.receiver.load()!, false);
+      assert.equal("livePeerId" in present(f.receiver.load()), false);
       f.receiver.report();
       await until(() => f.publisher.state.player.status === "playing");
       const afterReplacement = f.receiver.messages.length;
@@ -181,14 +182,14 @@ void test(
         picture: true,
       });
       await until(() => !!other.load());
-      assert.equal(other.load()!.source, source);
-      assert.equal("livePeerId" in other.load()!, false);
-      assert.deepEqual(other.load()!.follow, {
+      assert.equal(present(other.load()).source, source);
+      assert.equal("livePeerId" in present(other.load()), false);
+      assert.deepEqual(present(other.load()).follow, {
         group: sendspinGroup(group),
         pts: false,
         timeline: {
           kind: "position",
-          generation: other.load()!.playbackId,
+          generation: present(other.load()).playbackId,
           mapping: "media",
         },
       });
@@ -221,11 +222,11 @@ void test(
     const f = await liveFixture();
     try {
       await start(f);
-      const peerId = rtc(f.receiver.load()!),
-        group = f.publisher.state.playback!,
+      const peerId = rtc(present(f.receiver.load())),
+        group = present(f.publisher.state.playback),
         entry = f.publisher.state.currentEntryId;
       const other = await addOther(f);
-      const otherPeer = rtc(other.load()!),
+      const otherPeer = rtc(present(other.load())),
         before = [loads(f.receiver).length, loads(other).length];
       f.receiver.socket.send(
         JSON.stringify({
@@ -235,9 +236,12 @@ void test(
             "No network path for live inputs. https://relay.example/session?token=private-fixture",
         })
       );
-      await until(() => loads(f.receiver).length > before[0]!);
-      relayed(f.receiver.load()!, f.receiver);
-      assert.equal(await statusOf(fetch(f.receiver.load()!.source)), 200);
+      await until(() => loads(f.receiver).length > present(before[0]));
+      relayed(present(f.receiver.load()), f.receiver);
+      assert.equal(
+        await statusOf(fetch(present(f.receiver.load()).source)),
+        200
+      );
       assert.equal(
         lines.some((line) => line.includes("player error")),
         false,
@@ -261,7 +265,7 @@ void test(
         before[1],
         "the healthy receiver keeps playing"
       );
-      assert.equal(rtc(other.load()!), otherPeer);
+      assert.equal(rtc(present(other.load())), otherPeer);
       assert.ok(uploadRequested(f));
       await until(
         () =>
@@ -308,7 +312,7 @@ void test(
     const f = await liveFixture();
     try {
       await start(f);
-      const peerId = rtc(f.receiver.load()!);
+      const peerId = rtc(present(f.receiver.load()));
       const window = await f.connect(0);
       const closed = once(window.socket, "close");
       window.socket.send(
@@ -316,7 +320,7 @@ void test(
       );
       const code = await firstOf(closed);
       assert.equal(code, 1008);
-      assert.equal(rtc(f.receiver.load()!), peerId);
+      assert.equal(rtc(present(f.receiver.load())), peerId);
       f.publisher.socket.send(
         JSON.stringify({
           type: "liveFailed",
@@ -325,7 +329,7 @@ void test(
         })
       );
       await until(() => !!f.receiver.load()?.hls);
-      relayed(f.receiver.load()!, f.receiver);
+      relayed(present(f.receiver.load()), f.receiver);
     } finally {
       await f.close();
     }
@@ -339,7 +343,7 @@ void test(
     const f = await liveFixture();
     try {
       await start(f);
-      const peerId = rtc(f.receiver.load()!);
+      const peerId = rtc(present(f.receiver.load()));
       const other = await f.connect(0);
       const closed = once(other.socket, "close");
       other.socket.send(
@@ -372,7 +376,7 @@ void test(
         )
       );
       assert.equal(
-        rtc(f.receiver.load()!),
+        rtc(present(f.receiver.load())),
         peerId,
         "rejecting another connection must preserve the authorized peer"
       );

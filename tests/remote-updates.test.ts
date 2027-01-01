@@ -8,7 +8,7 @@ import {
   parseUpdateOutcome,
   UPDATE_INTERRUPTS_PLAYBACK,
 } from "../src/shared/updates";
-import { statusOf } from "./values.fixture";
+import { present, statusOf } from "./values.fixture";
 
 const state: UpdateState = {
   version: "0.3.0",
@@ -191,10 +191,10 @@ test("native replies are correlated and validate untrusted client state", async 
     ),
     second = updates.request({ op: "check" });
   updates.receive({ requestId: "stale", state });
-  updates.receive({ requestId: sent[1]!.id, state });
+  updates.receive({ requestId: present(sent[1]).id, state });
   expect(await second).toEqual(state);
   updates.receive({
-    requestId: sent[0]!.id,
+    requestId: present(sent[0]).id,
     state: { ...state, version: {} } as unknown as UpdateState,
   });
   await first;

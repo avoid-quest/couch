@@ -1,13 +1,15 @@
 import { expect, test } from "bun:test";
 import { runInNewContext } from "node:vm";
 
+import { present } from "./values.fixture";
+
 const built = await Bun.build({
   entrypoints: ["src/client/session/live-video-pacer-worker.ts"],
   target: "browser",
   format: "iife",
 });
 if (!built.success) throw new Error("Video pacer worker did not build");
-const code = await built.outputs[0]!.text();
+const code = await present(built.outputs[0]).text();
 
 test("the pacer presents a lone first frame at the next display tick and releases it", async () => {
   let tick!: () => void;

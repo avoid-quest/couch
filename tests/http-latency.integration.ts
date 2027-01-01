@@ -17,6 +17,7 @@ import { serve } from "../src/server/http";
 import { createPassThrough } from "../src/server/pass-through";
 import { createSendspin } from "../src/server/sendspin";
 import { percentile, writeEvidence } from "./evidence";
+import { present } from "./values.fixture";
 
 void test(
   "shared HTTP and HTTPS keep-alive responses retain plain HTTP latency",
@@ -78,7 +79,7 @@ void test(
             if (i >= 5) samples.push(performance.now() - started);
           }
           samples.sort((a, b) => a - b);
-          medians.push(samples[Math.floor(samples.length / 2)]!);
+          medians.push(present(samples[Math.floor(samples.length / 2)]));
           measured[mode] = {
             n: samples.length,
             medianMs: medians.at(-1),
@@ -86,7 +87,7 @@ void test(
             maxMs: samples.at(-1),
           };
           t.diagnostic(
-            `${mode}: n=${samples.length}, median=${medians.at(-1)!.toFixed(3)}ms`
+            `${mode}: n=${samples.length}, median=${present(medians.at(-1)).toFixed(3)}ms`
           );
         } finally {
           agent.destroy();
@@ -105,7 +106,7 @@ void test(
       });
       for (const [index, name] of ["HTTP", "HTTPS"].entries()) {
         assert.ok(
-          medians[index + 1]! < medians[0]! + 20,
+          present(medians[index + 1]) < present(medians[0]) + 20,
           `${name} median ${medians[index + 1]}ms exceeds plain ${medians[0]}ms by a delayed-ACK interval`
         );
       }
@@ -180,7 +181,7 @@ void test("text is compressed as the browser offers it, and pictures and finishe
     port: 0,
     maxRequestBodySize: 4096,
     fetch: (request) =>
-      Promise.try(() => answers[new URL(request.url).pathname]!()),
+      Promise.try(() => present(answers[new URL(request.url).pathname])()),
     websocket: { maxPayload: 4096, open() {}, message() {}, close() {} },
   });
   const read = async (path: string, offered: string) => {
@@ -227,7 +228,7 @@ void test(
       true
     );
     const { body } = await fetch(source);
-    const { value } = await body!.getReader().read();
+    const { value } = await present(body).getReader().read();
     assert.equal(value?.length, sound.length);
   }
 );
@@ -309,7 +310,7 @@ for (const [scheme, stops] of [
           /^{"type":"server\/time","payload":{"client_transmitted":"(.*)","server_received":\d+,"server_transmitted":\d+}}$/.exec(
             String(data)
           );
-        if (answer) answered.push(answer[1]!);
+        if (answer) answered.push(present(answer[1]));
       });
       const say = (type: string, payload: object) =>
         listener.send(JSON.stringify({ type, payload }));
@@ -329,7 +330,7 @@ for (const [scheme, stops] of [
       await once(listener, "message");
       if (stops) {
         listener.pause();
-        const socket = taken[0]!;
+        const socket = present(taken[0]);
         while (!socket.writableNeedDrain) {
           ask(8);
           await sleep(50);

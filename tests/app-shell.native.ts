@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { electronPath } from "./electron.fixture";
+import { present } from "./values.fixture";
 
 const directory = mkdtempSync(join(tmpdir(), "couch-app-shell-"));
 const bundle = await Bun.build({
@@ -13,7 +14,7 @@ const bundle = await Bun.build({
 });
 if (!bundle.success)
   throw new AggregateError(bundle.logs, "App shell build failed");
-const source = await bundle.outputs[0]!.text();
+const source = await present(bundle.outputs[0]).text();
 let release = "old";
 const server = Bun.serve({
   hostname: "127.0.0.1",

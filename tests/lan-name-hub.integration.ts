@@ -10,6 +10,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
+import { present } from "./values.fixture";
 
 const candidate = Object.entries(networkInterfaces()).find(
   ([name, entries]) => {
@@ -25,7 +26,7 @@ void test(
   "Core admits and certifies its detected name, exposes it in Settings, and preserves customization",
   { skip: !candidate, timeout: 10000 },
   async (t) => {
-    const [name, entries] = candidate!,
+    const [name, entries] = present(candidate),
       { address } = selectLan({ [name]: entries }, name);
     const directory = await mkdtemp(join(tmpdir(), "couch-lan-name-"));
     const previous = process.env.COUCH_LAN_INTERFACE,
@@ -73,7 +74,7 @@ void test(
       automatic = `https://couch.example.home.arpa:${port}`,
       suggestion = `http://couch.example.home.arpa:${port}`;
     const settings = (domain?: string, origin?: string) =>
-      fetch(`${hub!.origin}/api/settings/origin-domain`, {
+      fetch(`${present(hub).origin}/api/settings/origin-domain`, {
         method: domain === undefined ? "GET" : "POST",
         headers: {
           Authorization: `Bearer ${hostToken}`,

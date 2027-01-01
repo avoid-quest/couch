@@ -29,7 +29,7 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
-import { closed, listening, never } from "./values.fixture";
+import { present, closed, listening, never } from "./values.fixture";
 import { withState } from "./whole-state.fixture";
 
 const hostId = "h".repeat(43),
@@ -104,7 +104,7 @@ async function fixture(
     return {
       socket,
       get state() {
-        return state!;
+        return present(state);
       },
       command: (action: Action, targetDeviceId?: string) => {
         const { promise, resolve, reject } =
@@ -193,10 +193,10 @@ void test("a controller picks a running Playback and keeps its selection when a 
   try {
     await f.play(f.phone, "film", phoneId);
     await until(() => f.phone.state.currentEntryId === "film");
-    const film = f.phone.state.playback!;
+    const film = present(f.phone.state.playback);
     await f.play(f.speaker, "radio", speakerId);
     await until(() => f.speaker.state.currentEntryId === "radio");
-    const radio = f.speaker.state.playback!;
+    const radio = present(f.speaker.state.playback);
 
     await f.phone.command({ type: "control", deviceId: hostId });
     await f.phone.command(
@@ -241,7 +241,7 @@ void test("Stop returns to this Device's film and Undo returns to the stopped Pl
     await f.play(f.phone, "radio", speakerId);
     await until(() => f.phone.state.currentEntryId === "radio");
     const radio = f.phone.state;
-    const stoppedId = radio.player.playbackId!;
+    const stoppedId = present(radio.player.playbackId);
     await f.play(f.host, "newer", hostId);
     await f.phone.command({ type: "stop" });
     await until(() => f.phone.state.playback === film);
@@ -343,7 +343,7 @@ void test("Try again on another device's Pause never pauses the song that follow
     await until(() => !!f.phone.state.playbacks?.[0]?.playing);
     const pause: Action = {
       type: "pause",
-      playbackId: f.phone.state.playbacks![0]!.id,
+      playbackId: present(present(f.phone.state.playbacks)[0]).id,
       paused: true,
     };
     const again = sameItem(pause, f.phone.state);
@@ -371,10 +371,14 @@ void test("what each of a Device's tabs queues is told apart", async () => {
         })
       )
     );
-    await until(() => tabs[0]!.state.queue.length === 2);
+    await until(() => present(tabs[0]).state.queue.length === 2);
     assert.deepEqual(
-      tabs[0]!.state.queue
-        .map((entry) => [entry.id, entry.addedBy?.deviceId, entry.addedBy?.tab])
+      present(tabs[0])
+        .state.queue.map((entry) => [
+          entry.id,
+          entry.addedBy?.deviceId,
+          entry.addedBy?.tab,
+        ])
         .sort(),
       [
         ["0", phoneId, "first"],
@@ -418,7 +422,7 @@ void test("what was removed or queued can be undone while this page looks at ano
   try {
     await f.play(f.phone, "film", phoneId);
     await until(() => f.phone.state.currentEntryId === "film");
-    const film = f.phone.state.playback!;
+    const film = present(f.phone.state.playback);
     const queue = (id: string) =>
       f.phone.command({
         type: "enqueue",
@@ -474,7 +478,7 @@ for (const isTv of [true, false])
           [ownId, otherId] = isTv ? [hostId, speakerId] : [speakerId, hostId];
         await f.play(own, "film", ownId);
         await until(() => own.state.currentEntryId === "film");
-        const film = own.state.playback!;
+        const film = present(own.state.playback);
         await f.play(other, "elsewhere", otherId);
         await f.phone.command({ type: "selectPlayback", playbackId: film });
         await until(() => f.phone.state.playback === film);
@@ -506,8 +510,8 @@ async function party() {
     tokens.push(store.pair(guestId, "Guest"), store.pair(visitorId, "Visitor"));
   });
   const [guest, visitor] = [
-    await f.connect(tokens[0]!, guestId, "&audio=1&video=1"),
-    await f.connect(tokens[1]!, visitorId),
+    await f.connect(present(tokens[0]), guestId, "&audio=1&video=1"),
+    await f.connect(present(tokens[1]), visitorId),
   ];
   return { ...f, guest, visitor };
 }
@@ -531,7 +535,7 @@ for (const over of ["is stopped", "goes offline for a moment"])
       await f.play(f.phone, "own", phoneId);
       await f.phone.command({
         type: "selectPlayback",
-        playbackId: f.speaker.state.playback!,
+        playbackId: present(f.speaker.state.playback),
       });
       await until(() => f.phone.state.currentEntryId === "film");
       let speaker = f.speaker;
@@ -591,7 +595,7 @@ for (const [how, go] of [
       await f.guest.command({ type: "stop" });
       await f.play(f.phone, "music", speakerId);
       await until(() => f.speaker.state.currentEntryId === "music");
-      await go(f, f.speaker.state.playback!);
+      await go(f, present(f.speaker.state.playback));
       await f.visitor.command({ type: "enqueue", entry: f.entry("mine") });
       await until(
         () =>
@@ -702,7 +706,7 @@ for (const how of ["waits for a Device", "is on a Device that's offline"])
     const f = await fixture();
     try {
       await f.play(f.speaker, "film", speakerId);
-      const film = f.speaker.state.playback!;
+      const film = present(f.speaker.state.playback);
       await f.phone.command({ type: "selectPlayback", playbackId: film });
       if (how === "waits for a Device")
         await f.speaker.command({
@@ -753,9 +757,9 @@ for (const undone of [false, true])
       await f.host.command({ type: "enqueue", entry: f.entry("later") });
       await f.phone.command({
         type: "selectPlayback",
-        playbackId: f.host.state.playback!,
+        playbackId: present(f.host.state.playback),
       });
-      const stoppedId = f.host.state.player.playbackId!;
+      const stoppedId = present(f.host.state.player.playbackId);
       await f.guest.command({ type: "stop" });
       const looking = [f.phone, f.guest];
       await until(() =>
@@ -781,7 +785,7 @@ void test("what a Device picked stays its pick while it waits for a Device, also
   try {
     await f.play(f.phone, "own", phoneId);
     await f.play(f.speaker, "list", speakerId);
-    const list = f.speaker.state.playback!;
+    const list = present(f.speaker.state.playback);
     await f.phone.command({ type: "selectPlayback", playbackId: list });
     await f.speaker.command({
       type: "output",
@@ -793,8 +797,9 @@ void test("what a Device picked stays its pick while it waits for a Device, also
     assert.equal(f.phone.state.playback, list);
     await f.phone.command({
       type: "stop",
-      playbackId: f.phone.state.playbacks!.find((item) => item.title === "own")!
-        .id,
+      playbackId: present(
+        present(f.phone.state.playbacks).find((item) => item.title === "own")
+      ).id,
     });
     await staysOn(f.phone, "list", "list");
   } finally {
@@ -806,11 +811,11 @@ void test("a Device goes back to its own film that waits, once what it had picke
   const f = await fixture();
   try {
     await f.play(f.speaker, "film", speakerId);
-    const film = f.speaker.state.playback!;
+    const film = present(f.speaker.state.playback);
     await f.play(f.host, "other", hostId);
     await f.speaker.command({
       type: "selectPlayback",
-      playbackId: f.host.state.playback!,
+      playbackId: present(f.host.state.playback),
     });
     const off = { deviceId: speakerId, level: 0, picture: false };
     await f.phone.command({ type: "output", playbackId: film, ...off });
@@ -835,7 +840,7 @@ void test("a pick stays with what was picked when one of its Devices starts some
     await until(() => f.host.state.outputs?.length === 2);
     await f.phone.command({
       type: "selectPlayback",
-      playbackId: f.host.state.playback!,
+      playbackId: present(f.host.state.playback),
     });
     const music = f.host.state.playback;
     await until(() => f.phone.state.playback === music);
@@ -912,7 +917,7 @@ void test("what a person at a Device chose to look at stays while it plays, what
     await until(() => f.speaker.state.currentEntryId === "film");
     await f.speaker.command({
       type: "selectPlayback",
-      playbackId: f.host.state.playback!,
+      playbackId: present(f.host.state.playback),
     });
     await until(() => f.speaker.state.currentEntryId === "radio");
     await f.play(f.phone, "new", speakerId);
@@ -1173,7 +1178,7 @@ void test("what this window looks at leaves where its Play goes alone", async ()
   try {
     await f.play(f.speaker, "radio", speakerId);
     await f.play(f.phone, "film", phoneId);
-    const radio = f.speaker.state.playback!;
+    const radio = present(f.speaker.state.playback);
     await f.phone.command({ type: "selectPlayback", playbackId: radio });
     await until(() => f.phone.state.playback === radio);
     assert.deepEqual(f.phone.state.playsOn, { deviceId: phoneId });
@@ -1283,7 +1288,7 @@ void test("an idle Device queues on the Couch, not on what somebody plays on a D
     });
     await f.speaker.command({ type: "enqueue", entry: f.entry("waits") });
     await until(() => f.phone.state.queue.length === 2);
-    const theirs = f.phone.state.playback!;
+    const theirs = present(f.phone.state.playback);
     await f.phone.command({ type: "clearUpNext" });
     await until(() => f.speaker.state.queue.length === 1);
     await f.phone.command({ type: "enqueue", entry: f.entry("mine") });
@@ -1392,7 +1397,7 @@ void test("what a Device queues goes to its pick, then to its own, then to the h
     };
     await f.play(f.host, "couch", hostId);
     await f.play(f.speaker, "radio", speakerId);
-    const radio = f.speaker.state.playback!;
+    const radio = present(f.speaker.state.playback);
     await f.play(f.phone, "own", phoneId);
     await until(() => f.phone.state.currentEntryId === "own");
     await f.phone.command({ type: "selectPlayback", playbackId: radio });
@@ -1533,7 +1538,9 @@ for (const [how, gone] of [
           playNow: true,
         });
         await until(() => f.speaker.state.currentEntryId === id);
-        return outputsOf(f.speaker.state)!.find(([id]) => id === speakerId);
+        return present(outputsOf(f.speaker.state)).find(
+          ([id]) => id === speakerId
+        );
       };
       assert.deepEqual(
         await play("second"),
@@ -1557,7 +1564,7 @@ void test("a split of picture and sound is for its own Play: the next one plays 
   let mediaId = "";
   const f = await fixture((store, source) => {
     const film = { id: "film", title: "film", source };
-    mediaId = playbackMediaId(film)!;
+    mediaId = present(playbackMediaId(film));
     store.saveProgress(
       "household",
       {
@@ -1706,7 +1713,7 @@ void test("history plays on several Devices, one with only sound", async () => {
   let mediaId = "";
   const f = await fixture((store, source) => {
     const film = { id: "film", title: "film", source };
-    mediaId = playbackMediaId(film)!;
+    mediaId = present(playbackMediaId(film));
     store.saveProgress(
       "household",
       {
@@ -1844,7 +1851,7 @@ void test(
     try {
       await f.play(f.speaker, "album", speakerId);
       await until(() => f.phone.state.playbacks?.length === 1);
-      const { id } = f.phone.state.playbacks![0]!;
+      const { id } = present(present(f.phone.state.playbacks)[0]);
       await f.phone.command({ type: "selectPlayback", playbackId: id });
       const song = (
         title: string,
@@ -1938,10 +1945,10 @@ void test(
         id: "film",
         title: "film",
         source,
-        thumbnail: images[0]!.url,
+        thumbnail: present(images[0]).url,
         images,
       };
-      mediaId = playbackMediaId(film)!;
+      mediaId = present(playbackMediaId(film));
       store.saveProgress(
         "household",
         {
@@ -1964,7 +1971,7 @@ void test(
       const cover = () =>
         f.phone.state.playbacks?.find(({ title }) => title === "film")
           ?.thumbnail;
-      await until(() => cover() === images[2]!.url);
+      await until(() => cover() === present(images[2]).url);
       await f.speaker.command({
         type: "output",
         deviceId: speakerId,
@@ -2035,9 +2042,9 @@ void test(
           !!summary(f.phone.state)?.private && !!summary(f.host.state)?.private
       );
       for (const viewer of [f.phone, f.host]) {
-        assert.equal("title" in summary(viewer.state)!, false);
-        assert.equal("thumbnail" in summary(viewer.state)!, false);
-        assert.equal("mediaId" in summary(viewer.state)!, false);
+        assert.equal("title" in present(summary(viewer.state)), false);
+        assert.equal("thumbnail" in present(summary(viewer.state)), false);
+        assert.equal("mediaId" in present(summary(viewer.state)), false);
         assert.equal(summary(viewer.state)?.private, true);
       }
       assert.equal(summary(f.speaker.state)?.title, "film");
@@ -2179,10 +2186,12 @@ void test("a command that names its Playback reaches it, whatever the window loo
     await f.play(f.phone, "elsewhere", speakerId);
     await f.play(f.phone, "in-view", hostId);
     await until(() => f.phone.state.currentEntryId === "in-view");
-    const inView = f.phone.state.playback!,
-      elsewhere = f.phone.state.playbacks!.find(
-        (playback) => playback.id !== inView
-      )!.id;
+    const inView = present(f.phone.state.playback),
+      elsewhere = present(
+        present(f.phone.state.playbacks).find(
+          (playback) => playback.id !== inView
+        )
+      ).id;
     const devicesOf = (id: string) =>
       f.phone.state.playbacks
         ?.find((playback) => playback.id === id)
@@ -2254,14 +2263,14 @@ void test("a Device that stops alone goes on looking at what it left, and comes 
         volume: level,
       });
       await until(() => volume() === level);
-      const here = stopsHere(f.phone.state, phoneId)!;
+      const here = present(stopsHere(f.phone.state, phoneId));
       await f.phone.command(here.stop);
       await until(() => f.phone.state.outputs?.length === 1);
       assert.equal(f.phone.state.playback, album);
       assert.equal(f.phone.state.currentEntryId, "album");
       const stands = leftStands(album, phoneId);
       assert.equal(stands(f.phone.state), true);
-      for (const action of here.undo!) await f.phone.command(action);
+      for (const action of present(here.undo)) await f.phone.command(action);
       await until(
         () => f.phone.state.outputs?.length === 2 && volume() === level
       );
@@ -2278,7 +2287,7 @@ void test("a Device that leaves what others play privately isn't offered a way b
   try {
     await f.play(f.speaker, "album", speakerId);
     await until(() => !!f.phone.state.playbacks?.length);
-    const playbackId = f.phone.state.playbacks![0]!.id;
+    const playbackId = present(present(f.phone.state.playbacks)[0]).id;
     const join: Action = {
       type: "output",
       playbackId,
@@ -2297,7 +2306,7 @@ void test("a Device that leaves what others play privately isn't offered a way b
         !f.phone.state.devices?.find((device) => device.id === speakerId)
           ?.sharing?.audio
     );
-    const here = stopsHere(f.phone.state, phoneId)!;
+    const here = present(stopsHere(f.phone.state, phoneId));
     assert.equal(here.undo, undefined);
     await f.phone.command(here.stop);
     await assert.rejects(
@@ -2314,7 +2323,7 @@ void test("an arrangement changes every Device of a Playback at once, or none of
   try {
     await f.play(f.phone, "film", hostId);
     await until(() => f.phone.state.currentEntryId === "film");
-    const film = f.phone.state.playback!;
+    const film = present(f.phone.state.playback);
     await f.speaker.command({
       type: "output",
       playbackId: film,
@@ -2393,7 +2402,7 @@ void test("naming a private Playback is refused and changes nothing", async () =
       sharing: { audio: false, video: false },
     });
     await until(() => f.phone.state.playbacks?.at(0)?.private === true);
-    const playbackId = f.phone.state.playbacks![0]!.id;
+    const playbackId = present(present(f.phone.state.playbacks)[0]).id;
     for (const action of [
       { type: "output", playbackId, deviceId: phoneId, level: 40 },
       { type: "solo", playbackId, deviceId: phoneId },

@@ -36,6 +36,7 @@ import type {
 import { aliveMessage } from "../src/shared/protocol";
 import { executableName, nodeExecutables } from "./executable.fixture";
 import { resultOk } from "./hub-authority.fixture";
+import { present } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 export async function until(predicate: () => boolean) {
@@ -87,7 +88,13 @@ export async function liveFixture({
   const executables = nodeExecutables(directory, {
     workers: true,
     ...(media
-      ? { native: { path: executable, target: realFfmpeg!, log: encoderLog } }
+      ? {
+          native: {
+            path: executable,
+            target: present(realFfmpeg),
+            log: encoderLog,
+          },
+        }
       : {}),
   });
   let hub!: Awaited<ReturnType<typeof createHub>>;
@@ -200,7 +207,7 @@ setInterval(() => {}, 1000);
     };
     hub = await createHub(hubOptions);
     async function connect(index: number, sharing = "", secure = false) {
-      const identity = index === -1 ? hostIdentity : identities[index]!;
+      const identity = index === -1 ? hostIdentity : present(identities[index]);
       const socket = new WebSocket(
         `${hub.origin.replace("http:", "ws:")}/api/ws?token=${identity.token}&device=${identity.id}${sharing}`,
         {
@@ -242,7 +249,7 @@ setInterval(() => {}, 1000);
             JSON.stringify({
               type: "player",
               state: {
-                ...state!.player,
+                ...present(state).player,
                 status: "playing",
                 speed: 1,
                 buffering: false,
@@ -251,7 +258,7 @@ setInterval(() => {}, 1000);
             })
           ),
         get state() {
-          return state!;
+          return present(state);
         },
         command: (action: Action) => {
           const { promise, resolve } =
@@ -286,7 +293,7 @@ setInterval(() => {}, 1000);
     const publisher = await connect(0),
       receiver = await connect(1, receiverQuery);
     const uploadUrl = (sourceId: string, key: string, device = 0) =>
-      `${hub.origin.replace("http:", "ws:")}/api/live/upload?${new URLSearchParams({ sourceId, key, token: device === -1 ? hostIdentity.token : identities[device]!.token })}`;
+      `${hub.origin.replace("http:", "ws:")}/api/live/upload?${new URLSearchParams({ sourceId, key, token: device === -1 ? hostIdentity.token : present(identities[device]).token })}`;
     const uploadToken = "1".repeat(64);
     const uploads = new Map<string, WebSocket>();
     const uploadStarts: { sourceId: string; at: number }[] = [];
@@ -315,7 +322,7 @@ setInterval(() => {}, 1000);
               upload.send(Buffer.from("fixture capture"));
               return;
             }
-            const capture = spawn(realFfmpeg!, [
+            const capture = spawn(present(realFfmpeg), [
               "-hide_banner",
               "-loglevel",
               "error",
@@ -452,7 +459,7 @@ setInterval(() => {}, 1000);
       uploadStarts,
       answerUploads,
       streamCapture,
-      capturePids: () => captures.map((capture) => capture.pid!),
+      capturePids: () => captures.map((capture) => present(capture.pid)),
       executable,
       encoders: () =>
         media && existsSync(encoderLog)
@@ -494,7 +501,7 @@ setInterval(() => {}, 1000);
         codec = AudioCodec.PCM,
         state?: Parameters<SendspinClient["sendPlayerState"]>[0]
       ) => {
-        const identity = identities[index]!,
+        const identity = present(identities[index]),
           delays: number[] = [];
         const speaker = new SendspinClient(
           identity.id,
@@ -512,11 +519,13 @@ setInterval(() => {}, 1000);
         );
         speakers.push(speaker);
         chunks[index] = 0;
-        speaker.addAudioChunkListener(() => chunks[index]!++);
+        speaker.addAudioChunkListener(() => {
+          chunks[index] = present(chunks[index]) + 1;
+        });
         speaker.addServerCommandListener((command) => {
           if (command.player?.command !== PlayerCommand.SET_STATIC_DELAY)
             return;
-          const delay = command.player.static_delay_ms!;
+          const delay = present(command.player.static_delay_ms);
           delays.push(delay);
           speaker.setStaticDelayMs(delay);
           void speaker.sendPlayerState({ static_delay_ms: delay });
@@ -532,7 +541,7 @@ setInterval(() => {}, 1000);
       api: (path: string, body?: unknown) =>
         fetch(`${hub.origin}${path}`, {
           headers: {
-            Authorization: `Bearer ${identities[0]!.token}`,
+            Authorization: `Bearer ${present(identities[0]).token}`,
             ...(body === undefined
               ? {}
               : { "Content-Type": "application/json" }),
@@ -547,7 +556,7 @@ setInterval(() => {}, 1000);
           {
             method: "POST",
             headers: {
-              Authorization: `Bearer ${identities[0]!.token}`,
+              Authorization: `Bearer ${present(identities[0]).token}`,
               "Content-Type": "application/octet-stream",
             },
             body: "WEBVTT\n\n00:00.000 --> 00:01.000\nHello",

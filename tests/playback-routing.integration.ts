@@ -138,7 +138,9 @@ void test("a video whose phone left while Core resolved it says so, and plays on
     );
     answer.resolve();
     await until(() =>
-      f.receiver.state.playbacks!.some(({ status }) => status === "unavailable")
+      present(f.receiver.state.playbacks).some(
+        ({ status }) => status === "unavailable"
+      )
     );
     const back = await f.connect(2, "&video=1&audio=1&vp9=1");
     assert.equal(back.state.player.error, "Other is offline.");
@@ -188,7 +190,11 @@ for (const [when, secondsLater, status] of [
       assert.equal(back.state.player.status, status);
       if (status === "error") return;
       await until(() => !!back.load());
-      assert.equal(back.load()!.paused, true, "nothing plays by itself");
+      assert.equal(
+        present(back.load()).paused,
+        true,
+        "nothing plays by itself"
+      );
     } finally {
       await f.close();
     }
@@ -213,7 +219,7 @@ void test(
           });
       } finally {
         origin?.closeAllConnections();
-        if (origin) await closed(origin!);
+        if (origin) await closed(present(origin));
         rmSync(directory, { recursive: true, force: true });
       }
     });
@@ -257,7 +263,7 @@ void test(
     let resumed = false;
     let release: (() => void) | undefined;
     const server = createServer((request, response) => {
-      const path = new URL(request.url!, "http://localhost").pathname;
+      const path = new URL(present(request.url), "http://localhost").pathname;
       const complete = readFileSync(join(directory, path));
       const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? "");
       const from = range ? Number(range[1]) : 0;
@@ -295,7 +301,7 @@ void test(
       media: { ffmpeg, recording: new Uint8Array() },
     });
     fixture = f;
-    const identity = f.identities[1]!;
+    const identity = present(f.identities[1]);
     const frames: Buffer[] = [];
     let received = 0;
     const speaker = new SendspinClient(
@@ -360,7 +366,7 @@ void test(
       }
       await until(() => !!release);
       await until(() => frames.length > 0);
-      release!();
+      present(release)();
       const deadline = Date.now() + 15_000;
       while (received < expected.length) {
         assert.notEqual(
@@ -428,7 +434,7 @@ void test(
       );
       f.receiver.report({ position: 13, duration: 60, seekable: true });
       await until(() => f.receiver.state.player.position === 13);
-      const playbackId = f.receiver.state.player.playbackId!;
+      const playbackId = present(f.receiver.state.player.playbackId);
       const other = await f.connect(2, "&video=1&audio=1");
       await f.receiver.command({
         type: "output",
@@ -507,7 +513,7 @@ for (const restored of ["sound", "picture"] as const)
               f.receiver.state.player.playbackId &&
             f.receiver.state.currentEntryId === "programme"
         );
-        const loaded = f.receiver.load()!,
+        const loaded = present(f.receiver.load()),
           playback = f.receiver.state.playback;
         assert.equal(
           upstream(loaded.source),
@@ -567,7 +573,7 @@ for (const restored of ["sound", "picture"] as const)
           ...(restored === "sound" ? { level: 80 } : { picture: true }),
         });
         assert.equal(result.ok, true, result.error ?? "");
-        const fresh = f.receiver.load()!;
+        const fresh = present(f.receiver.load());
         assert.equal(
           f.youtube.runs.length,
           resolutions + 1,
@@ -578,7 +584,7 @@ for (const restored of ["sound", "picture"] as const)
           "https://cdn.googlevideo.com/video-only.mp4"
         );
         assert.equal(
-          upstream(fresh.audioSource!),
+          upstream(present(fresh.audioSource)),
           "https://cdn.googlevideo.com/audio.m4a"
         );
         assert.deepEqual(fresh.output, { picture: true, sound: true });

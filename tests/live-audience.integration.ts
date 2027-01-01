@@ -13,6 +13,7 @@ import {
 } from "../src/shared/session-parts";
 import { resultRefused, resultOk } from "./hub-authority.fixture";
 import { atOnce, liveFixture, until } from "./live-input.fixture";
+import { present } from "./values.fixture";
 
 const publication = {
   type: "publishLive",
@@ -33,7 +34,9 @@ void test(
     try {
       const host = await f.connect(-1),
         other = await f.connect(2);
-      const token = new URL(f.receiver.socket.url).searchParams.get("token")!;
+      const token = present(
+        new URL(f.receiver.socket.url).searchParams.get("token")
+      );
       const post = (path: string, body: unknown) =>
         fetch(`${f.hub.origin}${path}`, {
           method: "POST",
@@ -97,8 +100,8 @@ void test(
       await until(() => live()?.title === metadata.title);
       assert.equal(live()?.subtitle, metadata.description);
       const playback = f.receiver.state.playback,
-        playbackId = f.receiver.state.player.playbackId!,
-        entryId = f.receiver.state.currentEntryId!;
+        playbackId = present(f.receiver.state.player.playbackId),
+        entryId = present(f.receiver.state.currentEntryId);
       const queue = f.receiver.state.queue.map((entry) => entry.id);
       const actions: Action[] = [
         { type: "pause", playbackId, paused: true },
@@ -167,7 +170,9 @@ void test(
           host.state.playbacks?.find((item) => item.id === playback)?.outputs
             .length === 2
       );
-      const seen = host.state.playbacks!.find((item) => item.id === playback)!;
+      const seen = present(
+        present(host.state.playbacks).find((item) => item.id === playback)
+      );
       assert.equal(seen.private, true);
       assert.equal(seen.liveSourceId, "concert");
       assert.deepEqual(
@@ -329,7 +334,7 @@ void test(
       socket.once("error", reject);
       socket.once("open", () => resolve(101));
       socket.once("unexpected-response", (request, response) => {
-        resolve(response.statusCode!);
+        resolve(present(response.statusCode));
         response.resume();
         request.destroy();
       });
@@ -434,7 +439,11 @@ void test(
         );
       await until(() => f.receiver.state.outputs?.length === 2);
       const level = () =>
-        f.receiver.state.devices!.find((device) => device.id === other.id)!;
+        present(
+          present(f.receiver.state.devices).find(
+            (device) => device.id === other.id
+          )
+        );
       const before = level();
       for (const action of [
         {
@@ -476,7 +485,8 @@ void test(
       );
       await until(
         () =>
-          !!f.receiver.state.devices!.find((device) => device.id === id)?.tone
+          !!present(f.receiver.state.devices).find((device) => device.id === id)
+            ?.tone
       );
       const told = f.receiver.messages.findLast(
         (message) => message.type === "sendspin"
@@ -523,7 +533,7 @@ void test("a listener who joins costs the others less than one whole list", asyn
     resultOk(await host.command(publication));
     const plain = await listen(2);
     for (let index = 3; index < 14; index++) await listen(index);
-    const { id, token } = f.identities[2]!,
+    const { id, token } = present(f.identities[2]),
       page = new WebSocket(
         `${f.hub.origin.replace("http:", "ws:")}/api/ws?token=${token}&device=${id}&edits=1`,
         { headers: { Origin: f.hub.origin } }
@@ -555,8 +565,10 @@ void test("a listener who joins costs the others less than one whole list", asyn
       playbacks,
       devices,
     });
-    await until(() => isDeepStrictEqual(shown(state!), shown(plain.state)));
-    const whole = JSON.stringify(state!.devices).length;
+    await until(() =>
+      isDeepStrictEqual(shown(present(state)), shown(plain.state))
+    );
+    const whole = JSON.stringify(present(state).devices).length;
     assert.ok(
       bytes < whole,
       `${bytes} characters, and the devices alone are ${whole}`
@@ -601,7 +613,8 @@ void test("listeners hear together who else came, joined and went, and whoever j
       await once(socket, "close");
     }
     const isOnline = (id: string) =>
-      first.state.devices!.find((device) => device.id === id)!.online;
+      present(present(first.state.devices).find((device) => device.id === id))
+        .online;
     await until(
       () =>
         first.state.outputs?.length === 9 &&
@@ -641,14 +654,14 @@ void test("while people keep coming every page hears of each within a second, an
       heard.every((at) => [...cameAt.keys()].every((id) => at.has(id)))
     );
     for (const at of heard)
-      for (const [id, came] of cameAt) waits.push(at.get(id)! - came);
+      for (const [id, came] of cameAt) waits.push(present(at.get(id)) - came);
     const longest = Math.max(...waits);
     assert.ok(
       longest < 1_500,
       `a page heard of someone only after ${Math.round(longest)} ms`
     );
-    const last = [...cameAt.keys()].at(-1)!,
-      times = heard.map((at) => at.get(last)!),
+    const last = present([...cameAt.keys()].at(-1)),
+      times = heard.map((at) => present(at.get(last))),
       spread = Math.max(...times) - Math.min(...times);
     assert.ok(
       spread > 400,
@@ -675,8 +688,8 @@ for (const how of ["leaves", "is removed from"])
         } as const;
         resultOk(await page.command(join));
       }
-      await until(() => host.state.playbacks![0]?.outputs.length === 2);
-      const playbackId = host.state.playbacks![0]!.id;
+      await until(() => present(host.state.playbacks)[0]?.outputs.length === 2);
+      const playbackId = present(present(host.state.playbacks)[0]).id;
       const remote = (deviceId: string | null) =>
         gone.command({ type: "control", deviceId });
       const { ok } = await remote(host.id);
@@ -717,11 +730,11 @@ void test("who left a Live, or was taken out of it, shows nothing of it, and que
       } as const;
       resultOk(await page.command(join));
       await until(() =>
-        page.state.playbacks!.some(({ mode }) => mode === "live")
+        present(page.state.playbacks).some(({ mode }) => mode === "live")
       );
     }
-    await until(() => host.state.playbacks![0]?.outputs.length === 3);
-    const live = host.state.playbacks![0]!.id;
+    await until(() => present(host.state.playbacks)[0]?.outputs.length === 3);
+    const live = present(present(host.state.playbacks)[0]).id;
     resultOk(await leaves.command({ type: "leave", playbackId: live }));
     const out = {
       type: "removeLiveListener",
@@ -729,7 +742,7 @@ void test("who left a Live, or was taken out of it, shows nothing of it, and que
       deviceId: removed.id,
     } as const;
     resultOk(await host.command(out));
-    await until(() => stays.state.playbacks![0]?.outputs.length === 1);
+    await until(() => present(stays.state.playbacks)[0]?.outputs.length === 1);
     for (const page of [leaves, removed]) {
       await until(() => page.state.playback !== live);
       assert.equal(page.state.currentEntryId, null);
@@ -767,7 +780,7 @@ void test("a device that someone else adds to a Live hears it at once, and so do
     resultOk(await host.command(add));
     for (const page of [host, speaker])
       await atOnce(page, () =>
-        page.state.playbacks!.some(({ outputs }) =>
+        present(page.state.playbacks).some(({ outputs }) =>
           outputs.some(({ deviceId }) => deviceId === speaker.id)
         )
       );

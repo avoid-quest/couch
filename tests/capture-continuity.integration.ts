@@ -11,7 +11,7 @@ import { WebSocketServer } from "ws";
 
 import { acceptCaptureUpload } from "../src/server/capture-ingest";
 import { createScheduledCapture } from "../src/server/scheduled-capture";
-import { never } from "./values.fixture";
+import { present, never } from "./values.fixture";
 
 const until = async (check: () => boolean, ms = 10_000) => {
   const end = Date.now() + ms;
@@ -130,12 +130,12 @@ void test(
         opus.every((chunk) => chunk.data.length > 170),
         "each frame is over the MPEG-TS muxer's 170 bytes, so it leaves FFmpeg at once"
       );
-      assert.equal(pcm[0]!.at, origin);
+      assert.equal(present(pcm[0]).at, origin);
       assert.ok(
-        opus[0]!.at < origin,
+        present(opus[0]).at < origin,
         "Opus pre-skip maps before the first captured sample"
       );
-      const last = pcm.at(-1)!;
+      const last = present(pcm.at(-1));
       const position = pcm
           .slice(0, -1)
           .reduce((sum, chunk) => sum + chunk.duration, 0),
@@ -242,11 +242,11 @@ void test("Live PCM at 48 kHz leaves with its capture block, before the encoder 
   };
   write(128, 0.25);
   const [alone] = await sent();
-  assert.equal(alone!.at, 1_000_000);
-  assert.equal(alone!.data.length, 128 * 4);
-  assert.equal(alone!.data.readInt16LE(0), 8192);
+  assert.equal(present(alone).at, 1_000_000);
+  assert.equal(present(alone).data.length, 128 * 4);
+  assert.equal(present(alone).data.readInt16LE(0), 8192);
   assert.equal(
-    alone!.data.readInt16LE(2),
+    present(alone).data.readInt16LE(2),
     -32768,
     "samples past full scale clip"
   );
@@ -260,7 +260,9 @@ void test("Live PCM at 48 kHz leaves with its capture block, before the encoder 
     ]
   );
   assert.deepEqual(
-    [0, 128, 256].map((frame) => behind[0]!.data.readInt16LE(frame * 4)),
+    [0, 128, 256].map((frame) =>
+      present(behind[0]).data.readInt16LE(frame * 4)
+    ),
     [4096, 8192, 12288],
     "merged blocks keep their order"
   );
@@ -291,7 +293,7 @@ void test("Live PCM at 48 kHz leaves with its capture block, before the encoder 
   });
   const [mono] = await sent();
   assert.deepEqual(
-    [mono!.data.readInt16LE(0), mono!.data.readInt16LE(2)],
+    [present(mono).data.readInt16LE(0), present(mono).data.readInt16LE(2)],
     [8192, 8192],
     "mono plays at full level on both sides"
   );
@@ -355,19 +357,19 @@ for (const [sampleRate, relaxed] of [
       };
       capture(12);
       await until(() => reached(8));
-      encoder!.kill("SIGSTOP");
+      present(encoder).kill("SIGSTOP");
       capture(79);
       oldest = 30;
       capture(80);
-      encoder!.kill("SIGCONT");
+      present(encoder).kill("SIGCONT");
       await until(() => errors.length > 0 || oldest === 60);
       capture(100);
       await until(() => errors.length > 0 || reached(95));
       assert.deepEqual(errors, []);
       const cuts = (wire: string) =>
         encoded(wire).flatMap((after, i, all) =>
-          i && after.at - all[i - 1]!.end > 1000
-            ? [{ before: all[i - 1]!, after }]
+          i && after.at - present(all[i - 1]).end > 1000
+            ? [{ before: present(all[i - 1]), after }]
             : []
         );
       if (wires.length === 1)
@@ -390,21 +392,21 @@ for (const [sampleRate, relaxed] of [
           );
         };
         assert.ok(
-          held!.before.end < 17 * blockUs,
+          present(held).before.end < 17 * blockUs,
           `${wire}: it held little when it was stopped`
         );
         assert.ok(
-          starts(held!, 30),
+          starts(present(held), 30),
           `${wire}: what can still be heard is there`
         );
         assert.ok(
-          starts(behind!, 79),
+          starts(present(behind), 79),
           `${wire}: one that can't keep up goes on with the newest`
         );
       }
       if (wires.length === 1) return;
       for (const [i, opus] of cuts("opus").entries()) {
-        const pcm = cuts("pcm")[i]!;
+        const pcm = present(cuts("pcm")[i]);
         assert.ok(
           opus.before.end < pcm.before.end + 1000,
           "no Opus packet runs past the cut"
@@ -501,17 +503,20 @@ void test("a share goes on while FFmpeg downloads, and Opus listeners hear it fr
   await until(() => !!errors.length || wire("opus").length > 200, 15_000);
   assert.deepEqual(errors, []);
   assert.ok(
-    wire("opus")[0]!.at > from + 6_500_000,
+    present(wire("opus")[0]).at > from + 6_500_000,
     "sound too old to be heard isn't encoded"
   );
   for (const name of ["opus", "pcm"])
     assert.ok(
       wire(name).every(
-        ({ at }, i, all) => !i || Math.abs(at - all[i - 1]!.end) < 1000
+        ({ at }, i, all) => !i || Math.abs(at - present(all[i - 1]).end) < 1000
       ),
       `${name} has no hole`
     );
-  assert.ok(Math.abs(wire("pcm")[0]!.at - from) < 1000, "PCM needs no encoder");
+  assert.ok(
+    Math.abs(present(wire("pcm")[0]).at - from) < 1000,
+    "PCM needs no encoder"
+  );
 });
 
 for (const [when, sampleRate, atStart, twice] of [
@@ -606,7 +611,7 @@ for (const [when, sampleRate, atStart, twice] of [
       await until(
         () =>
           errors.length > 0 ||
-          stamps.at(-1)! > from + (twice ? 2_400_000 : 1_200_000)
+          present(stamps.at(-1)) > from + (twice ? 2_400_000 : 1_200_000)
       );
       assert.deepEqual(errors, []);
       standStill(5500);

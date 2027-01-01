@@ -4,7 +4,7 @@ import { test, type TestContext } from "node:test";
 import { setImmediate } from "node:timers/promises";
 
 import { createLanListener, selectLan } from "../src/server/lan-listener";
-import { lookupOf } from "./values.fixture";
+import { present, lookupOf } from "./values.fixture";
 
 const a: NetworkInterfaceInfo = {
   address: "192.168.1.20",
@@ -111,7 +111,7 @@ for (const loss of ["interface", "address"])
     assert.equal(f.lan.server, null, "losing A must not migrate sharing to B");
     assert.equal(f.network(), null);
     assert.deepEqual(f.urls(), []);
-    assert.match(f.error()!, /isn't on (that|a home) network/);
+    assert.match(present(f.error()), /isn't on (that|a home) network/);
     assert.ok(
       f.starts.every((listener) => listener.stopped),
       "both the main and port 80 listeners must close"

@@ -9,7 +9,7 @@ import {
 } from "bun:test";
 
 import { createPassThrough } from "../src/server/pass-through";
-import { statusOf, textOf } from "./values.fixture";
+import { present, statusOf, textOf } from "./values.fixture";
 
 const sourceOf = async (found: Promise<{ source: string }>) => {
   const { source } = await found;
@@ -129,7 +129,7 @@ function sourceHeaders(headers: Headers, authorized: boolean) {
 }
 
 const linkIn = (playlist: string) =>
-  playlist.split("\n").find((line) => line && !line.startsWith("#"))!;
+  present(playlist.split("\n").find((line) => line && !line.startsWith("#")));
 const firstLink = async (f: ReturnType<typeof fixture>, link: string) =>
   linkIn(await textOf(f.serve(link)));
 
@@ -145,9 +145,9 @@ test("a public file a Device may read over HTTPS goes direct; plain HTTP stays r
     signal()
   );
   expect(media.source).toBe(video);
-  destination(media.audioSource!, "bytes", audio);
+  destination(present(media.audioSource), "bytes", audio);
   expect(f.probes.map((probe) => probe.url)).toEqual([video]);
-  const asked = f.probes[0]!.headers;
+  const asked = present(f.probes[0]).headers;
   expect(asked.get("origin")).toBe(origin);
   expect(asked.get("user-agent")).toBe(target.userAgent);
   for (const name of [...Object.keys(credentials), "referer"])
@@ -177,7 +177,7 @@ test("public video and audio use protected relay even with permissive CORS and n
     signal()
   );
   destination(media.source, "bytes", video);
-  destination(media.audioSource!, "bytes", audio);
+  destination(present(media.audioSource), "bytes", audio);
   expect(f.requests).toHaveLength(0);
   expect(f.probes).toHaveLength(0);
   expect(rawRequest).not.toHaveBeenCalled();
@@ -262,22 +262,26 @@ test("public segments go direct only from the probed HTTPS origin, and their pla
   expect(f.probes).toHaveLength(0);
   const answer = await f.serve(media.source);
   const master = await answer.text();
-  const playlist = master
-    .split("\n")
-    .find((line) => line && !line.startsWith("#"))!;
+  const playlist = present(
+    master.split("\n").find((line) => line && !line.startsWith("#"))
+  );
   destination(playlist, "playlist", variant);
   expect(f.relay.direct("playing", [media.source])).toBe(false);
   for (let reload = 0; reload < 2; reload++) {
     const text = await textOf(f.serve(playlist));
     const children = [...text.matchAll(/URI="([^"]+)"/g)]
-      .map((match) => match[1]!)
+      .map((match) => present(match[1]))
       .concat(text.split("\n").filter((line) => line && !line.startsWith("#")));
-    destination(children[0]!, "bytes", "https://media.example/init.mp4");
+    destination(
+      present(children[0]),
+      "bytes",
+      "https://media.example/init.mp4"
+    );
     expect(children.slice(1, 3)).toEqual([
       "https://cdn.example/1.ts",
       "https://cdn.example/2.ts",
     ]);
-    destination(children[3]!, "bytes", "https://other.example/3.ts");
+    destination(present(children[3]), "bytes", "https://other.example/3.ts");
   }
   expect(f.probes.map((probe) => probe.url)).toEqual([
     "https://cdn.example/1.ts",
@@ -319,18 +323,26 @@ test("public master playlists protect relative, scheme-relative and rendition de
   const result = await f.serve(media.source);
   expect(result.status).toBe(200);
   const text = await result.text();
-  const attributes = [...text.matchAll(/URI="([^"]+)"/g)].map(
-    (match) => match[1]!
+  const attributes = [...text.matchAll(/URI="([^"]+)"/g)].map((match) =>
+    present(match[1])
   );
-  destination(attributes[0]!, "playlist", "https://audio.example/audio.m3u8");
   destination(
-    attributes[1]!,
+    present(attributes[0]),
+    "playlist",
+    "https://audio.example/audio.m3u8"
+  );
+  destination(
+    present(attributes[1]),
     "playlist",
     "https://media.example/subs/index.m3u8"
   );
-  destination(attributes[2]!, "playlist", "https://media.example/iframe.m3u8");
   destination(
-    text.split("\n").find((line) => line && !line.startsWith("#"))!,
+    present(attributes[2]),
+    "playlist",
+    "https://media.example/iframe.m3u8"
+  );
+  destination(
+    present(text.split("\n").find((line) => line && !line.startsWith("#"))),
     "playlist",
     "https://media.example/video/index.m3u8"
   );
@@ -358,8 +370,8 @@ test("public media playlists protect keys, maps, low-latency parts and every seg
   const result = await f.serve(media.source);
   const text = await result.text();
   expect(result.status).toBe(200);
-  const attributes = [...text.matchAll(/URI="([^"]+)"/g)].map(
-    (match) => match[1]!
+  const attributes = [...text.matchAll(/URI="([^"]+)"/g)].map((match) =>
+    present(match[1])
   );
   for (const [index, upstream] of [
     "https://keys.example/key",
@@ -367,12 +379,16 @@ test("public media playlists protect keys, maps, low-latency parts and every seg
     "https://media.example/parts/1.m4s",
     "https://cdn.example/parts/2.m4s",
   ].entries()) {
-    destination(attributes[index]!, "bytes", upstream);
+    destination(present(attributes[index]), "bytes", upstream);
   }
-  destination(attributes[4]!, "playlist", "https://media.example/other.m3u8");
-  const segment = text
-    .split("\n")
-    .find((line) => line && !line.startsWith("#"))!;
+  destination(
+    present(attributes[4]),
+    "playlist",
+    "https://media.example/other.m3u8"
+  );
+  const segment = present(
+    text.split("\n").find((line) => line && !line.startsWith("#"))
+  );
   destination(segment, "bytes", "https://media.example/segments/1.ts");
   expect(await statusOf(f.serve(segment))).toBe(200);
   expect(f.requests.at(-1)?.url).toBe("https://media.example/segments/1.ts");
@@ -402,22 +418,22 @@ test.each([
     const media = await f.prepare(source, "playing", target, providerHeaders);
     const master = await f.serve(media.source);
     expect(master.status).toBe(200);
-    sourceHeaders(f.requests.at(-1)!.headers, true);
+    sourceHeaders(present(f.requests.at(-1)).headers, true);
     const text = await master.text();
     const playlists = [...text.matchAll(/URI="([^"]+)"/g)]
-      .map((match) => match[1]!)
+      .map((match) => present(match[1]))
       .concat(text.split("\n").filter((line) => line && !line.startsWith("#")));
     expect(playlists).toHaveLength(3);
     for (const playlist of playlists) {
       const authorized =
-        new URL(new URL(playlist).searchParams.get("url")!).origin ===
+        new URL(present(new URL(playlist).searchParams.get("url"))).origin ===
         new URL(source).origin;
       const result = await f.serve(playlist);
       expect(result.status).toBe(200);
-      sourceHeaders(f.requests.at(-1)!.headers, authorized);
+      sourceHeaders(present(f.requests.at(-1)).headers, authorized);
       const body = await result.text();
       const children = [...body.matchAll(/URI="([^"]+)"/g)]
-        .map((match) => match[1]!)
+        .map((match) => present(match[1]))
         .concat(
           body.split("\n").filter((line) => line && !line.startsWith("#"))
         );
@@ -425,8 +441,8 @@ test.each([
       for (const child of children) {
         expect(await statusOf(f.serve(child))).toBe(200);
         sourceHeaders(
-          f.requests.at(-1)!.headers,
-          new URL(new URL(child).searchParams.get("url")!).origin ===
+          present(f.requests.at(-1)).headers,
+          new URL(present(new URL(child).searchParams.get("url"))).origin ===
             new URL(source).origin
         );
       }
@@ -453,22 +469,22 @@ test("a redirected playlist resolves children at its effective URL without grant
   );
   const media = await f.prepare(source, "playing", target, providerHeaders);
   const master = await f.serve(media.source);
-  sourceHeaders(f.requests.at(-1)!.headers, true);
+  sourceHeaders(present(f.requests.at(-1)).headers, true);
   const all = await master.text();
-  const variant = all
-    .split("\n")
-    .find((line) => line && !line.startsWith("#"))!;
+  const variant = present(
+    all.split("\n").find((line) => line && !line.startsWith("#"))
+  );
   destination(
     variant,
     "playlist",
     "https://redirected.example/path/variant.m3u8"
   );
   const result = await f.serve(variant);
-  sourceHeaders(f.requests.at(-1)!.headers, false);
+  sourceHeaders(present(f.requests.at(-1)).headers, false);
   const segment = linkIn(await result.text());
   destination(segment, "bytes", "https://redirected.example/path/segment.ts");
   expect(await statusOf(f.serve(segment))).toBe(200);
-  sourceHeaders(f.requests.at(-1)!.headers, false);
+  sourceHeaders(present(f.requests.at(-1)).headers, false);
   expect(rawRequest).not.toHaveBeenCalled();
 });
 
@@ -522,11 +538,15 @@ test("forged and stopped public relay capabilities fail before any network reque
   expect(
     await statusOf(f.serve(media.source.replace("/playing/", "/foreign/")))
   ).toBe(404);
-  const originalSignature = new URL(media.source).pathname.split("/").at(-1)!;
-  const repeatedId = new URL(repeated.source).pathname
-    .split("/")
-    .at(-1)!
-    .split("-", 1)[0]!;
+  const originalSignature = present(
+    new URL(media.source).pathname.split("/").at(-1)
+  );
+  const repeatedId = present(
+    present(new URL(repeated.source).pathname.split("/").at(-1)).split(
+      "-",
+      1
+    )[0]
+  );
   const swapped = media.source.replace(
     originalSignature,
     originalSignature.replace(/^[^-]+/, repeatedId)
@@ -633,7 +653,7 @@ test("a 12-hour video's playlist is relayed whole, while Core goes on with other
   expect(links.map((link) => new URL(link).searchParams.get("url"))).toEqual(
     segments
   );
-  expect(await statusOf(f.serve(links.at(-1)!))).toBe(200);
+  expect(await statusOf(f.serve(present(links.at(-1))))).toBe(200);
 });
 
 test("a finished item's segment that fails twice is missing, and asking again for it says the load is stuck", async () => {
@@ -692,10 +712,10 @@ test("a subtitle's failed segment is never missing, which would end the film", a
   }
   const answer = await f.serve(await sourceOf(f.prepare()));
   const master = await answer.text();
-  const subtitles = /URI="([^"]+)"/.exec(master)![1]!;
-  const picture = master
-    .split("\n")
-    .find((line) => line && !line.startsWith("#"))!;
+  const subtitles = present(present(/URI="([^"]+)"/.exec(master))[1]);
+  const picture = present(
+    master.split("\n").find((line) => line && !line.startsWith("#"))
+  );
   expect(await statusOf(f.serve(await firstLink(f, picture)))).toBe(404);
   expect(await statusOf(f.serve(await firstLink(f, subtitles)))).toBe(500);
 });
@@ -820,7 +840,9 @@ test("a refused playlist renews the item once, and the links Core gave read the 
     signal()
   );
   const all = await textOf(f.serve(media.source));
-  const link = all.split("\n").find((line) => line && !line.startsWith("#"))!;
+  const link = present(
+    all.split("\n").find((line) => line && !line.startsWith("#"))
+  );
   destination(link, "playlist", stale);
   for (let reload = 0; reload < 2; reload++) {
     const answer = await f.serve(link);
@@ -878,7 +900,9 @@ test("a renewal reads a master whose address stayed the same afresh, with the re
   expect(answer.status).toBe(200);
   expect(await answer.text()).toContain("9.ts");
   expect(runs).toBe(1);
-  const read = f.requests.findLast((request) => request.url === renewed)!;
+  const read = present(
+    f.requests.findLast((request) => request.url === renewed)
+  );
   expect(read.headers.get("cookie")).toBe("session=renewed");
   const late = await f.relay.prepare(
     "playing",
@@ -889,9 +913,9 @@ test("a renewal reads a master whose address stayed the same afresh, with the re
   );
   await f.serve(late.source);
   expect(
-    f.requests
-      .findLast((request) => request.url === source)!
-      .headers.get("cookie")
+    present(
+      f.requests.findLast((request) => request.url === source)
+    ).headers.get("cookie")
   ).toBe("session=renewed");
 });
 
@@ -937,7 +961,9 @@ test("a finished playlist's refused segment renews the item and reads its renewe
   const answer = await f.serve(segment);
   expect(answer.status).toBe(200);
   expect(runs).toBe(1);
-  expect(f.requests.at(-1)!.url).toBe("https://media.example/1.ts?sig=new");
+  expect(present(f.requests.at(-1)).url).toBe(
+    "https://media.example/1.ts?sig=new"
+  );
 });
 
 async function ageing(
@@ -990,11 +1016,16 @@ async function ageing(
   };
   const given = async () => {
     const [sounds, pictures] = await links(media.source);
-    return [...(await links(pictures!)), ...(await links(sounds!))];
+    return [
+      ...(await links(present(pictures))),
+      ...(await links(present(sounds))),
+    ];
   };
   const first = await given();
   const link = (name: string) =>
-    first.find((url) => new URL(url).searchParams.get("url") === at(name, 0))!;
+    present(
+      first.find((url) => new URL(url).searchParams.get("url") === at(name, 0))
+    );
   const renew = async () => {
     refuse("v1.ts");
     await f.serve(link("v1.ts"));
@@ -1011,9 +1042,9 @@ test("links of every age read the latest renewal, also where picture and sound s
     for (const link of all) {
       expect(await statusOf(f.serve(link))).toBe(200);
       const name = new URL(
-        new URL(link).searchParams.get("url")!
+        present(new URL(link).searchParams.get("url"))
       ).pathname.slice(1);
-      expect(f.requests.at(-1)!.url).toBe(at(name));
+      expect(present(f.requests.at(-1)).url).toBe(at(name));
     }
     all.push(...(await given()));
   }
@@ -1034,7 +1065,7 @@ test("a shared key's first link lives on after one of its lists changed its leng
   );
   for (let renewals = 1; renewals <= 2; renewals++) await renew();
   expect(await statusOf(f.serve(link("key")))).toBe(200);
-  expect(f.requests.at(-1)!.url).toBe(at("key"));
+  expect(present(f.requests.at(-1)).url).toBe(at("key"));
   expect(item.age).toBe(2);
 });
 
@@ -1190,17 +1221,27 @@ test("a finished playlist's refused init file or key renews the item and reads i
   );
   const answer = await f.serve(await firstLink(f, media.source));
   const text = await answer.text();
-  const uris = [...text.matchAll(/URI="([^"]+)"/g)].map((match) => match[1]!);
-  destination(uris[0]!, "bytes", "https://media.example/init.mp4?sig=old");
-  destination(uris[1]!, "bytes", "https://media.example/key?sig=old");
+  const uris = [...text.matchAll(/URI="([^"]+)"/g)].map((match) =>
+    present(match[1])
+  );
+  destination(
+    present(uris[0]),
+    "bytes",
+    "https://media.example/init.mp4?sig=old"
+  );
+  destination(present(uris[1]), "bytes", "https://media.example/key?sig=old");
   for (const name of ["init.mp4", "key"])
     f.replies.set(`https://media.example/${name}?sig=old`, () =>
       response(`https://media.example/${name}?sig=old`, "", { status: 403 })
     );
-  expect(await statusOf(f.serve(uris[0]!))).toBe(200);
-  expect(f.requests.at(-1)!.url).toBe("https://media.example/init.mp4?sig=new");
-  expect(await statusOf(f.serve(uris[1]!))).toBe(200);
-  expect(f.requests.at(-1)!.url).toBe("https://media.example/key?sig=new");
+  expect(await statusOf(f.serve(present(uris[0])))).toBe(200);
+  expect(present(f.requests.at(-1)).url).toBe(
+    "https://media.example/init.mp4?sig=new"
+  );
+  expect(await statusOf(f.serve(present(uris[1])))).toBe(200);
+  expect(present(f.requests.at(-1)).url).toBe(
+    "https://media.example/key?sig=new"
+  );
   expect(runs).toBe(1);
 });
 
@@ -1226,7 +1267,7 @@ test("an endless stream renews on each expiry its segments answered between", as
       current: { source },
       renew: () =>
         Promise.try(() => {
-          publish(signatures[runs++]!);
+          publish(present(signatures[runs++]));
           return { source };
         }),
     };
@@ -1298,9 +1339,9 @@ test("an endless stream whose renewed segments are refused too spends its renewa
     return all.split("\n").filter((line) => line && !line.startsWith("#"));
   };
   const [first, second] = await links();
-  expect(await statusOf(f.serve(first!))).toBe(403);
+  expect(await statusOf(f.serve(present(first)))).toBe(403);
   expect(runs).toBe(1);
-  expect(await statusOf(f.serve(second!))).toBe(403);
+  expect(await statusOf(f.serve(present(second)))).toBe(403);
   expect(runs).toBe(1);
   expect(renewal.spent).toBeFalsy();
   await Bun.sleep(5);

@@ -17,7 +17,7 @@ import type {
 } from "../src/shared/protocol";
 import { resultOk, resultRefused } from "./hub-authority.fixture";
 import { atOnce, liveFixture } from "./live-input.fixture";
-import { closed, listening } from "./values.fixture";
+import { present, closed, listening } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const fetchLocal = globalThis.fetch;
@@ -99,7 +99,7 @@ async function fixture() {
       socket,
       messages,
       get state() {
-        return state!;
+        return present(state);
       },
       command: (action: Action, targetDeviceId?: string) => {
         const { promise, resolve, reject } =
@@ -333,9 +333,9 @@ void test(
       await until(
         () => !!f.tv.state.player.playbackId && !!f.host.state.player.playbackId
       );
-      const tvPlayback = f.tv.state.player.playbackId!,
-        hostPlayback = f.host.state.player.playbackId!;
-      const outputs = f.tv.state.playbacks!.map((playback) => ({
+      const tvPlayback = present(f.tv.state.player.playbackId),
+        hostPlayback = present(f.host.state.player.playbackId);
+      const outputs = present(f.tv.state.playbacks).map((playback) => ({
         id: playback.id,
         outputs: playback.outputs,
       }));
@@ -343,7 +343,7 @@ void test(
       await until(() => f.phone.state.controlling === tvId);
       assert.equal(f.phone.state.player.playbackId, tvPlayback);
       assert.deepEqual(
-        f.phone.state.playbacks!.map((playback) => ({
+        present(f.phone.state.playbacks).map((playback) => ({
           id: playback.id,
           outputs: playback.outputs,
         })),

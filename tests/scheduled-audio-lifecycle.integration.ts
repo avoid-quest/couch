@@ -11,7 +11,7 @@ import {
 
 import { createScheduledAudio } from "../src/server/scheduled-audio";
 import type { PlayerState } from "../src/shared/protocol";
-import { closed, listening } from "./values.fixture";
+import { present, closed, listening } from "./values.fixture";
 
 async function until(predicate: () => boolean) {
   const deadline = Date.now() + 5_000;
@@ -114,37 +114,37 @@ void test("retired FFmpeg stderr, error and close cannot change the replacement 
     await programme(t);
   group.send({ type: "load", playbackId: "A", source: url });
   await until(() => requested() >= 1 && children.length > 0);
-  children[0]!.stderr.write("Duration: 00:00:12.00\n");
+  present(children[0]).stderr.write("Duration: 00:00:12.00\n");
   group.members([{ deviceId: "unconnected", level: 90 }]);
   assert.equal(
-    states.at(-1)!.duration,
+    present(states.at(-1)).duration,
     12,
     "current run metadata remains valid"
   );
   group.send({ type: "load", playbackId: "B", source: url, radio: true });
   await until(() => requested() >= 2 && children.length >= 2);
-  children[0]!.stderr.write("Duration: 00:09:59.00\n");
-  children[0]!.emit("error", new Error("retired error"));
-  children[0]!.emit("close", 1);
+  present(children[0]).stderr.write("Duration: 00:09:59.00\n");
+  present(children[0]).emit("error", new Error("retired error"));
+  present(children[0]).emit("close", 1);
   group.members([{ deviceId: "unconnected", level: 80 }]);
-  assert.equal(states.at(-1)!.playbackId, "B");
+  assert.equal(present(states.at(-1)).playbackId, "B");
   assert.equal(
-    states.at(-1)!.duration,
+    present(states.at(-1)).duration,
     null,
     "A's late Duration must not become B's duration"
   );
-  assert.equal(states.at(-1)!.seekable, false);
+  assert.equal(present(states.at(-1)).seekable, false);
   assert.deepEqual(errors, []);
-  children[1]!.stderr.write("Duration: 00:00:25.00\n");
+  present(children[1]).stderr.write("Duration: 00:00:25.00\n");
   group.members([{ deviceId: "unconnected", level: 70 }]);
-  assert.equal(states.at(-1)!.duration, 25);
+  assert.equal(present(states.at(-1)).duration, 25);
   assert.equal(
-    states.at(-1)!.seekable,
+    present(states.at(-1)).seekable,
     false,
     "current radio metadata retains its seekability"
   );
-  children[1]!.emit("close", 1);
-  assert.equal(states.at(-1)!.status, "error");
+  present(children[1]).emit("close", 1);
+  assert.equal(present(states.at(-1)).status, "error");
   assert.equal(
     errors.length,
     1,
@@ -155,7 +155,7 @@ void test("retired FFmpeg stderr, error and close cannot change the replacement 
 void test("what comes next is decoded while its forerunner plays, and heard of only at its turn", async (t) => {
   const { group, states, children, url } = await programme(t),
     decodes = (child: (typeof children)[number]) =>
-      child.stdio[3]!.write(Buffer.alloc(192_000));
+      present(child.stdio[3]).write(Buffer.alloc(192_000));
   group.send({ type: "load", playbackId: "A", source: url });
   await until(() => children.length === 1);
   group.send({
@@ -163,13 +163,13 @@ void test("what comes next is decoded while its forerunner plays, and heard of o
     load: { type: "load", playbackId: "B", source: `${url}?b` },
   });
   await until(() => children.length === 2);
-  decodes(children[1]!);
-  children[1]!.stderr.write("Duration: 00:00:25.00\n");
+  decodes(present(children[1]));
+  present(children[1]).stderr.write("Duration: 00:00:25.00\n");
   await sleep(50);
   assert.ok(states.every(({ playbackId }) => playbackId === "A"));
   group.send({ type: "load", playbackId: "B", source: `${url}?b` });
-  assert.equal(states.at(-1)!.playbackId, "B");
-  assert.equal(states.at(-1)!.duration, 25);
+  assert.equal(present(states.at(-1)).playbackId, "B");
+  assert.equal(present(states.at(-1)).duration, 25);
   assert.equal(children.length, 2, "it isn't opened again");
 
   group.send({
@@ -177,9 +177,9 @@ void test("what comes next is decoded while its forerunner plays, and heard of o
     load: { type: "load", playbackId: "C", source: `${url}?c` },
   });
   await until(() => children.length === 3);
-  children[2]!.emit("close", 1);
-  assert.equal(states.at(-1)!.playbackId, "B");
-  assert.notEqual(states.at(-1)!.status, "error");
+  present(children[2]).emit("close", 1);
+  assert.equal(present(states.at(-1)).playbackId, "B");
+  assert.notEqual(present(states.at(-1)).status, "error");
   group.send({ type: "load", playbackId: "C", source: `${url}?c` });
   await until(() => children.length === 4);
 
@@ -188,10 +188,10 @@ void test("what comes next is decoded while its forerunner plays, and heard of o
     load: { type: "load", playbackId: "D", source: `${url}?d` },
   });
   await until(() => children.length === 5);
-  const kill = t.mock.method(children[4]!, "kill", () => true);
+  const kill = t.mock.method(present(children[4]), "kill", () => true);
   group.send({ type: "pause", playbackId: "C", paused: true });
   assert.equal(kill.mock.callCount(), 1);
-  assert.equal(states.at(-1)!.status, "paused");
+  assert.equal(present(states.at(-1)).status, "paused");
 });
 
 void test("an item that fails takes what was made ready after it along", async (t) => {
@@ -203,9 +203,9 @@ void test("an item that fails takes what was made ready after it along", async (
     load: { type: "load", playbackId: "B", source: `${url}?b` },
   });
   await until(() => children.length === 2);
-  const kill = t.mock.method(children[1]!, "kill", () => true);
-  children[0]!.emit("close", 1);
-  assert.equal(states.at(-1)!.status, "error");
+  const kill = t.mock.method(present(children[1]), "kill", () => true);
+  present(children[0]).emit("close", 1);
+  assert.equal(present(states.at(-1)).status, "error");
   assert.equal(kill.mock.callCount(), 1);
 });
 
@@ -253,16 +253,16 @@ void test("a live picture-only group plays on its plain timeline when the decode
   const url = `http://127.0.0.1:${(source.address() as { port: number }).port}/live`;
   group.send({ type: "load", playbackId: "A", source: url, live: true });
   await until(() => children.length > 0);
-  children[0]!.emit("close", 1);
+  present(children[0]).emit("close", 1);
   await until(() => states.at(-1)?.timeline?.mapping === "unavailable");
-  assert.notEqual(states.at(-1)!.status, "error");
-  assert.equal(states.at(-1)!.error, null);
+  assert.notEqual(present(states.at(-1)).status, "error");
+  assert.equal(present(states.at(-1)).error, null);
   group.members([{ deviceId: "speaker", level: 100 }]);
   await until(() => children.length > 1);
   group.members([{ deviceId: "speaker", level: 90 }]);
-  assert.equal(states.at(-1)!.volume, 90);
-  assert.equal(states.at(-1)!.timeline, undefined);
-  children[1]!.emit("close", 1);
+  assert.equal(present(states.at(-1)).volume, 90);
+  assert.equal(present(states.at(-1)).timeline, undefined);
+  present(children[1]).emit("close", 1);
 });
 
 void test("a picture without sound still plays its last second when a room joins", async (t) => {

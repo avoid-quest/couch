@@ -12,7 +12,7 @@ import WebSocket from "ws";
 
 import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
-import { answerTo, statusOf, bodyOf } from "./values.fixture";
+import { present, answerTo, statusOf, bodyOf } from "./values.fixture";
 
 async function readConnection(response: Response) {
   const connection = await bodyOf<{
@@ -49,7 +49,7 @@ async function until(predicate: () => boolean | Promise<boolean>) {
   }
 }
 async function fixture(t: TestContext, allowLanHttp = false) {
-  const [name, entries] = candidate!;
+  const [name, entries] = present(candidate);
   const { address } = selectLan({ [name]: entries }, name);
   const directory = await mkdtemp(join(tmpdir(), "couch-lan-http-"));
   const previous = process.env.COUCH_LAN_INTERFACE,

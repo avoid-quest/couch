@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { ExtractionError } from "../src/server/media-errors";
 import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
+import { present } from "./values.fixture";
 
 const SC_ORIGIN = "https://streamingcommunityz.place";
 const VIX_TOKEN = "aff47512f4e237ec21d794b0d15b03c7";
@@ -70,20 +71,20 @@ describe("StreamingCommunity playback and inspect", () => {
         fetch: fetchImpl,
       }
     );
-    expect(media!.source).toBe(masterUrl);
+    expect(present(media).source).toBe(masterUrl);
     expect(seen.filter((url) => url === watchPage)).toHaveLength(1);
-    expect(media!.hls).toBe(true);
-    expect(media!.hlsMaxHeight).toBe(480);
-    expect(media!.videoQualities).toEqual({
+    expect(present(media).hls).toBe(true);
+    expect(present(media).hlsMaxHeight).toBe(480);
+    expect(present(media).videoQualities).toEqual({
       best: "Up to 720p",
       "1080p": "Up to 720p",
       "720p": "Up to 720p",
       "480p": "Up to 480p",
     });
-    expect(media!.subtitles).toBeUndefined();
-    expect(media!.preview?.metadata?.kind).toBe("cues");
-    expect(media!.headers?.referer).toBe(VIX_EMBED);
-    expect(media!.metadata).toEqual({
+    expect(present(media).subtitles).toBeUndefined();
+    expect(present(media).preview?.metadata?.kind).toBe("cues");
+    expect(present(media).headers?.referer).toBe(VIX_EMBED);
+    expect(present(media).metadata).toEqual({
       title: "In nome di altri",
       thumbnail: `https://cdn.${new URL(SC_ORIGIN).hostname}/images/poster.jpg`,
       duration: 5700,
@@ -199,10 +200,10 @@ describe("StreamingCommunity playback and inspect", () => {
       output: { picture: false, sound: true },
       fetch: fetchImpl,
     });
-    expect(media!.source).toBe(masterUrl);
-    expect(media!.hls).toBe(true);
-    expect(media!.hlsMaxHeight).toBeUndefined();
-    expect(media!.audioOnly).toBeUndefined();
+    expect(present(media).source).toBe(masterUrl);
+    expect(present(media).hls).toBe(true);
+    expect(present(media).hlsMaxHeight).toBeUndefined();
+    expect(present(media).audioOnly).toBeUndefined();
 
     for (const [iframeBody, embedBody] of [
       [`<iframe src="https://evil.example/embed/803748"></iframe>`, vixHtml],

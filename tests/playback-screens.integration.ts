@@ -22,7 +22,7 @@ import type {
 import { resultOk } from "./hub-authority.fixture";
 import { addStation, joined, until } from "./joined-rooms.fixture";
 import { liveFixture } from "./live-input.fixture";
-import { listening } from "./values.fixture";
+import { present, listening } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 void test(
@@ -80,14 +80,14 @@ void test(
       return {
         messages,
         get state() {
-          return state!;
+          return present(state);
         },
         report: (player: Partial<PlayerState>) =>
           socket.send(
             JSON.stringify({
               type: "player",
               state: {
-                ...state!.player,
+                ...present(state).player,
                 buffering: false,
                 duration: 100,
                 seekable: true,
@@ -129,7 +129,7 @@ void test(
         })
       );
       await until(() => loads(tv.messages) === 1);
-      const playbackId = tv.state.player.playbackId!;
+      const playbackId = present(tv.state.player.playbackId);
       const picture: MediaTrack[] = [
         {
           id: "video",
@@ -211,8 +211,8 @@ void test(
       const playing = () =>
         states()[tv.id] === "playing" && states()[laptop.id] === "playing";
       const report = setInterval(() => {
-        tv.report({ playbackId: tv.load()!.playbackId });
-        laptop.report({ playbackId: laptop.load()!.playbackId });
+        tv.report({ playbackId: present(tv.load()).playbackId });
+        laptop.report({ playbackId: present(laptop.load()).playbackId });
       }, 100);
       try {
         await until(playing);
@@ -277,7 +277,7 @@ void test(
         picture: false,
       });
       tv.report({
-        playbackId: tv.load()!.playbackId,
+        playbackId: present(tv.load()).playbackId,
         status: "paused",
         position: 12,
       });
@@ -286,7 +286,7 @@ void test(
           .slice(loads)
           .some((m) => m.type === "player" && m.command.type === "load")
       );
-      assert.notEqual(tv.load()!.paused, true);
+      assert.notEqual(present(tv.load()).paused, true);
     } finally {
       await f.close();
     }
@@ -325,7 +325,7 @@ void test(
           !!f.receiver.state.playbacks?.some((p) => p.mode === "relaxed")
       );
       const loads = tv.messages.length;
-      const { playbackId } = tv.load()!;
+      const { playbackId } = present(tv.load());
       await f.receiver.command({
         type: "output",
         deviceId: laptop.id,
@@ -338,7 +338,7 @@ void test(
           .slice(loads)
           .some((m) => m.type === "player" && m.command.type === "load")
       );
-      assert.equal(tv.load()!.paused, true);
+      assert.equal(present(tv.load()).paused, true);
     } finally {
       await f.close();
     }
@@ -424,7 +424,7 @@ void test(
         told(from).map(({ type }) => type),
         ["follow", "volume"]
       );
-      assert.equal(tv.load()!.playbackId, playbackId);
+      assert.equal(present(tv.load()).playbackId, playbackId);
     } finally {
       await f.close();
     }
@@ -547,7 +547,7 @@ async function songs(t: TestContext) {
   const asked: string[] = [],
     readers = new Set<object>();
   const server = createServer((request, response) => {
-    asked.push(request.url!);
+    asked.push(present(request.url));
     response.writeHead(200, {
       "Content-Type": "audio/wav",
       "Content-Length": wav.length,
@@ -587,7 +587,7 @@ async function songs(t: TestContext) {
       const { playbackId } = tv.state.player;
       tv.report({ playbackId, position: 12, duration: 100, seekable: true });
       await until(() => tv.state.player.seekable);
-      await run({ type: "seek", playbackId: playbackId!, position });
+      await run({ type: "seek", playbackId: present(playbackId), position });
     },
     ready: async (id: string) => {
       const next = () =>
@@ -596,7 +596,7 @@ async function songs(t: TestContext) {
             command.type === "next" && command.load.source.includes(id)
         );
       await until(() => !!next());
-      const command = next()!;
+      const command = present(next());
       assert.ok(command.type === "next");
       return command.load;
     },
@@ -609,7 +609,7 @@ void test(
   async (t) => {
     const { tv, told, asked, run, add, seek, ready } = await songs(t);
     const turnTo = async (id: string, turn = tv.messages.length) => {
-      await until(() => tv.load()!.source.includes(id));
+      await until(() => present(tv.load()).source.includes(id));
       return told(turn).map((command) => command.type);
     };
     await add("two");
@@ -628,10 +628,10 @@ void test(
     const [first] = await turnTo("two");
     assert.equal(first, "load");
     assert.deepEqual(
-      [tv.load()!.playbackId, tv.load()!.source],
+      [present(tv.load()).playbackId, present(tv.load()).source],
       [playbackId, source]
     );
-    assert.equal(tv.load()!.preferences?.subtitles, "off");
+    assert.equal(present(tv.load()).preferences?.subtitles, "off");
     assert.deepEqual(
       asked.slice(before),
       [],
@@ -671,7 +671,7 @@ for (const [what, action, keeps] of [
       if (action)
         await run(
           action.type === "next"
-            ? { ...action, playbackId: tv.state.player.playbackId! }
+            ? { ...action, playbackId: present(tv.state.player.playbackId) }
             : action
         );
       else {
@@ -683,7 +683,7 @@ for (const [what, action, keeps] of [
         await until(() => tv.state.player.status === "ended");
       }
       await sleep(200);
-      assert.equal(readers.has(reader!), keeps);
+      assert.equal(readers.has(present(reader)), keeps);
       assert.equal(tv.state.player.playbackId === playbackId, keeps);
     }
   );
@@ -802,7 +802,7 @@ for (const began of [
           deviceId: tv.id,
         });
         await until(() => !!tv.load());
-        const { playbackId } = tv.load()!;
+        const { playbackId } = present(tv.load());
         if (began === "once its player was there") {
           tv.report({
             playbackId,

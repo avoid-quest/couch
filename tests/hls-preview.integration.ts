@@ -15,7 +15,7 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { publicSite } from "./public-site.fixture";
-import { statusOf } from "./values.fixture";
+import { present, statusOf } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const declaration =
@@ -118,13 +118,13 @@ for (const mode of ["vod", "live", "absent"])
           message.type === "player" && message.command.type === "load"
       )
     );
-    assert.equal(state!.player.error, null);
+    assert.equal(present(state).player.error, null);
     assert.deepEqual(upstream.slice(0, 2), [
       "https://source.example/original/master.m3u8",
       "https://source.example/redirected/video.m3u8",
     ]);
     assert.equal(preview.length, 0, "No preview request on playback startup");
-    const url = `${hub.origin}/api/playback-preview?playbackId=${state!.player.playbackId}`;
+    const url = `${hub.origin}/api/playback-preview?playbackId=${present(state).player.playbackId}`;
     assert.equal(await statusOf(fetch(url)), 401);
     assert.equal(preview.length, 0);
     const response = await fetch(url, {

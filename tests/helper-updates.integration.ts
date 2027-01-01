@@ -25,7 +25,7 @@ import {
   useHelper,
   type Helper,
 } from "../src/server/helpers";
-import { statusOf } from "./values.fixture";
+import { present, statusOf } from "./values.fixture";
 
 const options = { skip: process.platform !== "linux", timeout: 10_000 };
 const program = (version: string) => `#!/bin/sh\nprintf '%s\\n' '${version}'\n`;
@@ -166,7 +166,7 @@ void test(
     assert.equal(result.items.length, 1);
     for (const item of result.items) {
       assert.equal(item.status, "error");
-      assert.match(item.error!, /have not been started/);
+      assert.match(present(item.error), /have not been started/);
       assert.equal(item.version, null);
     }
     assert.deepEqual(f.state.requests, []);
@@ -384,9 +384,9 @@ void test(
     const leftovers = ["yt-dlp", "hold.json", "pins"].map((entry) =>
       join(f.helpers, entry)
     );
-    mkdirSync(join(leftovers[0]!, "2026.09.01"), { recursive: true });
-    mkdirSync(leftovers[2]!, { recursive: true });
-    writeFileSync(leftovers[1]!, "{}");
+    mkdirSync(join(present(leftovers[0]), "2026.09.01"), { recursive: true });
+    mkdirSync(present(leftovers[2]), { recursive: true });
+    writeFileSync(present(leftovers[1]), "{}");
     startHelpers(f.helpers);
     await helper("ffmpeg");
     const items = await f.check();

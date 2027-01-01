@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { createGuide } from "../src/server/iptv";
-import { statusOf, bodyOf } from "./values.fixture";
+import { present, statusOf, bodyOf } from "./values.fixture";
 
 void test("an edit with a null guide URL removes the guide and its programmes; a blank one keeps it", async () => {
   const now = new Date(),
@@ -39,11 +39,13 @@ void test("an edit with a null guide URL removes the guide and its programmes; a
       () => ({ device: null, authority: "host", claimAvailable: false })
     );
   const listed = async () =>
-    (
-      (await bodyOf(call("/sources"))) as {
-        sources: { hasGuide: boolean; programCount: number }[];
-      }
-    ).sources[0]!;
+    present(
+      (
+        (await bodyOf(call("/sources"))) as {
+          sources: { hasGuide: boolean; programCount: number }[];
+        }
+      ).sources[0]
+    );
   try {
     const created = await call("/sources", {
       name: "TV",
@@ -61,7 +63,7 @@ void test("an edit with a null guide URL removes the guide and its programmes; a
     const { channels: guided } = (await response.json()) as {
       channels: { id: string }[];
     };
-    assert.equal(guide.programmeAt(guided[0]!.id).now?.title, "News");
+    assert.equal(guide.programmeAt(present(guided[0]).id).now?.title, "News");
     assert.equal(
       await statusOf(
         call(`/sources/${source.id}`, { name: "TV", guideUrl: "" })

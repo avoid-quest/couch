@@ -16,7 +16,7 @@ import type {
 import type { OpusDecoder } from "../src/client/session/live-opus";
 import { liveRingReader, type LiveRing } from "../src/client/session/live-ring";
 import { sendspinVolume } from "../src/shared/volume";
-import { never } from "./values.fixture";
+import { present, never } from "./values.fixture";
 
 class FixtureCore {
   config!: { onStateChange(state: unknown): void };
@@ -149,7 +149,7 @@ class FixtureNode {
         } else if (message.type === "chunk") {
           this.chunks++;
           this.frames.push(message.chunk.frame + message.offset);
-          this.lengths.push(message.chunk.channels[0]!.length);
+          this.lengths.push(present(message.chunk.channels[0]).length);
         }
       };
     },
@@ -160,7 +160,7 @@ class FixtureNode {
   connect() {}
   disconnect() {}
   report(stats: LiveStats) {
-    this.feed!.postMessage({ epoch: this.epoch, stats });
+    present(this.feed).postMessage({ epoch: this.epoch, stats });
   }
 }
 let nodes: FixtureNode[] = [];
@@ -292,7 +292,7 @@ test("a Worker whose script doesn't load tells its owner, and connecting fails",
   const stopped: Error[] = [];
   player.onStopped = (reason) => stopped.push(reason);
   const connecting = player.connect();
-  workers[0]!.onerror({ message: "Failed to fetch" });
+  present(workers[0]).onerror({ message: "Failed to fetch" });
   await expect(connecting).rejects.toThrow("Couch's player stopped.");
   expect(stopped).toHaveLength(1);
   player.destroy();
@@ -309,15 +309,15 @@ test("a join takes the Worker that waits for it, a group doesn't, and one that f
   live().destroy();
   expect(ready.feed).toBeDefined();
   getReady();
-  const failed = workers.at(-1)!;
+  const failed = present(workers.at(-1));
   failed.onerror({ message: "Out of memory" });
   expect(failed.isEnded).toBe(true);
   live().destroy();
   expect(failed.feed).toBeUndefined();
-  expect(workers.at(-1)!.feed).toBeDefined();
+  expect(present(workers.at(-1)).feed).toBeDefined();
   getReady();
   endReady();
-  expect(workers.at(-1)!.isEnded).toBe(true);
+  expect(present(workers.at(-1)).isEnded).toBe(true);
   expect(ready.isEnded).toBe(false);
 });
 
@@ -329,7 +329,7 @@ test("a Worker that waits loads the decoder, and tells the page where that fails
   await import("../src/client/session/live-feed-worker");
   globalThis.reportError = told;
   opus = Promise.reject(failure);
-  self.onmessage!(new MessageEvent("message", { data: { type: "ready" } }));
+  self.dispatchEvent(new MessageEvent("message", { data: { type: "ready" } }));
   await Bun.sleep(0);
   expect(told.mock.calls).toEqual([[failure]]);
   globalThis.reportError = reportError;
@@ -343,7 +343,7 @@ test("an error in a running Worker doesn't stop its player", () => {
   player.onStopped = (reason) => stopped.push(reason);
   const logged = console.error;
   console.error = () => {};
-  workers[0]!.onerror({ message: "Uncaught TypeError" });
+  present(workers[0]).onerror({ message: "Uncaught TypeError" });
   console.error = logged;
   expect(stopped).toEqual([]);
   player.destroy();
@@ -359,12 +359,12 @@ test("a tap after a failed worklet load starts sound on the same Live player", a
     loaded();
     await retry;
     passes(readsMs);
-    cores[0]!.onAudioData({
+    present(cores[0]).onAudioData({
       serverTimeUs: 100_000,
       sampleRate: 48_000,
       samples: [new Float32Array(240), new Float32Array(240)],
     });
-    expect(nodes[0]!.chunks).toBe(1);
+    expect(present(nodes[0]).chunks).toBe(1);
   } finally {
     player.destroy();
   }
@@ -510,11 +510,11 @@ test("the page says that it plays only while its Live player has a context", asy
 test("a stream cleared while the worklet loads still counts the loss the worklet reports", async () => {
   const player = live();
   const unlocked = player.unlock();
-  cores[0]!.onStreamClear();
+  present(cores[0]).onStreamClear();
   loaded();
   await unlocked;
-  nodes[0]!.report({ ...noStats(), chunks: 200, lost: 3 });
-  flush(cores[0]!);
+  present(nodes[0]).report({ ...noStats(), chunks: 200, lost: 3 });
+  flush(present(cores[0]));
   expect(player.sampleLoss(true)).toBe(3);
   player.destroy();
 });
@@ -525,12 +525,12 @@ test("a Live listener plays the volume Core sends as loud as a lone Device, and 
     const unlocked = player.unlock();
     loaded();
     await unlocked;
-    const core = cores[0]!;
+    const core = present(cores[0]);
     for (const volume of [100, 80, 50, 30, 10]) {
       core.volume = sendspinVolume(volume);
       flush(core);
       expect(
-        Math.abs(20 * Math.log10(gains.at(-1)! / (volume / 100)))
+        Math.abs(20 * Math.log10(present(gains.at(-1)) / (volume / 100)))
       ).toBeLessThan(0.3);
     }
     core.muted = true;
@@ -560,15 +560,15 @@ test("Live's chunks go to the worklet at once, one after the other, and only wha
     loaded();
     await unlocked;
     for (const atUs of [200_000, 205_400, 209_700, 220_000, 225_000])
-      cores[0]!.onAudioData(sent(atUs));
-    expect(nodes[0]!.frames).toEqual([
+      present(cores[0]).onAudioData(sent(atUs));
+    expect(present(nodes[0]).frames).toEqual([
       0,
       240,
       480,
       expect.any(Number),
       expect.any(Number),
     ]);
-    const [, , third, fourth, fifth] = nodes[0]!.frames as [
+    const [, , third, fourth, fifth] = present(nodes[0]).frames as [
       number,
       number,
       number,
@@ -577,9 +577,9 @@ test("Live's chunks go to the worklet at once, one after the other, and only wha
     ];
     expect((fourth - third) / 48).toBeCloseTo(10.3, 1);
     expect(fifth - fourth).toBe(240);
-    cores[0]!.onStreamClear();
-    cores[0]!.onAudioData(sent(900_000));
-    expect(nodes[0]!.frames.at(-1)).toBe(0);
+    present(cores[0]).onStreamClear();
+    present(cores[0]).onAudioData(sent(900_000));
+    expect(present(nodes[0]).frames.at(-1)).toBe(0);
   } finally {
     player.destroy();
   }
@@ -592,9 +592,9 @@ test("Live's sound is handed over to the player, so that no copy of it stays beh
     loaded();
     await unlocked;
     const chunks = [200_000, 205_000].map(sent);
-    for (const chunk of chunks) cores[0]!.onAudioData(chunk);
-    expect(nodes[0]!.frames).toEqual([0, 240]);
-    expect(nodes[0]!.lengths).toEqual([240, 240]);
+    for (const chunk of chunks) present(cores[0]).onAudioData(chunk);
+    expect(present(nodes[0]).frames).toEqual([0, 240]);
+    expect(present(nodes[0]).lengths).toEqual([240, 240]);
     expect(
       chunks.flatMap(({ samples }) => samples.map(({ length }) => length))
     ).toEqual([0, 0, 0, 0]);
@@ -612,10 +612,10 @@ test("Live's Opus is decoded with libopus as it comes, and by the SDK where that
     const unlocked = player.unlock();
     loaded();
     await unlocked;
-    const core = cores[0]!;
+    const core = present(cores[0]);
     core.currentFormat.codec = "opus";
     core.handleBinaryMessage(packet(200_000));
-    expect(nodes[0]!.chunks).toBe(0);
+    expect(present(nodes[0]).chunks).toBe(0);
     const reset = mock(() => {});
     ready({
       decode: () => [new Float32Array(240), new Float32Array(240)],
@@ -624,7 +624,7 @@ test("Live's Opus is decoded with libopus as it comes, and by the SDK where that
     await opus;
     core.handleBinaryMessage(packet(205_000));
     core.handleBinaryMessage(packet(210_000));
-    expect(nodes[0]!.frames).toEqual([0, 240]);
+    expect(present(nodes[0]).frames).toEqual([0, 240]);
     expect(core.decodes).toBe(0);
     core.onStreamClear();
     expect(reset).toHaveBeenCalledTimes(1);
@@ -637,9 +637,9 @@ test("Live's Opus is decoded with libopus as it comes, and by the SDK where that
   try {
     await opus.catch(() => {});
     await Promise.resolve();
-    cores[1]!.currentFormat.codec = "opus";
-    cores[1]!.handleBinaryMessage(packet(200_000));
-    expect(cores[1]!.decodes).toBe(1);
+    present(cores[1]).currentFormat.codec = "opus";
+    present(cores[1]).handleBinaryMessage(packet(200_000));
+    expect(present(cores[1]).decodes).toBe(1);
   } finally {
     logged.mockRestore();
     other.destroy();
@@ -679,7 +679,7 @@ test("where no worklet plays well the page starts Live's sound itself, and none 
       send = (count: number) => {
         for (let i = 0; i < count; i++) {
           passes(5);
-          cores[0]!.onAudioData(sent(nowMs * 1000));
+          present(cores[0]).onAudioData(sent(nowMs * 1000));
         }
       };
     context.state = "suspended";
@@ -699,7 +699,7 @@ test("where no worklet plays well the page starts Live's sound itself, and none 
     held = undefined;
     expect(starts).toHaveLength(2);
     expect(seers.size).toBe(0);
-    cores[0]!.onStreamClear();
+    present(cores[0]).onStreamClear();
     starts.length = 0;
     send(8);
     expect(starts).toEqual([]);
@@ -711,12 +711,12 @@ test("where no worklet plays well the page starts Live's sound itself, and none 
 
 function room() {
   const player = new LivePlayer({}, false),
-    core = cores.at(-1)!;
+    core = present(cores.at(-1));
   const unlock = async () => {
     const unlocked = player.unlock();
     loaded();
     await unlocked;
-    return nodes.at(-1)!;
+    return present(nodes.at(-1));
   };
   const send = (fromMs: number, toMs: number) => {
     for (let ms = fromMs; ms < toMs; ms += 60)
@@ -729,7 +729,7 @@ function room() {
   return { player, core, unlock, send };
 }
 const frameOf = (core: FixtureCore, ms: number) =>
-  (1 + (core.runsSince! + ms - core.nowUs / 1000) / 1000) * 48_000;
+  (1 + (present(core.runsSince) + ms - core.nowUs / 1000) / 1000) * 48_000;
 
 test("a room plays what came before its output ran, or before a tap allowed sound", async () => {
   const { player, core, unlock, send } = room();
@@ -738,7 +738,9 @@ test("a room plays what came before its output ran, or before a tap allowed soun
     core.runFrom(10_000_000);
     const node = await unlock();
     passes(readsMs);
-    const first = Math.round((node.frames[0]! - frameOf(core, 0)) / 2880);
+    const first = Math.round(
+      (present(node.frames[0]) - frameOf(core, 0)) / 2880
+    );
     expect(first).toBeGreaterThanOrEqual(166);
     expect(node.frames.length).toBeWithin(66, 76);
     for (const [i, frame] of node.frames.entries())
@@ -758,14 +760,14 @@ test("a room plays by its first readings, and slides to those of half a second w
   try {
     core.runFrom(0);
     const node = await unlock(),
-      context = contexts.at(-1)!;
+      context = present(contexts.at(-1));
     context.told = 0.04;
     send(0, 30_000);
     passes(readsMs);
     const { epoch } = node,
       early = node.chunks;
     const off = () => {
-      const ms = (node.frames.at(-1)! - frameOf(core, 0)) / 48;
+      const ms = (present(node.frames.at(-1)) - frameOf(core, 0)) / 48;
       return ms - Math.round(ms / 60) * 60;
     };
     expect(early).toBeGreaterThan(60);
@@ -812,7 +814,7 @@ test("a room that isn't allowed to play for ten minutes holds no more than Core 
       core.handleBinaryMessage(header.buffer);
       send(ms + 30_000, ms + 30_060);
       if (ms % 6000 === 0) flush(core);
-      most = Math.max(most, workers[0]!.feed!["kept"].length);
+      most = Math.max(most, present(present(workers[0]).feed)["kept"].length);
     }
     expect(most).toBeWithin(500, 503);
     expect(player.sampleArrival()).toBe(-30_000);
@@ -830,30 +832,34 @@ test("a new Sync delay, another output and a context that stopped move all the s
     send(0, 30_000);
     passes(readsMs);
     const off = () => {
-      const first = Math.round((node.frames[0]! - frameOf(core, 0)) / 2880),
+      const first = Math.round(
+          (present(node.frames[0]) - frameOf(core, 0)) / 2880
+        ),
         all = node.frames.map(
           (frame, i) => (frame - frameOf(core, (first + i) * 60)) / 48
         );
       expect(Math.max(...all) - Math.min(...all)).toBeLessThan(1);
-      return { ms: Math.round(all[0]!) + 0, chunks: all.length };
+      return { ms: Math.round(present(all[0])) + 0, chunks: all.length };
     };
     expect(off().ms).toBe(0);
     player.setSyncDelay(12);
     expect(off().ms).toBe(-12);
     expect(off().chunks).toBeGreaterThan(60);
     expect(new Set(node.lengths)).toEqual(new Set([2880]));
-    const feed = workers[0]!.feed!,
-      held = node.frames[0]!;
+    const feed = present(present(workers[0]).feed),
+      held = present(node.frames[0]);
     feed.handle({
       type: "clock",
-      clock: { ...feed["clock"]!, offset: feed["clock"]!.offset - 0.15 },
+      clock: {
+        ...present(feed["clock"]),
+        offset: present(feed["clock"]).offset - 0.15,
+      },
       pageMs: nowMs,
     });
-    expect((((held - node.frames[0]!) / 48 + 6000) % 60) - 30).toBeCloseTo(
-      0,
-      0
-    );
-    contexts[0]!.stateChanged();
+    expect(
+      (((held - present(node.frames[0])) / 48 + 6000) % 60) - 30
+    ).toBeCloseTo(0, 0);
+    present(contexts[0]).stateChanged();
     expect(node.frames).toEqual([]);
     passes(readsMs);
     expect(node.frames.length).toBeGreaterThan(60);
@@ -874,11 +880,11 @@ test("a song that starts in a moment is before its beginning until then", () => 
     core.config.onStateChange({
       serverState: { metadata: { timestamp: 5_000_000, progress } },
     });
-    expect(player.trackProgress!.positionMs).toBeCloseTo(-250);
+    expect(present(player.trackProgress).positionMs).toBeCloseTo(-250);
     passes(210);
-    expect(player.trackProgress!.positionMs).toBeCloseTo(-40);
+    expect(present(player.trackProgress).positionMs).toBeCloseTo(-40);
     passes(140);
-    expect(player.trackProgress!.positionMs).toBeCloseTo(100);
+    expect(present(player.trackProgress).positionMs).toBeCloseTo(100);
   } finally {
     player.destroy();
   }
@@ -887,10 +893,10 @@ test("a song that starts in a moment is before its beginning until then", () => 
 test("a page that only shows a room's picture still tells its Worker its clock", () => {
   const player = new LivePlayer({}, false);
   try {
-    const feed = workers[0]!.feed!;
+    const feed = present(present(workers[0]).feed);
     feed["page"] = pageClock();
     feed["page"].saw(nowMs - 500);
-    flush(cores[0]!);
+    flush(present(cores[0]));
     expect(feed["page"].pageMs() - nowMs).toBeWithin(-20, 1);
   } finally {
     player.destroy();
@@ -902,24 +908,24 @@ async function timed() {
   const unlocked = player.unlock();
   loaded();
   await unlocked;
-  const context = contexts.at(-1)!;
+  const context = present(contexts.at(-1));
   return {
     player,
     context,
-    node: nodes.at(-1)!,
+    node: present(nodes.at(-1)),
     says: (latencyMs: number, forMs: number) => {
       context.told = latencyMs / 1000;
       passes(forMs);
     },
     reports: (everyMs: number) => {
       nowMs += everyMs;
-      flush(cores.at(-1)!);
+      flush(present(cores.at(-1)));
     },
     placed: () => {
       const offset = player["offset"];
       return offset && Math.round((1 + context.rendersAhead - offset) * 1000);
     },
-    output: () => Math.round(player.outputMs()!),
+    output: () => Math.round(present(player.outputMs())),
     end: () => player.destroy(),
   };
 }
@@ -1048,11 +1054,11 @@ test("a page that starts Live's sound itself finds it in the shared ring, with n
       await player.unlock();
       const [context] = contexts as [FixtureContext],
         [written, taken] = [0, 1].map(
-          (at) => () => workers.at(-1)!.ring!.state[at]!
+          (at) => () => present(present(present(workers.at(-1)).ring).state[at])
         ) as [() => number, () => number],
         comes = () => {
           passes(5);
-          cores[0]!.onAudioData(sent(nowMs * 1000));
+          present(cores[0]).onAudioData(sent(nowMs * 1000));
         },
         soon = () => Bun.sleep(1),
         send = async (count: number) => {
@@ -1081,10 +1087,10 @@ test("a page that starts Live's sound itself finds it in the shared ring, with n
       starts.length = 0;
       for (let i = 0; i < 40; i++) await send(1);
       expect(starts.length).toBeGreaterThan(5);
-      flush(cores[0]!);
+      flush(present(cores[0]));
       expect(player.sampleLoss(true)).toBeGreaterThan(0);
       expect(held).toEqual([]);
-      cores[0]!.onStreamClear();
+      present(cores[0]).onStreamClear();
       starts.length = 0;
       await send(8);
       expect(starts).toEqual([]);
@@ -1108,7 +1114,7 @@ test("a room gets all its sound again though the shared ring still holds what it
       core.runFrom(0);
       const { ring } = await unlock(),
         timeline = createLiveTimeline(48_000, 1000),
-        reader = liveRingReader(ring!, timeline);
+        reader = liveRingReader(present(ring), timeline);
       send(0, 30_000);
       passes(readsMs);
       core.syncDelayMs = 12;

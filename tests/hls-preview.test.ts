@@ -9,12 +9,13 @@ import {
   parseHlsImages,
 } from "../src/server/hls-preview";
 import { createPreviewResolver } from "../src/server/preview-manifest";
+import { present } from "./values.fixture";
 
 const base = "https://media.example/path/master.m3u8";
 const declaration =
   '#EXT-X-IMAGE-STREAM-INF:BANDWIDTH=16460,RESOLUTION=320x180,CODECS="jpeg",URI="images/index.m3u8"';
 const master = `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\nvideo.m3u8\n${declaration}\n`;
-const track = hlsImageTrack(master, base)!.image;
+const track = present(hlsImageTrack(master, base)).image;
 const playlist = (body: string, images = true) =>
   `#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-PLAYLIST-TYPE:VOD\n${images ? "#EXT-X-IMAGES-ONLY\n" : ""}${body}#EXT-X-ENDLIST\n`;
 const video = playlist("#EXTINF:30.030,\nvideo.ts\n", false);
@@ -53,7 +54,7 @@ test("declared JPEG tracks alone are eligible; quality selection and redirected 
 });
 
 test("single images and row-major tiles preserve fractions, clamp EXTINF, hold the last tile, and keep gaps", () => {
-  const source = parseHlsImages(images, track)!;
+  const source = present(parseHlsImages(images, track));
   expect(source.images).toEqual(
     ["one.jpg", "two.jpg", "three.jpg"].map(
       (name) => `https://media.example/path/images/${name}`
@@ -131,7 +132,7 @@ test("lazy chains use relative final redirect bases, one track, no credentials, 
         });
       return new Response(images);
     })) as typeof fetch);
-  const descriptor = hlsPreview(base)!;
+  const descriptor = present(hlsPreview(base));
   const [first, second] = await Promise.all([
     read(descriptor, signal()),
     read(descriptor, signal()),

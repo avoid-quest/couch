@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { readDeviceName } from "../app/device-name";
 import { createDevices } from "../src/server/devices";
 import { openStore } from "../src/server/store";
-import { statusOf } from "./values.fixture";
+import { present, statusOf } from "./values.fixture";
 
 void test("clients own their name, and administrators name only the host", async () => {
   const directory = mkdtempSync(join(tmpdir(), "couch-device-identity-"));
@@ -26,7 +26,7 @@ void test("clients own their name, and administrators name only the host", async
           body: JSON.stringify({ name }),
         }),
         () => {
-          const device = store.deviceForToken(token)!;
+          const device = present(store.deviceForToken(token));
           return {
             device,
             authority:

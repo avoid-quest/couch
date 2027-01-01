@@ -34,6 +34,7 @@ import {
 } from "../src/shared/radio";
 import answers from "./fixtures/search-answers.json";
 import { renderHook } from "./hook.fixture";
+import { present } from "./values.fixture";
 
 test("one-character words participate in close and strong matches", () => {
   const x = searchRelevance("x");
@@ -185,7 +186,7 @@ test("the same recording from several sources shows once, with the others in its
     ["Radio archives", ["Mixcloud", "SoundCloud", "YouTube"]],
     ["YouTube", undefined],
   ]);
-  expect(folded[1]!.url).toBe("https://youtu.be/y");
+  expect(present(folded[1]).url).toBe("https://youtu.be/y");
   expect(
     foldCopies([mixcloud, episode, soundcloud]).map((each) => [
       each.source,

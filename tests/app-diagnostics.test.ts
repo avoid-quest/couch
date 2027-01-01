@@ -10,6 +10,7 @@ import {
 import { redact } from "../packaging/tv/redact.js";
 import { logCrash, logPlaybackError } from "../src/server/playback-log";
 import { sentryOptions } from "../src/shared/sentry";
+import { present } from "./values.fixture";
 
 test("Sentry spans keep route timings without the device address or pairing link", () => {
   const link =
@@ -360,7 +361,7 @@ test("error reporting keeps the Chromium features that Couch turned on", async (
       ...process.env,
       COUCH_SENTRY_DESKTOP_DSN: "https://key@localhost/1",
     },
-    stdin: Buffer.from(await bundle.outputs[0]!.text()),
+    stdin: Buffer.from(await present(bundle.outputs[0]).text()),
   });
   expect(child.stdout.toString().trim()).toBe(
     "CouchFeature,DocumentPolicyIncludeJSCallStacksInCrashReports"

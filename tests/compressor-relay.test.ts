@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { createPassThrough } from "../src/server/pass-through";
 import { createSession, type MediaSource } from "../src/server/session";
 import { openStore } from "../src/server/store";
+import { present } from "./values.fixture";
 
 let fetch: ReturnType<typeof spyOn<typeof globalThis, "fetch">>;
 beforeEach(() => {
@@ -113,7 +114,7 @@ const played = async (source: string, kind?: "radio") => {
   return {
     formats,
     reload: async () =>
-      session.reload(await prepare(session.state.player.playbackId!)),
+      session.reload(await prepare(present(session.state.player.playbackId))),
     async close() {
       session.close();
       store.close();
