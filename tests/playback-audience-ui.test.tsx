@@ -76,6 +76,7 @@ const play = mock(() => {}),
 const video = await import("@avoid.quest/ui/video");
 mock.module("@avoid.quest/ui/video", () => ({
   ...video,
+  usePictureKey: () => () => false,
   useVideoPlayer: () => ({
     state: { paused: state.player.status === "paused", currentTime: 20, play, pause, seek },
   }),

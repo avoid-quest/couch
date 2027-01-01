@@ -70,6 +70,7 @@ const coreActions = (source: CouchMediaSource, run: Run): RemoteMediaActions => 
   pause: (playbackId) => run({ type: "pause", playbackId, paused: true }),
   seek: (position, playbackId) => run({ type: "seek", playbackId, position }),
   setRate: (speed, playbackId) => run({ type: "speed", playbackId, speed }),
+  holdSpeed: (held, playbackId) => run({ type: "holdSpeed", playbackId, held }),
   setVolume: (volume) => run({ type: "volume", volume: Math.round(volume * 100) }),
   setMuted: (muted) => run({ type: "mute", muted }),
   selectSubtitle: (index, playbackId) =>

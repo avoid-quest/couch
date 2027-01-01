@@ -2,11 +2,11 @@ import { useEffect } from "react";
 import { flushSync } from "react-dom";
 import { openLayer } from "@/navigation";
 import { isInNotice } from "@/toasts";
+import { usePictureKey } from "@avoid.quest/ui/video";
 import { useShell } from "@/sections/shell/shell-context";
 import { playbackCapabilities } from "@/components/PlaybackTransport";
 import type { usePlayerFullscreen } from "./usePlayerFullscreen";
 import { hasUpNext } from "./UpNextButton";
-import { pressOnPicture } from "./picture-keys";
 import { usePlaying } from "./usePlaying";
 
 /** Try again, another device or the next item, where what plays can't (CantPlay). */
@@ -51,6 +51,7 @@ export function usePlayerKeys({
   fullscreen: ReturnType<typeof usePlayerFullscreen>;
 }) {
   const shell = useShell();
+  const pressOnPicture = usePictureKey();
   const { state, connected, run, tvPresentation, player, osd } = usePlaying();
   const { transportReady, pausable, seekable, canTogglePaused, programme } = playbackCapabilities(
     state,
@@ -195,5 +196,6 @@ export function usePlayerKeys({
     run,
     shell.leavePlayer,
     fullscreen,
+    pressOnPicture,
   ]);
 }

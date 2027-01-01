@@ -241,7 +241,6 @@ export function PlayerPage({
       }}
     >
       <PlayerPicture
-        surface={surface}
         shown={shown}
         autoHide={autoHide}
         hide={hide}
