@@ -40,8 +40,11 @@ async function encode(
   });
   const lib =
     require("opus-encdec/dist/libopus-encoder.wasm.min.js") as Encoder;
-  if (!lib.isReady)
-    await new Promise<void>((resolve) => (lib.onready = resolve));
+  if (!lib.isReady) {
+    const ready = Promise.withResolvers<void>();
+    lib.onready = ready.resolve;
+    await ready.promise;
+  }
   const encoder = lib._opus_encoder_create(48_000, 2, 2051, lib._malloc(4)),
     input = lib._malloc(frames * 2 * 4),
     output = lib._malloc(4000);

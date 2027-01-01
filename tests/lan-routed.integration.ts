@@ -5,9 +5,11 @@ import { BlockList } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
+import { answerTo } from "./values.fixture";
 
 const networks = Object.entries(networkInterfaces()).flatMap(
   ([name, entries]) => {
@@ -75,25 +77,18 @@ void test(
     const deadline = Date.now() + 3000;
     while (!hub.urls.includes(origin)) {
       assert.ok(Date.now() < deadline, "LAN listener did not become available");
-      await new Promise((resolve) => setTimeout(resolve, 10));
+      await sleep(10);
     }
-    const status = await new Promise<number | undefined>((resolve, reject) => {
-      get(
-        `${origin}/api/connection`,
-        {
-          localAddress: source.address,
-          rejectUnauthorized: false,
-          agent: false,
-        },
-        (response) => {
-          assert.equal(response.socket.localAddress, source.address);
-          response.resume();
-          response.once("end", () => resolve(response.statusCode));
-        }
-      ).once("error", reject);
-    });
+    const { statusCode, localAddress } = await answerTo(
+      get(`${origin}/api/connection`, {
+        localAddress: source.address,
+        rejectUnauthorized: false,
+        agent: false,
+      })
+    );
+    assert.equal(localAddress, source.address);
     assert.equal(
-      status,
+      statusCode,
       200,
       `${source.address} must be admitted when Couch listens on ${target.address}`
     );

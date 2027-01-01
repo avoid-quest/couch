@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import WebSocket from "ws";
 
@@ -18,6 +19,7 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
+import { listening } from "./values.fixture";
 import { withState } from "./whole-state.fixture";
 
 async function until(predicate: () => boolean) {
@@ -25,7 +27,7 @@ async function until(predicate: () => boolean) {
   while (!predicate()) {
     if (Date.now() > deadline)
       throw new Error("Expected playback state was not published.");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 }
 
@@ -83,30 +85,32 @@ async function fixture(t: TestContext, name = "Test TV") {
       >();
     let state: SessionState | undefined,
       sequence = 0;
-    await new Promise<void>((resolve, reject) => {
-      socket.once("error", reject);
-      socket.onmessage = (event) => {
-        const message = withState(
-          socket,
-          JSON.parse(String(event.data)) as ServerMessage
-        );
-        if (message.type === "state") {
-          state = message.state;
-          resolve();
-        }
-        if (message.type === "player") commands.push(message.command);
-        if (message.type === "result") {
-          pending.get(message.requestId)?.(message);
-          pending.delete(message.requestId);
-        }
-      };
-    });
-    const command = (action: Action) =>
-      new Promise<Extract<ServerMessage, { type: "result" }>>((resolve) => {
-        const requestId = String(++sequence);
-        pending.set(requestId, resolve);
-        socket.send(JSON.stringify({ type: "command", requestId, action }));
-      });
+    const ready = Promise.withResolvers<void>();
+    socket.once("error", ready.reject);
+    socket.onmessage = (event) => {
+      const message = withState(
+        socket,
+        JSON.parse(String(event.data)) as ServerMessage
+      );
+      if (message.type === "state") {
+        state = message.state;
+        ready.resolve();
+      }
+      if (message.type === "player") commands.push(message.command);
+      if (message.type === "result") {
+        pending.get(message.requestId)?.(message);
+        pending.delete(message.requestId);
+      }
+    };
+    await ready.promise;
+    const command = (action: Action) => {
+      const { promise, resolve } =
+        Promise.withResolvers<Extract<ServerMessage, { type: "result" }>>();
+      const requestId = String(++sequence);
+      pending.set(requestId, resolve);
+      socket.send(JSON.stringify({ type: "command", requestId, action }));
+      return promise;
+    };
     return {
       commands,
       command,
@@ -311,9 +315,7 @@ void test(
             "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n1.ts\n#EXTINF:6,\n2.ts\n#EXT-X-ENDLIST\n"
           );
     });
-    await new Promise<void>((resolve) =>
-      source.listen(0, "127.0.0.1", resolve)
-    );
+    await listening(source);
     t.after(() => source.close());
     const f = await fixture(t);
     const { port } = source.address() as AddressInfo;

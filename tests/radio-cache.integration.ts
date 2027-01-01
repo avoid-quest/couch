@@ -132,12 +132,13 @@ void test("a silent Radio Browser mirror is given up after main's 3 s", async ()
   const radio = createRadio({
     databasePath: ":memory:",
     servers: ["https://silent.api.radio-browser.info"],
-    fetch: (_input, init) =>
-      new Promise((_resolve, reject) =>
-        init?.signal?.addEventListener("abort", () =>
-          reject(init.signal?.reason)
-        )
-      ),
+    fetch: (_input, init) => {
+      const { promise, reject } = Promise.withResolvers<Response>();
+      init?.signal?.addEventListener("abort", () =>
+        reject(init.signal?.reason)
+      );
+      return promise;
+    },
   });
   try {
     const start = Date.now();

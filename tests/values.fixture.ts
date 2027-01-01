@@ -5,16 +5,17 @@ import type {
   LookupOptions,
 } from "node:dns";
 import type { lookup } from "node:dns/promises";
+import { once } from "node:events";
+import type { ClientRequest, IncomingMessage } from "node:http";
+import { connect, type Server } from "node:net";
+import { promisify } from "node:util";
 
 import type {
   Progress,
   SessionUpdateMetadata,
 } from "@sonn-audio/node-sendspin";
 
-export function present<Value>(value: Value): NonNullable<Value> {
-  if (value === null || value === undefined) throw new Error("It isn't there");
-  return value;
-}
+export { present } from "./page.fixture";
 
 type Method = (...input: never[]) => unknown;
 export type Parts<Whole> = Whole extends Method
@@ -34,6 +35,47 @@ export function standIn<Whole>(parts: {
 }): Whole {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- A stand-in has only what the test is about, and that is the point of it.
   return parts as Whole;
+}
+
+export const never = <Value>() => Promise.withResolvers<Value>().promise;
+
+export async function closed(server: {
+  close: (done: (error?: Error) => void) => unknown;
+  listening?: boolean;
+}) {
+  if (server.listening === false) return;
+  const close = promisify(
+    (done: (error?: Error) => void) => void server.close(done)
+  );
+  await close();
+}
+
+export async function listening(server: Server) {
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+}
+
+export async function connects(address: string) {
+  const { hostname, port } = new URL(address);
+  const socket = connect({ host: hostname, port: Number(port) });
+  try {
+    await once(socket, "connect");
+  } finally {
+    socket.destroy();
+  }
+}
+
+export async function answerTo(request: ClientRequest) {
+  const answered = Promise.withResolvers<IncomingMessage>();
+  request.once("response", answered.resolve);
+  request.once("error", answered.reject);
+  request.end();
+  const response = await answered.promise;
+  const { statusCode, headers } = response;
+  const { localAddress } = response.socket;
+  response.resume();
+  await once(response, "end");
+  return { statusCode, headers, localAddress };
 }
 
 export function lookupOf(

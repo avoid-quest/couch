@@ -43,10 +43,10 @@ test("the pacer presents a lone first frame at the next display tick and release
   const running = scope.onmessage({
     data: { readable: input, writable: output },
   });
-  await new Promise<void>((resolve) => setImmediate(resolve));
+  await Bun.sleep(1);
   expect(writes).toEqual([]);
   tick();
-  await new Promise<void>((resolve) => setImmediate(resolve));
+  await Bun.sleep(1);
   expect(writes).toEqual([frame]);
   expect(closed).toBe(1);
   tick();

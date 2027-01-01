@@ -12,6 +12,7 @@ import WebSocket from "ws";
 
 import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
+import { answerTo } from "./values.fixture";
 
 async function readConnection(response: Response) {
   const connection: { urls: string[]; remoteControlEnabled: boolean } =
@@ -89,21 +90,24 @@ async function fixture(t: TestContext, allowLanHttp = false) {
     https = http.replace("http:", "https:");
   await until(() => hub.urls.includes(https));
   const ca = await readFile(join(directory, "tls/cert.pem"), "utf8");
-  const secure = () =>
-    new Promise<number | undefined>((resolve, reject) => {
-      const request = get(
-        `${https}/api/health`,
-        { ca, allowPartialTrustChain: true, agent: false },
-        (response) => {
-          response.resume();
-          response.on("end", () => resolve(response.statusCode));
-        }
-      );
-      request.on("error", reject);
-      request.setTimeout(1000, () =>
-        request.destroy(new Error("TLS request timed out"))
-      );
-    });
+  const secure = () => {
+    const { promise, resolve, reject } = Promise.withResolvers<
+      number | undefined
+    >();
+    const request = get(
+      `${https}/api/health`,
+      { ca, allowPartialTrustChain: true, agent: false },
+      (response) => {
+        response.resume();
+        response.on("end", () => resolve(response.statusCode));
+      }
+    );
+    request.on("error", reject);
+    request.setTimeout(1000, () =>
+      request.destroy(new Error("TLS request timed out"))
+    );
+    return promise;
+  };
   const ws = (token: string, origin = http, id = device, tls = false) => {
     const socket = new WebSocket(
       `${(tls ? https : http).replace(/^http/, "ws")}/api/ws?token=${token}&device=${id}`,
@@ -208,15 +212,14 @@ void test(
         { Host: "foreign.example" },
         { Origin: "http://foreign.example" },
       ]) {
-        const status = await new Promise<number | undefined>(
-          (resolve, reject) => {
-            getPlain(f.http, { path, headers, agent: false }, (response) => {
-              response.resume();
-              response.on("end", () => resolve(response.statusCode));
-            }).on("error", reject);
-          }
+        const { statusCode } = await answerTo(
+          getPlain(f.http, { path, headers, agent: false })
         );
-        assert.equal(status, 403, `${path} with ${JSON.stringify(headers)}`);
+        assert.equal(
+          statusCode,
+          403,
+          `${path} with ${JSON.stringify(headers)}`
+        );
       }
     }
     for (const token of ["unpaired", hostToken])
@@ -229,12 +232,12 @@ void test(
       /403/
     );
     const socket = f.ws(token);
-    await new Promise<void>((resolve) =>
-      socket.on("message", (data) => {
-        const message: { type: string } = JSON.parse(String(data));
-        if (message.type === "playback") resolve();
-      })
-    );
+    const ready = Promise.withResolvers<void>();
+    socket.on("message", (data) => {
+      const message: { type: string } = JSON.parse(String(data));
+      if (message.type === "playback") ready.resolve();
+    });
+    await ready.promise;
     const controller = await readToken(
       await f.pair("123456", f.http, "v".repeat(43))
     );

@@ -3,6 +3,7 @@ import type { ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { Worker } from "node:worker_threads";
 
 import { serverNowUs } from "@sonn-audio/node-sendspin";
@@ -10,12 +11,13 @@ import { WebSocketServer } from "ws";
 
 import { acceptCaptureUpload } from "../src/server/capture-ingest";
 import { createScheduledCapture } from "../src/server/scheduled-capture";
+import { never } from "./values.fixture";
 
 const until = async (check: () => boolean, ms = 10_000) => {
   const end = Date.now() + ms;
   while (!check()) {
     if (Date.now() > end) throw new Error("Capture output did not arrive");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 };
 
@@ -209,7 +211,7 @@ void test("a relaxed capture sends the relaxed decoder's 60 ms Opus and 100 ms P
 void test("Live PCM at 48 kHz leaves with its capture block, before the encoder has started", async (t) => {
   const chunks: { at: number; duration: number; data: Buffer }[] = [];
   const source = createScheduledCapture(
-    () => new Promise(() => {}),
+    () => never(),
     () => {}
   );
   t.after(() => source.close());
@@ -452,8 +454,7 @@ void test(
       source.close();
     });
     const from = performance.now();
-    while (!errors.length && performance.now() - from < 12_000)
-      await new Promise((resolve) => setTimeout(resolve, 50));
+    while (!errors.length && performance.now() - from < 12_000) await sleep(50);
     assert.deepEqual(errors, [
       "The capture encoder cannot keep up with audio.",
     ]);
@@ -466,7 +467,7 @@ void test("a share goes on while FFmpeg downloads, and Opus listeners hear it fr
     chunks: { wire: string; at: number; end: number }[] = [];
   const source = createScheduledCapture(
     async () => {
-      await new Promise((resolve) => setTimeout(resolve, 7000));
+      await sleep(7000);
       return process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
     },
     (error) => errors.push(error)
@@ -593,9 +594,9 @@ for (const [when, sampleRate, atStart, twice] of [
         await capture.terminate();
         source.close();
         for (const socket of sockets.clients) socket.terminate();
-        await new Promise<void>((resolve) =>
-          sockets.close(() => server.close(() => resolve()))
-        );
+        const ready = Promise.withResolvers<void>();
+        sockets.close(() => server.close(() => ready.resolve()));
+        await ready.promise;
       });
       await until(() => errors.length > 0 || stamps.length > 50);
       assert.deepEqual(errors, []);

@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import {
   AudioCodec,
@@ -17,13 +18,14 @@ import { createSendspin, type SyncedLoad } from "../src/server/sendspin";
 import { prepareSource } from "../src/server/source-preparation";
 import type { PlayerState } from "../src/shared/protocol";
 import { executableName, nodeExecutables } from "./executable.fixture";
+import { closed, listening } from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const until = async (check: () => boolean, label: string) => {
   const end = Date.now() + 6000;
   while (!check()) {
     if (Date.now() > end) throw new Error(label);
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 };
 const cases = [
@@ -166,9 +168,7 @@ for (const choice of cases)
     server.on("upgrade", (request, socket, head) =>
       core.upgrade(request, socket as import("node:net").Socket, head)
     );
-    await new Promise<void>((resolve) =>
-      server.listen(0, "127.0.0.1", resolve)
-    );
+    await listening(server);
     const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
     const prepared = await prepareSource(
       { source: `${origin}/master.m3u8` },
@@ -210,7 +210,7 @@ for (const choice of cases)
       await core.close();
       await client.disconnect();
       server.closeAllConnections();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await closed(server);
       await codecs.close();
       rmSync(directory, { recursive: true, force: true });
     });

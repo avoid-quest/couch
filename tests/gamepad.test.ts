@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test, jest } from "bun:test";
 
 import { gamepadReader } from "../src/client/gamepad";
 import { keyPresses } from "../src/client/key-presses";
@@ -140,10 +140,15 @@ test("a quick second tap with its echo acts again, and a keyboard's key counts w
   expect(key("Enter", 2040)).toBe(false);
 });
 
-test("a held A whose menu comes due after Couch lost focus opens nothing", async () => {
-  const { keys, read, blur } = controller();
-  read([pad([0])], true, 0);
-  blur();
-  await new Promise((resolve) => setTimeout(resolve, 600));
-  expect(keys).toEqual([]);
+test("a held A whose menu comes due after Couch lost focus opens nothing", () => {
+  jest.useFakeTimers();
+  try {
+    const { keys, read, blur } = controller();
+    read([pad([0])], true, 0);
+    blur();
+    jest.runAllTimers();
+    expect(keys).toEqual([]);
+  } finally {
+    jest.useRealTimers();
+  }
 });

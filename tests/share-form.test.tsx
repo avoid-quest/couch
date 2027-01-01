@@ -133,7 +133,7 @@ test("a muted device is heard once the share plays there", async () => {
   };
   render().choose(["tv", "phone"]);
   render().start({ preventDefault() {} });
-  await new Promise((resolve) => setTimeout(resolve));
+  await Bun.sleep(1);
   expect(sent).toEqual([
     { type: "playLive", sourceId: "share", deviceId: "tv" },
     { type: "mute", deviceId: "tv", muted: false },
@@ -169,12 +169,14 @@ test("the pencil rests while a new title is on its way, so closing it can't take
   let answer = () => {};
   command = (action) => {
     sent.push(action);
-    return new Promise((resolve) => (answer = resolve));
+    const { promise, resolve } = Promise.withResolvers<void>();
+    answer = resolve;
+    return promise;
   };
   details().submit({ preventDefault() {} });
   expect(details().pencil.disabled).toBe(true);
   answer();
-  await new Promise((resolve) => setTimeout(resolve));
+  await Bun.sleep(1);
   expect(details().pencil.disabled).toBe(false);
   expect(details().fields[0]!.value).toEqual({ title: "New" });
 });

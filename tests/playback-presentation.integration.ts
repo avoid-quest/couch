@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { createSession, type MediaSource } from "../src/server/session";
 import { openStore } from "../src/server/store";
@@ -103,7 +104,7 @@ void test("only explicit starts request a new picture presentation", async () =>
   }
 });
 
-const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
+const flush = () => nextTurn();
 const replacement: WebMediaSource = {
   source: "https://media.example/fresh.mp3?token=private",
   audioSource: "https://media.example/audio.mp3?token=private",
@@ -582,12 +583,15 @@ void test("starting an async source from idle skips stop, while replacing active
     (command) => commands.push(command),
     () => {},
     {
-      resolveSource: (entry) =>
-        new Promise((resolve) => {
-          pending.push(() =>
-            resolve({ source: entry.source.replace(/^web:/, "") })
-          );
-        }),
+      resolveSource: (entry) => {
+        const { promise, resolve } = Promise.withResolvers<{
+          source: string;
+        }>();
+        pending.push(() =>
+          resolve({ source: entry.source.replace(/^web:/, "") })
+        );
+        return promise;
+      },
     }
   );
   const entry = (id: string) => ({

@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import {
   AudioCodec,
@@ -17,7 +18,7 @@ import { WebSocketServer } from "ws";
 
 import { createSendspin } from "../src/server/sendspin";
 import { sendspinGroup } from "../src/server/sendspin-group";
-import { present, progressOf } from "./values.fixture";
+import { present, progressOf, closed, listening } from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const available =
@@ -26,7 +27,7 @@ async function until(predicate: () => boolean, message: string) {
   const deadline = Date.now() + 5_000;
   while (!predicate()) {
     if (Date.now() > deadline) throw new Error(message);
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 }
 
@@ -71,9 +72,9 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
         group.close();
         await core.close();
         await Promise.all(clients.map((client) => client.disconnect()));
-        await new Promise<void>((resolve) => sockets.close(() => resolve()));
+        await closed(sockets);
         server.closeAllConnections();
-        await new Promise<void>((resolve) => server.close(() => resolve()));
+        await closed(server);
         rmSync(directory, { recursive: true, force: true });
       });
       execFileSync(
@@ -152,9 +153,7 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
         audioPts > 7 && Math.abs(videoPts - audioPts) < 0.05,
         "fixture audio/video must share a nonzero presentation clock"
       );
-      await new Promise<void>((resolve) =>
-        server.listen(0, "127.0.0.1", resolve)
-      );
+      await listening(server);
       const address = server.address();
       assert.ok(address && typeof address === "object");
       const origin = `http://127.0.0.1:${address.port}`;
@@ -277,7 +276,7 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
       group.members(both.slice(0, 1));
       await until(() => second.ends === 1, "Leaving receiver was not stopped");
       const leftAt = second.frames.length;
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await sleep(500);
       assert.equal(
         first.ends,
         0,
@@ -379,12 +378,12 @@ async function heard(t: TestContext, directory: string, seconds: number) {
     group.close();
     await core.close();
     await client.disconnect();
-    await new Promise<void>((resolve) => sockets.close(() => resolve()));
+    await closed(sockets);
     server.closeAllConnections();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await closed(server);
     rmSync(directory, { recursive: true, force: true });
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await listening(server);
   const address = server.address();
   assert.ok(address && typeof address === "object");
   client.addAudioChunkListener((timestamp, bytes) =>

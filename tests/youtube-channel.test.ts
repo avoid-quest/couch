@@ -60,28 +60,26 @@ test("channel search and browse preserve the same title and URL", async () => {
   expect(search.items[0]?.url).toBe(url);
 });
 
-for (const path of [
+test.each([
   "@nprmusic",
   "channel/UC4eYXhJI4-7wSWc8UNRwD4A",
   "c/nprmusic",
   "user/nprmusic",
-]) {
-  test(`Play and Queue on saved ${path} load its Videos section`, async () => {
-    const source = `https://www.youtube.com/${path}`;
-    const calls: unknown[] = [];
-    const load = createYouTubePlaylistLoader(async (target, offset, limit) => {
-      calls.push([target.url, offset, limit]);
-      return {
-        collection: channel,
-        items: [video("abcdefghijk", "First"), video("lmnopqrstuv", "Second")],
-      };
-    });
-    const page = await load(source);
-    expect(calls).toEqual([[`${source}/videos`, 0, 500]]);
-    expect(page.items.map((item) => item.url)).toEqual([
-      "https://www.youtube.com/watch?v=abcdefghijk",
-      "https://www.youtube.com/watch?v=lmnopqrstuv",
-    ]);
-    expect(page.items.map((item) => item.title)).toEqual(["First", "Second"]);
+])("Play and Queue on saved %s load its Videos section", async (path) => {
+  const source = `https://www.youtube.com/${path}`;
+  const calls: unknown[] = [];
+  const load = createYouTubePlaylistLoader(async (target, offset, limit) => {
+    calls.push([target.url, offset, limit]);
+    return {
+      collection: channel,
+      items: [video("abcdefghijk", "First"), video("lmnopqrstuv", "Second")],
+    };
   });
-}
+  const page = await load(source);
+  expect(calls).toEqual([[`${source}/videos`, 0, 500]]);
+  expect(page.items.map((item) => item.url)).toEqual([
+    "https://www.youtube.com/watch?v=abcdefghijk",
+    "https://www.youtube.com/watch?v=lmnopqrstuv",
+  ]);
+  expect(page.items.map((item) => item.title)).toEqual(["First", "Second"]);
+});

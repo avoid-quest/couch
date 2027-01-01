@@ -15,7 +15,7 @@ import {
 import type { SessionState } from "../src/shared/protocol";
 
 beforeEach(() => {
-  jest.useFakeTimers();
+  jest.useFakeTimers({ now: 0 });
 });
 afterEach(() => {
   dismissAll();
@@ -107,7 +107,7 @@ test("an Undo ends when it can't be done any more, not because the page looks at
   expect(currentLine()?.text).toBe("Stopped here");
   endUndo(state(true));
   expect(currentLine()).toBeUndefined();
-  undoable("Removed from Up next", nothing, { until: Date.now() + 10_000 });
+  undoable("Removed from Up next", nothing, { until: 10_000 });
   hold("pointer", true);
   jest.advanceTimersByTime(9_000);
   expect(currentLine()?.text).toBe("Removed from Up next");

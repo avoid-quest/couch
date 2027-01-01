@@ -182,22 +182,25 @@ test("a computer that never chose hosts its own Couch by itself", async () => {
   expect(asked).toEqual(["local"]);
 });
 
-for (const [name, saved] of [
+const knownAlready: [string, Partial<AppMode>][] = [
   ["forgot the Couch it had joined, or lost its choice", { pins: {} }],
   [
     "left another Couch with Use this computer",
     { mode: "local", pins: { couch: "key" } },
   ],
   ["stopped at the old question whether to share", { mode: "local" }],
-] satisfies [string, Partial<AppMode>][])
-  test(`a computer that ${name} isn't new, so nothing goes on the network by itself`, async () => {
+];
+test.each(knownAlready)(
+  "a computer that %s isn't new, so nothing goes on the network by itself",
+  async (_name, saved) => {
     const { asked, choice } = computer(saved);
     expect(await choice).toMatchObject({
       choice: { mode: saved.mode ?? null },
       isNew: false,
     });
     expect(asked).toEqual([]);
-  });
+  }
+);
 
 test("the first station is an ordinary Play, so it chooses no place, and the other device joins it", async () => {
   const sent: unknown[] = [];

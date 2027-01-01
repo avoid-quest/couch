@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import dns from "node:dns";
+import type { LookupOptions } from "node:dns";
 import { once } from "node:events";
 import http from "node:http";
 import net, { type LookupFunction } from "node:net";
@@ -29,6 +30,13 @@ import {
 } from "../src/server/public-network";
 import { createRadio, RadioError } from "../src/server/radio";
 import { publicSite } from "./public-site.fixture";
+import { closed } from "./values.fixture";
+
+const told = (options: LookupOptions) => {
+  const { promise, resolve } = Promise.withResolvers<unknown[]>();
+  publicLookup("public.test", options, (...answer) => resolve(answer));
+  return promise;
+};
 
 void test("lookup returns the exact checked answers and rejects mixed or empty DNS results", async (t) => {
   let answers: dns.LookupAddress[] = [
@@ -47,18 +55,12 @@ void test("lookup returns the exact checked answers and rejects mixed or empty D
   );
   assert.deepEqual(await lookupPublic("public.test"), answers);
   assert.equal(calls, 1);
-  const all = await new Promise((resolve, reject) =>
-    publicLookup("public.test", { all: true }, (error, addresses) =>
-      error ? reject(error) : resolve(addresses)
-    )
-  );
-  assert.deepEqual(all, answers);
-  const single = await new Promise((resolve, reject) =>
-    publicLookup("public.test", {}, (error, address, family) =>
-      error ? reject(error) : resolve({ address, family })
-    )
-  );
-  assert.deepEqual(single, answers[0]);
+  assert.deepEqual((await told({ all: true })).slice(0, 2), [null, answers]);
+  assert.deepEqual(await told({}), [
+    null,
+    answers[0]?.address,
+    answers[0]?.family,
+  ]);
   answers = [...answers, { address: "127.0.0.1", family: 4 }];
   await assert.rejects(() => lookupPublic("public.test"), PublicNetworkError);
   answers = [];
@@ -73,12 +75,7 @@ void test("literal and DNS private targets never reach a local sentinel", async 
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
-  t.after(
-    () =>
-      new Promise<void>((resolve, reject) =>
-        server.close((error) => (error ? reject(error) : resolve()))
-      )
-  );
+  t.after(() => closed(server));
   const port = (server.address() as AddressInfo).port;
   let lookups = 0;
   t.mock.method(
@@ -115,12 +112,7 @@ void test("Kit's sources leave Core's runtime through Kit's pinned client, which
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
-  t.after(
-    () =>
-      new Promise<void>((resolve, reject) =>
-        server.close((error) => (error ? reject(error) : resolve()))
-      )
-  );
+  t.after(() => closed(server));
   const port = (server.address() as AddressInfo).port;
   t.mock.method(dns.promises, "lookup", async () => [
     { address: "127.0.0.1", family: 4 },
@@ -174,12 +166,7 @@ void test("public HLS relay rejects signed private variants, keys and segments b
   });
   sentinel.listen(0, "127.0.0.1");
   await once(sentinel, "listening");
-  t.after(
-    () =>
-      new Promise<void>((resolve, reject) =>
-        sentinel.close((error) => (error ? reject(error) : resolve()))
-      )
-  );
+  t.after(() => closed(sentinel));
   const local = `http://127.0.0.1:${(sentinel.address() as AddressInfo).port}`;
   const master = "https://public-media.test/master.m3u8";
   const manifests = [
@@ -238,12 +225,7 @@ void test("Core's media listener is literal loopback, guarded and media-only", a
   });
   sentinel.listen(0, "127.0.0.1");
   await once(sentinel, "listening");
-  t.after(
-    () =>
-      new Promise<void>((resolve, reject) =>
-        sentinel.close((error) => (error ? reject(error) : resolve()))
-      )
-  );
+  t.after(() => closed(sentinel));
   const port = (sentinel.address() as AddressInfo).port;
   const master = "https://public-media.test/master.m3u8";
   const request = (async (input, init) => {
@@ -320,13 +302,12 @@ function transport(t: TestContext, route: (call: Call) => Spec) {
   });
   server.listen(0, "127.0.0.1");
   const listening = once(server, "listening");
-  t.after(
-    () =>
-      new Promise<void>((resolve) => {
-        server.closeAllConnections();
-        server.close(() => resolve());
-      })
-  );
+  t.after(() => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    server.closeAllConnections();
+    server.close(() => resolve());
+    return promise;
+  });
   t.mock.method(dns.promises, "lookup", async () => [
     { address: "93.184.216.34", family: 4 },
   ]);

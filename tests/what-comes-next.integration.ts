@@ -4,9 +4,11 @@ import { createServer, type ServerResponse } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import type { AddressInfo } from "node:net";
 import { test, type TestContext } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { authorityFixture, until } from "./hub-authority.fixture";
 import { publicSite } from "./public-site.fixture";
+import { listening } from "./values.fixture";
 
 const entry = (id: string) => ({
   id,
@@ -195,7 +197,7 @@ void test("an item resolved long before its turn is resolved again", async (t) =
   const now = Date.now;
   t.mock.method(Date, "now", () => now() + 31_000);
   await plays(42);
-  await new Promise((resolve) => setTimeout(resolve, 200));
+  await sleep(200);
   assert.equal(times(asked, "two"), 1);
   await plays(60, "ended");
   await loaded("two");
@@ -206,7 +208,7 @@ async function files(t: TestContext) {
   const server = createServer((_request, response) =>
     response.writeHead(200, { "Content-Type": "audio/mpeg" }).end("song")
   );
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await listening(server);
   t.after(() => {
     server.closeAllConnections();
     server.close();
@@ -314,7 +316,7 @@ void test("a film and an item with a place begin as they always did", async (t) 
   await run({ type: "enqueue", entry: { ...file("kept"), id: "again" } });
   await loaded("one");
   await plays(41);
-  await new Promise((resolve) => setTimeout(resolve, 200));
+  await sleep(200);
   await run({ type: "enqueue", entry: entry("film"), placement: "next" });
   await plays(42);
   await until(() => asked.includes("film"));

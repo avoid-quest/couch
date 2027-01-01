@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setImmediate as nextTurn } from "node:timers/promises";
 
 import type { Media, Collection } from "@avoid.quest/sources";
 import type { DirectPage } from "@avoid.quest/sources/youtube-direct";
@@ -87,7 +88,7 @@ const post = (path: string, body: unknown) =>
     body: JSON.stringify(body),
   });
 const get = (path: string) => new Request(`http://localhost${path}`);
-const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
+const flush = () => nextTurn();
 
 function catalog(
   browse: (

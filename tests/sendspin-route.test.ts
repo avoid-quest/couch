@@ -238,7 +238,7 @@ const { forgetCoreAnswers } = await import("../src/client/api/client");
 mayRunWorklets(true);
 Object.assign(globalThis, { AudioContext: PageContext });
 const credentials = { origin: "http://localhost", token: "fixture-token" };
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = () => Bun.sleep(1);
 const live = () => players.at(-1) as FixtureLivePlayer;
 const userAgent = navigator.userAgent;
 let agent = userAgent;
@@ -309,7 +309,7 @@ test("Couch's player plays all sound, except a group's on phones and on a page t
 });
 
 function strays(correctionThresholds: unknown, frames: number) {
-  const from = performance.now() * 1000 + 300_000;
+  const from = 1_300_000;
   const scheduler = new AudioScheduler({
     stateManager: {
       isPlaying: true,
@@ -361,16 +361,24 @@ function strays(correctionThresholds: unknown, frames: number) {
     },
     gainNode: {},
   });
-  for (let i = 0; i * frames < 96_000; i++)
-    scheduler.handleDecodedChunk({
-      generation: 1,
-      serverTimeUs:
-        Math.round(from + (i * frames * 1e6) / 48_000) + (i < 20 ? 0 : 5000),
-      sampleRate: 48_000,
-      samples: [new Float32Array(frames), new Float32Array(frames)],
-    });
-  scheduler["processAudioQueue"]();
-  scheduler.clearBuffers();
+  const queueAll = () => {
+    for (let i = 0; i * frames < 96_000; i++)
+      scheduler.handleDecodedChunk({
+        generation: 1,
+        serverTimeUs:
+          Math.round(from + (i * frames * 1e6) / 48_000) + (i < 20 ? 0 : 5000),
+        sampleRate: 48_000,
+        samples: [new Float32Array(frames), new Float32Array(frames)],
+      });
+  };
+  const now = spyOn(performance, "now").mockReturnValue(1000);
+  try {
+    queueAll();
+    scheduler["processAudioQueue"]();
+    scheduler.clearBuffers();
+  } finally {
+    now.mockRestore();
+  }
   const window = Math.ceil(4800 / frames);
   return Math.max(
     ...speeds
@@ -403,9 +411,15 @@ test("the SDK's player stays within the 0.5 % Sendspin lets a player stray from 
 });
 
 const clockSteps = (scheduler: FixtureScheduler) => {
-  for (let step = 0; step < 8; step++) {
-    scheduler.context.currentTime = 1 + performance.now() / 1000;
-    scheduler.processAudioQueue();
+  const now = spyOn(performance, "now");
+  try {
+    for (let step = 0; step < 8; step++) {
+      now.mockReturnValue(1000 + step);
+      scheduler.context.currentTime = 2 + step / 1000;
+      scheduler.processAudioQueue();
+    }
+  } finally {
+    now.mockRestore();
   }
   scheduler.context.currentTime = 0;
 };
@@ -608,10 +622,11 @@ test("a Device name longer than Sendspin allows is cut between characters", asyn
 });
 
 test("on Automatic Couch's Live player offers PCM first only when Core has answered quickly", async () => {
+  const startTime = 10_000,
+    now = spyOn(performance, "now").mockReturnValue(startTime);
   const offers = async (...requests: Partial<PerformanceResourceTiming>[]) => {
     forgetCoreAnswers();
-    const startTime = performance.now(),
-      name = `${credentials.origin}/api/build`;
+    const name = `${credentials.origin}/api/build`;
     requested(
       requests.map((request) => ({
         name,
@@ -639,15 +654,16 @@ test("on Automatic Couch's Live player offers PCM first only when Core has answe
       await offers({ ...near, name: `${credentials.origin}/index.js` })
     ).toEqual(opus);
     expect(await offers()).toEqual(opus);
-    expect(
-      await offers({ ...near, startTime: performance.now() - 1000 })
-    ).toEqual(opus);
+    expect(await offers({ ...near, startTime: startTime - 1000 })).toEqual(
+      opus
+    );
     mayRunWorklets(false);
     expect(await offers(near)).toBeUndefined();
     mayRunWorklets(true);
     onAndroid();
     expect(await offers(near)).toBeUndefined();
   } finally {
+    now.mockRestore();
     mayRunWorklets(true);
     agent = userAgent;
   }

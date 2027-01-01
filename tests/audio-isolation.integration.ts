@@ -27,8 +27,13 @@ import {
 } from "../src/server/scheduled-audio";
 import { createSendspin } from "../src/server/sendspin";
 import type { LiveSource } from "../src/shared/live-input";
+import { closed, listening } from "./values.fixture";
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number) => {
+  const { promise, resolve } = Promise.withResolvers();
+  setTimeout(resolve, ms);
+  return promise;
+};
 const liveCapture: LiveSource = {
   id: "capture",
   deviceId: "host",
@@ -63,9 +68,7 @@ void test(
     server.on("upgrade", (request, socket, head) =>
       audio.upgrade(request, socket as Socket, head)
     );
-    await new Promise<void>((resolve) =>
-      server.listen(0, "127.0.0.1", resolve)
-    );
+    await listening(server);
     const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
     const healthy = new SendspinClient("healthy", "Healthy", [Roles.PLAYER], {
       playerSupport: {
@@ -93,7 +96,7 @@ void test(
       group.close();
       await audio.close();
       await healthy.disconnect();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await closed(server);
     });
     await healthy.connect(url);
     await healthy.sendPlayerState({ min_buffer_ms: 150 });
@@ -185,9 +188,7 @@ void test(
     sockets.on("connection", (socket, request) =>
       audio.accept(socket, request)
     );
-    await new Promise<void>((resolve) =>
-      server.listen(0, "127.0.0.1", resolve)
-    );
+    await listening(server);
     const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
     const healthy = new SendspinClient("healthy", "Receiver", [Roles.PLAYER], {
       playerSupport: {
@@ -238,7 +239,7 @@ void test(
       await audio.close();
       await healthy.disconnect();
       sockets.close();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await closed(server);
     });
     await until(() => frames.length > 5);
     const bad = new WebSocket(url);
@@ -350,9 +351,7 @@ void test(
     sockets.on("connection", (socket, request) =>
       audio.accept(socket, request)
     );
-    await new Promise<void>((resolve) =>
-      server.listen(0, "127.0.0.1", resolve)
-    );
+    await listening(server);
     const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
     const clients: SendspinClient[] = [],
       timers: ReturnType<typeof setInterval>[] = [];
@@ -361,7 +360,7 @@ void test(
       await audio.close();
       await Promise.all(clients.map((client) => client.disconnect()));
       sockets.close();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await closed(server);
     });
     const listen = async (
       block: number,
@@ -500,9 +499,7 @@ void test(
     sockets.on("connection", (socket, request) =>
       audio.accept(socket, request)
     );
-    await new Promise<void>((resolve) =>
-      server.listen(0, "127.0.0.1", resolve)
-    );
+    await listening(server);
     const client = new SendspinClient("guest", "Guest", [Roles.PLAYER], {
       minBufferMs: 0,
       playerSupport: {
@@ -555,7 +552,7 @@ void test(
       await audio.close();
       await client.disconnect();
       sockets.close();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await closed(server);
     });
     await until(() => told.includes("playing"));
     await sleep(1000);
@@ -588,9 +585,7 @@ void test(
     sockets.on("connection", (socket, request) =>
       audio.accept(socket, request)
     );
-    await new Promise<void>((resolve) =>
-      server.listen(0, "127.0.0.1", resolve)
-    );
+    await listening(server);
     const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
     const heard = { pcm: 0, opus: 0 };
     let from = 0,
@@ -654,7 +649,7 @@ void test(
       await audio.close();
       await Promise.all(clients.map((client) => client.disconnect()));
       sockets.close();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await closed(server);
     });
     await until(() => heard.pcm > 100 && heard.opus > 100, 10_000);
     block = 4096;
@@ -704,9 +699,7 @@ void test(
     sockets.on("connection", (socket, request) =>
       audio.accept(socket, request)
     );
-    await new Promise<void>((resolve) =>
-      server.listen(0, "127.0.0.1", resolve)
-    );
+    await listening(server);
     const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
     const clients: SendspinClient[] = [],
       timers: ReturnType<typeof setInterval>[] = [];
@@ -716,7 +709,7 @@ void test(
       await audio.close();
       await Promise.all(clients.map((client) => client.disconnect()));
       sockets.close();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await closed(server);
       await rm(folder, { recursive: true });
     });
     const listen = async (
@@ -847,9 +840,7 @@ void test(
       served.push(socket);
       audio.accept(socket, request);
     });
-    await new Promise<void>((resolve) =>
-      server.listen(0, "127.0.0.1", resolve)
-    );
+    await listening(server);
     const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
     const player = (id: string, heard: number[]) => {
       const client = new SendspinClient(id, id, [Roles.PLAYER], {
@@ -920,7 +911,7 @@ void test(
       await healthy.disconnect();
       await stalled.disconnect();
       sockets.close();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await closed(server);
     });
     await until(() => stalledFrames.length > 20 && frames.length > 20);
     const socket = (
@@ -975,7 +966,7 @@ async function concert(t: TestContext) {
   const server = createServer(),
     sockets = new WebSocketServer({ server });
   sockets.on("connection", (socket, request) => audio.accept(socket, request));
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await listening(server);
   const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
   const clients: SendspinClient[] = [];
   let generation = "first",
@@ -1001,7 +992,7 @@ async function concert(t: TestContext) {
     await audio.close();
     await Promise.all(clients.map((client) => client.disconnect()));
     sockets.close();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await closed(server);
   });
   const player = async (
     codecs = ["pcm", "opus"],
@@ -1438,13 +1429,13 @@ void test(
     const web = createServer((_request, response) =>
       response.writeHead(200, { "Content-Type": "audio/wav" }).end()
     );
-    await new Promise<void>((resolve) => web.listen(0, "127.0.0.1", resolve));
+    await listening(web);
     t.after(async () => {
       spawn.mock.restore();
       syncBuiltinESMExports();
       await audio.close();
       web.closeAllConnections();
-      await new Promise<void>((resolve) => web.close(() => resolve()));
+      await closed(web);
     });
     audio.registerSource("capture", liveCapture);
     audio.writeSource("capture", {
@@ -1490,9 +1481,7 @@ void test(
     sockets.on("connection", (socket, request) =>
       audio.accept(socket, request)
     );
-    await new Promise<void>((resolve) =>
-      server.listen(0, "127.0.0.1", resolve)
-    );
+    await listening(server);
     const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
     const frames: number[] = [];
     const player = (id: string, capacity: number) =>
@@ -1561,7 +1550,7 @@ void test(
       await frozen.disconnect();
       await muted.disconnect();
       sockets.close();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await closed(server);
     });
     await until(() => frames.length > 20);
     for (const client of [frozen, muted]) {

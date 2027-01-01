@@ -2,10 +2,7 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "allowJs": true,
-    "types": ["bun", "node", "vite/client"],
-    "paths": {
-      "@/*": ["../src/client/*"]
-    }
+    "types": ["bun", "node", "vite/client"]
   },
   "files": ["bun.d.ts"],
   "include": [".", "../src/client/**/*.d.ts"]

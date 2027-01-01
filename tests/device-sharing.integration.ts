@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { Identity } from "@sonn-audio/node-sendspin";
 import WebSocket from "ws";
@@ -17,6 +18,7 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { authorityFixture } from "./hub-authority.fixture";
+import { closed, listening } from "./values.fixture";
 import { routes, withState, type WholeMessage } from "./whole-state.fixture";
 
 async function fixture() {
@@ -48,36 +50,38 @@ async function fixture() {
       >();
     let state: SessionState | undefined,
       sequence = 0;
-    await new Promise<void>((resolve, reject) => {
-      socket.once("error", reject);
-      socket.onmessage = (event) => {
-        const message = withState(
-          socket,
-          JSON.parse(String(event.data)) as ServerMessage
-        );
-        messages.push(message);
-        if (message.type === "state") {
-          state = message.state;
-          resolve();
-        }
-        if (message.type === "result") {
-          pending.get(message.requestId)?.(message);
-          pending.delete(message.requestId);
-        }
-      };
-    });
+    const ready = Promise.withResolvers<void>();
+    socket.once("error", ready.reject);
+    socket.onmessage = (event) => {
+      const message = withState(
+        socket,
+        JSON.parse(String(event.data)) as ServerMessage
+      );
+      messages.push(message);
+      if (message.type === "state") {
+        state = message.state;
+        ready.resolve();
+      }
+      if (message.type === "result") {
+        pending.get(message.requestId)?.(message);
+        pending.delete(message.requestId);
+      }
+    };
+    await ready.promise;
     return {
       socket,
       messages,
       get state() {
         return state!;
       },
-      command: (action: Action) =>
-        new Promise<Extract<ServerMessage, { type: "result" }>>((resolve) => {
-          const requestId = String(++sequence);
-          pending.set(requestId, resolve);
-          socket.send(JSON.stringify({ type: "command", requestId, action }));
-        }),
+      command: (action: Action) => {
+        const { promise, resolve } =
+          Promise.withResolvers<Extract<ServerMessage, { type: "result" }>>();
+        const requestId = String(++sequence);
+        pending.set(requestId, resolve);
+        socket.send(JSON.stringify({ type: "command", requestId, action }));
+        return promise;
+      },
     };
   }
   const admin = await connect(adminToken, adminId),
@@ -115,7 +119,7 @@ async function until(predicate: () => boolean) {
   while (!predicate()) {
     if (Date.now() > deadline)
       throw new Error("Expected device state was not published.");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 }
 
@@ -396,9 +400,7 @@ void test(
       if (release) send();
       else release = send;
     });
-    await new Promise<void>((resolve) =>
-      source.listen(0, "127.0.0.1", resolve)
-    );
+    await listening(source);
     try {
       await f.device.command({
         type: "sharing",
@@ -451,7 +453,7 @@ void test(
       );
     } finally {
       source.closeAllConnections();
-      await new Promise<void>((resolve) => source.close(() => resolve()));
+      await closed(source);
       await f.close();
     }
   }
@@ -472,9 +474,7 @@ void test(
           : "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n/segment.ts\n#EXT-X-ENDLIST\n"
       );
     });
-    await new Promise<void>((resolve) =>
-      source.listen(0, "127.0.0.1", resolve)
-    );
+    await listening(source);
     const address = source.address();
     assert.ok(address && typeof address === "object");
     const origin = `http://127.0.0.1:${address.port}`;
@@ -539,7 +539,7 @@ void test(
     } finally {
       await f.close();
       source.closeAllConnections();
-      await new Promise<void>((resolve) => source.close(() => resolve()));
+      await closed(source);
     }
   }
 );

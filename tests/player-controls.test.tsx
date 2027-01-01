@@ -142,7 +142,7 @@ test("arrow keys pressed quickly on the timeline go to Core as the first and the
     playbackId: "film",
     position: 10,
     duration: 90,
-    at: Date.now(),
+    at: 0,
     rate: 0,
   };
   media = new CouchMedia(

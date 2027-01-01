@@ -11,10 +11,9 @@ import type {
   LiveVideoQuality,
 } from "../src/shared/live-input";
 import type { PlayerState } from "../src/shared/protocol";
+import { present, wait } from "./page.fixture";
 import { mountUiAudit } from "./ui-audit.browser";
-import { present } from "./values.fixture";
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const percentile = (values: number[], fraction: number) =>
   [...values].sort((a, b) => a - b)[
     Math.min(values.length - 1, Math.floor(values.length * fraction))
@@ -271,11 +270,10 @@ export async function prepareVideo(
         secondaryFrame.style.cssText =
           "position:fixed;right:0;bottom:0;width:480px;height:270px;z-index:9999";
         secondaryFrame.src = location.href;
-        const loaded = new Promise<void>(
-          (resolve) => (secondaryFrame!.onload = () => resolve())
-        );
+        const loaded = Promise.withResolvers<void>();
+        secondaryFrame.addEventListener("load", () => loaded.resolve());
         document.body.append(secondaryFrame);
-        await loaded;
+        await loaded.promise;
         const other = secondaryFrame.contentWindow as Window & {
           prepareVideoReceiver: (
             bridge: ReceiverBridge

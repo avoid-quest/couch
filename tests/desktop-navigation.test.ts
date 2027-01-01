@@ -9,14 +9,19 @@ test("only a successful explicit Couch switch clears history", async () => {
   let resolve!: () => void;
   let reject!: (error: Error) => void;
   const window = {
-    loadURL: (url: string) =>
-      new Promise<void>((yes, no) => {
-        resolve = () => {
-          entries.push(url);
-          yes();
-        };
-        reject = no;
-      }),
+    loadURL: (url: string) => {
+      const {
+        promise,
+        resolve: yes,
+        reject: no,
+      } = Promise.withResolvers<void>();
+      resolve = () => {
+        entries.push(url);
+        yes();
+      };
+      reject = no;
+      return promise;
+    },
     webContents: {
       navigationHistory: {
         clear: () => {

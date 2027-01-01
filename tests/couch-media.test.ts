@@ -17,7 +17,7 @@ const source = (patch: Partial<CouchMediaSource> = {}): CouchMediaSource => ({
     playbackId: "playback",
     position: 30,
     duration: 100,
-    at: Date.now(),
+    at: 0,
     rate: 0,
   },
   length: 100,
@@ -37,7 +37,9 @@ function harness(initial = source()) {
   const replies: ((accepted: boolean) => void)[] = [];
   const run = (action: Action) => {
     sent.push(action);
-    return new Promise<boolean>((resolve) => replies.push(resolve));
+    const { promise, resolve } = Promise.withResolvers<boolean>();
+    replies.push(resolve);
+    return promise;
   };
   let current = initial;
   const media = new CouchMedia(current, run);
@@ -45,7 +47,7 @@ function harness(initial = source()) {
     current = {
       ...current,
       ...patch,
-      clock: { ...current.clock, position, at: Date.now() },
+      clock: { ...current.clock, position },
     };
     media.sync(current, run);
   };

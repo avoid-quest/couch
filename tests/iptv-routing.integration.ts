@@ -14,6 +14,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import WebSocket from "ws";
 
@@ -27,13 +28,14 @@ import type {
 } from "../src/shared/protocol";
 import { toneFilter } from "../src/shared/tone";
 import { executableName, nodeExecutables } from "./executable.fixture";
+import { closed, listening } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 async function until(predicate: () => boolean, timeout = 3_000) {
   const deadline = Date.now() + timeout;
   while (!predicate()) {
     assert.ok(Date.now() < deadline, "Expected routing result.");
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await sleep(5);
   }
 }
 
@@ -190,7 +192,7 @@ async function fixture(raw = false) {
           "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n0.ts\n");
     response.end(body);
   });
-  await new Promise<void>((resolve) => source.listen(0, "127.0.0.1", resolve));
+  await listening(source);
   const address = source.address();
   assert.ok(address && typeof address === "object");
   const origin = `http://127.0.0.1:${address.port}`,
@@ -253,12 +255,14 @@ async function fixture(raw = false) {
       get state() {
         return state!;
       },
-      command: (action: Action) =>
-        new Promise<Extract<ServerMessage, { type: "result" }>>((resolve) => {
-          const requestId = String(++sequence);
-          pending.set(requestId, resolve);
-          socket.send(JSON.stringify({ type: "command", requestId, action }));
-        }),
+      command: (action: Action) => {
+        const { promise, resolve } =
+          Promise.withResolvers<Extract<ServerMessage, { type: "result" }>>();
+        const requestId = String(++sequence);
+        pending.set(requestId, resolve);
+        socket.send(JSON.stringify({ type: "command", requestId, action }));
+        return promise;
+      },
     };
   };
   const nativeLoads = () => nativeRecords(nativeLog);
@@ -293,7 +297,7 @@ async function fixture(raw = false) {
         );
       } finally {
         source.closeAllConnections();
-        await new Promise<void>((resolve) => source.close(() => resolve()));
+        await closed(source);
         if (nativeLoads().length)
           rmSync(join(tmpdir(), `couch-mpv-${process.pid}.sock`), {
             force: true,

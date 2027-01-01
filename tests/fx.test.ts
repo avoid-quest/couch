@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test, afterEach, jest } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -469,6 +469,7 @@ test("a chain saved under kit's own names opens under openDAW's, as loud and as 
 });
 
 const saving = () => {
+  jest.useFakeTimers();
   const sent: FxSave[] = [];
   const replies: PromiseWithResolvers<void>[] = [];
   const saves = createFxSaves((save) => {
@@ -479,7 +480,8 @@ const saving = () => {
   }, 10);
   return { saves, sent, replies };
 };
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+afterEach(() => jest.useRealTimers());
+const settle = () => jest.advanceTimersByTimeAsync(0);
 const fxWith = (feedback: number): FxSettings => ({
   enabled: true,
   effects: [{ ...delay, feedback }],
@@ -521,13 +523,15 @@ test("a knob's drag sends where it settles; switches go at once and replace a se
   saves.later({ playbackId: "item", settings: fxWith(0.1) });
   saves.later({ playbackId: "item", settings: fxWith(0.2) });
   expect(sent).toEqual([]);
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  jest.advanceTimersByTime(10);
+  await settle();
   expect(sent.map((save) => save.settings)).toEqual([fxWith(0.2)]);
   replies[0]?.resolve();
   saves.later({ playbackId: "item", settings: fxWith(0.3) });
   const off = { ...fxWith(0.3), enabled: false };
   saves.now({ playbackId: "item", settings: off });
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  jest.advanceTimersByTime(10);
+  await settle();
   expect(sent.map((save) => save.settings)).toEqual([fxWith(0.2), off]);
   saves.later({ playbackId: "item", settings: fxWith(0.5) });
   saves.flush();
@@ -545,7 +549,8 @@ test("an edit for an item that stopped playing is dropped, never sent to the nex
   saves.target("second");
   saves.flush();
   replies[0]?.resolve();
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  jest.advanceTimersByTime(10);
+  await settle();
   expect(sent).toEqual([{ playbackId: "first", settings: fxWith(0.1) }]);
   saves.now({ playbackId: "first", settings: fxWith(0.4) });
   saves.now({ playbackId: "second", settings: fxWith(0.5) });

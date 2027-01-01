@@ -10,17 +10,19 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { createSendspin, type SyncedLoad } from "../src/server/sendspin";
 import type { PlayerState } from "../src/shared/protocol";
 import { nodeExecutables } from "./executable.fixture";
+import { closed, listening } from "./values.fixture";
 
 async function until(predicate: () => boolean) {
   const deadline = Date.now() + 5_000;
   while (!predicate()) {
     if (Date.now() > deadline)
       throw new Error("Expected Sendspin lifecycle did not complete.");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 }
 
@@ -40,7 +42,7 @@ async function fixture(t: TestContext) {
   const source = createServer((_request, response) =>
     response.end("fixture input")
   );
-  await new Promise<void>((resolve) => source.listen(0, "127.0.0.1", resolve));
+  await listening(source);
   const server = createSendspin({
     name: "Test Couch",
     admit: () => false,
@@ -67,7 +69,7 @@ async function fixture(t: TestContext) {
         }
       });
     source.closeAllConnections();
-    await new Promise<void>((resolve) => source.close(() => resolve()));
+    await closed(source);
     assert.deepEqual(await executables.close(), { children: [], workers: [] });
     rmSync(directory, { recursive: true, force: true });
   });

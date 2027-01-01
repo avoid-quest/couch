@@ -605,7 +605,7 @@ const readAnswer = ([
   creator: creator ? String(creator) : undefined,
   subtitle,
   duration: typeof duration === "number" ? duration : null,
-  live: live === true,
+  live: typeof live === "boolean" ? live : undefined,
 });
 const music = ["bandcamp", "soundcloud", "mixcloud", "spotify", "archives"];
 function recordedHits(query: string, without: string[] = []) {

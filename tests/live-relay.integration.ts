@@ -7,6 +7,7 @@ import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import WebSocket from "ws";
 
@@ -41,16 +42,17 @@ const network = Object.entries(networkInterfaces()).flatMap(
     }
   }
 )[0];
-const reachable = (url: string) =>
-  new Promise<boolean>((resolve) => {
-    const [host, port] = url.slice(5).split("?")[0]!.split(":");
-    const socket = createConnection({ host, port: Number(port) });
-    socket.once("connect", () => {
-      socket.destroy();
-      resolve(true);
-    });
-    socket.once("error", () => resolve(false));
+const reachable = (url: string) => {
+  const { promise, resolve } = Promise.withResolvers<boolean>();
+  const [host, port] = url.slice(5).split("?")[0]!.split(":");
+  const socket = createConnection({ host, port: Number(port) });
+  socket.once("connect", () => {
+    socket.destroy();
+    resolve(true);
   });
+  socket.once("error", () => resolve(false));
+  return promise;
+};
 
 void test(
   "device removal retires cached TURN credentials and existing allocations, and refreshes surviving devices",
@@ -119,7 +121,7 @@ void test(
     let original: LiveRelay | undefined;
     while (!(original = await currentRelay(removedToken))) {
       assert.ok(Date.now() < deadline);
-      await new Promise((resolve) => setTimeout(resolve, 10));
+      await sleep(10);
     }
     const client = async (relay: LiveRelay) => {
       const child = spawn(
@@ -226,7 +228,7 @@ void test(
         Date.now() < updateDeadline,
         "surviving socket must receive fresh ICE"
       );
-      await new Promise((resolve) => setTimeout(resolve, 10));
+      await sleep(10);
     }
     assert.ok(
       updates.some((values) => values.length === 0),
@@ -311,7 +313,7 @@ void test(
           return { ...current, relay: present(current.relay) };
         assert.ok(Date.now() < deadline, "bundled relay must become ready");
         assert.notEqual(current.status, "error", current.error);
-        await new Promise((resolve) => setTimeout(resolve, 10));
+        await sleep(10);
       }
     };
     assert.equal(
@@ -430,7 +432,7 @@ void test(
     const deadline = Date.now() + 2000;
     while ((await state()).status !== "error") {
       assert.ok(Date.now() < deadline);
-      await new Promise((resolve) => setTimeout(resolve, 10));
+      await sleep(10);
     }
     assert.match(present((await state()).error), /could not be launched/);
     assert.deepEqual(

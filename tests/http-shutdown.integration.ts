@@ -15,19 +15,15 @@ import { afterResponse, serve } from "../src/server/http";
 type Mode = "plain" | "shared-http" | "shared-https";
 const modes: Mode[] = ["plain", "shared-http", "shared-https"];
 async function bounded<T>(promise: Promise<T>, label: string): Promise<T> {
-  let timer: ReturnType<typeof setTimeout>;
+  const late = Promise.withResolvers<never>();
+  const timer = setTimeout(
+    () => late.reject(new Error(`${label} did not complete within 1000ms`)),
+    1000
+  );
   try {
-    return await Promise.race([
-      promise,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error(`${label} did not complete within 1000ms`)),
-          1000
-        );
-      }),
-    ]);
+    return await Promise.race([promise, late.promise]);
   } finally {
-    clearTimeout(timer!);
+    clearTimeout(timer);
   }
 }
 
@@ -119,29 +115,26 @@ function request(socket: Socket, path = "/", extra = "", method = "GET") {
   );
 }
 function dataUntil(socket: Socket, predicate: (text: string) => boolean) {
-  return bounded(
-    new Promise<string>((resolve, reject) => {
-      let text = "";
-      const data = (chunk: Buffer) => {
-        text += chunk.toString();
-        if (predicate(text)) {
-          cleanup();
-          resolve(text);
-        }
-      };
-      const close = () => {
-        cleanup();
-        reject(new Error(`Client closed before expected response: ${text}`));
-      };
-      const cleanup = () => {
-        socket.off("data", data);
-        socket.off("close", close);
-      };
-      socket.on("data", data);
-      socket.once("close", close);
-    }),
-    "response"
-  );
+  const { promise, resolve, reject } = Promise.withResolvers<string>();
+  let text = "";
+  const data = (chunk: Buffer) => {
+    text += chunk.toString();
+    if (predicate(text)) {
+      cleanup();
+      resolve(text);
+    }
+  };
+  const close = () => {
+    cleanup();
+    reject(new Error(`Client closed before expected response: ${text}`));
+  };
+  const cleanup = () => {
+    socket.off("data", data);
+    socket.off("close", close);
+  };
+  socket.on("data", data);
+  socket.once("close", close);
+  return bounded(promise, "response");
 }
 async function stopped(
   listener: Awaited<ReturnType<typeof serve>>,

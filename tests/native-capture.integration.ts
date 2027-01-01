@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
 import { serverNowUs } from "@sonn-audio/node-sendspin";
@@ -32,7 +33,7 @@ const waitFor = async (predicate: () => boolean) => {
   const deadline = performance.now() + 5000;
   while (!predicate()) {
     assert.ok(performance.now() < deadline, "bounded condition wait");
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await sleep(5);
   }
 };
 
@@ -134,9 +135,9 @@ for (const mode of ["ordered", "mono", "duplicate", "revoked"] as const) {
       await once(server, "listening");
       t.after(async () => {
         for (const socket of sockets.clients) socket.terminate();
-        await new Promise<void>((resolve) =>
-          sockets.close(() => server.close(() => resolve()))
-        );
+        const ready = Promise.withResolvers<void>();
+        sockets.close(() => server.close(() => ready.resolve()));
+        await ready.promise;
       });
       const child = helper(mode),
         events: Record<string, unknown>[] = [];
@@ -238,9 +239,9 @@ void test(
     t.after(async () => {
       await capture.stop();
       for (const socket of sockets.clients) socket.terminate();
-      await new Promise<void>((resolve) =>
-        sockets.close(() => server.close(() => resolve()))
-      );
+      const ready = Promise.withResolvers<void>();
+      sockets.close(() => server.close(() => ready.resolve()));
+      await ready.promise;
     });
     const address = server.address();
     assert.ok(address && typeof address !== "string");
@@ -315,9 +316,9 @@ void test(
     t.after(async () => {
       await source.stop();
       for (const socket of sockets.clients) socket.terminate();
-      await new Promise<void>((resolve) =>
-        sockets.close(() => server.close(() => resolve()))
-      );
+      const ready = Promise.withResolvers<void>();
+      sockets.close(() => server.close(() => ready.resolve()));
+      await ready.promise;
       const forced = await executables.close();
       rmSync(directory, { recursive: true });
       assert.deepEqual(

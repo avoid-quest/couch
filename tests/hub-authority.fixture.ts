@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import WebSocket from "ws";
 
@@ -21,7 +22,7 @@ export async function until(predicate: () => boolean) {
   while (!predicate()) {
     if (Date.now() > deadline)
       throw new Error("Expected authority state was not published.");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 }
 
@@ -69,24 +70,24 @@ export async function authorityFixture(
     >();
     let state: SessionState | undefined,
       sequence = 0;
-    await new Promise<void>((resolve, reject) => {
-      socket.once("error", reject);
-      socket.on("message", (data) => {
-        const message = withState(
-          socket,
-          JSON.parse(String(data)) as ServerMessage
-        );
-        messages.push(message);
-        if (message.type === "state") {
-          state = message.state;
-          resolve();
-        }
-        if (message.type === "result") {
-          pending.get(message.requestId)?.(message);
-          pending.delete(message.requestId);
-        }
-      });
+    const ready = Promise.withResolvers<void>();
+    socket.once("error", ready.reject);
+    socket.on("message", (data) => {
+      const message = withState(
+        socket,
+        JSON.parse(String(data)) as ServerMessage
+      );
+      messages.push(message);
+      if (message.type === "state") {
+        state = message.state;
+        ready.resolve();
+      }
+      if (message.type === "result") {
+        pending.get(message.requestId)?.(message);
+        pending.delete(message.requestId);
+      }
     });
+    await ready.promise;
     return {
       socket,
       messages,
@@ -108,19 +109,21 @@ export async function authorityFixture(
             },
           })
         ),
-      command: (action: Action, targetDeviceId?: string) =>
-        new Promise<Extract<ServerMessage, { type: "result" }>>((resolve) => {
-          const requestId = String(++sequence);
-          pending.set(requestId, resolve);
-          socket.send(
-            JSON.stringify({
-              type: "command",
-              requestId,
-              action,
-              ...(targetDeviceId ? { targetDeviceId } : {}),
-            })
-          );
-        }),
+      command: (action: Action, targetDeviceId?: string) => {
+        const { promise, resolve } =
+          Promise.withResolvers<Extract<ServerMessage, { type: "result" }>>();
+        const requestId = String(++sequence);
+        pending.set(requestId, resolve);
+        socket.send(
+          JSON.stringify({
+            type: "command",
+            requestId,
+            action,
+            ...(targetDeviceId ? { targetDeviceId } : {}),
+          })
+        );
+        return promise;
+      },
     };
   };
   return {

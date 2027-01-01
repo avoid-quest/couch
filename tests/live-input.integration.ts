@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { channel } from "node:diagnostics_channel";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import WebSocket from "ws";
 
@@ -10,20 +11,21 @@ import { parseCommand } from "../src/server/validation";
 import { liveFixture, until } from "./live-input.fixture";
 import type { WholeMessage } from "./whole-state.fixture";
 
-const rejectedUpload = (url: string, origin: string) =>
-  new Promise<number>((resolve, reject) => {
-    const socket = new WebSocket(url, { headers: { Origin: origin } });
-    socket.once("open", () => {
-      socket.terminate();
-      reject(new Error("Unapproved uploader was admitted."));
-    });
-    socket.once("unexpected-response", (_request, response) => {
-      response.resume();
-      socket.terminate();
-      resolve(response.statusCode!);
-    });
-    socket.on("error", () => {});
+const rejectedUpload = (url: string, origin: string) => {
+  const { promise, resolve, reject } = Promise.withResolvers<number>();
+  const socket = new WebSocket(url, { headers: { Origin: origin } });
+  socket.once("open", () => {
+    socket.terminate();
+    reject(new Error("Unapproved uploader was admitted."));
   });
+  socket.once("unexpected-response", (_request, response) => {
+    response.resume();
+    socket.terminate();
+    resolve(response.statusCode!);
+  });
+  socket.on("error", () => {});
+  return promise;
+};
 
 void test(
   "capture upload is paired, secret-bound and owned by the exact publishing window",
@@ -132,7 +134,7 @@ const after = async (link: string, segment = "") => {
     if (current.segment && current.segment > segment) return current;
     if (Date.now() > deadline)
       throw new Error("The capture wrote no new segment.");
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await sleep(50);
   }
 };
 const loadCount = (client: { messages: WholeMessage[] }) =>

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import type { IncomingMessage } from "node:http";
 import { test } from "node:test";
 
 import WebSocket from "ws";
@@ -57,18 +58,21 @@ void test(
         return socket;
       };
       const first = await open();
-      const exchange = (socket: WebSocket) =>
-        new Promise<{ type: string }>((resolve, reject) => {
-          const timer = setTimeout(
-            () => reject(new Error("PCM clock exchange did not answer")),
-            2000
-          );
-          socket.once("message", (data) => {
-            clearTimeout(timer);
-            resolve(JSON.parse(String(data)));
-          });
-          socket.send(JSON.stringify({ type: "clock", clientUs: 1000 }));
+      const exchange = (socket: WebSocket) => {
+        const { promise, resolve, reject } = Promise.withResolvers<{
+          type: string;
+        }>();
+        const timer = setTimeout(
+          () => reject(new Error("PCM clock exchange did not answer")),
+          2000
+        );
+        socket.once("message", (data) => {
+          clearTimeout(timer);
+          resolve(JSON.parse(String(data)));
         });
+        socket.send(JSON.stringify({ type: "clock", clientUs: 1000 }));
+        return promise;
+      };
       assert.equal((await exchange(first)).type, "clock");
       const duplicate = await open();
       const [code] = await once(duplicate, "close");
@@ -102,24 +106,18 @@ void test(
       replacement.close();
       await once(replacement, "close");
       const direct = async () => {
-        const answer = await new Promise<{
-          status?: number;
-          location?: string;
-        }>((resolve) => {
-          const socket = new WebSocket(url, {
-            headers: { Origin: fixture.hub.origin, [directUploadHeader]: "1" },
-          });
-          socket.on("error", () => {});
-          socket.once(
-            "unexpected-response",
-            (_request, { statusCode, headers }) => {
-              resolve({ status: statusCode, location: headers.location });
-              socket.terminate();
-            }
-          );
+        const socket = new WebSocket(url, {
+          headers: { Origin: fixture.hub.origin, [directUploadHeader]: "1" },
         });
-        assert.equal(answer.status, 307);
-        return answer.location!;
+        socket.on("error", () => {});
+        const answered = Promise.withResolvers<IncomingMessage>();
+        socket.once("unexpected-response", (_request, reply) =>
+          answered.resolve(reply)
+        );
+        const answer = await answered.promise;
+        socket.terminate();
+        assert.equal(answer.statusCode, 307);
+        return answer.headers.location!;
       };
       const ticket = await direct();
       assert.notEqual(new URL(ticket).port, url.port);

@@ -1,4 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { liveFixture } from "./live-input.fixture";
 import type { WholeMessage } from "./whole-state.fixture";
@@ -8,7 +9,7 @@ export async function until(predicate: () => boolean) {
   while (!predicate()) {
     if (Date.now() > deadline)
       throw new Error("Expected state was not published.");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 }
 
@@ -66,7 +67,7 @@ export const joined = async (
   await until(() => !!tv.load());
   const { playbackId } = tv.load()!;
   tv.report({ playbackId, status: "loading", position: 10 });
-  await new Promise((resolve) => setTimeout(resolve, loadsForMs));
+  await sleep(loadsForMs);
   const played = performance.now();
   tv.report({ playbackId, position: 10, duration: 100, seekable: true });
   await until(() => f.receiver.state.player.status === "playing");

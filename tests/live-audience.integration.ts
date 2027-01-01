@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 
 import WebSocket from "ws";
@@ -352,20 +353,21 @@ void test(
   async () => {
     const f = await liveFixture();
     const uploads: WebSocket[] = [];
-    const upgrade = (url: string) =>
-      new Promise<number>((resolve, reject) => {
-        const socket = new WebSocket(url, {
-          headers: { Origin: f.hub.origin },
-        });
-        uploads.push(socket);
-        socket.once("error", reject);
-        socket.once("open", () => resolve(101));
-        socket.once("unexpected-response", (request, response) => {
-          resolve(response.statusCode!);
-          response.resume();
-          request.destroy();
-        });
+    const upgrade = (url: string) => {
+      const { promise, resolve, reject } = Promise.withResolvers<number>();
+      const socket = new WebSocket(url, {
+        headers: { Origin: f.hub.origin },
       });
+      uploads.push(socket);
+      socket.once("error", reject);
+      socket.once("open", () => resolve(101));
+      socket.once("unexpected-response", (request, response) => {
+        resolve(response.statusCode!);
+        response.resume();
+        request.destroy();
+      });
+      return promise;
+    };
     try {
       const host = await f.connect(-1);
       assert.equal((await host.command(publication)).ok, true);
@@ -684,7 +686,7 @@ void test("while people keep coming every page hears of each within a second, an
     for (let index = 22; index < 72; index++) {
       const { id } = await f.connect(index);
       cameAt.set(id, performance.now());
-      await new Promise((resolve) => setTimeout(resolve, 25));
+      await sleep(25);
     }
     await until(() =>
       heard.every((at) => [...cameAt.keys()].every((id) => at.has(id)))

@@ -81,10 +81,10 @@ void test(
           })
         );
       };
-      await new Promise<void>((resolve, reject) => {
-        socket!.once("open", resolve);
-        socket!.once("error", reject);
-      });
+      const done = Promise.withResolvers<void>();
+      socket!.once("open", done.resolve);
+      socket!.once("error", done.reject);
+      await done.promise;
       const targets = (await (
         await api(phone, "/api/updates/targets")
       ).json()) as UpdateTarget[];

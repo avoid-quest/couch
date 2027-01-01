@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 
 import { createServer } from "vite";
 
+// oxlint-disable-next-line avoid/no-test-timeout-or-unreasoned-skip -- It starts Vite's whole dev server, and a busy computer can need more than Bun's five seconds for that.
 test("the dev server serves openDAW's worklets and workers typed and cross-origin isolated", async () => {
   const server = await createServer({
     configFile: "vite.config.ts",

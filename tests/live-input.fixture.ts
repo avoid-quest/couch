@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
 import {
   existsSync,
   mkdtempSync,
@@ -9,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import {
   AudioCodec,
@@ -40,7 +42,7 @@ export async function until(predicate: () => boolean) {
   while (!predicate()) {
     if (Date.now() > deadline)
       throw new Error("Expected live playback state was not published.");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 }
 
@@ -96,15 +98,12 @@ export async function liveFixture({
     let forced!: Awaited<ReturnType<typeof executables.close>>;
     try {
       await Promise.all(
-        captures.map(
-          (capture) =>
-            new Promise<void>((resolve) => {
-              if (capture.exitCode !== null || capture.signalCode !== null)
-                return resolve();
-              capture.once("close", resolve);
-              capture.kill("SIGKILL");
-            })
-        )
+        captures.map(async (capture) => {
+          if (capture.exitCode !== null || capture.signalCode !== null) return;
+          const ended = once(capture, "close");
+          capture.kill("SIGKILL");
+          await ended;
+        })
       );
       await Promise.all(speakers.map((speaker) => speaker.disconnect()));
     } finally {
@@ -215,24 +214,24 @@ setInterval(() => {}, 1000);
         >();
       let state: SessionState | undefined,
         sequence = 0;
-      await new Promise<void>((resolve, reject) => {
-        socket.once("error", reject);
-        socket.onmessage = (event) => {
-          const message = withState(
-            socket,
-            JSON.parse(String(event.data)) as ServerMessage
-          );
-          messages.push(message);
-          if (message.type === "state") {
-            state = message.state;
-            resolve();
-          }
-          if (message.type === "result") {
-            pending.get(message.requestId)?.(message);
-            pending.delete(message.requestId);
-          }
-        };
-      });
+      const ready = Promise.withResolvers<void>();
+      socket.once("error", ready.reject);
+      socket.onmessage = (event) => {
+        const message = withState(
+          socket,
+          JSON.parse(String(event.data)) as ServerMessage
+        );
+        messages.push(message);
+        if (message.type === "state") {
+          state = message.state;
+          ready.resolve();
+        }
+        if (message.type === "result") {
+          pending.get(message.requestId)?.(message);
+          pending.delete(message.requestId);
+        }
+      };
+      await ready.promise;
       return {
         socket,
         messages,
@@ -253,22 +252,25 @@ setInterval(() => {}, 1000);
         get state() {
           return state!;
         },
-        command: (action: Action) =>
-          new Promise<Extract<ServerMessage, { type: "result" }>>((resolve) => {
-            const requestId = String(++sequence);
-            pending.set(requestId, resolve);
-            socket.send(JSON.stringify({ type: "command", requestId, action }));
-          }),
-        ask: () =>
-          new Promise<void>((resolve) => {
-            const answered = (data: unknown) => {
-              if (String(data) !== aliveMessage) return;
-              socket.off("message", answered);
-              resolve();
-            };
-            socket.on("message", answered);
-            socket.send(aliveMessage);
-          }),
+        command: (action: Action) => {
+          const { promise, resolve } =
+            Promise.withResolvers<Extract<ServerMessage, { type: "result" }>>();
+          const requestId = String(++sequence);
+          pending.set(requestId, resolve);
+          socket.send(JSON.stringify({ type: "command", requestId, action }));
+          return promise;
+        },
+        ask: () => {
+          const { promise, resolve } = Promise.withResolvers<void>();
+          const answered = (data: unknown) => {
+            if (String(data) !== aliveMessage) return;
+            socket.off("message", answered);
+            resolve();
+          };
+          socket.on("message", answered);
+          socket.send(aliveMessage);
+          return promise;
+        },
         load: () => {
           const message = messages.findLast(
             (message) =>
@@ -380,7 +382,9 @@ setInterval(() => {}, 1000);
       const upload = new WebSocket(url, { headers: { Origin: hub.origin } });
       sockets.push(upload);
       upload.on("error", () => {});
-      await new Promise((resolve) => upload.once("open", resolve));
+      const ready = Promise.withResolvers();
+      upload.once("open", ready.resolve);
+      await ready.promise;
       upload.send(
         JSON.stringify({
           type: "start",
@@ -418,20 +422,17 @@ setInterval(() => {}, 1000);
         }
       }, 5);
       timer.unref();
-      const closed = new Promise<void>((resolve) =>
-        upload.once("close", () => {
-          clearInterval(timer);
-          resolve();
-        })
-      );
+      upload.once("close", () => clearInterval(timer));
       return {
         origin,
         upload,
         pause: () => clearInterval(timer),
-        stop: () => {
+        stop: async () => {
           clearInterval(timer);
+          if (upload.readyState === WebSocket.CLOSED) return;
+          const closed = once(upload, "close");
           upload.close();
-          return closed;
+          await closed;
         },
       };
     };

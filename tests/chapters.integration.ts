@@ -96,10 +96,11 @@ void test("an item keeps its chapters through reports and another quality", asyn
 
 void test("an item starts before its chapters are there, and only it gets them", async (t) => {
   const answers: ((found: typeof chapters) => void)[] = [];
-  const f = fixture(
-    t,
-    () => () => new Promise((resolve) => answers.push(resolve))
-  );
+  const f = fixture(t, () => () => {
+    const { promise, resolve } = Promise.withResolvers<typeof chapters>();
+    answers.push(resolve);
+    return promise;
+  });
   await f.play("abcdefghijk");
   assert.equal(f.commands.at(-1)?.type, "load");
   f.report();

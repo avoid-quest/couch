@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { Identity } from "@sonn-audio/node-sendspin";
 import WebSocket from "ws";
@@ -161,7 +162,7 @@ void test(
           Date.now() < deadline,
           "connected devices receive current ICE without reloading"
         );
-        await new Promise((resolve) => setTimeout(resolve, 5));
+        await sleep(5);
       }
       return updates
         .filter((message) => message.type === "liveIceServers")

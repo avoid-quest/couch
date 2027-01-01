@@ -125,11 +125,12 @@ test("pictures leave connections to Core for sound while their hosts don't answe
     answer: (response: Response | Promise<Response>) => void;
   }[] = [];
   const { fetch } = globalThis;
-  globalThis.fetch = ((url: string) =>
-    new Promise<Response>((answer) =>
-      asked.push({ url, answer })
-    )) as unknown as typeof fetch;
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+  globalThis.fetch = ((url: string) => {
+    const { promise, resolve: answer } = Promise.withResolvers<Response>();
+    asked.push({ url, answer });
+    return promise;
+  }) as unknown as typeof fetch;
+  const settle = () => Bun.sleep(5);
   try {
     const credentials = { origin: "https://couch.test", token: "fixture" };
     const read = (name: number) => {

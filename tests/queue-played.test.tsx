@@ -37,8 +37,7 @@ test("Try again after a refused Play next puts the item next, not last", async (
   const refused = async (press: () => void) => {
     const before = currentLine()?.id;
     press();
-    while (currentLine()?.id === before)
-      await new Promise((resolve) => setTimeout(resolve, 1));
+    while (currentLine()?.id === before) await Bun.sleep(1);
   };
   await refused(() =>
     queue({ mediaId: "film", title: "Film" } as HistoryItem, "next")

@@ -111,6 +111,7 @@ test("a chunk that comes in time after the sound before it ran dry is lost too, 
   expect(stats).toMatchObject({ lost: 0, skipped: 0, corrections: 1 });
 });
 
+// oxlint-disable-next-line avoid/no-test-timeout-or-unreasoned-skip -- It calculates a minute of sound, and on a busy computer Bun's five seconds weren't enough for that (#1120).
 test("a late step and a drifting clock are slewed within 0.3 %, never jumped", () => {
   const seconds = 60,
     count = (seconds * rate) / chunkFrames;
@@ -219,7 +220,7 @@ test("a page whose chunks come faster than it takes them still gets to do other 
       offset: 0,
     });
   });
-  const other = () => new Promise((resolve) => setTimeout(resolve, 1));
+  const other = () => Bun.sleep(1);
   await other();
   expect(takes).toBeLessThan(1000);
   while (takes < 5) await other();
@@ -236,7 +237,7 @@ test("a page that fails at one chunk takes the next, until it ends", async () =>
     }),
     told = async () => {
       write({ type: "reset", epoch: takes });
-      await new Promise((resolve) => setTimeout(resolve, 5));
+      await Bun.sleep(5);
     };
   try {
     await told();

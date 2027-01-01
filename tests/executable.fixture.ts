@@ -6,6 +6,7 @@ import {
 } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import type { WorkerOptions } from "node:worker_threads";
 
 export const executableName = (name: string) =>
@@ -159,7 +160,7 @@ export function nodeExecutables(
             (active().length || runningWorkers.size) &&
             Date.now() < deadline
           )
-            await new Promise((resolve) => setTimeout(resolve, 10));
+            await sleep(10);
           let children = active();
           if (
             children.length &&
@@ -189,8 +190,7 @@ export function nodeExecutables(
             } catch {}
           }
           const killed = Date.now() + 1000;
-          while (active().length && Date.now() < killed)
-            await new Promise((resolve) => setTimeout(resolve, 10));
+          while (active().length && Date.now() < killed) await sleep(10);
           await Promise.all(
             [...runningWorkers].map((worker) => worker.terminate())
           );

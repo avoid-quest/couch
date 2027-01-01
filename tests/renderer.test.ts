@@ -323,14 +323,15 @@ test("a group's next picture plays though the browser has stopped the last one",
   expect(channel()?.source?.id).toBe("next");
 });
 
-for (const [what, changes] of [
+test.each([
   [
     "a group's next picture",
     { follow: follow(), output: { picture: true, sound: false } },
   ],
   ["the next song", {}],
-] as const)
-  test(`Core hears that ${what} can't play, and the last one doesn't come back`, () => {
+] as const)(
+  "Core hears that %s can't play, and the last one doesn't come back",
+  (_what, changes) => {
     load(changes);
     says(plays);
     renderer.play({ type: "next", load: { ...next, ...changes } });
@@ -344,7 +345,8 @@ for (const [what, changes] of [
       status: "failed",
     });
     expect(last()).toMatchObject({ playbackId: "next", status: "error" });
-  });
+  }
+);
 
 test("an item that breaks off before its end says where", () => {
   load();

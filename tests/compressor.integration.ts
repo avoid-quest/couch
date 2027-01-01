@@ -12,6 +12,7 @@ import { effect } from "@avoid.quest/media/opendaw";
 
 import { openStore } from "../src/server/store";
 import { liveFixture, until } from "./live-input.fixture";
+import { listening } from "./values.fixture";
 
 void test(
   "Direct compression prepares readable bytes without grouping, preserves position and device volume, and persists per Playback",
@@ -156,7 +157,7 @@ void test(
         url?.startsWith("/slow") ? 500 : 0
       );
     });
-    await new Promise<void>((resolve) => files.listen(0, "127.0.0.1", resolve));
+    await listening(files);
     const origin = `http://127.0.0.1:${(files.address() as AddressInfo).port}`;
     try {
       let client = f.publisher;

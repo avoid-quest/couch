@@ -405,7 +405,7 @@ test("Join is heard on a muted device, from the bar, the page and Search, and on
     hits = useLiveSourceHits("");
   });
   hits[0]!.primary.run();
-  await new Promise((resolve) => setTimeout(resolve));
+  await Bun.sleep(1);
   expect(sent).toEqual(joined);
 });
 

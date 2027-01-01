@@ -43,7 +43,7 @@ const {
   whenIdle,
 } = await import("../src/client/session/parts");
 const { hear, onBlocked } = await import("../src/client/session/tap-to-hear");
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = () => Bun.sleep(1);
 const credentials = { origin: "https://couch.example", token: "t" };
 
 test("nothing loads to stop a sound that never played, and no tap brings back one that Core stopped", async () => {

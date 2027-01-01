@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import WebSocket from "ws";
 
@@ -15,6 +16,7 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { atOnce, liveFixture } from "./live-input.fixture";
+import { closed, listening } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const fetchLocal = globalThis.fetch;
@@ -32,7 +34,7 @@ async function until(predicate: () => boolean, timeout = 3000) {
   while (!predicate()) {
     if (Date.now() > deadline)
       throw new Error("Expected Remote state was not published.");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 }
 async function fixture() {
@@ -43,7 +45,7 @@ async function fixture() {
     tvToken = store.pair(tvId, "Another Couch TV");
   store.close();
   const source = createServer(() => {});
-  await new Promise<void>((resolve) => source.listen(0, "127.0.0.1", resolve));
+  await listening(source);
   const address = source.address();
   assert.ok(address && typeof address === "object");
   const hub = await createHub({
@@ -66,60 +68,60 @@ async function fixture() {
       >();
     let state: SessionState | undefined,
       sequence = 0;
-    await new Promise<void>((resolve, reject) => {
-      socket.once("error", reject);
-      socket.onmessage = (event) => {
-        const message = withState(
-          socket,
-          JSON.parse(String(event.data)) as ServerMessage
+    const ready = Promise.withResolvers<void>();
+    socket.once("error", ready.reject);
+    socket.onmessage = (event) => {
+      const message = withState(
+        socket,
+        JSON.parse(String(event.data)) as ServerMessage
+      );
+      messages.push(message);
+      if (message.type === "text")
+        socket.send(
+          JSON.stringify({
+            type: "textResult",
+            requestId: message.requestId,
+            ok: true,
+          })
         );
-        messages.push(message);
-        if (message.type === "text")
-          socket.send(
-            JSON.stringify({
-              type: "textResult",
-              requestId: message.requestId,
-              ok: true,
-            })
-          );
-        if (message.type === "state") {
-          state = message.state;
-          resolve();
-        }
-        if (message.type === "result") {
-          pending.get(message.requestId)?.(message);
-          pending.delete(message.requestId);
-        }
-      };
-    });
+      if (message.type === "state") {
+        state = message.state;
+        ready.resolve();
+      }
+      if (message.type === "result") {
+        pending.get(message.requestId)?.(message);
+        pending.delete(message.requestId);
+      }
+    };
+    await ready.promise;
     return {
       socket,
       messages,
       get state() {
         return state!;
       },
-      command: (action: Action, targetDeviceId?: string) =>
-        new Promise<Extract<ServerMessage, { type: "result" }>>(
-          (resolve, reject) => {
-            const requestId = String(++sequence),
-              timer = setTimeout(
-                () => reject(new Error("No command result")),
-                1000
-              );
-            pending.set(requestId, (result) => {
-              clearTimeout(timer);
-              resolve(result);
-            });
-            socket.send(
-              JSON.stringify({
-                type: "command",
-                requestId,
-                action,
-                ...(targetDeviceId ? { targetDeviceId } : {}),
-              })
-            );
-          }
-        ),
+      command: (action: Action, targetDeviceId?: string) => {
+        const { promise, resolve, reject } =
+          Promise.withResolvers<Extract<ServerMessage, { type: "result" }>>();
+        const requestId = String(++sequence),
+          timer = setTimeout(
+            () => reject(new Error("No command result")),
+            1000
+          );
+        pending.set(requestId, (result) => {
+          clearTimeout(timer);
+          resolve(result);
+        });
+        socket.send(
+          JSON.stringify({
+            type: "command",
+            requestId,
+            action,
+            ...(targetDeviceId ? { targetDeviceId } : {}),
+          })
+        );
+        return promise;
+      },
     };
   }
   const host = await connect(hostToken, hostId, "&tv=1"),
@@ -138,7 +140,7 @@ async function fixture() {
       for (const socket of sockets) socket.terminate();
       await hub.close();
       source.closeAllConnections();
-      await new Promise<void>((resolve) => source.close(() => resolve()));
+      await closed(source);
       rmSync(directory, { recursive: true, force: true });
     },
   };
@@ -295,7 +297,7 @@ void test(
         })
       );
       focus("password", "denied");
-      await new Promise((resolve) => setTimeout(resolve, 30));
+      await sleep(30);
       assert.equal(f.phone.state.textField, null);
       focus("device-name", "name1");
       await until(() => f.phone.state.textField?.token === "name1");

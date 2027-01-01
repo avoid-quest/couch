@@ -13,12 +13,8 @@ import { join } from "node:path";
 import { startLog } from "../app/log-file";
 
 const settled = async (path: string, text: string) => {
-  const deadline = Date.now() + 2_000;
-  while (!(existsSync(path) && readFileSync(path, "utf8").includes(text))) {
-    if (Date.now() > deadline)
-      throw new Error(`${path} never received ${text}`);
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
+  while (!(existsSync(path) && readFileSync(path, "utf8").includes(text)))
+    await Bun.sleep(5);
 };
 
 test("a long run keeps its newest output within two bounded files", async () => {

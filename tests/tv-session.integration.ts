@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 for (const state of ["unloaded", "failed", "active"])
   void test(
@@ -72,7 +73,7 @@ for (const state of ["unloaded", "failed", "active"])
             Date.now() < deadline,
             `The session must complete three monitor iterations (exit=${child.exitCode}, stderr=${stderr}, events=${readFileSync(events, "utf8")})`
           );
-          await new Promise((resolve) => setTimeout(resolve, 20));
+          await sleep(20);
         }
         assert.equal(
           child.exitCode,

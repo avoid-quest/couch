@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { test } from "node:test";
 
 import { sendspinGroup } from "../src/server/sendspin-group";
@@ -322,13 +323,11 @@ void test(
       await start(f);
       const peerId = rtc(f.receiver.load()!);
       const window = await f.connect(0);
-      const closed = new Promise<number>((resolve) =>
-        window.socket.once("close", (code) => resolve(code))
-      );
+      const closed = once(window.socket, "close");
       window.socket.send(
         JSON.stringify({ type: "liveFailed", peerId, error: "Spoofed." })
       );
-      assert.equal(await closed, 1008);
+      assert.deepEqual((await closed)[0], 1008);
       assert.equal(rtc(f.receiver.load()!), peerId);
       f.publisher.socket.send(
         JSON.stringify({
@@ -354,9 +353,7 @@ void test(
       await start(f);
       const peerId = rtc(f.receiver.load()!);
       const other = await f.connect(0);
-      const closed = new Promise<number>((resolve) =>
-        other.socket.once("close", (code) => resolve(code))
-      );
+      const closed = once(other.socket, "close");
       other.socket.send(
         JSON.stringify({
           type: "liveSignal",
@@ -364,7 +361,7 @@ void test(
           signal: { candidate: null },
         })
       );
-      assert.equal(await closed, 1008);
+      assert.deepEqual((await closed)[0], 1008);
       assert.equal(
         f.receiver.messages.some(
           (message) =>

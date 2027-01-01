@@ -4,6 +4,7 @@ import { test, type TestContext } from "node:test";
 
 import type { PlaybackCommand } from "../src/shared/protocol";
 import { liveFixture, until } from "./live-input.fixture";
+import { closed, listening } from "./values.fixture";
 
 type Load = Extract<PlaybackCommand, { type: "load" }>;
 const languages = ["en", "it"];
@@ -36,10 +37,10 @@ async function fixture(t: TestContext, selectedLive = false) {
         `#EXTM3U\n#EXT-X-TARGETDURATION:60\n#EXTINF:60,\nsegment.aac\n${selectedLive && path.startsWith("/it/") ? "" : "#EXT-X-ENDLIST\n"}`
       );
   });
-  await new Promise<void>((resolve) => media.listen(0, "127.0.0.1", resolve));
+  await listening(media);
   t.after(async () => {
     media.closeAllConnections();
-    await new Promise<void>((resolve) => media.close(() => resolve()));
+    await closed(media);
   });
   const f = await liveFixture();
   t.after(() => f.close());

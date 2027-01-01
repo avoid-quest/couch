@@ -76,7 +76,7 @@ const broken = async (
     while (session.state.player.status !== "error" && loads < 50) {
       const retry = session.state.radioRetry;
       if (retry?.retryAt == null) tell("error");
-      else jest.advanceTimersByTime(retry.retryAt - Date.now());
+      else jest.advanceTimersToNextTimer();
     }
     return loads;
   } finally {

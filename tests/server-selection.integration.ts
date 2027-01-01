@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import WebSocket from "ws";
 
@@ -28,6 +29,7 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
+import { closed, listening, never } from "./values.fixture";
 import { withState } from "./whole-state.fixture";
 
 const hostId = "h".repeat(43),
@@ -40,7 +42,7 @@ async function until(predicate: () => boolean, ms = 3_000) {
   while (!predicate()) {
     if (Date.now() > deadline)
       throw new Error("Expected server selection was not published.");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await sleep(10);
   }
 }
 
@@ -57,7 +59,7 @@ async function fixture(
   const directory = mkdtempSync(join(tmpdir(), "couch-server-selection-")),
     databasePath = join(directory, "couch.sqlite");
   const source = createServer(() => {});
-  await new Promise<void>((resolve) => source.listen(0, "127.0.0.1", resolve));
+  await listening(source);
   const address = source.address();
   assert.ok(address && typeof address === "object");
   const media = `http://127.0.0.1:${address.port}/media`;
@@ -82,45 +84,47 @@ async function fixture(
     >();
     let state: SessionState | undefined,
       sequence = 0;
-    await new Promise<void>((resolve, reject) => {
-      socket.once("error", reject);
-      socket.onmessage = (event) => {
-        const message = withState(
-          socket,
-          JSON.parse(String(event.data)) as ServerMessage
-        );
-        if (message.type === "state") {
-          state = message.state;
-          resolve();
-        }
-        if (message.type === "result") {
-          pending.get(message.requestId)?.(message);
-          pending.delete(message.requestId);
-        }
-      };
-    });
+    const ready = Promise.withResolvers<void>();
+    socket.once("error", ready.reject);
+    socket.onmessage = (event) => {
+      const message = withState(
+        socket,
+        JSON.parse(String(event.data)) as ServerMessage
+      );
+      if (message.type === "state") {
+        state = message.state;
+        ready.resolve();
+      }
+      if (message.type === "result") {
+        pending.get(message.requestId)?.(message);
+        pending.delete(message.requestId);
+      }
+    };
+    await ready.promise;
     return {
       socket,
       get state() {
         return state!;
       },
-      command: (action: Action, targetDeviceId?: string) =>
-        new Promise<SessionState["queueRemoval"]>((resolve, reject) => {
-          const requestId = String(++sequence);
-          pending.set(requestId, (message) =>
-            message.ok
-              ? resolve(message.removal)
-              : reject(new Error(message.error))
-          );
-          socket.send(
-            JSON.stringify({
-              type: "command",
-              requestId,
-              action,
-              targetDeviceId,
-            })
-          );
-        }),
+      command: (action: Action, targetDeviceId?: string) => {
+        const { promise, resolve, reject } =
+          Promise.withResolvers<SessionState["queueRemoval"]>();
+        const requestId = String(++sequence);
+        pending.set(requestId, (message) =>
+          message.ok
+            ? resolve(message.removal)
+            : reject(new Error(message.error))
+        );
+        socket.send(
+          JSON.stringify({
+            type: "command",
+            requestId,
+            action,
+            targetDeviceId,
+          })
+        );
+        return promise;
+      },
     };
   }
   const host = await connect(hostToken, hostId, "&tv=1"),
@@ -178,7 +182,7 @@ async function fixture(
       for (const socket of sockets) socket.terminate();
       await hub.close();
       source.closeAllConnections();
-      await new Promise<void>((resolve) => source.close(() => resolve()));
+      await closed(source);
       rmSync(directory, { recursive: true, force: true });
     },
   };
@@ -515,7 +519,7 @@ const staysOn = async (
   await until(
     () => !!page.state.playbacks?.some((item) => item.title === heard)
   );
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  await sleep(100);
   assert.equal(page.state.currentEntryId, id);
 };
 
@@ -992,7 +996,7 @@ void test("leaving Remote never hands a window a Playback it did not control bef
     const idle = f.phone.state.playback;
     await f.phone.command({ type: "control", deviceId: hostId });
     await f.phone.command({ type: "control", deviceId: null });
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await sleep(200);
     assert.equal(f.phone.state.controlling, phoneId);
     assert.equal(f.phone.state.playback, idle);
   } finally {
@@ -1834,11 +1838,7 @@ void test(
   "what is pressed in the player goes to what it shows, wherever this Device's own Play goes",
   { timeout: 15_000 },
   async (t) => {
-    t.mock.method(
-      catalogueTransport,
-      "fetch",
-      () => new Promise<Response>(() => {})
-    );
+    t.mock.method(catalogueTransport, "fetch", () => never<Response>());
     const f = await fixture();
     try {
       await f.play(f.speaker, "album", speakerId);

@@ -169,8 +169,9 @@ test("native selection and uploads retain local owner, publication and token bou
   await h.live.stop();
 });
 
-for (const change of ["frame", "origin", "detached"] as const)
-  test(`capture rejects ${change} replacement after preparation`, async () => {
+test.each(["frame", "origin", "detached"] as const)(
+  "capture rejects %s replacement after preparation",
+  async (change) => {
     const h = harness();
     try {
       await h.live.action(selection);
@@ -185,4 +186,5 @@ for (const change of ["frame", "origin", "detached"] as const)
     } finally {
       await h.live.stop();
     }
-  });
+  }
+);

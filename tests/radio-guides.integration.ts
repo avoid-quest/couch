@@ -3,6 +3,7 @@ import { readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { createRadio } from "../src/server/radio";
 import { readRadioSource } from "../src/server/radio-playlists";
@@ -326,9 +327,9 @@ void test("a slow station holds up nobody: the others' shows come first, and its
 
     slow.resolve(Response.json({ title: "Slow show" }));
     silent.resolve(new Response(null, { status: 404 }));
-    while (!changes) await new Promise((resolve) => setTimeout(resolve, 10));
+    while (!changes) await sleep(10);
     assert.deepEqual(await titles(), ["Quick show", "Slow show"]);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await sleep(50);
     assert.equal(changes, 1, "a list that has everything announces nothing");
   } finally {
     radio.close();
@@ -350,7 +351,7 @@ void test("a station whose service got slow and broken keeps its coming shows, a
         return new Response(null, { status: 404 });
       reads++;
       if (broken) {
-        await new Promise((resolve) => setTimeout(resolve, 1_100));
+        await sleep(1_100);
         return new Response(null, { status: 500 });
       }
       return Response.json({
@@ -382,14 +383,14 @@ void test("a station whose service got slow and broken keeps its coming shows, a
   try {
     await radio.avoid();
     await look();
-    await new Promise((resolve) => setTimeout(resolve, 1_600));
+    await sleep(1_600);
     broken = true;
     reads = looks = 0;
     assert.ok(
       (await look()).includes("Later"),
       "a slow answer hides nothing that is known"
     );
-    await new Promise((resolve) => setTimeout(resolve, 2_400));
+    await sleep(2_400);
     assert.ok(looks <= 2, `${looks} looks`);
     assert.ok(reads <= 2, `${reads} reads`);
   } finally {

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { ExtractionError, UnavailableError } from "../src/server/media-errors";
 import { readProviderText } from "../src/server/providers/http";
@@ -144,7 +145,7 @@ for (const lasting of [true, false])
         tick < 50 && session.state.player.status !== status;
         tick++
       )
-        await new Promise<void>((resolve) => setImmediate(resolve));
+        await nextTurn();
       assert.equal(session.state.player.status, status);
     };
     try {

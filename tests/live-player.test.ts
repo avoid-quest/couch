@@ -16,6 +16,7 @@ import type {
 import type { OpusDecoder } from "../src/client/session/live-opus";
 import { liveRingReader, type LiveRing } from "../src/client/session/live-ring";
 import { sendspinVolume } from "../src/shared/volume";
+import { never } from "./values.fixture";
 
 class FixtureCore {
   config!: { onStateChange(state: unknown): void };
@@ -30,7 +31,7 @@ class FixtureCore {
   nowUs = 0;
   syncDelayMs = 0;
   connect() {
-    return new Promise<void>(() => {});
+    return never<void>();
   }
   disconnect() {}
   decodes = 0;
@@ -40,12 +41,12 @@ class FixtureCore {
   runsSince: number | undefined;
   runFrom(nowUs: number) {
     this.nowUs = nowUs;
-    this.runsSince = performance.now();
+    this.runsSince = nowMs;
   }
   getCurrentServerTimeUs() {
     return this.runsSince === undefined
       ? this.nowUs
-      : this.nowUs + (performance.now() - this.runsSince) * 1000;
+      : this.nowUs + (nowMs - this.runsSince) * 1000;
   }
   getSyncDelayMs() {
     return this.syncDelayMs;
@@ -68,7 +69,7 @@ void mock.module("@sendspin/sendspin-js", () => ({
 void mock.module("../src/client/session/live-worklet.ts?worker&url", () => ({
   default: "worklet.js",
 }));
-let opus: Promise<OpusDecoder> = new Promise(() => {});
+let opus: Promise<OpusDecoder> = never();
 void mock.module("../src/client/session/live-opus", () => ({
   loadOpusDecoder: () => opus,
 }));
@@ -169,7 +170,7 @@ let loaded = () => {};
 let loadFailed = (_error: Error) => {};
 class FixtureContext {
   state = "running";
-  now = () => performance.now();
+  now = () => nowMs;
   rendersAhead = 0.05;
   told = 0.05;
   get currentTime() {
@@ -179,11 +180,12 @@ class FixtureContext {
   baseLatency = 1024 / 48_000;
   destination = {};
   audioWorklet = {
-    addModule: () =>
-      new Promise<void>((resolve, reject) => {
-        loaded = resolve;
-        loadFailed = reject;
-      }),
+    addModule: () => {
+      const { promise, resolve, reject } = Promise.withResolvers<void>();
+      loaded = resolve;
+      loadFailed = reject;
+      return promise;
+    },
   };
   staysOpen = false;
   createGain() {
@@ -368,7 +370,7 @@ test("a tap after a failed worklet load starts sound on the same Live player", a
   }
 });
 
-const turn = () => new Promise((resolve) => setImmediate(resolve));
+const turn = () => Bun.sleep(1);
 const linuxApp = () => {
   const app = {
     said: [] as (boolean | number)[],
@@ -376,9 +378,10 @@ const linuxApp = () => {
   };
   liveOutput = (open) => {
     app.said.push(open, contexts.length);
-    return new Promise((resolve) =>
-      open ? (app.answer = resolve) : resolve(false)
-    );
+    const { promise, resolve } = Promise.withResolvers<boolean>();
+    if (open) app.answer = resolve;
+    else resolve(false);
+    return promise;
   };
   return Object.assign(app, {
     [Symbol.dispose]: () => (liveOutput = undefined),
@@ -464,8 +467,9 @@ test("Live that is left and joined again at once opens its output after the app 
 });
 
 test("a Live player that ends while the Linux app prepares its output opens none", async () => {
-  let ready = (_stays: boolean) => {};
-  liveOutput = () => new Promise((resolve) => (ready = resolve));
+  const output = Promise.withResolvers<boolean>(),
+    ready = output.resolve;
+  liveOutput = () => output.promise;
   const player = live(),
     unlocked = player.unlock();
   try {
@@ -600,8 +604,9 @@ test("Live's sound is handed over to the player, so that no copy of it stays beh
 });
 
 test("Live's Opus is decoded with libopus as it comes, and by the SDK where that can't load", async () => {
-  let ready = (_decoder: OpusDecoder) => {};
-  opus = new Promise((resolve) => (ready = resolve));
+  const loading = Promise.withResolvers<OpusDecoder>(),
+    ready = loading.resolve;
+  opus = loading.promise;
   const player = live();
   try {
     const unlocked = player.unlock();
@@ -638,7 +643,7 @@ test("Live's Opus is decoded with libopus as it comes, and by the SDK where that
   } finally {
     logged.mockRestore();
     other.destroy();
-    opus = new Promise(() => {});
+    opus = never();
   }
 });
 
@@ -842,7 +847,7 @@ test("a new Sync delay, another output and a context that stopped move all the s
     feed.handle({
       type: "clock",
       clock: { ...feed["clock"]!, offset: feed["clock"]!.offset - 0.15 },
-      pageMs: performance.now(),
+      pageMs: nowMs,
     });
     expect((((held - node.frames[0]!) / 48 + 6000) % 60) - 30).toBeCloseTo(
       0,
@@ -884,9 +889,9 @@ test("a page that only shows a room's picture still tells its Worker its clock",
   try {
     const feed = workers[0]!.feed!;
     feed["page"] = pageClock();
-    feed["page"].saw(performance.now() - 500);
+    feed["page"].saw(nowMs - 500);
     flush(cores[0]!);
-    expect(feed["page"].pageMs() - performance.now()).toBeWithin(-20, 1);
+    expect(feed["page"].pageMs() - nowMs).toBeWithin(-20, 1);
   } finally {
     player.destroy();
   }
@@ -1049,7 +1054,7 @@ test("a page that starts Live's sound itself finds it in the shared ring, with n
           passes(5);
           cores[0]!.onAudioData(sent(nowMs * 1000));
         },
-        soon = () => new Promise((resolve) => setTimeout(resolve, 1)),
+        soon = () => Bun.sleep(1),
         send = async (count: number) => {
           for (let i = 0; i < count; i++) comes();
           while (taken() !== written()) await soon();
