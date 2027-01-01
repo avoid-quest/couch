@@ -26,8 +26,8 @@ import type {
 } from "../src/shared/protocol";
 import { heldBack } from "../src/shared/tone";
 import { sendspinVolume } from "../src/shared/volume";
-import { textIn, present } from "./values.fixture";
-import { withState, type WholeMessage } from "./whole-state.fixture";
+import { present } from "./values.fixture";
+import { onMessage, type WholeMessage } from "./whole-state.fixture";
 
 async function fixture() {
   const directory = mkdtempSync(join(tmpdir(), "couch-device-volume-")),
@@ -59,11 +59,7 @@ async function fixture() {
       sequence = 0;
     const ready = Promise.withResolvers<void>();
     socket.once("error", ready.reject);
-    socket.onmessage = (event) => {
-      const message = withState(
-        socket,
-        JSON.parse(textIn(event.data)) as ServerMessage
-      );
+    onMessage(socket, (message) => {
       messages.push(message);
       if (message.type === "state") {
         state = message.state;
@@ -73,7 +69,7 @@ async function fixture() {
         pending.get(message.requestId)?.(message);
         pending.delete(message.requestId);
       }
-    };
+    });
     await ready.promise;
     return {
       ...identity,
@@ -616,7 +612,8 @@ void test(
   { timeout: 15_000 },
   async () => {
     const f = await fixture();
-    let [a, b, , elsewhere] = f.devices;
+    let [a, b] = f.devices;
+    const elsewhere = f.devices[3];
     const soundOf = (page = elsewhere) => {
       const { volume, tone } = present(
         present(present(page).state.devices).find(

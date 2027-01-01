@@ -10,9 +10,9 @@ import WebSocket from "ws";
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
 import { TV_PAIRING_TTL } from "../src/server/tv-pairing";
-import type { DeviceSummary, ServerMessage } from "../src/shared/protocol";
-import { textIn, present, statusOf, bodyOf } from "./values.fixture";
-import { withState } from "./whole-state.fixture";
+import type { DeviceSummary } from "../src/shared/protocol";
+import { present, statusOf, bodyOf } from "./values.fixture";
+import { onMessage } from "./whole-state.fixture";
 
 const hostToken = "h".repeat(64);
 async function fixture() {
@@ -214,11 +214,7 @@ const devices = async (
   try {
     const told = Promise.withResolvers<DeviceSummary[]>();
     socket.once("error", told.reject);
-    socket.on("message", (data) => {
-      const message = withState(
-        socket,
-        JSON.parse(textIn(data)) as ServerMessage
-      );
+    onMessage(socket, (message) => {
       if (message.type === "state")
         told.resolve(present(message.state.devices));
     });

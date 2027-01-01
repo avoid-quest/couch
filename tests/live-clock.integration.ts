@@ -143,10 +143,11 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
         );
         assert.equal(probe.status, 0, probe.stderr);
         const match = new RegExp(
-          `Parsed_${filter}.*?\\bn:\\s*0\\s.*?pts_time:([\\d.]+)`
+          `Parsed_${filter}.*?\\bn:\\s*0\\s.*?pts_time:(?<seconds>[\\d.]+)`,
+          "u"
         ).exec(probe.stderr);
         assert.ok(match, `Missing ${filter} source timestamp`);
-        return Number(match[1]);
+        return Number(match.groups?.seconds);
       };
       const audioPts = firstPts("ashowinfo"),
         videoPts = firstPts("showinfo");

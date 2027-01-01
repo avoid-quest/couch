@@ -20,8 +20,8 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { resultOk } from "./hub-authority.fixture";
-import { textIn, present, listening, statusOf } from "./values.fixture";
-import { withState } from "./whole-state.fixture";
+import { present, listening, statusOf } from "./values.fixture";
+import { onMessage } from "./whole-state.fixture";
 
 async function until(predicate: () => boolean) {
   const deadline = Date.now() + 5_000;
@@ -88,11 +88,7 @@ async function fixture(t: TestContext, name = "Test TV") {
       sequence = 0;
     const ready = Promise.withResolvers<void>();
     socket.once("error", ready.reject);
-    socket.onmessage = (event) => {
-      const message = withState(
-        socket,
-        JSON.parse(textIn(event.data)) as ServerMessage
-      );
+    onMessage(socket, (message) => {
       if (message.type === "state") {
         state = message.state;
         ready.resolve();
@@ -102,7 +98,7 @@ async function fixture(t: TestContext, name = "Test TV") {
         pending.get(message.requestId)?.(message);
         pending.delete(message.requestId);
       }
-    };
+    });
     await ready.promise;
     const command = (action: Action) => {
       const { promise, resolve } =
@@ -195,7 +191,7 @@ void test(
       /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z player error [\da-f-]{8} on Test TV host=127\.0\.0\.1: /u
     );
     assert.deepEqual(
-      [...line]
+      Array.from(line)
         .filter((char) => /[\p{Cc}\u2028\u2029]/u.test(char))
         .map((char) => char.codePointAt(0)),
       [],
@@ -265,7 +261,7 @@ void test(
     assert.equal(f.errors().length, 1);
     const line = present(f.errors()[0]);
     assert.deepEqual(
-      [...line]
+      Array.from(line)
         .filter((char) => /[\p{Cc}\u2028\u2029]/u.test(char))
         .map((char) => char.codePointAt(0)),
       []

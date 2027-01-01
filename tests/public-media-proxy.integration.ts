@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFile, execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer, request } from "node:http";
 import {
@@ -8,6 +8,7 @@ import {
   type Socket,
 } from "node:net";
 import { Readable } from "node:stream";
+import { text } from "node:stream/consumers";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -134,7 +135,7 @@ async function interrupted(mode = "resume") {
       })
   );
   const failures: Error[] = [];
-  void proxy.failure.then((error) => failures.push(error));
+  void proxy.failure.then((failure) => failures.push(failure));
   let received = 0;
   const read = (range = "bytes=0-", signal?: AbortSignal, method = "GET") => {
     const { promise, resolve, reject } = Promise.withResolvers<Buffer>();
@@ -503,12 +504,8 @@ void test(
         return lookupPublic(hostname);
       }
     );
-    const decode = () => {
-      const { promise, resolve } = Promise.withResolvers<{
-        code: number | string;
-        stderr: string;
-      }>();
-      execFile(
+    const decode = async () => {
+      const child = spawn(
         ffmpeg,
         [
           "-hide_banner",
@@ -533,6 +530,7 @@ void test(
         ],
         {
           signal: AbortSignal.timeout(8000),
+          stdio: ["ignore", "ignore", "pipe"],
           env: {
             ...process.env,
             http_proxy: proxy.url,
@@ -540,10 +538,13 @@ void test(
             NO_PROXY: "",
             no_proxy: "",
           },
-        },
-        (error, _stdout, stderr) => resolve({ code: error?.code ?? 0, stderr })
+        }
       );
-      return promise;
+      const [stderr, code] = await Promise.all([
+        text(child.stderr),
+        firstOf(once(child, "close")),
+      ]);
+      return { code, stderr };
     };
     try {
       const allowed = await decode();

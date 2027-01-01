@@ -23,7 +23,7 @@ void mock.module("react", () => ({
     return [cell.current, (next: unknown) => (cell.current = next)];
   },
   useEffect() {},
-  useEffectEvent: (callback: unknown) => callback,
+  useEffectEvent: (run: unknown) => run,
   useSyncExternalStore: (_: unknown, read: () => unknown) => read(),
 }));
 const router = await import("@tanstack/react-router");

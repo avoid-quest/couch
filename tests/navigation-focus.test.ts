@@ -40,8 +40,8 @@ function page({ byKeys = true } = {}) {
     documentElement: { hasAttribute: () => byKeys },
   };
   class Observer {
-    constructor(callback: () => void) {
-      changed = callback;
+    constructor(changes: () => void) {
+      changed = changes;
     }
     observe() {}
     disconnect() {
@@ -132,15 +132,15 @@ function shelf(names: string[]) {
     HTMLElement: Tile,
     getComputedStyle: () => ({ visibility: "visible" }),
     location: { pathname: "/" },
-    requestAnimationFrame: (callback: () => void) => (frame = callback),
+    requestAnimationFrame: (draw: () => void) => (frame = draw),
     window: {
       addEventListener: (event: string, listener: () => void) =>
         listeners.set(event, listener),
       removeEventListener: (event: string) => listeners.delete(event),
     },
     MutationObserver: class {
-      constructor(callback: () => void) {
-        changed = callback;
+      constructor(changes: () => void) {
+        changed = changes;
       }
       observe() {}
       disconnect() {}

@@ -141,14 +141,14 @@ const child = Bun.spawn([electronPath, probe], {
 });
 const timeout = setTimeout(
   () => {
-    console.error("Renderer fixture timed out");
+    process.stderr.write("Renderer fixture timed out\n");
     child.kill();
   },
   Math.max(60_000, rounds * (seek ? 20_000 : 1200) + 20_000)
 );
 try {
   process.exitCode = await child.exited;
-  console.log(`Evidence: ${join(directory, "result.json")}`);
+  process.stdout.write(`Evidence: ${join(directory, "result.json")}\n`);
 } finally {
   clearTimeout(timeout);
   void server.stop(true);

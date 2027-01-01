@@ -22,15 +22,15 @@ const serve = (answer: () => Response) => {
     );
 };
 
-const failure = (status: number) => {
+const failure = async (status: number) => {
   serve(() => new Response(null, { status }));
-  return streamingCommunityPreview(42, origin).then(
-    () => expect.unreachable(),
-    (error: unknown) => {
-      expect(error).toBeInstanceOf(ProviderError);
-      return error as ProviderError;
-    }
-  );
+  try {
+    await streamingCommunityPreview(42, origin);
+  } catch (error) {
+    if (error instanceof ProviderError) return error;
+    throw error;
+  }
+  return expect.unreachable();
 };
 
 test("a preview of up to 2 MiB loads and keeps a fractional runtime", async () => {

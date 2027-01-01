@@ -18,8 +18,8 @@ import type {
 } from "../src/shared/protocol";
 import { executableName, nodeExecutables } from "./executable.fixture";
 import { publicSite } from "./public-site.fixture";
-import { textIn, present } from "./values.fixture";
-import { withState } from "./whole-state.fixture";
+import { present } from "./values.fixture";
+import { onMessage } from "./whole-state.fixture";
 import { youtubeFixture } from "./youtube.fixture";
 
 const hostId = "h".repeat(43),
@@ -93,11 +93,7 @@ async function fixture(t: TestContext) {
     string,
     (result: Extract<ServerMessage, { type: "result" }>) => void
   >();
-  socket.onmessage = (event) => {
-    const message = withState(
-      socket,
-      JSON.parse(textIn(event.data)) as ServerMessage
-    );
+  onMessage(socket, (message) => {
     if (message.type === "state") state = message.state;
     if (message.type === "result") {
       pending.get(message.requestId)?.(message);
@@ -131,7 +127,7 @@ async function fixture(t: TestContext) {
           },
         })
       );
-  };
+  });
   t.after(async () => {
     socket.terminate();
     await hub.close();

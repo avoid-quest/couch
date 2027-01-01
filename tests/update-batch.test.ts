@@ -309,7 +309,7 @@ test("restore rejects expired, malformed, duplicate and reordered intent", () =>
   ).toBeNull();
   expect(
     restoreUpdateBatch(
-      JSON.stringify({ ...planned(), items: [...planned().items].reverse() }),
+      JSON.stringify({ ...planned(), items: planned().items.toReversed() }),
       20
     )
   ).toBeNull();

@@ -175,11 +175,10 @@ test("hands a sender-timed stream on as it arrives, stamped when the sender mean
     ingress = createAudioIngress(time);
   const first = senderTime(time.wall() + 1750);
   const starts = [0, packet - 1, 2 * packet, 4 * packet, 5 * packet + 1];
-  starts.forEach((start, index) =>
+  for (const [index, start] of starts.entries())
     ingress.push(
       framed(rtp(index, first + start, packet, 1000, { payloadType: 97 }))
-    )
-  );
+    );
   expect(ingress.timed()).toBe(true);
   const heard = ingress.tick();
   expect(heard.at).toBeCloseTo(1750, 1);

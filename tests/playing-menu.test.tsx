@@ -20,7 +20,7 @@ void mock.module("@tanstack/react-query", () => ({
     const mutate = (variables: unknown) =>
       void present(latest)
         .mutationFn(variables)
-        .catch((error) => present(latest).onError(error, variables));
+        .catch((reason: unknown) => present(latest).onError(reason, variables));
     return { isPending: false, mutate };
   },
   useQuery: () => ({ data: { items: [] } }),

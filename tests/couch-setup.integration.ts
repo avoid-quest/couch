@@ -107,7 +107,7 @@ function fixture(scenario: Scenario = {}) {
   command("dpkg", "echo amd64");
   command(
     "dpkg-query",
-    'grep -qxF "${@: -1}" "$FIXTURE/installed" && echo installed'
+    'for name; do :; done; grep -qxF "$name" "$FIXTURE/installed" && echo installed'
   );
   command("getent", '[[ -f $FIXTURE/account ]] && cat "$FIXTURE/account"');
   command("id", 'case "$1" in -u) echo 1001 ;; -Gn) echo couch-tv ;; esac');
@@ -193,7 +193,7 @@ function snapshot(root: string, path = ""): string[] {
   }
   let entries: string[];
   try {
-    entries = readdirSync(full).sort();
+    entries = readdirSync(full).toSorted();
   } catch {
     return [`${entry} unreadable`];
   }
@@ -277,7 +277,7 @@ void test(
       "systemctl set-default graphical.target",
       "systemctl enable --now couch-update.timer",
     ])
-      assert.match(applied.events, new RegExp(`^${expected}`, "m"));
+      assert.match(applied.events, new RegExp(`^${expected}`, "mu"));
     const created = snapshot(environment.root)
       .filter((line) => / -> |^\S+ 100/u.test(line))
       .map((line) => present(line.split(" ")[0]))
@@ -404,7 +404,7 @@ for (const [refusal, scenario] of conflicts)
         applied.stderr,
         new RegExp(
           `^couch-setup: ${refusal.replace(/[.*+?^${}()|[\]\\/]/gu, "\\$&")}$`,
-          "m"
+          "mu"
         )
       );
       assert.doesNotMatch(
@@ -446,7 +446,7 @@ for (const [manifest, damage] of [
           applied.stderr,
           new RegExp(
             `^couch-setup: ${refusal.replace(/[.*+?^${}()|[\]\\/]/gu, "\\$&")}$`,
-            "m"
+            "mu"
           )
         );
         assert.doesNotMatch(
@@ -478,7 +478,7 @@ void test(
       refreshed.events,
       new RegExp(
         `^apt-get install --yes --no-install-recommends ${packages[0]}$`,
-        "m"
+        "mu"
       )
     );
     assert.ok(

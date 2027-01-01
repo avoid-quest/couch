@@ -24,7 +24,7 @@ xattr ...
 
 test("release comparison orders stable after previews and compares preview numbers numerically", () => {
   expect(
-    ["0.4.0-preview.2", "0.3.1", "0.4.0", "0.4.0-preview.11"].sort(
+    ["0.4.0-preview.2", "0.3.1", "0.4.0", "0.4.0-preview.11"].toSorted(
       compareUpdateVersions
     )
   ).toEqual(["0.3.1", "0.4.0-preview.2", "0.4.0-preview.11", "0.4.0"]);

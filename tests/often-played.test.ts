@@ -42,12 +42,12 @@ function house() {
     },
     items: often,
     store,
-    play(
+    play: (
       part: Partial<QueueEntry>,
       daysAgo: number,
       position = 700,
       profile = "household"
-    ) {
+    ) => {
       const entry = { id: "entry", title: "Any", source: "", ...part };
       const mediaId = playbackMediaId(entry) ?? "";
       const lastPlayedAt = today - daysAgo * day;

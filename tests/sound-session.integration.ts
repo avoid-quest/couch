@@ -35,12 +35,12 @@ function audioSession(t: TestContext) {
       _file: string,
       args: string[],
       _options: object,
-      callback: (error: Error | null, stdout: string) => void
+      done: (error: Error | null, stdout: string) => void
     ) => {
       const failed = failure;
       queueMicrotask(() => {
         if (failed === "ENOENT" || failed === "ECONNREFUSED")
-          return callback(
+          return done(
             Object.assign(new Error("private subprocess detail"), {
               code: failed,
             }),
@@ -49,7 +49,7 @@ function audioSession(t: TestContext) {
         const value = args.includes("sinks")
           ? [{ index: 1, name: "speakers", volume: { left: { value: 32768 } } }]
           : [];
-        callback(
+        done(
           null,
           failed === "invalid"
             ? "private invalid response"

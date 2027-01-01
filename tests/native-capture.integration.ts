@@ -75,7 +75,7 @@ void test(
     const capture = await prepareNativeCapture(
       helper("ordered"),
       requested,
-      (error) => errors.push(error),
+      (failure) => errors.push(failure),
       (event) => events.push(event)
     );
     t.after(() => capture.stop());
@@ -124,7 +124,7 @@ for (const mode of ["ordered", "mono", "duplicate", "revoked"] as const) {
             packets.push(packet);
             return true;
           },
-          (error) => ingestErrors.push(error)
+          (failure) => ingestErrors.push(failure)
         )
       );
       server.listen(0, "127.0.0.1");
@@ -140,7 +140,7 @@ for (const mode of ["ordered", "mono", "duplicate", "revoked"] as const) {
       const capture = await prepareNativeCapture(
         child,
         { ...requested, channelMap: mode === "mono" ? [1] : [0, 1] },
-        (error) => errors.push(error),
+        (failure) => errors.push(failure),
         (event) => events.push(event)
       );
       t.after(() => capture.stop());
@@ -222,7 +222,7 @@ void test(
       acceptCaptureUpload(
         socket,
         (packet) => packets.push(packet) > 0,
-        (error) => errors.push(error)
+        (failure) => errors.push(failure)
       )
     );
     server.listen(0, "127.0.0.1");
@@ -230,7 +230,7 @@ void test(
     const capture = await prepareNativeCapture(
       helper("stream"),
       requested,
-      (error) => errors.push(error)
+      (failure) => errors.push(failure)
     );
     t.after(async () => {
       await capture.stop();
@@ -290,7 +290,7 @@ void test(
           current.push(packet);
           return true;
         },
-        (error) => errors.push(error)
+        (failure) => errors.push(failure)
       );
     });
     server.listen(0, "127.0.0.1");
@@ -306,7 +306,7 @@ void test(
       },
       48000,
       120,
-      (error) => errors.push(error),
+      (failure) => errors.push(failure),
       new AbortController().signal
     );
     t.after(async () => {

@@ -177,7 +177,7 @@ void test(
       assert.equal(seen.liveSourceId, "concert");
       assert.deepEqual(
         seen.outputs.map((output) => output.deviceId).toSorted(),
-        [f.receiver.id, other.id].sort()
+        [f.receiver.id, other.id].toSorted()
       );
       await until(
         () =>

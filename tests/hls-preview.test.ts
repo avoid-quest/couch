@@ -61,7 +61,8 @@ test("single images and row-major tiles preserve fractions, clamp EXTINF, hold t
     )
   );
   expect(source.metadata.kind).toBe("cues");
-  if (source.metadata.kind !== "cues") throw new Error();
+  if (source.metadata.kind !== "cues")
+    throw new Error("The preview has no cues.");
   const cues = source.metadata.cues;
   expect(cues).toHaveLength(7);
   expect(cues[0]).toEqual({ url: "0", startSec: 0, endSec: 6.006 });

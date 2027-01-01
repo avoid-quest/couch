@@ -105,14 +105,14 @@ void mock.module("node:child_process", () => ({
   execFile(
     command: string,
     args: string[],
-    callback: (error: Error | null, stdout: string, stderr: string) => void
+    done: (error: Error | null, stdout: string, stderr: string) => void
   ) {
     if (command === "systemctl" && args[0] === "is-active") {
-      callback(new Error("inactive"), "", "");
+      done(new Error("inactive"), "", "");
       return;
     }
     if (command === "systemctl" && args[0] === "start") starts.push(args);
-    callback(null, "", "");
+    done(null, "", "");
   },
 }));
 const { startUpdates } = await import("../app/update");
@@ -452,7 +452,7 @@ const windows = async (
       file: join(temporary, "installer.exe"),
       downloadedFileInfo: {},
     },
-    checkForUpdates: autoUpdater.checkForUpdates,
+    checkForUpdates: () => autoUpdater.checkForUpdates(),
     downloadUpdate() {
       return Promise.try(() => {
         present(windowsUpdater).emit(

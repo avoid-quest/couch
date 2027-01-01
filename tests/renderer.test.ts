@@ -1020,10 +1020,10 @@ test.each([
   ],
 ] as const)(
   "%o is told as %p, and only another load plays again",
-  (error, words) => {
+  (reported, words) => {
     load();
     says(plays);
-    fails(error);
+    fails(reported);
     expect(last()).toMatchObject({ error: words, status: "error" });
     asked = [];
     tell({ paused: false, type: "pause" });
@@ -1066,6 +1066,15 @@ test("trouble that the player still gets over is no error to Core", () => {
   expect(last()).toMatchObject({ error: null, status: "playing" });
 });
 
+type FakeTrack = { id: string; kind: string; label: string };
+class FakeStream {
+  constructor(readonly tracks: FakeTrack[]) {}
+  getTracks() {
+    return this.tracks;
+  }
+}
+Object.assign(globalThis, { MediaStream: FakeStream });
+
 test("a capture gets each set of its tracks, and its errors can't damage what replaced it", () => {
   const kinds = (stream: unknown) =>
     (stream as FakeStream).getTracks().map(({ kind }) => kind);
@@ -1103,14 +1112,6 @@ test("a capture gets each set of its tracks, and its errors can't damage what re
   renderer.streamChanged("live", stream, "stale failure");
   expect(last()?.error).toBeNull();
 });
-type FakeTrack = { id: string; kind: string; label: string };
-class FakeStream {
-  constructor(readonly tracks: FakeTrack[]) {}
-  getTracks() {
-    return this.tracks;
-  }
-}
-Object.assign(globalThis, { MediaStream: FakeStream });
 
 test("Tap to hear asks for the player's sound and for the synced sound, also after the shell comes back", () => {
   const heard: boolean[] = [];

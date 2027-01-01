@@ -180,9 +180,13 @@ test("a link no source, YouTube or Kit Web source plays says the website isn't s
 
 test("a page that doesn't answer this time can be tried again; a refused page can't", async () => {
   const url = "https://media.example/show";
-  const answers = (fetch: () => Promise<Response>) => {
+  const answers = async (fetch: () => Promise<Response>) => {
     catalogueTransport.fetch = Object.assign(fetch, { preconnect: () => {} });
-    return createWebMediaResolver()(url).catch((error: unknown) => error);
+    try {
+      return await createWebMediaResolver()(url);
+    } catch (error) {
+      return error;
+    }
   };
   for (const fetch of [
     () => Promise.resolve(new Response("down", { status: 503 })),

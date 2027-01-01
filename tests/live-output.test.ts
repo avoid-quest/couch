@@ -111,7 +111,7 @@ testLinux(
     openLive();
     expect(await live.stays(page)).toBe(true);
     expect(switches.get("audio-buffer-size")).toBe("0");
-    expect(asked.map((args) => args.at(-2)).toSorted()).toEqual(
+    expect(asked.map((args) => present(args.at(-2))).toSorted()).toEqual(
       [`${page + 11}`, `${page + 21}`, "11", `${page}`].toSorted()
     );
     expect(

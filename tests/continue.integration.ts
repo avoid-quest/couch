@@ -46,12 +46,12 @@ function house(next?: (finished: QueueEntry) => QueueEntry | undefined) {
     asked,
     start,
     store,
-    play(
+    play: (
       entry: QueueEntry,
       position: number,
       watched = false,
       upNext?: QueueEntry
-    ) {
+    ) => {
       const mediaId = playbackMediaId(entry) ?? "";
       const progress = {
         position,
@@ -225,8 +225,13 @@ void test("a long Played is read a little at a time, and what is known not again
   const continuing = createContinue({
     store: {
       ...store,
-      historySource: count(store.historySource),
-      sharedProgress: count(store.sharedProgress),
+      historySource: count((...given: Parameters<typeof store.historySource>) =>
+        store.historySource(...given)
+      ),
+      sharedProgress: count(
+        (...given: Parameters<typeof store.sharedProgress>) =>
+          store.sharedProgress(...given)
+      ),
       saveContinueFilled: () => full.resolve(),
     },
     nextEpisode: () => Promise.resolve(undefined),

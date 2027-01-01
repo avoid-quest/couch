@@ -22,8 +22,8 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { sendspinVolume } from "../src/shared/volume";
-import { urlOf, textIn, present } from "./values.fixture";
-import { routes, withState, type WholeMessage } from "./whole-state.fixture";
+import { urlOf, present } from "./values.fixture";
+import { routes, onMessage, type WholeMessage } from "./whole-state.fixture";
 
 const originalFetch = globalThis.fetch;
 before(() => {
@@ -103,11 +103,7 @@ async function fixture() {
       sequence = 0;
     const ready = Promise.withResolvers<void>();
     socket.once("error", ready.reject);
-    socket.onmessage = (event) => {
-      const message = withState(
-        socket,
-        JSON.parse(textIn(event.data)) as ServerMessage
-      );
+    onMessage(socket, (message) => {
       messages.push(message);
       if (message.type === "state") {
         state = message.state;
@@ -117,7 +113,7 @@ async function fixture() {
         pending.get(message.requestId)?.(message);
         pending.delete(message.requestId);
       }
-    };
+    });
     await ready.promise;
     return {
       socket,

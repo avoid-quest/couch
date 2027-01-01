@@ -22,8 +22,8 @@ import type {
 import { resultOk } from "./hub-authority.fixture";
 import { addStation, joined, until } from "./joined-rooms.fixture";
 import { liveFixture } from "./live-input.fixture";
-import { textIn, present, listening } from "./values.fixture";
-import { withState, type WholeMessage } from "./whole-state.fixture";
+import { present, listening } from "./values.fixture";
+import { onMessage, type WholeMessage } from "./whole-state.fixture";
 
 const kinds = (tracks: MediaTrack[] | undefined) =>
   tracks?.map((track) => track.kind).toSorted() ?? [];
@@ -63,11 +63,7 @@ void test(
         sequence = 0;
       const ready = Promise.withResolvers<void>();
       socket.once("error", ready.reject);
-      socket.onmessage = (event) => {
-        const message = withState(
-          socket,
-          JSON.parse(textIn(event.data)) as ServerMessage
-        );
+      onMessage(socket, (message) => {
         messages.push(message);
         if (message.type === "state") {
           state = message.state;
@@ -77,7 +73,7 @@ void test(
           pending.get(message.requestId)?.(message);
           pending.delete(message.requestId);
         }
-      };
+      });
       await ready.promise;
       return {
         messages,

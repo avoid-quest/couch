@@ -69,13 +69,13 @@ export async function runPlayerPerformance({
       () => {
         sample.ready = performance.now() - sample.started;
       },
-      (error) => errors.push(String(error))
+      (reason: unknown) => errors.push(String(reason))
     );
     latest.finished.then(
       () => {
         sample.finished = performance.now() - sample.started;
       },
-      (error) => errors.push(String(error))
+      (reason: unknown) => errors.push(String(reason))
     );
     return latest;
   };
@@ -310,7 +310,9 @@ export async function prepareSeekPerformance(audioUrl?: string) {
   const audit = await mountUiAudit((_id, _kind, duration) => {
     (renders[phase] ??= []).push(duration);
   });
-  const originalRect = Element.prototype.getBoundingClientRect;
+  const real: { getBoundingClientRect: (this: Element) => DOMRect } =
+    Element.prototype;
+  const originalRect = real.getBoundingClientRect;
   let watched: HTMLElement | null = null;
   Element.prototype.getBoundingClientRect = function () {
     if (

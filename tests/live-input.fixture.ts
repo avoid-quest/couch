@@ -37,7 +37,7 @@ import { aliveMessage } from "../src/shared/protocol";
 import { executableName, nodeExecutables } from "./executable.fixture";
 import { resultOk } from "./hub-authority.fixture";
 import { urlOf, textIn, present } from "./values.fixture";
-import { withState, type WholeMessage } from "./whole-state.fixture";
+import { onMessage, type WholeMessage } from "./whole-state.fixture";
 
 export async function until(predicate: () => boolean) {
   const deadline = Date.now() + 15_000;
@@ -224,11 +224,7 @@ setInterval(() => {}, 1000);
         sequence = 0;
       const ready = Promise.withResolvers<void>();
       socket.once("error", ready.reject);
-      socket.onmessage = (event) => {
-        const message = withState(
-          socket,
-          JSON.parse(textIn(event.data)) as ServerMessage
-        );
+      onMessage(socket, (message) => {
         messages.push(message);
         if (message.type === "state") {
           state = message.state;
@@ -238,7 +234,7 @@ setInterval(() => {}, 1000);
           pending.get(message.requestId)?.(message);
           pending.delete(message.requestId);
         }
-      };
+      });
       await ready.promise;
       return {
         socket,

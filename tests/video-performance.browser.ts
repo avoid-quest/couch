@@ -398,7 +398,7 @@ export async function prepareVideo(
             });
           value.close();
         }
-      })().catch((error) => errors.push(String(error)));
+      })().catch((reason: unknown) => errors.push(String(reason)));
     }
     let audioContext: AudioContext | undefined,
       analyser: AnalyserNode | undefined;
@@ -513,12 +513,11 @@ export async function prepareVideo(
     }[] = [];
     const pacingStats = async () => {
       if (!(video.srcObject instanceof MediaStream)) return [];
-      const all = await Promise.all(
+      return Promise.all(
         video.srcObject
           .getVideoTracks()
-          .map((track) => liveVideoPacingStats(track))
+          .flatMap((track) => liveVideoPacingStats(track) ?? [])
       );
-      return all.filter((value): value is VideoPacingStats => !!value);
     };
     let beforePacing: VideoPacingStats[];
     let before: ReturnType<typeof health>,

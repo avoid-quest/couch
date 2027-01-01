@@ -15,8 +15,8 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
-import { textIn, present } from "./values.fixture";
-import { withState } from "./whole-state.fixture";
+import { present } from "./values.fixture";
+import { onMessage } from "./whole-state.fixture";
 
 const until = async (predicate: () => boolean, timeout = 3_000) => {
   const deadline = Date.now() + timeout;
@@ -53,17 +53,13 @@ void test(
       string,
       (message: Extract<ServerMessage, { type: "result" }>) => void
     >();
-    socket.onmessage = (event) => {
-      const message = withState(
-        socket,
-        JSON.parse(textIn(event.data)) as ServerMessage
-      );
+    onMessage(socket, (message) => {
       if (message.type === "state") state = message.state;
       if (message.type === "result") {
         pending.get(message.requestId)?.(message);
         pending.delete(message.requestId);
       }
-    };
+    });
     const command = (action: Action) => {
       const { promise, resolve, reject } = Promise.withResolvers<void>();
       const requestId = String(++sequence);

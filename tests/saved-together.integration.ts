@@ -124,7 +124,10 @@ void test("everything Select can hold goes with one request and comes back with 
       ask("/api/saved/remove", { items: items.slice(0, 1), token: twice })
     )
   );
-  assert.deepEqual(both, Array(2).fill({ status: 200, body: { removed: 1 } }));
+  assert.deepEqual(
+    both,
+    Array.from({ length: 2 }, () => ({ status: 200, body: { removed: 1 } }))
+  );
   await ask("/api/saved/restore", { token: twice });
   const half = items.filter((_, index) => index % 2);
   const token = crypto.randomUUID();

@@ -88,11 +88,9 @@ void test(
     const group = audio.group("programme", (state) => {
       if (state.error) errors.push(state.error);
     });
-    let bad: WebSocket | undefined,
-      timer: ReturnType<typeof setInterval> | undefined;
-    t.after(async () => {
-      clearInterval(timer);
-      bad?.terminate();
+    const undo = new AsyncDisposableStack();
+    t.after(() => undo.disposeAsync());
+    undo.defer(async () => {
       group.close();
       await audio.close();
       await healthy.disconnect();
@@ -114,7 +112,7 @@ void test(
     });
     let sequence = 0;
     const origin = serverNowUs();
-    timer = setInterval(() => {
+    const timer = setInterval(() => {
       while (sequence < Math.floor((serverNowUs() - origin) / 10000)) {
         audio.writeSource("capture", {
           generation: "capture",
@@ -128,8 +126,10 @@ void test(
         sequence++;
       }
     }, 5);
+    undo.defer(() => clearInterval(timer));
     await until(() => frames.length > 10);
-    bad = new WebSocket(url);
+    const bad = new WebSocket(url);
+    undo.defer(() => bad.terminate());
     await once(bad, "open");
     const greeting = once(bad, "message");
     bad.send(
@@ -356,7 +356,7 @@ void test(
     const clients: SendspinClient[] = [],
       timers: ReturnType<typeof setInterval>[] = [];
     t.after(async () => {
-      timers.forEach(clearInterval);
+      for (const timer of timers) clearInterval(timer);
       await audio.close();
       await Promise.all(clients.map((client) => client.disconnect()));
       sockets.close();
@@ -705,7 +705,7 @@ void test(
     const clients: SendspinClient[] = [],
       timers: ReturnType<typeof setInterval>[] = [];
     t.after(async () => {
-      timers.forEach(clearInterval);
+      for (const timer of timers) clearInterval(timer);
       for (const encoder of encoders) encoder.kill("SIGKILL");
       await audio.close();
       await Promise.all(clients.map((client) => client.disconnect()));
@@ -1098,7 +1098,7 @@ async function concert(t: TestContext) {
     room,
     players: (count: number) =>
       Promise.all(Array.from({ length: count }, () => player())),
-    restart() {
+    restart: () => {
       generation = "second";
       sequence = 0;
       origin = serverNowUs();
@@ -1323,17 +1323,23 @@ for (const errors of [1, Infinity])
         broken = await player(["pcm"]);
       room("hall").join(other, broken);
       await hear([other, broken]);
-      const { sendPcmAudioFrame } = SendspinSession.prototype;
+      const real: {
+        sendPcmAudioFrame: (
+          this: SendspinSession,
+          ...given: Parameters<SendspinSession["sendPcmAudioFrame"]>
+        ) => void;
+      } = SendspinSession.prototype;
+      const { sendPcmAudioFrame } = real;
       t.mock.method(
         SendspinSession.prototype,
         "sendPcmAudioFrame",
         function (
           this: SendspinSession,
-          frame: Parameters<typeof sendPcmAudioFrame>[0]
+          ...given: Parameters<SendspinSession["sendPcmAudioFrame"]>
         ) {
           if (this.getClientId() === broken.id && left-- > 0)
             throw new Error("It can't be sent.");
-          sendPcmAudioFrame.call(this, frame);
+          sendPcmAudioFrame.apply(this, given);
         }
       );
       left = errors;
@@ -1361,7 +1367,12 @@ void test(
     hall.join(one);
     room("kitchen").join(other);
     await hear([one, other]);
-    const { isAvailable } = SendspinSession.prototype;
+    const real: {
+      isAvailable: (
+        this: SendspinSession
+      ) => ReturnType<SendspinSession["isAvailable"]>;
+    } = SendspinSession.prototype;
+    const { isAvailable } = real;
     let left = 1;
     t.mock.method(
       SendspinSession.prototype,
@@ -1467,7 +1478,7 @@ void test(
     });
     await until(() => failed.length === 2);
     await sleep(50);
-    assert.deepEqual(failed.sort(), [
+    assert.deepEqual(failed.toSorted(), [
       "Couch could not start the capture encoder.",
       "Couch couldn't start FFmpeg.",
     ]);
@@ -1575,6 +1586,6 @@ void test(
     await sleep(6000);
     await until(() => audio.status().stalled.includes("frozen"));
     await sleep(4000);
-    assert.deepEqual(audio.status().stalled.sort(), ["frozen", "full"]);
+    assert.deepEqual(audio.status().stalled.toSorted(), ["frozen", "full"]);
   }
 );

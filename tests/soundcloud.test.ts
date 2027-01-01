@@ -8,7 +8,10 @@ import {
 
 const onSite =
   <F>(read: F) =>
-  (site: typeof fetch) => ((catalogueTransport.fetch = site), read);
+  (site: typeof fetch) => {
+    catalogueTransport.fetch = site;
+    return read;
+  };
 const createSoundCloudBrowser = onSite(browseSoundCloud);
 const createSoundCloudListLoader = onSite(loadSoundCloudList);
 
@@ -383,9 +386,9 @@ test("a SoundCloud profile's page is full although SoundCloud gives fewer tracks
     })
   );
   const page = await browse({ url: profileUrl });
-  expect(page.items.map((item) => item.collection?.index)).toEqual([
-    ...Array(24).keys(),
-  ]);
+  expect(page.items.map((item) => item.collection?.index)).toEqual(
+    Array.from({ length: 24 }, (_, index) => index)
+  );
   expect(page.nextCursor).toBe("24/offset:idx:24");
 });
 

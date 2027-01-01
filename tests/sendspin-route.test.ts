@@ -11,7 +11,9 @@ class FixturePlayer {
   isPlaying = true;
   timeSyncInfo = { synced: true };
   syncInfo = { outputLatencyMs: 27, syncErrorMs: 0 };
-  storedLatencyUs = parseFloat(stored.get("sendspin-output-latency-us") ?? "");
+  storedLatencyUs = Number.parseFloat(
+    stored.get("sendspin-output-latency-us") ?? ""
+  );
   constructor(readonly options: Record<string, unknown>) {
     players.push(this);
   }
@@ -187,7 +189,7 @@ const mayRunWorklets = (may: boolean) => {
   if (may) Object.assign(PageContext.prototype, { audioWorklet: {} });
   else Reflect.deleteProperty(PageContext.prototype, "audioWorklet");
 };
-const useWebAudio = () =>
+const giveWebAudio = () =>
   Object.assign(globalThis, {
     BaseAudioContext: Context,
     AudioBuffer: FixtureBuffer,
@@ -428,7 +430,7 @@ const clockSteps = (scheduler: FixtureScheduler) => {
   scheduler.context.currentTime = 0;
 };
 test("the SDK's player starts each chunk on the frame after the last one, however often it changes its speed", async () => {
-  useWebAudio();
+  giveWebAudio();
   onAndroid();
   listen(true, false, credentials, "Fixture");
   await settle();
@@ -472,7 +474,7 @@ test("the SDK's player starts each chunk on the frame after the last one, howeve
 });
 
 test("a chunk of which a new Sync delay leaves less than a frame is left out, without a gap", async () => {
-  useWebAudio();
+  giveWebAudio();
   onAndroid();
   listen(true, false, credentials, "Fixture");
   await settle();
@@ -536,7 +538,7 @@ const plays = (context: Context, clockMs: number) => {
   for (const { onended } of context.silences.splice(0)) onended?.();
 };
 test("the SDK's player starts relaxed sound only once its output's clock runs, by a fresh reading of it", async () => {
-  useWebAudio();
+  giveWebAudio();
   onAndroid();
   listen(true, false, credentials, "Fixture");
   await settle();
@@ -756,7 +758,7 @@ test("a room's need follows its own arrivals, not another tab's or an old one's,
 });
 
 async function openPhone(wanted?: { codec: "pcm" }, play = listen) {
-  useWebAudio();
+  giveWebAudio();
   onAndroid();
   const tick = await sampling(async () => {
     play(true, false, credentials, "Fixture", wanted);
@@ -973,12 +975,14 @@ test("a phone's need counts no packet of the room or the Live sound before it, o
 
 test("a codec change keeps the Media Session that Couch set when a player's destroy clears it", async () => {
   const mediaSession = { metadata: null as unknown, playbackState: "none" };
-  const original = FixturePlayer.prototype.destroy;
-  FixturePlayer.prototype.destroy = function () {
+  const destroying = spyOn(
+    FixturePlayer.prototype,
+    "destroy"
+  ).mockImplementation(function (this: FixturePlayer) {
     this.disconnected = true;
     mediaSession.metadata = null;
     mediaSession.playbackState = "none";
-  };
+  });
   Object.defineProperty(navigator, "mediaSession", {
     configurable: true,
     value: mediaSession,
@@ -995,7 +999,7 @@ test("a codec change keeps the Media Session that Couch set when a player's dest
     expect(players.at(-1)).not.toBe(first);
     expect(mediaSession).toEqual({ metadata, playbackState: "playing" });
   } finally {
-    FixturePlayer.prototype.destroy = original;
+    destroying.mockRestore();
     delete (navigator as { mediaSession?: unknown }).mediaSession;
   }
 });
@@ -1068,7 +1072,7 @@ test("a phone needs longer for a group's start on a new output, and not where th
 });
 
 test("a phone starts what was queued before the tap, and keeps looking at its clock", async () => {
-  useWebAudio();
+  giveWebAudio();
   onAndroid();
   Object.assign(globalThis, { AudioContext: Context });
   const phone = (await import(
@@ -1126,7 +1130,7 @@ test("a phone starts what was queued before the tap, and keeps looking at its cl
 });
 
 test("a phone in a group goes by the highest reading of its output's clock, which is steady", async () => {
-  useWebAudio();
+  giveWebAudio();
   onAndroid();
   Object.assign(globalThis, { AudioContext: Context });
   const phone = (await import(

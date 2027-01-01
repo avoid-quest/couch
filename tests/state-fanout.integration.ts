@@ -20,21 +20,19 @@ async function fixture(t: TestContext) {
   process.chdir(directory);
   process.env.COUCH_DATA_DIR = directory;
   process.env.COUCH_PORT = "0";
-  let f: Awaited<ReturnType<typeof liveFixture>> | undefined,
-    saved: ReturnType<typeof openStore> | undefined;
-  t.after(async () => {
-    try {
-      saved?.close();
-      await f?.close();
-    } finally {
-      process.chdir(cwd);
-      for (const [key, value] of Object.entries(previous))
-        if (value === undefined) delete process.env[key];
-        else process.env[key] = value;
-      rmSync(directory, { recursive: true, force: true });
-    }
+  const undo = new AsyncDisposableStack();
+  t.after(() => undo.disposeAsync());
+  undo.defer(() => {
+    process.chdir(cwd);
+    for (const [key, value] of Object.entries(previous))
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    rmSync(directory, { recursive: true, force: true });
   });
-  f = await liveFixture();
+  const f = await liveFixture();
+  undo.defer(async () => {
+    await f.close();
+  });
   const first = f.receiver,
     second = await f.connect(2, "&audio=1&video=1");
   resultOk(
@@ -52,7 +50,8 @@ async function fixture(t: TestContext) {
         !!receiver.load()?.livePeerId && receiver.state.outputs?.length === 2
     )
   );
-  saved = openStore(f.databasePath);
+  const saved = openStore(f.databasePath);
+  undo.defer(() => saved.close());
   return { ...f, first, second, saved };
 }
 

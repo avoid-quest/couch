@@ -11,9 +11,9 @@ import { createHub } from "../src/server/hub";
 import { playbackMediaId } from "../src/server/progress";
 import { createSession } from "../src/server/session";
 import { openStore } from "../src/server/store";
-import type { ServerMessage, SessionState } from "../src/shared/protocol";
-import { textIn, present } from "./values.fixture";
-import { withState } from "./whole-state.fixture";
+import type { SessionState } from "../src/shared/protocol";
+import { present } from "./values.fixture";
+import { onMessage } from "./whole-state.fixture";
 
 const entry = (id: string) => ({
   id,
@@ -34,7 +34,7 @@ function open(databasePath: string) {
     session,
     queue: () => session.state.queue.map((item) => item.id),
     saved: () => store.playback("couch").queue.map((item) => item.id),
-    close() {
+    close: () => {
       session.close();
       store.close();
     },
@@ -238,13 +238,9 @@ void test(
       );
       sockets.push(socket);
       const window: { state?: SessionState } = {};
-      socket.onmessage = (event) => {
-        const message = withState(
-          socket,
-          JSON.parse(textIn(event.data)) as ServerMessage
-        );
+      onMessage(socket, (message) => {
         if (message.type === "state") window.state = message.state;
-      };
+      });
       await until(() => !!window.state);
       socket.send(
         JSON.stringify({

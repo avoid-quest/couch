@@ -103,7 +103,10 @@ void test("a crowd pairs at once, and wrong codes stop after 20 a minute", async
       )
     );
   const wrong = f.hub.pairingCode === "123456" ? "654321" : "123456";
-  assert.deepEqual(await pair(50, f.hub.pairingCode), Array(50).fill(200));
+  assert.deepEqual(
+    await pair(50, f.hub.pairingCode),
+    Array.from({ length: 50 }, () => 200)
+  );
   const tried = await pair(50, wrong);
   assert.equal(tried.filter((status) => status === 401).length, 20);
   assert.equal(tried.filter((status) => status === 429).length, 30);

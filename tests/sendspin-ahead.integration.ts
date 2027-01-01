@@ -253,11 +253,11 @@ async function fixture(
         payload: { from_timestamp?: number };
       }): void;
     };
-    const cleared = raw.handleStreamClear;
+    const cleared = raw.handleStreamClear.bind(client);
     raw.handleStreamClear = (message) => {
       const from = message.payload.from_timestamp ?? serverNowUs();
       kept = kept.filter((frame) => frame.timestamp < from);
-      cleared.call(client, message);
+      cleared(message);
     };
     client.addStreamEndListener((wantedRoles) =>
       streams.push(wantedRoles ? `end ${wantedRoles.join(",")}` : "end")
@@ -266,16 +266,10 @@ async function fixture(
       frames.push({ timestamp, bytes: Buffer.from(bytes) });
       kept.push(present(frames.at(-1)));
       const now = serverNowUs();
-      most = Math.max(
-        most,
-        frames.reduce(
-          (sum, frame) =>
-            frame.timestamp + interval > now
-              ? sum + frame.bytes.length + 13
-              : sum,
-          0
-        )
-      );
+      let ahead = 0;
+      for (const frame of frames)
+        if (frame.timestamp + interval > now) ahead += frame.bytes.length + 13;
+      most = Math.max(most, ahead);
     });
     await client.connect(`${origin.replace("http:", "ws:")}/sendspin`, {
       timeoutMs: 15_000,

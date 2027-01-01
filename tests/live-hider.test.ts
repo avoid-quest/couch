@@ -292,12 +292,13 @@ test("a stream that stalls in its first tenth of a second makes no click as what
       for (let now = 0; now + quantum <= sound.length; now += quantum) {
         while (sent + half <= now && nextAt <= now) {
           if (sent + half > soundMs * ms && now < untilMs * ms) break;
+          const from = sent;
           hider.push(
             {
-              frame: sent,
+              frame: from,
               stampUs: 0,
               channels: [
-                Float32Array.from({ length: half }, (_, i) => note(sent + i)),
+                Float32Array.from({ length: half }, (_, i) => note(from + i)),
               ],
             },
             now
@@ -707,11 +708,10 @@ test("where nothing fits, it goes back without a click: the sound it leaves fade
     if (frame >= 0 && frame % chunkFrames === 0 && now <= stall) {
       const chunk = chunkAt(frame);
       if (now === stall)
-        chunk.channels.forEach((channel, side) =>
-          channel.forEach(
-            (_, i) => (channel[i] = (side ? -0.5 : 1) * high(frame + i))
-          )
-        );
+        for (const [side, channel] of chunk.channels.entries())
+          channel.set(
+            channel.map((_, i) => (side ? -0.5 : 1) * high(frame + i))
+          );
       hider.push(chunk, now);
     }
     hider.render(now, [sound.subarray(now, now + ms)]);
@@ -918,7 +918,7 @@ function playSources(
     ),
     spyOn(hiding, "createLiveHider").mockImplementation(() => {
       const hider = createLiveHider(),
-        { render } = hider;
+        render = hider.render.bind(hider);
       return Object.assign(hider, {
         render(now: number, output: readonly Float32Array[]) {
           context.now += plansMs / 1000;

@@ -70,7 +70,7 @@ test("opened sole season displays episodes under the original series without los
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
   try {
-    const page = await client.fetchQuery(
+    const page = await client.query(
       providerPageQuery(
         { origin: "http://couch.local", token: "test" },
         "streamingcommunity",
@@ -111,7 +111,7 @@ test("a one-letter search doesn't ask the sites that refuse it, and still finds 
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
   const search = (provider: ProviderId, query: string) =>
-    client.fetchQuery(
+    client.query(
       providerPageQuery(
         { origin: "http://couch.local", token: "test" },
         provider,

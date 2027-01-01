@@ -82,6 +82,12 @@ export function textIn(data: RawData | string) {
   return Buffer.isBuffer(data) ? data.toString() : Buffer.from(data).toString();
 }
 
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- JSON has no type: who reads it says what it is, through here.
+export function jsonIn<Shape>(text: string): Shape {
+  // oxlint-disable-next-line typescript/no-unsafe-return -- JSON has no type, and what a test reads of it, it also compares.
+  return JSON.parse(text);
+}
+
 export async function firstOf(event: Promise<unknown[]>) {
   const [first] = await event;
   return first;
@@ -96,8 +102,7 @@ export async function bodyOf<Shape>(
   answer: Body | Promise<Body>
 ): Promise<Shape> {
   const response = await answer;
-  // oxlint-disable-next-line typescript/no-unsafe-return -- JSON has no type, and what a test reads of it, it also compares.
-  return response.json();
+  return jsonIn(await response.text());
 }
 
 export async function answerTo(request: ClientRequest) {

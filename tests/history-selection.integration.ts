@@ -15,12 +15,11 @@ import { openStore } from "../src/server/store";
 import type {
   PlaybackCommand,
   QueueEntry,
-  ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
 import { executableName, nodeExecutables } from "./executable.fixture";
-import { urlOf, textIn, present, statusOf, bodyOf } from "./values.fixture";
-import { withState } from "./whole-state.fixture";
+import { urlOf, present, statusOf, bodyOf } from "./values.fixture";
+import { onMessage } from "./whole-state.fixture";
 import { youtubeFixture } from "./youtube.fixture";
 
 const until = async (condition: () => boolean) => {
@@ -118,10 +117,9 @@ void test(
     });
     store.close();
     const sockets: WebSocket[] = [];
-    let hub: Awaited<ReturnType<typeof createHub>> | undefined;
-    t.after(async () => {
-      for (const socket of sockets) socket.terminate();
-      await hub?.close();
+    const undo = new AsyncDisposableStack();
+    t.after(() => undo.disposeAsync());
+    undo.defer(async () => {
       await updateStatus(helpers, () => {});
       for (const timer of timers) clearInterval(timer);
       for (const [key, value] of Object.entries(before)) {
@@ -133,7 +131,7 @@ void test(
     });
     startHelpers(helpers);
     await helper("ffmpeg");
-    hub = await createHub({
+    const hub = await createHub({
       databasePath,
       hostToken,
       hostname: "127.0.0.1",
@@ -141,18 +139,20 @@ void test(
       streamingCommunityFetch: () =>
         Promise.resolve(new Response("", { status: 503 })),
     });
+    undo.defer(async () => {
+      for (const socket of sockets) socket.terminate();
+      await hub.close();
+    });
     const loads: Extract<PlaybackCommand, { type: "load" }>[] = [];
     let state: SessionState | undefined;
+    const playing = () =>
+      present(state).queue.find(({ id }) => id === state?.currentEntryId);
     const socket = new WebSocket(
       `${hub.origin.replace("http:", "ws:")}/api/ws?token=${tvToken}&device=${tvId}&tv=1&audio=1&video=1`,
       { headers: { Origin: hub.origin } }
     );
     sockets.push(socket);
-    socket.onmessage = (event) => {
-      const message = withState(
-        socket,
-        JSON.parse(textIn(event.data)) as ServerMessage
-      );
+    onMessage(socket, (message) => {
       if (message.type === "state") state = message.state;
       if (message.type === "player" && message.command.type === "load") {
         loads.push(message.command);
@@ -176,15 +176,15 @@ void test(
           })
         );
       }
-    };
+    });
     await until(() => !!state);
     const request = (path: string, body?: unknown, token = hostToken) =>
-      fetch(`${present(hub).origin}${path}`, {
+      fetch(`${hub.origin}${path}`, {
         method: body === undefined ? "GET" : "POST",
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
-          Origin: present(hub).origin,
+          Origin: hub.origin,
           "X-Couch-Device": hostId,
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -214,23 +214,13 @@ void test(
           JSON.stringify(await response.json())
         );
         await until(
-          () =>
-            loads.length === count + 1 &&
-            !!state?.queue.some(
-              (current) =>
-                current.id === state?.currentEntryId &&
-                current.collection?.index === 2
-            )
+          () => loads.length === count + 1 && playing()?.collection?.index === 2
         );
         assert.equal(
           present(loads.at(-1)).startPosition ?? 0,
           fromStart ? 0 : 45
         );
-        const current = present(
-          present(state).queue.find(
-            (playing) => playing.id === present(state).currentEntryId
-          )
-        );
+        const current = present(playing());
         assert.equal(current.source, entry.source);
         assert.equal(playbackMediaId(current), mediaId);
         assert.deepEqual(current.collection, collection);

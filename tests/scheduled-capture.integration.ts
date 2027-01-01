@@ -191,7 +191,7 @@ void test(
     const errors: string[] = [];
     const source = createScheduledCapture(
       () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
-      (error) => errors.push(error)
+      (failure) => errors.push(failure)
     );
     t.after(() => source.close());
     let encodedUs = -Infinity;
@@ -225,9 +225,10 @@ void test(
     capture(1, 0.1);
     for (let i = 0; i < 25; i++) {
       await until(() => heldMs() < 10, "the encoder held sound back").catch(
-        (error) => {
+        (reason: unknown) => {
           throw new Error(
-            `${error.message}: ${heldMs()} ms after ${i * 20} ms of silence`
+            `The encoder held back ${heldMs()} ms after ${i * 20} ms of silence`,
+            { cause: reason }
           );
         }
       );

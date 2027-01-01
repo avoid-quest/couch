@@ -1,7 +1,4 @@
 {
-  "avoid/no-hookless-use-function": [
-    "tests/sendspin-route.test.ts"
-  ],
   "avoid/no-mock-soup-in-tests": [
     "tests/add-to-list.test.tsx",
     "tests/bass-and-treble.test.tsx",
@@ -168,8 +165,7 @@
     "src/client/session/live-player.ts",
     "src/server/hub.ts",
     "src/server/session.ts",
-    "src/server/sound-routing.ts",
-    "tests/radio-retry.test.ts"
+    "src/server/sound-routing.ts"
   ],
   "import/first": [
     "src/client/sections/shell/AppShell.tsx",
@@ -349,12 +345,7 @@
     "src/server/playback-log.ts",
     "src/server/scheduled-audio.ts",
     "src/server/streamingcommunity.ts",
-    "tests/app-diagnostics.test.ts",
-    "tests/audio-isolation.integration.ts",
-    "tests/live-player.test.ts",
-    "tests/native-input-process.native.ts",
-    "tests/player-performance.native.ts",
-    "tests/video-performance.native.ts"
+    "tests/audio-isolation.integration.ts"
   ],
   "no-empty-function": [
     "app/main.ts",
@@ -436,18 +427,10 @@
     "src/server/video-delivery.ts",
     "src/server/youtube-playback.ts"
   ],
-  "no-extend-native": [
-    "tests/hidden.test.ts"
-  ],
   "no-loop-func": [
     "app/main.ts",
     "src/client/session/live.ts",
-    "tests/capture-continuity.integration.ts",
-    "tests/history-selection.integration.ts",
-    "tests/live-hider.test.ts",
-    "tests/playback-audience-ui.test.tsx",
-    "tests/playback-routing.integration.ts",
-    "tests/remote-updates.test.ts"
+    "tests/playback-audience-ui.test.tsx"
   ],
   "no-param-reassign": [
     "app/native-input-process.ts",
@@ -457,13 +440,11 @@
     "src/server/pass-through.ts",
     "src/server/scheduled-audio.ts",
     "src/server/session.ts",
-    "src/server/source-preparation.ts",
-    "tests/public-media-relay.test.ts"
+    "src/server/source-preparation.ts"
   ],
   "no-sequences": [
     "src/client/sections/saved/SavedPage.tsx",
-    "src/client/sections/shell/HereSearch.tsx",
-    "tests/soundcloud.test.ts"
+    "src/client/sections/shell/HereSearch.tsx"
   ],
   "no-shadow": [
     "app/capture.ts",
@@ -563,8 +544,7 @@
     "src/shared/playback-default.ts"
   ],
   "no-template-curly-in-string": [
-    "packaging/tv/diagnose.js",
-    "tests/couch-setup.integration.ts"
+    "packaging/tv/diagnose.js"
   ],
   "no-use-before-define": [
     "app/main.ts",
@@ -644,10 +624,7 @@
     "src/server/source-preparation.ts",
     "src/server/web-media.ts",
     "src/shared/providers.ts",
-    "src/shared/radio.ts",
-    "tests/history-provider-url.integration.ts",
-    "tests/playback-audience-ui.test.tsx",
-    "tests/renderer.test.ts"
+    "src/shared/radio.ts"
   ],
   "no-useless-return": [
     "src/client/original-page.tsx",
@@ -660,24 +637,12 @@
     "src/shared/movies123.ts",
     "src/shared/providers.ts"
   ],
-  "oxc/approx-constant": [
-    "tests/fx.test.ts"
-  ],
   "oxc/branches-sharing-code": [
     "src/client/sections/find/search-groups.ts"
   ],
   "prefer-const": [
     "src/server/hub.ts",
-    "tests/airplay.integration.ts",
-    "tests/audio-isolation.integration.ts",
-    "tests/device-volume.integration.ts",
-    "tests/history-selection.integration.ts",
-    "tests/lan-name-hub.integration.ts",
-    "tests/live-stun.integration.ts",
-    "tests/playback-presentation.integration.ts",
-    "tests/playback-routing.integration.ts",
-    "tests/sendspin-sdk.integration.ts",
-    "tests/state-fanout.integration.ts"
+    "tests/playback-presentation.integration.ts"
   ],
   "prefer-named-capture-group": [
     "app/main.ts",
@@ -808,8 +773,7 @@
     "src/server/pass-through.ts"
   ],
   "promise/no-promise-in-callback": [
-    "src/client/session/live.ts",
-    "tests/public-network.integration.ts"
+    "src/client/session/live.ts"
   ],
   "promise/prefer-await-to-callbacks": [
     "app/capture.ts",
@@ -848,38 +812,13 @@
     "src/server/scheduled-audio.ts",
     "src/server/sound-pulse.ts",
     "src/server/startup.ts",
-    "tests/capture-continuity.integration.ts",
-    "tests/intel-mpv.integration.ts",
-    "tests/live-ice.integration.ts",
-    "tests/live-stream.integration.ts",
-    "tests/live-video-pacer.test.ts",
-    "tests/native-capture.integration.ts",
-    "tests/native-input-process.native.ts",
-    "tests/navigation-focus.test.ts",
-    "tests/playback-audience-ui.test.tsx",
-    "tests/playback-preview.integration.ts",
-    "tests/player-keys.test.tsx",
-    "tests/player-performance.browser.ts",
-    "tests/playing-menu.test.tsx",
-    "tests/public-media-proxy.integration.ts",
-    "tests/public-network.integration.ts",
-    "tests/remote-updates.test.ts",
-    "tests/renderer.test.ts",
-    "tests/scheduled-capture.integration.ts",
-    "tests/share-form.test.tsx",
-    "tests/sound-session.integration.ts",
-    "tests/streamingcommunity-preview.test.ts",
-    "tests/typed-text.test.ts",
-    "tests/updates.test.ts",
-    "tests/video-performance.browser.ts",
-    "tests/web-media.test.ts"
+    "tests/capture-continuity.integration.ts"
   ],
   "react/exhaustive-effect-dependencies": [
     "src/client/session/playback-clock.ts"
   ],
   "react/hook-use-state": [
-    "src/client/session/playback-clock.ts",
-    "tests/ui-audit.browser.tsx"
+    "src/client/session/playback-clock.ts"
   ],
   "react/jsx-no-useless-fragment": [
     "src/client/sections/settings/couch/LiveRelaySettings.tsx"
@@ -902,8 +841,7 @@
     "src/server/helpers.ts",
     "src/server/live-stream.ts",
     "src/server/scheduled-audio.ts",
-    "src/server/ts-repack.ts",
-    "tests/sendspin-route.test.ts"
+    "src/server/ts-repack.ts"
   ],
   "react/todo": [
     "src/client/sections/find/SearchOnlineResults.tsx",
@@ -1091,10 +1029,6 @@
     "src/shared/settings-pages.ts",
     "src/shared/streamingcommunity.ts",
     "src/shared/updates.ts",
-    "tests/couch-setup.integration.ts",
-    "tests/http-shutdown.integration.ts",
-    "tests/live-clock.integration.ts",
-    "tests/tv-session.integration.ts",
     "vite.config.ts"
   ],
   "shadcn/no-arbitrary-values": [
@@ -1258,10 +1192,6 @@
   "symbol-description": [
     "src/server/hub.ts"
   ],
-  "typescript/await-thenable": [
-    "tests/capture.test.ts",
-    "tests/video-performance.browser.ts"
-  ],
   "typescript/consistent-type-assertions": [
     "app/capture.ts",
     "app/live-audio.ts",
@@ -1290,8 +1220,6 @@
     "src/server/sound-pulse.ts",
     "src/shared/audio-settings.ts",
     "tests/airplay.integration.ts",
-    "tests/all-consent-edges.integration.ts",
-    "tests/all-consent-restart.integration.ts",
     "tests/artwork-light.test.ts",
     "tests/artwork-route.test.ts",
     "tests/audio-isolation.integration.ts",
@@ -1303,7 +1231,6 @@
     "tests/capture-upload.test.ts",
     "tests/capture.test.ts",
     "tests/compressor.integration.ts",
-    "tests/device-sharing.integration.ts",
     "tests/device-volume.integration.ts",
     "tests/executable.fixture.ts",
     "tests/first-minute.test.ts",
@@ -1311,11 +1238,8 @@
     "tests/group-language.integration.ts",
     "tests/helper-updates.integration.ts",
     "tests/history-provider-url.integration.ts",
-    "tests/history-selection.integration.ts",
-    "tests/hls-preview.integration.ts",
     "tests/http-latency.integration.ts",
     "tests/http-shutdown.integration.ts",
-    "tests/hub-authority.fixture.ts",
     "tests/iptv-routing.integration.ts",
     "tests/iptv-sources.integration.ts",
     "tests/kit-video.test.ts",
@@ -1369,7 +1293,6 @@
     "tests/public-network.integration.ts",
     "tests/public-site.fixture.ts",
     "tests/queue-panel.test.tsx",
-    "tests/queue-place.integration.ts",
     "tests/queue-played.test.tsx",
     "tests/radio-archives.test.ts",
     "tests/radio-guides.test.ts",
@@ -1389,15 +1312,12 @@
     "tests/sendspin-ahead.integration.ts",
     "tests/sendspin-logging.integration.ts",
     "tests/sendspin-route.test.ts",
-    "tests/server-selection.integration.ts",
     "tests/session-parts.test.ts",
     "tests/share-form.test.tsx",
     "tests/share.test.ts",
     "tests/song-recognition.test.ts",
     "tests/source-language.integration.ts",
     "tests/spotify.test.ts",
-    "tests/stop-undo.integration.ts",
-    "tests/streamingcommunity-preview.test.ts",
     "tests/toasts.test.ts",
     "tests/ts-repack.test.ts",
     "tests/tv-health.integration.ts",
@@ -1407,7 +1327,6 @@
     "tests/ui-audit.browser.tsx",
     "tests/updates.test.ts",
     "tests/video-performance.browser.ts",
-    "tests/web-intake.integration.ts",
     "tests/web-media.test.ts",
     "tests/what-comes-next.integration.ts",
     "tests/what-failed.test.ts",
@@ -1422,7 +1341,6 @@
     "src/server/scheduled-audio.ts",
     "tests/animesaturn.integration.ts",
     "tests/animeunity.integration.ts",
-    "tests/http-shutdown.integration.ts",
     "tests/player-performance.browser.ts",
     "tests/queue-played.test.tsx",
     "tests/song-recognition.test.ts",
@@ -1446,8 +1364,7 @@
     "src/client/sections/shell/HeaderSearch.tsx",
     "src/client/sections/shell/WelcomePage.tsx",
     "src/server/scheduled-audio.ts",
-    "tests/live-input.fixture.ts",
-    "tests/source-journeys.test.ts"
+    "tests/live-input.fixture.ts"
   ],
   "typescript/no-floating-promises": [
     "app/live-audio.ts",
@@ -1469,8 +1386,7 @@
     "src/server/sendspin.ts"
   ],
   "typescript/no-misused-spread": [
-    "src/shared/devices.ts",
-    "tests/playback-logging.integration.ts"
+    "src/shared/devices.ts"
   ],
   "typescript/no-non-null-assertion": [
     "app/capture.ts",
@@ -1523,8 +1439,7 @@
     "src/server/iptv.ts",
     "src/server/public-media-proxy.ts",
     "src/server/store.ts",
-    "src/server/tv-mode-native.ts",
-    "tests/helper-updates.integration.ts"
+    "src/server/tv-mode-native.ts"
   ],
   "typescript/no-unsafe-argument": [
     "app/main.ts",
@@ -1555,8 +1470,7 @@
     "tests/server-selection.integration.ts",
     "tests/song-recognition.test.ts",
     "tests/tv-diagnose.integration.ts",
-    "tests/video-performance.browser.ts",
-    "tests/youtube-catalog.integration.ts"
+    "tests/video-performance.browser.ts"
   ],
   "typescript/no-unsafe-assignment": [
     "app/main.ts",
@@ -1593,7 +1507,6 @@
     "tests/newest.test.ts",
     "tests/package-hooks.test.ts",
     "tests/radio-archives.test.ts",
-    "tests/remote-updates.integration.ts",
     "tests/renderer-status.test.ts",
     "tests/renderer.test.ts",
     "tests/server-selection.integration.ts",
@@ -1653,9 +1566,7 @@
     "tests/public-media-proxy.integration.ts",
     "tests/public-network.integration.ts",
     "tests/queue-played.test.tsx",
-    "tests/remote-updates.integration.ts",
     "tests/renderer-status.test.ts",
-    "tests/scheduled-capture.integration.ts",
     "tests/sendspin-route.test.ts",
     "tests/server-selection.integration.ts",
     "tests/song-recognition.test.ts",
@@ -1689,26 +1600,17 @@
     "src/server/ts-repack.ts"
   ],
   "typescript/require-array-sort-compare": [
-    "src/server/source-preparation.ts",
-    "tests/live-output.test.ts",
-    "tests/radio-guides.integration.ts",
-    "tests/server-selection.integration.ts",
-    "tests/streamingcommunity-pagination.test.ts"
+    "src/server/source-preparation.ts"
   ],
   "typescript/require-await": [
     "app/main.ts",
     "src/client/remote-text.ts",
     "src/server/hub.ts"
   ],
-  "typescript/restrict-plus-operands": [
-    "tests/airplay.integration.ts"
-  ],
   "typescript/restrict-template-expressions": [
     "app/live-output.ts",
     "app/main.ts",
-    "app/native-capture.ts",
-    "tests/http-shutdown.integration.ts",
-    "tests/identify-song.integration.ts"
+    "app/native-capture.ts"
   ],
   "typescript/switch-exhaustiveness-check": [
     "src/client/session/live-feed.ts",
@@ -1727,24 +1629,7 @@
     "src/server/hub.ts",
     "src/server/live-stream.ts",
     "src/server/scheduled-audio.ts",
-    "src/server/scheduled-capture.ts",
-    "tests/audio-isolation.integration.ts",
-    "tests/continue.integration.ts",
-    "tests/helper-script.fixture.ts",
-    "tests/helper-updates.integration.ts",
-    "tests/hidden.test.ts",
-    "tests/home.test.ts",
-    "tests/http-latency.integration.ts",
-    "tests/live-hider.test.ts",
-    "tests/live-opus.test.ts",
-    "tests/newest.test.ts",
-    "tests/often-played.test.ts",
-    "tests/playback-preview.integration.ts",
-    "tests/player-performance.browser.ts",
-    "tests/queue-place.integration.ts",
-    "tests/sendspin-ahead.integration.ts",
-    "tests/sendspin-route.test.ts",
-    "tests/updates.test.ts"
+    "src/server/scheduled-capture.ts"
   ],
   "typescript/use-unknown-in-catch-callback-variable": [
     "app/main.ts",
@@ -1755,12 +1640,7 @@
     "src/server/helpers.ts",
     "src/server/hub.ts",
     "src/server/scheduled-audio.ts",
-    "src/server/ts-repack.ts",
-    "tests/player-performance.browser.ts",
-    "tests/playing-menu.test.tsx",
-    "tests/remote-updates.test.ts",
-    "tests/scheduled-capture.integration.ts",
-    "tests/video-performance.browser.ts"
+    "src/server/ts-repack.ts"
   ],
   "unicorn/consistent-function-scoping": [
     "app/capture.ts",
@@ -1863,20 +1743,10 @@
     "src/server/sound-pulse.ts"
   ],
   "unicorn/error-message": [
-    "src/server/live-relay.ts",
-    "tests/hls-preview.test.ts",
-    "tests/preview-manifest.test.ts"
+    "src/server/live-relay.ts"
   ],
   "unicorn/new-for-builtins": [
-    "src/server/radio-retry.ts",
-    "tests/audio-packets.test.ts",
-    "tests/pairing-authority.integration.ts",
-    "tests/radio-archives.test.ts",
-    "tests/saved-together.integration.ts",
-    "tests/soundcloud.test.ts"
-  ],
-  "unicorn/no-array-fill-with-reference-type": [
-    "tests/saved-together.integration.ts"
+    "src/server/radio-retry.ts"
   ],
   "unicorn/no-array-for-each": [
     "src/client/audio-settings.ts",
@@ -1899,15 +1769,7 @@
     "src/server/iptv.ts",
     "src/server/providers/video.ts",
     "src/server/radio.ts",
-    "src/server/scheduled-capture.ts",
-    "tests/airplay-audio.test.ts",
-    "tests/audio-isolation.integration.ts",
-    "tests/intel-mpv.integration.ts",
-    "tests/live-hider.test.ts",
-    "tests/live-input.integration.ts",
-    "tests/live-opus.test.ts",
-    "tests/live-player.test.ts",
-    "tests/playback-preview.integration.ts"
+    "src/server/scheduled-capture.ts"
   ],
   "unicorn/no-array-reduce": [
     "src/client/api/home.ts",
@@ -1917,17 +1779,11 @@
     "src/server/home.ts",
     "src/server/sendspin.ts",
     "src/shared/home.ts",
-    "src/shared/radio.ts",
-    "tests/first-minute.test.ts",
-    "tests/home.test.ts",
-    "tests/sendspin-ahead.integration.ts"
+    "src/shared/radio.ts"
   ],
   "unicorn/no-array-reverse": [
     "src/server/providers/index.ts",
-    "src/server/radio.ts",
-    "tests/home.test.ts",
-    "tests/lan-selection.integration.ts",
-    "tests/update-batch.test.ts"
+    "src/server/radio.ts"
   ],
   "unicorn/no-array-sort": [
     "scripts/release.ts",
@@ -1953,13 +1809,7 @@
     "src/server/source-preparation.ts",
     "src/shared/device-sharing.ts",
     "src/shared/live-need.ts",
-    "src/shared/radio.ts",
-    "tests/audio-isolation.integration.ts",
-    "tests/couch-setup.integration.ts",
-    "tests/live-audience.integration.ts",
-    "tests/live-outputs.integration.ts",
-    "tests/release-notes.test.ts",
-    "tests/server-selection.integration.ts"
+    "src/shared/radio.ts"
   ],
   "unicorn/no-await-expression-member": [
     "app/main.ts",
@@ -1999,13 +1849,11 @@
     "tests/playlist-entries.test.ts"
   ],
   "unicorn/no-object-as-default-parameter": [
-    "src/shared/tone.ts",
-    "tests/identify-song.integration.ts"
+    "src/shared/tone.ts"
   ],
   "unicorn/no-unreadable-array-destructuring": [
     "packaging/tv/diagnose.js",
-    "src/client/session/parts.ts",
-    "tests/live-player.test.ts"
+    "src/client/session/parts.ts"
   ],
   "unicorn/no-useless-promise-resolve-reject": [
     "src/client/sections/shell/AppShell.tsx"
@@ -2020,22 +1868,7 @@
     "src/client/session/live.ts",
     "src/client/session/sendspin.ts",
     "src/client/session/session.ts",
-    "tests/all-consent-edges.integration.ts",
-    "tests/all-consent-restart.integration.ts",
-    "tests/device-sharing.integration.ts",
-    "tests/device-volume.integration.ts",
-    "tests/history-selection.integration.ts",
-    "tests/live-input.fixture.ts",
-    "tests/live-player.test.ts",
-    "tests/playback-logging.integration.ts",
-    "tests/playback-screens.integration.ts",
-    "tests/queue-place.integration.ts",
-    "tests/remote-control.integration.ts",
-    "tests/remote-queue.integration.ts",
-    "tests/remote-updates.integration.ts",
-    "tests/server-selection.integration.ts",
-    "tests/stop-undo.integration.ts",
-    "tests/web-intake.integration.ts"
+    "tests/live-player.test.ts"
   ],
   "unicorn/prefer-math-trunc": [
     "src/client/session/live-feed.ts",
@@ -2048,10 +1881,6 @@
     "src/client/components/ContentBreadcrumb.tsx",
     "src/client/components/Shelf.tsx",
     "src/server/preview-manifest.ts",
-    "src/server/session.ts",
-    "tests/sendspin-route.test.ts"
-  ],
-  "unicorn/prefer-structured-clone": [
-    "tests/youtube-catalog.integration.ts"
+    "src/server/session.ts"
   ]
 }

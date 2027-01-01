@@ -126,7 +126,8 @@ const playing = (id: string) =>
       },
     };
   });
-const post = (body: unknown = { playbackId }, signal?: AbortSignal) =>
+const asking = { playbackId };
+const post = (body: unknown = asking, signal?: AbortSignal) =>
   new Request("http://localhost/api/identified-songs", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -649,7 +650,7 @@ void test(
         assert.equal(pcm.length, 12 * 16_000 * 2);
         assert.ok(
           Math.abs(present(showReads.at(-1)) / show.length - 240 / 300) < 0.01,
-          `${showReads}`
+          showReads.join(", ")
         );
       }
     );

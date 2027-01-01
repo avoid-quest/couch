@@ -90,9 +90,10 @@ test("a saved archive preserves filters on the current origin and pages independ
   expect(requested?.origin).toBe(origin);
   const expected = new URL(url).searchParams;
   expected.set("page", "2");
-  expect([...present(requested).searchParams].toSorted()).toEqual(
-    [...expected].toSorted()
-  );
+  const asked = present(requested).searchParams;
+  asked.sort();
+  expected.sort();
+  expect([...asked]).toEqual([...expected]);
   expect(page.item?.url).toBe(url);
 });
 

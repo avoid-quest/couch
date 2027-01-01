@@ -266,14 +266,14 @@ const child = Bun.spawn([electronPath, probe], {
 writeFileSync(join(directory, "launched-pid"), String(child.pid));
 const timeout = setTimeout(
   () => {
-    console.error("Video benchmark timed out");
+    process.stderr.write("Video benchmark timed out\n");
     child.kill();
   },
   60_000 + rounds * modes.length * (warmup + seconds + 20) * 1000
 );
 try {
   process.exitCode = await child.exited;
-  console.log(`Evidence: ${join(directory, "result.json")}`);
+  process.stdout.write(`Evidence: ${join(directory, "result.json")}\n`);
 } finally {
   clearTimeout(timeout);
   void server.stop(true);

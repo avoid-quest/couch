@@ -326,7 +326,7 @@ void test("a slow station holds up nobody: the others' shows come first, and its
   });
   const titles = async () =>
     Object.values(await radio.programmes())
-      .map(({ live }) => live?.title)
+      .map(({ live }) => live?.title ?? "")
       .toSorted();
   try {
     await radio.avoid();
