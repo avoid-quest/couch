@@ -1,5 +1,9 @@
-import { expect, test } from "bun:test";
-import { prepareCaptureAudio } from "../src/client/session/capture-audio";
+import { expect, spyOn, test } from "bun:test";
+import {
+  prepareCaptureAudio,
+  SOUND_STOPPED,
+  uploadCaptureAudio,
+} from "../src/client/session/capture-audio";
 import {
   defaultNativeInputBuffer,
   isNativeChannelMap,
@@ -63,5 +67,53 @@ test("a browser ignoring the requested rate fails before upload and closes the p
   } finally {
     if (original) Object.defineProperty(globalThis, "MediaStreamTrackProcessor", original);
     else Reflect.deleteProperty(globalThis, "MediaStreamTrackProcessor");
+  }
+});
+
+test("what a browser throws while it captures goes to the log, and a person reads a sentence", async () => {
+  const globals = globalThis as { MediaStreamTrackProcessor?: unknown; Worker: unknown };
+  const { MediaStreamTrackProcessor, Worker } = globals;
+  const log = spyOn(console, "warn").mockImplementation(() => {});
+  const thrown = new DOMException("The track is not live.", "InvalidStateError");
+  const frames = (start: (controller: ReadableStreamDefaultController) => void) =>
+    new ReadableStream<AudioData>({ start });
+  try {
+    for (const processor of [
+      class {
+        constructor() {
+          throw thrown;
+        }
+      },
+      class {
+        readable = frames((controller) => controller.error(thrown));
+      },
+    ]) {
+      globals.MediaStreamTrackProcessor = processor;
+      await expect(prepareCaptureAudio({} as MediaStreamTrack, true)).rejects.toThrow(
+        new Error("The sound couldn't start. Try again."),
+      );
+    }
+    globals.Worker = class extends EventTarget {
+      postMessage() {
+        queueMicrotask(() =>
+          this.dispatchEvent(new MessageEvent("message", { data: { ready: true } })),
+        );
+      }
+      terminate() {}
+    };
+    const failed = new Promise<Error>((resolve) =>
+      uploadCaptureAudio(
+        frames((controller) => controller.error(thrown)),
+        "ws://couch",
+        resolve,
+      ),
+    );
+    expect((await failed).message).toBe(SOUND_STOPPED);
+    expect(log.mock.calls.flat()).toEqual(
+      Array.from({ length: 3 }, () => expect.stringContaining("The track is not live.")),
+    );
+  } finally {
+    log.mockRestore();
+    Object.assign(globals, { MediaStreamTrackProcessor, Worker });
   }
 });

@@ -1,5 +1,5 @@
 import { liveCaptureConstraints } from "../../shared/audio-settings";
-import { prepareCaptureAudio, uploadCaptureAudio } from "./capture-audio";
+import { prepareCaptureAudio, SOUND_STOPPED, uploadCaptureAudio } from "./capture-audio";
 import type { AudioCaptureFormat, LiveAudioAction } from "../../shared/capture";
 
 type Command = LiveAudioAction & { request: number };
@@ -103,7 +103,7 @@ bridge.onCommand((command) => {
     .catch((error) => {
       bridge.event({
         request: command.request,
-        error: error instanceof Error ? error.message : "The sound stopped. Start sharing again.",
+        error: error instanceof Error ? error.message : SOUND_STOPPED,
       });
     });
 });
