@@ -1,10 +1,18 @@
 import { afterEach, expect, test } from "bun:test";
 
-import { focusManager, QueryObserver } from "@tanstack/react-query";
+import {
+  focusManager,
+  MutationObserver,
+  onlineManager,
+  QueryObserver,
+} from "@tanstack/react-query";
 
 import { createQueries, outdate } from "../src/client/session/queries";
 
-afterEach(() => focusManager.setFocused(undefined));
+afterEach(() => {
+  focusManager.setFocused(undefined);
+  onlineManager.setOnline(true);
+});
 
 test("a page out of sight reads what changed once it's looked at, and nothing else", async () => {
   const client = createQueries(),
@@ -35,5 +43,21 @@ test("a page out of sight reads what changed once it's looked at, and nothing el
   await settled();
   expect(read).toEqual({ radio: 3, progress: 1 });
   for (const end of stop) end();
+  client.unmount();
+});
+
+test("what somebody presses, such as Stop sharing, is done without Wi-Fi too", async () => {
+  const client = createQueries();
+  client.mount();
+  onlineManager.setOnline(false);
+  let isStopped = false;
+  void new MutationObserver(client, {
+    mutationFn: () => {
+      isStopped = true;
+      return Promise.resolve();
+    },
+  }).mutate();
+  await Bun.sleep(5);
+  expect(isStopped).toBe(true);
   client.unmount();
 });

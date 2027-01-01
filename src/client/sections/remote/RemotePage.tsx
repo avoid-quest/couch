@@ -314,7 +314,8 @@ function RemoteText({
   const [pending, setPending] = useState(false);
   const own = typedFor(typed, field);
   if (own !== typed) setTyped(own);
-  else if (!connected && typed?.token) setTyped({ ...typed, token: null });
+  else if (!connected && !field && typed?.token)
+    setTyped({ ...typed, token: null });
   if (!field) return null;
   const { kind, token } = field;
   const text = own?.text ?? field.value;
