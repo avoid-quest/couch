@@ -18,6 +18,27 @@ import { useSessionGate } from "@/session/session-context";
 import { linkTarget } from "../../../shared/providers";
 import type { RadioStation } from "../../../shared/radio";
 
+export function useStationPress<Station>(
+  url: string,
+  station: Station | null | undefined,
+  onFound: (station: Station | null) => void
+) {
+  const [pressed, setPressed] = useState<string | null>(null);
+  if (pressed !== null && pressed !== url) setPressed(null);
+  const isWaiting = pressed === url;
+  const open = useEffectEvent((found: Station | null) => {
+    setPressed(null);
+    onFound(found);
+  });
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A station that somebody already pressed plays once its source answers.
+  useEffect(() => {
+    if (!isWaiting || station === undefined) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- One press gets one answer, also when the source is asked again.
+    open(station);
+  }, [isWaiting, station]);
+  return [isWaiting, () => setPressed(url)] as const;
+}
+
 export function PaletteLink({
   url,
   connected,
@@ -42,20 +63,10 @@ export function PaletteLink({
   const station = useLinkStation(credentials, url, target);
   const live = useChannelLive(credentials, url, target);
   const plays = linkPlays(target, live);
-  const [waitingFor, setWaitingFor] = useState<string | null>(null);
-  const waiting = waitingFor === url;
-  if (waitingFor && waitingFor !== url) setWaitingFor(null);
-  const openFound = useEffectEvent((found: RadioStation | null) => {
-    setWaitingFor(null);
+  const [waiting, waitForStation] = useStationPress(url, station, (found) => {
     if (found) onPlayStation(found);
     else window.open(url, "_blank", "noopener,noreferrer");
   });
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A station that somebody already pressed plays once its source answers.
-  useEffect(() => {
-    if (!waiting || station === undefined) return;
-    // oxlint-disable-next-line react/set-state-in-effect -- One press gets one answer, also when the source is asked again.
-    openFound(station);
-  }, [waiting, station]);
   const where = url.replace(/^https?:\/\//i, "");
   const shape = target?.shape ?? "atom";
   const lead = "min-h-11! text-body! font-medium tv:min-h-14! tv:text-heading!";
@@ -139,7 +150,7 @@ export function PaletteLink({
           <CommandItem
             value="link:play"
             disabled={!connected}
-            onSelect={() => setWaitingFor(url)}
+            onSelect={waitForStation}
             className={lead}
           >
             <span className="shrink-0">Play</span>

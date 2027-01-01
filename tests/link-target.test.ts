@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
 
+import { act } from "react";
+
+import { useStationPress } from "../src/client/sections/shell/PaletteLink";
 import { isMediaFileUrl } from "../src/shared/media";
 import {
   bandcampFanUrl,
@@ -12,6 +15,7 @@ import {
   soundCloudListUrl,
   spotifyLink,
 } from "../src/shared/providers";
+import { renderHook } from "./hook.fixture";
 
 test("a pasted link classifies from its URL alone", () => {
   const cases: [string, ReturnType<typeof linkTarget>][] = [
@@ -221,4 +225,33 @@ test("a pasted Twitch channel plays while its page marks it live; a directory or
   expect(liveOnPage({ items: [item(true), item(false)] })).toBe(true);
   expect(liveOnPage({ items: [item(false), item(false)] })).toBe(false);
   expect(liveOnPage({ items: [] })).toBe(false);
+});
+
+test("a station's link pressed before its source answers opens once it does, unless another link was typed", () => {
+  const opened: string[] = [];
+  let press = () => {};
+  type Link = { url: string; station?: string | null };
+  const palette = renderHook(
+    ({ url, station }: Link) => {
+      [, press] = useStationPress(url, station, (found) =>
+        opened.push(found ?? `page of ${url}`)
+      );
+    },
+    { url: "nts" } as Link
+  );
+  act(() => press());
+  expect(opened).toEqual([]);
+  palette.render({ url: "nts", station: "NTS 1" });
+  palette.render({ url: "nts", station: "NTS 1 again" });
+  expect(opened).toEqual(["NTS 1"]);
+  palette.render({ url: "blog" });
+  act(() => press());
+  palette.render({ url: "blog", station: null });
+  expect(opened).toEqual(["NTS 1", "page of blog"]);
+  palette.render({ url: "lyl" });
+  act(() => press());
+  palette.render({ url: "lylo" });
+  palette.render({ url: "lyl", station: "LYL" });
+  expect(opened).toHaveLength(2);
+  palette.end();
 });
