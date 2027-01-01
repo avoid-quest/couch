@@ -197,7 +197,8 @@ export async function fetchHlsMaster(
     signal.throwIfAborted();
     if (error instanceof ExtractionError) throw error;
     throw new ExtractionError(
-      "The website didn't send this. Try again shortly."
+      "The website didn't send this. Try again shortly.",
+      { cause: error }
     );
   });
   if (!/^\uFEFF?#EXTM3U(?:\r?\n|$)/.test(text))

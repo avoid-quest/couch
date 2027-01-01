@@ -40,9 +40,15 @@ const run = (command: string, args: string[], cwd: string) =>
     (error: unknown) => {
       if (isMissing(error))
         throw new Error(
-          `Packaging Couch's AirPlay receiver on Linux requires ${command}. Install ${uxplayBuildPackages.join(" ")} and git.`
+          `Packaging Couch's AirPlay receiver on Linux requires ${command}. Install ${uxplayBuildPackages.join(" ")} and git.`,
+          { cause: error }
         );
-      throw new Error(`${command} ${args.join(" ")} failed:\n${output(error)}`);
+      throw new Error(
+        `${command} ${args.join(" ")} failed:\n${output(error)}`,
+        {
+          cause: error,
+        }
+      );
     }
   );
 

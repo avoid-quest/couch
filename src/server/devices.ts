@@ -20,7 +20,7 @@ export function deviceName(value: unknown) {
   try {
     return normalizeDeviceName(value);
   } catch (error) {
-    throw new ControllerError(messageOf(error));
+    throw new ControllerError(messageOf(error), 400, { cause: error });
   }
 }
 
@@ -77,7 +77,9 @@ export async function settingFields(
   ).catch((error: unknown) => {
     throw error instanceof ControllerError
       ? error
-      : new ControllerError("Couldn't read the request.");
+      : new ControllerError("Couldn't read the request.", 400, {
+          cause: error,
+        });
   });
   let value: unknown;
   try {

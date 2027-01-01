@@ -267,7 +267,8 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
       await swap(true).catch((error: unknown) => {
         logAppError("update", `Couldn't start the update: ${messageOf(error)}`);
         const failure = new Error(
-          "Couldn't install the update. Try again later."
+          "Couldn't install the update. Try again later.",
+          { cause: error }
         );
         reported.add(failure);
         throw failure;

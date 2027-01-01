@@ -166,12 +166,13 @@ function resolvedSource(
   return resolve(source).catch((reason: unknown) => {
     if (reason instanceof PlaylistError) throw reason;
     if (reason instanceof ProviderError)
-      throw new PlaylistError(reason.message, reason.status);
+      throw new PlaylistError(reason.message, reason.status, { cause: reason });
     throw new PlaylistError(
       reason instanceof Error && reason.message
         ? reason.message
         : "Couldn't read this list. Try again.",
-      502
+      502,
+      { cause: reason }
     );
   });
 }
