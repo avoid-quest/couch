@@ -25,9 +25,8 @@ played again from where it was heard, while the recording is in Played.
   service).
 - Couch can't listen to a private-network address, to a protected (DRM) source,
   or to a screen or sound that another device shares directly. It says so.
-- The fingerprint port follows MIT-licensed `shazamio-core`
-  ([vendor/shazam-signature](../vendor/shazam-signature/README.md)); `fft.js`
-  provides the transform.
+- The fingerprint and the request are Kit's (`@avoid.quest/media/recognize`), after
+  MIT-licensed projects ([vendor/shazam-signature](../vendor/shazam-signature/README.md)).
 - Shazam's protocol is **unofficial**: it may change, fail or limit requests.
   There are no automatic retries.
 

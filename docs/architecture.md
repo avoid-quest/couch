@@ -377,6 +377,7 @@ screen awake while playing** holds a Screen Wake Lock while this device plays.
 ```
 src/client     -- Vite -->               dist              (served by Core)
 src/main.ts    -- Bun.build node -->     build/core.mjs    (Core)
+src/server/audio-worker.ts -- Bun.build node --> build/audio-worker.mjs (Core's audio worker)
 app/main.ts    -- Bun.build -->          build/main.mjs    (Electron main)
 app/native-input-process.ts -- Bun.build --> build/native-input.mjs (native input reader)
 app/preload.ts -- Bun.build -->          build/preload.cjs (sandboxed preload)

@@ -1,8 +1,0 @@
-Preview fixtures were captured anonymously from public provider assets on 2026-10-28 by the provider audit. They contain no cookies, account credentials or signed query parameters.
-
-- `twitch-preview.jpg`: the first low-quality 800×3600 JPEG sheet of https://www.twitch.tv/videos/2911384262 (409,245 bytes; 200 frames, 160×90 tiles, 5×40 cells). The CDN served `binary/octet-stream`; this fixture locks signature sniffing and the real 200-cell geometry under the pixel cap.
-- `preview-sheet.webp`: first storyboard sheet for https://www.youtube.com/watch?v=YE7VzlLtp-4 (43,112 bytes), served as WebP despite a `.jpg` URL. No frame extraction was used.
-- `streamingcommunity-preview.vtt`: the declared preview track from https://streamingcommunityz.day/it/watch/66337; 210 cues, four sheets, through 3,360 seconds.
-- `animeunity-preview.vtt`: the declared preview track from https://www.animeunity.co/anime/7874-super-cube-ita/110884; 80 cues, two sheets, through 1,280 seconds despite the catalog runtime of 1,200 seconds. Both VTT files contain only relative sprite references.
-
-- `raiplay-preview.vtt`: relinker-declared track for Sassuolo–Lazio, 27/10/2026, 100 cues, four 720×405 PNG sheets with 144×81 tiles, through 280 seconds. Provider URLs are replaced with relative sheet filenames; timing and crops are unchanged. Production Core also delivered all metadata and a PNG for Report 31/05/2026 and Lo stato delle cose 26/10/2026. The historical Report 07/04/2014 exposes no preview descriptor. Rai’s public relinker requires a User-Agent: the preview fetcher identifies itself as `Couch`, without playback cookies or authorization.
