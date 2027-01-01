@@ -218,6 +218,7 @@ function usePlaybackCommands({
   onCommand,
 }: PlaybackSettingsProps) {
   const [pending, setPending] = useState(false);
+  const { playbackId, seekable, tracks } = player;
   const commandPending = useRef(false);
   const focusRequest = useRef<{
     trigger: HTMLButtonElement;
@@ -241,7 +242,8 @@ function usePlaybackCommands({
       }
     });
     return () => cancelAnimationFrame(frame);
-  });
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Core can start the item again for what was chosen, and the button is off once more.
+  }, [ready, pending, playbackId, seekable, tracks]);
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- It listens to the keys until somebody presses one.
   useEffect(
     () => () => focusRequest.current?.cancel(),
