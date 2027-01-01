@@ -90,6 +90,7 @@ import { readRadioRecents, writeRadioRecents } from "./radio-recents";
 import { ShellContext } from "./shell-context";
 import { StatusLine } from "./StatusLine";
 import { useTrayStatus } from "./tray-status";
+import { useTvKeys } from "./tv-keys";
 import { useTvName } from "./tv-name";
 
 const DigitalClock = lazyPart(() =>
@@ -627,19 +628,12 @@ function ShellChrome({ children }: PropsWithChildren) {
   const { section, statusLabel, active, current } = shell;
   useTrayStatus(statusLabel);
   const setupPending = useFirstRun(credentials);
-  useEffect(() => {
-    if (!tvPresentation) return;
-    const onHome = () => shell.changeSection("Home");
-    const onInfo = () => {
+  useTvKeys(tvPresentation, {
+    onHome: () => shell.changeSection("Home"),
+    onInfo: () => {
       if (section !== "Now") shell.openPlayer("info");
-    };
-    window.addEventListener("couch-home", onHome);
-    window.addEventListener("couch-info", onInfo);
-    return () => {
-      window.removeEventListener("couch-home", onHome);
-      window.removeEventListener("couch-info", onInfo);
-    };
-  }, [tvPresentation, section]);
+    },
+  });
   const player = state?.player;
   const paired = !!credentials && !pairingRequired;
   useShellReady(!localHost || paired);
