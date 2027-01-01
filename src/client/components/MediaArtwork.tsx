@@ -1,4 +1,12 @@
-import { useCallback, useContext, useEffect, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ComponentProps,
+  type CSSProperties,
+} from "react";
+import { shapeRatio, type ArtShape } from "@/art-shape";
 import { Folder, type LucideIcon } from "lucide-react";
 import { MediaArtwork as Artwork } from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
@@ -190,4 +198,27 @@ export function useArtRatio(src: string | undefined, fallback: number, images?: 
     [url, natural, told],
   );
   return [ref, ratio] as const;
+}
+
+export function CoverFrame({
+  shape,
+  thumbnail,
+  images,
+  className,
+  ...props
+}: {
+  shape: ArtShape;
+  thumbnail?: string;
+  images?: CoverSizes;
+} & ComponentProps<"span">) {
+  const [ref, ratio] = useArtRatio(thumbnail, shapeRatio[shape], images);
+  return (
+    <span
+      {...props}
+      ref={ref}
+      data-whole
+      style={{ "--art-ratio": ratio } as CSSProperties}
+      className={cn("block shrink-0 overflow-hidden", className)}
+    />
+  );
 }

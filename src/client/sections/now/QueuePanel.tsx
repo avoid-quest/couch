@@ -3,9 +3,7 @@ import { playbackControls } from "@/session/playback-controls";
 import { metaLine } from "@/media-caption";
 import { useRelatedMenu } from "@/components/MediaContext";
 import { queueItemLocation, useDetailNavigation } from "@/detail-navigation";
-import { artAspect, artShape, majorityShape, type ArtShape } from "@/art-shape";
-import { sourceLabel } from "@/source-label";
-import { isRadio } from "../../../shared/radio";
+import { artAspect, entryShape, majorityShape, type ArtShape } from "@/art-shape";
 import { playbackStatus } from "@/playback-status";
 import { usePlaybackClock } from "@/session/playback-clock";
 import type { ClientSessionState } from "@/session/session";
@@ -47,12 +45,6 @@ import { useAutoplayList } from "./autoplay-list";
 import { browserActions, queuePageUrl } from "@/original-page";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
 import { queueCursorIndex } from "../../../shared/queue";
-
-/** An entry's artwork shape (art-shape.ts): a station is square, an episode a frame, the rest go by their source. */
-export const entryShape = (entry: QueueEntry): ArtShape =>
-  isRadio(entry)
-    ? "square"
-    : artShape(sourceLabel(entry.source), entry.collection ? "episode" : "media");
 
 // A few screens of rows: a queue holds up to 500, and drawing them all holds a phone up for seconds.
 const rowsAtOnce = 50;

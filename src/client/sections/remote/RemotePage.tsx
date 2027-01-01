@@ -11,7 +11,8 @@ import { useSessionGate } from "@/session/session-context";
 import { useShell } from "@/sections/shell/AppShell";
 import { RemotePad } from "@/components/RemotePad";
 import { UpNextButton } from "@/sections/now/UpNextButton";
-import { MediaArtwork } from "@/components/MediaArtwork";
+import { entryShape } from "@/art-shape";
+import { CoverFrame, MediaArtwork } from "@/components/MediaArtwork";
 import { useWhatPlays } from "@/sections/now/useWhatPlays";
 import { PageHeader } from "@/components/PageHeader";
 import {
@@ -193,10 +194,14 @@ export function RemotePage() {
             {current && state && credentials && (
               <CouchPlayer state={state} run={send}>
                 <div className="flex items-center gap-3">
-                  <MediaArtwork
-                    {...artwork}
-                    className="aspect-auto h-12 w-19 shrink-0 rounded-sm"
-                  />
+                  <CoverFrame
+                    shape={entryShape(current)}
+                    thumbnail={artwork.thumbnail}
+                    images={artwork.images}
+                    className="rounded-sm [--cover-h:3rem] [--cover-w:4.75rem]"
+                  >
+                    <MediaArtwork {...artwork} />
+                  </CoverFrame>
                   <div className="min-w-0 flex-1">
                     <h2 className="truncate text-body">
                       <ContentLink

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { PlayerControl } from "@avoid.quest/ui";
-import { MediaArtwork } from "@/components/MediaArtwork";
+import { entryShape } from "@/art-shape";
+import { CoverFrame, MediaArtwork } from "@/components/MediaArtwork";
 import { MediaContext } from "@/components/MediaContext";
 import { PlaybackGear } from "@/components/PlaybackGear";
 import {
@@ -74,7 +75,16 @@ export function NowPlayingBar({
       news={news}
       onOpen={onOpen}
       title={title ?? ""}
-      picture={<MediaArtwork {...artwork} className={barPicture} />}
+      picture={
+        <CoverFrame
+          shape={entryShape(current)}
+          thumbnail={artwork.thumbnail}
+          images={artwork.images}
+          className={barPicture}
+        >
+          <MediaArtwork {...artwork} />
+        </CoverFrame>
+      }
       // On a phone the devices button is only a sign, so the line says where it plays, or what is wrong.
       subtitle={
         <span className="flex min-w-0 items-center gap-x-2">

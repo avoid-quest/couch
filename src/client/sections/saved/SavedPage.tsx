@@ -8,8 +8,7 @@ import { FilterChoice, Strip } from "@/components/ContentFilters";
 import { FilterSelect } from "@/components/FilterSelect";
 import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
-import { shapeRatio } from "@/art-shape";
-import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
+import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { PageHeader } from "@/components/PageHeader";
 import { DidntLoad, Problem } from "@/components/Problem";
@@ -362,7 +361,6 @@ function KeptRow({
   const { kind, item } = kept;
   const thumbnail = kind === "radio" || kind === "list" ? undefined : item.thumbnail;
   const images = kind === "radio" || kind === "list" ? undefined : item.images;
-  const [picture, ratio] = useArtRatio(thumbnail, shapeRatio[shape], images);
   const Sign = pick?.isPicked ? CircleCheck : Circle;
   return (
     <MediaRow
@@ -371,9 +369,9 @@ function KeptRow({
       data-history-details={kind === "played" ? item.mediaId : undefined}
       pageFirst={pageFirst}
       logo={kind === "radio"}
-      ratio={ratio}
+      cover={{ shape, thumbnail, images }}
       art={
-        <span ref={picture} className="relative">
+        <span className="relative">
           {kind === "list" ? (
             <span className="grid size-full place-items-center">
               <ListMusic aria-hidden="true" className="size-6 text-muted-foreground" />

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { RadioProgrammeDetails, RadioScheduleEntry } from "../../shared/radio";
 import { ProgressLine } from "./DurationBar";
 import { useRadioClock } from "@/radio-clock";
-import { MediaArtwork } from "./MediaArtwork";
+import { CoverFrame, MediaArtwork } from "./MediaArtwork";
 import { metaLine } from "@/media-caption";
 import { isToday, language } from "@/time-format";
 import { cn } from "@/lib/utils";
@@ -64,12 +64,15 @@ export function RadioNext({ show, className }: { show?: RadioScheduleEntry; clas
       className={cn("flex w-full max-w-prose min-w-0 items-start gap-3", className)}
     >
       {show.artworkUrl && (
-        <div
+        <CoverFrame
+          shape="square"
+          thumbnail={show.artworkUrl}
+          images={show.images}
           aria-hidden="true"
-          className="size-14 shrink-0 overflow-hidden rounded-sm bg-muted [&>*]:size-full [&_img]:object-cover"
+          className="rounded-sm [--cover-h:3.5rem] [--cover-w:4.75rem]"
         >
           <MediaArtwork thumbnail={show.artworkUrl} images={show.images} title={show.title} />
-        </div>
+        </CoverFrame>
       )}
       <div className="grid min-w-0 gap-caption">
         <RadioSlot show={show} className="text-body break-words" />

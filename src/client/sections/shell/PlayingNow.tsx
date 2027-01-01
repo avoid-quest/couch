@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
-import { MediaArtwork } from "@/components/MediaArtwork";
+import { CoverFrame, MediaArtwork } from "@/components/MediaArtwork";
 import { shareSign } from "@/components/share-sign";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import type { MenuAction } from "@/components/RowMenu";
@@ -107,6 +107,7 @@ function PlaybackRow({
           sign={source && shareSign(source)}
         />
       }
+      cover={{ shape: "video", thumbnail: playback.thumbnail }}
       title={title}
       meta={
         by
@@ -206,12 +207,17 @@ export function PlayingNowButton() {
         aria-label={`Playing now: ${count}`}
         title="Playing now"
       >
-        <MediaArtwork
+        <CoverFrame
+          shape="video"
           thumbnail={playback?.thumbnail}
-          title={playback ? captionOf(playback).title : source ? liveTitle(source) : ""}
-          sign={source && shareSign(source)}
-          className="h-7 w-11 rounded-sm"
-        />
+          className="rounded-sm [--cover-h:1.75rem] [--cover-w:2.75rem]"
+        >
+          <MediaArtwork
+            thumbnail={playback?.thumbnail}
+            title={playback ? captionOf(playback).title : source ? liveTitle(source) : ""}
+            sign={source && shareSign(source)}
+          />
+        </CoverFrame>
         {count > 1 && `+ ${count - 1}`}
       </PopoverTrigger>
       <PopoverContent

@@ -8,9 +8,10 @@ import { cn } from "@/lib/utils";
 import { startHold } from "@/hold";
 import type { SearchScope } from "@/search-scope";
 import type { SearchHit, SearchResultSummary } from "@/sections/find/SearchOnlineResults";
-import { HitArt } from "@/sections/find/Hits";
+import { CoverFrame } from "@/components/MediaArtwork";
+import { coverOf, HitArt } from "@/sections/find/Hits";
 import { groupLabels } from "@/sections/find/search-groups";
-import { resultMeta, names, shapeOf } from "@/sections/find/search-hits";
+import { resultMeta, names } from "@/sections/find/search-hits";
 import { useSearch } from "@/sections/find/useSearch";
 
 // The palette is a glance at the results: the first of each kind.
@@ -75,14 +76,9 @@ export function usePaletteHits(text: string, scope: SearchScope, moved: boolean)
 
 function Art({ hit, className }: { hit: SearchHit; className?: string }) {
   return (
-    <HitArt
-      hit={hit}
-      className={cn(
-        "w-auto rounded-sm",
-        shapeOf(hit) === "video" ? "aspect-video" : "aspect-square",
-        className,
-      )}
-    />
+    <CoverFrame {...coverOf(hit)} className={cn("rounded-sm", className)}>
+      <HitArt hit={hit} />
+    </CoverFrame>
   );
 }
 
@@ -215,7 +211,10 @@ export const HitRow = memo(function HitRow({
       >
         <Art
           hit={hit}
-          className={cn(large ? "h-14" : "h-10", unavailable && menuable && "opacity-50")}
+          className={cn(
+            large ? "[--cover-h:3.5rem]" : "[--cover-h:2.5rem]",
+            unavailable && menuable && "opacity-50",
+          )}
         />
         <span className={cn("grid min-w-0 flex-1", unavailable && menuable && "opacity-50")}>
           <span className={cn("truncate", large ? "text-body font-medium" : "text-body")}>
@@ -255,7 +254,7 @@ export function TopHero({
   return (
     <>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-x-8 px-2 pb-4">
-        <Art hit={hit} className="h-48 shadow-(--object-shadow)" />
+        <Art hit={hit} className="[--cover-h:12rem] shadow-(--object-shadow)" />
         <div className="grid min-w-0 gap-3">
           <p className="text-page leading-tight font-semibold">{hit.title}</p>
           <p className="text-base text-muted-foreground">{resultMeta(hit)}</p>

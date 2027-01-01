@@ -31,6 +31,12 @@ const ChannelLogo = ({ channel, ...props }: { channel: GuideChannel; className?:
   <MediaArtwork whole thumbnail={useChannelLogo(channel)} title={channel.name} {...props} />
 );
 
+export const coverOf = (hit: SearchHit) => ({
+  shape: shapeOf(hit),
+  thumbnail: hit.thumbnail,
+  images: hit.images,
+});
+
 type Entry = [source: string, summary: SearchResultSummary];
 
 /** Where a hit leads: its source's home, its creator, series or season, its station. */
@@ -166,8 +172,9 @@ export const HitList = memo(function HitList({
                   ? undefined
                   : metaLine(episode.lead, hitMeta(hit, !sameKind), showSource && hit.source))
               }
-              logo={!!hit.channel}
+              logo={!!hit.channel || hit.logo}
               art={track ? undefined : <HitArt hit={hit} />}
+              cover={coverOf(hit)}
               primary={
                 play
                   ? { label: play.label, onClick: play.run!, disabled: play.disabled }

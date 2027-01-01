@@ -1,10 +1,11 @@
-import type { ComponentProps, CSSProperties, ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { MediaRow as Row } from "@avoid.quest/ui";
 import { detailHref, plainClick } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
 import { lights } from "@/light";
 import { isTvPresentation } from "@/session/presentation";
 import { useLevel } from "./Level";
+import { CoverFrame } from "./MediaArtwork";
 import { useRelatedMenu, type Related } from "./MediaContext";
 import { usePlayOn } from "./PlayOn";
 import { ItemMenu, useItemMenu, type MenuAction } from "./RowMenu";
@@ -29,9 +30,9 @@ type Props = {
   meta?: ReactNode;
   /** One value at the right edge: a time, a length, a state. */
   value?: ReactNode;
-  /** Its picture, which a row without its `ratio` crops to one size, so that the names stand under each other. */
+  /** Its picture. The names stand under each other, whatever its shape. */
   art?: ReactNode;
-  ratio?: number;
+  cover?: Pick<ComponentProps<typeof CoverFrame>, "shape" | "thumbnail" | "images">;
   /** A mark, which keeps its margins. */
   logo?: boolean;
   /** Its place in a list of songs, instead of a picture. */
@@ -58,7 +59,7 @@ export function MediaRow({
   meta,
   value,
   art,
-  ratio,
+  cover = { shape: "video" },
   logo = false,
   number,
   related,
@@ -100,15 +101,15 @@ export function MediaRow({
       index={number}
       artwork={
         art && (
-          <span
+          <CoverFrame
+            {...cover}
+            thumbnail={logo ? undefined : cover.thumbnail}
             data-row-art
-            data-whole={ratio ? "" : undefined}
             data-logo={logo || undefined}
-            style={{ "--art-ratio": ratio } as CSSProperties}
             aria-hidden="true"
           >
             {art}
-          </span>
+          </CoverFrame>
         )
       }
       active={!!level}

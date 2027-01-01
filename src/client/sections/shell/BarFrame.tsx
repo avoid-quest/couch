@@ -45,6 +45,6 @@ export function BarFrame({
   );
 }
 
-/** Its picture, as large on every page. */
+/** Its picture, as large on every page, whole. */
 export const barPicture =
-  "aspect-auto h-12 w-19 shrink-0 rounded-sm @xl/now-playing-bar:h-14 @xl/now-playing-bar:w-25";
+  "rounded-sm [--cover-h:3rem] [--cover-w:4.75rem] @xl/now-playing-bar:[--cover-h:3.5rem] @xl/now-playing-bar:[--cover-w:6.25rem]";
