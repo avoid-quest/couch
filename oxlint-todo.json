@@ -63,12 +63,6 @@
     "tests/vite-dev-isolation.test.ts"
   ],
   "avoid/no-unreasoned-state-sync": [
-    "src/client/sections/now/PlayerPage.tsx",
-    "src/client/sections/now/PlayerStatus.tsx",
-    "src/client/sections/now/QueuePanel.tsx",
-    "src/client/sections/now/UpNextButton.tsx",
-    "src/client/sections/now/UpNextTool.tsx",
-    "src/client/sections/now/usePlayerInfo.ts",
     "src/client/sections/now/usePlayerKeys.ts",
     "src/client/session/media-session.ts",
     "src/client/session/playback-clock.ts",
@@ -1169,9 +1163,6 @@
     "tests/web-media.test.ts"
   ],
   "react/exhaustive-effect-dependencies": [
-    "src/client/sections/now/PlayerPage.tsx",
-    "src/client/sections/now/PlayerStatus.tsx",
-    "src/client/sections/now/usePlayerInfo.ts",
     "src/client/sections/now/usePlayerKeys.ts",
     "src/client/session/media-session.ts",
     "src/client/session/playback-clock.ts",
@@ -1180,13 +1171,8 @@
     "src/client/session/update-center.tsx"
   ],
   "react/hook-use-state": [
-    "src/client/sections/now/UpNextTool.tsx",
     "src/client/session/playback-clock.ts",
     "tests/ui-audit.browser.tsx"
-  ],
-  "react/immutability": [
-    "src/client/sections/now/PlayerBand.tsx",
-    "src/client/sections/now/QueuePanel.tsx"
   ],
   "react/jsx-no-useless-fragment": [
     "src/client/sections/settings/couch/LiveRelaySettings.tsx"
@@ -1208,11 +1194,7 @@
     "src/client/sections/shell/FirstRun.tsx",
     "src/client/sections/updates/ReleaseNotes.tsx"
   ],
-  "react/purity": [
-    "src/client/sections/now/PlayerStatus.tsx"
-  ],
   "react/refs": [
-    "src/client/sections/now/UpNextButton.tsx",
     "src/client/session/session-context.tsx",
     "src/client/session/session.ts"
   ],
@@ -1224,16 +1206,12 @@
     "tests/sendspin-route.test.ts"
   ],
   "react/set-state-in-effect": [
-    "src/client/sections/now/PlayerPage.tsx",
-    "src/client/sections/now/PlayerStatus.tsx",
-    "src/client/sections/now/usePlayerInfo.ts",
     "src/client/session/session-context.tsx",
     "src/client/session/session.ts",
     "src/client/session/update-center.tsx"
   ],
   "react/todo": [
     "src/client/sections/find/SearchOnlineResults.tsx",
-    "src/client/sections/now/UpNextTool.tsx",
     "src/client/session/session-context.tsx",
     "src/client/session/session.ts",
     "src/client/session/update-center.tsx"
@@ -2710,7 +2688,6 @@
     "src/client/sections/find/SearchRadioResults.tsx",
     "src/client/sections/home/RadioPage.tsx",
     "src/client/sections/home/on-air.ts",
-    "src/client/sections/now/QueuePanel.tsx",
     "src/client/sections/now/StationDay.tsx",
     "src/client/sections/settings/couch/DevicesSettings.tsx",
     "src/client/sections/share/RunningShare.tsx",

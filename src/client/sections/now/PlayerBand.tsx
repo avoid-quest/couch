@@ -1,7 +1,7 @@
 import { PlayerControl, PlayerControls } from "@avoid.quest/ui";
 import { CaptionsButton, FullscreenButton } from "@avoid.quest/ui/video";
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
-import { useRef, type RefObject } from "react";
+import { useRef } from "react";
 
 import { PlaybackGear } from "@/components/PlaybackGear";
 import {
@@ -34,8 +34,6 @@ export function PlayerBand({
   surface,
   shown,
   peek,
-  clickOpened,
-  queueTrigger,
   queueOpen,
   setQueueOpen,
   queueFocus,
@@ -49,8 +47,6 @@ export function PlayerBand({
   surface: () => HTMLElement | null | undefined;
   shown: boolean;
   peek: boolean;
-  clickOpened: RefObject<Element | null>;
-  queueTrigger: RefObject<HTMLButtonElement | null>;
   queueOpen: boolean;
   setQueueOpen: (open: boolean) => void;
   queueFocus: () => HTMLElement | boolean;
@@ -73,6 +69,8 @@ export function PlayerBand({
   } = usePlaying();
   const { transportReady } = playbackCapabilities(state, connected);
   const band = useRef<HTMLDivElement>(null);
+  const clickOpened = useRef<Element | null>(null);
+  const queueTrigger = useRef<HTMLButtonElement>(null);
   const isPhone = !useRoomForText();
   useBottomBar(band, shown);
   return (

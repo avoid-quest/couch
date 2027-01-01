@@ -20,6 +20,7 @@ import { SidePanel } from "./SidePanel";
 import { hasUpNext, UpNextButton } from "./UpNextButton";
 
 let loaded: typeof QueuePanel | undefined;
+const load = () => import("./QueuePanel");
 
 export function UpNextTool({
   state,
@@ -43,30 +44,30 @@ export function UpNextTool({
   const { credentials, available } = useShell();
   const own = useRef<HTMLButtonElement>(null);
   const anchor = button ?? own;
-  const list = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const cameFrom = useLocation({
     select: (location) => location.state.detailFocus,
   });
-  const [List, setList] = useState(() => loaded);
+  const [list, setList] = useState(() => loaded);
+  const List = list;
   const isNeeded = open || hasUpNext(state);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The list is a part of its own, and loads before somebody opens it.
   useEffect(() => {
-    if (List || !isNeeded) return;
-    void import("./QueuePanel").then(({ QueuePanel }) =>
-      setList(() => (loaded = QueuePanel))
-    );
-  }, [List, isNeeded]);
+    if (list || !isNeeded) return;
+    void load().then(({ QueuePanel }) => setList(() => (loaded = QueuePanel)));
+  }, [list, isNeeded]);
   const isOver = useIsDesktop() || isTvPresentation();
   const panel = {
     title: "Up next",
     open,
     onOpenChange,
-    ref: list,
+    ref: body,
     initialFocus: () =>
       (cameFrom &&
-        list.current?.querySelectorAll<HTMLElement>(cameFrom.selector)[
+        body.current?.querySelectorAll<HTMLElement>(cameFrom.selector)[
           cameFrom.index
         ]) ??
-      list.current?.querySelector<HTMLElement>(
+      body.current?.querySelector<HTMLElement>(
         "[data-plays-now], [data-play]:not(:disabled)"
       ) ??
       true,
