@@ -59,6 +59,13 @@ export function createMpv(report: (state: PlayerState) => void) {
     reportedAt = performance.now();
     report(state);
   };
+  const notStarted = (error: unknown) => {
+    logMpv(error instanceof Error ? error.message : String(error));
+    publish({
+      status: "error",
+      error: "This channel's player didn't start. Try again.",
+    });
+  };
   const status = () => {
     if (filtersRejected) return "error";
     if (!loaded) return "loading";
@@ -232,38 +239,39 @@ export function createMpv(report: (state: PlayerState) => void) {
             (path) => {
               if (generation !== attempt || state.playbackId !== playbackId)
                 return;
-              const process = spawn(
-                path,
-                [
-                  `--input-ipc-server=${ipc}`,
-                  "--no-config",
-                  "--no-terminal",
-                  "--no-input-default-bindings",
-                  ...(message.output?.picture === false
-                    ? ["--vid=no", "--force-window=no"]
-                    : ["--force-window=immediate", "--fullscreen"]),
-                  ...(message.output?.sound === false ? ["--aid=no"] : []),
-                  "--keep-open=no",
-                  "--idle=once",
-                  "--title=Couch",
-                  `--volume=${mpvVolume(volume)}`,
-                  `--speed=${speed}`,
-                  ...(audioFilter() ? [`--af=${audioFilter()}`] : []),
-                  ...(message.paused ? ["--pause"] : []),
-                  ...(message.startPosition
-                    ? [`--start=${message.startPosition}`]
-                    : []),
-                ],
-                { stdio: "ignore" }
-              );
+              let process: ChildProcess;
+              try {
+                process = spawn(
+                  path,
+                  [
+                    `--input-ipc-server=${ipc}`,
+                    "--no-config",
+                    "--no-terminal",
+                    "--no-input-default-bindings",
+                    ...(message.output?.picture === false
+                      ? ["--vid=no", "--force-window=no"]
+                      : ["--force-window=immediate", "--fullscreen"]),
+                    ...(message.output?.sound === false ? ["--aid=no"] : []),
+                    "--keep-open=no",
+                    "--idle=once",
+                    "--title=Couch",
+                    `--volume=${mpvVolume(volume)}`,
+                    `--speed=${speed}`,
+                    ...(audioFilter() ? [`--af=${audioFilter()}`] : []),
+                    ...(message.paused ? ["--pause"] : []),
+                    ...(message.startPosition
+                      ? [`--start=${message.startPosition}`]
+                      : []),
+                  ],
+                  { stdio: "ignore" }
+                );
+              } catch (error) {
+                notStarted(error);
+                return;
+              }
               child = process;
               process.once("error", (error) => {
-                if (child !== process) return;
-                logMpv(error.message);
-                publish({
-                  status: "error",
-                  error: "This channel's player didn't start. Try again.",
-                });
+                if (child === process) notStarted(error);
               });
               process.once("exit", () => {
                 if (child === process) {

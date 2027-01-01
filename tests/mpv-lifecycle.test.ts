@@ -13,7 +13,7 @@ test("mpv cancels retired loads and preserves controls through cache stalls", ()
     import { Duplex } from "node:stream";
     const pending=[], launches=[], reports=[], connections=[], commands=[], children=[], addresses=[];
     mock.module("./src/server/helpers.ts",()=>({helper:()=>new Promise(resolve=>pending.push(resolve))}));
-    spyOn(await import("node:child_process"),"spawn").mockImplementation((path,args)=>{launches.push(args);const child=Object.assign(new EventEmitter(),{killed:false,kill(){this.killed=true;}});children.push(child);return child;});
+    const spawn=spyOn(await import("node:child_process"),"spawn").mockImplementation((path,args)=>{launches.push(args);const child=Object.assign(new EventEmitter(),{killed:false,kill(){this.killed=true;}});children.push(child);return child;});
     spyOn(await import("node:net"),"connect").mockImplementation((address)=>{
       addresses.push(address);
       const socket=new Duplex({read(){},write(chunk,encoding,callback){commands.push(JSON.parse(String(chunk)).command);callback();}});
@@ -113,6 +113,14 @@ test("mpv cancels retired loads and preserves controls through cache stalls", ()
     assert.equal(reports.at(-1).playbackId,"fresh-ipc");
     assert.equal(reports.at(-1).status,"loading","retired exit cannot fail newer playback");
     timers.mockRestore();
+    spawn.mockImplementationOnce(()=>{throw Object.assign(new Error("spawn ENOEXEC"),{code:"ENOEXEC"});});
+    const logged=spyOn(console,"warn").mockImplementation(()=>{});
+    player.send({...load,playbackId:"refused"});
+    pending.pop()("mpv");await settle();
+    assert.equal(reports.at(-1).playbackId,"refused");
+    assert.equal(reports.at(-1).status,"error","an mpv the system refuses to start stops the channel, not Core");
+    assert.match(reports.at(-1).error,/player didn't start/);
+    logged.mockRestore();
     player.close();
   `,
     ],
