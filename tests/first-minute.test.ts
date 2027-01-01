@@ -182,7 +182,7 @@ test("a computer that never chose hosts its own Couch by itself", async () => {
   expect(asked).toEqual(["local"]);
 });
 
-const settled: [string, Partial<AppMode>][] = [
+const knownAlready: [string, Partial<AppMode>][] = [
   ["forgot the Couch it had joined, or lost its choice", { pins: {} }],
   [
     "left another Couch with Use this computer",
@@ -190,7 +190,7 @@ const settled: [string, Partial<AppMode>][] = [
   ],
   ["stopped at the old question whether to share", { mode: "local" }],
 ];
-test.each(settled)(
+test.each(knownAlready)(
   "a computer that %s isn't new, so nothing goes on the network by itself",
   async (_name, saved) => {
     const { asked, choice } = computer(saved);
