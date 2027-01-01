@@ -1,3 +1,4 @@
+import { identityOf } from "@/search";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
@@ -186,7 +187,8 @@ export function SearchResults({
       )}
       {best && (
         <div className="grid items-center gap-x-12 lg:grid-cols-2">
-          <BestMatch key={best.id} hit={best} />
+          {/* Saved, it gets another id and is still the same. */}
+          <BestMatch key={identityOf(best)} hit={best} />
           {beside.length > 0 && (
             <Rows hits={beside} label={`Songs by ${best.title}`} className="lg:grid-cols-1" />
           )}
