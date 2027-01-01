@@ -47,7 +47,7 @@ function RadioItems({ station }: { station?: RadioStation }) {
   return (
     <section
       aria-label="More stations"
-      hidden={!summary.loading && !summary.error && !hits.length}
+      hidden={connected && !summary.loading && !summary.error && !hits.length}
       className="mt-10 min-w-0 space-y-4"
     >
       <h2 className="text-heading font-semibold">
