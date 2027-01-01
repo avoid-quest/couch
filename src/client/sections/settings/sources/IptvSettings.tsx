@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 
+import { unpaired } from "@/api/client";
 import { iptvRequest, iptvSourcesQuery } from "@/api/iptv";
 import { GuideSources, type GuideRequest } from "@/components/GuideSources";
 import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
@@ -15,7 +16,7 @@ export function IptvSettings({
 }: SourceSettingsProps) {
   const queryClient = useQueryClient();
   const page = useQuery({
-    ...iptvSourcesQuery(credentials ?? { origin: "", token: "" }),
+    ...iptvSourcesQuery(credentials ?? unpaired),
     enabled: !!credentials && connected && canManage,
   });
   const lifetime = useLifetime(

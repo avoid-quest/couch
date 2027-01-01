@@ -7,6 +7,7 @@ import { MediaList, MediaRow } from "@/components/MediaRow";
 import { MediaTile } from "@/components/MediaTile";
 import { DidntLoad } from "@/components/Problem";
 import { RadioSlot } from "@/components/RadioSchedule";
+import { canPress } from "@/components/RowMenu";
 import { episodeRow, metaLine } from "@/media-caption";
 import { playbackStatus } from "@/playback-status";
 import { useChannelLogo } from "@/sections/home/live-tv-channels";
@@ -72,6 +73,13 @@ export const hitRelated = (
   creator: onPage?.creator ? undefined : hit.creator,
 });
 
+const livePlay = (hit: SearchHit) =>
+  hit.live
+    ? hit.actions
+        .filter(canPress)
+        .find((action) => action.label === "Play" && !action.disabled)
+    : undefined;
+
 export function HitTile({
   hit,
   showCollection = true,
@@ -87,14 +95,8 @@ export function HitTile({
   showSource?: boolean;
   pageFirst: boolean;
 }) {
-  const play =
-    hit.live &&
-    hit.actions.find(
-      (action) => action.label === "Play" && !action.disabled && action.run
-    );
-  const primary = play
-    ? { label: play.label, run: play.run!, disabled: play.disabled }
-    : hit.primary;
+  const play = livePlay(hit);
+  const primary = play ?? hit.primary;
   return (
     <MediaTile
       data-hit-id={hit.id}
@@ -146,22 +148,17 @@ export const HitList = memo(function HitList({
 }) {
   const session = useOptionalSessionGate();
   if (!hits.length) return null;
+  const [first, ...others] = hits;
   const sameKind =
-    hits.length > 1 &&
-    hits.every(
-      (hit) => hit.collection && hit.collection === hits[0]!.collection
-    );
+    others.length > 0 &&
+    !!first?.collection &&
+    others.every((hit) => hit.collection === first.collection);
   const onPage = (url?: string) => !!url && pageLinks.includes(url);
   return (
     <div className="min-w-0">
       <MediaList aria-label={label} className={className}>
         {hits.map((hit, index) => {
-          const play =
-            hit.live &&
-            hit.actions.find(
-              (action) =>
-                action.label === "Play" && !action.disabled && action.run
-            );
+          const play = livePlay(hit);
           const track = !!numberOf;
           const episode = !showSource
             ? episodeRow(hit.title)
@@ -204,7 +201,7 @@ export const HitList = memo(function HitList({
                 play
                   ? {
                       label: play.label,
-                      onClick: play.run!,
+                      onClick: play.run,
                       disabled: play.disabled,
                     }
                   : {

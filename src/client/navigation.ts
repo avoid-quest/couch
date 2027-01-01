@@ -253,7 +253,7 @@ function moveFocus(key: string) {
       destinations.some(
         (other) =>
           !footer.contains(other) &&
-          footer.parentElement!.contains(other) &&
+          footer.parentElement?.contains(other) &&
           below(other)
       )
     );
@@ -312,7 +312,8 @@ function moveFocus(key: string) {
         })
       : [];
   const nearest = reach.reduce<number>(
-    (best, unit, index) => (unit.edge < reach[best]!.edge ? index : best),
+    (best, unit, index) =>
+      unit.edge < (reach[best]?.edge ?? Infinity) ? index : best,
     0
   );
   const next = reach[nearest]?.row;
@@ -417,8 +418,12 @@ export function applyTvNavigation(key: NavigationKey, remote = true) {
           direction = key === "left" ? -1 : 1;
         for (let step = 1; step < tabs.length; step++) {
           const candidate =
-            tabs[(index + direction * step + tabs.length) % tabs.length]!;
-          if (visible(candidate) && !candidate.closest(localOnly)) {
+            tabs[(index + direction * step + tabs.length) % tabs.length];
+          if (
+            candidate &&
+            visible(candidate) &&
+            !candidate.closest(localOnly)
+          ) {
             focus(candidate);
             return true;
           }
@@ -509,7 +514,9 @@ export function useNavigation(onBack: () => void) {
       const slider = target?.closest<HTMLElement>(sliders);
       const upright = slider?.getAttribute("aria-orientation") === "vertical";
       const fader =
-        tv && (upright || slider?.closest("[data-volume]")) ? slider! : null;
+        tv && slider && (upright || slider.closest("[data-volume]"))
+          ? slider
+          : null;
       const vertical = event.key === "ArrowUp" || event.key === "ArrowDown";
       const choice = target?.closest<HTMLElement>(
         '[data-slot="toggle-group-item"]'

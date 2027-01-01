@@ -39,8 +39,8 @@ export function DisplaySettings({
   const problem = (
     <Problem what="Couldn't change the screen." error={changeMutation.error} />
   );
-  const expiresAt = state?.preview?.expiresAt;
-  const now = useNow(expiresAt);
+  const preview = state?.preview;
+  const now = useNow(preview?.expiresAt);
   const change = (op: string, body: { output?: string; token?: string }) => {
     if (connected && !pending) changeMutation.mutate({ op, ...body });
   };
@@ -67,7 +67,7 @@ export function DisplaySettings({
             .filter(Boolean)
             .join(", ")}
           problem={
-            !state.preview &&
+            !preview &&
             changeMutation.variables?.op === "preview" &&
             changeMutation.variables.output === output.id &&
             problem
@@ -79,7 +79,7 @@ export function DisplaySettings({
             disabled={
               !connected ||
               pending ||
-              !!state.preview ||
+              !!preview ||
               !output.connected ||
               !output.width
             }
@@ -89,23 +89,23 @@ export function DisplaySettings({
           </Button>
         </SettingsRow>
       ))}
-      {state?.preview && (
+      {preview && (
         <SettingsRow
           role="status"
           label="Keep this screen?"
-          description={`Reverting in ${Math.max(0, Math.ceil((state.preview.expiresAt - now) / 1_000))} s.`}
+          description={`Reverting in ${Math.max(0, Math.ceil((preview.expiresAt - now) / 1_000))} s.`}
           problem={problem}
         >
           <Button
             disabled={pending || !connected}
-            onClick={() => change("confirm", { token: state.preview!.token })}
+            onClick={() => change("confirm", { token: preview.token })}
           >
             Keep
           </Button>
           <Button
             variant="secondary"
             disabled={pending || !connected}
-            onClick={() => change("cancel", { token: state.preview!.token })}
+            onClick={() => change("cancel", { token: preview.token })}
           >
             Revert
           </Button>

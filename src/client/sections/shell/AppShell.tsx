@@ -21,7 +21,7 @@ import {
   type RefObject,
 } from "react";
 
-import { apiSend } from "@/api/client";
+import { apiSend, unpaired } from "@/api/client";
 import { CouchPlayer } from "@/components/CouchPlayer";
 import { Light } from "@/components/Light";
 import { LoadBoundary } from "@/components/LoadBoundary";
@@ -307,11 +307,9 @@ function useShellValue() {
   useEffect(() => followSound(playsAs, isByHand), [playsAs, isByHand]);
   const focusSearch = () => {
     const focus = () => {
-      const field = document.getElementById(
-        "media-search"
-      ) as HTMLInputElement | null;
+      const field = document.getElementById("media-search");
       field?.focus();
-      field?.select();
+      if (field instanceof HTMLInputElement) field.select();
     };
     if (section === "Now")
       void router.navigate({ href: lastBrowsePath }).then(focus);
@@ -392,7 +390,7 @@ function useShellValue() {
       selection?: HistorySelection;
     }) =>
       apiSend(
-        credentials!,
+        credentials ?? unpaired,
         `/api/progress/${encodeURIComponent(mediaId)}/play${playOnQuery(on)}`,
         body,
         "POST",
@@ -461,8 +459,10 @@ function useShellValue() {
         "build-mismatch": "Couch updated",
       }[status];
 
+  const [browsePath = "/", browseSearch] = lastBrowsePath.split("?");
+
   return {
-    credentials: credentials!,
+    credentials: credentials ?? unpaired,
     section,
     settingsSection,
     statusLabel,
@@ -470,9 +470,7 @@ function useShellValue() {
     active,
     programme,
     current,
-    playerBackLabel:
-      sectionForPath(...(lastBrowsePath.split("?") as [string, string?])) ??
-      "Home",
+    playerBackLabel: sectionForPath(browsePath, browseSearch) ?? "Home",
     recentRadio: recentRadio.stations,
     changeSection,
     selectPlayback,
@@ -496,7 +494,7 @@ class ShellErrorBoundary extends Component<
   PropsWithChildren,
   { error: Error | null }
 > {
-  override state = { error: null as Error | null };
+  override state: { error: Error | null } = { error: null };
   static getDerivedStateFromError(error: Error) {
     return { error };
   }
@@ -624,6 +622,7 @@ function ShellChrome({ children }: PropsWithChildren) {
   const { section, statusLabel, active, current } = shell;
   useTrayStatus(statusLabel);
   const setupPending = useFirstRun(credentials);
+  const device = usePlaybackDevice();
   useTvKeys(tvPresentation, {
     onHome: () => shell.changeSection("Home"),
     onInfo: () => {
@@ -668,11 +667,11 @@ function ShellChrome({ children }: PropsWithChildren) {
   if (tvPresentation && state?.appearance?.preview && !previewMounted)
     setPreviewMounted(true);
 
-  if (credentials && setupPending)
+  if (credentials && device && setupPending)
     return (
       <div className="app-shell drag-region flex flex-col">
         <LoadBoundary page title="Setup didn't load">
-          <FirstRun credentials={credentials} />
+          <FirstRun credentials={credentials} device={device} />
         </LoadBoundary>
         <NoticeAlone line={line} at="top" />
       </div>

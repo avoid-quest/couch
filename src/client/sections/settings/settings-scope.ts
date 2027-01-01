@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { unpaired } from "@/api/client";
 import { devicesQuery } from "@/api/devices";
 import { deviceName } from "@/copy";
 import { deviceId, useLocalDeviceName } from "@/session/device-id";
@@ -66,7 +67,7 @@ export function useCaretakers() {
   const { administrator, known } = useSettingsScope();
   const isAsking = known && !administrator && connected && !!credentials;
   const devices = useQuery({
-    ...devicesQuery(credentials ?? { origin: "", token: "" }),
+    ...devicesQuery(credentials ?? unpaired),
     enabled: isAsking,
   });
   const names = (devices.data ?? [])

@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { ChoiceRow } from "@/components/ChoiceRow";
 import { Problem } from "@/components/Problem";
 import { SettingsSection, SwitchRow } from "@/components/SettingsRow";
-import type { SourceKind } from "@/components/sourceTypes";
+import { sourceKinds } from "@/components/sourceTypes";
 import { useShell } from "@/sections/shell/AppShell";
 import { thisDevice } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
@@ -152,9 +152,7 @@ export function SourcesPage({ section }: { section: SettingsPage }) {
   const { credentials } = useShell();
   const { connected } = useSessionGate();
   const { administrator } = useSettingsScope();
-  const source = section.startsWith("source-")
-    ? (section.slice(7) as SourceKind)
-    : undefined;
+  const source = sourceKinds.find((kind) => section === `source-${kind}`);
   return (
     <SettingsLayout section={section}>
       <SettingsSources

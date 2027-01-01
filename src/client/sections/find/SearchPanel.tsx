@@ -43,12 +43,14 @@ export function SearchPanel(props: Props) {
         connected={props.connected}
       />
     );
+  const target = linkTarget(url);
   return (
     <section className="min-w-0 space-y-8" aria-label="Pasted link">
-      {linkTarget(url)?.shape === "playlist" ? (
+      {target?.shape === "playlist" ? (
         <PastedList
           key={url}
           url={url}
+          target={target}
           {...props}
           quality={quality}
           onDone={resetQuality}

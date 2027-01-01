@@ -46,7 +46,7 @@ export function PlayerTop({
     const observer = new ResizeObserver(([entry]) =>
       root.setProperty(
         "--player-top",
-        `${Math.round(entry!.borderBoxSize[0]!.blockSize)}px`
+        `${Math.round(entry?.borderBoxSize[0]?.blockSize ?? element.offsetHeight)}px`
       )
     );
     observer.observe(element, { box: "border-box" });

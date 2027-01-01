@@ -75,7 +75,7 @@ export function MediaRow({
   const { on } = usePlayOn();
   const what = primary && `${primary.label} ${title}`;
   const label =
-    primary && /^(Play|Continue)$/.test(primary.label) ? on(what!) : what;
+    what && /^(Play|Continue)$/.test(primary.label) ? on(what) : what;
   const press = {
     "data-play": "",
     "data-page-first": pageFirst || undefined,

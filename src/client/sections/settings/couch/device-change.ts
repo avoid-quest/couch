@@ -5,5 +5,5 @@ export function isToldAt(
 ) {
   if (changed.length === 1) return row.length === 1 && row[0] === changed[0];
   if (stale.length > 1) return row.length > 1 && changed.length > 1;
-  return row.length === 1 && changed.includes(row[0]!);
+  return row.length === 1 && row.every((name) => changed.includes(name));
 }

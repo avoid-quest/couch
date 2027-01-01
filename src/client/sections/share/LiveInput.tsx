@@ -7,7 +7,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ComponentProps } from "react";
 
-import { apiSend } from "@/api/client";
+import { apiSend, unpaired } from "@/api/client";
 import { liveAudioSettingsQuery } from "@/api/settings";
 import {
   useNativeInputBufferPreference,
@@ -32,18 +32,14 @@ import { Setting } from "./Fold";
 function useLiveAudioSettings() {
   const { credentials, connected } = useSessionGate();
   const client = useQueryClient();
-  const query = useQuery({
-    ...liveAudioSettingsQuery(credentials!),
-    enabled: !!credentials,
-  });
-  const key = liveAudioSettingsQuery(credentials!).queryKey;
+  const couch = credentials ?? unpaired;
+  const settings = liveAudioSettingsQuery(couch);
+  const query = useQuery({ ...settings, enabled: !!credentials });
+  const key = settings.queryKey;
   const save = useMutation({
     mutationFn: (change: Partial<LiveAudioSettings>) =>
-      apiSend<LiveAudioSettings>(credentials!, "/api/settings/live-audio", {
-        settings: {
-          ...client.getQueryData<LiveAudioSettings>(key)!,
-          ...change,
-        },
+      apiSend<LiveAudioSettings>(couch, "/api/settings/live-audio", {
+        settings: { ...client.getQueryData(key), ...change },
       }),
     onSuccess: (value) => client.setQueryData(key, value),
   });

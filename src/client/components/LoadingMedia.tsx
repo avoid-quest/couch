@@ -1,5 +1,4 @@
 import { Skeleton } from "@avoid.quest/ui";
-import type { CSSProperties } from "react";
 
 import type { ArtShape } from "@/art-shape";
 import { shapeRatio } from "@/art-shape";
@@ -53,7 +52,7 @@ export function MediaTilesSkeleton({ shape = "video" }: { shape?: ArtShape }) {
           aria-hidden="true"
           data-tile
           data-loading="tile"
-          style={{ "--tile-ratio": shapeRatio[shape] } as CSSProperties}
+          style={{ "--tile-ratio": shapeRatio[shape] }}
         >
           <Skeleton data-tile-art />
           <div className="mt-2.5">

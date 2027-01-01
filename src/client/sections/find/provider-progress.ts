@@ -35,16 +35,14 @@ export function nextEpisode(
     return episodes[
       episodes.findIndex((item) => mediaIdentity(item.url) === playing) + 1
     ];
-  const unfinished = episodes
-    .map((item) => ({ item, progress: progressFor(item, history) }))
-    .filter(
-      ({ progress }) =>
-        progress?.playable && !progress.watched && progress.position > 0
-    )
-    .sort(
-      (a, b) =>
-        (b.progress!.lastPlayedAt ?? 0) - (a.progress!.lastPlayedAt ?? 0)
-    )[0];
+  const [unfinished] = episodes
+    .flatMap((item) => {
+      const progress = progressFor(item, history);
+      return progress?.playable && !progress.watched && progress.position > 0
+        ? [{ item, at: progress.lastPlayedAt ?? 0 }]
+        : [];
+    })
+    .toSorted((a, b) => b.at - a.at);
   return (
     unfinished?.item ??
     episodes.find((item) => !progressFor(item, history)?.watched) ??
@@ -85,7 +83,7 @@ export function seriesResumeFor(series: ProviderItem, history: HistoryItem[]) {
       ? mediaIdentity(series.url)
       : undefined;
   const episodePrefix = key?.replace(/:film$/, ":");
-  return key
+  return key && episodePrefix
     ? history.find((progress) => {
         const episode = progress.url && mediaIdentity(progress.url);
         return (
@@ -94,7 +92,7 @@ export function seriesResumeFor(series: ProviderItem, history: HistoryItem[]) {
           progress.position > 0 &&
           episode &&
           episode !== key &&
-          episode.startsWith(episodePrefix!) &&
+          episode.startsWith(episodePrefix) &&
           collectionLinks(progress.collection).some(
             (collection) => mediaIdentity(collection.url) === key
           )

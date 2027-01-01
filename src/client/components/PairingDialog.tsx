@@ -46,12 +46,12 @@ export function PairingDialog({
       before.current = null;
       return;
     }
+    const last = before.current;
     const paired =
-      before.current &&
-      state.devices.find((device) => !before.current!.ids.has(device.id));
+      last && state.devices.find((device) => !last.ids.has(device.id));
     if (paired) {
       notice(
-        `${paired.name} paired${before.current!.admin === false && state.administratorClaimed ? " as admin" : ""}`
+        `${paired.name} paired${last.admin === false && state.administratorClaimed ? " as admin" : ""}`
       );
       close();
     }

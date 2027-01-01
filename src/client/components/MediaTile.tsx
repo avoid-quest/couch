@@ -1,5 +1,5 @@
 import { Predicate } from "effect";
-import type { CSSProperties, HTMLAttributes, MouseEventHandler } from "react";
+import type { HTMLAttributes, MouseEventHandler } from "react";
 
 import { shapeRatio, type ArtShape } from "@/art-shape";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
@@ -62,9 +62,7 @@ export function MediaTile({
           <span
             aria-hidden="true"
             data-tile-progress
-            style={
-              { "--done": Math.min(1, Math.max(0, progress)) } as CSSProperties
-            }
+            style={{ "--done": Math.min(1, Math.max(0, progress)) }}
           />
         )}
         <ArtLevel level={level} />
@@ -98,7 +96,7 @@ export function MediaTile({
       data-tile
       {...options.item}
       {...lights(coverAt(thumbnail, images, 16))}
-      style={{ "--tile-ratio": ratio } as CSSProperties}
+      style={{ "--tile-ratio": ratio }}
     >
       {href && !disabled ? (
         <a

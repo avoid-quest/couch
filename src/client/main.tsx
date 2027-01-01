@@ -56,7 +56,9 @@ const [hasId] = await Promise.all([
   ),
   loadReporting(),
 ]);
-createRoot(document.getElementById("root")!, reactErrorOptions).render(
+const root = document.getElementById("root");
+if (!root) throw new Error("This page has no place for Couch.");
+createRoot(root, reactErrorOptions).render(
   <StrictMode>
     {hasId ? (
       <NativeModeGate>

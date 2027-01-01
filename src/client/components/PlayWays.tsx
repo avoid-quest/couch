@@ -37,7 +37,7 @@ import {
 
 import { DeviceName } from "./DeviceName";
 import { usePlayOn, waysOf } from "./PlayOn";
-import type { MenuAction } from "./RowMenu";
+import { canPlayOn, type MenuAction, type PlayOnAction } from "./RowMenu";
 
 type Row = { disabled?: boolean; children: ReactNode };
 type Parts = {
@@ -187,7 +187,7 @@ function Several({
   parts,
   act,
   back,
-}: WaysProps & { action: MenuAction; back: () => void }) {
+}: WaysProps & { action: PlayOnAction; back: () => void }) {
   const { Group, Verb, Tick, Channel } = parts;
   const { devices, on, place } = usePlayOn();
   const shown = devicesFor(action, devices),
@@ -251,7 +251,7 @@ function Several({
       <Verb
         strong
         disabled={!outputs.length || action.disabled}
-        onPress={() => act(() => action.playOn!(outputs))}
+        onPress={() => act(() => action.playOn(outputs))}
       >
         <Play aria-hidden="true" className="fill-current" />
         Play
@@ -296,7 +296,11 @@ function PlayDevices({
   act,
   several,
   head,
-}: WaysProps & { action: MenuAction; several: () => void; head?: ReactNode }) {
+}: WaysProps & {
+  action: PlayOnAction;
+  several: () => void;
+  head?: ReactNode;
+}) {
   const { devices: all, groups } = usePlayOn();
   const shown = devicesFor(action, all);
   const rooms = action.oneDevice
@@ -310,7 +314,7 @@ function PlayDevices({
         <Verb
           key={group.id}
           disabled={action.disabled}
-          onPress={() => act(() => action.playOn!(group.outputs))}
+          onPress={() => act(() => action.playOn(group.outputs))}
         >
           <MonitorSpeaker aria-hidden="true" className="size-5 shrink-0" />
           <span className="min-w-0 flex-1 truncate">{group.name}</span>
@@ -320,7 +324,7 @@ function PlayDevices({
         <Verb
           key={device.id}
           disabled={action.disabled}
-          onPress={() => act(() => action.playOn!([{ deviceId: device.id }]))}
+          onPress={() => act(() => action.playOn([{ deviceId: device.id }]))}
         >
           <DeviceName
             {...nameOf(device)}
@@ -373,7 +377,7 @@ export function PlayWays({
     )?.focus();
   }, [step]);
   const ways = waysOf(actions),
-    action = ways.find((way) => way.playOn),
+    action = ways.find(canPlayOn),
     verbs = ways.filter((way) => way !== action);
   const devices = action && (
     <PlayDevices
@@ -424,7 +428,11 @@ export function PlayWays({
           {!menu && devices}
           {!menu && devices && verbs.length > 0 && <Separator />}
           {verbs.map(({ label, disabled, run }) => (
-            <Verb key={label} disabled={disabled} onPress={() => act(run!)}>
+            <Verb
+              key={label}
+              disabled={disabled}
+              onPress={() => run && act(run)}
+            >
               {label}
             </Verb>
           ))}
@@ -437,9 +445,10 @@ export function PlayWays({
 
 export function MenuLines({ children }: { children: ReactNode }) {
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
-    const from = (event.target as Element).closest<HTMLElement>(
-      '[role^="menuitem"]'
-    );
+    const from =
+      event.target instanceof Element
+        ? event.target.closest<HTMLElement>('[role^="menuitem"]')
+        : null;
     const lines = new Map<Element, HTMLElement[]>();
     for (const stop of event.currentTarget.querySelectorAll<HTMLElement>(
       '[role^="menuitem"]:not([data-disabled])'
@@ -448,16 +457,17 @@ export function MenuLines({ children }: { children: ReactNode }) {
       lines.set(line, [...(lines.get(line) ?? []), stop]);
     }
     const rows = [...lines.values()],
-      row = rows.findIndex((stops) => from && stops.includes(from));
-    if (!from || row < 0) return;
-    const column = rows[row]!.indexOf(from);
+      row = rows.findIndex((stops) => from && stops.includes(from)),
+      line = rows[row];
+    if (!from || !line) return;
+    const column = line.indexOf(from);
     const beside = (stops: HTMLElement[] | undefined) =>
       stops?.[Math.min(column, stops.length - 1)];
     const targets: Record<string, HTMLElement | undefined> = {
       ArrowUp: beside(rows[row - 1]),
       ArrowDown: beside(rows[row + 1]),
-      ArrowLeft: rows[row]![column - 1],
-      ArrowRight: rows[row]![column + 1],
+      ArrowLeft: line[column - 1],
+      ArrowRight: line[column + 1],
     };
     if (!(event.key in targets)) return;
     event.preventDefault();

@@ -6,7 +6,6 @@ import {
   useEffect,
   useState,
   type ComponentProps,
-  type CSSProperties,
 } from "react";
 
 import { shapeRatio, type ArtShape } from "@/art-shape";
@@ -20,7 +19,8 @@ import type { CoverSizes } from "../../shared/media";
 
 const hue = (title: string) => {
   let hash = 7;
-  for (const char of title) hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
+  for (const char of title)
+    hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
   return hash % 360;
 };
 
@@ -214,7 +214,7 @@ export function CoverFrame({
       {...props}
       ref={ref}
       data-whole
-      style={{ "--art-ratio": ratio } as CSSProperties}
+      style={{ "--art-ratio": ratio }}
       className={cn("block shrink-0 overflow-hidden", className)}
     />
   );

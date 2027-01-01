@@ -12,7 +12,7 @@ import {
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { apiJson } from "@/api/client";
+import { apiJson, unpaired } from "@/api/client";
 import { SelectList } from "@/components/SelectList";
 import { cn } from "@/lib/utils";
 import { useSessionGate } from "@/session/session-context";
@@ -84,7 +84,7 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
   const choices = targets.filter((target) => target.state);
   const ranges = new Set(
     choices.map(
-      ({ state }) => `${state!.channel} ${state!.version} ${state!.available}`
+      ({ state }) => `${state?.channel} ${state?.version} ${state?.available}`
     )
   );
   const target =
@@ -98,7 +98,7 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) =>
       apiJson<ReleaseHistory>(
-        credentials!,
+        credentials ?? unpaired,
         `/api/updates/releases?channel=${channel}&page=${pageParam}`,
         { signal }
       ),
@@ -143,8 +143,7 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
     shown.length < changed.length ||
     shown.some(
       (release, index) =>
-        release.items.length < changed[index]!.items.length ||
-        release.items.some((item, at) => item !== changed[index]!.items[at])
+        release.items.join("\n") !== changed[index]?.items.join("\n")
     );
   return (
     <div className="max-w-[72ch] space-y-5">

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 
+import { unpaired } from "@/api/client";
 import { addHidden, hiddenQuery, removeHidden } from "@/api/hidden";
 import { DidntLoad, NotSaved, Problem } from "@/components/Problem";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
@@ -26,20 +27,21 @@ export function HiddenSettings({
 }) {
   const client = useQueryClient();
   const available = connected && !!credentials;
-  const query = hiddenQuery(credentials ?? { origin: "", token: "" });
+  const couch = credentials ?? unpaired;
+  const query = hiddenQuery(couch);
   const rules = useQuery({ ...query, enabled: available });
   const [word, setWord] = useState("");
   const refresh = () => client.invalidateQueries({ queryKey: query.queryKey });
   const add = useMutation({
     mutationFn: (value: string) =>
-      addHidden(credentials!, { kind: "word", value, label: value }),
+      addHidden(couch, { kind: "word", value, label: value }),
     onSuccess: () => {
       setWord("");
       return refresh();
     },
   });
   const remove = useMutation({
-    mutationFn: (id: string) => removeHidden(credentials!, id),
+    mutationFn: (id: string) => removeHidden(couch, id),
     onSettled: refresh,
   });
   const pending = add.isPending || remove.isPending;

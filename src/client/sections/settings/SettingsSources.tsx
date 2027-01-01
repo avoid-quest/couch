@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 
+import { unpaired } from "@/api/client";
 import { iptvSourcesQuery } from "@/api/iptv";
 import { radioSourcesQuery } from "@/api/radio";
 import { streamingCommunityQuery } from "@/api/settings";
@@ -37,17 +38,16 @@ function SourcesOverview({
   canManage,
 }: SourceSettingsProps) {
   const available = connected && !!credentials;
-  const empty = { origin: "", token: "" };
   const iptv = useQuery({
-    ...iptvSourcesQuery(credentials ?? empty),
+    ...iptvSourcesQuery(credentials ?? unpaired),
     enabled: available && canManage,
   });
   const radio = useQuery({
-    ...radioSourcesQuery(credentials ?? empty),
+    ...radioSourcesQuery(credentials ?? unpaired),
     enabled: available && canManage,
   });
   const streaming = useQuery({
-    ...streamingCommunityQuery(credentials ?? empty),
+    ...streamingCommunityQuery(credentials ?? unpaired),
     enabled: available && canManage,
   });
   const radioSources = radio.data?.sources.filter(

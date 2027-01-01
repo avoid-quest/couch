@@ -1,6 +1,6 @@
 import { Button } from "@avoid.quest/ui";
 import { MonitorIcon, Music2 } from "lucide-react";
-import type { CSSProperties, RefObject } from "react";
+import type { RefObject } from "react";
 
 import { BigTitle } from "@/components/BigPicture";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
@@ -50,7 +50,7 @@ export function PlayerSummary({
     <div
       data-player-summary
       className="player-summary"
-      style={{ "--art-ratio": artRatio } as CSSProperties}
+      style={{ "--art-ratio": artRatio }}
     >
       <div
         ref={artFrame}

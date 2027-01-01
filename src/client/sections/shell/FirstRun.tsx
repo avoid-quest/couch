@@ -13,13 +13,18 @@ import { useStateFor } from "@/state-for";
 
 import { defaultDeviceName, UNNAMED_COUCH } from "../../../shared/devices";
 import { Onboarding } from "./Onboarding";
-import { usePlaybackDevice } from "./PlaybackDevice";
+import type { usePlaybackDevice } from "./PlaybackDevice";
 
 const againMs = 5_000;
 const scope = { id: "first-run" };
 
-export function FirstRun({ credentials }: { credentials: Credentials }) {
-  const device = usePlaybackDevice()!;
+export function FirstRun({
+  credentials,
+  device,
+}: {
+  credentials: Credentials;
+  device: NonNullable<ReturnType<typeof usePlaybackDevice>>;
+}) {
   const { host, state, details, connected, remoteControlEnabled } =
     useSessionGate();
   const saveShared = (enabled: boolean) =>

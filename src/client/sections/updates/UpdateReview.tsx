@@ -96,6 +96,7 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
   const actions = useRef<HTMLDivElement>(null);
   const id = useId();
   const ready = targets.filter((target) => updateReady(target.state));
+  const only = ready.length === 1 ? ready[0] : undefined;
   const selected = ready
     .filter((target) => ready.length === 1 || choices[target.id] !== false)
     .map((target) => target.id);
@@ -317,8 +318,8 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
                       <Spinner />
                       Updating…
                     </>
-                  ) : ready.length === 1 ? (
-                    `Update ${ready[0]!.name}`
+                  ) : only ? (
+                    `Update ${only.name}`
                   ) : selected.length ? (
                     `Update ${selected.length} ${selected.length === 1 ? "device" : "devices"}`
                   ) : (

@@ -227,16 +227,18 @@ export function QueuePanel({
         const element = event.target;
         if (!panelRef.current?.contains(element)) return;
         const row = element.closest<HTMLElement>("[data-queue-entry-id]");
-        focusedEntry.current = row
-          ? {
-              element,
-              id: row.dataset.queueEntryId!,
-              index: [
-                ...panelRef.current.querySelectorAll("[data-queue-entry-id]"),
-              ].indexOf(row),
-              label: element.getAttribute("aria-label"),
-            }
-          : null;
+        const id = row?.dataset.queueEntryId;
+        focusedEntry.current =
+          row && id
+            ? {
+                element,
+                id,
+                index: [
+                  ...panelRef.current.querySelectorAll("[data-queue-entry-id]"),
+                ].indexOf(row),
+                label: element.getAttribute("aria-label"),
+              }
+            : null;
       }}
     >
       <h2
