@@ -10,39 +10,48 @@ afterEach(() => {
   catalogueTransport.fetch = own;
 });
 
-test("a request follows AnimeUnity where it moved, however its method is written, and ends when its caller leaves", async () => {
-  const signals: (AbortSignal | null | undefined)[] = [];
+const url = "https://www.animeunity.so/archivio?title=naruto";
+
+function movedSite(answer: (signal?: AbortSignal | null) => Promise<Response>) {
   const hosts: string[] = [];
   catalogueTransport.fetch = Object.assign(
     (input: string | URL | Request, init?: RequestInit) => {
       const { host } = new URL(input instanceof Request ? input.url : input);
       hosts.push(host);
-      signals.push(init?.signal);
-      return Promise.resolve(
-        host === "www.animeunity.so"
-          ? new Response(null, {
+      return host === "www.animeunity.so"
+        ? Promise.resolve(
+            new Response(null, {
               status: 302,
               headers: { Location: "https://www.animeunity.to" },
             })
-          : new Response("moved")
-      );
+          )
+        : answer(init?.signal);
     },
     { preconnect: () => undefined }
   );
-  const url = "https://www.animeunity.so/archivio?title=naruto";
+  return hosts;
+}
+
+test("a request follows AnimeUnity where it moved, however its method is written", async () => {
+  const hosts = movedSite(() => Promise.resolve(new Response("moved")));
   const found = await catalogueFetch(url, { method: "get" });
   expect(await found.text()).toBe("moved");
+  expect(hosts).toEqual(["www.animeunity.so", "www.animeunity.to"]);
+});
+
+test("who leaves while the site it moved to still answers ends that request too", async () => {
+  const asked = Promise.withResolvers<void>();
+  movedSite((signal) => {
+    asked.resolve();
+    const answer = Promise.withResolvers<Response>();
+    signal?.addEventListener("abort", () =>
+      answer.reject(new Error("the request ended"))
+    );
+    return answer.promise;
+  });
   const caller = new AbortController();
-  await catalogueFetch(new Request(url, { signal: caller.signal }));
-  expect(hosts).toEqual([
-    "www.animeunity.so",
-    "www.animeunity.to",
-    "www.animeunity.so",
-    "www.animeunity.to",
-  ]);
+  const waiting = catalogueFetch(new Request(url, { signal: caller.signal }));
+  await asked.promise;
   caller.abort();
-  expect(signals.slice(2).map((signal) => signal?.aborted)).toEqual([
-    true,
-    true,
-  ]);
+  await expect(waiting).rejects.toThrow("the request ended");
 });
