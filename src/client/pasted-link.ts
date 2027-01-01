@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useLayoutEffect, useRef } from "react";
+import { useCallback } from "react";
 
 import type { ApiCredentials } from "@/api/client";
 import { providerPageQuery } from "@/api/providers";
 import { radioSearchQuery } from "@/api/radio";
 import { hasOnlySound } from "@/art-shape";
 import type { MenuAction } from "@/components/RowMenu";
+import { useLatest } from "@/latest";
 import { createId } from "@/session/session";
 import { useOptionalSessionGate } from "@/session/session-context";
 import { language } from "@/time-format";
@@ -168,7 +169,7 @@ export function linkAction(
 
 export const linkWays = (
   target: LinkTarget | undefined,
-  send: (verb: LinkVerb, on?: PlayOutput[]) => Promise<void>,
+  send: (verb: LinkVerb, on?: PlayOutput[]) => void,
   {
     disabled,
     canPlay,
@@ -179,13 +180,13 @@ export const linkWays = (
     label: "Play on",
     disabled: disabled || !canPlay,
     soundOnly: !!target && hasOnlySound(providerNames[target.provider]),
-    playOn: (on) => void send("play", on),
+    playOn: (on) => send("play", on),
   },
-  { label: "Play next", disabled, run: () => void send("next") },
+  { label: "Play next", disabled, run: () => send("next") },
   {
     label: whole ? "Queue all" : "Queue",
     disabled,
-    run: () => void send("queue"),
+    run: () => send("queue"),
   },
 ];
 
@@ -202,10 +203,7 @@ export function useListCommand(
   run: ((action: Action) => Promise<boolean>) | undefined
 ) {
   const autoplay = useOptionalSessionGate()?.state?.autoplay;
-  const latest = useRef(autoplay);
-  useLayoutEffect(() => {
-    latest.current = autoplay;
-  });
+  const latest = useLatest(autoplay);
   return useCallback(
     async (action: Action, list: { count?: number }) => {
       if (!run) return false;
@@ -233,6 +231,6 @@ export function useListCommand(
       isOver();
       return ok;
     },
-    [run]
+    [run, latest]
   );
 }

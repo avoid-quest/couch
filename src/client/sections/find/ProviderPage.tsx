@@ -7,7 +7,7 @@ import {
   EmptyHeader,
 } from "@avoid.quest/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import { hasOnlySound, artShape, type ArtShape } from "@/art-shape";
 import {
@@ -51,9 +51,9 @@ import { filterAfter, NoItems } from "./NoItems";
 import { Parts } from "./Parts";
 import {
   providerNames,
-  SearchOnlineResults,
-  type SearchCollection,
-  type SearchResultSummary,
+  useSourceHeader,
+  useSourceList,
+  type SourceHeader,
 } from "./SearchOnlineResults";
 
 export function ProviderPage() {
@@ -83,38 +83,27 @@ function CollectionPage({
   url: string;
   search: ReturnType<typeof readCollectionSearch>;
 }) {
-  const {
-    credentials,
-    available,
-    openProvider,
-    current,
-    playHistory,
-    section,
-  } = useShell();
-  const { connected, run, videoQualityPreference } = useSessionGate();
+  const { available, openProvider, current, section } = useShell();
+  const { connected } = useSessionGate();
   const navigate = useNavigate();
   const cursor = search.cursors.at(-1);
-  const [reported, setReported] = useState<{
-    cursor?: string;
-    summary: SearchResultSummary;
-  } | null>(null);
-  const report = useCallback(
-    (_: string, summary: SearchResultSummary) =>
-      setReported({ cursor, summary }),
-    [cursor]
-  );
-  const summary = reported?.cursor === cursor ? reported?.summary : undefined;
-  const reportedCollection = summary?.collection ?? {
+  const list = useSourceList({ provider, url, cursor, isPaged: true });
+  const { summary } = list;
+  const { page } = summary;
+  const found = useSourceHeader(list, {
+    provider,
+    url,
+    context: search.context,
+  }) ?? {
     title: providerNames[provider],
     source: providerNames[provider],
-    description: summary?.page?.description,
+    description: page?.description,
   };
-  const tab = provider === "youtube" && isChannelTab(reportedCollection.title);
+  const tab = provider === "youtube" && isChannelTab(found.title);
   const collection = {
-    ...reportedCollection,
-    title: tab ? pageTitle(reportedCollection.title) : reportedCollection.title,
+    ...found,
+    title: tab ? pageTitle(found.title) : found.title,
   };
-  const page = summary?.page;
   const holder = search.context ?? page?.item?.collection ?? page?.parent;
   const trail =
     holder &&
@@ -138,7 +127,7 @@ function CollectionPage({
           : "media"
         : "collection"
   );
-  const cold = connected && (!summary || summary.loading) && !page;
+  const cold = connected && summary.loading && !page;
   const path = url ? new URL(page?.item?.url ?? url).pathname : "";
   const posterCatalogue =
     (provider === "streamingcommunity" &&
@@ -155,6 +144,7 @@ function CollectionPage({
         /^\/anime(?:\/page\/[1-9]\d*)?\/?$/.test(path))) ||
     (provider === "animeunity" &&
       (!url || path === "/" || /^\/archivio\/?$/.test(path)));
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A poster that has the focus stays in sight when more come.
   useEffect(() => {
     if (!posterCatalogue) return;
     const frame = requestAnimationFrame(() => {
@@ -163,9 +153,10 @@ function CollectionPage({
         active.scrollIntoView({ block: "nearest", inline: "nearest" });
     });
     return () => cancelAnimationFrame(frame);
-  }, [posterCatalogue, summary?.hits]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Posters that come move the one that has the focus.
+  }, [posterCatalogue, summary.hits]);
   const source = current?.source.replace(/^web:/, "");
-  const hits = (summary?.hits ?? []).filter((hit) =>
+  const hits = (summary.hits ?? []).filter((hit) =>
     `${hit.title} ${hit.meta}`
       .toLocaleLowerCase()
       .includes(search.filter.trim().toLocaleLowerCase())
@@ -180,7 +171,6 @@ function CollectionPage({
   const emptyRoot =
     !url &&
     connected &&
-    !!summary &&
     !summary.loading &&
     !summary.error &&
     !summary.hits?.length;
@@ -204,7 +194,7 @@ function CollectionPage({
   const parts = page && (channelParts || seasonList) ? page.items : undefined;
   const filterable =
     !parts &&
-    ((summary?.hits?.length ?? 0) > filterAfter ||
+    ((summary.hits?.length ?? 0) > filterAfter ||
       !!paging.previous ||
       !!paging.next ||
       !!search.filter);
@@ -267,31 +257,13 @@ function CollectionPage({
       pages={paging.pages}
       previous={paging.previous ? href("previous") : undefined}
       next={paging.next ? href("next") : undefined}
-      disabled={!connected || !!summary?.loading}
+      disabled={!connected || !!summary.loading}
       onNavigate={goToPage}
       onSelectPage={(page) => goToPage(locationFor({ page }))}
     />
   );
   return (
     <section data-page="Collection" className="min-w-0 space-y-6">
-      <SearchOnlineResults
-        provider={provider}
-        url={url}
-        cursor={cursor}
-        context={search.context}
-        paged
-        onOpenCollection={openProvider}
-        onResults={report}
-        onPlayHistory={playHistory}
-        origin={credentials.origin}
-        token={credentials.token}
-        connected={connected}
-        canPlay={available}
-        active
-        onCommand={run}
-        quality={videoQualityPreference.quality}
-        onEnqueued={() => {}}
-      />
       {cold && url ? (
         <BigPictureSkeleton
           low
@@ -437,45 +409,40 @@ function CollectionPage({
                 );
               })}
             </Wall>
-          ) : (
-            <>
-              {!tracks && !!hits.length ? (
-                <Wall
-                  even
-                  label={`${collection.title} ${noun.toLocaleLowerCase()}`}
-                >
-                  {hits.slice(paging.start, paging.end).map((hit, index) => (
-                    <HitTile
-                      key={hit.id}
-                      hit={hit}
-                      showSource={false}
-                      pageFirst={index === 0}
-                    />
-                  ))}
-                </Wall>
-              ) : (
-                <HitList
+          ) : !tracks && !!hits.length ? (
+            <Wall
+              even
+              label={`${collection.title} ${noun.toLocaleLowerCase()}`}
+            >
+              {hits.slice(paging.start, paging.end).map((hit, index) => (
+                <HitTile
+                  key={hit.id}
+                  hit={hit}
                   showSource={false}
-                  pageFirst
-                  hits={hits.slice(paging.start, paging.end)}
-                  currentId={currentId}
-                  numberOf={
-                    tracks
-                      ? (hit) => (summary?.hits ?? []).indexOf(hit) + 1
-                      : undefined
-                  }
-                  pageLinks={[
-                    url,
-                    summary?.collection?.creator?.url,
-                    ...collectionLinks(holder).map((link) => link.url),
-                  ]}
-                  label={`${collection.title} ${noun.toLocaleLowerCase()}`}
+                  pageFirst={index === 0}
                 />
-              )}
-            </>
+              ))}
+            </Wall>
+          ) : (
+            <HitList
+              showSource={false}
+              pageFirst
+              hits={hits.slice(paging.start, paging.end)}
+              currentId={currentId}
+              numberOf={
+                tracks
+                  ? (hit) => (summary.hits ?? []).indexOf(hit) + 1
+                  : undefined
+              }
+              pageLinks={[
+                url,
+                collection.creator?.url,
+                ...collectionLinks(holder).map((link) => link.url),
+              ]}
+              label={`${collection.title} ${noun.toLocaleLowerCase()}`}
+            />
           )}
           {connected &&
-            summary &&
             !parts &&
             !summary.loading &&
             !summary.error &&
@@ -488,16 +455,14 @@ function CollectionPage({
           {pager}
         </>
       )}
-      {summary?.error && moved.test(summary.errorMessage ?? "") ? (
+      {summary.error && moved.test(summary.errorMessage ?? "") ? (
         <MovedSource
           name={providerNames[provider]}
           message={summary.errorMessage!.replace(moved, "")}
           retry={summary.retry}
         />
       ) : (
-        <SourceProblems
-          summaries={summary ? [[providerNames[provider], summary]] : []}
-        />
+        <SourceProblems summaries={[[providerNames[provider], summary]]} />
       )}
       {collection.single && (
         <RelatedCollection
@@ -517,7 +482,7 @@ function CollectionHeader({
   within,
   trail,
 }: {
-  collection: SearchCollection;
+  collection: SourceHeader;
   canPlay: boolean;
   shape: ArtShape;
   within?: CollectionLink;
