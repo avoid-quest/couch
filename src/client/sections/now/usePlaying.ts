@@ -20,11 +20,13 @@ export function usePlaying() {
   // An mpv channel shows its picture in mpv's own window, so this one shows the artwork.
   const separate = !!playback?.hostOnly && showsPicture(state);
   const picture = showsPicture(state) && !separate;
-  // A song's source has no picture, which its tracks say only once it has loaded.
+  // A song's source has no picture, which its tracks say only once it has loaded. A radio's archive can have one: a set
+  // that was filmed.
   const music =
     !!current &&
     !current.liveSourceId &&
     hasOnlySound(sourceLabel(current.source)) &&
+    !player?.tracks?.some((track) => track.kind === "video" && track.selected) &&
     !isRadio(current);
   const soundOnly = music || isAudioOnly(playback, current, player?.tracks);
   const artworkStage = soundOnly || !picture;

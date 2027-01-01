@@ -28,6 +28,7 @@ import { browseSpotify, matchSpotifyTrack } from "./providers/spotify";
 export type WebMediaMetadata = {
   creator?: CollectionLink;
   title?: string;
+  subtitle?: string;
   thumbnail?: string;
   images?: CoverSizes;
   duration?: number;
@@ -71,7 +72,7 @@ export type WebMediaSource = {
   };
 };
 
-// The track's own name and cover from Spotify; the stream from its YouTube match.
+// The track's own name, artist and cover from Spotify; the stream from its YouTube match.
 async function spotifyMatch(source: string, signal?: AbortSignal) {
   const { url, item } = await matchSpotifyTrack(source, signal).catch((error: unknown) => {
     signal?.throwIfAborted();
@@ -81,6 +82,9 @@ async function spotifyMatch(source: string, signal?: AbortSignal) {
   });
   const metadata: WebMediaMetadata = {
     title: item.title,
+    subtitle: item.subtitle,
+    // Its artist's page, where Spotify says it: never who put the upload on YouTube.
+    creator: item.creator,
     ...(item.thumbnail ? { thumbnail: item.thumbnail } : {}),
   };
   return { url, headers: {}, metadata, subtitles: [] };
@@ -191,7 +195,19 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
       });
       media.audioOnly = true;
     } else if (providerForUrl(target) === "youtube") {
-      media = await resolveYouTube(target, settings);
+      media = direct
+        ? {
+            // A song: the picture of its upload is whatever somebody put there.
+            ...(await resolveYouTube(target, {
+              ...settings,
+              output: { picture: false, sound: true },
+            })),
+            audioOnly: true,
+            videoQualities: undefined,
+            preview: undefined,
+            subtitles: undefined,
+          }
+        : await resolveYouTube(target, settings);
     } else if (direct) {
       media = { source: target, audioOnly: true, headers: direct.headers, publicNetwork: true };
     } else {
