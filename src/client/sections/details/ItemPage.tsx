@@ -293,10 +293,12 @@ function HistoryDetails({ item }: { item: HistoryItem }) {
     shell.playHistory(item, { fromStart: item.position === 0, on });
   const queue = (placement?: "next") =>
     action.mutate(() =>
-      apiSend(shell.credentials, `/api/progress/${encodeURIComponent(item.mediaId)}/queue`, {
-        profileId: session.state?.activeProfile.id,
-        placement,
-      }),
+      session.queue(() =>
+        apiSend(shell.credentials, `/api/progress/${encodeURIComponent(item.mediaId)}/queue`, {
+          profileId: session.state?.activeProfile.id,
+          placement,
+        }),
+      ),
     );
   return (
     <>
@@ -357,7 +359,7 @@ function HistoryDetails({ item }: { item: HistoryItem }) {
 
 function SavedDetails({ item }: { item: ForLaterItem }) {
   const shell = useShell();
-  const { connected } = useSessionGate();
+  const { connected, queue } = useSessionGate();
   const removals = useRemovals(shell.credentials);
   const navigation = useDetailNavigation();
   const client = useQueryClient();
@@ -370,7 +372,8 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
     if (await removals.fromSaved([{ kind: "later", item }])) navigation.back("/saved");
   };
   const load = async (mode: "play" | "append" | "next", on?: PlayOutput[]) => {
-    await loadForLater(shell.credentials, item.id, mode, on);
+    const send = () => loadForLater(shell.credentials, item.id, mode, on);
+    await (mode === "play" ? send() : queue(send));
     await client.invalidateQueries({ queryKey: forLaterQuery(shell.credentials).queryKey });
   };
   // A saved item has no Save: Remove, with Undo, takes it out of For later.

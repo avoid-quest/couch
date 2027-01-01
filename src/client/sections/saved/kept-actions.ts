@@ -36,7 +36,7 @@ const isSoundOnly = (kept: Kept) => {
 export function useKeptActions(onOpenList: (id: string) => void) {
   const { credentials, available, openProvider, enqueueProvider, enqueueRadio, playHistory } =
     useShell();
-  const { state, connected, command, videoQualityPreference } = useSessionGate();
+  const { state, connected, command, queue, videoQualityPreference } = useSessionGate();
   const { play: playOn } = usePlayOn();
   const details = useDetailNavigation();
   const removals = useRemovals(credentials);
@@ -92,22 +92,21 @@ export function useKeptActions(onOpenList: (id: string) => void) {
       placement,
     });
   };
-  /** Several are queued one after another. Try again goes on where it was refused. */
+  /** Several are queued one after another, with one Undo. Try again goes on where it was refused. */
   const enqueue = (all: Kept[], placement?: "next") => {
     // Each one that comes next goes before the others, so the last is queued first.
     const left = placement ? all.toReversed() : [...all];
-    const send = async () => {
-      try {
+    const send = (): Promise<unknown> =>
+      queue(async () => {
         for (let kept = left[0]; kept; kept = left[0]) {
           await add(kept, placement);
           left.shift();
         }
-      } catch (reason) {
+      }).catch((reason) =>
         failed("Couldn't queue", reason, {
           retry: wasAnswered(reason) ? () => void send() : undefined,
-        });
-      }
-    };
+        }),
+      );
     return send();
   };
 

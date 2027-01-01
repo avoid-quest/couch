@@ -26,7 +26,7 @@ const listPath = (id: string) => `/api/playlists/${encodeURIComponent(id)}`;
 /** One list: play it, put its items in another order, take some out, name it, or fill it again from Up next. */
 export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void }) {
   const { credentials, available: canPlay } = useShell();
-  const { state, connected } = useSessionGate();
+  const { state, connected, queue } = useSessionGate();
   const upNextCount = upcomingQueue(state).length;
   const removals = useRemovals(credentials);
   const queryClient = useQueryClient();
@@ -71,7 +71,7 @@ export function PlaylistPage({ id, onBack }: { id: string; onBack: () => void })
   const load = async (target: SavedPlaylist, mode: PlaylistLoadMode, on?: PlayOutput[]) => {
     const send = (on?: PlayOutput[]) =>
       write(`${listPath(target.id)}/load${playOnQuery(on)}`, { revision: target.revision, mode });
-    await (mode === "play" ? play(send, on) : send());
+    await (mode === "play" ? play(send, on) : queue(send));
   };
   const ways = (target: SavedPlaylist, count: number): MenuAction[] => [
     {

@@ -110,10 +110,10 @@ export function PlayerTop({
       {osd && (
         <div
           data-player-heading
-          className="drag-region window-controls-inset flex items-start gap-3 px-(--gutter)"
+          className="drag-region window-controls-inset flex items-start gap-3 px-(--gutter) max-sm:flex-wrap max-sm:gap-y-1"
         >
           {back}
-          <div className="grid min-w-0 flex-1 gap-0.5 pt-2">
+          <div className="grid min-w-0 flex-1 gap-0.5 pt-2 max-sm:order-last max-sm:basis-full max-sm:pt-0">
             <h1
               title={title}
               className="line-clamp-2 min-w-0 text-heading leading-tight font-semibold break-words"
@@ -127,7 +127,7 @@ export function PlayerTop({
               </div>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-1 text-body text-soft tabular-nums">
+          <div className="flex shrink-0 items-center gap-1 text-body text-soft tabular-nums max-sm:ml-auto">
             {sharing && <SharingInPlayer />}
             {!radio && <PlayerEndTime state={state} className="mr-1 max-sm:hidden" />}
             {tvPresentation && <DigitalClock />}
