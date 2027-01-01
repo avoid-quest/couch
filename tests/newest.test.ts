@@ -474,7 +474,13 @@ test("what New knew of a page and can't read stays as it is, and makes nothing o
   const db = openDatabase(databasePath);
   const seen = () =>
     db.query<{ seen: string }>("SELECT seen FROM newest").get()?.seen;
-  for (const unreadable of ["{bad", "null", "[]", '{"a":7}']) {
+  for (const unreadable of [
+    "{bad",
+    "null",
+    "[]",
+    '{"a":7,"b":{}}',
+    '{"a":{"at":0},"b":{"at":"x"}}',
+  ]) {
     db.query("UPDATE newest SET seen = ?").run(unreadable);
     const { lookTwice, pass, close } = couch(
       ["page"],
