@@ -314,9 +314,14 @@ export function SessionGate({ children }: PropsWithChildren) {
   const stillLinkedCode = linkedCodeAfter(linkedPairingCode, status);
   if (stillLinkedCode !== linkedPairingCode)
     setLinkedPairingCode(stillLinkedCode);
+  const couch = JSON.stringify([
+    credentials?.origin,
+    credentials?.token,
+    credentials?.installationId,
+  ]);
   const playbackId = state?.playback;
   const [requestedChooser, setRequestedChooser] = useStateFor<string | null>(
-    playbackId,
+    `${couch} ${playbackId}`,
     (request) => (request?.startsWith(`${playbackId}:`) ? request : null)
   );
   const dismissChooser = useCallback(
@@ -448,11 +453,6 @@ export function SessionGate({ children }: PropsWithChildren) {
   const currentCredentials = useLatest(credentials);
   const commandAttempt = useRef(0);
 
-  const couch = JSON.stringify([
-    credentials?.origin,
-    credentials?.token,
-    credentials?.installationId,
-  ]);
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- What one Couch said goes with it.
   useEffect(() => {
     dismissAll();
