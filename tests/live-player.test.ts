@@ -56,7 +56,7 @@ class FixtureCore {
   }
 }
 let cores: FixtureCore[] = [];
-mock.module("@sendspin/sendspin-js", () => ({
+void mock.module("@sendspin/sendspin-js", () => ({
   SendspinCore: class extends FixtureCore {
     constructor(config: FixtureCore["config"]) {
       super();
@@ -65,15 +65,15 @@ mock.module("@sendspin/sendspin-js", () => ({
     }
   },
 }));
-mock.module("../src/client/session/live-worklet.ts?worker&url", () => ({
+void mock.module("../src/client/session/live-worklet.ts?worker&url", () => ({
   default: "worklet.js",
 }));
 let opus: Promise<OpusDecoder> = new Promise(() => {});
-mock.module("../src/client/session/live-opus", () => ({
+void mock.module("../src/client/session/live-opus", () => ({
   loadOpusDecoder: () => opus,
 }));
 let liveOutput: ((open: boolean) => Promise<boolean>) | undefined;
-mock.module("../src/client/session/native-context", () => ({
+void mock.module("../src/client/session/native-context", () => ({
   couchApp: {
     get liveOutput() {
       return liveOutput;

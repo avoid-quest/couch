@@ -16,7 +16,9 @@ function proxy(path: string, init?: RequestInit) {
 test("the tracker stays on the fixed upstream and caches no cookies", async () => {
   const upstream = spyOn(globalThis, "fetch").mockImplementation(
     async (url, init) => {
-      expect(String(url)).toBe("https://umami.net-work.studio/script.js");
+      expect(new Request(url).url).toBe(
+        "https://umami.net-work.studio/script.js"
+      );
       const headers = new Headers(init?.headers);
       expect(headers.has("cookie")).toBe(false);
       expect(headers.has("authorization")).toBe(false);

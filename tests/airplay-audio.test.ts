@@ -218,8 +218,8 @@ test("places a sender-timed timestamp at the time nearest now, across the 32-bit
   const { pcm, at } = ingress.tick();
   expect(at).toBeCloseTo(1750 - (50 * 1000) / sampleRate, 1);
   expect(values(pcm)).toEqual([
-    ...Array(packet).fill(3),
-    ...Array(packet).fill(4),
+    ...Array.from({ length: packet }, () => 3),
+    ...Array.from({ length: packet }, () => 4),
   ]);
 });
 

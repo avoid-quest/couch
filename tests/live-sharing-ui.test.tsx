@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { LiveSharing } from "../src/client/session/live";
 import type { LiveAudioSettings } from "../src/shared/audio-settings";
 
-mock.module("../src/client/session/session-context", () => ({
+void mock.module("../src/client/session/session-context", () => ({
   useSessionGate: () => ({
     connected: true,
     state: undefined,
@@ -19,7 +19,7 @@ mock.module("../src/client/session/session-context", () => ({
     error instanceof Error ? error.message : String(error),
 }));
 const preference = { save() {}, error: undefined };
-mock.module("../src/client/audio-settings", () => ({
+void mock.module("../src/client/audio-settings", () => ({
   useNativeInputBufferPreference: () => preference,
   useNativeInputChannelPreference: () => preference,
 }));
@@ -42,14 +42,14 @@ let mutationOptions:
   cached: LiveAudioSettings | undefined;
 const sentBodies: unknown[] = [];
 const realClient = await import("../src/client/api/client");
-mock.module("../src/client/api/client", () => ({
+void mock.module("../src/client/api/client", () => ({
   ...realClient,
   apiSend: async (_credentials: unknown, _path: string, body: unknown) => {
     sentBodies.push(body);
     return body;
   },
 }));
-mock.module("@tanstack/react-query", () => ({
+void mock.module("@tanstack/react-query", () => ({
   ...realQuery,
   useQuery: () => query,
   useMutation: (options: typeof mutationOptions) => {

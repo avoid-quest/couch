@@ -62,8 +62,8 @@ test("source subtitles reject a local upstream before contacting its redirect se
     expect(sourceRequests).toBe(0);
     expect(destinationRequests).toBe(0);
   } finally {
-    source.stop(true);
-    destination.stop(true);
+    void source.stop(true);
+    void destination.stop(true);
   }
 });
 

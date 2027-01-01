@@ -9,7 +9,7 @@ import type { Action, DeviceSummary } from "../src/shared/protocol";
 let cells: unknown[] = [],
   at = 0;
 const react = await import("react");
-mock.module("react", () => ({
+void mock.module("react", () => ({
   ...react,
   useState: (first: unknown) => {
     const cell = at++;

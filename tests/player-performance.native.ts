@@ -151,5 +151,5 @@ try {
   console.log(`Evidence: ${join(directory, "result.json")}`);
 } finally {
   clearTimeout(timeout);
-  server.stop(true);
+  void server.stop(true);
 }
