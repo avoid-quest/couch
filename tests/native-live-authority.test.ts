@@ -59,27 +59,30 @@ function harness() {
         };
       if (name === "native-input-test")
         return {
-          nativeAudioInputs: async () => [
-            {
-              uid: "umc",
-              name: "UMC",
-              channels: 4,
-              nominalRate: 48000,
-              ownerHalBufferFrames: 512,
-            },
-          ],
+          nativeAudioInputs: () =>
+            Promise.resolve([
+              {
+                uid: "umc",
+                name: "UMC",
+                channels: 4,
+                nominalRate: 48000,
+                ownerHalBufferFrames: 512,
+              },
+            ]),
           nativeAudioInput: (...args: unknown[]) => {
             calls.spawned++;
             signal = args[5] as AbortSignal;
             return {
-              prepare: async () => format,
-              stop: async () => {
-                calls.stopped++;
-              },
-              command: async () => {
-                calls.commands++;
-                return undefined;
-              },
+              prepare: () => Promise.resolve(format),
+              stop: () =>
+                Promise.try(() => {
+                  calls.stopped++;
+                }),
+              command: () =>
+                Promise.try(() => {
+                  calls.commands++;
+                  return undefined;
+                }),
             };
           },
         };
@@ -121,9 +124,7 @@ const selection = {
 
 test("native preparation requires microphone authority and consumes it before spawn", async () => {
   const h = harness();
-  h.grant(async () => {
-    throw new Error("Microphone denied");
-  });
+  h.grant(() => Promise.reject(new Error("Microphone denied")));
   await expect(h.live.action(selection)).rejects.toThrow("Microphone denied");
   expect(h.calls.spawned).toBe(0);
   expect(h.calls.consumed).toBe(0);

@@ -43,11 +43,14 @@ test("sound-only preparation and protected delivery never fetch a separate video
   );
   const fetched: string[] = [],
     sent: Headers[] = [];
-  const relay = createPassThrough(() => true, (async (url, init) => {
-    fetched.push(String(url));
-    sent.push(new Headers(init?.headers));
-    return new Response("audio", { headers: { "Content-Type": "audio/mp4" } });
-  }) as typeof fetch);
+  const relay = createPassThrough(() => true, ((url, init) =>
+    Promise.try(() => {
+      fetched.push(String(url));
+      sent.push(new Headers(init?.headers));
+      return new Response("audio", {
+        headers: { "Content-Type": "audio/mp4" },
+      });
+    })) as typeof fetch);
   const routed = await relay.prepare(
     "playing",
     selected,
@@ -107,9 +110,11 @@ test("HLS sound-only selects its single audio rendition with one manifest read a
 
 test("audio-only HLS retains the language choices and classifies only audio without replacing the cached master", async () => {
   const source = "https://media.example/master.m3u8";
-  request.mockImplementation(async (url) =>
-    manifest(
-      String(url) === source ? master : "#EXTM3U\n#EXTINF:2,\naudio.aac\n"
+  request.mockImplementation((url) =>
+    Promise.resolve(
+      manifest(
+        String(url) === source ? master : "#EXTM3U\n#EXTINF:2,\naudio.aac\n"
+      )
     )
   );
   const preparation = createSourcePreparation(signal());
@@ -151,16 +156,18 @@ test("mixed in-band and separate audio keeps its master and language menu", asyn
 test("synthetic classification uses redirected audio destinations without granting source credentials", async () => {
   const source = "https://media.example/master.m3u8",
     effective = "https://redirected.example/path/master.m3u8";
-  request.mockImplementation(async (url) => {
-    const result = manifest(
-      String(url) === source
-        ? master
-        : "#EXTM3U\n#EXTINF:2,\naudio.aac\n#EXT-X-ENDLIST\n"
-    );
-    if (String(url) === source)
-      Object.defineProperty(result, "url", { value: effective });
-    return result;
-  });
+  request.mockImplementation((url) =>
+    Promise.try(() => {
+      const result = manifest(
+        String(url) === source
+          ? master
+          : "#EXTM3U\n#EXTINF:2,\naudio.aac\n#EXT-X-ENDLIST\n"
+      );
+      if (String(url) === source)
+        Object.defineProperty(result, "url", { value: effective });
+      return result;
+    })
+  );
   const preparation = createSourcePreparation(signal());
   const selected = await preparation.select(
     {
@@ -192,18 +199,22 @@ test("synthetic HLS protects every audio choice and child with playback signatur
   request.mockRejectedValue(new Error("Protected media used raw fetch."));
   const fetched: Array<{ url: string; headers: Headers }> = [];
   let active = true;
-  const relay = createPassThrough((id) => active && id === "playing", (async (
+  const relay = createPassThrough((id) => active && id === "playing", ((
     url,
     init
-  ) => {
-    fetched.push({ url: String(url), headers: new Headers(init?.headers) });
-    if (String(url).endsWith(".m3u8"))
-      return manifest("#EXTM3U\n#EXTINF:2,\nsegment.aac\n#EXT-X-ENDLIST\n");
-    return new Response("audio", {
-      status: 206,
-      headers: { "Content-Type": "audio/aac", "Content-Range": "bytes 0-4/5" },
-    });
-  }) as typeof fetch);
+  ) =>
+    Promise.try(() => {
+      fetched.push({ url: String(url), headers: new Headers(init?.headers) });
+      if (String(url).endsWith(".m3u8"))
+        return manifest("#EXTM3U\n#EXTINF:2,\nsegment.aac\n#EXT-X-ENDLIST\n");
+      return new Response("audio", {
+        status: 206,
+        headers: {
+          "Content-Type": "audio/aac",
+          "Content-Range": "bytes 0-4/5",
+        },
+      });
+    })) as typeof fetch);
   try {
     const routed = await relay.prepare(
       "playing",

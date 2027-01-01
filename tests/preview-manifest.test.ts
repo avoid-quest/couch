@@ -40,18 +40,18 @@ test("real 200-cell Twitch geometry survives binary-MIME JPEG responses", async 
     images: ["https://images.example/2911384262-low-0.jpg"],
   };
   expect(previewAt(source.metadata, 25593)).toMatchObject({ x: 640, y: 3510 });
-  const read = createPreviewImages(
-    (async () =>
+  const read = createPreviewImages((() =>
+    Promise.resolve(
       new Response(
         readFileSync(new URL("./fixtures/twitch-preview.jpg", import.meta.url)),
         {
           headers: { "content-type": "binary/octet-stream" },
         }
-      )) as typeof fetch
-  );
+      )
+    )) as typeof fetch);
   const result = await playbackPreviewResponse(
     new Request(`${request().url}&image=0`),
-    async () => source,
+    () => Promise.resolve(source),
     () => {},
     read
   );
@@ -120,22 +120,23 @@ test("invalid, overlapping, unbounded and non-image cue metadata fail locally", 
 
 test("lazy manifests deduplicate per source, use the final redirect base and never expose URLs", async () => {
   let calls = 0;
-  const read = createPreviewResolver((async (_url, options) => {
-    expect(options?.credentials).toBe("omit");
-    calls++;
-    const result = response();
-    Object.defineProperty(result, "url", {
-      value: "https://cdn.example/redirected/track.vtt",
-    });
-    return result;
-  }) as typeof fetch);
+  const read = createPreviewResolver(((_url, options) =>
+    Promise.try(() => {
+      expect(options?.credentials).toBe("omit");
+      calls++;
+      const result = response();
+      Object.defineProperty(result, "url", {
+        value: "https://cdn.example/redirected/track.vtt",
+      });
+      return result;
+    })) as typeof fetch);
   const source = vttPreview(base)!;
-  const readImage = async () => null;
+  const readImage = () => Promise.resolve(null);
   const results = await Promise.all(
     [1, 2, 3].map(() =>
       playbackPreviewResponse(
         request(),
-        async () => source,
+        () => Promise.resolve(source),
         () => {},
         readImage,
         read
@@ -150,7 +151,7 @@ test("lazy manifests deduplicate per source, use the final redirect base and nev
   );
   const denied = await playbackPreviewResponse(
     request(),
-    async () => source,
+    () => Promise.resolve(source),
     () => {
       throw new Error("Revoked");
     },
@@ -164,8 +165,8 @@ test("lazy manifests deduplicate per source, use the final redirect base and nev
 test("oversized manifest bodies cancel before retaining them", async () => {
   for (const declared of [true, false]) {
     let canceled = false;
-    const read = createPreviewResolver(
-      (async () =>
+    const read = createPreviewResolver((() =>
+      Promise.resolve(
         new Response(
           new ReadableStream({
             pull(controller) {
@@ -180,8 +181,8 @@ test("oversized manifest bodies cancel before retaining them", async () => {
               ? { "content-length": String(previewManifestLimit + 1) }
               : {},
           }
-        )) as typeof fetch
-    );
+        )
+      )) as typeof fetch);
     await expect(read(vttPreview(base), signal())).rejects.toThrow("too big");
     expect(canceled).toBe(true);
   }

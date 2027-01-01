@@ -12,10 +12,8 @@ const page = `<div id=mid data-mid=123 data-mode=serie></div><h1>Example - Seaso
   <button class=server id=srv-1></button>${[1, 2, 3].map((id) => `<button class=episode id=ep-${id}></button>`).join("")}`;
 
 void test("an episode from Up next that plays to its end has the one after it in Continue", async (t) => {
-  t.mock.method(
-    catalogueTransport,
-    "fetch",
-    async (input: string | URL | Request) => {
+  t.mock.method(catalogueTransport, "fetch", (input: string | URL | Request) =>
+    Promise.try(() => {
       const { hostname, pathname } = new URL(
         input instanceof Request ? input.url : input
       );
@@ -27,7 +25,7 @@ void test("an episode from Up next that plays to its end has the one after it in
           "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1400000\n720/index.m3u8\n"
         );
       return Response.json([]);
-    }
+    })
   );
   const couch = await authorityFixture(t);
   t.after(couch.close);

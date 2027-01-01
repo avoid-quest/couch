@@ -163,7 +163,7 @@ for (const choice of cases)
       name: "Language fixture",
       admit: (id) => id === identity.peerId,
       changed() {},
-      ffmpeg: async () => decoder,
+      ffmpeg: () => Promise.resolve(decoder),
     });
     server.on("upgrade", (request, socket, head) =>
       core.upgrade(request, socket as import("node:net").Socket, head)

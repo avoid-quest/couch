@@ -217,9 +217,8 @@ test("the volume goes to Core as steps while a finger turns it, then once to cou
 
 test("one device's volume and Mute name that device, and a level of 0 isn't heard again", async () => {
   const sent: Action[] = [];
-  const media = new CouchMedia(
-    onlyVolume("tv", 40, true),
-    async (action) => !!sent.push(action)
+  const media = new CouchMedia(onlyVolume("tv", 40, true), (action) =>
+    Promise.resolve(!!sent.push(action))
   );
   media.volume = 0;
   await Bun.sleep(5);

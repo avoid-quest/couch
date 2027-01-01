@@ -89,11 +89,13 @@ test("what is wrong with a guide or a list is named, not the person's own link",
 test("a discovered guide stays on its playlist's origin and a redirect loop stops", async () => {
   const signal = new AbortController().signal;
   const moved = (location: string) =>
-    (async () =>
-      new Response(null, {
-        status: 302,
-        headers: { Location: location },
-      })) as typeof fetch;
+    (() =>
+      Promise.resolve(
+        new Response(null, {
+          status: 302,
+          headers: { Location: location },
+        })
+      )) as typeof fetch;
   await expect(
     guideFetch(
       "https://tv.example/guide.xml",
@@ -117,10 +119,15 @@ test("a discovered guide stays on its playlist's origin and a redirect loop stop
   const { url } = await guideFetch(
     "https://tv.example/guide.xml",
     1024,
-    (async (input: RequestInfo | URL) =>
-      String(input).endsWith("/guide.xml")
-        ? new Response(null, { status: 301, headers: { Location: "/epg.xml" } })
-        : new Response("<tv></tv>")) as typeof fetch,
+    ((input: RequestInfo | URL) =>
+      Promise.resolve(
+        String(input).endsWith("/guide.xml")
+          ? new Response(null, {
+              status: 301,
+              headers: { Location: "/epg.xml" },
+            })
+          : new Response("<tv></tv>")
+      )) as typeof fetch,
     signal,
     "https://tv.example"
   );

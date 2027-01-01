@@ -80,7 +80,7 @@ function playlistPage(
     })),
   };
 }
-const runner = (page: DirectPage) => async () => page;
+const runner = (page: DirectPage) => () => Promise.resolve(page);
 const post = (path: string, body: unknown) =>
   new Request(`http://localhost${path}`, {
     method: "POST",
@@ -111,9 +111,7 @@ function forLater(providers: ReturnType<typeof createProviders>) {
   return createForLater({
     databasePath: ":memory:",
     onChange() {},
-    lookup: async () => {
-      throw new Error("unused");
-    },
+    lookup: () => Promise.reject(new Error("unused")),
     prepare: async () => {},
     reservePlay: () => 0,
     enqueue() {},
@@ -123,10 +121,12 @@ function forLater(providers: ReturnType<typeof createProviders>) {
 }
 
 void test("channel aliases and search share one new favorite and canonical section links", async () => {
-  const browse = createYouTubeBrowser(async (source) =>
-    source.kind === "search"
-      ? { items: [channelItem] }
-      : { items: [], collection: channelItem }
+  const browse = createYouTubeBrowser((source) =>
+    Promise.resolve(
+      source.kind === "search"
+        ? { items: [channelItem] }
+        : { items: [], collection: channelItem }
+    )
   );
   const providers = catalog(browse);
   try {
@@ -177,10 +177,12 @@ void test("channel aliases and search share one new favorite and canonical secti
 });
 
 void test("a saved item keeps its cover's sizes, one without them its address, and another site's are refused", async () => {
-  const browse = createYouTubeBrowser(async () => ({
-    items: [],
-    collection: channelItem,
-  }));
+  const browse = createYouTubeBrowser(() =>
+    Promise.resolve({
+      items: [],
+      collection: channelItem,
+    })
+  );
   const providers = catalog(browse);
   const save = (item: unknown) =>
     providers.handle(post("/api/providers/favorites", { item }));
@@ -217,10 +219,12 @@ void test("a saved item keeps its cover's sizes, one without them its address, a
 
 void test("failed or unusable channel metadata keeps the requested identity and sections", async () => {
   for (const unavailable of [true, false]) {
-    const page = await createYouTubeBrowser(async () => {
-      if (unavailable) throw new Error("metadata unavailable");
-      return { items: [] };
-    })({ url: alias });
+    const page = await createYouTubeBrowser(() =>
+      Promise.try(() => {
+        if (unavailable) throw new Error("metadata unavailable");
+        return { items: [] };
+      })
+    )({ url: alias });
     assert.equal(page.item?.url, alias);
     assert.equal(page.item?.title, "@nprmusic");
     assert.equal(page.item?.id, providerItemId("youtube", alias));
@@ -228,10 +232,12 @@ void test("failed or unusable channel metadata keeps the requested identity and 
   }
   const controller = new AbortController();
   await assert.rejects(
-    createYouTubeBrowser(async () => {
-      controller.abort();
-      throw controller.signal.reason;
-    })({ url: alias }, controller.signal),
+    createYouTubeBrowser(() =>
+      Promise.try(() => {
+        controller.abort();
+        throw controller.signal.reason;
+      })
+    )({ url: alias }, controller.signal),
     { name: "AbortError" }
   );
 });
@@ -266,10 +272,11 @@ void test("legacy and newly saved ID titles use their known channel name without
       changes++;
     },
     browse: standIn<Browse>({
-      youtube: async () => {
-        lookups++;
-        throw new Error("Saved must not browse");
-      },
+      youtube: () =>
+        Promise.try(() => {
+          lookups++;
+          throw new Error("Saved must not browse");
+        }),
     }),
   });
   const read = async () => readFavorites(providers);
@@ -508,7 +515,7 @@ void test("complete playlist contexts preserve duplicate positions and continuat
       index,
     }))
   );
-  const resolve = createContinuationResolver(async () => page);
+  const resolve = createContinuationResolver(() => Promise.resolve(page));
   const selected = page.items[2]!;
   const entry = {
     id: "selected",
@@ -545,10 +552,12 @@ void test("a list goes on from a video whose place in it has shifted", async () 
   );
   const { items } = await load(playlist);
   const played = items[1]!;
-  const rest = await createContinuationResolver(async () => ({
-    title: "List",
-    items,
-  }))(
+  const rest = await createContinuationResolver(() =>
+    Promise.resolve({
+      title: "List",
+      items,
+    })
+  )(
     {
       id: "played",
       source: `web:${played.url}`,
@@ -631,7 +640,7 @@ for (const mode of ["append", "play"] as const) {
       ...providerMetadata(item, true),
     }));
     const store = openStore(":memory:");
-    const resolve = createContinuationResolver(async () => page);
+    const resolve = createContinuationResolver(() => Promise.resolve(page));
     let resolutions = 0;
     const session = createSession(
       { ...store, ...store.playback("playlist") },
@@ -721,15 +730,16 @@ for (const mode of ["append", "play"] as const) {
 }
 
 void test("the last advertised page preserves every occurrence through route parsing, Save and Queue/Play commands", async () => {
-  const run = async (_source: unknown, offset: number, limit: number) => ({
-    ...playlistPage(
-      Array.from({ length: limit }, (_, index) =>
-        video(String(offset + index).padStart(11, "a"))
+  const run = (_source: unknown, offset: number, limit: number) =>
+    Promise.resolve({
+      ...playlistPage(
+        Array.from({ length: limit }, (_, index) =>
+          video(String(offset + index).padStart(11, "a"))
+        ),
+        { total: 2425, offset }
       ),
-      { total: 2425, offset }
-    ),
-    nextCursor: String(offset + limit),
-  });
+      nextCursor: String(offset + limit),
+    });
   const providers = catalog(createYouTubeBrowser(run));
   const later = forLater(providers);
   try {

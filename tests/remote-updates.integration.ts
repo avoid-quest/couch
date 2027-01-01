@@ -42,10 +42,11 @@ void test(
       hostToken: "h".repeat(64),
       hostname: "127.0.0.1",
       port: 0,
-      nativeUpdates: async (action) => {
-        hostActions.push(action);
-        return state;
-      },
+      nativeUpdates: (action) =>
+        Promise.try(() => {
+          hostActions.push(action);
+          return state;
+        }),
     });
     let socket: WebSocket | undefined;
     const api = (token: string, path: string, body?: unknown) =>

@@ -84,7 +84,7 @@ const plays = ({ status = "playing", volume = 50, muted = false } = {}) => ({
     seekable: status === "playing",
     volume,
   },
-  run: async () => true,
+  run: () => Promise.resolve(true),
   state: {
     controlling: "tv",
     controls: { programme: true, queue: true, seek: true },

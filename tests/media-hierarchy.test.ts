@@ -24,9 +24,11 @@ test("a season and its episodes retain separate series and season destinations",
       },
     },
   };
-  catalogueTransport.fetch = (async () =>
-    new Response(
-      `<div data-page="${JSON.stringify(data).replaceAll('"', "&quot;")}"></div>`
+  catalogueTransport.fetch = (() =>
+    Promise.resolve(
+      new Response(
+        `<div data-page="${JSON.stringify(data).replaceAll('"', "&quot;")}"></div>`
+      )
     )) as typeof fetch;
   const page = await streamingCommunityBrowse(
     { url: `${series}/season-2` },
@@ -47,12 +49,14 @@ test("a directly opened RaiPlay episode links to its programme", async () => {
     { program_name: "The show", program_url: "/programmi/the-show" },
     { program_info: { name: "The show", weblink: "/programmi/the-show" } },
   ]) {
-    catalogueTransport.fetch = (async () =>
-      Response.json({
-        name: "Episode",
-        video: {},
-        ...metadata,
-      })) as typeof fetch;
+    catalogueTransport.fetch = (() =>
+      Promise.resolve(
+        Response.json({
+          name: "Episode",
+          video: {},
+          ...metadata,
+        })
+      )) as typeof fetch;
     const page = await browseRaiPlay({ url: video });
     expect(page.item?.collection).toEqual({
       title: "The show",
@@ -68,10 +72,12 @@ test("a RaiPlay episode found by search links to its programme", async () => {
     path_id: "/video/2026/09/episode.json",
     parent_path_id: "https://www.raiplay.it/programmi/the-show.json",
   };
-  catalogueTransport.fetch = (async () =>
-    Response.json({
-      agg: { titoli: { cards: [] }, video: { cards: [card] } },
-    })) as typeof fetch;
+  catalogueTransport.fetch = (() =>
+    Promise.resolve(
+      Response.json({
+        agg: { titoli: { cards: [] }, video: { cards: [card] } },
+      })
+    )) as typeof fetch;
   const page = await browseRaiPlay({ query: "the show" });
   expect(page.items[0]?.collection).toEqual({
     title: "The show",
@@ -80,25 +86,33 @@ test("a RaiPlay episode found by search links to its programme", async () => {
 });
 
 test("a RaiPlay programme names a set once, and its episodes by their programme without the season label", async () => {
-  catalogueTransport.fetch = (async () =>
-    Response.json({
-      name: "Blob",
-      blocks: [
-        {
-          name: "Puntate",
-          sets: [
-            { name: "Puntate ", path_id: "/programmi/blob/ContentSet-1a.json" },
-          ],
-        },
-        {
-          name: "Blob 9",
-          sets: [
-            { name: "Puntate", path_id: "/programmi/blob/ContentSet-9a.json" },
-            { name: "Clip", path_id: "/programmi/blob/ContentSet-9b.json" },
-          ],
-        },
-      ],
-    })) as typeof fetch;
+  catalogueTransport.fetch = (() =>
+    Promise.resolve(
+      Response.json({
+        name: "Blob",
+        blocks: [
+          {
+            name: "Puntate",
+            sets: [
+              {
+                name: "Puntate ",
+                path_id: "/programmi/blob/ContentSet-1a.json",
+              },
+            ],
+          },
+          {
+            name: "Blob 9",
+            sets: [
+              {
+                name: "Puntate",
+                path_id: "/programmi/blob/ContentSet-9a.json",
+              },
+              { name: "Clip", path_id: "/programmi/blob/ContentSet-9b.json" },
+            ],
+          },
+        ],
+      })
+    )) as typeof fetch;
   const page = await browseRaiPlay({
     url: "https://www.raiplay.it/programmi/blob",
   });
@@ -107,34 +121,36 @@ test("a RaiPlay programme names a set once, and its episodes by their programme 
     "Blob 9",
     "Blob 9 - Clip",
   ]);
-  catalogueTransport.fetch = (async () =>
-    Response.json({
-      name: "Puntate",
-      items: [
-        {
-          name: "Blob - Puntata del 27/11/2026",
-          subtitle: "St 2026/27 - Blob",
-          program_name: "Blob",
-          duration: "00:11:35",
-          path_id: "/video/2026/11/blob.json",
-        },
-        {
-          name: "Blob 9 - Prima puntata",
-          subtitle: "St 2025 Ep 1 - Blob",
-          path_id: "/video/2025/11/blob.json",
-        },
-        {
-          name: "Provini",
-          subtitle: "St 2026 - Blob",
-          path_id: "/video/2026/10/blob.json",
-        },
-        {
-          name: "Il ritorno",
-          subtitle: "St 1 Ep 1 - Blob",
-          path_id: "/video/2021/09/blob.json",
-        },
-      ],
-    })) as typeof fetch;
+  catalogueTransport.fetch = (() =>
+    Promise.resolve(
+      Response.json({
+        name: "Puntate",
+        items: [
+          {
+            name: "Blob - Puntata del 27/11/2026",
+            subtitle: "St 2026/27 - Blob",
+            program_name: "Blob",
+            duration: "00:11:35",
+            path_id: "/video/2026/11/blob.json",
+          },
+          {
+            name: "Blob 9 - Prima puntata",
+            subtitle: "St 2025 Ep 1 - Blob",
+            path_id: "/video/2025/11/blob.json",
+          },
+          {
+            name: "Provini",
+            subtitle: "St 2026 - Blob",
+            path_id: "/video/2026/10/blob.json",
+          },
+          {
+            name: "Il ritorno",
+            subtitle: "St 1 Ep 1 - Blob",
+            path_id: "/video/2021/09/blob.json",
+          },
+        ],
+      })
+    )) as typeof fetch;
   const episodes = await browseRaiPlay({
     url: "https://www.raiplay.it/programmi/blob/ContentSet-1a.json",
   });
@@ -224,26 +240,27 @@ test("a StreamingCommunity watch link without an episode query opens the site's 
     name: "The show",
     seasons: [{ number: 2 }],
   };
-  catalogueTransport.fetch = (async (input: string | URL | Request) => {
-    const watch = String(input).includes("/watch/");
-    const data = {
-      component: watch ? "Titles/Watch" : "Titles/Title",
-      props: {
-        title,
-        ...(watch
-          ? { episode: { id: 10, season: { number: 2 } } }
-          : {
-              loadedSeason: {
-                number: 2,
-                episodes: [{ id: 10, number: 1, name: "First episode" }],
-              },
-            }),
-      },
-    };
-    return new Response(
-      `<div data-page="${JSON.stringify(data).replaceAll('"', "&quot;")}"></div>`
-    );
-  }) as typeof fetch;
+  catalogueTransport.fetch = ((input: string | URL | Request) =>
+    Promise.try(() => {
+      const watch = String(input).includes("/watch/");
+      const data = {
+        component: watch ? "Titles/Watch" : "Titles/Title",
+        props: {
+          title,
+          ...(watch
+            ? { episode: { id: 10, season: { number: 2 } } }
+            : {
+                loadedSeason: {
+                  number: 2,
+                  episodes: [{ id: 10, number: 1, name: "First episode" }],
+                },
+              }),
+        },
+      };
+      return new Response(
+        `<div data-page="${JSON.stringify(data).replaceAll('"', "&quot;")}"></div>`
+      );
+    })) as typeof fetch;
   const page = await streamingCommunityBrowse(
     { url: `${origin}/it/watch/42` },
     origin

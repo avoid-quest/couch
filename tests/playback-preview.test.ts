@@ -38,14 +38,19 @@ const picture = () =>
 test("metadata hides private descriptors; absent or unauthorized sources do no image work", async () => {
   const response = await playbackPreviewResponse(
     request(),
-    async () => source(),
+    () => Promise.resolve(source()),
     paired
   );
   expect(await response.json()).toEqual(source().metadata);
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   expect(
-    (await playbackPreviewResponse(request(), async () => undefined, paired))
-      .status
+    (
+      await playbackPreviewResponse(
+        request(),
+        () => Promise.resolve(undefined),
+        paired
+      )
+    ).status
   ).toBe(204);
   let read = false;
   const denied = () => {
@@ -55,30 +60,37 @@ test("metadata hides private descriptors; absent or unauthorized sources do no i
     (
       await playbackPreviewResponse(
         request("0"),
-        async () => {
-          read = true;
-          return source();
-        },
+        () =>
+          Promise.try(() => {
+            read = true;
+            return source();
+          }),
         denied
       )
     ).status
   ).toBe(404);
   expect(read).toBe(false);
   expect(
-    (await playbackPreviewResponse(request("99"), async () => source(), paired))
-      .status
+    (
+      await playbackPreviewResponse(
+        request("99"),
+        () => Promise.resolve(source()),
+        paired
+      )
+    ).status
   ).toBe(404);
 });
 
 test("image reads deduplicate and enforce byte, raster dimension and signature limits", async () => {
   let calls = 0;
-  const read = createPreviewImages((async () => {
-    calls++;
-    return picture();
-  }) as typeof fetch);
+  const read = createPreviewImages((() =>
+    Promise.try(() => {
+      calls++;
+      return picture();
+    })) as typeof fetch);
   const a = await playbackPreviewResponse(
     request("0"),
-    async () => source(),
+    () => Promise.resolve(source()),
     paired,
     read
   );
@@ -86,7 +98,7 @@ test("image reads deduplicate and enforce byte, raster dimension and signature l
   expect(a.headers.get("content-type")).toBe("image/png");
   await playbackPreviewResponse(
     request("0"),
-    async () => source(),
+    () => Promise.resolve(source()),
     paired,
     read
   );
@@ -100,17 +112,17 @@ test("image reads deduplicate and enforce byte, raster dimension and signature l
     ["image/png", large],
     ["image/jpeg", new TextEncoder().encode("NOT AN IMAGE")],
   ] as const) {
-    const read = createPreviewImages(
-      (async () =>
+    const read = createPreviewImages((() =>
+      Promise.resolve(
         new Response(bytes, {
           headers: { "content-type": type },
-        })) as typeof fetch
-    );
+        })
+      )) as typeof fetch);
     expect(
       (
         await playbackPreviewResponse(
           request("0"),
-          async () => source(),
+          () => Promise.resolve(source()),
           paired,
           read
         )

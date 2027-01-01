@@ -228,9 +228,10 @@ test("nothing begins on a connection that is gone", async () => {
 
 test("sharing that ends while live sharing still loads opens no picker and no microphone", async () => {
   const sharer = {
-    audioInputs: async () => happened.push("asks for the microphone"),
-    end: async () => happened.push("ends"),
-    start: async () => happened.push("captures"),
+    audioInputs: () =>
+      Promise.resolve(happened.push("asks for the microphone")),
+    end: () => Promise.resolve(happened.push("ends")),
+    start: () => Promise.resolve(happened.push("captures")),
   } as never;
   let current: ReturnType<Parameters<typeof connectSharing>[0]["live"]> = null;
   const sharing = connectSharing({

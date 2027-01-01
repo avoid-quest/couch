@@ -4,9 +4,11 @@ import { keepScreenAwake } from "../src/client/screen-wake-lock";
 
 class ScreenLock extends EventTarget {
   released = false;
-  async release() {
-    this.released = true;
-    this.dispatchEvent(new Event("release"));
+  release() {
+    return Promise.try(() => {
+      this.released = true;
+      this.dispatchEvent(new Event("release"));
+    });
   }
 }
 
@@ -21,12 +23,13 @@ function fixture() {
     isSecureContext: true,
     navigator: {
       wakeLock: {
-        request: async (type: string) => {
-          requests.push(type);
-          const lock = new ScreenLock();
-          locks.push(lock);
-          return lock;
-        },
+        request: (type: string) =>
+          Promise.try(() => {
+            requests.push(type);
+            const lock = new ScreenLock();
+            locks.push(lock);
+            return lock;
+          }),
       },
     },
   });

@@ -56,11 +56,12 @@ test("a read that failed isn't kept as no light: the next showing reads the pict
     ImageData: globals.ImageData,
   };
   let reachable = false;
-  globals.fetch = async () => {
-    if (!reachable) throw new TypeError("Failed to fetch");
-    return new Response("picture");
-  };
-  globals.createImageBitmap = async () => ({ close() {} });
+  globals.fetch = () =>
+    Promise.try(() => {
+      if (!reachable) throw new TypeError("Failed to fetch");
+      return new Response("picture");
+    });
+  globals.createImageBitmap = () => Promise.resolve({ close() {} });
   globals.ImageData = class {
     data = new Uint8ClampedArray(16 * 16 * 4);
   };
@@ -94,14 +95,15 @@ test("a picture of a kind Core never reads is asked for once, and has no light",
     createImageBitmap: globals.createImageBitmap,
   };
   let asked = 0;
-  globals.fetch = async () => {
-    asked++;
-    return Response.json(
-      { error: "Couldn't read that picture." },
-      { status: 415 }
-    );
-  };
-  globals.createImageBitmap = async () => ({ close() {} });
+  globals.fetch = () =>
+    Promise.try(() => {
+      asked++;
+      return Response.json(
+        { error: "Couldn't read that picture." },
+        { status: 415 }
+      );
+    });
+  globals.createImageBitmap = () => Promise.resolve({ close() {} });
   try {
     const credentials = { origin: "http://couch.test", token: "token" };
     for (let showing = 0; showing < 2; showing++)

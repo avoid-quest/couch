@@ -37,10 +37,11 @@ const request = (path: string, body?: unknown) =>
 
 test("only paired administrators and the native host can update a selected app", async () => {
   const calls: Array<[UpdateAction, string]> = [];
-  const invoke = async (action: UpdateAction, device: string) => {
-    calls.push([action, device]);
-    return state;
-  };
+  const invoke = (action: UpdateAction, device: string) =>
+    Promise.try(() => {
+      calls.push([action, device]);
+      return state;
+    });
   for (const caller of [null, identity("controller")]) {
     const response = await updateSettings(
       request("/api/updates/install", { version: "0.3.1" }),
@@ -63,10 +64,11 @@ test("only paired administrators and the native host can update a selected app",
 
 test("playback must be explicitly interrupted at the server install boundary", async () => {
   const calls: UpdateAction[] = [];
-  const invoke = async (action: UpdateAction) => {
-    calls.push(action);
-    return state;
-  };
+  const invoke = (action: UpdateAction) =>
+    Promise.try(() => {
+      calls.push(action);
+      return state;
+    });
   const blocked = await updateSettings(
     request("/api/updates/install", { version: "0.3.1" }),
     () => identity("administrator"),
@@ -94,15 +96,17 @@ test("playback must be explicitly interrupted at the server install boundary", a
 test("paired controllers can read release notes but cannot maintain media tools", async () => {
   let checks = 0;
   const helpers = {
-    read: async () => ({ status: "idle" as const, checkedAt: null, items: [] }),
-    check: async () => {
-      checks++;
-      return { status: "checking" as const, checkedAt: null, items: [] };
-    },
+    read: () =>
+      Promise.resolve({ status: "idle" as const, checkedAt: null, items: [] }),
+    check: () =>
+      Promise.try(() => {
+        checks++;
+        return { status: "checking" as const, checkedAt: null, items: [] };
+      }),
   };
   const services = {
     helpers,
-    releases: async () => ({ releases: [], more: false }),
+    releases: () => Promise.resolve({ releases: [], more: false }),
   };
   expect(
     (
@@ -164,10 +168,11 @@ test("malformed versions and target IDs never reach the native updater", async (
         await updateSettings(
           request(path, body),
           () => identity("administrator"),
-          async () => {
-            calls++;
-            return state;
-          }
+          () =>
+            Promise.try(() => {
+              calls++;
+              return state;
+            })
         )
       ).status
     ).toBe(400);

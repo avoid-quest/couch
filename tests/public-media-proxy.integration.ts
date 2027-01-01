@@ -118,10 +118,11 @@ async function interrupted(mode = "resume") {
   const proxy = await createPublicMediaProxy(
     cancellation.signal,
     undefined,
-    async (hostname) => {
-      assert.equal(hostname, "public.test");
-      return [{ address: "127.0.0.1", family: 4 }];
-    }
+    (hostname) =>
+      Promise.try(() => {
+        assert.equal(hostname, "public.test");
+        return [{ address: "127.0.0.1", family: 4 }];
+      })
   );
   const failures: Error[] = [];
   void proxy.failure.then((error) => failures.push(error));
@@ -236,20 +237,22 @@ void test("an interrupted POST upload is never replayed", async () => {
 
 void test("a read that fails after its last byte is whole, and one that fails before it ends the playback", async (t) => {
   let length = 8;
-  t.mock.method(RetryAgent.prototype, "request", async () => ({
-    statusCode: 200,
-    headers: { "content-length": String(length) },
-    body: Readable.from(
-      (async function* () {
-        yield Buffer.from("segments");
-        throw new Error("Request failed with status 416");
-      })()
-    ),
-  }));
+  t.mock.method(RetryAgent.prototype, "request", () =>
+    Promise.try(() => ({
+      statusCode: 200,
+      headers: { "content-length": String(length) },
+      body: Readable.from(
+        (function* () {
+          yield Buffer.from("segments");
+          throw new Error("Request failed with status 416");
+        })()
+      ),
+    }))
+  );
   const proxy = await createPublicMediaProxy(
     new AbortController().signal,
     undefined,
-    async () => [{ address: "127.0.0.1", family: 4 }]
+    () => Promise.resolve([{ address: "127.0.0.1", family: 4 }])
   );
   try {
     assert.equal(
@@ -320,11 +323,12 @@ void test("HTTP forwarding pins the checked address, preserves Host and rechecks
   const proxy = await createPublicMediaProxy(
     new AbortController().signal,
     undefined,
-    async (hostname) => {
-      names.push(hostname);
-      if (hostname !== "public.test") throw new Error("private address");
-      return [{ address: "127.0.0.1", family: 4 }];
-    }
+    (hostname) =>
+      Promise.try(() => {
+        names.push(hostname);
+        if (hostname !== "public.test") throw new Error("private address");
+        return [{ address: "127.0.0.1", family: 4 }];
+      })
   );
   try {
     assert.equal(
@@ -359,10 +363,11 @@ void test("CONNECT uses the checked address and closes established tunnels on ca
   const proxy = await createPublicMediaProxy(
     cancellation.signal,
     undefined,
-    async (hostname) => {
-      names.push(hostname);
-      return [{ address: "127.0.0.1", family: 4 }];
-    }
+    (hostname) =>
+      Promise.try(() => {
+        names.push(hostname);
+        return [{ address: "127.0.0.1", family: 4 }];
+      })
   );
   try {
     const established = await tunnel(proxy.url, `public.test:${port}`);

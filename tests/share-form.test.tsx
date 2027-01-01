@@ -36,18 +36,19 @@ void mock.module("../src/client/session/device-id", () => ({
 }));
 let state: Partial<ClientSessionState> = {},
   sent: Action[] = [];
-const send = async (action: Action): Promise<void> => void sent.push(action);
+const send = (action: Action): Promise<void> =>
+  Promise.resolve(void sent.push(action));
 let command = send;
 void mock.module("../src/client/session/session-context", () => ({
   useSessionGate: () => ({
     state,
     connected: true,
     localHost: false,
-    startLive: async () => ({ id: "share", audio: true, video: true }),
+    startLive: () => Promise.resolve({ id: "share", audio: true, video: true }),
     endLive: async () => {},
-    liveAudioInputs: async () => [],
+    liveAudioInputs: () => Promise.resolve([]),
     liveSharing: { current: () => null },
-    run: async (action: Action) => !!sent.push(action),
+    run: (action: Action) => Promise.resolve(!!sent.push(action)),
     command: (action: Action) => command(action),
   }),
 }));

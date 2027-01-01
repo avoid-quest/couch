@@ -39,8 +39,8 @@ const sent: unknown[] = [],
 const client = await import("../src/client/api/client");
 void mock.module("../src/client/api/client", () => ({
   ...client,
-  apiSend: async (_: unknown, path: string, body: unknown) =>
-    sent.push([path, body]),
+  apiSend: (_: unknown, path: string, body: unknown) =>
+    Promise.resolve(sent.push([path, body])),
 }));
 const session = await import("../src/client/session/session-context");
 void mock.module("../src/client/session/session-context", () => ({

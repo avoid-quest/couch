@@ -10,7 +10,7 @@ void mock.module("../src/client/session/session-context", () => ({
   useSessionGate: () => ({
     connected: true,
     state: undefined,
-    run: async () => true,
+    run: () => Promise.resolve(true),
     credentials: { origin: "http://couch", token: "test" },
     liveSharing: { setCaptureInput: async () => {} },
     setError() {},
@@ -44,10 +44,11 @@ const sentBodies: unknown[] = [];
 const realClient = await import("../src/client/api/client");
 void mock.module("../src/client/api/client", () => ({
   ...realClient,
-  apiSend: async (_credentials: unknown, _path: string, body: unknown) => {
-    sentBodies.push(body);
-    return body;
-  },
+  apiSend: (_credentials: unknown, _path: string, body: unknown) =>
+    Promise.try(() => {
+      sentBodies.push(body);
+      return body;
+    }),
 }));
 void mock.module("@tanstack/react-query", () => ({
   ...realQuery,

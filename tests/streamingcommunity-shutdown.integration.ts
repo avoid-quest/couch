@@ -78,9 +78,8 @@ void test("startup follows and saves a successful redirect while Core is open", 
 
 void test("unreachable discovery while active keeps the saved origin", async () => {
   const store = originStore("unreachable");
-  const request = (async () => {
-    throw new Error("Network unavailable");
-  }) as typeof fetch;
+  const request = (() =>
+    Promise.reject(new Error("Network unavailable"))) as typeof fetch;
   const origin = store.streamingCommunityOrigin();
   assert.equal(
     await healStreamingCommunityOrigin(

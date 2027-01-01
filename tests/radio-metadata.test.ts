@@ -17,11 +17,13 @@ const show = (title: string, more: Partial<LiveStatus> = {}): LiveStatus => ({
 function station(...answers: (LiveStatus | null | Error)[]) {
   setSystemTime(NOW);
   let reads = 0;
-  const metadata = createRadioMetadata(async () => {
-    const answer = answers[reads++] ?? null;
-    if (answer instanceof Error) throw answer;
-    return answer;
-  });
+  const metadata = createRadioMetadata(() =>
+    Promise.try(() => {
+      const answer = answers[reads++] ?? null;
+      if (answer instanceof Error) throw answer;
+      return answer;
+    })
+  );
   return {
     expire: metadata.expire,
     get: () => metadata.get("nts-1"),

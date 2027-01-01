@@ -26,7 +26,7 @@ for (const lost of [1, 50])
     const errors: string[] = [],
       pcm: Buffer[] = [];
     const source = createScheduledCapture(
-      async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+      () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
       (error) => errors.push(error)
     );
     t.after(() => source.close());
@@ -73,7 +73,7 @@ void test(
       }[] = [];
     let generation = 0;
     const source = createScheduledCapture(
-      async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+      () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
       (error) => errors.push(error)
     );
     t.after(() => source.close());
@@ -170,7 +170,7 @@ void test("a relaxed capture sends the relaxed decoder's 60 ms Opus and 100 ms P
   const errors: string[] = [],
     output: { wire: string; duration: number }[] = [];
   const source = createScheduledCapture(
-    async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+    () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
     (error) => errors.push(error),
     undefined,
     true
@@ -320,7 +320,7 @@ for (const [sampleRate, relaxed] of [
         );
       let encoder: ChildProcess | undefined;
       const source = createScheduledCapture(
-        async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+        () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
         (error) => errors.push(error),
         (child) => (encoder = child),
         relaxed
@@ -429,7 +429,7 @@ void test(
     const errors: string[] = [];
     let sequence = 0;
     const source = createScheduledCapture(
-      async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+      () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
       (error) => errors.push(error),
       (child) => {
         child.kill("SIGSTOP");
@@ -528,7 +528,7 @@ for (const [when, sampleRate, atStart, twice] of [
         stamps: number[] = [];
       let read: number | undefined;
       const source = createScheduledCapture(
-        async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+        () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
         (error) => errors.push(error)
       );
       source.subscribe((event) => {

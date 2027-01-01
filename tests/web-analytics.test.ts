@@ -17,8 +17,8 @@ function proxy(path: string, init?: RequestInit) {
 }
 
 test("the tracker stays on the fixed upstream and caches no cookies", async () => {
-  const upstream = spyOn(globalThis, "fetch").mockImplementation(
-    async (url, init) => {
+  const upstream = spyOn(globalThis, "fetch").mockImplementation((url, init) =>
+    Promise.try(() => {
       expect(new Request(url).url).toBe(
         "https://umami.net-work.studio/script.js"
       );
@@ -31,7 +31,7 @@ test("the tracker stays on the fixed upstream and caches no cookies", async () =
           "Set-Cookie": "session=private",
         },
       });
-    }
+    })
   );
   const response = await proxy("script.js", {
     headers: { Cookie: "private", Authorization: "Bearer private" },

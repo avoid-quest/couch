@@ -392,10 +392,11 @@ export async function mountUiAudit(
     },
     videoQualityPreference: { quality: "auto", setQuality: () => {} },
     screenWakeLock: { enabled: false, setEnabled: () => {} },
-    run: async (action: Action) => {
-      actions.push(action);
-      return true;
-    },
+    run: (action: Action) =>
+      Promise.try(() => {
+        actions.push(action);
+        return true;
+      }),
     setError: () => {},
     offerUndo: () => {},
     unpair: () => {},

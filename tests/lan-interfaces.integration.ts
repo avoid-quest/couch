@@ -29,17 +29,18 @@ function platform(t: TestContext, value: NodeJS.Platform) {
 }
 function command(t: TestContext, file: string, output: string | Error) {
   const original = childProcess.execFile;
-  const run = async (
+  const run = (
     path: string,
     _args: string[],
     options: childProcess.ExecFileOptions
-  ) => {
-    assert.equal(path, file);
-    assert.equal(options.windowsHide, true);
-    assert.ok(options.timeout! > 0);
-    if (output instanceof Error) throw output;
-    return { stdout: output, stderr: "" };
-  };
+  ) =>
+    Promise.try(() => {
+      assert.equal(path, file);
+      assert.equal(options.windowsHide, true);
+      assert.ok(options.timeout! > 0);
+      if (output instanceof Error) throw output;
+      return { stdout: output, stderr: "" };
+    });
   childProcess.execFile = Object.assign(run, {
     [promisify.custom]: run,
   }) as unknown as typeof childProcess.execFile;
@@ -131,28 +132,31 @@ void test("macOS uses hardware ports so Wi-Fi on en0 follows USB Ethernet", asyn
 for (const devtype of [true, false])
   void test(`Linux identifies wireless hardware ${devtype ? "with" : "without"} DEVTYPE=wlan`, async (t) => {
     platform(t, "linux");
-    t.mock.method(fs, "readdir", async () => [
-      "a-radio",
-      "office",
-      "guest",
-      "gone",
-    ]);
-    t.mock.method(fs, "realpath", async (path: PathLike) => {
-      const name = String(path).split("/").at(-1);
-      if (name === "gone") throw new Error("adapter removed");
-      return `/sys/devices/${name === "guest" ? "virtual" : "pci0000:00"}/net/${name}`;
-    });
-    t.mock.method(fs, "readFile", async (path: PathLike) =>
-      String(path).endsWith("/type")
-        ? "1\n"
-        : devtype && String(path).includes("/a-radio/")
-          ? "DEVTYPE=wlan\nINTERFACE=a-radio\n"
-          : "INTERFACE=office\n"
+    t.mock.method(fs, "readdir", () =>
+      Promise.resolve(["a-radio", "office", "guest", "gone"])
     );
-    t.mock.method(fs, "access", async (path: PathLike) => {
-      if (!String(path).endsWith("/a-radio/wireless"))
-        throw new Error("not wireless");
-    });
+    t.mock.method(fs, "realpath", (path: PathLike) =>
+      Promise.try(() => {
+        const name = String(path).split("/").at(-1);
+        if (name === "gone") throw new Error("adapter removed");
+        return `/sys/devices/${name === "guest" ? "virtual" : "pci0000:00"}/net/${name}`;
+      })
+    );
+    t.mock.method(fs, "readFile", (path: PathLike) =>
+      Promise.resolve(
+        String(path).endsWith("/type")
+          ? "1\n"
+          : devtype && String(path).includes("/a-radio/")
+            ? "DEVTYPE=wlan\nINTERFACE=a-radio\n"
+            : "INTERFACE=office\n"
+      )
+    );
+    t.mock.method(fs, "access", (path: PathLike) =>
+      Promise.try(() => {
+        if (!String(path).endsWith("/a-radio/wireless"))
+          throw new Error("not wireless");
+      })
+    );
     syncBuiltinESMExports();
     const priorities = await lanInterfacePriorities();
     assert.equal(

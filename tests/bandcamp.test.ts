@@ -61,49 +61,47 @@ const requestUrl = (input: RequestInfo | URL) =>
 
 test("Bandcamp search uses autocomplete_elastic with non-browser User-Agent, filters artists/unsafe links, and deduplicates", async () => {
   const seen: { url: string; init?: RequestInit }[] = [];
-  catalogueTransport.fetch = (async (
-    input: RequestInfo | URL,
-    init?: RequestInit
-  ) => {
-    seen.push({ url: requestUrl(input), init });
-    return Response.json({
-      auto: {
-        results: [
-          {
-            ...searchAlbum,
-            item_url_path: `https://arsider.bandcamp.com${searchAlbum.item_url_path}`,
-          },
-          {
-            ...searchTrack,
-            item_url_path: `https://arsider.bandcamp.com${searchTrack.item_url_path}`,
-          },
-          searchAlbum,
-          {
-            type: "b",
-            id: 303,
-            name: "Arsider",
-            item_url_root: "https://arsider.bandcamp.com",
-          },
-          {
-            ...searchAlbum,
-            id: 404,
-            item_url_path: "https://store.sigurros.com/album/takk",
-          },
-          {
-            ...searchAlbum,
-            id: 505,
-            item_url_path:
-              "https://arsider.bandcamp.comhttps://outside.example/album/album",
-          },
-          {
-            ...searchAlbum,
-            id: 606,
-            item_url_path: `${searchTrack.item_url_path}-wrong-kind`,
-          },
-        ],
-      },
-    });
-  }) as typeof fetch;
+  catalogueTransport.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+    Promise.try(() => {
+      seen.push({ url: requestUrl(input), init });
+      return Response.json({
+        auto: {
+          results: [
+            {
+              ...searchAlbum,
+              item_url_path: `https://arsider.bandcamp.com${searchAlbum.item_url_path}`,
+            },
+            {
+              ...searchTrack,
+              item_url_path: `https://arsider.bandcamp.com${searchTrack.item_url_path}`,
+            },
+            searchAlbum,
+            {
+              type: "b",
+              id: 303,
+              name: "Arsider",
+              item_url_root: "https://arsider.bandcamp.com",
+            },
+            {
+              ...searchAlbum,
+              id: 404,
+              item_url_path: "https://store.sigurros.com/album/takk",
+            },
+            {
+              ...searchAlbum,
+              id: 505,
+              item_url_path:
+                "https://arsider.bandcamp.comhttps://outside.example/album/album",
+            },
+            {
+              ...searchAlbum,
+              id: 606,
+              item_url_path: `${searchTrack.item_url_path}-wrong-kind`,
+            },
+          ],
+        },
+      });
+    })) as typeof fetch;
 
   const page = await browseBandcamp({ query: " arsider & jazz " });
   expect(seen).toHaveLength(1);
@@ -125,19 +123,20 @@ test("Bandcamp search uses autocomplete_elastic with non-browser User-Agent, fil
 
 test("Bandcamp search keeps limits, zero-padded art_id covers, and distinguishes empty results from challenge or malformed JSON", async () => {
   let calls = 0;
-  catalogueTransport.fetch = (async () => {
-    calls++;
-    return Response.json({
-      auto: {
-        results: Array.from({ length: 55 }, (_, index) => ({
-          ...searchAlbum,
-          id: 1_000 + index,
-          item_url_path: `${searchAlbum.item_url_path}-${index}`,
-          art_id: 978_734_060,
-        })),
-      },
-    });
-  }) as typeof fetch;
+  catalogueTransport.fetch = (() =>
+    Promise.try(() => {
+      calls++;
+      return Response.json({
+        auto: {
+          results: Array.from({ length: 55 }, (_, index) => ({
+            ...searchAlbum,
+            id: 1_000 + index,
+            item_url_path: `${searchAlbum.item_url_path}-${index}`,
+            art_id: 978_734_060,
+          })),
+        },
+      });
+    })) as typeof fetch;
 
   await expect(
     browseBandcamp({ query: "a".repeat(201) })
@@ -154,8 +153,8 @@ test("Bandcamp search keeps limits, zero-padded art_id covers, and distinguishes
     "https://f4.bcbits.com/img/a0978734060_10.jpg"
   );
 
-  catalogueTransport.fetch = (async () =>
-    Response.json({ auto: { results: [] } })) as typeof fetch;
+  catalogueTransport.fetch = (() =>
+    Promise.resolve(Response.json({ auto: { results: [] } }))) as typeof fetch;
   expect((await browseBandcamp({ query: "missing" })).items).toEqual([]);
 
   for (const body of [
@@ -164,7 +163,8 @@ test("Bandcamp search keeps limits, zero-padded art_id covers, and distinguishes
     JSON.stringify({}),
     JSON.stringify({ auto: { results: null } }),
   ]) {
-    catalogueTransport.fetch = (async () => new Response(body)) as typeof fetch;
+    catalogueTransport.fetch = (() =>
+      Promise.resolve(new Response(body))) as typeof fetch;
     await expect(browseBandcamp({ query: "tycho" })).rejects.toThrow(
       "Bandcamp's search didn't answer. Try again shortly."
     );
@@ -272,14 +272,15 @@ test("Bandcamp track and album pages resolve in one GET, verify streamable audio
     }),
   };
 
-  catalogueTransport.fetch = (async (input: RequestInfo | URL) => {
-    const href = requestUrl(input);
-    hits.push(href);
-    const body = pages[href];
-    return body
-      ? new Response(body)
-      : new Response("Not found", { status: 404 });
-  }) as typeof fetch;
+  catalogueTransport.fetch = ((input: RequestInfo | URL) =>
+    Promise.try(() => {
+      const href = requestUrl(input);
+      hits.push(href);
+      const body = pages[href];
+      return body
+        ? new Response(body)
+        : new Response("Not found", { status: 404 });
+    })) as typeof fetch;
 
   const trackPage = await browseBandcamp({ url: trackUrl });
   expect(hits).toEqual([trackUrl]);
@@ -382,40 +383,38 @@ test("Bandcamp fan pages browse in one GET, page with POST API, and Play all exp
     });
   };
 
-  catalogueTransport.fetch = (async (
-    input: RequestInfo | URL,
-    init?: RequestInit
-  ) => {
-    const url = requestUrl(input);
-    const method =
-      init?.method ?? (input instanceof Request ? input.method : "GET");
-    const body =
-      typeof init?.body === "string"
-        ? init.body
-        : init?.body instanceof Uint8Array
-          ? new TextDecoder().decode(init.body)
-          : undefined;
-    calls.push({ url, method, body });
-    if (url === "https://bandcamp.com/fan")
-      return new Response(
-        `<div id="pagedata" data-blob="${escapeAttr(blob)}"></div>`
-      );
-    if (url === FAN_API_URL) {
-      return Response.json({
-        items: [
-          collected(4, "t", "artist", "older"),
-          collected(5, "a", "label", "removed"),
-          collected(6, "a", "label", "second"),
-        ],
-        more_available: false,
-      });
-    }
-    if (url === "https://label.bandcamp.com/album/removed")
+  catalogueTransport.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+    Promise.try(() => {
+      const url = requestUrl(input);
+      const method =
+        init?.method ?? (input instanceof Request ? input.method : "GET");
+      const body =
+        typeof init?.body === "string"
+          ? init.body
+          : init?.body instanceof Uint8Array
+            ? new TextDecoder().decode(init.body)
+            : undefined;
+      calls.push({ url, method, body });
+      if (url === "https://bandcamp.com/fan")
+        return new Response(
+          `<div id="pagedata" data-blob="${escapeAttr(blob)}"></div>`
+        );
+      if (url === FAN_API_URL) {
+        return Response.json({
+          items: [
+            collected(4, "t", "artist", "older"),
+            collected(5, "a", "label", "removed"),
+            collected(6, "a", "label", "second"),
+          ],
+          more_available: false,
+        });
+      }
+      if (url === "https://label.bandcamp.com/album/removed")
+        return new Response("Not found", { status: 404 });
+      if (url.startsWith("https://label.bandcamp.com/album/"))
+        return new Response(albumPage(url));
       return new Response("Not found", { status: 404 });
-    if (url.startsWith("https://label.bandcamp.com/album/"))
-      return new Response(albumPage(url));
-    return new Response("Not found", { status: 404 });
-  }) as typeof fetch;
+    })) as typeof fetch;
 
   const page = await browseBandcampFan("https://www.bandcamp.com/fan/");
   expect(calls).toHaveLength(1);
@@ -510,45 +509,46 @@ test("Play all on a Bandcamp fan's list reads spare releases in place of a faile
     },
     item_cache: { collection: first },
   };
-  catalogueTransport.fetch = (async (input: RequestInfo | URL) => {
-    const url = requestUrl(input);
-    if (url === "https://bandcamp.com/fan")
+  catalogueTransport.fetch = ((input: RequestInfo | URL) =>
+    Promise.try(() => {
+      const url = requestUrl(input);
+      if (url === "https://bandcamp.com/fan")
+        return new Response(
+          `<div id="pagedata" data-blob="${escapeAttr(blob)}"></div>`
+        );
+      if (url === FAN_API_URL) {
+        return Response.json({
+          items: [
+            release(100, "gone", 250),
+            release(101, "long", 250),
+            release(102, "spare", 250),
+          ],
+          more_available: false,
+        });
+      }
+      if (url.endsWith("/gone"))
+        return new Response("Not found", { status: 404 });
+      const slug = url.split("/").at(-1)!;
+      const count = slug.startsWith("head-") ? 1 : 250;
       return new Response(
-        `<div id="pagedata" data-blob="${escapeAttr(blob)}"></div>`
+        tralbumHtml({
+          ogUrl: url,
+          jsonLd: { name: slug, byArtist: { name: "label" } },
+          tralbum: {
+            id: 900,
+            artist: "label",
+            url,
+            trackinfo: Array.from({ length: count }, (_, index) => ({
+              id: 9_000 + index,
+              track_num: index + 1,
+              title: `${slug} ${index}`,
+              title_link: `/track/${slug}-${index}`,
+              file: { "mp3-128": STREAM },
+            })),
+          },
+        })
       );
-    if (url === FAN_API_URL) {
-      return Response.json({
-        items: [
-          release(100, "gone", 250),
-          release(101, "long", 250),
-          release(102, "spare", 250),
-        ],
-        more_available: false,
-      });
-    }
-    if (url.endsWith("/gone"))
-      return new Response("Not found", { status: 404 });
-    const slug = url.split("/").at(-1)!;
-    const count = slug.startsWith("head-") ? 1 : 250;
-    return new Response(
-      tralbumHtml({
-        ogUrl: url,
-        jsonLd: { name: slug, byArtist: { name: "label" } },
-        tralbum: {
-          id: 900,
-          artist: "label",
-          url,
-          trackinfo: Array.from({ length: count }, (_, index) => ({
-            id: 9_000 + index,
-            track_num: index + 1,
-            title: `${slug} ${index}`,
-            title_link: `/track/${slug}-${index}`,
-            file: { "mp3-128": STREAM },
-          })),
-        },
-      })
-    );
-  }) as typeof fetch;
+    })) as typeof fetch;
 
   const page = await startBandcampFan("https://bandcamp.com/fan");
   expect(page.items).toHaveLength(4);

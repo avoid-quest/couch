@@ -254,11 +254,12 @@ test("a reported playback failure names neither the device nor a network address
     dsn: "https://public@sentry.example/1",
     defaultIntegrations: false,
     transport: () => ({
-      send: async (envelope) => {
-        sent.push(JSON.stringify(envelope));
-        return {};
-      },
-      flush: async () => true,
+      send: (envelope) =>
+        Promise.try(() => {
+          sent.push(JSON.stringify(envelope));
+          return {};
+        }),
+      flush: () => Promise.resolve(true),
     }),
   });
   const log = console.log;

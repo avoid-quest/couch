@@ -30,13 +30,15 @@ function fixture() {
         },
       ],
     },
-    run: async (action: Action, target?: string) => {
-      calls.push({ action, target });
-      return true;
-    },
-    command: async (action: Action, target?: string) => {
-      calls.push({ action, target });
-    },
+    run: (action: Action, target?: string) =>
+      Promise.try(() => {
+        calls.push({ action, target });
+        return true;
+      }),
+    command: (action: Action, target?: string) =>
+      Promise.try(() => {
+        calls.push({ action, target });
+      }),
   } as unknown as SessionGateValue;
   return { session, calls };
 }

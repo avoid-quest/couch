@@ -74,9 +74,12 @@ const delivery: MediaDelivery = {
 const options = {
   signal: new AbortController().signal,
   vp9: true,
-  fetch: Object.assign(async () => new Response("x", { status: 206 }), {
-    preconnect: () => {},
-  }),
+  fetch: Object.assign(
+    () => Promise.resolve(new Response("x", { status: 206 })),
+    {
+      preconnect: () => {},
+    }
+  ),
 };
 
 test("YouTube caps Shorts by width, prefers VP9 at 60 fps, and keeps separate sound, captions and all preview sheets", async () => {
@@ -123,7 +126,7 @@ picture.m3u8`;
   const selected = await selectYouTubeMedia(delivery, {
     ...options,
     vp9: false,
-    fetch: Object.assign(async () => new Response(text), {
+    fetch: Object.assign(() => Promise.resolve(new Response(text)), {
       preconnect: () => {},
     }),
   });
@@ -152,7 +155,7 @@ test("HLS comes before files, which YouTube sends hardly faster than they play, 
 2160.m3u8
 #EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=1920x1080,CODECS="vp09.00",AUDIO="sound"
 1080.m3u8`;
-  const fetch = Object.assign(async () => new Response(text), {
+  const fetch = Object.assign(() => Promise.resolve(new Response(text)), {
     preconnect: () => {},
   });
   const both = await selectYouTubeMedia(delivery, { ...options, fetch });
@@ -173,12 +176,14 @@ test("HLS comes before files, which YouTube sends hardly faster than they play, 
   expect(sound.source).toBe(audio.url);
 
   const refusing = Object.assign(
-    async (url: RequestInfo | URL, init?: RequestInit) =>
-      String(url) === master.url
-        ? new Response(text)
-        : new Headers(init?.headers).get("range") === "bytes=0-0"
-          ? new Response("x", { status: 206 })
-          : new Response(null, { status: 403 }),
+    (url: RequestInfo | URL, init?: RequestInit) =>
+      Promise.resolve(
+        String(url) === master.url
+          ? new Response(text)
+          : new Headers(init?.headers).get("range") === "bytes=0-0"
+            ? new Response("x", { status: 206 })
+            : new Response(null, { status: 403 })
+      ),
     { preconnect: () => {} }
   );
   const refused = await selectYouTubeMedia(delivery, {
@@ -206,7 +211,7 @@ avc.m3u8
 vp9.m3u8
 #EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=854x480,FRAME-RATE=30,CODECS="avc1.4D401F,mp4a.40.2",AUDIO="sound"
 small.m3u8`;
-  const fetch = Object.assign(async () => new Response(text), {
+  const fetch = Object.assign(() => Promise.resolve(new Response(text)), {
     preconnect: () => {},
   });
   const picture = async (more: object) =>
@@ -247,12 +252,13 @@ test("a refused picture falls back once and reuses the successful audio probe", 
     {
       ...options,
       fetch: Object.assign(
-        async (input: RequestInfo | URL) => {
-          calls.push(String(input));
-          return new Response(null, {
-            status: String(input).includes("1080") ? 403 : 206,
-          });
-        },
+        (input: RequestInfo | URL) =>
+          Promise.try(() => {
+            calls.push(String(input));
+            return new Response(null, {
+              status: String(input).includes("1080") ? 403 : 206,
+            });
+          }),
         { preconnect: () => {} }
       ),
     }
@@ -266,19 +272,20 @@ test("a refused picture falls back once and reuses the successful audio probe", 
 test("a login requirement is reported without invoking an extractor or sending a media request", async () => {
   const seenUrls: string[] = [];
   catalogueTransport.fetch = Object.assign(
-    async (input: RequestInfo | URL) => {
-      const target = String(input);
-      if (target === "https://news.example/article")
-        return new Response(
-          '<!-- <video src="/promo.mp4"> --><iframe src="//www.youtube-nocookie.com/embed/abcdefghijk"></iframe>',
-          { headers: { "content-type": "text/html" } }
-        );
-      seenUrls.push(target);
-      return Response.json({
-        playabilityStatus: { status: "LOGIN_REQUIRED" },
-        videoDetails: { videoId: "abcdefghijk", title: "A recording" },
-      });
-    },
+    (input: RequestInfo | URL) =>
+      Promise.try(() => {
+        const target = String(input);
+        if (target === "https://news.example/article")
+          return new Response(
+            '<!-- <video src="/promo.mp4"> --><iframe src="//www.youtube-nocookie.com/embed/abcdefghijk"></iframe>',
+            { headers: { "content-type": "text/html" } }
+          );
+        seenUrls.push(target);
+        return Response.json({
+          playabilityStatus: { status: "LOGIN_REQUIRED" },
+          videoDetails: { videoId: "abcdefghijk", title: "A recording" },
+        });
+      }),
     { preconnect: () => {} }
   );
   const resolve = createWebMediaResolver();
@@ -320,12 +327,14 @@ test("where HLS fails, a refused audio stream tries a second compatible audio, a
     {
       ...options,
       fetch: Object.assign(
-        async (input: RequestInfo | URL) => {
-          const target = String(input);
-          calls1.push(target);
-          if (target === audio.url) return new Response(null, { status: 403 });
-          return new Response("x", { status: 206 });
-        },
+        (input: RequestInfo | URL) =>
+          Promise.try(() => {
+            const target = String(input);
+            calls1.push(target);
+            if (target === audio.url)
+              return new Response(null, { status: 403 });
+            return new Response("x", { status: 206 });
+          }),
         { preconnect: () => {} }
       ),
     }
@@ -349,13 +358,14 @@ test("where HLS fails, a refused audio stream tries a second compatible audio, a
     {
       ...options,
       fetch: Object.assign(
-        async (input: RequestInfo | URL) => {
-          const target = String(input);
-          calls2.push(target);
-          if (target === audio.url || target === aac.url)
-            return new Response(null, { status: 403 });
-          return new Response("x", { status: 206 });
-        },
+        (input: RequestInfo | URL) =>
+          Promise.try(() => {
+            const target = String(input);
+            calls2.push(target);
+            if (target === audio.url || target === aac.url)
+              return new Response(null, { status: 403 });
+            return new Response("x", { status: 206 });
+          }),
         { preconnect: () => {} }
       ),
     }
@@ -379,13 +389,14 @@ test("where HLS fails, a refused audio stream tries a second compatible audio, a
     {
       ...options,
       fetch: Object.assign(
-        async (input: RequestInfo | URL) => {
-          const target = String(input);
-          calls3.push(target);
-          if (target.includes("1080") || target === master.url)
-            return new Response(null, { status: 403 });
-          return new Response("x", { status: 206 });
-        },
+        (input: RequestInfo | URL) =>
+          Promise.try(() => {
+            const target = String(input);
+            calls3.push(target);
+            if (target.includes("1080") || target === master.url)
+              return new Response(null, { status: 403 });
+            return new Response("x", { status: 206 });
+          }),
         { preconnect: () => {} }
       ),
     }
@@ -404,12 +415,14 @@ test("where HLS fails, a refused audio stream tries a second compatible audio, a
       ...options,
       vp9: false,
       fetch: Object.assign(
-        async (input: RequestInfo | URL) => {
-          const target = String(input);
-          webkitCalls.push(target);
-          if (target === master.url) return new Response(null, { status: 403 });
-          return new Response("x", { status: 206 });
-        },
+        (input: RequestInfo | URL) =>
+          Promise.try(() => {
+            const target = String(input);
+            webkitCalls.push(target);
+            if (target === master.url)
+              return new Response(null, { status: 403 });
+            return new Response("x", { status: 206 });
+          }),
         { preconnect: () => {} }
       ),
     }

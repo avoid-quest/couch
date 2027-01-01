@@ -48,7 +48,7 @@ void test(
       name: "Compressor fixture",
       admit: (id) => keys.some((key) => key.peerId === id),
       changed: () => {},
-      ffmpeg: async () => ffmpeg,
+      ffmpeg: () => Promise.resolve(ffmpeg),
     });
     let state: PlayerState | undefined;
     const group = core.group("compressed", (next) => {

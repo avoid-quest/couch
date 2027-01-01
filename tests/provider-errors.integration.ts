@@ -13,9 +13,7 @@ type Browse = NonNullable<Parameters<typeof createProviders>[0]["browse"]>;
 
 void test("the providers handler preserves a safe extraction error", async () => {
   const message = "This isn't available in your region.";
-  const bandcamp = async () => {
-    throw new ExtractionError(message);
-  };
+  const bandcamp = () => Promise.reject(new ExtractionError(message));
   const providers = createProviders({
     databasePath: ":memory:",
     browse: standIn<Browse>({ bandcamp }),
@@ -41,10 +39,11 @@ for (const error of [
 ]) {
   void test("unknown exceptions and lookalikes stay generic; failures are retried", async () => {
     let calls = 0;
-    const bandcamp = async () => {
-      if (++calls < 3) throw error;
-      return { title: "Recovered", items: [] };
-    };
+    const bandcamp = () =>
+      Promise.try(() => {
+        if (++calls < 3) throw error;
+        return { title: "Recovered", items: [] };
+      });
     const providers = createProviders({
       databasePath: ":memory:",
       browse: standIn<Browse>({ bandcamp }),
@@ -73,12 +72,13 @@ void test("a provider fetch timeout gets safe copy", async () => {
   const providers = createProviders({
     databasePath: ":memory:",
     browse: standIn<Browse>({
-      youtube: async () => {
-        throw new DOMException(
-          "https://private.example/?token=PRIVATE",
-          "TimeoutError"
-        );
-      },
+      youtube: () =>
+        Promise.reject(
+          new DOMException(
+            "https://private.example/?token=PRIVATE",
+            "TimeoutError"
+          )
+        ),
     }),
   });
   try {
@@ -128,15 +128,16 @@ for (const lasting of [true, false])
       () => {},
       () => {},
       {
-        resolveSource: async (entry) => {
-          if (entry.id === "two")
-            return { source: "https://media.example/two.mp4" };
-          throw lasting
-            ? new UnavailableError(
-                "This is copy-protected, so Couch can't play it."
-              )
-            : new ExtractionError("Couch can't play this page.");
-        },
+        resolveSource: (entry) =>
+          Promise.try(() => {
+            if (entry.id === "two")
+              return { source: "https://media.example/two.mp4" };
+            throw lasting
+              ? new UnavailableError(
+                  "This is copy-protected, so Couch can't play it."
+                )
+              : new ExtractionError("Couch can't play this page.");
+          }),
       }
     );
     const settled = async (status: string) => {

@@ -89,10 +89,11 @@ test("saved items keep what they were saved with when Twitch doesn't answer, and
   let asked = 0;
   const providers = createProviders({
     databasePath: ":memory:",
-    liveChannels: async () => {
-      asked++;
-      throw new Error("Unavailable");
-    },
+    liveChannels: () =>
+      Promise.try(() => {
+        asked++;
+        throw new Error("Unavailable");
+      }),
   });
   const post = (item: ProviderItem) =>
     providers.handle(

@@ -47,7 +47,7 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
         name: "Clock fixture",
         admit: (id) => keys.some((key) => key.peerId === id),
         changed: () => {},
-        ffmpeg: async () => ffmpeg,
+        ffmpeg: () => Promise.resolve(ffmpeg),
       });
       const group = core.group("live-clock", () => {});
       const server = createServer((request, response) => {
@@ -340,7 +340,7 @@ async function heard(t: TestContext, directory: string, seconds: number) {
     name: "Stream fixture",
     admit: (id) => id === key.peerId,
     changed: () => {},
-    ffmpeg: async () => ffmpeg,
+    ffmpeg: () => Promise.resolve(ffmpeg),
   });
   const group = core.group("stream", () => {});
   const server = createServer((request, response) => {

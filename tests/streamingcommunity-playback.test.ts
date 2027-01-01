@@ -43,23 +43,24 @@ describe("StreamingCommunity playback and inspect", () => {
 
   test("resolves watch URL and strips cross-origin VTT Referer", async () => {
     const seen: string[] = [];
-    const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      seen.push(url);
-      const referer = new Headers(init?.headers).get("referer");
-      if (url === watchPage) return new Response(watchHtml);
-      if (url === iframePage)
-        return new Response(`<iframe src="${VIX_EMBED}"></iframe>`);
-      if (url === VIX_EMBED) return new Response(vixHtml);
-      if (url === masterUrl) return new Response(VIX_MASTER);
-      if (url === VIX_THUMB_VTT) {
-        expect(referer).toBeNull();
-        return new Response(
-          "WEBVTT\n\n00:00:00.000 --> 00:00:16.000\nsprite-01.webp#xywh=0,0,180,101\n"
-        );
-      }
-      throw new Error(`Unexpected StreamingCommunity fetch: ${url}`);
-    }) as typeof fetch;
+    const fetchImpl = ((input: RequestInfo | URL, init?: RequestInit) =>
+      Promise.try(() => {
+        const url = String(input);
+        seen.push(url);
+        const referer = new Headers(init?.headers).get("referer");
+        if (url === watchPage) return new Response(watchHtml);
+        if (url === iframePage)
+          return new Response(`<iframe src="${VIX_EMBED}"></iframe>`);
+        if (url === VIX_EMBED) return new Response(vixHtml);
+        if (url === masterUrl) return new Response(VIX_MASTER);
+        if (url === VIX_THUMB_VTT) {
+          expect(referer).toBeNull();
+          return new Response(
+            "WEBVTT\n\n00:00:00.000 --> 00:00:16.000\nsprite-01.webp#xywh=0,0,180,101\n"
+          );
+        }
+        throw new Error(`Unexpected StreamingCommunity fetch: ${url}`);
+      })) as typeof fetch;
 
     const media = await resolveKitVideo(
       "https://streamingcommunityz.old/watch/66767",
@@ -92,26 +93,27 @@ describe("StreamingCommunity playback and inspect", () => {
 
   test("a chunked oversized playlist stops the read before the upstream finishes", async () => {
     let cancelled = false;
-    const request = (async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url === watchPage) return new Response(watchHtml);
-      if (url === iframePage)
-        return new Response(`<iframe src="${VIX_EMBED}"></iframe>`);
-      if (url === VIX_EMBED) return new Response(vixHtml);
-      if (url !== masterUrl) throw new Error("Unexpected origin");
-      let sent = 0;
-      return new Response(
-        new ReadableStream({
-          pull(controller) {
-            if (++sent > 12) controller.close();
-            else controller.enqueue(new Uint8Array(64 * 1024));
-          },
-          cancel() {
-            cancelled = true;
-          },
-        })
-      );
-    }) as typeof fetch;
+    const request = ((input: RequestInfo | URL) =>
+      Promise.try(() => {
+        const url = String(input);
+        if (url === watchPage) return new Response(watchHtml);
+        if (url === iframePage)
+          return new Response(`<iframe src="${VIX_EMBED}"></iframe>`);
+        if (url === VIX_EMBED) return new Response(vixHtml);
+        if (url !== masterUrl) throw new Error("Unexpected origin");
+        let sent = 0;
+        return new Response(
+          new ReadableStream({
+            pull(controller) {
+              if (++sent > 12) controller.close();
+              else controller.enqueue(new Uint8Array(64 * 1024));
+            },
+            cancel() {
+              cancelled = true;
+            },
+          })
+        );
+      })) as typeof fetch;
     await expect(
       resolveKitVideo(watchPage, {
         streamingCommunityOrigin: SC_ORIGIN,
@@ -132,10 +134,11 @@ describe("StreamingCommunity playback and inspect", () => {
       },
     });
     const calls: string[] = [];
-    const fetchImpl = (async (input: RequestInfo | URL) => {
-      calls.push(String(input));
-      return new Response(seriesHtml);
-    }) as typeof fetch;
+    const fetchImpl = ((input: RequestInfo | URL) =>
+      Promise.try(() => {
+        calls.push(String(input));
+        return new Response(seriesHtml);
+      })) as typeof fetch;
 
     await expect(
       resolveKitVideo(`${SC_ORIGIN}/it/titles/55-some-series`, {
@@ -155,7 +158,7 @@ describe("StreamingCommunity playback and inspect", () => {
     expect(
       await inspectKitVideo(watchPage, {
         streamingCommunityOrigin: SC_ORIGIN,
-        fetch: (async () => new Response(watchHtml)) as typeof fetch,
+        fetch: (() => Promise.resolve(new Response(watchHtml))) as typeof fetch,
       })
     ).toEqual({
       title: "In nome di altri",
@@ -178,17 +181,18 @@ describe("StreamingCommunity playback and inspect", () => {
         images: [{ type: "poster", filename: "poster.jpg" }],
       },
     });
-    const fetchImpl = (async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url === titlePage) return new Response(titleHtml);
-      if (url === watchPage) return new Response(watchHtml);
-      if (url === iframePage)
-        return new Response(`<iframe src="${VIX_EMBED}"></iframe>`);
-      if (url === VIX_EMBED) return new Response(vixHtml);
-      if (url === masterUrl) return new Response(VIX_MASTER);
-      if (url === VIX_THUMB_VTT) return new Response("WEBVTT\n");
-      throw new Error(`Unexpected SC movie title fetch: ${url}`);
-    }) as typeof fetch;
+    const fetchImpl = ((input: RequestInfo | URL) =>
+      Promise.try(() => {
+        const url = String(input);
+        if (url === titlePage) return new Response(titleHtml);
+        if (url === watchPage) return new Response(watchHtml);
+        if (url === iframePage)
+          return new Response(`<iframe src="${VIX_EMBED}"></iframe>`);
+        if (url === VIX_EMBED) return new Response(vixHtml);
+        if (url === masterUrl) return new Response(VIX_MASTER);
+        if (url === VIX_THUMB_VTT) return new Response("WEBVTT\n");
+        throw new Error(`Unexpected SC movie title fetch: ${url}`);
+      })) as typeof fetch;
 
     const media = await resolveKitVideo(titlePage, {
       streamingCommunityOrigin: SC_ORIGIN,
@@ -218,14 +222,15 @@ describe("StreamingCommunity playback and inspect", () => {
       await expect(
         resolveKitVideo(watchPage, {
           streamingCommunityOrigin: SC_ORIGIN,
-          fetch: (async (input: RequestInfo | URL) => {
-            const url = String(input);
-            requested.push(url);
-            if (url === watchPage) return new Response(watchHtml);
-            if (url === iframePage) return new Response(iframeBody);
-            if (url === VIX_EMBED) return new Response(embedBody);
-            throw new Error(`Must not reach untrusted host: ${url}`);
-          }) as typeof fetch,
+          fetch: ((input: RequestInfo | URL) =>
+            Promise.try(() => {
+              const url = String(input);
+              requested.push(url);
+              if (url === watchPage) return new Response(watchHtml);
+              if (url === iframePage) return new Response(iframeBody);
+              if (url === VIX_EMBED) return new Response(embedBody);
+              throw new Error(`Must not reach untrusted host: ${url}`);
+            })) as typeof fetch,
         })
       ).rejects.toBeInstanceOf(ExtractionError);
       expect(

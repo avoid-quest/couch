@@ -24,7 +24,7 @@ async function until(predicate: () => boolean) {
   }
 }
 
-void test("a screen reporting a film's duration before its speakers start keeps seeking available", async (t) => {
+void test("a screen reporting a film's duration before its speakers start keeps seeking available", (t) => {
   const states: PlayerState[] = [];
   const audio = createScheduledAudio({
     name: "Couch",
@@ -86,10 +86,11 @@ async function programme(t: TestContext) {
     name: "Run ownership",
     admit: () => false,
     changed() {},
-    ffmpeg: async () => {
-      queueMicrotask(() => requested++);
-      return "synthetic-ffmpeg";
-    },
+    ffmpeg: () =>
+      Promise.try(() => {
+        queueMicrotask(() => requested++);
+        return "synthetic-ffmpeg";
+      }),
     logError: (_id, _source, error) => errors.push(error),
   });
   const group = audio.group("programme", (state) => states.push(state));
@@ -237,7 +238,7 @@ void test("a live picture-only group plays on its plain timeline when the decode
     name: "Clock only",
     admit: () => false,
     changed() {},
-    ffmpeg: async () => "synthetic-ffmpeg",
+    ffmpeg: () => Promise.resolve("synthetic-ffmpeg"),
     logError() {},
   });
   const group = audio.group("pictures", (state) => states.push(state));

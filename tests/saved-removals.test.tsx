@@ -151,10 +151,9 @@ test("a removal that never reached Couch happens at Try again", async () => {
 test("what Couch refuses for good offers no Try again", async () => {
   const couch = page(["a"]);
   await couch.remove("a");
-  network.mockImplementation((async () =>
-    Response.json(
-      { error: "It's too late to undo this." },
-      { status: 410 }
+  network.mockImplementation((() =>
+    Promise.resolve(
+      Response.json({ error: "It's too late to undo this." }, { status: 410 })
     )) as typeof fetch);
   await couch.press("Undo");
   expect(line()).toEqual({ text: "Couldn't undo", button: undefined });

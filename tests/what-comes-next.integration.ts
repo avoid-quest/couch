@@ -36,9 +36,9 @@ async function songs(t: TestContext) {
     if (slow.has(name)) slow.set(name, response);
     else page(name, response);
   });
-  t.mock.method(dns.promises, "lookup", async () => [
-    { address: "93.184.216.34", family: 4 },
-  ]);
+  t.mock.method(dns.promises, "lookup", () =>
+    Promise.resolve([{ address: "93.184.216.34", family: 4 }])
+  );
   syncBuiltinESMExports();
   const core = await authorityFixture(t);
   t.after(async () => {

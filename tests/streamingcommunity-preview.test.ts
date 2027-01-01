@@ -15,10 +15,10 @@ afterEach(() => {
 });
 
 const serve = (answer: () => Response) => {
-  catalogueTransport.fetch = (async (input: RequestInfo | URL) =>
-    String(input) === preview
-      ? answer()
-      : new Response(null, { status: 404 })) as typeof fetch;
+  catalogueTransport.fetch = ((input: RequestInfo | URL) =>
+    Promise.resolve(
+      String(input) === preview ? answer() : new Response(null, { status: 404 })
+    )) as typeof fetch;
 };
 
 const failure = (status: number) => {

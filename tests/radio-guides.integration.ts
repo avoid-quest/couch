@@ -19,33 +19,36 @@ void test("generic source-scoped guides, explicit override, favourites, director
   Date.now = () => Date.parse("2026-10-24T23:45:00Z");
   const scratch = mkdtempSync(join(tmpdir(), "couch-radio-guides-"));
   const calls: string[] = [];
-  const request: typeof fetch = async (input) => {
-    const url = String(input);
-    calls.push(url);
-    if (!url.includes(".example") && !url.includes(".api.radio-browser.info"))
-      return new Response(null, { status: 404 });
-    if (url.includes(".api.radio-browser.info"))
-      return Response.json([
-        {
-          stationuuid: "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa",
-          name: "Directory",
-          url: "https://audio.example/dir",
-          tags: "Jazz, jazz ,Talk,Deep House",
-          bitrate: 128,
-        },
-      ]);
-    if (url.includes("bad-guide") && url.endsWith(".xml"))
-      return new Response("broken guide");
-    if (url.endsWith(".xml"))
+  const request: typeof fetch = (input) =>
+    Promise.try(() => {
+      const url = String(input);
+      calls.push(url);
+      if (!url.includes(".example") && !url.includes(".api.radio-browser.info"))
+        return new Response(null, { status: 404 });
+      if (url.includes(".api.radio-browser.info"))
+        return Response.json([
+          {
+            stationuuid: "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa",
+            name: "Directory",
+            url: "https://audio.example/dir",
+            tags: "Jazz, jazz ,Talk,Deep House",
+            bitrate: 128,
+          },
+        ]);
+      if (url.includes("bad-guide") && url.endsWith(".xml"))
+        return new Response("broken guide");
+      if (url.endsWith(".xml"))
+        return new Response(
+          url.includes("override")
+            ? xml.replaceAll("Night Shift", "Other programme")
+            : xml
+        );
       return new Response(
-        url.includes("override")
-          ? xml.replaceAll("Night Shift", "Other programme")
-          : xml
+        url.includes("no-guide")
+          ? m3u.replace(' x-tvg-url="guide.xml"', "")
+          : m3u
       );
-    return new Response(
-      url.includes("no-guide") ? m3u.replace(' x-tvg-url="guide.xml"', "") : m3u
-    );
-  };
+    });
   let radio = createRadio({
     databasePath: join(scratch, "couch.sqlite"),
     fetch: request,
@@ -157,25 +160,29 @@ void test("avoid radio lists Kit's stations under their saved IDs; browsing and 
   let liveCalls = 0;
   const radio = createRadio({
     databasePath: ":memory:",
-    fetch: async (input) => {
-      if (String(input) !== "https://www.nts.live/api/v2/live")
-        return new Response(null, { status: 404 });
-      liveCalls++;
-      return Response.json({
-        results: ["1", "2"].map((channel_name) => ({
-          channel_name,
-          now: slot("Night Shift", start, "Soul"),
-          next: slot("After Hours", start + hour, "Jazz"),
-        })),
-      });
-    },
+    fetch: (input) =>
+      Promise.try(() => {
+        if (String(input) !== "https://www.nts.live/api/v2/live")
+          return new Response(null, { status: 404 });
+        liveCalls++;
+        return Response.json({
+          results: ["1", "2"].map((channel_name) => ({
+            channel_name,
+            now: slot("Night Shift", start, "Soul"),
+            next: slot("After Hours", start + hour, "Jazz"),
+          })),
+        });
+      }),
   });
   try {
     const catalog = await radio.avoid();
     const listed = await readRadioSource(
       "https://radio.avoid.quest/playlist.m3u",
       avoidRadioPlaylistId,
-      async () => new Response(readFileSync("tests/fixtures/radio/avoid.m3u")),
+      () =>
+        Promise.resolve(
+          new Response(readFileSync("tests/fixtures/radio/avoid.m3u"))
+        ),
       new AbortController().signal
     );
     assert.deepEqual(
@@ -272,12 +279,13 @@ void test("the shows of all stations are read one station at a time, so Core pas
     reads = 0;
   const radio = createRadio({
     databasePath: ":memory:",
-    fetch: async () => {
-      reads++;
-      most = Math.max(most, ++together);
-      setImmediate(() => (together = 0));
-      return new Response(null, { status: 404 });
-    },
+    fetch: () =>
+      Promise.try(() => {
+        reads++;
+        most = Math.max(most, ++together);
+        setImmediate(() => (together = 0));
+        return new Response(null, { status: 404 });
+      }),
   });
   try {
     await radio.avoid();
@@ -402,7 +410,7 @@ void test("a forced avoid radio refresh after a finished one reads its stations 
   let changes = 0;
   const radio = createRadio({
     databasePath: ":memory:",
-    fetch: async () => new Response(null, { status: 404 }),
+    fetch: () => Promise.resolve(new Response(null, { status: 404 })),
     onChange: () => changes++,
   });
   try {
@@ -435,19 +443,20 @@ void test("a failed live read keeps the programme that is still on air", async (
   let failing = false;
   const radio = createRadio({
     databasePath: ":memory:",
-    fetch: async (input) => {
-      if (String(input) !== "https://www.nts.live/api/v2/live")
-        return new Response(null, { status: 404 });
-      liveCalls++;
-      if (failing) return new Response(null, { status: 500 });
-      return Response.json({
-        results: ["1", "2"].map((channel_name) => ({
-          channel_name,
-          now: slot("Night Shift", start),
-          next: slot("After Hours", start + hour),
-        })),
-      });
-    },
+    fetch: (input) =>
+      Promise.try(() => {
+        if (String(input) !== "https://www.nts.live/api/v2/live")
+          return new Response(null, { status: 404 });
+        liveCalls++;
+        if (failing) return new Response(null, { status: 500 });
+        return Response.json({
+          results: ["1", "2"].map((channel_name) => ({
+            channel_name,
+            now: slot("Night Shift", start),
+            next: slot("After Hours", start + hour),
+          })),
+        });
+      }),
   });
   try {
     const item = (await radio.avoid()).stations.find(

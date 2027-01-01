@@ -53,10 +53,11 @@ for (const source of sources) {
     const providers = createProviders({
       databasePath: ":memory:",
       browse: standIn<Browse>({
-        [source.provider]: async () => {
-          calls++;
-          return page;
-        },
+        [source.provider]: () =>
+          Promise.try(() => {
+            calls++;
+            return page;
+          }),
       }),
     });
     try {
@@ -97,11 +98,13 @@ for (const source of sources) {
   });
 
   void test(`${source.provider} continues only the selected anime and canonical episode`, async () => {
-    const resolve = createContinuationResolver(async (provider, url) => {
-      assert.equal(provider, source.provider);
-      assert.equal(url, source.series);
-      return page;
-    });
+    const resolve = createContinuationResolver((provider, url) =>
+      Promise.try(() => {
+        assert.equal(provider, source.provider);
+        assert.equal(url, source.series);
+        return page;
+      })
+    );
     const first = page.items[0]!;
     for (const url of [
       first.url,

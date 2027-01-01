@@ -287,7 +287,7 @@ async function savedNames(couch: Awaited<ReturnType<typeof authorityFixture>>) {
     .map(({ name }) => name);
 }
 
-void test("lists that each had an order of their own become one, and keep it", async (t) => {
+void test("lists that each had an order of their own become one, and keep it", (t) => {
   const directory = mkdtempSync(
     join(process.env.COUCH_DATA_DIR ?? tmpdir(), "older-")
   );

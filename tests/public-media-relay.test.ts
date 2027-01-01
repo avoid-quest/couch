@@ -48,15 +48,16 @@ function fixture() {
   const replies = new Map<string, (init?: RequestInit) => Response>();
   const requests: Array<{ url: string; headers: Headers }> = [];
   const probes: Array<{ url: string; headers: Headers }> = [];
-  const publicRequest = (async (input, init) => {
-    const url = String(input);
-    const headers = new Headers(init?.headers);
-    (headers.has("origin") ? probes : requests).push({ url, headers });
-    return (
-      replies.get(url)?.(init) ??
-      response(url, "bytes", { headers: { "Content-Type": "video/mp4" } })
-    );
-  }) as typeof fetch;
+  const publicRequest = ((input, init) =>
+    Promise.try(() => {
+      const url = String(input);
+      const headers = new Headers(init?.headers);
+      (headers.has("origin") ? probes : requests).push({ url, headers });
+      return (
+        replies.get(url)?.(init) ??
+        response(url, "bytes", { headers: { "Content-Type": "video/mp4" } })
+      );
+    })) as typeof fetch;
   const stuck: string[] = [];
   const relay = createPassThrough(
     (id) => current.has(id),
@@ -793,10 +794,11 @@ test("a refused playlist renews the item once, and the links Core gave read the 
   let runs = 0;
   const renewal = {
     current: { source },
-    renew: async () => {
-      runs++;
-      return { source: fresh };
-    },
+    renew: () =>
+      Promise.try(() => {
+        runs++;
+        return { source: fresh };
+      }),
   };
   const media = await f.relay.prepare(
     "playing",
@@ -850,14 +852,15 @@ test("a renewal reads a master whose address stayed the same afresh, with the re
   let runs = 0;
   const renewal = {
     current: { source },
-    renew: async () => {
-      runs++;
-      f.manifest(
-        source,
-        `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=3300000\n${renewed}\n`
-      );
-      return { source, headers: { Cookie: "session=renewed" } };
-    },
+    renew: () =>
+      Promise.try(() => {
+        runs++;
+        f.manifest(
+          source,
+          `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=3300000\n${renewed}\n`
+        );
+        return { source, headers: { Cookie: "session=renewed" } };
+      }),
   };
   const media = await f.relay.prepare(
     "playing",
@@ -901,18 +904,19 @@ test("a finished playlist's refused segment renews the item and reads its renewe
   let runs = 0;
   const renewal = {
     current: { source },
-    renew: async () => {
-      runs++;
-      f.manifest(variant, segments("new"));
-      for (const index of [1, 2])
-        f.replies.set(`https://media.example/${index}.ts?sig=old`, (init) =>
-          response(String(index), "", {
-            status: 403,
-            headers: init?.headers as HeadersInit,
-          })
-        );
-      return { source };
-    },
+    renew: () =>
+      Promise.try(() => {
+        runs++;
+        f.manifest(variant, segments("new"));
+        for (const index of [1, 2])
+          f.replies.set(`https://media.example/${index}.ts?sig=old`, (init) =>
+            response(String(index), "", {
+              status: 403,
+              headers: init?.headers as HeadersInit,
+            })
+          );
+        return { source };
+      }),
   };
   const media = await f.relay.prepare(
     "playing",
@@ -960,13 +964,14 @@ async function ageing(
     f.replies.set(at(name), () => response(source, "", { status: 403 }));
   const renewal = {
     current: { source },
-    renew: async () => {
-      for (const name of ["key", "v1.ts", "v2.ts", "a0.ts", "a1.ts", "a2.ts"])
-        refuse(name);
-      item.age++;
-      publish();
-      return { source };
-    },
+    renew: () =>
+      Promise.try(() => {
+        for (const name of ["key", "v1.ts", "v2.ts", "a0.ts", "a1.ts", "a2.ts"])
+          refuse(name);
+        item.age++;
+        publish();
+        return { source };
+      }),
   };
   const media = await f.relay.prepare(
     "playing",
@@ -1036,10 +1041,11 @@ test("an address renews the item once: a refused retry or an unchanged expiring 
   let runs = 0;
   const renewal = {
     current: { source: file },
-    renew: async () => {
-      runs++;
-      return { source: file };
-    },
+    renew: () =>
+      Promise.try(() => {
+        runs++;
+        return { source: file };
+      }),
   };
   const media = await f.relay.prepare(
     "playing",
@@ -1067,10 +1073,11 @@ test("an address renews the item once: a refused retry or an unchanged expiring 
       publicNetwork: true,
       renewal: {
         current: { source: expiring },
-        renew: async () => {
-          again++;
-          return { source: expiring };
-        },
+        renew: () =>
+          Promise.try(() => {
+            again++;
+            return { source: expiring };
+          }),
       },
     },
     {},
@@ -1097,10 +1104,11 @@ test("a 404 renews only when a fresh read repeats it", async () => {
   let runs = 0;
   const renewal = {
     current: { source },
-    renew: async () => {
-      runs++;
-      return { source };
-    },
+    renew: () =>
+      Promise.try(() => {
+        runs++;
+        return { source };
+      }),
   };
   const media = await f.relay.prepare(
     "playing",
@@ -1122,11 +1130,12 @@ test("a failed renewal is tried once more; a spent one that's refused lets a lat
   const renewal: NonNullable<Parameters<typeof f.relay.prepare>[1]["renewal"]> =
     {
       current: { source: stale },
-      renew: async () => {
-        if (runs++ === 0)
-          throw new Error("The website took too long to respond. Try again.");
-        return { source: fresh };
-      },
+      renew: () =>
+        Promise.try(() => {
+          if (runs++ === 0)
+            throw new Error("The website took too long to respond. Try again.");
+          return { source: fresh };
+        }),
     };
   const media = await f.relay.prepare(
     "playing",
@@ -1161,11 +1170,12 @@ test("a finished playlist's refused init file or key renews the item and reads i
   let runs = 0;
   const renewal = {
     current: { source },
-    renew: async () => {
-      runs++;
-      f.manifest(variant, segments("new"));
-      return { source };
-    },
+    renew: () =>
+      Promise.try(() => {
+        runs++;
+        f.manifest(variant, segments("new"));
+        return { source };
+      }),
   };
   const media = await f.relay.prepare(
     "playing",
@@ -1209,10 +1219,11 @@ test("an endless stream renews on each expiry its segments answered between", as
   const renewal: NonNullable<Parameters<typeof f.relay.prepare>[1]["renewal"]> =
     {
       current: { source },
-      renew: async () => {
-        publish(signatures[runs++]!);
-        return { source };
-      },
+      renew: () =>
+        Promise.try(() => {
+          publish(signatures[runs++]!);
+          return { source };
+        }),
     };
   const media = await f.relay.prepare(
     "playing",
@@ -1263,10 +1274,11 @@ test("an endless stream whose renewed segments are refused too spends its renewa
   const renewal: NonNullable<Parameters<typeof f.relay.prepare>[1]["renewal"]> =
     {
       current: { source },
-      renew: async () => {
-        publish(`r${++runs}`);
-        return { source };
-      },
+      renew: () =>
+        Promise.try(() => {
+          publish(`r${++runs}`);
+          return { source };
+        }),
     };
   const media = await f.relay.prepare(
     "playing",

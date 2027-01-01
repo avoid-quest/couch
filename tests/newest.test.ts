@@ -46,12 +46,13 @@ function couch(
   const newest = createNewest({
     databasePath,
     followed: () => follows.map(channel),
-    read: async ({ id }) => {
-      asked.push(id);
-      const answer = answers[id];
-      if (answer instanceof Error) throw answer;
-      return { items: answer ?? [], isWhole };
-    },
+    read: ({ id }) =>
+      Promise.try(() => {
+        asked.push(id);
+        const answer = answers[id];
+        if (answer instanceof Error) throw answer;
+        return { items: answer ?? [], isWhole };
+      }),
     onChange: () => settled.resolve(),
     now: () => time,
   });
@@ -296,12 +297,13 @@ test("a YouTube channel's feed gives its videos with their dates, without Shorts
     `${import.meta.dir}/fixtures/youtube-channel-feed.xml`
   ).text();
   catalogueTransport.fetch = Object.assign(
-    async (input: string | URL | Request) => {
-      asked.push(input instanceof Request ? input.url : String(input));
-      return new Response(feed, {
-        headers: { "Content-Type": "text/xml; charset=UTF-8" },
-      });
-    },
+    (input: string | URL | Request) =>
+      Promise.try(() => {
+        asked.push(input instanceof Request ? input.url : String(input));
+        return new Response(feed, {
+          headers: { "Content-Type": "text/xml; charset=UTF-8" },
+        });
+      }),
     { preconnect: () => {} }
   );
   const items = await newestYouTube(
@@ -324,19 +326,24 @@ test("with YouTube's feeds down a channel's Videos are read, and no other channe
   const feeds: string[] = [];
   const lists: string[] = [];
   catalogueTransport.fetch = Object.assign(
-    async (input: string | URL | Request) => {
-      feeds.push(input instanceof Request ? input.url : String(input));
-      return new Response("Error 503", { status: 503 });
-    },
+    (input: string | URL | Request) =>
+      Promise.try(() => {
+        feeds.push(input instanceof Request ? input.url : String(input));
+        return new Response("Error 503", { status: 503 });
+      }),
     { preconnect: () => {} }
   );
   const video = { ...track("video", 0), publishedAt: undefined };
-  const list = async ({ url = "" }) => {
-    lists.push(url);
-    return {
-      items: [video, { ...video, id: "playlist", kind: "collection" as const }],
-    };
-  };
+  const list = ({ url = "" }) =>
+    Promise.try(() => {
+      lists.push(url);
+      return {
+        items: [
+          video,
+          { ...video, id: "playlist", kind: "collection" as const },
+        ],
+      };
+    });
   const providers = createProviders({
     databasePath: ":memory:",
     browse: {
@@ -374,10 +381,11 @@ async function latestOf(
   page: ProviderItem,
   pages: Record<string, ProviderItem[]>
 ) {
-  const read = async ({ url = "" }) => ({
-    item: { ...page, url },
-    items: pages[url] ?? [],
-  });
+  const read = ({ url = "" }) =>
+    Promise.resolve({
+      item: { ...page, url },
+      items: pages[url] ?? [],
+    });
   const providers = createProviders({
     databasePath: ":memory:",
     browse: {

@@ -22,8 +22,8 @@ test("queueing a RaiPlay season reads its full JSON once while browsing retains 
     name: `Episode ${index}`,
     weblink: episode(index).url,
   }));
-  const request = spyOn(catalogueTransport, "fetch").mockImplementation(
-    async () => Response.json({ name: "Season", items })
+  const request = spyOn(catalogueTransport, "fetch").mockImplementation(() =>
+    Promise.resolve(Response.json({ name: "Season", items }))
   );
   try {
     const result = await createRaiPlayProgrammeLoader()(season);
@@ -41,16 +41,18 @@ test("queueing a RaiPlay season reads its full JSON once while browsing retains 
 
 test("RaiPlay search can continue when videos outnumber programmes", async () => {
   const request = Object.assign(
-    async () =>
-      Response.json({
-        agg: {
-          titoli: { cards: [], totale: 0 },
-          video: {
-            cards: [{ name: "Video 25", weblink: "/video/2026/12/v25.html" }],
-            totale: 25,
+    () =>
+      Promise.resolve(
+        Response.json({
+          agg: {
+            titoli: { cards: [], totale: 0 },
+            video: {
+              cards: [{ name: "Video 25", weblink: "/video/2026/12/v25.html" }],
+              totale: 25,
+            },
           },
-        },
-      }),
+        })
+      ),
     { preconnect: () => {} }
   );
   catalogueTransport.fetch = request;
@@ -62,8 +64,8 @@ test("RaiPlay search can continue when videos outnumber programmes", async () =>
 });
 
 test("RaiPlay queue expansion rejects a 501st episode even on the final page", async () => {
-  const request = spyOn(catalogueTransport, "fetch").mockImplementation(
-    async () =>
+  const request = spyOn(catalogueTransport, "fetch").mockImplementation(() =>
+    Promise.resolve(
       Response.json({
         name: "Season",
         items: Array.from({ length: 501 }, (_, index) => ({
@@ -71,6 +73,7 @@ test("RaiPlay queue expansion rejects a 501st episode even on the final page", a
           weblink: episode(index).url,
         })),
       })
+    )
   );
   try {
     await expect(
@@ -83,24 +86,26 @@ test("RaiPlay queue expansion rejects a 501st episode even on the final page", a
 });
 
 test("RaiPlay queue expansion deduplicates its first episode", async () => {
-  const load = createRaiPlayProgrammeLoader(async ({ url }) => {
-    if (url === programme) {
-      return {
-        title: "Show",
-        items: [
-          episode(0),
-          {
-            id: "season",
-            provider: "raiplay",
-            kind: "collection",
-            title: "Season",
-            url: season,
-          },
-        ],
-      };
-    }
-    return { items: [episode(0), episode(1)] };
-  });
+  const load = createRaiPlayProgrammeLoader(({ url }) =>
+    Promise.try(() => {
+      if (url === programme) {
+        return {
+          title: "Show",
+          items: [
+            episode(0),
+            {
+              id: "season",
+              provider: "raiplay",
+              kind: "collection",
+              title: "Season",
+              url: season,
+            },
+          ],
+        };
+      }
+      return { items: [episode(0), episode(1)] };
+    })
+  );
   expect((await load(programme)).items.map((item) => item.id)).toEqual([
     "episode-0",
     "episode-1",

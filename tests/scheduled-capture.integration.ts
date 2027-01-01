@@ -59,10 +59,11 @@ void test(
       name: "Picture fixture",
       admit: () => false,
       changed() {},
-      ffmpeg: async () => {
-        lookups++;
-        throw new Error("No audio decoder expected");
-      },
+      ffmpeg: () =>
+        Promise.try(() => {
+          lookups++;
+          throw new Error("No audio decoder expected");
+        }),
     });
     const group = core.group("pictures", (state) => states.push(state));
     t.after(async () => {
@@ -110,9 +111,7 @@ void test(
       name: "Picture fixture",
       admit: () => false,
       changed() {},
-      ffmpeg: async () => {
-        throw new Error("No audio decoder expected");
-      },
+      ffmpeg: () => Promise.reject(new Error("No audio decoder expected")),
     });
     const group = core.group("pictures", (state) => states.push(state));
     t.after(async () => {
@@ -191,7 +190,7 @@ void test(
   async (t) => {
     const errors: string[] = [];
     const source = createScheduledCapture(
-      async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+      () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
       (error) => errors.push(error)
     );
     t.after(() => source.close());
@@ -244,7 +243,7 @@ void test(
   async (t) => {
     for (const sampleRate of [48_000, 44_100]) {
       const source = createScheduledCapture(
-        async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+        () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
         () => {}
       );
       t.after(() => source.close());

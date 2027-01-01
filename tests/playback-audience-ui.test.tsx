@@ -35,10 +35,11 @@ const audience: PlaybackControls = {
   leave: true,
 };
 let state = fixture();
-const run = async (action: Action) => {
-  sent.push(action);
-  return true;
-};
+const run = (action: Action) =>
+  Promise.try(() => {
+    sent.push(action);
+    return true;
+  });
 let connected = true;
 void mock.module("../src/client/session/session-context", () => ({
   useSessionGate: () => ({
@@ -235,7 +236,7 @@ const buttons = (node: ReactNode) =>
     (element) => typeof element.props.onClick === "function"
   );
 
-test("Play/Pause can pause a started programme while it buffers", async () => {
+test("Play/Pause can pause a started programme while it buffers", () => {
   for (const status of ["playing", "loading", "paused"] as const) {
     state = {
       ...fixture(),
@@ -396,7 +397,7 @@ test("Join is heard on a muted device, from the bar, the page and Search, and on
     return [...sent];
   };
   expect(await press(run)).toEqual(joined);
-  expect(await press(async (action) => !sent.push(action))).toEqual(
+  expect(await press((action) => Promise.resolve(!sent.push(action)))).toEqual(
     joined.slice(0, 1)
   );
   sent.length = 0;

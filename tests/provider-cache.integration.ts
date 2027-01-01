@@ -110,10 +110,12 @@ void test("provider, query, URL and cursor remain distinct and resolved TTLs exp
   let now = realNow(),
     calls = 0;
   Date.now = () => now;
-  const providers = catalog(async () => {
-    calls++;
-    return page;
-  });
+  const providers = catalog(() =>
+    Promise.try(() => {
+      calls++;
+      return page;
+    })
+  );
   try {
     await Promise.all([
       providers.handle(request()),

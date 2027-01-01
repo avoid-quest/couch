@@ -81,10 +81,11 @@ const state = {
   },
 } as unknown as ClientSessionState;
 let sent: Action[] = [];
-const run = async (action: Action) => {
-  sent.push(action);
-  return true;
-};
+const run = (action: Action) =>
+  Promise.try(() => {
+    sent.push(action);
+    return true;
+  });
 const draw = async (children: ReactNode) => {
   [sent, rows] = [[], []];
   const router = createRouter({

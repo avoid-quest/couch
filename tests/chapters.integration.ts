@@ -21,10 +21,11 @@ function fixture(t: TestContext, resolve: () => MediaSource["chapters"]) {
     },
     () => {},
     {
-      resolveSource: async (entry) => ({
-        source: `https://media.example/${entry.id}-${entry.quality}.m3u8`,
-        chapters: resolve(),
-      }),
+      resolveSource: (entry) =>
+        Promise.resolve({
+          source: `https://media.example/${entry.id}-${entry.quality}.m3u8`,
+          chapters: resolve(),
+        }),
     }
   );
   t.after(() => {

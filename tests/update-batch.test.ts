@@ -44,20 +44,23 @@ function harness(initial = planned()) {
     changed: (next: UpdateBatch) => {
       current = next;
     },
-    helpers: async (resume: boolean) => {
-      events.push(resume ? "observe helpers" : "helpers");
-    },
-    install: async (item: UpdateBatch["items"][number], interrupt: boolean) => {
-      const persisted = restoreUpdateBatch(saved, 20)!;
-      expect(
-        persisted.items.find((value) => value.id === item.id)?.status
-      ).toBe("installing");
-      expect(interrupt).toBe(initial.interrupt === true);
-      events.push(`install ${item.id}`);
-    },
-    confirm: async (item: UpdateBatch["items"][number]) => {
-      events.push(`confirm ${item.id}`);
-    },
+    helpers: (resume: boolean) =>
+      Promise.try(() => {
+        events.push(resume ? "observe helpers" : "helpers");
+      }),
+    install: (item: UpdateBatch["items"][number], interrupt: boolean) =>
+      Promise.try(() => {
+        const persisted = restoreUpdateBatch(saved, 20)!;
+        expect(
+          persisted.items.find((value) => value.id === item.id)?.status
+        ).toBe("installing");
+        expect(interrupt).toBe(initial.interrupt === true);
+        events.push(`install ${item.id}`);
+      }),
+    confirm: (item: UpdateBatch["items"][number]) =>
+      Promise.try(() => {
+        events.push(`confirm ${item.id}`);
+      }),
   };
   return {
     actions,
@@ -142,9 +145,10 @@ test("dependency-only batches run maintenance and non-admin app batches skip it"
 
 test("partial failure keeps successful results and stops dependent host and app restarts", async () => {
   const run = harness();
-  run.actions.confirm = async (item) => {
-    if (item.id === "laptop") throw new Error("Still on the old release");
-  };
+  run.actions.confirm = (item) =>
+    Promise.try(() => {
+      if (item.id === "laptop") throw new Error("Still on the old release");
+    });
   await runUpdateBatch(planned(), run.actions);
   expect(run.current().items.map((item) => item.status)).toEqual([
     "updated",
@@ -167,9 +171,8 @@ test("partial failure keeps successful results and stops dependent host and app 
 
 test("helper failure is explicit and blocks all app restarts", async () => {
   const run = harness();
-  run.actions.helpers = async () => {
-    throw new Error("ffmpeg: download failed");
-  };
+  run.actions.helpers = () =>
+    Promise.reject(new Error("ffmpeg: download failed"));
   await runUpdateBatch(planned(), run.actions);
   expect(run.events).toEqual([]);
   expect(run.current().helperError).toBe("ffmpeg: download failed");
@@ -179,10 +182,11 @@ test("helper failure is explicit and blocks all app restarts", async () => {
 
 test("reload observes the saved install without repeating it, then resumes waiting steps", async () => {
   const run = harness();
-  run.actions.install = async (item) => {
-    run.events.push(item.id);
-    run.controller.abort();
-  };
+  run.actions.install = (item) =>
+    Promise.try(() => {
+      run.events.push(item.id);
+      run.controller.abort();
+    });
   await runUpdateBatch(planned(), run.actions);
   const restored = restoreUpdateBatch(run.saved(), 30)!;
   expect(restored.items[0]?.status).toBe("installing");
@@ -208,9 +212,8 @@ test("an uncertain restored install cannot advance the remaining batch", async (
   batch.helpers = "updated";
   batch.items[0] = { ...batch.items[0]!, status: "installing", startedAt: 12 };
   const run = harness(batch);
-  run.actions.confirm = async () => {
-    throw new Error("Could not confirm the running version");
-  };
+  run.actions.confirm = () =>
+    Promise.reject(new Error("Could not confirm the running version"));
   await runUpdateBatch(batch, run.actions);
   expect(run.events).toEqual([]);
   expect(run.current().items.map((item) => item.status)).toEqual([
@@ -224,9 +227,7 @@ test("an uncertain restored install cannot advance the remaining batch", async (
 test("playback rejection remains a failed step and is returned for explicit confirmation", async () => {
   const run = harness();
   const rejection = new Error("Updating will stop playback");
-  run.actions.install = async () => {
-    throw rejection;
-  };
+  run.actions.install = () => Promise.reject(rejection);
   expect(await runUpdateBatch(planned(), run.actions)).toBe(rejection);
   expect(run.current().items[0]?.status).toBe("failed");
   expect(run.current().items[0]?.error).toBe(rejection.message);
@@ -277,9 +278,10 @@ test("a suspended page cannot use old interruption permission for a later restar
   const run = harness(batch);
   let now = 20;
   run.actions.now = () => now;
-  run.actions.confirm = async () => {
-    now += batchLifetime;
-  };
+  run.actions.confirm = () =>
+    Promise.try(() => {
+      now += batchLifetime;
+    });
   await runUpdateBatch(batch, run.actions);
   expect(run.events).toEqual(["helpers", "install tv"]);
   expect(run.current().items[0]?.status).toBe("updated");

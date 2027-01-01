@@ -127,7 +127,8 @@ void test(
       hostToken,
       hostname: "127.0.0.1",
       port: Number(process.env.COUCH_PORT) || 0,
-      streamingCommunityFetch: async () => new Response("", { status: 503 }),
+      streamingCommunityFetch: () =>
+        Promise.resolve(new Response("", { status: 503 })),
     });
     const loads: Extract<PlaybackCommand, { type: "load" }>[] = [];
     let state: SessionState | undefined;

@@ -58,10 +58,12 @@ test("a video quality is offered for a pasted video, not for a song, a mix, a ra
 
 test("a page plays its own audio player, not a trailer in its social metadata", async () => {
   const fetch = Object.assign(
-    async () =>
-      new Response(
-        '<title>Concert &amp; Interview</title><meta property="og:video" content="https://media.example/promo.mp4"><audio src="/shows/file.mp3?edition=2"></audio>',
-        { headers: { "Content-Type": "text/html" } }
+    () =>
+      Promise.resolve(
+        new Response(
+          '<title>Concert &amp; Interview</title><meta property="og:video" content="https://media.example/promo.mp4"><audio src="/shows/file.mp3?edition=2"></audio>',
+          { headers: { "Content-Type": "text/html" } }
+        )
       ),
     { preconnect: () => {} }
   );
@@ -78,8 +80,10 @@ test("a page plays its own audio player, not a trailer in its social metadata", 
 
 const page = (html: string) =>
   Object.assign(
-    async () =>
-      new Response(html, { headers: { "Content-Type": "text/html" } }),
+    () =>
+      Promise.resolve(
+        new Response(html, { headers: { "Content-Type": "text/html" } })
+      ),
     {
       preconnect: () => {},
     }
@@ -180,8 +184,8 @@ test("a page that doesn't answer this time can be tried again; a refused page ca
     return createWebMediaResolver()(url).catch((error: unknown) => error);
   };
   for (const fetch of [
-    async () => new Response("down", { status: 503 }),
-    async () => new Response("slow down", { status: 429 }),
+    () => Promise.resolve(new Response("down", { status: 503 })),
+    () => Promise.resolve(new Response("slow down", { status: 429 })),
     async () =>
       Promise.reject(
         Object.assign(new Error("connect ECONNREFUSED"), {
@@ -218,7 +222,7 @@ test("a page that doesn't answer this time can be tried again; a refused page ca
           code: "ERR_NON_PUBLIC_ADDRESS",
         })
       ),
-    async () => new Response("gone", { status: 404 }),
+    () => Promise.resolve(new Response("gone", { status: 404 })),
   ])
     expect(await answers(fetch)).toBeInstanceOf(UnavailableError);
 });
@@ -231,7 +235,10 @@ test("a direct HLS link plays whether its server names it by type or by path", a
     ["https://media.example/live/master.m3u8", "application/octet-stream"],
   ] as const) {
     catalogueTransport.fetch = Object.assign(
-      async () => new Response(master, { headers: { "Content-Type": type } }),
+      () =>
+        Promise.resolve(
+          new Response(master, { headers: { "Content-Type": type } })
+        ),
       { preconnect: () => {} }
     );
     const media = await createWebMediaResolver()(url);
@@ -249,21 +256,22 @@ test("HTML-discovered HLS masters honor quality selection", async () => {
     "480p.m3u8",
   ].join("\n");
   const fetchHls = Object.assign(
-    async (input: RequestInfo | URL) => {
-      const target = String(input);
-      if (target.endsWith("/watch"))
-        return new Response(
-          '<title>Live Event</title><video src="/hls/master.m3u8"></video>',
-          {
-            headers: { "Content-Type": "text/html" },
-          }
-        );
-      if (target.endsWith("/hls/master.m3u8"))
-        return new Response(master, {
-          headers: { "Content-Type": "application/vnd.apple.mpegurl" },
-        });
-      return new Response("not found", { status: 404 });
-    },
+    (input: RequestInfo | URL) =>
+      Promise.try(() => {
+        const target = String(input);
+        if (target.endsWith("/watch"))
+          return new Response(
+            '<title>Live Event</title><video src="/hls/master.m3u8"></video>',
+            {
+              headers: { "Content-Type": "text/html" },
+            }
+          );
+        if (target.endsWith("/hls/master.m3u8"))
+          return new Response(master, {
+            headers: { "Content-Type": "application/vnd.apple.mpegurl" },
+          });
+        return new Response("not found", { status: 404 });
+      }),
     { preconnect: () => {} }
   );
   catalogueTransport.fetch = fetchHls;
@@ -304,20 +312,21 @@ test("generic web media resolution honors its configured timeoutMs deadline", as
 
 test("HTML-discovered HLS playlists fail closed on errors, preserve live/audio-only metadata, and reject DASH", async () => {
   catalogueTransport.fetch = Object.assign(
-    async (input: RequestInfo | URL) => {
-      const target = String(input);
-      if (target.endsWith("/page-404"))
-        return new Response('<video src="/missing.m3u8"></video>', {
-          headers: { "Content-Type": "text/html" },
-        });
-      if (target.endsWith("/page-503"))
-        return new Response('<video src="/outage.m3u8"></video>', {
-          headers: { "Content-Type": "text/html" },
-        });
-      if (target.endsWith("/outage.m3u8"))
-        return new Response("busy", { status: 503 });
-      return new Response("not found", { status: 404 });
-    },
+    (input: RequestInfo | URL) =>
+      Promise.try(() => {
+        const target = String(input);
+        if (target.endsWith("/page-404"))
+          return new Response('<video src="/missing.m3u8"></video>', {
+            headers: { "Content-Type": "text/html" },
+          });
+        if (target.endsWith("/page-503"))
+          return new Response('<video src="/outage.m3u8"></video>', {
+            headers: { "Content-Type": "text/html" },
+          });
+        if (target.endsWith("/outage.m3u8"))
+          return new Response("busy", { status: 503 });
+        return new Response("not found", { status: 404 });
+      }),
     { preconnect: () => {} }
   );
   await expect(
@@ -335,17 +344,18 @@ test("HTML-discovered HLS playlists fail closed on errors, preserve live/audio-o
     "seg1.aac",
   ].join("\n");
   catalogueTransport.fetch = Object.assign(
-    async (input: RequestInfo | URL) => {
-      const target = String(input);
-      if (target.endsWith("/radio-page"))
-        return new Response(
-          '<title>Late Night Radio</title><audio src="/stream/live.m3u8"></audio>',
-          { headers: { "Content-Type": "text/html" } }
-        );
-      return new Response(liveAudioPlaylist, {
-        headers: { "Content-Type": "application/vnd.apple.mpegurl" },
-      });
-    },
+    (input: RequestInfo | URL) =>
+      Promise.try(() => {
+        const target = String(input);
+        if (target.endsWith("/radio-page"))
+          return new Response(
+            '<title>Late Night Radio</title><audio src="/stream/live.m3u8"></audio>',
+            { headers: { "Content-Type": "text/html" } }
+          );
+        return new Response(liveAudioPlaylist, {
+          headers: { "Content-Type": "application/vnd.apple.mpegurl" },
+        });
+      }),
     { preconnect: () => {} }
   );
   const liveAudio = await createWebMediaResolver()(
@@ -357,9 +367,7 @@ test("HTML-discovered HLS playlists fail closed on errors, preserve live/audio-o
   expect(liveAudio.metadata?.endless).toBe(true);
 
   catalogueTransport.fetch = Object.assign(
-    async () => {
-      throw new Error("getaddrinfo ENOTFOUND redirect.invalid");
-    },
+    () => Promise.reject(new Error("getaddrinfo ENOTFOUND redirect.invalid")),
     { preconnect: () => {} }
   );
   await expect(
@@ -367,10 +375,12 @@ test("HTML-discovered HLS playlists fail closed on errors, preserve live/audio-o
   ).rejects.toThrow("The website didn't answer.");
 
   catalogueTransport.fetch = Object.assign(
-    async () =>
-      new Response('<video src="https://cdn.example/video.mpd"></video>', {
-        headers: { "Content-Type": "text/html" },
-      }),
+    () =>
+      Promise.resolve(
+        new Response('<video src="https://cdn.example/video.mpd"></video>', {
+          headers: { "Content-Type": "text/html" },
+        })
+      ),
     { preconnect: () => {} }
   );
   await expect(

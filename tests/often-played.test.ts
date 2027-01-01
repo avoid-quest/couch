@@ -181,16 +181,17 @@ test("saving what the house plays often keeps its new episodes in New, and what 
       const saved = providers.publishers();
       return [...saved, ...(await often(saved))];
     },
-    read: async () => ({
-      items: listed.map((title) => ({
-        id: title,
-        provider: "streamingcommunity" as const,
-        kind: "media" as const,
-        title,
-        url: `${site}/it/watch/42?e=${title.length}`,
-      })),
-      isWhole: true,
-    }),
+    read: () =>
+      Promise.resolve({
+        items: listed.map((title) => ({
+          id: title,
+          provider: "streamingcommunity" as const,
+          kind: "media" as const,
+          title,
+          url: `${site}/it/watch/42?e=${title.length}`,
+        })),
+        isWhole: true,
+      }),
     onChange: () => settled.resolve(),
     now: () => time,
   });

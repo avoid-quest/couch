@@ -111,7 +111,7 @@ const replacement: WebMediaSource = {
   publicNetwork: true,
   headers: { authorization: "private" },
   metadata: { title: "Replacement metadata", duration: 240 },
-  expiry: { at: Date.now() + 60_000, recover: async () => null },
+  expiry: { at: Date.now() + 60_000, recover: () => Promise.resolve(null) },
 };
 
 function recoveringSession(
@@ -190,14 +190,16 @@ void test("expiry recovery prepares public media for the new transport and sends
   let prepared:
     | { media: WebMediaSource; playbackId: string; signal: AbortSignal }
     | undefined;
-  const f = recoveringSession(async (media, playbackId, signal) => {
-    prepared = { media, playbackId, signal };
-    return {
-      ...media,
-      source: `http://127.0.0.1:3800/api/relay/${playbackId}/video`,
-      audioSource: `http://127.0.0.1:3800/api/relay/${playbackId}/audio`,
-    };
-  });
+  const f = recoveringSession((media, playbackId, signal) =>
+    Promise.try(() => {
+      prepared = { media, playbackId, signal };
+      return {
+        ...media,
+        source: `http://127.0.0.1:3800/api/relay/${playbackId}/video`,
+        audioSource: `http://127.0.0.1:3800/api/relay/${playbackId}/audio`,
+      };
+    })
+  );
   try {
     f.recovery.resolve(replacement);
     await flush();
@@ -327,7 +329,7 @@ for (const newerSeek of ["none", "absolute", "relative"] as const)
       title: "Custom captions",
     };
     const f = recoveringSession(
-      async (media) => media,
+      (media) => Promise.resolve(media),
       (session) => {
         session.observe({
           ...session.state.player,
@@ -417,7 +419,7 @@ void test("uploaded subtitles survive the retired Stop acknowledgement during ex
         source: "https://media.example/original.mp4",
         expiry: { at: 0, recover: () => recovery.promise },
       }),
-      prepareRecoveredSource: async (media) => media,
+      prepareRecoveredSource: (media) => Promise.resolve(media),
       observe: (player) => subtitles.observe(player),
       stopped: (id) => subtitles.stopped(id),
       moved: (from, to) => subtitles.moved(from, to),
@@ -481,7 +483,7 @@ void test("uploaded subtitles survive the retired Stop acknowledgement during ex
   }
 });
 
-void test("Core sends a new position anchor only when where it plays or how it moves changes", async () => {
+void test("Core sends a new position anchor only when where it plays or how it moves changes", () => {
   const store = openStore(":memory:");
   let now = 1_000_000;
   const clocks: { position: number; at: number; rate: number }[] = [];
@@ -528,7 +530,7 @@ void test("Core sends a new position anchor only when where it plays or how it m
   }
 });
 
-void test("a change or a repeated report keeps the position anchor, so it doesn't move back", async () => {
+void test("a change or a repeated report keeps the position anchor, so it doesn't move back", () => {
   const store = openStore(":memory:");
   let now = 1_000_000;
   const clocks: { position: number; at: number; rate: number }[] = [];
@@ -668,7 +670,7 @@ void test("starting an async source from idle skips stop, while replacing active
   }
 });
 
-void test("a load begins where the film is by now, also when the system's clock was set", async () => {
+void test("a load begins where the film is by now, also when the system's clock was set", () => {
   const store = openStore(":memory:");
   let now = 1_000_000;
   const starts: (number | undefined)[] = [];

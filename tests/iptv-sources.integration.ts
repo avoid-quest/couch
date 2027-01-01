@@ -13,11 +13,13 @@ void test("an edit with a null guide URL removes the guide and its programmes; a
   const xmltv = `<tv><channel id="one"><display-name>One</display-name></channel><programme channel="one" start="${stamp(-3_600_000)}" stop="${stamp(3_600_000)}"><title>News</title></programme></tv>`;
   const guide = createGuide({
     databasePath: ":memory:",
-    fetch: (async (input) =>
-      new Response(
-        String(input).endsWith(".xml")
-          ? xmltv
-          : '#EXTM3U\n#EXTINF:-1 tvg-id="one",One\nhttps://media.example/live.m3u8\n'
+    fetch: ((input) =>
+      Promise.resolve(
+        new Response(
+          String(input).endsWith(".xml")
+            ? xmltv
+            : '#EXTM3U\n#EXTINF:-1 tvg-id="one",One\nhttps://media.example/live.m3u8\n'
+        )
       )) as typeof fetch,
   });
   const call = (path: string, body?: unknown) =>

@@ -167,24 +167,27 @@ for (const scenario of scenarios)
     const data = zipSync({
       "mpv.app/Contents/MacOS/mpv": strToU8(program("mpv 0.41.0")),
     });
-    t.mock.method(globalThis, "fetch", async (input: string) => {
-      requests.push(input);
-      if (
-        input === "https://api.github.com/repos/mpv-player/mpv/releases/latest"
-      )
-        return Response.json({
-          tag_name: "v0.41.0",
-          assets: [
-            {
-              name: asset,
-              browser_download_url: url,
-              digest: `sha256:${createHash("sha256").update(data).digest("hex")}`,
-            },
-          ],
-        });
-      assert.equal(input, url);
-      return new Response(data);
-    });
+    t.mock.method(globalThis, "fetch", (input: string) =>
+      Promise.try(() => {
+        requests.push(input);
+        if (
+          input ===
+          "https://api.github.com/repos/mpv-player/mpv/releases/latest"
+        )
+          return Response.json({
+            tag_name: "v0.41.0",
+            assets: [
+              {
+                name: asset,
+                browser_download_url: url,
+                digest: `sha256:${createHash("sha256").update(data).digest("hex")}`,
+              },
+            ],
+          });
+        assert.equal(input, url);
+        return new Response(data);
+      })
+    );
 
     startHelpers(helpers);
     await helper("ffmpeg");

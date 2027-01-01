@@ -709,7 +709,7 @@ test("where no worklet plays well the page starts Live's sound itself, and none 
   }
 });
 
-async function room() {
+function room() {
   const player = new LivePlayer({}, false),
     core = cores.at(-1)!;
   const unlock = async () => {
@@ -732,7 +732,7 @@ const frameOf = (core: FixtureCore, ms: number) =>
   (1 + (core.runsSince! + ms - core.nowUs / 1000) / 1000) * 48_000;
 
 test("a room plays what came before its output ran, or before a tap allowed sound", async () => {
-  const { player, core, unlock, send } = await room();
+  const { player, core, unlock, send } = room();
   try {
     send(0, 30_000);
     core.runFrom(10_000_000);
@@ -754,7 +754,7 @@ test("a room plays what came before its output ran, or before a tap allowed soun
 });
 
 test("a room plays by its first readings, and slides to those of half a second without getting it all again", async () => {
-  const { player, core, unlock, send } = await room();
+  const { player, core, unlock, send } = room();
   try {
     core.runFrom(0);
     const node = await unlock(),
@@ -783,7 +783,7 @@ test("a room plays by its first readings, and slides to those of half a second w
 });
 
 test("a room whose next item is another one keeps the current one to its end", async () => {
-  const { player, core, unlock, send } = await room();
+  const { player, core, unlock, send } = room();
   try {
     core.runFrom(0);
     const node = await unlock();
@@ -800,8 +800,8 @@ test("a room whose next item is another one keeps the current one to its end", a
   }
 });
 
-test("a room that isn't allowed to play for ten minutes holds no more than Core sent ahead", async () => {
-  const { player, core, send } = await room();
+test("a room that isn't allowed to play for ten minutes holds no more than Core sent ahead", () => {
+  const { player, core, send } = room();
   try {
     let most = 0;
     for (let ms = 0; ms < 600_000; ms += 60) {
@@ -823,7 +823,7 @@ test("a room that isn't allowed to play for ten minutes holds no more than Core 
 });
 
 test("a new Sync delay, another output and a context that stopped move all the sound a room holds", async () => {
-  const { player, core, unlock, send } = await room();
+  const { player, core, unlock, send } = room();
   try {
     core.runFrom(0);
     const node = await unlock();
@@ -862,8 +862,8 @@ test("a new Sync delay, another output and a context that stopped move all the s
   }
 });
 
-test("a song that starts in a moment is before its beginning until then", async () => {
-  const { player, core } = await room();
+test("a song that starts in a moment is before its beginning until then", () => {
+  const { player, core } = room();
   try {
     core.runFrom(5_000_000);
     const progress = {
@@ -884,7 +884,7 @@ test("a song that starts in a moment is before its beginning until then", async 
   }
 });
 
-test("a page that only shows a room's picture still tells its Worker its clock", async () => {
+test("a page that only shows a room's picture still tells its Worker its clock", () => {
   const player = new LivePlayer({}, false);
   try {
     const feed = workers[0]!.feed!;
@@ -1103,7 +1103,7 @@ test("a page that starts Live's sound itself finds it in the shared ring, with n
 
 test("a room gets all its sound again though the shared ring still holds what it got before", () =>
   sharing(async () => {
-    const { player, core, unlock, send } = await room();
+    const { player, core, unlock, send } = room();
     try {
       core.runFrom(0);
       const { ring } = await unlock(),

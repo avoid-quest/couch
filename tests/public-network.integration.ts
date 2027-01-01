@@ -47,11 +47,12 @@ void test("lookup returns the exact checked answers and rejects mixed or empty D
   t.mock.method(
     dns.promises,
     "lookup",
-    async (_host: string, options: dns.LookupOptions) => {
-      calls++;
-      assert.equal(options.all, true);
-      return answers;
-    }
+    (_host: string, options: dns.LookupOptions) =>
+      Promise.try(() => {
+        calls++;
+        assert.equal(options.all, true);
+        return answers;
+      })
   );
   assert.deepEqual(await lookupPublic("public.test"), answers);
   assert.equal(calls, 1);
@@ -81,10 +82,11 @@ void test("literal and DNS private targets never reach a local sentinel", async 
   t.mock.method(
     dns.promises,
     "lookup",
-    async (_host: string, _options: dns.LookupOptions) => {
-      lookups++;
-      return [{ address: "127.0.0.1", family: 4 }];
-    }
+    (_host: string, _options: dns.LookupOptions) =>
+      Promise.try(() => {
+        lookups++;
+        return [{ address: "127.0.0.1", family: 4 }];
+      })
   );
   for (const host of [
     "127.0.0.1",
@@ -114,9 +116,9 @@ void test("Kit's sources leave Core's runtime through Kit's pinned client, which
   await once(server, "listening");
   t.after(() => closed(server));
   const port = (server.address() as AddressInfo).port;
-  t.mock.method(dns.promises, "lookup", async () => [
-    { address: "127.0.0.1", family: 4 },
-  ]);
+  t.mock.method(dns.promises, "lookup", () =>
+    Promise.resolve([{ address: "127.0.0.1", family: 4 }])
+  );
   for (const host of ["127.0.0.1", "[::ffff:127.0.0.1]", "private.test"]) {
     const radio = createRadio({
       databasePath: ":memory:",
@@ -140,9 +142,9 @@ void test("Kit's sources send no trace headers to a third party through Core's r
     received.push(request.headers);
     response.end("[]");
   });
-  t.mock.method(dns.promises, "lookup", async () => [
-    { address: "93.184.216.34", family: 4 },
-  ]);
+  t.mock.method(dns.promises, "lookup", () =>
+    Promise.resolve([{ address: "93.184.216.34", family: 4 }])
+  );
   for (const fetch of [undefined, publicFetch]) {
     const radio = createRadio({
       databasePath: ":memory:",
@@ -308,9 +310,9 @@ function transport(t: TestContext, route: (call: Call) => Spec) {
     server.close(() => resolve());
     return promise;
   });
-  t.mock.method(dns.promises, "lookup", async () => [
-    { address: "93.184.216.34", family: 4 },
-  ]);
+  t.mock.method(dns.promises, "lookup", () =>
+    Promise.resolve([{ address: "93.184.216.34", family: 4 }])
+  );
   const connect =
     (protocol: string) =>
     (options: { host: string; lookup: LookupFunction }) => {
@@ -425,12 +427,13 @@ void test("preview manifests and their image children retain DNS and redirect pu
       t.mock.method(
         dns.promises,
         "lookup",
-        async (host: string, _options: dns.LookupOptions) => [
-          {
-            address: host === "rebound.test" ? "127.0.0.1" : "93.184.216.34",
-            family: 4,
-          },
-        ]
+        (host: string, _options: dns.LookupOptions) =>
+          Promise.resolve([
+            {
+              address: host === "rebound.test" ? "127.0.0.1" : "93.184.216.34",
+              family: 4,
+            },
+          ])
       );
       const source = vttPreview("https://public.test/preview.vtt")!;
       const request = new Request(
@@ -438,7 +441,7 @@ void test("preview manifests and their image children retain DNS and redirect pu
       );
       const response = await playbackPreviewResponse(
         request,
-        async () => source,
+        () => Promise.resolve(source),
         () => {},
         createPreviewImages(),
         createPreviewResolver()
@@ -482,19 +485,20 @@ void test("every HLS preview hop retains public DNS and redirect checks, without
       t.mock.method(
         dns.promises,
         "lookup",
-        async (host: string, _options: dns.LookupOptions) => [
-          {
-            address: host === "rebound.test" ? "127.0.0.1" : "93.184.216.34",
-            family: 4,
-          },
-        ]
+        (host: string, _options: dns.LookupOptions) =>
+          Promise.resolve([
+            {
+              address: host === "rebound.test" ? "127.0.0.1" : "93.184.216.34",
+              family: 4,
+            },
+          ])
       );
       const request = new Request(
         `https://couch.test/api/playback-preview?playbackId=one${phase === "image" ? "&image=0" : ""}`
       );
       const response = await playbackPreviewResponse(
         request,
-        async () => hlsPreview("https://public.test/master.m3u8"),
+        () => Promise.resolve(hlsPreview("https://public.test/master.m3u8")),
         () => {},
         createPreviewImages(),
         createPreviewResolver()
@@ -533,9 +537,10 @@ void test("redirects cannot reach private literals, credentials or a rebound DNS
   t.mock.method(
     dns.promises,
     "lookup",
-    async (_host: string, _options: dns.LookupOptions) => [
-      { address: ++lookups === 1 ? "93.184.216.34" : "127.0.0.1", family: 4 },
-    ]
+    (_host: string, _options: dns.LookupOptions) =>
+      Promise.resolve([
+        { address: ++lookups === 1 ? "93.184.216.34" : "127.0.0.1", family: 4 },
+      ])
   );
   await assert.rejects(
     () => publicFetch("https://public.test/master.m3u8"),

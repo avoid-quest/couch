@@ -61,7 +61,7 @@ async function fixture(
     name: "Ahead fixture",
     admit: (id) => keys.some((key) => key.peerId === id),
     changed: () => {},
-    ffmpeg: async () => (opusLate || decoderLate ? late : ffmpeg),
+    ffmpeg: () => Promise.resolve(opusLate || decoderLate ? late : ffmpeg),
   });
   const states: ({ at: number } & Pick<
     PlayerState,
@@ -574,7 +574,7 @@ for (const source of [
         name: "Buffering fixture",
         admit: (id) => id === key.peerId || id === opusKey.peerId,
         changed: () => {},
-        ffmpeg: async () => ffmpeg,
+        ffmpeg: () => Promise.resolve(ffmpeg),
       });
       const relay = disconnectedHls
         ? createPassThrough(() => true, fetch)

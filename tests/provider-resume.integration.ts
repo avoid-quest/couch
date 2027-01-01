@@ -162,10 +162,12 @@ void test("alias history continues after the selected duplicate in its canonical
     title: `Occurrence ${index}`,
     url,
   }));
-  const resolve = createContinuationResolver(async () => ({
-    title: collection.title,
-    items,
-  }));
+  const resolve = createContinuationResolver(() =>
+    Promise.resolve({
+      title: collection.title,
+      items,
+    })
+  );
   for (const source of [
     url,
     "https://youtu.be/abcdefghijk",
@@ -384,7 +386,7 @@ for (const [when, startsAt, reported] of [
   ["on the way to its start", 62, 0],
   ["on the way to where someone sought", 0, 0],
 ] as const)
-  void test(`an item whose decoder broke ${when} starts a little earlier the next time`, async () => {
+  void test(`an item whose decoder broke ${when} starts a little earlier the next time`, () => {
     const store = openStore(":memory:"),
       commands: PlaybackCommand[] = [];
     const entry = {
@@ -473,10 +475,11 @@ function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
     () => {},
     {
       resolveSource: (item) => ({ source: item.source.slice(4) }),
-      resolveContinuation: async (entry) => ({
-        title: "One Piece",
-        entries: entries(entry),
-      }),
+      resolveContinuation: (entry) =>
+        Promise.resolve({
+          title: "One Piece",
+          entries: entries(entry),
+        }),
       now: () => (time += 1000),
     }
   );
@@ -700,10 +703,12 @@ for (const [kind, titles, next] of [
       title: `Show - Puntata del ${title}`,
       url: `https://www.raiplay.it/video/2026/12/show-${index}.html`,
     }));
-    const resolve = createContinuationResolver(async () => ({
-      title: "Show",
-      items,
-    }));
+    const resolve = createContinuationResolver(() =>
+      Promise.resolve({
+        title: "Show",
+        items,
+      })
+    );
     const list = await resolve(
       {
         id: "playing",

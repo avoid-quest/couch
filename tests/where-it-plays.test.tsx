@@ -84,7 +84,7 @@ test("a closed mixer stays closed when Now Playing replaces the mini player, and
         <DevicesButton
           state={state}
           connected
-          run={async () => true}
+          run={() => Promise.resolve(true)}
           className={className}
         />
       </SessionGateContext.Provider>
@@ -177,7 +177,11 @@ test("with shared requests off, a waiting source opens only in the window that p
     } as unknown as SessionGateValue;
     renderToStaticMarkup(
       <SessionGateContext.Provider value={gate}>
-        <DevicesButton state={state} connected run={async () => true} />
+        <DevicesButton
+          state={state}
+          connected
+          run={() => Promise.resolve(true)}
+        />
       </SessionGateContext.Provider>
     );
     return sheets[0]!.open;
