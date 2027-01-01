@@ -4,9 +4,8 @@ import { NotSaved, Problem } from "@/components/Problem";
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { airplayQuery } from "@/api/settings";
 import { SettingsRow, SettingsSection, SwitchRow } from "@/components/SettingsRow";
-import { Button } from "@avoid.quest/ui";
+import { Button, Confirm } from "@avoid.quest/ui";
 import type { AirPlayAvailability, AirPlayState } from "../../../../shared/airplay";
-import { Confirm } from "@/components/Confirm";
 
 /** The Couch receives AirPlay sound as a shared source; only an admin turns it on. */
 export function AirPlaySettings({

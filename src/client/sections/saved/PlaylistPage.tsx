@@ -1,10 +1,9 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Input, Label } from "@avoid.quest/ui";
+import { Button, Input, Label, Confirm } from "@avoid.quest/ui";
 import { SortableHandle, SortableItem, SortableList } from "@avoid.quest/ui/sortable";
 import { ApiError, apiSend } from "@/api/client";
 import { playlistQuery } from "@/api/playlists";
-import { Confirm } from "@/components/Confirm";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { PageHeader } from "@/components/PageHeader";
 import { PlayButton } from "@/components/PlayButton";

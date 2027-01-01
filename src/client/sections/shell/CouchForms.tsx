@@ -1,8 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Button, Input } from "@avoid.quest/ui";
+import { Button, Input, Confirm } from "@avoid.quest/ui";
 import { Problem } from "@/components/Problem";
 import { SettingsRow } from "@/components/SettingsRow";
-import { Confirm } from "@/components/Confirm";
 
 /** Another Couch's address, in first run, Settings and the Couch switch. children replace Connect, as first run's confirmation does. */
 export function AnotherCouchForm({

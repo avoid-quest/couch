@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { Button } from "@avoid.quest/ui";
-import { Confirm } from "@/components/Confirm";
+import { Button, Confirm } from "@avoid.quest/ui";
 import { RowOptions } from "@/components/RowMenu";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { AnotherCouchForm, ForgetCouchDialog } from "./CouchForms";

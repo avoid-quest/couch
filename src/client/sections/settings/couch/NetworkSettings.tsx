@@ -4,10 +4,9 @@ import { NotSaved, Problem } from "@/components/Problem";
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { lanHttpQuery, originDomainQuery } from "@/api/settings";
 import { SettingsRow, SettingsSection, SwitchRow } from "@/components/SettingsRow";
-import { Button, Input } from "@avoid.quest/ui";
+import { Button, Input, Confirm } from "@avoid.quest/ui";
 import { Advanced } from "../Advanced";
 import { LiveRelaySettings } from "./LiveRelaySettings";
-import { Confirm } from "@/components/Confirm";
 
 type Props = {
   credentials: ApiCredentials;

@@ -7,7 +7,7 @@ import { claimCodeQuery, devicesQuery } from "@/api/devices";
 import { PairingDialog } from "@/components/PairingDialog";
 import { RowOptions } from "@/components/RowMenu";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Button, Empty, EmptyDescription, EmptyHeader, Input } from "@avoid.quest/ui";
+import { Button, Empty, EmptyDescription, EmptyHeader, Input, Confirm } from "@avoid.quest/ui";
 import { formatSeen } from "@/time-format";
 import { Link } from "@tanstack/react-router";
 import { Laptop, MonitorSmartphone, Plus, Smartphone, Tv } from "lucide-react";
@@ -18,7 +18,6 @@ import { isTouch, thisDevice } from "@/session/presentation";
 import { settingsPages } from "../../../../shared/settings-pages";
 import { SavedField } from "../SavedField";
 import { isToldAt } from "./device-change";
-import { Confirm } from "@/components/Confirm";
 
 /** A device's name after its glyph where its kind is known: a TV, the computer that runs Couch, this device; others are a phone or computer. */
 function DeviceName({
