@@ -223,15 +223,16 @@ const elements = (
       ? [node, ...elements(node.props.children)]
       : [];
 function read<T>(render: () => T): T {
-  const results: T[] = [];
+  const results: { value: T }[] = [];
   draw(
     createElement(function Read() {
-      results.push(render());
+      results.push({ value: render() });
       return null;
     })
   );
-  const [result] = results as [T];
-  return result;
+  const [result] = results;
+  if (!result) throw new Error("Nothing was drawn.");
+  return result.value;
 }
 const buttons = (node: ReactNode) =>
   elements(node).filter(
