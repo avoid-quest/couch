@@ -121,7 +121,7 @@ function RelatedItems({
   return (
     <section
       aria-label={title}
-      hidden={!summary.loading && !summary.error && !nearby.length}
+      hidden={connected && !summary.loading && !summary.error && !nearby.length}
       className="mt-10 min-w-0 space-y-4"
     >
       {!connected && (
