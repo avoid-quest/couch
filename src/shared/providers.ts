@@ -573,7 +573,9 @@ export function linkTarget(value: string): LinkTarget | undefined {
       url.password
     )
       return;
-  } catch {}
+  } catch {
+    return;
+  }
   for (const classify of linkClassifiers) {
     const target = classify(value);
     if (target) return target;
