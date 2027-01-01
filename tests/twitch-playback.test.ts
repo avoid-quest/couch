@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { ExtractionError, UnavailableError } from "../src/server/media-errors";
 import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
+import { present } from "./values.fixture";
 
 const TWITCH_MASTER = [
   "#EXTM3U",
@@ -211,21 +212,21 @@ describe("Twitch playback and inspect", () => {
       fetch,
     });
     expect(media).toBeDefined();
-    expect(media!.source).toContain(
+    expect(present(media).source).toContain(
       "https://usher.ttvnw.net/api/channel/hls/pgl.m3u8"
     );
-    expect(media!.hls).toBe(true);
-    expect(media!.hlsMaxHeight).toBe(720);
-    expect(media!.videoQualities).toEqual({
+    expect(present(media).hls).toBe(true);
+    expect(present(media).hlsMaxHeight).toBe(720);
+    expect(present(media).videoQualities).toEqual({
       best: "Up to 1080p60",
       "1080p": "Up to 1080p60",
       "720p": "Up to 720p60",
       "480p": "Up to 480p",
     });
-    expect(media!.preview).toBeUndefined();
-    expect(media!.publicNetwork).toBe(true);
-    expect(media!.renewal).toBeUndefined();
-    expect(media!.metadata).toEqual({
+    expect(present(media).preview).toBeUndefined();
+    expect(present(media).publicNetwork).toBe(true);
+    expect(present(media).renewal).toBeUndefined();
+    expect(present(media).metadata).toEqual({
       title: "Grand Final",
       thumbnail: "https://static-cdn.jtvnw.net/live.jpg",
       creator: { title: "PGL", url: "https://www.twitch.tv/pgl" },
@@ -236,12 +237,12 @@ describe("Twitch playback and inspect", () => {
       output: { picture: false, sound: true },
       fetch: twitchFixture().fetch,
     });
-    expect(soundOnly!.source).toBe(
+    expect(present(soundOnly).source).toBe(
       "https://video-weaver.mil02.hls.ttvnw.net/v1/playlist/audio_only.m3u8"
     );
-    expect(soundOnly!.hls).toBe(true);
-    expect(soundOnly!.hlsMaxHeight).toBeUndefined();
-    expect(soundOnly!.audioOnly).toBeUndefined();
+    expect(present(soundOnly).hls).toBe(true);
+    expect(present(soundOnly).hlsMaxHeight).toBeUndefined();
+    expect(present(soundOnly).audioOnly).toBeUndefined();
   });
 
   test("resolves VOD with native storyboard preview timing (grid and multi-sheet cues)", async () => {
@@ -251,16 +252,16 @@ describe("Twitch playback and inspect", () => {
         fetch: twitchFixture().fetch,
       }
     );
-    expect(gridMedia!.hls).toBe(true);
-    expect(gridMedia!.hlsMaxHeight).toBe(1080);
-    expect(gridMedia!.metadata).toEqual({
+    expect(present(gridMedia).hls).toBe(true);
+    expect(present(gridMedia).hlsMaxHeight).toBe(1080);
+    expect(present(gridMedia).metadata).toEqual({
       title: "Match Replay",
       thumbnail: "https://static-cdn.jtvnw.net/vod.jpg",
       duration: 3600,
       creator: { title: "PGL", url: "https://www.twitch.tv/pgl" },
       endless: false,
     });
-    expect(gridMedia!.preview).toEqual({
+    expect(present(gridMedia).preview).toEqual({
       images: [
         "https://d3vd9lfkzbru3h.cloudfront.net/vod/123456/storyboards/sheet-0.jpg",
       ],
@@ -294,17 +295,14 @@ describe("Twitch playback and inspect", () => {
         }).fetch,
       }
     );
-    expect(multiMedia!.preview?.metadata?.kind).toBe("cues");
-    if (multiMedia!.preview && "images" in multiMedia!.preview) {
-      expect(multiMedia!.preview.images).toEqual([
+    expect(present(multiMedia).preview?.metadata?.kind).toBe("cues");
+    expect(present(multiMedia).preview).toMatchObject({
+      images: [
         "https://d3vd9lfkzbru3h.cloudfront.net/vod/123456/storyboards/sheet-0.jpg",
         "https://d3vd9lfkzbru3h.cloudfront.net/vod/123456/storyboards/sheet-1.jpg",
-      ]);
-      expect(
-        multiMedia!.preview.metadata.kind === "cues" &&
-          multiMedia!.preview.metadata.cues.length
-      ).toBe(3);
-    }
+      ],
+      metadata: { kind: "cues", cues: { length: 3 } },
+    });
   });
 
   test("CloudFront only receives direct requests for this recording's storyboard index", async () => {
@@ -347,18 +345,18 @@ describe("Twitch playback and inspect", () => {
         fetch: twitchFixture().fetch,
       }
     );
-    expect(media!.hls).toBeUndefined();
-    expect(media!.hlsMaxHeight).toBeUndefined();
-    expect(media!.source).toStartWith(
+    expect(present(media).hls).toBeUndefined();
+    expect(present(media).hlsMaxHeight).toBeUndefined();
+    expect(present(media).source).toStartWith(
       "https://production.assets.clips.twitchcdn.net/clip-720.mp4?"
     );
-    expect(media!.videoQualities).toEqual({
+    expect(present(media).videoQualities).toEqual({
       best: "1080p60",
       "1080p": "1080p60",
       "720p": "720p60",
       "480p": "480p",
     });
-    expect(media!.metadata).toEqual({
+    expect(present(media).metadata).toEqual({
       title: "Clutch 1v4",
       thumbnail: "https://static-cdn.jtvnw.net/clip.jpg",
       duration: 30,
@@ -388,10 +386,10 @@ describe("Twitch playback and inspect", () => {
         }).fetch,
       }
     );
-    expect(aboveCap!.source).toStartWith(
+    expect(present(aboveCap).source).toStartWith(
       "https://production.assets.clips.twitchcdn.net/clip-720.mp4?"
     );
-    expect(aboveCap!.videoQualities?.["480p"]).toBe("720p60");
+    expect(present(aboveCap).videoQualities?.["480p"]).toBe("720p60");
   });
 
   test("maps offline, missing, DRM and untrusted hosts to typed errors and supports inspect", async () => {

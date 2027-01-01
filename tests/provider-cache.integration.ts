@@ -4,7 +4,7 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { createProviders } from "../src/server/providers/index";
 import type { BrowseRequest, ProviderPage } from "../src/shared/providers";
-import { statusOf } from "./values.fixture";
+import { present, statusOf } from "./values.fixture";
 
 const page: ProviderPage = { items: [], title: "Shared result" };
 const tick = () => nextTurn();
@@ -158,7 +158,7 @@ function slowCatalog() {
     return promise;
   });
   const finish = async (query: string) => {
-    running.get(query)!();
+    present(running.get(query))();
     running.delete(query);
     await tick();
   };
@@ -173,7 +173,7 @@ void test("more reads than Core makes at once wait their turn, and all answer", 
     );
     await tick();
     assert.equal(started.length, 13);
-    while (running.size) await finish(running.keys().next().value!);
+    while (running.size) await finish(present(running.keys().next().value));
     const all = await Promise.all(reads);
     assert.deepEqual(
       all.map((response) => response.status),
@@ -200,9 +200,9 @@ void test("a read canceled in line asks nobody, and one canceled upstream keeps 
     );
     await tick();
     inLine.abort();
-    assert.equal(await statusOf(reads[13]!), 502);
+    assert.equal(await statusOf(present(reads[13])), 502);
     first.abort();
-    assert.equal(await statusOf(reads[0]!), 502);
+    assert.equal(await statusOf(present(reads[0])), 502);
     await tick();
     assert.equal(started.length, 13);
     await finish("q0");

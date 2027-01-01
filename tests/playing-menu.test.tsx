@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import type { MenuAction } from "../src/client/components/RowMenu";
 import type { QueueEntry } from "../src/shared/protocol";
+import { present } from "./values.fixture";
 
 type Options = {
   mutationFn: (variables: unknown) => Promise<unknown>;
@@ -17,9 +18,9 @@ void mock.module("@tanstack/react-query", () => ({
   useMutation: (options: Options) => {
     latest = options;
     const mutate = (variables: unknown) =>
-      void latest!
+      void present(latest)
         .mutationFn(variables)
-        .catch((error) => latest!.onError(error, variables));
+        .catch((error) => present(latest).onError(error, variables));
     return { isPending: false, mutate };
   },
   useQuery: () => ({ data: { items: [] } }),
@@ -89,12 +90,12 @@ const show = () =>
 
 test("Try again saves the song that was pressed, also once the next one plays", async () => {
   show();
-  menu.find(({ label }) => label === "Save")!.run!();
+  present(present(menu.find(({ label }) => label === "Save")).run)();
   await Bun.sleep(0);
   current = song("Shida");
   show();
   expect(said).toMatchObject({ what: "Couldn't save" });
-  said!.retry!();
+  present(present(said).retry)();
   await Bun.sleep(0);
   const pelota = { reference: { kind: "queue", id: "Pelota" } };
   expect(sent).toEqual([pelota, pelota]);

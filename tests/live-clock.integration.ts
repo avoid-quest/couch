@@ -51,9 +51,10 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
       });
       const group = core.group("live-clock", () => {});
       const server = createServer((request, response) => {
-        const name = new URL(request.url!, "http://localhost").pathname.slice(
-          1
-        );
+        const name = new URL(
+          present(request.url),
+          "http://localhost"
+        ).pathname.slice(1);
         if (!/^(?:index\.m3u8|segment\d+\.ts)$/.test(name)) {
           response.writeHead(404).end();
           return;
@@ -158,7 +159,7 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
       assert.ok(address && typeof address === "object");
       const origin = `http://127.0.0.1:${address.port}`;
       async function receiver(index: number) {
-        const key = keys[index]!;
+        const key = present(keys[index]);
         const frames: { timestamp: number; bytes: Buffer }[] = [],
           metadata: SessionUpdateMetadata[] = [],
           groups: string[] = [];
@@ -238,7 +239,8 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
       await until(
         () =>
           second.frames.length >= 8 &&
-          first.frames.at(-1)!.timestamp >= second.frames.at(-1)!.timestamp &&
+          present(first.frames.at(-1)).timestamp >=
+            present(second.frames.at(-1)).timestamp &&
           [first, second].every((receiver) =>
             receiver.metadata.some(
               (item) => progressOf(item)?.playback_speed === 1000
@@ -261,11 +263,14 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
       };
       assertShared();
       for (const receiver of [first, second]) {
-        const point = receiver.metadata.findLast(
-          (item) => progressOf(item)?.playback_speed === 1000
-        )!;
+        const point = present(
+          receiver.metadata.findLast(
+            (item) => progressOf(item)?.playback_speed === 1000
+          )
+        );
         const expectedPts =
-          audioPts + (point.timestamp - first.frames[0]!.timestamp) / 1_000_000;
+          audioPts +
+          (point.timestamp - present(first.frames[0]).timestamp) / 1_000_000;
         assert.ok(
           Math.abs(
             present(progressOf(point)).track_progress / 1000 - expectedPts
@@ -287,7 +292,8 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
       await until(
         () =>
           second.frames.length >= leftAt + 5 &&
-          first.frames.at(-1)!.timestamp >= second.frames.at(-1)!.timestamp,
+          present(first.frames.at(-1)).timestamp >=
+            present(second.frames.at(-1)).timestamp,
         "Returning receiver did not rejoin"
       );
       assertShared();
@@ -305,7 +311,8 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
       const interval = codec === AudioCodec.PCM ? 100_000 : 60_000;
       for (let index = 1; index < first.frames.length; index++)
         assert.equal(
-          first.frames[index]!.timestamp - first.frames[index - 1]!.timestamp,
+          present(first.frames[index]).timestamp -
+            present(first.frames[index - 1]).timestamp,
           interval,
           "the existing receiver's clock must remain continuous across joins"
         );
@@ -344,7 +351,10 @@ async function heard(t: TestContext, directory: string, seconds: number) {
   });
   const group = core.group("stream", () => {});
   const server = createServer((request, response) => {
-    const name = new URL(request.url!, "http://localhost").pathname.slice(1);
+    const name = new URL(
+      present(request.url),
+      "http://localhost"
+    ).pathname.slice(1);
     if (!/^[\w-]+\.(?:m3u8|m4s|mp4|ts)$/.test(name)) {
       response.writeHead(404).end();
       return;
@@ -406,17 +416,19 @@ async function heard(t: TestContext, directory: string, seconds: number) {
   await until(
     () =>
       frames.length >= 2 &&
-      frames.at(-1)!.timestamp - frames[0]!.timestamp >= seconds * 1e6,
+      present(frames.at(-1)).timestamp - present(frames[0]).timestamp >=
+        seconds * 1e6,
     "The stream's last segment never played"
   );
   const audible = (second: number) =>
-    frames
-      .find(
+    present(
+      frames.find(
         (frame) =>
-          frame.timestamp - frames[0]!.timestamp <= second * 1e6 &&
-          frame.timestamp - frames[0]!.timestamp + 100_000 > second * 1e6
-      )!
-      .bytes.some((byte) => byte !== 0);
+          frame.timestamp - present(frames[0]).timestamp <= second * 1e6 &&
+          frame.timestamp - present(frames[0]).timestamp + 100_000 >
+            second * 1e6
+      )
+    ).bytes.some((byte) => byte !== 0);
   return { audible, metadata };
 }
 const tone = (
@@ -559,7 +571,7 @@ void test(
       `The clock stopped at ${latest()?.track_progress} ms`
     );
     assert.equal(
-      latest()!.track_duration,
+      present(latest()).track_duration,
       0,
       "a recording still in progress has no length"
     );

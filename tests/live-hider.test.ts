@@ -4,6 +4,7 @@ import { addStats, noStats } from "@avoid.quest/media/sync";
 
 import * as hiding from "../src/client/session/live-hider";
 import { createLiveSources } from "../src/client/session/live-sources";
+import { present } from "./values.fixture";
 
 const { createLiveHider } = hiding;
 const ms = 48;
@@ -36,15 +37,16 @@ function play(
 ) {
   const hider = createLiveHider(),
     length =
-      Math.floor((chunks.at(-1)!.frame + chunkFrames) / quantum) * quantum,
+      Math.floor((present(chunks.at(-1)).frame + chunkFrames) / quantum) *
+      quantum,
     sound = new Float32Array(length),
     right = new Float32Array(length),
     delays: number[] = [],
     stats = noStats(),
     queue = [...chunks];
   for (let now = 0; now < length; now += quantum) {
-    while (queue.length && queue[0]!.at <= now) {
-      const { frame, length } = queue.shift()!;
+    while (queue.length && present(queue[0]).at <= now) {
+      const { frame, length } = present(queue.shift());
       hider.push(chunkAt(frame, length), now + ahead);
     }
     hider.render(
@@ -59,7 +61,7 @@ function play(
     right,
     stats,
     delayAt: (second: number) =>
-      delays[Math.floor((second * 48_000) / quantum)]!,
+      present(delays[Math.floor((second * 48_000) / quantum)]),
   };
 }
 const silences = (sound: Float32Array) => {
@@ -83,7 +85,9 @@ const bend = (sound: ArrayLike<number>, from = 0, to = sound.length) => {
   for (let i = from + 2; i < to; i++)
     most = Math.max(
       most,
-      Math.abs(sound[i]! - 2 * sound[i - 1]! + sound[i - 2]!)
+      Math.abs(
+        present(sound[i]) - 2 * present(sound[i - 1]) + present(sound[i - 2])
+      )
     );
   return most;
 };
@@ -94,7 +98,7 @@ const delayOf = (sound: Float32Array, from: number) => {
   for (let d = 0; d < 120 * ms; d++) {
     let off = 0;
     for (let i = 0; i < 480 && off < best; i += 4)
-      off += (sound[from + i]! - note(from + i - d)) ** 2;
+      off += (present(sound[from + i]) - note(from + i - d)) ** 2;
     if (off < best) [best, delay] = [off, d];
   }
   return delay / ms;
@@ -351,7 +355,7 @@ test("bursts that aren't regular are waited for too", () => {
       arrivals(4000, (index) => {
         const at = (index + 1) * 5,
           burst = Math.ceil(at / everyMs);
-        return burst * everyMs - at + more[burst]!;
+        return burst * everyMs - at + present(more[burst]);
       })
     );
     const silent = silences(sound.subarray(2 * 48_000)).reduce(
@@ -422,7 +426,7 @@ test("nothing clicks as it goes back, speeds up, leaves sound out, falls silent 
   expect(stats.lost).toBe(1);
   expect(bend(sound)).toBeLessThan(2 * notesBend);
   expect(
-    right.every((sample, i) => Math.abs(sample + sound[i]! / 2) < 1e-4)
+    right.every((sample, i) => Math.abs(sample + present(sound[i]) / 2) < 1e-4)
   ).toBe(true);
 });
 
@@ -584,8 +588,8 @@ test("after what died away it goes on no sooner than where the sound ran out, th
         );
       let ranOutAt = -1;
       for (let now = 0; now < 1900 * ms; now += ms) {
-        while (queue.length && queue[0]!.at <= now)
-          hider.push(chunkAt(queue.shift()!.frame), now);
+        while (queue.length && present(queue[0]).at <= now)
+          hider.push(chunkAt(present(queue.shift()).frame), now);
         if (isHeldUp && hider.save().isDying) hider.stopped();
         hider.render(now, [sound]);
         const place = hider.save();
@@ -754,7 +758,7 @@ test("a stream that starts anew counts none of the last one's silences", () => {
     );
   for (let now = 0; now < 96_000; now += 48) {
     while (chunks[0] && chunks[0].at <= now)
-      hider.push(chunkAt(chunks.shift()!.frame), now);
+      hider.push(chunkAt(present(chunks.shift()).frame), now);
     hider.render(now, [new Float32Array(48)]);
   }
   hider.reset();
@@ -809,7 +813,7 @@ function playSources(
   };
   const started: Started[] = [],
     holds: { from: number; to: number }[] = [],
-    length = chunks.at(-1)!.at,
+    length = Math.floor(present(chunks.at(-1)).at),
     sound = new Float32Array(length),
     layers = new Uint8Array(length);
   let played = 0,
@@ -828,8 +832,8 @@ function playSources(
           )
         )
           continue;
-        sound[i]! += piece[i - from]!;
-        layers[i]!++;
+        sound[i] = present(sound[i]) + present(piece[i - from]);
+        layers[i] = present(layers[i]) + 1;
       }
     played = Math.max(played, frame);
   };
@@ -875,7 +879,7 @@ function playSources(
       if (when < context.now + context.baseLatency) late++;
       const from = Math.round(when * 48_000),
         begins = Math.round(offset * 48_000),
-        sound = this.set!.sound.subarray(
+        sound = present(this.set).sound.subarray(
           begins,
           begins + Math.floor(duration * 48_000) + 1
         );
@@ -947,7 +951,7 @@ function playSources(
       if (
         seenAgain >= 0 &&
         chunks[index + 1] &&
-        chunks[index + 1]!.at <= context.now * 48_000
+        present(chunks[index + 1]).at <= context.now * 48_000
       )
         continue;
       sources.planIfDue();
@@ -1045,7 +1049,7 @@ test("a page that's slow to plan what hides the next chunk plays none of it whil
     ),
     from = 5.9 * 48_000,
     off = (delay: number, at: number) =>
-      Math.abs(sound[at]! - note(at - delay));
+      Math.abs(present(sound[at]) - note(at - delay));
   let delay = 0;
   while (
     delay < 80 * ms &&

@@ -22,6 +22,7 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { sendspinVolume } from "../src/shared/volume";
+import { present } from "./values.fixture";
 import { routes, withState, type WholeMessage } from "./whole-state.fixture";
 
 const originalFetch = globalThis.fetch;
@@ -79,7 +80,7 @@ async function fixture() {
     speakers.push(client);
     client.addServerCommandListener((command) => {
       if (command.player?.command === PlayerCommand.VOLUME)
-        levels.push(command.player.volume!);
+        levels.push(present(command.player.volume));
     });
     await client.connect(
       `${hub.origin.replace("http:", "ws:")}/api/audio/${key.peerId === adminId ? adminToken : deviceToken}/sendspin`,
@@ -122,7 +123,7 @@ async function fixture() {
       socket,
       messages,
       get state() {
-        return state!;
+        return present(state);
       },
       command: (action: Action) => {
         const { promise, resolve } =
@@ -211,9 +212,9 @@ void test(
         deviceId: f.deviceId,
         level: 40,
       });
-      await until(() => f.levels[1]!.at(-1) === sendspinVolume(40));
+      await until(() => present(f.levels[1]).at(-1) === sendspinVolume(40));
       await f.admin.command({ type: "allSpeakers", level: 0 });
-      await until(() => f.levels[1]!.at(-1) === 0);
+      await until(() => present(f.levels[1]).at(-1) === 0);
       const outputs = routes(f.device.state.outputs);
       for (const audio of [false, true, false]) {
         await f.device.command({
@@ -221,24 +222,24 @@ void test(
           sharing: { audio, video: false },
         });
         await until(
-          () => f.levels[1]!.at(-1) === sendspinVolume(audio ? 0 : 40)
+          () => present(f.levels[1]).at(-1) === sendspinVolume(audio ? 0 : 40)
         );
         assert.deepEqual(routes(f.device.state.outputs), outputs);
-        assert.equal(f.levels[0]!.at(-1), 0);
+        assert.equal(present(f.levels[0]).at(-1), 0);
       }
       await f.device.command({
         type: "sharing",
         sharing: { audio: true, video: false },
       });
       await f.device.command({ type: "allSpeakers", level: 25 });
-      await until(() => f.levels[1]!.at(-1) === sendspinVolume(10));
+      await until(() => present(f.levels[1]).at(-1) === sendspinVolume(10));
       await f.device.command({
         type: "sharing",
         sharing: { audio: false, video: false },
       });
       await f.admin.command({ type: "allSpeakers", level: 0 });
-      await until(() => f.levels[0]!.at(-1) === 0);
-      assert.equal(f.levels[1]!.at(-1), sendspinVolume(10));
+      await until(() => present(f.levels[0]).at(-1) === 0);
+      assert.equal(present(f.levels[1]).at(-1), sendspinVolume(10));
     } finally {
       await f.close();
     }

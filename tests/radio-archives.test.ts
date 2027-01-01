@@ -25,6 +25,7 @@ import lylSearch from "./fixtures/archives/lyl-search.json";
 import mixcloudCloudcasts from "./fixtures/archives/mixcloud-cloudcasts.json";
 import mixcloudPlaylists from "./fixtures/archives/mixcloud-playlists.json";
 import mixcloudUser from "./fixtures/archives/mixcloud-user.json";
+import { present } from "./values.fixture";
 
 const realFetch = catalogueTransport.fetch;
 afterEach(() => {
@@ -185,7 +186,7 @@ test("LYL's residents for a style list every past episode of their shows once, n
   expect(page.items).toHaveLength(44);
   expect(page.item).toMatchObject({ kind: "collection", url });
   const dates = page.items.map((item) =>
-    Date.parse(item.subtitle!.split(" · ").at(-1)!)
+    Date.parse(present(present(item.subtitle).split(" · ").at(-1)))
   );
   expect(dates.every(Number.isFinite)).toBe(true);
   expect(dates).toEqual(dates.toSorted((a, b) => b - a));
@@ -276,12 +277,12 @@ test("a station's page of shows lists them, to open each", async () => {
   expect(page.items).toMatchObject([
     { kind: "collection", url: "https://radioblackout.org/shows/bobina/" },
   ]);
-  expect(page.items[0]!.collection).toBeUndefined();
+  expect(present(page.items[0]).collection).toBeUndefined();
 });
 
 test("an episode that hasn't aired yet isn't offered", async () => {
   const future = {
-    ...bailefunk.episodesByShow.gomar[0]!,
+    ...present(bailefunk.episodesByShow.gomar[0]),
     slug: "gomar-next",
     startAt: "2999-01-01T00:00:00.000Z",
   };
@@ -337,7 +338,7 @@ test("Radio archives finds an episode by its DJ with or without accents, and nam
     items: { url: string }[];
   };
   expect(asked).toContain("https://strapi.lyl.live/api/lyl/search?q=dj+ale");
-  expect(page.items[0]!.url).toBe("https://lyl.live/episode/dj-ale");
+  expect(present(page.items[0]).url).toBe("https://lyl.live/episode/dj-ale");
   expect(page.warning).toBe("NTS didn't answer.");
 });
 
@@ -511,7 +512,7 @@ test("Mixcloud search and the playlists index respect the same Retry-After", asy
 
 test("a pasted episode continues through its show, however the link was spelled", async () => {
   const older = {
-    ...blackoutPodcast[0]!,
+    ...present(blackoutPodcast[0]),
     slug: "older-episode",
     title: "Older",
   };
@@ -548,7 +549,7 @@ test("a WordPress show of exactly 100 episodes ends on its full page", async () 
     if (url.searchParams.get("page") === "1")
       return Response.json(
         Array.from({ length: 100 }, (_, n) => ({
-          ...blackoutPodcast[0]!,
+          ...present(blackoutPodcast[0]),
           slug: `episode-${n}`,
         })),
         { headers: { "X-WP-TotalPages": "1" } }
@@ -574,7 +575,7 @@ test("a WordPress show longer than 500 episodes counts them all, though it keeps
     const page = Number(url.searchParams.get("page"));
     return Response.json(
       Array.from({ length: 100 }, (_, n) => ({
-        ...blackoutPodcast[0]!,
+        ...present(blackoutPodcast[0]),
         slug: `episode-${page}-${n}`,
       })),
       { headers: { "X-WP-Total": "612", "X-WP-TotalPages": "7" } }

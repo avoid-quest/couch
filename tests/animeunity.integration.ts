@@ -15,7 +15,7 @@ import {
   loadAnimeUnityList,
 } from "./kit-video.fixture";
 import { resolveAnimeUnityLink } from "./kit-video.fixture";
-import { statusOf, bodyOf } from "./values.fixture";
+import { present, statusOf, bodyOf } from "./values.fixture";
 
 const transport = "https://animeunity.cv";
 const anime = `${animeUnityOrigin}/anime/12-one-piece`;
@@ -652,13 +652,13 @@ void test("existing AnimeUnity saves match browsed identities and toggle without
       undefined,
       fixture(archiveHtml([row]))
     );
-    const collection = items[0]!;
+    const collection = present(items[0]);
     const series = await browseAnimeUnity(
       { url: collection.url },
       undefined,
       fixture(titleHtml())
     );
-    const media = series.items[0]!;
+    const media = present(series.items[0]);
     type Kept = { id: string; url: string }[];
     const favorites = async () => {
       const response = await providers.handle(send("/api/providers/favorites"));

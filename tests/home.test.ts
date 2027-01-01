@@ -14,7 +14,7 @@ import {
   type HomeChange,
   type HomeRow,
 } from "../src/shared/home";
-import { statusOf } from "./values.fixture";
+import { present, statusOf } from "./values.fixture";
 
 const blob = {
   id: "https://www.raiplay.it/programmi/blob",
@@ -64,7 +64,11 @@ const later = Date.UTC(2100, 0, 1);
 test("the first arranged Home gives the house its order, and every show anybody added comes along", async () => {
   const home = house();
   const phone = [...defaultHomeRows].reverse().toSpliced(2, 0, blob);
-  const laptop = [defaultHomeRows[0]!, kexp, ...defaultHomeRows.slice(1)];
+  const laptop = [
+    present(defaultHomeRows[0]),
+    kexp,
+    ...defaultHomeRows.slice(1),
+  ];
   await home.bring(defaultHomeRows, false);
   await home.bring(phone);
   await home.bring(laptop);
@@ -85,8 +89,8 @@ test.each([
       () => home.bring(hidden(defaultHomeRows, "radio", "twitch")),
       () => home.bring(hidden(defaultHomeRows, "twitch"), false),
     ];
-    await devices[first]!();
-    await devices[second]!();
+    await present(devices[first])();
+    await present(devices[second])();
     const rows = await home.rows();
     expect([shownIn(rows, "radio"), shownIn(rows, "twitch")]).toEqual([
       true,

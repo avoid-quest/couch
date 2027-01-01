@@ -5,6 +5,7 @@ import {
   parseGuideChannels,
   parseGuidePrograms,
 } from "../src/server/iptv-feeds";
+import { present } from "./values.fixture";
 
 test("a channel list keeps playable channels and counts those needing headers or repeating a tvg-id", () => {
   const list = [
@@ -50,8 +51,8 @@ test("optional malformed categories do not discard radio or television programme
       "Morning",
       "Next",
     ]);
-    expect(programmes[0]!.categories).toEqual(["Jazz", "Experimental"]);
-    expect(programmes[1]!.categories).toBeUndefined();
+    expect(present(programmes[0]).categories).toEqual(["Jazz", "Experimental"]);
+    expect(present(programmes[1]).categories).toBeUndefined();
   }
   expect(() =>
     parseGuidePrograms(xml.replace("<title>Morning</title>", ""), [

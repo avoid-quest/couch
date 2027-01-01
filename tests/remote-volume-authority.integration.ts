@@ -7,6 +7,7 @@ import {
   until,
   resultRefused,
 } from "./hub-authority.fixture";
+import { present } from "./values.fixture";
 
 for (const guarded of [true, false])
   void test(
@@ -17,8 +18,8 @@ for (const guarded of [true, false])
       t.after(() => f.close());
       const host = await f.connect(f.host),
         phone = await f.connect(),
-        tvIdentity = f.devices[2]!,
-        otherIdentity = f.devices[3]!;
+        tvIdentity = present(f.devices[2]),
+        otherIdentity = present(f.devices[3]);
       const tv = await f.connect(tvIdentity, "&tv=1&audio=1&video=1"),
         other = await f.connect(otherIdentity, "&tv=1&audio=1");
       resultOk(
@@ -60,7 +61,8 @@ for (const guarded of [true, false])
           true
       );
       assert.equal(
-        tv.state.devices!.find((device) => device.id === tv.id)!.volume,
+        present(present(tv.state.devices).find((device) => device.id === tv.id))
+          .volume,
         32
       );
       resultOk(
@@ -122,7 +124,9 @@ for (const guarded of [true, false])
         "Remote authority requires the selected TV to stay connected"
       );
       assert.equal(
-        phone.state.devices!.find((device) => device.id === tv.id)!.volume,
+        present(
+          present(phone.state.devices).find((device) => device.id === tv.id)
+        ).volume,
         32
       );
     }
@@ -135,8 +139,8 @@ void test(
     const f = await authorityFixture(t);
     t.after(() => f.close());
     const phone = await f.connect(),
-      tv = await f.connect(f.devices[2]!, "&tv=1&audio=1&video=1");
-    const speaker = await f.connect(f.devices[3]!, "&audio=1");
+      tv = await f.connect(present(f.devices[2]), "&tv=1&audio=1&video=1");
+    const speaker = await f.connect(present(f.devices[3]), "&audio=1");
     resultOk(
       await tv.command({
         type: "enqueue",
@@ -169,7 +173,9 @@ void test(
           ?.volume === 37
     );
     assert.equal(
-      phone.state.devices!.find((device) => device.id === speaker.id)!.muted,
+      present(
+        present(phone.state.devices).find((device) => device.id === speaker.id)
+      ).muted,
       false
     );
     assert.equal(

@@ -29,7 +29,7 @@ import type {
 import { toneFilter } from "../src/shared/tone";
 import { executableName, nodeExecutables } from "./executable.fixture";
 import { resultOk } from "./hub-authority.fixture";
-import { closed, listening, statusOf } from "./values.fixture";
+import { present, closed, listening, statusOf } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 async function until(predicate: () => boolean, timeout = 3_000) {
@@ -140,7 +140,7 @@ async function fixture(raw = false) {
       ["TS_EAC3", "libx264", "eac3"],
       ["TS_MP2", "libx264", "mp2"],
     ]) {
-      streams[name!] = execFileSync(process.env.COUCH_TEST_FFMPEG, [
+      streams[present(name)] = execFileSync(process.env.COUCH_TEST_FFMPEG, [
         "-hide_banner",
         "-loglevel",
         "error",
@@ -155,14 +155,14 @@ async function fixture(raw = false) {
         "-t",
         "0.3",
         "-c:v",
-        video!,
+        present(video),
         "-threads",
         "1",
         ...(video === "libx265"
           ? ["-x265-params", "pools=none:log-level=error"]
           : []),
         "-c:a",
-        audio!,
+        present(audio),
         "-f",
         "mpegts",
         "pipe:1",
@@ -175,7 +175,7 @@ async function fixture(raw = false) {
     response.setHeader("Access-Control-Allow-Origin", "*");
     if (request.url === "/TS_LIVE.ts") {
       const channel = spawn(
-        process.env.COUCH_TEST_FFMPEG!,
+        present(process.env.COUCH_TEST_FFMPEG),
         "-hide_banner -loglevel error -re -f lavfi -i color=s=64x64:r=10 -f lavfi -i sine=r=48000 -c:v libx264 -g 10 -threads 1 -c:a aac -f mpegts pipe:1".split(
           " "
         ),
@@ -254,7 +254,7 @@ async function fixture(raw = false) {
       socket,
       messages,
       get state() {
-        return state!;
+        return present(state);
       },
       command: (action: Action) => {
         const { promise, resolve } =
@@ -342,12 +342,12 @@ async function fixture(raw = false) {
       nativeReady,
       add: (name: string, how: "queue" | "next") =>
         api(
-          `/api/iptv/channels/${channels.find((channel) => channel.name === name)!.id}/${how}`,
+          `/api/iptv/channels/${present(channels.find((channel) => channel.name === name)).id}/${how}`,
           {}
         ),
       play: (name: string, on: string | null = remoteId, auth = token) =>
         api(
-          `/api/iptv/channels/${channels.find((channel) => channel.name === name)!.id}/play${on ? `?on=${on}` : ""}`,
+          `/api/iptv/channels/${present(channels.find((channel) => channel.name === name)).id}/play${on ? `?on=${on}` : ""}`,
           {},
           auth
         ),
@@ -374,7 +374,9 @@ async function started(
   assert.equal(await statusOf(f.play(name)), 200);
   await until(() => loads(f.remote).length === 1, timeout);
   await until(
-    () => f.remote.state.player.playbackId === loads(f.remote)[0]!.playbackId
+    () =>
+      f.remote.state.player.playbackId ===
+      present(loads(f.remote)[0]).playbackId
   );
   f.remote.socket.send(
     JSON.stringify({
@@ -421,7 +423,9 @@ for (const name of ["H264", "HEVC"]) {
         assert.equal(loads(f.host).length, Number(!native));
         if (native) {
           await f.nativeReady();
-          assert.ok(f.nativeLoads()[0]!.filter?.includes(toneFilter(tone)));
+          assert.ok(
+            present(f.nativeLoads()[0]).filter?.includes(toneFilter(tone))
+          );
         }
         await until(() => f.remote.state.outputs?.length === (native ? 1 : 2));
         assert.deepEqual(
@@ -451,12 +455,14 @@ void test(
         );
         assert.equal(f.remote.state.player.error, null);
         assert.equal(loads(f.remote).length, before + 1);
-        assert.ok(loads(f.remote).at(-1)!.source.endsWith(`/${name}.m3u8`));
-        assert.equal(loads(f.remote).at(-1)!.mpv, undefined);
+        assert.ok(
+          present(loads(f.remote).at(-1)).source.endsWith(`/${name}.m3u8`)
+        );
+        assert.equal(present(loads(f.remote).at(-1)).mpv, undefined);
         await until(
           () =>
             f.remote.state.player.playbackId ===
-            loads(f.remote).at(-1)!.playbackId
+            present(loads(f.remote).at(-1)).playbackId
         );
         assert.deepEqual(
           f.remote.state.outputs?.map((output) => output.deviceId),
@@ -519,8 +525,11 @@ for (const raw of [false, true]) {
               f.remote.state.player.status === "error"
           );
           assert.equal(f.remote.state.player.error, null);
-          assert.equal(loads(f.remote).at(-1)!.mpegts, raw ? true : undefined);
-          assert.equal(loads(f.remote).at(-1)!.mpv, undefined);
+          assert.equal(
+            present(loads(f.remote).at(-1)).mpegts,
+            raw ? true : undefined
+          );
+          assert.equal(present(loads(f.remote).at(-1)).mpv, undefined);
         }
         for (const name of native) {
           assert.equal(await statusOf(f.play(name)), 200);
@@ -530,7 +539,10 @@ for (const raw of [false, true]) {
                 (entry) => entry.id === f.remote.state.currentEntryId
               )?.title === name && f.remote.state.player.status === "error"
           );
-          assert.match(f.remote.state.player.error!, /plays only on Couch/);
+          assert.match(
+            present(f.remote.state.player.error),
+            /plays only on Couch/
+          );
           assert.deepEqual(
             f.remote.state.outputs?.map((output) => output.deviceId),
             [f.remoteId]
@@ -556,10 +568,9 @@ for (const raw of [false, true]) {
           if (nativeRoute) {
             await f.nativeReady();
             assert.ok(
-              f
-                .nativeLoads()
-                .at(-1)!
-                .source.endsWith(`/${name}.${raw ? "ts" : "m3u8"}`)
+              present(f.nativeLoads().at(-1)).source.endsWith(
+                `/${name}.${raw ? "ts" : "m3u8"}`
+              )
             );
           }
           assert.equal(
@@ -618,7 +629,8 @@ void test(
       await until(() => loads(f.remote).length === 1);
       await until(
         () =>
-          f.remote.state.player.playbackId === loads(f.remote)[0]!.playbackId
+          f.remote.state.player.playbackId ===
+          present(loads(f.remote)[0]).playbackId
       );
       f.remote.socket.send(
         JSON.stringify({
@@ -657,7 +669,7 @@ void test(
     const f = await fixture(true);
     try {
       await started(f, "TS_LIVE", 20_000);
-      assert.equal(loads(f.remote)[0]!.mpegts, true);
+      assert.equal(present(loads(f.remote)[0]).mpegts, true);
       resultOk(
         await f.remote.command({
           type: "output",
@@ -675,7 +687,7 @@ void test(
         20_000
       );
       assert.equal(f.remote.state.player.error, null);
-      const moved = loads(f.remote).at(-1)!;
+      const moved = present(loads(f.remote).at(-1));
       assert.equal(moved.mpegts, true);
       assert.equal(moved.hls, undefined);
     } finally {

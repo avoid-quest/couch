@@ -5,7 +5,7 @@ import { test, type TestContext } from "node:test";
 import type { PlaybackCommand } from "../src/shared/protocol";
 import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
-import { closed, listening } from "./values.fixture";
+import { present, closed, listening } from "./values.fixture";
 
 type Load = Extract<PlaybackCommand, { type: "load" }>;
 const languages = ["en", "it"];
@@ -13,7 +13,7 @@ const languages = ["en", "it"];
 async function fixture(t: TestContext, selectedLive = false) {
   const requests: string[] = [];
   const media = createServer((request, response) => {
-    const path = request.url!;
+    const path = present(request.url);
     requests.push(path);
     response.setHeader("Access-Control-Allow-Origin", "*");
     if (path.endsWith(".aac")) {
@@ -62,7 +62,7 @@ async function fixture(t: TestContext, selectedLive = false) {
     });
     assert.equal(reply.ok, true, reply.error ?? "");
     await until(() => !!f.receiver.load() && f.receiver.load() !== previous);
-    return f.receiver.load()!;
+    return present(f.receiver.load());
   };
   return { ...f, source, requests, play };
 }
@@ -85,9 +85,10 @@ async function choices(load: Load) {
     .filter((line) => line.startsWith("#EXT-X-MEDIA:TYPE=AUDIO"))
     .map((line, index) => ({
       index,
-      label: /NAME="([^"]+)"/.exec(line)![1]!,
-      language: /LANGUAGE="([^"]+)"/.exec(line)![1]!,
-      uri: new URL(/URI="([^"]+)"/.exec(line)![1]!, load.source).href,
+      label: present(present(/NAME="([^"]+)"/.exec(line))[1]),
+      language: present(present(/LANGUAGE="([^"]+)"/.exec(line))[1]),
+      uri: new URL(present(present(/URI="([^"]+)"/.exec(line))[1]), load.source)
+        .href,
     }));
 }
 
@@ -109,13 +110,13 @@ async function requestedAudio(load: Load) {
     "it",
     "the load must offer the requested Italian audio"
   );
-  const response = await fetch(selected!.uri);
+  const response = await fetch(present(selected).uri);
   assert.equal(response.status, 200);
   const all = await response.text();
-  const segment = all
-    .split("\n")
-    .find((line) => line && !line.startsWith("#"))!;
-  const audio = await fetch(new URL(segment, selected!.uri));
+  const segment = present(
+    all.split("\n").find((line) => line && !line.startsWith("#"))
+  );
+  const audio = await fetch(new URL(segment, present(selected).uri));
   assert.equal(audio.status, 200);
   assert.equal(await audio.text(), "fixture audio it");
   return offered;
@@ -161,11 +162,11 @@ void test(
       });
       assert.equal(reply.ok, true, reply.error ?? "");
       await until(() => f.receiver.load() !== previous);
-      const load = f.receiver.load()!;
+      const load = present(f.receiver.load());
       assert.deepEqual(load.output, { picture, sound: true });
       assert.equal(load.playbackId, original.playbackId);
       assert.ok(
-        load.startPosition! >= 13 && load.startPosition! < 18,
+        present(load.startPosition) >= 13 && present(load.startPosition) < 18,
         `at ${load.startPosition}`
       );
       assert.equal(load.audioTrack, 1);

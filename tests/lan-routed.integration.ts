@@ -9,7 +9,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
-import { answerTo } from "./values.fixture";
+import { present, answerTo } from "./values.fixture";
 
 const networks = Object.entries(networkInterfaces()).flatMap(
   ([name, entries]) => {
@@ -46,7 +46,7 @@ void test(
   "managed Couch accepts a real HTTPS client from another routed subnet",
   { skip: !routed, timeout: 10_000 },
   async (t) => {
-    const { target, source } = routed!;
+    const { target, source } = present(routed);
     const directory = await mkdtemp(join(tmpdir(), "couch-routed-lan-"));
     const before = [
       process.env.COUCH_LAN_INTERFACE,

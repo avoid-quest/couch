@@ -9,6 +9,7 @@ import { createLiveInputs } from "../src/server/live-input";
 import type { ServerMessage } from "../src/shared/protocol";
 import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
+import { present } from "./values.fixture";
 
 void test(
   "receiver churn preserves a healthy live peer without repeating its volume",
@@ -36,11 +37,11 @@ void test(
       );
       await until(() => !!f.receiver.load()?.livePeerId);
       const before = f.receiver.messages.length,
-        original = f.receiver.load()!.livePeerId;
+        original = present(f.receiver.load()).livePeerId;
       const other = await f.connect(2, "&audio=1&video=1");
       resultOk(await other.command({ type: "playLive", sourceId: "event" }));
       await until(() => f.receiver.state.outputs?.length === 2);
-      assert.equal(f.receiver.load()!.livePeerId, original);
+      assert.equal(present(f.receiver.load()).livePeerId, original);
       assert.deepEqual(
         f.receiver.messages
           .slice(before)
@@ -66,7 +67,7 @@ void test(
                 message.command.volume === volume
             )
         );
-        assert.equal(f.receiver.load()!.livePeerId, original);
+        assert.equal(present(f.receiver.load()).livePeerId, original);
       }
     } finally {
       try {
@@ -151,7 +152,7 @@ void test("ending or replacing a publication cancels queued lists and keeps curr
     live.upload("event", true);
     await turn();
     assert.equal(notices().length, 1);
-    const current = notices()[0]!;
+    const current = present(notices()[0]);
     assert.equal(current.socket, "replacement");
     assert.deepEqual(
       current.peers.map((peer) => peer.deviceId),
@@ -178,7 +179,7 @@ void test("ending or replacing a publication cancels queued lists and keeps curr
     );
     const candidate = {
       type: "liveSignal",
-      peerId: current.peers[0]!.peerId,
+      peerId: present(current.peers[0]).peerId,
       signal: { candidate: null },
     } as const;
     assert.throws(

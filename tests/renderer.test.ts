@@ -9,6 +9,7 @@ import { parsePlayer } from "../src/server/validation";
 import type { PlaybackCommand, PlayerState } from "../src/shared/protocol";
 import { heldBack } from "../src/shared/tone";
 import { sendspinVolume } from "../src/shared/volume";
+import { present } from "./values.fixture";
 
 type Item = { id: string; load: Load; stream?: MediaStream };
 type Load = Extract<PlaybackCommand, { type: "load" }>;
@@ -56,11 +57,11 @@ const player = {
     mix = typeof next === "function" ? next(mix) : next;
     const { playback } = mix.channels;
     const { queue, source } = playback ?? {},
-      item = queue ? queue.entries[queue.currentIndex!] : source;
+      item = queue ? queue.entries[present(queue.currentIndex)] : source;
     if (item && item.id !== on && item.id !== ahead) loaded.push(item.id);
     on = item?.id;
-    if (queue && queue.entries[1]!.id !== on)
-      loaded.push((ahead = queue.entries[1]!.id));
+    if (queue && present(queue.entries[1]).id !== on)
+      loaded.push((ahead = present(queue.entries[1]).id));
     else ahead = undefined;
     if (!playback) state = { ...state, channels: {} };
     else if (!state.channels.playback) says({});
@@ -146,7 +147,7 @@ const tell = (command: Record<string, unknown>) =>
   renderer.play({ playbackId: "playback", ...command } as PlaybackCommand);
 const address = () =>
   Effect.runSync(
-    options.resolve(channel()!.source!, false)
+    options.resolve(present(present(channel()).source), false)
   ) as kit.ResolvedSource;
 const plays = {
   duration: 60,
@@ -216,7 +217,7 @@ test("a load takes the place of the last one at once, and each command is one re
 });
 
 const turns = () => {
-  const queue = channel()!.queue!;
+  const queue = present(present(channel()).queue);
   mix = {
     ...mix,
     channels: {
@@ -252,8 +253,10 @@ test("what comes next is loaded ahead, and waits for Core once the current item 
     status: "ended",
     duration: 60,
   });
-  expect(last()!.position).toBeGreaterThanOrEqual(59.8);
-  expect(localMedia("playback")!.currentTime).toBeGreaterThanOrEqual(59.8);
+  expect(present(last()).position).toBeGreaterThanOrEqual(59.8);
+  expect(present(localMedia("playback")).currentTime).toBeGreaterThanOrEqual(
+    59.8
+  );
   asked = [];
   renderer.play(next);
   expect(asked).toEqual(["mix", "play"]);
@@ -338,7 +341,9 @@ test.each([
     const before = mix;
     renderer.play({ ...next, ...changes });
     mix = before;
-    says({ refused: before.channels.playback!.queue!.entries[1] });
+    says({
+      refused: present(present(before.channels.playback).queue).entries[1],
+    });
     expect(channel()?.source?.id).toBe("next");
     says({
       error: new AudioPlaybackError({ message: "", recoverable: false }),
@@ -355,7 +360,7 @@ test("an item that breaks off before its end says where", () => {
   renderer.play({ type: "next", load: next });
   turns();
   expect(last()).toMatchObject({ playbackId: "playback", status: "ended" });
-  expect(last()!.position).toBeLessThan(46);
+  expect(present(last()).position).toBeLessThan(46);
 });
 
 test("what was loaded ahead is dropped with a seek or a pause", () => {
@@ -399,7 +404,7 @@ test("Next plays what is loaded ahead without loading it again, and the current 
   press("soon");
   expect([asked, loaded]).toEqual([["mix", "play"], []]);
   time = 25;
-  says({ next: channel()!.source });
+  says({ next: present(channel()).source });
   expect(last()).toMatchObject({
     playbackId: "soon",
     status: "loading",
@@ -415,7 +420,7 @@ test("Next plays what is loaded ahead without loading it again, and the current 
     { playbackId: "soon", status: "playing", duration: 90 },
   ]);
   press("sought");
-  says({ next: channel()!.source });
+  says({ next: present(channel()).source });
   asked = [];
   renderer.play({ type: "seek", playbackId: "sought", position: 20 });
   expect(asked).toEqual(["pause", "play", "seek 20"]);
@@ -573,7 +578,7 @@ test("subtitle files hide in-band captions, and a relayed file is the one that t
     subtitles: [{ label: "English", language: "en", url: "/en.vtt" }],
   });
   const file = encodeURIComponent("https://media.example/en.vtt");
-  const identity = options.subtitleIdentity!;
+  const identity = present(options.subtitleIdentity);
   expect(identity(`/api/subtitles/signed.vtt?url=${file}`)).toBe(
     "https://media.example/en.vtt"
   );
@@ -762,7 +767,9 @@ test("a volume held back for Bass and Treble always rises, and leaves room for a
       heldBack(volume, { bass: -6, treble: raised })
     );
     expect(
-      levels.every((level, volume) => !volume || level > levels[volume - 1]!)
+      levels.every(
+        (level, volume) => !volume || level > present(levels[volume - 1])
+      )
     ).toBe(true);
     expect(Math.max(...levels) * 10 ** (raised / 20)).toBeLessThanOrEqual(
       100.001

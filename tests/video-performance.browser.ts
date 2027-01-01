@@ -118,7 +118,9 @@ export async function prepareVideo(
       if (codec)
         for (const transceiver of this.getTransceivers())
           if (transceiver.sender.track?.kind === "video") {
-            const codecs = RTCRtpSender.getCapabilities("video")!.codecs;
+            const codecs = present(
+              RTCRtpSender.getCapabilities("video")
+            ).codecs;
             const preferred = codecs.filter(
               (item) => item.mimeType.toLowerCase() === `video/${codec}`
             );
@@ -231,8 +233,8 @@ export async function prepareVideo(
             if (message.type === "liveSignal")
               queueMicrotask(() =>
                 message.peerId === "benchmark-two"
-                  ? secondary!.receive(message)
-                  : receiver!.receive(message)
+                  ? present(secondary).receive(message)
+                  : present(receiver).receive(message)
               );
             else errors.push(JSON.stringify(message));
           },
@@ -242,21 +244,25 @@ export async function prepareVideo(
         send: (message) => {
           if (message.type === "liveSignal")
             queueMicrotask(() =>
-              external ? external.send(message) : publisher!.receive(message)
+              external
+                ? external.send(message)
+                : present(publisher).receive(message)
             );
           else errors.push(JSON.stringify(message));
         },
       });
       const source =
         external?.source ??
-        (await publisher!.start({
+        (await present(publisher).start({
           kind: "screen",
           includeAudio: sound,
           videoQuality: quality,
           videoFrameRate: frameRate,
         }));
       if (hint && publisher)
-        publisher.sharing()!.stream.getVideoTracks()[0]!.contentHint = hint;
+        present(
+          present(publisher.sharing()).stream.getVideoTracks()[0]
+        ).contentHint = hint;
       receiver.play({
         type: "load",
         playbackId: "p",
@@ -282,7 +288,7 @@ export async function prepareVideo(
         };
         const preparing = other.prepareVideoReceiver({
           source,
-          send: (message) => publisher!.receive(message),
+          send: (message) => present(publisher).receive(message),
         });
         await until(() => !!other.receiveVideo);
         secondary = {
@@ -291,7 +297,7 @@ export async function prepareVideo(
           finish: () => Promise.resolve(),
           close() {},
         };
-        publisher!.receive({
+        present(publisher).receive({
           type: "livePeers",
           sourceId: source.id,
           upload: false,
@@ -304,7 +310,7 @@ export async function prepareVideo(
         });
         secondary = await preparing;
       } else if (!external)
-        publisher!.receive({
+        present(publisher).receive({
           type: "livePeers",
           sourceId: source.id,
           upload: false,
@@ -322,15 +328,18 @@ export async function prepareVideo(
           window as Window & {
             receiveVideo?: (message: LiveSignalMessage) => void;
           }
-        ).receiveVideo = (message) => receiver!.receive(message);
+        ).receiveVideo = (message) => present(receiver).receive(message);
     } else
       play({
         type: "load",
         playbackId: "p",
         source: new URL(media, location.origin).href,
       });
-    video = document.querySelector<HTMLVideoElement>(".player-video video")!;
-    if (!video) throw new Error("Production player did not mount its video");
+    const mounted = document.querySelector<HTMLVideoElement>(
+      ".player-video video"
+    );
+    if (!mounted) throw new Error("Production player did not mount its video");
+    video = mounted;
     video.muted = !sound;
     video.loop = true;
     await until(
@@ -376,14 +385,14 @@ export async function prepareVideo(
         }
       ).MediaStreamTrackProcessor;
       if (!Processor) throw new Error("Frame processor unavailable");
-      processorTrack = video.srcObject.getVideoTracks()[0]!.clone();
+      processorTrack = present(video.srcObject.getVideoTracks()[0]).clone();
       processorReader = new Processor({
         track: processorTrack,
         maxBufferSize: 3,
       }).readable.getReader();
       void (async () => {
         while (true) {
-          const { value, done } = await processorReader!.read();
+          const { value, done } = await present(processorReader).read();
           if (done) break;
           if (processorFrames.length < 4096)
             processorFrames.push({
@@ -522,7 +531,8 @@ export async function prepareVideo(
       beforeStats: Awaited<ReturnType<typeof stats>>;
     return {
       startupMs,
-      receive: (message: LiveSignalMessage) => receiver!.receive(message),
+      receive: (message: LiveSignalMessage) =>
+        present(receiver).receive(message),
       async sample() {
         if (diagnostics && stages.length < 120)
           stages.push({ health: health(), stats: await stats() });
@@ -643,7 +653,7 @@ export async function prepareVideo(
           presentedFps:
             firstPresented === undefined
               ? 0
-              : (lastPresented! - firstPresented) / seconds,
+              : (present(lastPresented) - firstPresented) / seconds,
           callbacks,
           frameMs: summary(gaps),
           uiFps: gaps.length / seconds,

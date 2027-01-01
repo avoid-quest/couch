@@ -41,7 +41,7 @@ const alias = "https://www.youtube.com/@nprmusic";
 const playlist = "https://www.youtube.com/playlist?list=PLabcdefghijk";
 const creator = { title: "NPR Music", url: channel };
 const channelItem: Collection = {
-  id: channel.split("/").at(-1)!,
+  id: present(channel.split("/").at(-1)),
   url: channel,
   title: creator.title,
   kind: "channel",
@@ -137,7 +137,7 @@ void test("channel aliases and search share one new favorite and canonical secti
   const providers = catalog(browse);
   try {
     const { items } = await browse({ query: "NPR Music" });
-    const searched = items[0]!;
+    const searched = present(items[0]);
     for (const path of [
       "@nprmusic",
       "c/nprmusic",
@@ -313,11 +313,13 @@ void test("legacy and newly saved ID titles use their known channel name without
     assert.equal(item.title, legacy.subtitle);
     assert.equal(
       JSON.parse(
-        db
-          .query<{ item: string }, [string]>(
-            "SELECT item FROM provider_favorites WHERE id = ?"
-          )
-          .get(legacy.id)!.item
+        present(
+          db
+            .query<{ item: string }, [string]>(
+              "SELECT item FROM provider_favorites WHERE id = ?"
+            )
+            .get(legacy.id)
+        ).item
       ).title,
       legacy.subtitle
     );
@@ -527,7 +529,7 @@ void test("complete playlist contexts preserve duplicate positions and continuat
     }))
   );
   const resolve = createContinuationResolver(() => Promise.resolve(page));
-  const selected = page.items[2]!;
+  const selected = present(page.items[2]);
   const entry = {
     id: "selected",
     source: `web:${selected.url}`,
@@ -541,7 +543,7 @@ void test("complete playlist contexts preserve duplicate positions and continuat
   );
   assert.equal(
     await resolve(
-      { ...entry, collection: { ...selected.collection!, index: 1 } },
+      { ...entry, collection: { ...present(selected.collection), index: 1 } },
       new AbortController().signal
     ),
     null
@@ -561,7 +563,7 @@ void test("a list goes on from a video whose place in it has shifted", async () 
     runner(playlistPage([video(), video("bcdefghijkl"), video("cdefghijklm")]))
   );
   const { items } = await load(playlist);
-  const played = items[1]!;
+  const played = present(items[1]);
   const rest = await createContinuationResolver(() =>
     Promise.resolve({
       title: "List",
@@ -572,13 +574,13 @@ void test("a list goes on from a video whose place in it has shifted", async () 
       id: "played",
       source: `web:${played.url}`,
       title: played.title,
-      collection: { ...played.collection!, index: 2 },
+      collection: { ...present(played.collection), index: 2 },
     },
     new AbortController().signal
   );
   assert.deepEqual(
     rest?.entries.map((item) => item.source),
-    [`web:${items[2]!.url}`]
+    [`web:${present(items[2]).url}`]
   );
 });
 
@@ -590,7 +592,7 @@ void test("a playlist plays what it still has, and an empty or mismatched one is
   ]);
   const gaps = {
     ...all,
-    items: [all.items[0]!, channelItem, all.items[2]!],
+    items: [present(all.items[0]), channelItem, present(all.items[2])],
     unavailable: true,
   };
   const page = await createYouTubePlaylistLoader(runner(gaps))(playlist);
@@ -663,14 +665,16 @@ for (const mode of ["append", "play"] as const) {
     const played: string[] = [];
     const record = () =>
       played.push(
-        session.state.queue.find(
-          (entry) => entry.id === session.state.currentEntryId
-        )!.source
+        present(
+          session.state.queue.find(
+            (entry) => entry.id === session.state.currentEntryId
+          )
+        ).source
       );
     const next = () => {
       void session.command({
         type: "next",
-        playbackId: session.state.player.playbackId!,
+        playbackId: present(session.state.player.playbackId),
       });
     };
     try {
@@ -679,7 +683,7 @@ for (const mode of ["append", "play"] as const) {
         mode === "play" ? "play" : "append"
       );
       if (mode !== "play")
-        void session.command({ type: "play", entryId: added[0]!.id });
+        void session.command({ type: "play", entryId: present(added[0]).id });
       record();
       await flush();
       const manual = {
@@ -700,7 +704,7 @@ for (const mode of ["append", "play"] as const) {
       record();
       assert.deepEqual(
         session.state.autoplay?.upcoming.map((entry) => entry.source),
-        [entries[3]!.source]
+        [present(entries[3]).source]
       );
       next();
       record();
@@ -723,7 +727,7 @@ for (const mode of ["append", "play"] as const) {
       assert.equal(session.state.queue.length, count);
       assert.equal(session.state.player.status, "ended");
       assert.deepEqual(played, [
-        entries[0]!.source,
+        present(entries[0]).source,
         manual.source,
         ...entries.slice(1).map((entry) => entry.source),
       ]);
@@ -766,7 +770,7 @@ void test("the last advertised page preserves every occurrence through route par
       Array.from({ length: 24 }, (_, index) => 2400 + index)
     );
     for (const item of page.items) {
-      const context = item.collection!;
+      const context = present(item.collection);
       const route = readCollectionSearch(
         JSON.parse(
           JSON.stringify({ provider: "youtube", url: item.url, context })

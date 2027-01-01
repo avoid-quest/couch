@@ -10,7 +10,7 @@ import type {
 } from "electron";
 
 import type { CaptureSource } from "../src/shared/capture";
-import { standIn } from "./values.fixture";
+import { present, standIn } from "./values.fixture";
 
 const bundle = await Bun.build({
   entrypoints: ["app/capture.ts"],
@@ -19,7 +19,7 @@ const bundle = await Bun.build({
   external: ["electron"],
 });
 if (!bundle.success) throw new Error("Capture module did not build.");
-const code = await bundle.outputs[0]!.text();
+const code = await present(bundle.outputs[0]).text();
 type Check = NonNullable<Parameters<Session["setPermissionCheckHandler"]>[0]>;
 type Request = NonNullable<
   Parameters<Session["setPermissionRequestHandler"]>[0]
@@ -477,10 +477,10 @@ test("a display prompt answered after cancel, Close, navigation, a new request o
     ]).toEqual([false, false, false]);
     expect(await h.display()).toBeNull();
     await revoke(h);
-    expect([name, h.prompts[0]!.options.signal!.aborted]).toEqual([
+    expect([
       name,
-      closesPrompt,
-    ]);
+      present(present(h.prompts[0]).options.signal).aborted,
+    ]).toEqual([name, closesPrompt]);
     answer({ response: 1 });
     expect([name, await requesting]).toEqual([name, null]);
     expect([

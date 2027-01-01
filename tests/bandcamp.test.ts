@@ -10,6 +10,7 @@ import {
   startBandcampFan,
 } from "../src/server/providers/bandcamp-fans";
 import { catalogueTransport } from "../src/server/providers/http";
+import { present } from "./values.fixture";
 
 const SEARCH_URL =
   "https://bandcamp.com/api/bcsearch_public_api/1/autocomplete_elastic";
@@ -360,7 +361,7 @@ test("Bandcamp fan pages browse in one GET, page with POST API, and Play all exp
   };
   const calls: { url: string; method: string; body?: string }[] = [];
   const albumPage = (albumUrl: string, count = 2) => {
-    const slug = albumUrl.split("/").at(-1)!;
+    const slug = present(albumUrl.split("/").at(-1));
     return tralbumHtml({
       ogUrl: albumUrl,
       jsonLd: {
@@ -529,7 +530,7 @@ test("Play all on a Bandcamp fan's list reads spare releases in place of a faile
       }
       if (url.endsWith("/gone"))
         return new Response("Not found", { status: 404 });
-      const slug = url.split("/").at(-1)!;
+      const slug = present(url.split("/").at(-1));
       const count = slug.startsWith("head-") ? 1 : 250;
       return new Response(
         tralbumHtml({

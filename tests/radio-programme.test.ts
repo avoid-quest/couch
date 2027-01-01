@@ -23,7 +23,7 @@ import { createRadioProgramme } from "../src/server/radio-programme";
 import type { RadioProgramme, SessionState } from "../src/shared/protocol";
 import type { RadioProgrammeDetails, RadioStation } from "../src/shared/radio";
 import { renderHook } from "./hook.fixture";
-import { standIn } from "./values.fixture";
+import { present, standIn } from "./values.fixture";
 
 const state = (playbackId: string, station: string) =>
   standIn<SessionState>({
@@ -91,14 +91,14 @@ test("independent playbacks survive other station switches, discard late results
     load("living-room", "p1", "one");
     load("bedroom", "p2", "two");
     await flush();
-    requests[1]!.resolve(result("two"));
+    present(requests[1]).resolve(result("two"));
     await flush();
     load("living-room", "p3", "three");
     await flush();
-    expect(requests[0]!.signal?.aborted).toBe(true);
-    expect(requests[1]!.signal?.aborted).toBe(false);
-    requests[0]!.resolve(result("old"));
-    requests[2]!.resolve(result("three"));
+    expect(present(requests[0]).signal?.aborted).toBe(true);
+    expect(present(requests[1]).signal?.aborted).toBe(false);
+    present(requests[0]).resolve(result("old"));
+    present(requests[2]).resolve(result("three"));
     await flush();
     expect(updates.filter(([, show]) => show?.title === "old")).toEqual([]);
     expect(
@@ -118,14 +118,17 @@ test("independent playbacks survive other station switches, discard late results
         .slice(3)
         .sort()
     ).toEqual(["three", "two"]);
-    requests
-      .findLast(({ id }) => id === "three")!
-      .resolve({ programme: null, retryAt: 9000 });
+    present(requests.findLast(({ id }) => id === "three")).resolve({
+      programme: null,
+      retryAt: 9000,
+    });
     await flush();
     expect(updates.at(-1)).toEqual(["p3", null]);
     tracker.remove("bedroom");
     expect(updates.at(-1)).toEqual(["p2", null]);
-    requests.findLast(({ id }) => id === "two")!.resolve(result("late-two"));
+    present(requests.findLast(({ id }) => id === "two")).resolve(
+      result("late-two")
+    );
     await flush();
     expect(updates.some(([, show]) => show?.title === "late-two")).toBe(false);
   } finally {

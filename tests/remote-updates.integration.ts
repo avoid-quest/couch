@@ -13,7 +13,7 @@ import type {
   UpdateState,
   UpdateTarget,
 } from "../src/shared/app-bridge";
-import { statusOf, bodyOf } from "./values.fixture";
+import { present, statusOf, bodyOf } from "./values.fixture";
 
 void test(
   "a phone administrator updates a Client TV through its paired WebSocket",
@@ -75,7 +75,7 @@ void test(
         tvActions.push(message.action);
         if (message.action.op === "install")
           state = { ...state, status: "installing" };
-        socket!.send(
+        present(socket).send(
           JSON.stringify({
             type: "updates",
             requestId: message.requestId,
@@ -84,8 +84,8 @@ void test(
         );
       };
       const done = Promise.withResolvers<void>();
-      socket!.once("open", done.resolve);
-      socket!.once("error", done.reject);
+      present(socket).once("open", done.resolve);
+      present(socket).once("error", done.reject);
       await done.promise;
       const response = await api(phone, "/api/updates/targets");
       const targets = (await response.json()) as UpdateTarget[];

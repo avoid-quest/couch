@@ -8,7 +8,7 @@ import type { ClientSessionState } from "../src/client/session/session";
 import type { SessionGateValue } from "../src/client/session/session-context";
 import { currentLine } from "../src/client/toasts";
 import type { HistoryItem } from "../src/shared/viewing";
-import { standIn } from "./values.fixture";
+import { present, standIn } from "./values.fixture";
 
 const session = standIn<SessionGateValue>({
   state: standIn<ClientSessionState>({
@@ -48,7 +48,7 @@ test("Try again after a refused Play next puts the item next, not last", async (
   await refused(() =>
     queue({ mediaId: "film", title: "Film" } as HistoryItem, "next")
   );
-  await refused(() => currentLine()!.action!.run());
+  await refused(() => present(present(currentLine()).action).run());
   expect(asked).toEqual(["next", "next"]);
   core.mockRestore();
 });

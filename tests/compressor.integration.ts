@@ -13,7 +13,7 @@ import { effect } from "@avoid.quest/media/opendaw";
 import { openStore } from "../src/server/store";
 import { resultOk, resultRefused } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
-import { listening } from "./values.fixture";
+import { present, listening } from "./values.fixture";
 
 void test(
   "Direct compression prepares readable bytes without grouping, preserves position and device volume, and persists per Playback",
@@ -35,8 +35,8 @@ void test(
         })
       );
       await until(() => !!client.load());
-      const playbackId = client.load()!.playbackId,
-        group = client.state.playback!;
+      const playbackId = present(client.load()).playbackId,
+        group = present(client.state.playback);
       client.report({
         status: "paused",
         playbackId,
@@ -57,8 +57,8 @@ void test(
       );
       await until(() => client.load()?.compressor?.enabled === true);
       assert.equal(client.state.playback, group);
-      assert.equal(client.load()!.startPosition, 12.5);
-      assert.equal(client.load()!.paused, true);
+      assert.equal(present(client.load()).startPosition, 12.5);
+      assert.equal(present(client.load()).paused, true);
       assert.equal(client.state.player.volume, volume);
       const count = () =>
         client.messages.filter(
@@ -175,7 +175,7 @@ void test(
 
       await play("film");
       await until(() => loads().length === 1);
-      const { playbackId } = client.load()!;
+      const { playbackId } = present(client.load());
       client.report({
         status: "paused",
         playbackId,
@@ -186,7 +186,7 @@ void test(
       await until(() => client.state.player.status === "paused");
       await Promise.all([turn(1, 0), turn(3, 0)]);
       await until(isReadable);
-      assert.equal(client.load()!.startPosition, 12.5);
+      assert.equal(present(client.load()).startPosition, 12.5);
       await turn(3, 2);
       await turn(0, 0);
       assert.equal(loads().length, 2);
@@ -199,7 +199,7 @@ void test(
 
       await play("slow-one");
       await until(() => client.load()?.source === `${origin}/slow-one`);
-      const slow = client.load()!.playbackId;
+      const slow = present(client.load()).playbackId;
       client.report({
         status: "playing",
         playbackId: slow,
@@ -214,8 +214,8 @@ void test(
       await client.command({ type: "speed", playbackId: slow, speed: 1.5 });
       await turned;
       await until(isReadable);
-      assert.equal(client.load()!.tone?.bass, 3);
-      assert.equal(client.load()!.preferences?.speed, 1.5);
+      assert.equal(present(client.load()).tone?.bass, 3);
+      assert.equal(present(client.load()).preferences?.speed, 1.5);
       await turn(0, 0);
 
       void play("slow");
@@ -224,7 +224,7 @@ void test(
       await until(
         () => client.load()?.playbackId !== playbackId && isReadable()
       );
-      assert.equal(client.load()!.tone?.bass, 3);
+      assert.equal(present(client.load()).tone?.bass, 3);
       await turn(0, 0);
       await play("next");
       await until(() => client.load()?.source === `${origin}/next`);
@@ -235,14 +235,14 @@ void test(
       await turn(3, 0);
       client = await f.connect(0, "&audio=1&video=1");
       await until(isReadable);
-      assert.equal(client.load()!.tone?.bass, 3);
+      assert.equal(present(client.load()).tone?.bass, 3);
 
       await turn(0, 0);
       await play("last");
       await until(() => client.load()?.source === `${origin}/last`);
       await other.command({
         type: "selectPlayback",
-        playbackId: client.state.playback!,
+        playbackId: present(client.state.playback),
       });
       await until(() => !!other.state.player.playbackId);
       client.socket.close();
@@ -251,7 +251,7 @@ void test(
       );
       const compressor = {
         type: "compressor",
-        playbackId: other.state.player.playbackId!,
+        playbackId: present(other.state.player.playbackId),
         settings: { enabled: true },
       } as const;
       resultOk(await other.command(compressor));
@@ -266,10 +266,10 @@ void test(
             ? [message.command.volume]
             : []
         );
-      await until(() => Math.round(level().at(-1)!) === 50);
+      await until(() => Math.round(level().at(-1) ?? 0) === 50);
       client.report({
         status: "playing",
-        playbackId: client.load()!.playbackId,
+        playbackId: present(client.load()).playbackId,
         cantMix: true,
       });
       await until(() => level().at(-1) === 100);
@@ -300,7 +300,7 @@ void test(
         entry,
       });
       await until(() => client.load()?.source.includes("/api/relay/") === true);
-      const { playbackId, source } = client.load()!;
+      const { playbackId, source } = present(client.load());
       client.report({
         status: "playing",
         playbackId,
@@ -331,7 +331,7 @@ void test(
         "compressor",
         "fx",
       ]);
-      assert.equal(client.load()!.source, source);
+      assert.equal(present(client.load()).source, source);
     } finally {
       await f.close();
     }

@@ -20,7 +20,7 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { resultOk } from "./hub-authority.fixture";
-import { listening, statusOf } from "./values.fixture";
+import { present, listening, statusOf } from "./values.fixture";
 import { withState } from "./whole-state.fixture";
 
 async function until(predicate: () => boolean) {
@@ -46,7 +46,7 @@ async function fixture(t: TestContext, name = "Test TV") {
         partial +
         (typeof chunk === "string" ? chunk : Buffer.from(chunk).toString())
       ).split("\n");
-      partial = complete.pop()!;
+      partial = present(complete.pop());
       lines.push(...complete);
       return Reflect.apply(write, undefined, [chunk, ...args]);
     }
@@ -116,14 +116,14 @@ async function fixture(t: TestContext, name = "Test TV") {
       commands,
       command,
       get state() {
-        return state!;
+        return present(state);
       },
       report: (player: Partial<PlayerState>) =>
         socket.send(
           JSON.stringify({
             type: "player",
             state: {
-              ...state!.player,
+              ...present(state).player,
               buffering: false,
               duration: 100,
               seekable: true,
@@ -162,7 +162,8 @@ async function fixture(t: TestContext, name = "Test TV") {
         })
       );
       await until(() => tv.commands.some((command) => command.type === "load"));
-      return tv.commands.find((command) => command.type === "load")!.playbackId;
+      return present(tv.commands.find((command) => command.type === "load"))
+        .playbackId;
     },
     errors: () =>
       lines.filter((line) =>
@@ -188,7 +189,7 @@ void test(
     assert.equal(ok, true);
     const errors = f.errors();
     assert.equal(errors.length, 1);
-    const line = errors[0]!;
+    const line = present(errors[0]);
     assert.match(
       line,
       /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z player error [\da-f-]{8} on Test TV host=127\.0\.0\.1: /
@@ -262,7 +263,7 @@ void test(
     f.report({ playbackId, status: "error", error: "Picture input refused" });
     await f.barrier();
     assert.equal(f.errors().length, 1);
-    const line = f.errors()[0]!;
+    const line = present(f.errors()[0]);
     assert.deepEqual(
       [...line]
         .filter((char) => /[\p{Cc}\u2028\u2029]/u.test(char))
@@ -292,7 +293,7 @@ void test(
     f.report({ playbackId, status: "error", error: prefix + url });
     await f.barrier();
     assert.equal(f.errors().length, 1);
-    assert.equal(f.errors()[0]!.includes(username), false);
+    assert.equal(present(f.errors()[0]).includes(username), false);
     assert.equal(f.state.player.error?.includes(username), false);
   }
 );
@@ -302,7 +303,7 @@ void test(
   { timeout: 30_000 },
   async (t) => {
     const source = createServer((request, response) => {
-      const name = request.url!.slice(1);
+      const name = present(request.url).slice(1);
       if (name === "2.ts")
         response.writeHead(500, { "Content-Type": "text/html" }).end();
       else if (name === "1.ts")
@@ -329,12 +330,12 @@ void test(
       deviceId: "t".repeat(43),
     });
     await until(() => f.commands.some((command) => command.type === "load"));
-    const load = f.commands.find((command) => command.type === "load")!;
+    const load = present(f.commands.find((command) => command.type === "load"));
     const answer = await fetch(load.source);
     const playlist = await answer.text();
-    const next = playlist
-      .split("\n")
-      .filter((line) => line && !line.startsWith("#"))[1]!;
+    const next = present(
+      playlist.split("\n").filter((line) => line && !line.startsWith("#"))[1]
+    );
     const ask = async () => assert.equal(await statusOf(fetch(next)), 404);
     const { playbackId } = load;
     f.report({ playbackId, status: "playing" });
@@ -348,7 +349,7 @@ void test(
     await ask();
     await until(() => f.state.player.status === "error");
     assert.match(
-      f.state.player.error!,
+      present(f.state.player.error),
       /^This doesn't play at the website right now\./
     );
     assert.equal(f.errors().length, 1);

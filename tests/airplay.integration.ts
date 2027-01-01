@@ -38,7 +38,7 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { resultRefused, resultOk } from "./hub-authority.fixture";
-import { never, statusOf, bodyOf } from "./values.fixture";
+import { present, never, statusOf, bodyOf } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
@@ -314,7 +314,7 @@ async function fixture(
     return {
       messages,
       get state() {
-        return state!;
+        return present(state);
       },
       command: (action: Action) => {
         const { promise, resolve } =
@@ -337,7 +337,7 @@ async function fixture(
   };
   const next = async (count: number) => {
     await until(() => fakes.length >= count);
-    return fakes[count - 1]!;
+    return present(fakes[count - 1]);
   };
   return {
     hub,
@@ -710,7 +710,7 @@ void test(
     sender(fake, 32, "Kitchen\u0007 iPhone");
     fake.send({ tone: { frequency: 440 } });
     await until(() => !!host.state.liveSources?.length);
-    const [source] = host.state.liveSources!;
+    const [source] = present(host.state.liveSources);
     assert.deepEqual(
       { ...source, id: undefined },
       {
@@ -763,13 +763,13 @@ void test(
 
     const other = await connect(receiver.id, receiver.token);
     resultRefused(
-      await other.command({ type: "endLive", sourceId: source!.id })
+      await other.command({ type: "endLive", sourceId: present(source).id })
     );
     for (const token of [receiver.token, hostToken])
       assert.equal(
         await statusOf(
           fetch(
-            `${hub.origin}/api/live/upload?${new URLSearchParams({ sourceId: source!.id, key: "1".repeat(64), token })}`,
+            `${hub.origin}/api/live/upload?${new URLSearchParams({ sourceId: present(source).id, key: "1".repeat(64), token })}`,
             { headers: { Origin: hub.origin } }
           )
         ),
@@ -801,7 +801,7 @@ void test(
     sender(fake, 32, "Kitchen iPhone");
     fake.send({ tone: { frequency: 440 } });
     await until(() => !!device.state.liveSources?.length);
-    const source = device.state.liveSources![0]!;
+    const source = present(present(device.state.liveSources)[0]);
     await until(() => scheduled(host)?.status === "playing", 5_000);
     resultOk(
       await device.command({
@@ -825,7 +825,9 @@ void test(
     );
     const crossings = samples
       .slice(1)
-      .filter((value, index) => value >= 0 !== samples[index]! >= 0).length;
+      .filter(
+        (value, index) => value >= 0 !== present(samples[index]) >= 0
+      ).length;
     const frequency = crossings / 2 / (samples.length / 48000);
     assert.ok(
       Math.abs(frequency - 440) < 15,
@@ -875,7 +877,7 @@ void test(
     resultOk(
       await device.command({
         type: "playLive",
-        sourceId: device.state.liveSources![0]!.id,
+        sourceId: present(present(device.state.liveSources)[0]).id,
         deviceId: receiver.id,
       })
     );
@@ -886,8 +888,11 @@ void test(
         Math.round(bytes.readInt16LE(index * 4) / 100)
       );
       for (let index = 96; index + 96 < levels.length; index++) {
-        const step = levels[index]!;
-        if (step !== levels[index - 1]! + 1 || levels[index - 96] !== step - 1)
+        const step = present(levels[index]);
+        if (
+          step !== present(levels[index - 1]) + 1 ||
+          levels[index - 96] !== step - 1
+        )
           continue;
         if (levels[index + 96] !== step) continue;
         const heard = timestampUs / 1000 + (index * 1000) / 48_000;
@@ -923,7 +928,7 @@ void test(
     resultOk(
       await device.command({
         type: "playLive",
-        sourceId: device.state.liveSources![0]!.id,
+        sourceId: present(present(device.state.liveSources)[0]).id,
         deviceId: receiver.id,
       })
     );
@@ -941,8 +946,11 @@ void test(
         Math.round(bytes.readInt16LE(index * 4) / 100)
       );
       for (let index = 96; index + 96 < levels.length; index++) {
-        const step = levels[index]!;
-        if (step !== levels[index - 1]! + 1 || levels[index - 96] !== step - 1)
+        const step = present(levels[index]);
+        if (
+          step !== present(levels[index - 1]) + 1 ||
+          levels[index - 96] !== step - 1
+        )
           continue;
         if (levels[index + 96] !== step) continue;
         const heard = timestampUs / 1000 + (index * 1000) / 48_000;
@@ -963,13 +971,13 @@ void test(
     );
     const gaps = chunks
       .slice(1)
-      .map((chunk, index) => Math.abs(chunk.at - chunks[index]!.end));
+      .map((chunk, index) => Math.abs(chunk.at - present(chunks[index]).end));
     assert.ok(
       Math.max(...gaps) < 1_000,
       `no gap (largest ${Math.max(...gaps)} µs)`
     );
     assert.equal(host.state.liveSources?.length, 1);
-    assert.equal(host.state.liveSources![0]!.senderTimed, true);
+    assert.equal(present(present(host.state.liveSources)[0]).senderTimed, true);
     assert.equal(scheduled(host)?.status, "playing");
   }
 );
@@ -987,7 +995,10 @@ void test(
     fake.send({ steps: { start: Math.round(Date.now() * 44.1), ahead: 0 } });
     await until(() => scheduled(host)?.status === "playing", 5_000);
     assert.equal(host.state.liveSources?.length, 1);
-    assert.equal(host.state.liveSources![0]!.senderTimed, undefined);
+    assert.equal(
+      present(present(host.state.liveSources)[0]).senderTimed,
+      undefined
+    );
   }
 );
 
@@ -1005,7 +1016,7 @@ void test(
     await until(
       () =>
         host.state.liveSources?.length === 1 &&
-        !host.state.liveSources[0]!.senderTimed &&
+        !present(host.state.liveSources[0]).senderTimed &&
         scheduled(host)?.status === "playing",
       5_000
     );
@@ -1040,7 +1051,7 @@ void test(
       })
     );
     await until(() => !!host.load());
-    const previousPlayback = host.state.playbacks![0]!.id;
+    const previousPlayback = present(present(host.state.playbacks)[0]).id;
     resultOk(
       await device.command({
         type: "sharing",
@@ -1060,7 +1071,7 @@ void test(
       })
     );
     await until(() => !!device.load());
-    const remoteLoad = device.load()!,
+    const remoteLoad = present(device.load()),
       remoteMessages = device.messages.length;
 
     await request("/api/settings/airplay", { body: { enabled: true } });
@@ -1084,7 +1095,7 @@ void test(
     } finally {
       saved.close();
     }
-    assert.equal(device.load()!.playbackId, remoteLoad.playbackId);
+    assert.equal(present(device.load()).playbackId, remoteLoad.playbackId);
     assert.equal(
       device.messages
         .slice(remoteMessages)
@@ -1100,7 +1111,7 @@ void test(
     resultOk(
       await host.command({
         type: "stop",
-        playbackId: host.state.player.playbackId!,
+        playbackId: present(host.state.player.playbackId),
       })
     );
     const loads = host.messages.filter(
@@ -1133,7 +1144,7 @@ void test(
     sender(fake, 32, "Kitchen iPhone");
     fake.send({ tone: { frequency: 440 } });
     await until(() => !!device.state.liveSources?.length);
-    const sourceId = device.state.liveSources![0]!.id;
+    const sourceId = present(present(device.state.liveSources)[0]).id;
     resultRefused(
       await other.command({
         type: "playLive",
@@ -1191,7 +1202,10 @@ void test(
     sender(fake, 32);
     fake.send({ tone: { frequency: 440 } });
     await until(() => !!host.state.liveSources?.length);
-    assert.equal(host.state.liveSources![0]!.name, "AirPlay · AirPlay device");
+    assert.equal(
+      present(present(host.state.liveSources)[0]).name,
+      "AirPlay · AirPlay device"
+    );
     await request("/api/settings/airplay", { body: { enabled: false } });
     await until(() => !alive(fake.pid));
     await until(() => !host.state.liveSources?.length);
@@ -1215,7 +1229,7 @@ void test(
       return status === "error";
     });
     const { error } = await airplay();
-    assert.match(error!, /keeps stopping/);
+    assert.match(present(error), /keeps stopping/);
     await sleep(1_500);
     assert.equal(fakes.length, 5, "restarts are bounded");
     await request("/api/settings/airplay", { body: { enabled: false } });
@@ -1303,7 +1317,10 @@ void test(
     fake.send({ log: "RAOP initialized success" });
     fake.send({ tone: { frequency: 440 } });
     await until(() => !!host.state.liveSources?.length);
-    assert.equal(host.state.liveSources![0]!.name, "AirPlay · Guest");
+    assert.equal(
+      present(present(host.state.liveSources)[0]).name,
+      "AirPlay · Guest"
+    );
 
     await request("/api/settings/airplay/ask-code", {
       body: { enabled: true },
@@ -1322,7 +1339,7 @@ void test(
   { skip: !linux },
   async (t) => {
     const { directory, uxplay, fakes, next } = await fixture(t);
-    const core = spawn(process.execPath, [process.argv[1]!], {
+    const core = spawn(process.execPath, [present(process.argv[1])], {
       env: {
         ...process.env,
         COUCH_TEST_AIRPLAY_CORE: JSON.stringify({
@@ -1373,7 +1390,7 @@ exec ${gstLaunch} -q ${pipeline}
     resultOk(
       await device.command({
         type: "playLive",
-        sourceId: device.state.liveSources![0]!.id,
+        sourceId: present(present(device.state.liveSources)[0]).id,
         deviceId: receiver.id,
       })
     );
@@ -1386,7 +1403,9 @@ exec ${gstLaunch} -q ${pipeline}
     );
     const crossings = samples
       .slice(1)
-      .filter((value, index) => value >= 0 !== samples[index]! >= 0).length;
+      .filter(
+        (value, index) => value >= 0 !== present(samples[index]) >= 0
+      ).length;
     const frequency = crossings / 2 / (samples.length / 48000);
     assert.ok(
       Math.abs(frequency - 440) < 15,
@@ -1422,8 +1441,8 @@ const listening = async (pid: number) => {
     .slice(1)
     .map((line) => line.trim().split(/\s+/));
   return table
-    .filter((fields) => fields[3] === "0A" && sockets.has(fields[9]!))
-    .map((fields) => parseInt(fields[1]!.split(":")[1]!, 16));
+    .filter((fields) => fields[3] === "0A" && sockets.has(present(fields[9])))
+    .map((fields) => parseInt(present(present(fields[1]).split(":")[1]), 16));
 };
 void test(
   "the real UxPlay starts with Couch's arguments, and a connection that never pairs publishes nothing",
@@ -1479,7 +1498,10 @@ void test(
       return String(((await once(socket, "data")) as [Buffer])[0]);
     };
     const open = async () => {
-      const socket = createConnection({ host: "127.0.0.1", port: ports[0]! });
+      const socket = createConnection({
+        host: "127.0.0.1",
+        port: present(ports[0]),
+      });
       await once(socket, "connect");
       return socket;
     };
@@ -1558,7 +1580,10 @@ void test(
     const { createCipheriv, createHash } = await import("node:crypto");
     const md5 = (text: string) => createHash("md5").update(text).digest("hex");
     const open = async () => {
-      const socket = createConnection({ host: "127.0.0.1", port: port! });
+      const socket = createConnection({
+        host: "127.0.0.1",
+        port: present(port),
+      });
       t.after(() => socket.destroy());
       await once(socket, "connect");
       let sequence = 0;
@@ -1596,22 +1621,22 @@ void test(
       return { socket, setup };
     };
     const digest = (challenge: string, password: string) => {
-      const nonce = /nonce="([^"]+)"/.exec(challenge)![1]!,
+      const nonce = present(present(/nonce="([^"]+)"/.exec(challenge))[1]),
         uri = "rtsp://127.0.0.1/1";
       return `Digest username="AirPlay", realm="raop", nonce="${nonce}", uri="${uri}", response="${md5(`${md5(`AirPlay:raop:${password}`)}:${nonce}:${md5(`SETUP:${uri}`)}`)}"`;
     };
     const ports = (plist: Buffer) => {
-      const size = plist.at(-26)!,
-        ref = plist.at(-25)!,
+      const size = present(plist.at(-26)),
+        ref = present(plist.at(-25)),
         table = Number(plist.readBigUInt64BE(plist.length - 8));
       const int = (at: number, bytes: number) => plist.readUIntBE(at, bytes);
       const object = (id: number): unknown => {
         let at = int(table + id * size, size);
-        const marker = plist[at++]!,
+        const marker = present(plist[at++]),
           kind = marker >> 4;
         let count = marker & 15;
         if (count === 15 && kind !== 1) {
-          const bytes = 1 << (plist[at++]! & 15);
+          const bytes = 1 << (present(plist[at++]) & 15);
           count = int(at, bytes);
           at += bytes;
         }
@@ -1630,11 +1655,13 @@ void test(
           );
         throw new Error(`unexpected binary plist object ${kind}`);
       };
-      return (
-        object(Number(plist.readBigUInt64BE(plist.length - 16))) as {
-          streams: { dataPort: number; controlPort: number }[];
-        }
-      ).streams[0]!;
+      return present(
+        (
+          object(Number(plist.readBigUInt64BE(plist.length - 16))) as {
+            streams: { dataPort: number; controlPort: number }[];
+          }
+        ).streams[0]
+      );
     };
     const sync = async (stream: { controlPort: number }) => {
       const udp = createSocket("udp4");

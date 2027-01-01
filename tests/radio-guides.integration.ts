@@ -10,7 +10,7 @@ import { readRadioSource } from "../src/server/radio-playlists";
 import { createRadioSettings } from "../src/server/radio-settings";
 import { Database } from "../src/server/sqlite";
 import { avoidRadioPlaylistId, radioNow } from "../src/shared/radio";
-import { statusOf } from "./values.fixture";
+import { present, statusOf } from "./values.fixture";
 
 const m3u = readFileSync("tests/fixtures/radio/community.m3u", "utf8");
 const xml = readFileSync("tests/fixtures/radio/community.xml", "utf8");
@@ -73,20 +73,22 @@ void test("generic source-scoped guides, explicit override, favourites, director
       name: "Bad guide",
       url: "https://bad-guide.example/list.m3u",
     });
-    const one = radio.playlistStations({ playlistId: first.id })[0]!,
-      two = radio.playlistStations({ playlistId: second.id })[0]!;
+    const one = present(radio.playlistStations({ playlistId: first.id })[0]),
+      two = present(radio.playlistStations({ playlistId: second.id })[0]);
     assert.notEqual(one.id, two.id);
     radio.saveFavorite(one);
     const guides = await radio.programmes();
     assert.equal(radioNow(guides[one.id], one.id)?.title, "Night Shift");
     assert.equal(radioNow(guides[two.id], two.id)?.title, "Other programme");
     assert.equal(
-      guides[radio.playlistStations({ playlistId: bare.id })[0]!.id],
+      guides[present(radio.playlistStations({ playlistId: bare.id })[0]).id],
       undefined
     );
-    const failedStation = radio.playlistStations({
-      playlistId: failedGuide.id,
-    })[0]!;
+    const failedStation = present(
+      radio.playlistStations({
+        playlistId: failedGuide.id,
+      })[0]
+    );
     assert.equal(guides[failedStation.id], undefined);
     assert.equal(radio.getPlayable(failedStation.id).source, failedStation.url);
     assert.equal(calls.includes("https://other.example/guide.xml"), false);
@@ -98,7 +100,7 @@ void test("generic source-scoped guides, explicit override, favourites, director
     assert.equal(nightLater.programme, null);
     Date.now = () => capturedAt;
     const [directory] = await radio.search({ q: "Directory" });
-    assert.deepEqual(directory!.tags, ["Jazz", "Talk", "Deep House"]);
+    assert.deepEqual(present(directory).tags, ["Jazz", "Talk", "Deep House"]);
     radio.saveFavorite(directory);
     await radio.refreshPlaylist(first.id);
     assert.equal(
@@ -115,8 +117,8 @@ void test("generic source-scoped guides, explicit override, favourites, director
       first.id
     );
     assert.deepEqual(
-      radio.favorites().find((item) => item.id === directory!.id)?.tags,
-      directory!.tags
+      radio.favorites().find((item) => item.id === present(directory).id)?.tags,
+      present(directory).tags
     );
     assert.equal(
       radio.playlists().find((item) => item.id === second.id)?.guideUrl,
@@ -190,9 +192,11 @@ void test("avoid radio lists Kit's stations under their saved IDs; browsing and 
       listed.stations,
       "the playlist's stations, IDs and order"
     );
-    const item = catalog.stations.find(
-      (station) => station.tvgId === "avoid-radio-nts-radio-channel-1"
-    )!;
+    const item = present(
+      catalog.stations.find(
+        (station) => station.tvgId === "avoid-radio-nts-radio-channel-1"
+      )
+    );
     const [a, b] = await Promise.all([
       radio.metadata.get(item.id, item.url),
       radio.programmes(),
@@ -461,9 +465,11 @@ void test("a failed live read keeps the programme that is still on air", async (
   });
   try {
     const { stations } = await radio.avoid();
-    const item = stations.find(
-      (station) => station.tvgId === "avoid-radio-nts-radio-channel-1"
-    )!;
+    const item = present(
+      stations.find(
+        (station) => station.tvgId === "avoid-radio-nts-radio-channel-1"
+      )
+    );
     const { programme } = await radio.metadata.get(item.id, item.url);
     assert.equal(programme?.title, "Night Shift");
     const reads = liveCalls;

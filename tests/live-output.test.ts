@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createLiveOutput } from "../app/live-output";
+import { present } from "./values.fixture";
 
 const page = 4000;
 let proc: string, switches: Map<string, string | undefined>, asked: string[][];
@@ -98,10 +99,12 @@ testLinux(
     thread(process.pid, 10, "threaded-ml");
     thread(page, page + 10, "AudioOutputDevi");
     pipeWire(2);
-    const live = createLiveOutput(
-      commandLine,
-      system((args) => asked.push(args))
-    )!;
+    const live = present(
+      createLiveOutput(
+        commandLine,
+        system((args) => asked.push(args))
+      )
+    );
     asked = [];
     live.opens(page);
     expect(switches.get("audio-buffer-size")).toBe("128");
@@ -112,7 +115,9 @@ testLinux(
       [`${page + 11}`, `${page + 21}`, "11", `${page}`].toSorted()
     );
     expect(
-      asked.filter(([file]) => file!.endsWith("prlimit")).map((args) => args[2])
+      asked
+        .filter(([file]) => present(file).endsWith("prlimit"))
+        .map((args) => args[2])
     ).toEqual([`${page}`]);
     expect(log.mock.calls.flat()).toEqual(["Live's output: 128 frames"]);
   }
@@ -123,10 +128,12 @@ testLinux(
   async () => {
     using log = spyOn(console, "log").mockImplementation(() => {});
     pipeWire(2);
-    const live = createLiveOutput(
-      commandLine,
-      system((args) => (args.includes("get-property") ? undefined : refuse()))
-    )!;
+    const live = present(
+      createLiveOutput(
+        commandLine,
+        system((args) => (args.includes("get-property") ? undefined : refuse()))
+      )
+    );
     for (let opened = 0; opened < 2; opened++) {
       live.opens(page);
       rmSync(join(proc, `${page}`), { recursive: true, force: true });
@@ -148,9 +155,9 @@ testLinux(
     using _log = spyOn(console, "log").mockImplementation(() => {});
     using later = spyOn(globalThis, "setTimeout");
     pipeWire(2);
-    createLiveOutput(commandLine, system())!.opens(page);
+    present(createLiveOutput(commandLine, system())).opens(page);
     expect(switches.get("audio-buffer-size")).toBe("128");
-    const [end] = later.mock.calls.at(-1)! as unknown as [() => void];
+    const [end] = present(later.mock.calls.at(-1)) as unknown as [() => void];
     end();
     expect(switches.get("audio-buffer-size")).toBe("0");
   }

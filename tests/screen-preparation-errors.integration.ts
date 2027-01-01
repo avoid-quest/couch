@@ -3,6 +3,7 @@ import { test, type TestContext } from "node:test";
 
 import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
+import { present } from "./values.fixture";
 import type { WholeMessage } from "./whole-state.fixture";
 import { youtubeFixture } from "./youtube.fixture";
 
@@ -79,9 +80,11 @@ void test(
         )?.error
     );
     assert.equal(
-      f.receiver.state.outputs!.find(
-        (output) => output.deviceId === f.screen.id
-      )!.error,
+      present(
+        present(f.receiver.state.outputs).find(
+          (output) => output.deviceId === f.screen.id
+        )
+      ).error,
       "YouTube doesn't offer this in a way Couch can play.",
       "retain the resolver's public error rather than exposing raw extractor diagnostics"
     );
@@ -89,9 +92,11 @@ void test(
     assert.equal(f.receiver.state.player.status, "playing");
     await until(() => f.heard(2) > before);
     assert.equal(
-      f.receiver.state.outputs!.find(
-        (output) => output.deviceId === f.other.id
-      )!.error,
+      present(
+        present(f.receiver.state.outputs).find(
+          (output) => output.deviceId === f.other.id
+        )
+      ).error,
       undefined
     );
     const attempts = f.pictures().length;
@@ -153,13 +158,13 @@ void test(
     });
     await until(() => output()?.state === "cant-play");
     assert.equal(
-      output()!.error,
+      present(output()).error,
       "This doesn't play here. Try it on another device."
     );
     assert.equal(f.receiver.state.player.status, "playing");
     f.screen.report({ status: "playing", error: null });
     await until(() => output()?.state === "playing");
-    assert.equal(output()!.error, undefined);
+    assert.equal(present(output()).error, undefined);
   }
 );
 

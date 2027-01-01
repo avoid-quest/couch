@@ -27,7 +27,7 @@ import {
 } from "../src/server/scheduled-audio";
 import { createSendspin } from "../src/server/sendspin";
 import type { LiveSource } from "../src/shared/live-input";
-import { closed, listening } from "./values.fixture";
+import { present, closed, listening } from "./values.fixture";
 
 const sleep = (ms: number) => {
   const { promise, resolve } = Promise.withResolvers();
@@ -286,7 +286,7 @@ function playedBySdk(chunks: { at: number; frames: number }[]) {
       error: 0,
       drift: 0,
       computeClientTime: (us: number) =>
-        us - chunks[0]!.at + (performance.now() + 100) * 1000,
+        us - present(chunks[0]).at + (performance.now() + 100) * 1000,
     },
   } as never);
   const createBuffer = (
@@ -446,7 +446,7 @@ void test(
       await until(() => samples.length > 48_000, 15_000);
       clearInterval(timer);
       const wrong = samples.findIndex((sample, i) => {
-        const next = i ? samples[i - 1]! + 1 : sample;
+        const next = i ? present(samples[i - 1]) + 1 : sample;
         return late.has(i) ? sample < next : sample !== next;
       });
       assert.equal(
@@ -459,7 +459,7 @@ void test(
         chunks.map(({ at }) => at),
         `${block} frames: the SDK's player plays the chunks in the order Core sent them`
       );
-      const firstMs = (firstAt! - writtenAt!) / 1000;
+      const firstMs = (present(firstAt) - present(writtenAt)) / 1000;
       if (inputMs > 200)
         assert.ok(
           firstMs < 2500,
@@ -781,7 +781,7 @@ void test(
     await sleep(1400);
     const held = encoders.filter((_, i) => i !== 3);
     for (const encoder of held) encoder.kill("SIGSTOP");
-    await clients[2]!.sendPlayerState({
+    await present(clients[2]).sendPlayerState({
       min_buffer_ms: 5000,
       static_delay_ms: 0,
     });
@@ -803,7 +803,7 @@ void test(
     ] as const)
       assert.deepEqual(
         packets.slice(1).flatMap(({ at, came }, i) => {
-          const due = packets[i]!.at + us,
+          const due = present(packets[i]).at + us,
             waitedUs = at - due < laterUs ? 0 : laterUs,
             missing = at - due - waitedUs;
           return missing > 2000 + (moved[id] ?? 0) * 1000 &&
@@ -873,7 +873,7 @@ void test(
       static_delay_ms: delay,
     });
     await until(() => audio.delay("stalled") === delay);
-    const stalledSocket = served.at(-1)!;
+    const stalledSocket = present(served.at(-1));
     audio.registerSource("capture", liveCapture);
     const group = audio.group("programme", () => {});
     group.members([
@@ -1124,11 +1124,14 @@ void describe("Live listeners that prefer PCM and take Opus", () => {
         ["pcm", "opus"],
         "a chosen codec stays"
       );
-      hall.leave(first[0]!);
-      hall.leave(chosen[0]!);
+      hall.leave(present(first[0]));
+      hall.leave(present(chosen[0]));
       restart();
       assert.deepEqual(await hear(first.slice(1)), ten.slice(1));
-      assert.deepEqual(await hear([late, chosen[1]!]), ["opus", "opus"]);
+      assert.deepEqual(await hear([late, present(chosen[1])]), [
+        "opus",
+        "opus",
+      ]);
       const next = await player();
       hall.join(next);
       assert.equal(
@@ -1168,14 +1171,14 @@ void describe("Live listeners that prefer PCM and take Opus", () => {
       const first = await players(10);
       hall.join(...first);
       assert.deepEqual(await hear(first), ten);
-      const again = await player(["opus", "pcm"], first[0]!.identity);
+      const again = await player(["opus", "pcm"], present(first[0]).identity);
       assert.equal(await again.hears(), "opus");
       const next = await player();
       hall.join(next);
       assert.equal(await next.hears(), "pcm");
       await again.client.disconnect();
       assert.equal(
-        await first[0]!.hears(),
+        await present(first[0]).hears(),
         "opus",
         "its older connection takes over as the eleventh"
       );
@@ -1193,7 +1196,7 @@ void describe("Live listeners that prefer PCM and take Opus", () => {
       hall.join(...first, late);
       assert.equal(await late.hears(), "opus");
       hall.leave(late);
-      hall.leave(first[0]!);
+      hall.leave(present(first[0]));
       hall.join(late);
       assert.equal(await late.hears(), "pcm");
     }
@@ -1337,7 +1340,7 @@ for (const errors of [1, Infinity])
       await other.hears();
       const { stamps } = other;
       assert.deepEqual(
-        stamps.slice(1).filter((at, i) => at - stamps[i]! !== 10_000),
+        stamps.slice(1).filter((at, i) => at - present(stamps[i]) !== 10_000),
         []
       );
     }
@@ -1369,7 +1372,9 @@ void test(
     hall.play();
     assert.equal(await one.hears(), "pcm");
     assert.deepEqual(
-      other.stamps.slice(1).filter((at, i) => at - other.stamps[i]! !== 10_000),
+      other.stamps
+        .slice(1)
+        .filter((at, i) => at - present(other.stamps[i]) !== 10_000),
       []
     );
   }
@@ -1394,7 +1399,7 @@ void test(
     audio.registerSource("capture", liveCapture);
     group.screens(null as never);
     await until(() => states.at(-1) === "error");
-    const { port } = new URL((await audio.directUpload("capture"))!),
+    const { port } = new URL(present(await audio.directUpload("capture"))),
       socket = connect(Number(port), "127.0.0.1");
     socket.on("error", () => {});
     socket.write(

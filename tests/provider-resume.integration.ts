@@ -49,7 +49,7 @@ for (const source of [
         quality: "480p",
         collection: { ...collection, index: 0 },
       };
-      const mediaId = playbackMediaId(previous)!;
+      const mediaId = present(playbackMediaId(previous));
       store.saveProgress(
         store.activeProfile().id,
         {
@@ -109,9 +109,11 @@ for (const source of [
         const load = commands.find((command) => command.type === "load");
         assert.ok(load, "Session must issue a player load");
         assert.equal(load.startPosition ?? 0, startPosition);
-        const current = session.state.queue.find(
-          (entry) => entry.id === session.state.currentEntryId
-        )!;
+        const current = present(
+          session.state.queue.find(
+            (entry) => entry.id === session.state.currentEntryId
+          )
+        );
         assert.equal(current.source, previous.source);
         assert.equal(playbackMediaId(current), mediaId);
         assert.deepEqual(current.collection, collection);
@@ -180,7 +182,7 @@ void test("alias history continues after the selected duplicate in its canonical
     );
     assert.deepEqual(
       next?.entries.map((entry) => entry.source),
-      [`web:${items[3]!.url}`],
+      [`web:${present(items[3]).url}`],
       source
     );
     assert.equal(next?.entries[0]?.collection?.index, 3);
@@ -196,7 +198,7 @@ void test("history selection validates context and preserves profile, authorizat
     title: "Video",
     collection: { ...collection, index: 0 },
   };
-  const mediaId = playbackMediaId(previous)!;
+  const mediaId = present(playbackMediaId(previous));
   store.saveProgress(
     store.activeProfile().id,
     {
@@ -370,11 +372,13 @@ for (const reloads of [false, true])
         position: 42,
         error: null,
       });
-      const current = session.state.queue.find(
-        (item) => item.id === session.state.currentEntryId
-      )!;
+      const current = present(
+        session.state.queue.find(
+          (item) => item.id === session.state.currentEntryId
+        )
+      );
       assert.equal(
-        store.sharedProgress(playbackMediaId(current)!)?.position,
+        store.sharedProgress(present(playbackMediaId(current)))?.position,
         42
       );
     } finally {
@@ -396,7 +400,7 @@ for (const [when, startsAt, reported] of [
       title: "Film",
       source: "https://media.example/film.mp4",
     };
-    const mediaId = playbackMediaId(entry)!;
+    const mediaId = present(playbackMediaId(entry));
     const session = createSession(
       { ...store, ...store.playback("broken") },
       (command) => commands.push(command),
@@ -431,7 +435,7 @@ for (const [when, startsAt, reported] of [
         report({ status: "playing", position: 5 });
         void session.command({
           type: "seek",
-          playbackId: session.state.player.playbackId!,
+          playbackId: present(session.state.player.playbackId),
           position: 62,
         });
       }
@@ -505,7 +509,7 @@ function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
     session,
     ask,
     remove: (entry: QueueEntry) => {
-      const mediaId = playbackMediaId(entry)!;
+      const mediaId = present(playbackMediaId(entry));
       const rows = store.sharedProgressRows(mediaId);
       store.clearResume(mediaId);
       const left = store.sharedProgressRows(mediaId);
@@ -540,7 +544,7 @@ function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
 }
 const following = (after: QueueEntry) =>
   [1, 2, 3, 4, 5]
-    .filter((number) => number > after.collection!.index! + 1)
+    .filter((number) => number > present(present(after.collection).index) + 1)
     .map(episode);
 
 for (const [how, position, end] of [
@@ -595,7 +599,7 @@ void test("the next episode leaves Continue at Remove, and Undo brings it back",
   const couch = seriesCouch(following);
   try {
     await couch.play(episode(1), 1400, "ended");
-    const next = encodeURIComponent(playbackMediaId(episode(2))!);
+    const next = encodeURIComponent(present(playbackMediaId(episode(2))));
     const response = await couch.ask(next);
     const { item } = await bodyOf<{ item: HistoryItem }>(response);
     assert.equal(item.title, "Episode 2");
@@ -655,7 +659,7 @@ void test("a series that was stopped for something queued stays where it was lef
     void session.command({ type: "enqueue", entry: other, playNow: false });
     void session.command({
       type: "next",
-      playbackId: session.state.player.playbackId!,
+      playbackId: present(session.state.player.playbackId),
     });
     await nextTurn();
     const report = { ...session.state.player, duration: 1500, seekable: true };
@@ -712,8 +716,8 @@ for (const [kind, titles, next] of [
     const list = await resolve(
       {
         id: "playing",
-        title: items[1]!.title,
-        source: `web:${items[1]!.url}`,
+        title: present(items[1]).title,
+        source: `web:${present(items[1]).url}`,
         collection: { title: "Show", url, index: 1 },
       },
       new AbortController().signal

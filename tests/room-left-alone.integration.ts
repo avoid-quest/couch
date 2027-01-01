@@ -10,7 +10,7 @@ import { playbackCapabilities } from "../src/client/components/PlaybackTransport
 import { resultRefused } from "./hub-authority.fixture";
 import { joined, loadsSince, until } from "./joined-rooms.fixture";
 import { liveFixture } from "./live-input.fixture";
-import { listening } from "./values.fixture";
+import { present, listening } from "./values.fixture";
 import type { WholeMessage } from "./whole-state.fixture";
 
 const isListening = (client: { messages: WholeMessage[] }) => {
@@ -81,7 +81,7 @@ for (const how of ["leaves", "moves it there", "stops sharing"] as const)
           deviceId: f.receiver.id,
         });
         await until(() => loadsSince(f.receiver, before) === 1);
-        assert.notEqual(f.receiver.load()!.playbackId, playbackId);
+        assert.notEqual(present(f.receiver.load()).playbackId, playbackId);
         await until(() => !isListening(f.receiver));
         await until(() => summary()?.delivery === "direct");
       } finally {
@@ -109,7 +109,7 @@ for (const station of [false, true])
         const before = f.receiver.messages.length;
         await f.receiver.command({ type: "pause", playbackId, paused: true });
         await until(() => loadsSince(f.receiver, before) === 1);
-        const { paused, startPosition } = f.receiver.load()!,
+        const { paused, startPosition } = present(f.receiver.load()),
           { position } = f.receiver.state.player;
         assert.equal(paused, true);
         assert.equal(startPosition, station ? undefined : position);
@@ -217,7 +217,7 @@ void test(
         deviceId: tv.id,
       });
       await until(() => !!tv.load());
-      const { playbackId } = tv.load()!;
+      const { playbackId } = present(tv.load());
       await f.receiver.command({ type: "pause", playbackId, paused: true });
       await f.receiver.command({
         type: "output",
@@ -253,7 +253,7 @@ void test(
         deviceId: tv.id,
       });
       await until(() => !!tv.load());
-      const { playbackId } = tv.load()!,
+      const { playbackId } = present(tv.load()),
         film = { playbackId, position: 40, duration: 100, seekable: true };
       tv.report(film);
       await until(() => f.receiver.state.player.status === "playing");
@@ -350,7 +350,7 @@ void test(
         deviceId: tv.id,
       });
       await until(() => !!tv.load());
-      const { playbackId } = tv.load()!,
+      const { playbackId } = present(tv.load()),
         film = { playbackId, duration: 100, seekable: true };
       tv.report({ ...film, position: 10 });
       await until(() => f.receiver.state.player.status === "playing");

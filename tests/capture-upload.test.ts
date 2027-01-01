@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 
+import { present } from "./values.fixture";
+
 const posted: { ready?: boolean; consumed?: boolean; error?: string }[] = [];
 const scope = globalThis as unknown as {
   self: { onmessage?: (event: { data: unknown }) => Promise<void> };
@@ -49,7 +51,7 @@ afterEach(() => {
 
 test("a connection that takes nothing for a moment costs only that sound; one that stays full ends the share", async () => {
   await import("../src/client/session/capture-audio-worker");
-  const send = (data: unknown) => scope.self.onmessage!({ data });
+  const send = (data: unknown) => present(scope.self.onmessage)({ data });
   await send({ url: "ws://couch" });
   expect(posted).toEqual([{ ready: true }]);
   let ms = 1_000;

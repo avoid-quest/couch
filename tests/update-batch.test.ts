@@ -10,6 +10,7 @@ import {
   type UpdateBatch,
 } from "../src/client/session/update-batch";
 import type { UpdateState } from "../src/shared/updates";
+import { present } from "./values.fixture";
 
 const ready: UpdateState = {
   version: "0.4.0",
@@ -50,7 +51,7 @@ function harness(initial = planned()) {
       }),
     install: (item: UpdateBatch["items"][number], interrupt: boolean) =>
       Promise.try(() => {
-        const persisted = restoreUpdateBatch(saved, 20)!;
+        const persisted = present(restoreUpdateBatch(saved, 20));
         expect(
           persisted.items.find((value) => value.id === item.id)?.status
         ).toBe("installing");
@@ -188,7 +189,7 @@ test("reload observes the saved install without repeating it, then resumes waiti
       run.controller.abort();
     });
   await runUpdateBatch(planned(), run.actions);
-  const restored = restoreUpdateBatch(run.saved(), 30)!;
+  const restored = present(restoreUpdateBatch(run.saved(), 30));
   expect(restored.items[0]?.status).toBe("installing");
   const resumed = harness(restored);
   await runUpdateBatch(restored, resumed.actions);
@@ -201,7 +202,7 @@ test("reload observes the saved install without repeating it, then resumes waiti
     "install app",
     "confirm app",
   ]);
-  const summary = restoreUpdateBatch(resumed.saved(), 30)!;
+  const summary = present(restoreUpdateBatch(resumed.saved(), 30));
   const settled = harness(summary);
   await runUpdateBatch(summary, settled.actions);
   expect(settled.events).toEqual([]);
@@ -210,7 +211,11 @@ test("reload observes the saved install without repeating it, then resumes waiti
 test("an uncertain restored install cannot advance the remaining batch", async () => {
   const batch = planned();
   batch.helpers = "updated";
-  batch.items[0] = { ...batch.items[0]!, status: "installing", startedAt: 12 };
+  batch.items[0] = {
+    ...present(batch.items[0]),
+    status: "installing",
+    startedAt: 12,
+  };
   const run = harness(batch);
   run.actions.confirm = () =>
     Promise.reject(new Error("Could not confirm the running version"));
@@ -347,8 +352,8 @@ test("settled results survive expiry without reviving restart intent", async () 
       batch.createdAt + batchLifetime + 1
     );
     expect(restored).toEqual(result);
-    const run = harness(restored!);
-    await runUpdateBatch(restored!, run.actions);
+    const run = harness(present(restored));
+    await runUpdateBatch(present(restored), run.actions);
     expect(run.events).toEqual([]);
   }
   expect(

@@ -7,6 +7,7 @@ import { sourceMetadata } from "../src/server/kit-video-media";
 import { providerMetadata } from "../src/server/provider-metadata";
 import { withProviderItem } from "../src/server/providers/http";
 import { sourceItem } from "../src/server/providers/source";
+import { present } from "./values.fixture";
 
 const at = (width: number) => ({
   url: `https://pictures.example/${width}.jpg`,
@@ -19,7 +20,7 @@ test("a cover without sizes, or with another picture's, keeps its one address", 
   expect(coverAt(old, undefined, 200)).toBe(old);
   expect(coverAt(old, nts, 200)).toBe(old);
   expect(coverAt(undefined, nts, 200)).toBeUndefined();
-  expect(coverAt(nts[0]!.url, nts, 200)).toBe(nts[3]!.url);
+  expect(coverAt(present(nts[0]).url, nts, 200)).toBe(present(nts[3]).url);
 });
 
 test("an item and its place in history carry their cover's sizes, when there are several", () => {
@@ -33,14 +34,17 @@ test("an item and its place in history carry their cover's sizes, when there are
     images,
   });
   expect(sourceMetadata(item(nts))).toMatchObject({
-    thumbnail: nts[0]!.url,
+    thumbnail: present(nts[0]).url,
     images: nts,
   });
   expect(sourceMetadata(item(nts.slice(0, 1)))).not.toHaveProperty("images");
   const several = sourceItem("archives", item(nts));
-  expect(several).toMatchObject({ thumbnail: nts[0]!.url, images: nts });
+  expect(several).toMatchObject({
+    thumbnail: present(nts[0]).url,
+    images: nts,
+  });
   expect(providerMetadata(several)).toMatchObject({
-    thumbnail: nts[0]!.url,
+    thumbnail: present(nts[0]).url,
     images: nts,
   });
   const one = sourceItem(
@@ -53,12 +57,17 @@ test("an item and its place in history carry their cover's sizes, when there are
 });
 
 test("the item of an open page, which can be saved, has its cover in every size too", () => {
-  const page = { title: "NTS", thumbnail: nts[0]!.url, images: nts, items: [] };
+  const page = {
+    title: "NTS",
+    thumbnail: present(nts[0]).url,
+    images: nts,
+    items: [],
+  };
   const { item } = withProviderItem(
     "mixcloud",
     "https://www.mixcloud.com/NTSRadio/",
     "channel",
     page
   );
-  expect(item).toMatchObject({ thumbnail: nts[0]!.url, images: nts });
+  expect(item).toMatchObject({ thumbnail: present(nts[0]).url, images: nts });
 });

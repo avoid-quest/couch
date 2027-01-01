@@ -10,6 +10,7 @@ import electron from "electron";
 import { WebSocketServer } from "ws";
 
 import { acceptCaptureUpload } from "../src/server/capture-ingest";
+import { present } from "./values.fixture";
 
 const blockMs = 400;
 const directory = mkdtempSync(join(tmpdir(), "couch-native-input-"));
@@ -25,7 +26,10 @@ for (const [entry, output] of [
   });
   if (!result.success)
     throw new AggregateError(result.logs, `${entry} build failed`);
-  await Bun.write(join(directory, output), await result.outputs[0]!.text());
+  await Bun.write(
+    join(directory, output),
+    await present(result.outputs[0]).text()
+  );
 }
 const executable = join(directory, "capture");
 writeFileSync(
@@ -102,8 +106,11 @@ async function run(inMain: boolean) {
   const [start, end] = [Number(block[1]), Number(block[2])];
   let gap = 0;
   for (let i = 1; i < arrivals.length; i++)
-    if (arrivals[i]! > start - 100 && arrivals[i - 1]! < end + 100)
-      gap = Math.max(gap, arrivals[i]! - arrivals[i - 1]!);
+    if (
+      present(arrivals[i]) > start - 100 &&
+      present(arrivals[i - 1]) < end + 100
+    )
+      gap = Math.max(gap, present(arrivals[i]) - present(arrivals[i - 1]));
   console.log(
     `${inMain ? "reader in main" : "reader process"}: ${arrivals.length} packets, main blocked ${end - start} ms, largest gap ${gap.toFixed(1)} ms`
   );

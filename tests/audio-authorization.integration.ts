@@ -16,7 +16,7 @@ import { WebSocket } from "ws";
 
 import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
-import { answerTo, statusOf, firstOf } from "./values.fixture";
+import { present, answerTo, statusOf, firstOf } from "./values.fixture";
 
 void test(
   "rebinding a paired ID refuses its old control and capture upload while host windows stay connected",
@@ -28,7 +28,7 @@ void test(
           recording: new Uint8Array(),
         },
       }),
-      identity = f.identities[0]!;
+      identity = present(f.identities[0]);
     t.after(() => f.close());
     const host = await f.connect(-1),
       key = Identity.generate();
@@ -108,7 +108,7 @@ void test(
     refused.once("unexpected-response", (request, response) => {
       response.resume();
       request.destroy();
-      answered.resolve(response.statusCode!);
+      answered.resolve(present(response.statusCode));
     });
     assert.equal(
       await answered.promise,
@@ -123,7 +123,7 @@ void test(
   { timeout: 10_000 },
   async (t) => {
     const f = await liveFixture(),
-      identity = f.identities[1]!;
+      identity = present(f.identities[1]);
     const player = new SendspinClient(identity.id, "Receiver", [Roles.PLAYER], {
       playerSupport: {
         supported_formats: [
@@ -159,7 +159,7 @@ void test(
   { timeout: 15_000 },
   async (t) => {
     const f = await liveFixture(),
-      identity = f.identities[1]!;
+      identity = present(f.identities[1]);
     const socket = new WebSocket(
       `${f.hub.origin.replace("http:", "ws:")}/api/audio/${identity.token}/sendspin`
     );
@@ -194,7 +194,7 @@ void test(
   { timeout: 10_000 },
   async (t) => {
     const f = await liveFixture(),
-      identity = f.identities[0]!;
+      identity = present(f.identities[0]);
     const player = new SendspinClient(
       identity.id,
       "Publisher",
@@ -253,7 +253,7 @@ void test(
   { timeout: 10_000 },
   async (t) => {
     const f = await liveFixture(),
-      identity = f.identities[1]!,
+      identity = present(f.identities[1]),
       sockets: WebSocket[] = [];
     t.after(async () => {
       for (const socket of sockets) socket.terminate();
@@ -266,7 +266,7 @@ void test(
       });
     const response = await authorize();
     assert.equal(response.status, 204);
-    const cookie = response.headers.get("set-cookie")!;
+    const cookie = present(response.headers.get("set-cookie"));
     assert.match(cookie, /; HttpOnly; SameSite=Strict; Path=\/sendspin$/);
     assert.doesNotMatch(
       cookie,
@@ -314,12 +314,12 @@ void test(
       socket.once("unexpected-response", (request, response) => {
         response.resume();
         request.destroy();
-        resolve(response.statusCode!);
+        resolve(present(response.statusCode));
       });
       return promise;
     };
     assert.equal(await upgrade("/sendspin"), 401);
-    const headers = { Cookie: cookie.split(";")[0]! };
+    const headers = { Cookie: present(cookie.split(";")[0]) };
     for (const path of ["/sendspin", `/api/audio/${identity.token}/sendspin`]) {
       assert.equal(
         await upgrade(path, { ...headers, Origin: "https://evil.example" }),
@@ -357,7 +357,7 @@ void test(
   { timeout: 10_000 },
   async (t) => {
     const f = await liveFixture(),
-      identity = f.identities[1]!;
+      identity = present(f.identities[1]);
     const socket = new WebSocket(
       `${f.hub.origin.replace("http:", "ws:")}/api/audio/${identity.token}/sendspin`
     );
@@ -373,7 +373,7 @@ void test(
       JSON.stringify({
         type: "client/hello",
         payload: {
-          client_id: f.identities[0]!.id,
+          client_id: present(f.identities[0]).id,
           version: 1,
           supported_roles: ["controller@v1"],
         },

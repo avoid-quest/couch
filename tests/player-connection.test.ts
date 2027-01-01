@@ -2,6 +2,7 @@ import { beforeEach, expect, jest, mock, test } from "bun:test";
 
 import { parsePlayer } from "../src/server/validation";
 import type { PlaybackCommand, PlayerState } from "../src/shared/protocol";
+import { present } from "./values.fixture";
 
 const happened: string[] = [];
 let answers: PromiseWithResolvers<unknown>[] = [];
@@ -98,7 +99,7 @@ test("Core hears that an item loads, and its commands reach the player in their 
   await settle();
   expect(happened).toEqual(["load player"]);
   for (let answered = 0; answered < answers.length; answered++) {
-    answers[answered]!.resolve(renderer);
+    present(answers[answered]).resolve(renderer);
     await settle();
   }
   expect(happened.filter((event) => event !== "load player")).toEqual([
@@ -119,10 +120,10 @@ test("a player that can't load is an error of the item that wants it, and the ne
   player.play(load("a"));
   await settle();
   player.play(load("b"));
-  answers[0]!.reject(new Error("offline"));
+  present(answers[0]).reject(new Error("offline"));
   await settle();
   expect(told().at(-1)).toEqual(["b", "loading"]);
-  answers[1]!.reject(new Error("offline"));
+  present(answers[1]).reject(new Error("offline"));
   await settle();
   expect(reports.at(-1)).toMatchObject({
     error: "Phone couldn't get ready to play. Try again.",
@@ -132,7 +133,7 @@ test("a player that can't load is an error of the item that wants it, and the ne
   player.play(load("b"));
   expect(told().at(-1)).toEqual(["b", "loading"]);
   await settle();
-  answers[2]!.resolve(renderer);
+  present(answers[2]).resolve(renderer);
   await settle();
   expect(happened.slice(-2)).toEqual(["player load", "player reports"]);
 });
@@ -142,7 +143,7 @@ test("an item keeps its place while the player loads, also when that can't", asy
   player.play(load("a", { startPosition: 183 }));
   expect(reports.at(-1)).toMatchObject({ position: 183, status: "loading" });
   await settle();
-  answers[0]!.reject(new Error("offline"));
+  present(answers[0]).reject(new Error("offline"));
   await settle();
   expect(reports.at(-1)).toMatchObject({ position: 183, status: "error" });
 });
@@ -154,7 +155,7 @@ test("in Safari an error waits until a page that is being left is gone, but not 
     let report = (_state: PlayerState) => {};
     player.play(load("a"));
     await Promise.resolve();
-    answers[0]!.resolve({
+    present(answers[0]).resolve({
       ...renderer,
       connectRenderer: (listener: typeof report) => {
         report = listener;
@@ -201,12 +202,12 @@ test("a shared screen's signals wait for the receiver that they are for", async 
   player.play(load("a", { livePeerId: "peer", liveSourceId: "screen" }));
   player.receive({ type: "liveSignal" } as never);
   await settle();
-  answers[0]!.resolve(renderer);
+  present(answers[0]).resolve(renderer);
   await settle();
   expect(happened).toEqual(["load player", "load live"]);
-  answers[1]!.resolve(live);
+  present(answers[1]).resolve(live);
   await settle();
-  answers[2]!.resolve(live);
+  present(answers[2]).resolve(live);
   await settle();
   expect(happened.slice(2)).toEqual([
     "live receives",
@@ -221,7 +222,7 @@ test("nothing begins on a connection that is gone", async () => {
   player.play(load("a"));
   await settle();
   player.close();
-  answers[0]!.resolve(renderer);
+  present(answers[0]).resolve(renderer);
   await settle();
   expect(happened).toEqual(["load player"]);
 });
@@ -246,7 +247,7 @@ test("sharing that ends while live sharing still loads opens no picker and no mi
   expect(all.map(({ status }) => status)).toEqual(["rejected", "rejected"]);
   expect(happened).toEqual(["load live", "load live"]);
   const next = sharing.start({} as never);
-  answers.at(-1)!.resolve(sharer);
+  present(answers.at(-1)).resolve(sharer);
   await next;
   await sharing.end();
   expect(happened.slice(2)).toEqual(["load live", "captures", "ends"]);

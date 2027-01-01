@@ -21,7 +21,7 @@ import { NsisUpdater } from "electron-updater/out/NsisUpdater";
 import { isAppManifest } from "../src/shared/updates";
 import { present, standIn, statusOf } from "./values.fixture";
 
-const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+const platform = present(Object.getOwnPropertyDescriptor(process, "platform"));
 const resourcesPath = Object.getOwnPropertyDescriptor(process, "resourcesPath");
 const nativeEvents = new EventEmitter();
 let windowsUpdater: NsisUpdater | undefined;
@@ -70,7 +70,7 @@ const autoUpdater = Object.assign(updaterEvents, {
   downloadUpdate() {
     return Promise.try(() => {
       if (downloadError) throw downloadError;
-      downloads.push(available!);
+      downloads.push(present(available));
       armed.push(this.autoInstallOnAppQuit);
       updaterEvents.emit("update-downloaded", { version: available });
       return [];
@@ -359,7 +359,7 @@ test.each([
     expect(updates.state()).toMatchObject({ available: null });
     expect(updates.state().error).toContain("Windows blocked the update");
     app.removeAllListeners();
-    windowsUpdater!.removeAllListeners();
+    present(windowsUpdater).removeAllListeners();
     const checked = requests.length;
     const reopened = start();
     await reopened.check();
@@ -374,15 +374,13 @@ test.each([
 // oxlint-disable-next-line avoid/no-test-timeout-or-unreasoned-skip -- The first run downloads Electron, about 100 MB, which installing the packages doesn't.
 test("the swap waits for Couch to exit, replaces app.asar and starts Couch again", async () => {
   const { swapScript } = await import("../app/app-update");
-  const electron = Bun.spawnSync([
-    process.execPath,
-    "-e",
-    "console.log(require('electron'))",
-  ])
-    .stdout.toString()
-    .trim()
-    .split("\n")
-    .at(-1)!;
+  const electron = present(
+    Bun.spawnSync([process.execPath, "-e", "console.log(require('electron'))"])
+      .stdout.toString()
+      .trim()
+      .split("\n")
+      .at(-1)
+  );
   writeFileSync(join(temporary, "app.asar"), "old app");
   writeFileSync(join(temporary, "app.next"), "new app");
   const posix = platform.value !== "win32";
@@ -463,7 +461,7 @@ const windows = async (
     checkForUpdates: autoUpdater.checkForUpdates,
     downloadUpdate() {
       return Promise.try(() => {
-        windowsUpdater!.emit(
+        present(windowsUpdater).emit(
           "update-downloaded",
           standIn<UpdateDownloadedEvent>({
             version: present(available),
@@ -559,7 +557,7 @@ test("a Windows elevation helper must accept the installer before Couch quits", 
   );
   try {
     const failed = Promise.withResolvers<void>();
-    windowsUpdater!.once("error", () => failed.resolve());
+    present(windowsUpdater).once("error", () => failed.resolve());
     await updates.action({ op: "install", version: "0.3.1" });
     await Promise.race([failed.promise, quitting]);
     expect(quits()).toBe(0);
@@ -597,7 +595,7 @@ test("a pending Windows fallback launches once and quits only after it succeeds"
   try {
     await updates.action({ op: "install", version: "0.3.1" });
     await Bun.sleep(1);
-    windowsUpdater!.quitAndInstall(true, true);
+    present(windowsUpdater).quitAndInstall(true, true);
     expect(attempts).toBe(2);
     expect(quits()).toBe(0);
   } finally {

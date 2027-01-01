@@ -12,6 +12,7 @@ import {
   readPicture,
   type Rgb,
 } from "../src/client/artwork-light";
+import { present } from "./values.fixture";
 
 const quiet: Rgb = [161, 157, 151];
 
@@ -26,8 +27,8 @@ test("the quietest ink keeps 4.5:1 over the light, whatever the picture", () => 
     [0, 255, 255],
   ]) {
     const [light] = dimmed([...colour, 255]);
-    expect(luminance(light!)).toBeLessThanOrEqual(lightPeak);
-    expect(contrast(quiet, light!)).toBeGreaterThanOrEqual(4.5);
+    expect(luminance(present(light))).toBeLessThanOrEqual(lightPeak);
+    expect(contrast(quiet, present(light))).toBeGreaterThanOrEqual(4.5);
   }
 });
 
@@ -157,7 +158,9 @@ test("pictures leave connections to Core for sound while their hosts don't answe
       () => new Response("{}", { status: 502 }),
     ];
     for (let done = 0; done < 7; done++) {
-      asked[done]!.answer(failures[done]?.() ?? new Response("picture"));
+      present(asked[done]).answer(
+        failures[done]?.() ?? new Response("picture")
+      );
       await settle();
       expect(asked).toHaveLength(Math.min(7, done + 4));
     }
@@ -182,7 +185,7 @@ test("pictures leave connections to Core for sound while their hosts don't answe
     expect(asked).toHaveLength(10);
     for (const { answer } of asked) answer(new Response("picture"));
     await settle();
-    asked[10]!.answer(new Response("picture"));
+    present(asked[10]).answer(new Response("picture"));
   } finally {
     globalThis.fetch = fetch;
   }

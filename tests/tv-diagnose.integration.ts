@@ -14,6 +14,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 
+import { present } from "./values.fixture";
+
 const diagnose = resolve("packaging/tv/diagnose.js");
 const options = { skip: process.platform !== "linux", timeout: 20_000 };
 const secrets = [
@@ -50,7 +52,7 @@ async function report(scenario: Scenario = {}, json = true) {
   const service = spawn("sleep", ["60"], { stdio: "ignore" });
   const stat = readFileSync(`/proc/${service.pid}/stat`, "utf8");
   const owner = {
-    pid: service.pid!,
+    pid: present(service.pid),
     bootId: readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim(),
     processStart: Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]),
   };

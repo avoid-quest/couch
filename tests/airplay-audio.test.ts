@@ -6,6 +6,7 @@ import {
   parseRtp,
   sampleRate,
 } from "../src/server/airplay-audio";
+import { present } from "./values.fixture";
 
 const rtp = (
   sequence: number,
@@ -54,8 +55,9 @@ const packet = 441;
 test("parses RTP L16 with CSRCs, an extension and padding, and refuses anything else", () => {
   expect(
     values(
-      parseRtp(rtp(7, 100, 2, 5, { csrc: 2, extension: 1, padding: 4 }))!
-        .payload
+      present(
+        parseRtp(rtp(7, 100, 2, 5, { csrc: 2, extension: 1, padding: 4 }))
+      ).payload
     )
   ).toEqual([5, 5]);
   expect(parseRtp(rtp(7, 100, 2, 5))).toMatchObject({
@@ -245,16 +247,18 @@ const sources = (time: ReturnType<typeof wallClock>) => {
   let sequence = 0;
   return {
     list,
-    current: () => list.at(-1)!,
+    current: () => present(list.at(-1)),
     send(ms: number, value: number, samples = packet) {
-      const parsed = parseRtp(
-        rtp(sequence++, senderTime(time.wall() + ms), samples, value, {
-          payloadType: 97,
-        })
-      )!;
-      if (list.at(-1)!.place(parsed)) return;
+      const parsed = present(
+        parseRtp(
+          rtp(sequence++, senderTime(time.wall() + ms), samples, value, {
+            payloadType: 97,
+          })
+        )
+      );
+      if (present(list.at(-1)).place(parsed)) return;
       list.push(createAudioIngress(time));
-      list.at(-1)!.place(parsed);
+      present(list.at(-1)).place(parsed);
     },
   };
 };
@@ -267,9 +271,11 @@ test("plays a sender whose time isn't ahead by what a sender's is by its arrival
     const ingress = createAudioIngress(time);
     expect(
       ingress.place(
-        parseRtp(
-          rtp(0, senderTime(time.wall() + ms), packet, 1, { payloadType: 97 })
-        )!
+        present(
+          parseRtp(
+            rtp(0, senderTime(time.wall() + ms), packet, 1, { payloadType: 97 })
+          )
+        )
       )
     ).toBe(true);
     expect(ingress.timed()).toBe(false);

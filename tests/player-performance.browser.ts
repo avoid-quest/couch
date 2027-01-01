@@ -1,5 +1,5 @@
 import { setBuffered } from "../src/client/session/buffered";
-import { wait } from "./page.fixture";
+import { present, wait } from "./page.fixture";
 import { mountUiAudit } from "./ui-audit.browser";
 
 const percentile = (values: number[], fraction: number) =>
@@ -120,7 +120,7 @@ export async function runPlayerPerformance({
       if (!committed && document.querySelector(target))
         committed = performance.now();
     });
-    observer.observe(document.getElementById("fixture")!, {
+    observer.observe(present(document.getElementById("fixture")), {
       childList: true,
       subtree: true,
     });
@@ -152,14 +152,16 @@ export async function runPlayerPerformance({
     await audit.updateSession((gate) => ({
       ...gate,
       state: {
-        ...gate.state!,
-        queue: [{ ...gate.state!.queue[0]!, thumbnail: artwork }],
+        ...present(gate.state),
+        queue: [
+          { ...present(present(gate.state).queue[0]), thumbnail: artwork },
+        ],
         devices:
           navigation === "shell"
-            ? gate.state!.devices?.map((device) =>
+            ? present(gate.state).devices?.map((device) =>
                 device.id === "audit-tv" ? { ...device, tv: true } : device
               )
-            : gate.state!.devices,
+            : present(gate.state).devices,
         radioProgramme: {
           playbackId: "p",
           stationId: "audit-radio",
@@ -191,7 +193,7 @@ export async function runPlayerPerformance({
     }
     performance.mark("player-measure-start");
     for (let i = 0; i < rounds; i++) {
-      const page = destinations[i % destinations.length]!;
+      const page = present(destinations[i % destinations.length]);
       await travel(true, false, page);
       await travel(false, false, page);
     }
@@ -373,9 +375,9 @@ export async function prepareSeekPerformance(audioUrl?: string) {
       await audit.updateSession((gate) => ({
         ...gate,
         state: {
-          ...gate.state!,
+          ...present(gate.state),
           player: {
-            ...gate.state!.player,
+            ...present(gate.state).player,
             chapters: Array.from({ length: 60 }, (_, i) => ({
               title: `Chapter ${i + 1}`,
               get startSec() {
@@ -388,10 +390,12 @@ export async function prepareSeekPerformance(audioUrl?: string) {
       }));
       await document.fonts.ready;
       await wait(250);
-      const thumb = document.querySelector<HTMLElement>(
-        'input[aria-label="Playback position"]'
-      )!;
-      watched = thumb.closest('[data-slot="seek-bar"]')!;
+      const thumb = present(
+        document.querySelector<HTMLElement>(
+          'input[aria-label="Playback position"]'
+        )
+      );
+      watched = present(thumb.closest('[data-slot="seek-bar"]'));
       const rect = watched.getBoundingClientRect();
       return { x: rect.left, y: rect.top + rect.height / 2, width: rect.width };
     },

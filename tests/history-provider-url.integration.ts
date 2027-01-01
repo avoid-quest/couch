@@ -176,7 +176,7 @@ void test("a half-watched film stays in Continue however much was finished since
     store.saveProgress(
       profile,
       {
-        mediaId: playbackMediaId(entry)!,
+        mediaId: present(playbackMediaId(entry)),
         title: entry.title,
         position,
         duration: 1000,
@@ -306,7 +306,7 @@ void test("Continue holds what is watched again, not what was skipped in its fir
       title: name,
       source: `web:https://soundcloud.com/artist/${name}`,
     };
-    const mediaId = playbackMediaId(entry)!;
+    const mediaId = present(playbackMediaId(entry));
     const item = {
       mediaId,
       title: name,

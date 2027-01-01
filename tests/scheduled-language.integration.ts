@@ -18,7 +18,7 @@ import { createSendspin, type SyncedLoad } from "../src/server/sendspin";
 import { prepareSource } from "../src/server/source-preparation";
 import type { PlayerState } from "../src/shared/protocol";
 import { executableName, nodeExecutables } from "./executable.fixture";
-import { closed, listening } from "./values.fixture";
+import { present, closed, listening } from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const until = async (check: () => boolean, label: string) => {
@@ -138,7 +138,7 @@ for (const choice of cases)
       '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="English",LANGUAGE="en",DEFAULT=YES,URI="en.m3u8"\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Italian",LANGUAGE="it",DEFAULT=NO,URI="it.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=900000,AUDIO="a",CODECS="avc1.640028,mp4a.40.2"\npicture.m3u8\n';
     let audioMaster = "";
     const server = createServer((request, response) => {
-      const path = request.url!;
+      const path = present(request.url);
       requested.push(path);
       if (path === "/master.m3u8" || path === "/audio-master.m3u8") {
         response.setHeader("Content-Type", "application/vnd.apple.mpegurl");
@@ -304,12 +304,12 @@ for (const choice of cases)
       "seek starts exactly one new decoder"
     );
     assert.notEqual(
-      afterSeek.at(-1)!.split("|")[0],
-      beforeSeek.at(-1)!.split("|")[0],
+      present(afterSeek.at(-1)).split("|")[0],
+      present(beforeSeek.at(-1)).split("|")[0],
       "the previous decoder was replaced"
     );
     assert.match(
-      afterSeek.at(-1)!,
+      present(afterSeek.at(-1)),
       / -ss 1 -i /,
       "the new decoder seeks in source time"
     );

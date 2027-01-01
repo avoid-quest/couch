@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { saveDeviceName } from "../app/device-name";
 import { openStore } from "../src/server/store";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
-import { statusOf } from "./values.fixture";
+import { present, statusOf } from "./values.fixture";
 
 void test(
   "code-authorized re-pair replaces the token without inheriting administrator authority",
@@ -12,14 +12,16 @@ void test(
   async (t) => {
     const f = await authorityFixture(t);
     t.after(() => f.close());
-    const admin = f.devices[0]!,
-      controller = f.devices[1]!;
+    const admin = present(f.devices[0]),
+      controller = present(f.devices[1]);
     const connected = await f.connect(admin);
     const listed = await f.api("/api/devices", controller.token);
     assert.equal(listed.status, 200);
-    const visible = (
-      (await listed.json()) as { devices: { id: string; role: string }[] }
-    ).devices.find((device) => device.role === "administrator")!;
+    const visible = present(
+      (
+        (await listed.json()) as { devices: { id: string; role: string }[] }
+      ).devices.find((device) => device.role === "administrator")
+    );
     assert.equal(visible.id, admin.id);
     const pair = await f.api("/api/pair", controller.token, {
       code: f.hub.pairingCode,
@@ -201,7 +203,7 @@ void test("a TV that shares from its own pairing on answers the admin's Remote a
   const asked = (await response.json()) as { code: string; secret: string };
   assert.equal(
     await statusOf(
-      f.api(`/api/pair/tv/${asked.code}`, f.devices[0]!.token, {})
+      f.api(`/api/pair/tv/${asked.code}`, present(f.devices[0]).token, {})
     ),
     200
   );

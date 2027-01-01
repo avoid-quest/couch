@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import type { Target } from "../src/client/sections/now/AddToList";
 import type { QueueEntry } from "../src/shared/protocol";
+import { present } from "./values.fixture";
 
 type Add = {
   mutationFn: (target: Target) => Promise<unknown>;
@@ -65,8 +66,8 @@ test("a list gets the song it was opened for, also once the next one plays", asy
     body: { name: "Evening" },
     isNew: true,
   };
-  await add!.mutationFn(target);
-  await add!.onSuccess(
+  await present(add).mutationFn(target);
+  await present(add).onSuccess(
     { playlist: { id: "list", revision: 1, entries: [entry] } },
     target
   );

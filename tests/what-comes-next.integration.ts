@@ -8,7 +8,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { authorityFixture, until } from "./hub-authority.fixture";
 import { publicSite } from "./public-site.fixture";
-import { listening } from "./values.fixture";
+import { present, listening } from "./values.fixture";
 
 const entry = (id: string) => ({
   id,
@@ -25,7 +25,7 @@ async function songs(t: TestContext) {
       .writeHead(broken.has(id) ? 500 : 200, { "Content-Type": "text/html" })
       .end(`<title>${id}</title><video src="/${id}.m3u8"></video>`);
   publicSite(t, "songs.example", (request, response) => {
-    const name = request.url!.slice(1);
+    const name = present(request.url).slice(1);
     if (name.endsWith(".m3u8"))
       return response
         .writeHead(200, { "Content-Type": "application/vnd.apple.mpegurl" })
@@ -63,7 +63,7 @@ async function songs(t: TestContext) {
     asked,
     broken,
     slow,
-    answer: (id: string) => page(id, slow.get(id)!),
+    answer: (id: string) => page(id, present(slow.get(id))),
     commands,
     loads,
     ready: () =>
@@ -87,7 +87,11 @@ void test("a group whose first window isn't Chromium resolves each item once", a
   const { core, window, run, asked, loaded } = await songs(t);
   await core.connect(core.devices[1], "&audio=1");
   await run({ type: "enqueue", entry: entry("one"), playNow: true });
-  await run({ type: "output", deviceId: core.devices[1]!.id, level: 100 });
+  await run({
+    type: "output",
+    deviceId: present(core.devices[1]).id,
+    level: 100,
+  });
   await until(() => window.state.outputs?.length === 2);
   await run({ type: "enqueue", entry: entry("two"), playNow: true });
   await loaded("two");
@@ -116,7 +120,10 @@ void test("what comes next is resolved before the end, once, and nobody notices"
   await loaded("two");
   await plays(41);
   await until(() => asked.includes("three"));
-  await run({ type: "next", playbackId: window.state.player.playbackId! });
+  await run({
+    type: "next",
+    playbackId: present(window.state.player.playbackId),
+  });
   await loaded("three");
   assert.deepEqual(asked, ["one", "two", "three"]);
   await run({ type: "play", entryId: "three" });
@@ -234,7 +241,7 @@ void test("a song that comes next is made ready, and plays only once the last on
   await until(() => ready().length === 1);
   await plays(42);
   assert.equal(ready().length, 1);
-  assert.match(ready()[0]!.source, /two\.mp3/);
+  assert.match(present(ready()[0]).source, /two\.mp3/);
   assert.equal(window.state.currentEntryId, "one");
   assert.deepEqual(window.state.player, {
     ...player,
@@ -242,11 +249,11 @@ void test("a song that comes next is made ready, and plays only once the last on
   });
   await plays(60, "ended");
   await loaded("two");
-  assert.equal(window.state.player.playbackId, ready()[0]!.playbackId);
-  const load = commands().at(-2)!;
+  assert.equal(window.state.player.playbackId, present(ready()[0]).playbackId);
+  const load = present(commands().at(-2));
   assert.deepEqual(
     load.type === "load" && load.playbackId,
-    ready()[0]!.playbackId
+    present(ready()[0]).playbackId
   );
   assert.ok(!commands().some((command) => command.type === "stop"));
 });
@@ -256,7 +263,7 @@ void test("what was made ready is forgotten with a press or another order", asyn
     { window, run, ready, loaded, loads, plays } = await songs(t);
   const latest = async (id: string, made: number) => {
     await until(() => ready().length === made);
-    assert.ok(ready().at(-1)!.source.includes(id));
+    assert.ok(present(ready().at(-1)).source.includes(id));
   };
   await run({ type: "enqueue", entry: file("one"), playNow: true });
   for (const id of ["two", "three"])
@@ -264,7 +271,7 @@ void test("what was made ready is forgotten with a press or another order", asyn
   await loaded("one");
   await plays(41);
   await latest("two", 1);
-  const playbackId = window.state.player.playbackId!;
+  const playbackId = present(window.state.player.playbackId);
   await run({ type: "seek", playbackId, position: 45 });
   await plays(45);
   await latest("two", 2);
@@ -296,14 +303,20 @@ void test("what was made ready isn't used after another order or outputs, nor lo
   await run({ type: "output", deviceId: window.id, picture: true });
   await plays(60, "ended");
   await loaded("two");
-  assert.notEqual(loads().at(-1)!.playbackId, ready()[1]!.playbackId);
+  assert.notEqual(
+    present(loads().at(-1)).playbackId,
+    present(ready()[1]).playbackId
+  );
   await plays(41);
   await until(() => ready().length === 3);
   const now = Date.now;
   t.mock.method(Date, "now", () => now() + 31_000);
   await plays(60, "ended");
   await loaded("four");
-  assert.notEqual(loads().at(-1)!.playbackId, ready()[2]!.playbackId);
+  assert.notEqual(
+    present(loads().at(-1)).playbackId,
+    present(ready()[2]).playbackId
+  );
 });
 
 void test("a film and an item with a place begin as they always did", async (t) => {

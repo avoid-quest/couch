@@ -25,7 +25,7 @@ import { isTvPresentation } from "../src/client/session/presentation";
 import type { SessionGateValue } from "../src/client/session/session-context";
 import type { Action } from "../src/shared/protocol";
 import { avoidRadioPlaylistId } from "../src/shared/radio";
-import { wait as waitFor } from "./page.fixture";
+import { present, wait as waitFor } from "./page.fixture";
 
 const wait = (ms = 160) => waitFor(ms);
 const thumbnail = "https://i.ytimg.com/vi/vWLJeqLPfSU/hqdefault.jpg";
@@ -96,7 +96,7 @@ export async function mountUiAudit(
 ) {
   const wasTv = document.body.classList.contains("tv-presentation");
   document.body.classList.toggle("tv-presentation", isTvPresentation());
-  const root = createRoot(document.getElementById("fixture")!);
+  const root = createRoot(present(document.getElementById("fixture")));
   const originalFetch = window.fetch;
   const client = new QueryClient({
     defaultOptions: {
@@ -124,7 +124,7 @@ export async function mountUiAudit(
     ];
     let body: unknown;
     if (/\/providers\/[^/]+\/items$/.test(path)) {
-      const provider = path.split("/")[3]!;
+      const provider = present(path.split("/")[3]);
       const target = url.searchParams.get("url") ?? "";
       const single = target.includes("watch") || target.includes("track");
       const title = target.includes("@")

@@ -1,6 +1,8 @@
 import { expect, mock, test } from "bun:test";
 import { createRequire } from "node:module";
 
+import { present } from "./values.fixture";
+
 const require = createRequire(import.meta.url);
 const file = (name: string) => require.resolve(`opus-encdec/dist/${name}`);
 void mock.module("opus-encdec/dist/libopus-decoder.wasm.min.wasm?url", () => ({
@@ -67,15 +69,18 @@ test("Live's Opus packets come out as the sound that went in, each at once and o
   packets.forEach((packet, i) =>
     decode(packet).forEach((samples, side) => {
       expect(samples).toHaveLength(frames);
-      sides[side]!.set(samples, i * frames);
+      present(sides[side]).set(samples, i * frames);
     })
   );
   const behind = 120;
   let off = 0;
   for (let frame = 4800; frame < 100 * frames; frame++)
-    off = Math.max(off, Math.abs(sides[0]![frame]! - note(frame - behind)));
+    off = Math.max(
+      off,
+      Math.abs(present(present(sides[0])[frame]) - note(frame - behind))
+    );
   expect(off).toBeLessThan(0.02);
-  expect(Math.max(...sides[1]!.subarray(4800))).toBeLessThan(0.02);
+  expect(Math.max(...present(sides[1]).subarray(4800))).toBeLessThan(0.02);
 });
 
 test("after a reset another encoder's packets begin without the end of the last one's sound", async () => {
@@ -87,7 +92,7 @@ test("after a reset another encoder's packets begin without the end of the last 
     decoder = await loadOpusDecoder();
   for (const packet of loud) decoder.decode(packet);
   decoder.reset();
-  expect(Math.max(...decoder.decode(silent!)[0]!.map(Math.abs))).toBeLessThan(
-    0.001
-  );
+  expect(
+    Math.max(...present(decoder.decode(present(silent))[0]).map(Math.abs))
+  ).toBeLessThan(0.001);
 });

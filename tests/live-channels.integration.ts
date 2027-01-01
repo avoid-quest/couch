@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
-import { statusOf } from "./values.fixture";
+import { present, statusOf } from "./values.fixture";
 
 async function granted(link: string, rendition: string) {
   assert.ok(link.includes(`/${rendition}/`), link);
@@ -65,12 +65,12 @@ void test(
       f.receiver.socket.send(
         JSON.stringify({
           type: "liveFailed",
-          peerId: f.receiver.load()!.livePeerId,
+          peerId: present(f.receiver.load()).livePeerId,
           error: "Unreachable.",
         })
       );
       await until(() => !!f.receiver.load()?.hls);
-      const av = f.receiver.load()!.source;
+      const av = present(f.receiver.load()).source;
       await granted(av, "av");
       f.receiver.report();
       await until(() => f.publisher.state.player.status === "playing");
@@ -88,12 +88,12 @@ void test(
       other.socket.send(
         JSON.stringify({
           type: "liveFailed",
-          peerId: other.load()!.livePeerId,
+          peerId: present(other.load()).livePeerId,
           error: "Unreachable.",
         })
       );
       await until(() => !!other.load()?.hls);
-      const shared = other.load()!.source;
+      const shared = present(other.load()).source;
       await granted(shared, "av");
 
       resultOk(
@@ -103,8 +103,8 @@ void test(
           picture: false,
         })
       );
-      await until(() => f.receiver.load()!.source.includes("/audio/"));
-      const audio = f.receiver.load()!.source;
+      await until(() => present(f.receiver.load()).source.includes("/audio/"));
+      const audio = present(f.receiver.load()).source;
       await granted(audio, "audio");
       await revoked(av);
       await granted(shared, "av");
@@ -127,8 +127,8 @@ void test(
           level: 0,
         })
       );
-      await until(() => f.receiver.load()!.source.includes("/video/"));
-      const video = f.receiver.load()!.source;
+      await until(() => present(f.receiver.load()).source.includes("/video/"));
+      const video = present(f.receiver.load()).source;
       await granted(video, "video");
       await revoked(audio);
       await revoked(av);
@@ -136,8 +136,8 @@ void test(
 
       resultOk(await f.publisher.command({ type: "inSync", inSync: true }));
       await until(() => !!f.receiver.load()?.follow && !!other.load()?.follow);
-      await granted(f.receiver.load()!.source, "video");
-      await granted(other.load()!.source, "video");
+      await granted(present(f.receiver.load()).source, "video");
+      await granted(present(other.load()).source, "video");
       await revoked(shared);
       await revoked(audio);
       resultOk(

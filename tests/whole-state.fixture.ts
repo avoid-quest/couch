@@ -4,6 +4,7 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { createSessionParts } from "../src/shared/session-parts";
+import { present } from "./values.fixture";
 
 const parts = new WeakMap<object, ReturnType<typeof createSessionParts>>();
 export type WholeMessage =
@@ -15,7 +16,7 @@ export function withState(
   message: ServerMessage
 ): WholeMessage {
   if (!parts.has(socket)) parts.set(socket, createSessionParts());
-  const state = parts.get(socket)!(message);
+  const state = present(parts.get(socket))(message);
   return state ? { type: "state", state } : message;
 }
 

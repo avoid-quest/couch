@@ -12,7 +12,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { certificate } from "../src/server/certificate";
 import { serve } from "../src/server/http";
 import { createLanListener, selectLan } from "../src/server/lan-listener";
-import { closed } from "./values.fixture";
+import { present, closed } from "./values.fixture";
 
 const interfaces = networkInterfaces();
 const candidate = (() => {
@@ -42,7 +42,7 @@ async function fixture(
     beforeStart?: () => Promise<void>;
   } = {}
 ) {
-  const [name, entries] = candidate!;
+  const [name, entries] = present(candidate);
   const network = selectLan({ [name]: entries }, name);
   const directory = await mkdtemp(join(tmpdir(), "couch-lan-readiness-"));
   const tls = await certificate(directory, [network.address]);
@@ -125,7 +125,7 @@ async function fixture(
     addNetwork: () => {
       inventory["vEthernet zz fixture"] = [
         {
-          ...entries!.find((entry) => entry.family === "IPv4")!,
+          ...present(present(entries).find((entry) => entry.family === "IPv4")),
           address: "192.168.254.1",
           internal: false,
         },
@@ -191,7 +191,7 @@ void test(
   "LAN binding retries promptly after another process releases the port",
   { skip: !candidate },
   async (t) => {
-    const [name, entries] = candidate!;
+    const [name, entries] = present(candidate);
     const network = selectLan({ [name]: entries }, name);
     const blocker = createServer();
     blocker.listen(port, network.address);

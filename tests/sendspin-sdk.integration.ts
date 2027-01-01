@@ -11,7 +11,7 @@ import { WebSocket } from "ws";
 import { sendspinVolume } from "../src/shared/volume";
 import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
-import { statusOf } from "./values.fixture";
+import { present, statusOf } from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 
@@ -24,7 +24,7 @@ for (const intent of ["live", "relaxed"] as const)
         media: { ffmpeg, recording: new Uint8Array() },
       });
       const host = await f.connect(-1),
-        identity = f.identities[1]!;
+        identity = present(f.identities[1]);
       const values = new Map<string, string>([
         ["sendspin-static-delay-ms", "200"],
       ]);
@@ -41,7 +41,9 @@ for (const intent of ["live", "relaxed"] as const)
         headers: { Authorization: `Bearer ${identity.token}` },
       });
       assert.equal(authorization.status, 204);
-      const cookie = authorization.headers.get("set-cookie")!.split(";")[0]!;
+      const cookie = present(
+        present(authorization.headers.get("set-cookie")).split(";")[0]
+      );
       const originalSocket = globalThis.WebSocket;
       Object.defineProperty(globalThis, "WebSocket", {
         configurable: true,
@@ -108,27 +110,32 @@ for (const intent of ["live", "relaxed"] as const)
       capture = input;
       await until(() => chunks.length > 5);
       assert.equal(player.currentFormat?.codec, "pcm");
-      assert.equal(chunks[0]!.sampleRate, 48000);
-      assert.equal(chunks[0]!.samples.length, 2);
+      assert.equal(present(chunks[0]).sampleRate, 48000);
+      assert.equal(present(chunks[0]).samples.length, 2);
       const length = intent === "live" ? 480 : 4800;
-      assert.ok(chunks.every((chunk) => chunk.samples[0]!.length === length));
+      assert.ok(
+        chunks.every((chunk) => present(chunk.samples[0]).length === length)
+      );
       assert.ok(
         chunks.every((chunk) => Number.isSafeInteger(chunk.serverTimeUs))
       );
       assert.ok(
-        chunks.some((chunk) => chunk.samples[0]!.some((value) => value > 0.15)),
+        chunks.some((chunk) =>
+          present(chunk.samples[0]).some((value) => value > 0.15)
+        ),
         "the intended nonzero signal survives encryption, capture conversion and SDK decoding"
       );
       assert.ok(
         chunks.every((chunk) =>
-          chunk.samples[0]!.every(
-            (value, i) => Math.abs(value + chunk.samples[1]![i]!) < 0.001
+          present(chunk.samples[0]).every(
+            (value, i) =>
+              Math.abs(value + present(present(chunk.samples[1])[i])) < 0.001
           )
         ),
         "the two input channels retain their opposite polarities"
       );
       const lead = intent === "live" ? 150_000 : 1_000_000;
-      assert.ok(chunks[0]!.serverTimeUs - input.origin >= lead);
+      assert.ok(present(chunks[0]).serverTimeUs - input.origin >= lead);
       assert.ok(
         chunks.every(
           (chunk) => (chunk.serverTimeUs - input.origin - lead) % 1_000 === 0
@@ -150,7 +157,7 @@ void test(
   { timeout: 10_000 },
   async (t) => {
     const f = await liveFixture();
-    const identity = f.identities[1]!;
+    const identity = present(f.identities[1]);
     const values = new Map<string, string>();
     const storage = {
       getItem: (key: string) => values.get(key) ?? null,
@@ -158,7 +165,7 @@ void test(
         values.set(key, value);
       },
     };
-    f.identities[0]!.id = loadSendspinClientIdentity(storage).clientId;
+    present(f.identities[0]).id = loadSendspinClientIdentity(storage).clientId;
     await f.connect(0);
     const player = new SendspinCore({
       suite: "aesgcm",

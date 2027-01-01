@@ -7,6 +7,8 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
 
+import { present } from "./values.fixture";
+
 const checker = resolve("packaging/tv/check-health.js");
 const options = { skip: process.platform !== "linux", timeout: 10_000 };
 
@@ -73,7 +75,7 @@ async function check({
     stdio: ["ignore", "pipe", "inherit"],
   });
   try {
-    await once(app.stdout!, "data");
+    await once(present(app.stdout), "data");
     return await promisify(execFile)(
       process.execPath,
       [checker, String(app.pid), linkedData ? `${directory}-link` : directory],

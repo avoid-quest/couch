@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { ExtractionError, UnavailableError } from "../src/server/media-errors";
 import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
+import { present } from "./values.fixture";
 
 describe("RaiPlay playback and inspect", () => {
   const vodPage = "https://www.raiplay.it/video/2026/02/test-episode.html";
@@ -63,24 +64,26 @@ describe("RaiPlay playback and inspect", () => {
       subtitleLanguage: "it",
       fetch: fetchImpl,
     });
-    expect(media!.source).toBe(vodMasterUrl);
-    expect(media!.hls).toBe(true);
-    expect(media!.hlsMaxHeight).toBe(720);
-    expect(media!.videoQualities).toEqual({
+    expect(present(media).source).toBe(vodMasterUrl);
+    expect(present(media).hls).toBe(true);
+    expect(present(media).hlsMaxHeight).toBe(720);
+    expect(present(media).videoQualities).toEqual({
       best: "Up to 720p",
       "1080p": "Up to 720p",
       "720p": "Up to 720p",
       "480p": "Up to 576p",
     });
     expect(
-      media!.subtitles?.map((track) => [track.title, track.language])
+      present(media).subtitles?.map((track) => [track.title, track.language])
     ).toEqual([
       ["Italiano", "it"],
       ["English", "en"],
     ]);
-    expect(media!.subtitles?.[0]?.source).toStartWith("/api/subtitles/");
-    expect(media!.preview?.metadata?.kind).toBe("cues");
-    expect(media!.metadata).toEqual({
+    expect(present(media).subtitles?.[0]?.source).toStartWith(
+      "/api/subtitles/"
+    );
+    expect(present(media).preview?.metadata?.kind).toBe("cues");
+    expect(present(media).metadata).toEqual({
       title: "Test Episode",
       thumbnail: "https://www.raiplay.it/dl/img/poster.jpg",
       duration: 2700,
@@ -133,10 +136,10 @@ describe("RaiPlay playback and inspect", () => {
         fetch: fetchImpl,
       }
     );
-    expect(soundOnly!.source).toBe(liveMaster);
-    expect(soundOnly!.hls).toBe(true);
-    expect(soundOnly!.preview).toBeUndefined();
-    expect(soundOnly!.metadata?.endless).toBe(true);
+    expect(present(soundOnly).source).toBe(liveMaster);
+    expect(present(soundOnly).hls).toBe(true);
+    expect(present(soundOnly).preview).toBeUndefined();
+    expect(present(soundOnly).metadata?.endless).toBe(true);
 
     const seen: string[] = [];
     await expect(

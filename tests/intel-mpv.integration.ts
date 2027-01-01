@@ -16,9 +16,11 @@ import { after, test } from "node:test";
 
 import { strToU8, zipSync } from "fflate";
 
+import { present } from "./values.fixture";
+
 const linux = process.platform === "linux";
-const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
-const arch = Object.getOwnPropertyDescriptor(process, "arch")!;
+const platform = present(Object.getOwnPropertyDescriptor(process, "platform"));
+const arch = present(Object.getOwnPropertyDescriptor(process, "arch"));
 if (linux) {
   Object.defineProperty(process, "platform", { value: "darwin" });
   Object.defineProperty(process, "arch", { value: "x64" });

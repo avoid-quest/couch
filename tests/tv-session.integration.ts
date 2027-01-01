@@ -7,6 +7,8 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { present } from "./values.fixture";
+
 for (const state of ["unloaded", "failed", "active"])
   void test(
     `the ${state} service starts without spurious reset warnings and survives cursor failure`,
@@ -58,7 +60,7 @@ for (const state of ["unloaded", "failed", "active"])
         }
       );
       let stderr = "";
-      child.stderr!.on("data", (chunk) => {
+      present(child.stderr).on("data", (chunk) => {
         stderr += chunk;
       });
       const stopped = once(child, "exit");
@@ -101,7 +103,10 @@ for (const state of ["unloaded", "failed", "active"])
           1,
           "One failure emits one diagnostic, not one per session poll"
         );
-        assert.match(diagnostics[0]!, new RegExp(`cursor.*${exitCode}`, "i"));
+        assert.match(
+          present(diagnostics[0]),
+          new RegExp(`cursor.*${exitCode}`, "i")
+        );
       } finally {
         child.kill("SIGTERM");
         await stopped;

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { createRadio } from "../src/server/radio";
+import { present } from "./values.fixture";
 
 void test("configured playlist rows take precedence over fresh directory search metadata", async () => {
   let stationId = "",
@@ -85,7 +86,7 @@ void test("a favorite saved with main's station ID is still found, played and ma
     const [found] = await radio.search({ q: "Saved", countrycode: "it" });
     assert.equal(found?.id, id);
     assert.equal(found?.url, saved.url);
-    const search = new URL(lookups[0]!);
+    const search = new URL(present(lookups[0]));
     assert.equal(search.pathname, "/json/stations/search");
     assert.equal(search.searchParams.get("countrycode"), "IT");
     assert.equal(search.searchParams.has("is_https"), false);

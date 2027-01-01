@@ -15,6 +15,7 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
+import { present } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 export async function until(predicate: () => boolean) {
@@ -57,7 +58,7 @@ export async function authorityFixture(
     ...options,
   });
   const sockets: WebSocket[] = [];
-  const connect = async (identity = devices[1]!, flags = "") => {
+  const connect = async (identity = present(devices[1]), flags = "") => {
     const socket = new WebSocket(
       `${hub.origin.replace("http:", "ws:")}/api/ws?token=${identity.token}&device=${identity.id}${flags}`,
       { headers: { Origin: hub.origin } }
@@ -93,14 +94,14 @@ export async function authorityFixture(
       messages,
       id: identity.id,
       get state() {
-        return state!;
+        return present(state);
       },
       report: (player: Partial<PlayerState>) =>
         socket.send(
           JSON.stringify({
             type: "player",
             state: {
-              ...state!.player,
+              ...present(state).player,
               buffering: false,
               duration: 60,
               seekable: true,

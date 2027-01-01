@@ -6,6 +6,7 @@ import { showsPicture } from "../src/client/session/device-id";
 import type { MediaTrack, SessionState } from "../src/shared/protocol";
 import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
+import { present } from "./values.fixture";
 
 const audio: MediaTrack = {
   id: "audio",
@@ -50,7 +51,10 @@ for (const sound of [true, false]) {
           })
         );
         await until(() => !!f.receiver.load()?.livePeerId);
-        assert.equal(f.receiver.load()!.liveOutput!.picture, false);
+        assert.equal(
+          present(present(f.receiver.load()).liveOutput).picture,
+          false
+        );
         f.receiver.report({ tracks: [audio] });
         await until(() => f.receiver.state.player.tracks?.length === 1);
 
@@ -64,8 +68,8 @@ for (const sound of [true, false]) {
           })
         );
         await until(() => !!picture.load()?.livePeerId);
-        assert.equal(picture.load()!.liveOutput!.picture, true);
-        assert.equal(picture.load()!.liveOutput!.sound, sound);
+        assert.equal(present(present(picture.load()).liveOutput).picture, true);
+        assert.equal(present(present(picture.load()).liveOutput).sound, sound);
         picture.report({ tracks: sound ? [audio, video] : [video] });
         await picture.command({
           type: "volume",

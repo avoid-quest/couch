@@ -30,7 +30,7 @@ import {
 } from "../src/server/public-network";
 import { createRadio, RadioError } from "../src/server/radio";
 import { publicSite } from "./public-site.fixture";
-import { closed, statusOf } from "./values.fixture";
+import { present, closed, statusOf } from "./values.fixture";
 
 const told = (options: LookupOptions) => {
   const { promise, resolve } = Promise.withResolvers<unknown[]>();
@@ -196,14 +196,14 @@ void test("public HLS relay rejects signed private variants, keys and segments b
     );
     const answer = await relay.serve(new Request(media.source));
     const rewritten = await answer.text();
-    const children = [...rewritten.matchAll(/URI="([^"]+)"/g)].map(
-      (match) => match[1]!
+    const children = [...rewritten.matchAll(/URI="([^"]+)"/g)].map((match) =>
+      present(match[1])
     );
     children.push(
       ...rewritten.split("\n").filter((line) => line && !line.startsWith("#"))
     );
     for (const child of children) {
-      const upstream = new URL(child).searchParams.get("url")!;
+      const upstream = present(new URL(child).searchParams.get("url"));
       denied.push(new URL(upstream).pathname);
       assert.equal(
         await statusOf(
@@ -252,7 +252,9 @@ void test("Core's media listener is literal loopback, guarded and media-only", a
   const masterResponse = await fetch(media.source);
   assert.equal(masterResponse.status, 200);
   const all = await masterResponse.text();
-  const child = all.split("\n").find((line) => line && !line.startsWith("#"))!;
+  const child = present(
+    all.split("\n").find((line) => line && !line.startsWith("#"))
+  );
   assert.equal(new URL(child).origin, origin);
   assert.equal(await statusOf(fetch(child)), 502);
   assert.equal(await statusOf(fetch(`${origin}/api/settings`)), 404);
@@ -280,10 +282,15 @@ function transport(t: TestContext, route: (call: Call) => Spec) {
   const protocols = new Map<number, string>();
   let lookup: unknown;
   const server = http.createServer((request, response) => {
-    const protocol = protocols.get(request.socket.remotePort!) ?? "http:";
+    const protocol =
+      protocols.get(present(request.socket.remotePort)) ?? "http:";
     const call: Call = {
       url: new URL(`${protocol}//${request.headers.host}${request.url}`),
-      options: { method: request.method!, headers: request.headers, lookup },
+      options: {
+        method: present(request.method),
+        headers: request.headers,
+        lookup,
+      },
       upload: "",
     };
     calls.push(call);
@@ -327,7 +334,7 @@ function transport(t: TestContext, route: (call: Call) => Spec) {
             (server.address() as AddressInfo).port,
             "127.0.0.1",
             () => {
-              protocols.set(socket.localPort!, protocol);
+              protocols.set(present(socket.localPort), protocol);
               if (protocol === "https:") socket.emit("secureConnect");
             }
           )
@@ -355,7 +362,7 @@ void test("public fetch preserves the original URL host and streams its response
   assert.equal(await response.text(), "public content");
   assert.equal(calls[0]?.url.hostname, "media.public.test");
   assert.equal(
-    (calls[0]!.options.headers as Record<string, string>).host,
+    (present(calls[0]).options.headers as Record<string, string>).host,
     "media.public.test:8443"
   );
   assert.equal(typeof calls[0]?.options.lookup, "function");
@@ -432,7 +439,7 @@ void test("preview manifests and their image children retain DNS and redirect pu
             },
           ])
       );
-      const source = vttPreview("https://public.test/preview.vtt")!;
+      const source = present(vttPreview("https://public.test/preview.vtt"));
       const request = new Request(
         `https://couch.test/api/playback-preview?playbackId=one${phase === "image" ? "&image=0" : ""}`
       );
@@ -584,7 +591,7 @@ void test("public redirects strip credentials, change POST to GET, and expose th
   assert.equal(headers["user-agent"], "Couch fixture");
   assert.equal(headers.range, "bytes=0-10");
   assert.equal(headers["content-type"], undefined);
-  const sent = publicResponseContext(response)!.headers;
+  const sent = present(publicResponseContext(response)).headers;
   for (const [name, value] of Object.entries(sent))
     assert.equal(headers[name], value, name);
   assert.equal(sent.referer, "https://provider.test/");
@@ -658,11 +665,11 @@ for (const [label, referer, expected] of [
     });
     assert.equal(await response.text(), "done");
     assert.equal(
-      (calls[0]!.options.headers as Record<string, string>).referer,
+      (present(calls[0]).options.headers as Record<string, string>).referer,
       referer
     );
     assert.equal(
-      (calls[1]!.options.headers as Record<string, string>).referer,
+      (present(calls[1]).options.headers as Record<string, string>).referer,
       expected
     );
   });

@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { catalogueTransport } from "../src/server/providers/http";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
+import { present } from "./values.fixture";
 
 for (const change of [
   "selection",
@@ -18,8 +19,8 @@ for (const change of [
       const f = await authorityFixture(t);
       t.after(() => f.close());
       const phone = await f.connect(),
-        tv = await f.connect(f.devices[2]!, "&tv=1&audio=1&video=1"),
-        other = await f.connect(f.devices[3]!, "&tv=1&audio=1&video=1");
+        tv = await f.connect(present(f.devices[2]), "&tv=1&audio=1&video=1"),
+        other = await f.connect(present(f.devices[3]), "&tv=1&audio=1&video=1");
       const source = `${f.hub.origin}/api/health`;
       resultOk(
         await tv.command({

@@ -9,7 +9,7 @@ import { test, type TestContext } from "node:test";
 import { WebSocket, WebSocketServer } from "ws";
 
 import { createLiveStreams } from "../src/server/live-stream";
-import { closed, statusOf, textOf } from "./values.fixture";
+import { present, closed, statusOf, textOf } from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const hasFfmpeg =
@@ -205,7 +205,10 @@ void test(
       await statusOf(f.streams.response("screen", "stream.m3u8.tmp")),
       404
     );
-    const segment = await f.streams.response("screen", segments.at(-1)!);
+    const segment = await f.streams.response(
+      "screen",
+      present(segments.at(-1))
+    );
     assert.equal(segment.status, 200);
     assert.equal(segment.headers.get("cache-control"), "no-store");
     const bytes = Buffer.from(await segment.arrayBuffer());
@@ -240,10 +243,12 @@ void test(
         rendition
       );
       const filtered = await response.text();
-      const name = filtered
-        .split("\n")
-        .filter((line) => line.endsWith(".ts"))
-        .at(-1)!;
+      const name = present(
+        filtered
+          .split("\n")
+          .filter((line) => line.endsWith(".ts"))
+          .at(-1)
+      );
       const answer = await f.streams.response("screen", name, rendition);
       const input = Buffer.from(await answer.arrayBuffer());
       const included = rendition === "audio" ? "a" : "v",
@@ -303,7 +308,7 @@ void test(
       1,
       "one real encoder serves every rendition"
     );
-    const encoder = f.encoders[0]!;
+    const encoder = present(f.encoders[0]);
     assert.ok(encoder.pid);
     f.streams.end("screen");
     await f.streams.close();
@@ -312,7 +317,9 @@ void test(
       404
     );
     await assert.rejects(access(join(encoder.directory, "av")));
-    assert.throws(() => process.kill(encoder.pid!, 0), { code: "ESRCH" });
+    assert.throws(() => process.kill(present(encoder.pid), 0), {
+      code: "ESRCH",
+    });
   }
 );
 
@@ -354,7 +361,7 @@ for (const rate of [10, 60])
       ]);
       const duration = recording.indexOf(Buffer.from("23e383", "hex"));
       assert.ok(duration > 0);
-      const size = recording[duration + 3]! & 0x7f;
+      const size = present(recording[duration + 3]) & 0x7f;
       assert.ok(size === 3 || size === 4);
       assert.equal(
         recording.readUIntBE(duration + 4, size),
@@ -372,7 +379,9 @@ for (const rate of [10, 60])
         "stream.m3u8"
       );
       const playlist = await response.text();
-      const name = playlist.split("\n").find((line) => line.endsWith(".ts"))!;
+      const name = present(
+        playlist.split("\n").find((line) => line.endsWith(".ts"))
+      );
       const seconds = Number(/#EXTINF:([\d.]+)/.exec(playlist)?.[1]);
       const answer = await f.streams.response("misleading-fps", name);
       const segment = Buffer.from(await answer.arrayBuffer());
@@ -414,15 +423,18 @@ for (const rate of [10, 60])
         "Both encoded tracks must retain timestamps"
       );
       assert.ok(
-        Math.abs(videoPts[0]! - audioPts[0]!) < 0.05,
+        Math.abs(present(videoPts[0]) - present(audioPts[0])) < 0.05,
         `Picture and sound must start within 50 ms: video ${videoPts[0]}, audio ${audioPts[0]}`
       );
       assert.ok(
-        Math.abs(videoPts.at(-1)! - audioPts.at(-1)!) < 1 / rate + 0.025,
+        Math.abs(present(videoPts.at(-1)) - present(audioPts.at(-1))) <
+          1 / rate + 0.025,
         "Picture and sound must finish within a video frame plus one AAC frame"
       );
       assert.ok(
-        Math.abs(videoPts.at(-1)! - videoPts[0]! - (seconds - 1 / rate)) < 0.02,
+        Math.abs(
+          present(videoPts.at(-1)) - present(videoPts[0]) - (seconds - 1 / rate)
+        ) < 0.02,
         "The frame limit must preserve the one-second media timeline"
       );
       t.diagnostic(
@@ -448,7 +460,7 @@ void test(
     const gone = await f.upload("gone");
     gone.client.close();
     await until(() => Promise.resolve(f.failures.length === 2));
-    assert.match(f.failures[1]!, /stopped sharing/);
+    assert.match(present(f.failures[1]), /stopped sharing/);
   }
 );
 
@@ -489,7 +501,9 @@ void test(
     await f.streams.ready("picture", AbortSignal.timeout(10_000));
     const response = await f.streams.response("picture", "stream.m3u8");
     const playlist = await response.text();
-    const name = playlist.split("\n").find((line) => line.endsWith(".ts"))!;
+    const name = present(
+      playlist.split("\n").find((line) => line.endsWith(".ts"))
+    );
     const answer = await f.streams.response("picture", name);
     const bytes = Buffer.from(await answer.arrayBuffer());
     const audio = spawnSync(
@@ -581,7 +595,7 @@ void test(
     setTimeout(done.resolve, 350);
     await done.promise;
     assert.equal(f.failures.length, 1);
-    assert.match(f.failures[0]!, /stopped sending/);
+    assert.match(present(f.failures[0]), /stopped sending/);
     assert.equal(
       uploader.messages.filter((message) => message.type === "error").length,
       1

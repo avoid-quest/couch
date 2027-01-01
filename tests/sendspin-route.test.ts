@@ -1,5 +1,7 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
 
+import { present } from "./values.fixture";
+
 const players: FixturePlayer[] = [];
 let serverNowUs = 0;
 class FixturePlayer {
@@ -279,8 +281,10 @@ test("Couch's player plays all sound, except a group's on phones and on a page t
     for (const live of sounds) {
       listen(true, false, credentials, "Fixture", live);
       await settle();
-      expect(players.at(-1)! instanceof FixtureLivePlayer).toBe(own || !!live);
-      expect(players.at(-1)!.options.minBufferMs).toBe(live && 0);
+      expect(present(players.at(-1)) instanceof FixtureLivePlayer).toBe(
+        own || !!live
+      );
+      expect(present(players.at(-1)).options.minBufferMs).toBe(live && 0);
       listen(false, false, credentials, "Fixture");
       await settle();
     }
@@ -396,7 +400,7 @@ test("the SDK's player stays within the 0.5 % Sendspin lets a player stray from 
   onAndroid();
   listen(true, false, credentials, "Fixture");
   await settle();
-  const { correctionThresholds } = players.at(-1)!.options;
+  const { correctionThresholds } = present(players.at(-1)).options;
   for (const frames of [128, 2880])
     expect(strays(correctionThresholds, frames)).toBeLessThan(0.0031);
   listen(false, false, credentials, "Fixture");
@@ -405,7 +409,7 @@ test("the SDK's player stays within the 0.5 % Sendspin lets a player stray from 
   mayRunWorklets(false);
   listen(true, false, credentials, "Fixture");
   await settle();
-  expect(players.at(-1)!.options.correctionThresholds).toEqual(
+  expect(present(players.at(-1)).options.correctionThresholds).toEqual(
     correctionThresholds
   );
 });
@@ -437,7 +441,7 @@ test("the SDK's player starts each chunk on the frame after the last one, howeve
     const asked = Array.from({ length: 400 }, (_, i) => {
       const chunk = {
         when,
-        speed: speeds[Math.floor(i / 7) % speeds.length]!,
+        speed: present(speeds[Math.floor(i / 7) % speeds.length]),
         frames,
       };
       when += frames / 48_000 / chunk.speed;
@@ -451,7 +455,7 @@ test("the SDK's player starts each chunk on the frame after the last one, howeve
     for (const [i, chunk] of played.entries()) {
       const from = chunk.when * 48_000;
       expect(Math.abs(from - Math.round(from))).toBeLessThan(1e-6);
-      expect(Math.abs(from - asked[i]!.when * 48_000)).toBeLessThan(1);
+      expect(Math.abs(from - present(asked[i]).when * 48_000)).toBeLessThan(1);
       expect(chunk.firstSpeed).toBe(chunk.speed);
       const next = played[i + 1];
       if (next)
@@ -618,7 +622,9 @@ test("a Firefox that can freeze over it is never asked how late its sound is", a
 test("a Device name longer than Sendspin allows is cut between characters", async () => {
   listen(true, false, credentials, `a${"🎵".repeat(29)}`);
   await settle();
-  expect(players.at(-1)!.options.clientName).toBe(`a${"🎵".repeat(15)}`);
+  expect(present(players.at(-1)).options.clientName).toBe(
+    `a${"🎵".repeat(15)}`
+  );
 });
 
 test("on Automatic Couch's Live player offers PCM first only when Core has answered quickly", async () => {
@@ -639,7 +645,7 @@ test("on Automatic Couch's Live player offers PCM first only when Core has answe
     listen(false, false, credentials, "Fixture");
     listen(true, false, credentials, "Fixture", { codec: "auto" });
     await settle();
-    return players.at(-1)!.options.codecs;
+    return present(players.at(-1)).options.codecs;
   };
   const near = { responseStart: 104 },
     far = { responseStart: 140 },
@@ -672,7 +678,7 @@ test("on Automatic Couch's Live player offers PCM first only when Core has answe
 test("clock-only watch reuses the player, and a codec change replaces it", async () => {
   listen(true, true, credentials, "Fixture", { codec: "pcm" });
   await settle();
-  const player = players.at(-1)!;
+  const player = present(players.at(-1));
   expect(player.options.codecs).toEqual(["pcm"]);
   listen(false, true, credentials, "Fixture", { codec: "pcm" });
   await settle();
@@ -682,7 +688,7 @@ test("clock-only watch reuses the player, and a codec change replaces it", async
   listen(true, true, credentials, "Fixture", { codec: "opus" });
   await settle();
   expect(player.disconnected).toBe(true);
-  expect(players.at(-1)!.options.codecs).toEqual(["opus", "pcm"]);
+  expect(present(players.at(-1)).options.codecs).toEqual(["opus", "pcm"]);
 });
 
 let interval:
@@ -693,7 +699,7 @@ async function sampling(run: () => Promise<void>) {
     (() => 0) as unknown as typeof setInterval
   );
   await run();
-  const tick = interval.mock.calls.at(-1)![0] as () => void;
+  const tick = present(interval.mock.calls.at(-1))[0] as () => void;
   return (ticks: number) => {
     for (let i = 0; i < ticks; i++) tick();
   };
@@ -718,7 +724,7 @@ test("a room declares what it measured from a packet to its sound, also the next
   await settle();
   listen(true, false, credentials, "Fixture");
   await settle();
-  expect(players.at(-1)!.options).toMatchObject({
+  expect(present(players.at(-1)).options).toMatchObject({
     requiredLeadTimeMs: 227,
     minBufferMs: 227,
   });
@@ -756,7 +762,7 @@ async function openPhone(live?: { codec: "pcm" }, play = listen) {
     play(true, false, credentials, "Fixture", live);
     await settle();
   });
-  const phone = players.at(-1)!,
+  const phone = present(players.at(-1)),
     context = Object.assign(new Context(), {
       baseLatency: 1024 / 48_000,
       outputLatency: 0.2067,
@@ -824,7 +830,7 @@ test("an Earlier counts for the output it was set on, and comes back with it", a
     stored.set("sendspin-static-delay-ms-v2", "40");
     let { player, report } = await open(isPhone);
     const plays = (reports: number[]) => {
-      for (let i = 0; i < 12; i++) report(reports[i % reports.length]!);
+      for (let i = 0; i < 12; i++) report(present(reports[i % reports.length]));
       return earlier();
     };
     expect(plays([0])).toBe(40);
@@ -840,7 +846,7 @@ test("an Earlier counts for the output it was set on, and comes back with it", a
     expect(plays(wired)).toBe(40);
     player.setSyncDelay(0);
     expect(plays(wired)).toBe(0);
-    report(headphones[0]!);
+    report(present(headphones[0]));
     player.setSyncDelay(90);
     expect(plays(headphones)).toBe(90);
     expect(plays(wired)).toBe(0);
@@ -931,7 +937,7 @@ test("a player never starts from the output latency that the one before it store
       stored.set("sendspin-output-latency-us", "228000");
       listen(true, false, credentials, "Fixture", live);
       await settle();
-      expect(players.at(-1)!.storedLatencyUs).toBeNaN();
+      expect(present(players.at(-1)).storedLatencyUs).toBeNaN();
       stored.set("sendspin-output-latency-us", "87000");
       await settle();
       expect(stored.get("sendspin-output-latency-us")).toBe("87000");
@@ -980,7 +986,7 @@ test("a codec change keeps the Media Session that Couch set when a player's dest
   try {
     listen(true, false, credentials, "Fixture", { codec: "pcm" });
     await settle();
-    const first = players.at(-1)!;
+    const first = present(players.at(-1));
     const metadata = { title: "Concert" };
     Object.assign(mediaSession, { metadata, playbackState: "playing" });
     listen(true, false, credentials, "Fixture", { codec: "opus" });
@@ -1167,7 +1173,10 @@ test("a phone in a group goes by the highest reading of its output's clock, whic
     context.suspendFor(() => now.mockReturnValue(5600));
     const next = runs(5600, 8000, 5000);
     expect(next.told).toBeLessThan(1);
-    expect(next.leads[0]! - first.leads.at(-1)!).toBeWithin(-625, -595);
+    expect(present(next.leads[0]) - present(first.leads.at(-1))).toBeWithin(
+      -625,
+      -595
+    );
     context.silences = [];
     context.state = "closed";
     context.dispatchEvent(new Event("statechange"));

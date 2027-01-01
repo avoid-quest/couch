@@ -6,6 +6,7 @@ import { AudioCodec, Roles, SendspinClient } from "@sonn-audio/node-sendspin";
 
 import { resultOk, resultRefused } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
+import { present } from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const publication = {
@@ -29,7 +30,7 @@ const delays = (frames: Frame[], origin = 0) =>
 const movedUs = 50_000;
 const moves = (frames: Frame[]) =>
   delays(frames).flatMap((delay, i, all) =>
-    i && Math.abs(delay - all[i - 1]!) >= movedUs ? [i] : []
+    i && Math.abs(delay - present(all[i - 1])) >= movedUs ? [i] : []
   );
 
 async function fixture(t: TestContext) {
@@ -47,7 +48,7 @@ async function fixture(t: TestContext) {
     codec = AudioCodec.PCM,
     minBufferMs: number | null = 150
   ) => {
-    const identity = f.identities[index]!;
+    const identity = present(f.identities[index]);
     const client = new SendspinClient(
       identity.id,
       "Lifecycle listener",
@@ -149,11 +150,12 @@ void test(
     const [fastStep] = delays(fast.frames, input.origin),
       [slowStep] = delays(slow.frames, input.origin);
     assert.ok(
-      fastStep! > 65_000 && fastStep! % 1_000 === 0,
+      present(fastStep) > 65_000 && present(fastStep) % 1_000 === 0,
       `its own need, not ${fastStep} µs`
     );
     assert.ok(
-      slowStep! >= fastStep! + 75_000 && slowStep! % 1_000 === 0,
+      present(slowStep) >= present(fastStep) + 75_000 &&
+        present(slowStep) % 1_000 === 0,
       `not ${slowStep} µs`
     );
     assert.ok(
@@ -174,7 +176,7 @@ void test(
     resultOk(
       await f.receiver.command({
         type: "leave",
-        playbackId: f.receiver.state.player.playbackId!,
+        playbackId: present(f.receiver.state.player.playbackId),
       })
     );
     const before = slow.frames.length;
@@ -199,11 +201,11 @@ void test(
     );
     const input = await f.streamCapture(f.host, "concert", -1, counted(0.25));
     await until(() => first.frames.length > 20);
-    const earlier = delays(first.frames, input.origin)[0]!;
+    const earlier = present(delays(first.frames, input.origin)[0]);
     await first.client.disconnect();
     const again = await f.listener(1, AudioCodec.PCM, 65);
     await until(() => again.frames.length > 20);
-    const step = delays(again.frames, input.origin).at(-1)!;
+    const step = present(delays(again.frames, input.origin).at(-1));
     assert.ok(
       step <= earlier - 100_000,
       `its new need, not ${step} µs after ${earlier} µs`
@@ -255,8 +257,8 @@ void test(
       other.state.outputs?.map((output) => output.deviceId),
       [other.id]
     );
-    const firstStep = delays(first.frames, input.origin)[0]!,
-      step = delays(second.frames, otherInput.origin).at(-1)!;
+    const firstStep = present(delays(first.frames, input.origin)[0]),
+      step = present(delays(second.frames, otherInput.origin).at(-1));
     assert.deepEqual(moves(first.frames), []);
     assert.ok(
       firstStep < 4_000_000,
@@ -340,7 +342,7 @@ void test(
     );
     await until(() => listener.frames.length > 20);
     assert.deepEqual(moves(listener.frames), []);
-    const step = delays(listener.frames, input.origin)[0]!;
+    const step = present(delays(listener.frames, input.origin)[0]);
     assert.ok(
       step > 65_000 && step % 1_000 === 0,
       `its own need, not ${step} µs`
@@ -475,7 +477,7 @@ void test(
     );
     const input = await f.streamCapture(f.host, "concert", -1, counted(0.25));
     await until(() => player.frames.length > 20);
-    const step = delays(player.frames, input.origin)[0]!;
+    const step = present(delays(player.frames, input.origin)[0]);
     assert.ok(step > 0 && step % 1_000 === 0, `its input side, not ${step} µs`);
   }
 );
@@ -507,7 +509,7 @@ void test(
     );
     const resumed = player.frames.filter((frame) => frame.clears > clears);
     assert.ok(
-      resumed[0]!.bytes.readInt16LE(2) < 120,
+      present(resumed[0]).bytes.readInt16LE(2) < 120,
       "it resumes with the new capture's start"
     );
     assert.equal(delays(resumed, second.origin)[0], place);

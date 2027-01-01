@@ -8,6 +8,7 @@ import { Database } from "../src/server/sqlite";
 import { openStore } from "../src/server/store";
 import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
+import { present } from "./values.fixture";
 
 void test("older Playback rows default In sync to false", () => {
   const directory = mkdtempSync(
@@ -123,9 +124,9 @@ void test(
         restored.state.playbacks?.find((item) => item.id === playbackId)
           ?.liveSourceId === "new-capture"
     );
-    const admitted = restored.state.playbacks!.find(
-      (item) => item.id === playbackId
-    )!;
+    const admitted = present(
+      present(restored.state.playbacks).find((item) => item.id === playbackId)
+    );
     assert.equal(
       admitted.delivery,
       "scheduled",

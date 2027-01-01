@@ -15,6 +15,7 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
+import { present } from "./values.fixture";
 import { withState } from "./whole-state.fixture";
 
 const until = async (predicate: () => boolean, timeout = 3_000) => {
@@ -83,7 +84,7 @@ void test(
       );
       await command({ type: "sharing", sharing: { audio: true, video: true } });
       assert.equal(
-        state!.playbacks?.length,
+        present(state).playbacks?.length,
         0,
         "Rejected Stop must not reserve an empty Playback"
       );
@@ -96,51 +97,58 @@ void test(
         },
         playNow: true,
       });
-      await until(() => state!.currentEntryId === "film");
+      await until(() => present(state).currentEntryId === "film");
       await command({ type: "stop" });
       await assert.rejects(
         command({ type: "stop", playbackId: "stale-media-session-playback" }),
         /isn't playing anymore/
       );
       await sleep(1_000);
-      assert.equal(state!.currentEntryId, null);
+      assert.equal(present(state).currentEntryId, null);
       assert.deepEqual(
-        state!.queue.map((entry) => entry.id),
+        present(state).queue.map((entry) => entry.id),
         ["film"]
       );
       await command({ type: "play", entryId: "film" });
-      await until(() => state!.currentEntryId === "film");
+      await until(() => present(state).currentEntryId === "film");
       for (const id of ["next", "later"])
         await command({
           type: "enqueue",
           entry: { id, title: id, source: `${hub.origin}/api/health` },
         });
       await command({ type: "clearUpNext" });
-      await until(() => state!.queue.length === 1 && !!state!.queueRemoval);
-      assert.equal(state!.currentEntryId, "film");
+      await until(
+        () => present(state).queue.length === 1 && !!present(state).queueRemoval
+      );
+      assert.equal(present(state).currentEntryId, "film");
       await command({
         type: "restoreRemoved",
-        token: state!.queueRemoval!.token,
+        token: present(present(state).queueRemoval).token,
       });
-      await until(() => state!.queue.length === 3);
+      await until(() => present(state).queue.length === 3);
       assert.deepEqual(
-        state!.queue.map((entry) => entry.id),
+        present(state).queue.map((entry) => entry.id),
         ["film", "next", "later"]
       );
       await command({ type: "clearUpNext" });
-      await until(() => state!.queue.length === 1);
+      await until(() => present(state).queue.length === 1);
       await command({ type: "stop" });
       await command({ type: "remove", entryId: "film" });
-      await until(() => !!state!.queueRemoval);
+      await until(() => !!present(state).queueRemoval);
       await command({
         type: "restoreRemoved",
-        token: state!.queueRemoval!.token,
+        token: present(present(state).queueRemoval).token,
       });
-      await until(() => state!.queue.some((entry) => entry.id === "film"));
+      await until(() =>
+        present(state).queue.some((entry) => entry.id === "film")
+      );
       await command({ type: "play", entryId: "film" });
-      await until(() => state!.currentEntryId === "film");
+      await until(() => present(state).currentEntryId === "film");
       await command({ type: "stop" });
-      await until(() => state!.queue.length === 0 && !state!.playback, 15_000);
+      await until(
+        () => present(state).queue.length === 0 && !present(state).playback,
+        15_000
+      );
       await command({
         type: "enqueue",
         entry: {
@@ -150,8 +158,10 @@ void test(
         },
       });
       await command({ type: "clearUpNext" });
-      await until(() => !!state!.queueRemoval && !!state!.playback);
-      await until(() => !state!.playback, 15_000);
+      await until(
+        () => !!present(state).queueRemoval && !!present(state).playback
+      );
+      await until(() => !present(state).playback, 15_000);
     } finally {
       socket.terminate();
       await hub.close();

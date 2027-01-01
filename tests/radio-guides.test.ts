@@ -15,6 +15,7 @@ import {
   type RadioGuide,
   type RadioProgrammeDetails,
 } from "../src/shared/radio";
+import { present } from "./values.fixture";
 
 const playlist = readFileSync(
   new URL("./fixtures/radio/community.m3u", import.meta.url),
@@ -89,13 +90,13 @@ test("a station's show changes with what's on, not with each answer or a live ti
 test("texts that no tile shows and what's on later leave a station's show as it is", () => {
   const [one, two] = guide.programmes;
   const later = {
-    ...two!,
-    start: two!.start + 1_800_000,
-    end: two!.end + 1_800_000,
+    ...present(two),
+    start: present(two).start + 1_800_000,
+    end: present(two).end + 1_800_000,
   };
   const retold: RadioGuide = {
     programmes: [
-      { ...one!, description: "Told anew" },
+      { ...present(one), description: "Told anew" },
       {
         ...later,
         title: "Later Hours",
@@ -138,7 +139,9 @@ test("generic radio M3U discovers a relative guide, keeps exact IDs and does not
     () => Promise.resolve(new Response(playlist)),
     new AbortController().signal
   );
-  expect(other.stations[0]!.id).not.toBe(source.stations[0]!.id);
+  expect(present(other.stations[0]).id).not.toBe(
+    present(source.stations[0]).id
+  );
   const untrusted = await readRadioSource(
     "https://community.example/list.m3u",
     "source",
@@ -184,8 +187,8 @@ test("shared XMLTV retains categories and optional safe artwork, permits partial
     categories: ["Jazz", "Experimental"],
     artworkUrl: "https://community.example/art/night.jpg",
   });
-  expect(rows[1]!.artworkUrl).toBeUndefined();
-  expect(rows[1]!.start).toBe(end + 3_600_000);
+  expect(present(rows[1]).artworkUrl).toBeUndefined();
+  expect(present(rows[1]).start).toBe(end + 3_600_000);
   expect(
     parseGuidePrograms(xml, [{ id: "wrong", tvgId: "Community.main" }], {
       partial: true,
@@ -206,7 +209,7 @@ test("shared XMLTV retains categories and optional safe artwork, permits partial
 });
 
 test("schedule precedence, enrichment matching, freshness, gaps and next entries share one rule", () => {
-  const current = radioNow(guide, "station", now)!;
+  const current = present(radioNow(guide, "station", now));
   expect(current).toMatchObject({
     title: "Night Shift",
     description: "Guide description",
@@ -222,7 +225,7 @@ test("schedule precedence, enrichment matching, freshness, gaps and next entries
         ...guide,
         programmes: [
           {
-            ...guide.programmes[0]!,
+            ...present(guide.programmes[0]),
             artworkUrl: "https://example.com/scheduled.jpg",
           },
         ],
@@ -244,7 +247,7 @@ test("schedule precedence, enrichment matching, freshness, gaps and next entries
   ).toBeUndefined();
   expect(radioNow(guide, "station", end)).toBeNull();
   expect(radioNext(guide, end)?.title).toBe("After Hours");
-  const next = radioNow(guide, "station", end + 3_600_000)!;
+  const next = present(radioNow(guide, "station", end + 3_600_000));
   expect(next.title).toBe("After Hours");
   expect(next.artworkUrl).toBeUndefined();
   expect(next.genre).toBeUndefined();
@@ -273,10 +276,10 @@ test("a broad schedule slot does not replace a fresh live show's title and artwo
     categories: ["Talk"],
   };
   const rotation: RadioGuide = {
-    programmes: [slot, guide.programmes[1]!],
+    programmes: [slot, present(guide.programmes[1])],
     live,
   };
-  const current = radioNow(rotation, "station", now)!;
+  const current = present(radioNow(rotation, "station", now));
   expect(current.title).toBe(live.title);
   expect(current.artworkUrl).toBe(live.artworkUrl);
   expect(current.description).toBe(live.description);

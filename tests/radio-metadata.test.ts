@@ -3,6 +3,7 @@ import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { RateLimited, type LiveStatus } from "@avoid.quest/sources";
 
 import { createRadioMetadata } from "../src/server/radio-metadata";
+import { present } from "./values.fixture";
 
 const NOW = Date.parse("2026-12-24T12:00:00Z");
 const MINUTE = 60_000;
@@ -125,9 +126,12 @@ test("a show and the ones after it have their picture in every size, when there 
     show("Second", { images: images.slice(0, 1) })
   );
   const first = await get();
-  expect(first.programme).toMatchObject({ artworkUrl: images[0]!.url, images });
+  expect(first.programme).toMatchObject({
+    artworkUrl: present(images[0]).url,
+    images,
+  });
   expect(first.programmes[0]).toMatchObject({
-    artworkUrl: images[0]!.url,
+    artworkUrl: present(images[0]).url,
     images,
   });
   const { programme } = await get();

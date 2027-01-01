@@ -7,11 +7,12 @@ import { openStore } from "../src/server/store";
 import { createSubtitles } from "../src/server/subtitles";
 import type { WebMediaSource } from "../src/server/web-media";
 import type { PlaybackCommand, SessionState } from "../src/shared/protocol";
-import { statusOf } from "./values.fixture";
+import { present, statusOf } from "./values.fixture";
 
 void test("only explicit starts request a new picture presentation", async () => {
   const store = openStore(":memory:");
-  let state: SessionState;
+  let state: SessionState | undefined;
+  const now = () => present(state);
   const session = createSession(
     { ...store, ...store.playback("screen") },
     () => {},
@@ -34,7 +35,7 @@ void test("only explicit starts request a new picture presentation", async () =>
       undefined,
       actor
     );
-    const first = state!.presentationId;
+    const first = now().presentationId;
     assert.ok(first);
     void session.command(
       { type: "enqueue", entry: entry("two"), playNow: false },
@@ -42,20 +43,20 @@ void test("only explicit starts request a new picture presentation", async () =>
       actor
     );
     void session.command(
-      { type: "next", playbackId: state!.player.playbackId! },
+      { type: "next", playbackId: present(now().player.playbackId) },
       undefined,
       actor
     );
-    assert.equal(state!.currentEntryId, "two");
+    assert.equal(now().currentEntryId, "two");
     assert.equal(
-      state!.presentationId,
+      now().presentationId,
       null,
       "Next must not pull a screen out of browsing"
     );
     void session.command({ type: "play", entryId: "one" }, undefined, actor);
-    assert.ok(state!.presentationId);
+    assert.ok(now().presentationId);
     assert.notEqual(
-      state!.presentationId,
+      now().presentationId,
       first,
       "explicit replay opens its picture again"
     );
@@ -65,37 +66,37 @@ void test("only explicit starts request a new picture presentation", async () =>
       actor
     );
     session.observe({
-      ...state!.player,
+      ...now().player,
       status: "playing",
       position: 0,
       duration: 100,
       seekable: true,
     });
-    const explicit = state!.presentationId;
+    const explicit = now().presentationId;
     await session.command(
       {
         type: "videoQuality",
-        playbackId: state!.player.playbackId!,
+        playbackId: present(now().player.playbackId),
         quality: "720p",
       },
       undefined,
       actor
     );
     assert.equal(
-      state!.presentationId,
+      now().presentationId,
       explicit,
       "quality reload keeps the same presentation"
     );
     session.observe({
-      ...state!.player,
+      ...now().player,
       status: "ended",
       position: 100,
       duration: 100,
       seekable: true,
     });
-    assert.equal(state!.currentEntryId, "three");
+    assert.equal(now().currentEntryId, "three");
     assert.equal(
-      state!.presentationId,
+      now().presentationId,
       null,
       "automatic advance must not pull a screen out of browsing"
     );
@@ -126,7 +127,8 @@ function recoveringSession(
   const store = openStore(":memory:");
   const recovery = Promise.withResolvers<WebMediaSource | null>();
   const commands: PlaybackCommand[] = [];
-  let state: SessionState, recoverySignal: AbortSignal | undefined;
+  let state: SessionState | undefined, recoverySignal: AbortSignal | undefined;
+  const now = () => present(state);
   const session = createSession(
     { ...store, ...store.playback("recovery") },
     (command) => commands.push(structuredClone(command)),
@@ -157,17 +159,17 @@ function recoveringSession(
     playNow: true,
   });
   session.observe({
-    ...state!.player,
+    ...now().player,
     status: "paused",
     position: 37,
     duration: 240,
     seekable: true,
     speed: 1.25,
   });
-  const originalId = state!.player.playbackId!,
-    presentation = state!.presentationId;
+  const originalId = present(now().player.playbackId),
+    presentation = now().presentationId;
   beforeFailure?.(session);
-  session.observe({ ...state!.player, status: "error", error: "HTTP 410" });
+  session.observe({ ...now().player, status: "error", error: "HTTP 410" });
   return {
     session,
     recovery,
@@ -175,7 +177,7 @@ function recoveringSession(
     originalId,
     presentation,
     get state() {
-      return state!;
+      return present(state);
     },
     get recoverySignal() {
       return recoverySignal;
@@ -213,7 +215,7 @@ void test("expiry recovery prepares public media for the new transport and sends
     assert.equal(prepared.signal.aborted, false);
     const loads = f.commands.filter((command) => command.type === "load");
     assert.equal(loads.length, 2);
-    const loaded = loads[1]!;
+    const loaded = present(loads[1]);
     assert.equal(
       loaded.source,
       `http://127.0.0.1:3800/api/relay/${prepared.playbackId}/video`
@@ -294,7 +296,7 @@ void test("a quality change while buffering retains the latest seek, pause and a
         },
       ],
     });
-    const playbackId = session.state.player.playbackId!;
+    const playbackId = present(session.state.player.playbackId);
     const changing = session.command({
       type: "videoQuality",
       playbackId,
@@ -311,7 +313,9 @@ void test("a quality change while buffering retains the latest seek, pause and a
     session.observe({ ...session.state.player, position: 31 });
     fresh.resolve({ source: "https://media.example/lower-quality.mp4" });
     await changing;
-    const load = commands.findLast((command) => command.type === "load")!;
+    const load = present(
+      commands.findLast((command) => command.type === "load")
+    );
     assert.equal(load.source, "https://media.example/lower-quality.mp4");
     assert.equal(load.startPosition, 70);
     assert.equal(load.paused, true);
@@ -362,7 +366,7 @@ for (const newerSeek of ["none", "absolute", "relative"] as const)
             },
           ],
         });
-        const playbackId = session.state.player.playbackId!;
+        const playbackId = present(session.state.player.playbackId);
         session.addSubtitle(playbackId, subtitle);
         void session.command({ type: "seek", playbackId, position: 70 });
         void session.command({
@@ -377,19 +381,21 @@ for (const newerSeek of ["none", "absolute", "relative"] as const)
       if (newerSeek !== "none") {
         void f.session.command({
           type: "seek",
-          playbackId: f.state.player.playbackId!,
+          playbackId: present(f.state.player.playbackId),
           position: newerSeek === "relative" ? 10 : 80,
           relative: newerSeek === "relative",
         });
         void f.session.command({
           type: "pause",
-          playbackId: f.state.player.playbackId!,
+          playbackId: present(f.state.player.playbackId),
           paused: false,
         });
       }
       f.recovery.resolve(replacement);
       await flush();
-      const load = f.commands.findLast((command) => command.type === "load")!;
+      const load = present(
+        f.commands.findLast((command) => command.type === "load")
+      );
       assert.equal(load.startPosition, newerSeek !== "none" ? 80 : 70);
       assert.equal(load.paused, newerSeek === "none");
       assert.equal(load.audioTrack, 1);
@@ -454,9 +460,9 @@ void test("uploaded subtitles survive the retired Stop acknowledgement during ex
       )
     );
     assert.equal(uploaded.status, 200);
-    const added = commands.findLast(
-      (command) => command.type === "addSubtitle"
-    )!;
+    const added = present(
+      commands.findLast((command) => command.type === "addSubtitle")
+    );
     const url = new URL(added.source, "http://couch");
     assert.equal(await statusOf(subtitles.serve(url)), 200);
     session.observe({
@@ -473,7 +479,9 @@ void test("uploaded subtitles survive the retired Stop acknowledgement during ex
     recovery.resolve(replacement);
     await flush();
     assert.equal(await statusOf(subtitles.serve(url)), 200);
-    const load = commands.findLast((command) => command.type === "load")!;
+    const load = present(
+      commands.findLast((command) => command.type === "load")
+    );
     assert.deepEqual(load.subtitles, [
       { source: added.source, title: "custom.vtt" },
     ]);
@@ -613,7 +621,7 @@ void test("starting an async source from idle skips stop, while replacing active
       [],
       "no redundant stop while starting from idle"
     );
-    pending.shift()!();
+    present(pending.shift())();
     await Promise.resolve();
     assert.deepEqual(
       commands.map((command) => command.type),
@@ -637,7 +645,7 @@ void test("starting an async source from idle skips stop, while replacing active
       ["stop"],
       "replacing an active playback still stops the previous media while resolving"
     );
-    pending.shift()!();
+    present(pending.shift())();
     await Promise.resolve();
     assert.deepEqual(
       commands.map((command) => command.type),
@@ -659,7 +667,7 @@ void test("starting an async source from idle skips stop, while replacing active
       ["stop"],
       "starting after an error still stops any active peers or players while resolving"
     );
-    pending.shift()!();
+    present(pending.shift())();
     await Promise.resolve();
     assert.deepEqual(
       commands.map((command) => command.type),

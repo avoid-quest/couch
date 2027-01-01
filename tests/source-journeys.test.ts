@@ -16,6 +16,7 @@ import {
   type ProviderPage,
 } from "../src/shared/providers";
 import type { HistoryItem } from "../src/shared/viewing";
+import { present } from "./values.fixture";
 
 const series = "https://streamingcommunityz.pictures/it/titles/42-the-show";
 const season = `${series}/season-1`;
@@ -54,7 +55,7 @@ afterAll(() => request.mockRestore());
 test("opened sole season displays episodes under the original series without losing hierarchy", async () => {
   request.mockImplementation(((input) =>
     Promise.try(() => {
-      const url = new URL(String(input)).searchParams.get("url")!;
+      const url = present(new URL(String(input)).searchParams.get("url"));
       requests.push(url);
       if (url === season) return Response.json(episodes);
       return Response.json({
@@ -190,7 +191,7 @@ test("a link shared with extras plays the same media; another clip with the same
 });
 
 test("series starts with its latest unfinished episode, otherwise the first unwatched one", () => {
-  const first = episodes.items[0]!;
+  const first = present(episodes.items[0]);
   const second = {
     ...first,
     id: "second",

@@ -44,7 +44,7 @@ const network = Object.entries(networkInterfaces()).flatMap(
 )[0];
 const reachable = (url: string) => {
   const { promise, resolve } = Promise.withResolvers<boolean>();
-  const [host, port] = url.slice(5).split("?")[0]!.split(":");
+  const [host, port] = present(url.slice(5).split("?")[0]).split(":");
   const socket = createConnection({ host, port: Number(port) });
   socket.once("connect", () => {
     socket.destroy();
@@ -74,8 +74,8 @@ void test(
     });
     const previous = process.env.COUCH_LAN_INTERFACE,
       previousAddress = process.env.COUCH_LAN_ADDRESS;
-    process.env.COUCH_LAN_INTERFACE = network!.name;
-    process.env.COUCH_LAN_ADDRESS = network!.address;
+    process.env.COUCH_LAN_INTERFACE = present(network).name;
+    process.env.COUCH_LAN_ADDRESS = present(network).address;
     const databasePath = join(directory, "couch.sqlite"),
       hostToken = "h".repeat(64),
       removedId = "r".repeat(43),
@@ -265,7 +265,7 @@ void test(
   async (t) => {
     const directory = await mkdtemp(join(tmpdir(), "couch-builtin-relay-"));
     const previousInterface = process.env.COUCH_LAN_INTERFACE;
-    process.env.COUCH_LAN_INTERFACE = network!.name;
+    process.env.COUCH_LAN_INTERFACE = present(network).name;
     const hostToken = "h".repeat(64),
       databasePath = join(directory, "couch.sqlite");
     const options = {
@@ -336,7 +336,7 @@ void test(
     );
     const first = await running();
     assert.equal(await reachable(first.relay.urls), true);
-    assert.ok(first.relay.urls.startsWith(`turn:${network!.address}:`));
+    assert.ok(first.relay.urls.startsWith(`turn:${present(network).address}:`));
     const all = await ice();
     assert.deepEqual(
       all.filter((value) => String(value.urls).startsWith("turn:")),

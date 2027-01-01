@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
+import { present } from "./values.fixture";
 
 async function grouped() {
   const f = await liveFixture();
@@ -56,12 +57,12 @@ void test(
         await f.publisher.command({ type: "solo", deviceId: f.receiver.id })
       );
       await until(
-        () => !!f.receiver.load() && "livePeerId" in f.receiver.load()!
+        () => !!f.receiver.load() && "livePeerId" in present(f.receiver.load())
       );
       resultOk(
         await f.publisher.command({
           type: "output",
-          deviceId: f.receivers[1]!.id,
+          deviceId: present(f.receivers[1]).id,
           level: 50,
           picture: true,
         })

@@ -16,6 +16,7 @@ import { RetryAgent } from "undici";
 import { createPublicMediaProxy } from "../src/server/public-media-proxy";
 import { lookupPublic } from "../src/server/public-network";
 import {
+  present,
   closed,
   listening,
   connects,
@@ -55,7 +56,7 @@ function get(
       response.on("data", (chunk) => chunks.push(chunk));
       response.on("end", () =>
         resolve({
-          status: response.statusCode!,
+          status: present(response.statusCode),
           body: Buffer.concat(chunks).toString(),
           location: response.headers.location,
         })
@@ -84,7 +85,7 @@ function tunnel(
     headers: authorized ? { "Proxy-Authorization": auth(proxy) } : {},
   });
   req.on("connect", (response, socket) =>
-    resolve({ status: response.statusCode!, socket })
+    resolve({ status: present(response.statusCode), socket })
   );
   req.on("error", reject);
   req.end();
@@ -345,7 +346,10 @@ void test("HTTP forwarding pins the checked address, preserves Host and rechecks
       `http://public.test:${port}/redirect`
     );
     assert.equal(redirect.status, 302);
-    assert.equal(await statusOf(get(proxy.url, redirect.location!)), 403);
+    assert.equal(
+      await statusOf(get(proxy.url, present(redirect.location))),
+      403
+    );
     assert.deepEqual(names, ["public.test", "public.test", "private.test"]);
     assert.equal(contacts, 2);
   } finally {
@@ -397,7 +401,7 @@ void test("CONNECT uses the checked address and closes established tunnels on ca
 void test("a native task may reach only its configured loopback relay playback subtree", async () => {
   const requests: string[] = [];
   const upstream = createServer((req, response) => {
-    requests.push(req.url!);
+    requests.push(present(req.url));
     response.end("relay fixture");
   });
   const port = await listen(upstream);
@@ -449,7 +453,7 @@ void test(
   "FFmpeg follows named signed relays with encoded upstream tokens but cannot follow private HLS children",
   { skip: !process.env.COUCH_TEST_FFMPEG },
   async () => {
-    const ffmpeg = process.env.COUCH_TEST_FFMPEG!;
+    const ffmpeg = present(process.env.COUCH_TEST_FFMPEG);
     const segment = execFileSync(ffmpeg, [
       "-hide_banner",
       "-loglevel",

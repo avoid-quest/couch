@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { environment, record } from "../packaging/tv/evidence.js";
+import { present } from "./values.fixture";
 
 export async function writeEvidence(
   kind: string,
@@ -45,4 +46,6 @@ export async function writeEvidence(
 }
 
 export const percentile = (sorted: number[], fraction: number) =>
-  sorted[Math.min(sorted.length - 1, Math.ceil(fraction * sorted.length) - 1)]!;
+  present(
+    sorted[Math.min(sorted.length - 1, Math.ceil(fraction * sorted.length) - 1)]
+  );

@@ -12,6 +12,7 @@ import { playbackMediaId } from "../src/server/progress";
 import { createSession } from "../src/server/session";
 import { openStore } from "../src/server/store";
 import type { ServerMessage, SessionState } from "../src/shared/protocol";
+import { present } from "./values.fixture";
 import { withState } from "./whole-state.fixture";
 
 const entry = (id: string) => ({
@@ -44,7 +45,7 @@ void test("two removals are undone one after the other, newest first", () => {
   const { session, queue, saved, close } = open(":memory:");
   const remove = (entryId: string) => {
     void session.command({ type: "remove", entryId });
-    return session.state.queueRemoval!.token;
+    return present(session.state.queueRemoval).token;
   };
   try {
     void session.command({
@@ -205,7 +206,7 @@ void test(
       store.saveProgress(
         store.activeProfile().id,
         {
-          mediaId: playbackMediaId(local(id))!,
+          mediaId: present(playbackMediaId(local(id))),
           title: id,
           position: 45,
           duration: 100,
@@ -259,7 +260,7 @@ void test(
     };
     const resume = async (id: string, on = "") => {
       const response = await fetch(
-        `${hub.origin}/api/progress/${encodeURIComponent(playbackMediaId(local(id))!)}/play${on}`,
+        `${hub.origin}/api/progress/${encodeURIComponent(present(playbackMediaId(local(id))))}/play${on}`,
         {
           method: "POST",
           headers: {
@@ -277,28 +278,28 @@ void test(
       const window = await connect(phone, token);
       await connect(kitchen, kitchenToken);
       assert.equal(
-        window.state!.currentEntryId,
+        present(window.state).currentEntryId,
         null,
         "nothing starts without a press"
       );
       await resume("two");
-      await until(() => window.state!.currentEntryId === "two");
+      await until(() => present(window.state).currentEntryId === "two");
       assert.deepEqual(
-        window.state!.queue.map((item) => item.id),
+        present(window.state).queue.map((item) => item.id),
         ["one", "two", "three"]
       );
       assert.deepEqual(
-        window.state!.outputs?.map((output) => output.deviceId),
+        present(window.state).outputs?.map((output) => output.deviceId),
         [phone]
       );
       await resume("track", `?on=${kitchen}`);
-      await until(() => window.state!.currentEntryId === "track");
+      await until(() => present(window.state).currentEntryId === "track");
       assert.deepEqual(
-        window.state!.autoplay?.upcoming.map((item) => item.id),
+        present(window.state).autoplay?.upcoming.map((item) => item.id),
         ["later", "last"]
       );
       assert.deepEqual(
-        window.state!.outputs?.map((output) => output.deviceId),
+        present(window.state).outputs?.map((output) => output.deviceId),
         [kitchen]
       );
     } finally {

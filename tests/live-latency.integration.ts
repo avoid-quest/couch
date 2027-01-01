@@ -56,9 +56,10 @@ for (const silent of [false, true])
       let began = Date.now();
       const latest = () => 13 + Math.floor((Date.now() - began) / 1000);
       const server = createServer((request, response) => {
-        const file = new URL(request.url!, "http://localhost").pathname.slice(
-          1
-        );
+        const file = new URL(
+          present(request.url),
+          "http://localhost"
+        ).pathname.slice(1);
         if (file === "stream") {
           const end = latest();
           response.setHeader("Content-Type", "application/vnd.apple.mpegurl");
@@ -228,9 +229,9 @@ for (const silent of [false, true])
       );
       const [first, second] = receivers;
       const original = new Map(
-        first!.frames.map((frame) => [frame.timestamp, frame.data])
+        present(first).frames.map((frame) => [frame.timestamp, frame.data])
       );
-      const common = second!.frames.filter((frame) =>
+      const common = present(second).frames.filter((frame) =>
         original.has(frame.timestamp)
       );
       assert.ok(common.length >= 10, "receivers must share packet timestamps");
@@ -240,16 +241,19 @@ for (const silent of [false, true])
           frame.data,
           "receivers must get identical packets on the shared clock"
         );
-      for (let index = 1; index < first!.frames.length; index++)
+      for (let index = 1; index < present(first).frames.length; index++)
         assert.equal(
-          first!.frames[index]!.timestamp - first!.frames[index - 1]!.timestamp,
+          present(present(first).frames[index]).timestamp -
+            present(present(first).frames[index - 1]).timestamp,
           60_000,
           "the audio clock must remain continuous"
         );
-      const frame = first!.frames[0]!,
-        point = first!.metadata.find(
-          (item) => progressOf(item)?.playback_speed === 1000
-        )!;
+      const frame = present(present(first).frames[0]),
+        point = present(
+          present(first).metadata.find(
+            (item) => progressOf(item)?.playback_speed === 1000
+          )
+        );
       const sourcePosition =
         present(progressOf(point)).track_progress / 1000 +
         (frame.timestamp - point.timestamp) / 1e6;
@@ -261,7 +265,7 @@ for (const silent of [false, true])
         `Capture age at scheduled playback: ${age.toFixed(3)}s; ${common.length} matching shared packets.`
       );
       await writeEvidence(`live-latency-${silent ? "silence" : "sound"}`, {
-        input: `FFmpeg ${execFileSync(ffmpeg, ["-version"], { encoding: "utf8" }).split("\n")[0]!.split(" ")[2]} live HLS over loopback to two Node Sendspin receivers; first packet at startup`,
+        input: `FFmpeg ${present(execFileSync(ffmpeg, ["-version"], { encoding: "utf8" }).split("\n")[0]).split(" ")[2]} live HLS over loopback to two Node Sendspin receivers; first packet at startup`,
         measured: { captureAgeS: age, sharedPackets: common.length },
         untested: [
           "steady-state age after startup",

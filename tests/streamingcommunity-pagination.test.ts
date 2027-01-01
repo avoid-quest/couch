@@ -2,6 +2,7 @@ import { test, expect } from "bun:test";
 
 import { catalogueTransport } from "../src/server/providers/http";
 import { streamingCommunityBrowse } from "../src/server/streamingcommunity";
+import { present } from "./values.fixture";
 
 function catalog(total?: number) {
   return ((input: RequestInfo | URL) =>
@@ -89,7 +90,9 @@ test("a saved archive preserves filters on the current origin and pages independ
   expect(requested?.origin).toBe(origin);
   const expected = new URL(url).searchParams;
   expected.set("page", "2");
-  expect([...requested!.searchParams].sort()).toEqual([...expected].sort());
+  expect([...present(requested).searchParams].sort()).toEqual(
+    [...expected].sort()
+  );
   expect(page.item?.url).toBe(url);
 });
 
@@ -104,7 +107,7 @@ test("a pasted search stays saveable and loads the requested page once", async (
     cursor: "2",
   });
   expect(calls).toHaveLength(1);
-  expect(Object.fromEntries(new URL(calls[0]!).searchParams)).toEqual({
+  expect(Object.fromEntries(new URL(present(calls[0])).searchParams)).toEqual({
     q: "Test",
     g: "drama",
     page: "2",

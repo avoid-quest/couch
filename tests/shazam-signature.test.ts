@@ -4,6 +4,8 @@ import { crc32 } from "node:zlib";
 import { generateShazamSignature } from "@avoid.quest/media/recognize";
 import { Effect } from "effect";
 
+import { present } from "./values.fixture";
+
 type Peak = [band: number, pass: number, magnitude: number, bin: number];
 
 const signatureOf = (pcm: Buffer) =>
@@ -37,7 +39,7 @@ function decode(uri: string) {
     offset += 8;
     let pass = 0;
     while (offset < end) {
-      const delta = binary[offset++]!;
+      const delta = present(binary[offset++]);
       if (delta === 255) {
         pass = binary.readUInt32LE(offset);
         offset += 4;
@@ -97,8 +99,8 @@ test("synthetic chirps match independently captured Rust reference peaks in all 
   const peaks = decode(result.uri).peaks.filter((peak) => peak[2] > 20000);
   expect(peaks).toHaveLength(reference.length);
   for (let index = 0; index < reference.length; index++) {
-    const actual = peaks[index]!,
-      expected = reference[index]!;
+    const actual = present(peaks[index]),
+      expected = present(reference[index]);
     expect(actual[0]).toBe(expected[0]);
     expect(Math.abs(actual[1] - expected[1])).toBeLessThanOrEqual(1);
     expect(Math.abs(actual[2] - expected[2])).toBeLessThanOrEqual(2);

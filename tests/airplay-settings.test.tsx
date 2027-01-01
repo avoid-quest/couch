@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { AirPlaySettings } from "../src/client/sections/settings/couch/AirPlaySettings";
 import type { AirPlayState } from "../src/shared/airplay";
+import { present } from "./values.fixture";
 
 const credentials = { origin: "http://127.0.0.1:44340", token: "test" };
 const privateState: AirPlayState = {
@@ -35,9 +36,9 @@ test("demotion hides cached AirPlay secrets and promotion restores them", () => 
     client.setQueryData(["airplay"], privateState);
     const admin = render(client, true);
     expect(admin).toContain(privateState.code);
-    expect(admin).toContain(privateState.sender!);
+    expect(admin).toContain(present(privateState.sender));
     const demoted = render(client, false);
-    for (const text of [privateState.code, privateState.sender!])
+    for (const text of [privateState.code, present(privateState.sender)])
       expect(demoted).not.toContain(text);
     expect(render(client, true)).toContain(privateState.code);
   } finally {

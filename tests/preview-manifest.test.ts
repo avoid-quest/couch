@@ -13,6 +13,7 @@ import {
   previewManifestLimit,
   vttPreview,
 } from "../src/server/preview-manifest";
+import { present } from "./values.fixture";
 
 const base = "https://images.example/track/previews.vtt";
 const signal = () => new AbortController().signal;
@@ -63,7 +64,7 @@ test("real 200-cell Twitch geometry survives binary-MIME JPEG responses", async 
 });
 
 test("VTT preserves actual fractional ranges, relative URLs, full images, crops and gaps", () => {
-  const source = parsePreviewVtt(sample, base)!;
+  const source = present(parsePreviewVtt(sample, base));
   expect(source.images).toEqual([
     "https://images.example/track/first.png",
     "https://images.example/sheet.jpg",
@@ -93,13 +94,15 @@ test("VTT preserves actual fractional ranges, relative URLs, full images, crops 
     ["animeunity", 80, 2, 1280],
     ["raiplay", 100, 4, 280],
   ] as const) {
-    const source = parsePreviewVtt(
-      readFileSync(
-        new URL(`./fixtures/${name}-preview.vtt`, import.meta.url),
-        "utf8"
-      ),
-      base
-    )!;
+    const source = present(
+      parsePreviewVtt(
+        readFileSync(
+          new URL(`./fixtures/${name}-preview.vtt`, import.meta.url),
+          "utf8"
+        ),
+        base
+      )
+    );
     expect(source.images).toHaveLength(images);
     if (source.metadata.kind !== "cues") throw new Error();
     expect(source.metadata.cues).toHaveLength(cues);
@@ -133,7 +136,7 @@ test("lazy manifests deduplicate per source, use the final redirect base and nev
       });
       return result;
     })) as typeof fetch);
-  const source = vttPreview(base)!;
+  const source = present(vttPreview(base));
   const readImage = () => Promise.resolve(null);
   const results = await Promise.all(
     [1, 2, 3].map(() =>
@@ -148,7 +151,7 @@ test("lazy manifests deduplicate per source, use the final redirect base and nev
   );
   expect(results.map((result) => result.status)).toEqual([200, 200, 200]);
   expect(calls).toBe(1);
-  expect(await results[0]!.text()).not.toContain("example");
+  expect(await present(results[0]).text()).not.toContain("example");
   const preview = await read(source, signal());
   expect(preview?.images[0]).toBe("https://cdn.example/redirected/first.png");
   const denied = await playbackPreviewResponse(

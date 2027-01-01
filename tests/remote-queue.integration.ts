@@ -19,7 +19,7 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { resultOk, resultRefused } from "./hub-authority.fixture";
-import { closed, listening, statusOf, bodyOf } from "./values.fixture";
+import { present, closed, listening, statusOf, bodyOf } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const fetchLocal = globalThis.fetch;
@@ -129,7 +129,7 @@ async function fixture() {
       socket,
       messages,
       get state() {
-        return state!;
+        return present(state);
       },
       command: (action: Action, targetDeviceId?: string) => {
         const { promise, resolve, reject } =
@@ -240,7 +240,7 @@ for (const target of [undefined, tvId])
         200
       );
       await until(() => f.phone.state.autoplay?.upcoming.length === 2);
-      const [first, second] = f.phone.state.autoplay!.upcoming;
+      const [first, second] = present(f.phone.state.autoplay).upcoming;
       const evening = async () =>
         (
           (await bodyOf(api("", {}))) as { playlist: SavedPlaylist }
@@ -248,16 +248,16 @@ for (const target of [undefined, tvId])
       const titles = f.phone.state.queue.map(({ title }) => title);
       assert.deepEqual(await evening(), [
         ...titles,
-        first!.title,
-        second!.title,
+        present(first).title,
+        present(second).title,
       ]);
       assert.equal(
-        f.phone.state.queue.some((item) => item.id === second!.id),
+        f.phone.state.queue.some((item) => item.id === present(second).id),
         false
       );
       for (const action of [
-        { type: "remove", entryId: first!.id },
-        { type: "move", entryId: first!.id, beforeEntryId: null },
+        { type: "remove", entryId: present(first).id },
+        { type: "move", entryId: present(first).id, beforeEntryId: null },
       ] as const) {
         resultRefused(
           await f.phone.command(action, tvId),
@@ -266,7 +266,10 @@ for (const target of [undefined, tvId])
       }
       await f.phone.command({ type: "control", deviceId: hostId });
       resultRefused(
-        await f.phone.command({ type: "play", entryId: second!.id }, tvId),
+        await f.phone.command(
+          { type: "play", entryId: present(second).id },
+          tvId
+        ),
         "A stale target must still reject Play"
       );
       await f.phone.command({ type: "control", deviceId: tvId });
@@ -282,7 +285,10 @@ for (const target of [undefined, tvId])
         "What Up next doesn't show isn't saved"
       );
       resultRefused(
-        await f.phone.command({ type: "play", entryId: second!.id }, target),
+        await f.phone.command(
+          { type: "play", entryId: present(second).id },
+          target
+        ),
         "Disabled Autoplay must reject Play"
       );
       await f.phone.command({
@@ -291,21 +297,24 @@ for (const target of [undefined, tvId])
         preferences: { autoplay: true },
       });
       const result = await f.phone.command(
-        { type: "play", entryId: second!.id },
+        { type: "play", entryId: present(second).id },
         target
       );
       assert.equal(result.ok, true, result.error ?? "");
       await until(
         () =>
-          f.phone.state.currentEntryId === second!.id &&
+          f.phone.state.currentEntryId === present(second).id &&
           f.phone.state.player.status === "playing"
       );
-      assert.equal(f.tv.state.currentEntryId, second!.id);
+      assert.equal(f.tv.state.currentEntryId, present(second).id);
       assert.equal(f.host.state.currentEntryId, "other");
       assert.deepEqual(queueIds(f.host.state), ["other"]);
       assert.deepEqual(f.phone.state.autoplay?.upcoming, []);
       resultRefused(
-        await f.phone.command({ type: "play", entryId: first!.id }, target),
+        await f.phone.command(
+          { type: "play", entryId: present(first).id },
+          target
+        ),
         "A consumed suggestion must reject Play"
       );
     } finally {
@@ -322,7 +331,11 @@ void test("a window gets the queue as it opens and when it changes, not with Pau
     const { playbackId } = f.phone.state.player;
     const before = queues();
     for (const paused of [true, false]) {
-      await f.phone.command({ type: "pause", playbackId: playbackId!, paused });
+      await f.phone.command({
+        type: "pause",
+        playbackId: present(playbackId),
+        paused,
+      });
       await until(
         () => f.phone.state.player.status === (paused ? "paused" : "playing")
       );
@@ -483,7 +496,7 @@ void test("delayed Remote queue and transport commands cannot follow their entri
   const f = await fixture();
   try {
     await choose(f);
-    const playbackId = f.phone.state.player.playbackId!;
+    const playbackId = present(f.phone.state.player.playbackId);
     const captured: Action[] = [
       { type: "remove", entryId: "waiting" },
       { type: "move", entryId: "waiting", beforeEntryId: null },
@@ -593,7 +606,7 @@ void test("captured queue/Undo actions reject a target switch, offline TV and re
         f.phone.state.devices?.find((device) => device.id === tvId)?.online ===
         true
     );
-    resultOk(await f.phone.command(actions[0]!, tvId));
+    resultOk(await f.phone.command(present(actions[0]), tvId));
     assert.deepEqual(queueIds(f.phone.state), ["chosen", "waiting", "later"]);
     await returned.command({
       type: "sharing",

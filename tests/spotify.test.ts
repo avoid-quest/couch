@@ -6,6 +6,7 @@ import { catalogueTransport } from "../src/server/providers/http";
 import { createSpotifyCatalog as spotifyCatalog } from "../src/server/providers/spotify";
 import spotifyArtist from "./fixtures/spotify-artist.json";
 import spotifySearch from "./fixtures/spotify-search.json";
+import { present } from "./values.fixture";
 
 const createSpotifyCatalog = (
   site: typeof fetch,
@@ -235,8 +236,8 @@ test("a playlist's tracks, which name no cover, show the playlist's in every siz
   const { item, items } = await catalog.browse({ url });
   expect(item?.images).toHaveLength(2);
   expect(items[0]).toMatchObject({
-    thumbnail: item!.thumbnail,
-    images: item!.images,
+    thumbnail: present(item).thumbnail,
+    images: present(item).images,
   });
 });
 
@@ -244,7 +245,7 @@ test("Spotify search reads the web player's results with its anonymous token, to
   const web = spotifyWeb();
   const catalog = createSpotifyCatalog(web.request);
   const page = await catalog.browse({ query: "devi tensione" });
-  const query = web.calls.at(-1)!;
+  const query = present(web.calls.at(-1));
   expect(query.init?.method).toBe("POST");
   expect(new Headers(query.init?.headers).get("Authorization")).toBe(
     "Bearer anonymous-fixture"
@@ -281,10 +282,12 @@ test("Spotify search reads the web player's results with its anonymous token, to
     url: "https://open.spotify.com/album/0ATwA8q1jPJ9IaP9i1ipXp",
     subtitle: "Devi Tensione",
   });
-  expect(page.items[9]!.thumbnail).toStartWith("https://mosaic.scdn.co/640/");
+  expect(present(page.items[9]).thumbnail).toStartWith(
+    "https://mosaic.scdn.co/640/"
+  );
   const twin = structuredClone(spotifySearch);
   const playlists = twin.data.searchV2.playlists.items;
-  const copy = structuredClone(playlists[0]!);
+  const copy = structuredClone(present(playlists[0]));
   copy.data.uri = "spotify:playlist:0000000000000000000000";
   playlists.push(copy);
   const twins = await createSpotifyCatalog(spotifyWeb(twin).request).browse({
@@ -294,7 +297,7 @@ test("Spotify search reads the web player's results with its anonymous token, to
     twins.items.filter(({ title }) => title === "depressione serio ♾️💔")
   ).toHaveLength(2);
   await createSpotifyCatalog(web.request).browse({ query: "tanto tempo" });
-  const second = web.calls.at(-1)!;
+  const second = present(web.calls.at(-1));
   expect(await new Request(second.url, second.init).json()).toMatchObject({
     variables: { searchTerm: "tanto tempo" },
   });

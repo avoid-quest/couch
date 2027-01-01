@@ -42,7 +42,7 @@ void test("everything Select can hold goes with one request and comes back with 
   const couch = await authorityFixture(t);
   t.after(couch.close);
   const ask = async (path: string, body?: unknown) => {
-    const answer = await couch.api(path, couch.devices[1]!.token, body);
+    const answer = await couch.api(path, present(couch.devices[1]).token, body);
     return { status: answer.status, body: await read(answer) };
   };
   const store = openStore(couch.databasePath);
@@ -52,7 +52,7 @@ void test("everything Select can hold goes with one request and comes back with 
       title: `Played ${number}`,
       source: `web:https://soundcloud.com/artist/played-${number}`,
     };
-    const mediaId = playbackMediaId(entry)!;
+    const mediaId = present(playbackMediaId(entry));
     const progress = {
       position: 70,
       duration: 900,
@@ -196,7 +196,7 @@ void test("a list whose name was taken since comes back beside it, with everythi
   const couch = await authorityFixture(t);
   t.after(couch.close);
   const ask = async (path: string, body?: unknown) =>
-    read(await couch.api(path, couch.devices[1]!.token, body));
+    read(await couch.api(path, present(couch.devices[1]).token, body));
   const db = openDatabase(couch.databasePath);
   const save = (id: string, name: string) =>
     db
@@ -234,14 +234,14 @@ void test("what leaves Continue stays in Played, and Undo brings back where it w
   const couch = await authorityFixture(t);
   t.after(couch.close);
   const ask = async (path: string, body?: unknown) =>
-    read(await couch.api(path, couch.devices[1]!.token, body));
+    read(await couch.api(path, present(couch.devices[1]).token, body));
   const store = openStore(couch.databasePath);
   const entry = {
     id: "film",
     title: "Film",
     source: "web:https://soundcloud.com/artist/film",
   };
-  const mediaId = playbackMediaId(entry)!;
+  const mediaId = present(playbackMediaId(entry));
   const progress = {
     position: 700,
     duration: 900,
@@ -275,7 +275,7 @@ const video = (id: string) =>
 
 async function savedNames(couch: Awaited<ReturnType<typeof authorityFixture>>) {
   const ask = async (path: string) =>
-    read(await couch.api(path, couch.devices[1]!.token));
+    read(await couch.api(path, present(couch.devices[1]).token));
   const lists = [
     await ask("/api/for-later"),
     await ask("/api/providers/favorites"),
@@ -415,7 +415,11 @@ void test("new things stand on top, moves go past every kind, and Undo brings ea
   const couch = await authorityFixture(t);
   t.after(couch.close);
   const ask = async (path: string, body: unknown, device = 1) => {
-    const answer = await couch.api(path, couch.devices[device]!.token, body);
+    const answer = await couch.api(
+      path,
+      present(couch.devices[device]).token,
+      body
+    );
     assert.ok(answer.ok || answer.status === 404, await answer.clone().text());
     return read(answer);
   };
@@ -495,7 +499,7 @@ void test("a film seen to the end after it was saved is watched; one saved once 
   const couch = await authorityFixture(t);
   t.after(couch.close);
   const ask = async (path: string, body?: unknown) => {
-    const answer = await couch.api(path, couch.devices[1]!.token, body);
+    const answer = await couch.api(path, present(couch.devices[1]).token, body);
     assert.ok(answer.ok, await answer.clone().text());
     return read(answer);
   };
@@ -520,7 +524,7 @@ void test("a film seen to the end after it was saved is watched; one saved once 
       ? { creator: { title: by, url: "https://www.youtube.com/@by" } }
       : {};
     const entry = { id: title, title, source: `web:${page}`, ...creator };
-    const mediaId = playbackMediaId(entry)!;
+    const mediaId = present(playbackMediaId(entry));
     const progress = {
       position: 0,
       duration,
@@ -584,7 +588,7 @@ void test("a film seen to the end after it was saved is watched; one saved once 
 void test("a film that plays as somebody saves it stays where it is; one that waited is watched at its end", async (t) => {
   const couch = await authorityFixture(t);
   t.after(couch.close);
-  const { token } = couch.devices[1]!;
+  const { token } = present(couch.devices[1]);
   const phone = await couch.connect(couch.devices[1], "&audio=1&video=1");
   const film = async (id: string) => {
     const entry = { id, title: id, source: video(id) };
@@ -634,7 +638,7 @@ void test("one saved thing that can't be read doesn't hide the others, and a lis
   const couch = await authorityFixture(t);
   t.after(couch.close);
   const ask = async (path: string, body?: unknown) =>
-    read(await couch.api(path, couch.devices[1]!.token, body));
+    read(await couch.api(path, present(couch.devices[1]).token, body));
   const db = openDatabase(couch.databasePath);
   const list = (id: string, entries: string) =>
     db

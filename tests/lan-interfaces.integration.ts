@@ -9,6 +9,7 @@ import { promisify } from "node:util";
 
 import { lanInterfacePriorities } from "../src/server/lan-interfaces";
 import { selectLan } from "../src/server/lan-listener";
+import { present } from "./values.fixture";
 
 const entry: NetworkInterfaceInfo = {
   address: "192.168.1.20",
@@ -19,7 +20,9 @@ const entry: NetworkInterfaceInfo = {
   mac: "00:11:22:33:44:55",
 };
 function platform(t: TestContext, value: NodeJS.Platform) {
-  const descriptor = Object.getOwnPropertyDescriptor(process, "platform")!;
+  const descriptor = present(
+    Object.getOwnPropertyDescriptor(process, "platform")
+  );
   Object.defineProperty(process, "platform", { value });
   t.after(() => {
     Object.defineProperty(process, "platform", descriptor);
@@ -37,7 +40,7 @@ function command(t: TestContext, file: string, output: string | Error) {
     Promise.try(() => {
       assert.equal(path, file);
       assert.equal(options.windowsHide, true);
-      assert.ok(options.timeout! > 0);
+      assert.ok(present(options.timeout) > 0);
       if (output instanceof Error) throw output;
       return { stdout: output, stderr: "" };
     });

@@ -6,6 +6,7 @@ import {
   type CouchMediaSource,
 } from "../src/client/session/couch-media";
 import type { Action } from "../src/shared/protocol";
+import { present } from "./values.fixture";
 
 const source = (patch: Partial<CouchMediaSource> = {}): CouchMediaSource => ({
   playbackId: "playback",
@@ -52,7 +53,7 @@ function harness(initial = source()) {
     media.sync(current, run);
   };
   const reply = async (index: number, accepted = true) => {
-    replies[index]!(accepted);
+    present(replies[index])(accepted);
     await Bun.sleep(0);
   };
   const seeks = () =>
@@ -142,14 +143,14 @@ test("choosing subtitles sends one track command to Core; Off sends none selecte
     })
   );
   const [english, italian] = [...media.textTracks];
-  expect(italian!.label).toBe("it");
-  italian!.mode = "showing";
-  english!.mode = "disabled";
+  expect(present(italian).label).toBe("it");
+  present(italian).mode = "showing";
+  present(english).mode = "disabled";
   await Bun.sleep(0);
   expect(sent).toEqual([
     { type: "track", playbackId: "playback", kind: "subtitle", index: 1 },
   ]);
-  italian!.mode = "disabled";
+  present(italian).mode = "disabled";
   await Bun.sleep(0);
   expect(sent.at(-1)).toEqual({
     type: "track",

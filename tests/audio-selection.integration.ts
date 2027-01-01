@@ -4,6 +4,7 @@ import { test, type TestContext } from "node:test";
 import { createSession } from "../src/server/session";
 import { openStore } from "../src/server/store";
 import type { PlaybackCommand, SessionState } from "../src/shared/protocol";
+import { present } from "./values.fixture";
 
 function fixture(t: TestContext) {
   const store = openStore(":memory:");
@@ -41,19 +42,23 @@ function fixture(t: TestContext) {
       selected: index === selected,
     }));
   const report = (selected: number, status: "playing" | "error" = "playing") =>
-    session.observe({ ...state!.player, status, tracks: tracks(selected) });
+    session.observe({
+      ...present(state).player,
+      status,
+      tracks: tracks(selected),
+    });
   report(0);
   return {
     session,
     commands,
     report,
     get state() {
-      return state!;
+      return present(state);
     },
     choose: (index = 1) =>
       void session.command({
         type: "track",
-        playbackId: state!.player.playbackId!,
+        playbackId: present(present(state).player.playbackId),
         kind: "audio",
         index,
       }),

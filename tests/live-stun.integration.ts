@@ -12,6 +12,7 @@ import { crc32 } from "node:zlib";
 import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
 import { serveLiveStun } from "../src/server/live-stun";
+import { present } from "./values.fixture";
 
 void test("LAN STUN returns the receiver's real address and port", async () => {
   const server = await serveLiveStun(
@@ -123,8 +124,8 @@ void test(
     const directory = await mkdtemp(join(tmpdir(), "couch-live-stun-"));
     const previousInterface = process.env.COUCH_LAN_INTERFACE,
       previousAddress = process.env.COUCH_LAN_ADDRESS;
-    process.env.COUCH_LAN_INTERFACE = lan!.name;
-    process.env.COUCH_LAN_ADDRESS = lan!.address;
+    process.env.COUCH_LAN_INTERFACE = present(lan).name;
+    process.env.COUCH_LAN_ADDRESS = present(lan).address;
     const hostToken = "h".repeat(64);
     let hub: Awaited<ReturnType<typeof createHub>> | undefined;
     t.after(async () => {
@@ -147,7 +148,7 @@ void test(
     const client = createSocket("udp4");
     try {
       const connection = () =>
-        fetch(`${hub!.origin}/api/live/ice-servers`, {
+        fetch(`${present(hub).origin}/api/live/ice-servers`, {
           headers: { Authorization: `Bearer ${hostToken}` },
         }).then((response) => response.json());
       let servers = await connection();
@@ -157,9 +158,9 @@ void test(
         servers = await connection();
       }
       assert.deepEqual(servers, [
-        { urls: `stun:${lan!.address}:${hub.server.port}` },
+        { urls: `stun:${present(lan).address}:${hub.server.port}` },
       ]);
-      client.bind(0, lan!.address);
+      client.bind(0, present(lan).address);
       await once(client, "listening");
       const reply = once(client, "message", {
         signal: AbortSignal.timeout(1000),
@@ -167,7 +168,7 @@ void test(
       client.send(
         Buffer.from("000100002112a4420102030405060708090a0b0c", "hex"),
         hub.server.port,
-        lan!.address
+        present(lan).address
       );
       const [response] = (await reply) as [Buffer];
       assert.equal(response.readUInt16BE(26) ^ 0x2112, client.address().port);
@@ -181,7 +182,7 @@ void test(
       });
       assert.equal(off.status, 200);
       assert.deepEqual(await connection(), []);
-      const replacement = await serveLiveStun(lan!, hub.server.port);
+      const replacement = await serveLiveStun(present(lan), hub.server.port);
       await replacement.stop();
     } finally {
       client.close();
