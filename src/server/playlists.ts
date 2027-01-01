@@ -178,9 +178,9 @@ function resolvedSource(
 }
 
 export function capturePlaylistEntries(
-  queue: readonly QueueEntry[]
+  entries: readonly QueueEntry[]
 ): QueueEntry[] {
-  queue = queue.filter((entry) => !entry.liveSourceId);
+  const queue = entries.filter((entry) => !entry.liveSourceId);
   if (!queue.length)
     throw new PlaylistError("Up next is empty. Add something first.");
   if (queue.length > 500) throw new PlaylistError("A list holds up to 500.");

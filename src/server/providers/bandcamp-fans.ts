@@ -269,9 +269,10 @@ export async function startBandcampFan(
     const listed = [...first.releases];
     let cursor = first.nextCursor;
     while (cursor && listed.length < wanted(listed)) {
+      const after = cursor;
       let page;
       try {
-        page = await lane(() => nextPage(fan, cursor!, loadCount, deadline));
+        page = await lane(() => nextPage(fan, after, loadCount, deadline));
       } catch (error) {
         signal?.throwIfAborted();
         if (deadline.aborted || error instanceof ProviderError) break;

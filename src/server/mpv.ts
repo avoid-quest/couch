@@ -343,6 +343,14 @@ export function createMpv(report: (state: PlayerState) => void) {
             error: null,
           });
           break;
+        case "addSubtitle":
+        case "audioDelay":
+        case "follow":
+        case "fx":
+        case "next":
+        case "subtitleDelay":
+        case "track":
+          break;
       }
     },
     close: quit,

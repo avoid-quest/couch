@@ -7,8 +7,8 @@ import {
 
 import { guideUrl } from "./iptv-feeds";
 import type { PreviewSource } from "./playback-preview";
-import { previewManifestLimit } from "./preview-manifest";
 
+export const previewManifestLimit = 512 * 1024;
 export type HlsPreviewManifest = {
   kind: "hls";
   url: string;

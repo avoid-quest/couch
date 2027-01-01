@@ -23,7 +23,8 @@ export function ffmpegErrorLog() {
     partial = "",
     token = "",
     discarding = false;
-  const append = (text: string, final = false) => {
+  const append = (added: string, final = false) => {
+    let text = added;
     if (discarding) {
       const end = text.indexOf(" ");
       if (end < 0) return;

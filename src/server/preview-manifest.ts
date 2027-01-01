@@ -8,6 +8,7 @@ import {
   hlsImageTrack,
   hlsPreviewVod,
   parseHlsImages,
+  previewManifestLimit,
   type HlsPreviewManifest,
 } from "./hls-preview";
 import { boundedBytes, guideUrl } from "./iptv-feeds";
@@ -19,7 +20,7 @@ export type PreviewManifest =
   | { kind: "vtt"; url: string; metadata?: never }
   | HlsPreviewManifest;
 export type PreviewInput = PreviewSource | PreviewManifest;
-export const previewManifestLimit = 512 * 1024;
+export { previewManifestLimit };
 
 export function vttPreview(
   value: unknown,
@@ -194,42 +195,38 @@ export function createPreviewResolver(fetcher: typeof fetch = publicFetch) {
             throw new Error("Preview manifests exceed their size limit.");
           return { url, text };
         }
-        for (;;) {
-          signal.throwIfAborted();
-          const response = await fetcher(url, {
-            signal,
-            redirect: "manual",
-            credentials: "omit",
-            headers: {
-              "user-agent": "Couch",
-              accept:
-                source.kind === "vtt"
-                  ? "text/vtt"
-                  : "application/vnd.apple.mpegurl",
-            },
-          });
-          if ([301, 302, 303, 307, 308].includes(response.status)) {
-            await response.body?.cancel();
-            if (++redirects > 3)
-              throw new Error("Preview manifests redirected too often.");
-            url = guideUrl(
-              response.headers.get("location"),
-              response.url || url
-            );
-            continue;
-          }
-          if (!response.ok) {
-            await response.body?.cancel();
-            if ([404, 410].includes(response.status)) return;
-            throw new Error("Preview manifest is unavailable.");
-          }
-          const bytes = await boundedBytes(response, remaining, signal);
-          remaining -= bytes.byteLength;
-          return {
-            url: response.url || url,
-            text: new TextDecoder().decode(bytes),
-          };
+        signal.throwIfAborted();
+        const response = await fetcher(url, {
+          signal,
+          redirect: "manual",
+          credentials: "omit",
+          headers: {
+            "user-agent": "Couch",
+            accept:
+              source.kind === "vtt"
+                ? "text/vtt"
+                : "application/vnd.apple.mpegurl",
+          },
+        });
+        if ([301, 302, 303, 307, 308].includes(response.status)) {
+          await response.body?.cancel();
+          if (++redirects > 3)
+            throw new Error("Preview manifests redirected too often.");
+          return read(
+            guideUrl(response.headers.get("location"), response.url || url)
+          );
         }
+        if (!response.ok) {
+          await response.body?.cancel();
+          if ([404, 410].includes(response.status)) return;
+          throw new Error("Preview manifest is unavailable.");
+        }
+        const bytes = await boundedBytes(response, remaining, signal);
+        remaining -= bytes.byteLength;
+        return {
+          url: response.url || url,
+          text: new TextDecoder().decode(bytes),
+        };
       };
       const root = await read(
         source.url,

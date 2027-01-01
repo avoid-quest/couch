@@ -11,12 +11,12 @@ import type { UpdateState } from "../src/shared/updates";
 
 type Options = {
   icon: NativeImage;
-  open(): void;
-  act(action: TrayAction): void;
-  updates(): UpdateState;
-  checkForUpdates(): void;
-  restartToUpdate(): void;
-  quit(): void;
+  open: () => void;
+  act: (action: TrayAction) => void;
+  updates: () => UpdateState;
+  checkForUpdates: () => void;
+  restartToUpdate: () => void;
+  quit: () => void;
 };
 
 export function createTray(options: Options) {

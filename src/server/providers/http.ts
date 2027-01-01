@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { parseRetryAfterMs } from "@avoid.quest/sources";
 import { Parser } from "htmlparser2";
 
+import { isAnimeUnityHost } from "../../shared/animeunity";
 import {
   mediaIdentity,
   type ProviderId,
@@ -30,6 +31,77 @@ export const label = (value: unknown, limit = 200) =>
 export const catalogueTransport: { fetch: typeof fetch } = {
   fetch: publicFetch,
 };
+
+function animeUnityMovedTo(location: string, from: URL): string | undefined {
+  const next = URL.parse(location, from);
+  const isSamePage =
+    !!next &&
+    (next.href === next.origin + "/" ||
+      next.pathname + next.search === from.pathname + from.search);
+  return isSamePage &&
+    next.protocol === "https:" &&
+    !next.port &&
+    !next.username &&
+    !next.password &&
+    isAnimeUnityHost(next.hostname) &&
+    next.origin !== from.origin
+    ? next.origin
+    : undefined;
+}
+
+function askedFor(input: string | URL | Request, init?: RequestInit) {
+  const { url, method, signal } =
+    input instanceof Request
+      ? input
+      : { url: input, method: "GET", signal: undefined };
+  return {
+    original: new URL(url),
+    method: (init?.method ?? method).toUpperCase(),
+    signal: init?.signal ?? signal,
+  };
+}
+
+export async function catalogueFetch(
+  input: string | URL | Request,
+  init?: RequestInit
+) {
+  const { original, method, signal } = askedFor(input, init);
+  const move = isAnimeUnityHost(original.hostname) && method === "GET";
+  const options: RequestInit = {
+    ...init,
+    method,
+    signal,
+    credentials: "omit",
+    redirect: move ? "manual" : "error",
+  };
+  let url = original;
+  for (let hop = 0; ; hop++) {
+    const response = await catalogueTransport.fetch(
+      hop === 0 && input instanceof Request ? input : url.href,
+      options
+    );
+    const location = response.headers.get("location");
+    if (
+      !move ||
+      !location ||
+      ![301, 302, 303, 307, 308].includes(response.status)
+    ) {
+      if (url !== original && !response.url)
+        Object.defineProperty(response, "url", { value: url.href });
+      return response;
+    }
+    await response.body?.cancel();
+    const origin = hop < 3 ? animeUnityMovedTo(location, url) : undefined;
+    if (!origin)
+      throw new ProviderError(
+        "The website sent something Couch can't read. Try again."
+      );
+    options.headers = {};
+    url = new URL(origin);
+    url.pathname = original.pathname;
+    url.search = original.search;
+  }
+}
 
 export const providerItemId = (provider: ProviderId, url: string) =>
   `${provider}-${createHash("sha256").update(url).digest("hex").slice(0, 32)}`;

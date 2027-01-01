@@ -278,10 +278,10 @@ export async function selectYouTubeMedia(
       checkedSound = false;
     }
     if (!valid && !primaryWasSound && ++videoRetries > 1) break;
+    const hasSound = !!sound || pictureOnly;
     remaining = remaining.filter(
       (row) =>
-        (valid || row.url !== source) &&
-        (sound || pictureOnly || !row.format.videoOnly)
+        (valid || row.url !== source) && (hasSound || !row.format.videoOnly)
     );
   }
   if (hlsError) throw hlsError;

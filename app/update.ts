@@ -39,7 +39,7 @@ const statusPath = "/var/lib/couch-update/status";
 type Options = {
   channelPath: string;
   tv: boolean;
-  onState(state: UpdateState): void;
+  onState: (state: UpdateState) => void;
   playing?: () => boolean | Promise<boolean>;
 };
 

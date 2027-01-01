@@ -194,6 +194,7 @@ export function createSongIdentification({
       requestedBy: PlaybackActor
     ): Promise<Response> {
       let acquired = false;
+      let allow = authorize;
       const signal = AbortSignal.any([
         request.signal,
         shutdown,
@@ -243,8 +244,8 @@ export function createSongIdentification({
             "Choose what plays to identify its song.",
             400
           );
-        authorize = authorizePlayback(body.playbackId, requestedBy, authorize);
-        authorize();
+        allow = authorizePlayback(body.playbackId, requestedBy, authorize);
+        allow();
         const requester = { ...requestedBy };
         if (busy)
           return json(
@@ -254,16 +255,16 @@ export function createSongIdentification({
         busy = acquired = true;
         const { sound, heardIn } = await playing(body.playbackId, signal);
         signal.throwIfAborted();
-        authorize();
+        allow();
         const { pcm, sampledAt } = await sample(
           { ...sound, position: heardIn.position },
           signal
         );
         signal.throwIfAborted();
-        authorize();
-        const track = await recognize(pcm, signal, undefined, authorize);
+        allow();
+        const track = await recognize(pcm, signal, undefined, allow);
         signal.throwIfAborted();
-        authorize();
+        allow();
         const entry: IdentifiedSong = {
           id: SecureRandom.uuidV4Unsafe(),
           track,
@@ -279,7 +280,7 @@ export function createSongIdentification({
       } catch (caught) {
         let error = caught;
         try {
-          authorize();
+          allow();
         } catch (rejected) {
           error = rejected;
         }
