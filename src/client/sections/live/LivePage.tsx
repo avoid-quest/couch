@@ -29,6 +29,7 @@ export function LivePage({
   const { connected, run, tvPresentation } = useSessionGate();
   const { leavePlayer, playerBackLabel } = useShell();
   const top = useRef<HTMLElement>(null);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- What the app says stands under the top of this page.
   useLayoutEffect(() => {
     const root = document.documentElement.style;
     if (top.current)
@@ -41,6 +42,7 @@ export function LivePage({
   const fullscreen = usePlayerFullscreen();
   const { exit } = fullscreen;
   const canFullscreen = fullscreen.supported && !tvPresentation;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser leaves full screen with the page.
   useEffect(() => () => void exit(), [exit]);
   useCouchHotkeys([
     { hotkey: "F", enabled: canFullscreen, action: fullscreen.toggle },

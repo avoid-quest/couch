@@ -39,6 +39,7 @@ import { useShell } from "@/sections/shell/AppShell";
 import { usePlaybackClock } from "@/session/playback-clock";
 import type { ClientSessionState } from "@/session/session";
 import { useSessionGate } from "@/session/session-context";
+import { useStateFor } from "@/state-for";
 
 import type { Action } from "../../../shared/protocol";
 import type { RemoteTextField } from "../../../shared/remote";
@@ -71,45 +72,26 @@ export function RemotePage() {
   const allowed =
     !!target &&
     (target.sharing?.audio === true || target.sharing?.video === true);
-  const [binding, setBinding] = useState<string | null>(null);
+  const mayControl =
+    connected && !!target?.online && allowed && !tvPresentation;
+  const [isBound, setIsBound] = useStateFor(
+    mayControl ? targetId : null,
+    () => false
+  );
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core hands this device the TV, and takes it back with the page.
   useEffect(() => {
-    if (
-      !targetId ||
-      !connected ||
-      !target?.online ||
-      !allowed ||
-      tvPresentation
-    ) {
-      setBinding(null);
-      return;
-    }
+    if (!targetId || !mayControl) return;
     let current = true;
-    setBinding(null);
     void run({ type: "control", deviceId: targetId }).then((ok) => {
-      if (current && ok) {
-        setChosen(targetId);
-        setBinding(targetId);
-      }
+      if (!current || !ok) return;
+      setChosen(targetId);
+      setIsBound(true);
     });
     return () => {
       current = false;
     };
-  }, [
-    targetId,
-    connected,
-    target?.online,
-    allowed,
-    credentials?.origin,
-    credentials?.token,
-    tvPresentation,
-    run,
-  ]);
-  const ready =
-    connected &&
-    allowed &&
-    !!target?.online &&
-    binding === targetId &&
-    state?.controlling === targetId;
+  }, [targetId, mayControl, run, setIsBound]);
+  const ready = mayControl && isBound && state?.controlling === targetId;
   const send = (action: Action) =>
     ready && targetId ? run(action, targetId) : Promise.resolve(false);
   const current = ready
@@ -140,9 +122,7 @@ export function RemotePage() {
           <Select
             value={targetId}
             onValueChange={(value) => {
-              if (!value) return;
-              setBinding(null);
-              setChosen(value);
+              if (value) setChosen(value);
             }}
             disabled={!connected}
           >
@@ -334,9 +314,8 @@ function RemoteText({
   const [pending, setPending] = useState(false);
   const own = typedFor(typed, field);
   if (own !== typed) setTyped(own);
-  useEffect(() => {
-    if (!connected) setTyped((last) => last && { ...last, token: null });
-  }, [connected]);
+  else if (!connected && !field && typed?.token)
+    setTyped({ ...typed, token: null });
   if (!field) return null;
   const { kind, token } = field;
   const text = own?.text ?? field.value;

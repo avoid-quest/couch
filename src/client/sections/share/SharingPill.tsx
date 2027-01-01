@@ -78,7 +78,7 @@ export function SharingPill({
         aria-label={isStopping ? "Stopping…" : "Stop sharing"}
         title="Stop sharing"
         disabled={isStopping}
-        onClick={() => void stop()}
+        onClick={stop}
       >
         {isStopping ? (
           <Spinner aria-hidden="true" />

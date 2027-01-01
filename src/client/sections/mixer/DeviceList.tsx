@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode } from "react";
 
 import { FilterChoice } from "@/components/ContentFilters";
 import { cn } from "@/lib/utils";
+import { useOnce } from "@/once";
 import {
   arrange,
   counts,
@@ -21,7 +22,7 @@ export function DeviceList({
   rows: Row[];
   children: (row: Row) => ReactNode;
 }) {
-  const [order] = useState(() => orderOf(rows));
+  const order = useOnce(() => orderOf(rows));
   const [filter, setFilter] = useState<Filter | null>(null);
   const [query, setQuery] = useState("");
   const [showsOff, setShowsOff] = useState(false);

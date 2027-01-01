@@ -36,6 +36,7 @@ const depthOf = (view: View): number =>
 function usePages(view: View) {
   const mixer = useRef<HTMLDivElement>(null);
   const last = useRef(view);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The focus goes with the page of the mixer that is shown.
   useEffect(() => {
     const before = last.current;
     last.current = view;
@@ -87,6 +88,7 @@ export function Mixer({
     );
   const props = { state, connected, run };
   const pages = usePages(view);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The panel opens around this, and the first fader takes the focus from it.
   useEffect(() => {
     const panel = pages.current?.closest<HTMLElement>(
       '[data-slot="popover-content"], [data-slot="sheet-content"]'
@@ -101,7 +103,7 @@ export function Mixer({
       target?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [pages]);
   const { choose, inSync, rows } = picker(
     choosesPlace ? { ...state, playback: null, outputs: [] } : state,
     { here: deviceId() }

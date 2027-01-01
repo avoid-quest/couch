@@ -80,22 +80,19 @@ export function LiveDetails({
         busy.current = true;
         setPending(true);
         setError(null);
-        try {
-          await command({
-            type: "updateLiveMetadata",
-            sourceId: source.id,
-            metadata: {
-              title: draft.title ?? "",
-              description: draft.description ?? "",
-            },
-          });
-          setIsRenaming(false);
-        } catch (reason) {
-          setError(errorText(reason));
-        } finally {
-          busy.current = false;
-          setPending(false);
-        }
+        await command({
+          type: "updateLiveMetadata",
+          sourceId: source.id,
+          metadata: {
+            title: draft.title ?? "",
+            description: draft.description ?? "",
+          },
+        }).then(
+          () => setIsRenaming(false),
+          (reason: unknown) => setError(errorText(reason))
+        );
+        busy.current = false;
+        setPending(false);
       }}
     >
       <div data-share-head className="grid px-1">

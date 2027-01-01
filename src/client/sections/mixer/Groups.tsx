@@ -37,6 +37,7 @@ export function Groups({ state, connected, run }: MixerProps) {
   const list = useRef<HTMLElement>(null);
   const named = useRef<string>(undefined);
   const isSaved = useRef(false);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The focus goes to a group once Core has saved it and the page shows it.
   useLayoutEffect(() => {
     if (!named.current || naming) return;
     const row =
@@ -206,17 +207,13 @@ function NameField({
     if (!gate || isPending) return;
     setIsPending(true);
     setError(undefined);
-    try {
-      await gate.command({
-        type: "saveGroup",
-        group: { ...group, name: next },
-      });
-      onClose(true);
-    } catch (reason) {
-      setError(reason);
-    } finally {
-      setIsPending(false);
-    }
+    await gate
+      .command({ type: "saveGroup", group: { ...group, name: next } })
+      .then(
+        () => onClose(true),
+        (reason: unknown) => setError(reason)
+      );
+    setIsPending(false);
   };
   return (
     <form

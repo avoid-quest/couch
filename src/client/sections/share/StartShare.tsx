@@ -1,4 +1,3 @@
-import { ChevronLeft } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -12,11 +11,13 @@ import { shareKinds, unavailable, type ShareKind } from "./share";
 import { ShareForm } from "./ShareForm";
 
 export function StartShare({ onDone }: { onDone: () => void }) {
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The part that shares loads while somebody chooses.
   useEffect(() => prepare(loadLive), []);
   const [picked, setPicked] = useState<ShareKind | null>(null);
   const { localHost } = useSessionGate();
   const root = useRef<HTMLDivElement>(null);
   const before = useRef<ShareKind | null>(null);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The focus goes with the step that is shown.
   useEffect(() => {
     const last = before.current;
     before.current = picked;
@@ -52,25 +53,8 @@ export function StartShare({ onDone }: { onDone: () => void }) {
         <ShareForm
           kind={picked}
           canShareSound={can.systemAudio}
-          head={(action) => (
-            <div
-              data-share-head
-              data-nav-row
-              className="flex items-center justify-between"
-            >
-              <button
-                data-share-back
-                type="button"
-                aria-label={`Back from ${labelOf(picked)}`}
-                className="text-body flex min-h-11 cursor-pointer items-center gap-1 rounded-md pr-4 text-left font-semibold"
-                onClick={() => setPicked(null)}
-              >
-                <ChevronLeft aria-hidden="true" className="size-5 shrink-0" />
-                {labelOf(picked)}
-              </button>
-              {action}
-            </div>
-          )}
+          title={labelOf(picked)}
+          onBack={() => setPicked(null)}
           onDone={onDone}
         />
       ) : (

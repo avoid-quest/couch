@@ -1,19 +1,13 @@
 import { AudioSlider, Button } from "@avoid.quest/ui";
 import { ChevronRight } from "lucide-react";
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 
 import { CompressorControls } from "@/components/CompressorControls";
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { deviceId } from "@/session/device-id";
 import { useHere } from "@/session/here";
 import { cantMix, noTone, type Row } from "@/session/where-it-plays";
+import { useStateFor } from "@/state-for";
 
 import { MAX_TONE, type Tone } from "../../../shared/tone";
 import { RemoteLink } from "./DeviceRow";
@@ -214,8 +208,10 @@ function Earlier({
   disabled: boolean;
   onCommit: (delay: number) => void;
 }) {
-  const [draft, setDraft] = useState<number | null>(null);
-  useEffect(() => setDraft(null), [delay, disabled]);
+  const [draft, setDraft] = useStateFor<number | null>(
+    `${delay} ${disabled}`,
+    () => null
+  );
   const value = draft ?? delay;
   return (
     <Setting

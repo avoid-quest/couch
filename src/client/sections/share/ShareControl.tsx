@@ -1,4 +1,5 @@
 import { Button, useIsDesktop } from "@avoid.quest/ui";
+import { useMutation } from "@tanstack/react-query";
 import { MonitorUp } from "lucide-react";
 import {
   useEffect,
@@ -6,6 +7,7 @@ import {
   useState,
   type ComponentProps,
   type ReactNode,
+  useEffectEvent,
 } from "react";
 
 import { Pane } from "@/components/Pane";
@@ -18,22 +20,17 @@ import { useShowShare } from "./show-share";
 
 function useSharing() {
   const { state, localLiveSourceId, liveSharing, endLive } = useSessionGate();
-  const [isStopping, setIsStopping] = useState(false);
+  const { mutate, isPending: isStopping } = useMutation({
+    mutationFn: endLive,
+    onError: (reason) => failed("Couldn't stop sharing", reason),
+  });
   const source = state?.liveSources?.find(
     (item) => item.id === localLiveSourceId
   );
   const sharing = source ? liveSharing.current() : null;
   if (!source || !sharing) return null;
-  const stop = async () => {
-    if (isStopping) return;
-    setIsStopping(true);
-    try {
-      await endLive();
-    } catch (reason) {
-      failed("Couldn't stop sharing", reason);
-    } finally {
-      setIsStopping(false);
-    }
+  const stop = () => {
+    if (!isStopping) mutate();
   };
   return { sharing, viewers: viewersOf(state, source.id), stop, isStopping };
 }
@@ -44,14 +41,16 @@ function useStillSharing(shared: Sharing | null) {
   const wasReceived = useRef(false);
   const count = shared?.viewers.length ?? 0;
   const id = shared?.sharing.source.id;
-  useEffect(() => {
-    if (shared && !count && wasReceived.current)
+  const tell = useEffectEvent((receivers: number, sourceId?: string) => {
+    if (shared && !receivers && wasReceived.current)
       stillSharing(() => {
-        if (liveSharing.current()?.source.id === id) void shared.stop();
+        if (liveSharing.current()?.source.id === sourceId) shared.stop();
       }, shared.sharing.source.intent === "live");
     else dismiss("sharing");
-    wasReceived.current = count > 0;
-  }, [count, id]);
+    wasReceived.current = receivers > 0;
+  });
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core says that the last device stopped receiving what this one shares.
+  useEffect(() => tell(count, id), [count, id]);
 }
 
 export const mayShare = () => !!navigator.mediaDevices?.getUserMedia;
@@ -106,7 +105,8 @@ function Pill(props: {
   className?: string;
 }) {
   const [share, askForShare] = usePart(loadShare);
-  useEffect(askForShare, []);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The part that shows a share loads once something is shared.
+  useEffect(() => askForShare(), [askForShare]);
   return share ? <share.SharingPill {...props} /> : null;
 }
 
