@@ -49,6 +49,8 @@ test("mpv cancels retired loads and preserves controls through cache stalls", ()
     assert.equal(commands.at(-1)[1],"volume");
     assert.ok(Math.abs(plays(commands.at(-1)[2])-0.5)<1e-9,"a volume plays as loud in mpv");
     assert.equal(reports.at(-1).volume,50,"Core's number stays as it was set");
+    await event(null);
+    await event(7);
     await event({event:"file-loaded"});
     await event({event:"property-change",name:"paused-for-cache",data:true});
     assert.equal(reports.at(-1).status,"loading");

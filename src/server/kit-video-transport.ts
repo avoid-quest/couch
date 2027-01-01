@@ -119,10 +119,10 @@ export function createGuardedFetch({
   const refused = () =>
     new TypeError("The website sent something Couch can't play.");
   const guarded = async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (input instanceof Request) throw refused();
     let hop = 0;
     const result = await fetchWithValidatedRedirectResult({
-      url: transformUrl(new URL(input instanceof Request ? input.url : input))
-        .href,
+      url: transformUrl(new URL(input)).href,
       init: { ...init, credentials: "omit" },
       maxRedirects,
       rewriteRedirect: transformUrl,
