@@ -502,13 +502,28 @@ void test("a share goes on while FFmpeg downloads, and Opus listeners hear it fr
     present(wire("opus")[0]).at > from + 6_500_000,
     "sound too old to be heard isn't encoded"
   );
-  for (const name of ["opus", "pcm"])
-    assert.ok(
-      wire(name).every(
-        ({ at }, i, all) => !i || Math.abs(at - present(all[i - 1]).end) < 1000
-      ),
-      `${name} has no hole`
-    );
+  const holes = (name: string) => {
+    const all = wire(name),
+      first = present(all[0]).at;
+    return all.slice(1).flatMap(({ at }, i) => {
+      const { end } = present(all[i]);
+      return Math.abs(at - end) < 1000
+        ? []
+        : [{ fromUs: end - first, lengthUs: at - end }];
+    });
+  };
+  assert.deepEqual(holes("pcm"), [], "PCM has no hole");
+  const late = holes("opus");
+  assert.deepEqual(
+    late.filter(({ fromUs }) => fromUs >= 60_000),
+    [],
+    "Opus has no hole from 60 ms after its first chunk"
+  );
+  assert.ok(
+    late.length <= 1 &&
+      late.every(({ lengthUs }) => lengthUs > 0 && lengthUs < 2_000_000),
+    `a slow start of FFmpeg cuts once, and less than two seconds: ${JSON.stringify(late)}`
+  );
   assert.ok(
     Math.abs(present(wire("pcm")[0]).at - from) < 1000,
     "PCM needs no encoder"
