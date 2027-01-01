@@ -356,6 +356,9 @@ export const providerNames: Record<ProviderId, string> = {
   spotify: "Spotify",
 };
 
+export const isProviderId = (value: unknown): value is ProviderId =>
+  typeof value === "string" && Object.hasOwn(providerNames, value);
+
 const soundCloudHosts = [
   "soundcloud.com",
   "www.soundcloud.com",

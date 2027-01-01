@@ -114,6 +114,18 @@ function station(value: unknown): RadioStation {
   };
 }
 
+function givenGuide(link: unknown): string | null | undefined {
+  if (link === undefined) return undefined;
+  if (link === null || (typeof link === "string" && !link.trim())) return null;
+  try {
+    return guideUrl(link);
+  } catch {
+    throw new RadioError(
+      "Enter a guide link that starts with http:// or https://, without a name or password in it."
+    );
+  }
+}
+
 function directoryStation({
   station: value,
 }: RadioBrowserMedia): RadioStation | null {
@@ -655,7 +667,7 @@ export function createRadio({
         name,
         url: link,
         guideUrl: guideLink,
-      }: { name: string; url: string; guideUrl?: string | null },
+      }: { name: string; url: string; guideUrl?: unknown },
       authorize = () => {}
     ): Promise<RadioPlaylist> {
       authorize();
@@ -688,17 +700,7 @@ export function createRadio({
         throw new RadioError(
           "Couch keeps up to 30 radio lists. Remove one first."
         );
-      let explicitGuide =
-        typeof guideLink === "string" && !guideLink.trim() ? null : guideLink;
-      if (explicitGuide !== undefined && explicitGuide !== null) {
-        try {
-          explicitGuide = guideUrl(explicitGuide);
-        } catch {
-          throw new RadioError(
-            "Enter a guide link that starts with http:// or https://, without a name or password in it."
-          );
-        }
-      }
+      const explicitGuide = givenGuide(guideLink);
       db.query(
         "INSERT INTO radio_playlists (id, name, url) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name"
       ).run(id, name.trim(), url);

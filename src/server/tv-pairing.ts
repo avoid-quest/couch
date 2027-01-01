@@ -7,6 +7,7 @@ import type { Store } from "./store";
 export const TV_PAIRING_TTL = 10 * 60_000;
 
 type Pending = {
+  code: string;
   secret: string;
   id: string;
   name: string;
@@ -21,7 +22,7 @@ export function createTvPairing(store: Store, onPaired: () => void) {
   const find = (code: unknown) => {
     const request = typeof code === "string" ? pending.get(code) : undefined;
     if (request && request.expiresAt > Date.now()) return request;
-    if (request) pending.delete(code as string);
+    if (request) pending.delete(request.code);
     throw new ControllerError(
       "This code expired. Use the one the TV shows now.",
       404
@@ -54,6 +55,7 @@ export function createTvPairing(store: Store, onPaired: () => void) {
       do code = String(randomInt(100000, 1000000));
       while (pending.has(code));
       const request = {
+        code,
         secret: randomBytes(32).toString("base64url"),
         id,
         name: label,
@@ -71,7 +73,7 @@ export function createTvPairing(store: Store, onPaired: () => void) {
       )
         throw new ControllerError("This code is another device's.", 401);
       if (!request.token) return { waiting: true };
-      pending.delete(code as string);
+      pending.delete(request.code);
       return {
         token: request.token,
         device: store.deviceForToken(request.token),

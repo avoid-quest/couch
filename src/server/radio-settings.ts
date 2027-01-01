@@ -103,9 +103,7 @@ export function createRadioSettings(
             {
               name: value.name,
               url: value.url,
-              ...("guideUrl" in value
-                ? { guideUrl: value.guideUrl as string | null }
-                : {}),
+              ...("guideUrl" in value ? { guideUrl: value.guideUrl } : {}),
             },
             authorize
           );

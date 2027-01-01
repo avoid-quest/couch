@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import { SecureRandom } from "effect/crypto";
 
 import type { ForLaterReference } from "../shared/for-later";
@@ -5,11 +6,12 @@ import type { PlaybackActor, QueueEntry } from "../shared/protocol";
 import { maxCollectionIndex } from "../shared/providers";
 import { ControllerError, settingField } from "./devices";
 import { PLAY_CANCELED } from "./messages";
-import { capturePlaylistEntries } from "./playlists";
+import { capturePlaylistEntry } from "./playlists";
 import { playbackMediaId } from "./progress";
 import { takeRows, type Take } from "./saved";
 import { openSaved, placesIn, topPlace } from "./saved-order";
 
+type WebReference = Extract<ForLaterReference, { kind: "web" }>;
 type Options = {
   databasePath: string;
   onChange: () => void;
@@ -18,7 +20,7 @@ type Options = {
   ) => Promise<QueueEntry>;
   webMetadata?: (
     url: string,
-    collection?: Extract<ForLaterReference, { kind: "web" }>["collection"]
+    collection?: WebReference["collection"]
   ) => Pick<
     QueueEntry,
     | "subtitle"
@@ -48,6 +50,78 @@ const publicItem = (entry: QueueEntry) => {
   };
 };
 
+const invalidItem = () => new ControllerError("Choose an item to save.");
+const isLink = (value: unknown): value is string => {
+  if (
+    typeof value !== "string" ||
+    value.length > 2048 ||
+    /[\u0000-\u001f\u007f\\]/.test(value)
+  )
+    return false;
+  const url = URL.parse(value);
+  return (
+    !!url &&
+    ["http:", "https:"].includes(url.protocol) &&
+    !url.username &&
+    !url.password
+  );
+};
+
+function webCollection(value: unknown): WebReference["collection"] {
+  if (value === undefined) return undefined;
+  if (
+    !Predicate.isObject(value) ||
+    typeof value.url !== "string" ||
+    value.url.length > 2048
+  )
+    throw invalidItem();
+  const { url, index } = value;
+  if (index === undefined) return { url };
+  if (
+    typeof index !== "number" ||
+    !Number.isSafeInteger(index) ||
+    index < 0 ||
+    index > maxCollectionIndex
+  )
+    throw invalidItem();
+  return { url, index };
+}
+
+function webReference({
+  url,
+  title,
+  thumbnail,
+  duration,
+  collection,
+}: Record<string, unknown>) {
+  if (!isLink(url) || typeof title !== "string") throw invalidItem();
+  if (thumbnail !== undefined && !isLink(thumbnail)) throw invalidItem();
+  if (
+    duration !== undefined &&
+    (typeof duration !== "number" ||
+      !Number.isFinite(duration) ||
+      duration < 0 ||
+      duration > 86_400)
+  )
+    throw invalidItem();
+  return {
+    url,
+    title,
+    thumbnail,
+    duration,
+    collection: webCollection(collection),
+  };
+}
+
+const isQueueReference = (
+  value: unknown
+): value is Extract<ForLaterReference, { kind: "queue" }> =>
+  Predicate.isObject(value) &&
+  Object.keys(value).length === 2 &&
+  value.kind === "queue" &&
+  typeof value.id === "string" &&
+  /^[\w-]{1,80}$/.test(value.id);
+
 export function createForLater({
   databasePath,
   onChange,
@@ -68,6 +142,27 @@ export function createForLater({
       .get(id);
     if (!row) throw new ControllerError("It's no longer in Saved.", 404);
     return JSON.parse(row.entry) as QueueEntry;
+  };
+  const askedEntry = async (reference: unknown): Promise<QueueEntry> => {
+    if (Predicate.isObject(reference) && reference.kind === "web") {
+      const { url, title, thumbnail, duration, collection } =
+        webReference(reference);
+      return {
+        id: SecureRandom.uuidV4Unsafe(),
+        title: title.trim().slice(0, 300),
+        source: `web:${url}`,
+        ...(thumbnail ? { thumbnail } : {}),
+        ...(duration === undefined ? {} : { duration }),
+        ...webMetadata?.(url, collection),
+      };
+    }
+    if (!isQueueReference(reference))
+      throw new ControllerError("Choose a queue item to save.");
+    const found = await lookup(reference);
+    return capturePlaylistEntry({
+      ...found,
+      id: SecureRandom.uuidV4Unsafe(),
+    });
   };
   return {
     take(asked: Parameters<Take>[0]) {
@@ -113,106 +208,9 @@ export function createForLater({
               status: 405,
               headers: { Allow: "GET, POST" },
             });
-          const reference = (await settingField(
-            request,
-            "reference"
-          )) as ForLaterReference;
+          const reference = await settingField(request, "reference");
           authorize();
-          let entry: QueueEntry;
-          if (
-            reference &&
-            typeof reference === "object" &&
-            "kind" in reference &&
-            reference.kind === "web"
-          ) {
-            if (
-              typeof reference.url !== "string" ||
-              typeof reference.title !== "string" ||
-              reference.url.length > 2048 ||
-              /[\u0000-\u001f\u007f\\]/.test(reference.url)
-            )
-              throw new ControllerError("Choose an item to save.");
-            let parsed: URL;
-            try {
-              parsed = new URL(reference.url);
-            } catch {
-              throw new ControllerError("Choose an item to save.");
-            }
-            if (
-              !["http:", "https:"].includes(parsed.protocol) ||
-              parsed.username ||
-              parsed.password
-            )
-              throw new ControllerError("Choose an item to save.");
-            if (reference.thumbnail !== undefined) {
-              if (
-                typeof reference.thumbnail !== "string" ||
-                reference.thumbnail.length > 2048 ||
-                /[\u0000-\u001f\u007f\\]/.test(reference.thumbnail)
-              )
-                throw new ControllerError("Choose an item to save.");
-              let thumbnail: URL;
-              try {
-                thumbnail = new URL(reference.thumbnail);
-              } catch {
-                throw new ControllerError("Choose an item to save.");
-              }
-              if (
-                !["http:", "https:"].includes(thumbnail.protocol) ||
-                thumbnail.username ||
-                thumbnail.password
-              )
-                throw new ControllerError("Choose an item to save.");
-            }
-            if (
-              reference.duration !== undefined &&
-              (typeof reference.duration !== "number" ||
-                !Number.isFinite(reference.duration) ||
-                reference.duration < 0 ||
-                reference.duration > 86_400)
-            )
-              throw new ControllerError("Choose an item to save.");
-            if (
-              reference.collection !== undefined &&
-              (!reference.collection ||
-                typeof reference.collection !== "object" ||
-                typeof reference.collection.url !== "string" ||
-                reference.collection.url.length > 2048 ||
-                (reference.collection.index !== undefined &&
-                  (!Number.isSafeInteger(reference.collection.index) ||
-                    reference.collection.index < 0 ||
-                    reference.collection.index > maxCollectionIndex)))
-            )
-              throw new ControllerError("Choose an item to save.");
-            entry = {
-              id: SecureRandom.uuidV4Unsafe(),
-              title: reference.title.trim().slice(0, 300),
-              source: `web:${reference.url}`,
-              ...(reference.thumbnail
-                ? { thumbnail: reference.thumbnail }
-                : {}),
-              ...(reference.duration !== undefined
-                ? { duration: reference.duration }
-                : {}),
-              ...webMetadata?.(reference.url, reference.collection),
-            };
-          } else {
-            if (
-              !reference ||
-              typeof reference !== "object" ||
-              Object.keys(reference).length !== 2 ||
-              (reference as ForLaterReference).kind !== "queue" ||
-              typeof (reference as { id?: unknown }).id !== "string" ||
-              !/^[\w-]{1,80}$/.test((reference as { id: string }).id)
-            )
-              throw new ControllerError("Choose a queue item to save.");
-            const found = await lookup(
-              reference as Extract<ForLaterReference, { kind: "queue" }>
-            );
-            entry = capturePlaylistEntries([
-              { ...found, id: SecureRandom.uuidV4Unsafe() },
-            ])[0]!;
-          }
+          const entry = await askedEntry(reference);
           authorize();
           const mediaId = playbackMediaId(entry);
           const result = db.transaction(() => {

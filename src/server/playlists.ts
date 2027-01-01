@@ -1,6 +1,7 @@
 import { Predicate } from "effect";
 import { SecureRandom } from "effect/crypto";
 
+import { oneOf } from "../shared/one-of";
 import type {
   PlaylistLoadMode,
   PlaylistSource,
@@ -8,6 +9,7 @@ import type {
   SavedPlaylistSummary,
 } from "../shared/playlists";
 import type { PlaybackActor, QueueEntry } from "../shared/protocol";
+import { isVideoQuality } from "../shared/video-quality";
 import { ControllerError } from "./devices";
 import { CHANGED_ELSEWHERE, QUEUE_FULL, StatusError } from "./messages";
 import { ProviderError } from "./providers/http";
@@ -48,7 +50,7 @@ const methods = (allow: string) =>
     { status: 405, headers: { Allow: allow } }
   );
 const columns = "id, name, revision, updatedAt, source, entries";
-const sourceProviders = [
+const isSourceProvider = oneOf([
   "youtube",
   "raiplay",
   "bandcamp",
@@ -57,7 +59,8 @@ const sourceProviders = [
   "movies123",
   "animesaturn",
   "animeunity",
-];
+]);
+const isLoadMode = oneOf(["append", "next", "replace", "play"]);
 
 function playlistName(value: unknown) {
   if (typeof value !== "string" || /[\u0000-\u001f\u007f]/.test(value))
@@ -139,7 +142,7 @@ function originalSource(value: unknown): value is string {
 function playlistSource(value: unknown): PlaylistSource {
   if (
     !Predicate.isObject(value) ||
-    !sourceProviders.includes(String(value.provider)) ||
+    !isSourceProvider(value.provider) ||
     typeof value.url !== "string" ||
     !value.url ||
     value.url.length > 2048
@@ -150,7 +153,7 @@ function playlistSource(value: unknown): PlaylistSource {
   }
   fields(value, ["provider", "url"]);
   return {
-    provider: value.provider as PlaylistSource["provider"],
+    provider: value.provider,
     url: value.url,
   };
 }
@@ -177,6 +180,70 @@ function resolvedSource(
   });
 }
 
+const unsavable = () =>
+  new PlaylistError("Something in Up next can't be saved. Queue it again.");
+
+export function capturePlaylistEntry(entry: QueueEntry): QueueEntry {
+  if (
+    !identifier(entry.id) ||
+    typeof entry.title !== "string" ||
+    !entry.title.trim() ||
+    entry.title.length > 300 ||
+    !originalSource(entry.source)
+  )
+    throw unsavable();
+  return {
+    id: entry.id,
+    title: entry.title,
+    source: entry.source,
+    ...(httpUrl(entry.thumbnail) ? { thumbnail: entry.thumbnail } : {}),
+    ...(typeof entry.duration === "number" &&
+    Number.isFinite(entry.duration) &&
+    entry.duration >= 0
+      ? { duration: entry.duration }
+      : {}),
+    ...(typeof entry.endless === "boolean" ? { endless: entry.endless } : {}),
+    ...(entry.kind === "radio" ? { kind: entry.kind } : {}),
+    ...(typeof entry.station?.id === "string" &&
+    /^[\w-]{1,80}$/.test(entry.station.id) &&
+    typeof entry.station.name === "string"
+      ? {
+          station: {
+            id: entry.station.id,
+            name: entry.station.name.slice(0, 300),
+          },
+        }
+      : {}),
+    ...(isVideoQuality(entry.quality) ? { quality: entry.quality } : {}),
+    ...(typeof entry.automaticTitle === "boolean"
+      ? { automaticTitle: entry.automaticTitle }
+      : {}),
+    ...(typeof entry.subtitle === "string"
+      ? { subtitle: entry.subtitle.slice(0, 300) }
+      : {}),
+    ...(typeof entry.description === "string"
+      ? { description: entry.description.slice(0, 2000) }
+      : {}),
+    ...(entry.creator
+      ? { creator: { title: entry.creator.title, url: entry.creator.url } }
+      : {}),
+    ...(entry.collection
+      ? {
+          collection: {
+            title: entry.collection.title,
+            url: entry.collection.url,
+            ...(entry.collection.parent
+              ? { parent: { ...entry.collection.parent } }
+              : {}),
+            ...(entry.collection.index === undefined
+              ? {}
+              : { index: entry.collection.index }),
+          },
+        }
+      : {}),
+  };
+}
+
 export function capturePlaylistEntries(
   entries: readonly QueueEntry[]
 ): QueueEntry[] {
@@ -184,74 +251,9 @@ export function capturePlaylistEntries(
   if (!queue.length)
     throw new PlaylistError("Up next is empty. Add something first.");
   if (queue.length > 500) throw new PlaylistError("A list holds up to 500.");
-  const ids = new Set<string>();
-  return queue.map((entry) => {
-    if (
-      !identifier(entry.id) ||
-      ids.has(entry.id) ||
-      typeof entry.title !== "string" ||
-      !entry.title.trim() ||
-      entry.title.length > 300 ||
-      !originalSource(entry.source)
-    )
-      throw new PlaylistError(
-        "Something in Up next can't be saved. Queue it again."
-      );
-    ids.add(entry.id);
-    return {
-      id: entry.id,
-      title: entry.title,
-      source: entry.source,
-      ...(httpUrl(entry.thumbnail) ? { thumbnail: entry.thumbnail } : {}),
-      ...(typeof entry.duration === "number" &&
-      Number.isFinite(entry.duration) &&
-      entry.duration >= 0
-        ? { duration: entry.duration }
-        : {}),
-      ...(typeof entry.endless === "boolean" ? { endless: entry.endless } : {}),
-      ...(entry.kind === "radio" ? { kind: entry.kind } : {}),
-      ...(typeof entry.station?.id === "string" &&
-      /^[\w-]{1,80}$/.test(entry.station.id) &&
-      typeof entry.station.name === "string"
-        ? {
-            station: {
-              id: entry.station.id,
-              name: entry.station.name.slice(0, 300),
-            },
-          }
-        : {}),
-      ...(entry.quality &&
-      ["auto", "best", "1080p", "720p", "480p"].includes(entry.quality)
-        ? { quality: entry.quality }
-        : {}),
-      ...(typeof entry.automaticTitle === "boolean"
-        ? { automaticTitle: entry.automaticTitle }
-        : {}),
-      ...(typeof entry.subtitle === "string"
-        ? { subtitle: entry.subtitle.slice(0, 300) }
-        : {}),
-      ...(typeof entry.description === "string"
-        ? { description: entry.description.slice(0, 2000) }
-        : {}),
-      ...(entry.creator
-        ? { creator: { title: entry.creator.title, url: entry.creator.url } }
-        : {}),
-      ...(entry.collection
-        ? {
-            collection: {
-              title: entry.collection.title,
-              url: entry.collection.url,
-              ...(entry.collection.parent
-                ? { parent: { ...entry.collection.parent } }
-                : {}),
-              ...(entry.collection.index === undefined
-                ? {}
-                : { index: entry.collection.index }),
-            },
-          }
-        : {}),
-    };
-  });
+  const ids = new Set(queue.map((entry) => entry.id));
+  if (ids.size !== queue.length) throw unsavable();
+  return queue.map(capturePlaylistEntry);
 }
 
 function sourceOf(value: string | null): PlaylistSource | null {
@@ -487,10 +489,8 @@ export function createPlaylists({
           const input = await body(request);
           authorize();
           fields(input, ["revision", "mode"]);
-          if (
-            typeof input.mode !== "string" ||
-            !["append", "next", "replace", "play"].includes(input.mode)
-          )
+          const { mode } = input;
+          if (!isLoadMode(mode))
             throw new PlaylistError(
               "Choose whether to add, replace or play the playlist."
             );
@@ -499,17 +499,11 @@ export function createPlaylists({
           const entries = JSON.parse(row.entries) as QueueEntry[];
           if (!entries.length) throw new PlaylistError("This list is empty.");
           if (
-            ["append", "next"].includes(input.mode) &&
+            (mode === "append" || mode === "next") &&
             queue(playedBy).length + entries.length > 500
           )
             throw new PlaylistError(QUEUE_FULL);
-          loadQueue(
-            entries,
-            input.mode as PlaylistLoadMode,
-            authorize,
-            playedBy,
-            row.name
-          );
+          loadQueue(entries, mode, authorize, playedBy, row.name);
           return Response.json({ ok: true });
         }
         if (request.method === "GET")

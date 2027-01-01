@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import { SecureRandom } from "effect/crypto";
 
 import type { ServerMessage } from "../shared/protocol";
@@ -5,7 +6,17 @@ import {
   isRemoteField,
   remoteFields,
   type RemoteTextField,
+  type TextFocus,
 } from "../shared/remote";
+
+const isTextFocus = (value: unknown): value is TextFocus =>
+  Predicate.isObject(value) &&
+  isRemoteField(value.kind) &&
+  typeof value.token === "string" &&
+  /^[\w-]{1,80}$/.test(value.token) &&
+  typeof value.value === "string" &&
+  value.value.length <= remoteFields[value.kind].maxLength &&
+  !/[\u0000-\u001f\u007f]/.test(value.value);
 
 export function createTvRemote<Socket>({
   current,
@@ -26,38 +37,32 @@ export function createTvRemote<Socket>({
   return {
     field,
     receive(socket: Socket, message: string) {
-      let value;
+      let value: unknown;
       try {
         value = JSON.parse(message);
       } catch {
         return false;
       }
-      if (value?.type === "textFocus") {
+      if (!Predicate.isObject(value)) return false;
+      if (value.type === "textFocus") {
         if (!current(socket)) return true;
-        const focus = value.field;
-        const kind: unknown = focus?.kind;
-        const valid =
-          focus &&
-          isRemoteField(kind) &&
-          typeof focus.token === "string" &&
-          /^[\w-]{1,80}$/.test(focus.token) &&
-          typeof focus.value === "string" &&
-          focus.value.length <=
-            remoteFields[kind as keyof typeof remoteFields].maxLength &&
-          !/[\u0000-\u001f\u007f]/.test(focus.value);
-        if (valid)
+        const { field: focus } = value;
+        if (isTextFocus(focus))
           fields.set(socket, {
             kind: focus.kind,
             token: focus.token,
             value: focus.value,
-            ...remoteFields[kind as keyof typeof remoteFields],
+            ...remoteFields[focus.kind],
           });
         else fields.delete(socket);
         changed();
         return true;
       }
-      if (value?.type === "textResult") {
-        const request = requests.get(value.requestId);
+      if (value.type === "textResult") {
+        const request =
+          typeof value.requestId === "string"
+            ? requests.get(value.requestId)
+            : undefined;
         if (request?.socket === socket)
           request.finish(
             current(socket) && value.ok === true

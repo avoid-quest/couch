@@ -22,6 +22,7 @@ const isText = (value: unknown, max: number): value is string =>
   !!value.trim() &&
   value.length <= max &&
   !/[\u0000-\u001f\u007f]/.test(value);
+const isId = (value: unknown): value is string => isText(value, 2048);
 function row(value: unknown): HomeRow {
   if (
     !Predicate.isObject(value) ||
@@ -36,11 +37,7 @@ function row(value: unknown): HomeRow {
   return { id, shown, name: name.trim() };
 }
 function ids(value: unknown): string[] {
-  if (
-    !Array.isArray(value) ||
-    value.length > maxRows ||
-    !value.every((id) => isText(id, 2048))
-  )
+  if (!Array.isArray(value) || value.length > maxRows || !value.every(isId))
     throw new ControllerError("Choose a place on Home.");
   return value;
 }
@@ -109,7 +106,7 @@ export function createHome({
     })();
     if (changed) onChange();
   };
-  const list = (value: unknown) => {
+  const list = (value: unknown): unknown[] => {
     if (!Array.isArray(value) || !value.length || value.length > 2 * maxRows)
       throw new ControllerError("Choose what to change on Home.");
     return value;
