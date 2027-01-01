@@ -427,8 +427,6 @@ export function createRadio({
       return stations;
     } catch (error) {
       throw unavailable(error);
-    } finally {
-      pending.delete(key);
     }
   }
 
@@ -586,7 +584,9 @@ export function createRadio({
       if (cached && cached.expires > Date.now()) return cached.stations;
       let result = pending.get(key);
       if (!result) {
-        result = searchDirectory(key, q, countrycode);
+        result = searchDirectory(key, q, countrycode).finally(() =>
+          pending.delete(key)
+        );
         pending.set(key, result);
       }
       return result;

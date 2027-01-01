@@ -151,8 +151,7 @@ export async function sampleSound(
       { source, audioStream, position },
       proxyUrl,
       signal
-    );
-    signal.throwIfAborted();
+    ).finally(() => signal.throwIfAborted());
     return { pcm: pcm.subarray(0, sampleSeconds * sampleRate * 2), sampledAt };
   } finally {
     executable.release();
