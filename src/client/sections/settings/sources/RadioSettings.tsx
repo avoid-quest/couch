@@ -5,11 +5,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { avoidRadioPlaylistId, type RadioPlaylist } from "../../../../shared/radio";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { RowOptions } from "@/components/RowMenu";
-import { Button, Input } from "@avoid.quest/ui";
+import { Button, Input, Confirm } from "@avoid.quest/ui";
 import { apiFetch } from "@/api/client";
 import { radioSourcesQuery } from "@/api/radio";
 import type { SourceCredentials, SourceSettingsProps } from "@/components/sourceTypes";
-import { Confirm } from "@/components/Confirm";
 import { language } from "@/time-format";
 import { Advanced } from "../Advanced";
 

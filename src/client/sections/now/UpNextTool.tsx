@@ -1,3 +1,4 @@
+import { useIsDesktop } from "@avoid.quest/ui";
 import { useEffect, useRef, useState, type ComponentProps, type RefObject } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
@@ -5,7 +6,6 @@ import { Pane } from "@/components/Pane";
 import { useShell } from "@/sections/shell/shell-context";
 import { isTvPresentation } from "@/session/presentation";
 import type { ClientSessionState } from "@/session/session";
-import { useDesktop } from "@/useDesktop";
 import type { Action } from "../../../shared/protocol";
 import type { QueuePanel } from "./QueuePanel";
 import { SidePanel } from "./SidePanel";
@@ -48,7 +48,7 @@ export function UpNextTool({
     if (List || !isNeeded) return;
     void import("./QueuePanel").then(({ QueuePanel }) => setList(() => (loaded = QueuePanel)));
   }, [List, isNeeded]);
-  const isOver = useDesktop() || isTvPresentation();
+  const isOver = useIsDesktop() || isTvPresentation();
   const panel = {
     title: "Up next",
     open,

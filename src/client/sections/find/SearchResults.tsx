@@ -17,7 +17,7 @@ import { Shelf, ShelfHeading, Wall } from "@/components/Shelf";
 import { cn } from "@/lib/utils";
 import { houseSource, searchLocation, type SearchRouteState } from "@/search-route";
 import { hasScope, scopeLabels, type SearchScope } from "@/search-scope";
-import { useWide } from "@/useDesktop";
+import { useWide } from "@/useRoom";
 import { BestMatch, BestMatchSkeleton } from "./BestMatch";
 import { HitList, HitTile, SourcesUnanswered } from "./Hits";
 import { FoundDevices, FoundSettings } from "./HouseThings";

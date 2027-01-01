@@ -4,10 +4,9 @@ import { useSessionGate } from "@/session/session-context";
 import type { GuideSource } from "../../shared/iptv";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
-import { Button, Empty, EmptyDescription, EmptyHeader, Input } from "@avoid.quest/ui";
+import { Button, Empty, EmptyDescription, EmptyHeader, Input, Confirm } from "@avoid.quest/ui";
 import { deviceName } from "@/copy";
 import { notice } from "@/toasts";
-import { Confirm } from "@/components/Confirm";
 import { language } from "@/time-format";
 import { Advanced } from "@/sections/settings/Advanced";
 

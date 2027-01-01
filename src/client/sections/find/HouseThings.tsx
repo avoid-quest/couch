@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Settings } from "lucide-react";
-import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
+import { lazyPart } from "@avoid.quest/ui";
+import { LoadBoundary } from "@/components/LoadBoundary";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { ShelfHeading } from "@/components/Shelf";
 import { Device } from "@/sections/mixer/DeviceRow";
@@ -12,9 +13,8 @@ import { useSessionGate } from "@/session/session-context";
 import { choosesPlace, type Row } from "@/session/where-it-plays";
 import { settingsPages } from "../../../shared/settings-pages";
 
-const DevicePage = lazyNamed(
-  () => import("@/sections/mixer/SoundPage"),
-  (loaded) => loaded.DevicePage,
+const DevicePage = lazyPart(() =>
+  import("@/sections/mixer/SoundPage").then((loaded) => ({ default: loaded.DevicePage })),
 );
 
 /** A device as in the mixer, so it plays or stops from here; its name opens its page. */

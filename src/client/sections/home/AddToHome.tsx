@@ -11,11 +11,11 @@ import {
   SheetContent,
   SheetTitle,
   SheetTrigger,
+  useIsDesktop,
 } from "@avoid.quest/ui";
 import { providerFavoritesQuery } from "@/api/providers";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
-import { useDesktop } from "@/useDesktop";
 import { homeRowIds, isHomePage, type HomeRow } from "../../../shared/home";
 import { rowName } from "./home-rows";
 import { RowPreview } from "./RowPreview";
@@ -31,7 +31,7 @@ export function AddToHome({
   onAdd: (row: HomeRow) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const isDesktop = useDesktop();
+  const isDesktop = useIsDesktop();
   const trigger = (
     <Button variant="ghost">
       <Plus aria-hidden="true" />

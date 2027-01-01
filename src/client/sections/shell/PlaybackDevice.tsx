@@ -6,7 +6,8 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
-import { lazyNamed, lazyPart, LoadBoundary } from "@/components/LazyPart";
+import { lazyPart } from "@avoid.quest/ui";
+import { LoadBoundary } from "@/components/LoadBoundary";
 import { DidntLoad } from "@/components/Problem";
 import { forgetConnection } from "@/session/connection";
 import { loadLocalDeviceName } from "@/session/device-id";
@@ -16,9 +17,8 @@ import type { Credentials } from "@/session/session";
 import { StatusLine } from "./StatusLine";
 
 const DeviceForm = lazyPart(() => import("./DeviceForm"));
-const Onboarding = lazyNamed(
-  () => import("./Onboarding"),
-  (loaded) => loaded.Onboarding,
+const Onboarding = lazyPart(() =>
+  import("./Onboarding").then((loaded) => ({ default: loaded.Onboarding })),
 );
 
 export type Choice = AppMode;

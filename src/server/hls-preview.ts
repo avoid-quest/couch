@@ -55,9 +55,18 @@ export function parseHlsImages(
 ): PreviewSource | undefined {
   const parsed = parseImages(text, track, limits());
   if (!parsed) return;
-  const { duration, images, cues, imageType, expiresAt } = parsed;
+  const { images, cues, imageType, expiresAt } = parsed;
   return {
-    metadata: { kind: "cues", duration, images: images.length, cues: [...cues] },
+    metadata: {
+      kind: "cues",
+      cues: cues.map(({ image, startTime, endTime, coords, ...size }) => ({
+        ...size,
+        ...coords,
+        url: `${image}`,
+        startSec: startTime,
+        endSec: endTime,
+      })),
+    },
     images: [...images],
     imageType,
     ...(expiresAt === undefined ? {} : { expiresAt }),

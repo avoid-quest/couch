@@ -113,8 +113,8 @@ for (const mode of ["vod", "live", "absent"])
     );
     assert.ok(!JSON.stringify(messages).includes("#EXTM3U"), "Reused manifest bodies stay private");
     if (mode === "vod") {
-      const metadata = (await response.json()) as { duration: number; cues: unknown[] };
-      assert.equal(metadata.duration, 6.006);
+      const metadata = (await response.json()) as { cues: { endSec: number }[] };
+      assert.equal(metadata.cues.at(-1)?.endSec, 6.006);
       assert.equal(metadata.cues.length, 3);
       assert.ok(!JSON.stringify(metadata).includes("source.example"));
     }

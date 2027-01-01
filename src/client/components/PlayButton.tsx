@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
 import { ChevronDown, Play, X } from "lucide-react";
-import { Button, ButtonGroup, ButtonGroupSeparator } from "@avoid.quest/ui";
+import { Button, ButtonGroup, ButtonGroupSeparator, lazyPart } from "@avoid.quest/ui";
 import { isTouch, isTvPresentation } from "@/session/presentation";
 import { failed } from "@/toasts";
-import { lazyPart, LoadBoundary } from "./LazyPart";
+import { LoadBoundary } from "./LoadBoundary";
 import type { MenuAction } from "./RowMenu";
 import { usePlayOn, waysOf } from "./PlayOn";
 
@@ -37,7 +37,6 @@ export function PlayButton({
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const waysTrigger = useRef<HTMLButtonElement>(null);
-  const wasOpen = useRef(false);
   const ways = waysOf(actions).filter((way) =>
     way.playOn ? devices.length > 0 : way.label.startsWith("Play from") || queueAllowed !== false,
   );
@@ -73,17 +72,7 @@ export function PlayButton({
             disabled={ways.every((way) => way.disabled)}
             onPointerEnter={PlayButtonMenu.preload}
             onFocus={PlayButtonMenu.preload}
-            onPointerDown={() => {
-              wasOpen.current = open;
-            }}
-            onClick={() => {
-              if (wasOpen.current) {
-                wasOpen.current = false;
-                setOpen(false);
-                return;
-              }
-              openWays();
-            }}
+            onClick={() => (open ? setOpen(false) : openWays())}
             onKeyDown={(event) => {
               if (!sheet && !open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
                 event.preventDefault();

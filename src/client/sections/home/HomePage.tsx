@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { getRouteApi } from "@tanstack/react-router";
-import { Button } from "@avoid.quest/ui";
-import { lazyNamed, lazyPart, LoadBoundary } from "@/components/LazyPart";
+import { Button, lazyPart } from "@avoid.quest/ui";
+import { LoadBoundary } from "@/components/LoadBoundary";
 import { DidntLoad } from "@/components/Problem";
 import { PageHeader } from "@/components/PageHeader";
 import { PlayingNow } from "@/sections/shell/PlayingNow";
@@ -34,9 +34,8 @@ export type HistoryPlayback = (
 ) => Promise<boolean>;
 
 const EditHome = lazyPart(() => import("./EditHome"));
-const PageShelf = lazyNamed(
-  () => import("./PageShelf"),
-  (loaded) => loaded.PageShelf,
+const PageShelf = lazyPart(() =>
+  import("./PageShelf").then((loaded) => ({ default: loaded.PageShelf })),
 );
 const route = getRouteApi("/");
 const untouched = defaultHomeRows

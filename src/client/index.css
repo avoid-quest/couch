@@ -8,8 +8,8 @@
 /* The styles of the shared components that Couch uses. One that isn't named here has none. */
 @source "../../node_modules/@avoid.quest/ui/dist/audio-knob.js";
 @source "../../node_modules/@avoid.quest/ui/dist/brand/couch-mark.js";
-@source "../../node_modules/@avoid.quest/ui/dist/blocks/{audio-slider,media-artwork,media-row,search-input}.js";
-@source "../../node_modules/@avoid.quest/ui/dist/primitives/{breadcrumb,button,button-group,checkbox,collapsible,dialog,dropdown-menu,empty,field,input,input-group,item,kbd,label,layer-size,list-positioner,pagination,popover,progress,scroll-area,select,separator,sheet,skeleton,slider,spinner,switch,toggle,toggle-group,tooltip}.js";
+@source "../../node_modules/@avoid.quest/ui/dist/blocks/{audio-slider,didnt-load,media-artwork,media-row,search-input}.js";
+@source "../../node_modules/@avoid.quest/ui/dist/primitives/{breadcrumb,button,button-group,checkbox,collapsible,confirm,dialog,dropdown-menu,empty,field,input,input-group,item,kbd,label,layer-size,list-positioner,pagination,popover,progress,scroll-area,select,separator,sheet,skeleton,slider,spinner,switch,toggle,toggle-group,tooltip}.js";
 
 @layer components {
   /* Keep scroll edges continuous with the black page, and focus clear of the sticky header (--top-bar, with room for a tile's outline) and the footer (now-playing bar, phone tabs). */
@@ -395,6 +395,7 @@ body.tv-presentation {
   animation-timing-function: var(--ease-out);
 }
 [data-slot="sheet-content"] {
+  --dialog-padding: var(--gutter);
   border: 0;
   transition-duration: 0.28s;
 }

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { previewAt } from "@avoid.quest/sources";
 import { readFileSync } from "node:fs";
 import {
   createPreviewResolver,
@@ -7,7 +8,6 @@ import {
   vttPreview,
 } from "../src/server/preview-manifest";
 import { playbackPreviewResponse, createPreviewImages } from "../src/server/playback-preview";
-import { previewAt } from "../src/shared/playback-preview";
 
 const base = "https://images.example/track/previews.vtt";
 const signal = () => new AbortController().signal;
@@ -25,14 +25,13 @@ test("real 200-cell Twitch geometry survives binary-MIME JPEG responses", async 
       height: 90,
       columns: 5,
       rows: 40,
-      interval: 128,
-      duration: 25593,
-      frames: 200,
-      images: 1,
+      intervalSec: 128,
+      count: 200,
+      url: "0",
     },
     images: ["https://images.example/2911384262-low-0.jpg"],
   };
-  expect(previewAt(source.metadata, 25593)?.coords).toEqual({ x: 640, y: 3510 });
+  expect(previewAt(source.metadata, 25593)).toMatchObject({ x: 640, y: 3510 });
   const read = createPreviewImages(
     (async () =>
       new Response(readFileSync(new URL("./fixtures/twitch-preview.jpg", import.meta.url)), {
@@ -57,14 +56,12 @@ test("VTT preserves actual fractional ranges, relative URLs, full images, crops 
   ]);
   expect(source.metadata).toEqual({
     kind: "cues",
-    duration: 5,
-    images: 2,
     cues: [
-      { image: 0, startTime: 0, endTime: 0.995 },
-      { image: 1, startTime: 2, endTime: 5, width: 160, height: 90, coords: { x: 160, y: 90 } },
+      { url: "0", startSec: 0, endSec: 0.995 },
+      { url: "1", startSec: 2, endSec: 5, width: 160, height: 90, x: 160, y: 90 },
     ],
   });
-  expect(previewAt(source.metadata, 1.999)).toBeNull();
+  expect(previewAt(source.metadata, 1.999)).toBeUndefined();
   expect(parsePreviewVtt(sample.replaceAll("\n", "\r\n"), base)?.metadata).toEqual(source.metadata);
   expect(parsePreviewVtt(`﻿${sample}`, base)?.metadata).toEqual(source.metadata);
   for (const [name, cues, images, duration] of [
@@ -76,8 +73,10 @@ test("VTT preserves actual fractional ranges, relative URLs, full images, crops 
       readFileSync(new URL(`./fixtures/${name}-preview.vtt`, import.meta.url), "utf8"),
       base,
     )!;
-    expect(source.metadata).toMatchObject({ kind: "cues", duration, images });
-    if (source.metadata.kind === "cues") expect(source.metadata.cues).toHaveLength(cues);
+    expect(source.images).toHaveLength(images);
+    if (source.metadata.kind !== "cues") throw new Error();
+    expect(source.metadata.cues).toHaveLength(cues);
+    expect(source.metadata.cues.at(-1)?.endSec).toBe(duration);
   }
 });
 

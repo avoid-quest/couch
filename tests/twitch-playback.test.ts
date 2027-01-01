@@ -252,10 +252,9 @@ describe("Twitch playback and inspect", () => {
         height: 124,
         columns: 5,
         rows: 5,
-        interval: 10,
-        duration: 200,
-        frames: 20,
-        images: 1,
+        intervalSec: 10,
+        count: 20,
+        url: "0",
       },
     });
 

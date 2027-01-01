@@ -1,3 +1,4 @@
+import { chapterAt, chapterName } from "@/sections/now/player-presentation";
 import { Problem } from "@/components/Problem";
 import { errorText } from "@/error-text";
 import { playbackControls } from "@/session/playback-controls";
@@ -360,9 +361,7 @@ export function PlaybackMenu({
   const tracks = player.tracks ?? [];
   const subtitles = tracks.filter((track) => track.kind === "subtitle");
   const chapters = player.chapters ?? [];
-  const chapterIndex = chapters.findLastIndex(
-    (chapter) => chapter.startSec <= playbackClock.position,
-  );
+  const chapter = chapterAt(chapters, playbackClock.position);
   // A source that names no sizes (a fixed file) has no quality to choose.
   const qualityAvailable = supportsCurrentVideoQuality(entry, player) && !!props.videoQualities;
   const quality = videoQualityOffers(props.videoQualities ?? {}, entry?.quality);
@@ -384,9 +383,7 @@ export function PlaybackMenu({
       ? [
           {
             view: "chapters" as const,
-            value:
-              chapters[chapterIndex]?.title ||
-              (chapterIndex >= 0 ? `Chapter ${chapterIndex + 1}` : ""),
+            value: chapter.name ?? "",
           },
         ]
       : []),
@@ -484,7 +481,7 @@ export function PlaybackMenu({
         label="Chapters"
         orientation="vertical"
         disabled={idle}
-        value={String(chapterIndex)}
+        value={String(chapter.index)}
         onValueChange={(value) => {
           const chapter = chapters[Number(value)];
           if (chapter)
@@ -492,7 +489,7 @@ export function PlaybackMenu({
         }}
         options={chapters.map((chapter, index) => ({
           value: String(index),
-          label: <span className="truncate">{chapter.title || `Chapter ${index + 1}`}</span>,
+          label: <span className="truncate">{chapterName(chapters, index)}</span>,
           count: clock(chapter.startSec),
         }))}
       />

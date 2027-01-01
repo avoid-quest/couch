@@ -11,10 +11,9 @@ import {
 } from "@/api/settings";
 import { RowOptions } from "@/components/RowMenu";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Button, Empty, EmptyDescription, EmptyHeader, Spinner } from "@avoid.quest/ui";
+import { Button, Empty, EmptyDescription, EmptyHeader, Spinner, Confirm } from "@avoid.quest/ui";
 import type { BluetoothAction, BluetoothState } from "../../../../shared/bluetooth";
 import { createId } from "../../../session/session";
-import { Confirm } from "@/components/Confirm";
 
 type Change = (action: Omit<BluetoothAction, "owner">) => void;
 

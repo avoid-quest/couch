@@ -1,4 +1,4 @@
-import type { PlaybackPreview } from "../shared/playback-preview";
+import type { PreviewStoryboard } from "@avoid.quest/sources";
 import { PNG } from "image-size/types/png";
 import { JPG } from "image-size/types/jpg";
 import { WEBP } from "image-size/types/webp";
@@ -9,7 +9,8 @@ import { publicFetch } from "./public-network";
 import { createPreviewResolver, type PreviewInput } from "./preview-manifest";
 
 export type PreviewSource = {
-  metadata: PlaybackPreview;
+  /** What the client gets: each `url` is the picture's place among `images`, whose addresses stay in Core. */
+  metadata: PreviewStoryboard;
   images: string[];
   expiresAt?: number;
   imageType?: "image/jpeg";
@@ -138,15 +139,14 @@ export async function playbackPreviewResponse(
               Math.ceil(
                 Math.min(
                   metadata.columns * metadata.rows,
-                  metadata.frames - index * metadata.columns * metadata.rows,
+                  (metadata.count ?? Infinity) - index * metadata.columns * metadata.rows,
                 ) / metadata.columns,
               )
         : metadata.cues.every(
             (cue) =>
-              cue.image !== index ||
-              !cue.coords ||
-              (cue.coords.x + cue.width! <= size.width &&
-                cue.coords.y + cue.height! <= size.height),
+              cue.url !== image ||
+              cue.x === undefined ||
+              (cue.x + cue.width! <= size.width && cue.y! + cue.height! <= size.height),
           );
     if (!fits) return new Response(null, { status: 204, headers });
     return new Response(Buffer.from(picture.bytes), {

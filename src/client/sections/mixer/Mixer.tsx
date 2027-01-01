@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
-import { Button } from "@avoid.quest/ui";
-import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
+import { Button, lazyPart } from "@avoid.quest/ui";
+import { LoadBoundary } from "@/components/LoadBoundary";
 import { PlaybackVolume } from "@/components/PlaybackTransport";
 import { adjust, sliders } from "@/navigation";
 import { deviceId } from "@/session/device-id";
@@ -15,13 +15,11 @@ import { Groups } from "./Groups";
 import { PlaceList } from "./PlaceList";
 import { pageLine, parentOf, rowName, type MixerProps, type View } from "./parts";
 
-const SoundPage = lazyNamed(
-  () => import("./SoundPage"),
-  (loaded) => loaded.SoundPage,
+const SoundPage = lazyPart(() =>
+  import("./SoundPage").then((loaded) => ({ default: loaded.SoundPage })),
 );
-const DevicePage = lazyNamed(
-  () => import("./SoundPage"),
-  (loaded) => loaded.DevicePage,
+const DevicePage = lazyPart(() =>
+  import("./SoundPage").then((loaded) => ({ default: loaded.DevicePage })),
 );
 
 const depthOf = (view: View): number => (view === "devices" ? 0 : 1 + depthOf(parentOf(view)));

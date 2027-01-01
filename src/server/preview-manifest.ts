@@ -1,4 +1,8 @@
-import { parsePreviewVtt as readCues, type PreviewStoryboard } from "@avoid.quest/sources";
+import {
+  parsePreviewVtt as readCues,
+  type PreviewCue,
+  type PreviewStoryboard,
+} from "@avoid.quest/sources";
 import type { PreviewSource } from "./playback-preview";
 import { boundedBytes, guideUrl } from "./iptv-feeds";
 import { publicFetch } from "./public-network";
@@ -37,7 +41,6 @@ function previewExpiry(url: URL): number | undefined {
 // Mirror Couch's playback-preview raster and cue bounds so optional storyboards stay safe.
 export function previewFromStoryboard(
   storyboard: PreviewStoryboard | undefined,
-  durationSec?: number,
   now = Date.now(),
 ): PreviewSource | undefined {
   if (!storyboard) return undefined;
@@ -71,47 +74,30 @@ export function previewFromStoryboard(
     }
     const expiresAt = previewExpiry(url);
     if (Number.isNaN(expiresAt) || (expiresAt !== undefined && expiresAt <= now)) return undefined;
-    const span = frames * intervalSec;
-    const duration =
-      typeof durationSec === "number" &&
-      Number.isFinite(durationSec) &&
-      durationSec > 0 &&
-      durationSec <= MAX_PREVIEW_DURATION
-        ? Math.min(durationSec, span)
-        : Math.min(MAX_PREVIEW_DURATION, span);
-    const images = [url.href];
     return {
-      images,
+      images: [url.href],
       metadata: {
         kind: "grid",
         width,
         height,
         columns,
         rows,
-        interval: intervalSec,
-        duration,
-        frames,
-        images: images.length,
+        intervalSec,
+        count: frames,
+        url: "0",
       },
       ...(expiresAt === undefined ? {} : { expiresAt }),
     };
   }
   if (!storyboard.cues.length || storyboard.cues.length > MAX_PREVIEW_CUES) return undefined;
   const images: string[] = [];
-  const cues: Array<{
-    image: number;
-    startTime: number;
-    endTime: number;
-    width?: number;
-    height?: number;
-    coords?: { x: number; y: number };
-  }> = [];
+  const cues: PreviewCue[] = [];
   let expiresAt: number | undefined;
   for (const cue of storyboard.cues) {
     if (
       !Number.isFinite(cue.startSec) ||
       !Number.isFinite(cue.endSec) ||
-      cue.startSec < (cues.at(-1)?.endTime ?? 0) ||
+      cue.startSec < (cues.at(-1)?.endSec ?? 0) ||
       cue.endSec <= cue.startSec ||
       cue.endSec > MAX_PREVIEW_DURATION
     )
@@ -144,19 +130,12 @@ export function previewFromStoryboard(
       )
         return undefined;
     }
-    cues.push({
-      image,
-      startTime: cue.startSec,
-      endTime: cue.endSec,
-      ...(cue.width !== undefined ? { width: cue.width } : {}),
-      ...(cue.height !== undefined ? { height: cue.height } : {}),
-      ...(cue.x !== undefined && cue.y !== undefined ? { coords: { x: cue.x, y: cue.y } } : {}),
-    });
+    cues.push({ ...cue, url: `${image}` });
   }
   if (expiresAt !== undefined && expiresAt <= now) return undefined;
   return {
     images,
-    metadata: { kind: "cues", cues, images: images.length, duration: cues.at(-1)!.endTime },
+    metadata: { kind: "cues", cues },
     ...(expiresAt === undefined ? {} : { expiresAt }),
   };
 }

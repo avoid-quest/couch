@@ -79,7 +79,7 @@ test("YouTube caps Shorts by width, prefers VP9 at 60 fps, and keeps separate so
   });
   expect(selected.preview).toMatchObject({
     images: [0, 1, 2].map((n) => `https://i.ytimg.com/sheet-${n}.jpg`),
-    metadata: { kind: "cues", images: 3 },
+    metadata: { kind: "cues", cues: [{ url: "0" }, { url: "1" }, { url: "2" }] },
   });
   expect(selected.subtitles?.[0]?.language).toBe("en");
   const sound = await selectYouTubeMedia(delivery, {

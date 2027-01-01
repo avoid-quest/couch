@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useRef, type RefObject } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 import { isByKeys } from "@/navigation";
@@ -14,7 +14,6 @@ const liveVerbs = ["Join", "Sharing"];
 // Its verbs in one order: Play, Play on… and the other ways to play it, Save, Details, then the rest.
 export default function RowMenuItems({
   open,
-  anchor,
   opener,
   trigger,
   actions,
@@ -22,32 +21,19 @@ export default function RowMenuItems({
   select,
   onOpenChange,
   onOpenChangeComplete,
-  outside,
   tvLocalOnly,
 }: {
   open: boolean;
-  anchor: RefObject<HTMLElement | null>;
   opener: RefObject<HTMLElement | null>;
   trigger: RefObject<HTMLButtonElement | null>;
   actions: MenuAction[];
   on: (label: string) => string;
   select: (run?: () => void) => void;
-  onOpenChange: (open: boolean, outsidePress: boolean) => void;
+  onOpenChange: (open: boolean) => void;
   onOpenChangeComplete: () => void;
-  outside: RefObject<boolean>;
   tvLocalOnly: boolean;
 }) {
-  const content = useRef<HTMLDivElement>(null);
-  // Opened by the keys (a held OK, the menu key, or Enter/Space/arrows on "…"), it lands on its first verb.
-  useEffect(() => {
-    if (!open || !isByKeys()) return;
-    const frame = requestAnimationFrame(() =>
-      content.current
-        ?.querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])')
-        ?.focus({ preventScroll: true }),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [open]);
+  const outside = useRef(false);
   const ways = waysOf(actions);
   const named = (labels: string[]) => actions.filter((action) => labels.includes(action.label));
   const play = named([...playVerbs, ...liveVerbs]),
@@ -71,20 +57,18 @@ export default function RowMenuItems({
       // A finger beside it only closes it, as in an app; a mouse also presses what is there.
       modal={open && isTouch()}
       open={open}
-      onOpenChange={(next, { reason, event }) => {
-        const outside = reason === "outside-press";
-        // Its button closes it by itself: closed here, that press would open it again.
-        if (outside && event.target instanceof Node && trigger.current?.contains(event.target))
-          return;
-        onOpenChange(next, outside);
+      opener={trigger}
+      // By the keys: a held OK, the menu key, or Enter, Space or an arrow on "…".
+      isByKeys={isByKeys}
+      onOpenChange={(next, { reason }) => {
+        outside.current = reason === "outside-press";
+        onOpenChange(next);
       }}
       onOpenChangeComplete={onOpenChangeComplete}
     >
       <DropdownMenuContent
-        ref={content}
         align="end"
         className={cn(actions.some((action) => action.playOn) && "w-64")}
-        anchor={anchor}
         data-tv-local-only={tvLocalOnly ? "" : undefined}
         // Back to the item or its "…", unless a press went elsewhere or Remove took the row away (its list moves focus on).
         finalFocus={() => {

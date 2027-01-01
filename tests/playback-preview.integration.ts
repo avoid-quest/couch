@@ -176,9 +176,10 @@ test("hls: a controller without media reads the current preview; private, replac
   const response = await read();
   assert.equal(response.status, 200);
   const text = await response.text();
-  assert.equal(JSON.parse(text).images, 1);
+  const { cues } = JSON.parse(text) as { cues: { url: string; endSec: number }[] };
+  assert.ok(cues.every((cue) => cue.url === "0"));
+  assert.equal(cues.at(-1)?.endSec, 32);
   assert.ok(!text.includes("preview.example"));
-  assert.equal(JSON.parse(text).duration, 32);
   assert.equal(manifests, 1);
   assert.equal(extractions, 1, "preview reuses playback extraction");
   assert.ok(

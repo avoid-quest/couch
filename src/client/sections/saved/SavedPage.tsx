@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getRouteApi, useLocation } from "@tanstack/react-router";
 import { ArrowUpDown, Circle, CircleCheck, ListMusic, Play, ListChecks } from "lucide-react";
-import { Button } from "@avoid.quest/ui";
+import { Button, lazyPart } from "@avoid.quest/ui";
 import { useQuery } from "@tanstack/react-query";
 import { historyQuery } from "@/api/progress";
 import { FilterChoice, Strip } from "@/components/ContentFilters";
 import { FilterSelect } from "@/components/FilterSelect";
-import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
+import { LoadBoundary } from "@/components/LoadBoundary";
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
@@ -29,9 +29,8 @@ import { SavedEmpty, useRemovalFocus } from "./SavedStatus";
 import { tabToOpen, type SavedTab } from "./saved-tabs";
 import { useKept } from "./useKept";
 
-const PlaylistPage = lazyNamed(
-  () => import("./PlaylistPage"),
-  (loaded) => loaded.PlaylistPage,
+const PlaylistPage = lazyPart(() =>
+  import("./PlaylistPage").then((loaded) => ({ default: loaded.PlaylistPage })),
 );
 
 const route = getRouteApi("/saved");

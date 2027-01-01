@@ -1,13 +1,13 @@
 import { useContext, useRef, useState } from "react";
 import { Square } from "lucide-react";
-import { Button } from "@avoid.quest/ui";
+import { Button, lazyPart } from "@avoid.quest/ui";
 import type { Action } from "../../shared/protocol";
 import { deviceId } from "@/session/device-id";
 import { leftStands } from "@/session/undo";
 import { SessionGateContext } from "@/session/gate-context";
 import type { stopsHere } from "@/session/where-it-plays";
 import { failed } from "@/toasts";
-import { lazyPart, LoadBoundary } from "./LazyPart";
+import { LoadBoundary } from "./LoadBoundary";
 
 const StopMenu = lazyPart(() => import("./StopMenu"));
 
@@ -27,7 +27,6 @@ export function StopButton({
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const wasOpen = useRef(false);
   const stop = () => void run({ type: "stop" });
   if (!here)
     return (
@@ -73,17 +72,7 @@ export function StopButton({
         disabled={disabled}
         onPointerEnter={StopMenu.preload}
         onFocus={StopMenu.preload}
-        onPointerDown={() => {
-          wasOpen.current = open;
-        }}
-        onClick={() => {
-          if (wasOpen.current) {
-            wasOpen.current = false;
-            setOpen(false);
-            return;
-          }
-          openMenu();
-        }}
+        onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={(event) => {
           if (!open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
             event.preventDefault();

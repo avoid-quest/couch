@@ -1,6 +1,6 @@
-import { useState, type ComponentProps, type ReactNode } from "react";
-import { RotateCcwIcon, TriangleAlertIcon } from "lucide-react";
-import { Button } from "@avoid.quest/ui";
+import type { ComponentProps, ReactNode } from "react";
+import { TriangleAlertIcon } from "lucide-react";
+import { Button, DidntLoad as Missing } from "@avoid.quest/ui";
 import { TRY_AGAIN } from "@/copy";
 import { errorText, isGeneric } from "@/error-text";
 import { cn } from "@/lib/utils";
@@ -9,75 +9,24 @@ import { cn } from "@/lib/utils";
 
 /** In place of a row, a panel or a `page` that didn't load; the rest stays. `children` are other ways on. */
 export function DidntLoad({
-  title,
   error,
-  onRetry,
   page = false,
   first = page,
-  children,
-  className,
-}: {
-  /** "Live radio didn't load". */
-  title: ReactNode;
+  ...props
+}: Omit<ComponentProps<typeof Missing>, "reason" | "retryProps" | "titleClassName"> & {
   /** Why: Couch's sentence, or what was thrown. */
   error?: unknown;
-  onRetry?: () => unknown;
-  page?: boolean;
   /** A TV's first focus lands on Try again. */
   first?: boolean;
-  children?: ReactNode;
-  className?: string;
 }) {
-  const [isBusy, setIsBusy] = useState(false);
-  // The button stays pressable for the focus' sake: a disabled one would lose it.
-  const retry = async () => {
-    if (isBusy) return;
-    setIsBusy(true);
-    try {
-      await onRetry?.();
-    } finally {
-      setIsBusy(false);
-    }
-  };
   return (
-    <div
-      role="alert"
-      className={cn(
-        "wrap-anywhere",
-        page
-          ? "grid place-content-center justify-items-center gap-4 py-24 text-center"
-          : "flex min-h-15 flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-md bg-secondary px-4.5 py-2",
-        className,
-      )}
-    >
-      <div className="grid max-w-prose">
-        <p className={page ? "text-page font-semibold" : "text-body"}>{title}</p>
-        {!!error && (
-          <p className={cn("text-muted-foreground", page ? "text-body" : "text-meta")}>
-            {errorText(error)}
-          </p>
-        )}
-      </div>
-      {(onRetry || children) && (
-        <div className={cn("flex flex-wrap gap-2", page && "justify-center")}>
-          {onRetry && (
-            <Button
-              data-page-first={first || undefined}
-              variant="secondary"
-              aria-busy={isBusy || undefined}
-              onClick={() => void retry()}
-            >
-              <RotateCcwIcon
-                aria-hidden="true"
-                className={cn(isBusy && "motion-safe:animate-spin [animation-direction:reverse]")}
-              />
-              {TRY_AGAIN}
-            </Button>
-          )}
-          {children}
-        </div>
-      )}
-    </div>
+    <Missing
+      {...props}
+      page={page}
+      reason={!!error && errorText(error)}
+      retryProps={{ "data-page-first": first || undefined }}
+      titleClassName={page ? "text-page" : undefined}
+    />
   );
 }
 

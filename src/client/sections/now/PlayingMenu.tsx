@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { browserActions, queuePageUrl } from "@/original-page";
 import { useHomeVerb } from "@/sections/home/home-rows";
 import { useSave } from "@/sections/saved/save";
-import { useRoomForText } from "@/useDesktop";
+import { useRoomForText } from "@/useRoom";
 import type { QueueEntry } from "../../../shared/protocol";
 import { AddToList } from "./AddToList";
 import { usePlayerCopy } from "./usePlayerCopy";

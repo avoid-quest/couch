@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import type { RefObject } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@avoid.quest/ui";
 import { isByKeys } from "@/navigation";
 import { isTouch } from "@/session/presentation";
@@ -16,43 +16,16 @@ export default function StopMenu({
   onStopHere: () => void;
   onStopEverywhere: () => void;
 }) {
-  const content = useRef<HTMLDivElement>(null);
-  const outside = useRef(false);
-  useEffect(() => {
-    if (!open || !isByKeys()) return;
-    const frame = requestAnimationFrame(() =>
-      content.current
-        ?.querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])')
-        ?.focus({ preventScroll: true }),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [open]);
   return (
     <DropdownMenu
       loopFocus={false}
       modal={open && isTouch()}
       open={open}
-      onOpenChange={(next, { reason, event }) => {
-        outside.current = reason === "outside-press";
-        // Its button closes it by itself: closed here, that press would open it again.
-        if (
-          outside.current &&
-          event.target instanceof Node &&
-          anchor.current?.contains(event.target)
-        )
-          return;
-        onOpenChange(next);
-      }}
+      opener={anchor}
+      isByKeys={isByKeys}
+      onOpenChange={onOpenChange}
     >
-      <DropdownMenuContent
-        ref={content}
-        side="top"
-        align="center"
-        anchor={anchor}
-        finalFocus={() =>
-          !outside.current && anchor.current?.isConnected ? anchor.current : false
-        }
-      >
+      <DropdownMenuContent side="top" align="center">
         <DropdownMenuItem onClick={onStopHere}>Stop here</DropdownMenuItem>
         <DropdownMenuItem onClick={onStopEverywhere}>Stop everywhere</DropdownMenuItem>
       </DropdownMenuContent>

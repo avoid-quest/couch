@@ -1,9 +1,9 @@
 import { useContext, useLayoutEffect, useState } from "react";
 import { skipToken, useQuery } from "@tanstack/react-query";
+import { previewAt, type PreviewStoryboard } from "@avoid.quest/sources";
 import { PreviewPicture } from "@avoid.quest/ui/video";
 import { ApiError, apiFetch, apiJson } from "@/api/client";
 import { SessionGateContext } from "@/session/gate-context";
-import { previewAt, type PlaybackPreview } from "../../shared/playback-preview";
 
 /** The sheet for as long as it shows here. */
 function useAddress(sheet: Blob | null | undefined) {
@@ -33,19 +33,19 @@ export function PlaybackThumbnail({
     queryKey: ["playback-preview", playbackId],
     queryFn: credentials
       ? async ({ signal }) =>
-          (await apiJson<PlaybackPreview | undefined>(credentials, path, { signal })) ?? null
+          (await apiJson<PreviewStoryboard | undefined>(credentials, path, { signal })) ?? null
       : skipToken,
     // A site that has none yet may have some soon.
     staleTime: (query) => (query.state.data === null ? 30_000 : Infinity),
     retry: false,
   });
-  const frame = preview ? previewAt(preview, second) : null;
+  const frame = previewAt(preview ?? undefined, second);
   const { data: sheet } = useQuery({
-    queryKey: ["playback-preview", playbackId, frame?.image],
+    queryKey: ["playback-preview", playbackId, frame?.url],
     queryFn:
       credentials && frame
         ? async ({ signal }) => {
-            const response = await apiFetch(credentials, `${path}&image=${frame.image}`, {
+            const response = await apiFetch(credentials, `${path}&image=${frame.url}`, {
               signal,
             });
             return response.status === 204 ? null : response.blob();
@@ -58,6 +58,5 @@ export function PlaybackThumbnail({
   });
   const url = useAddress(sheet);
   if (!frame || !url) return null;
-  const { width, height, coords } = frame;
-  return <PreviewPicture className={className} frame={{ url, width, height, ...coords }} />;
+  return <PreviewPicture className={className} frame={{ ...frame, url }} />;
 }
