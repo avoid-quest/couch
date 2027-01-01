@@ -83,6 +83,7 @@ export function BigPicture({
     if (!told && large.thumbnail && image?.complete && image.naturalWidth)
       setMeasured({ src: large.thumbnail, width: image.naturalWidth });
   };
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Only the page knows how large a picture is that no source told.
   useLayoutEffect(measure, [large.thumbnail]);
   const isCover = /ytimg\.com|jtvnw\.net|twitchcdn\.net/.test(
     large.thumbnail ?? ""

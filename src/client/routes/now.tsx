@@ -24,6 +24,7 @@ function NowRoute() {
 function Player() {
   const { queue } = Route.useSearch();
   const navigate = Route.useNavigate();
+  // oxlint-disable-next-line react/hook-use-state -- The player stays the one that was there when it opened.
   const [Page] = useState(playerPage);
   return (
     <Suspense>

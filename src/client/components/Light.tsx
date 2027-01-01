@@ -10,6 +10,7 @@ export function useArtwork(picture: string | undefined) {
   const [art, setArt] = useState<{ src?: string; art: Art | null }>({
     art: null,
   });
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A picture is read in the background, and held as long as it is shown.
   useEffect(() => {
     if (!src || cachedArt(src)) return;
     let live = true;
@@ -21,7 +22,7 @@ export function useArtwork(picture: string | undefined) {
       live = false;
       release();
     };
-  }, [src]);
+  }, [src, credentials]);
   if (!src) return null;
   return cachedArt(src) ?? (art.src === src ? art.art : null);
 }

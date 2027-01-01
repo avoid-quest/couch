@@ -19,11 +19,9 @@ export function DelayControl({
     event.preventDefault();
     if (draft === null) return;
     setPending(true);
-    try {
-      if (await onApply(Number(draft))) setDraft(null);
-    } finally {
-      setPending(false);
-    }
+    await onApply(Number(draft))
+      .then((isApplied) => isApplied && setDraft(null))
+      .finally(() => setPending(false));
   }
 
   return (

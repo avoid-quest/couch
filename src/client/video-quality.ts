@@ -162,6 +162,7 @@ export function useVideoQualityPreference() {
   const [chosen, setChosen] = useState(() => readVideoQuality());
   const [usual, setUsual] = useState<VideoQuality>("auto");
   const quality = chosen ?? usual;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser says later how well this TV plays 4K.
   useEffect(() => {
     if (
       usualQuality(isTvPresentation(), screen, devicePixelRatio, true) ===
@@ -171,6 +172,7 @@ export function useVideoQualityPreference() {
     void plays4kSmoothly().then((smooth) => smooth && setUsual("best"));
   }, []);
   const [error, setError] = useState<string | null>(null);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Another tab of this browser may change the setting.
   useEffect(() => {
     const update = (event: StorageEvent) => {
       if (event.key === storageKey || event.key === null) {

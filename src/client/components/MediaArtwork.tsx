@@ -84,6 +84,7 @@ export function MediaArtwork({
   const src = href(thumbnail);
   const [refused, setRefused] = useState<{ src: string }>();
   const [viaCore, setViaCore] = useState<{ src: string; url: string | null }>();
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core reads a picture whose host refuses the browser.
   useEffect(() => {
     if (!credentials || refused?.src !== src) return;
     let live = true;
@@ -98,9 +99,10 @@ export function MediaArtwork({
       live = false;
       read.release();
     };
-  }, [refused, src]);
+  }, [credentials, refused, src]);
   const known = viaCore?.src === src ? viaCore : undefined;
   const read = known ? known.url : pictureRead(src);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A picture that came through Core is held as long as it is shown.
   useEffect(() => (read ? holdPicture(src) : undefined), [src, read]);
   return (
     <Artwork

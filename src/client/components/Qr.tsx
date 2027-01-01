@@ -5,6 +5,7 @@ import { loadQr } from "@/session/parts";
 
 export function Qr({ className, ...props }: ComponentProps<typeof QRCodeSVG>) {
   const [qr, setQr] = useState<Awaited<ReturnType<typeof loadQr>>>();
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The part that draws the code loads later, and again when that failed.
   useEffect(() => {
     let next: ReturnType<typeof setTimeout> | undefined;
     let shown = true;
