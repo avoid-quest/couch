@@ -1646,9 +1646,6 @@ html[data-cursor-hidden] * {
   line-height: var(--text-page--line-height);
 }
 /* What follows on Home: five to a line, each as wide, so that the line reads as one. */
-[data-home-lead] .shelf {
-  --tile-h: 8.25rem;
-}
 [data-home-lead] .shelf > [data-tile] {
   width: calc((100cqw - 4 * var(--spacing-item)) / 5);
   min-width: 13rem;
@@ -1685,9 +1682,6 @@ html[data-cursor-hidden] * {
   }
   .big[data-big="beside"] {
     padding-top: calc(var(--top-bar, 4rem) + 2.25rem + min(19rem, 72cqw / var(--art-ratio)));
-  }
-  [data-home-lead] .shelf {
-    --tile-h: 7rem;
   }
   [data-home-lead] .shelf > [data-tile] {
     width: 12.5rem;

@@ -13,14 +13,12 @@ export function Shelf({
   label = title,
   href,
   loading = false,
-  isNamed = true,
   children,
 }: {
-  title: string;
+  title?: string;
   label?: string;
   href?: string;
   loading?: boolean;
-  isNamed?: boolean;
   children: ReactNode;
 }) {
   const id = useId();
@@ -55,20 +53,20 @@ export function Shelf({
     });
   };
   return (
-    <section aria-label={title} aria-busy={loading || undefined} className="min-w-0">
+    <section aria-label={title ?? label} aria-busy={loading || undefined} className="min-w-0">
       <div
         className={cn(
           "flex min-h-11 items-center justify-between gap-4",
-          !isNamed && "-mt-5 tv:hidden pointer-coarse:hidden",
+          !title && "-mt-5 tv:hidden pointer-coarse:hidden",
         )}
       >
-        {isNamed && <ShelfHeading title={title} href={href} loading={loading} />}
+        {title && <ShelfHeading title={title} href={href} loading={loading} />}
         {(edges.previous || edges.next) && (
           <div className="ml-auto flex tv:hidden [@media(pointer:coarse)]:hidden">
             <Button
               variant="ghost"
               size="icon"
-              aria-label={`Previous ${title}`}
+              aria-label={`Previous ${title ?? label}`}
               aria-controls={id}
               disabled={!edges.previous}
               onClick={() => advance(-1)}
@@ -78,7 +76,7 @@ export function Shelf({
             <Button
               variant="ghost"
               size="icon"
-              aria-label={`Next ${title}`}
+              aria-label={`Next ${title ?? label}`}
               aria-controls={id}
               disabled={!edges.next}
               onClick={() => advance(1)}

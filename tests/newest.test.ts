@@ -350,7 +350,7 @@ async function latestOf(page: ProviderItem, pages: Record<string, ProviderItem[]
   return items;
 }
 
-test("a StreamingCommunity series' news are in its latest season, the same after its site moved", async () => {
+test("a StreamingCommunity series' news are in its latest season, the last episode first, the same after its site moved", async () => {
   const read = (origin: string) => {
     const url = `${origin}/it/titles/42-show`;
     const series = { ...channel("show"), provider: "streamingcommunity" as const, url };
@@ -361,11 +361,15 @@ test("a StreamingCommunity series' news are in its latest season, the same after
       title: `Season ${number}`,
       url: `${url}/season-${number}`,
     });
-    const episode = { ...undated("S02E01"), url: `${origin}/it/watch/42?e=201`, id: origin };
-    return latestOf(series, { [url]: [season(1), season(2)], [season(2).url]: [episode] });
+    const episodes = [1, 2].map((number) => ({
+      ...undated(`S02E0${number}`),
+      url: `${origin}/it/watch/42?e=20${number}`,
+      id: `${origin} ${number}`,
+    }));
+    return latestOf(series, { [url]: [season(1), season(2)], [season(2).url]: episodes });
   };
   const before = await read("https://streamingcommunityz.rip");
-  expect(before.map(({ title }) => title)).toEqual(["S02E01"]);
+  expect(before.map(({ title }) => title)).toEqual(["S02E02", "S02E01"]);
   const after = await read("https://streamingcommunity.example");
   expect(after.map(({ id }) => id)).toEqual(before.map(({ id }) => id));
 });

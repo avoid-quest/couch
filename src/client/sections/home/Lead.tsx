@@ -71,7 +71,7 @@ export function Lead({
       line={shown.line}
       below={
         others.length > 0 && (
-          <Shelf title={heading ?? label} label={label} href={href} isNamed={!!heading}>
+          <Shelf title={heading} label={label} href={href}>
             {others.map((item) => item.tile)}
           </Shelf>
         )
