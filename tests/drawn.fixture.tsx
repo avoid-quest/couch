@@ -205,6 +205,24 @@ export async function press(element: HTMLElement) {
   });
 }
 
+const codes: Record<string, string> = { " ": "Space" };
+export const strike = (
+  key: string,
+  on: Element = document.activeElement ?? document.body
+) =>
+  doing(() => {
+    for (const type of ["keydown", "keyup"])
+      on.dispatchEvent(
+        new KeyboardEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          code:
+            codes[key] ?? (key.length === 1 ? `Key${key.toUpperCase()}` : key),
+          key,
+        })
+      );
+  });
+
 const inputValue = Object.getOwnPropertyDescriptor(
   HTMLInputElement.prototype,
   "value"
