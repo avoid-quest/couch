@@ -1,15 +1,26 @@
-import { expect, jest, mock, spyOn, test } from "bun:test";
+import { expect, jest, spyOn, test } from "bun:test";
 
 import { Session } from "@avoid.quest/sources";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Layer, ManagedRuntime } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { TestClock } from "effect/testing";
-import { act } from "react";
+import { act, createElement } from "react";
 
+import {
+  radioFavoritesListQuery,
+  radioProgrammesQuery,
+} from "../src/client/api/radio";
 import { useRadioBoundaryClock } from "../src/client/radio-clock";
+import { useOnAir } from "../src/client/sections/home/on-air";
+import type { ShellValue } from "../src/client/sections/shell/AppShell";
+import { ShellContext } from "../src/client/sections/shell/shell-context";
+import { SessionGateContext } from "../src/client/session/gate-context";
+import { createQueries } from "../src/client/session/queries";
+import type { SessionGateValue } from "../src/client/session/session-context";
 import { createRadioProgramme } from "../src/server/radio-programme";
 import type { RadioProgramme, SessionState } from "../src/shared/protocol";
-import type { RadioProgrammeDetails } from "../src/shared/radio";
+import type { RadioProgrammeDetails, RadioStation } from "../src/shared/radio";
 import { renderHook } from "./hook.fixture";
 import { standIn } from "./values.fixture";
 
@@ -116,28 +127,113 @@ test("independent playbacks survive other station switches, discard late results
   }
 });
 
-test("the show after next comes up too when a timer runs a moment early", () => {
-  jest.useFakeTimers();
-  let time = 0;
-  spyOn(Date, "now").mockImplementation(() => time);
-  const seen: number[] = [];
-  const programmes = [0, 60_000, 120_000].map((start) => ({
+const day = 24 * 60 * 60_000;
+const shows = (starts: number[], length = 60_000) =>
+  starts.map((start) => ({
     id: String(start),
-    title: "",
+    title: `At ${start}`,
     start,
-    end: start + 60_000,
+    end: start + length,
   }));
+
+function computerClock() {
+  let time = 0;
+  jest.useFakeTimers();
+  const clock = spyOn(Date, "now").mockImplementation(() => time);
+  return {
+    pass(ms: number, to: number) {
+      time = to;
+      act(() => {
+        jest.advanceTimersByTime(ms);
+      });
+    },
+    set: (to: number) => {
+      time = to;
+    },
+    [Symbol.dispose]() {
+      clock.mockRestore();
+      jest.useRealTimers();
+    },
+  };
+}
+
+test("the show after next comes up too when a timer runs a moment early", () => {
+  using clock = computerClock();
+  const guide = { programmes: shows([0, 60_000, 120_000]), live: null };
+  let now = 0;
   const page = renderHook(() => {
-    seen.push(useRadioBoundaryClock([{ programmes, live: null }]));
+    now = useRadioBoundaryClock([guide]);
   }, undefined);
-  for (const early of [59_990, 120_005]) {
-    time = early;
-    act(() => {
-      jest.advanceTimersByTime(61_000);
-    });
-  }
-  expect(seen.at(-1)).toBeGreaterThanOrEqual(120_000);
+  clock.pass(60_000, 59_990);
+  clock.pass(10, 60_000);
+  expect(now).toBe(60_000);
+  clock.pass(60_000, 120_005);
+  expect(now).toBe(120_005);
   page.end();
-  mock.restore();
-  jest.useRealTimers();
+});
+
+test("a show that is weeks away leaves today's as they are", () => {
+  using clock = computerClock();
+  const guide = { programmes: shows([30 * day]), live: null };
+  let now = 0;
+  const page = renderHook(() => {
+    now = useRadioBoundaryClock([guide]);
+  }, undefined);
+  clock.pass(60_000, 60_000);
+  expect(now).toBeLessThanOrEqual(60_000);
+  page.end();
+});
+
+test("the radio finds back once the computer's clock is set right", () => {
+  using clock = computerClock();
+  clock.set(5 * day);
+  const guide = { programmes: shows([day], day), live: null };
+  let now = 0;
+  const page = renderHook(() => {
+    now = useRadioBoundaryClock([guide]);
+  }, undefined);
+  expect(now).toBe(5 * day);
+  clock.pass(60_000, day + 60_000);
+  expect(now).toBe(day + 60_000);
+  page.end();
+});
+
+test("Home shows what is on now, also when a timer runs a moment early", () => {
+  using clock = computerClock();
+  const credentials = { origin: "", token: "" };
+  const client = createQueries();
+  client.setQueryData(radioFavoritesListQuery(credentials).queryKey, {
+    favorites: [standIn<RadioStation>({ id: "one", name: "One" })],
+    places: {},
+  });
+  client.setQueryData(radioProgrammesQuery(credentials).queryKey, {
+    one: { programmes: shows([0, 30_000], 30_000), live: null },
+  });
+  let title: string | undefined;
+  const page = renderHook(
+    () => {
+      title = useOnAir().show("one")?.title;
+    },
+    undefined,
+    (hook) =>
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(
+          SessionGateContext,
+          { value: standIn<SessionGateValue>({ connected: true }) },
+          createElement(
+            ShellContext,
+            { value: standIn<ShellValue>({ credentials }) },
+            hook
+          )
+        )
+      )
+  );
+  expect(title).toBe("At 0");
+  clock.pass(30_000, 29_995);
+  clock.pass(5, 30_000);
+  expect(title).toBe("At 30000");
+  page.end();
+  client.clear();
 });

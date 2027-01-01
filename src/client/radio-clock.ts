@@ -3,6 +3,32 @@ import { useEffect, useState } from "react";
 import type { RadioGuide, RadioProgrammeDetails } from "../shared/radio";
 import { useDurationClock } from "./components/DurationBar";
 
+const longestWaitMs = 60_000;
+
+export function useWakeAt(
+  next: number,
+  now: number,
+  setNow: (now: number) => void
+) {
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A timer waits for the computer's clock, which can be set to another time meanwhile.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const wait = () => {
+      const left = Math.max(1, next - Date.now());
+      timer = setTimeout(
+        () => {
+          const time = Date.now();
+          if (time >= next || time < now) setNow(time);
+          else wait();
+        },
+        Math.min(left, longestWaitMs)
+      );
+    };
+    wait();
+    return () => clearTimeout(timer);
+  }, [next, now, setNow]);
+}
+
 export function useRadioBoundaryClock(
   guides: RadioGuide[] = [],
   programme?: Pick<RadioProgrammeDetails, "start" | "end" | "expiresAt"> | null
@@ -22,15 +48,7 @@ export function useRadioBoundaryClock(
       turn(end);
     }
   }
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A timer waits for the next show to start or end.
-  useEffect(() => {
-    if (!Number.isFinite(next)) return;
-    const timer = setTimeout(
-      () => setNow(Math.max(Date.now(), next)),
-      Math.max(0, next - Date.now())
-    );
-    return () => clearTimeout(timer);
-  }, [next]);
+  useWakeAt(next, now, setNow);
   return now;
 }
 
