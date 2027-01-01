@@ -18,9 +18,9 @@ the same public network runtime. A link to an audio or video file, an HLS
 playlist or an M3U list plays as it is. A page plays its own player: the stream
 Kit ranks first from its media tags, JSON-LD or player data, or, with no
 stream, its one embedded YouTube player, which plays through Couch's YouTube
-path. Any other link fails with "This website isn't supported." A page that doesn't
+path. Any other link fails with "Couch can't play from this website." A page that doesn't
 answer (no connection, the 6-second deadline, a 5xx or a 429) fails with the
-retryable "The website did not respond. Try again shortly." instead. Couch runs
+retryable "The website didn't answer. Try again shortly." instead. Couch runs
 no site-specific extractor of its own.
 
 ## Public network boundary
@@ -76,43 +76,12 @@ pairing, playback and output consent; Core alone keeps manifest and image URLs.
 Image acceptance uses the bytes' signature and dimensions, not the URL or
 Content-Type (Twitch and YouTube mislabel theirs).
 
-## 123MoviesFree
+## 123MoviesFree, AnimeSaturn and AnimeUnity
 
-Catalogue at `https://ww8.123moviesfree.net`: films `/movie/<slug>-<id>/`, TV
-seasons `/season/<slug>-<id>/`; Couch marks the selected episode as `?episode=N`.
-
-- Player metadata (`https://ployan.me/watch/`, `/get/<token>`): the token is
-  salt-IV-ciphertext in hex, AES-GCM with a PBKDF2-SHA256 key from the public
-  string `player` (1,000 iterations), over `id+episode+server+timestamp`.
-- Server 1 answers `mode: "direct"` with `/hls/<info>/master.m3u8`; for some
-  titles that manifest returns HTTP 502 from the provider. Couch then tries
-  Server 2 once: its `embed` answer maps through Emboser to VidNest Beta
-  (`new.vidnest.fun/flixhq/...`, nonce-checked AES-GCM). Only that path is
-  implemented; other embed players were unreliable or need script execution.
-- Subtitles: `/sub/<token>/index.json`, WebVTT only, at most 16 tracks.
-
-## AnimeSaturn
-
-`https://animesaturn.ro/`: catalogue `/anime/`, titles `/anime/<slug>/`, episodes
-at their own root page. Episode lists load in chunks of 50 via
-`POST /wp-admin/admin-ajax.php` (`action=miruro_load_eplchunk`, with the nonce and
-series ID from the title page). Players publish their source as a literal
-(`var src`, `var primary`); Kit tries HD (Streampeaker HLS or progressive MP4,
-probed with a one-byte range) before Mega.
-
-## AnimeUnity
-
-Kit reads the site from its own mirror list; saved IDs stay canonical to `.so`,
-and the transport maps them. Titles are `/anime/{id}-{slug}`, episodes add
-a database ID (not the episode number).
-
-- Search: `/archivio?title=` (`records` on `<archivio>`); more pages:
-  `POST /archivio/get-animes` with the page's CSRF token and session cookies.
-- Episodes come in ranges of 120 (`/info_api/{id}/{n}?start_range=&end_range=`).
-- The player embeds `vixcloud.<tld>`; Kit reads `window.masterPlaylist` and
-  builds the HLS URL as the site's script does (adding `h=1` for FHD).
-- On a failure, Kit tries its next mirror, and Couch follows a catalogue
-  redirect to another AnimeUnity domain that keeps the same path.
+Kit reads these sites and their players. Couch marks the selected 123MoviesFree
+episode as `?episode=N`. AnimeUnity's saved IDs stay canonical to `.so`, and the
+transport maps them. On a failure, Kit tries its next mirror, and Couch follows a
+catalogue redirect to another AnimeUnity domain that keeps the same path.
 
 ## Mixcloud
 
@@ -128,19 +97,7 @@ and says how long to wait.
 ## Radio archives
 
 Past episodes of the stations in avoid radio, each read by Kit's `Radio` from the
-station's own public API:
-
-| Station | Search | Lists | Episode recording |
-| --- | --- | --- | --- |
-| Lyl Radio | `strapi.lyl.live/api/lyl/search?q=` | GraphQL `episodesByShow`; a residents page by style (`/shows/residents?styles=`) is `showsByStyles`, then every show's episodes | `audio.url`, else SoundCloud, else Mixcloud |
-| NTS | `/api/v2/search` | `/api/v2/shows/<show>/episodes`, 12 per page | `audio_sources` (SoundCloud or Mixcloud) |
-| Cashmere Radio | WordPress `episode?search=` and show pages | `episode?categories=` (the show's category) | `episode_mixcloud_link` |
-| Sygma Radio | the catalogue embedded in its home page, kept an hour | `backend.radio.syg.ma/shows/<show>.json` | `mc_link` |
-| HKCR | `cms.hkcr.live/shows/search` | `/shows?residents=` | `mixFile.url`, else the Mixcloud player's `feed`, else YouTube |
-| Internet Public Radio | `/api/search` | Sanity GROQ by resident or series | `audioUrl` (SoundCloud or Mixcloud) |
-| Radio BlackOut | WordPress `podcast?search=` (titles) | `podcast?podcastfilter=` (the show's filter) | the post's `<audio>`/`<source>`, else a SoundCloud or Mixcloud player |
-| Resonance Extra | series names from `/api/series_index`, kept a day | `/api/series/<series>` | `mixcloud_stream_url`, or the original broadcast's for a repeat |
-| Radio Alhara | its Mixcloud uploads, kept a day | — (Mixcloud items) | Mixcloud |
+station's own public API. Radio Alhara's are its Mixcloud uploads.
 
 - Links classify without fetching, by Kit's own rules (`archiveLink` in
   `src/shared/archives.ts`, `mixcloudLink` in `src/shared/mixcloud.ts`): an
@@ -163,16 +120,12 @@ station's own public API:
 ## Bandcamp artists and labels
 
 An artist's or a label's site (`<artist>.bandcamp.com`) opens with all its
-releases, read from its `/music` page: the first 16 are in the HTML, the others in
-the grid's `data-client-items`.
+releases.
 
 ## Bandcamp fan pages
 
-A fan's collection (`bandcamp.com/<fan>`) and wishlist (`/<fan>/wishlist`) read
-the page's `pagedata` literal (fan ID, first items, paging token), then page with
-the site's own `POST /api/fancollection/1/{collection,wishlist}_items`. Kit uses
-the public Bandcamp storefront with an explicit user agent and no redirects.
-**Play all** and **Queue all** read 100 releases per request, keeping up to
+A fan's collection (`bandcamp.com/<fan>`) and wishlist (`/<fan>/wishlist`) open
+page by page. **Play all** and **Queue all** read 100 releases per request, keeping up to
 500 tracks plus four spare releases to replace failures. Core reads up to four
 albums concurrently and preserves track order. Play all starts on the
 first page's first four albums and adds the rest to the same Autoplay once read;
@@ -184,8 +137,6 @@ and the fan has more, the Device that pressed Play all says how many play.
 Kit reads sets and profiles, including reposts, using SoundCloud's public API.
 A profile's likes, reposts, tracks and popular tracks play whole, by their own
 links; its sets and albums are opened to choose from.
-For sets it loads missing track details only for the requested slice in batches
-of up to 50. Profiles retain the upstream cursor, including across sparse pages.
 
 ## Spotify
 

@@ -41,8 +41,8 @@ Phones and laptops that only join don't install anything.
 | Linux | `.AppImage` | x86_64, FUSE 2, `libgbm1`, `pulseaudio-utils` and PulseAudio or `pipewire-pulse` |
 | Linux Mint, Ubuntu, Debian | `.deb` | x86_64; `sudo apt install ./couch_<version>_amd64.deb` installs its sound dependencies |
 
-See the [installation notes](docs/usage.md#install) for macOS's first launch,
-Windows's SmartScreen prompt and Linux sound, and the
+See the [installation notes](docs/usage.md#install) for macOS's first launch
+and Windows's SmartScreen prompt, [sound on Linux](docs/sound.md) and the
 [download page](https://couch.avoid.quest/download) to make a computer a
 dedicated TV.
 

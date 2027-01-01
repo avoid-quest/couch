@@ -80,5 +80,4 @@ ordered generations, mono ingest, channel/buffer restarts, map mismatch, mute an
 cancellation. Authority tests reject unavailable/malformed maps before permission
 or restart and cover exact hidden-frame grants. These fixtures do not prove device
 capture, microphone permission attribution in the signed package, Intel Ventura
-runtime, 44.1 kHz hardware changes or physical browser-output fidelity. Historical
-native-audience experiments remain recovery evidence, not current support claims.
+runtime, 44.1 kHz hardware changes or physical browser-output fidelity.

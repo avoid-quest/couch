@@ -68,11 +68,9 @@ A new scene starts there.
   Couch doesn't promise a coherent field from scattered phones.
 - **Not a cloud service.** It runs on your own network; nobody needs an
   account.
-- **Not a library manager.** Local files and media servers were removed;
-  Couch plays the internet, radio, TV playlists and live sources.
+- **Not a library manager.** It plays no local files or media servers, but the internet, radio, TV playlists and live sources.
 
 ## How we'll know
 
-A claim moves from this page to the website only when [claims](claims.md) has
-evidence for it at the scale the copy implies. Each [story](../stories/README.md)
-says what works today.
+A claim moves from this page to the website only when it works at the scale the
+copy implies. Each [story](../stories/README.md) says what works today.

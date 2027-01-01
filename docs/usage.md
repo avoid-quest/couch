@@ -10,10 +10,9 @@ screen or sound.
   Twitch, RaiPlay, public Bandcamp albums, tracks and fan collections,
   SoundCloud tracks, sets and profiles, and Mixcloud. These work directly
   through Kit. Another link plays when it is a media file or playlist, or when
-  its page has a player: an audio or video tag, or one embedded YouTube video. Any other link shows **This website isn't
-  supported**. A
-  website that doesn't answer shows **The website did not respond. Try again
-  shortly.** with **Try again**.
+  its page has a player: an audio or video tag, or one embedded YouTube video. Any other link shows **Couch can't play from
+  this website.** A website that doesn't answer shows **The website didn't answer. Try
+  again shortly.** with **Try again**.
 - **Spotify** search and track, album, playlist and artist links, each track
   played from its YouTube match. See [providers](providers.md).
 - **StreamingCommunity, 123MoviesFree, AnimeSaturn and AnimeUnity** catalogues.
@@ -30,7 +29,7 @@ screen or sound.
 While something plays, **Identify song** recognizes a short excerpt of it
 ([song recognition](identify-song.md)).
 
-Local files, media folders, the music library and Jellyfin were removed.
+Couch plays no local files and no media servers.
 
 ## What plays where
 

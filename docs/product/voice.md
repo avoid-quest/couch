@@ -51,7 +51,7 @@ Keep these apart everywhere. Mixing them is the most common way to overclaim.
 | **preview** | Every current download | "beta", "stable", "release" |
 
 Protocols, codecs, clocks and buffer sizes belong in the docs a curious reader
-reaches second (architecture, live-inputs, specs), never in a headline. Say
+reaches second (architecture, live-inputs), never in a headline. Say
 "fast" or "a few seconds behind"; link to how.
 
 ## When something happened or failed
@@ -73,7 +73,7 @@ reaches second (architecture, live-inputs, specs), never in a headline. Say
 
 ## Checks before publishing
 
-1. Does every capability sentence have a row in [claims](claims.md)?
+1. Does a [story](../stories/README.md) or a doc say that every capability works today?
 2. Is anything not yet in a preview labelled as where Couch is going?
 3. Would someone who has never heard of Couch know it's a media player after
    the first sentence?

@@ -69,8 +69,7 @@ wrong clock still shows the right time.
   once two seconds of it are decoded. A station, a file that comes no faster than
   it plays, and a relaxed share are heard a second after Core has the first of
   them, so a busy moment of the source makes no gap. Live has no shared delay:
-  each listener plays it as soon as it can (below). Settings saved with the old **Playback buffer floor** still
-  load; the floor is ignored.
+  each listener plays it as soon as it can (below).
 - Which player a page uses (`sendspin.ts` `playsWorklets`):
 
   | Device | Live | A group | Why |
