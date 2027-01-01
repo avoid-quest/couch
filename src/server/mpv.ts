@@ -164,7 +164,7 @@ export function createMpv(report: (state: PlayerState) => void) {
           publish({ status: status() });
         } else if (message.event === "end-file" && message.reason !== "stop") {
           finished = true;
-          if (typeof message.file_error === "string")
+          if (message.file_error && typeof message.file_error === "string")
             logMpv(message.file_error);
           publish(
             message.reason === "eof"

@@ -65,7 +65,7 @@ test("mpv cancels retired loads and preserves controls through cache stalls", ()
     await event({event:"property-change",name:"pause",data:false});
     assert.equal(reports.at(-1).status,"playing");
     await event({event:"property-change",name:"paused-for-cache",data:true});
-    await event({event:"end-file",reason:"eof"});
+    await event({event:"end-file",reason:"eof",file_error:""});
     await event({event:"property-change",name:"duration"});
     await event({event:"property-change",name:"pause",data:false});
     assert.equal(reports.at(-1).status,"ended","unloading the finished file must not revive loading or playing");
