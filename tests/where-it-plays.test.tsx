@@ -17,7 +17,7 @@ mock.module("@avoid.quest/ui", () => ({
 }));
 const { DevicesButton } = await import("../src/client/sections/mixer/DevicesButton");
 const { SessionGateContext } = await import("../src/client/session/gate-context");
-const { choosesHere, resumesSomewhere } = await import("../src/client/session/where-it-plays");
+const { choosesHere } = await import("../src/client/session/where-it-plays");
 const { loadDeviceId } = await import("../src/client/session/device-id");
 await loadDeviceId();
 
@@ -155,20 +155,4 @@ test("with shared requests off, a waiting source opens only in the window that p
   expect(mount("p:here:1")).toBe(true);
   expect(mount("p:here:1", "p:here:1")).toBe(false);
   expect(mount("p:here:2", "p:here:1")).toBe(true);
-});
-
-test("Play says where it plays only when a Playback had no device, and a shared source waits instead", () => {
-  const film = {
-    player: { playbackId: "film" },
-    outputs: [],
-    queue: [{ id: "e", title: "Film", source: "web:film" }],
-    currentEntryId: "e",
-  } as unknown as ClientSessionState;
-  const play = { type: "pause", playbackId: "film", paused: false } as const;
-  const tv = { deviceId: "tv", picture: true, sound: true };
-  expect(resumesSomewhere(play, film)).toBe(true);
-  expect(resumesSomewhere({ ...play, paused: true }, film)).toBe(false);
-  expect(resumesSomewhere(play, { ...film, outputs: [tv] } as ClientSessionState)).toBe(false);
-  const shared = { ...waiting(1), player: film.player } as ClientSessionState;
-  expect(resumesSomewhere(play, shared)).toBe(false);
 });

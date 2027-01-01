@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { keptOrder } from "../src/client/sections/home/home-rows";
+import { arrangeHome, keptOrder } from "../src/client/sections/home/home-rows";
 
 const ids = (items: { id: string }[]) => items.map((item) => item.id);
 const order = ["nts-1", "nts-2", "lyl", "sygma"];
@@ -25,4 +25,22 @@ test("items Home hasn't shown yet follow the ones it has, in their own order", (
     "new-b",
     "new-a",
   ]);
+});
+
+test("the first row that has something leads Home, and one that isn't known yet keeps the place", () => {
+  const rows = (["continue", "new", "radio"] as const).map((id) => ({ id, shown: true }));
+  const lead = (filled: Record<string, boolean | undefined>, isFirstVisit = false) =>
+    arrangeHome(rows, (id) => filled[id], isFirstVisit).lead;
+  expect(lead({ continue: true, new: true, radio: true })).toBe("continue");
+  expect(lead({ continue: false, new: true, radio: true })).toBe("new");
+  // Else the page would jump once Core says what was left halfway.
+  expect(lead({ continue: undefined, new: true, radio: true })).toBe("continue");
+  expect(lead({ continue: false, new: false, radio: false })).toBeUndefined();
+});
+
+test("on a first visit something to play leads, and what one follows comes under it", () => {
+  const rows = (["continue", "later", "new", "radio"] as const).map((id) => ({ id, shown: true }));
+  const home = arrangeHome(rows, () => undefined, true);
+  expect(home.lead).toBe("radio");
+  expect(ids(home.rows)).toEqual(["radio", "new", "continue", "later"]);
 });

@@ -3,9 +3,9 @@ import { Link } from "@tanstack/react-router";
 import type { IdentifiedSong } from "../../shared/identified-song";
 import { searchLocation } from "@/search-route";
 import { metaLine } from "@/media-caption";
-import { formatClock, formatDay, formatDuration, isToday } from "@/time-format";
+import { formatClock, formatDay, isToday, language } from "@/time-format";
 import { MediaArtwork } from "./MediaArtwork";
-import { Button, Item } from "@avoid.quest/ui";
+import { Button, Item, formatMediaDuration } from "@avoid.quest/ui";
 
 /** A found song searches Couch's audio sources, including music videos. */
 export function IdentifiedSongItem({
@@ -29,7 +29,8 @@ export function IdentifiedSongItem({
       <MediaArtwork
         thumbnail={track?.artworkUrl}
         title={title}
-        className="aspect-square size-14 shrink-0 rounded-sm object-contain"
+        whole
+        className="aspect-square size-14 rounded-sm"
       />
       <span className="grid min-w-0 flex-1 gap-0.5">
         <span
@@ -52,7 +53,7 @@ export function IdentifiedSongItem({
             `Identified ${isToday(entry.sampledAt) ? "" : `on ${formatDay(entry.sampledAt)} `}at `}
           <time dateTime={time.toISOString()}>
             {history
-              ? time.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })
+              ? time.toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })
               : formatClock(time.getTime())}
           </time>
         </span>
@@ -83,20 +84,19 @@ export function IdentifiedSongItem({
       {onPlayFrom && heardIn.position !== undefined && (
         <Button
           variant="ghost"
-          size="sm"
           className="tabular-nums"
-          aria-label={`Play ${heardIn.title} from ${formatDuration(heardIn.position)}`}
-          title={`Play from ${formatDuration(heardIn.position)}`}
+          aria-label={`Play ${heardIn.title} from ${formatMediaDuration(heardIn.position)}`}
+          title={`Play from ${formatMediaDuration(heardIn.position)}`}
           onClick={() => onPlayFrom(heardIn.position!)}
         >
           <Play aria-hidden="true" />
-          {formatDuration(heardIn.position)}
+          {formatMediaDuration(heardIn.position)}
         </Button>
       )}
       {onDismiss && (
         <Button
           variant="ghost"
-          size="icon-sm"
+          size="icon"
           aria-label="Clear result"
           title="Clear result"
           onClick={onDismiss}

@@ -1,21 +1,25 @@
 /**
  * Artwork's true shape, one per kind of item: 2:3 posters for films and series, 16:9 frames for videos and streams,
- * squares for music and stations, circles for people and channels. Tiles and rows draw it, and the Stage (Home's hero, Details); a shelf or a
- * list takes its majority shape, so its tiles line up, and an item of another shape is contained in that frame.
+ * squares for music, stations, people and channels. A picture that has loaded shows in its own.
  */
 import type { ForLaterItem } from "../shared/for-later";
 import { musicProviders, providerNames, type ProviderItem } from "../shared/providers";
 import type { HistoryItem } from "../shared/viewing";
 import { savedSourceLabel } from "./saved-source";
 
-export type ArtShape = "poster" | "square" | "video" | "round";
+export type ArtShape = "poster" | "square" | "video";
 export type ArtKind = "media" | "episode" | "collection" | "channel" | "station";
 
+/** Each kind's shape, as width over height, until the picture's own is known. */
+export const shapeRatio = {
+  video: 16 / 9,
+  poster: 2 / 3,
+  square: 1,
+} as const satisfies Record<ArtShape, number>;
 export const artAspect = {
   poster: "aspect-[2/3]",
   square: "aspect-square",
   video: "aspect-video",
-  round: "aspect-square rounded-full",
 } as const satisfies Record<ArtShape, string>;
 
 // The catalogues' films and series come as posters; their episodes are frames from the episode.
@@ -29,13 +33,16 @@ export const hasOnlySound = (source: string | undefined) =>
 /** `source` is where the item comes from as people know it (sourceLabel, a provider's name, "Radio"). */
 export function artShape(source: string | undefined, kind: ArtKind = "media"): ArtShape {
   if (kind === "station" || source === "Radio") return "square";
-  if (kind === "channel") return "round";
+  if (kind === "channel") return "square";
   if (music.has(source ?? "")) return "square";
   // Twitch's only lists are its categories, whose box art is a poster.
   if (source === "Twitch" && kind === "collection") return "poster";
   return catalogues.has(source ?? "") && kind !== "episode" ? "poster" : "video";
 }
 
+/** An episode is a frame, the rest go by their source. */
+export const itemShape = (source: string | undefined, episode: boolean) =>
+  artShape(source, episode ? "episode" : "media");
 /** A provider's item by its kind; `source` is the provider's name. */
 export const providerItemShape = (
   source: string,
@@ -51,10 +58,9 @@ export const providerItemShape = (
           ? "episode"
           : "media",
   );
-export const historyShape = (item: HistoryItem) =>
-  artShape(item.sourceLabel, item.collection ? "episode" : "media");
+export const historyShape = (item: HistoryItem) => itemShape(item.sourceLabel, !!item.collection);
 export const savedShape = (item: ForLaterItem) =>
-  artShape(savedSourceLabel(item), item.collection ? "episode" : "media");
+  itemShape(savedSourceLabel(item), !!item.collection);
 
 /** The shape most of a shelf's or a list's items have; a tie keeps the first item's. */
 export function majorityShape(shapes: readonly ArtShape[], fallback: ArtShape = "video"): ArtShape {
@@ -64,7 +70,3 @@ export function majorityShape(shapes: readonly ArtShape[], fallback: ArtShape = 
   for (const [shape, count] of counts) if (count > (counts.get(best) ?? 0)) best = shape;
   return best;
 }
-
-/** Square and round art are the same picture, so one never letterboxes in the other's frame. */
-export const fillsFrame = (own: ArtShape, frame: ArtShape) =>
-  own === frame || (own !== "poster" && own !== "video" && frame !== "poster" && frame !== "video");

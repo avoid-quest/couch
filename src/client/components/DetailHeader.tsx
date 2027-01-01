@@ -1,52 +1,22 @@
-import { Bookmark } from "lucide-react";
-import {
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ComponentProps,
-  type ReactNode,
-} from "react";
-import { Stage, StageTitle } from "@/components/Stage";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { BigPicture } from "@/components/BigPicture";
 import { ContentLink } from "@/components/ContentLink";
-import { Button } from "@avoid.quest/ui";
+import { Button, formatMediaDuration } from "@avoid.quest/ui";
 import { ProgressLine } from "@/components/DurationBar";
 import { FROM_START, usePlayOn } from "@/components/PlayOn";
 import { PlayButton } from "@/components/PlayButton";
+import { SaveToggle } from "@/components/SaveToggle";
 import { ItemMenu, useItemMenu, type MenuAction } from "@/components/RowMenu";
 import type { ArtShape } from "@/art-shape";
 import { metaLine, withoutUrls } from "@/media-caption";
-import { formatDuration } from "@/time-format";
 import { cn } from "@/lib/utils";
 import type { CoverSizes } from "../../shared/media";
 import type { PlayOutput } from "../../shared/play-on";
 
 type Verb = { label: string; run: () => void; disabled?: boolean };
 
-/** A header's verbs: on a phone the primary takes the line, and the verb that starts the next pulls back by its padding
- * so its word or glyph lines up with the title above; a row that starts on a glyph (a channel's Save) pulls it back too.
- * An open menu's focus guards and Play's line about its place stand beside the verbs and don't count. */
-export const verbRow =
-  "flex flex-wrap items-center gap-2 [&>[data-size=icon-lg]:nth-child(1_of_[data-size])]:-ml-3 max-md:[&>[data-size=lg]:nth-child(1_of_[data-size])]:w-full max-md:[&>[data-size=lg]:nth-child(1_of_[data-size])~[data-size=lg]:nth-child(2_of_[data-size])]:-ml-5 max-md:[&>[data-size=lg]:nth-child(1_of_[data-size])~[data-size=icon-lg]:nth-child(2_of_[data-size])]:-ml-3";
-
-/** Save as a bookmark that fills once saved: one fixed-width toggle, so Saved moves nothing beside it. */
-function SaveToggle({
-  saved,
-  ...props
-}: { saved: boolean } & Omit<ComponentProps<typeof Button>, "children">) {
-  return (
-    <Button
-      variant="ghost"
-      size="icon-lg"
-      aria-label="Save"
-      aria-pressed={saved}
-      title={saved ? "Remove from Saved" : "Save"}
-      {...props}
-    >
-      <Bookmark aria-hidden="true" className={cn(saved && "fill-current")} />
-    </Button>
-  );
-}
+/** A header's verbs, in one row: on a phone the first takes what the others leave. */
+export const verbRow = "verbs";
 
 /** A synopsis without bare addresses, three lines until More. */
 export function Description({ text, className }: { text?: string | null; className?: string }) {
@@ -67,12 +37,12 @@ export function Description({ text, className }: { text?: string | null; classNa
   }, [shown, open]);
   if (!shown) return null;
   return (
-    <div className={cn("grid max-w-prose justify-items-start", className)}>
+    <div className={cn("grid max-w-[32.5rem] justify-items-start", className)}>
       <p
         ref={body}
         id={id}
         className={cn(
-          "whitespace-pre-line text-sm leading-relaxed break-words text-muted-foreground",
+          "whitespace-pre-line text-body break-words text-soft",
           !open && "line-clamp-3",
         )}
       >
@@ -81,7 +51,6 @@ export function Description({ text, className }: { text?: string | null; classNa
       {(long || open) && (
         <Button
           variant="ghost"
-          size="sm"
           aria-expanded={open}
           aria-controls={id}
           className="-ml-2 px-2"
@@ -95,10 +64,8 @@ export function Description({ text, className }: { text?: string | null; classNa
 }
 
 /**
- * An item or collection page's top, a Stage (Stage.tsx) as Home's hero is: the picture at the right under the header,
- * then at the bottom left the trail, the title at display size, one muted meta line ending in its links ("YouTube,
- * Blender"; its length too until it's started), how far it got as Home's progress line, then one row of verbs before the synopsis: Play or Resume with every other
- * way to play it (PlayButton), and Save, with anything else in one "…" menu. The row is one focus stop per verb, and its first enabled verb is where the page starts.
+ * An item's or a collection's page begins with its big picture: the trail, the title, one line ending in its links, how far
+ * one got, then the verbs before the synopsis. The first verb one can press is where the page starts.
  */
 export function DetailHeader({
   title,
@@ -109,7 +76,7 @@ export function DetailHeader({
   thumbnail,
   images,
   shape = "video",
-  fit,
+  logo,
   duration,
   position,
   progress,
@@ -132,13 +99,13 @@ export function DetailHeader({
   thumbnail?: string;
   images?: CoverSizes;
   shape?: ArtShape;
-  /** Logos keep their margins: contain them in the frame. */
-  fit?: "contain";
+  /** A mark, which keeps its margins. */
+  logo?: boolean;
   duration?: number | null;
   position?: number;
   /** Progress the item's own position doesn't give (a broadcast's window), in the progress line's place. */
   progress?: ReactNode;
-  /** Play, Resume or Play all; `aria` names what plays when it isn't the title (a station's show). */
+  /** Play, Continue or Play all; `aria` names what plays when it isn't the title (a station's show). */
   play?: Verb & { aria?: string };
   fromStart?: Omit<Verb, "label">;
   next?: Omit<Verb, "label">;
@@ -153,6 +120,21 @@ export function DetailHeader({
 }) {
   const { queueAllowed } = usePlayOn();
   const queueDisabled = queue?.disabled || queueAllowed === false;
+  const ways: MenuAction[] = [
+    ...(playOn
+      ? [
+          {
+            label: "Play on",
+            playOn: playOn.run,
+            disabled: playOn.disabled,
+            soundOnly: playOn.soundOnly,
+          },
+        ]
+      : []),
+    ...(fromStart ? [{ label: FROM_START, ...fromStart }] : []),
+    ...(next ? [{ label: "Play next", ...next }] : []),
+    ...(queue ? [queue] : []),
+  ];
   const rest = useItemMenu(more);
   // Navigation passes disabled controls by, so the page starts on the first verb you can press.
   const first = [
@@ -162,37 +144,38 @@ export function DetailHeader({
   ].find(Boolean);
   const verbs = !!(play || queue || save || more.length);
   const started = !!position && !!duration;
-  const line = metaLine(meta, duration != null && !started && formatDuration(duration));
+  const line = metaLine(meta, duration != null && !started && formatMediaDuration(duration));
   return (
-    <Stage
+    <BigPicture
+      low
       data-detail-header
-      thumbnail={thumbnail ?? ""}
+      thumbnail={thumbnail}
       images={images}
       shape={shape}
-      fit={fit}
+      logo={logo}
       title={title}
+      titled={
+        titleHref && (
+          <ContentLink href={titleHref} className="no-underline hover:underline">
+            {title}
+          </ContentLink>
+        )
+      }
+      above={trail}
+      line={
+        (line || context || started || progress) && (
+          <div className="grid gap-2">
+            <p className="detail-meta">
+              {line && <span>{line}</span>}
+              {context}
+            </p>
+            {started ? <ProgressLine position={position} duration={duration} /> : progress}
+          </div>
+        )
+      }
     >
-      <div className="grid w-full justify-items-start gap-3">
-        {trail}
-        <StageTitle title={title}>
-          {titleHref ? (
-            <ContentLink href={titleHref} className="no-underline hover:underline">
-              {title}
-            </ContentLink>
-          ) : undefined}
-        </StageTitle>
-      </div>
-      {(line || context || started || progress) && (
-        <div className="grid w-full justify-items-start gap-2">
-          <p className="detail-meta text-base text-muted-foreground">
-            {line && <span>{line}</span>}
-            {context}
-          </p>
-          {started ? <ProgressLine position={position} duration={duration} /> : progress}
-        </div>
-      )}
       {verbs && (
-        <div data-nav-row className={cn("mt-1 w-full", verbRow)}>
+        <div data-nav-row className={verbRow}>
           {play ? (
             <PlayButton
               pageFirst={first === "play"}
@@ -201,21 +184,7 @@ export function DetailHeader({
               label={play.label}
               disabled={play.disabled}
               onPlay={play.run}
-              actions={[
-                ...(playOn
-                  ? [
-                      {
-                        label: "Play on",
-                        playOn: playOn.run,
-                        disabled: playOn.disabled,
-                        soundOnly: playOn.soundOnly,
-                      },
-                    ]
-                  : []),
-                ...(fromStart ? [{ label: FROM_START, ...fromStart }] : []),
-                ...(next ? [{ label: "Play next", ...next }] : []),
-                ...(queue ? [queue] : []),
-              ]}
+              actions={ways}
             />
           ) : (
             // Nothing to play now, as while a series' last episode plays: what it can still do stands for itself.
@@ -223,8 +192,7 @@ export function DetailHeader({
               {queue && (
                 <Button
                   data-page-first={first === "queue" || undefined}
-                  variant="ghost"
-                  size="lg"
+                  variant="secondary"
                   disabled={queueDisabled}
                   onClick={queue.run}
                 >
@@ -233,8 +201,7 @@ export function DetailHeader({
               )}
               {next && (
                 <Button
-                  variant="ghost"
-                  size="lg"
+                  variant="secondary"
                   disabled={next.disabled || queueAllowed === false}
                   onClick={next.run}
                 >
@@ -251,12 +218,11 @@ export function DetailHeader({
               onClick={save.run}
             />
           )}
-          {/* The page's own "…", always shown: the header is no item that reveals it. */}
-          <ItemMenu menu={rest} size="icon-lg" title={title} className="opacity-100" />
+          <ItemMenu variant="secondary" menu={rest} title={title} />
         </div>
       )}
       <Description text={description} />
       {children}
-    </Stage>
+    </BigPicture>
   );
 }

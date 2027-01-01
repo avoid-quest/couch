@@ -1,7 +1,5 @@
 import { memo } from "react";
-import { ToggleGroup, ToggleGroupItem } from "@avoid.quest/ui";
-import { choiceTabIndex } from "@/components/ChoiceGroup";
-import { underlined } from "@/components/ContentFilters";
+import { FilterChoice, Strip } from "@/components/ContentFilters";
 import { FilterSelect } from "@/components/FilterSelect";
 import { canReturn, houseSource, type SearchKind } from "@/search";
 import { chipScopes, chooseScope, isChosen, type SearchScope } from "@/search-palette";
@@ -25,17 +23,13 @@ export const SearchFilters = memo(
       item.kind ? [{ ...item, value: item.kind }] : [],
     );
     const chosen = kinds.find((item) => isChosen(scope, item));
-    const choose = (value?: SearchKind) => {
-      const item = kinds.find((kind) => kind.value === (value ?? scope.kind));
+    // A press on the chosen kind takes it back (chooseScope).
+    const choose = (value: SearchKind | undefined) => {
+      const item = kinds.find((kind) => kind.value === value);
       if (item) onChange(chooseScope(scope, item));
     };
     return (
-      <div
-        data-nav-row
-        role="group"
-        aria-label="Narrow the results"
-        className="flex min-w-0 items-center gap-2"
-      >
+      <Strip label="Narrow the results">
         <FilterSelect
           label="Source"
           value={scope.source}
@@ -46,29 +40,15 @@ export const SearchFilters = memo(
               .filter((source) => canReturn(source, scope.kind))
               .map((source) => ({ value: source, label: source })),
           ]}
-          className="shrink-0"
         />
-        {/* Its padding keeps the focus' outline clear of the clip. */}
-        <ToggleGroup
-          aria-label="Kind"
-          spacing={1}
-          loopFocus={false}
-          value={chosen ? [chosen.value] : []}
-          onValueChange={([next]) => choose(next)}
-          className="-my-1 min-w-0 flex-nowrap overflow-x-auto py-1 [scrollbar-width:none]"
-        >
-          {kinds.map((kind) => (
-            <ToggleGroupItem
-              key={kind.value}
-              value={kind.value}
-              tabIndex={choiceTabIndex(kinds, chosen?.value ?? "", kind.value)}
-              className={underlined}
-            >
-              {kind.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </div>
+        <FilterChoice
+          label="Kind"
+          value={chosen?.value}
+          onChange={choose}
+          onClear={() => choose(chosen?.value)}
+          options={kinds}
+        />
+      </Strip>
     );
   },
   (before, after) =>

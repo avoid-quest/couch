@@ -5,7 +5,7 @@ import { showsPicture } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
 import { canIdentify } from "../../../shared/identified-song";
 import { isRadio } from "../../../shared/radio";
-import { isAudioOnly } from "./player-presentation";
+import { hasPicture, isAudioOnly } from "./player-presentation";
 import { useWhatPlays } from "./useWhatPlays";
 
 /** What plays, as every part of the player reads it. */
@@ -13,7 +13,7 @@ export function usePlaying() {
   const { credentials, available, active, current } = useShell();
   const { state, connected, run, tvPresentation, playerTarget, localLiveSourceId } =
     useSessionGate();
-  const { show, title, artwork, station } = useWhatPlays();
+  const { show, title, episode, byline, artwork, station } = useWhatPlays();
   const player = state?.player;
   const playback = state?.playbacks?.find((playback) => playback.id === state.playback);
   // The picture shows on the Playback's picture outputs; every other window shows the artwork (#644 ticket 9).
@@ -26,9 +26,15 @@ export function usePlaying() {
     !!current &&
     !current.liveSourceId &&
     hasOnlySound(sourceLabel(current.source)) &&
-    !player?.tracks?.some((track) => track.kind === "video" && track.selected) &&
+    !hasPicture(player?.tracks) &&
     !isRadio(current);
-  const soundOnly = music || isAudioOnly(playback, current, player?.tracks);
+  // A film's tracks are known only once it has loaded: until then it isn't laid out as music.
+  const isOpening =
+    player?.status === "loading" &&
+    !playback?.audioOnly &&
+    !isRadio(current) &&
+    !current?.liveSourceId;
+  const soundOnly = music || (!isOpening && isAudioOnly(playback, current, player?.tracks));
   const artworkStage = soundOnly || !picture;
   return {
     credentials,
@@ -43,11 +49,12 @@ export function usePlaying() {
     player,
     show,
     title,
+    episode,
+    /** Whose it is, where no link says so. */
+    byline,
     artwork,
     station,
     radio: isRadio(current),
-    /** The album, set or show a song was played from, whose songs stand beside it. */
-    album: music ? current.collection : undefined,
     /**
      * Couch can listen to it and name its song. What a device shares comes past Core, and of music that still loads
      * nobody knows yet whether it is a song that names itself.

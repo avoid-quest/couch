@@ -126,10 +126,10 @@ export function FxControls({
       className="px-1"
     >
       <div data-nav-row className="flex min-h-11 items-center gap-2" title={unavailable}>
-        <Label htmlFor={id} className="flex-1 text-body font-normal">
+        <Label htmlFor={id} className="flex-1 text-sm font-normal">
           FX
         </Label>
-        <CollapsibleTrigger render={<Button variant="ghost" size="sm" />} aria-label="FX effects">
+        <CollapsibleTrigger render={<Button variant="ghost" />} aria-label="FX effects">
           Effects <ChevronDown aria-hidden="true" className={open ? "rotate-180" : undefined} />
         </CollapsibleTrigger>
         <Switch

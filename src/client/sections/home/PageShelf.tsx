@@ -5,7 +5,6 @@ import { artShape, majorityShape } from "@/art-shape";
 import { MediaTilesSkeleton } from "@/components/LoadingMedia";
 import { Shelf } from "@/components/Shelf";
 import { collectionLocation } from "@/detail-navigation";
-import { cn } from "@/lib/utils";
 import { pressPlays, shapeOf } from "@/sections/find/search-hits";
 import { SearchOnlineResults, type SearchResultSummary } from "@/sections/find/SearchOnlineResults";
 import { HitTile, SourcesUnanswered } from "@/sections/find/Hits";
@@ -74,13 +73,9 @@ export function PageShelf({
     }));
   const shape = majorityShape(hits.map(shapeOf), artShape(providerNames[provider], "episode"));
   return (
-    // Placeholders below the view hold still: their pulse is styled anew in every frame the page draws, such as a scroll's.
     <div
       ref={root}
-      className={cn(
-        "grid min-w-0 content-start gap-2",
-        !near && "**:data-[slot=skeleton]:animate-none",
-      )}
+      className="grid min-w-0 content-start gap-2"
       data-unsettled={(near !== false && loading && !lastHeight && !above) || undefined}
       style={loading ? { minHeight: lastHeight } : undefined}
     >
@@ -109,9 +104,7 @@ export function PageShelf({
           <MediaTilesSkeleton shape={shape} />
         ) : (
           hits.map((hit, index) => (
-            <li key={hit.id} className="flex shrink-0">
-              <HitTile natural hit={hit} shape={shape} showSource={false} pageFirst={index === 0} />
-            </li>
+            <HitTile key={hit.id} hit={hit} showSource={false} pageFirst={index === 0} />
           ))
         )}
       </Shelf>

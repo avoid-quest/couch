@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { ButtonLink } from "@/components/ButtonLink";
+import { ButtonLink } from "@avoid.quest/ui";
 import { cn } from "@/lib/utils";
 import { useSessionGate } from "@/session/session-context";
 import { settingsPages, type SettingsPage } from "../../../shared/settings-pages";

@@ -84,20 +84,20 @@ export function RemotePad({
   const button = (key: NavigationKey, label: string, icon: ReactNode) => (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       aria-label={`TV ${label}`}
+      title={label}
       disabled={!connected}
       onClick={() => navigate(key)}
-      className="h-16 touch:min-h-16 rounded-full text-base dark:bg-transparent dark:active:bg-foreground/15 [&_svg:not([class*='size-'])]:size-5"
+      className="h-14 [&_svg:not([class*='size-'])]:size-6"
     >
       {icon}
-      {label}
     </Button>
   );
   return (
     // A held Enter clicks a button again on each repeat; one physical press is one press on the TV.
     <div
-      className="mx-auto grid w-full max-w-72 gap-6"
+      className="mx-auto grid w-full max-w-72 gap-3"
       onKeyDown={(event) => {
         if (event.repeat && event.key === "Enter") event.preventDefault();
       }}
@@ -133,7 +133,7 @@ export function RemotePad({
             if (ok.current?.release() ?? true) navigate("select");
             ok.current = null;
           }}
-          className="absolute inset-[31%] h-auto rounded-full text-lg"
+          className="absolute inset-[31%] h-auto rounded-full text-sm"
         >
           OK
         </Button>
@@ -143,9 +143,6 @@ export function RemotePad({
         {button("home", "Home", <House aria-hidden="true" />)}
         {button("info", "Info", <Info aria-hidden="true" />)}
       </div>
-      <p className="-mt-3 text-center text-xs text-muted-foreground touch:hidden">
-        Arrow keys work on the pad.
-      </p>
     </div>
   );
 }

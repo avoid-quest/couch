@@ -1,5 +1,5 @@
 import type { Action, SessionState } from "../../shared/protocol";
-import { failed, type About } from "../toasts";
+import { failed } from "../toasts";
 import { ALREADY_QUEUED } from "../../shared/play-on";
 import { TOO_LATE } from "../../shared/undo";
 
@@ -138,46 +138,14 @@ export const hadHappened = (reason: unknown) =>
 const isTooLate = (reason: unknown) => reason instanceof Error && reason.message === TOO_LATE;
 
 /** The press on Undo. Try again stands beside what failed where the Undo `repeats`: a second time does no harm. */
-export function undoPress(
-  undo: () => Promise<unknown>,
-  isCurrent: () => boolean,
-  about?: About,
-  repeats = false,
-) {
+export function undoPress(undo: () => Promise<unknown>, isCurrent: () => boolean, repeats = false) {
   const press = () => {
     if (!isCurrent()) return;
     undo().catch((reason) => {
       if (!isCurrent()) return;
       const retry = repeats && !isTooLate(reason) ? press : undefined;
-      failed("Couldn't undo", reason, { about, retry });
+      failed("Couldn't undo", reason, { retry });
     });
   };
   return press;
-}
-
-/** The item an action is about, for the line's picture: its own, or what plays where it is about that. */
-export function aboutAction(action: Action, state: Seen): About | undefined {
-  const entry = (id: string | null | undefined) => state?.queue.find((item) => item.id === id);
-  switch (action.type) {
-    case "enqueue":
-      return action.entry;
-    case "enqueueProvider":
-    case "enqueueWeb":
-      return action.title ? { title: action.title, thumbnail: action.thumbnail } : undefined;
-    case "play":
-    case "remove":
-    case "move":
-      return entry(action.entryId);
-    case "pause":
-    case "seek":
-    case "stop":
-    case "volume":
-    case "mute":
-      return isStillNamed(action, state) &&
-        (!("playbackId" in action) || state?.player.playbackId === action.playbackId)
-        ? entry(state?.currentEntryId)
-        : undefined;
-    default:
-      return undefined;
-  }
 }

@@ -1,12 +1,12 @@
-export function formatDuration(seconds: number) {
-  const value = Math.max(0, Math.floor(seconds));
-  const hours = Math.floor(value / 3600);
-  const minutes = Math.floor((value % 3600) / 60);
-  return `${hours ? `${hours}:${String(minutes).padStart(2, "0")}` : minutes}:${String(value % 60).padStart(2, "0")}`;
-}
+/** Couch speaks English whatever the browser does, so its dates and numbers do too: day first, 24 hours. */
+export const language = "en-GB";
 
 // One for all: Up next says up to 500 times each second, and making a formatter is what costs.
-const clock = new Intl.DateTimeFormat([], { hour: "2-digit", minute: "2-digit", hour12: false });
+const clock = new Intl.DateTimeFormat(language, {
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
 /** A clock time as Couch says it everywhere, 24-hour ("18:05"). */
 export const formatClock = (at: number) => clock.format(at);
 
@@ -14,7 +14,7 @@ export function formatEndTime(seconds: number, now = Date.now()) {
   return formatClock(now + Math.max(0, seconds) * 1000);
 }
 
-/** When a device was last seen, as people say it: just now, 10 min ago, 3 hours ago, yesterday, Tuesday, Oct 3. */
+/** When a device was last seen, as people say it: just now, 10 min ago, 3 hours ago, yesterday, Tuesday, 3 Oct. */
 export function formatSeen(at: number, now = Date.now()) {
   const minutes = Math.floor((now - at) / 60_000);
   if (minutes < 1) return "just now";
@@ -26,8 +26,8 @@ export function formatSeen(at: number, now = Date.now()) {
   if (days === 1) return "yesterday";
   const date = new Date(at);
   return days < 7
-    ? date.toLocaleDateString(undefined, { weekday: "long" })
-    : date.toLocaleDateString(undefined, {
+    ? date.toLocaleDateString(language, { weekday: "long" })
+    : date.toLocaleDateString(language, {
         month: "short",
         day: "numeric",
         ...(date.getFullYear() === new Date(now).getFullYear() ? {} : { year: "numeric" }),
@@ -38,7 +38,7 @@ export const isToday = (at: number, now = Date.now()) =>
   new Date(at).toDateString() === new Date(now).toDateString();
 
 // One for all: search results format every dated hit on each render, and constructing a formatter is what costs.
-const dayFormat = new Intl.DateTimeFormat("en-GB", {
+const dayFormat = new Intl.DateTimeFormat(language, {
   day: "numeric",
   month: "short",
   year: "numeric",

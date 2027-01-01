@@ -11,16 +11,14 @@ import { usePlaybackClock } from "@/session/playback-clock";
 import type { ClientSessionState } from "@/session/session";
 import {
   memo,
+  type ComponentProps,
   useCallback,
-  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
-import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
-import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useMutation } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
 import {
@@ -28,13 +26,16 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  formatMediaDuration,
   Label,
+  MediaRow,
   Switch,
 } from "@avoid.quest/ui";
+import { SortableHandle, SortableItem, SortableList } from "@avoid.quest/ui/sortable";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
-import { shapeRatio } from "@/components/Stage";
+import { shapeRatio } from "@/art-shape";
 import { shareSign } from "@/components/share-sign";
-import { ChevronDown, GripVertical, Play, type LucideIcon } from "lucide-react";
+import { ChevronDown, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Action, QueueEntry } from "../../../shared/protocol";
 import type { Credentials } from "../../session/session";
@@ -46,7 +47,6 @@ import { useAutoplayList } from "./autoplay-list";
 import { browserActions, queuePageUrl } from "@/original-page";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
 import { queueCursorIndex } from "../../../shared/queue";
-import { applyIdOrder, reorderedIds, useDndSensors } from "@/lib/dnd";
 
 /** An entry's artwork shape (art-shape.ts): a station is square, an episode a frame, the rest go by their source. */
 export const entryShape = (entry: QueueEntry): ArtShape =>
@@ -56,6 +56,9 @@ export const entryShape = (entry: QueueEntry): ArtShape =>
 
 // A few screens of rows: a queue holds up to 500, and drawing them all holds a phone up for seconds.
 const rowsAtOnce = 50;
+const rows = "-mx-2.5 row-menus-always";
+// A title that is a link has no place to break, and may not widen the list.
+const column = "grid min-w-0 grid-cols-[minmax(0,1fr)]";
 
 type Props = {
   state: ClientSessionState | null;
@@ -68,15 +71,6 @@ type Props = {
   /** Where it opens over something: a press on what plays goes back to it. */
   onClose?: () => void;
 };
-
-const entryId = (entry: QueueEntry) => entry.id;
-
-function duration(seconds: number) {
-  const value = Math.max(0, Math.floor(seconds));
-  const hours = Math.floor(value / 3_600);
-  const minutes = Math.floor((value % 3_600) / 60);
-  return `${hours ? `${hours}:` : ""}${String(minutes).padStart(hours ? 2 : 1, "0")}:${String(value % 60).padStart(2, "0")}`;
-}
 
 export function knownLength(entry: QueueEntry): number | null {
   return entry.endless || entry.duration == null || !Number.isFinite(entry.duration)
@@ -96,9 +90,6 @@ export function QueuePanel({
   const playbackClock = usePlaybackClock();
   const autoplayId = useId();
   const titleId = useId();
-  const sensors = useDndSensors();
-  // Where somebody just dropped a row, until Core says the same.
-  const [dropped, setDropped] = useState<string[]>();
   const evening = useSaveEvening(credentials);
   const autoplaySave = useMutation({
     mutationFn: async (autoplay: boolean) => {
@@ -130,24 +121,8 @@ export function QueuePanel({
   const previous = queue
     .slice(0, cursorIndex + 1)
     .filter((entry) => entry.id !== state?.currentEntryId);
-  const upNext = applyIdOrder(queue.slice(cursorIndex + 1), dropped, entryId);
-  useEffect(() => setDropped(undefined), [queue]);
+  const upNext = queue.slice(cursorIndex + 1);
   const wholeQueue = upNext.length <= drawn;
-  const order = upNext.map(entryId).join();
-  const sortable = useMemo(() => order.split(",").slice(0, drawn), [order, drawn]);
-  const drop = ({ active, over }: DragEndEvent) => {
-    const moved = over && reorderedIds(upNext, entryId, String(active.id), String(over.id));
-    if (!moved) return;
-    const ids = moved.map(entryId);
-    setDropped(ids);
-    void run({
-      type: "move",
-      entryId: String(active.id),
-      beforeEntryId: ids[ids.indexOf(String(active.id)) + 1] ?? null,
-    }).then((ok) => {
-      if (!ok) setDropped(undefined);
-    });
-  };
   const save = useSave(credentials);
   const verbs = useMemo(
     () => ({
@@ -171,7 +146,7 @@ export function QueuePanel({
       ? null
       : (playbackClock.duration ?? knownLength(current))
     : 0;
-  let startsIn =
+  const startsIn =
     currentLength == null
       ? null
       : Math.max(0, currentLength - (playbackClock.position ?? 0)) / (state?.player.speed || 1);
@@ -180,13 +155,12 @@ export function QueuePanel({
     return seconds == null || length == null ? null : seconds + length;
   }, startsIn);
   // Each row is a board line starting when the one before it ends: the queued rows, then Autoplay's.
-  const board = (entry: QueueEntry) => {
-    const starts = startsIn;
+  const board = (entry: QueueEntry, startsIn: number | null) => {
     const length = knownLength(entry);
-    startsIn = startsIn == null || length == null ? null : startsIn + length;
     return {
-      time: starts == null ? undefined : formatEndTime(starts),
-      length: entry.endless || length == null ? null : duration(length),
+      time: startsIn == null ? undefined : formatEndTime(startsIn),
+      length: length == null ? null : formatMediaDuration(length),
+      next: startsIn == null || length == null ? null : startsIn + length,
     };
   };
   const autoplay = state?.autoplay;
@@ -197,6 +171,7 @@ export function QueuePanel({
     [...upNext, ...autoplayUpcoming, ...previous].map(entryShape),
     current ? entryShape(current) : "video",
   );
+  let autoplayStarts = doneIn;
   // What a device shares ends with it.
   const canSave = queue.some((entry) => !entry.liveSourceId);
   const autoplayFinding = !!autoplay?.enabled && !!autoplay.pending && !autoplayUpcoming.length;
@@ -235,7 +210,7 @@ export function QueuePanel({
     <section
       ref={panelRef}
       data-queue-panel
-      className="grid min-w-0 content-start gap-5"
+      className={cn(column, "content-start gap-5")}
       aria-labelledby={titleId}
       onFocusCapture={(event) => {
         const element = event.target;
@@ -255,19 +230,23 @@ export function QueuePanel({
         id={titleId}
         data-queue-title
         tabIndex={-1}
-        className={titled ? "text-title font-semibold outline-none" : "sr-only"}
+        className={titled ? "text-body font-semibold outline-none" : "sr-only"}
       >
         Up next
       </h2>
       {current && (
-        <section aria-label={currentLabel} className="grid gap-1">
+        <section aria-label={currentLabel} className={cn(column, "gap-1")}>
           <h3 className="text-sm text-muted-foreground">{currentLabel}</h3>
-          <ul className="m-0 list-none p-0">
+          <ul className={rows}>
             <QueueRow
               entry={current}
               sign={signOf(current)}
               shape={shape}
-              meta={!current.endless && currentLength ? duration(currentLength) : undefined}
+              meta={
+                !current.endless && currentLength
+                  ? (formatMediaDuration(currentLength) ?? undefined)
+                  : undefined
+              }
               onClose={onClose}
             />
           </ul>
@@ -275,7 +254,7 @@ export function QueuePanel({
       )}
       <Problem error={state?.queueError} />
       {upNext.length > 0 || canSave ? (
-        <section className="grid gap-2">
+        <section className={cn(column, "gap-2")}>
           {/* The list's status line, with what one can do with all of it. */}
           <div data-nav-row className="flex min-h-9 flex-wrap items-center justify-between gap-x-4">
             {(upNext.length > 0 || (!autoplayUpcoming.length && !autoplayFinding)) && (
@@ -317,38 +296,50 @@ export function QueuePanel({
             </div>
           </div>
           {upNext.length > 0 && (
-            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={drop}>
-              <SortableContext items={sortable} strategy={verticalListSortingStrategy}>
-                <ul aria-label="Up next" className="m-0 list-none divide-y border-y p-0">
-                  {upNext.slice(0, drawn).map((entry, index) => {
-                    const { time, length } = board(entry);
-                    const meta = [
-                      length,
-                      entry.addedBy &&
-                        entry.addedBy.deviceId !== deviceId() &&
-                        `added by ${entry.addedBy.name}`,
-                    ]
-                      .filter(Boolean)
-                      .join(", ");
-                    return (
-                      <QueueRow
-                        key={entry.id}
-                        entry={entry}
-                        sign={signOf(entry)}
-                        shape={shape}
-                        meta={meta || undefined}
-                        time={time}
-                        disabled={!available}
-                        onPlay={playEntry}
-                        index={cursorIndex + 1 + index}
-                        verbs={verbs}
-                        moves={connected && upNext.length > 1}
-                      />
-                    );
-                  })}
-                </ul>
-              </SortableContext>
-            </DndContext>
+            <SortableList
+              items={upNext}
+              nameOf={(entry) => entry.title}
+              onMove={({ id, beforeId }) =>
+                run({ type: "move", entryId: id, beforeEntryId: beforeId })
+              }
+            >
+              {(entries) => {
+                let starts = startsIn;
+                return (
+                  <ul aria-label="Up next" className={rows}>
+                    {entries.slice(0, drawn).map((entry) => {
+                      const { time, length, next } = board(entry, starts);
+                      starts = next;
+                      const by = entry.addedBy;
+                      return (
+                        <SortableItem
+                          key={entry.id}
+                          id={entry.id}
+                          disabled={!connected || upNext.length < 2}
+                          render={
+                            <QueueRow
+                              entry={entry}
+                              sign={signOf(entry)}
+                              shape={shape}
+                              meta={metaLine(
+                                length,
+                                by && by.deviceId !== deviceId() && `added by ${by.name}`,
+                              )}
+                              time={time}
+                              disabled={!available}
+                              onPlay={playEntry}
+                              index={queue.indexOf(entry)}
+                              verbs={verbs}
+                              moves
+                            />
+                          }
+                        />
+                      );
+                    })}
+                  </ul>
+                );
+              }}
+            </SortableList>
           )}
           {!wholeQueue && <LoadMore onVisible={() => setDrawn(drawn + rowsAtOnce)} />}
         </section>
@@ -358,7 +349,7 @@ export function QueuePanel({
       {/* What Autoplay picked continues the list, quieter than what someone queued. The switch shows only where Autoplay
         has something to go on with; Settings, Playback always holds it. */}
       {wholeQueue && autoplay && autoplay.upcoming.length > 0 && (
-        <section className="grid gap-2">
+        <section className={cn(column, "gap-2")}>
           <div data-nav-row className="flex min-h-9 items-center justify-between gap-4">
             <h3 className="min-w-0 truncate text-sm text-muted-foreground">
               {autoplay.enabled ? `Then from ${autoplay.contextTitle}` : ""}
@@ -375,9 +366,10 @@ export function QueuePanel({
             </Label>
           </div>
           {autoplayUpcoming.length > 0 && (
-            <ul aria-label="Autoplay" className="m-0 list-none divide-y border-y p-0">
+            <ul aria-label="Autoplay" className={rows}>
               {autoplayUpcoming.map((entry) => {
-                const { time, length } = board(entry);
+                const { time, length, next } = board(entry, autoplayStarts);
+                autoplayStarts = next;
                 return (
                   <QueueRow
                     key={entry.id}
@@ -398,7 +390,7 @@ export function QueuePanel({
       )}
       {autoplayFinding && <p className="text-sm text-muted-foreground">Finding the next item…</p>}
       {wholeQueue && previous.length > 0 && (
-        <Collapsible className="grid gap-2">
+        <Collapsible className={cn(column, "gap-2")}>
           <CollapsibleTrigger
             render={<Button variant="ghost" className="-mx-2.5 justify-between text-base" />}
           >
@@ -406,7 +398,7 @@ export function QueuePanel({
             <ChevronDown aria-hidden="true" />
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <ul aria-label="Played" className="m-0 list-none divide-y border-y p-0">
+            <ul aria-label="Played" className={rows}>
               {[...previous].reverse().map((entry) => (
                 <QueueRow
                   key={entry.id}
@@ -427,11 +419,11 @@ export function QueuePanel({
   );
 }
 
-// One target that plays the entry, with its other verbs in its menu, where it leads (its series, channel, station) last, as
-// a tile's. An entry's page holds only Play and Save, so the row keeps its "…". Its start time ends the row as a board line
-// does: the name heavy, the time light (docs/design.md).
-// `quiet` mutes its title (what Autoplay picked), leaving its meta and links at their contrast.
-// memo: the list draws again every second for its clock, and a queue holds up to 500 rows.
+/**
+ * One press plays the entry; its other verbs are in its menu, where it leads (its series, channel, station) last, as a
+ * tile's. Its start time ends the row as a board line does. `quiet` mutes what Autoplay picked.
+ * memo: the list is drawn again with every change of what plays, and a queue holds up to 500 rows.
+ */
 const QueueRow = memo(function QueueRow({
   entry,
   sign,
@@ -445,6 +437,8 @@ const QueueRow = memo(function QueueRow({
   verbs,
   quiet = false,
   moves = false,
+  className,
+  ...sorted
 }: {
   entry: QueueEntry;
   /** For what is shared, which has no picture. */
@@ -461,11 +455,7 @@ const QueueRow = memo(function QueueRow({
   quiet?: boolean;
   /** It can be dragged by its handle; a remote moves it with its menu. */
   moves?: boolean;
-}) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: entry.id,
-    disabled: !moves,
-  });
+} & Pick<ComponentProps<"li">, "ref" | "style" | "className">) {
   const details = useDetailNavigation();
   const actions = useQueueActions(verbs && { ...verbs, entry, index });
   const related = useRelatedMenu({
@@ -487,97 +477,49 @@ const QueueRow = memo(function QueueRow({
   // The picture fills the list's frame only when it has that shape (a letterboxed frame counts, useArtRatio); else it is contained.
   const [art, ratio] = useArtRatio(entry.thumbnail, shapeRatio[entryShape(entry)]);
   const fills = Math.abs(Math.log(ratio / shapeRatio[shape])) < 0.1;
-  meta = metaLine(entry.subtitle, meta);
-  const content = (
-    <>
-      <span
-        ref={art}
-        aria-hidden="true"
-        className={cn(
-          "relative h-12 shrink-0 overflow-hidden rounded-sm bg-muted [&_img]:size-full [&>*]:size-full",
-          artAspect[shape],
-          fills ? "[&_img]:object-cover" : "[&_img]:object-contain",
-        )}
-      >
-        <MediaArtwork
-          thumbnail={entry.thumbnail}
-          images={entry.images}
-          title={entry.title}
-          sign={sign}
-        />
-        {onPlay && (
-          <span className="absolute inset-0 flex items-center justify-center bg-black/60 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 touch:opacity-100">
-            <Play className="size-5 fill-current" />
-          </span>
-        )}
-      </span>
-      <span className="grid min-w-0 flex-1 gap-0.5">
-        <span
-          className={cn(
-            "line-clamp-2 text-base font-medium break-words",
-            quiet && "text-muted-foreground",
-          )}
-        >
-          {entry.title}
-        </span>
-        {meta && <span className="truncate text-sm text-muted-foreground">{meta}</span>}
-      </span>
-      {time && (
-        <span
-          data-queue-time
-          title={`Estimated start ${time}`}
-          className="shrink-0 pl-2 text-base font-light tabular-nums"
-        >
-          {time}
-        </span>
-      )}
-    </>
-  );
+  const press = onPlay
+    ? { "data-play": "", "aria-label": `Play ${entry.title}`, onClick: () => onPlay(entry) }
+    : { "data-plays-now": "", "aria-label": `${entry.title}, close Up next`, onClick: onClose };
   return (
-    <li
-      ref={setNodeRef}
-      style={{
-        transform: transform ? `translate3d(0, ${transform.y}px, 0)` : undefined,
-        transition,
-      }}
+    <MediaRow
+      {...sorted}
+      {...options.item}
       data-nav-row
       data-queue-entry-id={onPlay ? entry.id : undefined}
-      {...options.item}
       className={cn(
-        "flex min-w-0 items-center gap-1 py-2",
-        isDragging && "relative z-10 rounded-md bg-popover shadow-xl",
+        "side-row",
+        quiet && "text-muted-foreground",
         options.item.className,
+        className,
       )}
-    >
-      {onPlay || onClose ? (
-        <Button
-          {...(onPlay ? { "data-play": "" } : { "data-plays-now": "" })}
-          variant="ghost"
-          {...options.target}
-          aria-label={onPlay ? `Play ${entry.title}` : `${entry.title}, close Up next`}
-          disabled={disabled}
-          onClick={() => (onPlay ? onPlay(entry) : onClose?.())}
-          className="group -my-1.5 -ml-1.5 text-foreground h-auto min-w-0 flex-1 justify-start gap-3 rounded-md p-1.5 pr-2.5 text-left font-normal whitespace-normal"
+      title={entry.title}
+      subtitle={metaLine(entry.subtitle, meta)}
+      meta={time && <span title={`Estimated start ${time}`}>{time}</span>}
+      disabled={disabled}
+      artwork={
+        <span
+          ref={art}
+          aria-hidden="true"
+          className={cn(
+            "block h-12 overflow-hidden rounded-sm bg-muted *:size-full",
+            artAspect[shape],
+            fills ? "[&_img]:object-cover" : "[&_img]:object-contain",
+          )}
         >
-          {content}
-        </Button>
-      ) : (
-        <div className="flex min-w-0 flex-1 items-center gap-3">{content}</div>
-      )}
-      <ItemMenu menu={options} title={entry.title} />
-      {moves && (
-        <Button
-          variant="ghost"
-          size="icon"
-          className="-mr-2 cursor-grab touch-none text-muted-foreground hover:text-foreground tv:hidden"
-          aria-label={`Move ${entry.title}`}
-          {...attributes}
-          {...listeners}
-        >
-          <GripVertical aria-hidden="true" />
-        </Button>
-      )}
-    </li>
+          <MediaArtwork
+            thumbnail={entry.thumbnail}
+            images={entry.images}
+            title={entry.title}
+            sign={sign}
+          />
+        </span>
+      }
+      render={
+        onPlay || onClose ? <button type="button" {...options.target} {...press} /> : undefined
+      }
+      menu={<ItemMenu menu={options} title={entry.title} />}
+      actions={moves && <SortableHandle className="tv:hidden" />}
+    />
   );
 });
 

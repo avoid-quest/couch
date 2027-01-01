@@ -1,21 +1,12 @@
 import { useContext, useRef, useState } from "react";
-import { X } from "lucide-react";
-import {
-  Button,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetTitle,
-  SheetTrigger,
-} from "@avoid.quest/ui";
+import { SlidersVertical, X } from "lucide-react";
+import { Button, SheetClose } from "@avoid.quest/ui";
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { NoticePlace } from "@/sections/shell/NoticeLine";
-import { PlaybackTransport, toolPanel } from "@/components/PlaybackTransport";
+import { Pane } from "@/components/Pane";
+import { PlaybackTransport } from "@/components/PlaybackTransport";
 import { shownPlace } from "@/components/place";
 import { cn } from "@/lib/utils";
 import { adjust, sliders } from "@/navigation";
@@ -95,26 +86,25 @@ function Panel({
   };
   const { id, name: place } = shownPlace(state);
   const isPlaying = state.queue.some((entry) => entry.id === state.currentEntryId);
-  // A phone's bar says the place itself.
-  const isSign = isPlaying && !label && !named;
+  // Beside what plays it is a sign: where that is stands in the bar's line, and here as its name. Alone it says the place.
+  const isSign = !label && (isPlaying || named);
   const trigger = (
     <Button
       ref={button}
-      variant="secondary"
-      className={cn(
-        "min-w-0",
-        !label && "max-w-52",
-        isSign &&
-          "max-sm:size-(--player-target) max-sm:bg-transparent max-sm:px-0 max-sm:[&_svg]:size-5",
-        className,
-      )}
+      variant={label ? "secondary" : "ghost"}
+      size={isSign ? "icon" : "default"}
+      className={cn("min-w-0", !label && !isSign && "max-w-52 px-2.5", className)}
       aria-label={`Devices: ${place}`}
       title={`Devices: ${place}`}
       onPointerEnter={Mixer.preload}
       onFocus={Mixer.preload}
     >
-      <DeviceIcon device={state.devices?.find((device) => device.id === id)} />
-      <span className={cn("truncate", isSign && "max-sm:hidden")}>{label ?? place}</span>
+      {isSign ? (
+        <SlidersVertical aria-hidden="true" />
+      ) : (
+        <DeviceIcon device={state.devices?.find((device) => device.id === id)} />
+      )}
+      {!isSign && <span className="truncate">{label ?? place}</span>}
     </Button>
   );
   // Back leaves a page of the mixer first.
@@ -151,58 +141,38 @@ function Panel({
       <PlayingNow titled={false} />
     </div>
   );
-  if (tv || isDesktop)
-    return (
-      <Popover open={open} onOpenChange={onOpenChange}>
-        <PopoverTrigger render={trigger} />
-        {open && (
-          <PopoverContent
-            ref={panel}
-            {...toolPanel(button.current)}
-            aria-label="Devices"
-            initialFocus={initialFocus}
-            // As high as the room over the bar, or it would open beside the button instead.
-            className="max-h-[min(44rem,calc(100dvh/var(--interface-scale)-var(--bottom-bar,6rem)-var(--player-top,0px)-1.5rem))] w-[min(23rem,calc(100vw-2rem))] gap-0 overflow-y-auto overscroll-contain p-3"
-          >
-            {mixer(tv || !isWide)}
-            {elsewhere && others}
-          </PopoverContent>
-        )}
-      </Popover>
-    );
+  const isOver = tv || isDesktop;
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetTrigger render={trigger} />
-      <SheetContent
-        ref={panel}
-        side="bottom"
-        initialFocus={initialFocus}
-        showCloseButton={!isPlaying}
-        className={cn(
-          "items-center gap-0 overflow-y-auto rounded-t-lg bg-background px-(--gutter) pb-8",
-          !isPlaying && "pt-3",
-        )}
-      >
-        <SheetTitle className="sr-only">Devices</SheetTitle>
-        <div className="grid w-full max-w-xl gap-2">
-          {/* It covers the bar, so it has the bar's rows: Couch's line and what plays stay while the devices scroll. */}
-          <div className="sticky top-0 z-10 -mx-1 min-w-0 bg-background px-1 has-[>:only-child:empty]:hidden">
+    <Pane
+      ref={panel}
+      trigger={trigger}
+      anchor={button}
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Devices"
+      initialFocus={initialFocus}
+      // It covers a phone's bar, so it has the bar's rows: Couch's line and what plays stay while the devices scroll.
+      head={
+        isPlaying ? (
+          <>
             <NoticePlace />
-            {isPlaying && (
-              <Playing
-                state={state}
-                connected={connected}
-                run={run}
-                place={place}
-                asksHere={!isRemote}
-              />
-            )}
-          </div>
-          {open && mixer(true)}
-          {others}
-        </div>
-      </SheetContent>
-    </Sheet>
+            <Playing
+              state={state}
+              connected={connected}
+              run={run}
+              place={place}
+              asksHere={!isRemote}
+            />
+          </>
+        ) : (
+          "own"
+        )
+      }
+    >
+      {!isOver && !isPlaying && <NoticePlace />}
+      {open && mixer(!isOver || tv || !isWide)}
+      {(!isOver || elsewhere) && others}
+    </Pane>
   );
 }
 
@@ -217,23 +187,14 @@ function Playing({
   const { title, artwork } = useWhatPlays();
   return (
     <div data-nav-row className="flex min-h-14 items-center gap-3 pt-3 pb-1">
-      <MediaArtwork
-        {...artwork}
-        className="aspect-square h-11 w-auto max-w-20 shrink-0 rounded-sm object-contain [&:is(img)]:aspect-auto"
-      />
+      <MediaArtwork {...artwork} whole className="aspect-square w-11 rounded-sm" />
       <span className="grid min-w-0 flex-1">
         <span className="truncate text-body font-medium">{title}</span>
         <span className="truncate text-meta text-muted-foreground">{place}</span>
       </span>
-      <PlaybackTransport
-        state={state}
-        connected={connected}
-        run={run}
-        asksHere={asksHere}
-        skips={false}
-      />
+      <PlaybackTransport state={state} connected={connected} run={run} asksHere={asksHere} />
       <SheetClose
-        render={<Button variant="ghost" size="icon-lg" className="-mr-2.5" />}
+        render={<Button variant="ghost" size="icon" className="-mr-2.5" />}
         aria-label="Close"
         title="Close"
       >

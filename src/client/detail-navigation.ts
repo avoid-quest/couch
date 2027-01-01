@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, type MouseEvent } from "react";
 import {
   defaultStringifySearch,
   useLocation,
@@ -24,6 +24,8 @@ declare module "@tanstack/react-router" {
     setting?: { label: string; advanced?: true };
     // The entry's key before it kept its opener, which gives it another; the router knows its scroll by it.
     scrollKey?: string;
+    // How many rows of Saved were drawn, so that Back finds the one it left.
+    savedLength?: number;
   }
 }
 
@@ -49,7 +51,7 @@ export function readItemSearch(search: Record<string, unknown>): {
 
 export const collectionLocation = (
   item: Pick<ProviderItem, "provider" | "url" | "collection">,
-  search: { cursors?: string[]; page?: number; filter?: string } = {},
+  search: { cursors?: string[]; page?: number; filter?: string; part?: string } = {},
 ) =>
   `/collection${defaultStringifySearch({
     provider: item.provider,
@@ -58,6 +60,7 @@ export const collectionLocation = (
     ...(search.cursors?.length ? { cursors: search.cursors } : {}),
     ...(search.page && search.page > 1 ? { page: search.page } : {}),
     ...(search.filter ? { filter: search.filter } : {}),
+    ...(search.part ? { part: search.part } : {}),
   })}`;
 
 /** An item or collection page's address, carrying the section it opens in (`from`) unless it already has one. */
@@ -80,6 +83,14 @@ export const detailHref = (href: string) =>
   typeof location === "undefined"
     ? href
     : keepSection(href, sectionForPath(location.pathname, location.search));
+
+/** A link's press as the app's own; one with a modifier, or another button, stays the browser's. */
+export const plainClick =
+  (press: (event: MouseEvent<HTMLElement>) => void) => (event: MouseEvent<HTMLElement>) => {
+    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    press(event);
+  };
 
 export function queueItemLocation(entry: Pick<QueueEntry, "id" | "source" | "collection">) {
   const url = entry.source.replace(/^web:/, ""),
@@ -127,6 +138,8 @@ export function restoreDetailFocus(target?: FocusTarget) {
   const element = target && document.querySelectorAll<HTMLElement>(target.selector)[target.index];
   if (!element || element.matches(":disabled") || element.closest("[inert]")) return false;
   element.focus({ preventScroll: true });
+  // The page may come back shorter or longer than it was.
+  element.scrollIntoView({ block: "nearest", inline: "nearest" });
   return document.activeElement === element;
 }
 
@@ -185,6 +198,7 @@ export function DetailFocusRestoration() {
       for (const name of [
         "filter",
         "page",
+        "part",
         "radioSource",
         "group",
         ...(location.pathname === "/search" ? ["source", "kind"] : []),

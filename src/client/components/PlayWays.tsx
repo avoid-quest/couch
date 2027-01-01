@@ -1,5 +1,13 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ChevronLeft, Monitor, MonitorOff, Play, Volume2, VolumeX } from "lucide-react";
+import {
+  ChevronLeft,
+  Monitor,
+  MonitorOff,
+  Play,
+  Volume2,
+  VolumeX,
+  MonitorSpeaker,
+} from "lucide-react";
 import {
   Button,
   Checkbox,
@@ -15,6 +23,7 @@ import { usePlayOn, waysOf } from "./PlayOn";
 import { cn } from "@/lib/utils";
 import {
   devicesFor,
+  groupOutputs,
   tickChannel,
   tickDevice,
   tickedOutputs,
@@ -54,7 +63,7 @@ export const menuParts: Parts = {
       className={cn(
         step === "back" && "font-medium",
         strong &&
-          "mt-2 min-h-(--control-height-lg) justify-center rounded-full bg-primary font-medium text-primary-foreground focus:bg-primary/90 focus:text-primary-foreground not-data-[variant=destructive]:focus:**:text-primary-foreground",
+          "mt-2 min-h-(--control-height-lg) justify-center rounded-md bg-primary font-medium text-primary-foreground focus:bg-primary/90 focus:text-primary-foreground not-data-[variant=destructive]:focus:**:text-primary-foreground",
       )}
       onClick={onPress}
       {...props}
@@ -108,7 +117,6 @@ export const sheetParts: Parts = {
     <Button
       data-step={step}
       variant={strong ? "default" : "ghost"}
-      size={strong ? "lg" : "default"}
       className={strong ? "mt-3 w-full" : cn(sheetRow, step === "back" && "pr-14 font-medium")}
       onClick={onPress}
       {...props}
@@ -128,7 +136,7 @@ export const sheetParts: Parts = {
   Channel: ({ label, title, pressed, onChange, children }) => (
     <Button
       variant="ghost"
-      size="icon-lg"
+      size="icon"
       aria-label={label}
       title={title}
       aria-pressed={pressed}
@@ -253,9 +261,26 @@ function PlayDevices({
   several,
   head,
 }: WaysProps & { action: MenuAction; several: () => void; head?: ReactNode }) {
-  const shown = devicesFor(action, usePlayOn().devices);
+  const { devices: all, groups } = usePlayOn();
+  const shown = devicesFor(action, all);
+  // Groups first: one press for the room. With one device on, that device says it better.
+  const rooms = action.oneDevice
+    ? []
+    : groups
+        .map((group) => ({ ...group, outputs: groupOutputs(group, shown) }))
+        .filter(({ outputs }) => outputs.length > 1);
   return (
     <Group label="Play on" head={head}>
+      {rooms.map((group) => (
+        <Verb
+          key={group.id}
+          disabled={action.disabled}
+          onPress={() => act(() => action.playOn!(group.outputs))}
+        >
+          <MonitorSpeaker aria-hidden="true" className="size-5 shrink-0" />
+          <span className="min-w-0 flex-1 truncate">{group.name}</span>
+        </Verb>
+      ))}
       {shown.map((device) => (
         <Verb
           key={device.id}

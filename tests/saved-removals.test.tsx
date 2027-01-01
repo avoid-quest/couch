@@ -2,7 +2,7 @@ import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { undoPress } from "../src/client/session/what-failed";
-import { close, currentLine, undoable, type About, type UndoLimits } from "../src/client/toasts";
+import { close, currentLine, undoable, type UndoLimits } from "../src/client/toasts";
 import { createSaved } from "../src/server/saved";
 import type { ForLaterItem } from "../src/shared/for-later";
 
@@ -10,16 +10,10 @@ const context = await import("../src/client/session/session-context");
 await mock.module("../src/client/session/session-context", () => ({
   ...context,
   useOptionalSessionGate: () => ({
-    offerUndo: (
-      text: string,
-      undo: () => Promise<unknown>,
-      about?: About,
-      limits: UndoLimits = {},
-    ) =>
+    offerUndo: (text: string, undo: () => Promise<unknown>, limits: UndoLimits = {}) =>
       undoable(
         text,
-        undoPress(undo, () => true, about, limits.repeats),
-        about,
+        undoPress(undo, () => true, limits.repeats),
         limits,
       ),
   }),
@@ -77,11 +71,7 @@ function page(ids: string[]) {
     kept: () => kept,
     lose: (what: "request" | "answer") => void (loses = what),
     remove: (...chosen: string[]) =>
-      removals.fromSaved(
-        chosen.map((id) => ({ key: id, kind: "later", item: item(id) })),
-        { title: `${chosen.length} items` },
-      ),
-    removeOne: (id: string) => removals.fromSaved([{ kind: "later", item: item(id) }], item(id)),
+      removals.fromSaved(chosen.map((id) => ({ key: id, kind: "later", item: item(id) }))),
     /** Presses what the line offers, and waits for what comes of it. */
     press: async (label: string) => {
       const line = currentLine();
@@ -112,7 +102,7 @@ for (const lost of ["request", "answer"] as const)
 
 for (const [what, remove] of [
   ["several things", (couch: ReturnType<typeof page>) => couch.remove("a", "b")],
-  ["one", (couch: ReturnType<typeof page>) => couch.removeOne("a")],
+  ["one", (couch: ReturnType<typeof page>) => couch.remove("a")],
 ] as const)
   test(`after a lost answer to the removal of ${what}, Try again still leads to Undo`, async () => {
     const couch = page(["a", "b", "c"]);
@@ -136,7 +126,7 @@ test("a removal that never reached Couch happens at Try again", async () => {
   expect(couch.kept()).toEqual(["a", "b"]);
   await couch.press("Try again");
   expect(couch.kept()).toEqual(["b"]);
-  expect(line()).toEqual({ text: "Removed from Saved", button: "Undo" });
+  expect(line()).toEqual({ text: "Removed", button: "Undo" });
 });
 
 test("what Couch refuses for good offers no Try again", async () => {

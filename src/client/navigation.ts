@@ -62,7 +62,9 @@ const entry = (controls: HTMLElement[]) =>
 
 // A slider is placed by its whole track, not by its thumb, which moves with the value.
 const box = (element: Element) =>
-  (element.closest('[data-slot="slider"]') ?? element).getBoundingClientRect();
+  (
+    element.closest(':is([data-slot="slider"], [data-slot="seek-bar"])') ?? element
+  ).getBoundingClientRect();
 
 function focus(element: HTMLElement | undefined) {
   if (!element) return;
@@ -218,6 +220,19 @@ function moveFocus(key: string) {
   };
   const last = (element: HTMLElement) => {
     if (later && element.closest(later)) return true;
+    // A page's filters stay under the header while its rows scroll beneath them, so Up reaches those above first.
+    const strip = key === "ArrowUp" ? element.closest(".strip") : null;
+    if (strip && !strip.contains(active)) {
+      const page = strip.closest("[data-page]");
+      return destinations.some(
+        (other) =>
+          other !== active &&
+          !!page?.contains(other) &&
+          // After it, and not one of its own.
+          strip.compareDocumentPosition(other) === Node.DOCUMENT_POSITION_FOLLOWING &&
+          past(box(other)) >= 0,
+      );
+    }
     const footer = key === "ArrowDown" ? element.closest<HTMLElement>("[data-nav-footer]") : null;
     return (
       !!footer &&

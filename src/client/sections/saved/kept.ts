@@ -53,6 +53,18 @@ const isChannel = (item: ProviderItem) =>
 const artistLabel = (item: ProviderItem) => (item.provider === "archives" ? "Show" : "Artist");
 
 /** What Saved says about it, and searches and sorts by. */
+const partOf = /^(?:(?:Season|Stagione) \d+|Puntate|Episodi)$/;
+/** A season or a programme's episodes, saved by themselves, say of what. */
+function wholeName({ title, url, collection }: ProviderItem) {
+  if (!partOf.test(title)) return { title };
+  const slug = /\/titles\/\d+-([^/]+)|\/programmi\/([^/]+)/.exec(url);
+  const whole =
+    collection?.parent?.title ??
+    collection?.title ??
+    (slug?.[1] ?? slug?.[2])?.replace(/-/g, " ").replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase());
+  return whole && whole !== title ? { title: whole, part: title } : { title };
+}
+
 export function factsOf(kept: KeptItem): Facts {
   switch (kept.kind) {
     case "later": {
@@ -77,11 +89,13 @@ export function factsOf(kept: KeptItem): Facts {
       const source = providerNames[item.provider];
       const label = collectionLabel(item);
       const type = isChannel(item) && label === "List" ? artistLabel(item) : label;
+      const whole = wholeName(item);
       return {
-        title: item.title,
+        title: whole.title,
         meta: metaLine(
+          whole.part,
           source,
-          type,
+          !whole.part && type,
           collectionSubtitle(
             item.subtitle === item.title ? undefined : mediaSubtitle(item),
             label,

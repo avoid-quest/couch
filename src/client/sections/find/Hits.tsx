@@ -2,18 +2,16 @@ import { DidntLoad } from "@/components/Problem";
 import { playbackStatus } from "@/playback-status";
 import { useOptionalSessionGate } from "@/session/session-context";
 import { memo } from "react";
-import { Button } from "@avoid.quest/ui";
+import { Button, formatMediaDuration } from "@avoid.quest/ui";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { type SearchHit, type SearchResultSummary } from "./SearchOnlineResults";
 import { MediaTile } from "@/components/MediaTile";
 import { useChannelLogo } from "@/sections/home/live-tv-channels";
 import type { GuideChannel } from "../../../shared/iptv";
-import { majorityShape, type ArtShape } from "@/art-shape";
 import { episodeRow, metaLine, withoutUrls } from "@/media-caption";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { RadioSlot } from "@/components/RadioSchedule";
 import { DurationBar } from "@/components/DurationBar";
-import { formatDuration } from "@/time-format";
 import { hitContext, hitMeta, hitSources, names, shapeOf } from "./search-hits";
 
 /** A hit's picture; a Live TV channel's is its logo. */
@@ -31,7 +29,7 @@ export function HitArt({ hit, ...props }: { hit: SearchHit; className?: string }
   );
 }
 const ChannelLogo = ({ channel, ...props }: { channel: GuideChannel; className?: string }) => (
-  <MediaArtwork thumbnail={useChannelLogo(channel)} title={channel.name} {...props} />
+  <MediaArtwork whole thumbnail={useChannelLogo(channel)} title={channel.name} {...props} />
 );
 
 type Entry = [source: string, summary: SearchResultSummary];
@@ -51,25 +49,20 @@ export const hitRelated = (
 /** A hit as a tile: its press does its main verb (Play for a station or a live stream, else Open), the rest in its menu. */
 export function HitTile({
   hit,
-  shape,
   showCollection = true,
   showSource = true,
   meta,
-  natural,
+  after,
   pageFirst,
-  className,
 }: {
   hit: SearchHit;
-  shape: ArtShape;
+  after?: string;
   /** In place of the usual line. */
   meta?: string;
   showCollection?: boolean;
   /** A source's own shelf doesn't repeat its name. */
   showSource?: boolean;
-  /** Home's shelves size the frame to the picture itself. */
-  natural?: boolean;
   pageFirst: boolean;
-  className?: string;
 }) {
   const play =
     hit.live &&
@@ -79,14 +72,12 @@ export function HitTile({
     : hit.primary;
   return (
     <MediaTile
-      related={hitRelated(hit)}
-      className={className}
       data-hit-id={hit.id}
       data-page-first={pageFirst || undefined}
-      natural={natural}
-      shape={shape}
-      own={shapeOf(hit)}
+      shape={shapeOf(hit)}
+      logo={hit.logo}
       title={hit.title}
+      after={after}
       meta={meta ?? metaLine(hitMeta(hit, showCollection), showSource && hit.source)}
       thumbnail={hit.thumbnail}
       images={hit.images}
@@ -135,8 +126,7 @@ export const HitList = memo(function HitList({
 }) {
   const session = useOptionalSessionGate();
   if (!hits.length) return null;
-  // The list takes its majority shape; a word every row shares ("Programme") says nothing, so it goes.
-  const shape = majorityShape(hits.map(shapeOf), compact ? "square" : "video");
+  // A word every row shares ("Programme") says nothing, so it goes.
   const sameKind =
     hits.length > 1 &&
     hits.every((hit) => hit.collection && hit.collection === hits[0]!.collection);
@@ -163,18 +153,20 @@ export const HitList = memo(function HitList({
                     })
               }
               key={hit.id}
-              compact={compact}
               pageFirst={pageFirst && index === 0}
               data-hit-id={hit.id}
               source={hitSources(hit)}
               title={episode.title}
               number={numberOf?.(hit)}
+              value={
+                track && !hit.live && hit.duration != null
+                  ? formatMediaDuration(hit.duration)
+                  : undefined
+              }
               meta={
                 meta?.(hit) ??
                 (track
-                  ? !hit.live && hit.duration != null
-                    ? formatDuration(hit.duration)
-                    : undefined
+                  ? undefined
                   : compact
                     ? metaLine(episode.lead, hitMeta(hit, !sameKind), showSource && hit.source)
                     : metaLine(
@@ -184,9 +176,7 @@ export const HitList = memo(function HitList({
                       ))
               }
               description={!compact ? withoutUrls(hit.description) || undefined : undefined}
-              shape={shape}
-              own={shapeOf(hit)}
-              artFit={hit.channel && "contain"}
+              logo={!!hit.channel}
               art={track ? undefined : <HitArt hit={hit} />}
               primary={
                 play

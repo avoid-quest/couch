@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { radioFavoritesListQuery, radioProgrammesQuery, radioStationQuery } from "@/api/radio";
 import { collectionLinks } from "@/collection-target";
-import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
 import { ContentLink } from "@/components/ContentLink";
 import { MediaContext, mediaSubtitle } from "@/components/MediaContext";
 import { SearchNames } from "@/components/SearchNames";
 import { queueItemLocation } from "@/detail-navigation";
-import { searchLocation } from "@/search";
+import { useShowArchive } from "@/show-archive";
+import { metaLine } from "@/media-caption";
 import { sourceLabel } from "@/source-label";
 import { linkTarget } from "../../../shared/providers";
 import { radioShowNames } from "../../../shared/radio";
@@ -14,7 +14,7 @@ import { usePlaying } from "./usePlaying";
 
 /** What the player says of what plays: its linked title, its trail, its byline and where it comes from. */
 export function usePlayerCopy() {
-  const { credentials, connected, current, show, title, station, radio, artworkStage } =
+  const { credentials, connected, current, show, title, episode, station, radio, artworkStage } =
     usePlaying();
   const radioGuides = useQuery({
     ...radioProgrammesQuery(credentials),
@@ -49,7 +49,7 @@ export function usePlayerCopy() {
         ? stationTags.join(", ")
         : current.subtitle && !mediaSubtitle(current)
           ? ""
-          : current.subtitle || (radio ? "Radio" : source);
+          : metaLine(current.subtitle) || (radio ? "Radio" : source);
   // Where it comes from can go on Home: its show, series or list, else its channel.
   const page =
     collectionLinks(current?.collection)[0] ??
@@ -61,22 +61,20 @@ export function usePlayerCopy() {
     <span className="flex min-w-0 items-center gap-1">
       {/* A channel has no page to link to, so under its show stands its name. */}
       {show && !radio && <span className="text-base text-muted-foreground">{current.title}</span>}
-      <MediaContext
-        creator={current.creator}
-        collection={artworkStage ? current.collection : undefined}
-        radio={station}
-      />
+      {episode ? (
+        <span className="text-base text-muted-foreground">{episode}</span>
+      ) : (
+        <MediaContext
+          creator={current.creator}
+          collection={artworkStage ? current.collection : undefined}
+          radio={station}
+        />
+      )}
     </span>
   );
-  const trail = current && (
-    <ContentBreadcrumb
-      player
-      collection={current.collection}
-      className="[&_[data-slot=breadcrumb-list]]:text-base"
-    />
-  );
-  // A show has no page of its own, so its title searches for it.
-  const titleHref = show?.title ? searchLocation({ query: show.title, source: "All" }) : detailHref;
+  // A show opens its own archive, where its station has one; else the station.
+  const archive = useShowArchive(show);
+  const titleHref = archive?.href ?? detailHref;
   const linkedTitle = titleHref ? (
     <ContentLink href={titleHref} className="no-underline hover:underline">
       {title}
@@ -85,12 +83,12 @@ export function usePlayerCopy() {
     title
   );
   return {
+    archive,
     detailHref,
     page,
     stationInfo: radio ? stationDetails.data : undefined,
     byline,
     context,
-    trail,
     linkedTitle,
     stationTags,
     guide: stationId ? radioGuides.data?.[stationId] : undefined,

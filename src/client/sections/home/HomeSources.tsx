@@ -8,14 +8,19 @@ import {
 } from "@tanstack/react-query";
 import { iptvGuideQuery, iptvSourcesQuery } from "@/api/iptv";
 import { providerFavoritesQuery } from "@/api/providers";
-import { Button } from "@avoid.quest/ui";
+import { Button, ButtonLink } from "@avoid.quest/ui";
 import { MediaTile } from "@/components/MediaTile";
-import { majorityShape, providerItemShape } from "@/art-shape";
+import { providerItemShape } from "@/art-shape";
 import { metaLine } from "@/media-caption";
 import { usePlayOn } from "@/components/PlayOn";
 import type { MenuAction } from "@/components/RowMenu";
 import { Shelf, ShelfHeading } from "@/components/Shelf";
-import { collectionLocation, detailHref, useDetailNavigation } from "@/detail-navigation";
+import {
+  collectionLocation,
+  detailHref,
+  plainClick,
+  useDetailNavigation,
+} from "@/detail-navigation";
 import { browserActions } from "@/original-page";
 import { cn } from "@/lib/utils";
 import { useShell } from "@/sections/shell/shell-context";
@@ -30,7 +35,6 @@ import {
 import { homeRowLabels, useHomeVerb } from "./home-rows";
 import { RowPlace } from "./RowPlace";
 import { channelMeta, useChannelActions, useChannelLogo } from "./live-tv-channels";
-import { ButtonLink } from "@/components/ButtonLink";
 
 // A shelf samples a list; its heading opens the rest.
 export const shelfLength = 12;
@@ -79,9 +83,12 @@ export const LiveTvRow = memo(function LiveTvRow() {
       {!!channels.length && (
         <Shelf title={title} href="/live-tv">
           {channels.map((channel, index) => (
-            <li key={channel.id} className="shrink-0">
-              <ChannelTile first={index === 0} channel={channel} {...actions(channel)} />
-            </li>
+            <ChannelTile
+              key={channel.id}
+              first={index === 0}
+              channel={channel}
+              {...actions(channel)}
+            />
           ))}
         </Shelf>
       )}
@@ -107,7 +114,6 @@ function ChannelTile({
     <MediaTile
       data-page-first={first || undefined}
       shape="video"
-      fit="contain"
       title={channel.name}
       meta={channelMeta(channel) || undefined}
       thumbnail={useChannelLogo(channel)}
@@ -121,9 +127,12 @@ function ChannelTile({
 }
 
 /**
- * What's saved from a source, in Saved's order, live channels first and offline ones dimmed; each tile opens its page,
- * and the heading the source's own home. Nothing saved, no shelf: the Sources line opens the source.
+ * Whether a source's row on Home shows it: a saved channel that is live now, as what was saved stands in Saved. A section of a
+ * source's front page (RaiPlay's "In Diretta") is that page's; Save no longer offers it.
  */
+export const isLiveNow = (item: ProviderItem) => !!item.live && !pageSection(item);
+
+/** The saved channels of a source that are live now; each opens its page, and the heading the source's own home. */
 export const SavedSourceRow = memo(function SavedSourceRow({
   provider,
   saysWhatFailed,
@@ -137,13 +146,11 @@ export const SavedSourceRow = memo(function SavedSourceRow({
   const favorites = useQuery({
     ...providerFavoritesQuery(credentials),
     enabled: connected,
-    select: (saved) => saved.favorites.filter((item) => item.provider === provider),
+    select: (saved) =>
+      saved.favorites.filter((item) => item.provider === provider && isLiveNow(item)),
   });
   const name = providerNames[provider];
-  // A section of a source's front page (RaiPlay's "In Diretta") is that page's, which the heading opens; Save no longer offers it.
-  const items = (favorites.data ?? [])
-    .filter((item) => !pageSection(item))
-    .sort((a, b) => Number(!!b.live) - Number(!!a.live));
+  const items = favorites.data ?? [];
   if (favorites.error && !favorites.data)
     return (
       saysWhatFailed && (
@@ -155,7 +162,6 @@ export const SavedSourceRow = memo(function SavedSourceRow({
       )
     );
   const shape = (item: ProviderItem) => providerItemShape(name, item);
-  const frame = majorityShape(items.map(shape));
   return (
     <RowPlace
       id={provider}
@@ -167,24 +173,20 @@ export const SavedSourceRow = memo(function SavedSourceRow({
       {!!items.length && (
         <Shelf title={name} href={collectionLocation({ provider, url: "" })}>
           {items.map((item, index) => (
-            <li key={item.id} className="shrink-0">
-              <MediaTile
-                related={{ collection: item.collection, creator: item.creator }}
-                data-page-first={index === 0 || undefined}
-                shape={frame}
-                own={shape(item)}
-                dim={item.kind === "channel" && item.live === false}
-                title={item.title}
-                meta={metaLine(item.subtitle)}
-                thumbnail={item.thumbnail}
-                images={item.images}
-                source={item.url}
-                aria-label={`Open ${item.title}`}
-                menu={[...homeVerb(item), ...browserActions(item.url)]}
-                href={collectionLocation(item)}
-                onClick={() => openProvider(item)}
-              />
-            </li>
+            <MediaTile
+              key={item.id}
+              data-page-first={index === 0 || undefined}
+              shape={shape(item)}
+              title={item.title}
+              meta={metaLine(item.subtitle)}
+              thumbnail={item.thumbnail}
+              images={item.images}
+              source={item.url}
+              aria-label={`Open ${item.title}`}
+              menu={[...homeVerb(item), ...browserActions(item.url)]}
+              href={collectionLocation(item)}
+              onClick={() => openProvider(item)}
+            />
           ))}
         </Shelf>
       )}
@@ -254,12 +256,12 @@ export function SourcesLine() {
   const details = useDetailNavigation();
   const failing = useFailingSources();
   return (
-    <section aria-label="Sources" className="grid min-w-0 gap-stack">
+    <section aria-label="Sources" className="grid min-w-0">
       <ShelfHeading title="Sources" />
       <ul
         data-nav-row
         aria-label="Sources"
-        className="flex flex-wrap gap-2 max-md:flex-nowrap max-md:overflow-x-auto max-md:pb-2 max-md:[&>li]:shrink-0"
+        className="-mx-(--gutter) flex gap-2 overflow-x-auto px-(--gutter) py-1 [scrollbar-width:none] [&>li]:shrink-0"
       >
         {sourceHomes.map((provider, index) => (
           <SourceChip
@@ -312,22 +314,11 @@ function SourceChip({
     variant: "secondary",
     ...props,
     "aria-label": label,
-    className:
-      "h-auto min-h-control min-w-0 max-w-full flex-wrap text-(length:--text-body) font-normal whitespace-normal [overflow-wrap:anywhere]",
   } as const;
   return (
     <li className="relative flex min-w-0 max-w-full">
       {href ? (
-        <ButtonLink
-          {...press}
-          href={detailHref(href)}
-          onClick={(event) => {
-            if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-              return;
-            event.preventDefault();
-            onClick();
-          }}
-        >
+        <ButtonLink {...press} href={detailHref(href)} onClick={plainClick(onClick)}>
           {body}
         </ButtonLink>
       ) : (
@@ -350,7 +341,7 @@ export function DidntLoadShelf({
   onRetry: () => unknown;
 }) {
   return (
-    <section aria-label={title} className="grid min-w-0 gap-stack">
+    <section aria-label={title} className="grid min-w-0">
       <ShelfHeading title={title} />
       <DidntLoad first title={`${title} didn't load`} error={error} onRetry={onRetry} />
     </section>

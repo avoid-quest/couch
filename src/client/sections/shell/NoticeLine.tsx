@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "@tanstack/react-router";
-import { TriangleAlertIcon, WifiOffIcon, XIcon } from "lucide-react";
-import { Button } from "@avoid.quest/ui";
-import { MediaArtwork } from "@/components/MediaArtwork";
+import { WifiOffIcon } from "lucide-react";
+import { Button, NowPlayingBar } from "@avoid.quest/ui";
 import { deviceName, TRY_AGAIN } from "@/copy";
 import { cn } from "@/lib/utils";
 import { reloadAppShell } from "@/register-sw";
 import { useSessionGate } from "@/session/session-context";
 import { close, currentLine, hold, onLine, type Line } from "@/toasts";
-import { returnLostFocus } from "./NowPlayingBar";
+import { returnLostFocus } from "./bottom-bar";
 
 export type Shown = Omit<Line, "id" | "kind"> & {
   id: number | string;
@@ -76,9 +75,7 @@ function useConnectionLine(): Shown | undefined {
   return {
     id: "long",
     text: "Can't reach Couch",
-    detail: localHost
-      ? "If this goes on, quit Couch and open it again"
-      : "Check that you're on the same Wi-Fi",
+    detail: localHost ? "If this goes on, quit Couch and open it again" : "Check your Wi-Fi",
     sign: "offline",
     isStatus: true,
     lasting: true,
@@ -119,8 +116,6 @@ const isCovered = () => document.querySelector(covers) !== null;
 const useIsUnder = (line?: Shown) =>
   useSyncExternalStore(line ? onLayers : never, isCovered, () => false);
 
-// In the bar the timeline takes presses beyond its line, up to where these buttons are.
-const over = "relative z-20 shrink-0";
 let place: HTMLElement | null = null;
 const places = new Set<() => void>();
 const onPlace = (listener: () => void) => {
@@ -137,11 +132,10 @@ export function NoticePlace() {
   return <div ref={setPlace} />;
 }
 
-const surface =
-  "pointer-events-auto w-full max-w-xl rounded-[1.25rem] bg-bar shadow-(--float-shadow)";
+const surface = "pointer-events-auto";
 // Below the player's own top row: Back, Identify song and Info stay in reach.
 const topPlace =
-  "window-controls-inset pointer-events-none fixed inset-x-0 top-(--player-top,0px) z-60 flex justify-center px-2 pt-[max(.5rem,env(safe-area-inset-top))] sm:pt-4";
+  "notice-top window-controls-inset pointer-events-none fixed inset-x-0 top-(--player-top,0px) z-60 flex justify-center px-(--gutter) pt-[max(.5rem,env(safe-area-inset-top))] pb-8";
 
 /**
  * The line where it has no bar to stand in: in the bar's place, or at the `top` of the player and the first screens. A
@@ -170,24 +164,30 @@ export function NoticeAlone({ line, at }: { line?: Shown; at: "bar" | "top" | "i
       <Announcement line={line} />
       {row && isUnder && createPortal(<div className={topPlace}>{row}</div>, document.body)}
       {row && !isUnder && at === "top" && <div className={topPlace}>{row}</div>}
+      {/* Nothing plays, so the bar is there for this alone. */}
       {row && !isUnder && at === "bar" && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-full flex justify-center px-2 pb-2">
-          {row}
-        </div>
+        <NowPlayingBar
+          title=""
+          label="Couch says"
+          notice={row}
+          className="absolute inset-x-0 bottom-full px-(--gutter)"
+        >
+          {null}
+        </NowPlayingBar>
       )}
     </>
   );
 }
 
-/** In the bar, in its own surface: one row above what plays. */
-export function NoticeLine({ line }: { line?: Shown }) {
-  if (useIsUnder(line) || !line) return null;
-  return <LineRow key={line.id} line={line} className="border-b border-foreground/10 pr-2.5" />;
+/** In the bar, for a moment in the place of what plays; nothing while there is nothing to say. */
+export function useNotice(line?: Shown) {
+  const isUnder = useIsUnder(line);
+  return line && !isUnder ? <LineRow key={line.id} line={line} /> : undefined;
 }
 
 /**
- * The line itself: the picture of what it is about, what happened, its title second and cut, one button and Close. It
- * never takes the focus.
+ * What happened, under it why or what to do, and one button. Each has one line and is cut after it, so that it is never
+ * higher than the bar. It never takes the focus.
  */
 function LineRow({ line, top, className }: { line: Shown; top?: boolean; className?: string }) {
   const { tvPresentation } = useSessionGate();
@@ -221,7 +221,7 @@ function LineRow({ line, top, className }: { line: Shown; top?: boolean; classNa
       data-tv-local-only={line.own ? "" : undefined}
       data-nav-row
       className={cn(
-        "flex min-w-0 items-center gap-3 py-1.5 pr-1.5 pl-3 motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2",
+        "flex min-w-0 items-center gap-3 motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in-0",
         className,
       )}
       // A TV's pointer is parked somewhere, not pointing.
@@ -241,17 +241,11 @@ function LineRow({ line, top, className }: { line: Shown; top?: boolean; classNa
           cameFrom.current?.focus({ preventScroll: true });
       }}
     >
-      <Sign line={line} />
-      <span className="flex min-w-0 flex-1 flex-col py-1 text-body sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2.5">
-        <span className="font-semibold">{line.text}</span>
+      {line.sign === "offline" && <WifiOffIcon aria-hidden="true" className="size-5 shrink-0" />}
+      <span className="grid min-w-0">
+        <span className="truncate text-body">{line.text}</span>
         {line.detail && (
-          <span
-            title={line.detail}
-            className={cn(
-              "min-w-0 text-meta text-muted-foreground",
-              line.sign ? "line-clamp-3" : "truncate",
-            )}
-          >
+          <span title={line.detail} className="truncate text-meta text-soft">
             {line.detail}
           </span>
         )}
@@ -260,55 +254,14 @@ function LineRow({ line, top, className }: { line: Shown; top?: boolean; classNa
         <Button
           data-notice-action
           variant="secondary"
-          className={over}
+          className="shrink-0"
           onClick={() => leave(action.run)}
         >
           {action.label}
         </Button>
       )}
-      {!line.lasting && (
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Close"
-          title="Close"
-          className={over}
-          onClick={() => leave()}
-        >
-          <XIcon aria-hidden="true" />
-        </Button>
-      )}
     </div>
   );
-}
-
-function Sign({ line }: { line: Shown }) {
-  if (line.sign === "offline")
-    return <WifiOffIcon aria-hidden="true" className="size-5 shrink-0" />;
-  if (line.about && !line.about.several) {
-    const { title, thumbnail, images } = line.about;
-    return (
-      <span className="relative shrink-0">
-        <span className="block size-9 overflow-hidden rounded-md">
-          <MediaArtwork
-            title={title}
-            thumbnail={thumbnail}
-            images={images}
-            className="aspect-square object-cover"
-          />
-        </span>
-        {line.sign === "failed" && (
-          <TriangleAlertIcon
-            aria-hidden="true"
-            className="absolute -right-1.5 -bottom-1.5 size-4.5 rounded-full bg-bar p-0.5"
-          />
-        )}
-      </span>
-    );
-  }
-  if (line.sign === "failed")
-    return <TriangleAlertIcon aria-hidden="true" className="size-5 shrink-0" />;
-  return null;
 }
 
 /** For a screen reader, wherever the line stands: what failed at once, the rest when it pauses. */

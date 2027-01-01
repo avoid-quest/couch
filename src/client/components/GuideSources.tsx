@@ -1,21 +1,21 @@
 import { Problem } from "@/components/Problem";
-import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useRef, useState, type FormEvent, type RefObject } from "react";
 import { useSessionGate } from "@/session/session-context";
 import type { GuideSource } from "../../shared/iptv";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
-import { Button, Input } from "@avoid.quest/ui";
+import { Button, Empty, EmptyDescription, EmptyHeader, Input } from "@avoid.quest/ui";
 import { deviceName } from "@/copy";
 import { notice } from "@/toasts";
 import { Confirm } from "@/components/Confirm";
+import { language } from "@/time-format";
 import { Advanced } from "@/sections/settings/Advanced";
 
 export type GuideRequest = (path: string, init?: RequestInit) => Promise<Response>;
 type Props = { request: GuideRequest; sources: GuideSource[]; connected: boolean };
 const updated = (at: number | null) =>
   at
-    ? `updated ${new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`
+    ? `updated ${new Date(at).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })}`
     : "hasn't loaded yet";
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
@@ -119,7 +119,7 @@ export function GuideSources({ request, sources, connected }: Props) {
     <div className="flex min-w-0 flex-col gap-8">
       <SettingsSection aria-label="Live TV sources">
         {!sources.length && (
-          <Empty className="py-0">
+          <Empty>
             <EmptyHeader>
               <EmptyDescription>No lists yet.</EmptyDescription>
             </EmptyHeader>

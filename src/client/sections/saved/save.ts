@@ -2,18 +2,16 @@ import { useCallback, useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { forLaterQuery } from "@/api/for-later";
-import { homeQuery } from "@/api/home";
 import { providerFavoritesQuery, providerPageQuery } from "@/api/providers";
 import { radioFavoritesListQuery, radioStationQuery } from "@/api/radio";
 import { providerCollectionCursor } from "@/collection-pagination";
 import { queuePageUrl } from "@/original-page";
 import { useOptionalSessionGate } from "@/session/session-context";
 import { wasAnswered } from "@/session/what-failed";
-import { aboutStation, failed, notice, type About } from "@/toasts";
+import { failed } from "@/toasts";
 import type { ForLaterItem, ForLaterReference } from "../../../shared/for-later";
-import type { HomeRowId } from "../../../shared/home";
 import type { QueueEntry } from "../../../shared/protocol";
-import { publishes, type ProviderItem } from "../../../shared/providers";
+import type { ProviderItem } from "../../../shared/providers";
 import type { SavedPlaylist } from "../../../shared/playlists";
 import type { RadioStation } from "../../../shared/radio";
 import { savedDomains, type KeptId } from "../../../shared/saved";
@@ -27,11 +25,6 @@ export type Savable =
   | { kind: "station"; item: RadioStation }
   | { kind: "queued"; item: QueueEntry }
   | { kind: "played"; item: HistoryItem };
-/** What Core has saved, and whether it wasn't there before. */
-type Kept = KeptId & { isNew: boolean; promise?: string };
-
-const aboutOf = (what: Savable): About =>
-  what.kind === "station" ? aboutStation(what.item) : what.item;
 /** A station that waits in Up next is the station, not the item it plays as. */
 const stationIn = (entry: QueueEntry) =>
   entry.source.startsWith("radio:") ? entry.source.slice(6) : undefined;
@@ -89,40 +82,28 @@ async function currentPlace(client: QueryClient, credentials: ApiCredentials, it
   return current.collection;
 }
 
-const newOf = ({ provider }: Found) => {
-  if (provider === "archives") return "new shows";
-  if (provider === "streamingcommunity") return "new episodes";
-  return ["youtube", "twitch", "raiplay"].includes(provider) ? "new videos" : "new music";
-};
-
 async function send(
   client: QueryClient,
   credentials: ApiCredentials,
   what: Savable,
-): Promise<Kept> {
-  // What a row of Home will do for it is said only where the house has that row.
-  const isShown = (id: HomeRowId) =>
-    !!client
-      .getQueryData(homeQuery(credentials).queryKey)
-      ?.rows.some((row) => row.id === id && row.shown);
-  const later = async (reference: ForLaterReference): Promise<Kept> => {
-    const { item, isNew } = await apiSend<{ item: { id: string }; isNew: boolean }>(
+): Promise<KeptId> {
+  const later = async (reference: ForLaterReference): Promise<KeptId> => {
+    const { item } = await apiSend<{ item: { id: string } }>(
       credentials,
       "/api/for-later",
       { reference },
       "POST",
       20_000,
     );
-    return { kind: "later", id: item.id, isNew };
+    return { kind: "later", id: item.id };
   };
   if (what.kind === "station") {
-    const { station, isNew } = await apiSend<{ station: RadioStation; isNew: boolean }>(
+    const { station } = await apiSend<{ station: RadioStation }>(
       credentials,
       "/api/radio/favorites",
       { station: what.item },
     );
-    const promise = isShown("radio") ? "first in Live radio" : undefined;
-    return { kind: "radio", id: station.id, isNew, promise };
+    return { kind: "radio", id: station.id };
   }
   if (what.kind === "queued") {
     const id = stationIn(what.item);
@@ -140,14 +121,12 @@ async function send(
     const collection = await currentPlace(client, credentials, item);
     return later(referenceTo({ ...item, collection }));
   }
-  const { item: page, isNew } = await apiSend<{ item: ProviderItem; isNew: boolean }>(
+  const { item: page } = await apiSend<{ item: ProviderItem }>(
     credentials,
     "/api/providers/favorites",
     { item },
   );
-  const promise =
-    publishes(page) && isShown("new") ? `its ${newOf(page)} will be on Home` : undefined;
-  return { kind: "provider", id: page.id, isNew, promise };
+  return { kind: "provider", id: page.id };
 }
 
 type Lists = { later?: ForLaterItem[]; pages?: ProviderItem[]; stations?: RadioStation[] };
@@ -170,8 +149,8 @@ function lookUp(what: Savable, { later, pages, stations }: Lists) {
 }
 
 /**
- * Save, the same for everything and everywhere: whether it is in Saved, and the press that puts it there and says so,
- * or takes it out, each with Undo. What it returns is a menu's action too. `isAsked` is off where nothing can be saved yet.
+ * Save, the same for everything and everywhere: whether it is in Saved, and the press that puts it there, which its
+ * sign shows, or takes it out, with Undo. What it returns is a menu's action too. `isAsked` is off where nothing can be saved yet.
  */
 export function useSave(credentials: ApiCredentials, isAsked = true) {
   const session = useOptionalSessionGate();
@@ -186,16 +165,10 @@ export function useSave(credentials: ApiCredentials, isAsked = true) {
   // Try again means what was pressed: by then another may play.
   const save = useMutation({
     mutationFn: async (what: Savable) => {
-      const { isNew, promise, ...kept } = await send(client, credentials, what);
+      const kept = await send(client, credentials, what);
       await client.invalidateQueries({ queryKey: [savedDomains[kept.kind]] });
-      const about = aboutOf(what);
-      const text = promise ? `Saved, ${promise}` : "Saved";
-      // Somebody else saved it first: that isn't this press's to undo.
-      if (isNew) session?.offerUndo(text, () => removals.takeBack(kept), about, { repeats: true });
-      else notice(text, about.title);
     },
-    onError: (error, what) =>
-      failed("Couldn't save", error, { about: aboutOf(what), retry: () => save.mutate(what) }),
+    onError: (error, what) => failed("Couldn't save", error, { retry: () => save.mutate(what) }),
   });
   const isSaving = save.isPending;
   // The verbs change once something was saved or taken out, not with every render or whatever else a list says anew, as
@@ -221,7 +194,7 @@ export function useSave(credentials: ApiCredentials, isAsked = true) {
         label: kept ? "Remove from Saved" : "Save",
         disabled: !connected || !list || isSaving,
         run: () => {
-          if (kept) void acts.current.removals.fromSaved([kept], aboutOf(what));
+          if (kept) void acts.current.removals.fromSaved([kept]);
           else acts.current.save(what);
         },
       };
@@ -242,7 +215,7 @@ export function useSaveEvening(credentials: ApiCredentials) {
   const save = useMutation({
     mutationFn: async () => {
       const {
-        playlist: { id, revision, name },
+        playlist: { id, revision },
       } = await apiSend<{ playlist: SavedPlaylist }>(
         credentials,
         "/api/playlists",
@@ -251,14 +224,10 @@ export function useSaveEvening(credentials: ApiCredentials) {
         30_000,
       );
       await client.invalidateQueries({ queryKey: [savedDomains.list] });
-      session?.offerUndo("Saved", () => removals.takeBack({ kind: "list", id, revision }), {
-        title: name,
-        several: true,
-      });
+      session?.offerUndo("Saved", () => removals.takeBack({ kind: "list", id, revision }));
     },
     onError: (error) =>
       failed("Couldn't save", error, {
-        about: { title: "Up next", several: true },
         retry: wasAnswered(error) ? () => save.mutate() : undefined,
       }),
   });

@@ -8,7 +8,7 @@ import { useHidden } from "@/api/hidden";
 import { identifiedSongsQuery } from "@/api/identified-songs";
 import { playlistsQuery } from "@/api/playlists";
 import { historySearchQuery } from "@/api/progress";
-import { providerFavoritesQuery } from "@/api/providers";
+import { providerFavoritesQuery, providerPageQuery } from "@/api/providers";
 import { radioFavoritesListQuery } from "@/api/radio";
 import { hasOnlySound } from "@/art-shape";
 import { FROM_START, usePlayOn } from "@/components/PlayOn";
@@ -30,7 +30,7 @@ import { useSave } from "@/sections/saved/save";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import { sourceLabel } from "@/source-label";
-import { failed, type About } from "@/toasts";
+import { failed } from "@/toasts";
 import type { ForLaterItem } from "../../../shared/for-later";
 import type { IdentifiedSong } from "../../../shared/identified-song";
 import type { PlaylistLoadMode, SavedPlaylistSummary } from "../../../shared/playlists";
@@ -42,13 +42,13 @@ import { continueFrom, type HistoryItem } from "../../../shared/viewing";
 import { identityOf } from "../../search";
 import { collectionLabel } from "./collection-label";
 import type { SearchHit, SharedOnlineCatalogs } from "./SearchOnlineResults";
-import { pressPlays } from "./search-hits";
+import { pressPlays, watchedChannel } from "./search-hits";
 
 // A word in progress reads the history once it pauses; what is already here follows every key.
 const pause = 120;
 
 type Ways = {
-  verb: "Play" | "Play all" | "Resume";
+  verb: "Play" | "Play all" | "Continue";
   disabled: boolean;
   soundOnly?: boolean;
   play: (on?: PlayOutput[]) => void;
@@ -80,7 +80,7 @@ const heldHit = (hit: Held): SearchHit => ({
 
 /** What a held hit's verbs act with, as it is when one is pressed: the hits don't change with everything that plays. */
 function useActs() {
-  const { connected, credentials, state, run, queue } = useSessionGate();
+  const { connected, credentials, state, run } = useSessionGate();
   const shell = useShell();
   const details = useDetailNavigation();
   const navigate = useNavigate();
@@ -88,7 +88,7 @@ function useActs() {
   const api = credentials ?? { origin: "", token: "" };
   const removals = useRemovals(api);
   const { isHidden, hide } = useHidden(api, connected);
-  const now = { shell, state, run, queue, play, details, navigate, removals, api, hide };
+  const now = { shell, state, run, play, details, navigate, removals, api, hide };
   const latest = useRef(now);
   useLayoutEffect(() => {
     latest.current = now;
@@ -104,8 +104,8 @@ function useActs() {
 }
 type Latest = ReturnType<typeof useActs>["latest"];
 
-const attempt = (what: string, about: About, work: () => Promise<unknown>) =>
-  void work().catch((reason) => failed(what, reason, { about }));
+const attempt = (what: string, work: () => Promise<unknown>) =>
+  void work().catch((reason) => failed(what, reason));
 const opens = (latest: Latest, href: string) => ({
   label: "Details",
   href,
@@ -136,7 +136,7 @@ function fromHistory(
     primary: opens(latest, itemLocation("history", item.mediaId)),
     actions: [
       ...waysToPlay({
-        verb: isLeft ? "Resume" : "Play",
+        verb: isLeft ? "Continue" : "Play",
         disabled: !canPlay || !(item.playable || item.queueEntryId),
         soundOnly: hasOnlySound(item.sourceLabel),
         play: (on) =>
@@ -145,17 +145,11 @@ function fromHistory(
             on,
           ),
         queue: (placement) =>
-          attempt("Couldn't queue", item, () =>
-            latest.current.queue(item.title, () =>
-              apiSend(
-                latest.current.api,
-                `/api/progress/${encodeURIComponent(item.mediaId)}/queue`,
-                {
-                  profileId: latest.current.state?.activeProfile.id,
-                  placement,
-                },
-              ),
-            ),
+          attempt("Couldn't queue", () =>
+            apiSend(latest.current.api, `/api/progress/${encodeURIComponent(item.mediaId)}/queue`, {
+              profileId: latest.current.state?.activeProfile.id,
+              placement,
+            }),
           ),
       }),
       ...(isLeft
@@ -292,6 +286,37 @@ export function useHouseHits(query: string): {
     });
   }, [hasQuery, upcoming, canPlay, connected]);
 
+  const watched = useMemo(() => watchedChannel(settled, played ?? []), [settled, played]);
+  const channel = useQuery({
+    ...providerPageQuery(api, "youtube", { url: watched?.url ?? "" }),
+    enabled: held.enabled && !!watched,
+  });
+  const watchedHit = useMemo(
+    (): SearchHit[] =>
+      watched && hasQuery
+        ? [
+            heldHit({
+              id: `channel:${watched.url}`,
+              source: "YouTube",
+              kind: "Channels",
+              collection: "Channel",
+              isWatched: true,
+              title: watched.title,
+              url: watched.url,
+              meta: "",
+              thumbnail: channel.data?.item?.thumbnail,
+              images: channel.data?.item?.images,
+              primary: {
+                ...opens(latest, collectionLocation({ provider: "youtube", url: watched.url })),
+                label: "Open",
+              },
+              actions: browserActions(watched.url),
+            }),
+          ]
+        : [],
+    [watched, channel.data, hasQuery],
+  );
+
   const savedHits = useMemo<{ middle: SearchHit[]; songs: SearchHit[] }>(() => {
     if (!hasQuery) return { middle: [], songs: [] };
     const fromLater = (item: ForLaterItem): SearchHit => {
@@ -316,25 +341,23 @@ export function useHouseHits(query: string): {
             disabled: !canPlay,
             soundOnly: hasOnlySound(savedSourceLabel(item)),
             play: (on) =>
-              attempt("Couldn't play", item, () =>
+              attempt("Couldn't play", () =>
                 latest.current.play(
                   (on) => loadForLater(latest.current.api, item.id, "play", on),
                   on,
                 ),
               ),
             queue: (placement) =>
-              attempt("Couldn't queue", item, () =>
-                latest.current.queue(item.title, () =>
-                  loadForLater(latest.current.api, item.id, placement ?? "append"),
-                ),
+              attempt("Couldn't queue", () =>
+                loadForLater(latest.current.api, item.id, placement ?? "append"),
               ),
           }),
           {
             label: "Remove from Saved",
             disabled: !connected,
             run: () =>
-              attempt("Couldn't remove", item, () =>
-                latest.current.removals.fromSaved([{ kind: "later", item }], item),
+              attempt("Couldn't remove", () =>
+                latest.current.removals.fromSaved([{ kind: "later", item }]),
               ),
           },
           ...browserActions(item.url),
@@ -377,8 +400,8 @@ export function useHouseHits(query: string): {
             label: "Remove from Saved",
             disabled: !connected,
             run: () =>
-              attempt("Couldn't remove", item, () =>
-                latest.current.removals.fromSaved([{ kind: "provider", item }], item),
+              attempt("Couldn't remove", () =>
+                latest.current.removals.fromSaved([{ kind: "provider", item }]),
               ),
           },
           ...(item.kind === "media" ? [] : homeVerb(item)),
@@ -388,7 +411,6 @@ export function useHouseHits(query: string): {
     };
 
     const fromStation = (station: RadioStation): SearchHit => {
-      const about = { title: station.name, thumbnail: station.logoUrl };
       return heldHit({
         id: `station:${station.id}`,
         source: "Radio",
@@ -416,8 +438,8 @@ export function useHouseHits(query: string): {
             label: "Remove from Saved",
             disabled: !connected,
             run: () =>
-              attempt("Couldn't remove", about, () =>
-                latest.current.removals.fromSaved([{ kind: "radio", item: station }], about),
+              attempt("Couldn't remove", () =>
+                latest.current.removals.fromSaved([{ kind: "radio", item: station }]),
               ),
           },
           ...browserActions(station.homepage),
@@ -426,7 +448,6 @@ export function useHouseHits(query: string): {
     };
 
     const fromList = (list: SavedPlaylistSummary): SearchHit => {
-      const about = { title: list.name };
       const load = (mode: PlaylistLoadMode, on?: PlayOutput[]) =>
         apiSend(
           latest.current.api,
@@ -451,13 +472,8 @@ export function useHouseHits(query: string): {
           verb: "Play all",
           disabled: !canPlay || !list.entryCount,
           play: (on) =>
-            attempt("Couldn't play", about, () =>
-              latest.current.play((on) => load("play", on), on),
-            ),
-          queue: (placement) =>
-            attempt("Couldn't queue", about, () =>
-              latest.current.queue(list.name, () => load(placement ?? "append")),
-            ),
+            attempt("Couldn't play", () => latest.current.play((on) => load("play", on), on)),
+          queue: (placement) => attempt("Couldn't queue", () => load(placement ?? "append")),
         }),
       });
     };
@@ -487,7 +503,7 @@ export function useHouseHits(query: string): {
                       disabled: !canPlay,
                       run: () =>
                         void latest.current.shell.playHistory(
-                          { mediaId, playable: true, title: heardIn.title },
+                          { mediaId, playable: true },
                           { position },
                         ),
                     },
@@ -574,6 +590,7 @@ export function useHouseHits(query: string): {
     if (!hasQuery) return [];
     // The first of these stands for one thing: what comes next, what was left halfway, what was kept, what was played.
     const all = [
+      ...watchedHit,
       ...upcomingHits,
       ...pastHits.left,
       ...savedHits.middle,
@@ -587,6 +604,6 @@ export function useHouseHits(query: string): {
       seen.add(key);
       return true;
     });
-  }, [hasQuery, upcomingHits, pastHits, savedHits]);
+  }, [hasQuery, watchedHit, upcomingHits, pastHits, savedHits]);
   return { hits, isReading, catalogs };
 }

@@ -89,16 +89,13 @@ export function Confirm({
   const verbButton = (
     <Button
       variant={question?.destructive ? "destructive" : "default"}
-      size={desktop ? "default" : "lg"}
       disabled={busy}
       onClick={onConfirm}
     >
       {question?.verb}
     </Button>
   );
-  const cancelButton = (
-    <Button ref={cancel} variant="secondary" size={desktop ? "default" : "lg"} disabled={busy} />
-  );
+  const cancelButton = <Button ref={cancel} variant="secondary" disabled={busy} />;
   if (desktop)
     return (
       <Popover open={open} onOpenChange={change} modal="trap-focus">
@@ -107,7 +104,7 @@ export function Confirm({
           anchor={asker}
           align="start"
           collisionPadding={16}
-          className="w-80 gap-4 p-4 text-body"
+          className="w-80 gap-4 p-4 text-sm"
         >
           <div className="grid gap-1">
             <PopoverTitle className="font-semibold wrap-anywhere">{question?.title}</PopoverTitle>
@@ -127,11 +124,11 @@ export function Confirm({
         {...surface}
         side="bottom"
         showCloseButton={false}
-        className="rounded-t-lg px-(--gutter) pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-body"
+        className="rounded-t-lg px-(--gutter) pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-sm"
       >
         <div className="grid gap-1">
           <SheetTitle className="wrap-anywhere">{question?.title}</SheetTitle>
-          <SheetDescription className="text-body text-pretty">
+          <SheetDescription className="text-sm text-pretty">
             {question?.description}
           </SheetDescription>
         </div>

@@ -21,13 +21,11 @@ import {
   type RefObject,
 } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { ScrollArea } from "@avoid.quest/ui";
-import { BookmarkIcon, HouseIcon, SettingsIcon, TvIcon, type LucideIcon } from "lucide-react";
+import { CouchMark, ScrollArea } from "@avoid.quest/ui";
 import type { ProviderItem } from "../../../shared/providers";
 import { freshRadioProgramme, type RadioStation } from "../../../shared/radio";
 import type { HistoryPlayback, PlayHow } from "@/sections/home/HomePage";
 import type { HistorySelection } from "../../../shared/viewing";
-import { CouchMark } from "@/components/CouchMark";
 import { lazyNamed, lazyPart, LoadBoundary } from "@/components/LazyPart";
 import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
 import {
@@ -38,8 +36,9 @@ import {
 } from "@/sections/shell/PlaybackDevice";
 import { CouchSwitch } from "@/sections/shell/CouchSwitch";
 import { useSessionGate } from "@/session/session-context";
-import { NowPlayingBar, PlaceBar, useBottomBar } from "./NowPlayingBar";
-import { PlayingNowButtons } from "./PlayingNow";
+import { useBottomBar } from "./bottom-bar";
+import { NowPlayingBar, PlaceBar } from "./NowPlayingBar";
+import { PlayingNowButton } from "./PlayingNow";
 import { CouchPlayer } from "@/components/CouchPlayer";
 import { KeyboardShortcuts } from "./KeyboardShortcuts";
 import { HeaderSearch } from "./HeaderSearch";
@@ -66,6 +65,9 @@ import {
   DetailFocusRestoration,
   useDetailNavigation,
 } from "@/detail-navigation";
+import { Light } from "@/components/Light";
+import { coverAt } from "@/cover";
+import { useWhatPlays } from "@/sections/now/useWhatPlays";
 import { cn } from "@/lib/utils";
 import { dismiss, failed, waitingForTap } from "@/toasts";
 import { deviceName } from "@/copy";
@@ -82,6 +84,7 @@ import { livePlayback } from "@/session/playback-controls";
 import { whenIdle } from "@/session/parts";
 import { hear, onBlocked } from "@/session/tap-to-hear";
 import { deviceId, showsPicture } from "@/session/device-id";
+import { heardOrSeen, pictureFollows } from "./picture-follows";
 
 const DigitalClock = lazyNamed(
   () => import("@/components/DigitalClock"),
@@ -101,18 +104,12 @@ const TvRest = lazyNamed(
 );
 const PairingPage = lazyPart(() => import("./PairingPage"));
 
-// The sections in tab order, with their icons in the phone tab bar. Search is the header's field, not a tab.
-const sections: [string, LucideIcon][] = [
-  ["Home", HouseIcon],
-  ["Saved", BookmarkIcon],
-  ["Remote", TvIcon],
-  ["Settings", SettingsIcon],
-];
+// The sections in tab order. Search is the header's field, not a tab.
+const sections = ["Home", "Saved", "Remote", "Settings"];
 
 export type ShellValue = ReturnType<typeof useShellValue>;
 export { useShell } from "./shell-context";
 import { useShell } from "./shell-context";
-import { ButtonLink } from "@/components/ButtonLink";
 import { pageLabel } from "@/sections/settings/settings-scope";
 
 function useShellValue() {
@@ -222,8 +219,8 @@ function useShellValue() {
     }
     if (playerTarget) changePage("Now");
   };
-  const pictured =
-    !!picture && !state?.playbacks?.find((playback) => playback.id === state.playback)?.audioOnly;
+  const playback = state?.playbacks?.find((playback) => playback.id === state.playback);
+  const pictured = !!picture && !playback?.audioOnly;
   const presentation = state?.presentationId;
   const shownPicture = useRef<{
     picture?: string | null;
@@ -265,6 +262,15 @@ function useShellValue() {
     }
     current.picture = picture;
   }, [picture, presentation, pictured, !!state?.playedBy, !!state]);
+  const wasHeard = useRef(false);
+  // Who started it: nobody, where it followed what played before.
+  const isByHand = !!state?.playedBy;
+  const playsAs = heardOrSeen(state?.player, playback, !!picture);
+  useEffect(() => {
+    const next = pictureFollows(wasHeard.current, playsAs, { isTv: tvPresentation, isByHand });
+    wasHeard.current = next.wasHeard;
+    if (next.opens && section !== "Now") openPlayer();
+  }, [playsAs, isByHand]);
   // The header's field, which the player hides: from there, its page comes back first.
   const focusSearch = () => {
     const focus = () => {
@@ -373,7 +379,6 @@ function useShellValue() {
           return true;
         } catch (reason) {
           failed("Couldn't play", reason, {
-            about: item,
             retry: wasAnswered(reason) ? () => void playHistory(item, options) : undefined,
           });
           return false;
@@ -382,7 +387,7 @@ function useShellValue() {
       // Only REST history plays carry Play on, so items that are only in the queue offer plain Play.
       if (item.queueEntryId)
         return run({ type: "play", entryId: item.queueEntryId, fromStart: options.fromStart });
-      failed("Can't play this anymore", undefined, { about: item });
+      failed("Can't play this anymore");
       return Promise.resolve(false);
     },
     [credentials, profileId, playProgress, run],
@@ -474,6 +479,7 @@ export function AppShell() {
     <ShellErrorBoundary>
       <DetailFocusRestoration />
       <ShellContext.Provider value={shell}>
+        <ShellLight />
         <CouchPlayer state={shell.section === "Remote" ? null : state} run={run}>
           <ShellChrome>
             <Outlet />
@@ -483,6 +489,12 @@ export function AppShell() {
       <MediaSessionBridge />
     </ShellErrorBoundary>
   );
+}
+
+/** The light behind every page, this one's own or what plays. */
+function ShellLight() {
+  const { artwork } = useWhatPlays();
+  return <Light playing={coverAt(artwork.thumbnail, artwork.images, 16)} />;
 }
 
 function MediaSessionBridge() {
@@ -608,7 +620,7 @@ function ShellChrome({ children }: PropsWithChildren) {
 
   if (credentials && setupPending)
     return (
-      <div className="app-shell drag-region flex flex-col bg-background">
+      <div className="app-shell drag-region flex flex-col">
         <LoadBoundary page title="Setup didn't load">
           <FirstRun credentials={credentials} />
         </LoadBoundary>
@@ -619,7 +631,7 @@ function ShellChrome({ children }: PropsWithChildren) {
   return (
     <div
       className={cn(
-        "app-shell flex flex-col bg-background",
+        "app-shell flex flex-col",
         tvPresentation && "tv-shell",
         !paired && "drag-region",
       )}
@@ -660,14 +672,14 @@ function ShellChrome({ children }: PropsWithChildren) {
             <header
               ref={header}
               hidden={onPlayer || isWelcome}
-              className="app-header drag-region @container/header sticky top-0 z-30 shrink-0 bg-background motion-safe:transition-colors motion-safe:duration-200"
+              className="app-header drag-region @container/header sticky top-0 z-30 shrink-0"
             >
-              <div className="app-header-controls drag-region window-controls-inset grid min-h-16 items-center gap-x-3 gap-y-2 px-(--gutter) py-3">
+              <div className="app-header-controls drag-region window-controls-inset">
                 {/* On a phone the open search takes the whole row. */}
                 <div className="app-header-couch flex min-w-0 items-center">
                   {/* The TV has no Couch switch: its Couch choice lives in Settings → This device. */}
                   {tvPresentation ? (
-                    <span className="flex min-w-0 items-center gap-2 text-base text-muted-foreground">
+                    <span className="flex min-w-0 items-center gap-2.5 text-body text-soft">
                       <CouchMark connected={connected} />
                       <span className="truncate">{tvName}</span>
                     </span>
@@ -690,15 +702,15 @@ function ShellChrome({ children }: PropsWithChildren) {
                   )}
                 </div>
                 {/* Phones keep the sections in the bottom tab bar, for thumb reach, unless held sideways (index.css); a narrow TV has no touch, so it keeps them here. */}
-                <SectionTabs className="app-header-nav flex items-center gap-1 touch:hidden tv:flex" />
-                <div className="app-header-search flex min-w-0 items-center gap-3">
-                  <HeaderSearch className="flex-1 sm:min-w-48" />
+                <SectionTabs className="app-header-nav touch:hidden tv:flex" />
+                <div className="app-header-search">
                   {/* Home itself has its own row of it, and a phone's header is full: there it's in the mixer. */}
                   {pathname !== "/" && (
                     <div className="contents touch:hidden tv:contents">
-                      <PlayingNowButtons />
+                      <PlayingNowButton />
                     </div>
                   )}
+                  <HeaderSearch className="max-w-90 flex-1 touch:max-w-none" />
                   <ShareControl />
                 </div>
                 {tvPresentation && (
@@ -751,19 +763,13 @@ function ShellChrome({ children }: PropsWithChildren) {
           {/* Fixed, not sticky: Chromium centres a focused control that sits inside the page's scroll padding, which
               the footer itself fills, so focus in a sticky footer scrolled the page beneath it by hundreds of pixels. */}
           {paired && (
-            <div
-              ref={footer}
-              className={cn(
-                "app-footer fixed inset-x-0 bottom-0 z-20",
-                (onPlayer || isWelcome) && "hidden",
-              )}
-            >
+            <div ref={footer} className="app-footer" hidden={onPlayer || isWelcome}>
               {hasFooter && <NoticeAlone line={line} at={nowPlaying ? "inside" : "bar"} />}
-              {hasFooter && <SharingLine className="px-2 pb-1.5" />}
+              {hasFooter && <SharingLine />}
               {/* Hidden on a device's first page, its clock would still tick there. */}
               {nowPlaying && !isWelcome && state && (
                 <NowPlayingBar
-                  line={line}
+                  news={line}
                   state={state}
                   connected={connected}
                   run={run}
@@ -771,7 +777,7 @@ function ShellChrome({ children }: PropsWithChildren) {
                 />
               )}
               {showsPlace && state && <PlaceBar state={state} connected={connected} run={run} />}
-              <SectionTabs bar className="hidden bg-background touch:flex tv:hidden" />
+              <SectionTabs className="hidden touch:flex tv:hidden" />
             </div>
           )}
           {/* Inside the TV's navigation scope, so a remote reaches its button (navigation.ts). */}
@@ -819,40 +825,25 @@ function useTopBar(ref: RefObject<HTMLElement | null>, shown: boolean) {
   }, [ref, shown]);
 }
 
-// The sections as tabs: text in the header on the TV and wide screens, icons over labels in the phone tab bar (`bar`),
-// with Settings last. Remote shows on a device that can drive a TV while the Couch has one.
-function SectionTabs({ bar = false, className }: { bar?: boolean; className?: string }) {
+// The sections, in the header and at a phone's foot. Remote shows on a device that can drive a TV while the Couch
+// has one.
+function SectionTabs({ className }: { className: string }) {
   const { section, sectionUrl } = useShell();
   const { tvPresentation, state } = useSessionGate();
   // A TV that's off still has its Remote.
   const remote = !tvPresentation && !!state?.devices?.some((device) => device.tv);
   return (
-    <nav data-app-nav aria-label="Main navigation" className={className}>
+    <nav data-app-nav aria-label="Main navigation" className={cn("tabs", className)}>
       {sections
-        .filter(([name]) => name !== "Remote" || remote)
-        .map(([name, Icon]) => (
-          <ButtonLink
+        .filter((name) => name !== "Remote" || remote)
+        .map((name) => (
+          <Link
             key={name}
-            variant="ghost"
-            className={cn(
-              "relative border-0 font-normal text-muted-foreground aria-[current=page]:text-foreground after:absolute after:left-1/2 after:h-0.5 after:-translate-x-1/2 after:bg-current after:opacity-0 aria-[current=page]:after:opacity-100",
-              bar
-                ? "h-auto min-h-14 min-w-0 flex-1 flex-col gap-1 px-1 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] rounded-none text-caption after:top-0 after:w-6"
-                : "min-h-11 min-w-11 px-3 text-base after:bottom-1 after:w-4",
-            )}
+            to={sectionUrl(name)}
             aria-current={section === name ? "page" : undefined}
-            aria-label={name}
-            title={name}
-            render={<Link to={sectionUrl(name)} />}
           >
-            <Icon
-              aria-hidden="true"
-              className={cn("size-5", !bar && "@min-[60rem]/header:hidden tv:hidden")}
-            />
-            <span className={cn(!bar && "sr-only @min-[60rem]/header:not-sr-only tv:not-sr-only")}>
-              {name}
-            </span>
-          </ButtonLink>
+            {name}
+          </Link>
         ))}
     </nav>
   );

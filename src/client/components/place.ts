@@ -8,7 +8,7 @@ import type { PlaybackSummary } from "../../shared/protocol";
 
 /** Where a Playback plays, by default as a line of its own: "This phone + 1". Nothing while it has no device. */
 export const placeText = (
-  state: Pick<ClientSessionState, "devices" | "playsOn"> | null,
+  state: Pick<ClientSessionState, "devices" | "groups" | "playsOn"> | null,
   playback: Pick<PlaybackSummary, "outputs">,
   self = lineStart(thisDevice()),
 ) =>

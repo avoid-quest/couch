@@ -10,7 +10,7 @@ import { continueShown, type HistoryItem } from "../../../shared/viewing";
 import { useKeptOrder } from "./home-rows";
 
 // One programme can be known by each form of its link (a share's ?si=, a moved catalogue).
-const identityOf = (url: string) => mediaIdentity(providerMediaPage(url) ?? url) ?? url;
+export const identityOf = (url: string) => mediaIdentity(providerMediaPage(url) ?? url) ?? url;
 const emptyItems: HistoryItem[] = [];
 
 type SelectedContinue = {
@@ -93,14 +93,15 @@ export function useContinue(enabled: boolean) {
   };
 }
 
-/** How much is left; an episode whose turn it is has all of it. */
-export const timeLeft = ({ duration, position }: HistoryItem) =>
-  duration
-    ? `${formatRuntime(Math.max(0, duration - position))}${position > 0 ? " left" : ""}`
-    : undefined;
+/** How much is left; an episode that Core has wait there, since the one before was seen to its end, is the next. */
+export const timeLeft = ({ duration, position, lastPlayedAt }: HistoryItem) => {
+  if (lastPlayedAt == null) return "next episode";
+  if (!duration) return undefined;
+  return `${formatRuntime(Math.max(0, duration - position))}${position > 0 ? " left" : ""}`;
+};
 export const howFar = ({ duration, position }: HistoryItem) =>
   duration && position > 0 ? position / duration : undefined;
-export const resumeVerb = ({ position }: HistoryItem) => (position > 0 ? "Resume" : "Play");
+export const resumeVerb = ({ position }: HistoryItem) => (position > 0 ? "Continue" : "Play");
 export const continueCaption = (item: HistoryItem) => {
   const caption = mediaCaption(item);
   return { title: caption.title, meta: metaLine(caption.lead, timeLeft(item)) };

@@ -33,7 +33,7 @@ export function AddToHome({
   const [open, setOpen] = useState(false);
   const isDesktop = useDesktop();
   const trigger = (
-    <Button variant="ghost" size="lg">
+    <Button variant="ghost">
       <Plus aria-hidden="true" />
       Add
     </Button>
@@ -96,18 +96,16 @@ function Choices({
   const left = [...own, ...pages].filter((row) => !rows.some((other) => other.id === row.id));
   return (
     <>
-      <ul data-nav-row className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-3">
+      <ul data-nav-row className="grid grid-cols-2 gap-2 md:grid-cols-3">
         {left.map((row) => (
           <li key={row.id} className="min-w-0">
             <Button
               variant="ghost"
-              className="grid h-auto w-full justify-stretch gap-2 rounded-md p-0 text-left whitespace-normal"
+              className="grid h-auto w-full justify-stretch gap-2 p-2 text-left whitespace-normal text-foreground"
               aria-label={`Add ${rowName(row)}`}
               onClick={() => onAdd(row)}
             >
-              <RowPreview className="h-24 rounded-md bg-secondary px-3 py-2">
-                {preview(row)}
-              </RowPreview>
+              <RowPreview className="h-24">{preview(row)}</RowPreview>
               <span className="flex min-w-0 items-center gap-2 text-body font-medium">
                 <Plus aria-hidden="true" className="size-4 shrink-0" />
                 <span className="truncate">{rowName(row)}</span>

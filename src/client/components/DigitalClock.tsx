@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { formatClock } from "@/time-format";
 
 export function DigitalClock({ className }: { className?: string }) {
   const [now, setNow] = useState(() => new Date());
@@ -13,7 +14,7 @@ export function DigitalClock({ className }: { className?: string }) {
       dateTime={now.toISOString()}
       aria-label="Current time"
     >
-      {now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}
+      {formatClock(now.getTime())}
     </time>
   );
 }

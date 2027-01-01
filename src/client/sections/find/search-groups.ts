@@ -373,6 +373,7 @@ function leading(found: readonly SearchHit[], query: string, typing: boolean) {
   const rules: Rule[] = [
     { fits: credited, isCertain: true, isRanked: true },
     { fits: (hit) => !!hit.held && isNamed(hit), isCertain: true },
+    { fits: (hit) => !!hit.isWatched && strength(hit) >= 2, isCertain: true },
     { fits: (hit) => isOwnStation(hit) && strength(hit) >= 2, isCertain: true },
     { fits: (hit) => isArtist(hit) && isNamed(hit) && isKnown(hit), isCertain: true },
     { fits: (hit) => isFilmOrShow(hit) && isNamed(hit), isCertain: true },

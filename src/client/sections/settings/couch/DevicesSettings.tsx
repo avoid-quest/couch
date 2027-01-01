@@ -1,6 +1,5 @@
 import { DidntLoad, NotSaved, Problem } from "@/components/Problem";
 import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
-import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiSend, type ApiCredentials } from "@/api/client";
@@ -8,7 +7,7 @@ import { claimCodeQuery, devicesQuery } from "@/api/devices";
 import { PairingDialog } from "@/components/PairingDialog";
 import { RowOptions } from "@/components/RowMenu";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Button, Input } from "@avoid.quest/ui";
+import { Button, Empty, EmptyDescription, EmptyHeader, Input } from "@avoid.quest/ui";
 import { formatSeen } from "@/time-format";
 import { Link } from "@tanstack/react-router";
 import { Laptop, MonitorSmartphone, Plus, Smartphone, Tv } from "lucide-react";
@@ -164,7 +163,6 @@ export function DevicesSettings({
             <Button
               ref={pairingRef}
               data-page-first
-              size="lg"
               disabled={!connected || !pairUrl || !remoteControlEnabled}
               onClick={() => setPairingOpen(true)}
             >
@@ -233,7 +231,7 @@ export function DevicesSettings({
             onRetry={devices.refetch}
           />
         ) : !devices.data.length ? (
-          <Empty className="py-0">
+          <Empty>
             <EmptyHeader>
               <EmptyDescription>No devices yet. Use Pair a device to connect one.</EmptyDescription>
             </EmptyHeader>
@@ -330,7 +328,7 @@ export function DevicesSettings({
             ) : (
               <>
                 <p
-                  className="font-display text-5xl font-semibold break-all tabular-nums"
+                  className="text-page font-semibold break-all tabular-nums"
                   data-administrator-code
                 >
                   {setupCode.data.code}

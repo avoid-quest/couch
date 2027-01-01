@@ -1,6 +1,7 @@
-import type { MouseEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   Button,
+  ButtonLink,
   Pagination,
   PaginationContent,
   PaginationItem,
@@ -10,8 +11,8 @@ import {
   SelectValue,
 } from "@avoid.quest/ui";
 import { SelectList } from "@/components/SelectList";
+import { plainClick } from "@/detail-navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { ButtonLink } from "@/components/ButtonLink";
 
 /** One pager under every list with more than one page: Previous, the page and Next hold their slots, disabled when they can't move. */
 export function BrowsePagination({
@@ -28,7 +29,7 @@ export function BrowsePagination({
   previous?: string;
   next?: string;
   disabled: boolean;
-  onNavigate: (event: MouseEvent<HTMLAnchorElement>, href: string) => void;
+  onNavigate: (href: string) => void;
   onSelectPage: (page: number) => void;
 }) {
   if (pages ? pages < 2 : page < 2 && !next) return null;
@@ -40,7 +41,7 @@ export function BrowsePagination({
           size="icon"
           href={href}
           aria-label={label}
-          onClick={(event) => onNavigate(event, href)}
+          onClick={plainClick(() => onNavigate(href))}
         >
           {icon}
         </ButtonLink>

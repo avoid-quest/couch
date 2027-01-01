@@ -254,7 +254,7 @@ export function ShareForm({
           <Button
             type="button"
             variant="ghost"
-            size="icon-lg"
+            size="icon"
             aria-label={`Look for ${what} again`}
             title={`Look for ${what} again`}
             disabled={!available}
@@ -273,7 +273,7 @@ export function ShareForm({
             <Button
               type="button"
               variant="link"
-              className="h-auto p-0 text-(length:--text-meta) touch:min-h-11"
+              className="h-auto p-0 text-xs touch:min-h-11"
               onClick={() =>
                 void couchApp
                   ?.openCaptureSettings?.(kind.capture)
@@ -367,7 +367,7 @@ export function ShareForm({
                   value={device.id}
                   className={cn(
                     // The chosen one is checked: a filled one would look focused (ChoiceGroup).
-                    "h-auto min-h-control max-w-full gap-1.5 rounded-full bg-secondary font-normal whitespace-normal hover:bg-secondary-hover aria-pressed:bg-secondary data-pressed:bg-secondary",
+                    "h-auto min-h-control max-w-full gap-1.5 rounded-md bg-secondary font-normal whitespace-normal hover:bg-secondary-hover aria-pressed:bg-secondary data-pressed:bg-secondary",
                     playing && "py-1",
                     !chosen.includes(device) && "text-muted-foreground",
                   )}
@@ -460,7 +460,7 @@ export function ShareForm({
       {/* What the system doesn't allow says so already. */}
       <Problem className="px-1" error={!blocked && error} />
       <div className="grid gap-1">
-        <Button type="submit" size="lg" className="w-full" disabled={!ready}>
+        <Button type="submit" className="w-full" disabled={!ready}>
           {pending ? (
             <>
               <Spinner />

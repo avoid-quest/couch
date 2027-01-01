@@ -4,16 +4,11 @@ import type { SessionState } from "../../shared/protocol";
 import { normalizeDeviceName } from "../../shared/devices";
 import { couchApp } from "./native-context";
 import { fromSavedCouch } from "./connection";
-import * as toasts from "../toasts";
 import {
   defaultDeviceSharing,
   isDeviceSharing,
   type DeviceSharing,
 } from "../../shared/device-sharing";
-import { placeName, playPlace } from "./play-ways";
-import { thisDevice } from "./presentation";
-import type { ClientSessionState } from "./session";
-import type { PlayOutput } from "../../shared/play-on";
 
 // This device's one name, reused with every Couch: the Couch app's installation name, or this browser's storage.
 const nameKey = "couch.device-name";
@@ -185,14 +180,3 @@ export function deviceId() {
 /** Whether this Device shows the looked-at Playback's picture. */
 export const showsPicture = (state: Pick<SessionState, "outputs"> | null | undefined) =>
   !!state?.outputs?.some((output) => output.deviceId === deviceId() && output.picture);
-
-/**
- * One "Playing on {name}" line when a play this window started lands on another Device: its
- * picture and sound are elsewhere. Its kind keeps it one line when both the command and Play on announce it.
- */
-export function announcePlay(state: ClientSessionState | null | undefined, on?: PlayOutput[]) {
-  const here = deviceId(),
-    ids = on?.map((output) => output.deviceId) ?? playPlace(state, here);
-  if (ids.some((id) => id !== here))
-    toasts.playingOn(placeName(state, ids, here, thisDevice()), ids[0]!);
-}

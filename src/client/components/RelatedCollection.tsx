@@ -1,7 +1,6 @@
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { useCallback, useState } from "react";
 import { Shelf } from "./Shelf";
-import { tileShape } from "./MediaTile";
 import { collectionLocation, keepSection } from "@/detail-navigation";
 import { collectionLinks } from "@/collection-target";
 import { providerCollectionCursor } from "@/collection-pagination";
@@ -138,17 +137,10 @@ function RelatedItems({
           Connect to Couch to load this list.
         </p>
       )}
-      {summary?.loading && !hits.length && <MediaRowsSkeleton compact count={4} />}
+      {summary?.loading && !hits.length && <MediaRowsSkeleton count={4} />}
       <Shelf title={title} href={keepSection(collectionLocation(target), section)}>
         {nearby.map((hit) => (
-          <li key={hit.id} className="flex shrink-0">
-            <HitTile
-              hit={hit}
-              shape={tileShape(hit.source, !!hit.context)}
-              pageFirst={false}
-              showCollection={false}
-            />
-          </li>
+          <HitTile key={hit.id} hit={hit} pageFirst={false} showCollection={false} />
         ))}
       </Shelf>
       <SourcesUnanswered summaries={summary ? [[target.title, summary]] : []} />

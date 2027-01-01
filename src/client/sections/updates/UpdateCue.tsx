@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { CircleExclamationPoint, CircleArrowUp } from "lucide-react";
-import { Spinner } from "@avoid.quest/ui";
+import { ButtonLink, Spinner } from "@avoid.quest/ui";
 import { deviceId } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
 import { useUpdateCenter } from "@/session/update-center";
 import { updateInterrupts, updateReady } from "./update-presentation";
-import { ButtonLink } from "@/components/ButtonLink";
 
 /** One route to updates; completed work never occupies the header. */
 export function UpdateCue() {

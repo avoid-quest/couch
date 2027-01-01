@@ -8,18 +8,13 @@ import type { HistoryItem } from "../../../shared/viewing";
 export function useQueuePlayed(credentials: ApiCredentials) {
   const session = useOptionalSessionGate();
   return function queue(item: HistoryItem, placement?: "next") {
-    void session
-      ?.queue(item.title, () =>
-        apiSend(credentials, `/api/progress/${encodeURIComponent(item.mediaId)}/queue`, {
-          profileId: session.state?.activeProfile.id,
-          placement,
-        }),
-      )
-      .catch((reason) =>
-        failed("Couldn't queue", reason, {
-          about: item,
-          retry: wasAnswered(reason) ? () => queue(item, placement) : undefined,
-        }),
-      );
+    void apiSend(credentials, `/api/progress/${encodeURIComponent(item.mediaId)}/queue`, {
+      profileId: session?.state?.activeProfile.id,
+      placement,
+    }).catch((reason) =>
+      failed("Couldn't queue", reason, {
+        retry: wasAnswered(reason) ? () => queue(item, placement) : undefined,
+      }),
+    );
   };
 }

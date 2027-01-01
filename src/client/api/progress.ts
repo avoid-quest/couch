@@ -15,6 +15,15 @@ export const historyQuery = (credentials: ApiCredentials, provider?: string) =>
     staleTime: 30_000,
   });
 
+/** The last hundred things played, for the page that shows them all. */
+export const playedQuery = (credentials: ApiCredentials) =>
+  queryOptions({
+    queryKey: ["progress", "history", "all", 100] as const,
+    queryFn: ({ signal }) =>
+      apiJson<{ items: HistoryItem[] }>(credentials, "/api/progress/history?limit=100", { signal }),
+    staleTime: 30_000,
+  });
+
 /** Everything ever played that can answer `query`, latest first; more than a search shows of it. */
 export const historySearchQuery = (credentials: ApiCredentials, query: string) =>
   queryOptions({

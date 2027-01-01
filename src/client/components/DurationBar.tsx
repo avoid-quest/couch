@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
-import { formatDuration, formatRuntime } from "@/time-format";
-import { Progress } from "@avoid.quest/ui";
+import { formatRuntime } from "@/time-format";
+import { Progress, formatMediaDuration } from "@avoid.quest/ui";
 
 let now = Date.now();
 let timer: ReturnType<typeof setInterval> | undefined;
@@ -48,7 +48,7 @@ export function DurationBar({
   if (live || duration == null) return null;
   const left = Math.max(0, duration - position);
   const started = position > 0 && duration > 0;
-  const label = started ? `${formatDuration(left)} left` : formatDuration(duration);
+  const label = started ? `${formatMediaDuration(left)} left` : formatMediaDuration(duration);
   return (
     <span className="grid w-full min-w-0 gap-2 text-sm text-muted-foreground">
       {started && (

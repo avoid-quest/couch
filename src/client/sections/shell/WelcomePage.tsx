@@ -14,7 +14,6 @@ import { NotSaved, Problem } from "@/components/Problem";
 import { Level } from "@/components/Level";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { othersPlayHere } from "@/copy";
-import { cn } from "@/lib/utils";
 import { metaLine } from "@/media-caption";
 import { useOnAir } from "@/sections/home/on-air";
 import { LivePage } from "@/sections/live/LivePage";
@@ -92,14 +91,13 @@ function JoinLive({ source }: { source: LiveSource }) {
   return (
     <div className="grid gap-4">
       <div className="grid gap-1">
-        <p className="text-title font-semibold wrap-anywhere">{liveTitle(source)}</p>
+        <p className="text-body font-semibold wrap-anywhere">{liveTitle(source)}</p>
         <p className="text-meta text-muted-foreground wrap-anywhere">
           {metaLine("Live", source.metadata?.description)}
         </p>
       </div>
       <Button
         autoFocus={!isTouch()}
-        size="lg"
         data-page-first
         className="w-full lg:w-fit"
         disabled={!connected || join.isPending}
@@ -125,7 +123,7 @@ function Join({ state, playback }: { state: ClientSessionState; playback: Playba
   return (
     <div className="grid gap-4">
       <div className="grid gap-1">
-        <p className="text-title font-semibold [overflow-wrap:anywhere]">{title}</p>
+        <p className="text-body font-semibold [overflow-wrap:anywhere]">{title}</p>
         <p className="flex items-baseline gap-2 text-meta text-muted-foreground">
           <Level moving={playback.status === "playing"} className="text-xs" />
           Playing on {placeOf(state, playback)}
@@ -133,7 +131,6 @@ function Join({ state, playback }: { state: ClientSessionState; playback: Playba
       </div>
       <Button
         autoFocus={!isTouch()}
-        size="lg"
         data-page-first
         className="w-full lg:w-fit"
         disabled={!connected || join.isPending}
@@ -168,13 +165,7 @@ function Stations({ state }: { state: ClientSessionState }) {
   if (onAir.pending) return <StatusLine busy>Loading…</StatusLine>;
   if (!stations.length)
     return (
-      <Button
-        autoFocus={!isTouch()}
-        size="lg"
-        data-page-first
-        className="justify-self-start"
-        onClick={leave}
-      >
+      <Button autoFocus={!isTouch()} data-page-first className="justify-self-start" onClick={leave}>
         Find something to play
       </Button>
     );
@@ -202,10 +193,8 @@ function Stations({ state }: { state: ClientSessionState }) {
                   <MediaArtwork
                     thumbnail={picture ?? station.logoUrl}
                     title={station.name}
-                    className={cn(
-                      "aspect-square",
-                      (!picture || picture === station.logoUrl) && "object-contain",
-                    )}
+                    whole={!picture || picture === station.logoUrl}
+                    className="aspect-square"
                   />
                 </span>
                 <span className="grid min-w-0 gap-0.5">
@@ -240,7 +229,7 @@ function OwnName() {
     return (
       <Button
         variant="ghost"
-        className="-ml-3.5 h-auto max-w-[calc(100%+0.875rem)] gap-2 py-1.5 text-left text-(length:--text-body) font-normal whitespace-normal text-muted-foreground"
+        className="-ml-4.5 h-auto max-w-[calc(100%+1.125rem)] gap-2 py-1.5 text-left text-sm font-normal whitespace-normal text-muted-foreground"
         disabled={!name}
         onClick={() => setDraft(name)}
       >
@@ -283,7 +272,7 @@ function LetOthersPlay() {
   return (
     <Field orientation="horizontal" data-tv-local-only className="gap-4">
       <FieldContent>
-        <FieldLabel htmlFor="let-others-play" className="text-(length:--text-body)">
+        <FieldLabel htmlFor="let-others-play" className="text-sm">
           Let others play here
         </FieldLabel>
         <FieldDescription>{othersPlayHere(isOn, thisDevice())}</FieldDescription>

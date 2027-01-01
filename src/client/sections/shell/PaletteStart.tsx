@@ -55,7 +55,7 @@ export function PaletteStart({
                     event.stopPropagation();
                     onForget(query);
                   }}
-                  className="-my-1.5 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground opacity-0 group-hover/recent:opacity-100 group-aria-selected/recent:opacity-100 hover:text-foreground touch:size-11 touch:opacity-100 tv:hidden"
+                  className="-my-1.5 grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 group-hover/recent:opacity-100 group-aria-selected/recent:opacity-100 hover:text-foreground touch:size-11 touch:opacity-100 tv:hidden"
                 >
                   <X aria-hidden="true" className="size-4" />
                 </button>

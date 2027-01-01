@@ -24,8 +24,6 @@ export function PlayerPicture({
   hide,
   wake,
   panel,
-  queueOpen,
-  closeQueue,
   closeInfo,
   fullscreen,
 }: {
@@ -34,9 +32,8 @@ export function PlayerPicture({
   autoHide: boolean;
   hide: () => void;
   wake: () => void;
+  /** Options is open: a press beside it only closes it. */
   panel: boolean;
-  queueOpen: boolean;
-  closeQueue: () => void;
   /** While Info covers the picture, a press beside it only closes it. */
   closeInfo?: () => void;
   fullscreen: ReturnType<typeof usePlayerFullscreen>;
@@ -69,7 +66,7 @@ export function PlayerPicture({
     [picture],
   );
   // iPhone Safari fills the window with the Player but has no document fullscreen.
-  const gesturesEnabled = !tvPresentation && !queueOpen && !panel;
+  const gesturesEnabled = !tvPresentation && !panel;
   // A TV has no other keys: its arrows and OK act on what fills the screen, beside artwork they move between controls.
   const remoteKeys = tvPresentation && osd;
   const arrowKeys = !tvPresentation;
@@ -94,7 +91,6 @@ export function PlayerPicture({
   const touchTaps = useTouchTaps(
     () => {
       if (closeInfo) closeInfo();
-      else if (queueOpen) closeQueue();
       else if (shownAtTouch.current && autoHide) hide();
       else wake();
     },
@@ -152,7 +148,7 @@ export function PlayerPicture({
       onKeyDownCapture={gatherSeeks}
       onPointerDown={(event) => {
         pointer.current = event.pointerType;
-        layerAtPress.current = queueOpen || panel;
+        layerAtPress.current = panel;
         if (event.pointerType !== "touch") return;
         shownAtTouch.current = shown;
         touchTaps.down(event);
@@ -218,7 +214,7 @@ export function PlayerPicture({
       {hold.isFast && player?.speed === 2 && (
         <span
           role="status"
-          className="pointer-events-none absolute top-1/4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-(--player-surface) px-3 py-1 text-sm font-medium text-white"
+          className="pointer-events-none absolute top-1/4 left-1/2 z-10 -translate-x-1/2 rounded-md bg-(--player-surface) px-3 py-1 text-sm font-medium text-white"
         >
           2×
         </span>

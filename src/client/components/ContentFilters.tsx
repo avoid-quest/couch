@@ -1,131 +1,73 @@
-import { useRef, type ComponentProps, type ReactNode } from "react";
-import { Search, X } from "lucide-react";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@avoid.quest/ui";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { ToggleGroup, ToggleGroupItem } from "@avoid.quest/ui";
 import { choiceTabIndex } from "@/components/ChoiceGroup";
-import { cn } from "@/lib/utils";
 
 export type Option<T extends string> = { value: T; label: string; detail?: ReactNode };
 
-/** A choice among words on one line: the chosen one is underlined, not filled. */
-export const underlined =
-  "shrink-0 rounded-none border-b-2 border-transparent px-2 font-normal text-muted-foreground aria-pressed:border-foreground aria-pressed:bg-transparent aria-pressed:text-foreground data-pressed:bg-transparent";
-
-/** A list's filters as one row above it, choices first and the text field last; it wraps on phones. */
-export function FilterBar({ label, ...props }: { label: string } & ComponentProps<"div">) {
+/** Strip: a page's filters, then at most two things to do after a line (`actions`). One line, under the header. */
+export function Strip({
+  label,
+  actions,
+  children,
+}: {
+  label: string;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  // What is chosen is in sight, however far along the line it stands.
+  const line = useRef<HTMLDivElement>(null);
+  const shown = useRef<string>(undefined);
+  useLayoutEffect(() => {
+    const row = line.current;
+    const on = row?.querySelector<HTMLElement>("[aria-pressed=true]");
+    if (!row || !on || shown.current === on.textContent) return;
+    shown.current = on.textContent;
+    row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+  });
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className="flex flex-wrap items-center gap-x-4 gap-y-2"
-      {...props}
-    />
+    <div ref={line} role="group" aria-label={label} data-nav-row className="strip tabs">
+      {children}
+      {actions && <div className="strip-actions">{actions}</div>}
+    </div>
   );
 }
 
-/**
- * A few choices, underlined as the header's sections are, so selection never fills what focus inverts. On a phone
- * they stay one line that scrolls sideways.
- */
+/** One of a few words, in a Strip or in a glass of its own (`tabs`). With `onClear` a press on the chosen one takes it back. */
 export function FilterChoice<T extends string>({
   label,
   value,
   onChange,
+  onClear,
   options,
-  className,
 }: {
   label: string;
-  value: T;
+  value: T | undefined;
   onChange: (value: T) => void;
+  onClear?: () => void;
   options: Option<T>[];
-  className?: string;
 }) {
   return (
-    <ToggleGroup
+    <ToggleGroup<T>
       aria-label={label}
-      spacing={1}
+      spacing={0}
       loopFocus={false}
-      value={[value]}
-      onValueChange={([next]) => next && onChange(next)}
-      className={cn(
-        "max-w-full flex-wrap max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[scrollbar-width:none]",
-        className,
-      )}
+      {...(onClear
+        ? {
+            value: value ? [value] : [],
+            onValueChange: ([next]: T[]) => (next ? onChange(next) : onClear()),
+          }
+        : { required: true, value: value ?? null, onValueChange: onChange })}
+      className="h-full"
     >
       {options.map((option) => (
         <ToggleGroupItem
           key={option.value}
           value={option.value}
-          tabIndex={choiceTabIndex(options, value, option.value)}
-          className={underlined}
+          tabIndex={choiceTabIndex(options, value ?? "", option.value)}
         >
           {option.label}
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
-  );
-}
-
-/** The text filter: a search glyph, "Filter" (or its own placeholder), and a clear button only while there is text to clear. */
-export function FilterInput({
-  label,
-  value,
-  onChange,
-  maxLength = 200,
-  placeholder = "Filter",
-  className,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  maxLength?: number;
-  placeholder?: string;
-  className?: string;
-}) {
-  const input = useRef<HTMLInputElement>(null);
-  return (
-    <InputGroup
-      className={cn(
-        "w-auto min-w-48 flex-1 sm:max-w-72",
-        className,
-        "has-[input:focus-visible]:bg-foreground has-[input:focus-visible]:text-background has-[input:focus-visible]:duration-0 has-[[data-slot=input-group-control]:focus-visible]:ring-0",
-      )}
-    >
-      <InputGroupAddon className="group-has-[input:focus-visible]/input-group:text-background/65">
-        <Search aria-hidden="true" />
-      </InputGroupAddon>
-      <InputGroupInput
-        ref={input}
-        type="search"
-        aria-label={label}
-        maxLength={maxLength}
-        autoComplete="off"
-        placeholder={placeholder}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="[&::-webkit-search-cancel-button]:hidden focus-visible:placeholder:text-background/65"
-      />
-      {value && (
-        <InputGroupAddon align="inline-end" className="p-0 text-current">
-          <InputGroupButton
-            size="icon-sm"
-            className="touch:size-11"
-            aria-label="Clear filter"
-            onClick={() => {
-              onChange("");
-              input.current?.focus();
-            }}
-          >
-            <X aria-hidden="true" />
-          </InputGroupButton>
-        </InputGroupAddon>
-      )}
-    </InputGroup>
   );
 }

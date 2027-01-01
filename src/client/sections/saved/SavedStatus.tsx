@@ -1,12 +1,6 @@
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/components/ui/empty";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@avoid.quest/ui";
 
 // The messages every Saved tab shows around its rows (docs/design.md "Messages").
 
@@ -26,7 +20,7 @@ export function SavedEmpty({
   action?: ReactNode;
 }) {
   return (
-    <Empty className="py-0">
+    <Empty>
       <EmptyHeader>
         {title && (
           <EmptyTitle>

@@ -4,7 +4,7 @@ import { mediaIdentity } from "../shared/providers";
 import { continueShown, type HistoryItem } from "../shared/viewing";
 import { playbackMediaId } from "./progress";
 import { ProviderError } from "./providers/http";
-import { publicPage, seriesOf } from "./series";
+import { publicPage, seriesOfEntry } from "./series";
 import type { Store } from "./store";
 
 // About a millisecond's worth of what has to be read from the store one by one, before Live's sound may pass.
@@ -44,7 +44,7 @@ export function createContinue({
     const page = source && publicPage(source);
     const found = {
       identity: page ? mediaIdentity(page) : undefined,
-      series: source ? seriesOf(source) : undefined,
+      series: source ? seriesOfEntry(source) : undefined,
       readAt: playedAt,
     };
     if (source) known.set(mediaId, found);

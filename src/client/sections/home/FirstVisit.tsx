@@ -1,17 +1,14 @@
-import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "@tanstack/react-router";
-import { Check, Plus } from "lucide-react";
-import { Button, Input } from "@avoid.quest/ui";
+import { Link2 } from "lucide-react";
+import { Button } from "@avoid.quest/ui";
 import { forLaterQuery } from "@/api/for-later";
 import { playlistsQuery } from "@/api/playlists";
 import { historyQuery } from "@/api/progress";
 import { providerFavoritesQuery } from "@/api/providers";
 import { radioFavoritesListQuery } from "@/api/radio";
-import { MediaArtwork } from "@/components/MediaArtwork";
+import { MediaTile } from "@/components/MediaTile";
 import { Shelf } from "@/components/Shelf";
 import { useSave } from "@/sections/saved/save";
-import { searchLocation } from "@/search-route";
 import { useShell } from "@/sections/shell/shell-context";
 import { isTvPresentation } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
@@ -106,9 +103,7 @@ export function ChannelsRow() {
   return (
     <Shelf title="Channels">
       {channels.map((channel) => (
-        <li key={channel.url} className="flex shrink-0">
-          <Channel channel={channel} />
-        </li>
+        <Channel key={channel.url} channel={channel} />
       ))}
     </Shelf>
   );
@@ -117,69 +112,28 @@ export function ChannelsRow() {
 function Channel({ channel }: { channel: Omit<ProviderItem, "id"> }) {
   const { credentials } = useShell();
   const { saved, disabled, run } = useSave(credentials)({ kind: "found", item: channel });
-  const Sign = saved ? Check : Plus;
   return (
-    <Button
-      variant="ghost"
-      data-media-tile
-      aria-pressed={saved}
+    <MediaTile
+      title={channel.title}
+      meta={saved ? "Saved" : "Save"}
+      shape="square"
+      thumbnail={channel.thumbnail}
       aria-label={`Save ${channel.title}`}
-      className="grid h-auto w-36 content-start justify-stretch gap-2 rounded-md p-0 text-left whitespace-normal aria-pressed:bg-transparent"
+      aria-pressed={saved}
+      // It keeps the focus while it saves.
       onClick={() => !disabled && run()}
-    >
-      <span data-tile-art className="block aspect-square overflow-hidden rounded-full">
-        <MediaArtwork
-          thumbnail={channel.thumbnail}
-          title={channel.title}
-          className="size-full object-cover"
-        />
-      </span>
-      <span className="truncate text-center text-body font-medium">{channel.title}</span>
-      <span
-        className={
-          saved
-            ? "flex h-control items-center justify-center gap-1.5 text-body font-normal text-muted-foreground"
-            : "flex h-control items-center justify-center gap-1.5 rounded-full bg-secondary text-body font-normal"
-        }
-      >
-        <Sign aria-hidden="true" className="size-4" />
-        {saved ? "Saved" : "Save"}
-      </span>
-    </Button>
+    />
   );
 }
 
-/** A link from anywhere else, handed to Search, which says what it is and plays it. A TV has no clipboard. */
-export function LinkField() {
-  const router = useRouter();
-  const [link, setLink] = useState("");
+/** A link from anywhere else goes into the one field, which says what it is and plays it. A TV has no clipboard. */
+export function PasteLink() {
+  const { focusSearch } = useShell();
   if (isTvPresentation()) return null;
-  const open = (text: string) => {
-    const query = text.trim();
-    if (query) void router.navigate({ href: searchLocation({ query, source: "All" }) });
-  };
   return (
-    <form
-      className="max-w-xl"
-      onSubmit={(event: FormEvent) => {
-        event.preventDefault();
-        open(link);
-      }}
-    >
-      <Input
-        aria-label="Paste a link"
-        inputMode="url"
-        enterKeyHint="go"
-        autoComplete="off"
-        placeholder="Paste a link from YouTube, Spotify…"
-        className="h-(--control-height-lg) px-4"
-        value={link}
-        onChange={(event) => setLink(event.target.value)}
-        onPaste={(event) => {
-          const text = event.clipboardData.getData("text");
-          if (URL.canParse(text.trim())) open(text);
-        }}
-      />
-    </form>
+    <Button variant="secondary" className="justify-self-start" onClick={() => focusSearch()}>
+      <Link2 aria-hidden="true" />
+      Paste a link
+    </Button>
   );
 }

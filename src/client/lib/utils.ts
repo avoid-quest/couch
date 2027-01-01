@@ -14,7 +14,6 @@ const merge = extendTailwindMerge({
         "control-ends",
         "control-ends-sm",
         "control-ends-lg",
-        "field",
         "caption",
         "stack",
         "item",
@@ -23,9 +22,7 @@ const merge = extendTailwindMerge({
       radius: ["control-xs", "control-sm"],
     },
     classGroups: {
-      "font-size": [
-        { text: ["control-sm", "caption", "meta", "body", "title", "heading", "page"] },
-      ],
+      "font-size": [{ text: ["control-sm", "meta", "body", "heading", "page", "display"] }],
     },
   },
 });

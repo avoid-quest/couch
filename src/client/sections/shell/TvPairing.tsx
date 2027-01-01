@@ -3,8 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { DidntLoad } from "@/components/Problem";
 import { Qr } from "@/components/Qr";
 import { ApiError } from "@/api/client";
-import { CouchMark } from "@/components/CouchMark";
-import { Button, Spinner } from "@avoid.quest/ui";
+import { Button, CouchMark, Spinner } from "@avoid.quest/ui";
 import { useSessionGate } from "@/session/session-context";
 import { useJoin } from "./PairForm";
 import { groupedCode } from "./pairing-code";
@@ -75,13 +74,13 @@ export function TvPairing({ status, onEnterCode }: { status: ReactNode; onEnterC
     >
       <div className="grid justify-items-start gap-8">
         <CouchMark className="size-10" />
-        <h1 id={titleId} className="text-3xl font-semibold tracking-tight">
+        <h1 id={titleId} className="text-page font-semibold">
           Pair with {name}
         </h1>
         {code ? (
           <p
             aria-label={`Code ${code.split("").join(" ")}`}
-            className="-my-4 text-[7rem] leading-none font-semibold tracking-tight whitespace-pre tabular-nums"
+            className="-my-4 text-display font-semibold whitespace-pre tabular-nums"
           >
             {groupedCode(code)}
           </p>

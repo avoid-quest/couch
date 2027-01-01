@@ -6,8 +6,9 @@ type Shortcut = {
   enabled?: boolean;
   backgroundOnly?: boolean;
 };
+// A list beside the player covers nothing, so the keys are still the player's.
 const overlays =
-  '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-slot="popover-content"]';
+  '[role="dialog"]:not([data-beside]), [role="alertdialog"], [role="menu"], [role="listbox"], [data-slot="popover-content"]';
 // A tabindex of -1 marks a focus target, such as the player's picture or a page's heading, not a control.
 const controls =
   'button, a, input, select, textarea, video, audio, [tabindex]:not([tabindex="-1"]), [role="slider"], [role="button"]';

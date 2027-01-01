@@ -18,7 +18,7 @@ import { useShell } from "./shell-context";
 import { Onboarding } from "./Onboarding";
 import { groupedCode } from "./pairing-code";
 
-const slot = "h-14 min-w-0 w-auto flex-1 text-2xl font-medium tabular-nums";
+const slot = "h-14 min-w-0 w-auto flex-1 text-heading font-medium tabular-nums";
 
 /** /pair/tv: a paired admin confirms the TV whose code they scanned or typed (TvPairing). */
 export function ApproveTv() {
@@ -55,7 +55,7 @@ export function ApproveTv() {
         title="Pair a TV"
         description="Only an admin can pair a TV. Ask one to scan the code it shows."
       >
-        <Button variant="outline" className="justify-self-start" onClick={leave}>
+        <Button variant="secondary" className="justify-self-start" onClick={leave}>
           Cancel
         </Button>
       </Onboarding>
@@ -74,10 +74,10 @@ export function ApproveTv() {
       >
         <Problem what="Couldn't pair the TV." error={pair.error} />
         <div className="grid grid-cols-2 gap-3 sm:flex">
-          <Button size="lg" data-page-first disabled={pair.isPending} onClick={() => pair.mutate()}>
+          <Button data-page-first disabled={pair.isPending} onClick={() => pair.mutate()}>
             {pair.isPending ? "Pairing…" : "Pair"}
           </Button>
-          <Button size="lg" variant="outline" disabled={pair.isPending} onClick={leave}>
+          <Button variant="secondary" disabled={pair.isPending} onClick={leave}>
             Cancel
           </Button>
         </div>
@@ -118,7 +118,7 @@ export function ApproveTv() {
         </p>
       )}
       <Problem id="tv-code-error" error={error} />
-      <Button variant="outline" className="justify-self-start" onClick={leave}>
+      <Button variant="secondary" className="justify-self-start" onClick={leave}>
         Cancel
       </Button>
     </Onboarding>

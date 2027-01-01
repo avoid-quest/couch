@@ -1,4 +1,6 @@
+import { relatedLinks } from "@/components/MediaContext";
 import { shareSign } from "@/components/share-sign";
+import { mediaCaption } from "@/media-caption";
 import { useStationShow } from "@/sections/home/on-air";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
@@ -12,9 +14,20 @@ export function useWhatPlays() {
   const { state } = useSessionGate();
   const share = state?.liveSources?.find((source) => source.id === current?.liveSourceId);
   const show = useStationShow();
+  // An episode goes by its series, then says which it is.
+  const caption = current && mediaCaption(current);
   return {
     show,
-    title: show?.title || current?.title,
+    title: show?.title || caption?.title,
+    episode: show ? undefined : caption?.lead,
+    // A song of Spotify names its artist and has no page of theirs.
+    byline:
+      current &&
+      !show &&
+      !caption?.lead &&
+      !relatedLinks({ creator: current.creator, collection: current.collection }).links.length
+        ? current.subtitle
+        : undefined,
     artwork: show?.artworkUrl
       ? { thumbnail: show.artworkUrl, images: show.images, title: show.title }
       : {

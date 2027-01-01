@@ -19,7 +19,7 @@ const paletteLimit = () => perKind;
 
 /** The verbs a row's menu offers in the palette besides its main one, in this order. */
 const menuVerbs = [
-  "Resume",
+  "Continue",
   FROM_START,
   "Play",
   "Play all",
@@ -78,9 +78,7 @@ function Art({ hit, className }: { hit: SearchHit; className?: string }) {
     <HitArt
       hit={hit}
       className={cn(
-        "w-auto shrink-0",
-        hit.channel ? "object-contain" : "object-cover",
-        shapeOf(hit) === "round" ? "aspect-square rounded-full" : "rounded-sm",
+        "w-auto rounded-sm",
         shapeOf(hit) === "video" ? "aspect-video" : "aspect-square",
         className,
       )}
@@ -100,7 +98,7 @@ function MoreButton({ label, onPress }: { label: string; onPress: () => void }) 
         event.stopPropagation();
         onPress();
       }}
-      className="-my-1 ml-auto hidden size-11 shrink-0 place-items-center rounded-full text-muted-foreground touch:grid tv:hidden"
+      className="-my-1 ml-auto hidden size-11 shrink-0 place-items-center rounded-md text-muted-foreground touch:grid tv:hidden"
     >
       <Ellipsis aria-hidden="true" className="size-5" />
     </button>
@@ -220,7 +218,7 @@ export const HitRow = memo(function HitRow({
           className={cn(large ? "h-14" : "h-10", unavailable && menuable && "opacity-50")}
         />
         <span className={cn("grid min-w-0 flex-1", unavailable && menuable && "opacity-50")}>
-          <span className={cn("truncate", large ? "text-title font-medium" : "text-body")}>
+          <span className={cn("truncate", large ? "text-body font-medium" : "text-body")}>
             {hit.title}
           </span>
           <span className="truncate text-meta text-muted-foreground tv:text-sm">
@@ -253,15 +251,13 @@ export function TopHero({
 }) {
   const { on } = usePlayOn();
   const queue = hit.actions.find((action) => action.label.startsWith("Queue") && action.run);
-  const verb = "min-h-12! rounded-full px-6 text-lg";
+  const verb = "min-h-12! rounded-md px-6 text-body";
   return (
     <>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-x-8 px-2 pb-4">
         <Art hit={hit} className="h-48 shadow-(--object-shadow)" />
         <div className="grid min-w-0 gap-3">
-          <p className="font-display text-4xl leading-tight font-semibold tracking-tight">
-            {hit.title}
-          </p>
+          <p className="text-page leading-tight font-semibold">{hit.title}</p>
           <p className="text-base text-muted-foreground">{resultMeta(hit)}</p>
           <div className="flex gap-2">
             <CommandItem
@@ -322,7 +318,7 @@ export function PaletteFoot({
   return (
     <div
       className={cn(
-        "sticky -bottom-2 mt-1 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t bg-popover px-2.5 pt-2 pb-3 text-caption text-muted-foreground touch:bg-background tv:-bottom-8 tv:bg-background tv:pb-8 tv:text-sm",
+        "sticky -bottom-2 mt-1 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t bg-solid px-2.5 pt-2 pb-3 text-meta text-muted-foreground touch:bg-background tv:-bottom-8 tv:bg-background tv:pb-8 tv:text-sm",
         // Only a screen with a pointer shows the keys; elsewhere the foot is there only while it has a status.
         status.length ? "flex" : "hidden pointer-fine:flex touch:hidden tv:hidden",
       )}
@@ -335,7 +331,7 @@ export function PaletteFoot({
         <CommandItem
           value="retry"
           onSelect={() => failed.forEach(([, summary]) => summary.retry?.())}
-          className="mr-auto min-h-8! rounded-full px-3 text-meta! text-foreground touch:min-h-11!"
+          className="mr-auto min-h-8! rounded-md px-3 text-meta! text-foreground touch:min-h-11!"
         >
           {TRY_AGAIN}
         </CommandItem>

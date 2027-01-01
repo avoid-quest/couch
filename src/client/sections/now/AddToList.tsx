@@ -4,14 +4,14 @@ import { Button, Input } from "@avoid.quest/ui";
 import { apiSend } from "@/api/client";
 import { playlistQuery, playlistsQuery } from "@/api/playlists";
 import { Problem } from "@/components/Problem";
-import { ToolPanel } from "@/components/ToolPanel";
+import { Pane } from "@/components/Pane";
 import { useRemovals } from "@/sections/saved/removals";
 import { useOptionalSessionGate } from "@/session/session-context";
 import type { SavedPlaylist } from "../../../shared/playlists";
 import type { QueueEntry } from "../../../shared/protocol";
 import { usePlaying } from "./usePlaying";
 
-type Target = { path: string; name: string; body: object; isNew?: boolean };
+type Target = { path: string; body: object; isNew?: boolean };
 
 /** Which list an item joins: one of the house's, or a new one that starts with it. */
 export function AddToList({
@@ -40,7 +40,7 @@ export function AddToList({
         "POST",
         20_000,
       ),
-    onSuccess: async ({ playlist: { id, revision, entries } }, { name, isNew }) => {
+    onSuccess: async ({ playlist: { id, revision, entries } }, { isNew }) => {
       onClose();
       setName("");
       const undo = async () => {
@@ -56,12 +56,12 @@ export function AddToList({
           entryId: entries.at(-1)?.id,
         });
       };
-      session?.offerUndo(`Added to ${name}`, undo, entry ?? undefined);
+      session?.offerUndo("Added to the list", undo);
       await client.invalidateQueries({ queryKey: ["playlists"] });
     },
   });
   return (
-    <ToolPanel
+    <Pane
       anchor={place}
       title="Add to a list"
       open={open}
@@ -80,7 +80,6 @@ export function AddToList({
               onClick={() =>
                 add.mutate({
                   path: `/api/playlists/${encodeURIComponent(id)}`,
-                  name,
                   body: { revision, operation: "add" },
                 })
               }
@@ -96,8 +95,7 @@ export function AddToList({
         onSubmit={(event) => {
           event.preventDefault();
           const list = name.trim();
-          if (list)
-            add.mutate({ path: "/api/playlists", name: list, body: { name: list }, isNew: true });
+          if (list) add.mutate({ path: "/api/playlists", body: { name: list }, isNew: true });
         }}
       >
         <Input
@@ -112,6 +110,6 @@ export function AddToList({
         </Button>
       </form>
       <Problem className="pt-2" what="Couldn't add it." error={add.error ?? lists.error} />
-    </ToolPanel>
+    </Pane>
   );
 }

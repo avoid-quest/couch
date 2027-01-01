@@ -52,7 +52,6 @@ export function IdentifiedSection({
                           {
                             mediaId: entry.heardIn.mediaId!,
                             playable: true,
-                            title: entry.heardIn.title,
                           },
                           { position },
                         )

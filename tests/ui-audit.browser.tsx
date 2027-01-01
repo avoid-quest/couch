@@ -359,7 +359,6 @@ export async function mountUiAudit(onRender: ProfilerOnRenderCallback = () => {}
       actions.push(action);
       return true;
     },
-    queue: async (_title: string, work: () => Promise<unknown>) => work(),
     setError: () => {},
     offerUndo: () => {},
     unpair: () => {},

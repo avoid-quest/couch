@@ -21,6 +21,7 @@ import {
   type ReleaseHistory,
   type ReleaseNotes as Release,
 } from "../../../shared/releases";
+import { language } from "@/time-format";
 import { isUpdateVersion } from "../../../shared/updates";
 
 function ReleaseEntry({ release }: { release: Release }) {
@@ -31,7 +32,7 @@ function ReleaseEntry({ release }: { release: Release }) {
         <p className="text-sm text-muted-foreground">
           {release.version.includes("-preview.") ? "Preview" : "Stable"}
           {release.publishedAt &&
-            `, ${new Date(release.publishedAt).toLocaleDateString(undefined, { dateStyle: "long" })}`}
+            `, ${new Date(release.publishedAt).toLocaleDateString(language, { dateStyle: "long" })}`}
         </p>
       </div>
       {release.items.length > 0 && (
@@ -154,7 +155,6 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
           {more && (
             <Button
               variant="ghost"
-              size="sm"
               className={cn(!since && "-ml-3")}
               aria-expanded={all}
               onClick={() => setAll(!all)}
@@ -180,7 +180,7 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
           {credentials && (
             <>
               {" "}
-              <Button variant="ghost" size="sm" onClick={() => void query.refetch()}>
+              <Button variant="ghost" onClick={() => void query.refetch()}>
                 Try again
               </Button>
             </>

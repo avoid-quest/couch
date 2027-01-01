@@ -51,11 +51,12 @@ export function Pictures({
     );
   return (
     <ToggleGroup
+      required
       aria-label={label}
       loopFocus={false}
-      value={[value]}
+      value={value}
       disabled={disabled}
-      onValueChange={([next]) => next && onValueChange(next)}
+      onValueChange={onValueChange}
       className="grid max-h-72 w-full grid-cols-2 items-start gap-x-2 gap-y-3 overflow-y-auto rounded-none p-1"
     >
       {sources.map((source) => (

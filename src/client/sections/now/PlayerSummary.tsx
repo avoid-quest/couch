@@ -1,11 +1,14 @@
-import type { CSSProperties, ReactNode, RefObject } from "react";
+import type { CSSProperties, RefObject } from "react";
 import { MonitorIcon, Music2 } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { RadioStationLine } from "@/components/RadioSchedule";
-import { titleFit, titleLength } from "@/components/Stage";
 import { useDetailNavigation } from "@/detail-navigation";
 import { InfoText } from "./PlayerInfo";
+import { BigTitle } from "@/components/BigPicture";
+import type { IdentifiedSong } from "../../../shared/identified-song";
+import type { RadioGuide } from "../../../shared/radio";
+import { IdentifiedHere, LaterToday } from "./StationDay";
 import { PlayerStatus } from "./PlayerStatus";
 import { usePlayerCopy } from "./usePlayerCopy";
 import { usePlaying } from "./usePlaying";
@@ -14,17 +17,18 @@ import { usePlaying } from "./usePlaying";
 export function PlayerSummary({
   info,
   infoRegion,
-  children,
+  songs,
+  guide,
 }: {
+  songs: IdentifiedSong[];
+  guide?: RadioGuide;
   info: boolean;
   infoRegion: RefObject<HTMLDivElement | null>;
-  /** What one can do with it here. */
-  children: ReactNode;
 }) {
-  const { current, player, show, title, artwork, separate, soundOnly } = usePlaying();
+  const { current, player, show, title, artwork, separate, soundOnly, byline } = usePlaying();
   const { context, detailHref, linkedTitle, stationTags } = usePlayerCopy();
   const detailNavigation = useDetailNavigation();
-  // The artwork stands at its own shape (docs/design.md, Room).
+  // The artwork stands at its own shape.
   const [artFrame, artRatio] = useArtRatio(artwork.thumbnail, 1);
   if (!current) return null;
   // Without artwork: what a device shares, a sound, or a picture that shows somewhere else.
@@ -55,25 +59,12 @@ export function PlayerSummary({
       </div>
       {/* The media title leads, then where it comes from; Info adds the rest under them in place. Then what's wrong, if anything. */}
       <div data-player-audio-copy className="grid min-w-0 gap-3 [&_[data-media-context]]:text-base">
-        {/* Set whole in the display face, its size and width by its length, as the Stage's title. */}
-        {title && (
-          <h1
-            data-length={titleLength(title)}
-            style={titleFit(title)}
-            className="display-title min-w-0 text-balance"
-          >
-            {linkedTitle}
-          </h1>
-        )}
-        {/* Whose screen or sound it is: a share's name doesn't say. */}
-        {current.liveSourceId && current.subtitle && (
-          <p className="text-base text-muted-foreground [overflow-wrap:anywhere]">
-            {current.subtitle}
-          </p>
+        {title && <BigTitle title={title}>{linkedTitle}</BigTitle>}
+        {byline && (
+          <p className="text-base text-muted-foreground [overflow-wrap:anywhere]">{byline}</p>
         )}
         {copyContext}
         {separateWindow && <p className="text-sm text-muted-foreground">In a separate window</p>}
-        {children}
         <div
           ref={infoRegion}
           id="player-info"
@@ -81,6 +72,8 @@ export function PlayerSummary({
           className="grid gap-3 duration-200 motion-safe:animate-in motion-safe:fade-in-0"
         >
           {info && <InfoText />}
+          {info && songs.length > 0 && <IdentifiedHere songs={songs} />}
+          {info && guide && <LaterToday guide={guide} />}
           {info && detailHref && (
             <Button
               variant="secondary"

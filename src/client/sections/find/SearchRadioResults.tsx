@@ -1,4 +1,3 @@
-import { aboutStation } from "@/toasts";
 import { errorText } from "@/error-text";
 import { browserActions } from "@/original-page";
 import { useLayoutEffect, useMemo, useRef } from "react";
@@ -55,7 +54,6 @@ function createRadioPlay({
       ...(on ? { outputs: on } : {}),
       ...(placement ? { placement } : {}),
     };
-    const about = aboutStation(station);
     const send = async () =>
       (await onCommand?.(
         station.sourceId
@@ -66,9 +64,8 @@ function createRadioPlay({
               ...how,
             },
       )) ?? false;
-    if (playNow)
-      void start(`${station.id} ${playOnQuery(on)}`, { what: "Couldn't play", about }, send);
-    else void action({ what: "Couldn't queue", about }, send);
+    if (playNow) void start(`${station.id} ${playOnQuery(on)}`, "Couldn't play", send);
+    else void action("Couldn't queue", send);
   };
 }
 
@@ -161,6 +158,7 @@ function buildRadioHits({
       kind: "Radio",
       live: true,
       thumbnail: programme?.artworkUrl ?? station.logoUrl,
+      logo: !programme?.artworkUrl || programme.artworkUrl === station.logoUrl,
       images: programme?.images,
       primary: browse
         ? {

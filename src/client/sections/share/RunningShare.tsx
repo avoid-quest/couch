@@ -31,7 +31,6 @@ export function RunningShare({ shared, onClose }: { shared: Sharing; onClose: ()
       )}
       <Button
         variant="secondary"
-        size="lg"
         className="w-full"
         disabled={shared.isStopping}
         onClick={() => void shared.stop()}

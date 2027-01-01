@@ -5,15 +5,14 @@ import { lazyNamed, lazyPart, LoadBoundary } from "@/components/LazyPart";
 import { DidntLoad } from "@/components/Problem";
 import { PageHeader } from "@/components/PageHeader";
 import { PlayingNow } from "@/sections/shell/PlayingNow";
-import type { About } from "@/toasts";
 import type { PlayOutput } from "../../../shared/play-on";
 import { defaultHomeRows, isHomePage, type HomeRow } from "../../../shared/home";
 import { providerForUrl } from "../../../shared/providers";
 import type { HistoryItem, HistorySelection } from "../../../shared/viewing";
 import { useContinue } from "./continue";
 import { useFilledRows } from "./filled-rows";
-import { ChannelsRow, LinkField, useNothingYet } from "./FirstVisit";
-import { useHomeRows } from "./home-rows";
+import { ChannelsRow, PasteLink, useNothingYet } from "./FirstVisit";
+import { arrangeHome, useHomeRows } from "./home-rows";
 import { LeadSkeleton } from "./Lead";
 import { LiveTvRow, SavedSourceRow, SourcesLine, sourceHomes } from "./HomeSources";
 import { NewRow } from "./NewRow";
@@ -25,7 +24,7 @@ import { ContinueRow, LaterRow, RecentRow } from "./YourRows";
 export type PlayHow = { on?: PlayOutput[]; placement?: "next" };
 /** From where people left it, from the start, or from a second of it. */
 export type HistoryPlayback = (
-  item: Pick<HistoryItem, "mediaId" | "playable" | "queueEntryId"> & About,
+  item: Pick<HistoryItem, "mediaId" | "playable" | "queueEntryId">,
   options: {
     fromStart?: boolean;
     position?: number;
@@ -46,9 +45,9 @@ const untouched = defaultHomeRows
   .join();
 
 /**
- * Home: what else plays, then the house's rows. The first with something in it leads, large, when it is Continue or Live
- * radio. Each row asks for its own content and keeps its own place, so a slow source holds nothing else up. Edit Home, at
- * its end, turns the page into its editor.
+ * Home: the house's rows. The first with something in it leads, large, when it is Continue or Live radio, and what else
+ * plays stands right under it. Each row asks for its own content and keeps its own place, so a slow source holds nothing
+ * else up. Edit Home, at its end, turns the page into its editor.
  */
 export function HomePage() {
   const { edit } = route.useSearch();
@@ -69,14 +68,9 @@ export function HomePage() {
     visible.map((row) => row.id).join() === untouched
   )
     setIsFirstVisit(true);
-  // Then something to play leads, and what one follows shows up under it.
-  const first: (string | undefined)[] = isFirstVisit ? ["radio", "new"] : [];
-  const shown = visible.toSorted(
-    (a, b) =>
-      Number(first.includes(b.id)) - Number(first.includes(a.id)) ||
-      first.indexOf(a.id) - first.indexOf(b.id),
-  );
-  const lead = edit ? undefined : (first[0] ?? shown.find((row) => isFilled(row.id) !== false)?.id);
+  const { rows: shown, lead } = edit
+    ? { rows: visible, lead: undefined }
+    : arrangeHome(visible, isFilled, isFirstVisit);
   // Saved channels fail once, at the first of their rows.
   const firstSource = shown.find(
     (row) => sourceHomes.some((home) => home === row.id) && isFilled(row.id) !== false,
@@ -118,8 +112,8 @@ export function HomePage() {
       ) : (
         <>
           <PageHeader title="Home" hidden />
-          <PlayingNow />
-          {home.isPending && <LeadSkeleton label="Home" />}
+          {home.isPending && <LeadSkeleton />}
+          {home.data && !lead && <PlayingNow />}
           {home.error && !home.data && (
             <DidntLoad
               page
@@ -131,14 +125,14 @@ export function HomePage() {
           {shown.map((item) => (
             <Fragment key={item.id}>
               {row(item)}
+              {item.id === lead && <PlayingNow />}
               {isFirstVisit && item.id === "radio" && <ChannelsRow />}
-              {isFirstVisit && item.id === "new" && <LinkField />}
+              {isFirstVisit && item.id === "new" && <PasteLink />}
             </Fragment>
           ))}
           {home.data && (
             <Button
               variant="secondary"
-              size="lg"
               className="justify-self-start"
               onPointerEnter={EditHome.preload}
               onFocus={EditHome.preload}

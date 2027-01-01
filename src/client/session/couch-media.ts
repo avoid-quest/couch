@@ -118,9 +118,8 @@ export class CouchMedia extends RemoteMediaAdapter {
   }
 
   /**
-   * The time in the steps a screen can show: a pixel of the timeline, at most a quarter second for the clock beside it.
-   * Video.js reads this on every frame and renders its slider whenever it changed, 60 times a second for as long as
-   * something plays.
+   * The time in the steps a screen can show: a pixel of the timeline, at most a quarter second. Video.js reads this on
+   * every frame and wakes whoever listens to it whenever it changed, 60 times a second for as long as something plays.
    */
   override get currentTime() {
     const time = super.currentTime;

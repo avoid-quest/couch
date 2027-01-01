@@ -1,5 +1,5 @@
 import type { ClientSessionState } from "./session";
-import type { DeviceSummary } from "../../shared/protocol";
+import type { DeviceGroup, DeviceSummary } from "../../shared/protocol";
 import type { PlayOutput } from "../../shared/play-on";
 import { playOnTargets, playsNow } from "./where-it-plays";
 
@@ -23,17 +23,47 @@ export function playPlace(state: State, here: string): string[] {
   return [id, ...(mix ?? []).filter((other) => other !== id && online(other))];
 }
 
-/** Devices as one place, by this one's name where it is among them, else the first one's: "Kitchen speaker + 1". */
-export function placeName(
-  state: Pick<ClientSessionState, "devices"> | null | undefined,
-  ids: string[],
-  here: string,
-  self: string,
-) {
-  const first = ids.includes(here)
-    ? self
-    : (state?.devices?.find((device) => device.id === ids[0])?.name ?? "another device");
-  return ids.length > 1 ? `${first} + ${ids.length - 1}` : first;
+type Known = Pick<ClientSessionState, "devices" | "groups"> | null | undefined;
+
+/** Where a group plays now: Core takes no device that is off, and the others play all the same. */
+export const groupOutputs = (group: DeviceGroup, on: readonly Pick<DeviceSummary, "id">[]) =>
+  group.outputs.filter((output) => on.some(({ id }) => id === output.deviceId));
+
+/** How many of these devices are the group's. */
+const share = (group: DeviceGroup, ids: string[]) =>
+  group.outputs.filter((output) => ids.includes(output.deviceId)).length;
+
+/**
+ * The saved group that plays on these devices, the largest one. A device that joined later doesn't change it, nor one that
+ * is off. One device alone is no group: that device says it better.
+ */
+export const groupAmong = (state: Known, ids: string[]) => {
+  const isOff = (id: string) => !state?.devices?.find((device) => device.id === id)?.online;
+  return state?.groups
+    ?.filter(
+      (group) =>
+        share(group, ids) > 1 &&
+        group.outputs.every(({ deviceId: id }) => ids.includes(id) || isOff(id)),
+    )
+    .toSorted((a, b) => share(b, ids) - share(a, ids))[0];
+};
+
+/** What plays can be saved as a group: several devices that aren't one already. */
+export const isNewGroup = (state: Known, ids: string[]) => {
+  const group = groupAmong(state, ids);
+  return ids.length > 1 && !(group && share(group, ids) === ids.length);
+};
+
+/** Devices as one place, by their group's name, else by this one's name where it is among them, else the first one's: "Kitchen speaker + 1". */
+export function placeName(state: Known, ids: string[], here: string, self: string) {
+  const group = groupAmong(state, ids);
+  const more = ids.length - (group ? share(group, ids) : 1);
+  const first = group
+    ? group.name
+    : ids.includes(here)
+      ? self
+      : (state?.devices?.find((device) => device.id === ids[0])?.name ?? "another device");
+  return more > 0 ? `${first} + ${more}` : first;
 }
 
 /** `self` where a line begins with it: "This phone". */

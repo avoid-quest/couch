@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
 import { DigitalClock } from "@/components/DigitalClock";
@@ -22,6 +22,7 @@ export function PlayerTop({
   infoShown,
   onInfo,
   identifyControls,
+  options,
 }: {
   shown: boolean;
   /** A TV's keys act on the picture: the line only says what plays. */
@@ -30,11 +31,13 @@ export function PlayerTop({
   onInfo: () => void;
   /** Where Identify song puts its button over a picture. */
   identifyControls: (element: HTMLDivElement | null) => void;
+  /** Options, where the row at the bottom has no room for them. */
+  options?: ReactNode;
 }) {
   const shell = useShell();
   const { state, current, title, radio, tvPresentation, playerTarget, artworkStage, osd, sharing } =
     usePlaying();
-  const { byline, context, trail, linkedTitle } = usePlayerCopy();
+  const { byline, context, linkedTitle } = usePlayerCopy();
   // Up next opened over a video (index.css) starts below the top band, so it publishes its height.
   const topBand = useCallback((element: HTMLDivElement | null) => {
     if (!element) return;
@@ -53,8 +56,8 @@ export function PlayerTop({
   const back = (
     <Button
       variant="ghost"
-      size="icon-lg"
-      className="-ml-2.5 size-(--player-target) shrink-0"
+      size="icon"
+      className="-ml-2.5 shrink-0"
       aria-label={backLabel}
       title={backLabel}
       onClick={shell.leavePlayer}
@@ -98,6 +101,8 @@ export function PlayerTop({
 
           <div className="ml-auto flex shrink-0 items-center gap-3">
             <SharingInPlayer />
+            {artworkStage && <div ref={identifyControls} className="-mr-2 empty:hidden" />}
+            {options}
             {artworkStage && menu}
           </div>
         </div>
@@ -105,29 +110,35 @@ export function PlayerTop({
       {osd && (
         <div
           data-player-heading
-          className="drag-region window-controls-inset grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-(--gutter)"
+          className="drag-region window-controls-inset flex items-start gap-3 px-(--gutter)"
         >
-          {trail && <div className="col-start-2 col-end-4 min-w-0">{trail}</div>}
-          <div className="row-start-2">{back}</div>
-          <h1
-            title={title}
-            className="row-start-2 min-w-0 line-clamp-2 text-2xl leading-tight font-semibold tracking-[-.02em] break-words md:text-3xl"
-          >
-            {linkedTitle}
-          </h1>
-          <div className="row-start-2 flex shrink-0 items-center gap-4 text-base text-muted-foreground tabular-nums">
-            {sharing && <SharingInPlayer />}
-            {!radio && <PlayerEndTime state={state} className="max-sm:hidden" />}
-            {tvPresentation && <DigitalClock />}
-            <div ref={identifyControls} className={cn("empty:hidden", peek && "invisible")} />
-            <span className={cn(peek && "invisible")}>{menu}</span>
+          {back}
+          <div className="grid min-w-0 flex-1 gap-0.5 pt-2">
+            <h1
+              title={title}
+              className="line-clamp-2 min-w-0 text-heading leading-tight font-semibold break-words"
+            >
+              {linkedTitle}
+            </h1>
+            {(byline || context) && (
+              <div className="flex min-w-0 items-baseline gap-x-3 text-body text-muted-foreground [&_[data-media-context]]:text-body">
+                {context}
+                {byline && <p className="min-w-0 truncate max-sm:hidden">{byline}</p>}
+              </div>
+            )}
           </div>
-          {(byline || context) && (
-            <div className="col-start-2 col-end-4 flex min-w-0 items-baseline gap-x-3 text-base text-muted-foreground [&_[data-media-context]]:text-base">
-              {byline && <p className="min-w-0 truncate">{byline}</p>}
-              {context}
-            </div>
-          )}
+          <div className="flex shrink-0 items-center gap-1 text-body text-soft tabular-nums">
+            {sharing && <SharingInPlayer />}
+            {!radio && <PlayerEndTime state={state} className="mr-1 max-sm:hidden" />}
+            {tvPresentation && <DigitalClock />}
+            {/* A phone's line has room for what a film needs: a song in one is found from the "…". */}
+            <div
+              ref={identifyControls}
+              className={cn("empty:hidden max-sm:hidden", peek && "invisible")}
+            />
+            {options}
+            <span className={cn("[&>span]:mr-0", peek && "invisible")}>{menu}</span>
+          </div>
         </div>
       )}
     </div>

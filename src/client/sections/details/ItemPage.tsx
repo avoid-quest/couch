@@ -1,13 +1,13 @@
 import { wasAnswered } from "@/session/what-failed";
 import { DidntLoad } from "@/components/Problem";
 import { useRadioClock } from "@/radio-clock";
+import { useShowArchive } from "@/show-archive";
 import { RadioNext, RadioProgress } from "@/components/RadioSchedule";
-import { metaLine } from "@/media-caption";
-import { DetailSkeleton } from "@/components/LoadingMedia";
+import { mediaCaption, metaLine } from "@/media-caption";
+import { BigPictureSkeleton } from "@/components/BigPicture";
 import { radioSearchQuery, radioFavoritesListQuery } from "@/api/radio";
 import { MediaContext, mediaSubtitle } from "@/components/MediaContext";
 import { SearchNames } from "@/components/SearchNames";
-import { searchLocation } from "@/search-route";
 import { browserActions, queuePageUrl } from "@/original-page";
 import type { ComponentProps } from "react";
 import { useRouter } from "@tanstack/react-router";
@@ -19,7 +19,7 @@ import { useRemovals } from "@/sections/saved/removals";
 import { useSave } from "@/sections/saved/save";
 import { useSaved } from "@/sections/saved/useKept";
 import { DetailHeader } from "@/components/DetailHeader";
-import { tileShape } from "@/components/MediaTile";
+import { itemShape } from "@/art-shape";
 import { hasOnlySound } from "@/art-shape";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@avoid.quest/ui";
@@ -108,12 +108,11 @@ export function ItemNotFound({ title = "This isn't here anymore" }: { title?: st
     <>
       <PageHeader breadcrumb={<ContentBreadcrumb />} title={title} className="mb-6" />
       <div data-nav-row className="flex flex-wrap gap-2">
-        <Button data-page-first size="lg" onClick={focusSearch}>
+        <Button data-page-first onClick={focusSearch}>
           Search
         </Button>
         <Button
           variant="ghost"
-          size="lg"
           onClick={() => (history.canGoBack() ? history.back() : history.push(sectionUrl(section)))}
         >
           Back
@@ -172,7 +171,7 @@ function LoadedItem({ kind, id }: { kind: Exclude<ItemKind, "queue">; id: string
         ) : query.error ? (
           <ContentBreadcrumb />
         ) : connected ? (
-          <DetailSkeleton trail={<ContentBreadcrumb radio={kind === "radio"} />} />
+          <BigPictureSkeleton low above={<ContentBreadcrumb radio={kind === "radio"} />} />
         ) : (
           <PageHeader breadcrumb={<ContentBreadcrumb />} title="Details" />
         )}
@@ -204,9 +203,13 @@ function DetailLayout({
   radio,
   ...header
 }: ComponentProps<typeof DetailHeader> & { collection?: PlaybackCollection; radio?: boolean }) {
+  // An episode is called as on Home: its series, then which one.
+  const { title, lead } = mediaCaption({ title: header.title, collection });
   return (
     <DetailHeader
       {...header}
+      title={title}
+      meta={metaLine(lead, header.meta)}
       trail={<ContentBreadcrumb title={header.title} collection={collection} radio={radio} />}
     />
   );
@@ -249,7 +252,7 @@ function QueueDetails({ id }: { id: string }) {
         radio={radio}
         thumbnail={item.thumbnail}
         images={item.images}
-        shape={radio ? "square" : tileShape(sourceLabel(item.source), !!item.collection)}
+        shape={radio ? "square" : itemShape(sourceLabel(item.source), !!item.collection)}
         duration={item.endless ? undefined : item.duration}
         meta={[mediaSubtitle(item), sourceLabel(item.source)].filter(Boolean).join(" · ")}
         description={item.description}
@@ -290,12 +293,10 @@ function HistoryDetails({ item }: { item: HistoryItem }) {
     shell.playHistory(item, { fromStart: item.position === 0, on });
   const queue = (placement?: "next") =>
     action.mutate(() =>
-      session.queue(item.title, () =>
-        apiSend(shell.credentials, `/api/progress/${encodeURIComponent(item.mediaId)}/queue`, {
-          profileId: session.state?.activeProfile.id,
-          placement,
-        }),
-      ),
+      apiSend(shell.credentials, `/api/progress/${encodeURIComponent(item.mediaId)}/queue`, {
+        profileId: session.state?.activeProfile.id,
+        placement,
+      }),
     );
   return (
     <>
@@ -305,13 +306,13 @@ function HistoryDetails({ item }: { item: HistoryItem }) {
         collection={item.collection}
         thumbnail={item.thumbnail}
         images={item.images}
-        shape={tileShape(item.sourceLabel, !!item.collection)}
+        shape={itemShape(item.sourceLabel, !!item.collection)}
         duration={item.duration}
         position={item.position}
         meta={[mediaSubtitle(item), item.sourceLabel].filter(Boolean).join(" · ")}
         description={item.description}
         play={{
-          label: item.position > 0 ? "Resume" : "Play",
+          label: item.position > 0 ? "Continue" : "Play",
           disabled: blocked || !playable,
           run: () => action.mutate(() => play(() => start())),
         }}
@@ -356,7 +357,7 @@ function HistoryDetails({ item }: { item: HistoryItem }) {
 
 function SavedDetails({ item }: { item: ForLaterItem }) {
   const shell = useShell();
-  const { connected, queue } = useSessionGate();
+  const { connected } = useSessionGate();
   const removals = useRemovals(shell.credentials);
   const navigation = useDetailNavigation();
   const client = useQueryClient();
@@ -366,11 +367,10 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
   const kept = saved.find((other) => other.kind === "later" && other.item.id === item.id);
   const [up, down] = ([-1, 1] as const).map((by) => kept && move(kept, by));
   const remove = async () => {
-    if (await removals.fromSaved([{ kind: "later", item }], item)) navigation.back("/saved");
+    if (await removals.fromSaved([{ kind: "later", item }])) navigation.back("/saved");
   };
   const load = async (mode: "play" | "append" | "next", on?: PlayOutput[]) => {
-    const send = () => loadForLater(shell.credentials, item.id, mode, on);
-    await (mode === "play" ? send() : queue(item.title, send));
+    await loadForLater(shell.credentials, item.id, mode, on);
     await client.invalidateQueries({ queryKey: forLaterQuery(shell.credentials).queryKey });
   };
   // A saved item has no Save: Remove, with Undo, takes it out of For later.
@@ -382,7 +382,7 @@ function SavedDetails({ item }: { item: ForLaterItem }) {
         collection={item.collection}
         thumbnail={item.thumbnail}
         images={item.images}
-        shape={tileShape(savedSourceLabel(item), !!item.collection)}
+        shape={itemShape(savedSourceLabel(item), !!item.collection)}
         duration={item.endless ? undefined : item.duration}
         meta={[mediaSubtitle(item), savedSourceLabel(item)].filter(Boolean).join(" · ")}
         description={item.description}
@@ -451,6 +451,7 @@ function RadioDetails({ item }: { item: RadioStation }) {
   // The show leads with its categories and host, each searching everything for it, then the station with its tags;
   // without a show the station is the title.
   const names = radioShowNames(programme);
+  const archive = useShowArchive(programme);
   const details =
     programme && metaLine(programme.album, !!programme.bitrate && `${programme.bitrate} kbps`);
   return (
@@ -458,13 +459,11 @@ function RadioDetails({ item }: { item: RadioStation }) {
       <DetailLayout
         radio
         title={programme?.title || item.name}
-        titleHref={
-          programme?.title ? searchLocation({ query: programme.title, source: "All" }) : undefined
-        }
+        titleHref={archive?.href}
         thumbnail={programme?.artworkUrl ?? item.logoUrl}
         images={programme?.images}
         shape="square"
-        fit={programme?.artworkUrl ? undefined : "contain"}
+        logo={!programme?.artworkUrl}
         meta={
           programme
             ? undefined
@@ -485,7 +484,7 @@ function RadioDetails({ item }: { item: RadioStation }) {
           )
         }
         progress={<RadioProgress show={programme} />}
-        description={programme?.description}
+        description={programme?.description ?? archive?.description}
         play={{
           label: "Play",
           aria: item.name,
@@ -512,6 +511,10 @@ function RadioDetails({ item }: { item: RadioStation }) {
       >
         <RadioNext show={next} className="mt-2" />
       </DetailLayout>
+      {/* What the show on air played before, each a press away. */}
+      {archive?.collection && (
+        <RelatedCollection collection={archive.collection} currentUrl={programme?.programmeUrl} />
+      )}
       <RelatedRadio station={item} />
     </>
   );

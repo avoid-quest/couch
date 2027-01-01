@@ -1,8 +1,7 @@
 import { useId } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Monitor, MonitorOff, Volume2, VolumeX } from "lucide-react";
-import { Button, Label, Switch, Toggle } from "@avoid.quest/ui";
-import { ButtonLink } from "@/components/ButtonLink";
+import { Button, ButtonLink, Label, Switch, Toggle } from "@avoid.quest/ui";
 import { DeviceName } from "@/components/DeviceName";
 import { RangeControl } from "@/components/RangeControl";
 import { cn } from "@/lib/utils";
@@ -62,7 +61,6 @@ export function RemoteLink({ device }: { device: Row["device"] }) {
   return (
     <ButtonLink
       variant="ghost"
-      size="sm"
       className="shrink-0 px-2 font-normal text-muted-foreground touch:min-h-11"
       aria-label={`Remote for ${device.name}`}
       render={<Link to="/remote" search={{ tv: device.id }} />}
@@ -169,7 +167,6 @@ function Parts({
           <RangeControl
             label={`Volume of ${name}`}
             value={level.value}
-            max={100}
             disabled={!connected || !level.enabled}
             begin={() =>
               moveVolume(run, {
@@ -194,7 +191,7 @@ export function InSync({ inSync, connected, run }: Change & { inSync: boolean })
   const id = useId();
   return (
     <div data-nav-row className="flex min-h-11 items-center gap-3 px-1 py-1">
-      <Label htmlFor={id} className="grid flex-1 cursor-pointer gap-0 text-body font-normal">
+      <Label htmlFor={id} className="grid flex-1 cursor-pointer gap-0 text-sm font-normal">
         In sync
         <span id={`${id}-help`} className="text-meta text-muted-foreground">
           Everybody a few seconds behind

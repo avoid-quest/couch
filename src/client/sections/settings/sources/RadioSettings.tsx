@@ -10,12 +10,13 @@ import { apiFetch } from "@/api/client";
 import { radioSourcesQuery } from "@/api/radio";
 import type { SourceCredentials, SourceSettingsProps } from "@/components/sourceTypes";
 import { Confirm } from "@/components/Confirm";
+import { language } from "@/time-format";
 import { Advanced } from "../Advanced";
 
 const empty: SourceCredentials = { origin: "", token: "" };
 const updated = (at: number | null) =>
   at
-    ? `updated ${new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`
+    ? `updated ${new Date(at).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })}`
     : "Not imported yet";
 
 const playlistPath = ({ id }: RadioPlaylist) => `playlists/${encodeURIComponent(id)}`;

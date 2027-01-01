@@ -89,7 +89,7 @@ export async function runPlayerPerformance({
           )
         : document.querySelector<HTMLButtonElement>(
             open
-              ? "[data-now-playing] [data-player-last]"
+              ? '[data-now-playing] button[aria-label^="Open player"]'
               : '[data-player-top] button[aria-label^="Back to"]',
           );
     if (!button) throw new Error(`Missing ${phase} button`);
@@ -272,7 +272,7 @@ export async function prepareSeekPerformance(audioUrl?: string) {
   Element.prototype.getBoundingClientRect = function () {
     if (
       this === watched ||
-      (watched && !watched.hasAttribute("data-playback-seek") && this === watched.parentElement)
+      (watched && watched.dataset.slot !== "seek-bar" && this === watched.parentElement)
     )
       geometry[phase] = (geometry[phase] ?? 0) + 1;
     return originalRect.call(this);
@@ -339,10 +339,8 @@ export async function prepareSeekPerformance(audioUrl?: string) {
       }));
       await document.fonts.ready;
       await wait(250);
-      const thumb = document.querySelector<HTMLElement>(
-        '[role="slider"][aria-label="Playback position"]',
-      )!;
-      watched = thumb.closest('[data-slot="slider"]')!;
+      const thumb = document.querySelector<HTMLElement>('input[aria-label="Playback position"]')!;
+      watched = thumb.closest('[data-slot="seek-bar"]')!;
       const rect = watched.getBoundingClientRect();
       return { x: rect.left, y: rect.top + rect.height / 2, width: rect.width };
     },
@@ -355,9 +353,7 @@ export async function prepareSeekPerformance(audioUrl?: string) {
     beforeRelease() {
       if (audit.actions.filter((action) => action.type === "seek").length !== beforeDrag)
         errors.push("Drag sent seek commands before release");
-      const value = Number(
-        watched?.querySelector('[role="slider"]')?.getAttribute("aria-valuenow"),
-      );
+      const value = Number(watched?.querySelector("input")?.value);
       if (Math.abs(value - 765) > 4)
         errors.push(`${surface}: drag preview ended at ${value}, expected about 765`);
     },

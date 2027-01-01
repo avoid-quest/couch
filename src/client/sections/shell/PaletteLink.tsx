@@ -62,7 +62,7 @@ export function PaletteLink({
   const where = url.replace(/^https?:\/\//i, "");
   const shape = target?.shape ?? "atom";
   // The first row reads as the link itself; the verbs after it are plain rows.
-  const lead = "min-h-11! text-title! font-medium tv:min-h-14! tv:text-2xl! tv:tracking-tight";
+  const lead = "min-h-11! text-body! font-medium tv:min-h-14! tv:text-heading!";
   const open = target && (
     <CommandItem
       value="link:open"

@@ -57,7 +57,7 @@ export function useHomeVerb() {
       const name = row?.name ?? (isPartOf(id, within) ? metaLine(within?.title, title) : title);
       const act = (text: string, changes: HomeChange[]) => {
         change(changes);
-        undoable(text, () => change(undoOf(rows, changes)), { title: name });
+        undoable(text, () => change(undoOf(rows, changes)));
       };
       // Right under Continue, where it is seen; one hidden there comes back the same way.
       const after = ["continue"];
@@ -96,28 +96,30 @@ export function keptOrder<T>(
     .map(({ item }) => item);
 }
 
-/**
- * A row's order, taken once its data is ready, so nothing moves under the focus while Home stays open.
- * It leaves out the item that led Home then and the one that leads it now (`except`, the hero's): the hero's item is
- * never in a shelf too, so a hero that changes (after Stop) takes its item out of the shelf below.
- */
-export function useKeptOrder<T>(
-  items: T[],
-  key: (item: T) => string,
-  ready = true,
-  except?: string,
-): T[] {
+/** A row's order, taken once its data is ready, so nothing moves under the focus while Home stays open. */
+export function useKeptOrder<T>(items: T[], key: (item: T) => string, ready = true): T[] {
   // State set while rendering, as React suggests for remembering a render: an abandoned render takes its snapshot with it.
-  const [kept, setKept] = useState<{ order: string[]; except?: string } | null>(null);
+  const [kept, setKept] = useState<string[] | null>(null);
   // An empty first answer takes no order, or the items that arrive later would never be kept.
-  const taken =
-    kept ??
-    (ready && items.some((item) => key(item) !== except)
-      ? { order: items.map(key).filter((id) => id !== except), except }
-      : null);
-  if (taken && !kept) setKept(taken);
-  const shown = items.filter(
-    (item) => key(item) !== except && (!taken || key(item) !== taken.except),
-  );
-  return taken ? keptOrder(taken.order, shown, key) : shown;
+  const order = kept ?? (ready && items.length ? items.map(key) : null);
+  if (order && !kept) setKept(order);
+  return order ? keptOrder(order, items, key) : items;
+}
+
+/**
+ * Home's rows in order, and which one leads: the first that has something, or may still have (`isFilled` doesn't know yet),
+ * so that nothing jumps to the top later. On a first visit something to play leads, and what one follows shows under it.
+ */
+export function arrangeHome(
+  rows: readonly HomeRow[],
+  isFilled: (id: HomeRow["id"]) => boolean | undefined,
+  isFirstVisit: boolean,
+) {
+  const first: HomeRow["id"][] = isFirstVisit ? ["radio", "new"] : [];
+  const placeOf = ({ id }: HomeRow) => (first.includes(id) ? first.indexOf(id) : first.length);
+  const arranged = rows.toSorted((a, b) => placeOf(a) - placeOf(b));
+  return {
+    rows: arranged,
+    lead: arranged.find(({ id }) => first.includes(id) || isFilled(id) !== false)?.id,
+  };
 }
