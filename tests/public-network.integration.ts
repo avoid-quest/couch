@@ -498,7 +498,7 @@ void test("every HLS preview hop retains public DNS and redirect checks, without
       );
       const response = await playbackPreviewResponse(
         request,
-        () => Promise.resolve(hlsPreview("https://public.test/master.m3u8")),
+        () => Promise.try(() => hlsPreview("https://public.test/master.m3u8")),
         () => {},
         createPreviewImages(),
         createPreviewResolver()

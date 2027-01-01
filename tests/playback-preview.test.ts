@@ -38,7 +38,7 @@ const picture = () =>
 test("metadata hides private descriptors; absent or unauthorized sources do no image work", async () => {
   const response = await playbackPreviewResponse(
     request(),
-    () => Promise.resolve(source()),
+    () => Promise.try(() => source()),
     paired
   );
   expect(await response.json()).toEqual(source().metadata);
@@ -74,7 +74,7 @@ test("metadata hides private descriptors; absent or unauthorized sources do no i
     (
       await playbackPreviewResponse(
         request("99"),
-        () => Promise.resolve(source()),
+        () => Promise.try(() => source()),
         paired
       )
     ).status
@@ -90,7 +90,7 @@ test("image reads deduplicate and enforce byte, raster dimension and signature l
     })) as typeof fetch);
   const a = await playbackPreviewResponse(
     request("0"),
-    () => Promise.resolve(source()),
+    () => Promise.try(() => source()),
     paired,
     read
   );
@@ -98,7 +98,7 @@ test("image reads deduplicate and enforce byte, raster dimension and signature l
   expect(a.headers.get("content-type")).toBe("image/png");
   await playbackPreviewResponse(
     request("0"),
-    () => Promise.resolve(source()),
+    () => Promise.try(() => source()),
     paired,
     read
   );
@@ -122,7 +122,7 @@ test("image reads deduplicate and enforce byte, raster dimension and signature l
       (
         await playbackPreviewResponse(
           request("0"),
-          () => Promise.resolve(source()),
+          () => Promise.try(() => source()),
           paired,
           read
         )

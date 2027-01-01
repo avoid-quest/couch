@@ -93,17 +93,18 @@ test("provider bodies are bounded and private errors are kept out of responses",
   let canceled = false;
   await expect(
     recognizeSong(sample, signal(), () =>
-      Promise.resolve(
-        new Response(
-          new ReadableStream({
-            pull(controller) {
-              controller.enqueue(new Uint8Array(64 * 1024));
-            },
-            cancel() {
-              canceled = true;
-            },
-          })
-        )
+      Promise.try(
+        () =>
+          new Response(
+            new ReadableStream({
+              pull(controller) {
+                controller.enqueue(new Uint8Array(64 * 1024));
+              },
+              cancel() {
+                canceled = true;
+              },
+            })
+          )
       )
     )
   ).rejects.toMatchObject({ status: 502 });

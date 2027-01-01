@@ -36,7 +36,8 @@ const pipeWire = (policy: number) => {
 };
 const system = (run: (args: string[]) => void = () => {}) => ({
   proc,
-  run: (file: string, args: string[]) => Promise.resolve(run([file, ...args])),
+  run: (file: string, args: string[]) =>
+    Promise.try(() => run([file, ...args])),
   runSync: (file: string, args: string[]) => run([file, ...args]),
 });
 const refuse = () => {

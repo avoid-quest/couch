@@ -41,13 +41,16 @@ test("real 200-cell Twitch geometry survives binary-MIME JPEG responses", async 
   };
   expect(previewAt(source.metadata, 25593)).toMatchObject({ x: 640, y: 3510 });
   const read = createPreviewImages((() =>
-    Promise.resolve(
-      new Response(
-        readFileSync(new URL("./fixtures/twitch-preview.jpg", import.meta.url)),
-        {
-          headers: { "content-type": "binary/octet-stream" },
-        }
-      )
+    Promise.try(
+      () =>
+        new Response(
+          readFileSync(
+            new URL("./fixtures/twitch-preview.jpg", import.meta.url)
+          ),
+          {
+            headers: { "content-type": "binary/octet-stream" },
+          }
+        )
     )) as typeof fetch);
   const result = await playbackPreviewResponse(
     new Request(`${request().url}&image=0`),
@@ -166,22 +169,23 @@ test("oversized manifest bodies cancel before retaining them", async () => {
   for (const declared of [true, false]) {
     let canceled = false;
     const read = createPreviewResolver((() =>
-      Promise.resolve(
-        new Response(
-          new ReadableStream({
-            pull(controller) {
-              controller.enqueue(new Uint8Array(previewManifestLimit + 1));
-            },
-            cancel() {
-              canceled = true;
-            },
-          }),
-          {
-            headers: declared
-              ? { "content-length": String(previewManifestLimit + 1) }
-              : {},
-          }
-        )
+      Promise.try(
+        () =>
+          new Response(
+            new ReadableStream({
+              pull(controller) {
+                controller.enqueue(new Uint8Array(previewManifestLimit + 1));
+              },
+              cancel() {
+                canceled = true;
+              },
+            }),
+            {
+              headers: declared
+                ? { "content-length": String(previewManifestLimit + 1) }
+                : {},
+            }
+          )
       )) as typeof fetch);
     await expect(read(vttPreview(base), signal())).rejects.toThrow("too big");
     expect(canceled).toBe(true);

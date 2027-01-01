@@ -143,7 +143,7 @@ for (const devtype of [true, false])
       })
     );
     t.mock.method(fs, "readFile", (path: PathLike) =>
-      Promise.resolve(
+      Promise.try(() =>
         String(path).endsWith("/type")
           ? "1\n"
           : devtype && String(path).includes("/a-radio/")

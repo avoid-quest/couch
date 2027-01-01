@@ -14,12 +14,13 @@ void test("an edit with a null guide URL removes the guide and its programmes; a
   const guide = createGuide({
     databasePath: ":memory:",
     fetch: ((input) =>
-      Promise.resolve(
-        new Response(
-          String(input).endsWith(".xml")
-            ? xmltv
-            : '#EXTM3U\n#EXTINF:-1 tvg-id="one",One\nhttps://media.example/live.m3u8\n'
-        )
+      Promise.try(
+        () =>
+          new Response(
+            String(input).endsWith(".xml")
+              ? xmltv
+              : '#EXTM3U\n#EXTINF:-1 tvg-id="one",One\nhttps://media.example/live.m3u8\n'
+          )
       )) as typeof fetch,
   });
   const call = (path: string, body?: unknown) =>

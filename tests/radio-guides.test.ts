@@ -143,8 +143,11 @@ test("generic radio M3U discovers a relative guide, keeps exact IDs and does not
     "https://community.example/list.m3u",
     "source",
     () =>
-      Promise.resolve(
-        new Response(playlist.replace("guide.xml", "http://127.0.0.1/private"))
+      Promise.try(
+        () =>
+          new Response(
+            playlist.replace("guide.xml", "http://127.0.0.1/private")
+          )
       ),
     new AbortController().signal
   );
@@ -154,10 +157,11 @@ test("generic radio M3U discovers a relative guide, keeps exact IDs and does not
       "https://community.example/list.m3u",
       "source",
       () =>
-        Promise.resolve(
-          new Response(
-            playlist.replace('radio="true"', 'http-user-agent="custom"')
-          )
+        Promise.try(
+          () =>
+            new Response(
+              playlist.replace('radio="true"', 'http-user-agent="custom"')
+            )
         ),
       new AbortController().signal
     )

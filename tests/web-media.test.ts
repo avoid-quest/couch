@@ -186,13 +186,13 @@ test("a page that doesn't answer this time can be tried again; a refused page ca
   for (const fetch of [
     () => Promise.resolve(new Response("down", { status: 503 })),
     () => Promise.resolve(new Response("slow down", { status: 429 })),
-    async () =>
+    () =>
       Promise.reject(
         Object.assign(new Error("connect ECONNREFUSED"), {
           code: "ECONNREFUSED",
         })
       ),
-    async () =>
+    () =>
       Promise.reject(
         new DOMException("The operation timed out.", "TimeoutError")
       ),
@@ -208,7 +208,7 @@ test("a page that doesn't answer this time can be tried again; a refused page ca
     );
   }
   for (const fetch of [
-    async () =>
+    () =>
       Promise.reject(
         new Blocked({
           message: "Unexpected redirect response (302)",
@@ -216,7 +216,7 @@ test("a page that doesn't answer this time can be tried again; a refused page ca
           status: 302,
         })
       ),
-    async () =>
+    () =>
       Promise.reject(
         Object.assign(new Error("Blocked non-public IP: 127.0.0.1"), {
           code: "ERR_NON_PUBLIC_ADDRESS",

@@ -117,7 +117,7 @@ test("Spotify reads a list's tracks from its public embed page and keeps their S
     ).rejects.toThrow("The website changed, or this page was removed.");
   await expect(
     createSpotifyCatalog((() =>
-      Promise.resolve(
+      Promise.try(() =>
         spotifyPage({
           ...albumEntity,
           id: "0000000000000000000000",
@@ -165,7 +165,7 @@ test("A Spotify track plays its YouTube upload, and nothing that is live or anot
     ...uploads: [title: string, channel: string, durationSec?: number][]
   ) =>
     createSpotifyCatalog(
-      (() => Promise.resolve(spotifyPage(trackEntity))) as typeof fetch,
+      (() => Promise.try(() => spotifyPage(trackEntity))) as typeof fetch,
       {
         id: "youtube",
         search: (query) => {
@@ -231,7 +231,7 @@ test("a playlist's tracks, which name no cover, show the playlist's in every siz
     id: "37i9dQZF1DXcBWIGoYBM5M",
   };
   const catalog = createSpotifyCatalog((() =>
-    Promise.resolve(spotifyPage(entity))) as typeof fetch);
+    Promise.try(() => spotifyPage(entity))) as typeof fetch);
   const { item, items } = await catalog.browse({ url });
   expect(item?.images).toHaveLength(2);
   expect(items[0]).toMatchObject({

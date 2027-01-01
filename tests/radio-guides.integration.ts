@@ -180,8 +180,8 @@ void test("avoid radio lists Kit's stations under their saved IDs; browsing and 
       "https://radio.avoid.quest/playlist.m3u",
       avoidRadioPlaylistId,
       () =>
-        Promise.resolve(
-          new Response(readFileSync("tests/fixtures/radio/avoid.m3u"))
+        Promise.try(
+          () => new Response(readFileSync("tests/fixtures/radio/avoid.m3u"))
         ),
       new AbortController().signal
     );

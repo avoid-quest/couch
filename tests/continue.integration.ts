@@ -188,7 +188,7 @@ void test("an episode finished once more has the one after it waiting again", as
   const { store, play, takeOut, close } = house();
   const continuing = createContinue({
     store,
-    nextEpisode: () => Promise.resolve(episode(1, 2)),
+    nextEpisode: () => Promise.try(() => episode(1, 2)),
   });
   const held = async () =>
     (await continuing.unfinished(40)).map(({ title }) => title);

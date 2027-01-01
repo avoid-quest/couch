@@ -731,7 +731,7 @@ for (const mode of ["append", "play"] as const) {
 
 void test("the last advertised page preserves every occurrence through route parsing, Save and Queue/Play commands", async () => {
   const run = (_source: unknown, offset: number, limit: number) =>
-    Promise.resolve({
+    Promise.try(() => ({
       ...playlistPage(
         Array.from({ length: limit }, (_, index) =>
           video(String(offset + index).padStart(11, "a"))
@@ -739,7 +739,7 @@ void test("the last advertised page preserves every occurrence through route par
         { total: 2425, offset }
       ),
       nextCursor: String(offset + limit),
-    });
+    }));
   const providers = catalog(createYouTubeBrowser(run));
   const later = forLater(providers);
   try {

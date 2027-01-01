@@ -25,10 +25,11 @@ test("a season and its episodes retain separate series and season destinations",
     },
   };
   catalogueTransport.fetch = (() =>
-    Promise.resolve(
-      new Response(
-        `<div data-page="${JSON.stringify(data).replaceAll('"', "&quot;")}"></div>`
-      )
+    Promise.try(
+      () =>
+        new Response(
+          `<div data-page="${JSON.stringify(data).replaceAll('"', "&quot;")}"></div>`
+        )
     )) as typeof fetch;
   const page = await streamingCommunityBrowse(
     { url: `${series}/season-2` },

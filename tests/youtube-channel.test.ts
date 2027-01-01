@@ -51,12 +51,12 @@ test("A channel's page, and a Save made there, name the channel rather than its 
 
 test("channel search and browse preserve the same title and URL", async () => {
   const search = await createYouTubeBrowser(() =>
-    Promise.resolve({
+    Promise.try(() => ({
       items: [
         { ...channel, images: [{ url: "https://ytimg.com.evil.example/a" }] },
         video("abcdefghijk", "A concert"),
       ],
-    })
+    }))
   )({ query: "concerts" });
   expect(search.title).toBe("concerts");
   expect(search.items[0]?.thumbnail).toBeUndefined();

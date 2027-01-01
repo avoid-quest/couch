@@ -476,10 +476,10 @@ function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
     {
       resolveSource: (item) => ({ source: item.source.slice(4) }),
       resolveContinuation: (entry) =>
-        Promise.resolve({
+        Promise.try(() => ({
           title: "One Piece",
           entries: entries(entry),
-        }),
+        })),
       now: () => (time += 1000),
     }
   );

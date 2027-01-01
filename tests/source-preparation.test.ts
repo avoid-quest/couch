@@ -111,7 +111,7 @@ test("HLS sound-only selects its single audio rendition with one manifest read a
 test("audio-only HLS retains the language choices and classifies only audio without replacing the cached master", async () => {
   const source = "https://media.example/master.m3u8";
   request.mockImplementation((url) =>
-    Promise.resolve(
+    Promise.try(() =>
       manifest(
         String(url) === source ? master : "#EXTM3U\n#EXTINF:2,\naudio.aac\n"
       )

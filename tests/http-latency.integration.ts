@@ -180,7 +180,7 @@ void test("text is compressed as the browser offers it, and pictures and finishe
     port: 0,
     maxRequestBodySize: 4096,
     fetch: (request) =>
-      Promise.resolve(answers[new URL(request.url).pathname]!()),
+      Promise.try(() => answers[new URL(request.url).pathname]!()),
     websocket: { maxPayload: 4096, open() {}, message() {}, close() {} },
   });
   const read = async (path: string, offered: string) => {
@@ -207,13 +207,14 @@ void test(
   async (t) => {
     const sound = new Uint8Array(1600);
     const station = () =>
-      Promise.resolve(
-        new Response(
-          new ReadableStream({ start: (stream) => stream.enqueue(sound) }),
-          {
-            headers: { "Content-Type": "text/html" },
-          }
-        )
+      Promise.try(
+        () =>
+          new Response(
+            new ReadableStream({ start: (stream) => stream.enqueue(sound) }),
+            {
+              headers: { "Content-Type": "text/html" },
+            }
+          )
       );
     const relay = createPassThrough(() => true, station as typeof fetch);
     t.after(() => relay.close());

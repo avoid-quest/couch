@@ -27,7 +27,7 @@ test("each channel resolves its own Mac architectures without confusing updater 
     "Couch-1.1.0-preview.1-arm64.dmg",
   ]);
   spyOn(globalThis, "fetch").mockImplementation((input) =>
-    Promise.resolve(
+    Promise.try(() =>
       Response.json(
         new Request(input).url.endsWith("/latest") ? stable : [preview, stable]
       )

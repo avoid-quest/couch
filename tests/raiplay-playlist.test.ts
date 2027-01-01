@@ -65,7 +65,7 @@ test("RaiPlay search can continue when videos outnumber programmes", async () =>
 
 test("RaiPlay queue expansion rejects a 501st episode even on the final page", async () => {
   const request = spyOn(catalogueTransport, "fetch").mockImplementation(() =>
-    Promise.resolve(
+    Promise.try(() =>
       Response.json({
         name: "Season",
         items: Array.from({ length: 501 }, (_, index) => ({

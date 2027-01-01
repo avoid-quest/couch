@@ -152,7 +152,7 @@ test.each([
   "the page is told the format of %s",
   async (name, source, type, asked, told) => {
     fetch.mockImplementation((_url: unknown, init?: RequestInit) =>
-      Promise.resolve(
+      Promise.try(() =>
         source.includes("strict") && new Headers(init?.headers).has("origin")
           ? answer("text/html", 403)
           : answer(type)
@@ -166,10 +166,10 @@ test.each([
 );
 
 test("a station loaded again forgets the format its server no longer names", async () => {
-  fetch.mockImplementation(() => Promise.resolve(answer("audio/aacp")));
+  fetch.mockImplementation(() => Promise.try(() => answer("audio/aacp")));
   const station = await played("https://radio.example/live", "radio");
   fetch.mockImplementation(() =>
-    Promise.resolve(answer("application/octet-stream"))
+    Promise.try(() => answer("application/octet-stream"))
   );
   await station.reload();
   expect(station.formats).toEqual(["audio/aacp", undefined]);

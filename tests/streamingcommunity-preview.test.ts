@@ -16,7 +16,7 @@ afterEach(() => {
 
 const serve = (answer: () => Response) => {
   catalogueTransport.fetch = ((input: RequestInfo | URL) =>
-    Promise.resolve(
+    Promise.try(() =>
       String(input) === preview ? answer() : new Response(null, { status: 404 })
     )) as typeof fetch;
 };

@@ -179,7 +179,7 @@ void test(
       uploader.client.send(recording.subarray(at, at + 16_384));
     await f.streams.ready("screen", AbortSignal.timeout(10_000));
     await until(() =>
-      Promise.resolve(
+      Promise.try(() =>
         uploader.messages.some((message) => message.type === "ready")
       )
     );

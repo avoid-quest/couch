@@ -177,7 +177,7 @@ test("HLS comes before files, which YouTube sends hardly faster than they play, 
 
   const refusing = Object.assign(
     (url: RequestInfo | URL, init?: RequestInit) =>
-      Promise.resolve(
+      Promise.try(() =>
         String(url) === master.url
           ? new Response(text)
           : new Headers(init?.headers).get("range") === "bytes=0-0"

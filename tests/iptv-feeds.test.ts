@@ -120,7 +120,7 @@ test("a discovered guide stays on its playlist's origin and a redirect loop stop
     "https://tv.example/guide.xml",
     1024,
     ((input: RequestInfo | URL) =>
-      Promise.resolve(
+      Promise.try(() =>
         String(input).endsWith("/guide.xml")
           ? new Response(null, {
               status: 301,
