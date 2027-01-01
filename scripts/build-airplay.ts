@@ -32,8 +32,10 @@ export const uxplayBuildPackages = [
 ];
 
 const output = (error: unknown) =>
-  error instanceof Error && "stderr" in error
-    ? String(error.stderr)
+  error instanceof Error &&
+  "stderr" in error &&
+  typeof error.stderr === "string"
+    ? error.stderr
     : String(error);
 const run = (command: string, args: string[], cwd: string) =>
   exec(command, args, { cwd, maxBuffer: 16 * 1024 * 1024 }).catch(
