@@ -71,6 +71,22 @@ type Props = {
   onClose?: () => void;
 };
 
+function board(entries: readonly QueueEntry[], startsIn: number | null) {
+  let starts = startsIn;
+  const plan: { entry: QueueEntry; time?: string; length: string | null }[] =
+    [];
+  for (const entry of entries) {
+    const length = knownLength(entry);
+    plan.push({
+      entry,
+      time: starts == null ? undefined : formatEndTime(starts),
+      length: length == null ? null : formatMediaDuration(length),
+    });
+    starts = starts == null || length == null ? null : starts + length;
+  }
+  return plan;
+}
+
 export function QueuePanel({
   state,
   credentials,
@@ -153,14 +169,6 @@ export function QueuePanel({
     const length = knownLength(entry);
     return seconds == null || length == null ? null : seconds + length;
   }, startsIn);
-  const board = (entry: QueueEntry, startsIn: number | null) => {
-    const length = knownLength(entry);
-    return {
-      time: startsIn == null ? undefined : formatEndTime(startsIn),
-      length: length == null ? null : formatMediaDuration(length),
-      next: startsIn == null || length == null ? null : startsIn + length,
-    };
-  };
   const autoplay = state?.autoplay;
   const autoplayList = useAutoplayList(credentials, state?.playback, autoplay);
   const autoplayUpcoming = autoplayList.entries;
@@ -168,11 +176,11 @@ export function QueuePanel({
     [...upNext, ...autoplayUpcoming, ...previous].map(entryShape),
     current ? entryShape(current) : "video"
   );
-  let autoplayStarts = doneIn;
   const canSave = queue.some((entry) => !entry.liveSourceId);
   const autoplayFinding =
     !!autoplay?.enabled && !!autoplay.pending && !autoplayUpcoming.length;
 
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A row that goes with the focus on it gives the focus to the one in its place.
   useLayoutEffect(() => {
     const focused = focusedEntry.current;
     if (!focused || focused.element.isConnected) return;
@@ -305,13 +313,10 @@ export function QueuePanel({
                 run({ type: "move", entryId: id, beforeEntryId: beforeId })
               }
             >
-              {(entries) => {
-                let starts = startsIn;
-                return (
-                  <ul aria-label="Up next" className={rows}>
-                    {entries.slice(0, drawn).map((entry) => {
-                      const { time, length, next } = board(entry, starts);
-                      starts = next;
+              {(entries) => (
+                <ul aria-label="Up next" className={rows}>
+                  {board(entries.slice(0, drawn), startsIn).map(
+                    ({ entry, time, length }) => {
                       const by = entry.addedBy;
                       return (
                         <SortableItem
@@ -339,10 +344,10 @@ export function QueuePanel({
                           }
                         />
                       );
-                    })}
-                  </ul>
-                );
-              }}
+                    }
+                  )}
+                </ul>
+              )}
             </SortableList>
           )}
           {!wholeQueue && (
@@ -377,10 +382,8 @@ export function QueuePanel({
           </div>
           {autoplayUpcoming.length > 0 && (
             <ul aria-label="Autoplay" className={rows}>
-              {autoplayUpcoming.map((entry) => {
-                const { time, length, next } = board(entry, autoplayStarts);
-                autoplayStarts = next;
-                return (
+              {board(autoplayUpcoming, doneIn).map(
+                ({ entry, time, length }) => (
                   <QueueRow
                     key={entry.id}
                     entry={entry}
@@ -391,8 +394,8 @@ export function QueuePanel({
                     disabled={!available}
                     onPlay={playEntry}
                   />
-                );
-              })}
+                )
+              )}
             </ul>
           )}
           {autoplayList.hasMore && <LoadMore onVisible={autoplayList.more} />}

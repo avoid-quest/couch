@@ -1,6 +1,8 @@
 import { useCloseOnBack } from "@avoid.quest/ui";
 import { useLocation } from "@tanstack/react-router";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, useEffectEvent } from "react";
+
+import { useStateFor } from "@/state-for";
 
 import { usePlaying } from "./usePlaying";
 
@@ -10,14 +12,23 @@ export function usePlayerInfo(surface: () => HTMLElement | null | undefined) {
   const infoKey = current
     ? `${state?.playback}:${current.id}:${current.source}`
     : null;
-  const [infoFor, setInfoFor] = useState<string | null>(null);
-  const info = !!infoKey && infoFor === infoKey;
-  useCloseOnBack(info, () => setInfoFor(null));
-  useEffect(() => {
-    setInfoFor(null);
-  }, [infoKey]);
+  const [isShown, setIsShown] = useStateFor(infoKey, () => false);
+  const infoRequest = location.state.playerInfo
+    ? location.state.__TSR_key
+    : undefined;
+  const [served, setServed] = useState<string>();
+  if (infoRequest && infoKey && served !== infoRequest) {
+    setServed(infoRequest);
+    setIsShown(true);
+  }
+  const info = !!infoKey && isShown;
+  useCloseOnBack(info, () => setIsShown(false));
   const region = useRef<HTMLDivElement>(null);
   const wasInfo = useRef(info);
+  const focusSurface = useEffectEvent(() =>
+    surface()?.focus({ preventScroll: true })
+  );
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The picture takes the focus back from the words that go.
   useLayoutEffect(() => {
     const was = wasInfo.current;
     wasInfo.current = info;
@@ -28,21 +39,12 @@ export function usePlayerInfo(surface: () => HTMLElement | null | undefined) {
         !region.current?.contains(document.activeElement))
     )
       return;
-    surface()?.focus({ preventScroll: true });
+    focusSurface();
   }, [info]);
-  const infoRequest = location.state.playerInfo
-    ? location.state.__TSR_key
-    : undefined;
-  const servedInfo = useRef<string>(undefined);
-  useEffect(() => {
-    if (!infoRequest || !infoKey || servedInfo.current === infoRequest) return;
-    servedInfo.current = infoRequest;
-    setInfoFor(infoKey);
-  }, [infoRequest, infoKey]);
   return {
     info,
     overPicture: info && !artworkStage,
     region,
-    show: (open: boolean) => setInfoFor(open ? infoKey : null),
+    show: setIsShown,
   };
 }

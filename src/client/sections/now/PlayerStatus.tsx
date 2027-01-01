@@ -1,9 +1,9 @@
 import { Spinner } from "@avoid.quest/ui";
 import { LoadingSign } from "@avoid.quest/ui/video";
-import { useEffect, useState } from "react";
 
 import { stalls } from "@/components/PlaybackTransport";
 import { cn } from "@/lib/utils";
+import { useNow } from "@/now";
 import { playbackStatus } from "@/playback-status";
 import { DevicesButton } from "@/sections/mixer/DevicesButton";
 import { playbackControls } from "@/session/playback-controls";
@@ -13,17 +13,11 @@ import { usePlaying } from "./usePlaying";
 
 export function PlayerStatus() {
   const { state, connected, run, player, current, osd } = usePlaying();
-  const [now, setNow] = useState(Date.now());
   const retry =
     state?.radioRetry?.retryAt != null && player?.status === "loading"
       ? state.radioRetry
       : null;
-  useEffect(() => {
-    if (!retry) return;
-    setNow(Date.now());
-    const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(tick);
-  }, [retry?.retryAt]);
+  const now = useNow(retry?.retryAt ?? undefined);
   const status = playbackStatus(state, connected, now);
   const broken = player?.status === "error" || player?.status === "unavailable";
   const upcoming =

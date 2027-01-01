@@ -1,6 +1,12 @@
 import { FullscreenButton } from "@avoid.quest/ui/video";
 import { useLocation } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useEffectEvent,
+} from "react";
 
 import { IdentifySong } from "@/components/IdentifySong";
 import { PlaybackGear } from "@/components/PlaybackGear";
@@ -13,6 +19,7 @@ import { isByKeys, openLayer } from "@/navigation";
 import { useHere } from "@/session/here";
 import { playbackControls } from "@/session/playback-controls";
 import { useSessionGate } from "@/session/session-context";
+import { useStateFor } from "@/state-for";
 import { isInNotice } from "@/toasts";
 import { useCouchHotkeys } from "@/useCouchHotkeys";
 import { useRoomForText } from "@/useRoom";
@@ -40,6 +47,7 @@ export function PlayerPage({
 }: { queueOpen?: boolean; onQueueOpenChange?: (open: boolean) => void } = {}) {
   const fullscreen = usePlayerFullscreen();
   const exitFullscreen = fullscreen.exit;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser leaves full screen with the page.
   useEffect(() => () => void exitFullscreen(), [exitFullscreen]);
   const { nativeHost } = useSessionGate();
   const {
@@ -95,17 +103,14 @@ export function PlayerPage({
     isReplaced.current = false;
     return isLeft ? false : to;
   };
-  const queueTrigger = useRef<HTMLButtonElement>(null);
-  const clickOpened = useRef<Element | null>(null);
   const closeQueue = useCallback(() => setQueueOpen(false), [setQueueOpen]);
   const openedFromPicture = useRef(false);
 
-  const [panelFor, setPanelFor] = useState<string | null>(null);
-  const panel =
-    !!current && active && !!panelFor && panelFor === player?.playbackId;
-  useEffect(() => {
-    setPanelFor(null);
-  }, [active, player?.playbackId]);
+  const [isPanelOpen, setIsPanelOpen] = useStateFor(
+    `${active} ${player?.playbackId}`,
+    () => false
+  );
+  const panel = !!current && active && !!player?.playbackId && isPanelOpen;
 
   const info = usePlayerInfo(surface);
   const autoHide =
@@ -120,42 +125,42 @@ export function PlayerPage({
     covered: info.overPicture,
   });
   const { transportReady } = playbackCapabilities(state, connected);
+  const settleFocus = useEffectEvent(() => {
+    if (queueOpen || document.querySelector(openLayer)) return;
+    const wayOn = root.current?.querySelector<HTMLElement>(wayOnButton);
+    const start =
+      isByKeys() &&
+      tvPresentation &&
+      (wayOn ?? (osd ? null : firstTransport()));
+    const at = document.activeElement;
+    if (
+      at instanceof HTMLElement &&
+      root.current?.contains(at) &&
+      !at.matches(":disabled, [inert] *") &&
+      !(start && at === surface())
+    )
+      return;
+    if (restoreDetailFocus(location.state.detailFocus)) return;
+    (start || surface())?.focus({ preventScroll: true });
+  });
+  const visit = location.state.__TSR_key;
+  const status = player?.status;
+  const currentId = current?.id;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The player keeps the focus when what had it is gone from the page.
   useEffect(() => {
-    if (queueOpen) return;
-    const frame = requestAnimationFrame(() => {
-      if (document.querySelector(openLayer)) return;
-      const wayOn = root.current?.querySelector<HTMLElement>(wayOnButton);
-      const start =
-        isByKeys() &&
-        tvPresentation &&
-        (wayOn ?? (osd ? null : firstTransport()));
-      const at = document.activeElement;
-      if (
-        at instanceof HTMLElement &&
-        root.current?.contains(at) &&
-        !at.matches(":disabled, [inert] *") &&
-        !(start && at === surface())
-      )
-        return;
-      if (restoreDetailFocus(location.state.detailFocus)) return;
-      (start || surface())?.focus({ preventScroll: true });
-    });
+    const frame = requestAnimationFrame(() => settleFocus());
     return () => cancelAnimationFrame(frame);
-  }, [
-    tvPresentation,
-    osd,
-    current?.id,
-    player?.status,
-    transportReady,
-    location.state.__TSR_key,
-  ]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Each of these can take away the button that has the focus.
+  }, [tvPresentation, osd, currentId, status, transportReady, visit]);
+  const hidesCursor = nativeHost && !!current && !shown;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The app's window hides the pointer with the controls.
   useEffect(() => {
-    if (!nativeHost || !current || shown) return;
+    if (!hidesCursor) return;
     document.documentElement.toggleAttribute("data-cursor-hidden", true);
     return () => {
       document.documentElement.toggleAttribute("data-cursor-hidden", false);
     };
-  }, [nativeHost, !!current, shown]);
+  }, [hidesCursor]);
   usePlayerKeys({
     root,
     surface,
@@ -166,7 +171,7 @@ export function PlayerPage({
     wake,
     autoHide,
     panel,
-    closePanel: () => setPanelFor(null),
+    closePanel: () => setIsPanelOpen(false),
     queueOpen,
     openQueue: () => {
       openedFromPicture.current = true;
@@ -189,10 +194,13 @@ export function PlayerPage({
     if (queueOpen) closeQueue();
     info.show(open);
   };
+  const pressInfo = useEffectEvent(toggleInfo);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The remote's Info key arrives as an event on the window.
   useEffect(() => {
-    window.addEventListener("couch-info", toggleInfo);
-    return () => window.removeEventListener("couch-info", toggleInfo);
-  });
+    const press = () => pressInfo();
+    window.addEventListener("couch-info", press);
+    return () => window.removeEventListener("couch-info", press);
+  }, []);
   useCouchHotkeys([
     { hotkey: "F", enabled: fullscreen.supported, action: fullscreen.toggle },
     { hotkey: "I", enabled: !!current, action: toggleInfo },
@@ -221,7 +229,7 @@ export function PlayerPage({
   const heardFrom = canIdentify ? player?.playbackId : undefined;
 
   const openPanel = (open: boolean) => {
-    setPanelFor((open && player?.playbackId) || null);
+    setIsPanelOpen(open);
     if (open) wake(true);
   };
   return (
@@ -338,8 +346,6 @@ export function PlayerPage({
           surface={surface}
           shown={shown}
           peek={peek}
-          clickOpened={clickOpened}
-          queueTrigger={queueTrigger}
           queueOpen={queueOpen}
           setQueueOpen={(open) => {
             if (open) openedFromPicture.current = false;

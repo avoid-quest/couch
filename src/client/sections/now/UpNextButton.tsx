@@ -1,10 +1,11 @@
 import { Button } from "@avoid.quest/ui";
 import { ListMusic } from "lucide-react";
-import { useEffect, useRef, type ComponentProps } from "react";
+import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/utils";
 import { playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
+import { useStateFor } from "@/state-for";
 
 export function hasUpNext(state: ClientSessionState | null | undefined) {
   return (
@@ -23,11 +24,10 @@ export function UpNextButton({
   ...props
 }: ComponentProps<typeof Button> & { state: ClientSessionState | null }) {
   const waiting = state?.queue.length ?? 0;
-  const last = useRef(waiting);
-  const isMore = waiting > last.current;
-  useEffect(() => {
-    last.current = waiting;
-  }, [waiting]);
+  const [{ isMore }] = useStateFor<{ waiting: number; isMore: boolean }>(
+    waiting,
+    (before) => ({ waiting, isMore: !!before && waiting > before.waiting })
+  );
   if (!playbackControls(state).queue) return null;
   const empty = !hasUpNext(state) && props["aria-expanded"] !== true;
   return (
