@@ -417,13 +417,9 @@ void test("a list whose first part ends, or is skipped past, before its later pa
       duration: 100,
     });
   const part = () => {
-    let deliver!: (entries: ReturnType<typeof entry>[]) => void;
-    return {
-      later: new Promise<ReturnType<typeof entry>[]>(
-        (done) => (deliver = done)
-      ),
-      deliver,
-    };
+    const { promise, resolve } =
+      Promise.withResolvers<ReturnType<typeof entry>[]>();
+    return { later: promise, deliver: resolve };
   };
   try {
     session.playNewEntries([entry("first")], {
@@ -485,11 +481,9 @@ void test("a queued item played after a list's last loaded item keeps the list's
       continuation: { title: "Collection", entries: [entry("second")] },
     });
     await flush();
-    let deliver!: (entries: ReturnType<typeof entry>[]) => void;
-    const extended = session.extendContinuation(
-      "second",
-      new Promise((done) => (deliver = done))
-    );
+    const { promise: later, resolve: deliver } =
+      Promise.withResolvers<ReturnType<typeof entry>[]>();
+    const extended = session.extendContinuation("second", later);
     ended();
     assert.equal(state!.currentEntryId, "second");
     void session.command({ type: "enqueue", entry: entry("queued") });
@@ -521,10 +515,13 @@ void test("Pause and Play pressed while the next item is resolved hold for it", 
     },
     () => {},
     {
-      resolveSource: ({ id }) =>
-        new Promise((resolve) =>
-          resolving.set(id, () => resolve({ source: id }))
-        ),
+      resolveSource: ({ id }) => {
+        const { promise, resolve } = Promise.withResolvers<{
+          source: string;
+        }>();
+        resolving.set(id, () => resolve({ source: id }));
+        return promise;
+      },
     }
   );
   const press = (paused: boolean) =>

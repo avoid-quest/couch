@@ -42,7 +42,7 @@ test("what changes a paired device is read back at once", () => {
 test("a paired device was last seen when it last asked, to the minute", () => {
   const store = openStore(":memory:"),
     phone = "p".repeat(43),
-    paired = Date.now();
+    paired = Date.UTC(2026, 0, 1);
   try {
     setSystemTime(paired);
     store.pair(phone, "Phone");

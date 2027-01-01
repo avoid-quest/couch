@@ -149,7 +149,9 @@ function slowCatalog() {
   const started: string[] = [];
   const providers = catalog(({ query = "" }) => {
     started.push(query);
-    return new Promise((resolve) => running.set(query, () => resolve(page)));
+    const { promise, resolve } = Promise.withResolvers<ProviderPage>();
+    running.set(query, () => resolve(page));
+    return promise;
   });
   const finish = async (query: string) => {
     running.get(query)!();

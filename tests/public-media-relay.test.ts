@@ -1,4 +1,11 @@
-import { afterAll, beforeEach, expect, spyOn, test } from "bun:test";
+import {
+  afterAll,
+  beforeEach,
+  expect,
+  spyOn,
+  test,
+  setSystemTime,
+} from "bun:test";
 
 import { createPassThrough } from "../src/server/pass-through";
 
@@ -357,12 +364,13 @@ test("public media playlists protect keys, maps, low-latency parts and every seg
   expect(rawRequest).not.toHaveBeenCalled();
 });
 
-for (const childOrigin of [
+test.each([
   "https://cdn.example",
   "http://media.example",
   "https://media.example:444",
-]) {
-  test(`HLS credentials remain on the source origin when children use ${childOrigin}`, async () => {
+])(
+  "HLS credentials remain on the source origin when children use %s",
+  async (childOrigin) => {
     const f = fixture();
     const local = "https://media.example/local.m3u8";
     const variant = `${childOrigin}/variant.m3u8`,
@@ -409,8 +417,8 @@ for (const childOrigin of [
       }
     }
     expect(rawRequest).not.toHaveBeenCalled();
-  });
-}
+  }
+);
 
 test("a redirected playlist resolves children at its effective URL without granting that origin credentials", async () => {
   const f = fixture();
@@ -450,36 +458,35 @@ test("a redirected playlist resolves children at its effective URL without grant
   expect(rawRequest).not.toHaveBeenCalled();
 });
 
-for (const reference of [
+test.each([
   "file:///etc/passwd",
   "data:text/plain,private",
   "ftp://127.0.0.1/private",
   "tcp://127.0.0.1:1234",
   "https://user:password@media.example/private",
-]) {
-  test(`public HLS rejects unsupported destination ${reference.split(":")[0]}`, async () => {
-    const f = fixture();
-    f.manifest(source, `#EXTM3U\n#EXTINF:6,\n${reference}\n`);
-    const media = await f.prepare();
-    expect((await f.serve(media.source)).status).toBe(502);
-    expect(rawRequest).not.toHaveBeenCalled();
-  });
-}
+])("public HLS rejects unsupported destination %s", async (reference) => {
+  const f = fixture();
+  f.manifest(source, `#EXTM3U\n#EXTINF:6,\n${reference}\n`);
+  const media = await f.prepare();
+  expect((await f.serve(media.source)).status).toBe(502);
+  expect(rawRequest).not.toHaveBeenCalled();
+});
 
-for (const feature of [
+test.each([
   '#EXT-X-DEFINE:NAME="host",VALUE="127.0.0.1"\n#EXTINF:6,\nhttp://{$host}/private',
   '#EXT-X-CONTENT-STEERING:SERVER-URI="http://127.0.0.1/steering.json"',
   "#EXT-X-KEY:METHOD=AES-128,URI=http://127.0.0.1/key",
   '#EXT-X-KEY:METHOD=AES-128,URI="a",URI="b"',
-]) {
-  test("public HLS rejects destinations introduced outside supported URI rewriting", async () => {
+])(
+  "public HLS rejects destinations introduced outside supported URI rewriting: %s",
+  async (feature) => {
     const f = fixture();
     f.manifest(source, `#EXTM3U\n${feature}\n`);
     const media = await f.prepare();
     expect((await f.serve(media.source)).status).toBe(502);
     expect(rawRequest).not.toHaveBeenCalled();
-  });
-}
+  }
+);
 
 test("forged and stopped public relay capabilities fail before any network request", async () => {
   const f = fixture();
@@ -597,11 +604,10 @@ test("a 12-hour video's playlist is relayed whole, while Core goes on with other
   const media = await f.prepare();
   let turns = 0,
     serving = true;
-  const work = () => {
-    turns++;
-    if (serving) setImmediate(work);
+  const work = async () => {
+    for (; serving; turns++) await Bun.sleep(1);
   };
-  setImmediate(work);
+  void work();
   const answer = await f.serve(media.source);
   const text = await answer.text();
   serving = false;
@@ -1045,7 +1051,8 @@ test("an address renews the item once: a refused retry or an unchanged expiring 
   expect(runs).toBe(1);
 
   const g = fixture();
-  const expiring = `https://media.example/live.m3u8?expires=${Math.floor(Date.now() / 1000) + 30}`;
+  setSystemTime(new Date(1_700_000_000_000));
+  const expiring = `https://media.example/live.m3u8?expires=${1_700_000_000 + 30}`;
   g.manifest(
     expiring,
     "#EXTM3U\n#EXT-X-TARGETDURATION:0.002\n#EXTINF:2,\nhttps://media.example/1.ts\n"

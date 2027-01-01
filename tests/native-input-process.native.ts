@@ -122,8 +122,8 @@ try {
   console.log("PASS: blocking main doesn't stop a native input's upload");
 } finally {
   for (const socket of sockets.clients) socket.terminate();
-  await new Promise<void>((done) =>
-    sockets.close(() => server.close(() => done()))
-  );
+  const ready = Promise.withResolvers<void>();
+  sockets.close(() => server.close(() => ready.resolve()));
+  await ready.promise;
   rmSync(directory, { recursive: true, force: true });
 }

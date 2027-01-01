@@ -238,7 +238,7 @@ const { forgetCoreAnswers } = await import("../src/client/api/client");
 mayRunWorklets(true);
 Object.assign(globalThis, { AudioContext: PageContext });
 const credentials = { origin: "http://localhost", token: "fixture-token" };
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = () => Bun.sleep(1);
 const live = () => players.at(-1) as FixtureLivePlayer;
 const userAgent = navigator.userAgent;
 let agent = userAgent;
@@ -309,7 +309,8 @@ test("Couch's player plays all sound, except a group's on phones and on a page t
 });
 
 function strays(correctionThresholds: unknown, frames: number) {
-  const from = performance.now() * 1000 + 300_000;
+  const now = spyOn(performance, "now").mockReturnValue(1000);
+  const from = 1_300_000;
   const scheduler = new AudioScheduler({
     stateManager: {
       isPlaying: true,
@@ -371,6 +372,7 @@ function strays(correctionThresholds: unknown, frames: number) {
     });
   scheduler["processAudioQueue"]();
   scheduler.clearBuffers();
+  now.mockRestore();
   const window = Math.ceil(4800 / frames);
   return Math.max(
     ...speeds
@@ -403,10 +405,13 @@ test("the SDK's player stays within the 0.5 % Sendspin lets a player stray from 
 });
 
 const clockSteps = (scheduler: FixtureScheduler) => {
+  const now = spyOn(performance, "now");
   for (let step = 0; step < 8; step++) {
-    scheduler.context.currentTime = 1 + performance.now() / 1000;
+    now.mockReturnValue(1000 + step);
+    scheduler.context.currentTime = 2 + step / 1000;
     scheduler.processAudioQueue();
   }
+  now.mockRestore();
   scheduler.context.currentTime = 0;
 };
 test("the SDK's player starts each chunk on the frame after the last one, however often it changes its speed", async () => {
@@ -608,10 +613,11 @@ test("a Device name longer than Sendspin allows is cut between characters", asyn
 });
 
 test("on Automatic Couch's Live player offers PCM first only when Core has answered quickly", async () => {
+  const startTime = 10_000,
+    now = spyOn(performance, "now").mockReturnValue(startTime);
   const offers = async (...requests: Partial<PerformanceResourceTiming>[]) => {
     forgetCoreAnswers();
-    const startTime = performance.now(),
-      name = `${credentials.origin}/api/build`;
+    const name = `${credentials.origin}/api/build`;
     requested(
       requests.map((request) => ({
         name,
@@ -639,15 +645,16 @@ test("on Automatic Couch's Live player offers PCM first only when Core has answe
       await offers({ ...near, name: `${credentials.origin}/index.js` })
     ).toEqual(opus);
     expect(await offers()).toEqual(opus);
-    expect(
-      await offers({ ...near, startTime: performance.now() - 1000 })
-    ).toEqual(opus);
+    expect(await offers({ ...near, startTime: startTime - 1000 })).toEqual(
+      opus
+    );
     mayRunWorklets(false);
     expect(await offers(near)).toBeUndefined();
     mayRunWorklets(true);
     onAndroid();
     expect(await offers(near)).toBeUndefined();
   } finally {
+    now.mockRestore();
     mayRunWorklets(true);
     agent = userAgent;
   }

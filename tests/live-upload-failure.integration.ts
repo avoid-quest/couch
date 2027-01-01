@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { test } from "node:test";
 
 import { parseLiveUploadFailed } from "../src/server/validation";
@@ -200,12 +201,10 @@ void test(
       await fallback(f, owner);
       for (const device of [0, 2]) {
         const intruder = await f.connect(device);
-        const closed = new Promise<number>((resolve) =>
-          intruder.socket.once("close", (code) => resolve(code))
-        );
+        const closed = once(intruder.socket, "close");
         fail(intruder, "screen", uploadRequest(owner)!.uploadId);
-        assert.equal(
-          await closed,
+        assert.deepEqual(
+          (await closed)[0],
           1008,
           "another tab of the same Device has no publisher permission"
         );

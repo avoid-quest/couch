@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import {
   AudioCodec,
@@ -14,6 +15,7 @@ import {
 import { WebSocket } from "ws";
 
 import { liveFixture, until } from "./live-input.fixture";
+import { answerTo } from "./values.fixture";
 
 void test(
   "rebinding a paired ID refuses its old control and capture upload while host windows stay connected",
@@ -108,16 +110,15 @@ void test(
     const refused = new WebSocket(capture.upload.url, { origin: f.hub.origin });
     refused.on("error", () => {});
     t.after(() => refused.terminate());
-    const status = await new Promise<number>((resolve) => {
-      refused.once("open", () => resolve(101));
-      refused.once("unexpected-response", (request, response) => {
-        response.resume();
-        request.destroy();
-        resolve(response.statusCode!);
-      });
+    const answered = Promise.withResolvers<number>();
+    refused.once("open", () => answered.resolve(101));
+    refused.once("unexpected-response", (request, response) => {
+      response.resume();
+      request.destroy();
+      answered.resolve(response.statusCode!);
     });
     assert.equal(
-      status,
+      await answered.promise,
       403,
       "old capture credentials cannot open another upload"
     );
@@ -185,10 +186,7 @@ void test(
     await greeting;
     const closed = await Promise.race([
       once(socket, "close").then(() => true),
-      new Promise<boolean>((resolve) => {
-        const timer = setTimeout(() => resolve(false), 11_000);
-        timer.unref();
-      }),
+      sleep(11_000, false, { ref: false }),
     ]);
     assert.equal(
       closed,
@@ -286,63 +284,47 @@ void test(
       (await authorize({ Origin: "https://evil.example" })).status,
       403
     );
-    const wrongHost = await new Promise<number | undefined>(
-      (resolve, reject) => {
-        const request = httpRequest(
-          `${f.hub.origin}/api/audio/session`,
-          {
-            method: "POST",
-            headers: {
-              Host: "evil.example",
-              Authorization: `Bearer ${identity.token}`,
-            },
-          },
-          (response) => {
-            response.resume();
-            resolve(response.statusCode);
-          }
-        );
-        request.on("error", reject);
-        request.end();
-      }
+    const wrongHost = await answerTo(
+      httpRequest(`${f.hub.origin}/api/audio/session`, {
+        method: "POST",
+        headers: {
+          Host: "evil.example",
+          Authorization: `Bearer ${identity.token}`,
+        },
+      })
     );
-    assert.equal(wrongHost, 403);
+    assert.equal(wrongHost.statusCode, 403);
     assert.equal(
       (await authorize({ Authorization: "Bearer invalid" })).status,
       401
     );
-    const secureCookie = await new Promise<string>((resolve, reject) => {
-      const request = httpsRequest(
+    const secure = await answerTo(
+      httpsRequest(
         `${f.hub.origin.replace("http:", "https:")}/api/audio/session`,
         {
           method: "POST",
           rejectUnauthorized: false,
           headers: { Authorization: `Bearer ${identity.token}` },
-        },
-        (response) => {
-          response.resume();
-          resolve(response.headers["set-cookie"]?.[0] ?? "");
         }
+      )
+    );
+    assert.match(secure.headers["set-cookie"]?.[0] ?? "", /; Secure$/);
+    const upgrade = (path: string, headers: Record<string, string> = {}) => {
+      const { promise, resolve } = Promise.withResolvers<number>();
+      const socket = new WebSocket(
+        `${f.hub.origin.replace("http:", "ws:")}${path}`,
+        { headers }
       );
-      request.on("error", reject);
-      request.end();
-    });
-    assert.match(secureCookie, /; Secure$/);
-    const upgrade = (path: string, headers: Record<string, string> = {}) =>
-      new Promise<number>((resolve) => {
-        const socket = new WebSocket(
-          `${f.hub.origin.replace("http:", "ws:")}${path}`,
-          { headers }
-        );
-        sockets.push(socket);
-        socket.once("open", () => resolve(101));
-        socket.on("error", () => resolve(0));
-        socket.once("unexpected-response", (request, response) => {
-          response.resume();
-          request.destroy();
-          resolve(response.statusCode!);
-        });
+      sockets.push(socket);
+      socket.once("open", () => resolve(101));
+      socket.on("error", () => resolve(0));
+      socket.once("unexpected-response", (request, response) => {
+        response.resume();
+        request.destroy();
+        resolve(response.statusCode!);
       });
+      return promise;
+    };
     assert.equal(await upgrade("/sendspin"), 401);
     const headers = { Cookie: cookie.split(";")[0]! };
     for (const path of ["/sendspin", `/api/audio/${identity.token}/sendspin`]) {

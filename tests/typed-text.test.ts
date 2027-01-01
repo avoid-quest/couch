@@ -7,17 +7,18 @@ function field() {
   const asked: { text: string; answer: (error?: Error) => Promise<void> }[] =
     [];
   const typed = createTypedText((error) => lost.push(error));
-  const onSave = (text: string) =>
-    new Promise<void>((resolve, reject) => {
-      asked.push({
-        text,
-        answer: async (error) => {
-          if (error) reject(error);
-          else resolve();
-          await Bun.sleep(0);
-        },
-      });
+  const onSave = (text: string) => {
+    const { promise, resolve, reject } = Promise.withResolvers<void>();
+    asked.push({
+      text,
+      answer: async (error) => {
+        if (error) reject(error);
+        else resolve();
+        await Bun.sleep(0);
+      },
     });
+    return promise;
+  };
   return { typed, onSave, asked, lost };
 }
 

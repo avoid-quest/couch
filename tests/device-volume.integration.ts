@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -55,24 +56,24 @@ async function fixture() {
       >();
     let state: SessionState | undefined,
       sequence = 0;
-    await new Promise<void>((resolve, reject) => {
-      socket.once("error", reject);
-      socket.onmessage = (event) => {
-        const message = withState(
-          socket,
-          JSON.parse(String(event.data)) as ServerMessage
-        );
-        messages.push(message);
-        if (message.type === "state") {
-          state = message.state;
-          resolve();
-        }
-        if (message.type === "result") {
-          pending.get(message.requestId)?.(message);
-          pending.delete(message.requestId);
-        }
-      };
-    });
+    const ready = Promise.withResolvers<void>();
+    socket.once("error", ready.reject);
+    socket.onmessage = (event) => {
+      const message = withState(
+        socket,
+        JSON.parse(String(event.data)) as ServerMessage
+      );
+      messages.push(message);
+      if (message.type === "state") {
+        state = message.state;
+        ready.resolve();
+      }
+      if (message.type === "result") {
+        pending.get(message.requestId)?.(message);
+        pending.delete(message.requestId);
+      }
+    };
+    await ready.promise;
     return {
       ...identity,
       messages,
@@ -93,18 +94,19 @@ async function fixture() {
           })
         ),
       close: () => {
-        const closed = new Promise((resolve) => socket.once("close", resolve));
+        const closed = once(socket, "close");
         socket.close();
         return closed;
       },
-      command: (action: Action) =>
-        new Promise<void>((resolve, reject) => {
-          const requestId = String(++sequence);
-          pending.set(requestId, (result) =>
-            result.ok ? resolve() : reject(new Error(result.error))
-          );
-          socket.send(JSON.stringify({ type: "command", requestId, action }));
-        }),
+      command: (action: Action) => {
+        const { promise, resolve, reject } = Promise.withResolvers<void>();
+        const requestId = String(++sequence);
+        pending.set(requestId, (result) =>
+          result.ok ? resolve() : reject(new Error(result.error))
+        );
+        socket.send(JSON.stringify({ type: "command", requestId, action }));
+        return promise;
+      },
     };
   };
   const start = async () => {

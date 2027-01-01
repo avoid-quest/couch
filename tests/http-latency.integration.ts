@@ -48,33 +48,33 @@ void test(
           const samples: number[] = [];
           for (let i = 0; i < 25; i++) {
             const started = performance.now();
-            await new Promise<void>((resolve, reject) => {
-              const request = (secure ? https : http).get(
-                `${secure ? "https" : "http"}://127.0.0.1:${server.port}/`,
-                { agent },
-                (response) => {
-                  let body = "";
-                  response.setEncoding("utf8");
-                  response.on("data", (chunk) => {
-                    body += chunk;
-                  });
-                  response.once("error", reject);
-                  response.once("end", () => {
-                    try {
-                      assert.equal(response.statusCode, 200);
-                      assert.deepEqual(JSON.parse(body), { player: "idle" });
-                      resolve();
-                    } catch (error) {
-                      reject(error);
-                    }
-                  });
-                }
-              );
-              request.setTimeout(5_000, () =>
-                request.destroy(new Error("Response timed out"))
-              );
-              request.once("error", reject);
-            });
+            const ready = Promise.withResolvers<void>();
+            const request = (secure ? https : http).get(
+              `${secure ? "https" : "http"}://127.0.0.1:${server.port}/`,
+              { agent },
+              (response) => {
+                let body = "";
+                response.setEncoding("utf8");
+                response.on("data", (chunk) => {
+                  body += chunk;
+                });
+                response.once("error", ready.reject);
+                response.once("end", () => {
+                  try {
+                    assert.equal(response.statusCode, 200);
+                    assert.deepEqual(JSON.parse(body), { player: "idle" });
+                    ready.resolve();
+                  } catch (error) {
+                    ready.reject(error);
+                  }
+                });
+              }
+            );
+            request.setTimeout(5_000, () =>
+              request.destroy(new Error("Response timed out"))
+            );
+            request.once("error", ready.reject);
+            await ready.promise;
             if (i >= 5) samples.push(performance.now() - started);
           }
           samples.sort((a, b) => a - b);

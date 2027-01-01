@@ -255,12 +255,14 @@ async function fixture(raw = false) {
       get state() {
         return state!;
       },
-      command: (action: Action) =>
-        new Promise<Extract<ServerMessage, { type: "result" }>>((resolve) => {
-          const requestId = String(++sequence);
-          pending.set(requestId, resolve);
-          socket.send(JSON.stringify({ type: "command", requestId, action }));
-        }),
+      command: (action: Action) => {
+        const { promise, resolve } =
+          Promise.withResolvers<Extract<ServerMessage, { type: "result" }>>();
+        const requestId = String(++sequence);
+        pending.set(requestId, resolve);
+        socket.send(JSON.stringify({ type: "command", requestId, action }));
+        return promise;
+      },
     };
   };
   const nativeLoads = () => nativeRecords(nativeLog);

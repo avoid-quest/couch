@@ -14,7 +14,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setImmediate as soon } from "node:timers/promises";
 
 import type { UpdateDownloadedEvent } from "electron-updater";
 import { NsisUpdater } from "electron-updater/out/NsisUpdater";
@@ -62,7 +61,7 @@ const autoUpdater = Object.assign(updaterEvents, {
       updateInfo: { version: available, files: [] },
       downloadPromise:
         available && this.autoDownload
-          ? soon().then(() => this.downloadUpdate())
+          ? Bun.sleep(1).then(() => this.downloadUpdate())
           : null,
     };
   },
@@ -100,7 +99,7 @@ void mock.module("node:child_process", () => ({
   spawn(command: string, args: string[]) {
     swaps.push([command, ...args.slice(2)]);
     const helper = Object.assign(new EventEmitter(), { unref() {} });
-    setImmediate(() => helper.emit("spawn"));
+    process.nextTick(() => helper.emit("spawn"));
     return helper;
   },
   execFile(
@@ -205,7 +204,7 @@ test("Windows replaces only app.asar when a release changes nothing else", async
     progress: null,
   });
   await updates.action({ op: "install", version: "0.3.1" });
-  await new Promise((resolve) => setTimeout(resolve, 10));
+  await Bun.sleep(10);
   expect(installs).toBe(0);
   expect(swaps).toEqual([
     [process.execPath, String(process.pid), temporary, process.execPath],
@@ -344,7 +343,7 @@ test.each([
     });
     expect(updates.state().status).toBe("ready");
     await updates.action({ op: "install", version: "0.3.1" });
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await Bun.sleep(10);
     expect(quits()).toBe(0);
     expect(updates.state().status).toBe(status);
     if (status === "ready") return;
@@ -419,7 +418,7 @@ test("the swap waits for Couch to exit, replaces app.asar and starts Couch again
   if (!posix) return;
   while (!existsSync(started)) await Bun.sleep(20);
   expect(readFileSync(started, "utf8").trim()).toBe("node=");
-}, 120_000);
+});
 
 const windows = async (
   spawn?: (command: string, args: string[]) => Promise<boolean>
@@ -493,14 +492,14 @@ test.each(["UNKNOWN", "EACCES"])(
     );
     try {
       await updates.action({ op: "install", version: "0.3.1" });
-      await new Promise(setImmediate);
+      await Bun.sleep(1);
       expect(quits()).toBe(0);
       expect((await updates.action({ op: "read" })).status).toBe("installing");
       await expect(
         updates.action({ op: "install", version: "0.3.1" })
       ).rejects.toThrow();
       fallback.reject(new Error("Elevation failed"));
-      await new Promise(setImmediate);
+      await Bun.sleep(1);
       expect(quits()).toBe(0);
       expect(updates.state().status).toBe("ready");
       expect(updates.state().error).toContain("Couldn't install");
@@ -510,7 +509,7 @@ test.each(["UNKNOWN", "EACCES"])(
       expect(quits()).toBe(1);
     } finally {
       fallback.resolve(true);
-      await new Promise(setImmediate);
+      await Bun.sleep(1);
     }
   }
 );
@@ -546,11 +545,10 @@ test("a Windows elevation helper must accept the installer before Couch quits", 
     }
   );
   try {
-    const failed = new Promise<void>((resolve) =>
-      windowsUpdater!.once("error", () => resolve())
-    );
+    const failed = Promise.withResolvers<void>();
+    windowsUpdater!.once("error", () => failed.resolve());
     await updates.action({ op: "install", version: "0.3.1" });
-    await Promise.race([failed, quitting]);
+    await Promise.race([failed.promise, quitting]);
     expect(quits()).toBe(0);
     expect(updates.state().status).toBe("ready");
     expect(updates.state().error).toContain("Couldn't install");
@@ -569,7 +567,7 @@ test("a Windows shell launch error does not quit Couch or strand Installing", as
     throw Object.assign(new Error("spawn ENOENT"), { code: "ENOENT" });
   });
   await updates.action({ op: "install", version: "0.3.1" });
-  await new Promise(setImmediate);
+  await Bun.sleep(1);
   expect(quits()).toBe(0);
   expect(updates.state().status).toBe("ready");
   expect(updates.state().error).toContain("Couldn't install");
@@ -585,7 +583,7 @@ test("a pending Windows fallback launches once and quits only after it succeeds"
   });
   try {
     await updates.action({ op: "install", version: "0.3.1" });
-    await new Promise(setImmediate);
+    await Bun.sleep(1);
     windowsUpdater!.quitAndInstall(true, true);
     expect(attempts).toBe(2);
     expect(quits()).toBe(0);
@@ -604,9 +602,9 @@ test("retrying a failed Windows launch starts the installer again", async () => 
     return true;
   });
   await updates.action({ op: "install", version: "0.3.1" });
-  await new Promise(setImmediate);
+  await Bun.sleep(1);
   await updates.action({ op: "install", version: "0.3.1" });
-  await new Promise(setImmediate);
+  await Bun.sleep(1);
   expect(attempts).toBe(2);
 });
 
@@ -773,7 +771,7 @@ test("a delayed TV install keeps the reserved release and rejects competing acti
   await expect(
     updates.action({ op: "install", version: "0.3.1-preview.2" })
   ).rejects.toThrow("available update changed");
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await Bun.sleep(20);
   expect(starts).toEqual([
     ["start", "--no-block", "couch-update@0.3.1-preview.2.service"],
   ]);

@@ -63,16 +63,19 @@ void test(
         pending.delete(message.requestId);
       }
     };
-    const command = (action: Action) =>
-      new Promise<void>((resolve, reject) => {
-        const requestId = String(++sequence);
-        pending.set(requestId, (result) =>
-          result.ok ? resolve() : reject(new Error(result.error))
-        );
-        socket.send(JSON.stringify({ type: "command", requestId, action }));
-      });
+    const command = (action: Action) => {
+      const { promise, resolve, reject } = Promise.withResolvers<void>();
+      const requestId = String(++sequence);
+      pending.set(requestId, (result) =>
+        result.ok ? resolve() : reject(new Error(result.error))
+      );
+      socket.send(JSON.stringify({ type: "command", requestId, action }));
+      return promise;
+    };
     try {
-      await new Promise((resolve) => socket.once("open", resolve));
+      const ready = Promise.withResolvers();
+      socket.once("open", ready.resolve);
+      await ready.promise;
       await until(() => !!state);
       await assert.rejects(
         command({ type: "stop", playbackId: "stale-media-session-playback" }),

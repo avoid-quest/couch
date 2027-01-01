@@ -69,7 +69,9 @@ function page(
         connected: true,
         run: (action) => {
           sent.push(action);
-          return new Promise((resolve) => (answer = resolve));
+          const { promise, resolve } = Promise.withResolvers<boolean>();
+          answer = resolve;
+          return promise;
         },
       })
     ).find(

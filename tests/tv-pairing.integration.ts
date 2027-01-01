@@ -223,16 +223,16 @@ void test("a paired TV is still a TV after Core restarts", async () => {
       { headers: { Origin: hub.origin } }
     );
     try {
-      return await new Promise<DeviceSummary[]>((resolve, reject) => {
-        socket.once("error", reject);
-        socket.on("message", (data) => {
-          const message = withState(
-            socket,
-            JSON.parse(String(data)) as ServerMessage
-          );
-          if (message.type === "state") resolve(message.state.devices!);
-        });
+      const told = Promise.withResolvers<DeviceSummary[]>();
+      socket.once("error", told.reject);
+      socket.on("message", (data) => {
+        const message = withState(
+          socket,
+          JSON.parse(String(data)) as ServerMessage
+        );
+        if (message.type === "state") told.resolve(message.state.devices!);
       });
+      return await told.promise;
     } finally {
       socket.terminate();
     }

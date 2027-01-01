@@ -303,7 +303,7 @@ test("a selected HLS rendition cannot introduce a non-HTTP source or embedded cr
   }
 });
 
-for (const [selection, language, stream] of [
+test.each([
   [{ audioTrack: 1, audioLanguage: "en" }, "it", 0],
   [{ audioLanguage: "it-IT" }, "it", 0],
   [
@@ -315,8 +315,9 @@ for (const [selection, language, stream] of [
     "en",
     0,
   ],
-] as const)
-  test(`scheduled HLS selection ${JSON.stringify(selection)} decodes ${language}`, async () => {
+] as const)(
+  "scheduled HLS selection %j decodes %s",
+  async (selection, language, stream) => {
     request.mockResolvedValue(manifest(master));
     const selected = await audioInput(
       "https://media.example/master.m3u8",
@@ -339,7 +340,8 @@ for (const [selection, language, stream] of [
       language,
     });
     expect(request).toHaveBeenCalledTimes(1);
-  });
+  }
+);
 
 test("muxed ordinary input retains the selected audio ordinal instead of always decoding its first stream", async () => {
   request.mockResolvedValue(

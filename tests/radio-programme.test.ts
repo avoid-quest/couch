@@ -58,8 +58,14 @@ test("independent playbacks survive other station switches, discard late results
     }),
     publish: (id, show) => updates.push([id, show]),
     metadata: {
-      get: async (id, _url, signal) =>
-        new Promise((resolve) => requests.push({ id, signal, resolve })),
+      get: async (id, _url, signal) => {
+        const { promise, resolve } = Promise.withResolvers<{
+          programme: RadioProgrammeDetails | null;
+          retryAt: number;
+        }>();
+        requests.push({ id, signal, resolve });
+        return promise;
+      },
     },
   });
   const load = (target: string, id: string, station: string) => {

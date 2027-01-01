@@ -310,7 +310,9 @@ const heldFilm = async () => {
     source: `http://127.0.0.1:${port}/film.m3u8`,
     hold() {
       const before = asked;
-      answer = new Promise((resolve) => (open = resolve));
+      const held = Promise.withResolvers<void>();
+      answer = held.promise;
+      open = held.resolve;
       return () => asked > before;
     },
     open: () => open(),

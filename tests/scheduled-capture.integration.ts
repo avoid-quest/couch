@@ -7,7 +7,11 @@ import { createScheduledCapture } from "../src/server/scheduled-capture";
 import { createSendspin } from "../src/server/sendspin";
 import type { PlayerState } from "../src/shared/protocol";
 import { never } from "./values.fixture";
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number) => {
+  const { promise, resolve } = Promise.withResolvers();
+  setTimeout(resolve, ms);
+  return promise;
+};
 const until = async (check: () => boolean, message: string, ms = 5000) => {
   const deadline = Date.now() + ms;
   while (!check()) {

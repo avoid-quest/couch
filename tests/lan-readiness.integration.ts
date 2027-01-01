@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import * as https from "node:https";
 import { createServer, type AddressInfo } from "node:net";
@@ -22,12 +23,10 @@ const candidate = (() => {
     return undefined;
   }
 })();
-const port = await new Promise<number>((resolve) => {
-  const probe = createServer().listen(0, () => {
-    const { port } = probe.address() as AddressInfo;
-    probe.close(() => resolve(port));
-  });
-});
+const probe = createServer().listen(0);
+await once(probe, "listening");
+const { port } = probe.address() as AddressInfo;
+await closed(probe);
 
 async function fixture(
   t: TestContext,
@@ -84,33 +83,33 @@ async function fixture(
       lan.server,
       "DHCP is ready, but the LAN listener still has no socket after 2.5 seconds"
     );
-    await new Promise<void>((resolve, reject) => {
-      const request = https.get(
-        `https://${network.address}:${port}/api/health`,
-        { agent },
-        (response) => {
-          let body = "";
-          response.setEncoding("utf8");
-          response.on("data", (chunk) => {
-            body += chunk;
-          });
-          response.once("error", reject);
-          response.once("end", () => {
-            try {
-              assert.equal(response.statusCode, 200);
-              assert.deepEqual(JSON.parse(body), { ok: true });
-              resolve();
-            } catch (error) {
-              reject(error);
-            }
-          });
-        }
-      );
-      request.setTimeout(1_000, () =>
-        request.destroy(new Error("TLS API response timed out"))
-      );
-      request.once("error", reject);
-    });
+    const done = Promise.withResolvers<void>();
+    const request = https.get(
+      `https://${network.address}:${port}/api/health`,
+      { agent },
+      (response) => {
+        let body = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk) => {
+          body += chunk;
+        });
+        response.once("error", done.reject);
+        response.once("end", () => {
+          try {
+            assert.equal(response.statusCode, 200);
+            assert.deepEqual(JSON.parse(body), { ok: true });
+            done.resolve();
+          } catch (error) {
+            done.reject(error);
+          }
+        });
+      }
+    );
+    request.setTimeout(1_000, () =>
+      request.destroy(new Error("TLS API response timed out"))
+    );
+    request.once("error", done.reject);
+    await done.promise;
   };
   return {
     lan,
@@ -180,10 +179,8 @@ for (const automatic of [false, true])
         "LAN access survived the loss of its selected address"
       );
       const blocker = createServer();
-      await new Promise<void>((resolve, reject) => {
-        blocker.once("error", reject);
-        blocker.listen(port, f.network.address, resolve);
-      });
+      blocker.listen(port, f.network.address);
+      await once(blocker, "listening");
       await closed(blocker);
       f.arrive();
       await f.ready();
@@ -197,10 +194,8 @@ void test(
     const [name, entries] = candidate!;
     const network = selectLan({ [name]: entries }, name);
     const blocker = createServer();
-    await new Promise<void>((resolve, reject) => {
-      blocker.once("error", reject);
-      blocker.listen(port, network.address, resolve);
-    });
+    blocker.listen(port, network.address);
+    await once(blocker, "listening");
     t.after(() => {
       blocker.close();
     });
@@ -239,10 +234,7 @@ void test(
   "disabling sharing during interface recovery drains the pending bind",
   { skip: !candidate },
   async (t) => {
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: gate, resolve: release } = Promise.withResolvers<void>();
     let starting = false;
     const f = await fixture(t, {
       beforeStart: () => {

@@ -136,7 +136,7 @@ test("a late step and a drifting clock are slewed within 0.3 %, never jumped", (
       wanted = due(index) + offset;
     expect(Math.abs(wanted - frame)).toBeLessThanOrEqual(rate / 1000 + 1);
   }
-}, 30_000);
+});
 
 test("a clock that moved by more than a slew can take back is placed again, without counting loss", () => {
   const sent = steady(300).map((chunk) =>
@@ -219,7 +219,7 @@ test("a page whose chunks come faster than it takes them still gets to do other 
       offset: 0,
     });
   });
-  const other = () => new Promise((resolve) => setTimeout(resolve, 1));
+  const other = () => Bun.sleep(1);
   await other();
   expect(takes).toBeLessThan(1000);
   while (takes < 5) await other();
@@ -236,7 +236,7 @@ test("a page that fails at one chunk takes the next, until it ends", async () =>
     }),
     told = async () => {
       write({ type: "reset", epoch: takes });
-      await new Promise((resolve) => setTimeout(resolve, 5));
+      await Bun.sleep(5);
     };
   try {
     await told();

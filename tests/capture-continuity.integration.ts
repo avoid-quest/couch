@@ -594,9 +594,9 @@ for (const [when, sampleRate, atStart, twice] of [
         await capture.terminate();
         source.close();
         for (const socket of sockets.clients) socket.terminate();
-        await new Promise<void>((resolve) =>
-          sockets.close(() => server.close(() => resolve()))
-        );
+        const ready = Promise.withResolvers<void>();
+        sockets.close(() => server.close(() => ready.resolve()));
+        await ready.promise;
       });
       await until(() => errors.length > 0 || stamps.length > 50);
       assert.deepEqual(errors, []);

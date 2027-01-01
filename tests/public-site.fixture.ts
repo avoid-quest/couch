@@ -13,13 +13,12 @@ export function publicSite(
     handler(request, response);
   });
   server.listen(0, "127.0.0.1");
-  t.after(
-    () =>
-      new Promise<void>((resolve) => {
-        server.closeAllConnections();
-        server.close(() => resolve());
-      })
-  );
+  t.after(() => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    server.closeAllConnections();
+    server.close(() => resolve());
+    return promise;
+  });
   for (const [module, secure] of [
     [net, false],
     [tls, true],

@@ -11,7 +11,7 @@ const loading = (part: string) => {
   answers.push(answer);
   return answer.promise;
 };
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = () => Bun.sleep(1);
 const playing: PlayerState = {
   playbackId: "a",
   status: "playing",

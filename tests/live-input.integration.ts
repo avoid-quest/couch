@@ -11,20 +11,21 @@ import { parseCommand } from "../src/server/validation";
 import { liveFixture, until } from "./live-input.fixture";
 import type { WholeMessage } from "./whole-state.fixture";
 
-const rejectedUpload = (url: string, origin: string) =>
-  new Promise<number>((resolve, reject) => {
-    const socket = new WebSocket(url, { headers: { Origin: origin } });
-    socket.once("open", () => {
-      socket.terminate();
-      reject(new Error("Unapproved uploader was admitted."));
-    });
-    socket.once("unexpected-response", (_request, response) => {
-      response.resume();
-      socket.terminate();
-      resolve(response.statusCode!);
-    });
-    socket.on("error", () => {});
+const rejectedUpload = (url: string, origin: string) => {
+  const { promise, resolve, reject } = Promise.withResolvers<number>();
+  const socket = new WebSocket(url, { headers: { Origin: origin } });
+  socket.once("open", () => {
+    socket.terminate();
+    reject(new Error("Unapproved uploader was admitted."));
   });
+  socket.once("unexpected-response", (_request, response) => {
+    response.resume();
+    socket.terminate();
+    resolve(response.statusCode!);
+  });
+  socket.on("error", () => {});
+  return promise;
+};
 
 void test(
   "capture upload is paired, secret-bound and owned by the exact publishing window",

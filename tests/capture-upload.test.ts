@@ -52,7 +52,7 @@ test("a connection that takes nothing for a moment costs only that sound; one th
   const send = (data: unknown) => scope.self.onmessage!({ data });
   await send({ url: "ws://couch" });
   expect(posted).toEqual([{ ready: true }]);
-  let ms = performance.now();
+  let ms = 1_000;
   const clock = spyOn(performance, "now").mockImplementation(() => ms);
   try {
     const share = async (seconds: number) => {

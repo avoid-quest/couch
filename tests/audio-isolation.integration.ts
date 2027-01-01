@@ -29,7 +29,11 @@ import { createSendspin } from "../src/server/sendspin";
 import type { LiveSource } from "../src/shared/live-input";
 import { closed, listening } from "./values.fixture";
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number) => {
+  const { promise, resolve } = Promise.withResolvers();
+  setTimeout(resolve, ms);
+  return promise;
+};
 const liveCapture: LiveSource = {
   id: "capture",
   deviceId: "host",

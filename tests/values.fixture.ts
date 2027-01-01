@@ -6,6 +6,7 @@ import type {
 } from "node:dns";
 import type { lookup } from "node:dns/promises";
 import { once } from "node:events";
+import type { ClientRequest, IncomingMessage } from "node:http";
 import type { Server } from "node:net";
 import { promisify } from "node:util";
 
@@ -48,6 +49,19 @@ export const closed = (server: {
 export async function listening(server: Server) {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
+}
+
+export async function answerTo(request: ClientRequest) {
+  const answered = Promise.withResolvers<IncomingMessage>();
+  request.once("response", answered.resolve);
+  request.once("error", answered.reject);
+  request.end();
+  const response = await answered.promise;
+  const { statusCode, headers } = response;
+  const { localAddress } = response.socket;
+  response.resume();
+  await once(response, "end");
+  return { statusCode, headers, localAddress };
 }
 
 export function lookupOf(

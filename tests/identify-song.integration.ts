@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import childProcess, { execFileSync } from "node:child_process";
 import dns from "node:dns";
+import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
@@ -464,14 +465,7 @@ async function listen(server: Server) {
 async function closedProxy(url: string) {
   const { hostname, port } = new URL(url);
   await assert.rejects(
-    new Promise<void>((resolve, reject) => {
-      const socket = connect({ host: hostname, port: Number(port) });
-      socket.once("connect", () => {
-        socket.destroy();
-        resolve();
-      });
-      socket.once("error", reject);
-    }),
+    once(connect({ host: hostname, port: Number(port) }), "connect"),
     { code: "ECONNREFUSED" }
   );
 }

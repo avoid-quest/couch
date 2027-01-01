@@ -55,7 +55,7 @@ function house() {
     close: home.close,
   };
 }
-const later = Date.now() + 86_400_000;
+const later = Date.UTC(2100, 0, 1);
 
 test("the first arranged Home gives the house its order, and every show anybody added comes along", async () => {
   const home = house();
@@ -70,11 +70,12 @@ test("the first arranged Home gives the house its order, and every show anybody 
   home.close();
 });
 
-for (const [order, first, second] of [
+test.each([
   ["before", 0, 1],
   ["after", 1, 0],
-] as const)
-  test(`nobody misses a row they had, when who hid it comes ${order} who showed it`, async () => {
+] as const)(
+  "nobody misses a row they had, when who hid it comes %s who showed it",
+  async (_order, first, second) => {
     const home = house();
     const devices = [
       () => home.bring(hidden(defaultHomeRows, "radio", "twitch")),
@@ -88,7 +89,8 @@ for (const [order, first, second] of [
       false,
     ]);
     home.close();
-  });
+  }
+);
 
 test("a device paired since, which had no Home of its own, brings nothing back", async () => {
   const home = house();
@@ -189,7 +191,7 @@ const start: HomeRow[] = [
   ...defaultHomeRows.slice(1),
 ];
 
-for (const [what, mine] of [
+test.each([
   ["a row that was named", [{ id: blob.id, name: "Il Blob" }]],
   ["one that was hidden", [{ id: "radio", shown: false }]],
   ["one that was moved", [{ id: "sources", after: [] }]],
@@ -202,8 +204,9 @@ for (const [what, mine] of [
       { order: ids(defaultHomeRows).toReversed() },
     ],
   ],
-] as const satisfies [string, HomeChange[]][])
-  test(`Undo puts back ${what}, and what others did meanwhile stays`, () => {
+] as const satisfies [string, HomeChange[]][])(
+  "Undo puts back %s, and what others did meanwhile stays",
+  (_what, mine) => {
     expect(undone(start, [...mine], [])).toEqual(start);
     const theirs: HomeChange[] = [
       { id: "twitch", shown: false },
@@ -213,7 +216,8 @@ for (const [what, mine] of [
     expect(undone(start, [...mine], theirs)).toEqual(
       theirs.reduce(changeRows, start)
     );
-  });
+  }
+);
 
 test("Undo leaves alone what somebody changed again since", () => {
   const named: HomeChange[] = [{ id: blob.id, name: "Il Blob" }];

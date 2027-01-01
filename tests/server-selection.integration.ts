@@ -84,45 +84,47 @@ async function fixture(
     >();
     let state: SessionState | undefined,
       sequence = 0;
-    await new Promise<void>((resolve, reject) => {
-      socket.once("error", reject);
-      socket.onmessage = (event) => {
-        const message = withState(
-          socket,
-          JSON.parse(String(event.data)) as ServerMessage
-        );
-        if (message.type === "state") {
-          state = message.state;
-          resolve();
-        }
-        if (message.type === "result") {
-          pending.get(message.requestId)?.(message);
-          pending.delete(message.requestId);
-        }
-      };
-    });
+    const ready = Promise.withResolvers<void>();
+    socket.once("error", ready.reject);
+    socket.onmessage = (event) => {
+      const message = withState(
+        socket,
+        JSON.parse(String(event.data)) as ServerMessage
+      );
+      if (message.type === "state") {
+        state = message.state;
+        ready.resolve();
+      }
+      if (message.type === "result") {
+        pending.get(message.requestId)?.(message);
+        pending.delete(message.requestId);
+      }
+    };
+    await ready.promise;
     return {
       socket,
       get state() {
         return state!;
       },
-      command: (action: Action, targetDeviceId?: string) =>
-        new Promise<SessionState["queueRemoval"]>((resolve, reject) => {
-          const requestId = String(++sequence);
-          pending.set(requestId, (message) =>
-            message.ok
-              ? resolve(message.removal)
-              : reject(new Error(message.error))
-          );
-          socket.send(
-            JSON.stringify({
-              type: "command",
-              requestId,
-              action,
-              targetDeviceId,
-            })
-          );
-        }),
+      command: (action: Action, targetDeviceId?: string) => {
+        const { promise, resolve, reject } =
+          Promise.withResolvers<SessionState["queueRemoval"]>();
+        const requestId = String(++sequence);
+        pending.set(requestId, (message) =>
+          message.ok
+            ? resolve(message.removal)
+            : reject(new Error(message.error))
+        );
+        socket.send(
+          JSON.stringify({
+            type: "command",
+            requestId,
+            action,
+            targetDeviceId,
+          })
+        );
+        return promise;
+      },
     };
   }
   const host = await connect(hostToken, hostId, "&tv=1"),

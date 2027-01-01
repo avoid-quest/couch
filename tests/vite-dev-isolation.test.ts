@@ -37,4 +37,4 @@ test("the dev server serves openDAW's worklets and workers typed and cross-origi
   } finally {
     await server.close();
   }
-}, 30_000);
+});

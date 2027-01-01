@@ -14,15 +14,16 @@ import { closed } from "./values.fixture";
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const hasFfmpeg =
   spawnSync(ffmpeg, ["-version"], { stdio: "ignore" }).status === 0;
-const run = (args: string[]) =>
-  new Promise<Buffer>((resolve, reject) =>
-    execFile(
-      ffmpeg,
-      args,
-      { encoding: "buffer", maxBuffer: 8 * 1024 * 1024 },
-      (error, stdout) => (error ? reject(error) : resolve(stdout))
-    )
+const run = (args: string[]) => {
+  const { promise, resolve, reject } = Promise.withResolvers<Buffer>();
+  execFile(
+    ffmpeg,
+    args,
+    { encoding: "buffer", maxBuffer: 8 * 1024 * 1024 },
+    (error, stdout) => (error ? reject(error) : resolve(stdout))
   );
+  return promise;
+};
 const decodedFrames = (input: Buffer) => {
   const decoded = spawnSync(
     ffmpeg,
@@ -83,7 +84,9 @@ async function until(check: () => Promise<boolean>, timeout = 10_000) {
   while (!(await check())) {
     if (Date.now() > deadline)
       throw new Error("Live input did not reach the expected state.");
-    await new Promise((resolve) => setTimeout(resolve, 25));
+    const ready = Promise.withResolvers();
+    setTimeout(ready.resolve, 25);
+    await ready.promise;
   }
 }
 
@@ -577,7 +580,9 @@ void test(
     );
     t.mock.timers.tick(30_001);
     await waiting;
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    const done = Promise.withResolvers();
+    setTimeout(done.resolve, 350);
+    await done.promise;
     assert.equal(f.failures.length, 1);
     assert.match(f.failures[0]!, /stopped sending/);
     assert.equal(

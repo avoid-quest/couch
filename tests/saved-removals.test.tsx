@@ -100,8 +100,9 @@ const line = () => {
   return { text, button: action?.label };
 };
 
-for (const lost of ["request", "answer"] as const)
-  test(`an Undo whose ${lost} got lost brings everything back at Try again`, async () => {
+test.each(["request", "answer"] as const)(
+  "an Undo whose %s got lost brings everything back at Try again",
+  async (lost) => {
     const couch = page(["a", "b", "c", "d"]);
     expect(await couch.remove("a", "b", "c")).toBe(true);
     expect(couch.kept()).toEqual(["d"]);
@@ -111,16 +112,18 @@ for (const lost of ["request", "answer"] as const)
     await couch.press("Try again");
     expect(currentLine()).toBeUndefined();
     expect(couch.kept()).toEqual(["a", "b", "c", "d"]);
-  });
+  }
+);
 
-for (const [what, remove] of [
+test.each([
   [
     "several things",
     (couch: ReturnType<typeof page>) => couch.remove("a", "b"),
   ],
   ["one", (couch: ReturnType<typeof page>) => couch.remove("a")],
-] as const)
-  test(`after a lost answer to the removal of ${what}, Try again still leads to Undo`, async () => {
+] as const)(
+  "after a lost answer to the removal of %s, Try again still leads to Undo",
+  async (_what, remove) => {
     const couch = page(["a", "b", "c"]);
     couch.lose("answer");
     expect(await remove(couch)).toBe(false);
@@ -132,7 +135,8 @@ for (const [what, remove] of [
     expect(line().button).toBe("Undo");
     await couch.press("Undo");
     expect(couch.kept()).toEqual(["a", "b", "c"]);
-  });
+  }
+);
 
 test("a removal that never reached Couch happens at Try again", async () => {
   const couch = page(["a", "b"]);

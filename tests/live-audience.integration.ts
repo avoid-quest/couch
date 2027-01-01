@@ -353,20 +353,21 @@ void test(
   async () => {
     const f = await liveFixture();
     const uploads: WebSocket[] = [];
-    const upgrade = (url: string) =>
-      new Promise<number>((resolve, reject) => {
-        const socket = new WebSocket(url, {
-          headers: { Origin: f.hub.origin },
-        });
-        uploads.push(socket);
-        socket.once("error", reject);
-        socket.once("open", () => resolve(101));
-        socket.once("unexpected-response", (request, response) => {
-          resolve(response.statusCode!);
-          response.resume();
-          request.destroy();
-        });
+    const upgrade = (url: string) => {
+      const { promise, resolve, reject } = Promise.withResolvers<number>();
+      const socket = new WebSocket(url, {
+        headers: { Origin: f.hub.origin },
       });
+      uploads.push(socket);
+      socket.once("error", reject);
+      socket.once("open", () => resolve(101));
+      socket.once("unexpected-response", (request, response) => {
+        resolve(response.statusCode!);
+        response.resume();
+        request.destroy();
+      });
+      return promise;
+    };
     try {
       const host = await f.connect(-1);
       assert.equal((await host.command(publication)).ok, true);

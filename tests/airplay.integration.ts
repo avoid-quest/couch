@@ -305,12 +305,14 @@ async function fixture(
       get state() {
         return state!;
       },
-      command: (action: Action) =>
-        new Promise<Extract<ServerMessage, { type: "result" }>>((resolve) => {
-          const requestId = String(++sequence);
-          pending.set(requestId, resolve);
-          socket.send(JSON.stringify({ type: "command", requestId, action }));
-        }),
+      command: (action: Action) => {
+        const { promise, resolve } =
+          Promise.withResolvers<Extract<ServerMessage, { type: "result" }>>();
+        const requestId = String(++sequence);
+        pending.set(requestId, resolve);
+        socket.send(JSON.stringify({ type: "command", requestId, action }));
+        return promise;
+      },
       load: () => {
         const message = messages.findLast(
           (message) =>
@@ -1578,37 +1580,37 @@ void test(
       t.after(() => socket.destroy());
       await once(socket, "connect");
       let sequence = 0;
-      const setup = (body: Buffer, authorization?: string) =>
-        new Promise<{ status: number; headers: string; body: Buffer }>(
-          (resolve, reject) => {
-            let data = Buffer.alloc(0);
-            const got = (chunk: Buffer) => {
-              data = Buffer.concat([data, chunk]);
-              const end = data.indexOf("\r\n\r\n");
-              if (end < 0) return;
-              const headers = data.subarray(0, end).toString(),
-                length = Number(
-                  /Content-Length: (\d+)/i.exec(headers)?.[1] ?? 0
-                );
-              if (data.length < end + 4 + length) return;
-              socket.off("data", got);
-              socket.off("close", closed);
-              resolve({
-                status: Number(headers.split(" ")[1]),
-                headers,
-                body: data.subarray(end + 4, end + 4 + length),
-              });
-            };
-            const closed = () =>
-              reject(new Error("UxPlay closed the connection"));
-            socket.on("data", got);
-            socket.once("close", closed);
-            socket.write(
-              `SETUP rtsp://127.0.0.1/1 RTSP/1.0\r\nCSeq: ${++sequence}\r\nContent-Type: application/x-apple-binary-plist\r\nContent-Length: ${body.length}\r\n${authorization ? `Authorization: ${authorization}\r\n` : ""}\r\n`
-            );
-            socket.write(body);
-          }
+      const setup = (body: Buffer, authorization?: string) => {
+        const { promise, resolve, reject } = Promise.withResolvers<{
+          status: number;
+          headers: string;
+          body: Buffer;
+        }>();
+        let data = Buffer.alloc(0);
+        const got = (chunk: Buffer) => {
+          data = Buffer.concat([data, chunk]);
+          const end = data.indexOf("\r\n\r\n");
+          if (end < 0) return;
+          const headers = data.subarray(0, end).toString(),
+            length = Number(/Content-Length: (\d+)/i.exec(headers)?.[1] ?? 0);
+          if (data.length < end + 4 + length) return;
+          socket.off("data", got);
+          socket.off("close", closed);
+          resolve({
+            status: Number(headers.split(" ")[1]),
+            headers,
+            body: data.subarray(end + 4, end + 4 + length),
+          });
+        };
+        const closed = () => reject(new Error("UxPlay closed the connection"));
+        socket.on("data", got);
+        socket.once("close", closed);
+        socket.write(
+          `SETUP rtsp://127.0.0.1/1 RTSP/1.0\r\nCSeq: ${++sequence}\r\nContent-Type: application/x-apple-binary-plist\r\nContent-Length: ${body.length}\r\n${authorization ? `Authorization: ${authorization}\r\n` : ""}\r\n`
         );
+        socket.write(body);
+        return promise;
+      };
       return { socket, setup };
     };
     const digest = (challenge: string, password: string) => {
@@ -1654,7 +1656,9 @@ void test(
     };
     const sync = async (stream: { controlPort: number }) => {
       const udp = createSocket("udp4");
-      await new Promise<void>((resolve) => udp.bind(0, "127.0.0.1", resolve));
+      const ready = Promise.withResolvers<void>();
+      udp.bind(0, "127.0.0.1", ready.resolve);
+      await ready.promise;
       t.after(() => udp.close());
       const packet = Buffer.alloc(20);
       packet[0] = 0x90;
@@ -1742,7 +1746,9 @@ void test(
       .find((entry) => entry?.family === "IPv4" && !entry.internal)?.address;
     assert.ok(elsewhere, "the container has an address besides loopback");
     const intruder = createSocket("udp4");
-    await new Promise<void>((resolve) => intruder.bind(0, elsewhere, resolve));
+    const done = Promise.withResolvers<void>();
+    intruder.bind(0, elsewhere, done.resolve);
+    await done.promise;
     t.after(() => intruder.close());
     for (let index = 0; index < 400; index++) {
       const header = Buffer.alloc(12);

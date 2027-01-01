@@ -44,10 +44,11 @@ void test("startup follows and saves a successful redirect while Core is open", 
   seeded.saveStreamingCommunityOrigin("https://streamingcommunityopen.test");
   seeded.close();
   let release!: (response: Response) => void;
-  const request = (() =>
-    new Promise<Response>((resolve) => {
-      release = resolve;
-    })) as typeof fetch;
+  const request = (() => {
+    const { promise, resolve } = Promise.withResolvers<Response>();
+    release = resolve;
+    return promise;
+  }) as typeof fetch;
   const hub = await createHub({
     databasePath,
     hostToken: "h".repeat(64),

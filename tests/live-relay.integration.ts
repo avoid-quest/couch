@@ -42,16 +42,17 @@ const network = Object.entries(networkInterfaces()).flatMap(
     }
   }
 )[0];
-const reachable = (url: string) =>
-  new Promise<boolean>((resolve) => {
-    const [host, port] = url.slice(5).split("?")[0]!.split(":");
-    const socket = createConnection({ host, port: Number(port) });
-    socket.once("connect", () => {
-      socket.destroy();
-      resolve(true);
-    });
-    socket.once("error", () => resolve(false));
+const reachable = (url: string) => {
+  const { promise, resolve } = Promise.withResolvers<boolean>();
+  const [host, port] = url.slice(5).split("?")[0]!.split(":");
+  const socket = createConnection({ host, port: Number(port) });
+  socket.once("connect", () => {
+    socket.destroy();
+    resolve(true);
   });
+  socket.once("error", () => resolve(false));
+  return promise;
+};
 
 void test(
   "device removal retires cached TURN credentials and existing allocations, and refreshes surviving devices",

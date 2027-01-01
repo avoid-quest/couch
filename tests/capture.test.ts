@@ -143,26 +143,26 @@ function harness(
       return granted;
     },
     display(overrides: Partial<Parameters<Display>[0]> = {}) {
-      return new Promise<Parameters<Parameters<Display>[1]>[0] | null>(
-        (resolve, reject) => {
-          let answers = 0;
-          display(
-            {
-              frame: contents.mainFrame,
-              securityOrigin: url,
-              userGesture: true,
-              videoRequested: true,
-              audioRequested: true,
-              ...overrides,
-            },
-            (streams) => {
-              if (++answers > 1)
-                reject(new Error("Main answered a display request twice."));
-              resolve(streams);
-            }
-          );
+      const { promise, resolve, reject } = Promise.withResolvers<
+        Parameters<Parameters<Display>[1]>[0] | null
+      >();
+      let answers = 0;
+      display(
+        {
+          frame: contents.mainFrame,
+          securityOrigin: url,
+          userGesture: true,
+          videoRequested: true,
+          audioRequested: true,
+          ...overrides,
+        },
+        (streams) => {
+          if (++answers > 1)
+            reject(new Error("Main answered a display request twice."));
+          resolve(streams);
         }
       );
+      return promise;
     },
   };
 }
@@ -456,12 +456,13 @@ test("a display prompt answered after cancel, Close, navigation, a new request o
   ];
   for (const [name, revoke, closesPrompt] of revocations) {
     let answer!: (answer: { response: number }) => void;
-    const h = remote(
-      () =>
-        new Promise((resolve) => {
-          answer = resolve;
-        })
-    );
+    const h = remote(() => {
+      const { promise, resolve } = Promise.withResolvers<{
+        response: number;
+      }>();
+      answer = resolve;
+      return promise;
+    });
     await h.capture.sources();
     await h.capture.prepare({
       kind: "screen",

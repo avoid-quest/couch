@@ -438,7 +438,7 @@ test("a chunk that comes while the way back blends in is played as if it had nev
       );
       expect(bend(sound, 24_000)).toBeLessThan(2 * notesBend);
     }
-}, 20_000);
+});
 
 test("it leaves nothing out while a way back that turned round still blends out", () => {
   const hider = createLiveHider(),
@@ -1031,7 +1031,7 @@ test("a page plays the next sound at once, not only once what it repeats has die
     );
     expect(bend(sound)).toBeLessThan(2 * notesBend);
   }
-}, 20_000);
+});
 
 test("a page that's slow to plan what hides the next chunk plays none of it while there's sound", () => {
   const { sound, late } = playSources(
@@ -1087,7 +1087,7 @@ test("a page held up, as it takes a chunk or while it plans, goes on without a c
         expect(stats.lost).toBeWithin(silence ? 1 : 0, 2);
         expect(bend(sound)).toBeLessThan(0.04);
       }
-}, 20_000);
+});
 
 const held = (times: Record<number, number>, seenAgain: number) =>
   playSources(

@@ -66,7 +66,7 @@ test("a browser ignoring the requested rate fails before upload and closes the p
       readable = new ReadableStream({
         start(controller) {
           controller.enqueue({
-            timestamp: performance.now() * 1000,
+            timestamp: 1_000_000,
             sampleRate: 48000,
             numberOfChannels: 2,
             numberOfFrames: 128,
@@ -134,14 +134,13 @@ test("what a browser throws while it captures goes to the log, and a person read
       }
       terminate() {}
     };
-    const failed = new Promise<Error>((resolve) =>
-      uploadCaptureAudio(
-        frames((controller) => controller.error(thrown)),
-        "ws://couch",
-        resolve
-      )
+    const failed = Promise.withResolvers<Error>();
+    uploadCaptureAudio(
+      frames((controller) => controller.error(thrown)),
+      "ws://couch",
+      failed.resolve
     );
-    expect((await failed).message).toBe(SOUND_STOPPED);
+    expect((await failed.promise).message).toBe(SOUND_STOPPED);
     expect(log.mock.calls.flat()).toEqual(
       Array.from({ length: 3 }, () =>
         expect.stringContaining("The track is not live.")
@@ -173,11 +172,12 @@ test("an input that can't do the chosen rate says so, where the browser gives no
     configurable: true,
     value: { getUserMedia: () => Promise.reject(refused) },
   });
-  const prepare = (sampleRate?: 44100) =>
-    new Promise<string | undefined>((resolve) => {
-      answer = ({ error }) => resolve(error);
-      ask({ op: "prepare", request: 1, deviceId: "input", sampleRate });
-    });
+  const prepare = (sampleRate?: 44100) => {
+    const { promise, resolve } = Promise.withResolvers<string | undefined>();
+    answer = ({ error }) => resolve(error);
+    ask({ op: "prepare", request: 1, deviceId: "input", sampleRate });
+    return promise;
+  };
   try {
     await import("../src/client/session/native-audio");
     expect(await prepare(44100)).toContain("Automatic");

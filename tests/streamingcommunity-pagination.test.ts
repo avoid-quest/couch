@@ -42,20 +42,21 @@ test("root catalog advances to its cursor and returns to page one", async () => 
   );
 });
 
-for (const [total, page, next] of [
+test.each([
   [120, 1, "2"],
   [120, 2, undefined],
   [undefined, 2, "3"],
-] as const) {
-  test(`catalog total ${total}, page ${page} has next cursor ${next}`, async () => {
+] as const)(
+  "catalog total %s, page %s has next cursor %s",
+  async (total, page, next) => {
     catalogueTransport.fetch = catalog(total);
     const result = await streamingCommunityBrowse({
       url: "https://streamingcommunityz.pictures/it/archive",
       cursor: String(page),
     });
     expect(result.nextCursor).toBe(next);
-  });
-}
+  }
+);
 
 test("text search still sends query and cursor", async () => {
   let target: URL | undefined;

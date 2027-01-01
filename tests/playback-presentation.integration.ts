@@ -583,12 +583,15 @@ void test("starting an async source from idle skips stop, while replacing active
     (command) => commands.push(command),
     () => {},
     {
-      resolveSource: (entry) =>
-        new Promise((resolve) => {
-          pending.push(() =>
-            resolve({ source: entry.source.replace(/^web:/, "") })
-          );
-        }),
+      resolveSource: (entry) => {
+        const { promise, resolve } = Promise.withResolvers<{
+          source: string;
+        }>();
+        pending.push(() =>
+          resolve({ source: entry.source.replace(/^web:/, "") })
+        );
+        return promise;
+      },
     }
   );
   const entry = (id: string) => ({

@@ -155,19 +155,18 @@ async function fixture(t: TestContext) {
     youtube,
     command: async (action: Action) => {
       const requestId = String(++sequence);
-      const result = await new Promise<
-        Extract<ServerMessage, { type: "result" }>
-      >((resolve, reject) => {
-        const timer = setTimeout(
-          () => reject(new Error("Core did not answer")),
-          3_000
-        );
-        pending.set(requestId, (result) => {
-          clearTimeout(timer);
-          resolve(result);
-        });
-        socket.send(JSON.stringify({ type: "command", requestId, action }));
+      const answer =
+        Promise.withResolvers<Extract<ServerMessage, { type: "result" }>>();
+      const timer = setTimeout(
+        () => answer.reject(new Error("Core did not answer")),
+        3_000
+      );
+      pending.set(requestId, (result) => {
+        clearTimeout(timer);
+        answer.resolve(result);
       });
+      socket.send(JSON.stringify({ type: "command", requestId, action }));
+      const result = await answer.promise;
       assert.equal(result.ok, true, result.ok ? undefined : result.error);
     },
   };

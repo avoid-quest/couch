@@ -157,12 +157,14 @@ void test("hls: a controller without media reads the current preview; private, r
             },
           })
         ),
-      command: (action: Action) =>
-        new Promise<Extract<ServerMessage, { type: "result" }>>((resolve) => {
-          const requestId = String(++seq);
-          pending.set(requestId, resolve);
-          socket.send(JSON.stringify({ type: "command", requestId, action }));
-        }),
+      command: (action: Action) => {
+        const { promise, resolve } =
+          Promise.withResolvers<Extract<ServerMessage, { type: "result" }>>();
+        const requestId = String(++seq);
+        pending.set(requestId, resolve);
+        socket.send(JSON.stringify({ type: "command", requestId, action }));
+        return promise;
+      },
     };
   };
   const tv = await connect(tvId, true),

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
+import { once } from "node:events";
 import { createServer, request } from "node:http";
 import {
   connect,
@@ -32,29 +33,33 @@ function get(
   authorized = true
 ): Promise<{ status: number; body: string; location?: string }> {
   const address = new URL(proxy);
-  return new Promise((resolve, reject) => {
-    const req = request(
-      {
-        hostname: address.hostname,
-        port: address.port,
-        path: target,
-        headers: authorized ? { "Proxy-Authorization": auth(proxy) } : {},
-      },
-      (response) => {
-        const chunks: Buffer[] = [];
-        response.on("data", (chunk) => chunks.push(chunk));
-        response.on("end", () =>
-          resolve({
-            status: response.statusCode!,
-            body: Buffer.concat(chunks).toString(),
-            location: response.headers.location,
-          })
-        );
-      }
-    );
-    req.on("error", reject);
-    req.end();
-  });
+  const { promise, resolve, reject } = Promise.withResolvers<{
+    status: number;
+    body: string;
+    location?: string;
+  }>();
+  const req = request(
+    {
+      hostname: address.hostname,
+      port: address.port,
+      path: target,
+      headers: authorized ? { "Proxy-Authorization": auth(proxy) } : {},
+    },
+    (response) => {
+      const chunks: Buffer[] = [];
+      response.on("data", (chunk) => chunks.push(chunk));
+      response.on("end", () =>
+        resolve({
+          status: response.statusCode!,
+          body: Buffer.concat(chunks).toString(),
+          location: response.headers.location,
+        })
+      );
+    }
+  );
+  req.on("error", reject);
+  req.end();
+  return promise;
 }
 function tunnel(
   proxy: string,
@@ -62,20 +67,23 @@ function tunnel(
   authorized = true
 ): Promise<{ status: number; socket: Socket }> {
   const address = new URL(proxy);
-  return new Promise((resolve, reject) => {
-    const req = request({
-      hostname: address.hostname,
-      port: address.port,
-      method: "CONNECT",
-      path: target,
-      headers: authorized ? { "Proxy-Authorization": auth(proxy) } : {},
-    });
-    req.on("connect", (response, socket) =>
-      resolve({ status: response.statusCode!, socket })
-    );
-    req.on("error", reject);
-    req.end();
+  const { promise, resolve, reject } = Promise.withResolvers<{
+    status: number;
+    socket: Socket;
+  }>();
+  const req = request({
+    hostname: address.hostname,
+    port: address.port,
+    method: "CONNECT",
+    path: target,
+    headers: authorized ? { "Proxy-Authorization": auth(proxy) } : {},
   });
+  req.on("connect", (response, socket) =>
+    resolve({ status: response.statusCode!, socket })
+  );
+  req.on("error", reject);
+  req.end();
+  return promise;
 }
 
 async function interrupted(mode = "resume") {
@@ -83,8 +91,7 @@ async function interrupted(mode = "resume") {
     Array.from({ length: 65_536 }, (_, index) => index % 251)
   );
   const contacts: { range?: string; etag?: string }[] = [];
-  let cut!: () => void;
-  const disconnected = new Promise<void>((resolve) => (cut = resolve));
+  const { promise: disconnected, resolve: cut } = Promise.withResolvers<void>();
   const upstream = createServer((req, response) => {
     contacts.push({ range: req.headers.range, etag: req.headers["if-match"] });
     const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
@@ -120,31 +127,32 @@ async function interrupted(mode = "resume") {
   const failures: Error[] = [];
   void proxy.failure.then((error) => failures.push(error));
   let received = 0;
-  const read = (range = "bytes=0-", signal?: AbortSignal, method = "GET") =>
-    new Promise<Buffer>((resolve, reject) => {
-      const address = new URL(proxy.url);
-      const req = request(
-        {
-          hostname: address.hostname,
-          port: address.port,
-          path: `http://public.test:${port}/segment.ts`,
-          method,
-          headers: { "Proxy-Authorization": auth(proxy.url), range },
-          signal,
-        },
-        (response) => {
-          const chunks: Buffer[] = [];
-          response.on("data", (chunk) => {
-            received += chunk.length;
-            chunks.push(chunk);
-          });
-          response.once("end", () => resolve(Buffer.concat(chunks)));
-          response.once("error", reject);
-        }
-      );
-      req.once("error", reject);
-      req.end(method === "POST" ? "upload" : undefined);
-    });
+  const read = (range = "bytes=0-", signal?: AbortSignal, method = "GET") => {
+    const { promise, resolve, reject } = Promise.withResolvers<Buffer>();
+    const address = new URL(proxy.url);
+    const req = request(
+      {
+        hostname: address.hostname,
+        port: address.port,
+        path: `http://public.test:${port}/segment.ts`,
+        method,
+        headers: { "Proxy-Authorization": auth(proxy.url), range },
+        signal,
+      },
+      (response) => {
+        const chunks: Buffer[] = [];
+        response.on("data", (chunk) => {
+          received += chunk.length;
+          chunks.push(chunk);
+        });
+        response.once("end", () => resolve(Buffer.concat(chunks)));
+        response.once("error", reject);
+      }
+    );
+    req.once("error", reject);
+    req.end(method === "POST" ? "upload" : undefined);
+    return promise;
+  };
   return {
     bytes,
     contacts,
@@ -360,31 +368,20 @@ void test("CONNECT uses the checked address and closes established tunnels on ca
   try {
     const established = await tunnel(proxy.url, `public.test:${port}`);
     assert.equal(established.status, 200);
-    const data = new Promise<Buffer>((resolve) =>
-      established.socket.once("data", resolve)
-    );
+    const data = once(established.socket, "data");
     established.socket.write("tunnel bytes");
-    assert.equal(String(await data), "tunnel bytes");
+    assert.equal(String((await data)[0]), "tunnel bytes");
     assert.deepEqual(names, ["public.test"]);
-    const ended = new Promise<void>((resolve) =>
-      established.socket.once("close", resolve)
-    );
+    const ended = once(established.socket, "close");
     cancellation.abort();
     await ended;
     await proxy.close();
     const address = new URL(proxy.url);
     await assert.rejects(
-      new Promise<void>((resolve, reject) => {
-        const socket = connect({
-          host: address.hostname,
-          port: Number(address.port),
-        });
-        socket.once("connect", () => {
-          socket.destroy();
-          resolve();
-        });
-        socket.once("error", reject);
-      })
+      once(
+        connect({ host: address.hostname, port: Number(address.port) }),
+        "connect"
+      )
     );
   } finally {
     await proxy.close();
@@ -499,45 +496,48 @@ void test(
         return lookupPublic(hostname);
       }
     );
-    const decode = () =>
-      new Promise<{ code: number | string; stderr: string }>((resolve) =>
-        execFile(
-          ffmpeg,
-          [
-            "-hide_banner",
-            "-nostdin",
-            "-loglevel",
-            "error",
-            "-protocol_whitelist",
-            "http,https,tcp,tls,crypto,httpproxy",
-            "-rw_timeout",
-            "3000000",
-            "-http_proxy",
-            proxy.url,
-            "-format_whitelist",
-            "aac,ac3,aiff,ape,asf,flac,flv,hls,matroska,webm,mov,mp3,mpeg,mpegts,ogg,wav,wv",
-            "-i",
-            relay,
-            "-t",
-            "0.05",
-            "-f",
-            "null",
-            "-",
-          ],
-          {
-            signal: AbortSignal.timeout(8000),
-            env: {
-              ...process.env,
-              http_proxy: proxy.url,
-              https_proxy: proxy.url,
-              NO_PROXY: "",
-              no_proxy: "",
-            },
+    const decode = () => {
+      const { promise, resolve } = Promise.withResolvers<{
+        code: number | string;
+        stderr: string;
+      }>();
+      execFile(
+        ffmpeg,
+        [
+          "-hide_banner",
+          "-nostdin",
+          "-loglevel",
+          "error",
+          "-protocol_whitelist",
+          "http,https,tcp,tls,crypto,httpproxy",
+          "-rw_timeout",
+          "3000000",
+          "-http_proxy",
+          proxy.url,
+          "-format_whitelist",
+          "aac,ac3,aiff,ape,asf,flac,flv,hls,matroska,webm,mov,mp3,mpeg,mpegts,ogg,wav,wv",
+          "-i",
+          relay,
+          "-t",
+          "0.05",
+          "-f",
+          "null",
+          "-",
+        ],
+        {
+          signal: AbortSignal.timeout(8000),
+          env: {
+            ...process.env,
+            http_proxy: proxy.url,
+            https_proxy: proxy.url,
+            NO_PROXY: "",
+            no_proxy: "",
           },
-          (error, _stdout, stderr) =>
-            resolve({ code: error?.code ?? 0, stderr })
-        )
+        },
+        (error, _stdout, stderr) => resolve({ code: error?.code ?? 0, stderr })
       );
+      return promise;
+    };
     try {
       const allowed = await decode();
       assert.equal(allowed.code, 0, allowed.stderr);

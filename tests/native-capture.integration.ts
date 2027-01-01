@@ -135,9 +135,9 @@ for (const mode of ["ordered", "mono", "duplicate", "revoked"] as const) {
       await once(server, "listening");
       t.after(async () => {
         for (const socket of sockets.clients) socket.terminate();
-        await new Promise<void>((resolve) =>
-          sockets.close(() => server.close(() => resolve()))
-        );
+        const ready = Promise.withResolvers<void>();
+        sockets.close(() => server.close(() => ready.resolve()));
+        await ready.promise;
       });
       const child = helper(mode),
         events: Record<string, unknown>[] = [];
@@ -239,9 +239,9 @@ void test(
     t.after(async () => {
       await capture.stop();
       for (const socket of sockets.clients) socket.terminate();
-      await new Promise<void>((resolve) =>
-        sockets.close(() => server.close(() => resolve()))
-      );
+      const ready = Promise.withResolvers<void>();
+      sockets.close(() => server.close(() => ready.resolve()));
+      await ready.promise;
     });
     const address = server.address();
     assert.ok(address && typeof address !== "string");
@@ -316,9 +316,9 @@ void test(
     t.after(async () => {
       await source.stop();
       for (const socket of sockets.clients) socket.terminate();
-      await new Promise<void>((resolve) =>
-        sockets.close(() => server.close(() => resolve()))
-      );
+      const ready = Promise.withResolvers<void>();
+      sockets.close(() => server.close(() => ready.resolve()));
+      await ready.promise;
       const forced = await executables.close();
       rmSync(directory, { recursive: true });
       assert.deepEqual(

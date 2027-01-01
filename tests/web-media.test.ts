@@ -281,17 +281,18 @@ test("HTML-discovered HLS masters honor quality selection", async () => {
 test("generic web media resolution honors its configured timeoutMs deadline", async () => {
   let aborted = false;
   const slowFetch = Object.assign(
-    async (_input: RequestInfo | URL, init?: RequestInit) =>
-      new Promise<Response>((_, reject) => {
-        const onAbort = () => {
-          aborted = true;
-          reject(
-            init?.signal?.reason ?? new DOMException("Aborted", "AbortError")
-          );
-        };
-        if (init?.signal?.aborted) onAbort();
-        else init?.signal?.addEventListener("abort", onAbort, { once: true });
-      }),
+    async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const { promise, reject } = Promise.withResolvers<Response>();
+      const onAbort = () => {
+        aborted = true;
+        reject(
+          init?.signal?.reason ?? new DOMException("Aborted", "AbortError")
+        );
+      };
+      if (init?.signal?.aborted) onAbort();
+      else init?.signal?.addEventListener("abort", onAbort, { once: true });
+      return promise;
+    },
     { preconnect: () => {} }
   );
   catalogueTransport.fetch = slowFetch;

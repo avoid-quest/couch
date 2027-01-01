@@ -88,23 +88,26 @@ void test(
     assert.deepEqual(await settings(), { domain: "", suggested: suggestion });
     assert.deepEqual(hub.urls, [automatic, `https://${address}:${port}`]);
     const ca = await readFile(join(directory, "tls/cert.pem"), "utf8");
-    const secure = () =>
-      new Promise<number | undefined>((resolve, reject) => {
-        get(
-          `https://${address}:${port}/api/health`,
-          {
-            ca,
-            allowPartialTrustChain: true,
-            servername: "couch.example.home.arpa",
-            headers: { Host: `couch.example.home.arpa:${port}` },
-            agent: false,
-          },
-          (response) => {
-            response.resume();
-            response.on("end", () => resolve(response.statusCode));
-          }
-        ).on("error", reject);
-      });
+    const secure = () => {
+      const { promise, resolve, reject } = Promise.withResolvers<
+        number | undefined
+      >();
+      get(
+        `https://${address}:${port}/api/health`,
+        {
+          ca,
+          allowPartialTrustChain: true,
+          servername: "couch.example.home.arpa",
+          headers: { Host: `couch.example.home.arpa:${port}` },
+          agent: false,
+        },
+        (response) => {
+          response.resume();
+          response.on("end", () => resolve(response.statusCode));
+        }
+      ).on("error", reject);
+      return promise;
+    };
     assert.equal(await secure(), 200);
     const custom = `http://cinema.example.home.arpa:${port}`;
     assert.deepEqual(await settings(custom, automatic), {
