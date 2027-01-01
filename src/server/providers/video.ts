@@ -152,10 +152,9 @@ function videoCatalogue(provider: VideoSite) {
       throw new ProviderError(
         "The website sent something Couch can't read. Try again."
       );
-    result.items.forEach((row, index) => {
+    for (const [index, row] of result.items.entries())
       if (row.collection && row.collection.url === result.item?.url)
         row.collection.index = index;
-    });
     return result;
   }
   return { title, browse, load };

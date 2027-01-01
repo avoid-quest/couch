@@ -73,14 +73,13 @@ export const above = (rows: HomeRow[], id: string) =>
     )
     .map((row) => row.id)
     .toReversed();
-const join = (rows: HomeRow[], more: HomeRow[]): HomeRow[] =>
-  more.reduce(
-    (all, row) =>
-      all.some((other) => other.id === row.id)
-        ? all
-        : place(all, row, above(more, row.id)),
-    rows
-  );
+function join(rows: HomeRow[], more: HomeRow[]): HomeRow[] {
+  let all = rows;
+  for (const row of more)
+    if (!all.some((other) => other.id === row.id))
+      all = place(all, row, above(more, row.id));
+  return all;
+}
 
 export const homeRows = ({ rows, removed }: Home) =>
   join(

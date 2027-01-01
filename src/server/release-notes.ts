@@ -105,7 +105,7 @@ export function createReleaseHistory(fetcher: typeof fetch = fetch) {
               },
             ];
           })
-          .sort((a, b) => compareUpdateVersions(b.version, a.version));
+          .toSorted((a, b) => compareUpdateVersions(b.version, a.version));
         const result = { releases, more: entries.length === pageSize };
         cache.set(number, { ...result, until: Date.now() + 5 * 60_000 });
         return result;

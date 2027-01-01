@@ -301,9 +301,8 @@ export function createGuide({
         const insertChannel = db.query(
           "INSERT INTO iptv_channels VALUES (?, ?, ?, ?)"
         );
-        channels.forEach((item, index) =>
-          insertChannel.run(item.id, source.id, index, JSON.stringify(item))
-        );
+        for (const [index, item] of channels.entries())
+          insertChannel.run(item.id, source.id, index, JSON.stringify(item));
         const insertProgram = db.query(
           "INSERT INTO iptv_programs VALUES (?, ?, ?, ?, ?, ?)"
         );
@@ -647,7 +646,7 @@ export function createGuide({
             total: filtered.length,
             groups: [
               ...new Set(all.map((item) => item.group).filter(Boolean)),
-            ].sort(),
+            ].toSorted(),
             sources: sources(),
             at,
           } satisfies GuidePage);

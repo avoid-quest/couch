@@ -36,7 +36,7 @@ export function createNativeTvMode(
       pending.delete(message.requestId);
       clearTimeout(request.timer);
       if (message.error)
-        request.reject(new Error(String(message.error).slice(0, 4096)));
+        request.reject(new Error(message.error.slice(0, 4096)));
       else request.resolve();
     },
     close() {

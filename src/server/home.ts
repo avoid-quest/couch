@@ -159,7 +159,11 @@ export function createHome({
             await settingField(request, "changes", maxBytes)
           ).map(change);
           authorize();
-          write((home) => changes.reduce(changeHome, home));
+          write((home) => {
+            let changed = home;
+            for (const one of changes) changed = changeHome(changed, one);
+            return changed;
+          });
         } else if (path === "/api/home/bring") {
           const brought = await settingField(request, "home", maxBytes);
           authorize();

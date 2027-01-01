@@ -25,7 +25,7 @@ const hopHeaders = new Set([
   "upgrade",
 ]);
 function forwarded(headers: IncomingHttpHeaders): IncomingHttpHeaders {
-  const connection = String(headers.connection ?? "")
+  const connection = (headers.connection ?? "")
     .toLowerCase()
     .split(",")
     .map((name) => name.trim());

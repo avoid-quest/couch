@@ -76,7 +76,7 @@ const jsonFile = async (path) => {
 const word = (value, pattern = /^[\w.+~:@-]{1,80}$/u) =>
   typeof value === "string" && pattern.test(value) ? value : null;
 const time = (value) => {
-  const at = typeof value === "string" ? Date.parse(value) : NaN;
+  const at = typeof value === "string" ? Date.parse(value) : Number.NaN;
   return Number.isNaN(at) ? null : new Date(at).toISOString();
 };
 const properties = (output) =>
@@ -296,6 +296,7 @@ async function log(path) {
 const observations = {
   environment: observe(limit, () => environment(root)),
   package: observe(limit, async () => {
+    // oxlint-disable-next-line no-template-curly-in-string -- dpkg-query puts the version there
     const version = await run("dpkg-query", ["-W", "-f=${Version}", "couch"]);
     return { version: word(version.trim()) };
   }),
@@ -388,8 +389,8 @@ const observations = {
         .filter(Boolean)
         .slice(0, 16)
         .map((line) => {
-          const [, name, , , state] = line.split("\t");
-          return { name: redact(name ?? "", 120), state: word(state) };
+          const fields = line.split("\t");
+          return { name: redact(fields[1] ?? "", 120), state: word(fields[4]) };
         }),
     };
   }),

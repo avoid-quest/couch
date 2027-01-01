@@ -41,7 +41,7 @@ const releases = git("tag", "--list", "v*")
         ]
       : [];
   })
-  .sort((a, b) => compare(a.parts, b.parts));
+  .toSorted((a, b) => compare(a.parts, b.parts));
 const previews = releases.filter((release) => release.preview);
 const productions = releases.filter((release) => !release.preview);
 

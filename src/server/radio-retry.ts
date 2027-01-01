@@ -1,7 +1,7 @@
 import type { PlayerState, RadioRetry } from "../shared/protocol";
 
 const delays = [1000, 2000, 4000];
-const playedDelays = [...delays, ...Array<number>(14).fill(4000)];
+const playedDelays = [...delays, ...Array.from({ length: 14 }, () => 4000)];
 
 export function createRadioRetry(now = Date.now) {
   let timer: ReturnType<typeof setTimeout> | null = null;

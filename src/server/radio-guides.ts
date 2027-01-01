@@ -65,7 +65,7 @@ export function createRadioGuides({
             { partial: true, base: response.url }
           );
           const programmes = new Map<string, RadioScheduleEntry[]>();
-          for (const row of rows.sort((a, b) => a.start - b.start)) {
+          for (const row of rows.toSorted((a, b) => a.start - b.start)) {
             if (row.end <= now() || row.start > now() + 24 * 60 * 60_000)
               continue;
             const list = programmes.get(row.channelId) ?? [];

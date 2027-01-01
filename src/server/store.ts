@@ -307,7 +307,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
         )
         .one();
       db.exec(
-        `ALTER TABLE ${table} ADD COLUMN volume REAL NOT NULL DEFAULT ${Number(volume)}; ALTER TABLE ${table} ADD COLUMN muted INTEGER NOT NULL DEFAULT 0`
+        `ALTER TABLE ${table} ADD COLUMN volume REAL NOT NULL DEFAULT ${volume}; ALTER TABLE ${table} ADD COLUMN muted INTEGER NOT NULL DEFAULT 0`
       );
     }
   for (const table of ["devices", "installation"])

@@ -80,7 +80,7 @@ const signal = AbortSignal.any([finished.signal, AbortSignal.timeout(3000)]);
 try {
   await Promise.any(
     listeners.map(async (listener) => {
-      const origin = `http://127.0.0.1:${parseInt(listener[1].split(":")[1], 16)}`;
+      const origin = `http://127.0.0.1:${Number.parseInt(listener[1].split(":")[1], 16)}`;
       const response = await fetch(`${origin}/api/health`, {
         signal,
         redirect: "error",

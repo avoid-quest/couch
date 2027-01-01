@@ -6,6 +6,6 @@ export const defaultDeviceSharing: DeviceSharing = {
 };
 export const isDeviceSharing = (value: unknown): value is DeviceSharing =>
   Predicate.isObject(value) &&
-  Object.keys(value).sort().join() === "audio,video" &&
+  Object.keys(value).toSorted().join() === "audio,video" &&
   typeof value.audio === "boolean" &&
   typeof value.video === "boolean";

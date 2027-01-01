@@ -255,9 +255,6 @@
     "src/server/sound.ts",
     "src/server/source-preparation.ts"
   ],
-  "no-template-curly-in-string": [
-    "packaging/tv/diagnose.js"
-  ],
   "no-use-before-define": [
     "app/main.ts",
     "src/client/api/home.ts",
@@ -851,9 +848,6 @@
     "src/server/audio-worker.ts",
     "src/server/sendspin.ts"
   ],
-  "typescript/no-misused-spread": [
-    "src/shared/devices.ts"
-  ],
   "typescript/no-non-null-assertion": [
     "app/capture.ts",
     "app/live-output.ts",
@@ -897,11 +891,7 @@
     "src/shared/live-need.ts"
   ],
   "typescript/no-unnecessary-type-conversion": [
-    "src/server/http.ts",
-    "src/server/hub.ts",
-    "src/server/public-media-proxy.ts",
-    "src/server/store.ts",
-    "src/server/tv-mode-native.ts"
+    "src/server/hub.ts"
   ],
   "typescript/no-unsafe-argument": [
     "app/main.ts",
@@ -1156,40 +1146,20 @@
   "unicorn/error-message": [
     "src/server/live-relay.ts"
   ],
-  "unicorn/new-for-builtins": [
-    "src/server/radio-retry.ts"
-  ],
   "unicorn/no-array-for-each": [
     "src/client/session/live-route.ts",
     "src/client/session/live-sources.ts",
     "src/client/session/live.ts",
     "src/client/session/native-audio.ts",
-    "src/server/iptv.ts",
-    "src/server/providers/video.ts",
-    "src/server/radio.ts",
     "src/server/scheduled-capture.ts"
   ],
   "unicorn/no-array-reduce": [
-    "src/server/home.ts",
-    "src/server/sendspin.ts",
-    "src/shared/home.ts",
-    "src/shared/radio.ts"
-  ],
-  "unicorn/no-array-reverse": [
-    "src/server/providers/index.ts",
-    "src/server/radio.ts"
+    "src/server/sendspin.ts"
   ],
   "unicorn/no-array-sort": [
-    "scripts/release.ts",
     "src/server/helpers.ts",
-    "src/server/iptv.ts",
-    "src/server/providers/index.ts",
-    "src/server/radio-guides.ts",
-    "src/server/release-notes.ts",
     "src/server/source-preparation.ts",
-    "src/shared/device-sharing.ts",
-    "src/shared/live-need.ts",
-    "src/shared/radio.ts"
+    "src/shared/live-need.ts"
   ],
   "unicorn/no-await-expression-member": [
     "app/main.ts",
@@ -1206,7 +1176,6 @@
     "src/shared/tone.ts"
   ],
   "unicorn/no-unreadable-array-destructuring": [
-    "packaging/tv/diagnose.js",
     "src/client/session/parts.ts"
   ],
   "unicorn/prefer-add-event-listener": [
@@ -1226,9 +1195,6 @@
     "src/server/airplay-audio.ts"
   ],
   "unicorn/prefer-number-properties": [
-    "packaging/tv/check-health.js",
-    "packaging/tv/diagnose.js",
-    "src/server/preview-manifest.ts",
     "src/server/session.ts"
   ]
 }

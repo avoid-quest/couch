@@ -117,7 +117,7 @@ export function normalizeDeviceName(value: unknown): string {
   if (typeof value !== "string" || /\p{Cc}/u.test(value))
     throw new Error("Use a name with 1 to 60 characters.");
   const name = value.trim().normalize("NFC");
-  if (!name || [...name].length > 60)
+  if (!/^.{1,60}$/su.test(name))
     throw new Error("Use a name with 1 to 60 characters.");
   return name;
 }

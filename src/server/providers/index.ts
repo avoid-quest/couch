@@ -273,7 +273,7 @@ export function createProviders({
       items
         .filter((item) => item.provider === "twitch" && item.kind === "channel")
         .map((item) => item.url)
-        .sort()
+        .toSorted()
     );
     if (key === "[]") return items;
     if (asked?.key !== key || asked.expires < Date.now()) {
@@ -329,7 +329,7 @@ export function createProviders({
     url: string,
     collection?: Pick<NonNullable<ProviderItem["collection"]>, "url" | "index">
   ): ProviderItem | undefined {
-    for (const { page, expires } of [...cache.values()].reverse()) {
+    for (const { page, expires } of [...cache.values()].toReversed()) {
       if (expires > Date.now()) {
         const item = page.items.find(
           (row) =>
