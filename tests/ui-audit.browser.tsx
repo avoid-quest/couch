@@ -1,5 +1,3 @@
-import { setTimeout as sleep } from "node:timers/promises";
-
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -27,8 +25,9 @@ import { isTvPresentation } from "../src/client/session/presentation";
 import type { SessionGateValue } from "../src/client/session/session-context";
 import type { Action } from "../src/shared/protocol";
 import { avoidRadioPlaylistId } from "../src/shared/radio";
+import { wait as waitFor } from "./page.fixture";
 
-const wait = (ms = 160) => sleep(ms);
+const wait = (ms = 160) => waitFor(ms);
 const thumbnail = "https://i.ytimg.com/vi/vWLJeqLPfSU/hqdefault.jpg";
 const creator = {
   title: "NPR Music",

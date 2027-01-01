@@ -5,6 +5,7 @@ import {
   spyOn,
   test,
   setSystemTime,
+  afterEach,
 } from "bun:test";
 
 import { createPassThrough } from "../src/server/pass-through";
@@ -33,6 +34,7 @@ beforeEach(() => {
     new Error("Public media used an unprotected request.")
   );
 });
+afterEach(() => setSystemTime());
 afterAll(() => rawRequest.mockRestore());
 
 function response(url: string, body: BodyInit, init: ResponseInit = {}) {

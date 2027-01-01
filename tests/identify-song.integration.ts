@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import childProcess, { execFileSync } from "node:child_process";
 import dns from "node:dns";
-import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
-import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, test } from "node:test";
@@ -22,7 +20,7 @@ import { SongRecognitionError } from "../src/server/song-recognition";
 import { openDatabase } from "../src/server/sqlite";
 import type { IdentifiedSong } from "../src/shared/identified-song";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
-import { closed, listening } from "./values.fixture";
+import { closed, listening, connects } from "./values.fixture";
 
 async function readItems(response: Response) {
   const { items }: { items: IdentifiedSong[] } = await response.json();
@@ -462,13 +460,8 @@ async function listen(server: Server) {
   assert.ok(address && typeof address !== "string");
   return address.port;
 }
-async function closedProxy(url: string) {
-  const { hostname, port } = new URL(url);
-  await assert.rejects(
-    once(connect({ host: hostname, port: Number(port) }), "connect"),
-    { code: "ECONNREFUSED" }
-  );
-}
+const closedProxy = (url: string) =>
+  assert.rejects(connects(url), { code: "ECONNREFUSED" });
 
 void test(
   "FFmpeg sampling caps audio and protects nested requests",

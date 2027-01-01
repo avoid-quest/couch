@@ -481,9 +481,7 @@ const saving = () => {
   return { saves, sent, replies };
 };
 afterEach(() => jest.useRealTimers());
-const settle = async () => {
-  for (let turn = 0; turn < 5; turn++) await Promise.resolve();
-};
+const settle = () => jest.advanceTimersByTimeAsync(0);
 const fxWith = (feedback: number): FxSettings => ({
   enabled: true,
   effects: [{ ...delay, feedback }],

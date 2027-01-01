@@ -3,7 +3,6 @@ import { execFile, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { createServer, request } from "node:http";
 import {
-  connect,
   createServer as createTcpServer,
   type Server,
   type Socket,
@@ -16,7 +15,7 @@ import { RetryAgent } from "undici";
 
 import { createPublicMediaProxy } from "../src/server/public-media-proxy";
 import { lookupPublic } from "../src/server/public-network";
-import { closed, listening } from "./values.fixture";
+import { closed, listening, connects } from "./values.fixture";
 
 async function listen(server: Server): Promise<number> {
   await listening(server);
@@ -376,13 +375,7 @@ void test("CONNECT uses the checked address and closes established tunnels on ca
     cancellation.abort();
     await ended;
     await proxy.close();
-    const address = new URL(proxy.url);
-    await assert.rejects(
-      once(
-        connect({ host: address.hostname, port: Number(address.port) }),
-        "connect"
-      )
-    );
+    await assert.rejects(connects(proxy.url), { code: "ECONNREFUSED" });
   } finally {
     await proxy.close();
     for (const socket of sockets) socket.destroy();

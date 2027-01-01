@@ -7,7 +7,7 @@ import type {
 import type { lookup } from "node:dns/promises";
 import { once } from "node:events";
 import type { ClientRequest, IncomingMessage } from "node:http";
-import type { Server } from "node:net";
+import { connect, type Server } from "node:net";
 import { promisify } from "node:util";
 
 import type {
@@ -15,10 +15,7 @@ import type {
   SessionUpdateMetadata,
 } from "@sonn-audio/node-sendspin";
 
-export function present<Value>(value: Value): NonNullable<Value> {
-  if (value === null || value === undefined) throw new Error("It isn't there");
-  return value;
-}
+export { present } from "./page.fixture";
 
 type Method = (...input: never[]) => unknown;
 export type Parts<Whole> = Whole extends Method
@@ -42,13 +39,30 @@ export function standIn<Whole>(parts: {
 
 export const never = <Value>() => Promise.withResolvers<Value>().promise;
 
-export const closed = (server: {
+export async function closed(server: {
   close: (done: (error?: Error) => void) => unknown;
-}) => promisify((done: (error?: Error) => void) => void server.close(done))();
+  listening?: boolean;
+}) {
+  if (server.listening === false) return;
+  const close = promisify(
+    (done: (error?: Error) => void) => void server.close(done)
+  );
+  await close();
+}
 
 export async function listening(server: Server) {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
+}
+
+export async function connects(address: string) {
+  const { hostname, port } = new URL(address);
+  const socket = connect({ host: hostname, port: Number(port) });
+  try {
+    await once(socket, "connect");
+  } finally {
+    socket.destroy();
+  }
 }
 
 export async function answerTo(request: ClientRequest) {

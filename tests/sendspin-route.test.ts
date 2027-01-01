@@ -309,7 +309,6 @@ test("Couch's player plays all sound, except a group's on phones and on a page t
 });
 
 function strays(correctionThresholds: unknown, frames: number) {
-  const now = spyOn(performance, "now").mockReturnValue(1000);
   const from = 1_300_000;
   const scheduler = new AudioScheduler({
     stateManager: {
@@ -362,17 +361,24 @@ function strays(correctionThresholds: unknown, frames: number) {
     },
     gainNode: {},
   });
-  for (let i = 0; i * frames < 96_000; i++)
-    scheduler.handleDecodedChunk({
-      generation: 1,
-      serverTimeUs:
-        Math.round(from + (i * frames * 1e6) / 48_000) + (i < 20 ? 0 : 5000),
-      sampleRate: 48_000,
-      samples: [new Float32Array(frames), new Float32Array(frames)],
-    });
-  scheduler["processAudioQueue"]();
-  scheduler.clearBuffers();
-  now.mockRestore();
+  const queueAll = () => {
+    for (let i = 0; i * frames < 96_000; i++)
+      scheduler.handleDecodedChunk({
+        generation: 1,
+        serverTimeUs:
+          Math.round(from + (i * frames * 1e6) / 48_000) + (i < 20 ? 0 : 5000),
+        sampleRate: 48_000,
+        samples: [new Float32Array(frames), new Float32Array(frames)],
+      });
+  };
+  const now = spyOn(performance, "now").mockReturnValue(1000);
+  try {
+    queueAll();
+    scheduler["processAudioQueue"]();
+    scheduler.clearBuffers();
+  } finally {
+    now.mockRestore();
+  }
   const window = Math.ceil(4800 / frames);
   return Math.max(
     ...speeds
@@ -406,12 +412,15 @@ test("the SDK's player stays within the 0.5 % Sendspin lets a player stray from 
 
 const clockSteps = (scheduler: FixtureScheduler) => {
   const now = spyOn(performance, "now");
-  for (let step = 0; step < 8; step++) {
-    now.mockReturnValue(1000 + step);
-    scheduler.context.currentTime = 2 + step / 1000;
-    scheduler.processAudioQueue();
+  try {
+    for (let step = 0; step < 8; step++) {
+      now.mockReturnValue(1000 + step);
+      scheduler.context.currentTime = 2 + step / 1000;
+      scheduler.processAudioQueue();
+    }
+  } finally {
+    now.mockRestore();
   }
-  now.mockRestore();
   scheduler.context.currentTime = 0;
 };
 test("the SDK's player starts each chunk on the frame after the last one, however often it changes its speed", async () => {
