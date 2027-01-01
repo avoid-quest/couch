@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -519,4 +521,29 @@ void test("an existing installation adds guide columns without changing saved st
     radio.close();
     rmSync(scratch, { recursive: true, force: true });
   }
+});
+
+void test("a list whose website doesn't answer, or stops in the middle, says so in words", async (t) => {
+  const scratch = mkdtempSync(join(tmpdir(), "couch-radio-silent-"));
+  const radio = createRadio({ databasePath: join(scratch, "couch.sqlite") });
+  const website = createServer((socket) => {
+    socket.once("data", () =>
+      socket.end("HTTP/1.1 200 OK\r\nContent-Length: 99\r\n\r\n#EXTM3U\n")
+    );
+  });
+  t.after(() => {
+    radio.close();
+    website.close();
+    rmSync(scratch, { recursive: true, force: true });
+  });
+  await once(website.listen(0, "127.0.0.1"), "listening");
+  const address = website.address();
+  assert.ok(address && typeof address === "object");
+  const url = `http://127.0.0.1:${address.port}/list.m3u`;
+  const silent = { message: "The website didn't answer. Check its link." };
+  await assert.rejects(radio.addPlaylist({ name: "Community", url }), silent);
+  website.close();
+  const [list] = radio.playlists();
+  assert.equal(list?.error, silent.message);
+  await assert.rejects(radio.refreshPlaylist(list.id), silent);
 });

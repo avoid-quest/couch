@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import type { RadioStation } from "../shared/radio";
 import {
+  GuideError,
   guideFetch,
   guideLimits,
   guideUrl,
@@ -154,7 +155,12 @@ export async function readRadioSource(
     guideLimits.playlistBytes,
     request,
     signal
-  );
+  ).catch((error: unknown) => {
+    if (error instanceof GuideError) throw error;
+    throw new Error("The website didn't answer. Check its link.", {
+      cause: error,
+    });
+  });
   const text = Buffer.from(response.bytes).toString("utf8");
   const { stations, advertised } = parseStations(text, sourceId, response.url);
   let discoveredGuideUrl: string | null = null;
