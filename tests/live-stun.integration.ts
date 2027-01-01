@@ -1,27 +1,33 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSocket } from "node:dgram";
 import { once } from "node:events";
-import { crc32 } from "node:zlib";
-import { networkInterfaces } from "node:os";
-import { serveLiveStun } from "../src/server/live-stun";
-import { createHub } from "../src/server/hub";
-import { selectLan } from "../src/server/lan-listener";
 import { mkdtemp, rm } from "node:fs/promises";
+import { networkInterfaces } from "node:os";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { test } from "node:test";
+import { crc32 } from "node:zlib";
+
+import { createHub } from "../src/server/hub";
+import { selectLan } from "../src/server/lan-listener";
+import { serveLiveStun } from "../src/server/live-stun";
 
 test("LAN STUN returns the receiver's real address and port", async () => {
   const server = await serveLiveStun(
     { name: "test", address: "127.0.0.1", netmask: "255.0.0.0" },
-    0,
+    0
   );
   const client = createSocket("udp4");
   try {
     client.bind(0, "127.0.0.1");
     await once(client, "listening");
-    const request = Buffer.from("000100002112a4420102030405060708090a0b0c", "hex");
-    const reply = once(client, "message", { signal: AbortSignal.timeout(1000) });
+    const request = Buffer.from(
+      "000100002112a4420102030405060708090a0b0c",
+      "hex"
+    );
+    const reply = once(client, "message", {
+      signal: AbortSignal.timeout(1000),
+    });
     client.send(request, server.port, "127.0.0.1");
     const [response] = (await reply) as [Buffer];
     assert.equal(response.readUInt16BE(0), 0x0101);
@@ -33,7 +39,10 @@ test("LAN STUN returns the receiver's real address and port", async () => {
     assert.equal(response.readUInt16BE(26) ^ 0x2112, client.address().port);
     assert.equal((response.readUInt32BE(28) ^ 0x2112a442) >>> 0, 0x7f000001);
     assert.equal(response.readUInt16BE(32), 0x8028);
-    assert.equal(response.readUInt32BE(36), (crc32(response.subarray(0, 32)) ^ 0x5354554e) >>> 0);
+    assert.equal(
+      response.readUInt32BE(36),
+      (crc32(response.subarray(0, 32)) ^ 0x5354554e) >>> 0
+    );
   } finally {
     client.close();
     await server.stop();
@@ -49,7 +58,7 @@ test(
   async () => {
     const server = await serveLiveStun(
       { name: "test", address: "127.0.0.1", netmask: "255.255.255.255" },
-      0,
+      0
     );
     const local = createSocket("udp4"),
       outside = createSocket("udp4");
@@ -58,26 +67,37 @@ test(
       outside.bind(0, outsideAddress);
       await Promise.all([once(local, "listening"), once(outside, "listening")]);
       const replies: string[] = [];
-      local.on("message", (response) => replies.push(response.toString("hex", 8, 20)));
+      local.on("message", (response) =>
+        replies.push(response.toString("hex", 8, 20))
+      );
       const signal = AbortSignal.timeout(10_000),
         routed = once(outside, "message", { signal }),
         answered = once(local, "message", { signal });
-      const request = Buffer.from("000100002112a4420102030405060708090a0b0c", "hex");
+      const request = Buffer.from(
+        "000100002112a4420102030405060708090a0b0c",
+        "hex"
+      );
       outside.send(request, server.port, "127.0.0.1");
       for (const malformed of [
         request.subarray(0, 19),
         Buffer.alloc(20),
         Buffer.concat([request, Buffer.alloc(4)]),
-        Buffer.from("000100082112a4420102030405060708090a0b0c0006000461626364", "hex"),
+        Buffer.from(
+          "000100082112a4420102030405060708090a0b0c0006000461626364",
+          "hex"
+        ),
       ])
         local.send(malformed, server.port, "127.0.0.1");
       local.send(
         Buffer.from("000100002112a442ffffffffffffffffffffffff", "hex"),
         server.port,
-        "127.0.0.1",
+        "127.0.0.1"
       );
       const [reply] = (await routed) as [Buffer];
-      assert.equal(reply.toString("hex", 8, 20), request.toString("hex", 8, 20));
+      assert.equal(
+        reply.toString("hex", 8, 20),
+        request.toString("hex", 8, 20)
+      );
       await answered;
       assert.deepEqual(replies, ["f".repeat(24)]);
     } finally {
@@ -85,7 +105,7 @@ test(
       outside.close();
       await server.stop();
     }
-  },
+  }
 );
 
 const lan = Object.entries(networkInterfaces()).flatMap(([name, entries]) => {
@@ -108,7 +128,8 @@ test(
     let hub: Awaited<ReturnType<typeof createHub>> | undefined;
     t.after(async () => {
       await hub?.close();
-      if (previousInterface === undefined) delete process.env.COUCH_LAN_INTERFACE;
+      if (previousInterface === undefined)
+        delete process.env.COUCH_LAN_INTERFACE;
       else process.env.COUCH_LAN_INTERFACE = previousInterface;
       if (previousAddress === undefined) delete process.env.COUCH_LAN_ADDRESS;
       else process.env.COUCH_LAN_ADDRESS = previousAddress;
@@ -134,20 +155,27 @@ test(
         await new Promise((resolve) => setTimeout(resolve, 10));
         servers = await connection();
       }
-      assert.deepEqual(servers, [{ urls: `stun:${lan!.address}:${hub.server.port}` }]);
+      assert.deepEqual(servers, [
+        { urls: `stun:${lan!.address}:${hub.server.port}` },
+      ]);
       client.bind(0, lan!.address);
       await once(client, "listening");
-      const reply = once(client, "message", { signal: AbortSignal.timeout(1000) });
+      const reply = once(client, "message", {
+        signal: AbortSignal.timeout(1000),
+      });
       client.send(
         Buffer.from("000100002112a4420102030405060708090a0b0c", "hex"),
         hub.server.port,
-        lan!.address,
+        lan!.address
       );
       const [response] = (await reply) as [Buffer];
       assert.equal(response.readUInt16BE(26) ^ 0x2112, client.address().port);
       const off = await fetch(`${hub.origin}/api/settings/sharing`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${hostToken}`, "Content-Type": "application/json" },
+        headers: {
+          Authorization: `Bearer ${hostToken}`,
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({ enabled: false }),
       });
       assert.equal(off.status, 200);
@@ -157,5 +185,5 @@ test(
     } finally {
       client.close();
     }
-  },
+  }
 );

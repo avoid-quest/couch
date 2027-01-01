@@ -1,8 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
-import { DidntLoad } from "@/components/Problem";
-import { pairingCodeQuery } from "@/api/devices";
-import { Qr } from "@/components/Qr";
 import { Spinner } from "@avoid.quest/ui";
+import { useQuery } from "@tanstack/react-query";
+
+import { pairingCodeQuery } from "@/api/devices";
+import { DidntLoad } from "@/components/Problem";
+import { Qr } from "@/components/Qr";
 import { groupedCode } from "@/sections/shell/pairing-code";
 
 export function SetupQr({
@@ -20,17 +21,30 @@ export function SetupQr({
   const link = new URL(url);
   link.hash = code ? `pair=${code}` : "";
   if (error)
-    return <DidntLoad title="The code didn't load" error={error} onRetry={pairing.refetch} />;
+    return (
+      <DidntLoad
+        title="The code didn't load"
+        error={error}
+        onRetry={pairing.refetch}
+      />
+    );
   if (!code)
     return (
-      <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Spinner role="presentation" aria-label={undefined} aria-hidden="true" />
+      <p
+        role="status"
+        className="text-muted-foreground flex items-center gap-2 text-sm"
+      >
+        <Spinner
+          role="presentation"
+          aria-label={undefined}
+          aria-hidden="true"
+        />
         Loading…
       </p>
     );
   return (
     <figure className="grid min-w-0 justify-items-center gap-5">
-      <div className="rounded-sm bg-foreground p-3 shadow-(--object-shadow)">
+      <div className="bg-foreground rounded-sm p-3 shadow-(--object-shadow)">
         <Qr
           value={link.href}
           size={256}
@@ -41,12 +55,12 @@ export function SetupQr({
         />
       </div>
       {address ? (
-        <figcaption className="max-w-80 text-center text-meta text-muted-foreground">
+        <figcaption className="text-meta text-muted-foreground max-w-80 text-center">
           or open <span className="text-foreground">{url}</span> and enter{" "}
           <span
             data-pairing-code
             aria-label={`Code ${code.split("").join(" ")}`}
-            className="whitespace-pre text-foreground tabular-nums"
+            className="text-foreground whitespace-pre tabular-nums"
           >
             {groupedCode(code)}
           </span>

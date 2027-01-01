@@ -1,21 +1,35 @@
-import { isSourceError, SourceRequestConfig, type SourceItem } from "@avoid.quest/sources";
+import {
+  isSourceError,
+  SourceRequestConfig,
+  type SourceItem,
+} from "@avoid.quest/sources";
+import type { SoundCloud } from "@avoid.quest/sources/soundcloud";
 import { Effect } from "effect";
+
+import { animeSaturnPageUrl } from "../../shared/animesaturn";
+import { animeUnityPageUrl, isAnimeUnityHost } from "../../shared/animeunity";
+import { movies123PageUrl } from "../../shared/movies123";
 import {
   providerPageSize,
   type ProviderId,
   type ProviderItem,
   type ProviderPage,
 } from "../../shared/providers";
-import type { SoundCloud } from "@avoid.quest/sources/soundcloud";
 import { runtime } from "../runtime";
-import { animeUnityPageUrl, isAnimeUnityHost } from "../../shared/animeunity";
-import { movies123PageUrl } from "../../shared/movies123";
-import { animeSaturnPageUrl } from "../../shared/animesaturn";
-import { catalogueTransport, label, ProviderError, providerItemId } from "./http";
+import {
+  catalogueTransport,
+  label,
+  ProviderError,
+  providerItemId,
+} from "./http";
 
-export async function catalogueFetch(input: string | URL | Request, init?: RequestInit) {
+export async function catalogueFetch(
+  input: string | URL | Request,
+  init?: RequestInit
+) {
   const original = new URL(input instanceof Request ? input.url : input);
-  const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+  const method =
+    init?.method ?? (input instanceof Request ? input.method : "GET");
   const move = isAnimeUnityHost(original.hostname) && method === "GET";
   const options: RequestInit = {
     ...init,
@@ -27,10 +41,14 @@ export async function catalogueFetch(input: string | URL | Request, init?: Reque
   for (let hop = 0; ; hop++) {
     const response = await catalogueTransport.fetch(
       hop === 0 && input instanceof Request ? input : url.href,
-      options,
+      options
     );
     const location = response.headers.get("location");
-    if (!move || !location || ![301, 302, 303, 307, 308].includes(response.status)) {
+    if (
+      !move ||
+      !location ||
+      ![301, 302, 303, 307, 308].includes(response.status)
+    ) {
       if (url !== original && !response.url)
         Object.defineProperty(response, "url", { value: url.href });
       return response;
@@ -46,9 +64,12 @@ export async function catalogueFetch(input: string | URL | Request, init?: Reque
       next.password ||
       !isAnimeUnityHost(next.hostname) ||
       next.origin === url.origin ||
-      (next.href !== next.origin + "/" && next.pathname + next.search !== url.pathname + url.search)
+      (next.href !== next.origin + "/" &&
+        next.pathname + next.search !== url.pathname + url.search)
     )
-      throw new ProviderError("The website sent something Couch can't read. Try again.");
+      throw new ProviderError(
+        "The website sent something Couch can't read. Try again."
+      );
     options.headers = {};
     url = new URL(next.origin);
     url.pathname = original.pathname;
@@ -56,13 +77,19 @@ export async function catalogueFetch(input: string | URL | Request, init?: Reque
   }
 }
 
-export const withPageCache = Effect.updateService(SourceRequestConfig, (config) => ({
-  ...config,
-  cacheTtlMs: 30_000,
-}));
+export const withPageCache = Effect.updateService(
+  SourceRequestConfig,
+  (config) => ({
+    ...config,
+    cacheTtlMs: 30_000,
+  })
+);
 
 export const providerFailure =
-  (signal?: AbortSignal, drift = "The website changed, or this page was removed.") =>
+  (
+    signal?: AbortSignal,
+    drift = "The website changed, or this page was removed."
+  ) =>
   (error: unknown): never => {
     signal?.throwIfAborted();
     if (!isSourceError(error)) throw error;
@@ -77,18 +104,24 @@ export const providerFailure =
           ms
             ? `The website is busy. Try again in ${Math.max(1, Math.ceil(ms / 1000))} s.`
             : "The website is busy. Try again shortly.",
-          429,
+          429
         );
       }
       case "SchemaDrift":
         throw new ProviderError(drift);
       default:
-        throw new ProviderError("The website didn't load this. Try again shortly.");
+        throw new ProviderError(
+          "The website didn't load this. Try again shortly."
+        );
     }
   };
 
 function pageUrl(provider: ProviderId, url: string) {
-  if (provider === "animeunity" || provider === "animesaturn" || provider === "movies123") {
+  if (
+    provider === "animeunity" ||
+    provider === "animesaturn" ||
+    provider === "movies123"
+  ) {
     const page =
       provider === "animeunity"
         ? animeUnityPageUrl(url)
@@ -106,10 +139,16 @@ export const cover = ({ images }: Pick<SourceItem, "images">) => ({
   ...(images && images.length > 1 ? { images } : {}),
 });
 
-export function sourceItem(provider: ProviderId, value: SourceItem): ProviderItem {
+export function sourceItem(
+  provider: ProviderId,
+  value: SourceItem
+): ProviderItem {
   const url = pageUrl(provider, value.url);
   const title = label(value.title);
-  if (!title) throw new ProviderError("The website sent something Couch can't read. Try again.");
+  if (!title)
+    throw new ProviderError(
+      "The website sent something Couch can't read. Try again."
+    );
   const item: ProviderItem = {
     provider,
     id: providerItemId(provider, url),
@@ -137,7 +176,9 @@ export function sourceItem(provider: ProviderId, value: SourceItem): ProviderIte
     item.collection = {
       url: pageUrl(provider, value.parent.url),
       title: label(value.parent.title) ?? title,
-      ...(value.parent.index !== undefined ? { index: value.parent.index } : {}),
+      ...(value.parent.index !== undefined
+        ? { index: value.parent.index }
+        : {}),
     };
   if (value.copies) item.copies = [...value.copies];
   return item;
@@ -148,13 +189,18 @@ export async function browseLists(
   source: Pick<typeof SoundCloud, "get" | "list">,
   url: string,
   cursor: string | undefined,
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ): Promise<ProviderPage> {
   const read = Effect.gen(function* () {
     const about = cursor ? undefined : yield* source.get(url);
-    return { about, page: yield* source.list(url, { cursor, limit: providerPageSize }) };
+    return {
+      about,
+      page: yield* source.list(url, { cursor, limit: providerPageSize }),
+    };
   }).pipe(withPageCache);
-  const { about, page } = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
+  const { about, page } = await runtime
+    .runPromise(read, { signal })
+    .catch(providerFailure(signal));
   return {
     ...(about ? sourcePage(provider, about) : {}),
     count: page.total,
@@ -163,7 +209,10 @@ export async function browseLists(
   };
 }
 
-export function sourcePage(provider: ProviderId, value: SourceItem): ProviderPage {
+export function sourcePage(
+  provider: ProviderId,
+  value: SourceItem
+): ProviderPage {
   const item = sourceItem(provider, value);
   return {
     item,
@@ -174,7 +223,9 @@ export function sourcePage(provider: ProviderId, value: SourceItem): ProviderPag
     subtitle: item.subtitle,
     parent: item.collection,
     items:
-      value.type === "media" ? [item] : (value.items ?? []).map((row) => sourceItem(provider, row)),
+      value.type === "media"
+        ? [item]
+        : (value.items ?? []).map((row) => sourceItem(provider, row)),
     count: value.type === "collection" ? value.count : undefined,
   };
 }

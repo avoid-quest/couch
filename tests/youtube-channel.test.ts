@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
-import { createYouTubeBrowser, createYouTubePlaylistLoader } from "../src/server/providers/youtube";
+
+import {
+  createYouTubeBrowser,
+  createYouTubePlaylistLoader,
+} from "../src/server/providers/youtube";
 
 const url = "https://www.youtube.com/channel/UC4eYXhJI4-7wSWc8UNRwD4A";
 const avatar = "https://yt3.googleusercontent.com/avatar=s900";
@@ -49,7 +53,10 @@ test("channel search and browse preserve the same title and URL", async () => {
   }))({ query: "concerts" });
   expect(search.title).toBe("concerts");
   expect(search.items[0]?.thumbnail).toBeUndefined();
-  expect(search.items.map((item) => item.title)).toEqual(["NPR Music", "A concert"]);
+  expect(search.items.map((item) => item.title)).toEqual([
+    "NPR Music",
+    "A concert",
+  ]);
   expect(search.items[0]?.url).toBe(url);
 });
 

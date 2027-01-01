@@ -1,4 +1,5 @@
 import { useFullscreen } from "@avoid.quest/ui/video";
+
 import { isTvPresentation } from "@/session/presentation";
 import { failed } from "@/toasts";
 

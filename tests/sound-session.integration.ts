@@ -1,27 +1,30 @@
-import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import childProcess from "node:child_process";
+import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
-import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
+import { test, type TestContext } from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { createSoundRouting } from "../src/server/sound-routing";
+
 import { createSession } from "../src/server/session";
+import { createSoundRouting } from "../src/server/sound-routing";
 import { openStore } from "../src/server/store";
 import type { PlaybackCommand } from "../src/shared/protocol";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
 
 function audioSession(t: TestContext) {
   let failure: "ENOENT" | "ECONNREFUSED" | "invalid" | null = "ENOENT";
-  const subscribers: Array<EventEmitter & { stdout: PassThrough; kill: () => void }> = [];
+  const subscribers: Array<
+    EventEmitter & { stdout: PassThrough; kill: () => void }
+  > = [];
   const readdir = fs.readdirSync,
     exists = fs.existsSync;
   t.mock.method(fs, "existsSync", (path) =>
-    path === "/usr/bin/pactl" ? failure !== "ENOENT" : exists(path),
+    path === "/usr/bin/pactl" ? failure !== "ENOENT" : exists(path)
   );
   t.mock.method(fs, "readdirSync", (path, ...args) =>
-    path === "/proc" ? [] : readdir(path, ...args),
+    path === "/proc" ? [] : readdir(path, ...args)
   );
   t.mock.timers.enable({ apis: ["setTimeout"] });
   t.mock.method(childProcess, "execFile", (_file, args, _options, callback) => {
@@ -29,8 +32,10 @@ function audioSession(t: TestContext) {
     queueMicrotask(() => {
       if (failed === "ENOENT" || failed === "ECONNREFUSED")
         return callback(
-          Object.assign(new Error("private subprocess detail"), { code: failed }),
-          "",
+          Object.assign(new Error("private subprocess detail"), {
+            code: failed,
+          }),
+          ""
         );
       const value = args.includes("sinks")
         ? [{ index: 1, name: "speakers", volume: { left: { value: 32768 } } }]
@@ -41,7 +46,7 @@ function audioSession(t: TestContext) {
           ? "private invalid response"
           : args[0] === "get-default-sink"
             ? "speakers"
-            : JSON.stringify(value),
+            : JSON.stringify(value)
       );
     });
   });
@@ -150,7 +155,9 @@ for (const destination of ["browser", "host picture"] as const)
     { skip: process.platform !== "linux" },
     async (t) => {
       const exists = fs.existsSync;
-      t.mock.method(fs, "existsSync", (path) => (path === "/usr/bin/pactl" ? false : exists(path)));
+      t.mock.method(fs, "existsSync", (path) =>
+        path === "/usr/bin/pactl" ? false : exists(path)
+      );
       syncBuiltinESMExports();
       t.after(() => {
         t.mock.restoreAll();
@@ -161,7 +168,7 @@ for (const destination of ["browser", "host picture"] as const)
         const publisher = await f.connect(f.devices[1]);
         const receiver = await f.connect(
           destination === "browser" ? f.devices[2] : f.host,
-          "&audio=1&video=1",
+          "&audio=1&video=1"
         );
         resultOk(
           await publisher.command({
@@ -171,19 +178,27 @@ for (const destination of ["browser", "host picture"] as const)
             kind: "screen",
             audio: destination === "browser",
             video: true,
-          }),
+          })
         );
         resultOk(
-          await receiver.command({ type: "playLive", sourceId: "screen", deviceId: receiver.id }),
+          await receiver.command({
+            type: "playLive",
+            sourceId: "screen",
+            deviceId: receiver.id,
+          })
         );
         await until(() => !!receiver.state.player.playbackId);
         const playbackId = receiver.state.player.playbackId!;
         receiver.report({ status: "playing", playbackId });
         await until(() => receiver.state.player.status === "playing");
-        resultOk(await receiver.command({ type: "pause", playbackId, paused: true }));
+        resultOk(
+          await receiver.command({ type: "pause", playbackId, paused: true })
+        );
         receiver.report({ status: "paused", playbackId });
         await until(() => receiver.state.player.status === "paused");
-        resultOk(await receiver.command({ type: "pause", playbackId, paused: false }));
+        resultOk(
+          await receiver.command({ type: "pause", playbackId, paused: false })
+        );
         receiver.report({ status: "playing", playbackId });
         await until(() => receiver.state.player.status === "playing");
         if (destination === "browser") {
@@ -199,7 +214,7 @@ for (const destination of ["browser", "host picture"] as const)
       } finally {
         await f.close();
       }
-    },
+    }
   );
 
 test("losing an audio output while buffering preserves the paused programme for explicit resume", async () => {
@@ -208,12 +223,16 @@ test("losing an audio output while buffering preserves the paused programme for 
   const session = createSession(
     { ...store, ...store.playback("interrupted") },
     (command) => commands.push(command),
-    () => {},
+    () => {}
   );
   try {
     await session.command({
       type: "enqueue",
-      entry: { id: "programme", title: "Programme", source: "https://media.example/movie.mp4" },
+      entry: {
+        id: "programme",
+        title: "Programme",
+        source: "https://media.example/movie.mp4",
+      },
       playNow: true,
     });
     session.observe({
@@ -231,16 +250,30 @@ test("losing an audio output while buffering preserves the paused programme for 
     assert.equal(session.state.player.playbackId, playbackId);
     assert.equal(session.state.player.position, 42);
     assert.deepEqual(commands.at(-1), { type: "audioPause" });
-    session.observe({ ...session.state.player, status: "playing", position: 43, error: null });
+    session.observe({
+      ...session.state.player,
+      status: "playing",
+      position: 43,
+      error: null,
+    });
     assert.equal(
       session.state.player.status,
       "paused",
-      "a refill report cannot resume interrupted playback",
+      "a refill report cannot resume interrupted playback"
     );
     assert.equal(session.state.player.position, 42);
     await session.command({ type: "pause", playbackId, paused: false });
-    assert.deepEqual(commands.at(-1), { type: "pause", playbackId, paused: false });
-    session.observe({ ...session.state.player, status: "playing", position: 42, error: null });
+    assert.deepEqual(commands.at(-1), {
+      type: "pause",
+      playbackId,
+      paused: false,
+    });
+    session.observe({
+      ...session.state.player,
+      status: "playing",
+      position: 42,
+      error: null,
+    });
     assert.equal(session.state.player.status, "playing");
   } finally {
     session.close();

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import {
   decodeCapturePacket,
   validateCapturePacket,
@@ -17,7 +18,9 @@ const packet: CaptureAudioPacket = {
 test("malformed and oversized capture samples fail before encoding", () => {
   for (const pcm of [new Float32Array(8194), new Float32Array([NaN, 0])])
     expect(() => validateCapturePacket({ ...packet, pcm })).toThrow();
-  expect(() => decodeCapturePacket(Buffer.alloc(80), "generation", 0)).toThrow();
+  expect(() =>
+    decodeCapturePacket(Buffer.alloc(80), "generation", 0)
+  ).toThrow();
 });
 
 test("capture timestamps preceding the upload worker origin map to the server clock", () => {
@@ -29,5 +32,7 @@ test("capture timestamps preceding the upload worker origin map to the server cl
   data.writeUInt32LE(48000, 8);
   data.writeBigInt64LE(-150_000n, 24);
   data.writeUInt32LE(480, 32);
-  expect(decodeCapturePacket(data, "source-realm", 1_000_000).capturedAtUs).toBe(850_000);
+  expect(
+    decodeCapturePacket(data, "source-realm", 1_000_000).capturedAtUs
+  ).toBe(850_000);
 });

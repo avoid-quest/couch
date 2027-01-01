@@ -21,7 +21,7 @@ export function animeSaturnPageUrl(value: string): URL | undefined {
     if (
       path.length > 240 ||
       !/^\/(?:anime\/[a-z0-9][a-z0-9-]*|[a-z0-9][a-z0-9-]*-(?:episode|episodio|ep)-\d{1,5}(?:-[a-z0-9]+)*)$/.test(
-        path,
+        path
       )
     )
       return;

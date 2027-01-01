@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import { access, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+
 import { executableName, nodeExecutables } from "../executable.fixture";
 
 export async function delayedRelay(directory: string) {
   const fixtures = nodeExecutables(directory);
   const executable = join(directory, executableName("delayed-relay"));
-  await writeFile(executable, `#!${process.execPath}
+  await writeFile(
+    executable,
+    `#!${process.execPath}
 const fs = require("node:fs"), path = require("node:path");
 const directory = ${JSON.stringify(directory)};
 process.stdin.once("data", () => {
@@ -22,14 +25,19 @@ process.stdin.once("data", () => {
 });
 process.stdin.on("end", () => process.exit(0));
 process.stdin.resume();
-`, { mode: 0o755 });
+`,
+    { mode: 0o755 }
+  );
   return {
     executable,
     close: () => fixtures.close(),
     async started(run: number) {
       const deadline = Date.now() + 4000;
       for (;;) {
-        try { await access(join(directory, `started-${run}`)); return; } catch {}
+        try {
+          await access(join(directory, `started-${run}`));
+          return;
+        } catch {}
         assert.ok(Date.now() < deadline, "test helper did not start");
         await sleep(10);
       }

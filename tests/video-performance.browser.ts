@@ -1,17 +1,17 @@
-import { mountUiAudit } from "./ui-audit.browser";
-import { connectRenderer, play } from "../src/client/session/renderer";
+import { createLiveSession } from "../src/client/session/live";
 import {
   liveVideoPacingStats,
   type VideoPacingStats,
 } from "../src/client/session/live-video-pacer";
-import { createLiveSession } from "../src/client/session/live";
-import type { PlayerState } from "../src/shared/protocol";
+import { connectRenderer, play } from "../src/client/session/renderer";
 import type {
   LiveSignalMessage,
   LiveSource,
   LiveVideoFrameRate,
   LiveVideoQuality,
 } from "../src/shared/live-input";
+import type { PlayerState } from "../src/shared/protocol";
+import { mountUiAudit } from "./ui-audit.browser";
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const percentile = (values: number[], fraction: number) =>
@@ -27,12 +27,16 @@ const summary = (values: number[]) => ({
 const until = async (ready: () => boolean) => {
   const started = performance.now();
   while (!ready()) {
-    if (performance.now() - started > 15_000) throw new Error("Video did not start");
+    if (performance.now() - started > 15_000)
+      throw new Error("Video did not start");
     await wait(25);
   }
 };
 
-type ReceiverBridge = { source: LiveSource; send: (message: LiveSignalMessage) => void };
+type ReceiverBridge = {
+  source: LiveSource;
+  send: (message: LiveSignalMessage) => void;
+};
 type SecondaryFixture = {
   receive: (message: LiveSignalMessage) => void;
   begin: () => Promise<unknown>;
@@ -55,7 +59,7 @@ export async function prepareVideo(
   encoderFps = 0,
   audioJitter = 0,
   receivers = 1,
-  external?: ReceiverBridge,
+  external?: ReceiverBridge
 ) {
   const audit = await mountUiAudit();
   const errors: string[] = [];
@@ -65,7 +69,8 @@ export async function prepareVideo(
     nativePresentation?: boolean;
   };
   const NativeGenerator = frameGlobals.MediaStreamTrackGenerator;
-  if (frameGlobals.nativePresentation) frameGlobals.MediaStreamTrackGenerator = undefined;
+  if (frameGlobals.nativePresentation)
+    frameGlobals.MediaStreamTrackGenerator = undefined;
   const NativePeer = window.RTCPeerConnection;
   const parameters = (sender: RTCRtpSender) => {
     const value = sender.getParameters();
@@ -77,7 +82,7 @@ export async function prepareVideo(
           maxBitrate: maxBitrate ?? null,
           maxFramerate: maxFramerate ?? null,
           scaleResolutionDownBy: scaleResolutionDownBy ?? null,
-        }),
+        })
       ),
       codecs: value.codecs.map(({ mimeType, clockRate, channels }) => ({
         mimeType,
@@ -103,9 +108,10 @@ export async function prepareVideo(
           if (transceiver.sender.track?.kind === "video") {
             const codecs = RTCRtpSender.getCapabilities("video")!.codecs;
             const preferred = codecs.filter(
-              (item) => item.mimeType.toLowerCase() === `video/${codec}`,
+              (item) => item.mimeType.toLowerCase() === `video/${codec}`
             );
-            if (!preferred.length) throw new Error(`Unsupported codec: ${codec}`);
+            if (!preferred.length)
+              throw new Error(`Unsupported codec: ${codec}`);
             transceiver.setCodecPreferences([
               ...preferred,
               ...codecs.filter((item) => !preferred.includes(item)),
@@ -115,14 +121,16 @@ export async function prepareVideo(
         for (const sender of this.getSenders())
           if (sender.track?.kind === "video") {
             const value = sender.getParameters();
-            for (const encoding of value.encodings) encoding.maxBitrate = bitrate;
+            for (const encoding of value.encodings)
+              encoding.maxBitrate = bitrate;
             await sender.setParameters(value);
           }
       if (encoderFps)
         for (const sender of this.getSenders())
           if (sender.track?.kind === "video") {
             const value = sender.getParameters();
-            for (const encoding of value.encodings) encoding.maxFramerate = encoderFps;
+            for (const encoding of value.encodings)
+              encoding.maxFramerate = encoderFps;
             await sender.setParameters(value);
           }
       return super.createOffer(options);
@@ -132,11 +140,17 @@ export async function prepareVideo(
   const disconnect = connectRenderer((state) => {
     latest = state;
   });
-  let publisher: ReturnType<typeof createLiveSession> | undefined, receiver: typeof publisher;
-  const processorFrames: { now: number; timestamp: number; metadata: unknown }[] = [];
+  let publisher: ReturnType<typeof createLiveSession> | undefined,
+    receiver: typeof publisher;
+  const processorFrames: {
+    now: number;
+    timestamp: number;
+    metadata: unknown;
+  }[] = [];
   let processorTrack: MediaStreamTrack | undefined,
     processorReader: ReadableStreamDefaultReader<VideoFrame> | undefined;
-  let secondary: SecondaryFixture | undefined, secondaryFrame: HTMLIFrameElement | undefined;
+  let secondary: SecondaryFixture | undefined,
+    secondaryFrame: HTMLIFrameElement | undefined;
   let frame = 0,
     videoFrame = 0,
     clock: ReturnType<typeof setInterval> | undefined;
@@ -163,7 +177,8 @@ export async function prepareVideo(
     lastPresented: number | undefined,
     callbacks = 0;
   const longTasks = new PerformanceObserver((list) => {
-    if (sampling) tasks.push(...list.getEntries().map((entry) => entry.duration));
+    if (sampling)
+      tasks.push(...list.getEntries().map((entry) => entry.duration));
   });
   longTasks.observe({ type: "longtask" });
   const close = () => {
@@ -205,7 +220,7 @@ export async function prepareVideo(
               queueMicrotask(() =>
                 message.peerId === "benchmark-two"
                   ? secondary!.receive(message)
-                  : receiver!.receive(message),
+                  : receiver!.receive(message)
               );
             else errors.push(JSON.stringify(message));
           },
@@ -214,7 +229,9 @@ export async function prepareVideo(
         ...options,
         send: (message) => {
           if (message.type === "liveSignal")
-            queueMicrotask(() => (external ? external.send(message) : publisher!.receive(message)));
+            queueMicrotask(() =>
+              external ? external.send(message) : publisher!.receive(message)
+            );
           else errors.push(JSON.stringify(message));
         },
       });
@@ -226,7 +243,8 @@ export async function prepareVideo(
           videoQuality: quality,
           videoFrameRate: frameRate,
         }));
-      if (hint && publisher) publisher.sharing()!.stream.getVideoTracks()[0]!.contentHint = hint;
+      if (hint && publisher)
+        publisher.sharing()!.stream.getVideoTracks()[0]!.contentHint = hint;
       receiver.play({
         type: "load",
         playbackId: "p",
@@ -240,22 +258,30 @@ export async function prepareVideo(
         secondaryFrame.style.cssText =
           "position:fixed;right:0;bottom:0;width:480px;height:270px;z-index:9999";
         secondaryFrame.src = location.href;
-        const loaded = new Promise<void>((resolve) => (secondaryFrame!.onload = () => resolve()));
+        const loaded = new Promise<void>(
+          (resolve) => (secondaryFrame!.onload = () => resolve())
+        );
         document.body.append(secondaryFrame);
         await loaded;
         const other = secondaryFrame.contentWindow as Window & {
-          prepareVideoReceiver: (bridge: ReceiverBridge) => Promise<SecondaryFixture>;
+          prepareVideoReceiver: (
+            bridge: ReceiverBridge
+          ) => Promise<SecondaryFixture>;
         };
         const preparing = other.prepareVideoReceiver({
           source,
           send: (message) => publisher!.receive(message),
         });
-        await until(() => !!(other as Window & { receiveVideo?: unknown }).receiveVideo);
+        await until(
+          () => !!(other as Window & { receiveVideo?: unknown }).receiveVideo
+        );
         secondary = {
           receive: (message) =>
-            (other as Window & { receiveVideo: (message: LiveSignalMessage) => void }).receiveVideo(
-              message,
-            ),
+            (
+              other as Window & {
+                receiveVideo: (message: LiveSignalMessage) => void;
+              }
+            ).receiveVideo(message),
           begin: async () => {},
           finish: async () => {},
           close() {},
@@ -277,17 +303,34 @@ export async function prepareVideo(
           type: "livePeers",
           sourceId: source.id,
           upload: false,
-          peers: [{ peerId: "benchmark", deviceId: "benchmark-receiver", picture: true, sound }],
+          peers: [
+            {
+              peerId: "benchmark",
+              deviceId: "benchmark-receiver",
+              picture: true,
+              sound,
+            },
+          ],
         });
       if (external)
-        (window as Window & { receiveVideo?: (message: LiveSignalMessage) => void }).receiveVideo =
-          (message) => receiver!.receive(message);
-    } else play({ type: "load", playbackId: "p", source: new URL(media, location.origin).href });
+        (
+          window as Window & {
+            receiveVideo?: (message: LiveSignalMessage) => void;
+          }
+        ).receiveVideo = (message) => receiver!.receive(message);
+    } else
+      play({
+        type: "load",
+        playbackId: "p",
+        source: new URL(media, location.origin).href,
+      });
     video = document.querySelector<HTMLVideoElement>(".player-video video")!;
     if (!video) throw new Error("Production player did not mount its video");
     video.muted = !sound;
     video.loop = true;
-    await until(() => video.readyState >= 3 && video.currentTime > 0 && !video.paused);
+    await until(
+      () => video.readyState >= 3 && video.currentTime > 0 && !video.paused
+    );
     if (bitrate && !bitrateAtOffer)
       for (const peer of peers)
         for (const sender of peer.getSenders())
@@ -302,12 +345,18 @@ export async function prepareVideo(
     if (jitter)
       for (const peer of peers)
         for (const receiver of peer.getReceivers())
-          if (receiver.track.kind === "video" && "jitterBufferTarget" in receiver)
+          if (
+            receiver.track.kind === "video" &&
+            "jitterBufferTarget" in receiver
+          )
             receiver.jitterBufferTarget = jitter === -1 ? null : jitter;
     if (audioJitter)
       for (const peer of peers)
         for (const receiver of peer.getReceivers())
-          if (receiver.track.kind === "audio" && "jitterBufferTarget" in receiver)
+          if (
+            receiver.track.kind === "audio" &&
+            "jitterBufferTarget" in receiver
+          )
             receiver.jitterBufferTarget = audioJitter;
     if (
       (window as Window & { probeFrames?: boolean }).probeFrames &&
@@ -335,13 +384,16 @@ export async function prepareVideo(
             processorFrames.push({
               now: performance.now(),
               timestamp: value.timestamp,
-              metadata: (value as VideoFrame & { metadata?: () => unknown }).metadata?.(),
+              metadata: (
+                value as VideoFrame & { metadata?: () => unknown }
+              ).metadata?.(),
             });
           value.close();
         }
       })().catch((error) => errors.push(String(error)));
     }
-    let audioContext: AudioContext | undefined, analyser: AnalyserNode | undefined;
+    let audioContext: AudioContext | undefined,
+      analyser: AnalyserNode | undefined;
     if (sound && video.srcObject instanceof MediaStream) {
       audioContext = new AudioContext();
       analyser = audioContext.createAnalyser();
@@ -352,7 +404,9 @@ export async function prepareVideo(
       if (!analyser) return 0;
       const samples = new Float32Array(analyser.fftSize);
       analyser.getFloatTimeDomainData(samples);
-      return Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
+      return Math.sqrt(
+        samples.reduce((sum, value) => sum + value * value, 0) / samples.length
+      );
     };
     const startupMs = performance.now() - started;
     await document.fonts.ready;
@@ -411,7 +465,10 @@ export async function prepareVideo(
         droppedFrames: quality.droppedVideoFrames,
         status: latest?.status,
         error: latest?.error,
-        capture: publisher?.sharing()?.stream.getVideoTracks()[0]?.getSettings(),
+        capture: publisher
+          ?.sharing()
+          ?.stream.getVideoTracks()[0]
+          ?.getSettings(),
       };
     };
     const stats = async () =>
@@ -420,12 +477,16 @@ export async function prepareVideo(
           peers.map(async (peer, peerIndex) =>
             [...(await peer.getStats()).values()]
               .filter((item) =>
-                ["inbound-rtp", "outbound-rtp", "media-source", "codec", "candidate-pair"].includes(
-                  item.type,
-                ),
+                [
+                  "inbound-rtp",
+                  "outbound-rtp",
+                  "media-source",
+                  "codec",
+                  "candidate-pair",
+                ].includes(item.type)
               )
-              .map((item) => ({ ...item, peerIndex })),
-          ),
+              .map((item) => ({ ...item, peerIndex }))
+          )
         )
       ).flat();
     const senders = () =>
@@ -433,7 +494,7 @@ export async function prepareVideo(
         peer
           .getSenders()
           .filter((sender) => sender.track)
-          .map((sender) => ({ peerIndex, ...parameters(sender) })),
+          .map((sender) => ({ peerIndex, ...parameters(sender) }))
       );
     const preWarmup = { ...health(), stats: await stats() };
     const preparedSenders = diagnostics ? senders() : null;
@@ -445,12 +506,15 @@ export async function prepareVideo(
       video.srcObject instanceof MediaStream
         ? (
             await Promise.all(
-              video.srcObject.getVideoTracks().map((track) => liveVideoPacingStats(track)),
+              video.srcObject
+                .getVideoTracks()
+                .map((track) => liveVideoPacingStats(track))
             )
           ).filter((value): value is VideoPacingStats => !!value)
         : [];
     let beforePacing: VideoPacingStats[];
-    let before: ReturnType<typeof health>, beforeStats: Awaited<ReturnType<typeof stats>>;
+    let before: ReturnType<typeof health>,
+      beforeStats: Awaited<ReturnType<typeof stats>>;
     return {
       startupMs,
       receive: (message: LiveSignalMessage) => receiver!.receive(message),
@@ -479,7 +543,10 @@ export async function prepareVideo(
               (stat) =>
                 stat.kind === "audio" &&
                 stat.type === type &&
-                stat[key] > (beforeStats.find((previous) => previous.id === stat.id)?.[key] ?? 0),
+                stat[key] >
+                  (beforeStats.find((previous) => previous.id === stat.id)?.[
+                    key
+                  ] ?? 0)
             );
           if (
             (!external && !publisher?.sharing()?.source.audio) ||
@@ -489,7 +556,7 @@ export async function prepareVideo(
             decodedAudioRms <= 0
           )
             errors.push(
-              "Sharing sound must remain live with advancing sent/received bytes and decoded audio energy",
+              "Sharing sound must remain live with advancing sent/received bytes and decoded audio energy"
             );
         }
         const total = after.totalFrames - before.totalFrames,
@@ -498,14 +565,19 @@ export async function prepareVideo(
           .filter(
             (stat) =>
               stat.kind === "video" &&
-              ["media-source", "outbound-rtp", "inbound-rtp"].includes(stat.type),
+              ["media-source", "outbound-rtp", "inbound-rtp"].includes(
+                stat.type
+              )
           )
           .map((stat) => {
             const previous = beforeStats.find(
-              (value) => value.peerIndex === stat.peerIndex && value.id === stat.id,
+              (value) =>
+                value.peerIndex === stat.peerIndex && value.id === stat.id
             );
             const delta = (key: string) =>
-              previous && typeof stat[key] === "number" && typeof previous[key] === "number"
+              previous &&
+              typeof stat[key] === "number" &&
+              typeof previous[key] === "number"
                 ? stat[key] - previous[key]
                 : null;
             const rate = (key: string) => {
@@ -517,8 +589,14 @@ export async function prepareVideo(
                 frames = delta(count);
               return value !== null && frames ? value / frames : null;
             };
-            const jitterDelay = perFrame("jitterBufferDelay", "jitterBufferEmittedCount"),
-              jitterTarget = perFrame("jitterBufferTargetDelay", "jitterBufferEmittedCount");
+            const jitterDelay = perFrame(
+                "jitterBufferDelay",
+                "jitterBufferEmittedCount"
+              ),
+              jitterTarget = perFrame(
+                "jitterBufferTargetDelay",
+                "jitterBufferEmittedCount"
+              );
             return {
               peerIndex: stat.peerIndex,
               type: stat.type,
@@ -527,9 +605,11 @@ export async function prepareVideo(
               decodedFps: rate("framesDecoded"),
               encoder: stat.encoderImplementation,
               decoder: stat.decoderImplementation,
-              bitsPerSecond: (rate("bytesSent") ?? rate("bytesReceived") ?? 0) * 8,
+              bitsPerSecond:
+                (rate("bytesSent") ?? rate("bytesReceived") ?? 0) * 8,
               jitterDelayMs: jitterDelay === null ? null : jitterDelay * 1000,
-              jitterTargetMs: jitterTarget === null ? null : jitterTarget * 1000,
+              jitterTargetMs:
+                jitterTarget === null ? null : jitterTarget * 1000,
               meanQp: perFrame("qpSum", "framesEncoded"),
             };
           });
@@ -555,7 +635,9 @@ export async function prepareVideo(
           droppedPercent: total ? (dropped / total) * 100 : null,
           videoFps: (total - dropped) / seconds,
           presentedFps:
-            firstPresented === undefined ? 0 : (lastPresented! - firstPresented) / seconds,
+            firstPresented === undefined
+              ? 0
+              : (lastPresented! - firstPresented) / seconds,
           callbacks,
           frameMs: summary(gaps),
           uiFps: gaps.length / seconds,
@@ -573,7 +655,7 @@ export async function prepareVideo(
               .map((receiver) => ({
                 supported: "jitterBufferTarget" in receiver,
                 target: receiver.jitterBufferTarget,
-              })),
+              }))
           ),
         };
         Object.assign(
@@ -588,7 +670,7 @@ export async function prepareVideo(
                 dimensions: [...dimensions],
                 timingTruncated: timings.length === 4096,
               }
-            : {},
+            : {}
         );
         const other = await secondary?.finish();
         close();

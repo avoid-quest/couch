@@ -1,5 +1,6 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
+
 import { createTvRemote } from "../src/server/remote";
 import type { ServerMessage } from "../src/shared/protocol";
 
@@ -16,8 +17,15 @@ test("TV text capabilities use Core's registry and replies belong to the current
       socket,
       JSON.stringify({
         type: "textFocus",
-        field: { kind, token, value: "", label: "Password", maxLength: 99999, submit: true },
-      }),
+        field: {
+          kind,
+          token,
+          value: "",
+          label: "Password",
+          maxLength: 99999,
+          submit: true,
+        },
+      })
     );
   focus("controller", "find", "forged");
   assert.equal(remote.field("tv"), null);
@@ -37,12 +45,20 @@ test("TV text capabilities use Core's registry and replies belong to the current
   if (request.type !== "text") throw new Error("Expected text relay");
   remote.receive(
     "controller",
-    JSON.stringify({ type: "textResult", requestId: request.requestId, ok: true }),
+    JSON.stringify({
+      type: "textResult",
+      requestId: request.requestId,
+      ok: true,
+    })
   );
   current = "replacement";
   remote.receive(
     "tv",
-    JSON.stringify({ type: "textResult", requestId: request.requestId, ok: true }),
+    JSON.stringify({
+      type: "textResult",
+      requestId: request.requestId,
+      ok: true,
+    })
   );
   await assert.rejects(accepted, /moved on/);
   focus("replacement", "find", "next");

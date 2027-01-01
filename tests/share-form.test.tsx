@@ -1,7 +1,13 @@
 import { beforeEach, expect, mock, test } from "bun:test";
+
 import { isValidElement, type ReactNode } from "react";
+
 import type { ClientSessionState } from "../src/client/session/session";
-import type { Action, DeviceSummary, PlaybackSummary } from "../src/shared/protocol";
+import type {
+  Action,
+  DeviceSummary,
+  PlaybackSummary,
+} from "../src/shared/protocol";
 
 let hooks: { current: unknown }[] = [],
   at = 0;
@@ -19,9 +25,15 @@ mock.module("react", () => ({
   useSyncExternalStore: (_: unknown, read: () => unknown) => read(),
 }));
 const router = await import("@tanstack/react-router");
-mock.module("@tanstack/react-router", () => ({ ...router, useNavigate: () => () => {} }));
+mock.module("@tanstack/react-router", () => ({
+  ...router,
+  useNavigate: () => () => {},
+}));
 const deviceIds = await import("../src/client/session/device-id");
-mock.module("../src/client/session/device-id", () => ({ ...deviceIds, deviceId: () => "here" }));
+mock.module("../src/client/session/device-id", () => ({
+  ...deviceIds,
+  deviceId: () => "here",
+}));
 let state: Partial<ClientSessionState> = {},
   sent: Action[] = [];
 const send = async (action: Action) => void sent.push(action);
@@ -40,7 +52,8 @@ mock.module("../src/client/session/session-context", () => ({
   }),
 }));
 const { ShareForm } = await import("../src/client/sections/share/ShareForm");
-const { LiveDetails } = await import("../src/client/sections/share/LiveMetadata");
+const { LiveDetails } =
+  await import("../src/client/sections/share/LiveMetadata");
 const { shareKinds } = await import("../src/client/sections/share/share");
 
 type Props = Record<string, unknown> & { children?: ReactNode };
@@ -52,17 +65,29 @@ const elements = (node: ReactNode): Props[] => {
 const render = () => {
   at = 0;
   const all = elements(
-    ShareForm({ kind: shareKinds[0]!, canShareSound: true, head: () => null, onDone() {} }),
+    ShareForm({
+      kind: shareKinds[0]!,
+      canShareSound: true,
+      head: () => null,
+      onDone() {},
+    })
   );
-  const places = all.find((props) => props["aria-labelledby"] === "share-play-on")!;
+  const places = all.find(
+    (props) => props["aria-labelledby"] === "share-play-on"
+  )!;
   return {
     chosen: places.value,
     choose: places.onValueChange as (ids: string[]) => void,
     canStart: !all.find((props) => props.type === "submit")!.disabled,
-    start: all.find((props) => props.onSubmit)!.onSubmit as (event: object) => void,
+    start: all.find((props) => props.onSubmit)!.onSubmit as (
+      event: object
+    ) => void,
   };
 };
-const device = (id: string, extra: Partial<DeviceSummary> = {}): DeviceSummary => ({
+const device = (
+  id: string,
+  extra: Partial<DeviceSummary> = {}
+): DeviceSummary => ({
   id,
   name: id,
   online: true,
@@ -101,7 +126,10 @@ test("what somebody chose stays, also busy, and also nothing", () => {
 });
 
 test("a muted device is heard once the share plays there", async () => {
-  state = { ...state, devices: [device("here"), { ...tv, muted: true }, device("phone")] };
+  state = {
+    ...state,
+    devices: [device("here"), { ...tv, muted: true }, device("phone")],
+  };
   render().choose(["tv", "phone"]);
   render().start({ preventDefault() {} });
   await new Promise((resolve) => setTimeout(resolve));
@@ -113,16 +141,26 @@ test("a muted device is heard once the share plays there", async () => {
 });
 
 test("the pencil rests while a new title is on its way, so closing it can't take that back", async () => {
-  const source = { id: "gig", deviceId: "here", name: "", kind: "microphone" } as const;
+  const source = {
+    id: "gig",
+    deviceId: "here",
+    name: "",
+    kind: "microphone",
+  } as const;
   const details = () => {
     at = 0;
     const all = elements(
-      LiveDetails({ source: { ...source, audio: true, video: false }, title: "Old" }),
+      LiveDetails({
+        source: { ...source, audio: true, video: false },
+        title: "Old",
+      })
     );
     return {
       pencil: all.find((props) => props["aria-label"] === "Change the title")!,
       fields: all.filter((props) => typeof props.of === "string"),
-      submit: all.find((props) => props.onSubmit)!.onSubmit as (event: object) => void,
+      submit: all.find((props) => props.onSubmit)!.onSubmit as (
+        event: object
+      ) => void,
     };
   };
   (details().pencil.onClick as () => void)();

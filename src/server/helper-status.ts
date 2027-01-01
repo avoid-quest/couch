@@ -1,6 +1,8 @@
-import { Predicate } from "effect";
 import { mkdir, open, readFile, rename } from "node:fs/promises";
 import { dirname, join } from "node:path";
+
+import { Predicate } from "effect";
+
 import type { Helper } from "./helpers";
 
 export type SelectedHelper = {
@@ -64,7 +66,9 @@ export async function readStatus(directory: string): Promise<HelperStatus> {
     const choice = Predicate.isObject(selected) ? selected[name] : null;
     if (
       Predicate.isObject(choice) &&
-      (choice.origin === "system" || choice.origin === "managed" || choice.origin === "bundled") &&
+      (choice.origin === "system" ||
+        choice.origin === "managed" ||
+        choice.origin === "bundled") &&
       typeof choice.version === "string" &&
       typeof choice.path === "string" &&
       typeof choice.verifiedAt === "string"
@@ -80,11 +84,20 @@ export async function readStatus(directory: string): Promise<HelperStatus> {
     const copies = Predicate.isObject(managed) ? managed[name] : null;
     if (Predicate.isObject(copies))
       status.managed[name] = Object.fromEntries(
-        Object.entries(copies).flatMap(([version, copy]): Array<[string, ManagedCopy]> =>
-          Predicate.isObject(copy)
-            ? [[version, { sha256: text(copy.sha256), installedAt: text(copy.installedAt) }]]
-            : [],
-        ),
+        Object.entries(copies).flatMap(
+          ([version, copy]): Array<[string, ManagedCopy]> =>
+            Predicate.isObject(copy)
+              ? [
+                  [
+                    version,
+                    {
+                      sha256: text(copy.sha256),
+                      installedAt: text(copy.installedAt),
+                    },
+                  ],
+                ]
+              : []
+        )
       );
   }
   return status;
@@ -92,7 +105,10 @@ export async function readStatus(directory: string): Promise<HelperStatus> {
 
 let writing = Promise.resolve();
 
-export function updateStatus(directory: string, change: (status: HelperStatus) => void) {
+export function updateStatus(
+  directory: string,
+  change: (status: HelperStatus) => void
+) {
   writing = writing
     .then(async () => {
       const status = await readStatus(directory);
@@ -100,7 +116,9 @@ export function updateStatus(directory: string, change: (status: HelperStatus) =
       await writeJson(join(directory, "status.json"), status);
     })
     .catch((error: Error) =>
-      console.error(`Couch helpers: couldn't record the helpers' status: ${error.message}`),
+      console.error(
+        `Couch helpers: couldn't record the helpers' status: ${error.message}`
+      )
     );
   return writing;
 }

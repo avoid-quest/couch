@@ -1,6 +1,8 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomUUID } from "node:crypto";
+
 import WebSocket from "ws";
+
 import {
   directUploadHeader,
   type NativeBufferFrames,
@@ -28,12 +30,15 @@ export type NativeCaptureFormat = {
 
 export async function prepareNativeCapture(
   child: ChildProcessWithoutNullStreams,
-  requested: Pick<NativeCaptureFormat, "sampleRate" | "requestedCallbackFrames"> & {
+  requested: Pick<
+    NativeCaptureFormat,
+    "sampleRate" | "requestedCallbackFrames"
+  > & {
     channelMap?: NativeChannelMap;
   },
   failed: (error: Error) => void,
   observed: (event: Record<string, unknown>) => void = () => {},
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ) {
   let stopped = false,
     accepting = false,
@@ -57,7 +62,9 @@ export async function prepareNativeCapture(
       timer: ReturnType<typeof setTimeout>;
     }
   >();
-  const closed = new Promise<void>((resolve) => child.once("close", () => resolve()));
+  const closed = new Promise<void>((resolve) =>
+    child.once("close", () => resolve())
+  );
   const wait = (key: string, timeoutMs = 2000) =>
     new Promise<Record<string, unknown>>((resolve, reject) => {
       if (stopped) return reject(new Error("Native capture stopped."));
@@ -81,9 +88,11 @@ export async function prepareNativeCapture(
       socket?.terminate();
       child.stdin.end("stop\n");
       stopTimer = setTimeout(() => {
-        if (child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
+        if (child.exitCode === null && child.signalCode === null)
+          child.kill("SIGTERM");
         killTimer = setTimeout(() => {
-          if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+          if (child.exitCode === null && child.signalCode === null)
+            child.kill("SIGKILL");
         }, 2000);
       }, 2000);
     }
@@ -91,14 +100,23 @@ export async function prepareNativeCapture(
   };
   const fail = (reason: unknown) => {
     if (stopped) return;
-    const error = reason instanceof Error ? reason : new Error("Native capture failed.");
+    const error =
+      reason instanceof Error ? reason : new Error("Native capture failed.");
     void stop();
     failed(error);
   };
-  child.on("error", () => fail(new Error("The native capture helper could not run.")));
-  child.stdin.on("error", () => fail(new Error("The native capture control pipe closed.")));
-  child.stdout.on("error", () => fail(new Error("The native capture audio pipe closed.")));
-  child.stderr.on("error", () => fail(new Error("The native capture status pipe closed.")));
+  child.on("error", () =>
+    fail(new Error("The native capture helper could not run."))
+  );
+  child.stdin.on("error", () =>
+    fail(new Error("The native capture control pipe closed."))
+  );
+  child.stdout.on("error", () =>
+    fail(new Error("The native capture audio pipe closed."))
+  );
+  child.stderr.on("error", () =>
+    fail(new Error("The native capture status pipe closed."))
+  );
   child.once("close", () => {
     if (!stopped) fail(new Error("The audio input stopped."));
     clearTimeout(stopTimer);
@@ -115,7 +133,8 @@ export async function prepareNativeCapture(
   child.stderr.on("data", (chunk: string) => {
     try {
       control += chunk;
-      if (control.length > 16_384) throw new Error("Native capture status exceeded its limit.");
+      if (control.length > 16_384)
+        throw new Error("Native capture status exceeded its limit.");
       let newline: number;
       while ((newline = control.indexOf("\n")) >= 0) {
         const line = control.slice(0, newline);
@@ -131,10 +150,14 @@ export async function prepareNativeCapture(
           throw new Error(
             event.reason === "channels"
               ? "Those input channels are unavailable. Refresh inputs and choose an available channel or stereo pair."
-              : (event.reason === "capture" && captureErrors[Number(event.captureError)]) ||
-                  "The audio input stopped.",
+              : (event.reason === "capture" &&
+                  captureErrors[Number(event.captureError)]) ||
+                  "The audio input stopped."
           );
-        const key = event.event === "clock" ? `clock:${event.nonce}` : String(event.event);
+        const key =
+          event.event === "clock"
+            ? `clock:${event.nonce}`
+            : String(event.event);
         const entry = waiters.get(key);
         if (!entry) throw new Error("Unexpected native capture response.");
         clearTimeout(entry.timer);
@@ -169,13 +192,17 @@ export async function prepareNativeCapture(
           throw new Error("Invalid native PCM format.");
         if (pending.length < bytes) break;
         const packet = pending.subarray(0, bytes);
-        if (packet.readUInt32LE(12) !== sequence || packet.readBigUInt64LE(16) !== BigInt(position))
+        if (
+          packet.readUInt32LE(12) !== sequence ||
+          packet.readBigUInt64LE(16) !== BigInt(position)
+        )
           throw new Error("Native PCM lost its sample order.");
         if (socket.bufferedAmount + bytes <= 192_000) {
           const outgoing = muted ? Buffer.from(packet) : packet;
           if (muted) outgoing.fill(0, 40);
           socket.send(outgoing, (error) => {
-            if (error) fail(new Error("The native capture upload disconnected."));
+            if (error)
+              fail(new Error("The native capture upload disconnected."));
           });
         }
         sequence++;
@@ -208,7 +235,7 @@ export async function prepareNativeCapture(
       event.channelMap.some((channel, index) => channel !== channelMap[index])
     )
       throw new Error(
-        "The native input did not select the requested channels. Update Couch and choose the input again.",
+        "The native input did not select the requested channels. Update Couch and choose the input again."
       );
     const format = event as unknown as NativeCaptureFormat;
     const clock = async () => {
@@ -253,12 +280,16 @@ export async function prepareNativeCapture(
             followRedirects: true,
             maxRedirects: 1,
           }));
-          connection.on("error", () => fail(new Error("The native capture upload disconnected.")));
-          connection.on("close", () => fail(new Error("Couch stopped the native capture upload.")));
+          connection.on("error", () =>
+            fail(new Error("The native capture upload disconnected."))
+          );
+          connection.on("close", () =>
+            fail(new Error("Couch stopped the native capture upload."))
+          );
           await new Promise<void>((resolve, reject) => {
             const timer = setTimeout(
               () => reject(new Error("The capture upload could not connect.")),
-              2000,
+              2000
             );
             connection.once("open", () => {
               clearTimeout(timer);
@@ -284,10 +315,12 @@ export async function prepareNativeCapture(
                 if (error) reject(error);
                 else resolve(value!);
               };
-              const disconnected = () => finish(new Error("The capture clock connection closed."));
+              const disconnected = () =>
+                finish(new Error("The capture clock connection closed."));
               const timer = setTimeout(
-                () => finish(new Error("The capture clock exchange timed out.")),
-                2000,
+                () =>
+                  finish(new Error("The capture clock exchange timed out.")),
+                2000
               );
               const message = (data: WebSocket.RawData) => {
                 try {
@@ -309,16 +342,24 @@ export async function prepareNativeCapture(
             });
             const now = await clock(),
               rttUs = now - clientUs;
-            if (rttUs < 0) throw new Error("The native capture clock moved backward.");
+            if (rttUs < 0)
+              throw new Error("The native capture clock moved backward.");
             if (rttUs < best.rttUs)
-              best = { rttUs, offsetUs: Math.round(serverUs - (now + clientUs) / 2) };
+              best = {
+                rttUs,
+                offsetUs: Math.round(serverUs - (now + clientUs) / 2),
+              };
           }
           if (stopped || best.rttUs > 100_000)
-            throw new Error("The native capture clock could not be synchronized.");
+            throw new Error(
+              "The native capture clock could not be synchronized."
+            );
           connection.on("message", () =>
-            fail(new Error("Couch rejected the native capture upload.")),
+            fail(new Error("Couch rejected the native capture upload."))
           );
-          connection.send(JSON.stringify({ type: "start", generation: randomUUID(), ...best }));
+          connection.send(
+            JSON.stringify({ type: "start", generation: randomUUID(), ...best })
+          );
           const started = wait("started");
           accepting = true;
           child.stdin.write("start\n");
@@ -328,9 +369,15 @@ export async function prepareNativeCapture(
             !Number.isInteger(running.ownerHalBufferFrames) ||
             running.ownerHalBufferFrames < 1
           )
-            throw new Error("Native capture did not report its running buffer.");
+            throw new Error(
+              "Native capture did not report its running buffer."
+            );
           format.ownerHalBufferFrames = running.ownerHalBufferFrames;
-          observed({ event: "upload-clock", ...best, uncertaintyUs: best.rttUs / 2 });
+          observed({
+            event: "upload-clock",
+            ...best,
+            uncertaintyUs: best.rttUs / 2,
+          });
           return best;
         } catch (error) {
           fail(error);

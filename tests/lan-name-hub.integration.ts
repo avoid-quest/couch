@@ -1,23 +1,26 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import dns from "node:dns/promises";
-import os, { networkInterfaces, tmpdir } from "node:os";
-import { syncBuiltinESMExports } from "node:module";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { join } from "node:path";
 import { get } from "node:https";
+import { syncBuiltinESMExports } from "node:module";
+import os, { networkInterfaces, tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
+
 import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
 
-const candidate = Object.entries(networkInterfaces()).find(([name, entries]) => {
-  try {
-    selectLan({ [name]: entries }, name);
-    return true;
-  } catch {
-    return false;
+const candidate = Object.entries(networkInterfaces()).find(
+  ([name, entries]) => {
+    try {
+      selectLan({ [name]: entries }, name);
+      return true;
+    } catch {
+      return false;
+    }
   }
-});
+);
 test(
   "Core admits and certifies its detected name, exposes it in Settings, and preserves customization",
   { skip: !candidate, timeout: 10000 },
@@ -32,16 +35,21 @@ test(
     t.mock.method(os, "hostname", () => "couch.example.home.arpa");
     t.mock.method(dns, "lookup", async (host: string) => {
       await sleep(20);
-      return ["couch.example.home.arpa", "cinema.example.home.arpa"].includes(host)
+      return ["couch.example.home.arpa", "cinema.example.home.arpa"].includes(
+        host
+      )
         ? [{ address, family: 4 }]
         : [];
     });
     syncBuiltinESMExports();
     const fetchLocal = globalThis.fetch;
-    t.mock.method(globalThis, "fetch", (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
-      new URL(String(input)).hostname === "127.0.0.1"
-        ? fetchLocal(input, init)
-        : Promise.resolve(new Response("")),
+    t.mock.method(
+      globalThis,
+      "fetch",
+      (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
+        new URL(String(input)).hostname === "127.0.0.1"
+          ? fetchLocal(input, init)
+          : Promise.resolve(new Response(""))
     );
     const hostToken = "h".repeat(64);
     let hub: Awaited<ReturnType<typeof createHub>> | undefined;
@@ -94,12 +102,15 @@ test(
           (response) => {
             response.resume();
             response.on("end", () => resolve(response.statusCode));
-          },
+          }
         ).on("error", reject);
       });
     assert.equal(await secure(), 200);
     const custom = `http://cinema.example.home.arpa:${port}`;
-    assert.deepEqual(await settings(custom, automatic), { domain: custom, suggested: "" });
+    assert.deepEqual(await settings(custom, automatic), {
+      domain: custom,
+      suggested: "",
+    });
     assert.deepEqual(hub.urls, [
       `https://cinema.example.home.arpa:${port}`,
       `https://${address}:${port}`,
@@ -107,9 +118,9 @@ test(
     assert.equal(
       await secure(),
       200,
-      "the administrator's previous automatic address must survive customization",
+      "the administrator's previous automatic address must survive customization"
     );
     assert.deepEqual(await settings(""), { domain: "", suggested: suggestion });
     assert.deepEqual(hub.urls, [automatic, `https://${address}:${port}`]);
-  },
+  }
 );

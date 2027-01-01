@@ -1,10 +1,17 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
-import { serverNowUs } from "@sonn-audio/node-sendspin";
-import { validateCapturePacket, type CaptureAudioPacket } from "./capture-audio";
-import { opusDuration, ownMemory, tsOpusPackets } from "./audio-packets";
 
-export type Ffmpeg = () => Promise<string | { path: string; release: () => void }>;
+import { serverNowUs } from "@sonn-audio/node-sendspin";
+
+import { opusDuration, ownMemory, tsOpusPackets } from "./audio-packets";
+import {
+  validateCapturePacket,
+  type CaptureAudioPacket,
+} from "./capture-audio";
+
+export type Ffmpeg = () => Promise<
+  string | { path: string; release: () => void }
+>;
 type Wire = "opus" | "pcm";
 type Event =
   | { type: "chunk"; wire: Wire; at: number; duration: number; data: Buffer }
@@ -55,7 +62,7 @@ export function createScheduledCapture(
   ffmpeg: Ffmpeg,
   failed: (error: string) => void,
   childStarted?: (child: ChildProcess) => void,
-  relaxed = false,
+  relaxed = false
 ) {
   const opusMs = relaxed ? 60 : liveFrameMs.opus,
     pcmMs = relaxed ? 100 : liveFrameMs.pcm;
@@ -94,13 +101,16 @@ export function createScheduledCapture(
   const anchorAt = (offset: number) =>
     anchors.findLast((block) => block.offset <= offset + 1) ?? anchors[0]!;
   const cutAfter = (offset: number) =>
-    anchors.find((block) => block.cut && block.offset > offset + 1)?.offset ?? Infinity;
+    anchors.find((block) => block.cut && block.offset > offset + 1)?.offset ??
+    Infinity;
   const feed = () => {
     if (child && waiting.length && performance.now() - movedAt > stuckMs)
       return fail("The capture encoder cannot keep up with audio.");
     const us = 1e6 / format!.sampleRate,
       encoded: Wire[] = passesPcm() ? ["opus"] : ["opus", "pcm"],
-      latestUs = Math.max(...[...listeners.values()].flatMap((playsUs) => encoded.map(playsUs))),
+      latestUs = Math.max(
+        ...[...listeners.values()].flatMap((playsUs) => encoded.map(playsUs))
+      ),
       keptUs = latestUs === -Infinity ? 1e6 : latestUs;
     const endUs = ({ pcm, channels, capturedAtUs }: CaptureAudioPacket) =>
       capturedAtUs + (pcm.length / channels) * us;
@@ -115,7 +125,9 @@ export function createScheduledCapture(
         at: capturedAtUs,
         cut: fedFrames > 0 && samplePosition !== fedTo,
       });
-      child.stdin!.write(Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength));
+      child.stdin!.write(
+        Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength)
+      );
       fedFrames += pcm.length / channels;
       fedTo = samplePosition + pcm.length / channels;
     }
@@ -135,7 +147,13 @@ export function createScheduledCapture(
     const send = () => {
       if (!bytes) return;
       const data = ownMemory(Buffer.concat(parts, bytes));
-      emit({ type: "chunk", wire: "pcm", at, duration: (bytes / 192) * 1000, data });
+      emit({
+        type: "chunk",
+        wire: "pcm",
+        at,
+        duration: (bytes / 192) * 1000,
+        data,
+      });
       parts = [];
       bytes = 0;
     };
@@ -160,7 +178,10 @@ export function createScheduledCapture(
     let lease: { path: string; release(): void } | undefined;
     try {
       const selected = await ffmpeg();
-      lease = typeof selected === "string" ? { path: selected, release() {} } : selected;
+      lease =
+        typeof selected === "string"
+          ? { path: selected, release() {} }
+          : selected;
       if (closed || error || generation !== attempt) return;
       const process = (child = spawn(
         lease.path,
@@ -203,12 +224,15 @@ export function createScheduledCapture(
           "-flush_packets",
           "1",
           "pipe:1",
-          ...(passed ? [] : ["-map", "[pcm]", "-c:a", "pcm_s16le", "-f", "s16le", "pipe:3"]),
+          ...(passed
+            ? []
+            : ["-map", "[pcm]", "-c:a", "pcm_s16le", "-f", "s16le", "pipe:3"]),
         ],
-        { stdio: ["pipe", "pipe", "pipe", "pipe"] },
+        { stdio: ["pipe", "pipe", "pipe", "pipe"] }
       ));
       process.on("error", () => {
-        if (child === process) fail("Couch could not start the capture encoder.");
+        if (child === process)
+          fail("Couch could not start the capture encoder.");
       });
       childStarted?.(process);
       process.once("close", lease.release);
@@ -218,15 +242,27 @@ export function createScheduledCapture(
         pcmOffset = 0,
         diagnostic = "",
         pcm: Buffer = Buffer.alloc(0);
-      const output = (wire: "opus" | "pcm", offset: number, duration: number, data: Buffer) => {
+      const output = (
+        wire: "opus" | "pcm",
+        offset: number,
+        duration: number,
+        data: Buffer
+      ) => {
         if (child !== process) return;
         const { offset: from, at } = anchorAt(offset);
         if (cutAfter(offset) >= offset + duration - 1 || wire === "pcm")
-          emit({ type: "chunk", wire, at: Math.round(at + offset - from), duration, data });
+          emit({
+            type: "chunk",
+            wire,
+            at: Math.round(at + offset - from),
+            duration,
+            data,
+          });
         if (wire === "opus") opusOffset += duration;
         else pcmOffset += duration;
         encodedUs = passed ? opusOffset : Math.min(opusOffset, pcmOffset);
-        while (anchors[1] && anchors[1].offset <= encodedUs + 1) anchors.shift();
+        while (anchors[1] && anchors[1].offset <= encodedUs + 1)
+          anchors.shift();
         movedAt = performance.now();
         feed();
       };
@@ -241,7 +277,9 @@ export function createScheduledCapture(
           packets(data);
         } catch (error) {
           fail(
-            error instanceof Error ? error.message : "The capture encoder sent a broken stream.",
+            error instanceof Error
+              ? error.message
+              : "The capture encoder sent a broken stream."
           );
         }
       });
@@ -249,7 +287,10 @@ export function createScheduledCapture(
         if (child !== process) return;
         pcm = Buffer.concat([pcm, bytes]);
         for (;;) {
-          const frames = Math.min(pcmMs * 48, Math.ceil((cutAfter(pcmOffset) - pcmOffset) * 0.048));
+          const frames = Math.min(
+            pcmMs * 48,
+            Math.ceil((cutAfter(pcmOffset) - pcmOffset) * 0.048)
+          );
           if (pcm.length < frames * 4) break;
           const data = ownMemory(pcm.subarray(0, frames * 4));
           pcm = pcm.subarray(frames * 4);
@@ -260,17 +301,21 @@ export function createScheduledCapture(
         diagnostic = (diagnostic + String(data)).slice(-1024);
       });
       (process.stdin as Writable).on("error", () => {
-        if (child === process) fail("The capture encoder stopped accepting audio.");
+        if (child === process)
+          fail("The capture encoder stopped accepting audio.");
       });
       process.on("close", () => {
-        if (child === process) fail(`The capture encoder stopped. ${diagnostic.trim()}`);
+        if (child === process)
+          fail(`The capture encoder stopped. ${diagnostic.trim()}`);
       });
       process.stdin!.write(captureWaveHeader(input.sampleRate, input.channels));
       movedAt = performance.now();
       feed();
     } catch (reason) {
       if (generation === attempt)
-        fail(reason instanceof Error ? reason.message : "Capture encoding failed.");
+        fail(
+          reason instanceof Error ? reason.message : "Capture encoding failed."
+        );
     } finally {
       lease?.release();
       if (generation === attempt) starting = false;
@@ -302,23 +347,32 @@ export function createScheduledCapture(
           starting = false;
           emit({ type: "reset", longerUs });
         }
-        if (packet.sampleRate !== format!.sampleRate || packet.channels !== format!.channels)
+        if (
+          packet.sampleRate !== format!.sampleRate ||
+          packet.channels !== format!.channels
+        )
           throw new Error("Capture format changed without a new generation.");
         const gap = packet.samplePosition - nextSample;
         if (packet.sequence <= sequence || gap < 0)
           throw new Error("Capture samples are missing or out of order.");
         const blocks: CaptureAudioPacket[] = [],
           frame = Math.floor(packet.sampleRate / 200);
-        for (let left = gap > packet.sampleRate ? 0 : gap; left > 0; left -= frame)
+        for (
+          let left = gap > packet.sampleRate ? 0 : gap;
+          left > 0;
+          left -= frame
+        )
           blocks.push({
             ...packet,
             samplePosition: packet.samplePosition - left,
-            capturedAtUs: packet.capturedAtUs - (left / packet.sampleRate) * 1e6,
+            capturedAtUs:
+              packet.capturedAtUs - (left / packet.sampleRate) * 1e6,
             pcm: new Float32Array(Math.min(left, frame) * packet.channels),
           });
         blocks.push(packet);
         sequence = packet.sequence;
-        nextSample = packet.samplePosition + packet.pcm.length / packet.channels;
+        nextSample =
+          packet.samplePosition + packet.pcm.length / packet.channels;
         if (!waiting.length) movedAt = performance.now();
         if (passesPcm()) blocks.forEach(passPcm);
         waiting.push(...blocks);
@@ -326,15 +380,21 @@ export function createScheduledCapture(
         feed();
         return !closed && !error;
       } catch (reason) {
-        fail(reason instanceof Error ? reason.message : "Invalid capture audio.");
+        fail(
+          reason instanceof Error ? reason.message : "Invalid capture audio."
+        );
         return false;
       }
     },
-    subscribe(listener: (event: Event) => void, playsUs: (wire: Wire) => number = () => Infinity) {
+    subscribe(
+      listener: (event: Event) => void,
+      playsUs: (wire: Wire) => number = () => Infinity
+    ) {
       listeners.set(listener, playsUs);
       if (error)
         queueMicrotask(() => {
-          if (listeners.has(listener)) listener({ type: "error", error: error! });
+          if (listeners.has(listener))
+            listener({ type: "error", error: error! });
         });
       return () => {
         listeners.delete(listener);

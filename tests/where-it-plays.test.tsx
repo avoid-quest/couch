@@ -1,6 +1,8 @@
 import { expect, mock, test } from "bun:test";
+
 import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+
 import type { ClientSessionState } from "../src/client/session/session";
 import type { SessionGateValue } from "../src/client/session/session-context";
 
@@ -14,8 +16,10 @@ mock.module("@avoid.quest/ui", () => ({
     return real.Sheet(props);
   },
 }));
-const { DevicesButton } = await import("../src/client/sections/mixer/DevicesButton");
-const { SessionGateContext } = await import("../src/client/session/gate-context");
+const { DevicesButton } =
+  await import("../src/client/sections/mixer/DevicesButton");
+const { SessionGateContext } =
+  await import("../src/client/session/gate-context");
 const { choosesHere } = await import("../src/client/session/where-it-plays");
 const { loadDeviceId } = await import("../src/client/session/device-id");
 await loadDeviceId();
@@ -36,7 +40,9 @@ const waiting = (choosing: number, sharing = devices) =>
     playback: "p",
     player: { playbackId: null },
     outputs: [],
-    queue: [{ id: "e", title: "Mac · Screen", source: "live:s", liveSourceId: "s" }],
+    queue: [
+      { id: "e", title: "Mac · Screen", source: "live:s", liveSourceId: "s" },
+    ],
     currentEntryId: "e",
     devices: sharing,
     playbacks: [
@@ -49,7 +55,15 @@ const waiting = (choosing: number, sharing = devices) =>
         choosing,
       },
     ],
-    liveSources: [{ id: "s", deviceId: "mac", name: "Mac · Screen", audio: true, video: true }],
+    liveSources: [
+      {
+        id: "s",
+        deviceId: "mac",
+        name: "Mac · Screen",
+        audio: true,
+        video: true,
+      },
+    ],
   }) as unknown as ClientSessionState;
 
 test("a closed mixer stays closed when Now Playing replaces the mini player, and a new request opens it once", () => {
@@ -63,8 +77,12 @@ test("a closed mixer stays closed when Now Playing replaces the mini player, and
     sheets.length = 0;
     renderToStaticMarkup(
       <SessionGateContext.Provider value={gate as unknown as SessionGateValue}>
-        <DevicesButton state={state} run={async () => true} className={className} />
-      </SessionGateContext.Provider>,
+        <DevicesButton
+          state={state}
+          run={async () => true}
+          className={className}
+        />
+      </SessionGateContext.Provider>
     );
     expect(sheets.length).toBe(1);
     return sheets[0]!;
@@ -77,10 +95,10 @@ test("a closed mixer stays closed when Now Playing replaces the mini player, and
     mount(
       waiting(
         1,
-        devices.map((device) => ({ ...device, volume: 70 })),
+        devices.map((device) => ({ ...device, volume: 70 }))
       ),
-      "size-11",
-    ).open,
+      "size-11"
+    ).open
   ).toBe(false);
   expect(mount(waiting(1)).open).toBe(false);
   const again = mount(waiting(2), "size-11");
@@ -103,19 +121,28 @@ test("only a successful Play whose destination is the playing source's publisher
     ],
     liveSources: waiting(0).liveSources,
   } as unknown as ClientSessionState;
-  const before = { ...playing, playsOn: { deviceId: "mac" } } as ClientSessionState;
+  const before = {
+    ...playing,
+    playsOn: { deviceId: "mac" },
+  } as ClientSessionState;
   const play = { type: "playLive", sourceId: "s" } as const;
-  expect(choosesHere({ ...play, deviceId: "mac" }, playing, playing)).toBe(true);
+  expect(choosesHere({ ...play, deviceId: "mac" }, playing, playing)).toBe(
+    true
+  );
   expect(choosesHere(play, before, playing)).toBe(true);
   expect(choosesHere(play, playing, playing)).toBe(false);
   expect(choosesHere({ ...play, deviceId: "tv" }, before, playing)).toBe(false);
-  expect(choosesHere({ ...play, deviceId: "mac", playNow: false }, before, playing)).toBe(false);
-  expect(choosesHere({ ...play, deviceId: "mac" }, before, waiting(4))).toBe(false);
+  expect(
+    choosesHere({ ...play, deviceId: "mac", playNow: false }, before, playing)
+  ).toBe(false);
+  expect(choosesHere({ ...play, deviceId: "mac" }, before, waiting(4))).toBe(
+    false
+  );
   expect(
     choosesHere({ ...play, deviceId: "mac" }, before, {
       ...playing,
       playback: "q",
-    } as ClientSessionState),
+    } as ClientSessionState)
   ).toBe(false);
   expect(choosesHere({ ...play, deviceId: "mac" }, before, null)).toBe(false);
 });
@@ -126,12 +153,17 @@ test("with shared requests off, a waiting source opens only in the window that p
     choosesHere(
       { type: "playLive", sourceId: "s" },
       { ...state, playsOn: { deviceId: "mac" } },
-      state,
-    ),
+      state
+    )
   ).toBe(true);
   expect(choosesHere({ type: "play", entryId: "e" }, state, state)).toBe(true);
-  expect(choosesHere({ type: "play", entryId: "different" }, state, state)).toBe(false);
-  const mount = (requestedChooser: string | null, dismissedChooser: string | null = null) => {
+  expect(
+    choosesHere({ type: "play", entryId: "different" }, state, state)
+  ).toBe(false);
+  const mount = (
+    requestedChooser: string | null,
+    dismissedChooser: string | null = null
+  ) => {
     sheets.length = 0;
     const gate = {
       requestedChooser,
@@ -141,7 +173,7 @@ test("with shared requests off, a waiting source opens only in the window that p
     renderToStaticMarkup(
       <SessionGateContext.Provider value={gate}>
         <DevicesButton state={state} run={async () => true} />
-      </SessionGateContext.Provider>,
+      </SessionGateContext.Provider>
     );
     return sheets[0]!.open;
   };

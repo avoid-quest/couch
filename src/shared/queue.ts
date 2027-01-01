@@ -1,9 +1,14 @@
 import type { SessionState } from "./protocol";
 
-type QueueState = Pick<SessionState, "queue" | "currentEntryId" | "queueCursorEntryId">;
+type QueueState = Pick<
+  SessionState,
+  "queue" | "currentEntryId" | "queueCursorEntryId"
+>;
 
 export function queueCursorIndex(state: QueueState) {
-  const current = state.queue.findIndex((entry) => entry.id === state.currentEntryId);
+  const current = state.queue.findIndex(
+    (entry) => entry.id === state.currentEntryId
+  );
   return current >= 0
     ? current
     : state.queue.findIndex((entry) => entry.id === state.queueCursorEntryId);

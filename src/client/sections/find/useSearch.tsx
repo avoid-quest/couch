@@ -1,13 +1,15 @@
+import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useDeferredValue, useMemo, useState } from "react";
+
 import { askAfter, askFrom } from "@/search";
 import { canReturn, houseSource } from "@/search-route";
 import { hasScope, type SearchScope } from "@/search-scope";
-import { useDebouncedValue } from "@tanstack/react-pacer";
-import { useSessionGate } from "@/session/session-context";
 import { useShell } from "@/sections/shell/shell-context";
+import { useSessionGate } from "@/session/session-context";
+
 import { providerNames, type ProviderId } from "../../../shared/providers";
-import { pressPlays } from "./search-hits";
 import { sourceOrder, useSearchGroups, type GroupId } from "./search-groups";
+import { pressPlays } from "./search-hits";
 import {
   useOnlineSearchSource,
   useSearchAction,
@@ -17,8 +19,8 @@ import {
 import { useRadioSearchSources } from "./SearchRadioResults";
 import { useHouseHits } from "./useHouseHits";
 import { useHouseThings } from "./useHouseThings";
-import { useLiveTvHits } from "./useLiveTvHits";
 import { useLiveSourceHits } from "./useLiveSourceHits";
+import { useLiveTvHits } from "./useLiveTvHits";
 
 const emptyHits: SearchHit[] = [];
 const pressedLists = new WeakMap<SearchHit[], SearchHit[]>();
@@ -59,7 +61,8 @@ export function useSearch({
   limit?: (group: GroupId) => number;
 }) {
   const shell = useShell();
-  const { connected, credentials, run, videoQualityPreference } = useSessionGate();
+  const { connected, credentials, run, videoQualityPreference } =
+    useSessionGate();
   const origin = credentials?.origin ?? "",
     token = credentials?.token ?? "";
   const text = query.trim();
@@ -73,7 +76,8 @@ export function useSearch({
     carried: false,
   });
   if (askedState.key !== key && (isPaused || !wanted)) {
-    const carried = typing && !!askedState.query && wanted.startsWith(askedState.query);
+    const carried =
+      typing && !!askedState.query && wanted.startsWith(askedState.query);
     setAskedState({ key, query: wanted, carried });
   }
   const isAsked = askedState.query === wanted;
@@ -86,7 +90,7 @@ export function useSearch({
       !!wanted &&
       (source !== "Live TV" || !!channels) &&
       (scope.source === "All" || scope.source === source) &&
-      canReturn(source, scope.kind),
+      canReturn(source, scope.kind)
   );
   const last = askedState.query;
   const isTheirTurn = useDeferredValue(last, "") === last;
@@ -108,7 +112,8 @@ export function useSearch({
     catalogs,
     actions,
   };
-  const want = (provider: ProviderId) => remoteEnabled && wantedNow.has(providerNames[provider]);
+  const want = (provider: ProviderId) =>
+    remoteEnabled && wantedNow.has(providerNames[provider]);
   const spotify = useOnlineSearchSource({
     ...onlineBase,
     provider: "spotify",
@@ -229,13 +234,19 @@ export function useSearch({
     () => ({
       ...remoteSummaries,
       ...(channels ? { "Live TV": channels } : {}),
-      "Shared sources": { count: shared.length, hits: shared, loading: false, error: false },
+      "Shared sources": {
+        count: shared.length,
+        hits: shared,
+        loading: false,
+        error: false,
+      },
     }),
-    [remoteSummaries, shared, channels],
+    [remoteSummaries, shared, channels]
   );
   const asking = inScope.filter(
     (source) =>
-      source !== "Shared sources" && (!isAsked || !summaries[source] || summaries[source].loading),
+      source !== "Shared sources" &&
+      (!isAsked || !summaries[source] || summaries[source].loading)
   );
   const found = useSearchGroups({
     summaries,
@@ -246,7 +257,9 @@ export function useSearch({
     typing,
     asking: isReading ? [houseSource, ...asking] : asking,
     frozen,
-    carried: (askedState.carried || !isAsked) && Object.keys(remoteSummaries).length > 0,
+    carried:
+      (askedState.carried || !isAsked) &&
+      Object.keys(remoteSummaries).length > 0,
     limit,
   });
   return {

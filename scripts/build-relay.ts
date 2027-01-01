@@ -7,20 +7,40 @@ import { promisify } from "node:util";
 const exec = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-export async function buildRelay(platform: string, arch: string, destination: string) {
-  const goos = ({ darwin: "darwin", linux: "linux", win32: "windows" } as Record<string, string>)[
-    platform
+export async function buildRelay(
+  platform: string,
+  arch: string,
+  destination: string
+) {
+  const goos = (
+    { darwin: "darwin", linux: "linux", win32: "windows" } as Record<
+      string,
+      string
+    >
+  )[platform];
+  const goarch = ({ arm64: "arm64", x64: "amd64" } as Record<string, string>)[
+    arch
   ];
-  const goarch = ({ arm64: "arm64", x64: "amd64" } as Record<string, string>)[arch];
   if (!goos || !goarch)
-    throw new Error(`The bundled live relay does not support ${platform}/${arch}.`);
+    throw new Error(
+      `The bundled live relay does not support ${platform}/${arch}.`
+    );
   const options = {
     cwd: join(root, "native/live-relay"),
-    env: { ...process.env, CGO_ENABLED: "0", GOOS: goos, GOARCH: goarch, GOTOOLCHAIN: "local" },
+    env: {
+      ...process.env,
+      CGO_ENABLED: "0",
+      GOOS: goos,
+      GOARCH: goarch,
+      GOTOOLCHAIN: "local",
+    },
     maxBuffer: 4 * 1024 * 1024,
   };
   await mkdir(destination, { recursive: true });
-  const executable = join(destination, `couch-relay${platform === "win32" ? ".exe" : ""}`);
+  const executable = join(
+    destination,
+    `couch-relay${platform === "win32" ? ".exe" : ""}`
+  );
   try {
     await exec(
       "go",
@@ -34,12 +54,12 @@ export async function buildRelay(platform: string, arch: string, destination: st
         executable,
         ".",
       ],
-      options,
+      options
     );
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT")
       throw new Error(
-        "Packaging Couch's live relay requires Go on PATH. Ordinary frontend/Core builds do not require Go.",
+        "Packaging Couch's live relay requires Go on PATH. Ordinary frontend/Core builds do not require Go."
       );
     throw error;
   }
@@ -54,34 +74,43 @@ export async function buildRelay(platform: string, arch: string, destination: st
         "{{with .Module}}{{if .Version}}{{.Path}}|{{.Version}}|{{.Dir}}{{end}}{{end}}",
         ".",
       ],
-      options,
+      options
     )
   ).stdout;
   const goroot = (await exec("go", ["env", "GOROOT"], options)).stdout.trim();
-  const runtimeLicense = await readFile(join(goroot, "LICENSE"), "utf8").catch((error) => {
-    if (error.code !== "ENOENT" || basename(goroot) !== "libexec") throw error;
-    return readFile(join(goroot, "..", "LICENSE"), "utf8");
-  });
+  const runtimeLicense = await readFile(join(goroot, "LICENSE"), "utf8").catch(
+    (error) => {
+      if (error.code !== "ENOENT" || basename(goroot) !== "libexec")
+        throw error;
+      return readFile(join(goroot, "..", "LICENSE"), "utf8");
+    }
+  );
   const notices = [`Go runtime\n\n${runtimeLicense}`];
   for (const entry of new Set(modules.split(/\r?\n/).filter(Boolean))) {
     const [name, version, directory] = entry.split("|");
     if (!name || !version || !directory)
       throw new Error("Could not identify a bundled relay dependency.");
     const licenses = (await readdir(directory, { withFileTypes: true })).filter(
-      (file) => file.isFile() && /^(?:licen[sc]e|copying)(?:\..*)?$/i.test(file.name),
+      (file) =>
+        file.isFile() && /^(?:licen[sc]e|copying)(?:\..*)?$/i.test(file.name)
     );
-    if (!licenses.length) throw new Error(`Missing license for bundled relay dependency ${name}.`);
+    if (!licenses.length)
+      throw new Error(`Missing license for bundled relay dependency ${name}.`);
     for (const file of licenses)
       notices.push(
-        `${name} ${version} — ${file.name}\n\n${await readFile(join(directory, file.name), "utf8")}`,
+        `${name} ${version} — ${file.name}\n\n${await readFile(join(directory, file.name), "utf8")}`
       );
   }
   await writeFile(
     join(destination, "THIRD-PARTY-NOTICES.txt"),
-    notices.join("\n\n--------------------\n\n"),
+    notices.join("\n\n--------------------\n\n")
   );
   console.log(`Built bundled live relay for ${platform}/${arch}`);
 }
 
 if (import.meta.main)
-  await buildRelay(process.platform, process.arch, join(root, "build/live-relay"));
+  await buildRelay(
+    process.platform,
+    process.arch,
+    join(root, "build/live-relay")
+  );

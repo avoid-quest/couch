@@ -1,14 +1,16 @@
+import { createHash } from "node:crypto";
+
 import { parseRetryAfterMs } from "@avoid.quest/sources";
 import { Parser } from "htmlparser2";
-import { createHash } from "node:crypto";
+
 import {
   mediaIdentity,
   type ProviderId,
   type ProviderItem,
   type ProviderPage,
 } from "../../shared/providers";
-import { publicFetch } from "../public-network";
 import { StatusError } from "../messages";
+import { publicFetch } from "../public-network";
 
 export class ProviderError extends StatusError {
   constructor(message: string, status = 502) {
@@ -24,7 +26,9 @@ export const label = (value: unknown, limit = 200) =>
         .slice(0, limit) || undefined
     : undefined;
 
-export const catalogueTransport: { fetch: typeof fetch } = { fetch: publicFetch };
+export const catalogueTransport: { fetch: typeof fetch } = {
+  fetch: publicFetch,
+};
 
 export const providerItemId = (provider: ProviderId, url: string) =>
   `${provider}-${createHash("sha256").update(url).digest("hex").slice(0, 32)}`;
@@ -36,9 +40,10 @@ export function withProviderItem(
   provider: ProviderId,
   url: string,
   kind: ProviderItem["kind"],
-  page: ProviderPage,
+  page: ProviderPage
 ): ProviderPage {
-  const item = kind === "media" ? page.items.find((item) => item.url === url) : undefined;
+  const item =
+    kind === "media" ? page.items.find((item) => item.url === url) : undefined;
   return {
     ...page,
     item: item ?? {
@@ -59,9 +64,14 @@ export function withProviderItem(
 export const withDeadline = (signal: AbortSignal | undefined, ms: number) =>
   AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(ms)]);
 
-export function retryAfter(header: string | null, now: number): number | undefined {
+export function retryAfter(
+  header: string | null,
+  now: number
+): number | undefined {
   const delay = parseRetryAfterMs(header, now);
-  return delay === undefined ? undefined : Math.max(30_000, Math.min(15 * 60_000, delay));
+  return delay === undefined
+    ? undefined
+    : Math.max(30_000, Math.min(15 * 60_000, delay));
 }
 
 export async function readProviderBytes(
@@ -69,7 +79,7 @@ export async function readProviderBytes(
   maximum: number,
   signal: AbortSignal,
   tooLarge: Error,
-  empty: Error = tooLarge,
+  empty: Error = tooLarge
 ): Promise<Uint8Array<ArrayBuffer>> {
   if (Number(response.headers.get("Content-Length")) > maximum) {
     await response.body?.cancel().catch(() => {});
@@ -112,24 +122,28 @@ export async function readProviderText(
   maximum: number,
   signal: AbortSignal,
   tooLarge: Error,
-  empty: Error = tooLarge,
+  empty: Error = tooLarge
 ): Promise<string> {
   return new TextDecoder().decode(
-    await readProviderBytes(response, maximum, signal, tooLarge, empty),
+    await readProviderBytes(response, maximum, signal, tooLarge, empty)
   );
 }
 
 function htmlText(value: string): string {
   if (!/[<&]/.test(value)) return value;
   let text = "";
-  const html = value.replace(/&(?!(?:[a-z][a-z0-9]*|#(?:[0-9]+|x[0-9a-f]+));)/gi, "&amp;");
+  const html = value.replace(
+    /&(?!(?:[a-z][a-z0-9]*|#(?:[0-9]+|x[0-9a-f]+));)/gi,
+    "&amp;"
+  );
   let hiddenStart = 0;
   new Parser({
     onopentag(name) {
       if (name === "script" || name === "style") hiddenStart = text.length;
     },
     onclosetag(name, implied) {
-      if (!implied && (name === "script" || name === "style")) text = text.slice(0, hiddenStart);
+      if (!implied && (name === "script" || name === "style"))
+        text = text.slice(0, hiddenStart);
     },
     ontext(part) {
       text += part;

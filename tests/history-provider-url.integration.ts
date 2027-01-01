@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createContinue } from "../src/server/continue";
+
 import { createCatalog, type Viewing } from "../src/server/catalog";
+import { createContinue } from "../src/server/continue";
 import { playbackMediaId } from "../src/server/progress";
 import { openStore, type Store } from "../src/server/store";
 import type { QueueEntry } from "../src/shared/protocol";
@@ -12,7 +13,7 @@ async function history(
   source: string,
   kind?: QueueEntry["kind"],
   endless = false,
-  images?: QueueEntry["images"],
+  images?: QueueEntry["images"]
 ) {
   const store = openStore(":memory:");
   store.saveProgress(
@@ -33,7 +34,7 @@ async function history(
       endless,
       thumbnail: "https://art.example/poster.png",
       images,
-    },
+    }
   );
   try {
     return (await read(store))[0];
@@ -59,16 +60,22 @@ async function read(store: Store, query = "") {
   });
   const response = await catalog.handle(
     new Request(`http://couch.local/api/progress/history${query}`),
-    false,
+    false
   );
   assert.equal(response.status, 200);
   return (await response.json()).items;
 }
 
 test("history gives a cover in the sizes it was played with", async () => {
-  const images = [600, 200].map((width) => ({ url: `https://art.example/${width}.png`, width }));
+  const images = [600, 200].map((width) => ({
+    url: `https://art.example/${width}.png`,
+    width,
+  }));
   const url = "web:https://www.raiplay.it/video/2026/09/episode.html";
-  assert.deepEqual((await history(url, undefined, false, images)).images, images);
+  assert.deepEqual(
+    (await history(url, undefined, false, images)).images,
+    images
+  );
   const before = await history(url);
   assert.equal(before.thumbnail, "https://art.example/poster.png");
   assert.equal(before.images, undefined);
@@ -126,15 +133,16 @@ for (const source of [
 test("known public URL variations expose canonical provider identity", async () => {
   assert.equal(
     (await history("web:https://youtu.be/abcdefghijk")).url,
-    "https://www.youtube.com/watch?v=abcdefghijk",
+    "https://www.youtube.com/watch?v=abcdefghijk"
   );
   assert.equal(
     (await history("web:https://raiplay.it/video/2026/09/episode.json")).url,
-    "https://www.raiplay.it/video/2026/09/episode.html",
+    "https://www.raiplay.it/video/2026/09/episode.html"
   );
   assert.equal(
-    (await history("web:https://www.animeunity.to/anime/12-one-piece/5987")).url,
-    "https://www.animeunity.so/anime/12-one-piece/5987",
+    (await history("web:https://www.animeunity.to/anime/12-one-piece/5987"))
+      .url,
+    "https://www.animeunity.so/anime/12-one-piece/5987"
   );
 });
 
@@ -151,9 +159,13 @@ test("a half-watched film stays in Continue however much was finished since", as
     position: number,
     watched: boolean,
     lastPlayedAt: number,
-    profile = "household",
+    profile = "household"
   ) => {
-    const entry = { id: `entry-${lastPlayedAt}`, title: link, source: `web:${link}` };
+    const entry = {
+      id: `entry-${lastPlayedAt}`,
+      title: link,
+      source: `web:${link}`,
+    };
     store.saveProgress(
       profile,
       {
@@ -164,7 +176,7 @@ test("a half-watched film stays in Continue however much was finished since", as
         watched,
         lastPlayedAt,
       },
-      entry,
+      entry
     );
   };
   const film = "https://www.raiplay.it/video/2026/09/film.html";
@@ -187,7 +199,7 @@ test("a half-watched film stays in Continue however much was finished since", as
       [
         [left, 70],
         [film, 183],
-      ],
+      ]
     );
     assert.equal((await read(store)).length, 40);
   } finally {
@@ -215,12 +227,19 @@ test("a search finds everything ever played, by its title or by whom it is, howe
         title: "Any",
         ...(index
           ? {}
-          : { creator: { title: "Khruangbin", url: "https://soundcloud.com/khruangbin" } }),
-      },
+          : {
+              creator: {
+                title: "Khruangbin",
+                url: "https://soundcloud.com/khruangbin",
+              },
+            }),
+      }
     );
   try {
     const titles = async (query: string) =>
-      (await read(store, `?q=${encodeURIComponent(query)}`)).map(({ title }) => title);
+      (await read(store, `?q=${encodeURIComponent(query)}`)).map(
+        ({ title }) => title
+      );
     assert.deepEqual(await titles("maria tambien"), ["Maria También"]);
     assert.deepEqual(await titles("khruang"), ["Maria También"]);
     assert.deepEqual(await titles("kruangbin"), ["Maria También"]);
@@ -234,7 +253,10 @@ test("a search finds everything ever played, by its title or by whom it is, howe
 
 test("an old play is found behind many newer ones that are called nearly so", async () => {
   const store = openStore(":memory:");
-  const plays = ["Heat", ...Array.from({ length: 60 }, (_, index) => `Heart song ${index}`)];
+  const plays = [
+    "Heat",
+    ...Array.from({ length: 60 }, (_, index) => `Heart song ${index}`),
+  ];
   for (const [index, title] of plays.entries())
     store.saveProgress(
       "household",
@@ -246,7 +268,11 @@ test("an old play is found behind many newer ones that are called nearly so", as
         watched: false,
         lastPlayedAt: index + 1,
       },
-      { id: `entry-${index}`, source: `web:https://soundcloud.com/a/${index}`, title },
+      {
+        id: `entry-${index}`,
+        source: `web:https://soundcloud.com/a/${index}`,
+        title,
+      }
     );
   try {
     const found = await read(store, "?limit=50&q=heat");
@@ -259,14 +285,33 @@ test("an old play is found behind many newer ones that are called nearly so", as
 
 test("Continue holds what is watched again, not what was skipped in its first minute", async () => {
   const store = openStore(":memory:");
-  const play = (name: string, position: number, watched: boolean, lastPlayedAt: number) => {
-    const entry = { id: name, title: name, source: `web:https://soundcloud.com/artist/${name}` };
+  const play = (
+    name: string,
+    position: number,
+    watched: boolean,
+    lastPlayedAt: number
+  ) => {
+    const entry = {
+      id: name,
+      title: name,
+      source: `web:https://soundcloud.com/artist/${name}`,
+    };
     const mediaId = playbackMediaId(entry)!;
-    const item = { mediaId, title: name, position, duration: 4000, watched, lastPlayedAt };
+    const item = {
+      mediaId,
+      title: name,
+      position,
+      duration: 4000,
+      watched,
+      lastPlayedAt,
+    };
     store.saveProgress("household", item, entry);
   };
   const titles = async () =>
-    (await read(store, "?unfinished")).map((item: HistoryItem) => [item.title, item.watched]);
+    (await read(store, "?unfinished")).map((item: HistoryItem) => [
+      item.title,
+      item.watched,
+    ]);
   try {
     play("film", 0, true, 1);
     play("skipped", 59, false, 2);

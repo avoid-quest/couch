@@ -23,7 +23,9 @@ const kindNames: Partial<Record<LiveSource["kind"], string>> = {
 export const liveTitle = (source: LiveSource) =>
   source.metadata?.title || (kindNames[source.kind] ?? source.name);
 export const heldOutOf = (source: LiveSource) =>
-  source.intent === "live" && source.kind === "microphone" ? undefined : source.deviceId;
+  source.intent === "live" && source.kind === "microphone"
+    ? undefined
+    : source.deviceId;
 export type LiveVideoQuality = "720p" | "1080p" | "original";
 export type LiveVideoFrameRate = 30 | 60 | 120;
 export const defaultLiveFrameRate: LiveVideoFrameRate = 60;
@@ -40,7 +42,12 @@ export type LiveSelection = {
   metadata?: LiveMetadata;
 };
 
-export type LivePeer = { peerId: string; deviceId: string; picture: boolean; sound: boolean };
+export type LivePeer = {
+  peerId: string;
+  deviceId: string;
+  picture: boolean;
+  sound: boolean;
+};
 type LiveSignal = {
   description?: { type: "offer" | "answer"; sdp: string };
   candidate?: {
@@ -50,8 +57,16 @@ type LiveSignal = {
     usernameFragment?: string | null;
   } | null;
 };
-export type LiveSignalMessage = { type: "liveSignal"; peerId: string; signal: LiveSignal };
-export type LiveFailedMessage = { type: "liveFailed"; peerId: string; error: string };
+export type LiveSignalMessage = {
+  type: "liveSignal";
+  peerId: string;
+  signal: LiveSignal;
+};
+export type LiveFailedMessage = {
+  type: "liveFailed";
+  peerId: string;
+  error: string;
+};
 export type LiveUploadFailedMessage = {
   type: "liveUploadFailed";
   sourceId: string;

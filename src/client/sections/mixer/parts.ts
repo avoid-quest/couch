@@ -3,6 +3,7 @@ import { deviceLabel } from "@/session/play-ways";
 import { thisDevice } from "@/session/presentation";
 import type { ClientSessionState } from "@/session/session";
 import type { Row } from "@/session/where-it-plays";
+
 import type { Action } from "../../../shared/protocol";
 
 export type MixerProps = {
@@ -11,7 +12,8 @@ export type MixerProps = {
   run: (action: Action) => Promise<boolean>;
 };
 
-export const rowName = (row: Row) => deviceLabel(row.device, deviceId(), thisDevice());
+export const rowName = (row: Row) =>
+  deviceLabel(row.device, deviceId(), thisDevice());
 export const nameOf = (row: Row) => ({
   id: row.device.id,
   tv: row.device.tv,
@@ -20,8 +22,12 @@ export const nameOf = (row: Row) => ({
   failed: row.failed,
 });
 
-export type View = "devices" | "sound" | { device: string; from: "devices" | "sound" };
-export const parentOf = (view: View): View => (typeof view === "object" ? view.from : "devices");
+export type View =
+  | "devices"
+  | "sound"
+  | { device: string; from: "devices" | "sound" };
+export const parentOf = (view: View): View =>
+  typeof view === "object" ? view.from : "devices";
 
 export const pageLine =
   "h-auto min-h-11 w-full justify-start gap-3 rounded-md px-1 text-left text-body font-normal";

@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
 import { Button, Input } from "@avoid.quest/ui";
+import { useState, type FormEvent } from "react";
 
 export function DelayControl({
   id,
@@ -41,8 +41,12 @@ export function DelayControl({
           disabled={disabled || pending}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <span className="text-sm text-muted-foreground">s</span>
-        <Button type="submit" variant="secondary" disabled={disabled || pending || draft === null}>
+        <span className="text-muted-foreground text-sm">s</span>
+        <Button
+          type="submit"
+          variant="secondary"
+          disabled={disabled || pending || draft === null}
+        >
           {pending ? "Applying…" : "Apply"}
         </Button>
       </div>

@@ -1,13 +1,18 @@
-import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import dns from "node:dns";
-import { syncBuiltinESMExports } from "node:module";
 import { createServer, type ServerResponse } from "node:http";
+import { syncBuiltinESMExports } from "node:module";
 import type { AddressInfo } from "node:net";
+import { test, type TestContext } from "node:test";
+
 import { authorityFixture, until } from "./hub-authority.fixture";
 import { publicSite } from "./public-site.fixture";
 
-const entry = (id: string) => ({ id, title: id, source: `web:https://songs.example/${id}` });
+const entry = (id: string) => ({
+  id,
+  title: id,
+  source: `web:https://songs.example/${id}`,
+});
 
 async function songs(t: TestContext) {
   const asked: string[] = [],
@@ -22,12 +27,16 @@ async function songs(t: TestContext) {
     if (name.endsWith(".m3u8"))
       return response
         .writeHead(200, { "Content-Type": "application/vnd.apple.mpegurl" })
-        .end("#EXTM3U\n#EXT-X-TARGETDURATION:60\n#EXTINF:60,\nsong.ts\n#EXT-X-ENDLIST\n");
+        .end(
+          "#EXTM3U\n#EXT-X-TARGETDURATION:60\n#EXTINF:60,\nsong.ts\n#EXT-X-ENDLIST\n"
+        );
     asked.push(name);
     if (slow.has(name)) slow.set(name, response);
     else page(name, response);
   });
-  t.mock.method(dns.promises, "lookup", async () => [{ address: "93.184.216.34", family: 4 }]);
+  t.mock.method(dns.promises, "lookup", async () => [
+    { address: "93.184.216.34", family: 4 },
+  ]);
   syncBuiltinESMExports();
   const core = await authorityFixture(t);
   t.after(async () => {
@@ -40,8 +49,11 @@ async function songs(t: TestContext) {
     assert.ok(result.ok, result.error);
   };
   const commands = () =>
-    window.messages.flatMap((message) => (message.type === "player" ? [message.command] : []));
-  const loads = () => commands().flatMap((command) => (command.type === "load" ? [command] : []));
+    window.messages.flatMap((message) =>
+      message.type === "player" ? [message.command] : []
+    );
+  const loads = () =>
+    commands().flatMap((command) => (command.type === "load" ? [command] : []));
   return {
     core,
     window,
@@ -52,15 +64,22 @@ async function songs(t: TestContext) {
     answer: (id: string) => page(id, slow.get(id)!),
     commands,
     loads,
-    ready: () => commands().flatMap((command) => (command.type === "next" ? [command.load] : [])),
+    ready: () =>
+      commands().flatMap((command) =>
+        command.type === "next" ? [command.load] : []
+      ),
     loaded: (id: string) => until(() => !!loads().at(-1)?.source.includes(id)),
-    plays: async (position: number, status: "playing" | "ended" = "playing") => {
+    plays: async (
+      position: number,
+      status: "playing" | "ended" = "playing"
+    ) => {
       window.report({ status, position });
       await run({ type: "mute", muted: false });
     },
   };
 }
-const times = (list: string[], id: string) => list.filter((item) => item === id).length;
+const times = (list: string[], id: string) =>
+  list.filter((item) => item === id).length;
 
 test("a group whose first window isn't Chromium resolves each item once", async (t) => {
   const { core, window, run, asked, loaded } = await songs(t);
@@ -76,7 +95,8 @@ test("a group whose first window isn't Chromium resolves each item once", async 
 test("what comes next is resolved before the end, once, and nobody notices", async (t) => {
   const { window, run, asked, loads, loaded, plays } = await songs(t);
   await run({ type: "enqueue", entry: entry("one"), playNow: true });
-  for (const id of ["two", "three"]) await run({ type: "enqueue", entry: entry(id) });
+  for (const id of ["two", "three"])
+    await run({ type: "enqueue", entry: entry(id) });
   await loaded("one");
   await plays(39);
   assert.deepEqual(asked, ["one"]);
@@ -84,7 +104,10 @@ test("what comes next is resolved before the end, once, and nobody notices", asy
   await plays(41);
   await until(() => asked.includes("two"));
   await plays(42);
-  assert.deepEqual(window.state.player, { ...player, position: window.state.player.position });
+  assert.deepEqual(window.state.player, {
+    ...player,
+    position: window.state.player.position,
+  });
   assert.equal(window.state.currentEntryId, "one");
   assert.equal(loads().length, 1);
   await plays(60, "ended");
@@ -116,7 +139,8 @@ test("an item still being resolved when its turn comes isn't resolved again", as
 test("what was resolved for a turn that changed isn't played", async (t) => {
   const { run, asked, loads, loaded, plays } = await songs(t);
   await run({ type: "enqueue", entry: entry("one"), playNow: true });
-  for (const id of ["two", "three"]) await run({ type: "enqueue", entry: entry(id) });
+  for (const id of ["two", "three"])
+    await run({ type: "enqueue", entry: entry(id) });
   await loaded("one");
   await plays(41);
   await until(() => asked.includes("two"));
@@ -180,7 +204,7 @@ test("an item resolved long before its turn is resolved again", async (t) => {
 
 async function files(t: TestContext) {
   const server = createServer((_request, response) =>
-    response.writeHead(200, { "Content-Type": "audio/mpeg" }).end("song"),
+    response.writeHead(200, { "Content-Type": "audio/mpeg" }).end("song")
   );
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => {
@@ -188,7 +212,11 @@ async function files(t: TestContext) {
     server.close();
   });
   const { port } = server.address() as AddressInfo;
-  return (id: string) => ({ id, title: id, source: `http://127.0.0.1:${port}/${id}.mp3` });
+  return (id: string) => ({
+    id,
+    title: id,
+    source: `http://127.0.0.1:${port}/${id}.mp3`,
+  });
 }
 
 test("a song that comes next is made ready, and plays only once the last one has ended", async (t) => {
@@ -206,12 +234,18 @@ test("a song that comes next is made ready, and plays only once the last one has
   assert.equal(ready().length, 1);
   assert.match(ready()[0]!.source, /two\.mp3/);
   assert.equal(window.state.currentEntryId, "one");
-  assert.deepEqual(window.state.player, { ...player, position: window.state.player.position });
+  assert.deepEqual(window.state.player, {
+    ...player,
+    position: window.state.player.position,
+  });
   await plays(60, "ended");
   await loaded("two");
   assert.equal(window.state.player.playbackId, ready()[0]!.playbackId);
   const load = commands().at(-2)!;
-  assert.deepEqual(load.type === "load" && load.playbackId, ready()[0]!.playbackId);
+  assert.deepEqual(
+    load.type === "load" && load.playbackId,
+    ready()[0]!.playbackId
+  );
   assert.ok(!commands().some((command) => command.type === "stop"));
 });
 
@@ -223,7 +257,8 @@ test("what was made ready is forgotten with a press or another order", async (t)
     assert.ok(ready().at(-1)!.source.includes(id));
   };
   await run({ type: "enqueue", entry: file("one"), playNow: true });
-  for (const id of ["two", "three"]) await run({ type: "enqueue", entry: file(id) });
+  for (const id of ["two", "three"])
+    await run({ type: "enqueue", entry: file(id) });
   await loaded("one");
   await plays(41);
   await latest("two", 1);
@@ -246,7 +281,8 @@ test("what was made ready isn't used after another order or outputs, nor long af
   const file = await files(t),
     { window, run, ready, loaded, loads, plays } = await songs(t);
   await run({ type: "enqueue", entry: file("one"), playNow: true });
-  for (const id of ["two", "three", "four"]) await run({ type: "enqueue", entry: file(id) });
+  for (const id of ["two", "three", "four"])
+    await run({ type: "enqueue", entry: file(id) });
   await loaded("one");
   await plays(41);
   await until(() => ready().length === 1);

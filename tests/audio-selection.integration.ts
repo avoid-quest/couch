@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
+
 import { createSession } from "../src/server/session";
 import { openStore } from "../src/server/store";
 import type { PlaybackCommand, SessionState } from "../src/shared/protocol";
@@ -15,7 +16,7 @@ function fixture(t: TestContext) {
     },
     (next) => {
       state = structuredClone(next);
-    },
+    }
   );
   t.after(() => {
     session.close();
@@ -23,7 +24,11 @@ function fixture(t: TestContext) {
   });
   session.command({
     type: "enqueue",
-    entry: { id: "one", title: "Two languages", source: "https://media.example/master.m3u8" },
+    entry: {
+      id: "one",
+      title: "Two languages",
+      source: "https://media.example/master.m3u8",
+    },
     playNow: true,
   });
   const tracks = (selected: number) =>
@@ -62,12 +67,22 @@ test("stale detailed tracks cannot replace a commanded choice before confirmatio
   f.session.observe({
     ...f.state.player,
     tracks: [
-      { id: "audio-0", index: 0, kind: "audio", label: "Audio", language: "", selected: true },
+      {
+        id: "audio-0",
+        index: 0,
+        kind: "audio",
+        label: "Audio",
+        language: "",
+        selected: true,
+      },
     ],
   });
   assert.equal(f.session.audioSelection()?.language, "it");
   f.session.reload();
-  assert.equal(f.commands.findLast((command) => command.type === "load")?.audioTrack, 1);
+  assert.equal(
+    f.commands.findLast((command) => command.type === "load")?.audioTrack,
+    1
+  );
   f.report(0);
   assert.equal(f.session.audioSelection()?.language, "it");
   f.report(1);
@@ -76,7 +91,7 @@ test("stale detailed tracks cannot replace a commanded choice before confirmatio
   assert.equal(
     f.session.audioSelection()?.language,
     "en",
-    "confirmed intent permits later renderer choices",
+    "confirmed intent permits later renderer choices"
   );
 });
 
@@ -86,7 +101,14 @@ test("audio intent follows identity across rendition reordering and resets for t
   f.session.observe({
     ...f.state.player,
     tracks: [
-      { id: "a0", index: 0, kind: "audio", label: "Italian", language: "it", selected: true },
+      {
+        id: "a0",
+        index: 0,
+        kind: "audio",
+        label: "Italian",
+        language: "it",
+        selected: true,
+      },
     ],
   });
   assert.equal(f.session.audioSelection()?.index, 0);
@@ -95,7 +117,11 @@ test("audio intent follows identity across rendition reordering and resets for t
   f.choose();
   f.session.command({
     type: "enqueue",
-    entry: { id: "two", title: "Next", source: "https://media.example/next.m3u8" },
+    entry: {
+      id: "two",
+      title: "Next",
+      source: "https://media.example/next.m3u8",
+    },
     playNow: true,
   });
   f.report(0);

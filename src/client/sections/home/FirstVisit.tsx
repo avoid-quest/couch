@@ -1,6 +1,7 @@
+import { Button } from "@avoid.quest/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Link2 } from "lucide-react";
-import { Button } from "@avoid.quest/ui";
+
 import { forLaterQuery } from "@/api/for-later";
 import { playlistsQuery } from "@/api/playlists";
 import { historyQuery } from "@/api/progress";
@@ -12,6 +13,7 @@ import { useSave } from "@/sections/saved/save";
 import { useShell } from "@/sections/shell/shell-context";
 import { isTvPresentation } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
+
 import type { ProviderItem } from "../../../shared/providers";
 
 const channels: Omit<ProviderItem, "id">[] = [
@@ -44,7 +46,8 @@ const channels: Omit<ProviderItem, "id">[] = [
     kind: "collection",
     title: "Resident Advisor",
     url: "https://soundcloud.com/resident-advisor",
-    thumbnail: "https://i1.sndcdn.com/avatars-2rP122hYiP5jfQRI-07LZoA-t1080x1080.jpg",
+    thumbnail:
+      "https://i1.sndcdn.com/avatars-2rP122hYiP5jfQRI-07LZoA-t1080x1080.jpg",
   },
   {
     provider: "archives",
@@ -106,7 +109,10 @@ export function ChannelsRow() {
 
 function Channel({ channel }: { channel: Omit<ProviderItem, "id"> }) {
   const { credentials } = useShell();
-  const { saved, disabled, run } = useSave(credentials)({ kind: "found", item: channel });
+  const { saved, disabled, run } = useSave(credentials)({
+    kind: "found",
+    item: channel,
+  });
   return (
     <MediaTile
       title={channel.title}
@@ -124,7 +130,11 @@ export function PasteLink() {
   const { focusSearch } = useShell();
   if (isTvPresentation()) return null;
   return (
-    <Button variant="secondary" className="justify-self-start" onClick={() => focusSearch()}>
+    <Button
+      variant="secondary"
+      className="justify-self-start"
+      onClick={() => focusSearch()}
+    >
       <Link2 aria-hidden="true" />
       Paste a link
     </Button>

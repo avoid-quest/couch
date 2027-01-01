@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { WebSocket } from "ws";
+
 import {
   SendspinCore,
   loadSendspinClientIdentity,
   type DecodedAudioChunk,
 } from "@sendspin/sendspin-js";
+import { WebSocket } from "ws";
+
 import { sendspinVolume } from "../src/shared/volume";
 import { liveFixture, until } from "./live-input.fixture";
 
@@ -16,10 +18,14 @@ for (const intent of ["live", "relaxed"] as const)
     `unmodified browser SDK receives encrypted ${intent} capture with its own buffering policy`,
     { timeout: 15_000 },
     async (t) => {
-      const f = await liveFixture({ media: { ffmpeg, recording: new Uint8Array() } });
+      const f = await liveFixture({
+        media: { ffmpeg, recording: new Uint8Array() },
+      });
       const host = await f.connect(-1),
         identity = f.identities[1]!;
-      const values = new Map<string, string>([["sendspin-static-delay-ms", "200"]]);
+      const values = new Map<string, string>([
+        ["sendspin-static-delay-ms", "200"],
+      ]);
       const storage = {
         getItem: (key: string) => values.get(key) ?? null,
         setItem: (key: string, value: string) => {
@@ -75,7 +81,7 @@ for (const intent of ["live", "relaxed"] as const)
             intent,
           })
         ).ok,
-        true,
+        true
       );
       assert.equal(
         (
@@ -85,21 +91,23 @@ for (const intent of ["live", "relaxed"] as const)
             deviceId: identity.id,
           })
         ).ok,
-        true,
+        true
       );
       await player.connect();
       assert.equal(player.clientId, identity.id);
       assert.equal(
         player.getSyncDelayMs(),
         0,
-        "upstream ignores compensation saved before its timing fix",
+        "upstream ignores compensation saved before its timing fix"
       );
       const input = await f.streamCapture(
         host,
         "host-input",
         -1,
         (position, channel) =>
-          0.2 * Math.sin((2 * Math.PI * 440 * position) / 48000) * (channel ? -1 : 1),
+          0.2 *
+          Math.sin((2 * Math.PI * 440 * position) / 48000) *
+          (channel ? -1 : 1)
       );
       capture = input;
       await until(() => chunks.length > 5);
@@ -108,26 +116,40 @@ for (const intent of ["live", "relaxed"] as const)
       assert.equal(chunks[0]!.samples.length, 2);
       const length = intent === "live" ? 480 : 4800;
       assert.ok(chunks.every((chunk) => chunk.samples[0]!.length === length));
-      assert.ok(chunks.every((chunk) => Number.isSafeInteger(chunk.serverTimeUs)));
+      assert.ok(
+        chunks.every((chunk) => Number.isSafeInteger(chunk.serverTimeUs))
+      );
       assert.ok(
         chunks.some((chunk) => chunk.samples[0]!.some((value) => value > 0.15)),
-        "the intended nonzero signal survives encryption, capture conversion and SDK decoding",
+        "the intended nonzero signal survives encryption, capture conversion and SDK decoding"
       );
       assert.ok(
         chunks.every((chunk) =>
-          chunk.samples[0]!.every((value, i) => Math.abs(value + chunk.samples[1]![i]!) < 0.001),
+          chunk.samples[0]!.every(
+            (value, i) => Math.abs(value + chunk.samples[1]![i]!) < 0.001
+          )
         ),
-        "the two input channels retain their opposite polarities",
+        "the two input channels retain their opposite polarities"
       );
       const lead = intent === "live" ? 150_000 : 1_000_000;
       assert.ok(chunks[0]!.serverTimeUs - input.origin >= lead);
-      assert.ok(chunks.every((chunk) => (chunk.serverTimeUs - input.origin - lead) % 1_000 === 0));
+      assert.ok(
+        chunks.every(
+          (chunk) => (chunk.serverTimeUs - input.origin - lead) % 1_000 === 0
+        )
+      );
       assert.equal(
-        (await receiver.command({ type: "volume", deviceId: identity.id, volume: 50 })).ok,
-        true,
+        (
+          await receiver.command({
+            type: "volume",
+            deviceId: identity.id,
+            volume: 50,
+          })
+        ).ok,
+        true
       );
       await until(() => player.volume === sendspinVolume(50));
-    },
+    }
   );
 
 test(
@@ -163,6 +185,9 @@ test(
     await player.connect().catch(() => {});
     await until(() => closed);
     assert.equal(player.isConnected, false);
-    assert.equal((await fetch(`${f.hub.origin}/api/audio/invalid-token/sendspin`)).status, 401);
-  },
+    assert.equal(
+      (await fetch(`${f.hub.origin}/api/audio/invalid-token/sendspin`)).status,
+      401
+    );
+  }
 );

@@ -1,6 +1,7 @@
-import { memo, useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
+import { memo, useCallback, useMemo } from "react";
+
 import { historyQuery } from "@/api/progress";
 import { historyShape } from "@/art-shape";
 import { MediaTile } from "@/components/MediaTile";
@@ -10,18 +11,25 @@ import { itemLocation } from "@/detail-navigation";
 import { mediaCaption, metaLine } from "@/media-caption";
 import { factsOf, isOnHome, type Kept } from "@/sections/saved/kept";
 import { useKeptActions } from "@/sections/saved/kept-actions";
+import { playedOnce } from "@/sections/saved/played";
+import { PlayedTile } from "@/sections/saved/PlayedDays";
 import { useSaved } from "@/sections/saved/useKept";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
+
 import type { HistoryItem } from "../../../shared/viewing";
-import { continueCaption, howFar, resumeVerb, timeLeft, type useContinue } from "./continue";
+import {
+  continueCaption,
+  howFar,
+  resumeVerb,
+  timeLeft,
+  type useContinue,
+} from "./continue";
 import { homeRowLabels, useKeptOrder } from "./home-rows";
 import { DidntLoadShelf, shelfLength } from "./HomeSources";
 import { useHistoryActions } from "./item-menus";
 import { Lead, type Leading } from "./Lead";
 import { RowPlace } from "./RowPlace";
-import { playedOnce } from "@/sections/saved/played";
-import { PlayedTile } from "@/sections/saved/PlayedDays";
 
 export const ContinueRow = memo(function ContinueRow({
   items,
@@ -34,7 +42,8 @@ export const ContinueRow = memo(function ContinueRow({
   const title = homeRowLabels.continue;
   const { canPlay, resume, menu } = useHistoryActions();
   const { current, changeSection } = useShell();
-  if (error && !isKnown) return <DidntLoadShelf title={title} error={error} onRetry={retry} />;
+  if (error && !isKnown)
+    return <DidntLoadShelf title={title} error={error} onRetry={retry} />;
   const leading = items.map((item, index): Leading => {
     const caption = mediaCaption(item);
     const related = { collection: item.collection, creator: item.creator };
@@ -47,12 +56,20 @@ export const ContinueRow = memo(function ContinueRow({
     return {
       id: item.mediaId,
       title: caption.title,
-      line: metaLine(caption.lead, item.creator?.title ?? caption.subtitle, timeLeft(item)),
+      line: metaLine(
+        caption.lead,
+        item.creator?.title ?? caption.subtitle,
+        timeLeft(item)
+      ),
       ...picture,
       href: itemLocation("history", item.mediaId),
       play: isPlaying
         ? { label: "Open player", run: () => changeSection("Now") }
-        : { label: resumeVerb(item), run: () => resume(item), disabled: !canPlay(item) },
+        : {
+            label: resumeVerb(item),
+            run: () => resume(item),
+            disabled: !canPlay(item),
+          },
       menu: menu(item, true),
       related,
       tile: (
@@ -67,7 +84,9 @@ export const ContinueRow = memo(function ContinueRow({
           aria-label={`${resumeVerb(item)} ${item.title}`}
           disabled={!canPlay(item)}
           onClick={() => resume(item)}
-          menu={menu(item, true).filter(({ label }) => label !== resumeVerb(item))}
+          menu={menu(item, true).filter(
+            ({ label }) => label !== resumeVerb(item)
+          )}
         />
       ),
     };
@@ -97,22 +116,35 @@ type Holds = ReturnType<typeof useContinue>["holds"];
 
 const sameName = (a: Kept, b: Kept) =>
   a === b ||
-  (a.kind === "provider" && b.kind === "provider" && factsOf(a).title === factsOf(b).title);
+  (a.kind === "provider" &&
+    b.kind === "provider" &&
+    factsOf(a).title === factsOf(b).title);
 
 export const LaterRow = memo(function LaterRow({ holds }: { holds: Holds }) {
   const router = useRouter();
   const actions = useKeptActions(
-    (list) => void router.navigate({ to: "/saved", search: { list } }),
+    (list) => void router.navigate({ to: "/saved", search: { list } })
   );
   const { saved, queries } = useSaved();
   const items = saved
-    .filter((kept) => isOnHome(kept) && !(kept.kind === "later" && holds(kept.item)))
-    .filter((kept, index, all) => all.findIndex((other) => sameName(other, kept)) === index)
+    .filter(
+      (kept) => isOnHome(kept) && !(kept.kind === "later" && holds(kept.item))
+    )
+    .filter(
+      (kept, index, all) =>
+        all.findIndex((other) => sameName(other, kept)) === index
+    )
     .slice(0, shelfLength);
   const title = homeRowLabels.later;
   const failing = queries.find(({ query }) => query.error)?.query;
   if (failing && !items.length)
-    return <DidntLoadShelf title={title} error={failing.error} onRetry={failing.refetch} />;
+    return (
+      <DidntLoadShelf
+        title={title}
+        error={failing.error}
+        onRetry={failing.refetch}
+      />
+    );
   return (
     <RowPlace
       id="later"
@@ -160,7 +192,10 @@ function KeptTile({
       title={title}
       meta={
         kind === "later"
-          ? metaLine(mediaCaption(item).lead, item.creator?.title ?? item.subtitle)
+          ? metaLine(
+              mediaCaption(item).lead,
+              item.creator?.title ?? item.subtitle
+            )
           : meta
       }
       source={media?.url}
@@ -179,8 +214,9 @@ export const RecentRow = memo(function RecentRow({ holds }: { holds: Holds }) {
   const { credentials } = useShell();
   const { connected } = useSessionGate();
   const selectRecent = useCallback(
-    (data: { items: HistoryItem[] }) => data.items.filter((item) => !holds(item)),
-    [holds],
+    (data: { items: HistoryItem[] }) =>
+      data.items.filter((item) => !holds(item)),
+    [holds]
   );
   const history = useQuery({
     ...historyQuery(credentials),
@@ -188,13 +224,20 @@ export const RecentRow = memo(function RecentRow({ holds }: { holds: Holds }) {
     select: selectRecent,
   });
   const played = useMemo(() => playedOnce(history.data ?? []), [history.data]);
-  const items = useKeptOrder(played, ([item]) => item.mediaId, !history.isPending).slice(
-    0,
-    shelfLength,
-  );
+  const items = useKeptOrder(
+    played,
+    ([item]) => item.mediaId,
+    !history.isPending
+  ).slice(0, shelfLength);
   const title = homeRowLabels.recent;
   if (history.error && !history.data)
-    return <DidntLoadShelf title={title} error={history.error} onRetry={history.refetch} />;
+    return (
+      <DidntLoadShelf
+        title={title}
+        error={history.error}
+        onRetry={history.refetch}
+      />
+    );
   return (
     <RowPlace
       id="recent"
@@ -206,7 +249,11 @@ export const RecentRow = memo(function RecentRow({ holds }: { holds: Holds }) {
       {!!items.length && (
         <Shelf title={title} href="/saved?tab=played">
           {items.map((played, index) => (
-            <PlayedTile key={played[0].mediaId} played={played} pageFirst={index === 0} />
+            <PlayedTile
+              key={played[0].mediaId}
+              played={played}
+              pageFirst={index === 0}
+            />
           ))}
         </Shelf>
       )}

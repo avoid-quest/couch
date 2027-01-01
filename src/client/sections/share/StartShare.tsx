@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
 import { cn } from "@/lib/utils";
-import { lineStart } from "@/session/play-ways";
 import { couchApp } from "@/session/native-context";
 import { loadLive, prepare } from "@/session/parts";
+import { lineStart } from "@/session/play-ways";
 import { thisDevice } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
-import { ShareForm } from "./ShareForm";
+
 import { shareKinds, unavailable, type ShareKind } from "./share";
+import { ShareForm } from "./ShareForm";
 
 export function StartShare({ onDone }: { onDone: () => void }) {
   useEffect(() => prepare(loadLive), []);
@@ -20,16 +22,22 @@ export function StartShare({ onDone }: { onDone: () => void }) {
     before.current = picked;
     if (last === picked) return;
     root.current
-      ?.querySelector<HTMLElement>(picked ? "[data-share-back]" : `[data-opens="${last?.id}"]`)
+      ?.querySelector<HTMLElement>(
+        picked ? "[data-share-back]" : `[data-opens="${last?.id}"]`
+      )
       ?.focus({ preventScroll: true });
   }, [picked]);
   const can = {
     display: !!navigator.mediaDevices?.getDisplayMedia,
     systemAudio: couchApp?.systemAudioCapture !== false,
   };
-  const reasons = new Set(shareKinds.map((kind) => unavailable(kind, can)).filter(Boolean));
+  const reasons = new Set(
+    shareKinds.map((kind) => unavailable(kind, can)).filter(Boolean)
+  );
   const labelOf = (kind: ShareKind) =>
-    kind.capture === "system-audio" ? `${lineStart(thisDevice())}'s sound` : kind.label;
+    kind.capture === "system-audio"
+      ? `${lineStart(thisDevice())}'s sound`
+      : kind.label;
   return (
     <div
       ref={root}
@@ -45,12 +53,16 @@ export function StartShare({ onDone }: { onDone: () => void }) {
           kind={picked}
           canShareSound={can.systemAudio}
           head={(action) => (
-            <div data-share-head data-nav-row className="flex items-center justify-between">
+            <div
+              data-share-head
+              data-nav-row
+              className="flex items-center justify-between"
+            >
               <button
                 data-share-back
                 type="button"
                 aria-label={`Back from ${labelOf(picked)}`}
-                className="flex min-h-11 cursor-pointer items-center gap-1 rounded-md pr-4 text-left text-body font-semibold"
+                className="text-body flex min-h-11 cursor-pointer items-center gap-1 rounded-md pr-4 text-left font-semibold"
                 onClick={() => setPicked(null)}
               >
                 <ChevronLeft aria-hidden="true" className="size-5 shrink-0" />
@@ -63,7 +75,10 @@ export function StartShare({ onDone }: { onDone: () => void }) {
         />
       ) : (
         <>
-          <h2 data-share-head className="flex min-h-11 items-center px-1 text-body font-semibold">
+          <h2
+            data-share-head
+            className="text-body flex min-h-11 items-center px-1 font-semibold"
+          >
             Share
           </h2>
           {shareKinds.map((kind) => (
@@ -77,7 +92,10 @@ export function StartShare({ onDone }: { onDone: () => void }) {
             />
           ))}
           {[...reasons].map((reason) => (
-            <p key={reason} className="px-1 pt-2 text-meta text-muted-foreground">
+            <p
+              key={reason}
+              className="text-meta text-muted-foreground px-1 pt-2"
+            >
               {reason}
             </p>
           ))}
@@ -107,15 +125,17 @@ function KindRow({
       disabled={!!reason}
       title={reason}
       className={cn(
-        "flex min-h-11 w-full items-center gap-3 rounded-md px-1 text-left text-body disabled:opacity-50",
-        !reason && "cursor-pointer hover:bg-secondary",
+        "text-body flex min-h-11 w-full items-center gap-3 rounded-md px-1 text-left disabled:opacity-50",
+        !reason && "hover:bg-secondary cursor-pointer"
       )}
       onClick={onPick}
     >
       <kind.icon aria-hidden="true" className="size-5 shrink-0" />
       <span className="grid py-1">
         {label}
-        {help && <span className="text-meta text-muted-foreground">{help}</span>}
+        {help && (
+          <span className="text-meta text-muted-foreground">{help}</span>
+        )}
       </span>
     </button>
   );

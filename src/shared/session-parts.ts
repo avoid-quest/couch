@@ -24,7 +24,9 @@ export function editOf(before: string, after: string): Edit {
 export function applyEdit(before: string, edit: Edit) {
   const pieces = before.split(entryEnd);
   return edit
-    .flatMap((part) => (typeof part === "string" ? part : pieces.slice(part[0], part[0] + part[1])))
+    .flatMap((part) =>
+      typeof part === "string" ? part : pieces.slice(part[0], part[0] + part[1])
+    )
     .join(entryEnd);
 }
 
@@ -36,7 +38,8 @@ export function createMessageReader() {
       text = applyEdit(texts.get(message.part)!, message.edit);
       message = JSON.parse(text) as ServerMessage;
     }
-    if (sessionParts.some((part) => part === message.type)) texts.set(message.type, text);
+    if (sessionParts.some((part) => part === message.type))
+      texts.set(message.type, text);
     return message;
   };
 }
@@ -45,23 +48,34 @@ export function createSessionParts() {
   let couch: Extract<ServerMessage, { type: "couch" }>["couch"] | undefined;
   let queue: SessionState["queue"] = [];
   let playback:
-    | (Extract<ServerMessage, { type: "playback" }>["playback"] & Pick<SessionState, "queue">)
+    | (Extract<ServerMessage, { type: "playback" }>["playback"] &
+        Pick<SessionState, "queue">)
     | undefined;
   let outputs: Output[] | undefined;
   return (message: ServerMessage): SessionState | null => {
     if (message.type === "couch") couch = message.couch;
-    else if (message.type === "playback") playback = { ...message.playback, queue };
+    else if (message.type === "playback")
+      playback = { ...message.playback, queue };
     else if (message.type === "outputs") outputs = message.outputs;
     else {
       if (message.type === "queue") queue = message.queue;
-      if (message.type === "clock" && playback?.player.playbackId === message.playbackId)
+      if (
+        message.type === "clock" &&
+        playback?.player.playbackId === message.playbackId
+      )
         playback = {
           ...playback,
-          player: { ...playback.player, position: message.position, duration: message.duration },
+          player: {
+            ...playback.player,
+            position: message.position,
+            duration: message.duration,
+          },
           positionAt: message.at,
         };
       return null;
     }
-    return couch && playback && outputs ? { ...playback, ...couch, outputs } : null;
+    return couch && playback && outputs
+      ? { ...playback, ...couch, outputs }
+      : null;
   };
 }

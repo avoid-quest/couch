@@ -68,7 +68,9 @@ export function createFramer() {
   };
 }
 
-export function createAudioIngress(options: { now?: () => number; wall?: () => number } = {}) {
+export function createAudioIngress(
+  options: { now?: () => number; wall?: () => number } = {}
+) {
   const now = options.now ?? (() => performance.now());
   const wall = options.wall ?? (() => Date.now());
   const frame = createFramer();
@@ -168,29 +170,36 @@ export function createAudioIngress(options: { now?: () => number; wall?: () => n
     for (const packet of packets) {
       if (packet.at >= until) break;
       const from = Math.max(packet.at, next),
-        to = Math.min(packet.at + packet.payload.length / bytesPerSample, until);
+        to = Math.min(
+          packet.at + packet.payload.length / bytesPerSample,
+          until
+        );
       if (to > from)
         packet.payload.copy(
           output,
           (from - next) * bytesPerSample,
           (from - packet.at) * bytesPerSample,
-          (to - packet.at) * bytesPerSample,
+          (to - packet.at) * bytesPerSample
         );
     }
     packets = packets.filter(
-      (packet) => packet.at + packet.payload.length / bytesPerSample > until,
+      (packet) => packet.at + packet.payload.length / bytesPerSample > until
     );
     next = until;
     return output;
   };
   const received = () =>
-    packets.at(-1) ? packets.at(-1)!.at + packets.at(-1)!.payload.length / bytesPerSample : next!;
+    packets.at(-1)
+      ? packets.at(-1)!.at + packets.at(-1)!.payload.length / bytesPerSample
+      : next!;
   const none = { pcm: Buffer.alloc(0), at: 0 };
   const tickTimed = (time: number) => {
     if (next === undefined) return none;
     const quiet =
       time - arrivedAt > quietAfter
-        ? Math.round(((time + wallOffset) * sampleRate) / 1000) - drift + quietAhead
+        ? Math.round(((time + wallOffset) * sampleRate) / 1000) -
+          drift +
+          quietAhead
         : -Infinity;
     if (quiet - next > maxTick) next = quiet - maxTick;
     const due = Math.max(received(), quiet) - next;

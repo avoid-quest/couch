@@ -1,10 +1,12 @@
-import { useCallback, useId, useState, type KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useCallback, useId, useState, type KeyboardEvent } from "react";
+
 import { identifiedSongsQuery } from "@/api/identified-songs";
 import { IdentifiedSongItem } from "@/components/IdentifiedSongItem";
 import { RadioNext, RadioSlot } from "@/components/RadioSchedule";
 import { useRadioBoundaryClock } from "@/radio-clock";
 import { isToday } from "@/time-format";
+
 import type { IdentifiedSong } from "../../../shared/identified-song";
 import type { RadioGuide } from "../../../shared/radio";
 import { heardIn } from "./player-presentation";
@@ -14,7 +16,9 @@ const heading = "text-body font-semibold";
 
 export function useHeardHere(enabled: boolean) {
   const { credentials, connected, current, state, show, radio } = usePlaying();
-  const mediaId = state?.playbacks?.find((playback) => playback.id === state.playback)?.mediaId;
+  const mediaId = state?.playbacks?.find(
+    (playback) => playback.id === state.playback
+  )?.mediaId;
   const heard = useQuery({
     ...identifiedSongsQuery(credentials),
     enabled: enabled && connected,
@@ -41,7 +45,8 @@ export function IdentifiedHere({ songs }: { songs: IdentifiedSong[] }) {
               entry={song}
               onPlayFrom={
                 playbackId && player?.seekable
-                  ? (position) => void run({ type: "seek", playbackId, position })
+                  ? (position) =>
+                      void run({ type: "seek", playbackId, position })
                   : undefined
               }
             />
@@ -57,7 +62,9 @@ function useLongDay() {
   const [isLong, setIsLong] = useState(false);
   const ref = useCallback((day: HTMLElement | null) => {
     if (!day) return;
-    const observer = new ResizeObserver(() => setIsLong(day.scrollHeight > day.clientHeight + 1));
+    const observer = new ResizeObserver(() =>
+      setIsLong(day.scrollHeight > day.clientHeight + 1)
+    );
     observer.observe(day);
     return () => observer.disconnect();
   }, []);
@@ -67,9 +74,14 @@ function useLongDay() {
     const left = isDown ? scrollHeight - clientHeight - scrollTop : scrollTop;
     if ((!isDown && event.key !== "ArrowUp") || left <= 1) return;
     event.preventDefault();
-    event.currentTarget.scrollBy({ top: (clientHeight / 2) * (isDown ? 1 : -1) });
+    event.currentTarget.scrollBy({
+      top: (clientHeight / 2) * (isDown ? 1 : -1),
+    });
   };
-  return { ref, ...(tvPresentation && isLong ? { tabIndex: 0, onKeyDown } : {}) };
+  return {
+    ref,
+    ...(tvPresentation && isLong ? { tabIndex: 0, onKeyDown } : {}),
+  };
 }
 
 export function LaterToday({ guide }: { guide: RadioGuide }) {

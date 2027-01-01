@@ -1,23 +1,32 @@
 import { test, expect } from "bun:test";
-import { streamingCommunityBrowse } from "../src/server/streamingcommunity";
+
 import { catalogueTransport } from "../src/server/providers/http";
+import { streamingCommunityBrowse } from "../src/server/streamingcommunity";
 
 function catalog(total?: number) {
   return (async (input: RequestInfo | URL) => {
     const page = Number(new URL(String(input)).searchParams.get("page") ?? 1);
-    const count = total === undefined ? 60 : Math.max(0, Math.min(60, total - (page - 1) * 60));
+    const count =
+      total === undefined
+        ? 60
+        : Math.max(0, Math.min(60, total - (page - 1) * 60));
     const data = {
       component: "Titles/Browse",
       props: {
         ...(total === undefined ? {} : { totalCount: total }),
         titles: Array.from({ length: count }, (_, index) => {
           const id = (page - 1) * 60 + index + 1;
-          return { id, slug: `title-${id}`, name: `Title ${id}`, type: "movie" };
+          return {
+            id,
+            slug: `title-${id}`,
+            name: `Title ${id}`,
+            type: "movie",
+          };
         }),
       },
     };
     return new Response(
-      `<div data-page="${JSON.stringify(data).replaceAll('"', "&quot;")}"></div>`,
+      `<div data-page="${JSON.stringify(data).replaceAll('"', "&quot;")}"></div>`
     );
   }) as typeof fetch;
 }
@@ -28,7 +37,9 @@ test("root catalog advances to its cursor and returns to page one", async () => 
   const second = await streamingCommunityBrowse({ cursor: first.nextCursor });
   expect(first.items[0]?.title).toBe("Title 1");
   expect(second.items[0]?.title).toBe("Title 61");
-  expect((await streamingCommunityBrowse({ cursor: "1" })).items).toEqual(first.items);
+  expect((await streamingCommunityBrowse({ cursor: "1" })).items).toEqual(
+    first.items
+  );
 });
 
 for (const [total, page, next] of [
@@ -52,7 +63,10 @@ test("text search still sends query and cursor", async () => {
     target = new URL(String(input));
     return catalog(121)(input);
   }) as typeof fetch;
-  const page = await streamingCommunityBrowse({ query: "Breaking Bad", cursor: "2" });
+  const page = await streamingCommunityBrowse({
+    query: "Breaking Bad",
+    cursor: "2",
+  });
   expect(target?.pathname).toBe("/it/search");
   expect(target?.searchParams.get("q")).toBe("Breaking Bad");
   expect(page.items[0]?.title).toBe("Title 61");
@@ -69,7 +83,7 @@ test("a saved archive preserves filters on the current origin and pages independ
   }) as typeof fetch;
   const page = await streamingCommunityBrowse(
     { url: url + "&page=9&token=private", cursor: "2" },
-    origin,
+    origin
   );
   expect(requested?.origin).toBe(origin);
   const expected = new URL(url).searchParams;
@@ -94,6 +108,8 @@ test("a pasted search stays saveable and loads the requested page once", async (
     g: "drama",
     page: "2",
   });
-  expect(page.item?.url).toBe("https://streamingcommunityz.pictures/it/search?q=Test&g=drama");
+  expect(page.item?.url).toBe(
+    "https://streamingcommunityz.pictures/it/search?q=Test&g=drama"
+  );
   expect(page.items[0]?.title).toBe("Title 61");
 });

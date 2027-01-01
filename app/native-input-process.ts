@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+
+import { isNativeChannelMap } from "../src/shared/audio-settings";
 import type {
   AudioCaptureFormat,
   LiveAudioAction,
@@ -6,7 +8,6 @@ import type {
   NativeBufferFrames,
   NativeChannelMap,
 } from "../src/shared/capture";
-import { isNativeChannelMap } from "../src/shared/audio-settings";
 import { prepareNativeCapture } from "./native-capture";
 
 export function readNativeInput(
@@ -17,7 +18,7 @@ export function readNativeInput(
   failed: (message: string, uploadId?: string) => void,
   signal: AbortSignal,
   setDeviceRate = false,
-  channelMap: NativeChannelMap = [0, 1],
+  channelMap: NativeChannelMap = [0, 1]
 ) {
   type Producer = Awaited<ReturnType<typeof prepareNativeCapture>>;
   const lifetime = new AbortController();
@@ -41,9 +42,12 @@ export function readNativeInput(
     },
   });
   const prepare = async (): Promise<AudioCaptureFormat> => {
-    if (stopped || signal.aborted) throw new Error("Audio capture was canceled.");
+    if (stopped || signal.aborted)
+      throw new Error("Audio capture was canceled.");
     if (!isNativeChannelMap(channelMap, input.channels))
-      throw new Error("Choose an available channel or stereo pair for this native input.");
+      throw new Error(
+        "Choose an available channel or stereo pair for this native input."
+      );
     const child = spawn(
       executable,
       [
@@ -56,7 +60,7 @@ export function readNativeInput(
         channelMap.map((channel) => channel + 1).join(","),
         ...(setDeviceRate ? ["--set-rate"] : []),
       ],
-      { stdio: ["pipe", "pipe", "pipe"] },
+      { stdio: ["pipe", "pipe", "pipe"] }
     );
     const pending = (opening = prepareNativeCapture(
       child,
@@ -68,7 +72,7 @@ export function readNativeInput(
         if (event.event === "end" || event.event === "ready")
           console.info("Native audio capture", event);
       },
-      canceled,
+      canceled
     ));
     try {
       const next = await pending;
@@ -99,14 +103,16 @@ export function readNativeInput(
       if (pending)
         await pending.then(
           (value) => value.stop(),
-          () => {},
+          () => {}
         );
     },
     command(action: LiveAudioAction): Promise<AudioCaptureFormat | undefined> {
       const next = serial.then(async () => {
-        if (stopped || signal.aborted) throw new Error("Audio capture was canceled.");
+        if (stopped || signal.aborted)
+          throw new Error("Audio capture was canceled.");
         if (action.op === "upload") {
-          if (uploadId) throw new Error("This native input already has an upload.");
+          if (uploadId)
+            throw new Error("This native input already has an upload.");
           if (!producer) await prepare();
           uploadId = action.uploadId;
           uploadUrl = action.url;
@@ -118,8 +124,13 @@ export function readNativeInput(
           }
           return formatOf(producer!);
         } else if (action.op === "buffer" || action.op === "channels") {
-          if (action.op === "channels" && !isNativeChannelMap(action.channelMap, input.channels))
-            throw new Error("Choose an available channel or stereo pair for this native input.");
+          if (
+            action.op === "channels" &&
+            !isNativeChannelMap(action.channelMap, input.channels)
+          )
+            throw new Error(
+              "Choose an available channel or stereo pair for this native input."
+            );
           const resume = uploadId,
             url = uploadUrl,
             old = producer;
@@ -138,7 +149,8 @@ export function readNativeInput(
             return formatOf(producer!);
           }
           return format;
-        } else if (action.op === "stop-upload" && uploadId === action.uploadId) await stopUpload();
+        } else if (action.op === "stop-upload" && uploadId === action.uploadId)
+          await stopUpload();
         else if (action.op === "mute") {
           muted = action.muted;
           producer?.setMuted(muted);
@@ -170,13 +182,22 @@ export type ReaderRequest =
   | (ReaderCall & { request: number });
 export type ReaderReply =
   | { type: "failed"; message: string; uploadId?: string }
-  | { type: "reply"; request: number; value?: AudioCaptureFormat; error?: string };
+  | {
+      type: "reply";
+      request: number;
+      value?: AudioCaptureFormat;
+      error?: string;
+    };
 
 type ParentPort = {
   postMessage(message: ReaderReply): void;
-  on(event: "message", listener: (event: { data: ReaderRequest }) => void): void;
+  on(
+    event: "message",
+    listener: (event: { data: ReaderRequest }) => void
+  ): void;
 };
-const parent = (process as NodeJS.Process & { parentPort?: ParentPort }).parentPort;
+const parent = (process as NodeJS.Process & { parentPort?: ParentPort })
+  .parentPort;
 if (parent) {
   const aborted = new AbortController();
   let reader: ReturnType<typeof readNativeInput> | undefined;
@@ -188,10 +209,14 @@ if (parent) {
         data.sampleRate,
         data.bufferFrames,
         (message, uploadId) =>
-          parent.postMessage({ type: "failed", message, ...(uploadId ? { uploadId } : {}) }),
+          parent.postMessage({
+            type: "failed",
+            message,
+            ...(uploadId ? { uploadId } : {}),
+          }),
         aborted.signal,
         data.setDeviceRate,
-        data.channelMap,
+        data.channelMap
       );
       return;
     }
@@ -207,13 +232,17 @@ if (parent) {
           : reader!.command(data.action);
     run.then(
       (value) =>
-        parent.postMessage({ type: "reply", request: data.request, ...(value ? { value } : {}) }),
+        parent.postMessage({
+          type: "reply",
+          request: data.request,
+          ...(value ? { value } : {}),
+        }),
       (error: unknown) =>
         parent.postMessage({
           type: "reply",
           request: data.request,
           error: error instanceof Error ? error.message : String(error),
-        }),
+        })
     );
   });
 }

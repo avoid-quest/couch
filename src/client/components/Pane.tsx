@@ -1,5 +1,3 @@
-import type { ComponentProps, ReactElement, ReactNode, RefObject } from "react";
-import { X } from "lucide-react";
 import {
   Button,
   Popover,
@@ -12,6 +10,9 @@ import {
   SheetTrigger,
   useIsDesktop,
 } from "@avoid.quest/ui";
+import { X } from "lucide-react";
+import type { ComponentProps, ReactElement, ReactNode, RefObject } from "react";
+
 import { cn } from "@/lib/utils";
 import { isTvPresentation } from "@/session/presentation";
 
@@ -20,10 +21,17 @@ export function toolPanel(trigger: HTMLElement | null): {
   align: "end";
   sideOffset?: number;
   alignOffset?: number;
-  anchor?: { getBoundingClientRect: () => DOMRect; contextElement: HTMLElement };
+  anchor?: {
+    getBoundingClientRect: () => DOMRect;
+    contextElement: HTMLElement;
+  };
 } {
-  const controls = trigger?.closest<HTMLElement>('[data-slot="player-controls"]'),
-    row = controls?.closest<HTMLElement>("[data-player-band], [data-now-playing]");
+  const controls = trigger?.closest<HTMLElement>(
+      '[data-slot="player-controls"]'
+    ),
+    row = controls?.closest<HTMLElement>(
+      "[data-player-band], [data-now-playing]"
+    );
   if (!trigger || !controls || !row) return { side: "top", align: "end" };
   return {
     side: "top",
@@ -36,7 +44,9 @@ export function toolPanel(trigger: HTMLElement | null): {
       },
     },
     sideOffset: 8,
-    alignOffset: trigger.getBoundingClientRect().right - controls.getBoundingClientRect().right,
+    alignOffset:
+      trigger.getBoundingClientRect().right -
+      controls.getBoundingClientRect().right,
   };
 }
 
@@ -60,7 +70,10 @@ export function Pane({
   children: ReactNode;
   className?: string;
   "data-tv-local-only"?: boolean;
-} & Pick<ComponentProps<typeof PopoverContent>, "initialFocus" | "finalFocus" | "ref">) {
+} & Pick<
+  ComponentProps<typeof PopoverContent>,
+  "initialFocus" | "finalFocus" | "ref"
+>) {
   const isOver = useIsDesktop() || isTvPresentation();
   if (isOver)
     return (
@@ -78,7 +91,7 @@ export function Pane({
               anchor
                 ? "max-h-[min(44rem,calc(100dvh/var(--interface-scale)-var(--bottom-bar,6rem)-var(--player-top,0px)-1.5rem))]"
                 : "max-h-(--available-height)",
-              className,
+              className
             )}
           >
             {children}
@@ -98,7 +111,9 @@ export function Pane({
         {head ? (
           <>
             <SheetTitle className="sr-only">{title}</SheetTitle>
-            {head !== "own" && <div className="shrink-0 px-(--gutter)">{head}</div>}
+            {head !== "own" && (
+              <div className="shrink-0 px-(--gutter)">{head}</div>
+            )}
           </>
         ) : (
           <div className="flex min-h-14 shrink-0 items-center justify-between pt-2 pr-2 pl-(--gutter)">
@@ -115,7 +130,7 @@ export function Pane({
         <div
           className={cn(
             "min-h-0 overflow-y-auto overscroll-contain px-(--gutter) pb-8",
-            head === "own" && "pt-3",
+            head === "own" && "pt-3"
           )}
         >
           {children}

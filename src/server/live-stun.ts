@@ -1,5 +1,6 @@
 import { createSocket } from "node:dgram";
 import { crc32 } from "node:zlib";
+
 import type { LanNetwork } from "./lan-listener";
 
 export async function serveLiveStun(network: LanNetwork, port: number) {
@@ -44,7 +45,10 @@ export async function serveLiveStun(network: LanNetwork, port: number) {
     response.writeUInt32BE((address ^ 0x2112a442) >>> 0, 28);
     response.writeUInt16BE(0x8028, 32);
     response.writeUInt16BE(4, 34);
-    response.writeUInt32BE((crc32(response.subarray(0, 32)) ^ 0x5354554e) >>> 0, 36);
+    response.writeUInt32BE(
+      (crc32(response.subarray(0, 32)) ^ 0x5354554e) >>> 0,
+      36
+    );
     socket.send(response, peer.port, peer.address, () => {});
   });
   try {
@@ -57,10 +61,15 @@ export async function serveLiveStun(network: LanNetwork, port: number) {
     throw error;
   }
   socket.removeAllListeners("error");
-  socket.on("error", (error) => console.error("Couch: live address discovery failed.", error));
+  socket.on("error", (error) =>
+    console.error("Couch: live address discovery failed.", error)
+  );
   let stopping: Promise<void> | undefined;
   return {
     port: socket.address().port,
-    stop: () => (stopping ??= new Promise<void>((resolve) => socket.close(() => resolve()))),
+    stop: () =>
+      (stopping ??= new Promise<void>((resolve) =>
+        socket.close(() => resolve())
+      )),
   };
 }

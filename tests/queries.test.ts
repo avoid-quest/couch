@@ -1,5 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
+
 import { focusManager, QueryObserver } from "@tanstack/react-query";
+
 import { createQueries, outdate } from "../src/client/session/queries";
 
 afterEach(() => focusManager.setFocused(undefined));
@@ -12,7 +14,7 @@ test("a page out of sight reads what changed once it's looked at, and nothing el
     new QueryObserver(client, {
       queryKey: [domain, "list"],
       queryFn: () => ++read[domain],
-    }).subscribe(() => {}),
+    }).subscribe(() => {})
   );
   const settled = () => Bun.sleep(5);
   await settled();

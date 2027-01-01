@@ -3,6 +3,7 @@ import { EventEmitter } from "node:events";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { rendererStatus } from "../app/renderer-status";
 
 function fixture(page: "local" | "remote" = "local") {
@@ -12,7 +13,7 @@ function fixture(page: "local" | "remote" = "local") {
   const status = rendererStatus(
     path,
     { run: `run-${directory.slice(-6)}`, version: "9.9.9" },
-    () => page,
+    () => page
   );
   status.watch(contents);
   return {
@@ -20,8 +21,15 @@ function fixture(page: "local" | "remote" = "local") {
     status,
     read: () => JSON.parse(readFileSync(path, "utf8")),
     navigate: (mainFrame = true, inPlace = false) =>
-      contents.emit("did-start-navigation", {}, "http://localhost:4100/", inPlace, mainFrame),
-    commit: () => contents.emit("did-navigate", {}, "http://localhost:4100/", 200, "OK"),
+      contents.emit(
+        "did-start-navigation",
+        {},
+        "http://localhost:4100/",
+        inPlace,
+        mainFrame
+      ),
+    commit: () =>
+      contents.emit("did-navigate", {}, "http://localhost:4100/", 200, "OK"),
     loaded: () => contents.emit("did-finish-load"),
     [Symbol.dispose]: () => rmSync(directory, { recursive: true, force: true }),
   };
@@ -30,14 +38,21 @@ function fixture(page: "local" | "remote" = "local") {
 test("a failed page stays failed through Chromium's error page until the next navigation", () => {
   using renderer = fixture("remote");
   renderer.navigate();
-  renderer.contents.emit("did-fail-load", {}, -3, "ERR_ABORTED", "https://couch.lan/", true);
+  renderer.contents.emit(
+    "did-fail-load",
+    {},
+    -3,
+    "ERR_ABORTED",
+    "https://couch.lan/",
+    true
+  );
   renderer.contents.emit(
     "did-fail-load",
     {},
     -105,
     "ERR_NAME_NOT_RESOLVED",
     "https://couch.lan/",
-    false,
+    false
   );
   expect(renderer.read().state).toBe("loading");
   renderer.contents.emit(
@@ -46,7 +61,7 @@ test("a failed page stays failed through Chromium's error page until the next na
     -102,
     "ERR_CONNECTION_REFUSED",
     "https://couch.lan/?token=secret",
-    true,
+    true
   );
   renderer.loaded();
   expect(renderer.status.acknowledge()).toBe(false);

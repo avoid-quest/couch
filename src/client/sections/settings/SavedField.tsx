@@ -1,3 +1,5 @@
+import { Input } from "@avoid.quest/ui";
+import { Check } from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
@@ -6,11 +8,11 @@ import {
   type ComponentProps,
   type FormEvent,
 } from "react";
-import { Check } from "lucide-react";
-import { Input } from "@avoid.quest/ui";
+
 import { Problem } from "@/components/Problem";
 import { SettingsRow } from "@/components/SettingsRow";
 import { failed } from "@/toasts";
+
 import { createTypedText } from "./typed-text";
 
 export function SavedField({
@@ -27,9 +29,12 @@ export function SavedField({
     onSave: (value: string) => Promise<unknown>;
   }) {
   const [typed] = useState(() =>
-    createTypedText((error) => failed("Couldn't save the name", error)),
+    createTypedText((error) => failed("Couldn't save the name", error))
   );
-  const { text, isSaved, error } = useSyncExternalStore(typed.subscribe, typed.get);
+  const { text, isSaved, error } = useSyncExternalStore(
+    typed.subscribe,
+    typed.get
+  );
   const save = (event?: FormEvent) => {
     event?.preventDefault();
     typed.save(value, onSave);
@@ -46,7 +51,12 @@ export function SavedField({
       htmlFor={input.id}
       description={description}
       problem={
-        <Problem id={problem} what="Couldn't save the name." error={error} onRetry={() => save()} />
+        <Problem
+          id={problem}
+          what="Couldn't save the name."
+          error={error}
+          onRetry={() => save()}
+        />
       }
     >
       <form className="relative w-full" onSubmit={save}>
@@ -73,7 +83,7 @@ export function SavedField({
             <>
               <Check
                 aria-hidden="true"
-                className="absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
+                className="text-muted-foreground absolute top-1/2 right-3 size-4 -translate-y-1/2"
               />
               <span className="sr-only">Saved</span>
             </>

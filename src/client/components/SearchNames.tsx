@@ -1,5 +1,7 @@
 import { Fragment } from "react";
+
 import { searchLocation } from "@/search-route";
+
 import { ContentLink } from "./ContentLink";
 
 export function SearchNames({ names }: { names: readonly string[] }) {

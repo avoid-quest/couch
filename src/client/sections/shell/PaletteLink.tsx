@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { collectionLocation } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
@@ -13,6 +14,7 @@ import {
 } from "@/pasted-link";
 import { useHomeVerb } from "@/sections/home/home-rows";
 import { useSessionGate } from "@/session/session-context";
+
 import { linkTarget } from "../../../shared/providers";
 import type { RadioStation } from "../../../shared/radio";
 
@@ -58,14 +60,20 @@ export function PaletteLink({
     <CommandItem
       value="link:open"
       className={cn(shape === "page" && !live && lead)}
-      onSelect={() => onOpen(collectionLocation({ provider: target.provider, url }))}
+      onSelect={() =>
+        onOpen(collectionLocation({ provider: target.provider, url }))
+      }
     >
       <span className="shrink-0">Open</span>
       {shape === "page" && !live && (
-        <span className="min-w-0 truncate font-normal text-muted-foreground">{where}</span>
+        <span className="text-muted-foreground min-w-0 truncate font-normal">
+          {where}
+        </span>
       )}
       {live === false && (
-        <span className="ml-auto shrink-0 font-normal text-muted-foreground">Offline</span>
+        <span className="text-muted-foreground ml-auto shrink-0 font-normal">
+          Offline
+        </span>
       )}
     </CommandItem>
   );
@@ -78,15 +86,16 @@ export function PaletteLink({
     >
       <span className="shrink-0">{label}</span>
       {value === "play" && (
-        <span className="min-w-0 truncate font-normal text-muted-foreground">
+        <span className="text-muted-foreground min-w-0 truncate font-normal">
           {list.title ?? where}
         </span>
       )}
-      {shape === "playlist" && listLimit(list.count, value === "play" ? 0 : list.queued) && (
-        <span className="ml-auto shrink-0 font-normal text-muted-foreground">
-          {listLimit(list.count, value === "play" ? 0 : list.queued)}
-        </span>
-      )}
+      {shape === "playlist" &&
+        listLimit(list.count, value === "play" ? 0 : list.queued) && (
+          <span className="text-muted-foreground ml-auto shrink-0 font-normal">
+            {listLimit(list.count, value === "play" ? 0 : list.queued)}
+          </span>
+        )}
     </CommandItem>
   );
   const home =
@@ -94,7 +103,11 @@ export function PaletteLink({
     list.url &&
     list.title &&
     homeVerb({ url: list.url, title: list.title }).map(({ label, run }) => (
-      <CommandItem key="home" value="link:home" onSelect={() => run && onHome(run)}>
+      <CommandItem
+        key="home"
+        value="link:home"
+        onSelect={() => run && onHome(run)}
+      >
         {label}
       </CommandItem>
     ));
@@ -114,7 +127,7 @@ export function PaletteLink({
             className={lead}
           >
             <span className="shrink-0">Play</span>
-            <span className="min-w-0 truncate font-normal text-muted-foreground">
+            <span className="text-muted-foreground min-w-0 truncate font-normal">
               {station.name}
             </span>
           </CommandItem>
@@ -127,7 +140,7 @@ export function PaletteLink({
             className={lead}
           >
             <span className="shrink-0">Play</span>
-            <span className="min-w-0 truncate font-normal text-muted-foreground">
+            <span className="text-muted-foreground min-w-0 truncate font-normal">
               {waiting ? "Finding the station…" : where}
             </span>
           </CommandItem>
@@ -139,7 +152,9 @@ export function PaletteLink({
             className={lead}
           >
             <span className="shrink-0">Open in browser</span>
-            <span className="min-w-0 truncate font-normal text-muted-foreground">{where}</span>
+            <span className="text-muted-foreground min-w-0 truncate font-normal">
+              {where}
+            </span>
           </CommandItem>
         )}
         {choose}
@@ -155,7 +170,8 @@ export function PaletteLink({
         </>
       ) : (
         <>
-          {plays && verb("play", "Play", shape === "page" && !live ? undefined : lead)}
+          {plays &&
+            verb("play", "Play", shape === "page" && !live ? undefined : lead)}
           {shape !== "page" && verb("queue", "Queue")}
         </>
       )}

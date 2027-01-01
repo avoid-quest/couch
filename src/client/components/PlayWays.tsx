@@ -1,4 +1,12 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  Button,
+  Checkbox,
+  DropdownMenuCheckboxItem,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from "@avoid.quest/ui";
 import {
   ChevronLeft,
   Monitor,
@@ -9,17 +17,13 @@ import {
   MonitorSpeaker,
 } from "lucide-react";
 import {
-  Button,
-  Checkbox,
-  DropdownMenuCheckboxItem,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-} from "@avoid.quest/ui";
-import { DeviceName } from "./DeviceName";
-import type { MenuAction } from "./RowMenu";
-import { usePlayOn, waysOf } from "./PlayOn";
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+
 import { cn } from "@/lib/utils";
 import {
   devicesFor,
@@ -31,16 +35,34 @@ import {
   type Ticks,
 } from "@/session/play-ways";
 
+import { DeviceName } from "./DeviceName";
+import { usePlayOn, waysOf } from "./PlayOn";
+import type { MenuAction } from "./RowMenu";
+
 type Row = { disabled?: boolean; children: ReactNode };
 type Parts = {
-  Group: (props: { label: string; head?: ReactNode; children: ReactNode }) => ReactNode;
+  Group: (props: {
+    label: string;
+    head?: ReactNode;
+    children: ReactNode;
+  }) => ReactNode;
   Separator: () => ReactNode;
   Verb: (
-    props: Row & { step?: Step; stays?: boolean; strong?: boolean; onPress: () => void },
+    props: Row & {
+      step?: Step;
+      stays?: boolean;
+      strong?: boolean;
+      onPress: () => void;
+    }
   ) => ReactNode;
   Tick: (props: Row & { checked: boolean; onChange: () => void }) => ReactNode;
   Channel: (
-    props: Row & { label: string; title: string; pressed: boolean; onChange: () => void },
+    props: Row & {
+      label: string;
+      title: string;
+      pressed: boolean;
+      onChange: () => void;
+    }
   ) => ReactNode;
 };
 
@@ -61,7 +83,7 @@ export const menuParts: Parts = {
       className={cn(
         step === "back" && "font-medium",
         strong &&
-          "mt-2 min-h-(--control-height-lg) justify-center rounded-md bg-primary font-medium text-primary-foreground focus:bg-primary/90 focus:text-primary-foreground not-data-[variant=destructive]:focus:**:text-primary-foreground",
+          "bg-primary text-primary-foreground focus:bg-primary/90 focus:text-primary-foreground not-data-[variant=destructive]:focus:**:text-primary-foreground mt-2 min-h-(--control-height-lg) justify-center rounded-md font-medium"
       )}
       onClick={onPress}
       {...props}
@@ -71,13 +93,17 @@ export const menuParts: Parts = {
     <DropdownMenuCheckboxItem
       checked={checked}
       onCheckedChange={onChange}
-      className={cn("min-w-0 flex-1 gap-3 pr-1.5", ownMark, !checked && "text-muted-foreground")}
+      className={cn(
+        "min-w-0 flex-1 gap-3 pr-1.5",
+        ownMark,
+        !checked && "text-muted-foreground"
+      )}
     >
       <Checkbox
         aria-hidden="true"
         tabIndex={-1}
         checked={checked}
-        className="pointer-events-none [&_*]:text-primary-foreground!"
+        className="[&_*]:text-primary-foreground! pointer-events-none"
       />
       {children}
     </DropdownMenuCheckboxItem>
@@ -89,9 +115,9 @@ export const menuParts: Parts = {
       checked={pressed}
       onCheckedChange={onChange}
       className={cn(
-        "grid min-w-(--control-height) place-items-center p-0 touch:min-w-11",
+        "touch:min-w-11 grid min-w-(--control-height) place-items-center p-0",
         ownMark,
-        !pressed && "text-muted-foreground",
+        !pressed && "text-muted-foreground"
       )}
     >
       {children}
@@ -104,17 +130,23 @@ export const sheetParts: Parts = {
   Group: ({ label, head, children }) => (
     <div role="group" aria-label={label}>
       {head ?? (
-        <p className="flex h-11 items-center px-2.5 text-meta text-muted-foreground">{label}</p>
+        <p className="text-meta text-muted-foreground flex h-11 items-center px-2.5">
+          {label}
+        </p>
       )}
       {children}
     </div>
   ),
-  Separator: () => <hr className="my-2 border-border" />,
+  Separator: () => <hr className="border-border my-2" />,
   Verb: ({ step, stays: _stays, strong, onPress, ...props }) => (
     <Button
       data-step={step}
       variant={strong ? "default" : "ghost"}
-      className={strong ? "mt-3 w-full" : cn(sheetRow, step === "back" && "pr-14 font-medium")}
+      className={
+        strong
+          ? "mt-3 w-full"
+          : cn(sheetRow, step === "back" && "pr-14 font-medium")
+      }
       onClick={onPress}
       {...props}
     />
@@ -122,8 +154,8 @@ export const sheetParts: Parts = {
   Tick: ({ checked, onChange, children }) => (
     <label
       className={cn(
-        "flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 px-2.5 text-body",
-        !checked && "text-muted-foreground",
+        "text-body flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 px-2.5",
+        !checked && "text-muted-foreground"
       )}
     >
       <Checkbox checked={checked} onCheckedChange={onChange} />
@@ -162,7 +194,11 @@ function Several({
     picture = !action.soundOnly;
   const [ticks, setTicks] = useState<Ticks>(
     () =>
-      new Map(shown.filter(({ id }) => place.includes(id)).map((device) => [device.id, device])),
+      new Map(
+        shown
+          .filter(({ id }) => place.includes(id))
+          .map((device) => [device.id, device])
+      )
   );
   const outputs = tickedOutputs(ticks, shown, picture);
   return (
@@ -174,7 +210,10 @@ function Several({
         const ticked = ticks.get(device.id);
         return (
           <div key={device.id} data-line className="flex items-center">
-            <Tick checked={!!ticked} onChange={() => setTicks((now) => tickDevice(now, device))}>
+            <Tick
+              checked={!!ticked}
+              onChange={() => setTicks((now) => tickDevice(now, device))}
+            >
               <DeviceName {...nameOf(device)} />
             </Tick>
             {ticked &&
@@ -196,7 +235,7 @@ function Several({
                         document.activeElement
                           ?.closest("[data-line]")
                           ?.querySelector<HTMLElement>(
-                            ':is([role="menuitemcheckbox"], [role="checkbox"]):not([aria-hidden])',
+                            ':is([role="menuitemcheckbox"], [role="checkbox"]):not([aria-hidden])'
                           )
                           ?.focus();
                       setTicks(next);
@@ -220,7 +259,7 @@ function Several({
           <span className="sr-only">
             {on(
               "",
-              outputs.map((output) => output.deviceId),
+              outputs.map((output) => output.deviceId)
             )}
           </span>
         )}
@@ -244,7 +283,12 @@ const Back = ({
   </Verb>
 );
 
-const nameOf = ({ id, tv, name, status }: PlayDevice) => ({ id, tv, name, status });
+const nameOf = ({ id, tv, name, status }: PlayDevice) => ({
+  id,
+  tv,
+  name,
+  status,
+});
 
 function PlayDevices({
   action,
@@ -280,7 +324,11 @@ function PlayDevices({
         >
           <DeviceName
             {...nameOf(device)}
-            status={device.id === action.sharingDeviceId ? "Shares this" : device.status}
+            status={
+              device.id === action.sharingDeviceId
+                ? "Shares this"
+                : device.status
+            }
           />
         </Verb>
       ))}
@@ -314,7 +362,7 @@ export function PlayWays({
     if (from === step) return;
     const stops = [
       ...(list.current?.querySelectorAll<HTMLElement>(
-        ':is([role^="menuitem"], button, [role="checkbox"]):not([data-disabled], :disabled, [aria-hidden])',
+        ':is([role^="menuitem"], button, [role="checkbox"]):not([data-disabled], :disabled, [aria-hidden])'
       ) ?? []),
     ];
     const deeper = step === "several" || (step === "devices" && !from);
@@ -332,10 +380,19 @@ export function PlayWays({
       parts={parts}
       act={act}
       several={() => setStep("several")}
-      head={menu && <Back parts={parts} label="Play on" onPress={() => setStep(undefined)} />}
+      head={
+        menu && (
+          <Back
+            parts={parts}
+            label="Play on"
+            onPress={() => setStep(undefined)}
+          />
+        )
+      }
     />
   );
-  const back = () => setStep(step === "several" && menu ? "devices" : undefined);
+  const back = () =>
+    setStep(step === "several" && menu ? "devices" : undefined);
   return (
     <div
       ref={list}
@@ -379,10 +436,12 @@ export function PlayWays({
 
 export function MenuLines({ children }: { children: ReactNode }) {
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
-    const from = (event.target as Element).closest<HTMLElement>('[role^="menuitem"]');
+    const from = (event.target as Element).closest<HTMLElement>(
+      '[role^="menuitem"]'
+    );
     const lines = new Map<Element, HTMLElement[]>();
     for (const stop of event.currentTarget.querySelectorAll<HTMLElement>(
-      '[role^="menuitem"]:not([data-disabled])',
+      '[role^="menuitem"]:not([data-disabled])'
     )) {
       const line = stop.closest("[data-line]") ?? stop;
       lines.set(line, [...(lines.get(line) ?? []), stop]);

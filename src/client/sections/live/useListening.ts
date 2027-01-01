@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
+
+import { joinHere } from "@/sections/share/share";
 import { deviceId } from "@/session/device-id";
 import { playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
-import { joinHere } from "@/sections/share/share";
 import { onBlocked } from "@/session/tap-to-hear";
-import type { Action, ReceiverState } from "../../../shared/protocol";
+
 import { heldOutOf } from "../../../shared/live-input";
+import type { Action, ReceiverState } from "../../../shared/protocol";
 
 export const listeningWords = {
   reconnecting: "Reconnecting…",
@@ -27,7 +29,9 @@ export function listeningNow({
   if (!connected) return "reconnecting";
   if (receiver === "joining") return "joining";
   if (isBlocked) return "waiting";
-  return player.status === "playing" && !player.buffering ? "listening" : "waiting";
+  return player.status === "playing" && !player.buffering
+    ? "listening"
+    : "waiting";
 }
 
 export function useListening({
@@ -44,7 +48,9 @@ export function useListening({
   const [isBlocked, setIsBlocked] = useState(false);
   useEffect(() => onBlocked(setIsBlocked), []);
   const playback = state.playbacks?.find((item) => item.id === state.playback);
-  const source = state.liveSources?.find((item) => item.id === playback?.liveSourceId);
+  const source = state.liveSources?.find(
+    (item) => item.id === playback?.liveSourceId
+  );
   const { playbackId, error: failure } = state.player;
   const isListening = playbackControls(state).leave;
   const output = state.outputs?.find((item) => item.deviceId === deviceId());
@@ -64,7 +70,12 @@ export function useListening({
     if (isPending) return isListening ? "Leaving…" : listeningWords.joining;
     if (!isListening || error) return "";
     return listeningWords[
-      listeningNow({ player: state.player, receiver: output?.state, connected, isBlocked })
+      listeningNow({
+        player: state.player,
+        receiver: output?.state,
+        connected,
+        isBlocked,
+      })
     ];
   };
   return {

@@ -15,7 +15,10 @@ const der = (tag: number, ...parts: Buffer[]) => {
   const size =
     body.length < 0x80
       ? Buffer.from([body.length])
-      : Buffer.from(body.length.toString(16).padStart(body.length > 0xff ? 4 : 2, "0"), "hex");
+      : Buffer.from(
+          body.length.toString(16).padStart(body.length > 0xff ? 4 : 2, "0"),
+          "hex"
+        );
   return Buffer.concat([
     Buffer.from(body.length < 0x80 ? [tag] : [tag, 0x80 | size.length]),
     size,
@@ -27,9 +30,15 @@ const oid = (hex: string) => der(0x06, Buffer.from(hex, "hex"));
 const time = (date: Date) =>
   der(0x17, Buffer.from(date.toISOString().replace(/^\d\d|[-:T]|\.\d+/g, "")));
 const extension = (id: string, critical: boolean, value: Buffer) =>
-  sequence(oid(id), ...(critical ? [der(0x01, Buffer.from([0xff]))] : []), der(0x04, value));
+  sequence(
+    oid(id),
+    ...(critical ? [der(0x01, Buffer.from([0xff]))] : []),
+    der(0x04, value)
+  );
 const ecdsaSha256 = sequence(oid("2a8648ce3d040302"));
-const name = sequence(der(0x31, sequence(oid("550403"), der(0x0c, Buffer.from("Couch")))));
+const name = sequence(
+  der(0x31, sequence(oid("550403"), der(0x0c, Buffer.from("Couch"))))
+);
 const day = 86_400_000;
 
 export async function certificate(dir: string, names: string[]) {
@@ -40,20 +49,26 @@ export async function certificate(dir: string, names: string[]) {
   if (!key)
     await writeFile(
       keyPath,
-      (key = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({
+      (key = generateKeyPairSync("ec", {
+        namedCurve: "P-256",
+      }).privateKey.export({
         type: "pkcs8",
         format: "pem",
       }) as string),
-      { mode: 0o600 },
+      { mode: 0o600 }
     );
   const publicKey = createPublicKey(key);
-  const wanted = names.filter((value) => isIPv4(value) || /^[a-z0-9.-]+$/.test(value));
+  const wanted = names.filter(
+    (value) => isIPv4(value) || /^[a-z0-9.-]+$/.test(value)
+  );
   const saved = await readFile(certPath, "utf8").catch(() => "");
   const current = saved ? new X509Certificate(saved) : null;
   if (
     current?.publicKey.equals(publicKey) &&
     Date.parse(current.validTo) - Date.now() > 90 * day &&
-    wanted.every((value) => (isIPv4(value) ? current.checkIP(value) : current.checkHost(value)))
+    wanted.every((value) =>
+      isIPv4(value) ? current.checkIP(value) : current.checkHost(value)
+    )
   )
     return { key, cert: saved };
   const serial = randomBytes(16);
@@ -63,7 +78,10 @@ export async function certificate(dir: string, names: string[]) {
     der(0x02, serial),
     ecdsaSha256,
     name,
-    sequence(time(new Date(Date.now() - day)), time(new Date(Date.now() + 824 * day))),
+    sequence(
+      time(new Date(Date.now() - day)),
+      time(new Date(Date.now() + 824 * day))
+    ),
     name,
     publicKey.export({ type: "spki", format: "der" }),
     der(
@@ -79,17 +97,17 @@ export async function certificate(dir: string, names: string[]) {
             ...wanted.map((value) =>
               isIPv4(value)
                 ? der(0x87, Buffer.from(value.split(".").map(Number)))
-                : der(0x82, Buffer.from(value)),
-            ),
-          ),
-        ),
-      ),
-    ),
+                : der(0x82, Buffer.from(value))
+            )
+          )
+        )
+      )
+    )
   );
   const body = sequence(
     tbs,
     ecdsaSha256,
-    der(0x03, Buffer.from([0]), sign("sha256", tbs, createPrivateKey(key))),
+    der(0x03, Buffer.from([0]), sign("sha256", tbs, createPrivateKey(key)))
   );
   const cert = `-----BEGIN CERTIFICATE-----\n${body
     .toString("base64")

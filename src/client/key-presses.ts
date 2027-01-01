@@ -7,7 +7,9 @@ export function keyPresses() {
     claims.add(handler);
     return () => void claims.delete(handler);
   };
-  const takes = (event: Pick<KeyboardEvent, "type" | "key" | "repeat" | "timeStamp">) => {
+  const takes = (
+    event: Pick<KeyboardEvent, "type" | "key" | "repeat" | "timeStamp">
+  ) => {
     if (event.type === "keyup") return taken.delete(event.key);
     if (event.repeat) return taken.has(event.key);
     taken.delete(event.key);

@@ -1,56 +1,70 @@
-import { youtubeFixture } from "./youtube.fixture";
-import { test } from "node:test";
-import { executableName, nodeExecutables } from "./executable.fixture";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { test } from "node:test";
+
 import WebSocket from "ws";
-import { createHub } from "../src/server/hub";
-import { openStore } from "../src/server/store";
-import { playbackMediaId } from "../src/server/progress";
-import { helper, startHelpers } from "../src/server/helpers";
+
 import { updateStatus } from "../src/server/helper-status";
+import { helper, startHelpers } from "../src/server/helpers";
+import { createHub } from "../src/server/hub";
+import { playbackMediaId } from "../src/server/progress";
+import { openStore } from "../src/server/store";
 import type {
   PlaybackCommand,
   QueueEntry,
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
+import { executableName, nodeExecutables } from "./executable.fixture";
 import { withState } from "./whole-state.fixture";
+import { youtubeFixture } from "./youtube.fixture";
 
 test(
   "Core resumes alias history on the requested device with selected occurrence and quality",
   { timeout: 15_000 },
   async (t) => {
     const directory = mkdtempSync(
-      join(process.env.COUCH_DATA_DIR ?? tmpdir(), "history-selection-"),
+      join(process.env.COUCH_DATA_DIR ?? tmpdir(), "history-selection-")
     );
     const bin = join(directory, "bin"),
       helpers = join(directory, "helpers"),
       databasePath = join(directory, "couch.sqlite");
-    const before = { PATH: process.env.PATH, COUCH_DATA_DIR: process.env.COUCH_DATA_DIR };
+    const before = {
+      PATH: process.env.PATH,
+      COUCH_DATA_DIR: process.env.COUCH_DATA_DIR,
+    };
     const fixtures = nodeExecutables(directory);
     mkdirSync(bin);
     process.env.PATH = bin;
     process.env.COUCH_DATA_DIR = directory;
     const fetchLocal = globalThis.fetch;
-    t.mock.method(globalThis, "fetch", (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
-      if (new URL(String(input)).hostname !== "127.0.0.1") throw new Error("Offline fixture");
-      return fetchLocal(input, init);
-    });
+    t.mock.method(
+      globalThis,
+      "fetch",
+      (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+        if (new URL(String(input)).hostname !== "127.0.0.1")
+          throw new Error("Offline fixture");
+        return fetchLocal(input, init);
+      }
+    );
     const timers: ReturnType<typeof setInterval>[] = [],
       interval = globalThis.setInterval;
-    t.mock.method(globalThis, "setInterval", (...args: Parameters<typeof setInterval>) => {
-      const timer = interval(...args);
-      timers.push(timer);
-      return timer;
-    });
+    t.mock.method(
+      globalThis,
+      "setInterval",
+      (...args: Parameters<typeof setInterval>) => {
+        const timer = interval(...args);
+        timers.push(timer);
+        return timer;
+      }
+    );
     for (const [name, version] of [["ffmpeg", "ffmpeg version 9.0.2"]]) {
       writeFileSync(
         join(bin, executableName(name!)),
         `#!${process.execPath}\nconsole.log(${JSON.stringify(version)});\n`,
-        { mode: 0o755 },
+        { mode: 0o755 }
       );
     }
     const url = "https://www.youtube.com/watch?v=abcdefghijk";
@@ -86,7 +100,7 @@ test(
           watched: false,
           lastPlayedAt: index + 1,
         },
-        entry,
+        entry
       );
       return { entry, mediaId };
     });
@@ -119,17 +133,23 @@ test(
     const until = async (condition: () => boolean) => {
       const deadline = Date.now() + 3_000;
       while (!condition()) {
-        assert.ok(Date.now() < deadline, "Core did not publish the expected load/state");
+        assert.ok(
+          Date.now() < deadline,
+          "Core did not publish the expected load/state"
+        );
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
     };
     const socket = new WebSocket(
       `${hub.origin.replace("http:", "ws:")}/api/ws?token=${tvToken}&device=${tvId}&tv=1&audio=1&video=1`,
-      { headers: { Origin: hub.origin } },
+      { headers: { Origin: hub.origin } }
     );
     sockets.push(socket);
     socket.onmessage = (event) => {
-      const message = withState(socket, JSON.parse(String(event.data)) as ServerMessage);
+      const message = withState(
+        socket,
+        JSON.parse(String(event.data)) as ServerMessage
+      );
       if (message.type === "state") state = message.state;
       if (message.type === "player" && message.command.type === "load") {
         loads.push(message.command);
@@ -150,7 +170,7 @@ test(
               audioDelay: 0,
               subtitleDelay: 0,
             },
-          }),
+          })
         );
       }
     };
@@ -170,7 +190,7 @@ test(
       const historyResponse = await request("/api/progress/history");
       assert.equal(historyResponse.status, 200);
       const history = (await historyResponse.json()).items.find(
-        (item: { mediaId: string }) => item.mediaId === mediaId,
+        (item: { mediaId: string }) => item.mediaId === mediaId
       );
       assert.equal(history.url, url);
       assert.equal(history.source, undefined);
@@ -182,18 +202,26 @@ test(
             profileId: state!.activeProfile.id,
             fromStart,
             selection: { collection, quality: "720p" },
-          },
+          }
         );
-        assert.equal(response.status, 200, JSON.stringify(await response.json()));
+        assert.equal(
+          response.status,
+          200,
+          JSON.stringify(await response.json())
+        );
         await until(
           () =>
             loads.length === count + 1 &&
             !!state?.queue.some(
-              (current) => current.id === state?.currentEntryId && current.collection?.index === 2,
-            ),
+              (current) =>
+                current.id === state?.currentEntryId &&
+                current.collection?.index === 2
+            )
         );
         assert.equal(loads.at(-1)!.startPosition ?? 0, fromStart ? 0 : 45);
-        const current = state!.queue.find((current) => current.id === state!.currentEntryId)!;
+        const current = state!.queue.find(
+          (current) => current.id === state!.currentEntryId
+        )!;
         assert.equal(current.source, entry.source);
         assert.equal(playbackMediaId(current), mediaId);
         assert.deepEqual(current.collection, collection);
@@ -206,16 +234,17 @@ test(
         await request(
           `/api/progress/${encodeURIComponent(saved[0]!.mediaId)}/play?on=${tvId}`,
           { profileId: state!.activeProfile.id, selection: { collection } },
-          "invalid-fixture-token",
+          "invalid-fixture-token"
         )
       ).status,
-      401,
+      401
     );
     assert.equal(loads.length, count);
-    const history = (await (await request("/api/progress/history")).json()).items;
+    const history = (await (await request("/api/progress/history")).json())
+      .items;
     assert.deepEqual(
       history.map((item: { mediaId: string }) => item.mediaId).sort(),
-      saved.map((item) => item.mediaId).sort(),
+      saved.map((item) => item.mediaId).sort()
     );
-  },
+  }
 );

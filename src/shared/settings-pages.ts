@@ -4,7 +4,10 @@ export const settingsPages = {
   playback: { label: "Playback", path: "/settings/couch/playback" },
   sources: { label: "Sources", path: "/settings/couch/sources" },
   "source-iptv": { label: "Live TV", path: "/settings/couch/sources/live-tv" },
-  "source-radio": { label: "Radio playlists", path: "/settings/couch/sources/radio" },
+  "source-radio": {
+    label: "Radio playlists",
+    path: "/settings/couch/sources/radio",
+  },
   "source-streaming-community": {
     label: "StreamingCommunity",
     path: "/settings/couch/sources/streaming-community",
@@ -51,7 +54,7 @@ export const homeEditorAliases = [
 
 export const settingsPageForPath = (pathname: string): SettingsPage | null =>
   (Object.keys(settingsPages) as SettingsPage[]).find(
-    (page) => settingsPages[page].path === pathname.replace(/\/$/, ""),
+    (page) => settingsPages[page].path === pathname.replace(/\/$/, "")
   ) ?? null;
 export const settingsPagePath = (page: SettingsPage | null) =>
   page ? settingsPages[page].path : "/settings";

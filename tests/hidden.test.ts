@@ -1,64 +1,101 @@
 import { expect, test } from "bun:test";
-import { createHidden } from "../src/server/hidden";
+
 import { ControllerError } from "../src/server/devices";
-import { hiddenItemKey, matchesHidden, type HiddenRule } from "../src/shared/hidden";
+import { createHidden } from "../src/server/hidden";
+import {
+  hiddenItemKey,
+  matchesHidden,
+  type HiddenRule,
+} from "../src/shared/hidden";
 
 const request = (path: string, method = "GET", body?: unknown) =>
   new Request(`http://couch.test${path}`, {
     method,
     ...(body === undefined
       ? {}
-      : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+      : {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }),
   });
 
 test("Core keeps hidden items and words, once each, until one is removed", async () => {
   let changes = 0;
-  const hidden = createHidden({ databasePath: ":memory:", onChange: () => changes++ });
+  const hidden = createHidden({
+    databasePath: ":memory:",
+    onChange: () => changes++,
+  });
   try {
     const word = await hidden.handle(
       request("/api/hidden", "POST", {
         rule: { kind: "word", value: " Fiorello ", label: "Fiorello" },
-      }),
+      })
     );
     expect(word.status).toBe(201);
     const { rule } = (await word.json()) as { rule: HiddenRule };
-    expect(rule).toMatchObject({ kind: "word", value: "fiorello", label: "Fiorello" });
+    expect(rule).toMatchObject({
+      kind: "word",
+      value: "fiorello",
+      label: "Fiorello",
+    });
     const again = await hidden.handle(
       request("/api/hidden", "POST", {
         rule: { kind: "word", value: "FIORELLO", label: "FIORELLO" },
-      }),
+      })
     );
     expect(again.status).toBe(200);
-    expect(((await again.json()) as { rule: HiddenRule }).rule.id).toBe(rule.id);
+    expect(((await again.json()) as { rule: HiddenRule }).rule.id).toBe(
+      rule.id
+    );
     await hidden.handle(
       request("/api/hidden", "POST", {
-        rule: { kind: "item", value: "twitch:https://www.twitch.tv/random", label: "Random" },
-      }),
+        rule: {
+          kind: "item",
+          value: "twitch:https://www.twitch.tv/random",
+          label: "Random",
+        },
+      })
     );
     expect(changes).toBe(2);
-    const listed = (await (await hidden.handle(request("/api/hidden"))).json()) as {
+    const listed = (await (
+      await hidden.handle(request("/api/hidden"))
+    ).json()) as {
       rules: HiddenRule[];
     };
-    expect(listed.rules.map((item) => item.label).sort()).toEqual(["Fiorello", "Random"]);
+    expect(listed.rules.map((item) => item.label).sort()).toEqual([
+      "Fiorello",
+      "Random",
+    ]);
 
     expect(
-      (await hidden.handle(request("/api/hidden", "POST", { rule: { kind: "word", value: "  " } })))
-        .status,
+      (
+        await hidden.handle(
+          request("/api/hidden", "POST", {
+            rule: { kind: "word", value: "  " },
+          })
+        )
+      ).status
     ).toBe(400);
     expect(
       (
         await hidden.handle(
-          request("/api/hidden", "POST", { rule: { kind: "channel", value: "x" } }),
+          request("/api/hidden", "POST", {
+            rule: { kind: "channel", value: "x" },
+          })
         )
-      ).status,
+      ).status
     ).toBe(400);
 
-    expect((await hidden.handle(request(`/api/hidden/${rule.id}`, "DELETE"))).status).toBe(200);
+    expect(
+      (await hidden.handle(request(`/api/hidden/${rule.id}`, "DELETE"))).status
+    ).toBe(200);
     expect(changes).toBe(3);
     expect(
       (
-        (await (await hidden.handle(request("/api/hidden"))).json()) as { rules: HiddenRule[] }
-      ).rules.map((item) => item.label),
+        (await (await hidden.handle(request("/api/hidden"))).json()) as {
+          rules: HiddenRule[];
+        }
+      ).rules.map((item) => item.label)
     ).toEqual(["Random"]);
   } finally {
     hidden.close();
@@ -71,14 +108,18 @@ test("a removed device can't read or change what's hidden", async () => {
     const removed = () => {
       throw new ControllerError("This device was removed. Pair again.", 401);
     };
-    expect((await hidden.handle(request("/api/hidden"), removed)).status).toBe(401);
+    expect((await hidden.handle(request("/api/hidden"), removed)).status).toBe(
+      401
+    );
     expect(
       (
         await hidden.handle(
-          request("/api/hidden", "POST", { rule: { kind: "word", value: "x" } }),
-          removed,
+          request("/api/hidden", "POST", {
+            rule: { kind: "word", value: "x" },
+          }),
+          removed
         )
-      ).status,
+      ).status
     ).toBe(401);
   } finally {
     hidden.close();
@@ -99,7 +140,11 @@ test("an item rule hides that item; a word hides any title, subtitle, creator or
     title: "Viva Rai2",
     subtitle: "Puntata 3",
     creator: { title: "Rai 2", url: "" },
-    collection: { title: "Season 1", url: "", parent: { title: "Viva Fiorello", url: "" } },
+    collection: {
+      title: "Season 1",
+      url: "",
+      parent: { title: "Viva Fiorello", url: "" },
+    },
   };
   expect(matchesHidden([], item)).toBe(false);
   expect(matchesHidden([rule("item", hiddenItemKey(item))], item)).toBe(true);
@@ -117,12 +162,18 @@ test("a word rule matches the same on a device in any locale", async () => {
   try {
     const { rule } = (await (
       await hidden.handle(
-        request("/api/hidden", "POST", { rule: { kind: "word", value: "I", label: "I" } }),
+        request("/api/hidden", "POST", {
+          rule: { kind: "word", value: "I", label: "I" },
+        })
       )
     ).json()) as { rule: HiddenRule };
     expect(rule.value).toBe("i");
     expect(
-      matchesHidden([rule], { provider: "youtube", url: "https://youtu.be/x", title: "Istanbul" }),
+      matchesHidden([rule], {
+        provider: "youtube",
+        url: "https://youtu.be/x",
+        title: "Istanbul",
+      })
     ).toBe(true);
   } finally {
     String.prototype.toLocaleLowerCase = real;

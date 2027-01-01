@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import {
   mediaToolVersion,
   updateInterrupts,
@@ -16,7 +17,11 @@ test("media tool banners keep the full release or build version without command 
       "ffmpeg version N-119542-gabc123 Copyright (c) 2000-2026 the FFmpeg developers",
       "N-119542-gabc123",
     ],
-    ["mpv", "mpv v0.40.0 Copyright © 2000-2025 mpv/MPlayer/mplayer2 projects", "v0.40.0"],
+    [
+      "mpv",
+      "mpv v0.40.0 Copyright © 2000-2025 mpv/MPlayer/mplayer2 projects",
+      "v0.40.0",
+    ],
     ["mpv", "mpv 0.40.0-3-gabc123\r\nbuilt on Oct 27 2026", "0.40.0-3-gabc123"],
     ["mpv", "custom build", "custom build"],
     ["ffmpeg", null, null],
@@ -45,7 +50,7 @@ test.each(["loading", "playing", "paused"] as const)(
     expect(updateInterrupts(state, ["tv"], "phone")).toBe(true);
     expect(updateInterrupts(state, ["app"], "phone")).toBe(false);
     expect(updateInterrupts(state, ["app"], "tv")).toBe(true);
-  },
+  }
 );
 
 test("updating a publisher or server warns about capture even without a playback", () => {

@@ -1,9 +1,16 @@
 import { useContext } from "react";
+
 import { cn } from "@/lib/utils";
 import { levelOf } from "@/playback-status";
 import { SessionGateContext } from "@/session/gate-context";
 
-export function Level({ moving, className }: { moving: boolean; className?: string }) {
+export function Level({
+  moving,
+  className,
+}: {
+  moving: boolean;
+  className?: string;
+}) {
   return (
     <span
       aria-hidden="true"
@@ -17,16 +24,22 @@ export function Level({ moving, className }: { moving: boolean; className?: stri
   );
 }
 
-export function useLevel(sources: string | readonly (string | undefined)[] | undefined) {
+export function useLevel(
+  sources: string | readonly (string | undefined)[] | undefined
+) {
   const gate = useContext(SessionGateContext);
   if (!sources || !gate) return null;
-  return levelOf(gate.state, gate.connected, typeof sources === "string" ? [sources] : sources);
+  return levelOf(
+    gate.state,
+    gate.connected,
+    typeof sources === "string" ? [sources] : sources
+  );
 }
 
 export function ArtLevel({ level }: { level: "moving" | "flat" | null }) {
   if (level !== "moving") return null;
   return (
-    <span className="absolute top-1.5 left-1.5 z-10 grid size-6 place-items-center rounded-sm bg-black/65 text-meta text-white">
+    <span className="text-meta absolute top-1.5 left-1.5 z-10 grid size-6 place-items-center rounded-sm bg-black/65 text-white">
       <Level moving />
     </span>
   );

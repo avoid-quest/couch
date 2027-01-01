@@ -1,3 +1,4 @@
+import { lazyPart } from "@avoid.quest/ui";
 import {
   createContext,
   useContext,
@@ -6,7 +7,7 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
-import { lazyPart } from "@avoid.quest/ui";
+
 import { LoadBoundary } from "@/components/LoadBoundary";
 import { DidntLoad } from "@/components/Problem";
 import { forgetConnection } from "@/session/connection";
@@ -14,18 +15,23 @@ import { loadLocalDeviceName } from "@/session/device-id";
 import { firstChoice } from "@/session/first-choice";
 import { couchApp, type AppMode } from "@/session/native-context";
 import type { Credentials } from "@/session/session";
+
 import { StatusLine } from "./StatusLine";
 
 const DeviceForm = lazyPart(() => import("./DeviceForm"));
 const Onboarding = lazyPart(() =>
-  import("./Onboarding").then((loaded) => ({ default: loaded.Onboarding })),
+  import("./Onboarding").then((loaded) => ({ default: loaded.Onboarding }))
 );
 
 export type Choice = AppMode;
 type Device = Choice & {
   pending: boolean;
   error: string | null;
-  choose: (mode: "local" | "remote", address?: string, confirm?: boolean) => Promise<boolean>;
+  choose: (
+    mode: "local" | "remote",
+    address?: string,
+    confirm?: boolean
+  ) => Promise<boolean>;
   forget: (address: string) => Promise<boolean>;
   completeLocalSetup: () => Promise<void>;
   chooseAgain: () => void;
@@ -40,7 +46,9 @@ export const usePlaybackDevice = () => useContext(Context);
 
 export function useFirstRun(credentials: Credentials | null) {
   const device = usePlaybackDevice();
-  return !!credentials && device?.mode === "local" && !device.localSetupComplete;
+  return (
+    !!credentials && device?.mode === "local" && !device.localSetupComplete
+  );
 }
 
 export function useShellReady(usable = true) {
@@ -81,7 +89,7 @@ export function NativeModeGate({ children }: PropsWithChildren) {
   const app = couchApp;
   if (!choice)
     return (
-      <main className="drag-region flex min-h-dvh flex-col bg-background">
+      <main className="drag-region bg-background flex min-h-dvh flex-col">
         <LoadBoundary page title="Couch didn't start">
           <Onboarding title="Couch">
             {error ? (
@@ -156,7 +164,7 @@ export function NativeModeGate({ children }: PropsWithChildren) {
         children
       ) : (
         <main
-          className="drag-region flex min-h-dvh flex-col bg-background"
+          className="drag-region bg-background flex min-h-dvh flex-col"
           data-tv-navigation-scope
         >
           <LoadBoundary page title="Couch didn't load">
@@ -170,14 +178,17 @@ export function NativeModeGate({ children }: PropsWithChildren) {
   );
 }
 
-export const hostOf = (address: string) => address.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+export const hostOf = (address: string) =>
+  address.replace(/^https?:\/\//i, "").replace(/\/$/, "");
 const namesKey = "couch.target-names";
 export const targetNames = (): Record<string, string> => {
   try {
     return Object.fromEntries(
-      Object.entries(JSON.parse(localStorage.getItem(namesKey) || "{}") ?? {}).filter(
-        (entry): entry is [string, string] => typeof entry[1] === "string",
-      ),
+      Object.entries(
+        JSON.parse(localStorage.getItem(namesKey) || "{}") ?? {}
+      ).filter(
+        (entry): entry is [string, string] => typeof entry[1] === "string"
+      )
     );
   } catch {
     return {};
@@ -193,13 +204,14 @@ export const confirmationText = (reason: string) =>
 export function useRememberCouchName(installationName?: string) {
   const device = usePlaybackDevice();
   useEffect(() => {
-    if (device?.mode !== "remote" || !device.address || !installationName) return;
+    if (device?.mode !== "remote" || !device.address || !installationName)
+      return;
     const names = targetNames();
     if (names[device.address] === installationName) return;
     try {
       localStorage.setItem(
         namesKey,
-        JSON.stringify({ ...names, [device.address]: installationName }),
+        JSON.stringify({ ...names, [device.address]: installationName })
       );
     } catch {}
   }, [device?.mode, device?.address, installationName]);

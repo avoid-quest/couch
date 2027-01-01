@@ -2,37 +2,50 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import WebSocket from "ws";
 import type { TestContext } from "node:test";
+
+import WebSocket from "ws";
+
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
-import type { Action, PlayerState, ServerMessage, SessionState } from "../src/shared/protocol";
+import type {
+  Action,
+  PlayerState,
+  ServerMessage,
+  SessionState,
+} from "../src/shared/protocol";
 import { withState } from "./whole-state.fixture";
 
 export async function until(predicate: () => boolean) {
   const deadline = Date.now() + 5_000;
   while (!predicate()) {
-    if (Date.now() > deadline) throw new Error("Expected authority state was not published.");
+    if (Date.now() > deadline)
+      throw new Error("Expected authority state was not published.");
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
 
 export async function authorityFixture(
   t: TestContext,
-  options: Partial<Parameters<typeof createHub>[0]> = {},
+  options: Partial<Parameters<typeof createHub>[0]> = {}
 ) {
   const fetchLocal = globalThis.fetch;
   globalThis.fetch = ((input, init) =>
     /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/.test(String(input))
       ? fetchLocal(input, init)
       : Promise.resolve(new Response(""))) as typeof fetch;
-  const directory = mkdtempSync(join(process.env.COUCH_DATA_DIR ?? tmpdir(), "authority-"));
+  const directory = mkdtempSync(
+    join(process.env.COUCH_DATA_DIR ?? tmpdir(), "authority-")
+  );
   const databasePath = join(directory, "couch.sqlite");
   const store = openStore(databasePath, true);
   const host = { id: "h".repeat(43), token: "h".repeat(64) };
   const devices = ["a", "p", "t", "b"].map((letter, index) => {
     const id = letter.repeat(43);
-    return { id, token: store.pair(id, ["Admin", "Phone", "TV", "Other TV"][index]) };
+    return {
+      id,
+      token: store.pair(id, ["Admin", "Phone", "TV", "Other TV"][index]),
+    };
   });
   store.close();
   let hub = await createHub({
@@ -46,7 +59,7 @@ export async function authorityFixture(
   const connect = async (identity = devices[1]!, flags = "") => {
     const socket = new WebSocket(
       `${hub.origin.replace("http:", "ws:")}/api/ws?token=${identity.token}&device=${identity.id}${flags}`,
-      { headers: { Origin: hub.origin } },
+      { headers: { Origin: hub.origin } }
     );
     sockets.push(socket);
     const messages: ServerMessage[] = [];
@@ -59,7 +72,10 @@ export async function authorityFixture(
     await new Promise<void>((resolve, reject) => {
       socket.once("error", reject);
       socket.on("message", (data) => {
-        const message = withState(socket, JSON.parse(String(data)) as ServerMessage);
+        const message = withState(
+          socket,
+          JSON.parse(String(data)) as ServerMessage
+        );
         messages.push(message);
         if (message.type === "state") {
           state = message.state;
@@ -90,7 +106,7 @@ export async function authorityFixture(
               speed: 1,
               ...player,
             },
-          }),
+          })
         ),
       command: (action: Action, targetDeviceId?: string) =>
         new Promise<Extract<ServerMessage, { type: "result" }>>((resolve) => {
@@ -102,7 +118,7 @@ export async function authorityFixture(
               requestId,
               action,
               ...(targetDeviceId ? { targetDeviceId } : {}),
-            }),
+            })
           );
         }),
     };
@@ -123,7 +139,9 @@ export async function authorityFixture(
           Origin: hub.origin,
           "Content-Type": "application/json",
         },
-        ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }),
+        ...(body === undefined
+          ? {}
+          : { method: "POST", body: JSON.stringify(body) }),
       }),
     restart: async () => {
       await hub.close();

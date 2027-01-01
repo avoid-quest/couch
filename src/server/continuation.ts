@@ -1,6 +1,7 @@
 import { SecureRandom } from "effect/crypto";
-import type { QueueEntry } from "../shared/protocol";
+
 import { movies123PageUrl } from "../shared/movies123";
+import type { QueueEntry } from "../shared/protocol";
 import {
   isYouTubePlaylistUrl,
   mediaIdentity,
@@ -13,7 +14,10 @@ import { loadProviderList } from "./providers";
 import { ProviderError } from "./providers/http";
 import { streamingCommunityWatchContext } from "./streamingcommunity";
 
-export type PlaybackContinuation = { title: string; entries: readonly QueueEntry[] };
+export type PlaybackContinuation = {
+  title: string;
+  entries: readonly QueueEntry[];
+};
 
 function streamingEpisode(value: string) {
   if (providerForUrl(value) !== "streamingcommunity") return null;
@@ -24,7 +28,8 @@ function streamingEpisode(value: string) {
 }
 
 const aired = ({ title }: ProviderItem) => {
-  const [, day, month, year] = /\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/.exec(title) ?? [];
+  const [, day, month, year] =
+    /\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/.exec(title) ?? [];
   if (year) return Date.UTC(Number(year), Number(month) - 1, Number(day));
   const [, season, episode] = /\bS(\d+)E(\d+)\b/i.exec(title) ?? [];
   return episode ? Number(season) * 10_000 + Number(episode) : undefined;
@@ -33,31 +38,51 @@ function firstToLast(items: ProviderItem[]) {
   const steps = items
     .flatMap((item) => aired(item) ?? [])
     .map((at, index, all) => Math.sign(at - (all[index - 1] ?? at)));
-  return steps.reduce((sum, step) => sum + step, 0) < 0 ? items.toReversed() : items;
+  return steps.reduce((sum, step) => sum + step, 0) < 0
+    ? items.toReversed()
+    : items;
 }
 
 export function createContinuationResolver(loadList = loadProviderList) {
-  return async (entry: QueueEntry, signal: AbortSignal): Promise<PlaybackContinuation | null> => {
+  return async (
+    entry: QueueEntry,
+    signal: AbortSignal
+  ): Promise<PlaybackContinuation | null> => {
     signal.throwIfAborted();
-    if (entry.endless || entry.kind === "radio" || !entry.source.startsWith("web:")) return null;
+    if (
+      entry.endless ||
+      entry.kind === "radio" ||
+      !entry.source.startsWith("web:")
+    )
+      return null;
     const url = entry.source.slice(4),
       episode = streamingEpisode(url),
       movies123 = movies123PageUrl(url);
     const watch =
-      !entry.collection && episode ? await streamingCommunityWatchContext(url, signal) : null;
+      !entry.collection && episode
+        ? await streamingCommunityWatchContext(url, signal)
+        : null;
     const season = movies123?.searchParams.has("episode")
-      ? { title: entry.title, url: `${movies123.origin}${movies123.pathname}`, index: undefined }
+      ? {
+          title: entry.title,
+          url: `${movies123.origin}${movies123.pathname}`,
+          index: undefined,
+        }
       : null;
     const provider = providerForUrl(url);
     const anime =
       !entry.collection &&
-      (provider === "animesaturn" || provider === "animeunity" || provider === "archives")
+      (provider === "animesaturn" ||
+        provider === "animeunity" ||
+        provider === "archives")
         ? await resolveProviderMetadata(url, signal)
         : undefined;
     let collection =
       entry.collection ??
       anime?.collection ??
-      (watch ? { title: watch.title, url: watch.titleUrl, index: undefined } : season);
+      (watch
+        ? { title: watch.title, url: watch.titleUrl, index: undefined }
+        : season);
     if (!collection) return null;
     if (
       !provider ||
@@ -90,7 +115,13 @@ export function createContinuationResolver(loadList = loadProviderList) {
       const next = episode && streamingEpisode(candidate);
       return (
         candidate === url ||
-        (["youtube", "animesaturn", "animeunity", "mixcloud", "archives"].includes(provider) &&
+        ([
+          "youtube",
+          "animesaturn",
+          "animeunity",
+          "mixcloud",
+          "archives",
+        ].includes(provider) &&
           !!publicProviderMediaUrl(url) &&
           publicProviderMediaUrl(candidate) === publicProviderMediaUrl(url)) ||
         (!!movies123 && movies123PageUrl(candidate)?.href === movies123.href) ||
@@ -100,7 +131,9 @@ export function createContinuationResolver(loadList = loadProviderList) {
           next.episode === episode!.episode)
       );
     };
-    const matches = items.flatMap((item, index) => (sameItem(item.url) ? [index] : []));
+    const matches = items.flatMap((item, index) =>
+      sameItem(item.url) ? [index] : []
+    );
     const index =
       matches.find((match) => match === collection.index) ??
       (matches.length === 1 ? matches[0] : undefined);
@@ -118,11 +151,17 @@ export function createContinuationResolver(loadList = loadProviderList) {
                 ...providerMetadata(item),
                 title: item.title,
                 ...(item.thumbnail ? { thumbnail: item.thumbnail } : {}),
-                ...(item.duration === undefined ? {} : { duration: item.duration }),
+                ...(item.duration === undefined
+                  ? {}
+                  : { duration: item.duration }),
                 ...(entry.quality ? { quality: entry.quality } : {}),
-                collection: { title, url: collection.url, index: page.items.indexOf(item) },
+                collection: {
+                  title,
+                  url: collection.url,
+                  index: page.items.indexOf(item),
+                },
               },
-            ],
+            ]
       ),
     };
   };
@@ -131,21 +170,34 @@ export function createContinuationResolver(loadList = loadProviderList) {
 export async function nextEpisode(
   finished: QueueEntry,
   signal: AbortSignal,
-  loadList = loadProviderList,
+  loadList = loadProviderList
 ): Promise<QueueEntry | undefined> {
   const season = Number(/^S(\d+)E/.exec(finished.title)?.[1]);
   const resolve = createContinuationResolver(async (provider, url, signal) => {
-    if (provider !== "streamingcommunity" || !season) return loadList(provider, url, signal);
+    if (provider !== "streamingcommunity" || !season)
+      return loadList(provider, url, signal);
     const page = await loadList(provider, `${url}/season-${season}`, signal);
     const list = { title: page.parent?.title, items: page.items };
     const last = page.items.at(-1);
-    if (last && mediaIdentity(last.url) !== mediaIdentity(finished.source.slice(4))) return list;
-    const after = await loadList(provider, `${url}/season-${season + 1}`, signal).catch((error) => {
+    if (
+      last &&
+      mediaIdentity(last.url) !== mediaIdentity(finished.source.slice(4))
+    )
+      return list;
+    const after = await loadList(
+      provider,
+      `${url}/season-${season + 1}`,
+      signal
+    ).catch((error) => {
       if (error instanceof ProviderError && error.status === 404) return;
       throw error;
     });
-    const isAfter = ({ title }: ProviderItem) => Number(/^S(\d+)E/.exec(title)?.[1]) === season + 1;
-    return { ...list, items: [...page.items, ...(after?.items.filter(isAfter) ?? [])] };
+    const isAfter = ({ title }: ProviderItem) =>
+      Number(/^S(\d+)E/.exec(title)?.[1]) === season + 1;
+    return {
+      ...list,
+      items: [...page.items, ...(after?.items.filter(isAfter) ?? [])],
+    };
   });
   return (await resolve(finished, signal))?.entries[0];
 }

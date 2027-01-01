@@ -1,6 +1,7 @@
+import { Button } from "@avoid.quest/ui";
 import { ListMusic } from "lucide-react";
 import { useEffect, useRef, type ComponentProps } from "react";
-import { Button } from "@avoid.quest/ui";
+
 import { cn } from "@/lib/utils";
 import { playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
@@ -30,7 +31,10 @@ export function UpNextButton({
   if (!playbackControls(state).queue) return null;
   const empty = !hasUpNext(state) && props["aria-expanded"] !== true;
   return (
-    <span title={empty ? "Nothing queued" : undefined} className={cn("inline-flex", className)}>
+    <span
+      title={empty ? "Nothing queued" : undefined}
+      className={cn("inline-flex", className)}
+    >
       <Button
         data-panel="queue"
         variant="ghost"

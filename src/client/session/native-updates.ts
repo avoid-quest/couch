@@ -1,12 +1,20 @@
 import type { CouchApp } from "../../shared/app-bridge";
-import { validateUpdateAction, type UpdateAction, type UpdateState } from "../../shared/updates";
+import {
+  validateUpdateAction,
+  type UpdateAction,
+  type UpdateState,
+} from "../../shared/updates";
 
 export async function updateApp(
   app: Pick<
     CouchApp,
-    "update" | "updates" | "checkForUpdates" | "setUpdateChannel" | "installUpdate"
+    | "update"
+    | "updates"
+    | "checkForUpdates"
+    | "setUpdateChannel"
+    | "installUpdate"
   >,
-  action: UpdateAction,
+  action: UpdateAction
 ): Promise<UpdateState> {
   validateUpdateAction(action);
   if (app.update) return app.update(action);

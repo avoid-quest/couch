@@ -1,7 +1,9 @@
-import { useState } from "react";
 import { Button, Confirm } from "@avoid.quest/ui";
+import { useState } from "react";
+
 import { RowOptions } from "@/components/RowMenu";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
+
 import { AnotherCouchForm, ForgetCouchDialog } from "./CouchForms";
 import {
   confirmationText,
@@ -12,7 +14,11 @@ import {
   usePlaybackDevice,
 } from "./PlaybackDevice";
 
-export function AppCouchChoice({ installationName }: { installationName?: string }) {
+export function AppCouchChoice({
+  installationName,
+}: {
+  installationName?: string;
+}) {
   const device = usePlaybackDevice();
   const [dialog, setDialog] = useState<"confirmation" | "forget" | null>(null);
   const [address, setAddress] = useState("");
@@ -20,7 +26,11 @@ export function AppCouchChoice({ installationName }: { installationName?: string
   const [names, setNames] = useState(targetNames);
   if (!device) return null;
   const close = () => setDialog(null);
-  const select = async (mode: "local" | "remote", target?: string, confirmed = false) => {
+  const select = async (
+    mode: "local" | "remote",
+    target?: string,
+    confirmed = false
+  ) => {
     try {
       if (await device.choose(mode, target, confirmed)) close();
       else if (target) {
@@ -41,13 +51,24 @@ export function AppCouchChoice({ installationName }: { installationName?: string
   };
   const failure = failureOf(device);
   const nameOf = (target: string) =>
-    (device.mode === "remote" && device.address === target && installationName) || names[target];
-  const targets = [...new Set([...device.targets, ...(device.address ? [device.address] : [])])];
-  const inUse = <span className="text-sm text-muted-foreground">In use</span>;
+    (device.mode === "remote" &&
+      device.address === target &&
+      installationName) ||
+    names[target];
+  const targets = [
+    ...new Set([
+      ...device.targets,
+      ...(device.address ? [device.address] : []),
+    ]),
+  ];
+  const inUse = <span className="text-muted-foreground text-sm">In use</span>;
   return (
     <>
       <SettingsSection title="Couch" data-tv-local-only>
-        <SettingsRow label="This computer" description="Runs a Couch of its own.">
+        <SettingsRow
+          label="This computer"
+          description="Runs a Couch of its own."
+        >
           {device.mode === "local" ? (
             inUse
           ) : (

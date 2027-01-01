@@ -39,17 +39,23 @@ export const frontendPaths = [
 ];
 
 const detailSections = ["Home", "Search", "Saved"];
-const sectionFrom = (from: unknown) => detailSections.find((name) => name.toLowerCase() === from);
+const sectionFrom = (from: unknown) =>
+  detailSections.find((name) => name.toLowerCase() === from);
 export const detailFrom = (section: string | undefined) =>
   detailSections.find((name) => name === section)?.toLowerCase();
 export const readFrom = (from: unknown) => sectionFrom(from)?.toLowerCase();
 
-export const sectionForPath = (pathname: string, search = ""): string | undefined => {
+export const sectionForPath = (
+  pathname: string,
+  search = ""
+): string | undefined => {
   const clean = pathname.replace(/\/$/, "") || "/";
   if (clean === "/item" || clean === "/collection")
     return sectionFrom(new URLSearchParams(search).get("from")) ?? "Home";
   if (browsePaths.includes(clean)) return "Home";
-  const section = Object.keys(pagePaths).find((name) => pagePaths[name] === clean);
+  const section = Object.keys(pagePaths).find(
+    (name) => pagePaths[name] === clean
+  );
   if (section) return section;
   return settingsPageForPath(pathname) ? "Settings" : undefined;
 };

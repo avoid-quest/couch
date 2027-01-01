@@ -1,13 +1,15 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Button, Field, FieldLabel, Input } from "@avoid.quest/ui";
 import { useMutation } from "@tanstack/react-query";
 import { CheckIcon } from "lucide-react";
-import { Button, Field, FieldLabel, Input } from "@avoid.quest/ui";
+import { useEffect, useState, type ReactNode } from "react";
+
+import { apiSend } from "@/api/client";
 import { Problem } from "@/components/Problem";
 import { SetupQr } from "@/components/SetupQr";
-import { apiSend } from "@/api/client";
 import { deviceId, saveLocalDeviceName } from "@/session/device-id";
 import type { Credentials } from "@/session/session";
 import { useSessionGate } from "@/session/session-context";
+
 import { defaultDeviceName, UNNAMED_COUCH } from "../../../shared/devices";
 import { Onboarding } from "./Onboarding";
 import { usePlaybackDevice } from "./PlaybackDevice";
@@ -17,7 +19,8 @@ const scope = { id: "first-run" };
 
 export function FirstRun({ credentials }: { credentials: Credentials }) {
   const device = usePlaybackDevice()!;
-  const { host, state, details, connected, remoteControlEnabled } = useSessionGate();
+  const { host, state, details, connected, remoteControlEnabled } =
+    useSessionGate();
   const saveShared = (enabled: boolean) =>
     apiSend(credentials, "/api/settings/sharing", { enabled }, "POST", 10_000);
   const finish = useMutation({ mutationFn: () => device.completeLocalSetup() });
@@ -38,7 +41,13 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
   const busy = finish.isPending || leave.isPending;
   const isShared = details?.remoteControlEnabled;
   useEffect(() => {
-    if (device.isNew && connected && isShared === false && share.isIdle && leave.isIdle)
+    if (
+      device.isNew &&
+      connected &&
+      isShared === false &&
+      share.isIdle &&
+      leave.isIdle
+    )
       share.mutate();
   }, [connected, isShared]);
   useEffect(() => {
@@ -53,7 +62,8 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
   }, [isUnnamed]);
   const joined = state?.devices?.findLast((item) => item.id !== deviceId());
   const isPlayingHere = !!state?.playbacks?.some(
-    ({ running, outputs }) => running && outputs.some((output) => output.deviceId === deviceId()),
+    ({ running, outputs }) =>
+      running && outputs.some((output) => output.deviceId === deviceId())
   );
   useEffect(() => {
     if (isPlayingHere && finish.isIdle) finish.mutate();
@@ -67,7 +77,7 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
         title={`${joined.name} is in`}
         description="Pick something on the phone. It plays on both."
         object={
-          <span className="grid size-60 place-items-center rounded-lg bg-secondary">
+          <span className="bg-secondary grid size-60 place-items-center rounded-lg">
             <CheckIcon aria-hidden="true" className="size-20" />
           </span>
         }
@@ -87,7 +97,10 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
     );
   const others = (
     <div className="-ml-3.5 flex flex-wrap gap-2">
-      <Small disabled={busy} onClick={() => leave.mutate(device.completeLocalSetup)}>
+      <Small
+        disabled={busy}
+        onClick={() => leave.mutate(device.completeLocalSetup)}
+      >
         Only this computer
       </Small>
       <Small disabled={busy} onClick={() => leave.mutate(device.chooseAgain)}>
@@ -97,7 +110,9 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
   );
   const url =
     remoteControlEnabled &&
-    host?.urls.find((value) => !["127.0.0.1", "localhost"].includes(new URL(value).hostname));
+    host?.urls.find(
+      (value) => !["127.0.0.1", "localhost"].includes(new URL(value).hostname)
+    );
   if (!device.isNew && isShared === false && share.isIdle)
     return (
       <Onboarding
@@ -123,12 +138,14 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
     <Onboarding
       key="scan"
       title="Scan with your phone"
-      description={<p>No app, no account. Everyone on this Wi-Fi can join the same way.</p>}
+      description={
+        <p>No app, no account. Everyone on this Wi-Fi can join the same way.</p>
+      }
       object={
         url ? (
           <SetupQr url={url} credentials={credentials} address />
         ) : error ? undefined : (
-          <p role="status" className="max-w-60 text-body text-muted-foreground">
+          <p role="status" className="text-body text-muted-foreground max-w-60">
             Looking for this computer's network address…
           </p>
         )
@@ -140,9 +157,9 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
       )}
       {failure}
       {url && url.startsWith("https:") && (
-        <p className="max-w-prose text-meta text-muted-foreground">
-          If your phone warns that the connection isn't private, continue: Couch makes its own
-          certificate.
+        <p className="text-meta text-muted-foreground max-w-prose">
+          If your phone warns that the connection isn't private, continue: Couch
+          makes its own certificate.
         </p>
       )}
       {others}
@@ -150,16 +167,29 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
   );
 }
 
-function Small(props: { disabled: boolean; onClick: () => void; children: ReactNode }) {
-  return <Button variant="ghost" className="text-muted-foreground" {...props} />;
+function Small(props: {
+  disabled: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Button variant="ghost" className="text-muted-foreground" {...props} />
+  );
 }
 
-function CouchName({ name, onSave }: { name: string; onSave: (name: string) => Promise<unknown> }) {
+function CouchName({
+  name,
+  onSave,
+}: {
+  name: string;
+  onSave: (name: string) => Promise<unknown>;
+}) {
   const [draft, setDraft] = useState(name);
   useEffect(() => setDraft(name), [name]);
   const save = () => {
     if (!draft.trim()) setDraft(name);
-    else if (draft.trim() !== name) void onSave(draft).catch(() => setDraft(name));
+    else if (draft.trim() !== name)
+      void onSave(draft).catch(() => setDraft(name));
   };
   return (
     <form
@@ -171,7 +201,7 @@ function CouchName({ name, onSave }: { name: string; onSave: (name: string) => P
       <Field orientation="horizontal" className="flex-wrap gap-3">
         <FieldLabel
           htmlFor="couch-name"
-          className="flex-none! text-sm font-normal text-muted-foreground"
+          className="text-muted-foreground flex-none! text-sm font-normal"
         >
           This Couch is called
         </FieldLabel>

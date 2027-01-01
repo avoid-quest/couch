@@ -1,10 +1,12 @@
-import { useRef, useState } from "react";
-import { Pencil } from "lucide-react";
 import { Button, Input } from "@avoid.quest/ui";
+import { Pencil } from "lucide-react";
+import { useRef, useState } from "react";
+
 import { LiveClock } from "@/components/LiveClock";
 import { Problem } from "@/components/Problem";
 import { errorText } from "@/error-text";
 import { useSessionGate } from "@/session/session-context";
+
 import type { LiveMetadata, LiveSource } from "../../../shared/live-input";
 
 const fields = {
@@ -39,12 +41,21 @@ export function LiveField({
   );
 }
 
-export const withoutRenaming = (draft: LiveMetadata, sent: LiveMetadata = {}): LiveMetadata => ({
+export const withoutRenaming = (
+  draft: LiveMetadata,
+  sent: LiveMetadata = {}
+): LiveMetadata => ({
   ...draft,
   title: sent.title,
 });
 
-export function LiveDetails({ source, title }: { source: LiveSource; title: string }) {
+export function LiveDetails({
+  source,
+  title,
+}: {
+  source: LiveSource;
+  title: string;
+}) {
   const { connected, command } = useSessionGate();
   const [draft, setDraft] = useState<LiveMetadata>(source.metadata ?? {});
   const [isRenaming, setIsRenaming] = useState(false);
@@ -54,7 +65,12 @@ export function LiveDetails({ source, title }: { source: LiveSource; title: stri
   const dirty =
     (draft.title?.trim() || "") !== (source.metadata?.title ?? "") ||
     (draft.description?.trim() || "") !== (source.metadata?.description ?? "");
-  const field = { value: draft, onChange: setDraft, disabled: !connected, readOnly: pending };
+  const field = {
+    value: draft,
+    onChange: setDraft,
+    disabled: !connected,
+    readOnly: pending,
+  };
   return (
     <form
       className="grid min-w-0 gap-3"
@@ -68,7 +84,10 @@ export function LiveDetails({ source, title }: { source: LiveSource; title: stri
           await command({
             type: "updateLiveMetadata",
             sourceId: source.id,
-            metadata: { title: draft.title ?? "", description: draft.description ?? "" },
+            metadata: {
+              title: draft.title ?? "",
+              description: draft.description ?? "",
+            },
           });
           setIsRenaming(false);
         } catch (reason) {
@@ -81,7 +100,10 @@ export function LiveDetails({ source, title }: { source: LiveSource; title: stri
     >
       <div data-share-head className="grid px-1">
         <div className="flex items-center gap-1">
-          <h2 title={title} className="line-clamp-2 min-w-0 text-body font-semibold wrap-anywhere">
+          <h2
+            title={title}
+            className="text-body line-clamp-2 min-w-0 font-semibold wrap-anywhere"
+          >
             {title}
           </h2>
           <Button
@@ -93,7 +115,8 @@ export function LiveDetails({ source, title }: { source: LiveSource; title: stri
             aria-expanded={isRenaming}
             disabled={pending}
             onClick={() => {
-              if (isRenaming) setDraft((now) => withoutRenaming(now, source.metadata));
+              if (isRenaming)
+                setDraft((now) => withoutRenaming(now, source.metadata));
               setIsRenaming(!isRenaming);
             }}
           >

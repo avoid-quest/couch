@@ -6,6 +6,7 @@ import {
   type OpenDawEffectType,
 } from "@avoid.quest/media/opendaw";
 import { Option, Predicate, Schema } from "effect";
+
 import { MAX_FX_EFFECTS, type FxSettings } from "../shared/fx";
 import { FX_EFFECTS } from "../shared/fx-effects";
 import { withinReach, withNewNames } from "./old-fx";
@@ -14,27 +15,45 @@ const decodeEffect = Schema.decodeUnknownOption(effectConfigSchema);
 const id = (value: unknown): value is string =>
   typeof value === "string" && /^[\w-]{1,80}$/.test(value);
 
-const fits = (type: OpenDawEffectType, parameter: EffectParameter, value: unknown) => {
+const fits = (
+  type: OpenDawEffectType,
+  parameter: EffectParameter,
+  value: unknown
+) => {
   if (parameter.kind === "switch") return typeof value === "boolean";
   if (parameter.kind === "choice")
     return parameter.options.some((option) => option.value === value);
-  return typeof value === "number" && Number.isFinite(value) && withinReach(type, parameter, value);
+  return (
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    withinReach(type, parameter, value)
+  );
 };
 
-const parseEffect = (value: unknown, order: number): EffectConfig | undefined => {
+const parseEffect = (
+  value: unknown,
+  order: number
+): EffectConfig | undefined => {
   if (!Predicate.isObject(value) || !id(value.id)) return undefined;
-  if (value.order !== order || typeof value.enabled !== "boolean") return undefined;
+  if (value.order !== order || typeof value.enabled !== "boolean")
+    return undefined;
   const offered = FX_EFFECTS.find(({ type }) => type === value.type);
   if (!offered) return undefined;
   const { type } = offered;
   const parameters = [...offered.parameters, ...WRAPPER_PARAMETERS];
-  const fields: Record<string, unknown> = { id: value.id, order, enabled: value.enabled, type };
+  const fields: Record<string, unknown> = {
+    id: value.id,
+    order,
+    enabled: value.enabled,
+    type,
+  };
   for (const parameter of parameters) {
     const field: unknown = value[parameter.key];
     if (!fits(type, parameter, field)) return undefined;
     fields[parameter.key] = field;
   }
-  if (Object.keys(value).length !== Object.keys(fields).length) return undefined;
+  if (Object.keys(value).length !== Object.keys(fields).length)
+    return undefined;
   return Option.getOrUndefined(decodeEffect(fields));
 };
 
@@ -63,10 +82,15 @@ const refresh = (saved: unknown) => {
   const offered = FX_EFFECTS.find(({ type }) => type === named.type);
   if (!offered) return undefined;
   const { id, enabled } = named;
-  const parameters = [...offered.parameters, ...WRAPPER_PARAMETERS].map((parameter) => {
-    const value = named[parameter.key];
-    return [parameter.key, fits(offered.type, parameter, value) ? value : parameter.rest];
-  });
+  const parameters = [...offered.parameters, ...WRAPPER_PARAMETERS].map(
+    (parameter) => {
+      const value = named[parameter.key];
+      return [
+        parameter.key,
+        fits(offered.type, parameter, value) ? value : parameter.rest,
+      ];
+    }
+  );
   return { ...Object.fromEntries(parameters), id, enabled, type: offered.type };
 };
 
@@ -79,5 +103,5 @@ export const readFxSettings = (saved: unknown) =>
             .flatMap((effect) => refresh(effect) ?? [])
             .map((effect, order) => ({ ...effect, order })),
         }
-      : saved,
+      : saved
   );

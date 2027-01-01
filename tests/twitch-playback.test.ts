@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
+
 import { ExtractionError, UnavailableError } from "../src/server/media-errors";
+import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
 
 const TWITCH_MASTER = [
   "#EXTM3U",
@@ -42,7 +43,8 @@ describe("Twitch playback and inspect", () => {
       {
         quality: "1080",
         frameRate: 60,
-        sourceURL: "https://production.assets.clips.twitchcdn.net/clip-1080.mp4",
+        sourceURL:
+          "https://production.assets.clips.twitchcdn.net/clip-1080.mp4",
       },
       {
         quality: "720",
@@ -82,7 +84,10 @@ describe("Twitch playback and inspect", () => {
                   }
                 : null,
               streamPlaybackAccessToken: live
-                ? { value: JSON.stringify({ expires: 1797414595 }), signature: "sig123" }
+                ? {
+                    value: JSON.stringify({ expires: 1797414595 }),
+                    signature: "sig123",
+                  }
                 : null,
             },
           });
@@ -95,13 +100,15 @@ describe("Twitch playback and inspect", () => {
                     {
                       login: "pgl",
                       displayName: "PGL",
-                      profileImageURL: "https://static-cdn.jtvnw.net/avatar.png",
+                      profileImageURL:
+                        "https://static-cdn.jtvnw.net/avatar.png",
                       stream: live
                         ? {
                             id: "999",
                             title: "Grand Final",
                             viewersCount: 12000,
-                            previewImageURL: "https://static-cdn.jtvnw.net/live.jpg",
+                            previewImageURL:
+                              "https://static-cdn.jtvnw.net/live.jpg",
                             game: { name: "Counter-Strike", slug: "cs" },
                           }
                         : null,
@@ -123,7 +130,10 @@ describe("Twitch playback and inspect", () => {
                   }
                 : null,
               videoPlaybackAccessToken: exists
-                ? { value: JSON.stringify({ expires: 1797414595 }), signature: "vodsig" }
+                ? {
+                    value: JSON.stringify({ expires: 1797414595 }),
+                    signature: "vodsig",
+                  }
                 : null,
             },
           });
@@ -199,7 +209,9 @@ describe("Twitch playback and inspect", () => {
       fetch,
     });
     expect(media).toBeDefined();
-    expect(media!.source).toContain("https://usher.ttvnw.net/api/channel/hls/pgl.m3u8");
+    expect(media!.source).toContain(
+      "https://usher.ttvnw.net/api/channel/hls/pgl.m3u8"
+    );
     expect(media!.hls).toBe(true);
     expect(media!.hlsMaxHeight).toBe(720);
     expect(media!.videoQualities).toEqual({
@@ -223,7 +235,7 @@ describe("Twitch playback and inspect", () => {
       fetch: twitchFixture().fetch,
     });
     expect(soundOnly!.source).toBe(
-      "https://video-weaver.mil02.hls.ttvnw.net/v1/playlist/audio_only.m3u8",
+      "https://video-weaver.mil02.hls.ttvnw.net/v1/playlist/audio_only.m3u8"
     );
     expect(soundOnly!.hls).toBe(true);
     expect(soundOnly!.hlsMaxHeight).toBeUndefined();
@@ -231,9 +243,12 @@ describe("Twitch playback and inspect", () => {
   });
 
   test("resolves VOD with native storyboard preview timing (grid and multi-sheet cues)", async () => {
-    const gridMedia = await resolveKitVideo("https://www.twitch.tv/videos/123456", {
-      fetch: twitchFixture().fetch,
-    });
+    const gridMedia = await resolveKitVideo(
+      "https://www.twitch.tv/videos/123456",
+      {
+        fetch: twitchFixture().fetch,
+      }
+    );
     expect(gridMedia!.hls).toBe(true);
     expect(gridMedia!.hlsMaxHeight).toBe(1080);
     expect(gridMedia!.metadata).toEqual({
@@ -244,7 +259,9 @@ describe("Twitch playback and inspect", () => {
       endless: false,
     });
     expect(gridMedia!.preview).toEqual({
-      images: ["https://d3vd9lfkzbru3h.cloudfront.net/vod/123456/storyboards/sheet-0.jpg"],
+      images: [
+        "https://d3vd9lfkzbru3h.cloudfront.net/vod/123456/storyboards/sheet-0.jpg",
+      ],
       metadata: {
         kind: "grid",
         width: 220,
@@ -257,21 +274,24 @@ describe("Twitch playback and inspect", () => {
       },
     });
 
-    const multiMedia = await resolveKitVideo("https://www.twitch.tv/videos/123456", {
-      fetch: twitchFixture({
-        storyboards: [
-          {
-            cols: 2,
-            rows: 1,
-            width: 220,
-            height: 124,
-            count: 3,
-            interval: 10,
-            images: ["sheet-0.jpg", "sheet-1.jpg"],
-          },
-        ],
-      }).fetch,
-    });
+    const multiMedia = await resolveKitVideo(
+      "https://www.twitch.tv/videos/123456",
+      {
+        fetch: twitchFixture({
+          storyboards: [
+            {
+              cols: 2,
+              rows: 1,
+              width: 220,
+              height: 124,
+              count: 3,
+              interval: 10,
+              images: ["sheet-0.jpg", "sheet-1.jpg"],
+            },
+          ],
+        }).fetch,
+      }
+    );
     expect(multiMedia!.preview?.metadata?.kind).toBe("cues");
     if (multiMedia!.preview && "images" in multiMedia!.preview) {
       expect(multiMedia!.preview.images).toEqual([
@@ -279,7 +299,8 @@ describe("Twitch playback and inspect", () => {
         "https://d3vd9lfkzbru3h.cloudfront.net/vod/123456/storyboards/sheet-1.jpg",
       ]);
       expect(
-        multiMedia!.preview.metadata.kind === "cues" && multiMedia!.preview.metadata.cues.length,
+        multiMedia!.preview.metadata.kind === "cues" &&
+          multiMedia!.preview.metadata.cues.length
       ).toBe(3);
     }
   });
@@ -294,29 +315,40 @@ describe("Twitch playback and inspect", () => {
     ]) {
       const fixture = twitchFixture({ seekPreviewsURL });
       const requests: string[] = [];
-      const media = await resolveKitVideo("https://www.twitch.tv/videos/123456", {
-        fetch: (async (input, init) => {
-          const url = new URL(String(input));
-          if (!url.hostname.endsWith(".cloudfront.net")) return fixture.fetch(input, init);
-          requests.push(url.href);
-          return Response.redirect(storyboard.replace("d3vd9lfkzbru3h", "d123"));
-        }) as typeof fetch,
-      });
-      expect(requests).toEqual(seekPreviewsURL === storyboard ? [storyboard] : []);
+      const media = await resolveKitVideo(
+        "https://www.twitch.tv/videos/123456",
+        {
+          fetch: (async (input, init) => {
+            const url = new URL(String(input));
+            if (!url.hostname.endsWith(".cloudfront.net"))
+              return fixture.fetch(input, init);
+            requests.push(url.href);
+            return Response.redirect(
+              storyboard.replace("d3vd9lfkzbru3h", "d123")
+            );
+          }) as typeof fetch,
+        }
+      );
+      expect(requests).toEqual(
+        seekPreviewsURL === storyboard ? [storyboard] : []
+      );
       expect(media?.preview).toBeUndefined();
       expect(media?.hls).toBe(true);
     }
   });
 
   test("resolves clips as progressive MP4s with exact quality selection and labels", async () => {
-    const media = await resolveKitVideo("https://clips.twitch.tv/GreatPlaySlug", {
-      quality: "720p",
-      fetch: twitchFixture().fetch,
-    });
+    const media = await resolveKitVideo(
+      "https://clips.twitch.tv/GreatPlaySlug",
+      {
+        quality: "720p",
+        fetch: twitchFixture().fetch,
+      }
+    );
     expect(media!.hls).toBeUndefined();
     expect(media!.hlsMaxHeight).toBeUndefined();
     expect(media!.source).toStartWith(
-      "https://production.assets.clips.twitchcdn.net/clip-720.mp4?",
+      "https://production.assets.clips.twitchcdn.net/clip-720.mp4?"
     );
     expect(media!.videoQualities).toEqual({
       best: "1080p60",
@@ -332,49 +364,56 @@ describe("Twitch playback and inspect", () => {
       endless: false,
     });
 
-    const aboveCap = await resolveKitVideo("https://www.twitch.tv/pgl/clip/GreatPlaySlug", {
-      quality: "480p",
-      fetch: twitchFixture({
-        clipQualities: [
-          {
-            quality: "1080",
-            frameRate: 60,
-            sourceURL: "https://production.assets.clips.twitchcdn.net/clip-1080.mp4",
-          },
-          {
-            quality: "720",
-            frameRate: 60,
-            sourceURL: "https://production.assets.clips.twitchcdn.net/clip-720.mp4",
-          },
-        ],
-      }).fetch,
-    });
+    const aboveCap = await resolveKitVideo(
+      "https://www.twitch.tv/pgl/clip/GreatPlaySlug",
+      {
+        quality: "480p",
+        fetch: twitchFixture({
+          clipQualities: [
+            {
+              quality: "1080",
+              frameRate: 60,
+              sourceURL:
+                "https://production.assets.clips.twitchcdn.net/clip-1080.mp4",
+            },
+            {
+              quality: "720",
+              frameRate: 60,
+              sourceURL:
+                "https://production.assets.clips.twitchcdn.net/clip-720.mp4",
+            },
+          ],
+        }).fetch,
+      }
+    );
     expect(aboveCap!.source).toStartWith(
-      "https://production.assets.clips.twitchcdn.net/clip-720.mp4?",
+      "https://production.assets.clips.twitchcdn.net/clip-720.mp4?"
     );
     expect(aboveCap!.videoQualities?.["480p"]).toBe("720p60");
   });
 
   test("maps offline, missing, DRM and untrusted hosts to typed errors and supports inspect", async () => {
     await expect(
-      resolveKitVideo("https://www.twitch.tv/pgl", { fetch: twitchFixture({ live: false }).fetch }),
+      resolveKitVideo("https://www.twitch.tv/pgl", {
+        fetch: twitchFixture({ live: false }).fetch,
+      })
     ).rejects.toBeInstanceOf(UnavailableError);
     await expect(
       resolveKitVideo("https://www.twitch.tv/pgl", {
         fetch: twitchFixture({ exists: false }).fetch,
-      }),
+      })
     ).rejects.toBeInstanceOf(UnavailableError);
     await expect(
       resolveKitVideo("https://www.twitch.tv/pgl", {
         fetch: twitchFixture({ usherStatus: 403 }).fetch,
-      }),
+      })
     ).rejects.toBeInstanceOf(UnavailableError);
     await expect(
       resolveKitVideo("https://www.twitch.tv/pgl", {
         fetch: twitchFixture({
           master: `${TWITCH_MASTER}\n#EXT-X-SESSION-KEY:METHOD=SAMPLE-AES,URI="skd://fairplay"`,
         }).fetch,
-      }),
+      })
     ).rejects.toBeInstanceOf(UnavailableError);
     await expect(
       resolveKitVideo("https://clips.twitch.tv/GreatPlaySlug", {
@@ -387,14 +426,18 @@ describe("Twitch playback and inspect", () => {
             },
           ],
         }).fetch,
-      }),
+      })
     ).rejects.toBeInstanceOf(ExtractionError);
     await expect(
-      resolveKitVideo("https://www.twitch.tv/pgl/videos", { fetch: twitchFixture().fetch }),
+      resolveKitVideo("https://www.twitch.tv/pgl/videos", {
+        fetch: twitchFixture().fetch,
+      })
     ).rejects.toBeInstanceOf(ExtractionError);
 
     expect(
-      await inspectKitVideo("https://www.twitch.tv/pgl", { fetch: twitchFixture().fetch }),
+      await inspectKitVideo("https://www.twitch.tv/pgl", {
+        fetch: twitchFixture().fetch,
+      })
     ).toEqual({
       title: "Grand Final",
       thumbnail: "https://static-cdn.jtvnw.net/live.jpg",
@@ -404,7 +447,7 @@ describe("Twitch playback and inspect", () => {
     expect(
       await inspectKitVideo("https://www.twitch.tv/videos/123456", {
         fetch: twitchFixture().fetch,
-      }),
+      })
     ).toEqual({
       title: "Match Replay",
       thumbnail: "https://static-cdn.jtvnw.net/vod.jpg",

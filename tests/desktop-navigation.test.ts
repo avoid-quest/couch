@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
+
 import type { BrowserWindow } from "electron";
+
 import { loadCouch } from "../app/navigation";
 
 test("only a successful explicit Couch switch clears history", async () => {

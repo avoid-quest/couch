@@ -1,7 +1,11 @@
-import type { ClientSessionState } from "./session";
-import type { Action, DeviceSummary, PlaybackSummary } from "../../shared/protocol";
 import { heldOutOf } from "../../shared/live-input";
+import type {
+  Action,
+  DeviceSummary,
+  PlaybackSummary,
+} from "../../shared/protocol";
 import type { RadioStation } from "../../shared/radio";
+import type { ClientSessionState } from "./session";
 
 type State = Pick<ClientSessionState, "playbacks" | "devices" | "liveSources">;
 const isSounding = ({ running, status }: PlaybackSummary) =>
@@ -10,11 +14,15 @@ const plays = (playback: PlaybackSummary, id: string) =>
   playback.outputs.some((output) => output.deviceId === id);
 
 export const liveInTheHouse = (state: State, here: string) =>
-  state.liveSources?.find((source) => source.intent === "live" && heldOutOf(source) !== here);
+  state.liveSources?.find(
+    (source) => source.intent === "live" && heldOutOf(source) !== here
+  );
 
 export function playsInTheHouse(state: State, here: string) {
   const isOwnShare = (playback: PlaybackSummary) => {
-    const source = state.liveSources?.find((item) => item.id === playback.liveSourceId);
+    const source = state.liveSources?.find(
+      (item) => item.id === playback.liveSourceId
+    );
     return !!source && heldOutOf(source) === here;
   };
   return (state.playbacks ?? [])
@@ -24,7 +32,7 @@ export function playsInTheHouse(state: State, here: string) {
         !playback.private &&
         !playback.hostOnly &&
         !plays(playback, here) &&
-        !isOwnShare(playback),
+        !isOwnShare(playback)
     )
     .toSorted((a, b) => b.outputs.length - a.outputs.length)[0];
 }
@@ -35,7 +43,9 @@ export function playsAlong(state: State, here: string) {
       device.id !== here &&
       device.online &&
       device.sharing?.audio &&
-      !state.playbacks?.some((playback) => isSounding(playback) && plays(playback, device.id)),
+      !state.playbacks?.some(
+        (playback) => isSounding(playback) && plays(playback, device.id)
+      )
   );
   return free.find((device) => device.tv) ?? free.find((device) => device.host);
 }
@@ -43,7 +53,7 @@ export function playsAlong(state: State, here: string) {
 export const playOnToo = (
   device: { id: string; volume: number },
   playback?: PlaybackSummary,
-  picture = true,
+  picture = true
 ): Action =>
   playback?.mode === "live" && playback.liveSourceId
     ? { type: "playLive", sourceId: playback.liveSourceId, deviceId: device.id }
@@ -64,7 +74,7 @@ export async function playStation(
   }: {
     enqueueRadio: (station: RadioStation, playNow: boolean) => Promise<boolean>;
     run: (action: Action) => Promise<boolean>;
-  },
+  }
 ) {
   if ((await enqueueRadio(station, true)) && other)
     await run(playOnToo(other, undefined, other.sharing?.video));

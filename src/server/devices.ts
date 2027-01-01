@@ -1,9 +1,15 @@
-import { Predicate } from "effect";
 import { randomInt } from "node:crypto";
-import { normalizeDeviceName, type Device, type DeviceIdentity } from "../shared/devices";
-import type { Store } from "./store";
+
+import { Predicate } from "effect";
+
+import {
+  normalizeDeviceName,
+  type Device,
+  type DeviceIdentity,
+} from "../shared/devices";
 import { ADMIN_ONLY, StatusError } from "./messages";
 import { readProviderBytes } from "./providers/http";
+import type { Store } from "./store";
 
 export class ControllerError extends StatusError {}
 
@@ -26,23 +32,35 @@ export const failure = (error: unknown, fallback: string) =>
 export const errorAnswer = (error: unknown, fallback: string, status = 500) =>
   json(
     { error: error instanceof Error ? error.message : fallback },
-    error instanceof ControllerError ? error.status : status,
+    error instanceof ControllerError ? error.status : status
   );
 
 export function requireAdministrator(identity: () => DeviceIdentity | null) {
   const caller = identity();
   if (!caller) throw new ControllerError("Pair this device first.", 401);
-  if (caller.authority === "controller") throw new ControllerError(ADMIN_ONLY, 403);
+  if (caller.authority === "controller")
+    throw new ControllerError(ADMIN_ONLY, 403);
   return caller;
 }
 const methods = (allow: string) =>
-  new Response(null, { status: 405, headers: { Allow: allow, "Cache-Control": "no-store" } });
+  new Response(null, {
+    status: 405,
+    headers: { Allow: allow, "Cache-Control": "no-store" },
+  });
 
-export const settingField = async (request: Request, field: string, maxBytes?: number) =>
-  (await settingFields(request, [field], maxBytes))[field];
-export async function settingFields(request: Request, fields: string[], maxBytes = 8192) {
+export const settingField = async (
+  request: Request,
+  field: string,
+  maxBytes?: number
+) => (await settingFields(request, [field], maxBytes))[field];
+export async function settingFields(
+  request: Request,
+  fields: string[],
+  maxBytes = 8192
+) {
   if (
-    request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() !== "application/json"
+    request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() !==
+    "application/json"
   )
     throw new ControllerError("Send a JSON object.", 415);
   if (Number(request.headers.get("Content-Length")) > maxBytes)
@@ -52,7 +70,7 @@ export async function settingFields(request: Request, fields: string[], maxBytes
     maxBytes,
     new AbortController().signal,
     new ControllerError("The request is too large.", 413),
-    new ControllerError("Send a JSON object."),
+    new ControllerError("Send a JSON object.")
   ).catch((error) => {
     throw error instanceof ControllerError
       ? error
@@ -100,7 +118,10 @@ export function createDevices({
 
   return {
     claimAvailable,
-    async handle(request: Request, identity: () => DeviceIdentity | null): Promise<Response> {
+    async handle(
+      request: Request,
+      identity: () => DeviceIdentity | null
+    ): Promise<Response> {
       const requireIdentity = () => {
         const caller = identity();
         if (!caller) throw new ControllerError("Pair this device first.", 401);
@@ -122,22 +143,32 @@ export function createDevices({
           if (request.method !== "GET") return methods("GET");
           administrator();
           if (!pairingCode)
-            throw new ControllerError("Pairing isn't possible right now. Try again.", 503);
+            throw new ControllerError(
+              "Pairing isn't possible right now. Try again.",
+              503
+            );
           return json({ code: pairingCode });
         }
-        const target = /^\/api\/devices\/([\w-]{1,80})(?:\/(name|role))?$/.exec(path);
+        const target = /^\/api\/devices\/([\w-]{1,80})(?:\/(name|role))?$/.exec(
+          path
+        );
         if (target && !["claim", "claim-code"].includes(target[1]!)) {
           const id = target[1]!;
           const authorize = () => {
             const current = requireIdentity();
             if (target[2] !== "name") administrator();
             else if (current.device?.id !== id)
-              throw new ControllerError("Change this name on that device.", 403);
+              throw new ControllerError(
+                "Change this name on that device.",
+                403
+              );
           };
           authorize();
           if (!target[2]) {
             if (request.method !== "DELETE") return methods("DELETE");
-            const name = store.devices().find((device) => device.id === id)?.name;
+            const name = store
+              .devices()
+              .find((device) => device.id === id)?.name;
             store.revokeDevice(id);
             await onRevoke(id, name);
             onChange();
@@ -147,14 +178,19 @@ export function createDevices({
           const value = await settingField(request, target[2]);
           authorize();
           const device =
-            target[2] === "name" ? store.renameDevice(id, value) : store.setDeviceRole(id, value);
+            target[2] === "name"
+              ? store.renameDevice(id, value)
+              : store.setDeviceRole(id, value);
           onChange(device);
           return json({ device });
         }
         if (path === "/api/devices/claim-code") {
           if (request.method !== "GET") return methods("GET");
           if (caller.authority !== "host")
-            throw new ControllerError("Only the computer that runs Couch shows this code.", 403);
+            throw new ControllerError(
+              "Only the computer that runs Couch shows this code.",
+              403
+            );
           if (store.administratorExists())
             throw new ControllerError("This Couch already has an admin.", 409);
           if (!setup || setup.expiresAt <= Date.now()) {
@@ -173,15 +209,21 @@ export function createDevices({
             claimAttempts = 0;
           }
           if (++claimAttempts > 20)
-            throw new ControllerError("Too many tries. Try again in a minute.", 429);
+            throw new ControllerError(
+              "Too many tries. Try again in a minute.",
+              429
+            );
           const code = await settingField(request, "code");
           const current = requireIdentity();
           if (!current.device || current.authority !== "controller")
             throw new ControllerError("This device is already an admin.", 409);
-          if (typeof code !== "string" || !/^(?:\d{10}|[a-f\d]{32,256})$/i.test(code))
+          if (
+            typeof code !== "string" ||
+            !/^(?:\d{10}|[a-f\d]{32,256})$/i.test(code)
+          )
             throw new ControllerError(
               "That code is wrong or too old. Enter the one Couch shows now.",
-              401,
+              401
             );
           const device = store.consumeControllerClaim(current.device.id, code);
           onChange();
@@ -200,7 +242,8 @@ export function createDevices({
           return json({ step });
         }
         if (path === "/api/settings") {
-          if (request.method === "GET") return json({ name: store.installationName() });
+          if (request.method === "GET")
+            return json({ name: store.installationName() });
           if (request.method !== "POST") return methods("GET, POST");
           administrator();
           const name = await settingField(request, "name");

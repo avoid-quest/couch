@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nextEpisode, progressFor } from "../src/client/sections/find/provider-progress";
+
+import {
+  nextEpisode,
+  progressFor,
+} from "../src/client/sections/find/provider-progress";
 import type { ProviderItem } from "../src/shared/providers";
 import type { HistoryItem } from "../src/shared/viewing";
 
@@ -43,13 +47,18 @@ test("a 123MoviesFree season resumes its unfinished episode without mixing episo
   assert.equal(progressFor(second, [finished, unfinished]), unfinished);
   assert.equal(
     progressFor(second, [
-      { ...unfinished, url: "https://ww8.123moviesfree.net/season/other-season-1-124/?episode=2" },
+      {
+        ...unfinished,
+        url: "https://ww8.123moviesfree.net/season/other-season-1-124/?episode=2",
+      },
     ]),
-    undefined,
+    undefined
   );
   assert.equal(
-    progressFor(second, [{ ...unfinished, url: `${second.url}&token=PRIVATE` }]),
-    undefined,
+    progressFor(second, [
+      { ...unfinished, url: `${second.url}&token=PRIVATE` },
+    ]),
+    undefined
   );
 });
 
@@ -73,9 +82,15 @@ test("123MoviesFree film resume and next episode match progress from alternate p
     title: "Film",
     url: "https://ww8.123moviesfree.net/movie/example-film-456/",
   };
-  for (const host of ["ww9.123moviesfree.net", "www.123moviesfree.net", "123moviesfree.net"]) {
+  for (const host of [
+    "ww9.123moviesfree.net",
+    "www.123moviesfree.net",
+    "123moviesfree.net",
+  ]) {
     const alias = (url: string) =>
-      url.replace("https://ww8.123moviesfree.net", `http://${host}`).replace(/\/(?=\?|$)/, "");
+      url
+        .replace("https://ww8.123moviesfree.net", `http://${host}`)
+        .replace(/\/(?=\?|$)/, "");
     const finished: HistoryItem = {
       mediaId: "first",
       title: first.title,

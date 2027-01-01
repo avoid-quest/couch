@@ -1,8 +1,13 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button, ButtonLink } from "@avoid.quest/ui";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+
+import {
+  detailHref,
+  plainClick,
+  useDetailNavigation,
+} from "@/detail-navigation";
 import { cn } from "@/lib/utils";
-import { detailHref, plainClick, useDetailNavigation } from "@/detail-navigation";
 
 export function Shelf({
   title,
@@ -24,9 +29,12 @@ export function Shelf({
     const element = row.current!;
     const measure = () => {
       const previous = element.scrollLeft > 1;
-      const next = element.scrollWidth - element.clientWidth - element.scrollLeft > 1;
+      const next =
+        element.scrollWidth - element.clientWidth - element.scrollLeft > 1;
       setEdges((old) =>
-        old.previous === previous && old.next === next ? old : { previous, next },
+        old.previous === previous && old.next === next
+          ? old
+          : { previous, next }
       );
     };
     const observer = new ResizeObserver(measure);
@@ -43,20 +51,26 @@ export function Shelf({
     const gutter = parseFloat(getComputedStyle(element).paddingLeft);
     element.scrollBy({
       left: direction * (element.clientWidth - 2 * gutter),
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
     });
   };
   return (
-    <section aria-label={title ?? label} aria-busy={loading || undefined} className="min-w-0">
+    <section
+      aria-label={title ?? label}
+      aria-busy={loading || undefined}
+      className="min-w-0"
+    >
       <div
         className={cn(
           "flex min-h-11 items-center justify-between gap-4",
-          !title && "-mt-5 tv:hidden pointer-coarse:hidden",
+          !title && "tv:hidden -mt-5 pointer-coarse:hidden"
         )}
       >
         {title && <ShelfHeading title={title} href={href} loading={loading} />}
         {(edges.previous || edges.next) && (
-          <div className="ml-auto flex tv:hidden [@media(pointer:coarse)]:hidden">
+          <div className="tv:hidden ml-auto flex [@media(pointer:coarse)]:hidden">
             <Button
               variant="ghost"
               size="icon"
@@ -97,7 +111,12 @@ export function Wall({
   children: ReactNode;
 }) {
   return (
-    <ul data-nav-row aria-label={label} data-even={even || undefined} className="wall">
+    <ul
+      data-nav-row
+      aria-label={label}
+      data-even={even || undefined}
+      className="wall"
+    >
       {children}
     </ul>
   );
@@ -117,11 +136,13 @@ export function ShelfHeading({
   const details = useDetailNavigation();
   return (
     <header className="flex min-h-11 min-w-0 items-center gap-1">
-      <h2 className="min-w-0 truncate pr-2 text-heading font-semibold">{title}</h2>
+      <h2 className="text-heading min-w-0 truncate pr-2 font-semibold">
+        {title}
+      </h2>
       {href && (
         <ButtonLink
           variant="ghost"
-          className="-my-1 px-2 text-muted-foreground"
+          className="text-muted-foreground -my-1 px-2"
           id={`shelf-${title.toLowerCase().replace(/\W+/g, "-")}`}
           aria-label={`All of ${title}`}
           href={detailHref(href)}
@@ -135,7 +156,9 @@ export function ShelfHeading({
           Loading {title}…
         </span>
       )}
-      {time && <p className="text-meta text-muted-foreground tabular-nums">{time}</p>}
+      {time && (
+        <p className="text-meta text-muted-foreground tabular-nums">{time}</p>
+      )}
     </header>
   );
 }

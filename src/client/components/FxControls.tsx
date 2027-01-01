@@ -1,5 +1,3 @@
-import { useEffect, useId, useLayoutEffect, useState } from "react";
-import { AudioKnob } from "@avoid.quest/ui/audio-knob";
 import {
   describeEffect,
   effect as newEffect,
@@ -7,8 +5,6 @@ import {
   type EffectConfig,
   type OpenDawEffectType,
 } from "@avoid.quest/media/opendaw";
-import { SecureRandom } from "effect/crypto";
-import { ChevronDown, X } from "lucide-react";
 import {
   Button,
   Collapsible,
@@ -21,9 +17,19 @@ import {
   SelectValue,
   Switch,
 } from "@avoid.quest/ui";
+import { AudioKnob } from "@avoid.quest/ui/audio-knob";
+import { SecureRandom } from "effect/crypto";
+import { ChevronDown, X } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useState } from "react";
+
 import { SelectList } from "@/components/SelectList";
+
 import { MAX_FX_EFFECTS, type FxSettings } from "../../shared/fx";
-import { isBandOff, OFFERED_FX_EFFECTS, turnKnob } from "../../shared/fx-effects";
+import {
+  isBandOff,
+  OFFERED_FX_EFFECTS,
+  turnKnob,
+} from "../../shared/fx-effects";
 import type { Action } from "../../shared/protocol";
 import { createFxSaves, type FxSave } from "./fx-saves";
 
@@ -65,7 +71,9 @@ export function FxControls({
     const listener: FxSaveListener = {
       playbackId,
       onDone: (save) =>
-        setDraft((current) => (current?.settings === save.settings ? null : current)),
+        setDraft((current) =>
+          current?.settings === save.settings ? null : current
+        ),
     };
     activeFxListener = listener;
     sharedFxSaves.target(playbackId);
@@ -85,14 +93,16 @@ export function FxControls({
   const changeEffect = (
     effectId: string,
     patch: (effect: EffectConfig) => EffectConfig,
-    settling = false,
+    settling = false
   ) =>
     change(
       {
         ...shown,
-        effects: shown.effects.map((effect) => (effect.id === effectId ? patch(effect) : effect)),
+        effects: shown.effects.map((effect) =>
+          effect.id === effectId ? patch(effect) : effect
+        ),
       },
-      settling,
+      settling
     );
   const add = (type: OpenDawEffectType) =>
     change({
@@ -100,7 +110,9 @@ export function FxControls({
       enabled: true,
       effects: [
         ...shown.effects,
-        newEffect(type, SecureRandom.uuidV4Unsafe(), { order: shown.effects.length }),
+        newEffect(type, SecureRandom.uuidV4Unsafe(), {
+          order: shown.effects.length,
+        }),
       ],
     });
   const remove = (effectId: string) =>
@@ -119,12 +131,23 @@ export function FxControls({
       }}
       className="px-1"
     >
-      <div data-nav-row className="flex min-h-11 items-center gap-2" title={unavailable}>
+      <div
+        data-nav-row
+        className="flex min-h-11 items-center gap-2"
+        title={unavailable}
+      >
         <Label htmlFor={id} className="flex-1 text-sm font-normal">
           FX
         </Label>
-        <CollapsibleTrigger render={<Button variant="ghost" />} aria-label="FX effects">
-          Effects <ChevronDown aria-hidden="true" className={open ? "rotate-180" : undefined} />
+        <CollapsibleTrigger
+          render={<Button variant="ghost" />}
+          aria-label="FX effects"
+        >
+          Effects{" "}
+          <ChevronDown
+            aria-hidden="true"
+            className={open ? "rotate-180" : undefined}
+          />
         </CollapsibleTrigger>
         <Switch
           id={id}
@@ -135,7 +158,7 @@ export function FxControls({
         />
       </div>
       {unavailable && (
-        <p id={`${id}-unavailable`} className="text-sm text-muted-foreground">
+        <p id={`${id}-unavailable`} className="text-muted-foreground text-sm">
           {unavailable}
         </p>
       )}
@@ -143,9 +166,16 @@ export function FxControls({
         {shown.effects.map((effect) => {
           const { name } = describeEffect(effect.type);
           return (
-            <section key={effect.id} aria-label={name} className="grid gap-2 border-t pt-2">
+            <section
+              key={effect.id}
+              aria-label={name}
+              className="grid gap-2 border-t pt-2"
+            >
               <div data-nav-row className="flex min-h-11 items-center gap-2">
-                <Label htmlFor={`${id}-${effect.id}`} className="flex-1 font-normal">
+                <Label
+                  htmlFor={`${id}-${effect.id}`}
+                  className="flex-1 font-normal"
+                >
                   {name}
                 </Label>
                 <Button
@@ -163,31 +193,47 @@ export function FxControls({
                   disabled={disabled}
                   checked={effect.enabled}
                   onCheckedChange={(enabled) =>
-                    changeEffect(effect.id, (current) => ({ ...current, enabled }))
+                    changeEffect(effect.id, (current) => ({
+                      ...current,
+                      enabled,
+                    }))
                   }
                 />
               </div>
               <div data-nav-row className="flex flex-wrap gap-x-3 gap-y-2">
                 {knobsOf(effect.type).map((param) => (
-                  <div key={param.key} className="grid w-18 justify-items-center gap-1">
+                  <div
+                    key={param.key}
+                    className="grid w-18 justify-items-center gap-1"
+                  >
                     <AudioKnob
                       ariaLabel={`${name} ${param.name}`}
                       title={param.description}
                       min={param.min}
                       max={param.max}
                       step={param.step}
-                      mapping={param.mapping.floating() ? param.mapping : undefined}
-                      className={isBandOff(effect, param) ? "opacity-50" : undefined}
+                      mapping={
+                        param.mapping.floating() ? param.mapping : undefined
+                      }
+                      className={
+                        isBandOff(effect, param) ? "opacity-50" : undefined
+                      }
                       bipolar={param.min < 0 && param.max > 0}
                       defaultValue={param.rest}
                       value={numberField(effect, param.key) ?? param.min}
                       format={param.text}
                       disabled={disabled || !effect.enabled}
                       onChange={(knob) =>
-                        changeEffect(effect.id, (current) => turnKnob(current, param, knob), true)
+                        changeEffect(
+                          effect.id,
+                          (current) => turnKnob(current, param, knob),
+                          true
+                        )
                       }
                     />
-                    <span className="text-center text-xs text-muted-foreground">{param.name}</span>
+                    <span className="text-muted-foreground text-center text-xs">
+                      {param.name}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -199,7 +245,9 @@ export function FxControls({
             value={null}
             disabled={disabled || shown.effects.length >= MAX_FX_EFFECTS}
             onValueChange={(type: string | null) => {
-              const offered = OFFERED_FX_EFFECTS.find((offer) => offer.type === type);
+              const offered = OFFERED_FX_EFFECTS.find(
+                (offer) => offer.type === type
+              );
               if (offered) add(offered.type);
             }}
           >

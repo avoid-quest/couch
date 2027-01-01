@@ -1,18 +1,26 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import type { LanNetwork } from "./lan-listener";
-import type { LocalRelayState, LiveRelay } from "../shared/live-relay";
 
-async function startRelay(executable: string, network: LanNetwork, failed: () => void) {
+import type { LocalRelayState, LiveRelay } from "../shared/live-relay";
+import type { LanNetwork } from "./lan-listener";
+
+async function startRelay(
+  executable: string,
+  network: LanNetwork,
+  failed: () => void
+) {
   const username = randomBytes(16).toString("base64url"),
     credential = randomBytes(32).toString("base64url");
-  const child = spawn(executable, [], { stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
+  const child = spawn(executable, [], {
+    stdio: ["pipe", "pipe", "ignore"],
+    windowsHide: true,
+  });
   let expected = false;
   const exited = new Promise<void>((resolve) =>
     child.once("close", () => {
       if (!expected) failed();
       resolve();
-    }),
+    })
   );
   const stop = async () => {
     expected = true;
@@ -29,7 +37,7 @@ async function startRelay(executable: string, network: LanNetwork, failed: () =>
     const port = await new Promise<number>((resolve, reject) => {
       const timeout = setTimeout(
         () => reject(new Error("The bundled relay did not start in time.")),
-        5000,
+        5000
       );
       let output = "";
       const finish = (error?: Error, port?: number) => {
@@ -38,10 +46,14 @@ async function startRelay(executable: string, network: LanNetwork, failed: () =>
         else resolve(port!);
       };
       child.once("error", () =>
-        finish(new Error("The bundled relay could not be launched. Reinstall this Couch build.")),
+        finish(
+          new Error(
+            "The bundled relay could not be launched. Reinstall this Couch build."
+          )
+        )
       );
       child.once("exit", () =>
-        finish(new Error("The bundled relay could not listen on this network.")),
+        finish(new Error("The bundled relay could not listen on this network."))
       );
       child.stdout.on("data", (data) => {
         output += String(data);
@@ -52,14 +64,15 @@ async function startRelay(executable: string, network: LanNetwork, failed: () =>
         if (!output.includes("\n")) return;
         try {
           const { port } = JSON.parse(output.split("\n")[0]!);
-          if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error();
+          if (!Number.isInteger(port) || port < 1 || port > 65535)
+            throw new Error();
           finish(undefined, port);
         } catch {
           finish(new Error("The bundled relay returned an invalid response."));
         }
       });
       child.stdin.write(
-        `${JSON.stringify({ address: network.address, netmask: network.netmask, username, credential })}\n`,
+        `${JSON.stringify({ address: network.address, netmask: network.netmask, username, credential })}\n`
       );
     });
     if (child.exitCode !== null) throw new Error("The bundled relay stopped.");
@@ -154,7 +167,10 @@ export function createLocalRelay(options: {
           activeNetwork = key;
           activeGeneration = nextGeneration;
         } catch (reason) {
-          error = reason instanceof Error ? reason.message : "The bundled relay could not start.";
+          error =
+            reason instanceof Error
+              ? reason.message
+              : "The bundled relay could not start.";
         } finally {
           starting = false;
           options.changed();

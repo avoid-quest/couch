@@ -1,7 +1,18 @@
 import { timingSafeEqual } from "node:crypto";
+
 import { SecureRandom } from "effect/crypto";
-import type { LiveMetadata, LivePeer, LiveSignalMessage, LiveSource } from "../shared/live-input";
-import type { Action, PlaybackCommand, ServerMessage } from "../shared/protocol";
+
+import type {
+  LiveMetadata,
+  LivePeer,
+  LiveSignalMessage,
+  LiveSource,
+} from "../shared/live-input";
+import type {
+  Action,
+  PlaybackCommand,
+  ServerMessage,
+} from "../shared/protocol";
 import type { Forwarder } from "./live-forward";
 
 type Load = Extract<PlaybackCommand, { type: "load" }>;
@@ -44,13 +55,18 @@ export function createLiveInputs<Socket>(options: {
   send: (socket: Socket, message: ServerMessage) => void;
   ended: (source: LiveSource, publisherName?: string) => void;
   changed: () => void;
-  forwarder?: Pick<Forwarder, "available" | "uplink" | "downlink" | "signal" | "close">;
+  forwarder?: Pick<
+    Forwarder,
+    "available" | "uplink" | "downlink" | "signal" | "close"
+  >;
   reroute?: (sourceId: string) => void;
 }) {
   const sources = new Map<string, Publication<Socket>>();
   const peers = new Map<string, Peer<Socket>>();
   const forwards = (publication: Publication<Socket>) =>
-    !!publication.owner && !publication.direct && !!options.forwarder?.available();
+    !!publication.owner &&
+    !publication.direct &&
+    !!options.forwarder?.available();
   const uplinkOf = (peerId: string) =>
     [...sources.values()].find((publication) => publication.uplink === peerId);
   const closeUplink = (publication: Publication<Socket>) => {
@@ -67,8 +83,11 @@ export function createLiveInputs<Socket>(options: {
       announcements.clear();
       for (const sourceId of changed) {
         const publication = sources.get(sourceId);
-        const own = [...peers.values()].filter((peer) => peer.sourceId === sourceId);
-        if (publication && !own.some((peer) => peer.forwarded)) closeUplink(publication);
+        const own = [...peers.values()].filter(
+          (peer) => peer.sourceId === sourceId
+        );
+        if (publication && !own.some((peer) => peer.forwarded))
+          closeUplink(publication);
         if (publication?.owner)
           options.send(publication.owner, {
             type: "livePeers",
@@ -113,21 +132,34 @@ export function createLiveInputs<Socket>(options: {
     sources.delete(sourceId);
     announcements.delete(sourceId);
     options.ended(publication.source, publisherName);
-    for (const peer of [...peers.values()]) if (peer.sourceId === sourceId) removePeer(peer);
+    for (const peer of [...peers.values()])
+      if (peer.sourceId === sourceId) removePeer(peer);
     closeUplink(publication);
     if (publication.owner)
-      options.send(publication.owner, { type: "livePeers", sourceId, upload: false, peers: [] });
+      options.send(publication.owner, {
+        type: "livePeers",
+        sourceId,
+        upload: false,
+        peers: [],
+      });
     options.changed();
   };
   return {
-    sources: () => [...sources.values()].map((publication) => publication.source),
+    sources: () =>
+      [...sources.values()].map((publication) => publication.source),
     source: (sourceId: string) => sources.get(sourceId)?.source,
     position: (sourceId: string) => {
       const publication = sources.get(sourceId);
-      return publication ? (performance.now() - publication.startedAt) / 1000 : 0;
+      return publication
+        ? (performance.now() - publication.startedAt) / 1000
+        : 0;
     },
-    publish(socket: Socket, action: Extract<Action, { type: "publishLive" }>): LiveSource {
-      if (sources.has(action.sourceId)) throw new Error("That live source already exists.");
+    publish(
+      socket: Socket,
+      action: Extract<Action, { type: "publishLive" }>
+    ): LiveSource {
+      if (sources.has(action.sourceId))
+        throw new Error("That live source already exists.");
       for (const [sourceId, publication] of sources)
         if (publication.owner === socket) end(sourceId);
       const deviceId = options.deviceOf(socket);
@@ -145,10 +177,13 @@ export function createLiveInputs<Socket>(options: {
         audio: action.audio,
         video: action.video,
         ...(action.intent ? { intent: action.intent } : {}),
-        ...(action.audioDelivery ? { audioDelivery: action.audioDelivery } : {}),
+        ...(action.audioDelivery
+          ? { audioDelivery: action.audioDelivery }
+          : {}),
       };
       source.startedAt = Date.now();
-      if (action.intent === "live") source.metadata = metadata(action.metadata ?? {});
+      if (action.intent === "live")
+        source.metadata = metadata(action.metadata ?? {});
       sources.set(source.id, {
         source,
         startedAt: performance.now(),
@@ -164,22 +199,37 @@ export function createLiveInputs<Socket>(options: {
       if (!publication) throw new Error("That isn't shared anymore.");
       if (publication.owner !== socket)
         throw new Error("Only the window that shares this can change it.");
-      publication.source.metadata = metadata({ ...publication.source.metadata, ...patch });
+      publication.source.metadata = metadata({
+        ...publication.source.metadata,
+        ...patch,
+      });
       options.changed();
       return publication.source;
     },
     host(source: LiveSource) {
-      if (sources.has(source.id)) throw new Error("That live source already exists.");
-      sources.set(source.id, { source, startedAt: performance.now(), relayed: new Set() });
+      if (sources.has(source.id))
+        throw new Error("That live source already exists.");
+      sources.set(source.id, {
+        source,
+        startedAt: performance.now(),
+        relayed: new Set(),
+      });
       options.changed();
     },
     unhost(sourceId: string) {
       if (sources.has(sourceId) && !sources.get(sourceId)!.owner) end(sourceId);
     },
-    hosted: (sourceId: string) => sources.has(sourceId) && !sources.get(sourceId)!.owner,
-    acceptsUpload(sourceId: string, deviceId: string, key: string, uploadId?: string) {
+    hosted: (sourceId: string) =>
+      sources.has(sourceId) && !sources.get(sourceId)!.owner,
+    acceptsUpload(
+      sourceId: string,
+      deviceId: string,
+      key: string,
+      uploadId?: string
+    ) {
       const publication = sources.get(sourceId);
-      if (!publication?.uploadToken || publication.source.deviceId !== deviceId) return false;
+      if (!publication?.uploadToken || publication.source.deviceId !== deviceId)
+        return false;
       if (
         publication.source.audioDelivery === "pcm" &&
         (!uploadId || publication.uploadId !== uploadId)
@@ -187,7 +237,10 @@ export function createLiveInputs<Socket>(options: {
         return false;
       const expected = Buffer.from(publication.uploadToken),
         supplied = Buffer.from(key);
-      return expected.length === supplied.length && timingSafeEqual(expected, supplied);
+      return (
+        expected.length === supplied.length &&
+        timingSafeEqual(expected, supplied)
+      );
     },
     acceptsUploadFailure(socket: Socket, sourceId: string, uploadId: string) {
       const publication = sources.get(sourceId);
@@ -205,14 +258,15 @@ export function createLiveInputs<Socket>(options: {
     end(socket: Socket, sourceId: string) {
       const source = sources.get(sourceId);
       if (!source) return;
-      if (source.owner !== socket) throw new Error("Only the window that shares this can stop it.");
+      if (source.owner !== socket)
+        throw new Error("Only the window that shares this can stop it.");
       end(sourceId);
     },
     route(
       playbackId: string,
       sourceId: string,
       load: Load | undefined,
-      receivers: Receiver<Socket>[],
+      receivers: Receiver<Socket>[]
     ) {
       const publication = sources.get(sourceId);
       const wanted = publication && load ? receivers : [];
@@ -226,7 +280,7 @@ export function createLiveInputs<Socket>(options: {
               receiver.socket === peer.receiver &&
               receiver.picture === peer.picture &&
               receiver.sound === peer.sound &&
-              receiver.relay === peer.relay,
+              receiver.relay === peer.relay
           ) ||
             !!peer.forwarded !== (forwarded && !peer.relay) ||
             peer.loadId !== load?.playbackId ||
@@ -238,7 +292,9 @@ export function createLiveInputs<Socket>(options: {
       if (publication && load)
         for (const receiver of wanted) {
           const existing = [...peers.values()].find(
-            (peer) => peer.playbackId === playbackId && peer.receiver === receiver.socket,
+            (peer) =>
+              peer.playbackId === playbackId &&
+              peer.receiver === receiver.socket
           );
           if (existing) {
             if (existing.volume !== receiver.volume) {
@@ -255,7 +311,8 @@ export function createLiveInputs<Socket>(options: {
             deviceId: receiver.deviceId,
             picture: receiver.picture,
             sound: receiver.sound,
-            publisher: forwarded && !receiver.relay ? undefined : publication.owner,
+            publisher:
+              forwarded && !receiver.relay ? undefined : publication.owner,
             receiver: receiver.socket,
             sourceId,
             playbackId,
@@ -268,7 +325,12 @@ export function createLiveInputs<Socket>(options: {
           if (peer.relay) {
             options.send(receiver.socket, {
               type: "player",
-              command: { ...load, source: peer.relay, hls: true, paused: load.paused ?? false },
+              command: {
+                ...load,
+                source: peer.relay,
+                hls: true,
+                paused: load.paused ?? false,
+              },
             });
             options.send(receiver.socket, {
               type: "player",
@@ -283,10 +345,15 @@ export function createLiveInputs<Socket>(options: {
                 publication.uplink,
                 sourceId,
                 publication.source.video,
-                publication.source.audio,
+                publication.source.audio
               );
             }
-            options.forwarder!.downlink(peer.peerId, sourceId, peer.picture, peer.sound);
+            options.forwarder!.downlink(
+              peer.peerId,
+              sourceId,
+              peer.picture,
+              peer.sound
+            );
           }
           options.send(receiver.socket, {
             type: "player",
@@ -296,7 +363,11 @@ export function createLiveInputs<Socket>(options: {
               hls: undefined,
               liveSourceId: sourceId,
               livePeerId: peer.peerId,
-              liveOutput: { picture: peer.picture, sound: peer.sound, volume: receiver.volume },
+              liveOutput: {
+                picture: peer.picture,
+                sound: peer.sound,
+                volume: receiver.volume,
+              },
               paused: load.paused ?? false,
             },
           });
@@ -340,7 +411,11 @@ export function createLiveInputs<Socket>(options: {
       }
       const peer = peers.get(peerId);
       if (!peer) return;
-      if (socket !== undefined && peer.publisher !== socket && peer.receiver !== socket)
+      if (
+        socket !== undefined &&
+        peer.publisher !== socket &&
+        peer.receiver !== socket
+      )
         throw new Error("This connection has no live peer permission.");
       sources.get(peer.sourceId)?.relayed.add(peer.deviceId);
       dropPeer(peer);
@@ -349,7 +424,10 @@ export function createLiveInputs<Socket>(options: {
     },
     relayed: (sourceId: string, deviceId: string) => {
       const publication = sources.get(sourceId);
-      return !!publication && (!publication.owner || publication.relayed.has(deviceId));
+      return (
+        !!publication &&
+        (!publication.owner || publication.relayed.has(deviceId))
+      );
     },
     receivers: (playbackId: string) =>
       [...peers.values()]
@@ -358,7 +436,10 @@ export function createLiveInputs<Socket>(options: {
     closePlayback(playbackId: string, deviceId?: string) {
       const changed = new Set<string>();
       for (const peer of [...peers.values()])
-        if (peer.playbackId === playbackId && (!deviceId || peer.deviceId === deviceId)) {
+        if (
+          peer.playbackId === playbackId &&
+          (!deviceId || peer.deviceId === deviceId)
+        ) {
           removePeer(peer);
           changed.add(peer.sourceId);
         }

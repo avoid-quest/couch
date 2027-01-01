@@ -1,14 +1,20 @@
 import type * as Sendspin from "@sendspin/sendspin-js";
+
 import { recurringMs } from "../../shared/live-need";
 
 export const limitMs = 5000;
 
-export const arrivalLateMs = (sendAheadMs: number, stampUs: number, nowUs: number) =>
-  sendAheadMs - (stampUs - nowUs) / 1000;
+export const arrivalLateMs = (
+  sendAheadMs: number,
+  stampUs: number,
+  nowUs: number
+) => sendAheadMs - (stampUs - nowUs) / 1000;
 
 const leastParts = 5;
 export const recurringLateMs = (latestMs: number[]) =>
-  latestMs.length < leastParts ? undefined : Math.max(0, Math.round(recurringMs(latestMs)));
+  latestMs.length < leastParts
+    ? undefined
+    : Math.max(0, Math.round(recurringMs(latestMs)));
 
 type Player = Sendspin.SendspinPlayer;
 let player: () => Player | null = () => null;
@@ -17,7 +23,10 @@ let installed = false;
 const sent = new Map<number, number>();
 let latest: number | undefined;
 
-export function measureRoomArrivals(sendspin: typeof Sendspin, current: () => Player | null) {
+export function measureRoomArrivals(
+  sendspin: typeof Sendspin,
+  current: () => Player | null
+) {
   player = current;
   context = null;
   latest = undefined;
@@ -43,7 +52,11 @@ export function measureRoomArrivals(sendspin: typeof Sendspin, current: () => Pl
         if (stamp === chunk.serverTimeUs) break;
       }
     if (sendAheadMs !== undefined && room?.timeSyncInfo.synced) {
-      const late = arrivalLateMs(sendAheadMs, chunk.serverTimeUs, room.getCurrentServerTimeUs());
+      const late = arrivalLateMs(
+        sendAheadMs,
+        chunk.serverTimeUs,
+        room.getCurrentServerTimeUs()
+      );
       latest = Math.max(latest ?? -Infinity, late);
     }
     context = this.getAudioContext();

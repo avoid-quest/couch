@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { Button } from "@avoid.quest/ui";
 import { useMutation } from "@tanstack/react-query";
 import { Pause, Play } from "lucide-react";
-import { Button } from "@avoid.quest/ui";
+import { useEffect, useState } from "react";
+
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { PlaybackVolume } from "@/components/PlaybackTransport";
 import { TRY_AGAIN } from "@/copy";
@@ -12,9 +13,16 @@ import type { ClientSessionState } from "@/session/session";
 import { useSessionGate } from "@/session/session-context";
 import { hear, onBlocked } from "@/session/tap-to-hear";
 import { receiverStatus } from "@/session/where-it-plays";
+
 import type { PlaybackSummary } from "../../../shared/protocol";
-import { Artwork, useLeave, usePlayHereToo, useShownItem, WelcomeStage } from "./WelcomeStage";
 import { useShell } from "./shell-context";
+import {
+  Artwork,
+  useLeave,
+  usePlayHereToo,
+  useShownItem,
+  WelcomeStage,
+} from "./WelcomeStage";
 
 export function PlayingOn({
   state,
@@ -31,9 +39,16 @@ export function PlayingOn({
   const [isBlocked, setIsBlocked] = useState(false);
   useEffect(() => onBlocked(setIsBlocked), []);
   const isPaused = playback.status === "paused";
-  const own = playback.outputs.find((output) => output.deviceId === deviceId())!;
+  const own = playback.outputs.find(
+    (output) => output.deviceId === deviceId()
+  )!;
   const count = playback.outputs.filter((output) => !output.error).length;
-  const place = count === 1 ? `this ${deviceKind()}` : count === 2 ? "both" : `all ${count}`;
+  const place =
+    count === 1
+      ? `this ${deviceKind()}`
+      : count === 2
+        ? "both"
+        : `all ${count}`;
   const devices = playback.outputs
     .toSorted((a, b) => Number(b === own) - Number(a === own))
     .flatMap((output) => {
@@ -42,8 +57,15 @@ export function PlayingOn({
     });
   const tryAgain = useMutation({
     mutationFn: async () => {
-      if (playback.outputs.length === 1 && playback.id === state.playback && state.currentEntryId)
-        return void (await run({ type: "play", entryId: state.currentEntryId }));
+      if (
+        playback.outputs.length === 1 &&
+        playback.id === state.playback &&
+        state.currentEntryId
+      )
+        return void (await run({
+          type: "play",
+          entryId: state.currentEntryId,
+        }));
       if (!(await run({ type: "leave", playbackId: playback.id }))) return;
       if (playback.outputs.length > 1) await playHereToo(playback);
     },
@@ -64,8 +86,12 @@ export function PlayingOn({
   ) : undefined;
   const names = (
     <span className="grid min-w-0 text-left">
-      <span className="line-clamp-3 text-body font-semibold [overflow-wrap:anywhere]">{title}</span>
-      {from && <span className="truncate text-meta text-muted-foreground">{from}</span>}
+      <span className="text-body line-clamp-3 font-semibold [overflow-wrap:anywhere]">
+        {title}
+      </span>
+      {from && (
+        <span className="text-meta text-muted-foreground truncate">{from}</span>
+      )}
     </span>
   );
   return (
@@ -81,12 +107,15 @@ export function PlayingOn({
     >
       <div className="grid gap-6">
         <div className="flex items-center gap-4">
-          <Artwork {...artwork} className="max-w-28 rounded-md [--art-height:4rem] lg:hidden" />
+          <Artwork
+            {...artwork}
+            className="max-w-28 rounded-md [--art-height:4rem] lg:hidden"
+          />
           <div className="min-w-0 flex-1">
             {own.picture && !playback.audioOnly ? (
               <Button
                 variant="link"
-                className="h-auto w-full justify-start p-0 whitespace-normal text-foreground"
+                className="text-foreground h-auto w-full justify-start p-0 whitespace-normal"
                 aria-label={`Open player: ${title}`}
                 onClick={() => openPlayer()}
               >
@@ -102,9 +131,15 @@ export function PlayingOn({
               size="icon"
               aria-label={isPaused ? "Play" : "Pause"}
               title={isPaused ? "Play" : "Pause"}
-              disabled={!connected || !["playing", "paused"].includes(playback.status)}
+              disabled={
+                !connected || !["playing", "paused"].includes(playback.status)
+              }
               onClick={() =>
-                void run({ type: "pause", playbackId: playback.id, paused: !isPaused })
+                void run({
+                  type: "pause",
+                  playbackId: playback.id,
+                  paused: !isPaused,
+                })
               }
             >
               {isPaused ? (
@@ -127,7 +162,7 @@ export function PlayingOn({
                 className="grid grid-cols-[1.25rem_minmax(0,1fr)] items-center gap-x-3"
               >
                 <DeviceIcon device={device} className="size-5" />
-                <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-body">
+                <span className="text-body flex min-w-0 flex-wrap items-baseline gap-x-2">
                   <span className="[overflow-wrap:anywhere]">
                     {isOwn ? `This ${deviceKind()}` : device.name}
                   </span>
@@ -135,22 +170,26 @@ export function PlayingOn({
                     <span
                       className={cn(
                         "text-meta",
-                        output.error ? "text-foreground" : "text-muted-foreground",
+                        output.error
+                          ? "text-foreground"
+                          : "text-muted-foreground"
                       )}
                     >
                       {status}
                     </span>
                   )}
                 </span>
-                {output.sound && (isOwn || (device.sharing?.audio && playback.mode !== "live")) && (
-                  <PlaybackVolume
-                    state={state}
-                    connected={connected}
-                    run={run}
-                    targetDeviceId={device.id}
-                    className="col-start-2 -ml-2.5"
-                  />
-                )}
+                {output.sound &&
+                  (isOwn ||
+                    (device.sharing?.audio && playback.mode !== "live")) && (
+                    <PlaybackVolume
+                      state={state}
+                      connected={connected}
+                      run={run}
+                      targetDeviceId={device.id}
+                      className="col-start-2 -ml-2.5"
+                    />
+                  )}
               </li>
             );
           })}

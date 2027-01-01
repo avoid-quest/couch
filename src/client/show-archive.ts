@@ -1,22 +1,34 @@
 import { useQuery } from "@tanstack/react-query";
+
 import { providerPageQuery } from "@/api/providers";
 import { collectionLocation } from "@/detail-navigation";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
+
 import { providerForUrl, type ProviderItem } from "../shared/providers";
 
 const everybody = /^(?:guests?|guest mix(?:es)?|specials?)$/i;
 
-export function archiveOf(item: Pick<ProviderItem, "kind" | "title" | "url" | "collection">) {
-  const show = item.kind === "media" ? item.collection : { title: item.title, url: item.url };
+export function archiveOf(
+  item: Pick<ProviderItem, "kind" | "title" | "url" | "collection">
+) {
+  const show =
+    item.kind === "media"
+      ? item.collection
+      : { title: item.title, url: item.url };
   const collection = show && !everybody.test(show.title) ? show : undefined;
   return {
     collection,
-    href: collectionLocation({ provider: "archives", url: collection?.url ?? item.url }),
+    href: collectionLocation({
+      provider: "archives",
+      url: collection?.url ?? item.url,
+    }),
   };
 }
 
-export function useShowArchive(show: { programmeUrl?: string } | null | undefined) {
+export function useShowArchive(
+  show: { programmeUrl?: string } | null | undefined
+) {
   const { credentials } = useShell();
   const { connected } = useSessionGate();
   const url =

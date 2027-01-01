@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
+
 import { keepFocus, returnFocus } from "../src/client/navigation";
 
 const {
@@ -44,7 +45,11 @@ function page({ byKeys = true } = {}) {
       changed = () => {};
     }
   }
-  Object.assign(globalThis, { document, HTMLElement: Control, MutationObserver: Observer });
+  Object.assign(globalThis, {
+    document,
+    HTMLElement: Control,
+    MutationObserver: Observer,
+  });
   const control = new Control();
   const leave = (relatedTarget: Control | null = null) =>
     returnFocus({ target: control, relatedTarget } as unknown as FocusEvent);
@@ -99,11 +104,16 @@ function shelf(names: string[]) {
     closest = (selector: string) => (selector === "[data-page]" ? page : null);
     matches = () => false;
     getClientRects = () => [{}];
-    getBoundingClientRect = () => ({ left: tiles.indexOf(this) * 300, top: 500 });
+    getBoundingClientRect = () => ({
+      left: tiles.indexOf(this) * 300,
+      top: 500,
+    });
     focus = () => (document.activeElement = this);
     scrollIntoView = () => {};
   }
-  const body = Object.assign(new Tile("body"), { querySelectorAll: () => tiles });
+  const body = Object.assign(new Tile("body"), {
+    querySelectorAll: () => tiles,
+  });
   const document = {
     body,
     activeElement: body as Tile,
@@ -117,7 +127,8 @@ function shelf(names: string[]) {
     location: { pathname: "/" },
     requestAnimationFrame: (callback: () => void) => (frame = callback),
     window: {
-      addEventListener: (event: string, listener: () => void) => listeners.set(event, listener),
+      addEventListener: (event: string, listener: () => void) =>
+        listeners.set(event, listener),
       removeEventListener: (event: string) => listeners.delete(event),
     },
     MutationObserver: class {
@@ -137,16 +148,24 @@ function shelf(names: string[]) {
     frame = () => {};
     tiles.splice(
       tiles.findIndex((tile) => tile.name === name),
-      1,
+      1
     );
     document.activeElement = body;
     changed();
     own();
     frame();
   };
-  const take = (name: string) => void tiles.find((tile) => tile.name === name)!.focus();
+  const take = (name: string) =>
+    void tiles.find((tile) => tile.name === name)!.focus();
   const tile = (name: string) => new Tile(name);
-  return { focused: () => document.activeElement.name, leave, page, press, take, tile };
+  return {
+    focused: () => document.activeElement.name,
+    leave,
+    page,
+    press,
+    take,
+    tile,
+  };
 }
 
 test("a station that starts and leaves its shelf hands the focus to the one in its place", () => {
@@ -163,7 +182,12 @@ test("a station that starts and leaves its shelf hands the focus to the one in i
 });
 
 test("a page's own rule for the focus goes before the neighbour", () => {
-  const { focused, leave, press, take } = shelf(["Resume", "Lyl", "Stop", "NTS"]);
+  const { focused, leave, press, take } = shelf([
+    "Resume",
+    "Lyl",
+    "Stop",
+    "NTS",
+  ]);
   const stop = keepFocus();
   press("Stop");
   leave("Stop", () => focused() === "body" && take("Resume"));
@@ -172,7 +196,11 @@ test("a page's own rule for the focus goes before the neighbour", () => {
 });
 
 test("what can't play leaves the player with the focus: its picture takes it, not Stop beside it", () => {
-  const { focused, leave, page, press, tile } = shelf(["Back", "Play Sprite", "Stop"]);
+  const { focused, leave, page, press, tile } = shelf([
+    "Back",
+    "Play Sprite",
+    "Stop",
+  ]);
   page.querySelector = () => tile("picture");
   const stop = keepFocus();
   press("Play Sprite");
@@ -182,7 +210,11 @@ test("what can't play leaves the player with the focus: its picture takes it, no
 });
 
 test("a page that opens has the focus to itself, also when its address came before it", () => {
-  const { focused, leave, page, press } = shelf(["Home", "Resume song", "Resume podcast"]);
+  const { focused, leave, page, press } = shelf([
+    "Home",
+    "Resume song",
+    "Resume podcast",
+  ]);
   const stop = keepFocus();
   globalThis.location.pathname = "/item";
   press("Resume podcast");

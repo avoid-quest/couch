@@ -7,7 +7,8 @@ export function readPlayerSearch(search: Record<string, unknown>): {
   return {
     queue: search.queue === true || search.queue === "true" ? true : undefined,
     targetDeviceId:
-      typeof search.targetDeviceId === "string" && /^[A-Za-z0-9_-]{43}$/.test(search.targetDeviceId)
+      typeof search.targetDeviceId === "string" &&
+      /^[A-Za-z0-9_-]{43}$/.test(search.targetDeviceId)
         ? search.targetDeviceId
         : undefined,
   };
@@ -15,14 +16,17 @@ export function readPlayerSearch(search: Record<string, unknown>): {
 
 export function remotePlayerSession(
   session: SessionGateValue,
-  targetDeviceId: string,
+  targetDeviceId: string
 ): SessionGateValue {
   const state = session.state;
-  const target = state?.devices?.find((device) => device.id === targetDeviceId && device.tv);
+  const target = state?.devices?.find(
+    (device) => device.id === targetDeviceId && device.tv
+  );
   const matches =
     !!state &&
     state.controlling === targetDeviceId &&
-    (!state.playback || !!state.outputs?.some((output) => output.deviceId === targetDeviceId));
+    (!state.playback ||
+      !!state.outputs?.some((output) => output.deviceId === targetDeviceId));
   const shared = !!(target?.sharing?.audio || target?.sharing?.video);
   const ready = session.connected && matches && !!target?.online && shared;
   const status = !session.connected
@@ -45,6 +49,8 @@ export function remotePlayerSession(
     playerTarget: { id: targetDeviceId, status },
     run,
     command: (action) =>
-      ready ? session.command(action, targetDeviceId) : Promise.reject(new Error(status)),
+      ready
+        ? session.command(action, targetDeviceId)
+        : Promise.reject(new Error(status)),
   };
 }

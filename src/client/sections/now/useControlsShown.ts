@@ -1,5 +1,6 @@
-import type { RefObject } from "react";
 import { useControlsShown as useShown } from "@avoid.quest/ui/video";
+import type { RefObject } from "react";
+
 import { isInNotice } from "@/toasts";
 
 const opened =
@@ -30,12 +31,16 @@ export function useControlsShown({
     staysShown: () =>
       !!document.querySelector(opened) ||
       (!tvPresentation &&
-        !!root.current?.querySelector(":focus-visible:not([data-player-surface])")) ||
+        !!root.current?.querySelector(
+          ":focus-visible:not([data-player-surface])"
+        )) ||
       isInNotice(document.activeElement),
     onHide: (isIdle) => {
       const at = document.activeElement;
       if (
-        isIdle ? at?.closest("[data-player-band], [data-player-top]") : root.current?.contains(at)
+        isIdle
+          ? at?.closest("[data-player-band], [data-player-top]")
+          : root.current?.contains(at)
       )
         surface()?.focus({ preventScroll: true });
     },

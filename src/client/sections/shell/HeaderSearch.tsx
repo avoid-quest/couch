@@ -1,4 +1,16 @@
 import {
+  Button,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  Kbd,
+  Spinner,
+  lazyPart,
+} from "@avoid.quest/ui";
+import { useQueryClient } from "@tanstack/react-query";
+import { useLocation, useRouter } from "@tanstack/react-router";
+import { Search } from "lucide-react";
+import {
   useCallback,
   useEffect,
   useEffectEvent,
@@ -8,23 +20,19 @@ import {
   useSyncExternalStore,
   type ComponentProps,
 } from "react";
-import { useLocation, useRouter } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { Search } from "lucide-react";
-import {
-  Button,
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-  Kbd,
-  Spinner,
-  lazyPart,
-} from "@avoid.quest/ui";
+
 import { LoadBoundary } from "@/components/LoadBoundary";
 import { useDetailNavigation } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
 import { focusPageControl, openLayer } from "@/navigation";
-import { isLink, linkOf, readSearchState, searchLocation, typedRow } from "@/search-route";
+import { usePageField } from "@/page-field";
+import {
+  isLink,
+  linkOf,
+  readSearchState,
+  searchLocation,
+  typedRow,
+} from "@/search-route";
 import {
   chooseScope,
   completeScope,
@@ -35,14 +43,18 @@ import {
   type Scope,
   type SearchScope,
 } from "@/search-scope";
-import { usePageField } from "@/page-field";
 import { useShell } from "@/sections/shell/shell-context";
 import { isTouch, isTvPresentation } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
+
 import type { RowKeys } from "./HeaderSearchPalette";
 import { HereSearch } from "./HereSearch";
+import {
+  forgetSearch,
+  readSearchRecents,
+  rememberSearch,
+} from "./search-recents";
 import { ClearField, SearchToken } from "./SearchFieldParts";
-import { forgetSearch, readSearchRecents, rememberSearch } from "./search-recents";
 
 const HeaderSearchPalette = lazyPart(() => import("./HeaderSearchPalette"));
 
@@ -57,7 +69,9 @@ function useHasFetchingProviders(enabled: boolean) {
       enabled
         ? client.getQueryCache().subscribe((event) => {
             if (
-              (event.type === "updated" || event.type === "added" || event.type === "removed") &&
+              (event.type === "updated" ||
+                event.type === "added" ||
+                event.type === "removed") &&
               event.query.queryKey[0] === "search" &&
               event.query.queryKey[1] === "providers"
             ) {
@@ -65,7 +79,7 @@ function useHasFetchingProviders(enabled: boolean) {
             }
           })
         : noopUnsubscribe,
-    [client, enabled],
+    [client, enabled]
   );
   const getSnapshot = useCallback(() => {
     if (!enabled) return false;
@@ -103,7 +117,13 @@ export function HeaderSearch(props: { className?: string }) {
   return <SearchEverywhere key={page?.label} {...props} typed={left} />;
 }
 
-function SearchEverywhere({ className, typed }: { className?: string; typed?: string }) {
+function SearchEverywhere({
+  className,
+  typed,
+}: {
+  className?: string;
+  typed?: string;
+}) {
   const router = useRouter();
   const { pathname, searchStr } = useLocation();
   const { connected, credentials } = useSessionGate();
@@ -115,7 +135,8 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
   const routeQuery = route?.query ?? "";
   const routeKey = `${pathname}?${routeQuery}`;
   const [draft, setDraft] = useState({ route: routeKey, value: routeQuery });
-  if (draft.route !== routeKey) setDraft({ route: routeKey, value: routeQuery });
+  if (draft.route !== routeKey)
+    setDraft({ route: routeKey, value: routeQuery });
   const value = draft.value;
   const text = value.trim();
   const completed = completeScope(text);
@@ -124,10 +145,14 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
   const busy = useHasFetchingProviders(connected && results);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState(none);
-  const [ariaIds, setAriaIds] = useState<{ list?: string; active?: string }>({});
+  const [ariaIds, setAriaIds] = useState<{ list?: string; active?: string }>(
+    {}
+  );
   const onIds = useCallback((next: { list?: string; active?: string }) => {
     setAriaIds((current) =>
-      current.list === next.list && current.active === next.active ? current : next,
+      current.list === next.list && current.active === next.active
+        ? current
+        : next
     );
   }, []);
   const moved = useRef(false);
@@ -166,10 +191,12 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
   }, [results]);
   useEffect(() => {
     if (shell.searchScope) HeaderSearchPalette.preload();
-    if (shell.searchScope && !open && document.activeElement === input.current) show();
+    if (shell.searchScope && !open && document.activeElement === input.current)
+      show();
   }, [shell.searchScope]);
   useEffect(() => {
-    if (pathname === "/now" || document.activeElement !== input.current) setOpen(false);
+    if (pathname === "/now" || document.activeElement !== input.current)
+      setOpen(false);
   }, [pathname]);
   const [recents, setRecents] = useState<string[]>([]);
   useEffect(() => {
@@ -182,7 +209,10 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
   const forget = (query?: string) => {
     if (installationId) setRecents(forgetSearch(installationId, query));
   };
-  const search = (query: string, action: "clear" | "submit" | "enter" = "clear") => {
+  const search = (
+    query: string,
+    action: "clear" | "submit" | "enter" = "clear"
+  ) => {
     if (!query && !results) {
       if (action === "submit") {
         input.current?.focus();
@@ -191,7 +221,10 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
       return;
     }
     const href = query
-      ? searchLocation({ query, ...(isLink(query) ? { source: "All" } : scope) })
+      ? searchLocation({
+          query,
+          ...(isLink(query) ? { source: "All" } : scope),
+        })
       : "/";
     remember(query);
     if (action !== "clear") {
@@ -204,17 +237,23 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
         replace: results,
         ...(action !== "clear"
           ? {}
-          : { state: { detailFocus: { selector: "#media-search", index: 0 } } }),
+          : {
+              state: { detailFocus: { selector: "#media-search", index: 0 } },
+            }),
       });
     else if (action !== "clear")
-      document.querySelector<HTMLElement>("[data-page] [data-page-first]")?.focus();
+      document
+        .querySelector<HTMLElement>("[data-page] [data-page-first]")
+        ?.focus();
   };
   const pick = (query: string) => {
     type(query);
     search(query, "submit");
   };
   const choose = (next: Scope, completing = false) => {
-    rescope(completing && isChosen(scope, next) ? scope : chooseScope(scope, next));
+    rescope(
+      completing && isChosen(scope, next) ? scope : chooseScope(scope, next)
+    );
     if (text && completed === next) type("");
   };
   const leave = (then: () => void) => {
@@ -236,7 +275,7 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
     if (
       !(event.target instanceof HTMLElement) ||
       event.target.closest(
-        "button, a, input, select, textarea, summary, [role=button], [role=link], [role=option], [contenteditable=true]",
+        "button, a, input, select, textarea, summary, [role=button], [role=link], [role=option], [contenteditable=true]"
       )
     )
       return;
@@ -263,18 +302,24 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
   const list = useRef<HTMLDivElement>(null);
   const across = (step: number) => {
     const columns = [
-      ...(list.current?.querySelectorAll<HTMLElement>("[data-palette-column]") ?? []),
+      ...(list.current?.querySelectorAll<HTMLElement>(
+        "[data-palette-column]"
+      ) ?? []),
     ].filter((column) => column.querySelector("[cmdk-item]"));
     const items = (column?: HTMLElement) => [
-      ...(column?.querySelectorAll<HTMLElement>('[cmdk-item]:not([aria-disabled="true"])') ?? []),
+      ...(column?.querySelectorAll<HTMLElement>(
+        '[cmdk-item]:not([aria-disabled="true"])'
+      ) ?? []),
     ];
     const at = columns.findIndex((column) =>
-      column.querySelector('[cmdk-item][aria-selected="true"]'),
+      column.querySelector('[cmdk-item][aria-selected="true"]')
     );
     const row = items(columns[at]).findIndex(
-      (item) => item.getAttribute("aria-selected") === "true",
+      (item) => item.getAttribute("aria-selected") === "true"
     );
-    const next = items(columns[at + step]).at(Math.min(row, items(columns[at + step]).length - 1));
+    const next = items(columns[at + step]).at(
+      Math.min(row, items(columns[at + step]).length - 1)
+    );
     const nextValue = next?.getAttribute("data-value");
     if (at < 0 || !next || !nextValue) return false;
     setSelected(nextValue);
@@ -283,8 +328,9 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
   };
   const line = (key: string) => {
     const items = [
-      ...(list.current?.querySelectorAll<HTMLElement>('[cmdk-item]:not([aria-disabled="true"])') ??
-        []),
+      ...(list.current?.querySelectorAll<HTMLElement>(
+        '[cmdk-item]:not([aria-disabled="true"])'
+      ) ?? []),
     ];
     const values = items.map((item) => item.dataset.value ?? "");
     const lineOf = (itemValue?: string) =>
@@ -292,25 +338,38 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
     const enter = (itemValue?: string) => {
       const prefix = lineOf(itemValue);
       const members = items.filter(
-        (item) => prefix && (item.dataset.value ?? "").startsWith(prefix),
+        (item) => prefix && (item.dataset.value ?? "").startsWith(prefix)
       );
-      const landing = members.find((item) => item.dataset.checked === "true") ?? members[0];
+      const landing =
+        members.find((item) => item.dataset.checked === "true") ?? members[0];
       return landing ? landing.dataset.value : itemValue;
     };
     const at = values.indexOf(selected);
     const own = lineOf(selected);
-    const members = own ? values.filter((itemValue) => itemValue.startsWith(own)) : [];
+    const members = own
+      ? values.filter((itemValue) => itemValue.startsWith(own))
+      : [];
     let next: string | undefined;
     if (own && (key === "ArrowLeft" || key === "ArrowRight"))
-      next = members[members.indexOf(selected) + (key === "ArrowLeft" ? -1 : 1)] ?? selected;
+      next =
+        members[members.indexOf(selected) + (key === "ArrowLeft" ? -1 : 1)] ??
+        selected;
     else if (own && key === "ArrowDown")
       next =
-        enter(values.slice(at + 1).find((itemValue) => !itemValue.startsWith(own))) ?? selected;
+        enter(
+          values.slice(at + 1).find((itemValue) => !itemValue.startsWith(own))
+        ) ?? selected;
     else if (own && key === "ArrowUp")
       next =
-        enter(values.slice(0, at).findLast((itemValue) => !itemValue.startsWith(own))) ?? selected;
-    else if (key === "ArrowUp" && lineOf(values[at - 1])) next = enter(values[at - 1]);
-    else if (key === "ArrowDown" && lineOf(values[at + 1])) next = enter(values[at + 1]);
+        enter(
+          values
+            .slice(0, at)
+            .findLast((itemValue) => !itemValue.startsWith(own))
+        ) ?? selected;
+    else if (key === "ArrowUp" && lineOf(values[at - 1]))
+      next = enter(values[at - 1]);
+    else if (key === "ArrowDown" && lineOf(values[at + 1]))
+      next = enter(values[at + 1]);
     if (!next) return false;
     setSelected(next);
     const nextItem = items.find((item) => item.dataset.value === next);
@@ -319,11 +378,14 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
   };
   const stepSelection = (delta: 1 | -1) => {
     const items = [
-      ...(list.current?.querySelectorAll<HTMLElement>('[cmdk-item]:not([aria-disabled="true"])') ??
-        []),
+      ...(list.current?.querySelectorAll<HTMLElement>(
+        '[cmdk-item]:not([aria-disabled="true"])'
+      ) ?? []),
     ];
     if (!items.length) return;
-    const at = items.findIndex((item) => item.getAttribute("aria-selected") === "true");
+    const at = items.findIndex(
+      (item) => item.getAttribute("aria-selected") === "true"
+    );
     const next = items[at + delta];
     const nextValue = next?.getAttribute("data-value");
     if (!next || !nextValue) return;
@@ -346,16 +408,24 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
         if (!composing.current)
           search(
             text,
-            "submitter" in event.nativeEvent && event.nativeEvent.submitter ? "submit" : "enter",
+            "submitter" in event.nativeEvent && event.nativeEvent.submitter
+              ? "submit"
+              : "enter"
           );
       }}
       onFocus={(event) => {
         HeaderSearchPalette.preload();
-        if (event.nativeEvent.target === input.current && !open && !isTvPresentation()) show();
+        if (
+          event.nativeEvent.target === input.current &&
+          !open &&
+          !isTvPresentation()
+        )
+          show();
       }}
       onBlur={(event) => {
         if (!(
-          event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)
+          event.relatedTarget instanceof Node &&
+          event.currentTarget.contains(event.relatedTarget)
         ))
           setOpen(false);
       }}
@@ -366,11 +436,14 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
             {busy ? (
               <Spinner aria-hidden="true" className="size-5" />
             ) : (
-              !value && !labels.length && <Search aria-hidden="true" className="size-5 shrink-0" />
+              !value &&
+              !labels.length && (
+                <Search aria-hidden="true" className="size-5 shrink-0" />
+              )
             )}
             <div
               data-search-tokens
-              className="flex min-w-0 items-center gap-2 overflow-x-auto [scrollbar-width:none] empty:hidden"
+              className="flex min-w-0 [scrollbar-width:none] items-center gap-2 overflow-x-auto empty:hidden"
             >
               {labels.map((label) => (
                 <SearchToken
@@ -380,7 +453,7 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
                     rescope(
                       label === scope.source
                         ? { kind: scope.kind, source: "All" }
-                        : { source: scope.source },
+                        : { source: scope.source }
                     );
                     input.current?.focus();
                   }}
@@ -426,23 +499,34 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
                 return;
               }
               list.current?.removeAttribute("data-pointer");
-              const plain = !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
+              const plain =
+                !event.shiftKey &&
+                !event.ctrlKey &&
+                !event.metaKey &&
+                !event.altKey;
               if (event.key.startsWith("Arrow")) moved.current = true;
               const rows = open && text && !link ? rowKeys.current : null;
               const atEnd = event.currentTarget.selectionStart === value.length;
               const onHero = selected.startsWith("top:");
               if (
                 (rows &&
-                  ((event.key === "Enter" && event.shiftKey && rows.queue(selected)) ||
+                  ((event.key === "Enter" &&
+                    event.shiftKey &&
+                    rows.queue(selected)) ||
                     (plain &&
                       event.key === "ArrowRight" &&
                       atEnd &&
                       !onHero &&
                       rows.menu(selected, true)) ||
                     (plain &&
-                      ((event.key === "ArrowLeft" && !onHero) || event.key === "Escape") &&
+                      ((event.key === "ArrowLeft" && !onHero) ||
+                        event.key === "Escape") &&
                       rows.menu(selected, false)))) ||
-                (open && !link && plain && event.key.startsWith("Arrow") && line(event.key))
+                (open &&
+                  !link &&
+                  plain &&
+                  event.key.startsWith("Arrow") &&
+                  line(event.key))
               ) {
                 event.preventDefault();
                 event.stopPropagation();
@@ -459,14 +543,18 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
                   else event.currentTarget.form?.requestSubmit();
                 } else if (selected !== none) {
                   const chosen = list.current?.querySelector<HTMLElement>(
-                    '[cmdk-item][aria-selected="true"]',
+                    '[cmdk-item][aria-selected="true"]'
                   );
                   if (chosen) chosen.click();
                   else event.currentTarget.form?.requestSubmit();
                 } else {
                   event.currentTarget.form?.requestSubmit();
                 }
-              } else if (open && plain && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+              } else if (
+                open &&
+                plain &&
+                (event.key === "ArrowDown" || event.key === "ArrowUp")
+              ) {
                 event.preventDefault();
                 stepSelection(event.key === "ArrowDown" ? 1 : -1);
               } else if (event.key === "Escape") {
@@ -481,10 +569,20 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
                   event.preventDefault();
                   setOpen(false);
                 }
-              } else if (event.key === "Tab" && plain && open && !link && completed) {
+              } else if (
+                event.key === "Tab" &&
+                plain &&
+                open &&
+                !link &&
+                completed
+              ) {
                 event.preventDefault();
                 choose(completed, true);
-              } else if (event.key === "Backspace" && !value && hasScope(scope)) {
+              } else if (
+                event.key === "Backspace" &&
+                !value &&
+                hasScope(scope)
+              ) {
                 event.preventDefault();
                 rescope(dropScope(scope));
               } else if (
@@ -495,7 +593,8 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
               ) {
                 event.preventDefault();
                 forget(selected.slice("recent:".length));
-              } else if (event.key === "Home" || event.key === "End") event.stopPropagation();
+              } else if (event.key === "Home" || event.key === "End")
+                event.stopPropagation();
               else if (
                 open &&
                 !value &&
@@ -503,7 +602,8 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
                 isTvPresentation() &&
                 (event.key === "ArrowLeft" || event.key === "ArrowRight")
               ) {
-                if (across(event.key === "ArrowLeft" ? -1 : 1)) event.preventDefault();
+                if (across(event.key === "ArrowLeft" ? -1 : 1))
+                  event.preventDefault();
               } else if (event.key === "ArrowDown" && plain && !open) {
                 const page = document.querySelector<HTMLElement>("[data-page]");
                 if (page) {
@@ -516,7 +616,7 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
           {!value && !labels.length && (
             <InputGroupAddon
               align="inline-end"
-              className="hidden pr-3 pointer-fine:flex touch:hidden group-has-[input:focus]/input-group:invisible tv:hidden"
+              className="touch:hidden tv:hidden hidden pr-3 group-has-[input:focus]/input-group:invisible pointer-fine:flex"
             >
               <Kbd aria-hidden="true">/</Kbd>
             </InputGroupAddon>
@@ -530,11 +630,14 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
               <div
                 aria-hidden="true"
                 onPointerDown={(event) => event.preventDefault()}
-                className={cn(paletteSurface, "hidden touch:block tv:block")}
+                className={cn(paletteSurface, "touch:block tv:block hidden")}
               />
             }
             wrapError={(content) => (
-              <div onPointerDown={(event) => event.preventDefault()} className={paletteSurface}>
+              <div
+                onPointerDown={(event) => event.preventDefault()}
+                className={paletteSurface}
+              >
                 {content}
               </div>
             )}
@@ -564,13 +667,19 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
               onRecent={pick}
               onForget={forget}
               onOpen={(href) => leave(() => details.open(href))}
-              onPlayStation={(station) => leave(() => void shell.enqueueRadio(station, true))}
+              onPlayStation={(station) =>
+                leave(() => void shell.enqueueRadio(station, true))
+              }
               onClearDraftIfSame={(submitted) =>
                 setDraft((current) =>
-                  current.value === submitted ? { ...current, value: "" } : current,
+                  current.value === submitted
+                    ? { ...current, value: "" }
+                    : current
                 )
               }
-              onClearDraft={() => setDraft((current) => ({ ...current, value: "" }))}
+              onClearDraft={() =>
+                setDraft((current) => ({ ...current, value: "" }))
+              }
               onBlurInput={() => input.current?.blur()}
             />
           </LoadBoundary>
@@ -580,7 +689,7 @@ function SearchEverywhere({ className, typed }: { className?: string; typed?: st
         <Button
           type="button"
           variant="ghost"
-          className="hidden shrink-0 px-1 touch:inline-flex tv:hidden"
+          className="touch:inline-flex tv:hidden hidden shrink-0 px-1"
           onPointerDown={(event) => event.preventDefault()}
           onClick={close}
         >

@@ -1,13 +1,15 @@
-import type { ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { usePageLight } from "@/light";
+import type { ReactNode } from "react";
+
+import { shapeRatio } from "@/art-shape";
 import { MediaArtwork, useArtRatio } from "@/components/MediaArtwork";
 import { shareSign } from "@/components/share-sign";
-import { shapeRatio } from "@/art-shape";
 import { coverAt } from "@/cover";
 import { cn } from "@/lib/utils";
+import { usePageLight } from "@/light";
 import { useWhatPlays } from "@/sections/now/useWhatPlays";
 import { useSessionGate } from "@/session/session-context";
+
 import type { PlaybackSummary } from "../../../shared/protocol";
 import { Onboarding } from "./Onboarding";
 import { useShell } from "./shell-context";
@@ -52,11 +54,18 @@ export function Artwork({
   className,
   ...artwork
 }: ReturnType<typeof useWhatPlays>["artwork"] & { className: string }) {
-  const [ref, ratio] = useArtRatio(artwork.thumbnail, shapeRatio.square, artwork.images);
+  const [ref, ratio] = useArtRatio(
+    artwork.thumbnail,
+    shapeRatio.square,
+    artwork.images
+  );
   return (
     <div
       ref={ref}
-      style={{ aspectRatio: ratio, width: `calc(var(--art-height) * ${ratio})` }}
+      style={{
+        aspectRatio: ratio,
+        width: `calc(var(--art-height) * ${ratio})`,
+      }}
       className={cn("shrink-0 overflow-hidden", className)}
     >
       <MediaArtwork {...artwork} priority className="aspect-auto size-full" />
@@ -69,9 +78,15 @@ export function useShownItem(playback: PlaybackSummary | null | undefined) {
   const { current } = useShell();
   const { title, artwork, station } = useWhatPlays();
   if (playback && playback.id === state?.playback && current)
-    return { title, artwork, from: station?.title ?? current.creator?.title ?? current.subtitle };
+    return {
+      title,
+      artwork,
+      from: station?.title ?? current.creator?.title ?? current.subtitle,
+    };
   const name = playback?.title ?? "";
-  const share = state?.liveSources?.find((source) => source.id === playback?.liveSourceId);
+  const share = state?.liveSources?.find(
+    (source) => source.id === playback?.liveSourceId
+  );
   return {
     title: name,
     artwork: {

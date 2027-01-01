@@ -1,10 +1,13 @@
-import { $ } from "bun";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { $ } from "bun";
+
 if (!process.env.COUCH_TEST_FFMPEG && !Bun.which("ffmpeg")) {
-  console.error("Integration tests need FFmpeg: put it on PATH or set COUCH_TEST_FFMPEG.");
+  console.error(
+    "Integration tests need FFmpeg: put it on PATH or set COUCH_TEST_FFMPEG."
+  );
   process.exit(1);
 }
 

@@ -1,30 +1,37 @@
-import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { get as getPlain } from "node:http";
+import { get } from "node:https";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
-import { get } from "node:https";
-import { get as getPlain } from "node:http";
+import { test, type TestContext } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
+
 import WebSocket from "ws";
+
 import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
 
-const candidate = Object.entries(networkInterfaces()).find(([name, entries]) => {
-  try {
-    selectLan({ [name]: entries }, name);
-    return true;
-  } catch {
-    return false;
+const candidate = Object.entries(networkInterfaces()).find(
+  ([name, entries]) => {
+    try {
+      selectLan({ [name]: entries }, name);
+      return true;
+    } catch {
+      return false;
+    }
   }
-});
+);
 const hostToken = "h".repeat(64),
   device = "t".repeat(43);
 async function until(predicate: () => boolean | Promise<boolean>) {
   const deadline = Date.now() + 2500;
   while (!(await predicate())) {
-    assert.ok(Date.now() < deadline, "LAN listener did not reach the expected state");
+    assert.ok(
+      Date.now() < deadline,
+      "LAN listener did not reach the expected state"
+    );
     await sleep(10);
   }
 }
@@ -43,10 +50,15 @@ async function fixture(t: TestContext, allowLanHttp = false) {
     else process.env.COUCH_LAN_ADDRESS = previousAddress;
   });
   const fetchLocal = globalThis.fetch;
-  t.mock.method(globalThis, "fetch", (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
-    ["127.0.0.1", "localhost", address].includes(new URL(String(input)).hostname)
-      ? fetchLocal(input, init)
-      : Promise.resolve(new Response("")),
+  t.mock.method(
+    globalThis,
+    "fetch",
+    (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
+      ["127.0.0.1", "localhost", address].includes(
+        new URL(String(input)).hostname
+      )
+        ? fetchLocal(input, init)
+        : Promise.resolve(new Response(""))
   );
   let hub = await createHub({
     managedLan: true,
@@ -75,15 +87,17 @@ async function fixture(t: TestContext, allowLanHttp = false) {
         (response) => {
           response.resume();
           response.on("end", () => resolve(response.statusCode));
-        },
+        }
       );
       request.on("error", reject);
-      request.setTimeout(1000, () => request.destroy(new Error("TLS request timed out")));
+      request.setTimeout(1000, () =>
+        request.destroy(new Error("TLS request timed out"))
+      );
     });
   const ws = (token: string, origin = http, id = device, tls = false) => {
     const socket = new WebSocket(
       `${(tls ? https : http).replace(/^http/, "ws")}/api/ws?token=${token}&device=${id}`,
-      { origin, ca, allowPartialTrustChain: true },
+      { origin, ca, allowPartialTrustChain: true }
     );
     sockets.push(socket);
     socket.on("error", () => {});
@@ -101,8 +115,13 @@ async function fixture(t: TestContext, allowLanHttp = false) {
   const settings = (value?: unknown, path = "http") =>
     fetch(`${hub.origin}/api/settings/${path}`, {
       method: value === undefined ? "GET" : "POST",
-      headers: { Authorization: `Bearer ${hostToken}`, "Content-Type": "application/json" },
-      ...(value === undefined ? {} : { body: JSON.stringify({ enabled: value }) }),
+      headers: {
+        Authorization: `Bearer ${hostToken}`,
+        "Content-Type": "application/json",
+      },
+      ...(value === undefined
+        ? {}
+        : { body: JSON.stringify({ enabled: value }) }),
     });
   const restart = async (allowLanHttp = false) => {
     const port = hub.server.port;
@@ -138,13 +157,18 @@ test(
   async (t) => {
     const f = await fixture(t);
     assert.deepEqual(f.hub.urls, [f.https]);
-    const response = await fetch(`${f.http}/api/health?probe=1`, { redirect: "manual" });
+    const response = await fetch(`${f.http}/api/health?probe=1`, {
+      redirect: "manual",
+    });
     assert.equal(response.status, 308);
-    assert.equal(response.headers.get("location"), `${f.https}/api/health?probe=1`);
+    assert.equal(
+      response.headers.get("location"),
+      `${f.https}/api/health?probe=1`
+    );
     assert.equal(response.headers.get("cache-control"), "no-store");
     await assert.rejects(once(f.ws("unpaired"), "open"));
     assert.equal(await f.secure(), 200);
-  },
+  }
 );
 
 test(
@@ -153,20 +177,35 @@ test(
   async (t) => {
     const f = await fixture(t, true);
     assert.deepEqual(f.hub.urls, [f.https, f.http]);
-    const connection = await fetch(`${f.http}/api/connection`).then((response) => response.json());
+    const connection = await fetch(`${f.http}/api/connection`).then(
+      (response) => response.json()
+    );
     assert.deepEqual(connection.urls, [f.https, f.http]);
     assert.equal(await f.secure(), 200);
     assert.equal((await f.pair("wrong")).status, 401);
     assert.equal((await f.pair("123456", null)).status, 403);
-    assert.equal((await f.pair("123456", "http://foreign.example")).status, 403);
-    for (const path of ["/", "/api/health", "/api/subtitles/example.vtt", `${f.https}/`]) {
-      for (const headers of [{ Host: "foreign.example" }, { Origin: "http://foreign.example" }]) {
-        const status = await new Promise<number | undefined>((resolve, reject) => {
-          getPlain(f.http, { path, headers, agent: false }, (response) => {
-            response.resume();
-            response.on("end", () => resolve(response.statusCode));
-          }).on("error", reject);
-        });
+    assert.equal(
+      (await f.pair("123456", "http://foreign.example")).status,
+      403
+    );
+    for (const path of [
+      "/",
+      "/api/health",
+      "/api/subtitles/example.vtt",
+      `${f.https}/`,
+    ]) {
+      for (const headers of [
+        { Host: "foreign.example" },
+        { Origin: "http://foreign.example" },
+      ]) {
+        const status = await new Promise<number | undefined>(
+          (resolve, reject) => {
+            getPlain(f.http, { path, headers, agent: false }, (response) => {
+              response.resume();
+              response.on("end", () => resolve(response.statusCode));
+            }).on("error", reject);
+          }
+        );
         assert.equal(status, 403, `${path} with ${JSON.stringify(headers)}`);
       }
     }
@@ -175,18 +214,26 @@ test(
     const paired = await f.pair("123456");
     assert.equal(paired.status, 200);
     const { token } = await paired.json();
-    await assert.rejects(once(f.ws(token, "http://foreign.example"), "open"), /403/);
+    await assert.rejects(
+      once(f.ws(token, "http://foreign.example"), "open"),
+      /403/
+    );
     const socket = f.ws(token);
     await new Promise<void>((resolve) =>
       socket.on("message", (data) => {
         if (JSON.parse(String(data)).type === "playback") resolve();
-      }),
+      })
     );
-    const controller = (await (await f.pair("123456", f.http, "v".repeat(43))).json()).token;
+    const controller = (
+      await (await f.pair("123456", f.http, "v".repeat(43))).json()
+    ).token;
     const sharing = (bearer: string) =>
       fetch(`${f.http}/api/settings/sharing`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${bearer}`, "Content-Type": "application/json" },
+        headers: {
+          Authorization: `Bearer ${bearer}`,
+          "Content-Type": "application/json",
+        },
         body: '{"enabled":false}',
       });
     assert.equal((await sharing(controller)).status, 403);
@@ -196,23 +243,26 @@ test(
     assert.deepEqual(
       await response.json(),
       { enabled: false },
-      "the admin gets its reply before the listener stops",
+      "the admin gets its reply before the listener stops"
     );
     await closed;
     assert.equal(
-      (await fetch(`${f.hub.origin}/api/connection`).then((response) => response.json()))
-        .remoteControlEnabled,
-      false,
+      (
+        await fetch(`${f.hub.origin}/api/connection`).then((response) =>
+          response.json()
+        )
+      ).remoteControlEnabled,
+      false
     );
     await until(async () =>
       fetch(`${f.http}/api/health`).then(
         () => false,
-        () => true,
-      ),
+        () => true
+      )
     );
     await assert.rejects(f.secure());
     assert.equal((await fetch(`${f.hub.origin}/api/health`)).status, 200);
-  },
+  }
 );
 
 test("HTTP compatibility cannot opt an unrestricted listener into plaintext", async (t) => {
@@ -237,20 +287,31 @@ test(
     const f = await fixture(t);
     assert.deepEqual(await (await f.settings()).json(), { enabled: false });
     assert.equal((await f.settings("true")).status, 400);
-    assert.equal((await fetch(`${f.hub.origin}/api/settings/http`)).status, 401);
+    assert.equal(
+      (await fetch(`${f.hub.origin}/api/settings/http`)).status,
+      401
+    );
     assert.equal((await f.settings(true)).status, 200);
     assert.deepEqual(f.hub.urls, [f.https, f.http]);
-    assert.equal((await fetch(`${f.http}/api/health`, { redirect: "manual" })).status, 200);
+    assert.equal(
+      (await fetch(`${f.http}/api/health`, { redirect: "manual" })).status,
+      200
+    );
     assert.equal(await f.secure(), 200);
     const { token } = await (await f.pair("123456")).json();
     const plain = f.ws(token);
     await once(plain, "message");
     const secureId = "u".repeat(43);
-    const secureToken = (await (await f.pair("123456", f.http, secureId)).json()).token;
+    const secureToken = (
+      await (await f.pair("123456", f.http, secureId)).json()
+    ).token;
     const http = (bearer: string, body?: string) =>
       fetch(`${f.http}/api/settings/http`, {
         method: body ? "POST" : "GET",
-        headers: { Authorization: `Bearer ${bearer}`, "Content-Type": "application/json" },
+        headers: {
+          Authorization: `Bearer ${bearer}`,
+          "Content-Type": "application/json",
+        },
         ...(body ? { body } : {}),
       });
     assert.deepEqual(await (await http(secureToken)).json(), { enabled: true });
@@ -263,7 +324,10 @@ test(
     assert.deepEqual(await off.json(), { enabled: false });
     await closed;
     assert.deepEqual(f.hub.urls, [f.https]);
-    assert.equal((await fetch(`${f.http}/api/health`, { redirect: "manual" })).status, 308);
+    assert.equal(
+      (await fetch(`${f.http}/api/health`, { redirect: "manual" })).status,
+      308
+    );
     await assert.rejects(once(f.ws(token), "open"));
     assert.equal(await f.secure(), 200);
     const pong = once(secure, "pong");
@@ -272,11 +336,17 @@ test(
     assert.equal(secure.readyState, WebSocket.OPEN);
     await f.restart(true);
     assert.deepEqual(await (await f.settings()).json(), { enabled: false });
-    assert.equal((await fetch(`${f.http}/api/health`, { redirect: "manual" })).status, 308);
+    assert.equal(
+      (await fetch(`${f.http}/api/health`, { redirect: "manual" })).status,
+      308
+    );
     assert.equal((await f.settings(true)).status, 200);
     await f.restart();
     assert.deepEqual(await (await f.settings()).json(), { enabled: true });
-    assert.equal((await fetch(`${f.http}/api/health`, { redirect: "manual" })).status, 200);
+    assert.equal(
+      (await fetch(`${f.http}/api/health`, { redirect: "manual" })).status,
+      200
+    );
     assert.equal((await f.settings(false, "sharing")).status, 200);
     assert.equal((await f.settings(false)).status, 200);
     assert.equal((await f.settings(true)).status, 200);
@@ -284,5 +354,5 @@ test(
     await assert.rejects(f.secure());
     assert.equal((await f.settings(true, "sharing")).status, 200);
     assert.equal((await fetch(`${f.http}/api/health`)).status, 200);
-  },
+  }
 );

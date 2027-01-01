@@ -1,8 +1,6 @@
 import { Predicate } from "effect";
+
 import type { InterfaceSize } from "./appearance";
-import type { ConnectionInfo, PlayerState } from "./protocol";
-import type { DeviceSharing } from "./device-sharing";
-import type { UpdateAction, UpdateChannel, UpdateState } from "./updates";
 import type {
   AudioCaptureFormat,
   CaptureKind,
@@ -12,6 +10,9 @@ import type {
   LiveAudioError,
   NativeAudioInput,
 } from "./capture";
+import type { DeviceSharing } from "./device-sharing";
+import type { ConnectionInfo, PlayerState } from "./protocol";
+import type { UpdateAction, UpdateChannel, UpdateState } from "./updates";
 
 export type { UpdateAction, UpdateState, UpdateTarget } from "./updates";
 
@@ -33,7 +34,8 @@ export type TrayStatus = {
 export type TrayAction = "pair" | "settings" | "updates" | "stop-sharing";
 export function isTrayStatus(value: unknown): value is TrayStatus {
   const status = value as TrayStatus;
-  const label = (text: unknown) => typeof text === "string" && text.length <= trayLabelLength;
+  const label = (text: unknown) =>
+    typeof text === "string" && text.length <= trayLabelLength;
   return (
     Predicate.isObjectOrArray(value) &&
     label(status.couch) &&
@@ -46,7 +48,9 @@ export function isTrayStatus(value: unknown): value is TrayStatus {
 export type CouchApp = {
   tvPresentation: boolean;
   deviceName?(name?: string): Promise<string | null>;
-  deviceSharing?(sharing?: DeviceSharing): Promise<DeviceSharing & { chosen?: false }>;
+  deviceSharing?(
+    sharing?: DeviceSharing
+  ): Promise<DeviceSharing & { chosen?: false }>;
   errorReporting?(enabled?: boolean): Promise<boolean>;
   captureSources?(): Promise<CaptureSource[]>;
   systemAudioCapture?: boolean;
@@ -61,7 +65,7 @@ export type CouchApp = {
   choose(
     mode: "local" | "remote",
     address: string | null,
-    confirm: boolean,
+    confirm: boolean
   ): Promise<AppMode | null>;
   forget(address: string): Promise<AppMode | null>;
   completeLocalSetup(): Promise<AppMode>;

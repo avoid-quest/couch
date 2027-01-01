@@ -1,21 +1,29 @@
 import { expect, test } from "bun:test";
-import { previewAt } from "@avoid.quest/sources";
 import { readFileSync } from "node:fs";
+
+import { previewAt } from "@avoid.quest/sources";
+
+import {
+  playbackPreviewResponse,
+  createPreviewImages,
+} from "../src/server/playback-preview";
 import {
   createPreviewResolver,
   parsePreviewVtt,
   previewManifestLimit,
   vttPreview,
 } from "../src/server/preview-manifest";
-import { playbackPreviewResponse, createPreviewImages } from "../src/server/playback-preview";
 
 const base = "https://images.example/track/previews.vtt";
 const signal = () => new AbortController().signal;
 const sample =
   "WEBVTT\n\nfirst\n00:00.000 --> 00:00.995\nfirst.png\n\n00:02.000 --> 00:05.000\n../sheet.jpg#xywh=160,90,160,90\n";
 const response = (body = sample) =>
-  new Response(body, { headers: { "Content-Type": "application/octet-stream" } });
-const request = () => new Request("https://couch.test/api/playback-preview?playbackId=one");
+  new Response(body, {
+    headers: { "Content-Type": "application/octet-stream" },
+  });
+const request = () =>
+  new Request("https://couch.test/api/playback-preview?playbackId=one");
 
 test("real 200-cell Twitch geometry survives binary-MIME JPEG responses", async () => {
   const source = {
@@ -34,15 +42,18 @@ test("real 200-cell Twitch geometry survives binary-MIME JPEG responses", async 
   expect(previewAt(source.metadata, 25593)).toMatchObject({ x: 640, y: 3510 });
   const read = createPreviewImages(
     (async () =>
-      new Response(readFileSync(new URL("./fixtures/twitch-preview.jpg", import.meta.url)), {
-        headers: { "content-type": "binary/octet-stream" },
-      })) as typeof fetch,
+      new Response(
+        readFileSync(new URL("./fixtures/twitch-preview.jpg", import.meta.url)),
+        {
+          headers: { "content-type": "binary/octet-stream" },
+        }
+      )) as typeof fetch
   );
   const result = await playbackPreviewResponse(
     new Request(`${request().url}&image=0`),
     async () => source,
     () => {},
-    read,
+    read
   );
   expect(result.status).toBe(200);
   expect(result.headers.get("content-type")).toBe("image/jpeg");
@@ -58,11 +69,21 @@ test("VTT preserves actual fractional ranges, relative URLs, full images, crops 
     kind: "cues",
     cues: [
       { url: "0", startSec: 0, endSec: 0.995 },
-      { url: "1", startSec: 2, endSec: 5, width: 160, height: 90, x: 160, y: 90 },
+      {
+        url: "1",
+        startSec: 2,
+        endSec: 5,
+        width: 160,
+        height: 90,
+        x: 160,
+        y: 90,
+      },
     ],
   });
   expect(previewAt(source.metadata, 1.999)).toBeUndefined();
-  expect(parsePreviewVtt(sample.replaceAll("\n", "\r\n"), base)?.metadata).toEqual(source.metadata);
+  expect(
+    parsePreviewVtt(sample.replaceAll("\n", "\r\n"), base)?.metadata
+  ).toEqual(source.metadata);
   expect(parsePreviewVtt(`﻿${sample}`, base)?.metadata).toEqual(source.metadata);
   for (const [name, cues, images, duration] of [
     ["streamingcommunity", 210, 4, 3360],
@@ -70,8 +91,11 @@ test("VTT preserves actual fractional ranges, relative URLs, full images, crops 
     ["raiplay", 100, 4, 280],
   ] as const) {
     const source = parsePreviewVtt(
-      readFileSync(new URL(`./fixtures/${name}-preview.vtt`, import.meta.url), "utf8"),
-      base,
+      readFileSync(
+        new URL(`./fixtures/${name}-preview.vtt`, import.meta.url),
+        "utf8"
+      ),
+      base
     )!;
     expect(source.images).toHaveLength(images);
     if (source.metadata.kind !== "cues") throw new Error();
@@ -100,7 +124,9 @@ test("lazy manifests deduplicate per source, use the final redirect base and nev
     expect(options?.credentials).toBe("omit");
     calls++;
     const result = response();
-    Object.defineProperty(result, "url", { value: "https://cdn.example/redirected/track.vtt" });
+    Object.defineProperty(result, "url", {
+      value: "https://cdn.example/redirected/track.vtt",
+    });
     return result;
   }) as typeof fetch);
   const source = vttPreview(base)!;
@@ -112,15 +138,15 @@ test("lazy manifests deduplicate per source, use the final redirect base and nev
         async () => source,
         () => {},
         readImage,
-        read,
-      ),
-    ),
+        read
+      )
+    )
   );
   expect(results.map((result) => result.status)).toEqual([200, 200, 200]);
   expect(calls).toBe(1);
   expect(await results[0]!.text()).not.toContain("example");
   expect((await read(source, signal()))?.images[0]).toBe(
-    "https://cdn.example/redirected/first.png",
+    "https://cdn.example/redirected/first.png"
   );
   const denied = await playbackPreviewResponse(
     request(),
@@ -129,7 +155,7 @@ test("lazy manifests deduplicate per source, use the final redirect base and nev
       throw new Error("Revoked");
     },
     readImage,
-    read,
+    read
   );
   expect(denied.status).toBe(404);
   expect(calls).toBe(1);
@@ -149,8 +175,12 @@ test("oversized manifest bodies cancel before retaining them", async () => {
               canceled = true;
             },
           }),
-          { headers: declared ? { "content-length": String(previewManifestLimit + 1) } : {} },
-        )) as typeof fetch,
+          {
+            headers: declared
+              ? { "content-length": String(previewManifestLimit + 1) }
+              : {},
+          }
+        )) as typeof fetch
     );
     await expect(read(vttPreview(base), signal())).rejects.toThrow("too big");
     expect(canceled).toBe(true);

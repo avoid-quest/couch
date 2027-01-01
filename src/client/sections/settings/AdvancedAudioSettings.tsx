@@ -1,6 +1,7 @@
+import { useCaptureRatePreference } from "@/audio-settings";
 import { ChoiceRow } from "@/components/ChoiceRow";
 import { Problem } from "@/components/Problem";
-import { useCaptureRatePreference } from "@/audio-settings";
+
 import { captureRateOptions } from "../../../shared/audio-settings";
 
 const rates = captureRateOptions.map((value) => ({

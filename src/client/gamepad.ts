@@ -31,7 +31,8 @@ function heldControls(pads: readonly (Gamepad | null)[]) {
   const held = new Set<Control>();
   for (const pad of pads) {
     if (pad?.mapping !== "standard") continue;
-    for (const [control, index] of buttons) if (pad.buttons[index]?.pressed) held.add(control);
+    for (const [control, index] of buttons)
+      if (pad.buttons[index]?.pressed) held.add(control);
     const [x = 0, y = 0] = pad.axes;
     if (Math.max(Math.abs(x), Math.abs(y)) < deadzone) continue;
     if (Math.abs(x) > Math.abs(y)) held.add(x < 0 ? "left" : "right");
@@ -43,7 +44,7 @@ function heldControls(pads: readonly (Gamepad | null)[]) {
 export function gamepadReader(
   navigate: (key: NavigationKey) => void,
   focused: () => boolean,
-  wake: () => boolean,
+  wake: () => boolean
 ) {
   let previous = new Set<Control>();
   let hadFocus = true;
@@ -52,8 +53,11 @@ export function gamepadReader(
   const spent = new Set<Control>();
   const pressedAt = new Map<Control, number>();
   const keyedAt = new Map<Control, number>();
-  const together = (times: Map<Control, number>, control: Control, at: number) =>
-    Math.abs(at - (times.get(control) ?? -Infinity)) < echoWindow;
+  const together = (
+    times: Map<Control, number>,
+    control: Control,
+    at: number
+  ) => Math.abs(at - (times.get(control) ?? -Infinity)) < echoWindow;
   const stop = () => {
     ok?.release();
     ok = null;
@@ -69,7 +73,8 @@ export function gamepadReader(
     for (const control of spent) if (!held.has(control)) spent.delete(control);
     if (!focus) stop();
     if (!focus || arriving) return;
-    const pressed = (control: Control) => held.has(control) && !before.has(control);
+    const pressed = (control: Control) =>
+      held.has(control) && !before.has(control);
     const presses = [...held].filter(pressed);
     const woke = presses.length > 0 && wake();
     for (const control of presses) {
@@ -87,7 +92,8 @@ export function gamepadReader(
     }
     for (const direction of ["up", "down", "left", "right"] as const) {
       const next = repeats.get(direction);
-      if (!held.has(direction) || spent.has(direction)) repeats.delete(direction);
+      if (!held.has(direction) || spent.has(direction))
+        repeats.delete(direction);
       else if (pressed(direction)) {
         navigate(direction);
         repeats.set(direction, now + repeatDelay);
@@ -131,7 +137,9 @@ export function readGamepads(navigate: (key: NavigationKey) => void) {
     frame = requestAnimationFrame(poll);
   };
   connected();
-  const unclaim = claimKeyPresses((event) => reader?.key(event.key, event.timeStamp) ?? false);
+  const unclaim = claimKeyPresses(
+    (event) => reader?.key(event.key, event.timeStamp) ?? false
+  );
   window.addEventListener("gamepadconnected", connected);
   return () => {
     window.removeEventListener("gamepadconnected", connected);

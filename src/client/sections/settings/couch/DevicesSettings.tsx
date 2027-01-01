@@ -1,20 +1,39 @@
-import { DidntLoad, NotSaved, Problem } from "@/components/Problem";
-import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  Button,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  Input,
+  Confirm,
+} from "@avoid.quest/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, apiSend, type ApiCredentials } from "@/api/client";
-import { claimCodeQuery, devicesQuery } from "@/api/devices";
-import { PairingDialog } from "@/components/PairingDialog";
-import { RowOptions } from "@/components/RowMenu";
-import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Button, Empty, EmptyDescription, EmptyHeader, Input, Confirm } from "@avoid.quest/ui";
-import { formatSeen } from "@/time-format";
 import { Link } from "@tanstack/react-router";
 import { Laptop, MonitorSmartphone, Plus, Smartphone, Tv } from "lucide-react";
-import { staleDuplicates, type Device, type DeviceIdentity } from "../../../../shared/devices";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+
+import { ApiError, apiSend, type ApiCredentials } from "@/api/client";
+import { claimCodeQuery, devicesQuery } from "@/api/devices";
+import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
+import { PairingDialog } from "@/components/PairingDialog";
+import { DidntLoad, NotSaved, Problem } from "@/components/Problem";
+import { RowOptions } from "@/components/RowMenu";
+import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { cn } from "@/lib/utils";
 import { lineStart } from "@/session/play-ways";
 import { isTouch, thisDevice } from "@/session/presentation";
+import { formatSeen } from "@/time-format";
+
+import {
+  staleDuplicates,
+  type Device,
+  type DeviceIdentity,
+} from "../../../../shared/devices";
 import { settingsPages } from "../../../../shared/settings-pages";
 import { SavedField } from "../SavedField";
 import { isToldAt } from "./device-change";
@@ -80,11 +99,19 @@ export function DevicesSettings({
   const selfId = identity.device?.id;
   const host = identity.authority === "host";
   const manager = identity.authority === "administrator" || host;
-  const devices = useQuery({ ...devicesQuery(credentials), enabled: connected });
+  const devices = useQuery({
+    ...devicesQuery(credentials),
+    enabled: connected,
+  });
   const paired = devices.data?.some((device) => device.role !== "host");
   const setupCode = useQuery({
     ...claimCodeQuery(credentials),
-    enabled: connected && remoteControlEnabled && host && !administratorClaimed && !!paired,
+    enabled:
+      connected &&
+      remoteControlEnabled &&
+      host &&
+      !administratorClaimed &&
+      !!paired,
   });
   const [code, setCode] = useState("");
   const [pairingOpen, setPairingOpen] = useState(false);
@@ -97,32 +124,50 @@ export function DevicesSettings({
     onPairingShown();
   }, [pairing]);
   const refreshDevices = () =>
-    queryClient.invalidateQueries({ queryKey: devicesQuery(credentials).queryKey });
+    queryClient.invalidateQueries({
+      queryKey: devicesQuery(credentials).queryKey,
+    });
   const claiming = useMutation({
-    mutationFn: (value: string) => apiSend(credentials, "/api/devices/claim", { code: value }),
+    mutationFn: (value: string) =>
+      apiSend(credentials, "/api/devices/claim", { code: value }),
     onSuccess: refreshDevices,
   });
   const deviceChange = useMutation({
-    mutationFn: async ({ targets, action }: { targets: Device[]; action: "role" | "remove" }) => {
+    mutationFn: async ({
+      targets,
+      action,
+    }: {
+      targets: Device[];
+      action: "role" | "remove";
+    }) => {
       for (const target of targets)
         await (action === "role"
           ? apiSend(credentials, `/api/devices/${target.id}/role`, {
-              role: target.role === "administrator" ? "controller" : "administrator",
+              role:
+                target.role === "administrator"
+                  ? "controller"
+                  : "administrator",
             })
-          : apiSend(credentials, `/api/devices/${target.id}`, undefined, "DELETE").catch(
-              (error) => {
-                if (!(error instanceof ApiError && error.status === 404)) throw error;
-              },
-            ));
+          : apiSend(
+              credentials,
+              `/api/devices/${target.id}`,
+              undefined,
+              "DELETE"
+            ).catch((error) => {
+              if (!(error instanceof ApiError && error.status === 404))
+                throw error;
+            }));
     },
     onSettled: refreshDevices,
   });
   const stale = staleDuplicates(devices.data ?? [], online, selfId);
   const idsOf = (list: Device[]) => list.map(({ id }) => id);
   const problem = (row: Device[]) =>
-    isToldAt(idsOf(row), idsOf(deviceChange.variables?.targets ?? []), idsOf(stale)) && (
-      <NotSaved save={deviceChange} />
-    );
+    isToldAt(
+      idsOf(row),
+      idsOf(deviceChange.variables?.targets ?? []),
+      idsOf(stale)
+    ) && <NotSaved save={deviceChange} />;
   const pending = deviceChange.isPending;
   const act = (targets: Device[], action: "role" | "remove") => {
     if (!pending && targets.length) deviceChange.mutate({ targets, action });
@@ -161,7 +206,7 @@ export function DevicesSettings({
               Pair a device
             </Button>
             {!remoteControlEnabled || !pairUrl ? (
-              <p className="text-meta text-pretty text-muted-foreground">
+              <p className="text-meta text-muted-foreground text-pretty">
                 {!remoteControlEnabled
                   ? "First turn on Share on network, in"
                   : `${lanError ?? "This Couch has no address on your network yet."} More in`}{" "}
@@ -200,19 +245,24 @@ export function DevicesSettings({
             label="Name of this Couch"
             value={hostName}
             disabled={!connected}
-            onSave={(name) => apiSend(credentials, "/api/settings", { name }).then(refreshDevices)}
-          />
-        )}
-        {devices.isSuccess && !devices.data.some((device) => device.role === "host") && (
-          <SettingsRow
-            label={
-              <DeviceName kind={hostTv ? "tv" : "computer"} online>
-                {hostName}
-              </DeviceName>
+            onSave={(name) =>
+              apiSend(credentials, "/api/settings", { name }).then(
+                refreshDevices
+              )
             }
-            description="Runs this Couch"
           />
         )}
+        {devices.isSuccess &&
+          !devices.data.some((device) => device.role === "host") && (
+            <SettingsRow
+              label={
+                <DeviceName kind={hostTv ? "tv" : "computer"} online>
+                  {hostName}
+                </DeviceName>
+              }
+              description="Runs this Couch"
+            />
+          )}
         {devices.isPending ? (
           <SettingsRowsSkeleton />
         ) : devices.isError ? (
@@ -224,7 +274,9 @@ export function DevicesSettings({
         ) : !devices.data.length ? (
           <Empty>
             <EmptyHeader>
-              <EmptyDescription>No devices yet. Use Pair a device to connect one.</EmptyDescription>
+              <EmptyDescription>
+                No devices yet. Use Pair a device to connect one.
+              </EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
@@ -277,7 +329,10 @@ export function DevicesSettings({
                       disabled={pending}
                       actions={[
                         {
-                          label: device.role === "administrator" ? "Remove admin" : "Make admin",
+                          label:
+                            device.role === "administrator"
+                              ? "Remove admin"
+                              : "Make admin",
                           run: () => act([device], "role"),
                         },
                         { label: "Forget", run: () => setRemoving([device]) },
@@ -292,7 +347,11 @@ export function DevicesSettings({
                 description={`${stale.length} offline devices share a name with a newer one.`}
                 problem={problem(stale)}
               >
-                <Button variant="secondary" disabled={pending} onClick={() => setRemoving(stale)}>
+                <Button
+                  variant="secondary"
+                  disabled={pending}
+                  onClick={() => setRemoving(stale)}
+                >
                   Forget all
                 </Button>
               </SettingsRow>
@@ -325,7 +384,7 @@ export function DevicesSettings({
                 </p>
                 <a
                   data-text-link
-                  className="break-all text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                  className="text-muted-foreground hover:text-foreground text-sm break-all underline underline-offset-4"
                   href={pairUrl}
                 >
                   {pairUrl}
@@ -349,7 +408,10 @@ export function DevicesSettings({
               />
             }
           >
-            <form className="flex w-full flex-wrap items-center gap-2" onSubmit={claim}>
+            <form
+              className="flex w-full flex-wrap items-center gap-2"
+              onSubmit={claim}
+            >
               <Input
                 id="administrator-code"
                 className="min-w-0 flex-1"
@@ -360,11 +422,16 @@ export function DevicesSettings({
                 required
                 disabled={claiming.isPending}
                 aria-invalid={claiming.isError}
-                aria-describedby={claiming.isError ? "administrator-code-problem" : undefined}
+                aria-describedby={
+                  claiming.isError ? "administrator-code-problem" : undefined
+                }
               />
               <Button
                 type="submit"
-                disabled={claiming.isPending || !/^(?:\d{10}|[a-f\d]{32,256})$/i.test(code.trim())}
+                disabled={
+                  claiming.isPending ||
+                  !/^(?:\d{10}|[a-f\d]{32,256})$/i.test(code.trim())
+                }
               >
                 {claiming.isPending ? "Checking…" : "Become admin"}
               </Button>
@@ -380,7 +447,9 @@ export function DevicesSettings({
             : `Forget ${removing[0]?.name}?`
         }
         description={
-          removing.length > 1 ? "They will need to pair again." : "It will need to pair again."
+          removing.length > 1
+            ? "They will need to pair again."
+            : "It will need to pair again."
         }
         verb="Forget"
         destructive

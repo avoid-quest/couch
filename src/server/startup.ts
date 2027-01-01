@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+
 import type { DeviceIdentity } from "../shared/devices";
 import type { StartupState } from "../shared/startup";
 import { ControllerError, json, settingField, errorAnswer } from "./devices";
@@ -21,13 +22,19 @@ const command = (file: string, args: string[]): Promise<string> =>
       (error, stdout, stderr) =>
         error
           ? reject(new Error(`The TV startup operation failed. ${help}`))
-          : resolve(stdout + stderr),
+          : resolve(stdout + stderr)
     );
   });
 
 function startupEnabled(configuration: string): boolean {
-  if (/^Failed to (?:load configuration from|open configuration directory) /m.test(configuration))
-    throw new Error(`Couldn't read the complete LightDM configuration. ${help}`);
+  if (
+    /^Failed to (?:load configuration from|open configuration directory) /m.test(
+      configuration
+    )
+  )
+    throw new Error(
+      `Couldn't read the complete LightDM configuration. ${help}`
+    );
   const groups = new Map<string, Record<string, string>>();
   let current: Record<string, string> | undefined;
   for (const line of configuration.split("\n")) {
@@ -41,7 +48,10 @@ function startupEnabled(configuration: string): boolean {
     const entry = /^(?:[A-Z]|\d+)?\s+([\w-]+)=(.*)$/.exec(line);
     if (entry && current) current[entry[1]!] = entry[2]!.trim();
   }
-  if (!groups.size) throw new Error(`LightDM returned no readable startup configuration. ${help}`);
+  if (!groups.size)
+    throw new Error(
+      `LightDM returned no readable startup configuration. ${help}`
+    );
   const seat = { ...groups.get("Seat:*") };
   for (const [name, values] of groups) {
     if (!name.startsWith("Seat:") || name === "Seat:*") continue;
@@ -62,7 +72,9 @@ function startupEnabled(configuration: string): boolean {
     seat["autologin-in-background"] === "true" ||
     seat["autologin-guest"] === "true"
   )
-    throw new Error(`LightDM has a conflicting TV startup configuration. ${help}`);
+    throw new Error(
+      `LightDM has a conflicting TV startup configuration. ${help}`
+    );
   return true;
 }
 
@@ -80,7 +92,10 @@ type Backend = {
   write: (enabled: boolean) => Promise<void>;
   fullscreen: () => Promise<boolean | null>;
 };
-export function createStartup(fullscreen: Backend["fullscreen"], backend?: Backend) {
+export function createStartup(
+  fullscreen: Backend["fullscreen"],
+  backend?: Backend
+) {
   const os = backend ?? {
     read: async () => {
       const [configuration, service, target, manager] = await Promise.all([
@@ -99,7 +114,9 @@ export function createStartup(fullscreen: Backend["fullscreen"], backend?: Backe
         ]),
       ]);
       if (!startupBootReady(service, target, manager))
-        throw new Error("Ubuntu doesn't boot into LightDM. Over SSH, check systemctl get-default.");
+        throw new Error(
+          "Ubuntu doesn't boot into LightDM. Over SSH, check systemctl get-default."
+        );
       return startupEnabled(configuration);
     },
     write: async (enabled: boolean) => {
@@ -121,7 +138,10 @@ export function createStartup(fullscreen: Backend["fullscreen"], backend?: Backe
       try {
         authorize();
         if (request.method !== "GET" && request.method !== "POST")
-          return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
+          return new Response(null, {
+            status: 405,
+            headers: { Allow: "GET, POST" },
+          });
         let enabled: boolean;
         if (request.method === "POST") {
           const requested = await settingField(request, "enabled");
@@ -131,14 +151,16 @@ export function createStartup(fullscreen: Backend["fullscreen"], backend?: Backe
           if (pending)
             throw new ControllerError(
               "Another startup change is still being applied. Refresh before trying again.",
-              409,
+              409
             );
           pending = true;
           try {
             await os.write(requested);
             enabled = await os.read();
             if (enabled !== requested)
-              throw new Error(`The saved change is overridden by another LightDM setting. ${help}`);
+              throw new Error(
+                `The saved change is overridden by another LightDM setting. ${help}`
+              );
           } finally {
             pending = false;
           }

@@ -114,7 +114,7 @@ const check = (source: string, couchApp = "undefined") => {
     assert.equal(windowClosed.size, 0, "a closed session stops following the window");
   `,
     ],
-    { cwd: new URL("../", import.meta.url), encoding: "utf8" },
+    { cwd: new URL("../", import.meta.url), encoding: "utf8" }
   );
   expect(result.stderr).toBe("");
   expect(result.status).toBe(0);
@@ -314,7 +314,7 @@ test("the desktop app is told which source to prepare and whether its sound is i
   ]);
   assert.deepEqual(captureRequests.slice(0, 3).map(request => !!request.audio), [true, false, true]);
 `,
-    desktop,
+    desktop
   ));
 
 test("system audio retains only a small idle picture and never sends its video track", () =>
@@ -367,7 +367,7 @@ test("the app lists its native inputs after a refusal, and the browser's names w
   assert.deepEqual(await session.audioInputs(true), [native, named]);
   assert.deepEqual(prepared, [{ kind: "microphone" }, null, { kind: "microphone" }, null]);
 `,
-    `Object.assign(${desktop}, { nativeAudioInputs: async () => [{ uid: "interface", name: "Interface", channels: 2 }] })`,
+    `Object.assign(${desktop}, { nativeAudioInputs: async () => [{ uid: "interface", name: "Interface", channels: 2 }] })`
   ));
 
 test("leaving a publishing page ends capture before its control socket closes", () =>
@@ -412,7 +412,7 @@ test("closing the desktop window ends this device's sharing, while its playback 
   assert.ok(captures[1].getTracks().every(track => track.stopped));
   assert.equal(prepared.at(-1), null, "no capture grant stays armed");
 `,
-    desktop,
+    desktop
   ));
 
 test("a rejected setCodecPreferences call keeps browser defaults and still negotiates an offer", () =>

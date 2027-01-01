@@ -1,11 +1,17 @@
 import type { BrowserWindow, MenuItemConstructorOptions } from "electron";
 
-export async function loadCouch(window: BrowserWindow, url: string, newConnection = false) {
+export async function loadCouch(
+  window: BrowserWindow,
+  url: string,
+  newConnection = false
+) {
   await window.loadURL(url);
   if (newConnection) window.webContents.navigationHistory.clear();
 }
 
-export function desktopNavigation(window: BrowserWindow): MenuItemConstructorOptions {
+export function desktopNavigation(
+  window: BrowserWindow
+): MenuItemConstructorOptions {
   const history = window.webContents.navigationHistory;
   const back = () => {
     if (history.canGoBack()) history.goBack();
@@ -15,7 +21,8 @@ export function desktopNavigation(window: BrowserWindow): MenuItemConstructorOpt
   };
   if (process.platform === "darwin")
     window.webContents.on("input-event", (_event, input) => {
-      if (input.type === "gestureScrollEnd") window.webContents.send("couch:scroll-end");
+      if (input.type === "gestureScrollEnd")
+        window.webContents.send("couch:scroll-end");
     });
   window.on("app-command", (_event, command) => {
     if (command === "browser-backward") back();

@@ -1,9 +1,16 @@
 import { createContext, type ReactNode } from "react";
+
 import { cn } from "@/lib/utils";
 
 export const InPreview = createContext(false);
 
-export function RowPreview({ className, children }: { className?: string; children: ReactNode }) {
+export function RowPreview({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
   return (
     <InPreview value={true}>
       <div
@@ -12,7 +19,7 @@ export function RowPreview({ className, children }: { className?: string; childr
         data-row-preview
         className={cn("min-w-0 overflow-hidden", className)}
       >
-        <div className="py-1 [zoom:.36]">{children}</div>
+        <div className="[zoom:.36] py-1">{children}</div>
       </div>
     </InPreview>
   );

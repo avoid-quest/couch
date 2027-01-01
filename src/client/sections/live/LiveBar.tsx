@@ -1,11 +1,13 @@
 import { PlayerControl } from "@avoid.quest/ui";
+
 import { LiveClock } from "@/components/LiveClock";
 import { ToolVolume } from "@/components/PlaybackTransport";
-import type { ClientSessionState } from "@/session/session";
-import type { Action } from "../../../shared/protocol";
-import { liveTitle } from "../../../shared/live-input";
 import { BarFrame } from "@/sections/shell/BarFrame";
 import type { Shown } from "@/sections/shell/NoticeLine";
+import type { ClientSessionState } from "@/session/session";
+
+import { liveTitle } from "../../../shared/live-input";
+import type { Action } from "../../../shared/protocol";
 import { ListenButton } from "./ListenButton";
 import { LiveMark } from "./LiveMark";
 import { listeningWords, useListening } from "./useListening";
@@ -34,7 +36,9 @@ export function LiveBar({
       news={news}
       onOpen={onOpen}
       title={title}
-      picture={<LiveMark className="h-12 rounded-sm @xl/now-playing-bar:h-14" />}
+      picture={
+        <LiveMark className="h-12 rounded-sm @xl/now-playing-bar:h-14" />
+      }
       subtitle={
         <span className="flex min-w-0">
           {isFine && (

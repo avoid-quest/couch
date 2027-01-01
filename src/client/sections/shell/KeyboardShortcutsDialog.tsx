@@ -1,5 +1,11 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@avoid.quest/ui";
 import type { RefObject } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@avoid.quest/ui";
+
 import { LayerHeader } from "@/components/Layer";
 
 const help = [
@@ -37,21 +43,27 @@ export default function KeyboardShortcutsDialog({
       <DialogContent
         size="lg"
         className="max-h-[calc(85dvh/var(--interface-scale))]"
-        finalFocus={() => openerRef.current !== document.body && openerRef.current}
+        finalFocus={() =>
+          openerRef.current !== document.body && openerRef.current
+        }
       >
         <LayerHeader>
           <DialogTitle>Keyboard shortcuts</DialogTitle>
           <DialogDescription>
-            Shortcuts work in the player, and while browsing. Typing and open panels keep their own
-            keys, and Space and the arrows leave a focused control alone.
+            Shortcuts work in the player, and while browsing. Typing and open
+            panels keep their own keys, and Space and the arrows leave a focused
+            control alone.
           </DialogDescription>
         </LayerHeader>
         <dl className="divide-y text-sm">
           {help.map(([keys, label]) => (
-            <div key={keys} className="flex items-center justify-between gap-6 py-2">
+            <div
+              key={keys}
+              className="flex items-center justify-between gap-6 py-2"
+            >
               <dt>{label}</dt>
               <dd className="shrink-0">
-                <kbd className="font-sans text-muted-foreground">{keys}</kbd>
+                <kbd className="text-muted-foreground font-sans">{keys}</kbd>
               </dd>
             </div>
           ))}

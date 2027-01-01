@@ -1,11 +1,15 @@
 export const windowSeconds = 60;
 export const steadyMs = 5;
 export const followNeed = (beforeMs: number | undefined, needMs: number) =>
-  beforeMs === undefined || needMs > beforeMs || needMs < beforeMs - steadyMs ? needMs : beforeMs;
+  beforeMs === undefined || needMs > beforeMs || needMs < beforeMs - steadyMs
+    ? needMs
+    : beforeMs;
 export const mostMs = 130;
 
 export const median = (values: number[]) =>
-  values.length ? [...values].sort((a, b) => a - b)[values.length >> 1] : undefined;
+  values.length
+    ? [...values].sort((a, b) => a - b)[values.length >> 1]
+    : undefined;
 
 export const recurringMs = (latestMs: number[], apart = 2) => {
   let earlierMs = -Infinity,

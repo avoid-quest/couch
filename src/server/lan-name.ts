@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
-import { hostname } from "node:os";
 import { isIP } from "node:net";
+import { hostname } from "node:os";
 import { promisify } from "node:util";
 
 export function resolverSearchDomains(text: string, localDomain?: string) {
@@ -20,7 +20,9 @@ export function lanNames(host: string, domains: string[]) {
   const full = host.toLowerCase().replace(/\.$/, ""),
     short = full.split(".")[0]!;
   const names = [
-    ...domains.map((domain) => `${short}.${domain.toLowerCase().replace(/\.$/, "")}`),
+    ...domains.map(
+      (domain) => `${short}.${domain.toLowerCase().replace(/\.$/, "")}`
+    ),
     ...(full.includes(".") ? [full] : []),
   ];
   return [...new Set(names)].filter(
@@ -29,7 +31,11 @@ export function lanNames(host: string, domains: string[]) {
       name.length <= 253 &&
       name
         .split(".")
-        .every((label) => label.length <= 63 && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)),
+        .every(
+          (label) =>
+            label.length <= 63 &&
+            /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)
+        )
   );
 }
 export async function systemLanNames() {
@@ -47,12 +53,12 @@ export async function systemLanNames() {
     if (process.platform === "linux")
       domains = resolverSearchDomains(
         await readFile("/etc/resolv.conf", "utf8").catch(() => ""),
-        process.env.LOCALDOMAIN,
+        process.env.LOCALDOMAIN
       );
     else if (process.platform === "darwin")
       domains = [
         ...(await run("/usr/sbin/scutil", ["--dns"])).matchAll(
-          /^\s*search domain\[\d+\]\s*:\s*(\S+)/gm,
+          /^\s*search domain\[\d+\]\s*:\s*(\S+)/gm
         ),
       ].map((match) => match[1]!);
     else if (process.platform === "win32") {
@@ -62,10 +68,10 @@ export async function systemLanNames() {
           "-NonInteractive",
           "-Command",
           "@((Get-DnsClientGlobalSetting).SuffixSearchList; (Get-DnsClient).ConnectionSpecificSuffix) | Where-Object { $_ } | ConvertTo-Json -Compress",
-        ]),
+        ])
       );
       domains = (Array.isArray(value) ? value : [value]).filter(
-        (value): value is string => typeof value === "string",
+        (value): value is string => typeof value === "string"
       );
     }
   } catch {}

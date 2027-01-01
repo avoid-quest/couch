@@ -1,5 +1,6 @@
-import type { ComponentProps, ReactNode } from "react";
 import { Button, Input, Confirm } from "@avoid.quest/ui";
+import type { ComponentProps, ReactNode } from "react";
+
 import { Problem } from "@/components/Problem";
 import { SettingsRow } from "@/components/SettingsRow";
 
@@ -51,7 +52,11 @@ export function AnotherCouchForm({
           aria-describedby={error ? "another-couch-problem" : undefined}
         />
         {children ?? (
-          <Button type="submit" variant="secondary" disabled={pending || !address.trim()}>
+          <Button
+            type="submit"
+            variant="secondary"
+            disabled={pending || !address.trim()}
+          >
             {pending ? "Connecting…" : "Connect"}
           </Button>
         )}

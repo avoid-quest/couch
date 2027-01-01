@@ -1,23 +1,33 @@
-import type { LiveAudioSettings } from "../../shared/audio-settings";
-import type { LiveRelaySettings, LocalRelayState } from "../../shared/live-relay";
-import type { AirPlayState } from "../../shared/airplay";
 import { queryOptions } from "@tanstack/react-query";
+
+import type { AirPlayState } from "../../shared/airplay";
+import type { LiveAudioSettings } from "../../shared/audio-settings";
 import type { BluetoothState } from "../../shared/bluetooth";
 import type { DisplayState } from "../../shared/display";
+import type {
+  LiveRelaySettings,
+  LocalRelayState,
+} from "../../shared/live-relay";
 import type { SoundOutput, SoundProfile, SoundState } from "../../shared/sound";
 import type { StartupState } from "../../shared/startup";
 import { validStreamingCommunityOrigin } from "../../shared/streamingcommunity";
 import { apiJson, type ApiCredentials } from "./client";
 
-type SoundChoice = { key: string; output: SoundOutput } | { key: string; profile: SoundProfile };
+type SoundChoice =
+  | { key: string; output: SoundOutput }
+  | { key: string; profile: SoundProfile };
 export type SoundView = SoundState & { choices: SoundChoice[] };
-export function soundView(previous: SoundView | null | undefined, next: SoundState): SoundView {
+export function soundView(
+  previous: SoundView | null | undefined,
+  next: SoundState
+): SoundView {
   const outputs = next.outputs.filter(
-    (output) => output.availability !== "unavailable" && !output.testBlocked,
+    (output) => output.availability !== "unavailable" && !output.testBlocked
   );
   const current = new Map<string, SoundChoice>([
     ...outputs.map(
-      (output) => [`output:${output.id}`, { key: `output:${output.id}`, output }] as const,
+      (output) =>
+        [`output:${output.id}`, { key: `output:${output.id}`, output }] as const
     ),
     ...(next.profiles ?? [])
       .filter(
@@ -25,7 +35,10 @@ export function soundView(previous: SoundView | null | undefined, next: SoundSta
           profile.selectable &&
           profile.available &&
           !profile.active &&
-          !(profile.bluetoothAddress && outputs.some((output) => output.card === profile.card)),
+          !(
+            profile.bluetoothAddress &&
+            outputs.some((output) => output.card === profile.card)
+          )
       )
       .map((profile) => {
         const key = `profile:${profile.card}/${profile.id}`;
@@ -48,10 +61,11 @@ export const soundQuery = (credentials: ApiCredentials) =>
     queryFn: async ({ client, queryKey, signal }) =>
       soundView(
         client.getQueryData<SoundView>(queryKey),
-        await apiJson<SoundState>(credentials, "/api/sound", { signal }),
+        await apiJson<SoundState>(credentials, "/api/sound", { signal })
       ),
     refetchInterval: (query) =>
-      query.state.data?.test && ["starting", "playing"].includes(query.state.data.test.status)
+      query.state.data?.test &&
+      ["starting", "playing"].includes(query.state.data.test.status)
         ? 750
         : false,
     retry: false,
@@ -63,19 +77,24 @@ export type ListedBluetoothState = Omit<BluetoothState, "devices"> & {
 export function bluetoothView(
   previous: ListedBluetoothState | null | undefined,
   next: BluetoothState,
-  reset = false,
+  reset = false
 ): ListedBluetoothState {
   const devices = new Map(
     (previous?.devices ?? [])
       .filter((device) => !reset || device.paired)
-      .map((device) => [device.address, { ...device, available: false, connected: false }]),
+      .map((device) => [
+        device.address,
+        { ...device, available: false, connected: false },
+      ])
   );
-  for (const device of next.devices) devices.set(device.address, { ...device, available: true });
+  for (const device of next.devices)
+    devices.set(device.address, { ...device, available: true });
   if (
     next.operation?.kind === "forget" &&
     next.operation.status === "finished" &&
     next.operation.device &&
-    (previous?.operation?.id !== next.operation.id || previous.operation.status !== "finished")
+    (previous?.operation?.id !== next.operation.id ||
+      previous.operation.status !== "finished")
   )
     devices.delete(next.operation.device);
   return { ...next, devices: [...devices.values()] };
@@ -87,16 +106,18 @@ export const bluetoothQuery = (credentials: ApiCredentials) =>
     queryFn: async ({ client, queryKey, signal }) =>
       bluetoothView(
         client.getQueryData<ListedBluetoothState>(queryKey),
-        await apiJson<BluetoothState>(credentials, "/api/bluetooth", { signal }),
+        await apiJson<BluetoothState>(credentials, "/api/bluetooth", { signal })
       ),
-    refetchInterval: (query) => (query.state.data?.operation?.status === "running" ? 1_000 : false),
+    refetchInterval: (query) =>
+      query.state.data?.operation?.status === "running" ? 1_000 : false,
     retry: false,
   });
 
 export const displayQuery = (credentials: ApiCredentials) =>
   queryOptions({
     queryKey: ["display"],
-    queryFn: ({ signal }) => apiJson<DisplayState>(credentials, "/api/display", { signal }),
+    queryFn: ({ signal }) =>
+      apiJson<DisplayState>(credentials, "/api/display", { signal }),
     refetchInterval: (query) => (query.state.data?.preview ? 1_000 : false),
     retry: false,
   });
@@ -105,7 +126,9 @@ export const liveAudioSettingsQuery = (credentials: ApiCredentials) =>
   queryOptions({
     queryKey: ["settings", "live-audio"],
     queryFn: ({ signal }) =>
-      apiJson<LiveAudioSettings>(credentials, "/api/settings/live-audio", { signal }),
+      apiJson<LiveAudioSettings>(credentials, "/api/settings/live-audio", {
+        signal,
+      }),
   });
 
 export const startupQuery = (credentials: ApiCredentials) =>
@@ -122,33 +145,44 @@ export const streamingCommunityQuery = (credentials: ApiCredentials) =>
       const { origin } = await apiJson<{ origin?: string }>(
         credentials,
         "/api/settings/streamingcommunity",
-        { signal },
+        { signal }
       );
-      if (!validStreamingCommunityOrigin(origin)) throw new Error("Couch didn't send its address.");
+      if (!validStreamingCommunityOrigin(origin))
+        throw new Error("Couch didn't send its address.");
       return { origin: origin! };
     },
   });
 
-export const originDomainQuery = (credentials: ApiCredentials, urls: string[]) =>
+export const originDomainQuery = (
+  credentials: ApiCredentials,
+  urls: string[]
+) =>
   queryOptions({
     queryKey: ["settings", "origin-domain", urls],
     queryFn: ({ signal }) =>
-      apiJson<{ domain: string; suggested?: string }>(credentials, "/api/settings/origin-domain", {
-        signal,
-      }),
+      apiJson<{ domain: string; suggested?: string }>(
+        credentials,
+        "/api/settings/origin-domain",
+        {
+          signal,
+        }
+      ),
   });
 
 export const lanHttpQuery = (credentials: ApiCredentials) =>
   queryOptions({
     queryKey: ["devices", "http"],
     queryFn: ({ signal }) =>
-      apiJson<{ enabled: boolean }>(credentials, "/api/settings/http", { signal }),
+      apiJson<{ enabled: boolean }>(credentials, "/api/settings/http", {
+        signal,
+      }),
   });
 
 export const liveRelayQuery = (credentials: ApiCredentials) =>
   queryOptions({
     queryKey: ["live-relay"],
-    queryFn: () => apiJson<LiveRelaySettings>(credentials, "/api/settings/live-relay"),
+    queryFn: () =>
+      apiJson<LiveRelaySettings>(credentials, "/api/settings/live-relay"),
     retry: false,
   });
 
@@ -163,7 +197,8 @@ export const airplayQuery = (credentials: ApiCredentials) =>
 export const localRelayQuery = (credentials: ApiCredentials) =>
   queryOptions({
     queryKey: ["local-relay"],
-    queryFn: () => apiJson<LocalRelayState>(credentials, "/api/settings/live-relay/local"),
+    queryFn: () =>
+      apiJson<LocalRelayState>(credentials, "/api/settings/live-relay/local"),
     refetchInterval: (query) => (query.state.data?.enabled ? 1000 : false),
     retry: false,
   });

@@ -1,7 +1,10 @@
 import { SecureRandom } from "effect/crypto";
+
 import type { DisplayAction, DisplayState } from "../shared/display";
 
-export function createNativeDisplay(send?: (requestId: string, action: DisplayAction) => void) {
+export function createNativeDisplay(
+  send?: (requestId: string, action: DisplayAction) => void
+) {
   let pending: {
     id: string;
     resolve: (state: DisplayState) => void;
@@ -17,16 +20,22 @@ export function createNativeDisplay(send?: (requestId: string, action: DisplayAc
   };
   return {
     request(action: DisplayAction): Promise<DisplayState> {
-      if (!send) return Promise.reject(new Error("Only on Couch for Linux TVs."));
+      if (!send)
+        return Promise.reject(new Error("Only on Couch for Linux TVs."));
       if (pending)
-        return Promise.reject(new Error("The screen is still changing. Try again in a moment."));
+        return Promise.reject(
+          new Error("The screen is still changing. Try again in a moment.")
+        );
       return new Promise((resolve, reject) => {
         const id = SecureRandom.uuidV4Unsafe();
         pending = {
           id,
           resolve,
           reject,
-          timer: setTimeout(() => fail("The screen didn't answer. It goes back by itself."), 5_000),
+          timer: setTimeout(
+            () => fail("The screen didn't answer. It goes back by itself."),
+            5_000
+          ),
         };
         try {
           send(id, action);
@@ -35,7 +44,11 @@ export function createNativeDisplay(send?: (requestId: string, action: DisplayAc
         }
       });
     },
-    receive(message: { requestId: string; state?: DisplayState; error?: string }) {
+    receive(message: {
+      requestId: string;
+      state?: DisplayState;
+      error?: string;
+    }) {
       if (!pending || pending.id !== message.requestId) return;
       if (message.error || !message.state) {
         fail(message.error ?? "The screen didn't answer. Try again.");

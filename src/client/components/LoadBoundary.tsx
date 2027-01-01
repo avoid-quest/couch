@@ -1,5 +1,6 @@
-import type { ComponentProps, ReactNode } from "react";
 import { LoadBoundary as Boundary } from "@avoid.quest/ui";
+import type { ComponentProps, ReactNode } from "react";
+
 import { DidntLoad } from "./Problem";
 
 export function LoadBoundary({
@@ -24,7 +25,14 @@ export function LoadBoundary({
       renderFailed={(error, onRetry) =>
         onError
           ? null
-          : wrapError(<DidntLoad page={page} title={title} error={error} onRetry={onRetry} />)
+          : wrapError(
+              <DidntLoad
+                page={page}
+                title={title}
+                error={error}
+                onRetry={onRetry}
+              />
+            )
       }
     />
   );

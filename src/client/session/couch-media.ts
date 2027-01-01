@@ -4,7 +4,13 @@ import {
   type RemoteMediaClock,
   type RemoteMediaSource,
 } from "@avoid.quest/media/video";
-import type { Action, MediaTrack, PlaybackClock, PlayerState } from "../../shared/protocol";
+
+import type {
+  Action,
+  MediaTrack,
+  PlaybackClock,
+  PlayerState,
+} from "../../shared/protocol";
 import { coreNow } from "../core-clock";
 import type { LocalMedia } from "./buffered";
 
@@ -29,8 +35,18 @@ export type CouchMediaSource = {
 
 type Run = (action: Action) => Promise<boolean>;
 
-const noClock: PlaybackClock = { playbackId: null, position: 0, duration: null, at: 0, rate: 0 };
-export const onlyVolume = (deviceId: string, volume: number, muted: boolean): CouchMediaSource => ({
+const noClock: PlaybackClock = {
+  playbackId: null,
+  position: 0,
+  duration: null,
+  at: 0,
+  rate: 0,
+};
+export const onlyVolume = (
+  deviceId: string,
+  volume: number,
+  muted: boolean
+): CouchMediaSource => ({
   playbackId: null,
   entryId: null,
   status: "idle",
@@ -74,8 +90,12 @@ const remoteSource = (source: CouchMediaSource): RemoteMediaSource => ({
   local: source.local,
 });
 
-const volumeTarget = ({ deviceId }: CouchMediaSource) => (deviceId ? { deviceId } : {});
-const coreActions = (source: CouchMediaSource, run: Run): RemoteMediaActions => ({
+const volumeTarget = ({ deviceId }: CouchMediaSource) =>
+  deviceId ? { deviceId } : {};
+const coreActions = (
+  source: CouchMediaSource,
+  run: Run
+): RemoteMediaActions => ({
   play: ({ restart, fromStart }, playbackId) =>
     restart && source.entryId
       ? run({ type: "play", entryId: source.entryId, fromStart })
@@ -92,7 +112,8 @@ const coreActions = (source: CouchMediaSource, run: Run): RemoteMediaActions => 
       ...(isMoving && { moving: true }),
     }),
   setMuted: (muted) => run({ type: "mute", muted, ...volumeTarget(source) }),
-  selectSound: (index, playbackId) => run({ type: "track", playbackId, kind: "audio", index }),
+  selectSound: (index, playbackId) =>
+    run({ type: "track", playbackId, kind: "audio", index }),
   selectSubtitle: (index, playbackId) =>
     run({ type: "track", playbackId, kind: "subtitle", index }),
 });

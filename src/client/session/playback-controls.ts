@@ -6,12 +6,15 @@ export const livePlayback = (state: State) => {
   return (
     playback?.mode === "live" ||
     state?.liveSources?.some(
-      (source) => source.id === playback?.liveSourceId && source.intent === "live",
+      (source) =>
+        source.id === playback?.liveSourceId && source.intent === "live"
     ) === true
   );
 };
 
-export function playbackControls(state: Pick<ClientSessionState, "controls"> | null | undefined) {
+export function playbackControls(
+  state: Pick<ClientSessionState, "controls"> | null | undefined
+) {
   return (
     state?.controls ?? {
       programme: true,

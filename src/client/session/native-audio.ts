@@ -1,6 +1,6 @@
 import { liveCaptureConstraints } from "../../shared/audio-settings";
-import { prepareCaptureAudio, uploadCaptureAudio } from "./capture-audio";
 import type { AudioCaptureFormat, LiveAudioAction } from "../../shared/capture";
+import { prepareCaptureAudio, uploadCaptureAudio } from "./capture-audio";
 
 type Command = LiveAudioAction & { request: number };
 const bridge = (
@@ -19,7 +19,8 @@ const bridge = (
 ).couchAudioCapture;
 let capture: MediaStream | undefined,
   frames: Awaited<ReturnType<typeof prepareCaptureAudio>> | undefined;
-let sampleRate: 44100 | 48000 | undefined, format: AudioCaptureFormat | undefined;
+let sampleRate: 44100 | 48000 | undefined,
+  format: AudioCaptureFormat | undefined;
 let stopUpload: (() => void) | undefined,
   uploadId: string | undefined,
   ended = false;
@@ -66,7 +67,7 @@ bridge.onCommand((command) => {
               bridge.event({ error: "The audio input ended." });
             }
           },
-          { once: true },
+          { once: true }
         );
         sampleRate = command.sampleRate;
         frames = await prepareCaptureAudio(track, true, sampleRate, (value) => {
@@ -75,7 +76,11 @@ bridge.onCommand((command) => {
       } else if (command.op === "upload") {
         if (!capture || stopUpload)
           throw new Error("The audio input is not ready for this upload.");
-        frames ??= await prepareCaptureAudio(capture.getAudioTracks()[0]!, true, sampleRate);
+        frames ??= await prepareCaptureAudio(
+          capture.getAudioTracks()[0]!,
+          true,
+          sampleRate
+        );
         uploadId = command.uploadId;
         stopUpload = uploadCaptureAudio(frames, command.url, (error) => {
           if (uploadId !== command.uploadId || ended) return;
@@ -95,7 +100,10 @@ bridge.onCommand((command) => {
           track.enabled = !command.muted;
         });
       } else stop();
-      bridge.event({ request: command.request, ...(command.op === "prepare" ? { format } : {}) });
+      bridge.event({
+        request: command.request,
+        ...(command.op === "prepare" ? { format } : {}),
+      });
     })
     .catch((error) => {
       bridge.event({

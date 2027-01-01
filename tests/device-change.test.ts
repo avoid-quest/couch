@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { isToldAt } from "../src/client/sections/settings/couch/device-change";
 
 test("what is left of several duplicates still tells that forgetting them failed", () => {

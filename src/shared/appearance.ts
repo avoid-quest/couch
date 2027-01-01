@@ -11,4 +11,8 @@ export type TvAppearance = {
   confirmedSize: InterfaceSize;
   preview: { id: string; expiresAt: number } | null;
 };
-export const defaultTvAppearance: TvAppearance = { size: 1, confirmedSize: 1, preview: null };
+export const defaultTvAppearance: TvAppearance = {
+  size: 1,
+  confirmedSize: 1,
+  preview: null,
+};

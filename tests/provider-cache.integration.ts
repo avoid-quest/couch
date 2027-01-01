@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { createProviders } from "../src/server/providers/index";
 import type { BrowseRequest, ProviderPage } from "../src/shared/providers";
 
@@ -10,16 +11,23 @@ const request = (
   signal?: AbortSignal,
   provider = "bandcamp",
   cursor = "",
-  url = "",
+  url = ""
 ) =>
   new Request(
     `http://localhost/api/providers/${provider}/items?${new URLSearchParams({ q: query, cursor, url })}`,
-    { signal },
+    { signal }
   );
-function catalog(browse: (request: BrowseRequest, signal?: AbortSignal) => Promise<ProviderPage>) {
+function catalog(
+  browse: (
+    request: BrowseRequest,
+    signal?: AbortSignal
+  ) => Promise<ProviderPage>
+) {
   return createProviders({
     databasePath: ":memory:",
-    browse: { bandcamp: browse, twitch: browse } as Parameters<typeof createProviders>[0]["browse"],
+    browse: { bandcamp: browse, twitch: browse } as Parameters<
+      typeof createProviders
+    >[0]["browse"],
   });
 }
 
@@ -32,7 +40,7 @@ test("twelve identical pending reads share one upstream call and independent res
   });
   try {
     const reads = Array.from({ length: 12 }, (_, i) =>
-      providers.handle(request(i % 2 ? " same " : "same")),
+      providers.handle(request(i % 2 ? " same " : "same"))
     );
     await tick();
     assert.equal(calls, 1);
@@ -66,7 +74,10 @@ test("one caller cancels promptly without canceling the other caller's work", as
     await tick();
     first.abort();
     const outcome = await Promise.race([left, tick().then(() => null)]);
-    assert.ok(outcome, "canceled caller must stop waiting before upstream resolves");
+    assert.ok(
+      outcome,
+      "canceled caller must stop waiting before upstream resolves"
+    );
     assert.equal(upstream?.aborted, false);
     gate.resolve(page);
     assert.deepEqual(await (await right).json(), page);
@@ -84,7 +95,8 @@ test("shared failures leave no negative cache or stuck pending entry", async () 
     const reads = [providers.handle(request()), providers.handle(request())];
     await tick();
     gate.reject(new Error("fixture"));
-    for (const response of await Promise.all(reads)) assert.equal(response.status, 502);
+    for (const response of await Promise.all(reads))
+      assert.equal(response.status, 502);
     assert.equal((await providers.handle(request())).status, 200);
     assert.equal(calls, 2);
   } finally {
@@ -108,7 +120,13 @@ test("provider, query, URL and cursor remain distinct and resolved TTLs expire",
       providers.handle(request("same", undefined, "twitch")),
       providers.handle(request("same", undefined, "bandcamp", "next")),
       providers.handle(
-        request("same", undefined, "bandcamp", "", "https://artist.bandcamp.com/track/one"),
+        request(
+          "same",
+          undefined,
+          "bandcamp",
+          "",
+          "https://artist.bandcamp.com/track/one"
+        )
       ),
     ]);
     assert.equal(calls, 5);
@@ -143,17 +161,19 @@ function slowCatalog() {
 test("more reads than Core makes at once wait their turn, and all answer", async () => {
   const { providers, started, running, finish } = slowCatalog();
   try {
-    const reads = Array.from({ length: 20 }, (_, i) => providers.handle(request(`q${i}`)));
+    const reads = Array.from({ length: 20 }, (_, i) =>
+      providers.handle(request(`q${i}`))
+    );
     await tick();
     assert.equal(started.length, 13);
     while (running.size) await finish(running.keys().next().value!);
     assert.deepEqual(
       (await Promise.all(reads)).map((response) => response.status),
-      Array.from({ length: 20 }, () => 200),
+      Array.from({ length: 20 }, () => 200)
     );
     assert.deepEqual(
       started,
-      Array.from({ length: 20 }, (_, i) => `q${i}`),
+      Array.from({ length: 20 }, (_, i) => `q${i}`)
     );
   } finally {
     providers.close();
@@ -166,7 +186,9 @@ test("a read canceled in line asks nobody, and one canceled upstream keeps its p
   const inLine = new AbortController();
   try {
     const reads = Array.from({ length: 15 }, (_, i) =>
-      providers.handle(request(`q${i}`, { 0: first.signal, 13: inLine.signal }[i])),
+      providers.handle(
+        request(`q${i}`, { 0: first.signal, 13: inLine.signal }[i])
+      )
     );
     await tick();
     inLine.abort();
@@ -189,10 +211,13 @@ test("a read canceled in line asks nobody, and one canceled upstream keeps its p
 
 test("closing answers the reads in line without starting them", async () => {
   const { providers, started } = slowCatalog();
-  const reads = Array.from({ length: 15 }, (_, i) => providers.handle(request(`q${i}`)));
+  const reads = Array.from({ length: 15 }, (_, i) =>
+    providers.handle(request(`q${i}`))
+  );
   await tick();
   providers.close();
-  for (const response of await Promise.all(reads)) assert.equal(response.status, 502);
+  for (const response of await Promise.all(reads))
+    assert.equal(response.status, 502);
   await tick();
   assert.equal(started.length, 13);
 });

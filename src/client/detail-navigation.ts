@@ -1,4 +1,3 @@
-import { useCallback, useEffect, useMemo, useRef, type MouseEvent } from "react";
 import {
   defaultStringifySearch,
   useLocation,
@@ -6,11 +5,19 @@ import {
   useSearch,
   type ParsedLocation,
 } from "@tanstack/react-router";
-import { providerForUrl, type ProviderItem } from "../shared/providers";
-import type { QueueEntry } from "../shared/protocol";
-import { isTvPresentation } from "./session/presentation";
-import { focusPageControl } from "./navigation";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  type MouseEvent,
+} from "react";
+
 import { detailFrom, readFrom, sectionForPath } from "../shared/page-paths";
+import type { QueueEntry } from "../shared/protocol";
+import { providerForUrl, type ProviderItem } from "../shared/providers";
+import { focusPageControl } from "./navigation";
+import { isTvPresentation } from "./session/presentation";
 
 type FocusTarget = { selector: string; index: number };
 type PageOpener = { href: string; index: number };
@@ -38,7 +45,10 @@ export function readItemSearch(search: Record<string, unknown>): {
   const kind = itemKinds.find((kind) => kind === search.kind);
   const from = readFrom(search.from);
   return {
-    ...(kind && typeof search.id === "string" && search.id.trim() && search.id.length <= 2048
+    ...(kind &&
+    typeof search.id === "string" &&
+    search.id.trim() &&
+    search.id.length <= 2048
       ? { kind, id: search.id }
       : {}),
     ...(from ? { from } : {}),
@@ -47,7 +57,12 @@ export function readItemSearch(search: Record<string, unknown>): {
 
 export const collectionLocation = (
   item: Pick<ProviderItem, "provider" | "url" | "collection">,
-  search: { cursors?: string[]; page?: number; filter?: string; part?: string } = {},
+  search: {
+    cursors?: string[];
+    page?: number;
+    filter?: string;
+    part?: string;
+  } = {}
 ) =>
   `/collection${defaultStringifySearch({
     provider: item.provider,
@@ -64,7 +79,9 @@ export const useOwnSearch = <T>(read: (search: Record<string, unknown>) => T) =>
 
 export function keepSection(href: string, section: string | undefined) {
   const from = detailFrom(section);
-  return from && /^\/(?:item|collection)\?/.test(href) && !/[?&]from=/.test(href)
+  return from &&
+    /^\/(?:item|collection)\?/.test(href) &&
+    !/[?&]from=/.test(href)
     ? `${href}&from=${from}`
     : href;
 }
@@ -75,13 +92,23 @@ export const detailHref = (href: string) =>
     : keepSection(href, sectionForPath(location.pathname, location.search));
 
 export const plainClick =
-  (press: (event: MouseEvent<HTMLElement>) => void) => (event: MouseEvent<HTMLElement>) => {
-    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  (press: (event: MouseEvent<HTMLElement>) => void) =>
+  (event: MouseEvent<HTMLElement>) => {
+    if (
+      event.button ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
     event.preventDefault();
     press(event);
   };
 
-export function queueItemLocation(entry: Pick<QueueEntry, "id" | "source" | "collection">) {
+export function queueItemLocation(
+  entry: Pick<QueueEntry, "id" | "source" | "collection">
+) {
   const url = entry.source.replace(/^web:/, ""),
     provider = providerForUrl(url);
   return entry.source.startsWith("radio:")
@@ -113,15 +140,24 @@ function opener(selector?: string): FocusTarget | undefined {
       ? "[data-now-playing]"
       : "";
   if (scope) selector = `${scope} ${selector}`;
-  return { selector, index: [...document.querySelectorAll(selector)].indexOf(active) };
+  return {
+    selector,
+    index: [...document.querySelectorAll(selector)].indexOf(active),
+  };
 }
 
-export const scrollKey = ({ href, state }: Pick<ParsedLocation, "href" | "state">) =>
+export const scrollKey = ({
+  href,
+  state,
+}: Pick<ParsedLocation, "href" | "state">) =>
   state.scrollKey ?? state.__TSR_key ?? href;
 
 export function restoreDetailFocus(target?: FocusTarget) {
-  const element = target && document.querySelectorAll<HTMLElement>(target.selector)[target.index];
-  if (!element || element.matches(":disabled") || element.closest("[inert]")) return false;
+  const element =
+    target &&
+    document.querySelectorAll<HTMLElement>(target.selector)[target.index];
+  if (!element || element.matches(":disabled") || element.closest("[inert]"))
+    return false;
   element.focus({ preventScroll: true });
   element.scrollIntoView({ block: "nearest", inline: "nearest" });
   return document.activeElement === element;
@@ -130,7 +166,11 @@ export function restoreDetailFocus(target?: FocusTarget) {
 export function useDetailNavigation() {
   const router = useRouter({ warn: false });
   const open = useCallback(
-    (href: string, focusSelector?: string, state?: { playerInfo?: boolean }) => {
+    (
+      href: string,
+      focusSelector?: string,
+      state?: { playerInfo?: boolean }
+    ) => {
       if (!router) return;
       const location = router.state.location;
       const focus = opener(focusSelector);
@@ -143,24 +183,38 @@ export function useDetailNavigation() {
         router.history.flush();
       }
       void router.navigate({
-        href: keepSection(href, sectionForPath(location.pathname, location.searchStr)),
-        state: { ...state, pageOpener: { href: location.href, index: location.state.__TSR_index } },
+        href: keepSection(
+          href,
+          sectionForPath(location.pathname, location.searchStr)
+        ),
+        state: {
+          ...state,
+          pageOpener: {
+            href: location.href,
+            index: location.state.__TSR_index,
+          },
+        },
       });
     },
-    [router],
+    [router]
   );
   const back = useCallback(
     (fallback = "/search") => {
       if (!router) return;
       const target = router.state.location.state.pageOpener;
-      const distance = target && target.index - router.state.location.state.__TSR_index;
+      const distance =
+        target && target.index - router.state.location.state.__TSR_index;
       if (distance && distance < 0) router.history.go(distance);
-      else if (target) void router.navigate({ href: target.href, replace: true });
-      else if (router.state.location.pathname !== "/now" && router.history.canGoBack())
+      else if (target)
+        void router.navigate({ href: target.href, replace: true });
+      else if (
+        router.state.location.pathname !== "/now" &&
+        router.history.canGoBack()
+      )
         router.history.back();
       else void router.navigate({ href: fallback, replace: true });
     },
-    [router],
+    [router]
   );
   return useMemo(() => ({ open, back }), [open, back]);
 }
@@ -170,9 +224,13 @@ export function DetailFocusRestoration() {
   const router = useRouter();
   const previousPage = useRef<string | null>(null);
   useEffect(() => {
-    const filterable = ["/search", "/collection", "/radio", "/live-tv", "/saved"].includes(
-      location.pathname,
-    );
+    const filterable = [
+      "/search",
+      "/collection",
+      "/radio",
+      "/live-tv",
+      "/saved",
+    ].includes(location.pathname);
     const params = new URLSearchParams(location.searchStr);
     if (filterable) {
       for (const name of [
@@ -208,7 +266,10 @@ export function DetailFocusRestoration() {
         if (page) focusPageControl(page);
         if (!document.activeElement?.matches("[data-page-first]"))
           fallbackFocus = document.activeElement;
-        return !!page?.contains(document.activeElement) && document.activeElement !== document.body;
+        return (
+          !!page?.contains(document.activeElement) &&
+          document.activeElement !== document.body
+        );
       }
       if (restoreDetailFocus(target)) return true;
       if (returning && location.pathname !== "/now") {
@@ -223,7 +284,8 @@ export function DetailFocusRestoration() {
     restore();
     let restoring = false;
     const observer = new MutationObserver(() => {
-      const homeEntry = home && document.activeElement?.matches("[data-page-first]");
+      const homeEntry =
+        home && document.activeElement?.matches("[data-page-first]");
       if (
         document.activeElement !== document.body &&
         document.activeElement !== fallbackFocus &&
@@ -249,9 +311,12 @@ export function DetailFocusRestoration() {
       window.removeEventListener("focusin", chosen, true);
     };
     const timer = home ? undefined : setTimeout(stop, 15_000);
-    const unsubscribe = router.subscribe("onBeforeNavigate", ({ toLocation }) => {
-      if (toLocation.state.__TSR_key !== location.state.__TSR_key) stop();
-    });
+    const unsubscribe = router.subscribe(
+      "onBeforeNavigate",
+      ({ toLocation }) => {
+        if (toLocation.state.__TSR_key !== location.state.__TSR_key) stop();
+      }
+    );
     observer.observe(document.body, {
       childList: true,
       subtree: true,

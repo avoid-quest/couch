@@ -1,9 +1,16 @@
-import type { TvAppearance } from "../../../shared/appearance";
-import type { Credentials } from "@/session/session";
-import { usePreviewSeconds } from "@/interface-size";
-import { TvInterfaceSize } from "../settings/couch/TvInterfaceSize";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@avoid.quest/ui";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@avoid.quest/ui";
+
 import { LayerHeader } from "@/components/Layer";
+import { usePreviewSeconds } from "@/interface-size";
+import type { Credentials } from "@/session/session";
+
+import type { TvAppearance } from "../../../shared/appearance";
+import { TvInterfaceSize } from "../settings/couch/TvInterfaceSize";
 
 export function TvAppearancePreview({
   appearance,

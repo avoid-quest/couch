@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
+
 import { ManagedRuntime } from "effect";
 import { TestClock } from "effect/testing";
+
 import { createRadioProgramme } from "../src/server/radio-programme";
 import type { RadioProgramme, SessionState } from "../src/shared/protocol";
 import type { RadioProgrammeDetails } from "../src/shared/radio";
@@ -22,7 +24,10 @@ test("independent playbacks survive other station switches, discard late results
   const requests: {
     id: string;
     signal?: AbortSignal;
-    resolve: (value: { programme: RadioProgrammeDetails | null; retryAt: number }) => void;
+    resolve: (value: {
+      programme: RadioProgrammeDetails | null;
+      retryAt: number;
+    }) => void;
   }[] = [];
   const updates: [string, RadioProgramme | null][] = [];
   const tracker = createRadioProgramme({
@@ -38,7 +43,12 @@ test("independent playbacks survive other station switches, discard late results
     },
   });
   const load = (target: string, id: string, station: string) => {
-    tracker.load(id, `radio:${station}`, `https://audio.example/${station}`, target);
+    tracker.load(
+      id,
+      `radio:${station}`,
+      `https://audio.example/${station}`,
+      target
+    );
     tracker.observe(state(id, station), target);
   };
   const result = (title: string) => ({
@@ -65,8 +75,12 @@ test("independent playbacks survive other station switches, discard late results
     requests[2]!.resolve(result("three"));
     await flush();
     expect(updates.filter(([, show]) => show?.title === "old")).toEqual([]);
-    expect(updates.some(([id, show]) => id === "p2" && show?.title === "two")).toBe(true);
-    expect(updates.some(([id, show]) => id === "p3" && show?.title === "three")).toBe(true);
+    expect(
+      updates.some(([id, show]) => id === "p2" && show?.title === "two")
+    ).toBe(true);
+    expect(
+      updates.some(([id, show]) => id === "p3" && show?.title === "three")
+    ).toBe(true);
     expect(requests).toHaveLength(3);
     await pass(999);
     expect(requests).toHaveLength(3);
@@ -76,9 +90,11 @@ test("independent playbacks survive other station switches, discard late results
       requests
         .map(({ id }) => id)
         .slice(3)
-        .sort(),
+        .sort()
     ).toEqual(["three", "two"]);
-    requests.findLast(({ id }) => id === "three")!.resolve({ programme: null, retryAt: 9000 });
+    requests
+      .findLast(({ id }) => id === "three")!
+      .resolve({ programme: null, retryAt: 9000 });
     await flush();
     expect(updates.at(-1)).toEqual(["p3", null]);
     tracker.remove("bedroom");

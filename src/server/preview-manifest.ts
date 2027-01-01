@@ -3,21 +3,27 @@ import {
   type PreviewCue,
   type PreviewStoryboard,
 } from "@avoid.quest/sources";
-import type { PreviewSource } from "./playback-preview";
-import { boundedBytes, guideUrl } from "./iptv-feeds";
-import { publicFetch } from "./public-network";
+
 import {
   hlsImageTrack,
   hlsPreviewVod,
   parseHlsImages,
   type HlsPreviewManifest,
 } from "./hls-preview";
+import { boundedBytes, guideUrl } from "./iptv-feeds";
+import type { PreviewSource } from "./playback-preview";
+import { publicFetch } from "./public-network";
 
-export type PreviewManifest = { kind: "vtt"; url: string; metadata?: never } | HlsPreviewManifest;
+export type PreviewManifest =
+  | { kind: "vtt"; url: string; metadata?: never }
+  | HlsPreviewManifest;
 export type PreviewInput = PreviewSource | PreviewManifest;
 export const previewManifestLimit = 512 * 1024;
 
-export function vttPreview(value: unknown, base?: string): PreviewManifest | undefined {
+export function vttPreview(
+  value: unknown,
+  base?: string
+): PreviewManifest | undefined {
   try {
     return { kind: "vtt", url: guideUrl(value, base) };
   } catch {
@@ -35,12 +41,14 @@ const positiveInt = (value: unknown): value is number =>
 function previewExpiry(url: URL): number | undefined {
   const raw = url.searchParams.get("expire");
   if (raw === null) return undefined;
-  return /^\d+$/.test(raw) && Number.isSafeInteger(Number(raw) * 1000) ? Number(raw) * 1000 : NaN;
+  return /^\d+$/.test(raw) && Number.isSafeInteger(Number(raw) * 1000)
+    ? Number(raw) * 1000
+    : NaN;
 }
 
 export function previewFromStoryboard(
   storyboard: PreviewStoryboard | undefined,
-  now = Date.now(),
+  now = Date.now()
 ): PreviewSource | undefined {
   if (!storyboard) return undefined;
   if (storyboard.kind === "grid") {
@@ -72,7 +80,11 @@ export function previewFromStoryboard(
       return undefined;
     }
     const expiresAt = previewExpiry(url);
-    if (Number.isNaN(expiresAt) || (expiresAt !== undefined && expiresAt <= now)) return undefined;
+    if (
+      Number.isNaN(expiresAt) ||
+      (expiresAt !== undefined && expiresAt <= now)
+    )
+      return undefined;
     return {
       images: [url.href],
       metadata: {
@@ -88,7 +100,8 @@ export function previewFromStoryboard(
       ...(expiresAt === undefined ? {} : { expiresAt }),
     };
   }
-  if (!storyboard.cues.length || storyboard.cues.length > MAX_PREVIEW_CUES) return undefined;
+  if (!storyboard.cues.length || storyboard.cues.length > MAX_PREVIEW_CUES)
+    return undefined;
   const images: string[] = [];
   const cues: PreviewCue[] = [];
   let expiresAt: number | undefined;
@@ -112,7 +125,8 @@ export function previewFromStoryboard(
       if (images.length >= MAX_PREVIEW_IMAGES) return undefined;
       const expiry = previewExpiry(url);
       if (Number.isNaN(expiry)) return undefined;
-      if (expiry !== undefined) expiresAt = Math.min(expiresAt ?? Infinity, expiry);
+      if (expiry !== undefined)
+        expiresAt = Math.min(expiresAt ?? Infinity, expiry);
       image = images.push(url.href) - 1;
     }
     if (cue.x !== undefined || cue.y !== undefined) {
@@ -139,8 +153,13 @@ export function previewFromStoryboard(
   };
 }
 
-export function parsePreviewVtt(text: string, base: string): PreviewSource | undefined {
-  return previewFromStoryboard(readCues(text, base, { maxBytes: previewManifestLimit }));
+export function parsePreviewVtt(
+  text: string,
+  base: string
+): PreviewSource | undefined {
+  return previewFromStoryboard(
+    readCues(text, base, { maxBytes: previewManifestLimit })
+  );
 }
 
 export function createPreviewResolver(fetcher: typeof fetch = publicFetch) {
@@ -150,7 +169,11 @@ export function createPreviewResolver(fetcher: typeof fetch = publicFetch) {
   >();
   const pending = new WeakMap<
     PreviewManifest,
-    { promise: Promise<PreviewSource | undefined>; controller: AbortController; readers: number }
+    {
+      promise: Promise<PreviewSource | undefined>;
+      controller: AbortController;
+      readers: number;
+    }
   >();
   let running = 0;
   const load = async (source: PreviewManifest, cancellation: AbortSignal) => {
@@ -162,11 +185,12 @@ export function createPreviewResolver(fetcher: typeof fetch = publicFetch) {
         redirects = 0;
       const read = async (
         url: string,
-        text?: string,
+        text?: string
       ): Promise<{ url: string; text: string } | undefined> => {
         if (text !== undefined) {
           remaining -= Buffer.byteLength(text);
-          if (remaining < 0) throw new Error("Preview manifests exceed their size limit.");
+          if (remaining < 0)
+            throw new Error("Preview manifests exceed their size limit.");
           return { url, text };
         }
         for (;;) {
@@ -177,13 +201,20 @@ export function createPreviewResolver(fetcher: typeof fetch = publicFetch) {
             credentials: "omit",
             headers: {
               "user-agent": "Couch",
-              accept: source.kind === "vtt" ? "text/vtt" : "application/vnd.apple.mpegurl",
+              accept:
+                source.kind === "vtt"
+                  ? "text/vtt"
+                  : "application/vnd.apple.mpegurl",
             },
           });
           if ([301, 302, 303, 307, 308].includes(response.status)) {
             await response.body?.cancel();
-            if (++redirects > 3) throw new Error("Preview manifests redirected too often.");
-            url = guideUrl(response.headers.get("location"), response.url || url);
+            if (++redirects > 3)
+              throw new Error("Preview manifests redirected too often.");
+            url = guideUrl(
+              response.headers.get("location"),
+              response.url || url
+            );
             continue;
           }
           if (!response.ok) {
@@ -193,25 +224,36 @@ export function createPreviewResolver(fetcher: typeof fetch = publicFetch) {
           }
           const bytes = await boundedBytes(response, remaining, signal);
           remaining -= bytes.byteLength;
-          return { url: response.url || url, text: new TextDecoder().decode(bytes) };
+          return {
+            url: response.url || url,
+            text: new TextDecoder().decode(bytes),
+          };
         }
       };
-      const root = await read(source.url, source.kind === "hls" ? source.text : undefined);
+      const root = await read(
+        source.url,
+        source.kind === "hls" ? source.text : undefined
+      );
       if (!root) return;
       if (source.kind === "vtt") return parsePreviewVtt(root.text, root.url);
       const track = hlsImageTrack(root.text, root.url);
       if (!track) return;
-      const media = await read(source.media?.url ?? track.media, source.media?.text);
+      const media = await read(
+        source.media?.url ?? track.media,
+        source.media?.text
+      );
       if (!media || !hlsPreviewVod(media.text)) return;
       const images = await read(track.image.url);
-      return images ? parseHlsImages(images.text, { ...track.image, url: images.url }) : undefined;
+      return images
+        ? parseHlsImages(images.text, { ...track.image, url: images.url })
+        : undefined;
     } finally {
       running--;
     }
   };
   return async (
     source: PreviewInput | undefined,
-    signal: AbortSignal,
+    signal: AbortSignal
   ): Promise<PreviewSource | undefined> => {
     signal.throwIfAborted();
     if (!source || source.metadata) return source;
@@ -223,11 +265,15 @@ export function createPreviewResolver(fetcher: typeof fetch = publicFetch) {
       const promise = load(source, controller.signal)
         .then((result) => {
           controller.signal.throwIfAborted();
-          completed.set(source, { result, expiresAt: result ? Infinity : Date.now() + 30_000 });
+          completed.set(source, {
+            result,
+            expiresAt: result ? Infinity : Date.now() + 30_000,
+          });
           return result;
         })
         .finally(() => {
-          if (pending.get(source)?.controller === controller) pending.delete(source);
+          if (pending.get(source)?.controller === controller)
+            pending.delete(source);
         });
       work = { promise, controller, readers: 0 };
       pending.set(source, work);

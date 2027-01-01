@@ -1,12 +1,14 @@
-import { useContext, useRef, useState } from "react";
-import { Square } from "lucide-react";
 import { Button, lazyPart } from "@avoid.quest/ui";
-import type { Action } from "../../shared/protocol";
+import { Square } from "lucide-react";
+import { useContext, useRef, useState } from "react";
+
 import { deviceId } from "@/session/device-id";
-import { leftStands } from "@/session/undo";
 import { SessionGateContext } from "@/session/gate-context";
+import { leftStands } from "@/session/undo";
 import type { stopsHere } from "@/session/where-it-plays";
 import { failed } from "@/toasts";
+
+import type { Action } from "../../shared/protocol";
 import { LoadBoundary } from "./LoadBoundary";
 
 const StopMenu = lazyPart(() => import("./StopMenu"));
@@ -50,7 +52,7 @@ export function StopButton({
         async () => {
           for (const action of undo) await gate.command(action);
         },
-        { stands: leftStands(playback, deviceId()) },
+        { stands: leftStands(playback, deviceId()) }
       );
   };
   const openMenu = () => {

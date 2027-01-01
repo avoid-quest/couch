@@ -1,6 +1,7 @@
 import { Session, type SourceItem } from "@avoid.quest/sources";
 import { Bandcamp } from "@avoid.quest/sources/bandcamp";
 import { Effect } from "effect";
+
 import {
   bandcampFanUrl,
   providerPageSize,
@@ -15,7 +16,13 @@ import {
   target,
   type Target,
 } from "./bandcamp";
-import { label, ProviderError, providerItemId, withDeadline, withProviderItem } from "./http";
+import {
+  label,
+  ProviderError,
+  providerItemId,
+  withDeadline,
+  withProviderItem,
+} from "./http";
 import { providerFailure, withPageCache } from "./source";
 
 type Fan = NonNullable<ReturnType<typeof bandcampFanUrl>>;
@@ -31,7 +38,7 @@ export type FanListRest = { items: ProviderItem[]; short: boolean };
 function headOf(releases: Release[]) {
   let albums = 0;
   const end = releases.findIndex(
-    (release) => release.item.kind === "collection" && ++albums > headAlbums,
+    (release) => release.item.kind === "collection" && ++albums > headAlbums
   );
   return end === -1 ? releases : releases.slice(0, end);
 }
@@ -39,7 +46,8 @@ function headOf(releases: Release[]) {
 function wanted(listed: Release[]) {
   let tracks = 0;
   let index = 0;
-  while (index < listed.length && tracks < maxTracks) tracks += listed[index++]!.tracks;
+  while (index < listed.length && tracks < maxTracks)
+    tracks += listed[index++]!.tracks;
   return tracks < maxTracks ? Infinity : index + spareReleases;
 }
 
@@ -74,7 +82,12 @@ function fanRelease(entry: SourceItem): Release | null {
     return null;
   }
   const title = label(entry.title);
-  const expected = entry.kind === "album" ? "album" : entry.kind === "track" ? "track" : undefined;
+  const expected =
+    entry.kind === "album"
+      ? "album"
+      : entry.kind === "track"
+        ? "track"
+        : undefined;
   if (!title || !expected || source.kind !== expected) return null;
   const band = label(entry.creator?.name) ?? label(entry.subtitle);
   const image = bandcampCover(entry);
@@ -86,18 +99,27 @@ function fanRelease(entry: SourceItem): Release | null {
       kind: source.kind === "album" ? "collection" : "media",
       title,
       url: source.url,
-      ...(band ? { subtitle: band, creator: { title: band, url: `https://${source.host}/` } } : {}),
+      ...(band
+        ? {
+            subtitle: band,
+            creator: { title: band, url: `https://${source.host}/` },
+          }
+        : {}),
       ...image,
     },
     tracks:
-      source.kind === "album" && typeof streamed === "number" && Number.isSafeInteger(streamed)
+      source.kind === "album" &&
+      typeof streamed === "number" &&
+      Number.isSafeInteger(streamed)
         ? Math.max(1, streamed)
         : 1,
   };
 }
 
 const releases = (entries: readonly SourceItem[]) =>
-  entries.map(fanRelease).filter((release): release is Release => release !== null);
+  entries
+    .map(fanRelease)
+    .filter((release): release is Release => release !== null);
 
 const lane = lanes(albumLanes);
 
@@ -105,8 +127,14 @@ async function firstPage(fan: Fan, limit: number, signal?: AbortSignal) {
   const read = Effect.all({
     info: Bandcamp.get(fan.url),
     page: Bandcamp.list(fan.url, { limit }),
-  }).pipe(withPageCache, Effect.provide(Session.layer), Effect.mapError(unavailable));
-  const { info, page } = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
+  }).pipe(
+    withPageCache,
+    Effect.provide(Session.layer),
+    Effect.mapError(unavailable)
+  );
+  const { info, page } = await runtime
+    .runPromise(read, { signal })
+    .catch(providerFailure(signal));
   return {
     title: label(info.title) ?? `${fan.fan}'s ${fan.list}`,
     releases: releases(page.items),
@@ -114,15 +142,22 @@ async function firstPage(fan: Fan, limit: number, signal?: AbortSignal) {
   };
 }
 
-async function nextPage(fan: Fan, cursor: string, count: number, signal?: AbortSignal) {
+async function nextPage(
+  fan: Fan,
+  cursor: string,
+  count: number,
+  signal?: AbortSignal
+) {
   const read = Bandcamp.list(fan.url, { cursor, limit: count }).pipe(
     Effect.mapError((error) =>
       error._tag === "InvalidInput"
         ? new ProviderError("This page is too old. Open it again.", 400)
-        : unavailable(),
-    ),
+        : unavailable()
+    )
   );
-  const page = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
+  const page = await runtime
+    .runPromise(read, { signal })
+    .catch(providerFailure(signal));
   return {
     releases: releases(page.items),
     ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}),
@@ -132,10 +167,14 @@ async function nextPage(fan: Fan, cursor: string, count: number, signal?: AbortS
 export async function browseBandcampFan(
   url: string,
   cursor?: string,
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ): Promise<ProviderPage> {
   const fan = bandcampFanUrl(url);
-  if (!fan) throw new ProviderError("Enter a Bandcamp fan's collection or wishlist link.", 400);
+  if (!fan)
+    throw new ProviderError(
+      "Enter a Bandcamp fan's collection or wishlist link.",
+      400
+    );
   const page =
     cursor === undefined
       ? await firstPage(fan, providerPageSize, signal)
@@ -151,7 +190,7 @@ async function readAlbum(
   album: ProviderItem,
   deadline: AbortSignal,
   caller: AbortSignal | undefined,
-  first: boolean,
+  first: boolean
 ): Promise<readonly [string, ProviderItem[]] | undefined> {
   if (deadline.aborted) return;
   let source: Target;
@@ -167,17 +206,18 @@ async function readAlbum(
         runtime
           .runPromise(Bandcamp.get(source.url), { signal: deadline })
           .catch(providerFailure(deadline, invalidCatalogMessage)),
-      first,
+      first
     );
     if (info.type !== "collection") return;
     const { thumbnail, images } = album.thumbnail ? album : bandcampCover(info);
-    const albumArtist = album.subtitle ?? label(info.creator?.name) ?? label(info.subtitle);
+    const albumArtist =
+      album.subtitle ?? label(info.creator?.name) ?? label(info.subtitle);
     const tracks = mapAlbumTracks(
       source,
       info.items,
       album.title,
       { thumbnail, images },
-      albumArtist,
+      albumArtist
     );
     if (!tracks.length) return;
     return [album.url, tracks];
@@ -189,7 +229,9 @@ async function readAlbum(
 }
 
 const expand = (chosen: Release[], tracks: Map<string, ProviderItem[]>) =>
-  chosen.flatMap(({ item }) => (item.kind === "media" ? [item] : (tracks.get(item.url) ?? [])));
+  chosen.flatMap(({ item }) =>
+    item.kind === "media" ? [item] : (tracks.get(item.url) ?? [])
+  );
 const albumsOf = (chosen: Release[]) =>
   chosen.flatMap(({ item }) => (item.kind === "collection" ? [item] : []));
 
@@ -197,22 +239,28 @@ async function readAlbums(
   albums: ProviderItem[],
   deadline: AbortSignal,
   caller: AbortSignal | undefined,
-  first = false,
+  first = false
 ) {
   const entries = await Promise.all(
-    albums.map((album) => readAlbum(album, deadline, caller, first)),
+    albums.map((album) => readAlbum(album, deadline, caller, first))
   );
   return new Map(
-    entries.filter((entry): entry is readonly [string, ProviderItem[]] => entry !== undefined),
+    entries.filter(
+      (entry): entry is readonly [string, ProviderItem[]] => entry !== undefined
+    )
   );
 }
 
 export async function startBandcampFan(
   url: string,
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ): Promise<ProviderPage & { more?: Promise<FanListRest> }> {
   const fan = bandcampFanUrl(url);
-  if (!fan) throw new ProviderError("Enter a Bandcamp fan's collection or wishlist link.", 400);
+  if (!fan)
+    throw new ProviderError(
+      "Enter a Bandcamp fan's collection or wishlist link.",
+      400
+    );
   const deadline = withDeadline(signal, loadTime);
   const first = await firstPage(fan, loadCount, deadline);
   const head = headOf(first.releases);
@@ -236,7 +284,11 @@ export async function startBandcampFan(
     const chosen = listed.slice(head.length, wanted(listed));
     const tracks = await readAlbums(albumsOf(chosen), deadline, signal);
     signal?.throwIfAborted();
-    return { chosen, tracks, unread: !!cursor || head.length + chosen.length < listed.length };
+    return {
+      chosen,
+      tracks,
+      unread: !!cursor || head.length + chosen.length < listed.length,
+    };
   })();
   rest.catch(() => {});
   const headTracks = await headRead;
@@ -245,17 +297,26 @@ export async function startBandcampFan(
   const more = rest.then(({ chosen, tracks, unread }) => {
     const later = expand(chosen, tracks).slice(0, maxTracks - items.length);
     const missed = [...albumsOf(head), ...albumsOf(chosen)].some(
-      (album) => !headTracks.has(album.url) && !tracks.has(album.url),
+      (album) => !headTracks.has(album.url) && !tracks.has(album.url)
     );
-    return { items: later, short: items.length + later.length < maxTracks && (unread || missed) };
+    return {
+      items: later,
+      short: items.length + later.length < maxTracks && (unread || missed),
+    };
   });
   if (items.length) return { title: first.title, items, more };
   const { items: later } = await more;
-  if (!later.length) throw new ProviderError("This Bandcamp fan page has no public tracks.");
+  if (!later.length)
+    throw new ProviderError("This Bandcamp fan page has no public tracks.");
   return { title: first.title, items: later };
 }
 
-export async function loadBandcampFan(url: string, signal?: AbortSignal): Promise<ProviderPage> {
+export async function loadBandcampFan(
+  url: string,
+  signal?: AbortSignal
+): Promise<ProviderPage> {
   const { more, ...page } = await startBandcampFan(url, signal);
-  return more ? { ...page, items: [...page.items, ...(await more).items] } : page;
+  return more
+    ? { ...page, items: [...page.items, ...(await more).items] }
+    : page;
 }

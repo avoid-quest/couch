@@ -1,15 +1,17 @@
-import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 import * as http from "node:http";
 import * as https from "node:https";
 import * as net from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
+
 import { WebSocket } from "ws";
+
 import { certificate } from "../src/server/certificate";
 import { serve } from "../src/server/http";
 import { createPassThrough } from "../src/server/pass-through";
@@ -36,7 +38,11 @@ test(
         });
         const secure = mode === "shared-https";
         const agent = secure
-          ? new https.Agent({ keepAlive: true, ca: tls.cert, allowPartialTrustChain: true })
+          ? new https.Agent({
+              keepAlive: true,
+              ca: tls.cert,
+              allowPartialTrustChain: true,
+            })
           : new http.Agent({ keepAlive: true });
         try {
           const samples: number[] = [];
@@ -62,9 +68,11 @@ test(
                       reject(error);
                     }
                   });
-                },
+                }
               );
-              request.setTimeout(5_000, () => request.destroy(new Error("Response timed out")));
+              request.setTimeout(5_000, () =>
+                request.destroy(new Error("Response timed out"))
+              );
               request.once("error", reject);
             });
             if (i >= 5) samples.push(performance.now() - started);
@@ -77,7 +85,9 @@ test(
             p95Ms: percentile(samples, 0.95),
             maxMs: samples.at(-1),
           };
-          t.diagnostic(`${mode}: n=${samples.length}, median=${medians.at(-1)!.toFixed(3)}ms`);
+          t.diagnostic(
+            `${mode}: n=${samples.length}, median=${medians.at(-1)!.toFixed(3)}ms`
+          );
         } finally {
           agent.destroy();
           await server.stop();
@@ -87,18 +97,22 @@ test(
         input:
           "Node keep-alive requests to an in-process listener over loopback; 5 warm-up requests excluded",
         measured,
-        untested: ["network between devices", "browser and app clients", "Core's real routes"],
+        untested: [
+          "network between devices",
+          "browser and app clients",
+          "Core's real routes",
+        ],
       });
       for (const [index, name] of ["HTTP", "HTTPS"].entries()) {
         assert.ok(
           medians[index + 1]! < medians[0]! + 20,
-          `${name} median ${medians[index + 1]}ms exceeds plain ${medians[0]}ms by a delayed-ACK interval`,
+          `${name} median ${medians[index + 1]}ms exceeds plain ${medians[0]}ms by a delayed-ACK interval`
         );
       }
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
-  },
+  }
 );
 
 test("the sound Core passes on goes out between the questions of pages that ask together", async (t) => {
@@ -124,7 +138,7 @@ test("the sound Core passes on goes out between the questions of pages that ask 
       const page = net.connect(server.port, "127.0.0.1");
       await once(page, "connect");
       return page;
-    }),
+    })
   );
   t.after(async () => {
     clearImmediate(counting);
@@ -133,7 +147,8 @@ test("the sound Core passes on goes out between the questions of pages that ask 
   });
   const ask = () => {
     const answers = pages.map((page) => once(page, "data"));
-    for (const page of pages) page.write("GET / HTTP/1.1\r\nHost: couch\r\n\r\n");
+    for (const page of pages)
+      page.write("GET / HTTP/1.1\r\nHost: couch\r\n\r\n");
     return Promise.all(answers);
   };
   await ask();
@@ -143,13 +158,20 @@ test("the sound Core passes on goes out between the questions of pages that ask 
 });
 
 test("text is compressed as the browser offers it, and pictures and finished encodings go as they are", async () => {
-  const text = JSON.stringify({ items: Array.from({ length: 200 }, (_, id) => ({ id })) });
+  const text = JSON.stringify({
+    items: Array.from({ length: 200 }, (_, id) => ({ id })),
+  });
   const answers: Record<string, () => Response> = {
-    "/items": () => new Response(text, { headers: { "Content-Type": "application/json" } }),
-    "/picture": () => new Response(text, { headers: { "Content-Type": "image/png" } }),
+    "/items": () =>
+      new Response(text, { headers: { "Content-Type": "application/json" } }),
+    "/picture": () =>
+      new Response(text, { headers: { "Content-Type": "image/png" } }),
     "/encoded": () =>
       new Response(text, {
-        headers: { "Content-Type": "application/json", "Content-Encoding": "identity" },
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Encoding": "identity",
+        },
       }),
   };
   const server = await serve({
@@ -183,9 +205,12 @@ test(
   async (t) => {
     const sound = new Uint8Array(1600);
     const station = async () =>
-      new Response(new ReadableStream({ start: (stream) => stream.enqueue(sound) }), {
-        headers: { "Content-Type": "text/html" },
-      });
+      new Response(
+        new ReadableStream({ start: (stream) => stream.enqueue(sound) }),
+        {
+          headers: { "Content-Type": "text/html" },
+        }
+      );
     const relay = createPassThrough(() => true, station as typeof fetch);
     t.after(() => relay.close());
     const { source } = await relay.prepare(
@@ -194,17 +219,21 @@ test(
       {},
       { origin: await relay.coreOrigin(), userAgent: "Fixture" },
       AbortSignal.timeout(1_000),
-      true,
+      true
     );
     const { body } = await fetch(source);
     assert.equal((await body!.getReader().read()).value?.length, sound.length);
-  },
+  }
 );
 
 async function soundServer(t: TestContext) {
   const directory = await mkdtemp(join(tmpdir(), "couch-sound-server-"));
   const tls = await certificate(directory, ["127.0.0.1"]);
-  const core = createSendspin({ name: "Sound", admit: () => true, changed() {} });
+  const core = createSendspin({
+    name: "Sound",
+    admit: () => true,
+    changed() {},
+  });
   const taken: net.Socket[] = [];
   const server = await serve({
     hostname: "127.0.0.1",
@@ -221,7 +250,7 @@ async function soundServer(t: TestContext) {
                 core.upgrade(message, socket, head, device);
               },
             }
-          : {},
+          : {}
       );
       return upgraded ? undefined : new Response();
     },
@@ -237,10 +266,13 @@ async function soundServer(t: TestContext) {
     port: server.port,
     taken,
     connect(scheme: "ws" | "wss", device: string) {
-      const socket = new WebSocket(`${scheme}://127.0.0.1:${server.port}/${device}`, {
-        ca: tls.cert,
-        allowPartialTrustChain: true,
-      });
+      const socket = new WebSocket(
+        `${scheme}://127.0.0.1:${server.port}/${device}`,
+        {
+          ca: tls.cert,
+          allowPartialTrustChain: true,
+        }
+      );
       socket.on("error", () => {});
       return socket;
     },
@@ -264,7 +296,7 @@ for (const [scheme, stops] of [
       listener.on("message", (data) => {
         const answer =
           /^{"type":"server\/time","payload":{"client_transmitted":"(.*)","server_received":\d+,"server_transmitted":\d+}}$/.exec(
-            String(data),
+            String(data)
           );
         if (answer) answered.push(answer[1]!);
       });
@@ -295,7 +327,7 @@ for (const [scheme, stops] of [
         await sleep(500);
         assert.ok(
           socket.writableLength < 256 * 1024,
-          `Core stops reading with the listener, but holds ${socket.writableLength} bytes`,
+          `Core stops reading with the listener, but holds ${socket.writableLength} bytes`
         );
         listener.resume();
       }
@@ -308,8 +340,12 @@ for (const [scheme, stops] of [
       )
         await sleep(10);
       const wrong = asked.findIndex((text, i) => answered[i] !== text);
-      assert.equal(wrong, -1, `answer ${wrong} of ${asked.length} is wrong or missing`);
-    },
+      assert.equal(
+        wrong,
+        -1,
+        `answer ${wrong} of ${asked.length} is wrong or missing`
+      );
+    }
   );
 
 test(
@@ -320,7 +356,10 @@ test(
     const markOf = async (scheme: "ws" | "wss", device: string) => {
       const [response] = await once(connect(scheme, device), "upgrade");
       const filter = `sport = :${port} and dport = :${response.socket.localPort}`;
-      return () => /tos:\S+/.exec(String(spawnSync("ss", ["-tnH", "--tos", filter]).stdout))?.[0];
+      return () =>
+        /tos:\S+/.exec(
+          String(spawnSync("ss", ["-tnH", "--tos", filter]).stdout)
+        )?.[0];
     };
     const marks = [
       await markOf("wss", "phone"),
@@ -330,8 +369,16 @@ test(
     ];
     const marked = () => marks.map((mark) => mark() === "tos:0xc0");
     const phone = [{ deviceId: "phone", level: 100 }];
-    const load = (group: ReturnType<typeof core.group>, captureIntent?: "live" | "relaxed") =>
-      group.send({ type: "load", playbackId: "item", source: "", captureIntent });
+    const load = (
+      group: ReturnType<typeof core.group>,
+      captureIntent?: "live" | "relaxed"
+    ) =>
+      group.send({
+        type: "load",
+        playbackId: "item",
+        source: "",
+        captureIntent,
+      });
     assert.deepEqual(marked(), [false, false, false, false]);
     for (const next of [
       (group) => load(group, "relaxed"),
@@ -343,13 +390,21 @@ test(
       const group = core.group("playback", () => {});
       load(group, "live");
       group.members(phone);
-      assert.deepEqual(marked(), [true, true, false, false], "both of its sound connections");
+      assert.deepEqual(
+        marked(),
+        [true, true, false, false],
+        "both of its sound connections"
+      );
       next(group);
       assert.deepEqual(marked(), [false, false, false, false], String(next));
     }
     const group = core.group("playback", () => {});
     group.members(phone);
     load(group, "live");
-    assert.equal((await markOf("wss", "phone"))(), "tos:0xc0", "a connection opened during Live");
-  },
+    assert.equal(
+      (await markOf("wss", "phone"))(),
+      "tos:0xc0",
+      "a connection opened during Live"
+    );
+  }
 );

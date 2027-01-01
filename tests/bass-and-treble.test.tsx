@@ -1,8 +1,10 @@
 import { expect, mock, test } from "bun:test";
+
 import { isValidElement, type ReactElement, type ReactNode } from "react";
-import type { Action, DeviceSummary } from "../src/shared/protocol";
+
 import type { ClientSessionState } from "../src/client/session/session";
 import type { Row } from "../src/client/session/where-it-plays";
+import type { Action, DeviceSummary } from "../src/shared/protocol";
 
 let cells: unknown[] = [],
   at = 0;
@@ -40,9 +42,19 @@ const elements = (node: ReactNode): ReactElement<Props>[] =>
       ? [node, ...elements(node.props.children)]
       : [];
 
-function page(extra: Partial<DeviceSummary>, { mode = "direct", mine = false } = {}) {
+function page(
+  extra: Partial<DeviceSummary>,
+  { mode = "direct", mine = false } = {}
+) {
   cells = [];
-  const device = { id: "tv", name: "TV", online: true, volume: 50, muted: false, ...extra };
+  const device = {
+    id: "tv",
+    name: "TV",
+    online: true,
+    volume: 50,
+    muted: false,
+    ...extra,
+  };
   const sent: Action[] = [];
   let answer: (ok: boolean) => void = () => {};
   const draw = () => {
@@ -59,13 +71,17 @@ function page(extra: Partial<DeviceSummary>, { mode = "direct", mine = false } =
           sent.push(action);
           return new Promise((resolve) => (answer = resolve));
         },
-      }),
+      })
     ).find(
-      (element) => typeof element.type === "function" && element.type.name === "BassAndTreble",
+      (element) =>
+        typeof element.type === "function" &&
+        element.type.name === "BassAndTreble"
     );
     if (!rows) return null;
     at = 0;
-    const drawn = elements((rows.type as (props: Props) => ReactNode)(rows.props));
+    const drawn = elements(
+      (rows.type as (props: Props) => ReactNode)(rows.props)
+    );
     const slider = (label: string) =>
       drawn.find((element) => element.props["aria-label"] === label)!.props;
     return { bass: slider("Bass"), treble: slider("Treble") };
@@ -75,7 +91,10 @@ function page(extra: Partial<DeviceSummary>, { mode = "direct", mine = false } =
 const shared = { audio: true, video: true };
 
 test("Bass and Treble are sent as they are let go, both each time, also when one follows the other at once", async () => {
-  const { device, sent, draw, answer } = page({ sharing: shared, tone: { bass: 0, treble: -2 } });
+  const { device, sent, draw, answer } = page({
+    sharing: shared,
+    tone: { bass: 0, treble: -2 },
+  });
   draw()!.bass.onValueChange!([3]);
   expect(draw()!.bass.value).toEqual([3]);
   expect(sent).toEqual([]);
@@ -107,12 +126,18 @@ test("they stand on the page of a device one may turn, and are kept off where th
   expect(page({ sharing: { audio: false, video: true } }).draw()).toBeNull();
   expect(page({}, { mine: true }).draw()?.bass.disabled).toBe(false);
   expect(
-    page({ sharing: shared, tone: { bass: 4, treble: 0 } }, { mode: "live" }).draw()?.bass,
+    page(
+      { sharing: shared, tone: { bass: 4, treble: 0 } },
+      { mode: "live" }
+    ).draw()?.bass
   ).toMatchObject({ disabled: true, value: [4] });
 });
 
 test("a move that is taken back is dropped: nothing is sent, and what the device has is shown", async () => {
-  const { sent, draw, answer } = page({ sharing: shared, tone: { bass: 2, treble: 0 } });
+  const { sent, draw, answer } = page({
+    sharing: shared,
+    tone: { bass: 2, treble: 0 },
+  });
   draw()!.bass.onValueChange!([-4]);
   expect(draw()!.bass.value).toEqual([-4]);
   draw()!.bass.onValueCancel!([2]);

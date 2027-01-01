@@ -1,3 +1,4 @@
+import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   useCallback,
   useContext,
@@ -9,7 +10,7 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
-import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
 import type {
   Action,
   ConnectionInfo,
@@ -17,24 +18,27 @@ import type {
   NavigationKey,
   SessionState,
 } from "../../shared/protocol";
-import { applyTvNavigation } from "../navigation";
-import { wakeTvRest } from "../tv-rest";
-import { couchApp, isNativeHost } from "./native-context";
-import { isTvPresentation } from "./presentation";
-import { forgetConnection } from "./connection";
-import { linkedCodeAfter, pairingCodeFromHash } from "./pairing-link";
-import { createQueries, outdate } from "./queries";
-import { useSession, type Credentials } from "./session";
-import { useInterfaceSize } from "../interface-size";
-import { forItsScreen, qualityOn, useVideoQualityPreference } from "../video-quality";
 import type { VideoQuality } from "../../shared/providers";
+import { undoMs } from "../../shared/undo";
+import { apiSend, thisTab } from "../api/client";
+import { useInterfaceSize } from "../interface-size";
+import { applyTvNavigation } from "../navigation";
 import { playingOnDevice, useScreenWakeLock } from "../screen-wake-lock";
 import { usePlaybackDevice } from "../sections/shell/PlaybackDevice";
-import { choosesHere } from "./where-it-plays";
-import { applyUndo, emptied, justQueued, queuedStands, undoPlan, undoStands } from "./undo";
-import { undoMs } from "../../shared/undo";
-import { PlaybackClockContext } from "./playback-clock";
-import { SessionGateContext } from "./gate-context";
+import {
+  dismiss,
+  dismissAll,
+  failed,
+  undoable,
+  type UndoLimits,
+} from "../toasts";
+import { wakeTvRest } from "../tv-rest";
+import {
+  forItsScreen,
+  qualityOn,
+  useVideoQualityPreference,
+} from "../video-quality";
+import { forgetConnection } from "./connection";
 import {
   deviceId,
   loadLocalDeviceName,
@@ -42,9 +46,29 @@ import {
   shareOncePaired,
   useLocalDeviceName,
 } from "./device-id";
-import { apiSend, thisTab } from "../api/client";
-import { dismiss, dismissAll, failed, undoable, type UndoLimits } from "../toasts";
-import { canRepeat, hadHappened, undoPress, sameItem, whatFailed } from "./what-failed";
+import { SessionGateContext } from "./gate-context";
+import { couchApp, isNativeHost } from "./native-context";
+import { linkedCodeAfter, pairingCodeFromHash } from "./pairing-link";
+import { PlaybackClockContext } from "./playback-clock";
+import { isTvPresentation } from "./presentation";
+import { createQueries, outdate } from "./queries";
+import { useSession, type Credentials } from "./session";
+import {
+  applyUndo,
+  emptied,
+  justQueued,
+  queuedStands,
+  undoPlan,
+  undoStands,
+} from "./undo";
+import {
+  canRepeat,
+  hadHappened,
+  undoPress,
+  sameItem,
+  whatFailed,
+} from "./what-failed";
+import { choosesHere } from "./where-it-plays";
 
 const tokenKey = "couch.remote-token";
 const installationKey = "couch.remote-installation-id";
@@ -83,10 +107,14 @@ const keepsUndo = new Set<Action["type"]>([
 const queues = (action: Action) =>
   action.type === "playLive"
     ? action.playNow === false
-    : ["enqueue", "enqueueProvider", "enqueueRadio", "enqueueWeb"].includes(action.type) &&
-      !("playNow" in action && action.playNow);
+    : ["enqueue", "enqueueProvider", "enqueueRadio", "enqueueWeb"].includes(
+        action.type
+      ) && !("playNow" in action && action.playNow);
 
-async function untilFound<Found>(find: () => Found[], isCurrent: () => boolean) {
+async function untilFound<Found>(
+  find: () => Found[],
+  isCurrent: () => boolean
+) {
   let found = find();
   for (let tries = 0; !found.length && tries < 20 && isCurrent(); tries++) {
     await new Promise((resolve) => setTimeout(resolve, 25));
@@ -98,13 +126,16 @@ async function untilFound<Found>(find: () => Found[], isCurrent: () => boolean) 
 function storedCredentials(): Credentials | null {
   try {
     const token =
-      localStorage.getItem(tokenKey) ?? localStorage.getItem("modern-kodi.remote-token");
+      localStorage.getItem(tokenKey) ??
+      localStorage.getItem("modern-kodi.remote-token");
     if (token) {
       localStorage.setItem(tokenKey, token);
       localStorage.removeItem("modern-kodi.remote-token");
     }
     const installationId = localStorage.getItem(installationKey);
-    return token && installationId ? { origin: location.origin, token, installationId } : null;
+    return token && installationId
+      ? { origin: location.origin, token, installationId }
+      : null;
   } catch {
     return null;
   }
@@ -115,7 +146,8 @@ function dispatchTvRoute(key: "home" | "info") {
     const portals =
       '[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"], [data-slot="popover-content"]';
     const open = [...document.querySelectorAll<HTMLElement>(portals)].some(
-      (element) => !element.matches("[data-closed]") && element.getClientRects().length > 0,
+      (element) =>
+        !element.matches("[data-closed]") && element.getClientRects().length > 0
     );
     if (open && remaining > 0) {
       applyTvNavigation("back");
@@ -139,12 +171,18 @@ export type SessionGateValue = SessionBag & {
   booting: boolean;
   run: (action: Action, targetDeviceId?: string) => Promise<boolean>;
   queue: <T>(work: () => Promise<T>) => Promise<T>;
-  offerUndo: (text: string, undo: () => Promise<unknown>, limits?: UndoLimits) => void;
+  offerUndo: (
+    text: string,
+    undo: () => Promise<unknown>,
+    limits?: UndoLimits
+  ) => void;
   pairingOrigin: string;
   linkedPairingCode: string;
   savePairing: (credentials: Required<Credentials>) => void;
   unpair: () => void;
-  videoQualityPreference: ReturnType<typeof useVideoQualityPreference> & { own: VideoQuality };
+  videoQualityPreference: ReturnType<typeof useVideoQualityPreference> & {
+    own: VideoQuality;
+  };
   screenWakeLock: ReturnType<typeof useScreenWakeLock>;
   remoteControlEnabled: boolean;
   playerTarget?: { id: string; status: string };
@@ -156,7 +194,8 @@ export type SessionGateValue = SessionBag & {
 
 export function useSessionGate(): SessionGateValue {
   const value = useContext(SessionGateContext);
-  if (!value) throw new Error("useSessionGate must be used inside SessionGate.");
+  if (!value)
+    throw new Error("useSessionGate must be used inside SessionGate.");
   return value;
 }
 
@@ -168,13 +207,13 @@ export function SessionGate({ children }: PropsWithChildren) {
   const device = usePlaybackDevice();
   const localHost = nativeHost && device?.mode === "local";
   const [credentials, setCredentials] = useState<Credentials | null>(() =>
-    localHost ? null : storedCredentials(),
+    localHost ? null : storedCredentials()
   );
   const [host, setHost] = useState<ConnectionInfo | null>(null);
   const [hostAttempt, setHostAttempt] = useState(0);
   const [booting, setBooting] = useState(localHost);
   const [linkedPairingCode, setLinkedPairingCode] = useState(() =>
-    nativeHost ? "" : pairingCodeFromHash(location.hash),
+    nativeHost ? "" : pairingCodeFromHash(location.hash)
   );
   const ownQuality = useVideoQualityPreference();
   const [dismissedChooser, setDismissedChooser] = useState<string | null>(null);
@@ -187,7 +226,11 @@ export function SessionGate({ children }: PropsWithChildren) {
 
   useEffect(() => {
     if (linkedPairingCode)
-      history.replaceState(history.state, "", location.pathname + location.search);
+      history.replaceState(
+        history.state,
+        "",
+        location.pathname + location.search
+      );
   }, []);
 
   function handleNavigation(key: NavigationKey) {
@@ -214,8 +257,9 @@ export function SessionGate({ children }: PropsWithChildren) {
           if (!isOver) stop = readGamepads(navigateByGamepad);
         },
         () => {
-          if (!isOver) window.addEventListener("gamepadconnected", load, { once: true });
-        },
+          if (!isOver)
+            window.addEventListener("gamepadconnected", load, { once: true });
+        }
       );
     load();
     return () => {
@@ -225,9 +269,10 @@ export function SessionGate({ children }: PropsWithChildren) {
     };
   }, []);
 
-  const revisions = useRef<{ client: QueryClient; versions: SessionState["versions"] } | null>(
-    null,
-  );
+  const revisions = useRef<{
+    client: QueryClient;
+    versions: SessionState["versions"];
+  } | null>(null);
   const latestVersions = useRef<SessionState["versions"]>(undefined);
   const activeQueryClient = useRef<QueryClient | null>(null);
   const handleVersions = useCallback((versions: SessionState["versions"]) => {
@@ -236,7 +281,8 @@ export function SessionGate({ children }: PropsWithChildren) {
     const previous = revisions.current;
     if (!client || !previous || previous.client !== client) return;
     for (const domain of domains) {
-      if (versions?.[domain] !== previous.versions?.[domain]) outdate(client, domain);
+      if (versions?.[domain] !== previous.versions?.[domain])
+        outdate(client, domain);
     }
     revisions.current = { client, versions };
   }, []);
@@ -260,15 +306,23 @@ export function SessionGate({ children }: PropsWithChildren) {
     liveSharing,
     localLiveSourceId,
   } = useSession(credentials, handleNavigation, handleVersions);
-  useEffect(() => setLinkedPairingCode((code) => linkedCodeAfter(code, status)), [status]);
+  useEffect(
+    () => setLinkedPairingCode((code) => linkedCodeAfter(code, status)),
+    [status]
+  );
   const screenWakeLock = useScreenWakeLock(
-    !nativeHost && connected && playingOnDevice(state?.playbacks, deviceId()),
+    !nativeHost && connected && playingOnDevice(state?.playbacks, deviceId())
   );
   const place = state?.playsOn?.deviceId ?? deviceId();
-  const quality = qualityOn(state?.devices, place, deviceId(), ownQuality.quality);
+  const quality = qualityOn(
+    state?.devices,
+    place,
+    deviceId(),
+    ownQuality.quality
+  );
   const videoQualityPreference = useMemo(
     () => ({ ...ownQuality, own: ownQuality.quality, quality }),
-    [ownQuality, quality],
+    [ownQuality, quality]
   );
   const qualities = useRef(videoQualityPreference);
   qualities.current = videoQualityPreference;
@@ -277,20 +331,26 @@ export function SessionGate({ children }: PropsWithChildren) {
     if (!connected) toldQuality.current = "auto";
     else if (toldQuality.current !== ownQuality.quality) {
       toldQuality.current = ownQuality.quality;
-      void command({ type: "screenQuality", quality: ownQuality.quality }).catch(() => {});
+      void command({
+        type: "screenQuality",
+        quality: ownQuality.quality,
+      }).catch(() => {});
     }
   }, [connected, ownQuality.quality]);
   const localName = useLocalDeviceName();
-  const ownName = state?.devices?.find((device) => device.id === deviceId())?.name;
+  const ownName = state?.devices?.find(
+    (device) => device.id === deviceId()
+  )?.name;
   useEffect(() => {
     if (!connected || !credentials || !ownName) return;
-    const unsaved = (reason: unknown) => failed("Couldn't save this device's name", reason);
+    const unsaved = (reason: unknown) =>
+      failed("Couldn't save this device's name", reason);
     if (localHost) void loadLocalDeviceName().catch(unsaved);
     else if (!localName) void saveLocalDeviceName(ownName).catch(unsaved);
     else if (localName !== ownName)
-      void apiSend(credentials, `/api/devices/${deviceId()}/name`, { name: localName }).catch(
-        unsaved,
-      );
+      void apiSend(credentials, `/api/devices/${deviceId()}/name`, {
+        name: localName,
+      }).catch(unsaved);
   }, [connected, credentials, ownName, localName, localHost]);
   const cacheOwner = [
     credentials?.origin,
@@ -301,9 +361,11 @@ export function SessionGate({ children }: PropsWithChildren) {
     identity?.authority,
     identity?.device?.id,
   ] as const;
-  const cacheRef = useRef<{ owner: typeof cacheOwner; id: number; client: QueryClient } | null>(
-    null,
-  );
+  const cacheRef = useRef<{
+    owner: typeof cacheOwner;
+    id: number;
+    client: QueryClient;
+  } | null>(null);
   if (
     !cacheRef.current ||
     cacheRef.current.owner.some((value, index) => value !== cacheOwner[index])
@@ -328,7 +390,10 @@ export function SessionGate({ children }: PropsWithChildren) {
     const previous = revisions.current;
     if (!previous || previous.client !== queryClient) {
       outdate(queryClient);
-      revisions.current = { client: queryClient, versions: latestVersions.current };
+      revisions.current = {
+        client: queryClient,
+        versions: latestVersions.current,
+      };
     }
   }, [connected, !!state, queryClient, pairingRequired]);
 
@@ -337,7 +402,7 @@ export function SessionGate({ children }: PropsWithChildren) {
   useEffect(() => {
     if (localHost)
       return couchApp!.onAddresses((urls) =>
-        setHost((current) => (current ? { ...current, urls } : current)),
+        setHost((current) => (current ? { ...current, urls } : current))
       );
   }, [localHost]);
 
@@ -377,9 +442,9 @@ export function SessionGate({ children }: PropsWithChildren) {
   useEffect(
     () =>
       setRequestedChooser((request) =>
-        request?.startsWith(`${state?.playback}:`) ? request : null,
+        request?.startsWith(`${state?.playback}:`) ? request : null
       ),
-    [state?.playback],
+    [state?.playback]
   );
 
   const offerUndo = useCallback(
@@ -388,7 +453,7 @@ export function SessionGate({ children }: PropsWithChildren) {
       const isCurrent = () => !!owner && owner === currentCredentials.current;
       undoable(text, undoPress(undo, isCurrent, limits?.repeats), limits);
     },
-    [],
+    []
   );
 
   const seen = useRef(new Set<string>());
@@ -401,9 +466,17 @@ export function SessionGate({ children }: PropsWithChildren) {
       const before = readObservation();
       const known = new Set(seen.current);
       const isCurrent = () =>
-        owner === currentCredentials.current && attempt === commandAttempt.current;
+        owner === currentCredentials.current &&
+        attempt === commandAttempt.current;
       const result = await work();
-      if (result === false || result === null || !owner || !before || !isCurrent()) return result;
+      if (
+        result === false ||
+        result === null ||
+        !owner ||
+        !before ||
+        !isCurrent()
+      )
+        return result;
       const added = await untilFound(() => {
         const now = readObservation();
         return now
@@ -411,7 +484,8 @@ export function SessionGate({ children }: PropsWithChildren) {
               before,
               now,
               known,
-              (by) => by.deviceId === deviceId() && (by.tab ?? thisTab) === thisTab,
+              (by) =>
+                by.deviceId === deviceId() && (by.tab ?? thisTab) === thisTab
             )
           : [];
       }, isCurrent);
@@ -426,23 +500,33 @@ export function SessionGate({ children }: PropsWithChildren) {
       }
       return result;
     },
-    [command, offerUndo, readObservation],
+    [command, offerUndo, readObservation]
   );
 
   const openMixer = useCallback(() => {
     const playback = readObservation()?.playback;
-    if (playback) setRequestedChooser(`${playback}:here:${++chooserRequests.current}`);
+    if (playback)
+      setRequestedChooser(`${playback}:here:${++chooserRequests.current}`);
   }, [readObservation]);
 
   const run = useCallback(
-    async function send(asked: Action, targetDeviceId?: string, isAgain = false): Promise<boolean> {
+    async function send(
+      asked: Action,
+      targetDeviceId?: string,
+      isAgain = false
+    ): Promise<boolean> {
       if (asked.type === "volume" && asked.moving)
         return command(asked, targetDeviceId).then(
           () => true,
-          () => false,
+          () => false
         );
       const { quality: usual, own } = qualities.current;
-      const action = forItsScreen(asked, { usual, own }, readObservation(), deviceId());
+      const action = forItsScreen(
+        asked,
+        { usual, own },
+        readObservation(),
+        deviceId()
+      );
       const owner = currentCredentials.current;
       const current = () => owner === currentCredentials.current;
       const started = Date.now();
@@ -452,7 +536,8 @@ export function SessionGate({ children }: PropsWithChildren) {
         action.type === "stop"
           ? {
               type: "stop",
-              playbackId: action.playbackId ?? before?.player.playbackId ?? undefined,
+              playbackId:
+                action.playbackId ?? before?.player.playbackId ?? undefined,
             }
           : action;
       const attempt = keeps ? commandAttempt.current : ++commandAttempt.current;
@@ -464,8 +549,14 @@ export function SessionGate({ children }: PropsWithChildren) {
         }
         const removal = await command(pinned, targetDeviceId);
         const after = readObservation();
-        if (current() && attempt === commandAttempt.current && choosesHere(action, before, after))
-          setRequestedChooser(`${after!.playback}:here:${++chooserRequests.current}`);
+        if (
+          current() &&
+          attempt === commandAttempt.current &&
+          choosesHere(action, before, after)
+        )
+          setRequestedChooser(
+            `${after!.playback}:here:${++chooserRequests.current}`
+          );
         if (before && current() && attempt === commandAttempt.current) {
           const undoable =
             action.type === "remove" ||
@@ -475,7 +566,9 @@ export function SessionGate({ children }: PropsWithChildren) {
           const [plan] = undoable
             ? await untilFound(() => {
                 const after = readObservation();
-                const found = after && undoPlan(action, before, emptied(before, after, removal));
+                const found =
+                  after &&
+                  undoPlan(action, before, emptied(before, after, removal));
                 return found ? [found] : [];
               }, isLast)
             : [];
@@ -485,14 +578,15 @@ export function SessionGate({ children }: PropsWithChildren) {
               () =>
                 applyUndo(
                   plan,
-                  (action) => command(action, plan.resume ? targetDeviceId : undefined),
-                  readObservation,
+                  (action) =>
+                    command(action, plan.resume ? targetDeviceId : undefined),
+                  readObservation
                 ),
               {
                 stands: undoStands(plan, before.playback),
                 until: started + undoMs,
                 repeats: !plan.resume,
-              },
+              }
             );
         }
         return current();
@@ -508,7 +602,7 @@ export function SessionGate({ children }: PropsWithChildren) {
         return false;
       }
     },
-    [command, offerUndo, queue, readObservation],
+    [command, offerUndo, queue, readObservation]
   );
 
   const savePairing = useCallback((value: Required<Credentials>) => {
@@ -516,7 +610,9 @@ export function SessionGate({ children }: PropsWithChildren) {
       localStorage.setItem(tokenKey, value.token);
       localStorage.setItem(installationKey, value.installationId);
     } catch {}
-    void shareOncePaired().catch((reason) => failed("Others can't play here yet", reason));
+    void shareOncePaired().catch((reason) =>
+      failed("Others can't play here yet", reason)
+    );
     setCredentials(value);
   }, []);
 
@@ -530,7 +626,10 @@ export function SessionGate({ children }: PropsWithChildren) {
     setCredentials(null);
   }, []);
 
-  const retryHost = useCallback(() => setHostAttempt((attempt) => attempt + 1), []);
+  const retryHost = useCallback(
+    () => setHostAttempt((attempt) => attempt + 1),
+    []
+  );
   const pairingOrigin = credentials?.origin ?? location.origin;
   const value = useMemo<SessionGateValue>(
     () => ({
@@ -611,7 +710,7 @@ export function SessionGate({ children }: PropsWithChildren) {
       dismissedChooser,
       dismissChooser,
       requestedChooser,
-    ],
+    ]
   );
   return (
     <PlaybackClockContext.Provider value={clock}>

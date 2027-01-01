@@ -1,7 +1,12 @@
-import { useMutation } from "@tanstack/react-query";
-import { Problem } from "@/components/Problem";
-import { SettingsRow, SettingsSection, SwitchRow } from "@/components/SettingsRow";
 import { Button } from "@avoid.quest/ui";
+import { useMutation } from "@tanstack/react-query";
+
+import { Problem } from "@/components/Problem";
+import {
+  SettingsRow,
+  SettingsSection,
+  SwitchRow,
+} from "@/components/SettingsRow";
 import { canSetReporting } from "@/error-reporting";
 import { ShareButton } from "@/sections/share/ShareControl";
 import { useShowShare } from "@/sections/share/show-share";
@@ -9,22 +14,24 @@ import { useShell } from "@/sections/shell/AppShell";
 import { couchApp } from "@/session/native-context";
 import { useSessionGate } from "@/session/session-context";
 import { useUpdateCenter } from "@/session/update-center";
+
 import { version } from "../../../../package.json" with { type: "json" };
 import { Advanced } from "./Advanced";
 import { LiveCaptureRate } from "./AdvancedAudioSettings";
-import { SettingsLayout } from "./SettingsLayout";
-import { useSettingsScope } from "./settings-scope";
 import { TvInterfaceSize } from "./couch/TvInterfaceSize";
+import { useSettingsScope } from "./settings-scope";
+import { SettingsLayout } from "./SettingsLayout";
 import { CouchChoice } from "./this-device/CouchChoice";
-import { ErrorReportingSetting } from "./this-device/ErrorReportingSetting";
 import { DeviceNameSettings } from "./this-device/DeviceNameSettings";
 import { DeviceSharingSettings } from "./this-device/DeviceSharingSettings";
 import { DeviceTextSize } from "./this-device/DeviceTextSize";
+import { ErrorReportingSetting } from "./this-device/ErrorReportingSetting";
 import { QuitAppSettings } from "./this-device/QuitAppSettings";
 
 export function ThisDevicePage() {
   const { credentials } = useShell();
-  const { nativeHost, localHost, tvPresentation, connected, details, state } = useSessionGate();
+  const { nativeHost, localHost, tvPresentation, connected, details, state } =
+    useSessionGate();
   const { host, couch, administrator } = useSettingsScope();
   const share = useShowShare();
   const canCapture = !!navigator.mediaDevices?.getUserMedia;
@@ -106,7 +113,9 @@ function Version() {
   const app = targets.find((target) => target.local)?.state?.version;
   return (
     <SettingsRow label="Version">
-      <span className="text-body text-muted-foreground tabular-nums">{app ?? version}</span>
+      <span className="text-body text-muted-foreground tabular-nums">
+        {app ?? version}
+      </span>
     </SettingsRow>
   );
 }

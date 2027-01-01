@@ -1,26 +1,41 @@
 import { Twitch } from "@avoid.quest/sources/twitch";
-import type { BrowseRequest, ProviderItem, ProviderPage } from "../../shared/providers";
-import { ProviderError } from "./http";
+
+import type {
+  BrowseRequest,
+  ProviderItem,
+  ProviderPage,
+} from "../../shared/providers";
 import { runtime } from "../runtime";
+import { ProviderError } from "./http";
 import { providerFailure, sourceItem, sourcePage } from "./source";
 
 export async function browseTwitch(
   request: BrowseRequest,
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ): Promise<ProviderPage> {
   const search = request.query?.trim() ?? "";
   if (search.length > 200 || /[\u0000-\u001f\u007f]/.test(search))
-    throw new ProviderError("Use a Twitch search of up to 200 characters.", 400);
+    throw new ProviderError(
+      "Use a Twitch search of up to 200 characters.",
+      400
+    );
   if (request.cursor)
     throw new ProviderError(
       "Search for a channel or choose a Twitch category to narrow the results.",
-      400,
+      400
     );
   if (search && request.url)
-    throw new ProviderError("Search Twitch or enter a channel URL, one at a time.", 400);
+    throw new ProviderError(
+      "Search Twitch or enter a channel URL, one at a time.",
+      400
+    );
   if (search || !request.url) {
-    const read = search ? Twitch.search(search, { filter: "channels", limit: 50 }) : Twitch.list();
-    const result = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
+    const read = search
+      ? Twitch.search(search, { filter: "channels", limit: 50 })
+      : Twitch.list();
+    const result = await runtime
+      .runPromise(read, { signal })
+      .catch(providerFailure(signal));
     return {
       title: search ? `Twitch: ${search}` : "Live on Twitch",
       items: result.items.map((row) => sourceItem("twitch", row)),
@@ -30,12 +45,16 @@ export async function browseTwitch(
   if (ref?.shape !== "collection")
     throw new ProviderError("Enter a Twitch channel or category URL.", 400);
   const read = Twitch.get(ref.canonicalUrl);
-  const value = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
+  const value = await runtime
+    .runPromise(read, { signal })
+    .catch(providerFailure(signal));
   const page = sourcePage("twitch", value);
   if (value.kind === "channel" && page.item) {
     if (page.items.filter((row) => !row.live).length >= 20) {
       const read = Twitch.list(value.url, { limit: 50 });
-      const broadcasts = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
+      const broadcasts = await runtime
+        .runPromise(read, { signal })
+        .catch(providerFailure(signal));
       page.items = broadcasts.items.map((row) => sourceItem("twitch", row));
     }
     const creator = { title: page.item.title, url: page.item.url };
@@ -47,7 +66,7 @@ export async function browseTwitch(
 
 export async function liveTwitchChannels(
   items: ProviderItem[],
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ): Promise<Map<string, Pick<ProviderItem, "live" | "subtitle">>> {
   const now = new Map<string, Pick<ProviderItem, "live" | "subtitle">>();
   const logins = items.flatMap((item) => {
@@ -57,7 +76,9 @@ export async function liveTwitchChannels(
   });
   if (!logins.length) return now;
   const read = Twitch.getLiveStatuses(logins);
-  const statuses = await runtime.runPromise(read, { signal }).catch(providerFailure(signal));
+  const statuses = await runtime
+    .runPromise(read, { signal })
+    .catch(providerFailure(signal));
   for (const status of Object.values(statuses)) {
     if (!status?.channelUrl) continue;
     const count = status.viewerCount;
@@ -67,7 +88,9 @@ export async function liveTwitchChannels(
         : `${count.toLocaleString("en-US")} ${count === 1 ? "viewer" : "viewers"}`;
     now.set(status.channelUrl, {
       live: status.isLive,
-      subtitle: status.isLive ? [status.genre, viewers].filter(Boolean).join(" · ") : "Offline",
+      subtitle: status.isLive
+        ? [status.genre, viewers].filter(Boolean).join(" · ")
+        : "Offline",
     });
   }
   return now;

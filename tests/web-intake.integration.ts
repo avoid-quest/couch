@@ -1,18 +1,24 @@
-import { publicSite } from "./public-site.fixture";
-import { syncBuiltinESMExports } from "node:module";
-import { youtubeFixture } from "./youtube.fixture";
-import { test, type TestContext } from "node:test";
-import { executableName, nodeExecutables } from "./executable.fixture";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+
 import WebSocket from "ws";
-import { createHub } from "../src/server/hub";
-import { helper, startHelpers } from "../src/server/helpers";
+
 import { updateStatus } from "../src/server/helper-status";
-import type { Action, ServerMessage, SessionState } from "../src/shared/protocol";
+import { helper, startHelpers } from "../src/server/helpers";
+import { createHub } from "../src/server/hub";
+import type {
+  Action,
+  ServerMessage,
+  SessionState,
+} from "../src/shared/protocol";
+import { executableName, nodeExecutables } from "./executable.fixture";
+import { publicSite } from "./public-site.fixture";
 import { withState } from "./whole-state.fixture";
+import { youtubeFixture } from "./youtube.fixture";
 
 const hostId = "h".repeat(43),
   hostToken = "h".repeat(64);
@@ -40,11 +46,15 @@ async function fixture(t: TestContext) {
   process.env.COUCH_DATA_DIR = directory;
   const timers: ReturnType<typeof setInterval>[] = [],
     interval = globalThis.setInterval;
-  t.mock.method(globalThis, "setInterval", (...args: Parameters<typeof setInterval>) => {
-    const timer = interval(...args);
-    timers.push(timer);
-    return timer;
-  });
+  t.mock.method(
+    globalThis,
+    "setInterval",
+    (...args: Parameters<typeof setInterval>) => {
+      const timer = interval(...args);
+      timers.push(timer);
+      return timer;
+    }
+  );
   t.mock.method(globalThis, "fetch", async () => {
     throw new Error("Offline fixture");
   });
@@ -57,7 +67,7 @@ async function fixture(t: TestContext) {
     writeFileSync(
       join(bin, executableName(name!)),
       `#!${process.execPath}\nconsole.log(${JSON.stringify(version)});\n`,
-      { mode: 0o755 },
+      { mode: 0o755 }
     );
   }
   const youtube = youtubeFixture(t);
@@ -72,20 +82,32 @@ async function fixture(t: TestContext) {
   });
   const socket = new WebSocket(
     `${hub.origin.replace("http:", "ws:")}/api/ws?token=${hostToken}&device=${hostId}&tv=1`,
-    { headers: { Origin: hub.origin } },
+    { headers: { Origin: hub.origin } }
   );
   let state: SessionState | undefined,
     sequence = 0;
-  const pending = new Map<string, (result: Extract<ServerMessage, { type: "result" }>) => void>();
+  const pending = new Map<
+    string,
+    (result: Extract<ServerMessage, { type: "result" }>) => void
+  >();
   socket.onmessage = (event) => {
-    const message = withState(socket, JSON.parse(String(event.data)) as ServerMessage);
+    const message = withState(
+      socket,
+      JSON.parse(String(event.data)) as ServerMessage
+    );
     if (message.type === "state") state = message.state;
     if (message.type === "result") {
       pending.get(message.requestId)?.(message);
       pending.delete(message.requestId);
     }
     if (message.type === "text")
-      socket.send(JSON.stringify({ type: "textResult", requestId: message.requestId, ok: true }));
+      socket.send(
+        JSON.stringify({
+          type: "textResult",
+          requestId: message.requestId,
+          ok: true,
+        })
+      );
     if (message.type === "player" && message.command.type === "load")
       socket.send(
         JSON.stringify({
@@ -104,7 +126,7 @@ async function fixture(t: TestContext) {
             audioDelay: 0,
             subtitleDelay: 0,
           },
-        }),
+        })
       );
   };
   t.after(async () => {
@@ -132,16 +154,19 @@ async function fixture(t: TestContext) {
     youtube,
     command: async (action: Action) => {
       const requestId = String(++sequence);
-      const result = await new Promise<Extract<ServerMessage, { type: "result" }>>(
-        (resolve, reject) => {
-          const timer = setTimeout(() => reject(new Error("Core did not answer")), 3_000);
-          pending.set(requestId, (result) => {
-            clearTimeout(timer);
-            resolve(result);
-          });
-          socket.send(JSON.stringify({ type: "command", requestId, action }));
-        },
-      );
+      const result = await new Promise<
+        Extract<ServerMessage, { type: "result" }>
+      >((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error("Core did not answer")),
+          3_000
+        );
+        pending.set(requestId, (result) => {
+          clearTimeout(timer);
+          resolve(result);
+        });
+        socket.send(JSON.stringify({ type: "command", requestId, action }));
+      });
       assert.equal(result.ok, true, result.ok ? undefined : result.error);
     },
   };
@@ -157,13 +182,25 @@ for (const intake of ["enqueueWeb", "enqueueProvider"] as const)
       await f.command(
         intake === "enqueueWeb"
           ? { type: intake, entryId: "playing", url, playNow: true }
-          : { type: intake, provider: "youtube", shape: "atom", url, playNow: true },
+          : {
+              type: intake,
+              provider: "youtube",
+              shape: "atom",
+              url,
+              playNow: true,
+            }
       );
-      await until(() => f.state.player.status === "playing", "pasted video played");
+      await until(
+        () => f.state.player.status === "playing",
+        "pasted video played"
+      );
       const entry = f.state.queue[0]!;
       assert.equal(entry.title, "Title abcdefghijk");
       assert.equal(entry.duration, 60);
-      assert.equal(entry.thumbnail, "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg");
+      assert.equal(
+        entry.thumbnail,
+        "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg"
+      );
       assert.deepEqual(entry.creator, {
         title: "Channel",
         url: "https://www.youtube.com/channel/UC4eYXhJI4-7wSWc8UNRwD4A",
@@ -173,27 +210,44 @@ for (const intake of ["enqueueWeb", "enqueueProvider"] as const)
       assert.equal(
         f.upstreamRequests,
         1,
-        "Core probes the resolved media once to decide whether the device fetches it directly",
+        "Core probes the resolved media once to decide whether the device fetches it directly"
       );
-    },
+    }
   );
 
-test("a queued link is inspected immediately without starting playback", options, async (t) => {
-  const f = await fixture(t),
-    url = video("abcdefghijk");
-  await f.command({ type: "enqueueWeb", entryId: "queued", url });
-  await until(() => f.state.queue[0]?.title === "Title abcdefghijk", "queue title resolved");
-  assert.equal(f.state.player.status, "idle");
-  assert.deepEqual(f.youtube.runs, [url]);
-  assert.equal(f.youtube.probes, 0);
-});
+test(
+  "a queued link is inspected immediately without starting playback",
+  options,
+  async (t) => {
+    const f = await fixture(t),
+      url = video("abcdefghijk");
+    await f.command({ type: "enqueueWeb", entryId: "queued", url });
+    await until(
+      () => f.state.queue[0]?.title === "Title abcdefghijk",
+      "queue title resolved"
+    );
+    assert.equal(f.state.player.status, "idle");
+    assert.deepEqual(f.youtube.runs, [url]);
+    assert.equal(f.youtube.probes, 0);
+  }
+);
 
-test("playback metadata does not replace a supplied title", options, async (t) => {
-  const f = await fixture(t),
-    url = video("abcdefghijk");
-  await f.command({ type: "enqueueWeb", entryId: "named", url, title: "My title", playNow: true });
-  await until(() => f.state.player.status === "playing", "named item played");
-  assert.equal(f.state.queue[0]?.title, "My title");
-  assert.deepEqual(f.youtube.runs, [url]);
-  assert.equal(f.youtube.probes, 1);
-});
+test(
+  "playback metadata does not replace a supplied title",
+  options,
+  async (t) => {
+    const f = await fixture(t),
+      url = video("abcdefghijk");
+    await f.command({
+      type: "enqueueWeb",
+      entryId: "named",
+      url,
+      title: "My title",
+      playNow: true,
+    });
+    await until(() => f.state.player.status === "playing", "named item played");
+    assert.equal(f.state.queue[0]?.title, "My title");
+    assert.deepEqual(f.youtube.runs, [url]);
+    assert.equal(f.youtube.probes, 1);
+  }
+);

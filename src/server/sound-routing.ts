@@ -1,10 +1,21 @@
-import { Predicate } from "effect";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { SavedSoundProfile, SoundInventory, SoundRouteState } from "../shared/sound";
+
+import { Predicate } from "effect";
+
+import type {
+  SavedSoundProfile,
+  SoundInventory,
+  SoundRouteState,
+} from "../shared/sound";
 import { ControllerError } from "./devices";
-import { environment, hasPulseTools, pulseRouting, SoundError } from "./sound-pulse";
+import {
+  environment,
+  hasPulseTools,
+  pulseRouting,
+  SoundError,
+} from "./sound-pulse";
 
 type Options = {
   saved: () => string | null;
@@ -15,7 +26,10 @@ type Options = {
   changed: (state: SoundRouteState) => void;
 };
 
-function pactlSubscribe(onEvent: () => void, onExit: () => void): { stop: () => void } {
+function pactlSubscribe(
+  onEvent: () => void,
+  onExit: () => void
+): { stop: () => void } {
   if (!hasPulseTools()) {
     queueMicrotask(onExit);
     return { stop() {} };
@@ -41,7 +55,10 @@ function pactlSubscribe(onEvent: () => void, onExit: () => void): { stop: () => 
   return { stop: () => child.kill() };
 }
 
-export const soundRaised = (before: SoundRouteState | undefined, after: SoundRouteState) =>
+export const soundRaised = (
+  before: SoundRouteState | undefined,
+  after: SoundRouteState
+) =>
   !after.muted &&
   after.volume !== null &&
   before?.volume != null &&
@@ -67,20 +84,31 @@ export function createSoundRouting(options: Options) {
     options.changed(value);
   };
   const output = (inventory: SoundInventory, name = selected) =>
-    inventory.outputs.find((output) => output.id === name && output.availability !== "unavailable");
+    inventory.outputs.find(
+      (output) => output.id === name && output.availability !== "unavailable"
+    );
   const lost = (message: string) => {
     if (closed) return;
-    publish({ ...snapshot, observedOutput: null, volume: null, error: message });
+    publish({
+      ...snapshot,
+      observedOutput: null,
+      volume: null,
+      error: message,
+    });
     if (options.active()) options.lost(message);
   };
   const profileFor = (inventory: SoundInventory, name: string) => {
     const card = output(inventory, name)?.card;
-    const profile = inventory.profiles?.find((profile) => profile.card === card && profile.active);
+    const profile = inventory.profiles?.find(
+      (profile) => profile.card === card && profile.active
+    );
     return profile
       ? {
           card: profile.card,
           profile: profile.id,
-          ...(profile.bluetoothAddress ? { bluetoothAddress: profile.bluetoothAddress } : {}),
+          ...(profile.bluetoothAddress
+            ? { bluetoothAddress: profile.bluetoothAddress }
+            : {}),
         }
       : null;
   };
@@ -102,7 +130,7 @@ export function createSoundRouting(options: Options) {
           profile.card === savedProfile.card &&
           profile.id === savedProfile.profile &&
           profile.available &&
-          !profile.active,
+          !profile.active
       )
     ) {
       lost("Waiting for your speakers. Press Play when they're back.");
@@ -111,22 +139,28 @@ export function createSoundRouting(options: Options) {
     }
     const sink = output(inventory);
     if (!sink) {
-      lost("Your speakers are gone. Connect them again or choose others, then press Play.");
+      lost(
+        "Your speakers are gone. Connect them again or choose others, then press Play."
+      );
       return;
     }
     if (sink.testBlocked) {
-      lost("This computer ties every volume to its own. Turn off PulseAudio's flat volumes first.");
+      lost(
+        "This computer ties every volume to its own. Turn off PulseAudio's flat volumes first."
+      );
       return;
     }
     const missingProfile =
-      options.savedProfile && !savedProfile ? profileFor(inventory, sink.id) : null;
+      options.savedProfile && !savedProfile
+        ? profileFor(inventory, sink.id)
+        : null;
     if (missingProfile) options.save(sink.id, missingProfile);
     if (inventory.defaultOutput !== selected) await backend.default(selected!);
     const observed = await backend.route();
     if (closed) return;
     if (observed && observed !== selected) {
       lost(
-        "The sound went to other speakers, so Couch stopped. Choose your speakers, then press Play.",
+        "The sound went to other speakers, so Couch stopped. Choose your speakers, then press Play."
       );
       return;
     }
@@ -148,7 +182,7 @@ export function createSoundRouting(options: Options) {
       lost(
         error instanceof SoundError
           ? error.message
-          : "Couch lost your speakers and stopped. Choose them again, then press Play.",
+          : "Couch lost your speakers and stopped. Choose them again, then press Play."
       );
     } finally {
       busy = false;
@@ -165,13 +199,17 @@ export function createSoundRouting(options: Options) {
       busy = false;
     }
   };
-  const select = async (name: string, inventory: SoundInventory, authorize: () => void) => {
+  const select = async (
+    name: string,
+    inventory: SoundInventory,
+    authorize: () => void
+  ) => {
     if (!output(inventory, name))
       throw new ControllerError("Those speakers are gone. Choose others.", 409);
     if (output(inventory, name)?.testBlocked)
       throw new ControllerError(
         "This computer ties every volume to its own. Turn off PulseAudio's flat volumes first.",
-        409,
+        409
       );
     const previous = selected;
     const hadStream = await backend.route();
@@ -183,20 +221,27 @@ export function createSoundRouting(options: Options) {
         const deadline = Date.now() + 2_000;
         while ((await backend.route()) !== name) {
           if (closed || Date.now() >= deadline)
-            throw new ControllerError("The sound didn't move there. Try again.", 503);
+            throw new ControllerError(
+              "The sound didn't move there. Try again.",
+              503
+            );
           await sleep(50);
         }
       }
       authorize();
       await backend.default(name);
       if ((await backend.inventory()).defaultOutput !== name)
-        throw new ControllerError("The sound didn't move there. Try again.", 503);
+        throw new ControllerError(
+          "The sound didn't move there. Try again.",
+          503
+        );
       authorize();
       options.save(name, profileFor(inventory, name));
       selected = name;
     } catch (error) {
       if (previous) await backend.move(previous).catch(() => {});
-      if (inventory.defaultOutput) await backend.default(inventory.defaultOutput).catch(() => {});
+      if (inventory.defaultOutput)
+        await backend.default(inventory.defaultOutput).catch(() => {});
       throw error;
     } finally {
       changing = false;
@@ -241,14 +286,17 @@ export function createSoundRouting(options: Options) {
   return {
     get state() {
       const address = options.savedProfile?.()?.bluetoothAddress;
-      return { ...snapshot, ...(address ? { selectedBluetoothAddress: address } : {}) };
+      return {
+        ...snapshot,
+        ...(address ? { selectedBluetoothAddress: address } : {}),
+      };
     },
     check,
     prepare() {
       if (changing || closed || !selected || snapshot.error)
         throw new ControllerError(
           snapshot.error || "The speakers are changing. Try again in a moment.",
-          409,
+          409
         );
       return selected;
     },
@@ -262,7 +310,11 @@ export function createSoundRouting(options: Options) {
       });
     },
     async profile(value: unknown, authorize: () => void) {
-      if (!Predicate.isObjectOrArray(value) || !("card" in value) || !("profile" in value))
+      if (
+        !Predicate.isObjectOrArray(value) ||
+        !("card" in value) ||
+        !("profile" in value)
+      )
         throw new ControllerError("Choose speakers that are connected.", 400);
       await mutate(async () => {
         const inventory = await backend.inventory();
@@ -272,14 +324,20 @@ export function createSoundRouting(options: Options) {
             profile.card === value.card &&
             profile.id === value.profile &&
             profile.available &&
-            profile.selectable,
+            profile.selectable
         );
-        if (!requested) throw new ControllerError("Those speakers are gone. Choose others.", 409);
+        if (!requested)
+          throw new ControllerError(
+            "Those speakers are gone. Choose others.",
+            409
+          );
         const previous = inventory.profiles?.find(
-          (profile) => profile.card === requested.card && profile.active,
+          (profile) => profile.card === requested.card && profile.active
         );
         if (options.active())
-          options.lost("The speakers are changing. Press Play when they're ready.");
+          options.lost(
+            "The speakers are changing. Press Play when they're ready."
+          );
         changing = true;
         try {
           await backend.profile(requested.card, requested.id);
@@ -288,24 +346,34 @@ export function createSoundRouting(options: Options) {
           while (
             !updated.profiles?.some(
               (profile) =>
-                profile.card === requested.card && profile.id === requested.id && profile.active,
+                profile.card === requested.card &&
+                profile.id === requested.id &&
+                profile.active
             ) ||
             !updated.outputs.some(
-              (output) => output.card === requested.card && output.availability !== "unavailable",
+              (output) =>
+                output.card === requested.card &&
+                output.availability !== "unavailable"
             )
           ) {
             if (closed || Date.now() >= deadline)
-              throw new ControllerError("Nothing is connected there. Choose others.", 503);
+              throw new ControllerError(
+                "Nothing is connected there. Choose others.",
+                503
+              );
             await sleep(50);
             updated = await backend.inventory();
           }
           authorize();
           const sink = updated.outputs.find(
-            (output) => output.card === requested.card && output.availability !== "unavailable",
+            (output) =>
+              output.card === requested.card &&
+              output.availability !== "unavailable"
           )!;
           await select(sink.id, updated, authorize);
         } catch (error) {
-          if (previous) await backend.profile(previous.card, previous.id).catch(() => {});
+          if (previous)
+            await backend.profile(previous.card, previous.id).catch(() => {});
           if (selected) await backend.move(selected).catch(() => {});
           if (inventory.defaultOutput)
             await backend.default(inventory.defaultOutput).catch(() => {});
@@ -322,7 +390,7 @@ export function createSoundRouting(options: Options) {
         if (!selected || !output(inventory))
           throw new ControllerError(
             "Your speakers are gone. Connect them again or choose others.",
-            409,
+            409
           );
         await backend.volume(selected, volume);
       });
@@ -334,7 +402,7 @@ export function createSoundRouting(options: Options) {
         if (!selected || !output(inventory))
           throw new ControllerError(
             "Your speakers are gone. Connect them again or choose others.",
-            409,
+            409
           );
         await backend.mute(selected, muted);
       });

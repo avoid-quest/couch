@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { parseCommand } from "../src/server/validation";
 
 test("compressor commands admit bounded partial edits and reject invalid DSP values", () => {
@@ -8,7 +9,9 @@ test("compressor commands admit bounded partial edits and reject invalid DSP val
       requestId: "request",
       action: { type: "compressor", playbackId: "playing", settings },
     });
-  expect(parseCommand(command({ enabled: true, threshold: -24, attack: 0.1 })).action).toEqual({
+  expect(
+    parseCommand(command({ enabled: true, threshold: -24, attack: 0.1 })).action
+  ).toEqual({
     type: "compressor",
     playbackId: "playing",
     settings: { enabled: true, threshold: -24, attack: 0.1 },

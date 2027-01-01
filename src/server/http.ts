@@ -1,17 +1,24 @@
-import { Predicate } from "effect";
-import { createServer, STATUS_CODES, type IncomingMessage, type ServerResponse } from "node:http";
+import {
+  createServer,
+  STATUS_CODES,
+  type IncomingMessage,
+  type ServerResponse,
+} from "node:http";
 import { createServer as createSecureServer } from "node:https";
 import {
   createServer as createNetServer,
   type AddressInfo,
   type Socket as NetSocket,
 } from "node:net";
-import type { TLSSocket } from "node:tls";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { constants, createBrotliCompress, createGzip } from "node:zlib";
 import type { ReadableStream } from "node:stream/web";
+import type { TLSSocket } from "node:tls";
+import { constants, createBrotliCompress, createGzip } from "node:zlib";
+
+import { Predicate } from "effect";
 import { WebSocketServer, type WebSocket } from "ws";
+
 import { loopbackPeer } from "./lan-listener";
 import { createTurns } from "./turns";
 
@@ -20,7 +27,13 @@ export type Upgrade<T> = (
   data:
     | T
     | ((socket: WebSocket, request: IncomingMessage) => void)
-    | { rawUpgrade: (request: IncomingMessage, socket: NetSocket, head: Buffer) => void },
+    | {
+        rawUpgrade: (
+          request: IncomingMessage,
+          socket: NetSocket,
+          head: Buffer
+        ) => void;
+      }
 ) => boolean;
 export type Listener = {
   port: number;
@@ -32,7 +45,10 @@ type Options<T> = {
   port: number;
   tls?: { key: string; cert: string; securePort?: number; allowHttp?: boolean };
   maxRequestBodySize: number;
-  fetch: (request: Request, upgrade: Upgrade<T>) => Promise<Response | undefined>;
+  fetch: (
+    request: Request,
+    upgrade: Upgrade<T>
+  ) => Promise<Response | undefined>;
   websocket: {
     maxPayload: number;
     open: (socket: Socket<T>) => void;
@@ -50,22 +66,27 @@ export function afterResponse(request: Request, run: () => void) {
   else setImmediate(run);
 }
 
-const encrypted = (message: IncomingMessage) => !!(message.socket as TLSSocket).encrypted;
-function toRequest(message: IncomingMessage, body?: Buffer, signal?: AbortSignal) {
+const encrypted = (message: IncomingMessage) =>
+  !!(message.socket as TLSSocket).encrypted;
+function toRequest(
+  message: IncomingMessage,
+  body?: Buffer,
+  signal?: AbortSignal
+) {
   const headers = new Headers();
   for (const [name, values] of Object.entries(message.headersDistinct))
     for (const value of values ?? []) headers.append(name, value);
   const request = new Request(
     new URL(
       message.url ?? "/",
-      `${encrypted(message) ? "https" : "http"}://${message.headers.host ?? "localhost"}`,
+      `${encrypted(message) ? "https" : "http"}://${message.headers.host ?? "localhost"}`
     ),
     {
       method: message.method,
       headers,
       ...(body ? { body: body as Uint8Array<ArrayBuffer> } : {}),
       ...(signal ? { signal } : {}),
-    },
+    }
   );
   peers.set(request, message.socket.remoteAddress ?? "");
   return request;
@@ -85,9 +106,12 @@ function compressor(message: IncomingMessage, result: Response) {
   if (/\bbr\b/.test(accepted))
     return {
       encoding: "br",
-      stream: createBrotliCompress({ params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }),
+      stream: createBrotliCompress({
+        params: { [constants.BROTLI_PARAM_QUALITY]: 5 },
+      }),
     };
-  if (/\bgzip\b/.test(accepted)) return { encoding: "gzip", stream: createGzip() };
+  if (/\bgzip\b/.test(accepted))
+    return { encoding: "gzip", stream: createGzip() };
 }
 
 async function readBody(message: IncomingMessage, limit: number) {
@@ -111,7 +135,10 @@ export async function serve<T>({
   let allowHttp = !!tls?.allowHttp;
   const plaintext = new Set<NetSocket>();
   const insecure = (message: IncomingMessage) =>
-    !!tls && !allowHttp && !encrypted(message) && !loopbackPeer(message.socket.remoteAddress ?? "");
+    !!tls &&
+    !allowHttp &&
+    !encrypted(message) &&
+    !loopbackPeer(message.socket.remoteAddress ?? "");
   const inTurn = createTurns();
   const handle = async (message: IncomingMessage, response: ServerResponse) => {
     try {
@@ -140,7 +167,9 @@ export async function serve<T>({
       await inTurn();
       const request = toRequest(message, body, aborted.signal);
       responses.set(request, response);
-      const result = (await fetch(request, () => false)) ?? new Response(null, { status: 404 });
+      const result =
+        (await fetch(request, () => false)) ??
+        new Response(null, { status: 404 });
       const compress = result.body ? compressor(message, result) : undefined;
       if (compress) {
         result.headers.set("Content-Encoding", compress.encoding);
@@ -152,7 +181,9 @@ export async function serve<T>({
         response.end();
       } else {
         const body = Readable.fromWeb(result.body as ReadableStream);
-        await (compress ? pipeline(body, compress.stream, response) : pipeline(body, response));
+        await (compress
+          ? pipeline(body, compress.stream, response)
+          : pipeline(body, response));
       }
     } catch {
       if (!response.headersSent) response.writeHead(500).end();
@@ -166,7 +197,11 @@ export async function serve<T>({
     socket.once("close", () => plaintext.delete(socket));
   });
   const secure =
-    tls && createSecureServer({ key: tls.key, cert: tls.cert, keepAliveTimeout }, handle);
+    tls &&
+    createSecureServer(
+      { key: tls.key, cert: tls.cert, keepAliveTimeout },
+      handle
+    );
   const server = !secure
     ? plain
     : createNetServer({ noDelay: true }, (socket) => {
@@ -184,9 +219,16 @@ export async function serve<T>({
     connections.add(socket);
     socket.once("close", () => connections.delete(socket));
   });
-  const sockets = new WebSocketServer({ noServer: true, maxPayload: websocket.maxPayload });
+  const sockets = new WebSocketServer({
+    noServer: true,
+    maxPayload: websocket.maxPayload,
+  });
   const alive = new WeakSet<WebSocket>();
-  const upgrade = async (message: IncomingMessage, stream: NetSocket, head: Buffer) => {
+  const upgrade = async (
+    message: IncomingMessage,
+    stream: NetSocket,
+    head: Buffer
+  ) => {
     let upgraded = false;
     stream.on("error", () => {});
     if (insecure(message)) return void stream.destroy();
@@ -206,10 +248,12 @@ export async function serve<T>({
           raw.on("pong", () => alive.add(raw));
           raw.on("error", () => {});
           if (typeof data === "function")
-            return (data as (socket: WebSocket, request: IncomingMessage) => void)(raw, message);
+            return (
+              data as (socket: WebSocket, request: IncomingMessage) => void
+            )(raw, message);
           const socket = Object.assign(raw, { data: data as T });
           socket.on("message", (value, binary) =>
-            websocket.message(socket, binary ? null : value.toString()),
+            websocket.message(socket, binary ? null : value.toString())
           );
           socket.on("close", () => websocket.close(socket));
           websocket.open(socket);
@@ -218,17 +262,19 @@ export async function serve<T>({
       });
       if (upgraded) return;
       const status = result?.status ?? 404;
-      const body = result ? Buffer.from(await result.arrayBuffer()) : Buffer.alloc(0);
+      const body = result
+        ? Buffer.from(await result.arrayBuffer())
+        : Buffer.alloc(0);
       const headers = [...(result?.headers ?? [])]
         .map(([name, value]) => `${name}: ${value}\r\n`)
         .join("");
       stream.end(
         Buffer.concat([
           Buffer.from(
-            `HTTP/1.1 ${status} ${STATUS_CODES[status] ?? ""}\r\n${headers}Content-Length: ${body.length}\r\nConnection: close\r\n\r\n`,
+            `HTTP/1.1 ${status} ${STATUS_CODES[status] ?? ""}\r\n${headers}Content-Length: ${body.length}\r\nConnection: close\r\n\r\n`
           ),
           body,
-        ]),
+        ])
       );
     } catch {
       if (!upgraded) stream.destroy();
@@ -258,7 +304,8 @@ export async function serve<T>({
       if (tls && !enabled)
         for (const socket of plaintext)
           if (!loopbackPeer(socket.remoteAddress ?? "")) {
-            if (socket === serving) afterResponse(current!, () => socket.destroy());
+            if (socket === serving)
+              afterResponse(current!, () => socket.destroy());
             else socket.destroy();
           }
     },

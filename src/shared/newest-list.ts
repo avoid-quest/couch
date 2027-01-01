@@ -12,17 +12,22 @@ export function newestPart(page: Pick<ProviderPage, "item" | "items">) {
     (item) =>
       item.kind === "collection" &&
       isPartOf(item.url, page.item) &&
-      (seasonOf(item) || /\/videos$|\/ContentSet-/.test(item.url)),
+      (seasonOf(item) || /\/videos$|\/ContentSet-/.test(item.url))
   );
   const latest = Math.max(0, ...parts.map(seasonOf));
   return parts.find((item) => seasonOf(item) === latest);
 }
 
-const catalogues: ProviderId[] = ["streamingcommunity", "movies123", "animesaturn", "animeunity"];
+const catalogues: ProviderId[] = [
+  "streamingcommunity",
+  "movies123",
+  "animesaturn",
+  "animeunity",
+];
 
 export const newestLast = (
   provider: ProviderId,
-  page: Pick<ProviderPage, "items" | "nextCursor">,
+  page: Pick<ProviderPage, "items" | "nextCursor">
 ) =>
   catalogues.includes(provider) &&
   !page.nextCursor &&

@@ -1,13 +1,23 @@
 import { createHash } from "node:crypto";
+
+import type {
+  PlaybackActor,
+  PlayerState,
+  QueueEntry,
+} from "../shared/protocol";
 import type { HistoryItem } from "../shared/viewing";
-import type { PlaybackActor, PlayerState, QueueEntry } from "../shared/protocol";
-import type { Store } from "./store";
 import { StatusError } from "./messages";
+import type { Store } from "./store";
 
 export class ViewingError extends StatusError {}
 
 export function playbackMediaId(entry: QueueEntry): string | null {
-  if (entry.endless || entry.kind === "radio" || /^(radio|iptv):/.test(entry.source)) return null;
+  if (
+    entry.endless ||
+    entry.kind === "radio" ||
+    /^(radio|iptv):/.test(entry.source)
+  )
+    return null;
   if (/^(web:https?:|https?:)/.test(entry.source))
     return `media:${createHash("sha256").update(entry.source).digest("hex")}`;
   return null;
@@ -32,25 +42,37 @@ export function createProgress(
   store: Store,
   committed: (final: boolean) => void,
   now = Date.now,
-  episodeAfter: (finished: QueueEntry) => QueueEntry | undefined = () => undefined,
+  episodeAfter: (finished: QueueEntry) => QueueEntry | undefined = () =>
+    undefined
 ) {
   let active: ActiveProgress | null = null;
   let pending: ActiveProgress[] = [];
   const snapshot = (progress: ActiveProgress) =>
-    JSON.stringify([progress.item.position, progress.item.duration, progress.item.watched]);
+    JSON.stringify([
+      progress.item.position,
+      progress.item.duration,
+      progress.item.watched,
+    ]);
   const flush = (notify = true, final = false) => {
     let saved = false;
     for (const progress of [...pending, active].filter(
-      (value): value is ActiveProgress => value !== null && value.observed,
+      (value): value is ActiveProgress => value !== null && value.observed
     )) {
       const value = snapshot(progress);
       if (value === progress.lastSaved) continue;
-      store.saveProgress(progress.profileId, progress.item, progress.entry, progress.next);
+      store.saveProgress(
+        progress.profileId,
+        progress.item,
+        progress.entry,
+        progress.next
+      );
       progress.lastWrite = now();
       progress.lastSaved = value;
       saved = true;
     }
-    pending = pending.filter((progress) => snapshot(progress) !== progress.lastSaved);
+    pending = pending.filter(
+      (progress) => snapshot(progress) !== progress.lastSaved
+    );
     if (saved && notify) committed(final);
     return saved;
   };
@@ -71,8 +93,14 @@ export function createProgress(
       pending = pending.filter((progress) => progress.item.mediaId !== mediaId);
     },
     checkpoint: flush,
-    begin(entry: QueueEntry, playbackId: string, profileId: string, playedBy?: PlaybackActor) {
-      if (active?.observed && snapshot(active) !== active.lastSaved) pending.push(active);
+    begin(
+      entry: QueueEntry,
+      playbackId: string,
+      profileId: string,
+      playedBy?: PlaybackActor
+    ) {
+      if (active?.observed && snapshot(active) !== active.lastSaved)
+        pending.push(active);
       const mediaId = playbackMediaId(entry);
       active = mediaId
         ? {
@@ -98,14 +126,22 @@ export function createProgress(
     },
     enrichEntry(entry: QueueEntry) {
       for (const progress of [...pending, active]) {
-        if (progress?.entry.id !== entry.id || progress.entry.source !== entry.source) continue;
+        if (
+          progress?.entry.id !== entry.id ||
+          progress.entry.source !== entry.source
+        )
+          continue;
         progress.entry = { ...entry };
         progress.item.title = entry.title;
         progress.lastSaved = "";
       }
       flush();
     },
-    replaceTransport(previousPlaybackId: string | null, playbackId: string, entry?: QueueEntry) {
+    replaceTransport(
+      previousPlaybackId: string | null,
+      playbackId: string,
+      entry?: QueueEntry
+    ) {
       if (!active || active.playbackId !== previousPlaybackId) return;
       active.playbackId = playbackId;
       if (entry && playbackMediaId(entry) === active.item.mediaId) {
@@ -123,7 +159,8 @@ export function createProgress(
       active.observed = true;
     },
     seek(position: number) {
-      if (active) active.seek = { target: position, from: active.item.position };
+      if (active)
+        active.seek = { target: position, from: active.item.position };
     },
     observe(player: PlayerState) {
       if (
@@ -133,10 +170,17 @@ export function createProgress(
       )
         return;
       if (!Number.isFinite(player.position) || player.position < 0) return;
-      if (!active.observed && player.seekable && player.position === 0 && player.status !== "ended")
+      if (
+        !active.observed &&
+        player.seekable &&
+        player.position === 0 &&
+        player.status !== "ended"
+      )
         return;
       const duration =
-        player.duration !== null && Number.isFinite(player.duration) && player.duration > 0
+        player.duration !== null &&
+        Number.isFinite(player.duration) &&
+        player.duration > 0
           ? player.duration
           : active.item.duration;
       active.item.position =
@@ -158,7 +202,9 @@ export function createProgress(
             ? player.position > active.seek.from
             : true);
       const checkpoint =
-        paused !== active.paused || seekAcknowledged || now() - active.lastWrite >= 10_000;
+        paused !== active.paused ||
+        seekAcknowledged ||
+        now() - active.lastWrite >= 10_000;
       active.paused = paused;
       if (seekAcknowledged) active.seek = null;
       if (player.status === "ended") {

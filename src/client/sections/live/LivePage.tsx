@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
-import { ChevronDown } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
 import { FullscreenButton } from "@avoid.quest/ui/video";
+import { ChevronDown } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+
 import { LiveClock } from "@/components/LiveClock";
 import { PlaybackVolume } from "@/components/PlaybackTransport";
 import { Problem } from "@/components/Problem";
@@ -9,21 +10,29 @@ import { usePlayerFullscreen } from "@/sections/now/usePlayerFullscreen";
 import { SharingInPlayer } from "@/sections/share/ShareControl";
 import { PlayingNow } from "@/sections/shell/PlayingNow";
 import { useShell } from "@/sections/shell/shell-context";
-import { useSessionGate } from "@/session/session-context";
 import type { ClientSessionState } from "@/session/session";
+import { useSessionGate } from "@/session/session-context";
 import { useCouchHotkeys } from "@/useCouchHotkeys";
+
 import { liveTitle } from "../../../shared/live-input";
 import { ListenButton } from "./ListenButton";
 import { LiveMark } from "./LiveMark";
 import { useListening } from "./useListening";
 
-export function LivePage({ state, onBack }: { state: ClientSessionState; onBack?: () => void }) {
+export function LivePage({
+  state,
+  onBack,
+}: {
+  state: ClientSessionState;
+  onBack?: () => void;
+}) {
   const { connected, run, tvPresentation } = useSessionGate();
   const { leavePlayer, playerBackLabel } = useShell();
   const top = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const root = document.documentElement.style;
-    if (top.current) root.setProperty("--player-top", `${top.current.offsetHeight}px`);
+    if (top.current)
+      root.setProperty("--player-top", `${top.current.offsetHeight}px`);
     return () => void root.removeProperty("--player-top");
   }, []);
   const back = onBack ?? leavePlayer;
@@ -33,7 +42,9 @@ export function LivePage({ state, onBack }: { state: ClientSessionState; onBack?
   const { exit } = fullscreen;
   const canFullscreen = fullscreen.supported && !tvPresentation;
   useEffect(() => () => void exit(), [exit]);
-  useCouchHotkeys([{ hotkey: "F", enabled: canFullscreen, action: fullscreen.toggle }]);
+  useCouchHotkeys([
+    { hotkey: "F", enabled: canFullscreen, action: fullscreen.toggle },
+  ]);
   if (!source) return null;
   const title = liveTitle(source),
     now = source.metadata?.description;
@@ -42,11 +53,11 @@ export function LivePage({ state, onBack }: { state: ClientSessionState; onBack?
     <section
       data-page="Now"
       aria-label="Player"
-      className="fixed inset-0 isolate flex flex-col overflow-y-auto bg-background"
+      className="bg-background fixed inset-0 isolate flex flex-col overflow-y-auto"
     >
       <header
         ref={top}
-        className="drag-region window-controls-inset sticky top-0 z-10 flex shrink-0 items-center gap-1 bg-background px-(--gutter) pt-4 pb-2"
+        className="drag-region window-controls-inset bg-background sticky top-0 z-10 flex shrink-0 items-center gap-1 px-(--gutter) pt-4 pb-2"
       >
         <Button
           variant="ghost"
@@ -61,7 +72,12 @@ export function LivePage({ state, onBack }: { state: ClientSessionState; onBack?
         </Button>
         <div className="-mr-2.5 ml-auto flex items-center gap-1">
           <SharingInPlayer />
-          {canFullscreen && <FullscreenButton className="max-sm:hidden" fullscreen={fullscreen} />}
+          {canFullscreen && (
+            <FullscreenButton
+              className="max-sm:hidden"
+              fullscreen={fullscreen}
+            />
+          )}
         </div>
       </header>
       <div className="m-auto grid w-full max-w-4xl items-center gap-8 px-(--gutter) py-8 sm:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] sm:gap-14 [@media(max-height:500px)]:grid-cols-[minmax(0,8rem)_minmax(0,1fr)] [@media(max-height:500px)]:gap-8 [@media(max-height:500px)]:py-2">
@@ -70,12 +86,14 @@ export function LivePage({ state, onBack }: { state: ClientSessionState; onBack?
           <div className="@container grid min-w-0 gap-2">
             <h1
               title={title}
-              className="text-page font-semibold wrap-anywhere line-clamp-3 min-w-0 text-balance"
+              className="text-page line-clamp-3 min-w-0 font-semibold text-balance wrap-anywhere"
             >
               {title}
             </h1>
-            {now && <p className="text-body text-pretty wrap-anywhere">{now}</p>}
-            <p className="flex flex-wrap gap-x-3 text-body text-muted-foreground">
+            {now && (
+              <p className="text-body text-pretty wrap-anywhere">{now}</p>
+            )}
+            <p className="text-body text-muted-foreground flex flex-wrap gap-x-3">
               <LiveClock startedAt={source.startedAt} />
               <span role="status">{word}</span>
             </p>
@@ -83,7 +101,10 @@ export function LivePage({ state, onBack }: { state: ClientSessionState; onBack?
           </div>
           {isListening && (
             <div data-nav-row className="grid">
-              <span aria-hidden="true" className="text-meta text-muted-foreground">
+              <span
+                aria-hidden="true"
+                className="text-meta text-muted-foreground"
+              >
                 Your volume
               </span>
               <PlaybackVolume

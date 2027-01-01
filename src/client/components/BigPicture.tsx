@@ -6,11 +6,13 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+
 import { shapeRatio, type ArtShape } from "@/art-shape";
 import { shapeWithin } from "@/artwork-light";
 import { coverAt, coverSizes, largestCover } from "@/cover";
 import { cn } from "@/lib/utils";
 import { usePageLight } from "@/light";
+
 import type { CoverSizes } from "../../shared/media";
 import { useArtwork } from "./Light";
 import { letterboxed, MediaArtwork, useArtRatio } from "./MediaArtwork";
@@ -18,7 +20,9 @@ import { letterboxed, MediaArtwork, useArtRatio } from "./MediaArtwork";
 const widePixels = 900,
   wideRatio = 1.3;
 const shade = (glare: number, ink: number) => {
-  const grey = 255 * (glare <= 0.0031308 ? glare * 12.92 : 1.055 * glare ** (1 / 2.4) - 0.055);
+  const grey =
+    255 *
+    (glare <= 0.0031308 ? glare * 12.92 : 1.055 * glare ** (1 / 2.4) - 0.055);
   return Math.max(0, (grey - ink) / (grey - 8 || 1));
 };
 
@@ -55,16 +59,22 @@ export function BigPicture({
   const small = coverAt(thumbnail, images, 16);
   const art = useArtwork(small);
   usePageLight(small);
-  const [ref, ownRatio] = useArtRatio(large.thumbnail, shapeRatio[shape], large.images);
-  const { crop } = useArtwork(shape === "video" ? large.thumbnail : undefined) ?? {};
+  const [ref, ownRatio] = useArtRatio(
+    large.thumbnail,
+    shapeRatio[shape],
+    large.images
+  );
+  const { crop } =
+    useArtwork(shape === "video" ? large.thumbnail : undefined) ?? {};
   const whole = letterboxed.test(large.thumbnail ?? "") ? 4 / 3 : ownRatio;
   const ratio = crop ? shapeWithin(whole, crop) : ownRatio;
   const told = coverSizes(large.thumbnail, large.images)?.reduce(
     (most, { width = 0 }) => Math.max(most, width),
-    0,
+    0
   );
   const [measured, setMeasured] = useState<{ src: string; width: number }>();
-  const width = told || (measured?.src === large.thumbnail ? measured?.width : undefined);
+  const width =
+    told || (measured?.src === large.thumbnail ? measured?.width : undefined);
   const frame = useRef<HTMLDivElement>(null);
   const [missing, setMissing] = useState<string>();
   const measure = () => {
@@ -74,8 +84,11 @@ export function BigPicture({
       setMeasured({ src: large.thumbnail, width: image.naturalWidth });
   };
   useLayoutEffect(measure, [large.thumbnail]);
-  const isCover = /ytimg\.com|jtvnw\.net|twitchcdn\.net/.test(large.thumbnail ?? "");
-  const isMark = logo || art?.clear || /\.svg(\?|#|$)/i.test(large.thumbnail ?? "");
+  const isCover = /ytimg\.com|jtvnw\.net|twitchcdn\.net/.test(
+    large.thumbnail ?? ""
+  );
+  const isMark =
+    logo || art?.clear || /\.svg(\?|#|$)/i.test(large.thumbnail ?? "");
   const form =
     !large.thumbnail || missing === large.thumbnail
       ? "none"
@@ -153,8 +166,8 @@ export function BigTitle({
       tabIndex={-1}
       title={title}
       className={cn(
-        "line-clamp-3 pb-[.08em] font-semibold text-white text-balance wrap-anywhere outline-none",
-        isLong ? "text-page" : "text-display",
+        "line-clamp-3 pb-[.08em] font-semibold text-balance wrap-anywhere text-white outline-none",
+        isLong ? "text-page" : "text-display"
       )}
     >
       {children}
@@ -162,7 +175,13 @@ export function BigTitle({
   );
 }
 
-export function BigPictureSkeleton({ low, above }: { low?: boolean; above?: ReactNode }) {
+export function BigPictureSkeleton({
+  low,
+  above,
+}: {
+  low?: boolean;
+  above?: ReactNode;
+}) {
   return (
     <div
       role="status"
@@ -175,9 +194,9 @@ export function BigPictureSkeleton({ low, above }: { low?: boolean; above?: Reac
       <div className="big-copy">
         {above}
         <div aria-hidden="true" className="grid gap-4">
-          <span className="h-14 w-4/5 rounded-md bg-muted" />
-          <span className="h-4 w-2/5 rounded-md bg-muted" />
-          <span className="mt-1 h-11 w-36 rounded-md bg-muted" />
+          <span className="bg-muted h-14 w-4/5 rounded-md" />
+          <span className="bg-muted h-4 w-2/5 rounded-md" />
+          <span className="bg-muted mt-1 h-11 w-36 rounded-md" />
         </div>
       </div>
     </div>

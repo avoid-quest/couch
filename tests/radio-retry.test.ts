@@ -1,4 +1,5 @@
 import { expect, jest, test } from "bun:test";
+
 import { createRadioRetry } from "../src/server/radio-retry";
 import { createSession } from "../src/server/session";
 import { openStore } from "../src/server/store";
@@ -40,7 +41,9 @@ test("a station that has played is tried for a minute, one that never did for se
   expect(waits(retry)).toHaveLength(3);
 });
 
-const broken = async (tried: (session: ReturnType<typeof createSession>) => Promise<void>) => {
+const broken = async (
+  tried: (session: ReturnType<typeof createSession>) => Promise<void>
+) => {
   jest.useFakeTimers();
   const store = openStore(":memory:");
   let loads = 0;
@@ -50,10 +53,20 @@ const broken = async (tried: (session: ReturnType<typeof createSession>) => Prom
       if (command.type === "load") loads++;
     },
     () => {},
-    { resolveSource: () => ({ source: "https://radio.example/live", radio: true }) },
+    {
+      resolveSource: () => ({
+        source: "https://radio.example/live",
+        radio: true,
+      }),
+    }
   );
   const tell = (status: PlayerState["status"]) =>
-    session.observe({ ...session.state.player, status, position: 1, error: "gone" });
+    session.observe({
+      ...session.state.player,
+      status,
+      position: 1,
+      error: "gone",
+    });
   try {
     await session.command(enqueue("a"));
     tell("playing");
@@ -76,7 +89,13 @@ const enqueue = (id: string) =>
   ({
     type: "enqueue",
     playNow: true,
-    entry: { id, title: id, source: `radio:${id}`, kind: "radio", endless: true },
+    entry: {
+      id,
+      title: id,
+      source: `radio:${id}`,
+      kind: "radio",
+      endless: true,
+    },
   }) as const;
 
 test("each try knows that the station has played", async () => {

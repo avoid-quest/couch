@@ -1,3 +1,4 @@
+import { dedupeSubtitleTitles } from "@avoid.quest/media/hls";
 import {
   isSourceError,
   SchemaDrift,
@@ -7,38 +8,51 @@ import {
 } from "@avoid.quest/sources";
 import { Effect } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { ExtractionError } from "./media-errors";
-import { dedupeSubtitleTitles } from "@avoid.quest/media/hls";
+
+import { animeSaturnPageUrl } from "../shared/animesaturn";
+import { animeUnityPageUrl, isAnimeUnityHost } from "../shared/animeunity";
+import { movies123PageUrl, movies123SiteOrigin } from "../shared/movies123";
+import type { ExternalSubtitle } from "../shared/protocol";
 import {
   MAX_HLS_MANIFEST_BYTES,
   PLAYLIST_TOO_LARGE,
   RESOLVE_TIMEOUT_MS,
 } from "./kit-video-transport";
-import { videoEffects, type VideoSite } from "./providers/video";
+import { ExtractionError } from "./media-errors";
+import {
+  previewFromStoryboard,
+  vttPreview,
+  type PreviewInput,
+} from "./preview-manifest";
 import { ProviderError } from "./providers/http";
 import { catalogueFetch, sourceItem, withPageCache } from "./providers/source";
+import { videoEffects, type VideoSite } from "./providers/video";
 import { runtime } from "./runtime";
-import { animeSaturnPageUrl } from "../shared/animesaturn";
-import { animeUnityPageUrl, isAnimeUnityHost } from "../shared/animeunity";
-import { movies123PageUrl, movies123SiteOrigin } from "../shared/movies123";
-import type { ExternalSubtitle } from "../shared/protocol";
 import type { WebMediaMetadata } from "./web-media";
-import { previewFromStoryboard, vttPreview, type PreviewInput } from "./preview-manifest";
 
 function playerPolicy(site: VideoSite, page: URL) {
   let embed: URL | undefined;
   return (url: URL, use: "request" | "stream") => {
-    if (url.protocol !== "https:" || url.port || url.username || url.password || url.hash)
+    if (
+      url.protocol !== "https:" ||
+      url.port ||
+      url.username ||
+      url.password ||
+      url.hash
+    )
       return false;
     if (site === "movies123") {
-      if (url.origin === movies123SiteOrigin || url.hostname === "new.vidnest.fun")
+      if (
+        url.origin === movies123SiteOrigin ||
+        url.hostname === "new.vidnest.fun"
+      )
         return use === "request";
       if (url.hostname === "ployan.me") {
         if (!url.pathname.startsWith("/hls/")) return use === "request";
         return (
           !url.search &&
           /^\/hls\/[\da-f]{16}-[\da-f]{24}-(?:[\da-f]{2}){17,1024}\/master\.m3u8$/i.test(
-            url.pathname,
+            url.pathname
           )
         );
       }
@@ -54,14 +68,19 @@ function playerPolicy(site: VideoSite, page: URL) {
         /^cdn\d{1,3}\.megaplay\.su$/.test(url.hostname) &&
         /^\/e\/[a-f\d]{16,128}$/.test(url.pathname)
       )
-        return use === "request" && (!url.search || url.search === "?autoplay=1");
+        return (
+          use === "request" && (!url.search || url.search === "?autoplay=1")
+        );
       return (
         /^(?:cdn\d{1,3}\.megaplay\.su|srv\d{1,3}\.[a-z\d-]+\.streampeaker\.org)$/.test(
-          url.hostname,
+          url.hostname
         ) && /\.(?:m3u8|mp4)$/.test(url.pathname)
       );
     }
-    if (use === "stream" && /^(?:[a-z\d-]+\.)*sweetpixel\.org$/i.test(url.hostname))
+    if (
+      use === "stream" &&
+      /^(?:[a-z\d-]+\.)*sweetpixel\.org$/i.test(url.hostname)
+    )
       return /\.mp4$/i.test(url.pathname);
     if (isAnimeUnityHost(url.hostname)) return use === "request";
     if (!/^vixcloud\.[a-z]{2,63}$/.test(url.hostname)) return false;
@@ -75,7 +94,7 @@ function playerPolicy(site: VideoSite, page: URL) {
     return (
       url.pathname === embed.pathname.replace("/embed/", "/playlist/") &&
       [...url.searchParams.keys()].every((key) =>
-        ["b", "h", "token", "expires", "asn"].includes(key),
+        ["b", "h", "token", "expires", "asn"].includes(key)
       ) &&
       /^[a-f\d]{32}$/i.test(url.searchParams.get("token") ?? "") &&
       /^[1-9]\d{8,12}$/.test(url.searchParams.get("expires") ?? "")
@@ -97,7 +116,7 @@ export function videoResolver(site: VideoSite) {
   return async function resolve(
     value: string,
     signal?: AbortSignal,
-    subtitleLanguage = "",
+    subtitleLanguage = ""
   ): Promise<VideoDeliveryResult> {
     signal?.throwIfAborted();
     const page =
@@ -116,12 +135,14 @@ export function videoResolver(site: VideoSite) {
         site === "animesaturn"
           ? "Choose an AnimeSaturn episode to play."
           : "Choose an episode or film to play.",
-        400,
+        400
       );
     const allowed = playerPolicy(site, page);
     let playerAvailable = true;
     const deadline = AbortSignal.timeout(RESOLVE_TIMEOUT_MS);
-    const cancellation = signal ? AbortSignal.any([deadline, signal]) : deadline;
+    const cancellation = signal
+      ? AbortSignal.any([deadline, signal])
+      : deadline;
     let preview: PreviewInput | undefined;
     const pageFetch = Object.assign(
       async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -135,7 +156,11 @@ export function videoResolver(site: VideoSite) {
             source: site,
             message: "The website sent something Couch can't play.",
           });
-        if (site === "animeunity" && method === "GET" && parsed.pathname.endsWith(".vtt")) {
+        if (
+          site === "animeunity" &&
+          method === "GET" &&
+          parsed.pathname.endsWith(".vtt")
+        ) {
           preview = vttPreview(url);
           return new Response(null, { status: 204 });
         }
@@ -146,12 +171,14 @@ export function videoResolver(site: VideoSite) {
             source: site,
             message: "The website sent something Couch can't play.",
           });
-        if (player && parsed.pathname.startsWith("/hls/")) playerAvailable = true;
+        if (player && parsed.pathname.startsWith("/hls/"))
+          playerAvailable = true;
         const response = await catalogueFetch(input, init);
-        if (lookup) playerAvailable = response.status === 404 || response.status === 410;
+        if (lookup)
+          playerAvailable = response.status === 404 || response.status === 410;
         return response;
       },
-      { preconnect: () => {} },
+      { preconnect: () => {} }
     );
     const [valueItem, media] = await runtime
       .runPromise(
@@ -159,33 +186,41 @@ export function videoResolver(site: VideoSite) {
           withPageCache,
           Effect.updateService(SourceRequestConfig, (config) => ({
             ...config,
-            ...(site === "animeunity" ? { maxBytes: MAX_HLS_MANIFEST_BYTES } : {}),
+            ...(site === "animeunity"
+              ? { maxBytes: MAX_HLS_MANIFEST_BYTES }
+              : {}),
             maxRedirects: 0,
           })),
           Effect.provide(Session.layer),
-          Effect.provideService(FetchHttpClient.Fetch, pageFetch),
+          Effect.provideService(FetchHttpClient.Fetch, pageFetch)
         ),
-        { signal: cancellation },
+        { signal: cancellation }
       )
       .catch((error: unknown) => {
         signal?.throwIfAborted();
         if (deadline.aborted)
-          throw new ExtractionError("The website took too long to respond. Try again.");
+          throw new ExtractionError(
+            "The website took too long to respond. Try again."
+          );
         if (!isSourceError(error)) throw error;
         if (error._tag === "Upstream" && error.maxBytes !== undefined)
           throw new ExtractionError(PLAYLIST_TOO_LARGE);
         if (error._tag === "NetworkError" || error._tag === "Upstream")
-          throw new ExtractionError("The website did not respond. Try again shortly.");
-        if (error._tag === "NotFound") throw new ProviderError("Title not found.", 404);
+          throw new ExtractionError(
+            "The website did not respond. Try again shortly."
+          );
+        if (error._tag === "NotFound")
+          throw new ProviderError("Title not found.", 404);
         throw new ExtractionError(
           site === "animeunity"
             ? "AnimeUnity changed, or this was removed."
-            : "The website doesn't offer this to play. Look for it elsewhere in Search.",
+            : "The website doesn't offer this to play. Look for it elsewhere in Search."
         );
       });
     const { title: name, thumbnail, duration } = sourceItem(site, valueItem);
     const stream = media.primary;
-    if (!stream) throw new ExtractionError("The website doesn't offer this to play.");
+    if (!stream)
+      throw new ExtractionError("The website doesn't offer this to play.");
     const allowedStream = (raw: string) => {
       try {
         return allowed(new URL(raw), "stream");
@@ -197,15 +232,19 @@ export function videoResolver(site: VideoSite) {
       throw new ExtractionError("The website doesn't offer this to play.");
     const safeDelivery: MediaDelivery = {
       ...media,
-      ...(media.video ? { video: media.video.filter((f) => allowedStream(f.url)) } : {}),
-      ...(media.audio ? { audio: media.audio.filter((f) => allowedStream(f.url)) } : {}),
+      ...(media.video
+        ? { video: media.video.filter((f) => allowedStream(f.url)) }
+        : {}),
+      ...(media.audio
+        ? { audio: media.audio.filter((f) => allowedStream(f.url)) }
+        : {}),
     };
     const subtitles = dedupeSubtitleTitles(
       (media.subtitles ?? []).slice(0, 16).map((track) => ({
         source: track.url,
         title: track.label ?? track.language ?? "Subtitles",
         language: track.language,
-      })),
+      }))
     );
     return {
       url: stream.url,

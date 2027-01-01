@@ -17,25 +17,31 @@ export function createHelperUpdates(directory: string) {
   async function read(): Promise<HelperUpdates> {
     if (state.status !== "idle") return snapshot();
     const { selected } = await readStatus(directory);
-    const items = Object.entries(selected).map(([name, choice]): HelperUpdate => {
-      const behind =
-        choice.latest &&
-        (choice.origin === "system" ||
-          choice.version.localeCompare(choice.latest, "en", { numeric: true }) < 0);
-      return {
-        name: name as Helper,
-        version: choice.version,
-        origin: choice.origin,
-        error: behind ? `The latest ${name} (${choice.latest}) was not selected.` : null,
-        status: behind
-          ? "error"
-          : name === "mpv" && choice.origin === "system"
-            ? "system"
-            : choice.latest
-              ? "current"
-              : "compatible",
-      };
-    });
+    const items = Object.entries(selected).map(
+      ([name, choice]): HelperUpdate => {
+        const behind =
+          choice.latest &&
+          (choice.origin === "system" ||
+            choice.version.localeCompare(choice.latest, "en", {
+              numeric: true,
+            }) < 0);
+        return {
+          name: name as Helper,
+          version: choice.version,
+          origin: choice.origin,
+          error: behind
+            ? `The latest ${name} (${choice.latest}) was not selected.`
+            : null,
+          status: behind
+            ? "error"
+            : name === "mpv" && choice.origin === "system"
+              ? "system"
+              : choice.latest
+                ? "current"
+                : "compatible",
+        };
+      }
+    );
     return state.status === "idle" ? { ...snapshot(), items } : snapshot();
   }
 
@@ -52,12 +58,14 @@ export function createHelperUpdates(directory: string) {
       await Promise.all(
         names.map(async (name, index) => {
           state.items[index] = await updateHelper(directory, name);
-        }),
+        })
       );
     })()
       .catch((error: Error) => {
         state.items = state.items.map((item) =>
-          item.status === "checking" ? { ...item, status: "error", error: error.message } : item,
+          item.status === "checking"
+            ? { ...item, status: "error", error: error.message }
+            : item
         );
       })
       .finally(() => {

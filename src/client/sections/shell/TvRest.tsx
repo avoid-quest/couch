@@ -1,10 +1,12 @@
+import { CouchMark } from "@avoid.quest/ui";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CouchMark } from "@avoid.quest/ui";
+
 import { DigitalClock } from "@/components/DigitalClock";
 import { claimKeyPresses } from "@/key-presses";
 import { useSessionGate } from "@/session/session-context";
 import { setTvRestWake } from "@/tv-rest";
+
 import { useTvName } from "./tv-name";
 
 const TV_REST_AFTER_MS = 5 * 60_000;
@@ -40,7 +42,8 @@ export function TvRest({ playing }: { playing: boolean }) {
       if (!waking || !event.isTrusted) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (["click", "auxclick", "pointercancel"].includes(event.type)) waking = false;
+      if (["click", "auxclick", "pointercancel"].includes(event.type))
+        waking = false;
     };
     const press = (event: PointerEvent) => {
       waking = wake();
@@ -71,7 +74,8 @@ export function TvRest({ playing }: { playing: boolean }) {
       unclaim();
       window.removeEventListener("pointerdown", press, true);
       window.removeEventListener("pointermove", wake, true);
-      for (const type of sequence) window.removeEventListener(type, swallow, true);
+      for (const type of sequence)
+        window.removeEventListener(type, swallow, true);
     };
   }, []);
   useEffect(() => {
@@ -82,17 +86,21 @@ export function TvRest({ playing }: { playing: boolean }) {
     const focused = document.activeElement;
     const covered = [...document.body.children].filter(
       (element): element is HTMLElement =>
-        element instanceof HTMLElement && element !== screen.current && !element.inert,
+        element instanceof HTMLElement &&
+        element !== screen.current &&
+        !element.inert
     );
     for (const element of covered) element.inert = true;
     const opened = new MutationObserver((changes) => {
-      if (changes.some((change) => change.addedNodes.length)) restart.current?.();
+      if (changes.some((change) => change.addedNodes.length))
+        restart.current?.();
     });
     opened.observe(document.body, { childList: true });
     return () => {
       opened.disconnect();
       for (const element of covered) element.inert = false;
-      if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+      if (focused instanceof HTMLElement)
+        focused.focus({ preventScroll: true });
     };
   }, [resting]);
   if (!resting) return null;
@@ -100,14 +108,14 @@ export function TvRest({ playing }: { playing: boolean }) {
     <section
       ref={screen}
       aria-label="Resting"
-      className="fixed inset-0 z-70 grid place-items-center bg-background"
+      className="bg-background fixed inset-0 z-70 grid place-items-center"
     >
       <div className="grid justify-items-center gap-6">
         <CouchMark connected={connected} className="size-14" />
-        <DigitalClock className="text-display font-bold text-foreground normal-nums" />
+        <DigitalClock className="text-display text-foreground font-bold normal-nums" />
         <span className="text-body text-muted-foreground">{name}</span>
       </div>
     </section>,
-    document.body,
+    document.body
   );
 }

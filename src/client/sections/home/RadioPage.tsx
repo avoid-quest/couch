@@ -1,26 +1,34 @@
-import { metaLine } from "@/media-caption";
-import { radioLabels } from "../../../shared/radio";
-import { MediaRowsSkeleton } from "@/components/LoadingMedia";
-import { useSessionGate } from "@/session/session-context";
-import { Button, Empty, EmptyContent, EmptyDescription, EmptyHeader } from "@avoid.quest/ui";
-import { useCallback, useState } from "react";
+import {
+  Button,
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+} from "@avoid.quest/ui";
 import { useDebouncedValue } from "@tanstack/react-pacer";
-import { Strip, FilterChoice } from "@/components/ContentFilters";
-import { FilterSelect } from "@/components/FilterSelect";
-import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
-import { PageHeader } from "@/components/PageHeader";
-import { Wall } from "@/components/Shelf";
-import { radioTime } from "@/components/RadioSchedule";
-import { NoPlaylists } from "@/components/NoPlaylists";
-import { HitTile, SourceProblems } from "@/sections/find/Hits";
-import { SearchRadioResults } from "@/sections/find/SearchRadioResults";
-import type { SearchResultSummary } from "@/sections/find/SearchOnlineResults";
-import { SearchHere } from "@/page-field";
-import { useShell } from "@/sections/shell/shell-context";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { radioBrowseLocation, radioBrowseSources } from "@/radio-navigation";
+import { useCallback, useState } from "react";
+
 import { collectionPagination } from "@/collection-pagination";
 import { BrowsePagination } from "@/components/BrowsePagination";
+import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
+import { Strip, FilterChoice } from "@/components/ContentFilters";
+import { FilterSelect } from "@/components/FilterSelect";
+import { MediaRowsSkeleton } from "@/components/LoadingMedia";
+import { NoPlaylists } from "@/components/NoPlaylists";
+import { PageHeader } from "@/components/PageHeader";
+import { radioTime } from "@/components/RadioSchedule";
+import { Wall } from "@/components/Shelf";
+import { metaLine } from "@/media-caption";
+import { SearchHere } from "@/page-field";
+import { radioBrowseLocation, radioBrowseSources } from "@/radio-navigation";
+import { HitTile, SourceProblems } from "@/sections/find/Hits";
+import type { SearchResultSummary } from "@/sections/find/SearchOnlineResults";
+import { SearchRadioResults } from "@/sections/find/SearchRadioResults";
+import { useShell } from "@/sections/shell/shell-context";
+import { useSessionGate } from "@/session/session-context";
+
+import { radioLabels } from "../../../shared/radio";
 
 const sourceLabels = {
   "avoid radio": "Built-in",
@@ -35,12 +43,15 @@ export function RadioPage() {
   const navigate = useNavigate();
   const source =
     radioBrowseSources.find(
-      (value) => value === new URLSearchParams(searchStr).get("radioSource"),
+      (value) => value === new URLSearchParams(searchStr).get("radioSource")
     ) ?? "avoid radio";
-  const filter = typeof search.filter === "string" ? search.filter.slice(0, 200) : "";
+  const filter =
+    typeof search.filter === "string" ? search.filter.slice(0, 200) : "";
   const genre = new URLSearchParams(searchStr).get("genre") ?? "";
   const requestedPage =
-    typeof search.page === "number" && Number.isSafeInteger(search.page) && search.page > 0
+    typeof search.page === "number" &&
+    Number.isSafeInteger(search.page) &&
+    search.page > 0
       ? search.page
       : 1;
   const typed = filter.trim().slice(0, 100);
@@ -55,33 +66,43 @@ export function RadioPage() {
   const report = useCallback(
     (name: string, summary: SearchResultSummary) =>
       setReported((current) => {
-        const unanswered = !summary.hits?.length && (summary.loading || !connected);
+        const unanswered =
+          !summary.hits?.length && (summary.loading || !connected);
         return unanswered && current?.source === name
           ? { ...current, summary: { ...summary, hits: current.summary.hits } }
           : { source: name, asked, summary };
       }),
-    [asked, connected],
+    [asked, connected]
   );
   const summary = reported?.source === source ? reported.summary : null;
-  const loading = !summary || summary.loading || (connected && asked !== wanted);
-  const text = wanted && reported?.asked === wanted ? "" : filter.trim().toLocaleLowerCase();
+  const loading =
+    !summary || summary.loading || (connected && asked !== wanted);
+  const text =
+    wanted && reported?.asked === wanted
+      ? ""
+      : filter.trim().toLocaleLowerCase();
   const labels = (hit: NonNullable<SearchResultSummary["hits"]>[number]) =>
     radioLabels([...(hit.radio?.tags ?? []), ...(hit.radio?.categories ?? [])]);
-  const genres = radioLabels((summary?.hits ?? []).flatMap(labels)).sort((a, b) =>
-    a.localeCompare(b),
+  const genres = radioLabels((summary?.hits ?? []).flatMap(labels)).sort(
+    (a, b) => a.localeCompare(b)
   );
   const hits = (summary?.hits ?? [])
     .filter(
       (hit) =>
-        (!genre || labels(hit).some((label) => label.toLowerCase() === genre.toLowerCase())) &&
+        (!genre ||
+          labels(hit).some(
+            (label) => label.toLowerCase() === genre.toLowerCase()
+          )) &&
         [hit.title, hit.meta, hit.radio?.host, hit.radio?.group, ...labels(hit)]
           .join(" ")
           .toLocaleLowerCase()
-          .includes(text),
+          .includes(text)
     )
     .map((hit) => ({
       ...hit,
-      meta: metaLine(...hit.meta.split(" · ").filter((part) => part !== source)),
+      meta: metaLine(
+        ...hit.meta.split(" · ").filter((part) => part !== source)
+      ),
     }));
   const paging = collectionPagination(hits.length, requestedPage, []);
   const goToPage = (page: number) =>
@@ -94,7 +115,7 @@ export function RadioPage() {
       heading?.scrollIntoView({ block: "start" });
     });
   return (
-    <section data-page="Radio" className="min-w-0 space-y-item">
+    <section data-page="Radio" className="space-y-item min-w-0">
       <PageHeader breadcrumb={<ContentBreadcrumb />} title="Radio" />
       <SearchHere
         label="Radio"
@@ -117,7 +138,10 @@ export function RadioPage() {
               resetScroll: false,
             })
           }
-          options={radioBrowseSources.map((value) => ({ value, label: sourceLabels[value] }))}
+          options={radioBrowseSources.map((value) => ({
+            value,
+            label: sourceLabels[value],
+          }))}
         />
         {(genres.length > 0 || genre) && (
           <FilterSelect
@@ -125,24 +149,35 @@ export function RadioPage() {
             value={genre || "__all"}
             onChange={(value) =>
               void navigate({
-                href: radioBrowseLocation(source, 1, filter, value === "__all" ? "" : value),
+                href: radioBrowseLocation(
+                  source,
+                  1,
+                  filter,
+                  value === "__all" ? "" : value
+                ),
                 resetScroll: false,
               })
             }
             options={[
               { value: "__all", label: "All genres" },
-              ...radioLabels([...genres, ...(genre ? [genre] : [])]).map((value) => ({
-                value,
-                label: value,
-              })),
+              ...radioLabels([...genres, ...(genre ? [genre] : [])]).map(
+                (value) => ({
+                  value,
+                  label: value,
+                })
+              ),
             ]}
           />
         )}
       </Strip>
       <p id="radio-stations" tabIndex={-1} role="status" className="sr-only">
-        {!loading ? `${hits.length} ${hits.length === 1 ? "station" : "stations"}` : ""}
+        {!loading
+          ? `${hits.length} ${hits.length === 1 ? "station" : "stations"}`
+          : ""}
       </p>
-      {connected && loading && !hits.length && <MediaRowsSkeleton label="Loading stations…" />}
+      {connected && loading && !hits.length && (
+        <MediaRowsSkeleton label="Loading stations…" />
+      )}
       {hits.length ? (
         <Wall even label="Radio stations">
           {hits.slice(paging.start, paging.end).map((hit, index) => (
@@ -152,7 +187,8 @@ export function RadioPage() {
               showSource={false}
               meta={hit.meta}
               after={
-                hit.radio?.next && `${radioTime(hit.radio.next.start)} ${hit.radio.next.title}`
+                hit.radio?.next &&
+                `${radioTime(hit.radio.next.start)} ${hit.radio.next.title}`
               }
               pageFirst={index === 0}
             />
@@ -163,13 +199,21 @@ export function RadioPage() {
         page={paging.page}
         pages={paging.pages}
         previous={
-          paging.previous ? radioBrowseLocation(source, paging.page - 1, filter, genre) : undefined
+          paging.previous
+            ? radioBrowseLocation(source, paging.page - 1, filter, genre)
+            : undefined
         }
-        next={paging.next ? radioBrowseLocation(source, paging.page + 1, filter, genre) : undefined}
+        next={
+          paging.next
+            ? radioBrowseLocation(source, paging.page + 1, filter, genre)
+            : undefined
+        }
         disabled={!connected || loading}
         onSelectPage={goToPage}
         onNavigate={(href) => {
-          goToPage(Number(new URL(href, location.origin).searchParams.get("page") ?? 1));
+          goToPage(
+            Number(new URL(href, location.origin).searchParams.get("page") ?? 1)
+          );
         }}
       />
       {summary && <SourceProblems summaries={[[source, summary]]} />}
@@ -177,7 +221,10 @@ export function RadioPage() {
         !summary.error &&
         !hits.length &&
         (!filter && !genre && source === "Radio playlists" ? (
-          <NoPlaylists what="radio playlists" settings="/settings/couch/sources/radio" />
+          <NoPlaylists
+            what="radio playlists"
+            settings="/settings/couch/sources/radio"
+          />
         ) : (
           <Empty>
             <EmptyHeader>

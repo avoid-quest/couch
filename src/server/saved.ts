@@ -1,8 +1,21 @@
 import { setImmediate } from "node:timers/promises";
+
 import { Predicate } from "effect";
-import { keptKinds, savedKinds, type KeptId, type KeptKind, type SavedKind } from "../shared/saved";
+
+import {
+  keptKinds,
+  savedKinds,
+  type KeptId,
+  type KeptKind,
+  type SavedKind,
+} from "../shared/saved";
 import { savedUndoMs, TOO_LATE } from "../shared/undo";
-import { ControllerError, failure, settingField, settingFields } from "./devices";
+import {
+  ControllerError,
+  failure,
+  settingField,
+  settingFields,
+} from "./devices";
 import { moveSaved, openSaved, type SavedTable } from "./saved-order";
 import type { Database } from "./sqlite";
 
@@ -18,22 +31,25 @@ export function takeRows(
   db: Database,
   table: SavedTable,
   asked: Asked[],
-  fit = (row: Row): Row => row,
+  fit = (row: Row): Row => row
 ): Taken | undefined {
   const taken = db.transaction(() =>
     asked.flatMap(({ id, revision }) => {
-      const row = db.query<Row, [string]>(`SELECT * FROM ${table} WHERE id = ?`).get(id);
-      if (!row || (revision !== undefined && row.revision !== revision)) return [];
+      const row = db
+        .query<Row, [string]>(`SELECT * FROM ${table} WHERE id = ?`)
+        .get(id);
+      if (!row || (revision !== undefined && row.revision !== revision))
+        return [];
       db.query(`DELETE FROM ${table} WHERE id = ?`).run(id);
       return [row];
-    }),
+    })
   )();
   if (!taken.length) return;
   const putBack = db.transaction(() => {
     for (const row of taken) {
       const columns = Object.keys(row);
       db.query(
-        `INSERT OR IGNORE INTO ${table} (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
+        `INSERT OR IGNORE INTO ${table} (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`
       ).run(...Object.values(fit(row)));
     }
   });
@@ -52,17 +68,30 @@ export function createSaved({
   const db = openSaved(databasePath);
   const removals = new Map<
     string,
-    { removed: Promise<number>; back: Taken[]; timer: ReturnType<typeof setTimeout> }
+    {
+      removed: Promise<number>;
+      back: Taken[];
+      timer: ReturnType<typeof setTimeout>;
+    }
   >();
   const kept = (value: unknown): KeptId => {
-    const kind = Predicate.isObject(value) && keptKinds.find((kind) => kind === value.kind);
+    const kind =
+      Predicate.isObject(value) &&
+      keptKinds.find((kind) => kind === value.kind);
     if (!kind || typeof value.id !== "string")
       throw new ControllerError("Choose something to move.");
     return { kind, id: value.id };
   };
   const read = (value: unknown): Asked & { kind: SavedKind } => {
-    const kind = Predicate.isObject(value) && savedKinds.find((kind) => kind === value.kind);
-    if (!kind || typeof value.id !== "string" || !value.id || value.id.length > 200)
+    const kind =
+      Predicate.isObject(value) &&
+      savedKinds.find((kind) => kind === value.kind);
+    if (
+      !kind ||
+      typeof value.id !== "string" ||
+      !value.id ||
+      value.id.length > 200
+    )
       throw new ControllerError("Choose something to remove.");
     if (kind === "list" && !Number.isSafeInteger(value.revision))
       throw new ControllerError("Choose the list to delete.");
@@ -84,7 +113,8 @@ export function createSaved({
       for (const { putBack } of back) putBack();
       throw error;
     }
-    if (!back.length) throw new ControllerError("Somebody removed it meanwhile.", 404);
+    if (!back.length)
+      throw new ControllerError("Somebody removed it meanwhile.", 404);
     return back.reduce((sum, { count }) => sum + count, 0);
   };
   return {
@@ -93,17 +123,33 @@ export function createSaved({
       try {
         authorize();
         if (request.method !== "POST")
-          return new Response(null, { status: 405, headers: { Allow: "POST" } });
+          return new Response(null, {
+            status: 405,
+            headers: { Allow: "POST" },
+          });
         if (path === "/api/saved/move") {
-          const { item, past, by } = await settingFields(request, ["item", "past", "by"]);
+          const { item, past, by } = await settingFields(request, [
+            "item",
+            "past",
+            "by",
+          ]);
           authorize();
-          if (by !== -1 && by !== 1) throw new ControllerError("Choose up or down.");
-          const changed = moveSaved(db, { item: kept(item), past: kept(past), by });
+          if (by !== -1 && by !== 1)
+            throw new ControllerError("Choose up or down.");
+          const changed = moveSaved(db, {
+            item: kept(item),
+            past: kept(past),
+            by,
+          });
           if (changed.length) onMove(changed);
           return Response.json({ ok: true });
         }
         if (path === "/api/saved/remove") {
-          const { items, token } = await settingFields(request, ["items", "token"], maxBytes);
+          const { items, token } = await settingFields(
+            request,
+            ["items", "token"],
+            maxBytes
+          );
           authorize();
           if (typeof token !== "string" || !/^[\w-]{16,80}$/.test(token))
             throw new ControllerError("Name the removal.");
@@ -132,7 +178,8 @@ export function createSaved({
           throw new ControllerError("Saved endpoint not found.", 404);
         const token = await settingField(request, "token");
         authorize();
-        const removal = typeof token === "string" ? removals.get(token) : undefined;
+        const removal =
+          typeof token === "string" ? removals.get(token) : undefined;
         if (!removal) throw new ControllerError(TOO_LATE, 410);
         await removal.removed;
         for (let taken = removal.back[0]; taken; taken = removal.back[0]) {

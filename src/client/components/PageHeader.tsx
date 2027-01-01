@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
-import { ChevronLeft } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
+import { ChevronLeft } from "lucide-react";
+import type { ReactNode } from "react";
+
 import { cn } from "@/lib/utils";
 
 export function PageHeader({
@@ -25,8 +26,8 @@ export function PageHeader({
         hidden === true
           ? "sr-only"
           : cn(
-              "min-w-0 flex-1 basis-48 text-page font-semibold break-words outline-none",
-              hidden && "md:sr-only",
+              "text-page min-w-0 flex-1 basis-48 font-semibold break-words outline-none",
+              hidden && "md:sr-only"
             )
       }
     >
@@ -40,7 +41,7 @@ export function PageHeader({
         <Button
           variant="ghost"
           data-back
-          className="-ml-3.5 justify-self-start text-muted-foreground"
+          className="text-muted-foreground -ml-3.5 justify-self-start"
           onClick={back.onClick}
         >
           <ChevronLeft aria-hidden="true" />
@@ -50,7 +51,11 @@ export function PageHeader({
       {breadcrumb}
       <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3">
         {heading}
-        {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
+        {actions && (
+          <div className="flex max-w-full flex-wrap items-center gap-2">
+            {actions}
+          </div>
+        )}
       </div>
     </header>
   );

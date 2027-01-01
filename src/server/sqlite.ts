@@ -10,7 +10,10 @@ import {
 export class Database extends DatabaseSync {
   #statements = new Map<string, StatementSync>();
 
-  query<Row = Record<string, unknown>, P extends SQLInputValue[] = SQLInputValue[]>(sql: string) {
+  query<
+    Row = Record<string, unknown>,
+    P extends SQLInputValue[] = SQLInputValue[],
+  >(sql: string) {
     let statement = this.#statements.get(sql);
     if (!statement) this.#statements.set(sql, (statement = this.prepare(sql)));
     const prepared = statement;
@@ -18,7 +21,8 @@ export class Database extends DatabaseSync {
       all: (...params: P) => prepared.all(...params) as Row[],
       get: (...params: P) => (prepared.get(...params) ?? null) as Row | null,
       run: (...params: P) => prepared.run(...params),
-      iterate: (...params: P) => prepared.iterate(...params) as IterableIterator<Row>,
+      iterate: (...params: P) =>
+        prepared.iterate(...params) as IterableIterator<Row>,
     };
   }
 
@@ -42,7 +46,8 @@ export class Database extends DatabaseSync {
 }
 
 export function openDatabase(path: string, options: DatabaseSyncOptions = {}) {
-  if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  if (path !== ":memory:")
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const db = new Database(path, options);
   db.exec("PRAGMA journal_mode = WAL");
   return db;

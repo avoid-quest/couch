@@ -1,5 +1,11 @@
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { useCallback, useMemo, useRef } from "react";
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { forLaterQuery } from "@/api/for-later";
 import { providerFavoritesQuery, providerPageQuery } from "@/api/providers";
@@ -9,10 +15,14 @@ import { queuePageUrl } from "@/original-page";
 import { useOptionalSessionGate } from "@/session/session-context";
 import { wasAnswered } from "@/session/what-failed";
 import { failed } from "@/toasts";
-import type { ForLaterItem, ForLaterReference } from "../../../shared/for-later";
+
+import type {
+  ForLaterItem,
+  ForLaterReference,
+} from "../../../shared/for-later";
+import type { SavedPlaylist } from "../../../shared/playlists";
 import type { QueueEntry } from "../../../shared/protocol";
 import type { ProviderItem } from "../../../shared/providers";
-import type { SavedPlaylist } from "../../../shared/playlists";
 import type { RadioStation } from "../../../shared/radio";
 import { savedDomains, type KeptId } from "../../../shared/saved";
 import type { HistoryItem } from "../../../shared/viewing";
@@ -32,28 +42,46 @@ const pageOf = (what: Savable) =>
 
 const isPicture = (address: string) => {
   const url = URL.parse(address);
-  return /^https?:$/.test(url?.protocol ?? "") && !url?.username && address.length <= 2048;
+  return (
+    /^https?:$/.test(url?.protocol ?? "") &&
+    !url?.username &&
+    address.length <= 2048
+  );
 };
 type Page = Pick<ProviderItem, "url" | "title" | "thumbnail" | "collection"> & {
   duration?: number | null;
 };
-const referenceTo = ({ url, title, thumbnail, duration, collection }: Page): ForLaterReference => ({
+const referenceTo = ({
+  url,
+  title,
+  thumbnail,
+  duration,
+  collection,
+}: Page): ForLaterReference => ({
   kind: "web",
   url,
   title,
   ...(thumbnail && isPicture(thumbnail) ? { thumbnail } : {}),
-  ...(duration != null && duration >= 0 && duration <= 86_400 ? { duration } : {}),
+  ...(duration != null && duration >= 0 && duration <= 86_400
+    ? { duration }
+    : {}),
   ...(collection
     ? {
         collection: {
           url: collection.url,
-          ...(collection.index === undefined ? {} : { index: collection.index }),
+          ...(collection.index === undefined
+            ? {}
+            : { index: collection.index }),
         },
       }
     : {}),
 });
 
-async function currentPlace(client: QueryClient, credentials: ApiCredentials, item: Found) {
+async function currentPlace(
+  client: QueryClient,
+  credentials: ApiCredentials,
+  item: Found
+) {
   const { collection, provider, url } = item;
   if (collection?.index === undefined) return collection;
   const isEpisodePage = provider === "animeunity";
@@ -63,7 +91,10 @@ async function currentPlace(client: QueryClient, credentials: ApiCredentials, it
       provider,
       isEpisodePage
         ? { url }
-        : { url: collection.url, cursor: providerCollectionCursor(provider, collection) },
+        : {
+            url: collection.url,
+            cursor: providerCollectionCursor(provider, collection),
+          }
     ),
     staleTime: 0,
   });
@@ -71,16 +102,19 @@ async function currentPlace(client: QueryClient, credentials: ApiCredentials, it
     (other) =>
       other.url === url &&
       other.collection?.url === collection.url &&
-      (isEpisodePage || other.collection.index === collection.index),
+      (isEpisodePage || other.collection.index === collection.index)
   );
-  if (!current) throw new Error("This collection changed. Refresh it before saving this item.");
+  if (!current)
+    throw new Error(
+      "This collection changed. Refresh it before saving this item."
+    );
   return current.collection;
 }
 
 async function send(
   client: QueryClient,
   credentials: ApiCredentials,
-  what: Savable,
+  what: Savable
 ): Promise<KeptId> {
   const later = async (reference: ForLaterReference): Promise<KeptId> => {
     const { item } = await apiSend<{ item: { id: string } }>(
@@ -88,7 +122,7 @@ async function send(
       "/api/for-later",
       { reference },
       "POST",
-      20_000,
+      20_000
     );
     return { kind: "later", id: item.id };
   };
@@ -96,7 +130,7 @@ async function send(
     const { station } = await apiSend<{ station: RadioStation }>(
       credentials,
       "/api/radio/favorites",
-      { station: what.item },
+      { station: what.item }
     );
     return { kind: "radio", id: station.id };
   }
@@ -119,15 +153,21 @@ async function send(
   const { item: page } = await apiSend<{ item: ProviderItem }>(
     credentials,
     "/api/providers/favorites",
-    { item },
+    { item }
   );
   return { kind: "provider", id: page.id };
 }
 
-type Lists = { later?: ForLaterItem[]; pages?: ProviderItem[]; stations?: RadioStation[] };
+type Lists = {
+  later?: ForLaterItem[];
+  pages?: ProviderItem[];
+  stations?: RadioStation[];
+};
 function lookUp(what: Savable, { later, pages, stations }: Lists) {
   const station =
-    what.kind === "station" ? what.item.id : what.kind === "queued" && stationIn(what.item);
+    what.kind === "station"
+      ? what.item.id
+      : what.kind === "queued" && stationIn(what.item);
   if (station) {
     const item = stations?.find(({ id }) => id === station);
     return { list: stations, kept: item && ({ kind: "radio", item } as const) };
@@ -147,16 +187,26 @@ export function useSave(credentials: ApiCredentials, isAsked = true) {
   const connected = !!session?.connected;
   const client = useQueryClient();
   const removals = useRemovals(credentials);
-  const followed = { enabled: connected && isAsked, notifyOnChangeProps: ["data" as const] };
+  const followed = {
+    enabled: connected && isAsked,
+    notifyOnChangeProps: ["data" as const],
+  };
   const later = useQuery({ ...forLaterQuery(credentials), ...followed });
-  const pages = useQuery({ ...providerFavoritesQuery(credentials), ...followed });
-  const stations = useQuery({ ...radioFavoritesListQuery(credentials), ...followed });
+  const pages = useQuery({
+    ...providerFavoritesQuery(credentials),
+    ...followed,
+  });
+  const stations = useQuery({
+    ...radioFavoritesListQuery(credentials),
+    ...followed,
+  });
   const save = useMutation({
     mutationFn: async (what: Savable) => {
       const kept = await send(client, credentials, what);
       await client.invalidateQueries({ queryKey: [savedDomains[kept.kind]] });
     },
-    onError: (error, what) => failed("Couldn't save", error, { retry: () => save.mutate(what) }),
+    onError: (error, what) =>
+      failed("Couldn't save", error, { retry: () => save.mutate(what) }),
   });
   const isSaving = save.isPending;
   const saved = useMemo(
@@ -164,7 +214,7 @@ export function useSave(credentials: ApiCredentials, isAsked = true) {
       [later.data?.items, pages.data?.favorites, stations.data?.favorites]
         .map((list) => list?.map(({ id }) => id).join() ?? "unknown")
         .join(";"),
-    [later.data, pages.data, stations.data],
+    [later.data, pages.data, stations.data]
   );
   const acts = useRef({ save: save.mutate, removals });
   acts.current = { save: save.mutate, removals };
@@ -185,7 +235,7 @@ export function useSave(credentials: ApiCredentials, isAsked = true) {
         },
       };
     },
-    [saved, connected, isSaving],
+    [saved, connected, isSaving]
   );
 }
 export type Save = ReturnType<typeof useSave>;
@@ -203,10 +253,12 @@ export function useSaveEvening(credentials: ApiCredentials) {
         "/api/playlists",
         {},
         "POST",
-        30_000,
+        30_000
       );
       await client.invalidateQueries({ queryKey: [savedDomains.list] });
-      session?.offerUndo("Saved", () => removals.takeBack({ kind: "list", id, revision }));
+      session?.offerUndo("Saved", () =>
+        removals.takeBack({ kind: "list", id, revision })
+      );
     },
     onError: (error) =>
       failed("Couldn't save", error, {

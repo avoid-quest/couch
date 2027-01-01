@@ -1,11 +1,11 @@
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import {
   execFileSync,
   type ChildProcess,
   type ExecFileOptions,
   type SpawnOptions,
 } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { WorkerOptions } from "node:worker_threads";
 
 export const executableName = (name: string) =>
@@ -14,7 +14,7 @@ export const executableName = (name: string) =>
 function redirect(
   directory: string,
   journal: string,
-  native?: { path: string; target: string; log: string },
+  native?: { path: string; target: string; log: string }
 ) {
   const cp = process.getBuiltinModule("node:child_process");
   const fs = process.getBuiltinModule("node:fs");
@@ -25,21 +25,38 @@ function redirect(
     execFile = cp.execFile;
   const argumentsFor = (file: string, args: string[]) => {
     if (file === native?.path) return [native.target, args] as const;
-    if (!file.startsWith(directory + sep) || !fs.existsSync(file)) return [file, args] as const;
+    if (!file.startsWith(directory + sep) || !fs.existsSync(file))
+      return [file, args] as const;
     const source = fs.readFileSync(file, "utf8");
-    if (!source.startsWith(`#!${process.execPath}\n`) && !source.startsWith("#!couch-test-node\n"))
+    if (
+      !source.startsWith(`#!${process.execPath}\n`) &&
+      !source.startsWith("#!couch-test-node\n")
+    )
       return [file, args] as const;
     return [
       process.execPath,
-      ["--input-type=commonjs", "--eval", source.replace(/^#![^\n]*\n/, ""), "--", file, ...args],
+      [
+        "--input-type=commonjs",
+        "--eval",
+        source.replace(/^#![^\n]*\n/, ""),
+        "--",
+        file,
+        ...args,
+      ],
     ] as const;
   };
   const record = (child: ChildProcess) => {
     if (child.pid) {
-      fs.appendFileSync(journal, JSON.stringify({ pid: child.pid, closed: false }) + "\n");
+      fs.appendFileSync(
+        journal,
+        JSON.stringify({ pid: child.pid, closed: false }) + "\n"
+      );
       child.once("close", () => {
         if (fs.existsSync(journal))
-          fs.appendFileSync(journal, JSON.stringify({ pid: child.pid, closed: true }) + "\n");
+          fs.appendFileSync(
+            journal,
+            JSON.stringify({ pid: child.pid, closed: true }) + "\n"
+          );
       });
     }
     return child;
@@ -54,7 +71,7 @@ function redirect(
           pid: child.pid,
           cwd: options.cwd ?? process.cwd(),
           args: args.join(" "),
-        }) + "\n",
+        }) + "\n"
       );
     return command !== file ? record(child) : child;
   }) as typeof cp.spawn;
@@ -84,7 +101,10 @@ export function nodeExecutables(
   {
     workers = false,
     native,
-  }: { workers?: boolean; native?: { path: string; target: string; log: string } } = {},
+  }: {
+    workers?: boolean;
+    native?: { path: string; target: string; log: string };
+  } = {}
 ) {
   const journal = join(directory, "fixture-processes.jsonl");
   writeFileSync(journal, "");
@@ -96,7 +116,10 @@ export function nodeExecutables(
     const preload = `data:text/javascript,${encodeURIComponent(`(${redirect.toString()})(${JSON.stringify(directory)}, ${JSON.stringify(journal)}, ${JSON.stringify(native)});`)}`;
     threads.Worker = class extends Worker {
       constructor(file: string | URL, options?: WorkerOptions) {
-        super(file, { ...options, execArgv: [...(options?.execArgv ?? []), "--import", preload] });
+        super(file, {
+          ...options,
+          execArgv: [...(options?.execArgv ?? []), "--import", preload],
+        });
         runningWorkers.add(this);
         this.once("exit", () => runningWorkers.delete(this));
       }
@@ -105,8 +128,14 @@ export function nodeExecutables(
   }
   const active = () => {
     const pids = new Set<number>();
-    for (const line of readFileSync(journal, "utf8").trim().split("\n").filter(Boolean)) {
-      const { pid, closed } = JSON.parse(line) as { pid: number; closed: boolean };
+    for (const line of readFileSync(journal, "utf8")
+      .trim()
+      .split("\n")
+      .filter(Boolean)) {
+      const { pid, closed } = JSON.parse(line) as {
+        pid: number;
+        closed: boolean;
+      };
       if (closed) pids.delete(pid);
       else pids.add(pid);
     }
@@ -126,15 +155,22 @@ export function nodeExecutables(
       return (closing ??= (async () => {
         try {
           const deadline = Date.now() + 3000;
-          while ((active().length || runningWorkers.size) && Date.now() < deadline)
+          while (
+            (active().length || runningWorkers.size) &&
+            Date.now() < deadline
+          )
             await new Promise((resolve) => setTimeout(resolve, 10));
           let children = active();
-          if (children.length && !runningWorkers.size && process.platform !== "win32") {
+          if (
+            children.length &&
+            !runningWorkers.size &&
+            process.platform !== "win32"
+          ) {
             try {
               const states = execFileSync(
                 "ps",
                 ["-o", "pid=,ppid=,stat=", "-p", children.join(",")],
-                { encoding: "utf8", timeout: 1000 },
+                { encoding: "utf8", timeout: 1000 }
               );
               for (const line of states.trim().split("\n")) {
                 const [pid, parent, state] = line.trim().split(/\s+/);
@@ -155,7 +191,9 @@ export function nodeExecutables(
           const killed = Date.now() + 1000;
           while (active().length && Date.now() < killed)
             await new Promise((resolve) => setTimeout(resolve, 10));
-          await Promise.all([...runningWorkers].map((worker) => worker.terminate()));
+          await Promise.all(
+            [...runningWorkers].map((worker) => worker.terminate())
+          );
           return forced;
         } finally {
           restore();

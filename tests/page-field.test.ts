@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
+
 import {
   closePageField,
   pageField,
@@ -10,7 +11,11 @@ afterEach(closePageField);
 
 test("a page's search leaves the field with its page, and what was typed there goes on everywhere", () => {
   let filter = "jazz";
-  const radio = { label: "Radio", value: filter, onChange: (next: string) => void (filter = next) };
+  const radio = {
+    label: "Radio",
+    value: filter,
+    onChange: (next: string) => void (filter = next),
+  };
   showPageField(radio);
   expect(pageField()).toEqual({ page: radio });
   searchEverywhere();

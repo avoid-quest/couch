@@ -1,18 +1,23 @@
-import { DidntLoad } from "@/components/Problem";
-import { memo, type HTMLAttributes, useCallback, useSyncExternalStore } from "react";
+import { Button, ButtonLink } from "@avoid.quest/ui";
 import {
   notifyManager,
   type QueryCacheNotifyEvent,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import {
+  memo,
+  type HTMLAttributes,
+  useCallback,
+  useSyncExternalStore,
+} from "react";
+
 import { iptvGuideQuery, iptvSourcesQuery } from "@/api/iptv";
 import { providerFavoritesQuery } from "@/api/providers";
-import { Button, ButtonLink } from "@avoid.quest/ui";
-import { MediaTile } from "@/components/MediaTile";
 import { providerItemShape } from "@/art-shape";
-import { metaLine } from "@/media-caption";
+import { MediaTile } from "@/components/MediaTile";
 import { usePlayOn } from "@/components/PlayOn";
+import { DidntLoad } from "@/components/Problem";
 import type { MenuAction } from "@/components/RowMenu";
 import { Shelf, ShelfHeading } from "@/components/Shelf";
 import {
@@ -21,10 +26,12 @@ import {
   plainClick,
   useDetailNavigation,
 } from "@/detail-navigation";
-import { browserActions } from "@/original-page";
 import { cn } from "@/lib/utils";
+import { metaLine } from "@/media-caption";
+import { browserActions } from "@/original-page";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
+
 import type { GuideRow } from "../../../shared/iptv";
 import {
   pageSection,
@@ -33,8 +40,12 @@ import {
   type ProviderItem,
 } from "../../../shared/providers";
 import { homeRowLabels, useHomeVerb } from "./home-rows";
+import {
+  channelMeta,
+  useChannelActions,
+  useChannelLogo,
+} from "./live-tv-channels";
 import { RowPlace } from "./RowPlace";
-import { channelMeta, useChannelActions, useChannelLogo } from "./live-tv-channels";
 
 export const shelfLength = 12;
 export const sourceHomes = [
@@ -64,7 +75,13 @@ export const LiveTvRow = memo(function LiveTvRow() {
   const actions = useChannelActions();
   const failed = [guide, lists].find((query) => query.error);
   if (failed && failed.data === undefined)
-    return <DidntLoadShelf title={title} error={failed.error} onRetry={failed.refetch} />;
+    return (
+      <DidntLoadShelf
+        title={title}
+        error={failed.error}
+        onRetry={failed.refetch}
+      />
+    );
   const channels = guide.data?.channels.slice(0, shelfLength) ?? [];
   return (
     <RowPlace
@@ -121,7 +138,8 @@ function ChannelTile({
   );
 }
 
-export const isLiveNow = (item: ProviderItem) => !!item.live && !pageSection(item);
+export const isLiveNow = (item: ProviderItem) =>
+  !!item.live && !pageSection(item);
 
 export const SavedSourceRow = memo(function SavedSourceRow({
   provider,
@@ -137,7 +155,9 @@ export const SavedSourceRow = memo(function SavedSourceRow({
     ...providerFavoritesQuery(credentials),
     enabled: connected,
     select: (saved) =>
-      saved.favorites.filter((item) => item.provider === provider && isLiveNow(item)),
+      saved.favorites.filter(
+        (item) => item.provider === provider && isLiveNow(item)
+      ),
   });
   const name = providerNames[provider];
   const items = favorites.data ?? [];
@@ -186,10 +206,14 @@ export const SavedSourceRow = memo(function SavedSourceRow({
 
 function affectsFailingSources(event: QueryCacheNotifyEvent): boolean {
   const [root, kind] = event.query.queryKey;
-  if (root !== "search" || (kind !== "provider-page" && kind !== "providers")) return false;
+  if (root !== "search" || (kind !== "provider-page" && kind !== "providers"))
+    return false;
   if (event.type === "removed") return true;
   if (event.type === "added") {
-    return event.query.state.dataUpdatedAt > 0 || event.query.state.errorUpdatedAt > 0;
+    return (
+      event.query.state.dataUpdatedAt > 0 ||
+      event.query.state.errorUpdatedAt > 0
+    );
   }
   if (event.type === "updated") {
     const action = event.action.type;
@@ -228,7 +252,7 @@ function useFailingSources() {
         if (affectsFailingSources(event)) batched();
       });
     },
-    [client],
+    [client]
   );
   const failing = useSyncExternalStore(subscribe, read, read);
   return (provider: ProviderId) => failing.split(" ").includes(provider);
@@ -244,7 +268,7 @@ export function SourcesLine() {
       <ul
         data-nav-row
         aria-label="Sources"
-        className="-mx-(--gutter) flex gap-2 overflow-x-auto px-(--gutter) py-1 [scrollbar-width:none] [&>li]:shrink-0"
+        className="-mx-(--gutter) flex [scrollbar-width:none] gap-2 overflow-x-auto px-(--gutter) py-1 [&>li]:shrink-0"
       >
         {sourceHomes.map((provider, index) => (
           <SourceChip
@@ -254,7 +278,9 @@ export function SourcesLine() {
             failing={failing(provider)}
             aria-label={`Open ${providerNames[provider]}`}
             href={collectionLocation({ provider, url: "" })}
-            onClick={() => details.open(collectionLocation({ provider, url: "" }))}
+            onClick={() =>
+              details.open(collectionLocation({ provider, url: "" }))
+            }
           />
         ))}
         {searches.map((provider) => (
@@ -286,20 +312,28 @@ function SourceChip({
   const body = (
     <>
       <span className={cn(failing && "text-muted-foreground")}>{title}</span>
-      {failing && <span className="font-normal text-muted-foreground">Couldn't load</span>}
+      {failing && (
+        <span className="text-muted-foreground font-normal">Couldn't load</span>
+      )}
     </>
   );
   const label =
-    props["aria-label"] && failing ? `${props["aria-label"]}, couldn't load` : props["aria-label"];
+    props["aria-label"] && failing
+      ? `${props["aria-label"]}, couldn't load`
+      : props["aria-label"];
   const press = {
     variant: "secondary",
     ...props,
     "aria-label": label,
   } as const;
   return (
-    <li className="relative flex min-w-0 max-w-full">
+    <li className="relative flex max-w-full min-w-0">
       {href ? (
-        <ButtonLink {...press} href={detailHref(href)} onClick={plainClick(onClick)}>
+        <ButtonLink
+          {...press}
+          href={detailHref(href)}
+          onClick={plainClick(onClick)}
+        >
           {body}
         </ButtonLink>
       ) : (
@@ -323,7 +357,12 @@ export function DidntLoadShelf({
   return (
     <section aria-label={title} className="grid min-w-0">
       <ShelfHeading title={title} />
-      <DidntLoad first title={`${title} didn't load`} error={error} onRetry={onRetry} />
+      <DidntLoad
+        first
+        title={`${title} didn't load`}
+        error={error}
+        onRetry={onRetry}
+      />
     </section>
   );
 }

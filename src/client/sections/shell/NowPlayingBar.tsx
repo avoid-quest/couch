@@ -1,8 +1,10 @@
-import { useState } from "react";
 import { PlayerControl } from "@avoid.quest/ui";
+import { useState } from "react";
+
 import { entryShape } from "@/art-shape";
 import { CoverFrame, MediaArtwork } from "@/components/MediaArtwork";
 import { MediaContext } from "@/components/MediaContext";
+import { shownPlace } from "@/components/place";
 import { PlaybackGear } from "@/components/PlaybackGear";
 import {
   NextButton,
@@ -11,7 +13,6 @@ import {
   StopPlayback,
   ToolVolume,
 } from "@/components/PlaybackTransport";
-import { shownPlace } from "@/components/place";
 import { cn } from "@/lib/utils";
 import { playbackStatus, statusLine } from "@/playback-status";
 import { LiveBar } from "@/sections/live/LiveBar";
@@ -21,6 +22,7 @@ import { useWhatPlays } from "@/sections/now/useWhatPlays";
 import { deviceId } from "@/session/device-id";
 import { livePlayback } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
+
 import type { Action } from "../../../shared/protocol";
 import { BarFrame, barPicture } from "./BarFrame";
 import type { Shown } from "./NoticeLine";
@@ -59,11 +61,15 @@ export function NowPlayingBar({
   const [menu, setMenu] = useState(false);
   const [queue, setQueue] = useState(false);
   const { title, episode, byline, artwork, station } = useWhatPlays();
-  const isHere = state.outputs?.length === 1 && state.outputs[0]?.deviceId === deviceId();
-  const current = state.queue.find((entry) => entry.id === state.currentEntryId);
+  const isHere =
+    state.outputs?.length === 1 && state.outputs[0]?.deviceId === deviceId();
+  const current = state.queue.find(
+    (entry) => entry.id === state.currentEntryId
+  );
   if (!current) return null;
   const props = { state, connected, run };
-  if (livePlayback(state)) return <LiveBar {...props} news={news} onOpen={onOpen} />;
+  if (livePlayback(state))
+    return <LiveBar {...props} news={news} onOpen={onOpen} />;
   const status = statusLine(playbackStatus(state, connected));
   return (
     <BarFrame
@@ -82,7 +88,13 @@ export function NowPlayingBar({
       }
       subtitle={
         <span className="flex min-w-0 items-center gap-x-2">
-          <span className={cn("shrink-0 truncate", isHere && "sm:hidden", status && "hidden")}>
+          <span
+            className={cn(
+              "shrink-0 truncate",
+              isHere && "sm:hidden",
+              status && "hidden"
+            )}
+          >
             {shownPlace(state).name}
           </span>
           <span className="contents max-sm:hidden">
@@ -94,11 +106,15 @@ export function NowPlayingBar({
                 creator={current.creator}
                 collection={current.collection}
                 radio={station}
-                className="min-w-0 shrink flex-nowrap overflow-x-clip text-meta [&_a]:-my-1 [&_a]:block [&_a]:min-h-0 [&_a]:truncate [&_a]:py-1"
+                className="text-meta min-w-0 shrink flex-nowrap overflow-x-clip [&_a]:-my-1 [&_a]:block [&_a]:min-h-0 [&_a]:truncate [&_a]:py-1"
               />
             )}
           </span>
-          <span role="status" className="min-w-0 truncate empty:hidden" title={status}>
+          <span
+            role="status"
+            className="min-w-0 truncate empty:hidden"
+            title={status}
+          >
             {status}
           </span>
         </span>
@@ -116,13 +132,19 @@ export function NowPlayingBar({
             {...props}
             open={menu}
             onOpenChange={setMenu}
-            detailsFocus={() => '[data-now-playing] button[aria-label="Options"]'}
+            detailsFocus={() =>
+              '[data-now-playing] button[aria-label="Options"]'
+            }
           />
         </>
       }
     >
       <PlayerControl onPhone={2}>
-        <PlayButton state={state} connected={connected} iconClassName="size-8" />
+        <PlayButton
+          state={state}
+          connected={connected}
+          iconClassName="size-8"
+        />
       </PlayerControl>
       <StopPlayback {...props} />
     </BarFrame>

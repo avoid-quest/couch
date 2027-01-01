@@ -1,10 +1,12 @@
-import { createPortal } from "react-dom";
+import { Button, Spinner } from "@avoid.quest/ui";
 import { AudioLines, X } from "lucide-react";
-import { Problem } from "@/components/Problem";
+import { createPortal } from "react-dom";
+
 import type { ApiCredentials } from "@/api/client";
+import { Problem } from "@/components/Problem";
+
 import { IdentifiedSongItem } from "./IdentifiedSongItem";
 import { useIdentifySong } from "./useIdentifySong";
-import { Button, Spinner } from "@avoid.quest/ui";
 
 export function IdentifySong({
   credentials,
@@ -17,13 +19,24 @@ export function IdentifySong({
   connected: boolean;
   controls: HTMLElement | null;
 }) {
-  const { identify, cancel, clear, pending, result, error, trigger, cancelControl } =
-    useIdentifySong({ credentials, playbackId, connected });
+  const {
+    identify,
+    cancel,
+    clear,
+    pending,
+    result,
+    error,
+    trigger,
+    cancelControl,
+  } = useIdentifySong({ credentials, playbackId, connected });
   return (
     <>
       {controls &&
         createPortal(
-          <div data-identify-song-controls className="flex items-center gap-0.5">
+          <div
+            data-identify-song-controls
+            className="flex items-center gap-0.5"
+          >
             <Button
               ref={trigger}
               variant="ghost"
@@ -49,7 +62,7 @@ export function IdentifySong({
               </Button>
             )}
           </div>,
-          controls,
+          controls
         )}
       {(pending || result || error) && (
         <div
@@ -57,10 +70,16 @@ export function IdentifySong({
           className="my-3 grid max-w-md min-w-0 gap-2 text-sm text-pretty"
           aria-busy={pending}
         >
-          <div className={result?.track ? "sr-only" : "flex min-w-0 items-center gap-3"}>
+          <div
+            className={
+              result?.track ? "sr-only" : "flex min-w-0 items-center gap-3"
+            }
+          >
             <div className="min-w-0 flex-1">
               <div role="status" aria-live="polite" aria-atomic="true">
-                {pending && <p className="text-muted-foreground">Identifying…</p>}
+                {pending && (
+                  <p className="text-muted-foreground">Identifying…</p>
+                )}
                 {result &&
                   (result.track
                     ? `${result.track.title}${result.track.artist ? `, ${result.track.artist}` : ""}`
@@ -80,7 +99,9 @@ export function IdentifySong({
               </Button>
             )}
           </div>
-          {result?.track && <IdentifiedSongItem entry={result} onDismiss={clear} />}
+          {result?.track && (
+            <IdentifiedSongItem entry={result} onDismiss={clear} />
+          )}
         </div>
       )}
     </>

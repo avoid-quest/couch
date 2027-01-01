@@ -1,11 +1,26 @@
-import { useRef, useState, type ReactNode } from "react";
 import { Button, SearchInput } from "@avoid.quest/ui";
+import { useRef, useState, type ReactNode } from "react";
+
 import { FilterChoice } from "@/components/ContentFilters";
 import { cn } from "@/lib/utils";
-import { arrange, counts, crowded, orderOf, type Filter, type Row } from "@/session/where-it-plays";
+import {
+  arrange,
+  counts,
+  crowded,
+  orderOf,
+  type Filter,
+  type Row,
+} from "@/session/where-it-plays";
+
 import { pageLine } from "./parts";
 
-export function DeviceList({ rows, children }: { rows: Row[]; children: (row: Row) => ReactNode }) {
+export function DeviceList({
+  rows,
+  children,
+}: {
+  rows: Row[];
+  children: (row: Row) => ReactNode;
+}) {
   const [order] = useState(() => orderOf(rows));
   const [filter, setFilter] = useState<Filter | null>(null);
   const [query, setQuery] = useState("");
@@ -13,8 +28,14 @@ export function DeviceList({ rows, children }: { rows: Row[]; children: (row: Ro
   const find = useRef<HTMLDivElement>(null);
   const summary = counts(rows),
     isMany = arrange(rows, order).listed > crowded;
-  const chosen = isMany && summary.some((item) => item.filter === filter) ? filter : null;
-  const { playing, rest, offline } = arrange(rows, order, chosen, isMany ? query : "");
+  const chosen =
+    isMany && summary.some((item) => item.filter === filter) ? filter : null;
+  const { playing, rest, offline } = arrange(
+    rows,
+    order,
+    chosen,
+    isMany ? query : ""
+  );
   const shown = [...playing, ...rest, ...(showsOff ? offline : [])];
   return (
     <>
@@ -29,7 +50,10 @@ export function DeviceList({ rows, children }: { rows: Row[]; children: (row: Ro
             onChange={(event) => setQuery(event.target.value)}
             onClear={() => setQuery("")}
           />
-          <div data-nav-row className="tabs -mx-1 overflow-x-auto [scrollbar-width:none]">
+          <div
+            data-nav-row
+            className="tabs -mx-1 [scrollbar-width:none] overflow-x-auto"
+          >
             <FilterChoice
               label="Show"
               value={chosen ?? undefined}
@@ -53,10 +77,12 @@ export function DeviceList({ rows, children }: { rows: Row[]; children: (row: Ro
       {!showsOff && offline.length > 0 && (
         <Button
           variant="ghost"
-          className={cn(pageLine, "text-xs text-muted-foreground")}
+          className={cn(pageLine, "text-muted-foreground text-xs")}
           onClick={() => setShowsOff(true)}
         >
-          {offline.length === 1 ? "1 device is off" : `${offline.length} devices are off`}
+          {offline.length === 1
+            ? "1 device is off"
+            : `${offline.length} devices are off`}
         </Button>
       )}
       {isMany && !shown.length && !offline.length && (

@@ -1,14 +1,16 @@
-import { isInNotice } from "./toasts";
 import { useEffect, useEffectEvent } from "react";
+
 import type { NavigationKey } from "../shared/protocol";
-import { isTvPresentation } from "./session/presentation";
 import { startHold } from "./hold";
+import { isTvPresentation } from "./session/presentation";
+import { isInNotice } from "./toasts";
 
 const focusable =
   'button, a[href], input, select, textarea, [tabindex="0"], [role="option"], [role^="menuitem"]';
 const portals =
   '[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"], [data-slot="popover-content"]';
-export const isByKeys = () => document.documentElement.hasAttribute("data-keyboard");
+export const isByKeys = () =>
+  document.documentElement.hasAttribute("data-keyboard");
 export const openLayer =
   ':is([role="dialog"], [role="alertdialog"], [role="menu"], [data-slot="popover-content"], [data-slot="select-content"])[data-open]';
 export const sliders = '[role="slider"], input[type="range"]';
@@ -44,7 +46,8 @@ const controlsIn = (scope: HTMLElement) =>
       !element.closest(lineAtTop) &&
       (!remoteNavigation || !element.closest(localOnly)) &&
       !element.matches('[role="tablist"], [role="tabpanel"]') &&
-      (element.tabIndex >= 0 || element.matches('[role="option"], [role^="menuitem"]')),
+      (element.tabIndex >= 0 ||
+        element.matches('[role="option"], [role^="menuitem"]'))
   );
 const entry = (controls: HTMLElement[]) =>
   controls.find((element) => element.matches("[data-page-first]")) ??
@@ -53,7 +56,8 @@ const entry = (controls: HTMLElement[]) =>
 
 const box = (element: Element) =>
   (
-    element.closest(':is([data-slot="slider"], [data-slot="seek-bar"])') ?? element
+    element.closest(':is([data-slot="slider"], [data-slot="seek-bar"])') ??
+    element
   ).getBoundingClientRect();
 
 function focus(element: HTMLElement | undefined) {
@@ -66,7 +70,12 @@ export function returnFocus({
   target,
   relatedTarget,
 }: Pick<FocusEvent, "target" | "relatedTarget">) {
-  if (relatedTarget || !(target instanceof HTMLElement) || !target.matches(":disabled")) return;
+  if (
+    relatedTarget ||
+    !(target instanceof HTMLElement) ||
+    !target.matches(":disabled")
+  )
+    return;
   const saved = new MutationObserver(() => {
     if (target.matches(":disabled")) return;
     saved.disconnect();
@@ -76,7 +85,12 @@ export function returnFocus({
 }
 
 export function keepFocus() {
-  let last: { element: Element; page: Element | null; path: string; place: DOMRect } | null = null;
+  let last: {
+    element: Element;
+    page: Element | null;
+    path: string;
+    place: DOMRect;
+  } | null = null;
   const remember = () => {
     const element = document.activeElement;
     if (element && element !== document.body)
@@ -88,30 +102,47 @@ export function keepFocus() {
       };
   };
   const removed = new MutationObserver(() => {
-    if (!last || last.element.isConnected || document.activeElement !== document.body) return;
+    if (
+      !last ||
+      last.element.isConnected ||
+      document.activeElement !== document.body
+    )
+      return;
     const { page, path, place } = last;
     last = null;
     requestAnimationFrame(() => {
-      const isElsewhere = path !== location.pathname || page?.isConnected === false;
+      const isElsewhere =
+        path !== location.pathname || page?.isConnected === false;
       if (isElsewhere || document.activeElement !== document.body) return;
       const picture = page?.querySelector<HTMLElement>("[data-player-surface]");
       if (picture) return picture.focus({ preventScroll: true });
       const distance = (element: Element) =>
-        Math.hypot(box(element).left - place.left, box(element).top - place.top);
-      focus(controlsIn(navigationScope()).toSorted((a, b) => distance(a) - distance(b))[0]);
+        Math.hypot(
+          box(element).left - place.left,
+          box(element).top - place.top
+        );
+      focus(
+        controlsIn(navigationScope()).toSorted(
+          (a, b) => distance(a) - distance(b)
+        )[0]
+      );
     });
   });
-  for (const event of ["focusin", "click"]) window.addEventListener(event, remember, true);
+  for (const event of ["focusin", "click"])
+    window.addEventListener(event, remember, true);
   removed.observe(document.body, { childList: true, subtree: true });
   return () => {
-    for (const event of ["focusin", "click"]) window.removeEventListener(event, remember, true);
+    for (const event of ["focusin", "click"])
+      window.removeEventListener(event, remember, true);
     removed.disconnect();
   };
 }
 
 export function focusPageControl(scope: HTMLElement) {
   focus(
-    entry(controlsIn(scope)) ?? scope.querySelector<HTMLElement>('h1[tabindex="-1"]') ?? undefined,
+    entry(controlsIn(scope)) ??
+      scope.querySelector<HTMLElement>('h1[tabindex="-1"]') ??
+      undefined
   );
 }
 
@@ -121,7 +152,9 @@ function moveFocus(key: string) {
   const active = document.activeElement;
   if (active instanceof HTMLElement && active.closest(lineAtTop)) {
     const step = key === "ArrowRight" ? 1 : key === "ArrowLeft" ? -1 : 0;
-    const buttons = [...document.querySelectorAll<HTMLElement>(`${lineAtTop} button`)];
+    const buttons = [
+      ...document.querySelectorAll<HTMLElement>(`${lineAtTop} button`),
+    ];
     const beside = step ? buttons[buttons.indexOf(active) + step] : undefined;
     if (beside) focus(beside);
     else active.blur();
@@ -138,8 +171,11 @@ function moveFocus(key: string) {
     return;
   }
   if (key === "ArrowDown" && active.closest(".app-header-controls")) {
-    const first = [...scope.querySelectorAll<HTMLElement>("[data-page-first]")].find(
-      (element) => visible(element) && (!remoteNavigation || !element.closest(localOnly)),
+    const first = [
+      ...scope.querySelectorAll<HTMLElement>("[data-page-first]"),
+    ].find(
+      (element) =>
+        visible(element) && (!remoteNavigation || !element.closest(localOnly))
     );
     if (first) {
       focus(first);
@@ -147,7 +183,9 @@ function moveFocus(key: string) {
     }
   }
   if (key === "ArrowDown" && active.closest(`.player-page :is(${sliders})`)) {
-    const play = scope.querySelector<HTMLElement>(".player-page [data-play-button]");
+    const play = scope.querySelector<HTMLElement>(
+      ".player-page [data-play-button]"
+    );
     if (play && visible(play)) {
       focus(play);
       return;
@@ -172,7 +210,8 @@ function moveFocus(key: string) {
   const sign = key === "ArrowLeft" || key === "ArrowUp" ? -1 : 1;
   const cx = from.x + from.width / 2,
     cy = from.y + from.height / 2;
-  const past = (to: DOMRect) => (sign < 0 ? from.top - to.bottom : to.top - from.bottom);
+  const past = (to: DOMRect) =>
+    sign < 0 ? from.top - to.bottom : to.top - from.bottom;
   const sideways = (to: DOMRect) => {
     const gap = horizontal
       ? Math.max(to.top - from.bottom, from.top - to.bottom)
@@ -180,7 +219,11 @@ function moveFocus(key: string) {
     return gap < 0 ? 0 : gap * 2 + 1000;
   };
   const bar =
-    key === "ArrowUp" ? ".app-header-controls" : key === "ArrowDown" ? ".app-footer" : null;
+    key === "ArrowUp"
+      ? ".app-header-controls"
+      : key === "ArrowDown"
+        ? ".app-footer"
+        : null;
   const later = bar && !active.closest(bar) ? bar : null;
   const below = (element: HTMLElement) => {
     const to = box(element);
@@ -195,21 +238,29 @@ function moveFocus(key: string) {
         (other) =>
           other !== active &&
           !!page?.contains(other) &&
-          strip.compareDocumentPosition(other) === Node.DOCUMENT_POSITION_FOLLOWING &&
-          past(box(other)) >= 0,
+          strip.compareDocumentPosition(other) ===
+            Node.DOCUMENT_POSITION_FOLLOWING &&
+          past(box(other)) >= 0
       );
     }
-    const footer = key === "ArrowDown" ? element.closest<HTMLElement>("[data-nav-footer]") : null;
+    const footer =
+      key === "ArrowDown"
+        ? element.closest<HTMLElement>("[data-nav-footer]")
+        : null;
     return (
       !!footer &&
       !footer.contains(active) &&
       destinations.some(
-        (other) => !footer.contains(other) && footer.parentElement!.contains(other) && below(other),
+        (other) =>
+          !footer.contains(other) &&
+          footer.parentElement!.contains(other) &&
+          below(other)
       )
     );
   };
   const wait = (element: HTMLElement) =>
-    (last(element) ? 100_000 : 0) + (inBar && !inBar.contains(element) ? 50_000 : 0);
+    (last(element) ? 100_000 : 0) +
+    (inBar && !inBar.contains(element) ? 50_000 : 0);
   const ahead = (among: HTMLElement[]) =>
     among
       .filter((element) => element !== active)
@@ -222,66 +273,94 @@ function moveFocus(key: string) {
         const beside = horizontal
           ? to.bottom <= from.top || to.top >= from.bottom
           : !!own?.contains(element) && (past(to) < 0 || penalty > 0);
-        return { element, forward, beside, score: forward + penalty + wait(element) };
+        return {
+          element,
+          forward,
+          beside,
+          score: forward + penalty + wait(element),
+        };
       })
       .filter((candidate) => candidate.forward > 1)
       .sort((a, b) => a.score - b.score);
-  const inLine = (all: ReturnType<typeof ahead>) => all.filter((candidate) => !candidate.beside);
+  const inLine = (all: ReturnType<typeof ahead>) =>
+    all.filter((candidate) => !candidate.beside);
   const forwards = ahead(destinations);
   let candidates = inLine(forwards);
   if (row && !inBar && !candidates.length)
     candidates = forwards.length
       ? forwards
-      : inLine(ahead(controls.filter((element) => row.parentElement?.contains(element))));
+      : inLine(
+          ahead(
+            controls.filter((element) => row.parentElement?.contains(element))
+          )
+        );
   const reach =
     !horizontal && (own || content?.contains(active))
       ? candidates.map((candidate) => {
           const row = candidate.element.closest<HTMLElement>(navigationRow);
           const unit = row && !row.contains(active) ? row : null,
             to = box(unit ?? candidate.element);
-          const sameColumn = content?.contains(active) && content.contains(candidate.element);
+          const sameColumn =
+            content?.contains(active) && content.contains(candidate.element);
           return {
             row: unit,
-            edge: Math.max(0, past(to)) + (sameColumn ? 0 : sideways(to)) + wait(candidate.element),
+            edge:
+              Math.max(0, past(to)) +
+              (sameColumn ? 0 : sideways(to)) +
+              wait(candidate.element),
           };
         })
       : [];
   const nearest = reach.reduce<number>(
     (best, unit, index) => (unit.edge < reach[best]!.edge ? index : best),
-    0,
+    0
   );
   const next = reach[nearest]?.row;
   const best = next
     ? candidates.find((candidate) => next.contains(candidate.element))
     : candidates[nearest];
   const rail =
-    key === "ArrowLeft" && content?.contains(active) && !content.contains(best?.element ?? null)
-      ? controls.find((element) => element.matches('[data-nav-rail] [aria-current="page"]'))
+    key === "ArrowLeft" &&
+    content?.contains(active) &&
+    !content.contains(best?.element ?? null)
+      ? controls.find((element) =>
+          element.matches('[data-nav-rail] [aria-current="page"]')
+        )
       : undefined;
   const tab =
     key === "ArrowUp" && later && best?.element.closest(later)
-      ? [...scope.querySelectorAll<HTMLElement>('.app-header-controls [aria-current="page"]')].find(
-          visible,
-        )
+      ? [
+          ...scope.querySelectorAll<HTMLElement>(
+            '.app-header-controls [aria-current="page"]'
+          ),
+        ].find(visible)
       : undefined;
   const notice =
     key === "ArrowUp" && !best
-      ? [...document.querySelectorAll<HTMLElement>("[data-notice] button")].find(
-          (element) => visible(element) && (!remoteNavigation || !element.closest(localOnly)),
+      ? [
+          ...document.querySelectorAll<HTMLElement>("[data-notice] button"),
+        ].find(
+          (element) =>
+            visible(element) &&
+            (!remoteNavigation || !element.closest(localOnly))
         )
       : undefined;
   focus(rail ?? tab ?? best?.element ?? notice);
 }
 
 const openItemMenu = (target: HTMLElement) =>
-  target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+  target.dispatchEvent(
+    new MouseEvent("contextmenu", { bubbles: true, cancelable: true })
+  );
 
 function sendKey(target: HTMLElement, key: string) {
   const code = key === " " ? "Space" : key;
   target.dispatchEvent(
-    new KeyboardEvent("keydown", { key, code, bubbles: true, cancelable: true }),
+    new KeyboardEvent("keydown", { key, code, bubbles: true, cancelable: true })
   );
-  target.dispatchEvent(new KeyboardEvent("keyup", { key, code, bubbles: true, cancelable: true }));
+  target.dispatchEvent(
+    new KeyboardEvent("keyup", { key, code, bubbles: true, cancelable: true })
+  );
 }
 
 export function applyTvNavigation(key: NavigationKey, remote = true) {
@@ -290,7 +369,7 @@ export function applyTvNavigation(key: NavigationKey, remote = true) {
     remote &&
     key !== "back" &&
     [...document.querySelectorAll<HTMLElement>(portals)].some(
-      (element) => element.closest(localOnly) && rendered(element),
+      (element) => element.closest(localOnly) && rendered(element)
     )
   )
     return true;
@@ -310,7 +389,12 @@ export function applyTvNavigation(key: NavigationKey, remote = true) {
         picture,
         ok
           ? "Enter"
-          : { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" }[key],
+          : {
+              up: "ArrowUp",
+              down: "ArrowDown",
+              left: "ArrowLeft",
+              right: "ArrowRight",
+            }[key]
       );
       return true;
     }
@@ -323,12 +407,17 @@ export function applyTvNavigation(key: NavigationKey, remote = true) {
     if (remote && key !== "back" && target?.closest(localOnly)) {
       if (ok) return true;
       const tablist = target.closest('[role="tablist"]');
-      if (tablist && target.matches('[role="tab"]') && (key === "left" || key === "right")) {
+      if (
+        tablist &&
+        target.matches('[role="tab"]') &&
+        (key === "left" || key === "right")
+      ) {
         const tabs = [...tablist.querySelectorAll<HTMLElement>('[role="tab"]')];
         const index = tabs.indexOf(target),
           direction = key === "left" ? -1 : 1;
         for (let step = 1; step < tabs.length; step++) {
-          const candidate = tabs[(index + direction * step + tabs.length) % tabs.length]!;
+          const candidate =
+            tabs[(index + direction * step + tabs.length) % tabs.length]!;
           if (visible(candidate) && !candidate.closest(localOnly)) {
             focus(candidate);
             return true;
@@ -350,15 +439,18 @@ export function applyTvNavigation(key: NavigationKey, remote = true) {
     } else if (ok) {
       if (
         target.closest(
-          'input[role="combobox"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="tab"], [role="slider"], input[type="range"], [aria-roledescription="sortable"]',
+          'input[role="combobox"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="tab"], [role="slider"], input[type="range"], [aria-roledescription="sortable"]'
         )
       )
         sendKey(target, "Enter");
       else target.click();
     } else {
-      const arrow = { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" }[
-        key
-      ];
+      const arrow = {
+        up: "ArrowUp",
+        down: "ArrowDown",
+        left: "ArrowLeft",
+        right: "ArrowRight",
+      }[key];
       const slider = target.closest(sliders);
       const crossSlider =
         slider &&
@@ -368,7 +460,7 @@ export function applyTvNavigation(key: NavigationKey, remote = true) {
       if (
         crossSlider ||
         target.closest(
-          '[role="combobox"][aria-expanded="false"], input:not([role="combobox"], [type="range"]), textarea, [contenteditable="true"]',
+          '[role="combobox"][aria-expanded="false"], input:not([role="combobox"], [type="range"]), textarea, [contenteditable="true"]'
         )
       )
         moveFocus(arrow);
@@ -383,13 +475,23 @@ export function applyTvNavigation(key: NavigationKey, remote = true) {
 export function useNavigation(onBack: () => void) {
   const back = useEffectEvent(onBack);
   useEffect(() => {
-    const keyboard = () => document.documentElement.setAttribute("data-keyboard", "");
-    const pointer = () => document.documentElement.removeAttribute("data-keyboard");
+    const keyboard = () =>
+      document.documentElement.setAttribute("data-keyboard", "");
+    const pointer = () =>
+      document.documentElement.removeAttribute("data-keyboard");
     const normalizeBack = (event: KeyboardEvent) => {
-      if (event.key !== "BrowserBack" || !isTvPresentation() || event.defaultPrevented) return;
+      if (
+        event.key !== "BrowserBack" ||
+        !isTvPresentation() ||
+        event.defaultPrevented
+      )
+        return;
       event.preventDefault();
       event.stopPropagation();
-      sendKey(event.target instanceof HTMLElement ? event.target : document.body, "Escape");
+      sendKey(
+        event.target instanceof HTMLElement ? event.target : document.body,
+        "Escape"
+      );
     };
     const leave = (event: KeyboardEvent) => {
       if (
@@ -405,13 +507,17 @@ export function useNavigation(onBack: () => void) {
       const tv = isTvPresentation();
       const slider = target?.closest<HTMLElement>(sliders);
       const upright = slider?.getAttribute("aria-orientation") === "vertical";
-      const fader = tv && (upright || slider?.closest("[data-volume]")) ? slider! : null;
+      const fader =
+        tv && (upright || slider?.closest("[data-volume]")) ? slider! : null;
       const vertical = event.key === "ArrowUp" || event.key === "ArrowDown";
-      const choice = target?.closest<HTMLElement>('[data-slot="toggle-group-item"]');
+      const choice = target?.closest<HTMLElement>(
+        '[data-slot="toggle-group-item"]'
+      );
       const choices = [
         ...(choice
           ?.closest('[data-slot="toggle-group"]')
-          ?.querySelectorAll<HTMLElement>('[data-slot="toggle-group-item"]') ?? []),
+          ?.querySelectorAll<HTMLElement>('[data-slot="toggle-group-item"]') ??
+          []),
       ].filter(visible);
       if (
         event.key === "Escape" &&
@@ -423,21 +529,28 @@ export function useNavigation(onBack: () => void) {
         adjust(null);
         return;
       }
-      if (fader && (event.key === "Enter" || (event.key === "Escape" && adjusting === fader)))
+      if (
+        fader &&
+        (event.key === "Enter" ||
+          (event.key === "Escape" && adjusting === fader))
+      )
         adjust(adjusting === fader ? null : fader);
       else if (
         event.key.startsWith("Arrow") &&
         ((choice &&
-          choices.at(event.key === "ArrowDown" || event.key === "ArrowRight" ? -1 : 0) ===
-            choice) ||
+          choices.at(
+            event.key === "ArrowDown" || event.key === "ArrowRight" ? -1 : 0
+          ) === choice) ||
           (fader && !(vertical === upright && adjusting === fader)) ||
           (tv &&
             vertical &&
             ((slider && !fader) ||
-              target?.matches('input:not([role="combobox"], [type="range"])'))) ||
+              target?.matches(
+                'input:not([role="combobox"], [type="range"])'
+              ))) ||
           (tv &&
             target?.matches(
-              '[role="combobox"][aria-expanded="false"], button[aria-haspopup="menu"][aria-expanded="false"]',
+              '[role="combobox"][aria-expanded="false"], button[aria-haspopup="menu"][aria-expanded="false"]'
             )))
       )
         moveFocus(event.key);
@@ -448,7 +561,10 @@ export function useNavigation(onBack: () => void) {
     const release = (event: FocusEvent) => {
       if (event.target === adjusting) adjust(null);
     };
-    let press: { target: HTMLElement; hold: ReturnType<typeof startHold> } | null = null;
+    let press: {
+      target: HTMLElement;
+      hold: ReturnType<typeof startHold>;
+    } | null = null;
     const okDown = (event: KeyboardEvent) => {
       if (event.key !== "Enter") return;
       if (press && event.repeat) {
@@ -475,7 +591,10 @@ export function useNavigation(onBack: () => void) {
       )
         return;
       event.preventDefault();
-      press = { target, hold: startHold(() => document.hasFocus() && openItemMenu(target)) };
+      press = {
+        target,
+        hold: startHold(() => document.hasFocus() && openItemMenu(target)),
+      };
     };
     const okUp = (event: KeyboardEvent) => {
       if (event.key !== "Enter" || !press) return;
@@ -496,7 +615,10 @@ export function useNavigation(onBack: () => void) {
       )
         return;
       const target = event.target instanceof HTMLElement ? event.target : null;
-      if (event.key === "Escape" || (isTvPresentation() && event.key === "BrowserBack")) {
+      if (
+        event.key === "Escape" ||
+        (isTvPresentation() && event.key === "BrowserBack")
+      ) {
         if (lastVisible(portals)) return;
         event.preventDefault();
         if (isInNotice(target)) {
@@ -504,23 +626,33 @@ export function useNavigation(onBack: () => void) {
           return;
         }
         const localBack = [
-          ...navigationScope().querySelectorAll<HTMLButtonElement>("[data-back]"),
+          ...navigationScope().querySelectorAll<HTMLButtonElement>(
+            "[data-back]"
+          ),
         ].find(visible);
         if (localBack) localBack.click();
         else back();
         return;
       }
-      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+      if (
+        !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
+      )
+        return;
       if (
         target?.isContentEditable ||
         target?.closest(
-          'input, textarea, select, video, audio, [role="combobox"], [role="listbox"], [role="menu"], [role="slider"]',
+          'input, textarea, select, video, audio, [role="combobox"], [role="listbox"], [role="menu"], [role="slider"]'
         )
       )
         return;
-      if (!isTvPresentation() && window.getSelection()?.isCollapsed === false) return;
-      if (!isTvPresentation() && target?.matches("[data-player-surface]")) return;
-      if (target?.closest('[role="tablist"]') && ["ArrowLeft", "ArrowRight"].includes(event.key))
+      if (!isTvPresentation() && window.getSelection()?.isCollapsed === false)
+        return;
+      if (!isTvPresentation() && target?.matches("[data-player-surface]"))
+        return;
+      if (
+        target?.closest('[role="tablist"]') &&
+        ["ArrowLeft", "ArrowRight"].includes(event.key)
+      )
         return;
       event.preventDefault();
       moveFocus(event.key);

@@ -1,8 +1,15 @@
 import { memo } from "react";
+
 import { FilterChoice, Strip } from "@/components/ContentFilters";
 import { FilterSelect } from "@/components/FilterSelect";
 import { canReturn, houseSource, type SearchKind } from "@/search-route";
-import { chipScopes, chooseScope, isChosen, type SearchScope } from "@/search-scope";
+import {
+  chipScopes,
+  chooseScope,
+  isChosen,
+  type SearchScope,
+} from "@/search-scope";
+
 import { sourceOrder } from "./search-groups";
 
 const everywhere = "All";
@@ -16,7 +23,7 @@ export const SearchFilters = memo(
     onChange: (scope: SearchScope) => void;
   }) {
     const kinds = chipScopes(scope).flatMap((item) =>
-      item.kind ? [{ ...item, value: item.kind }] : [],
+      item.kind ? [{ ...item, value: item.kind }] : []
     );
     const chosen = kinds.find((item) => isChosen(scope, item));
     const choose = (value: SearchKind | undefined) => {
@@ -49,5 +56,5 @@ export const SearchFilters = memo(
   (before, after) =>
     before.scope.kind === after.scope.kind &&
     before.scope.source === after.scope.source &&
-    before.onChange === after.onChange,
+    before.onChange === after.onChange
 );

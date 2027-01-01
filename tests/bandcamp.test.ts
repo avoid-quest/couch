@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
-import { browseBandcamp, loadBandcampAlbum } from "../src/server/providers/bandcamp";
+
+import {
+  browseBandcamp,
+  loadBandcampAlbum,
+} from "../src/server/providers/bandcamp";
 import {
   browseBandcampFan,
   loadBandcampFan,
@@ -7,10 +11,12 @@ import {
 } from "../src/server/providers/bandcamp-fans";
 import { catalogueTransport } from "../src/server/providers/http";
 
-const SEARCH_URL = "https://bandcamp.com/api/bcsearch_public_api/1/autocomplete_elastic";
+const SEARCH_URL =
+  "https://bandcamp.com/api/bcsearch_public_api/1/autocomplete_elastic";
 const FAN_API_URL = "https://bandcamp.com/api/fancollection/1/collection_items";
 const ARTWORK = "https://f4.bcbits.com/img/a3034736658_10.jpg";
-const STREAM = "https://t4.bcbits.com/stream/42a8/mp3-128/963415949?ts=1796261342";
+const STREAM =
+  "https://t4.bcbits.com/stream/42a8/mp3-128/963415949?ts=1796261342";
 const CHALLENGE = "<!doctype html><title>Client Challenge</title>";
 
 const escapeAttr = (value: unknown) =>
@@ -21,7 +27,11 @@ const escapeAttr = (value: unknown) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
 
-function tralbumHtml(options: { ogUrl: string; jsonLd: unknown; tralbum: unknown }) {
+function tralbumHtml(options: {
+  ogUrl: string;
+  jsonLd: unknown;
+  tralbum: unknown;
+}) {
   return `<!doctype html><html><head>
     <meta property="og:url" content="${options.ogUrl}">
     <script type="application/ld+json">${JSON.stringify(options.jsonLd)}</script>
@@ -51,7 +61,10 @@ const requestUrl = (input: RequestInfo | URL) =>
 
 test("Bandcamp search uses autocomplete_elastic with non-browser User-Agent, filters artists/unsafe links, and deduplicates", async () => {
   const seen: { url: string; init?: RequestInit }[] = [];
-  catalogueTransport.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  catalogueTransport.fetch = (async (
+    input: RequestInfo | URL,
+    init?: RequestInit
+  ) => {
     seen.push({ url: requestUrl(input), init });
     return Response.json({
       auto: {
@@ -65,7 +78,12 @@ test("Bandcamp search uses autocomplete_elastic with non-browser User-Agent, fil
             item_url_path: `https://arsider.bandcamp.com${searchTrack.item_url_path}`,
           },
           searchAlbum,
-          { type: "b", id: 303, name: "Arsider", item_url_root: "https://arsider.bandcamp.com" },
+          {
+            type: "b",
+            id: 303,
+            name: "Arsider",
+            item_url_root: "https://arsider.bandcamp.com",
+          },
           {
             ...searchAlbum,
             id: 404,
@@ -74,7 +92,8 @@ test("Bandcamp search uses autocomplete_elastic with non-browser User-Agent, fil
           {
             ...searchAlbum,
             id: 505,
-            item_url_path: "https://arsider.bandcamp.comhttps://outside.example/album/album",
+            item_url_path:
+              "https://arsider.bandcamp.comhttps://outside.example/album/album",
           },
           {
             ...searchAlbum,
@@ -120,16 +139,23 @@ test("Bandcamp search keeps limits, zero-padded art_id covers, and distinguishes
     });
   }) as typeof fetch;
 
-  await expect(browseBandcamp({ query: "a".repeat(201) })).rejects.toMatchObject({ status: 400 });
-  await expect(browseBandcamp({ query: "burial", cursor: "24" })).rejects.toMatchObject({
+  await expect(
+    browseBandcamp({ query: "a".repeat(201) })
+  ).rejects.toMatchObject({ status: 400 });
+  await expect(
+    browseBandcamp({ query: "burial", cursor: "24" })
+  ).rejects.toMatchObject({
     status: 400,
   });
   expect(calls).toBe(0);
   const full = await browseBandcamp({ query: "a".repeat(200) });
   expect(full.items).toHaveLength(50);
-  expect(full.items[0]?.thumbnail).toBe("https://f4.bcbits.com/img/a0978734060_10.jpg");
+  expect(full.items[0]?.thumbnail).toBe(
+    "https://f4.bcbits.com/img/a0978734060_10.jpg"
+  );
 
-  catalogueTransport.fetch = (async () => Response.json({ auto: { results: [] } })) as typeof fetch;
+  catalogueTransport.fetch = (async () =>
+    Response.json({ auto: { results: [] } })) as typeof fetch;
   expect((await browseBandcamp({ query: "missing" })).items).toEqual([]);
 
   for (const body of [
@@ -140,7 +166,7 @@ test("Bandcamp search keeps limits, zero-padded art_id covers, and distinguishes
   ]) {
     catalogueTransport.fetch = (async () => new Response(body)) as typeof fetch;
     await expect(browseBandcamp({ query: "tycho" })).rejects.toThrow(
-      "Bandcamp's search didn't answer. Try again shortly.",
+      "Bandcamp's search didn't answer. Try again shortly."
     );
   }
 });
@@ -222,7 +248,9 @@ test("Bandcamp track and album pages resolve in one GET, verify streamable audio
         id: 999,
         artist: "Arsider",
         url: "https://arsider.bandcamp.com/track/locked",
-        trackinfo: [{ id: 999, title: "Locked", title_link: "/track/locked", file: null }],
+        trackinfo: [
+          { id: 999, title: "Locked", title_link: "/track/locked", file: null },
+        ],
       },
     }),
     "https://arsider.bandcamp.com/album/subscriber-only": tralbumHtml({
@@ -232,7 +260,14 @@ test("Bandcamp track and album pages resolve in one GET, verify streamable audio
         id: 888,
         artist: "Arsider",
         url: "https://arsider.bandcamp.com/album/subscriber-only",
-        trackinfo: [{ id: 889, title: "Locked 1", title_link: "/track/locked-1", file: null }],
+        trackinfo: [
+          {
+            id: 889,
+            title: "Locked 1",
+            title_link: "/track/locked-1",
+            file: null,
+          },
+        ],
       },
     }),
   };
@@ -241,7 +276,9 @@ test("Bandcamp track and album pages resolve in one GET, verify streamable audio
     const href = requestUrl(input);
     hits.push(href);
     const body = pages[href];
-    return body ? new Response(body) : new Response("Not found", { status: 404 });
+    return body
+      ? new Response(body)
+      : new Response("Not found", { status: 404 });
   }) as typeof fetch;
 
   const trackPage = await browseBandcamp({ url: trackUrl });
@@ -263,22 +300,36 @@ test("Bandcamp track and album pages resolve in one GET, verify streamable audio
   expect(albumPage.title).toBe("A che punto siamo");
   expect(albumPage.subtitle).toBe("Arsider");
   expect(albumPage.description).toBe("Album notes");
-  expect(albumPage.items.map((item) => [item.title, item.url, item.collection?.index])).toEqual([
+  expect(
+    albumPage.items.map((item) => [
+      item.title,
+      item.url,
+      item.collection?.index,
+    ])
+  ).toEqual([
     ["Track One", "https://arsider.bandcamp.com/track/track-1", 0],
     ["Track Two", "https://arsider.bandcamp.com/track/track-2", 1],
   ]);
 
   await expect(
-    browseBandcamp({ url: "https://arsider.bandcamp.com/track/locked" }),
+    browseBandcamp({ url: "https://arsider.bandcamp.com/track/locked" })
   ).rejects.toThrow("only with a Bandcamp account");
   await expect(
-    loadBandcampAlbum("https://arsider.bandcamp.com/album/subscriber-only"),
+    loadBandcampAlbum("https://arsider.bandcamp.com/album/subscriber-only")
   ).rejects.toThrow("This Bandcamp album has no public tracks.");
-  await expect(loadBandcampAlbum(trackUrl)).rejects.toMatchObject({ status: 400 });
+  await expect(loadBandcampAlbum(trackUrl)).rejects.toMatchObject({
+    status: 400,
+  });
 });
 
 test("Bandcamp fan pages browse in one GET, page with POST API, and Play all expands albums concurrently", async () => {
-  const collected = (id: number, type: "a" | "t", host: string, slug: string, tracks?: number) => ({
+  const collected = (
+    id: number,
+    type: "a" | "t",
+    host: string,
+    slug: string,
+    tracks?: number
+  ) => ({
     tralbum_id: id,
     tralbum_type: type,
     item_url: `https://${host}.bandcamp.com/${type === "a" ? "album" : "track"}/${slug}`,
@@ -310,7 +361,11 @@ test("Bandcamp fan pages browse in one GET, page with POST API, and Play all exp
     const slug = albumUrl.split("/").at(-1)!;
     return tralbumHtml({
       ogUrl: albumUrl,
-      jsonLd: { name: `${slug} & co`, byArtist: { name: "label" }, image: ARTWORK },
+      jsonLd: {
+        name: `${slug} & co`,
+        byArtist: { name: "label" },
+        image: ARTWORK,
+      },
       tralbum: {
         id: 500,
         artist: "label",
@@ -327,9 +382,13 @@ test("Bandcamp fan pages browse in one GET, page with POST API, and Play all exp
     });
   };
 
-  catalogueTransport.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  catalogueTransport.fetch = (async (
+    input: RequestInfo | URL,
+    init?: RequestInit
+  ) => {
     const url = requestUrl(input);
-    const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+    const method =
+      init?.method ?? (input instanceof Request ? input.method : "GET");
     const body =
       typeof init?.body === "string"
         ? init.body
@@ -338,7 +397,9 @@ test("Bandcamp fan pages browse in one GET, page with POST API, and Play all exp
           : undefined;
     calls.push({ url, method, body });
     if (url === "https://bandcamp.com/fan")
-      return new Response(`<div id="pagedata" data-blob="${escapeAttr(blob)}"></div>`);
+      return new Response(
+        `<div id="pagedata" data-blob="${escapeAttr(blob)}"></div>`
+      );
     if (url === FAN_API_URL) {
       return Response.json({
         items: [
@@ -351,22 +412,31 @@ test("Bandcamp fan pages browse in one GET, page with POST API, and Play all exp
     }
     if (url === "https://label.bandcamp.com/album/removed")
       return new Response("Not found", { status: 404 });
-    if (url.startsWith("https://label.bandcamp.com/album/")) return new Response(albumPage(url));
+    if (url.startsWith("https://label.bandcamp.com/album/"))
+      return new Response(albumPage(url));
     return new Response("Not found", { status: 404 });
   }) as typeof fetch;
 
   const page = await browseBandcampFan("https://www.bandcamp.com/fan/");
   expect(calls).toHaveLength(1);
-  expect(page.item).toMatchObject({ kind: "collection", url: "https://bandcamp.com/fan" });
+  expect(page.item).toMatchObject({
+    kind: "collection",
+    url: "https://bandcamp.com/fan",
+  });
   expect(page.title).toBe("Bimbo in Lacrime's collection");
   expect(page.items.map((item) => [item.kind, item.title])).toEqual([
     ["collection", "first & co"],
     ["media", "single & co"],
   ]);
-  expect(page.items[0]?.thumbnail).toBe("https://f4.bcbits.com/img/a3758392852_10.jpg");
+  expect(page.items[0]?.thumbnail).toBe(
+    "https://f4.bcbits.com/img/a3758392852_10.jpg"
+  );
   expect(page.nextCursor).toBe("957304/1789822872:3585349819:a::");
 
-  const next = await browseBandcampFan("https://bandcamp.com/fan", page.nextCursor);
+  const next = await browseBandcampFan(
+    "https://bandcamp.com/fan",
+    page.nextCursor
+  );
   expect(calls.at(-1)).toEqual({
     url: FAN_API_URL,
     method: "POST",
@@ -382,16 +452,18 @@ test("Bandcamp fan pages browse in one GET, page with POST API, and Play all exp
     "second & co",
   ]);
   expect(next.nextCursor).toBeUndefined();
-  await expect(browseBandcampFan("https://bandcamp.com/fan", "957304/x&y=1")).rejects.toMatchObject(
-    {
-      status: 400,
-    },
-  );
+  await expect(
+    browseBandcampFan("https://bandcamp.com/fan", "957304/x&y=1")
+  ).rejects.toMatchObject({
+    status: 400,
+  });
 
   calls.length = 0;
   const queued = await loadBandcampFan("https://bandcamp.com/fan");
   expect(calls.some((call) => call.body?.includes('"count":100'))).toBe(true);
-  expect(queued.items.map((item) => [item.title, item.url, item.collection?.index])).toEqual([
+  expect(
+    queued.items.map((item) => [item.title, item.url, item.collection?.index])
+  ).toEqual([
     ["first 1", "https://label.bandcamp.com/track/first-song-1", 0],
     ["first 2", "https://label.bandcamp.com/track/first-song-2", 1],
     ["single & co", "https://artist.bandcamp.com/track/single", undefined],
@@ -401,9 +473,17 @@ test("Bandcamp fan pages browse in one GET, page with POST API, and Play all exp
   ]);
 
   const started = await startBandcampFan("https://bandcamp.com/fan");
-  expect(started.items.map((item) => item.title)).toEqual(["first 1", "first 2", "single & co"]);
+  expect(started.items.map((item) => item.title)).toEqual([
+    "first 1",
+    "first 2",
+    "single & co",
+  ]);
   const more = await started.more;
-  expect(more?.items.map((item) => item.title)).toEqual(["older & co", "second 1", "second 2"]);
+  expect(more?.items.map((item) => item.title)).toEqual([
+    "older & co",
+    "second 1",
+    "second 2",
+  ]);
   expect(more?.short).toBe(true);
 });
 
@@ -416,7 +496,10 @@ test("Play all on a Bandcamp fan's list reads spare releases in place of a faile
     num_streamable_tracks: tracks,
   });
   const first = Object.fromEntries(
-    Array.from({ length: 8 }, (_, index) => [`a${index}`, release(10 + index, `head-${index}`, 1)]),
+    Array.from({ length: 8 }, (_, index) => [
+      `a${index}`,
+      release(10 + index, `head-${index}`, 1),
+    ])
   );
   const blob = {
     fan_data: { fan_id: 1, name: "Fan" },
@@ -430,14 +513,21 @@ test("Play all on a Bandcamp fan's list reads spare releases in place of a faile
   catalogueTransport.fetch = (async (input: RequestInfo | URL) => {
     const url = requestUrl(input);
     if (url === "https://bandcamp.com/fan")
-      return new Response(`<div id="pagedata" data-blob="${escapeAttr(blob)}"></div>`);
+      return new Response(
+        `<div id="pagedata" data-blob="${escapeAttr(blob)}"></div>`
+      );
     if (url === FAN_API_URL) {
       return Response.json({
-        items: [release(100, "gone", 250), release(101, "long", 250), release(102, "spare", 250)],
+        items: [
+          release(100, "gone", 250),
+          release(101, "long", 250),
+          release(102, "spare", 250),
+        ],
         more_available: false,
       });
     }
-    if (url.endsWith("/gone")) return new Response("Not found", { status: 404 });
+    if (url.endsWith("/gone"))
+      return new Response("Not found", { status: 404 });
     const slug = url.split("/").at(-1)!;
     const count = slug.startsWith("head-") ? 1 : 250;
     return new Response(
@@ -456,7 +546,7 @@ test("Play all on a Bandcamp fan's list reads spare releases in place of a faile
             file: { "mp3-128": STREAM },
           })),
         },
-      }),
+      })
     );
   }) as typeof fetch;
 

@@ -1,12 +1,14 @@
-import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { startHelpers } from "../src/server/helpers";
+import { test, type TestContext } from "node:test";
+
 import WebSocket from "ws";
+
+import { startHelpers } from "../src/server/helpers";
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
 import type {
@@ -21,7 +23,8 @@ import { withState } from "./whole-state.fixture";
 async function until(predicate: () => boolean) {
   const deadline = Date.now() + 5_000;
   while (!predicate()) {
-    if (Date.now() > deadline) throw new Error("Expected playback state was not published.");
+    if (Date.now() > deadline)
+      throw new Error("Expected playback state was not published.");
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
@@ -32,19 +35,28 @@ async function fixture(t: TestContext, name = "Test TV") {
   const lines: string[] = [];
   const write = process.stdout.write.bind(process.stdout);
   let partial = "";
-  t.mock.method(process.stdout, "write", (chunk: string | Uint8Array, ...args: unknown[]) => {
-    const complete = (
-      partial + (typeof chunk === "string" ? chunk : Buffer.from(chunk).toString())
-    ).split("\n");
-    partial = complete.pop()!;
-    lines.push(...complete);
-    return Reflect.apply(write, undefined, [chunk, ...args]);
-  });
+  t.mock.method(
+    process.stdout,
+    "write",
+    (chunk: string | Uint8Array, ...args: unknown[]) => {
+      const complete = (
+        partial +
+        (typeof chunk === "string" ? chunk : Buffer.from(chunk).toString())
+      ).split("\n");
+      partial = complete.pop()!;
+      lines.push(...complete);
+      return Reflect.apply(write, undefined, [chunk, ...args]);
+    }
+  );
   const fetch = globalThis.fetch;
-  t.mock.method(globalThis, "fetch", (input: RequestInfo | URL, init?: RequestInit) =>
-    new URL(input instanceof Request ? input.url : String(input)).hostname === "127.0.0.1"
-      ? fetch(input, init)
-      : Promise.resolve(new Response(null, { status: 503 })),
+  t.mock.method(
+    globalThis,
+    "fetch",
+    (input: RequestInfo | URL, init?: RequestInit) =>
+      new URL(input instanceof Request ? input.url : String(input)).hostname ===
+      "127.0.0.1"
+        ? fetch(input, init)
+        : Promise.resolve(new Response(null, { status: 503 }))
   );
   const store = openStore(databasePath, true),
     deviceId = "t".repeat(43);
@@ -61,17 +73,23 @@ async function fixture(t: TestContext, name = "Test TV") {
   const connect = async (deviceId: string, token: string) => {
     const socket = new WebSocket(
       `${hub.origin.replace("http:", "ws:")}/api/ws?token=${token}&device=${deviceId}`,
-      { headers: { Origin: hub.origin } },
+      { headers: { Origin: hub.origin } }
     );
     sockets.push(socket);
     const commands: PlaybackCommand[] = [],
-      pending = new Map<string, (message: Extract<ServerMessage, { type: "result" }>) => void>();
+      pending = new Map<
+        string,
+        (message: Extract<ServerMessage, { type: "result" }>) => void
+      >();
     let state: SessionState | undefined,
       sequence = 0;
     await new Promise<void>((resolve, reject) => {
       socket.once("error", reject);
       socket.onmessage = (event) => {
-        const message = withState(socket, JSON.parse(String(event.data)) as ServerMessage);
+        const message = withState(
+          socket,
+          JSON.parse(String(event.data)) as ServerMessage
+        );
         if (message.type === "state") {
           state = message.state;
           resolve();
@@ -107,7 +125,7 @@ async function fixture(t: TestContext, name = "Test TV") {
               speed: 1,
               ...player,
             },
-          }),
+          })
         ),
       barrier: () => command({ type: "volume", volume: 100 }),
     };
@@ -139,13 +157,15 @@ async function fixture(t: TestContext, name = "Test TV") {
             deviceId,
           })
         ).ok,
-        true,
+        true
       );
       await until(() => tv.commands.some((command) => command.type === "load"));
       return tv.commands.find((command) => command.type === "load")!.playbackId;
     },
     errors: () =>
-      lines.filter((line) => /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z player error /.test(line)),
+      lines.filter((line) =>
+        /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z player error /.test(line)
+      ),
   };
 }
 
@@ -168,18 +188,18 @@ test(
     const line = errors[0]!;
     assert.match(
       line,
-      /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z player error [\da-f-]{8} on Test TV host=127\.0\.0\.1: /,
+      /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z player error [\da-f-]{8} on Test TV host=127\.0\.0\.1: /
     );
     assert.deepEqual(
       [...line]
         .filter((char) => /[\p{Cc}\u2028\u2029]/u.test(char))
         .map((char) => char.codePointAt(0)),
       [],
-      "No control or line separator can reach the log",
+      "No control or line separator can reach the log"
     );
     assert.match(
       line,
-      /Input refused for device line paragraph media\.example auth\.example direct\.example/,
+      /Input refused for device line paragraph media\.example auth\.example direct\.example/
     );
     assert.ok(line.length < 420, "Error evidence stays bounded");
     for (const secret of [
@@ -193,7 +213,7 @@ test(
       "/file",
     ])
       assert.equal(line.includes(secret), false, `Log must omit ${secret}`);
-  },
+  }
 );
 
 test(
@@ -203,20 +223,31 @@ test(
     const f = await fixture(t),
       playbackId = await f.start();
     const urls = ["'", "\t", "\u2028", "\u2029"].map(
-      (separator) => `https://media.example/movie${separator}/private.m3u8?sig=synthetic-secret`,
+      (separator) =>
+        `https://media.example/movie${separator}/private.m3u8?sig=synthetic-secret`
     );
     for (const [index, url] of urls.entries())
       for (const quoted of [url, `'${url}'`, `"${url}"`]) {
-        f.report({ playbackId, status: "error", error: `Input refused case ${index} ${quoted}` });
+        f.report({
+          playbackId,
+          status: "error",
+          error: `Input refused case ${index} ${quoted}`,
+        });
         await f.barrier();
       }
     assert.equal(f.errors().length, 12);
     for (const line of f.errors()) {
       assert.match(line, /media\.example/);
-      for (const secret of ["movie", "private", "sig=", "synthetic-secret", "https://"])
+      for (const secret of [
+        "movie",
+        "private",
+        "sig=",
+        "synthetic-secret",
+        "https://",
+      ])
         assert.equal(line.includes(secret), false, `Log must omit ${secret}`);
     }
-  },
+  }
 );
 
 test(
@@ -233,10 +264,13 @@ test(
       [...line]
         .filter((char) => /[\p{Cc}\u2028\u2029]/u.test(char))
         .map((char) => char.codePointAt(0)),
-      [],
+      []
     );
-    assert.match(line, / on Test TV label host=127\.0\.0\.1: Picture input refused$/);
-  },
+    assert.match(
+      line,
+      / on Test TV label host=127\.0\.0\.1: Picture input refused$/
+    );
+  }
 );
 
 test(
@@ -248,13 +282,16 @@ test(
     const username = "synthetic-private-user",
       url = `https://${username}:synthetic-password@media.example/private?sig=synthetic-query`;
     const prefix =
-      "Decoder input refused: ".padEnd(300 - `https://${username}`.length - 1, "x") + " ";
+      "Decoder input refused: ".padEnd(
+        300 - `https://${username}`.length - 1,
+        "x"
+      ) + " ";
     f.report({ playbackId, status: "error", error: prefix + url });
     await f.barrier();
     assert.equal(f.errors().length, 1);
     assert.equal(f.errors()[0]!.includes(username), false);
     assert.equal(f.state.player.error?.includes(username), false);
-  },
+  }
 );
 
 test(
@@ -263,29 +300,39 @@ test(
   async (t) => {
     const source = createServer((request, response) => {
       const name = request.url!.slice(1);
-      if (name === "2.ts") response.writeHead(500, { "Content-Type": "text/html" }).end();
-      else if (name === "1.ts") response.writeHead(200, { "Content-Type": "video/mp2t" }).end("1");
+      if (name === "2.ts")
+        response.writeHead(500, { "Content-Type": "text/html" }).end();
+      else if (name === "1.ts")
+        response.writeHead(200, { "Content-Type": "video/mp2t" }).end("1");
       else
         response
           .writeHead(200, { "Content-Type": "application/vnd.apple.mpegurl" })
           .end(
-            "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n1.ts\n#EXTINF:6,\n2.ts\n#EXT-X-ENDLIST\n",
+            "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n1.ts\n#EXTINF:6,\n2.ts\n#EXT-X-ENDLIST\n"
           );
     });
-    await new Promise<void>((resolve) => source.listen(0, "127.0.0.1", resolve));
+    await new Promise<void>((resolve) =>
+      source.listen(0, "127.0.0.1", resolve)
+    );
     t.after(() => source.close());
     const f = await fixture(t);
     const { port } = source.address() as AddressInfo;
     await f.command({
       type: "enqueue",
-      entry: { id: "film", title: "Film", source: `http://127.0.0.1:${port}/film.m3u8` },
+      entry: {
+        id: "film",
+        title: "Film",
+        source: `http://127.0.0.1:${port}/film.m3u8`,
+      },
       playNow: true,
       deviceId: "t".repeat(43),
     });
     await until(() => f.commands.some((command) => command.type === "load"));
     const load = f.commands.find((command) => command.type === "load")!;
     const playlist = await (await fetch(load.source)).text();
-    const next = playlist.split("\n").filter((line) => line && !line.startsWith("#"))[1]!;
+    const next = playlist
+      .split("\n")
+      .filter((line) => line && !line.startsWith("#"))[1]!;
     const ask = async () => assert.equal((await fetch(next)).status, 404);
     const { playbackId } = load;
     f.report({ playbackId, status: "playing" });
@@ -298,11 +345,14 @@ test(
     await f.barrier();
     await ask();
     await until(() => f.state.player.status === "error");
-    assert.match(f.state.player.error!, /^This doesn't play at the website right now\./);
+    assert.match(
+      f.state.player.error!,
+      /^This doesn't play at the website right now\./
+    );
     assert.equal(f.errors().length, 1);
     await until(() => f.commands.some((command) => command.type === "stop"));
     f.report({ playbackId, status: "loading" });
     await f.barrier();
     assert.equal(f.state.player.status, "error");
-  },
+  }
 );

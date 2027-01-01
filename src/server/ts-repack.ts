@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { useHelper } from "./helpers";
 import { serve, type Listener } from "./http";
 
@@ -32,20 +33,28 @@ export function createRepacks(wanted: (playbackId: string) => boolean) {
     repack.child?.kill("SIGKILL");
   };
   const sweep = setInterval(() => {
-    for (const playbackId of repacks.keys()) if (!wanted(playbackId)) stop(playbackId);
+    for (const playbackId of repacks.keys())
+      if (!wanted(playbackId)) stop(playbackId);
   }, sweepMs);
   sweep.unref();
 
   const respond = async (request: Request) => {
-    const [token = "", file = ""] = new URL(request.url).pathname.split("/").slice(1);
+    const [token = "", file = ""] = new URL(request.url).pathname
+      .split("/")
+      .slice(1);
     const repack = [...repacks.values()].find((item) => item.token === token);
-    if (!repack?.directory || !/^(?:stream\.m3u8|segment-\d{9,}\.ts)$/.test(file))
+    if (
+      !repack?.directory ||
+      !/^(?:stream\.m3u8|segment-\d{9,}\.ts)$/.test(file)
+    )
       return new Response(null, { status: 404 });
     const body = await readFile(join(repack.directory, file)).catch(() => null);
     if (!body) return new Response(null, { status: 404 });
     return new Response(body, {
       headers: {
-        "Content-Type": file.endsWith(".m3u8") ? "application/vnd.apple.mpegurl" : "video/mp2t",
+        "Content-Type": file.endsWith(".m3u8")
+          ? "application/vnd.apple.mpegurl"
+          : "video/mp2t",
         "Cache-Control": "no-store",
       },
     });
@@ -66,10 +75,12 @@ export function createRepacks(wanted: (playbackId: string) => boolean) {
 
   const run = async (repack: Repack, source: string) => {
     const ffmpeg = await useHelper("ffmpeg");
-    const directory = await mkdtemp(join(tmpdir(), "couch-ts-repack-")).catch((error) => {
-      ffmpeg.release();
-      throw error;
-    });
+    const directory = await mkdtemp(join(tmpdir(), "couch-ts-repack-")).catch(
+      (error) => {
+        ffmpeg.release();
+        throw error;
+      }
+    );
     if (repack.stopped) {
       ffmpeg.release();
       await rm(directory, { recursive: true, force: true });
@@ -102,19 +113,23 @@ export function createRepacks(wanted: (playbackId: string) => boolean) {
         "segment-%09d.ts",
         "stream.m3u8",
       ],
-      { cwd: directory, stdio: "ignore" },
+      { cwd: directory, stdio: "ignore" }
     ));
     child.once("error", () => {});
-    repack.exited = new Promise<void>((resolve) => child.once("close", () => resolve())).then(
-      async () => {
-        ffmpeg.release();
-        for (const [playbackId, item] of repacks) if (item === repack) repacks.delete(playbackId);
-        repack.stopped = true;
-        await rm(directory, { recursive: true, force: true });
-      },
-    );
+    repack.exited = new Promise<void>((resolve) =>
+      child.once("close", () => resolve())
+    ).then(async () => {
+      ffmpeg.release();
+      for (const [playbackId, item] of repacks)
+        if (item === repack) repacks.delete(playbackId);
+      repack.stopped = true;
+      await rm(directory, { recursive: true, force: true });
+    });
     while (!repack.stopped) {
-      const playlist = await readFile(join(directory, "stream.m3u8"), "utf8").catch(() => "");
+      const playlist = await readFile(
+        join(directory, "stream.m3u8"),
+        "utf8"
+      ).catch(() => "");
       if (playlist.includes("#EXTINF:")) {
         repack.listed = true;
         return `${await origin()}/${repack.token}/stream.m3u8`;
@@ -147,11 +162,17 @@ export function createRepacks(wanted: (playbackId: string) => boolean) {
           repack.ready!,
           new Promise<never>((_, reject) => {
             signal.throwIfAborted();
-            signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+            signal.addEventListener("abort", () => reject(signal.reason), {
+              once: true,
+            });
           }),
         ]);
       } finally {
-        if (!--repack.waiting && !repack.listed && repacks.get(playbackId) === repack)
+        if (
+          !--repack.waiting &&
+          !repack.listed &&
+          repacks.get(playbackId) === repack
+        )
           stop(playbackId);
       }
     },

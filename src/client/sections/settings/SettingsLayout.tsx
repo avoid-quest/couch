@@ -1,13 +1,23 @@
-import { useRef, type ReactNode } from "react";
+import { ButtonLink } from "@avoid.quest/ui";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { ButtonLink } from "@avoid.quest/ui";
+import { useRef, type ReactNode } from "react";
+
 import { cn } from "@/lib/utils";
 import { useSessionGate } from "@/session/session-context";
-import { settingsPages, type SettingsPage } from "../../../shared/settings-pages";
-import { SettingsNav } from "./SettingsNav";
+
+import {
+  settingsPages,
+  type SettingsPage,
+} from "../../../shared/settings-pages";
 import { useFoundSetting } from "./found-setting";
-import { pageLabel, useCanOpen, useCaretakers, useSettingsScope } from "./settings-scope";
+import {
+  pageLabel,
+  useCanOpen,
+  useCaretakers,
+  useSettingsScope,
+} from "./settings-scope";
+import { SettingsNav } from "./SettingsNav";
 
 export function SettingsLayout({
   section,
@@ -29,7 +39,11 @@ export function SettingsLayout({
         to: settingsPages.sources.path,
         focus: `[data-settings-content] a[href="${settingsPages[section].path}"]`,
       }
-    : { label: "Settings", to: "/settings", focus: `[data-settings-page="${section}"]` };
+    : {
+        label: "Settings",
+        to: "/settings",
+        focus: `[data-settings-page="${section}"]`,
+      };
   return (
     <section
       aria-label="Settings"
@@ -39,7 +53,7 @@ export function SettingsLayout({
       <SettingsNav active={section} />
       <div
         ref={content}
-        className="min-w-0 max-w-3xl"
+        className="max-w-3xl min-w-0"
         data-nav-content
         data-settings-content
         data-tv-local-only={isSource ? "" : undefined}
@@ -51,17 +65,20 @@ export function SettingsLayout({
             !["Escape", "BrowserBack"].includes(event.key)
           )
             return;
-          if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target))
+          if (
+            !(event.target instanceof Node) ||
+            !event.currentTarget.contains(event.target)
+          )
             return;
           const navigation = [
             ...document.querySelectorAll<HTMLElement>(
-              `[data-nav-rail] [data-settings-page="${section}"]`,
+              `[data-nav-rail] [data-settings-page="${section}"]`
             ),
           ].find(
             (element) =>
               element.getClientRects().length > 0 &&
               !element.matches(":disabled") &&
-              !element.closest("[inert]"),
+              !element.closest("[inert]")
           );
           navigation?.focus();
           if (document.activeElement !== navigation) return;
@@ -75,14 +92,20 @@ export function SettingsLayout({
             size="icon"
             data-back
             aria-label={`Back to ${back.label}`}
-            className={cn("-ml-2 touch:-ml-3", !isSource && "md:hidden")}
+            className={cn("touch:-ml-3 -ml-2", !isSource && "md:hidden")}
             render={
-              <Link to={back.to} state={{ detailFocus: { selector: back.focus, index: 0 } }} />
+              <Link
+                to={back.to}
+                state={{ detailFocus: { selector: back.focus, index: 0 } }}
+              />
             }
           >
             <ArrowLeft aria-hidden="true" className="size-5" />
           </ButtonLink>
-          <h1 tabIndex={-1} className="min-w-0 text-page font-semibold break-words outline-none">
+          <h1
+            tabIndex={-1}
+            className="text-page min-w-0 font-semibold break-words outline-none"
+          >
             {pageLabel(section)}
           </h1>
         </header>

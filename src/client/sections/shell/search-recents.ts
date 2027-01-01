@@ -1,9 +1,14 @@
-const key = (installationId: string) => `couch.search-recents:${installationId}`;
+const key = (installationId: string) =>
+  `couch.search-recents:${installationId}`;
 export const readSearchRecents = (installationId: string): string[] => {
   try {
-    const stored: unknown = JSON.parse(localStorage.getItem(key(installationId)) ?? "[]");
+    const stored: unknown = JSON.parse(
+      localStorage.getItem(key(installationId)) ?? "[]"
+    );
     return Array.isArray(stored)
-      ? stored.filter((entry): entry is string => typeof entry === "string").slice(0, 8)
+      ? stored
+          .filter((entry): entry is string => typeof entry === "string")
+          .slice(0, 8)
       : [];
   } catch {
     return [];
@@ -13,7 +18,7 @@ export function rememberSearch(installationId: string, query: string) {
   const next = [
     query,
     ...readSearchRecents(installationId).filter(
-      (entry) => entry.toLocaleLowerCase() !== query.toLocaleLowerCase(),
+      (entry) => entry.toLocaleLowerCase() !== query.toLocaleLowerCase()
     ),
   ].slice(0, 8);
   return write(installationId, next);
@@ -21,7 +26,9 @@ export function rememberSearch(installationId: string, query: string) {
 export const forgetSearch = (installationId: string, query?: string) =>
   write(
     installationId,
-    query === undefined ? [] : readSearchRecents(installationId).filter((entry) => entry !== query),
+    query === undefined
+      ? []
+      : readSearchRecents(installationId).filter((entry) => entry !== query)
   );
 function write(installationId: string, recents: string[]) {
   try {

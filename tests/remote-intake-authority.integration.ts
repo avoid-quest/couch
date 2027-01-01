@@ -1,9 +1,16 @@
-import { catalogueTransport } from "../src/server/providers/http";
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
+import { catalogueTransport } from "../src/server/providers/http";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
 
-for (const change of ["selection", "disconnect", "consent", "unchanged", "explicit"] as const) {
+for (const change of [
+  "selection",
+  "disconnect",
+  "consent",
+  "unchanged",
+  "explicit",
+] as const) {
   test(
     `catalogue preparation retains its original Remote target (${change})`,
     { timeout: 15_000 },
@@ -19,10 +26,13 @@ for (const change of ["selection", "disconnect", "consent", "unchanged", "explic
           type: "enqueue",
           entry: { id: "original", title: "Original", source },
           playNow: true,
-        }),
+        })
       );
       await until(() =>
-        tv.messages.some((message) => message.type === "player" && message.command.type === "load"),
+        tv.messages.some(
+          (message) =>
+            message.type === "player" && message.command.type === "load"
+        )
       );
       tv.report({ status: "paused" });
       await until(() => tv.state.player.status === "paused");
@@ -30,13 +40,20 @@ for (const change of ["selection", "disconnect", "consent", "unchanged", "explic
       const entered = Promise.withResolvers<void>(),
         response = Promise.withResolvers<Response>();
       const localFetch = globalThis.fetch;
-      t.mock.method(catalogueTransport, "fetch", (input: RequestInfo | URL, init?: RequestInit) => {
-        if (String(input) === `https://www.raiplay.it/programmi/authority-${change}.json`) {
-          entered.resolve();
-          return response.promise;
+      t.mock.method(
+        catalogueTransport,
+        "fetch",
+        (input: RequestInfo | URL, init?: RequestInit) => {
+          if (
+            String(input) ===
+            `https://www.raiplay.it/programmi/authority-${change}.json`
+          ) {
+            entered.resolve();
+            return response.promise;
+          }
+          return localFetch(input, init);
         }
-        return localFetch(input, init);
-      });
+      );
       const pending = phone.command(
         {
           type: "enqueueProvider",
@@ -44,9 +61,11 @@ for (const change of ["selection", "disconnect", "consent", "unchanged", "explic
           shape: "playlist",
           url: `https://www.raiplay.it/programmi/authority-${change}`,
           playNow: false,
-          ...(change === "explicit" ? { playNow: true, deviceId: other.id } : {}),
+          ...(change === "explicit"
+            ? { playNow: true, deviceId: other.id }
+            : {}),
         },
-        tv.id,
+        tv.id
       );
       await entered.promise;
       if (change === "selection" || change === "explicit")
@@ -54,52 +73,70 @@ for (const change of ["selection", "disconnect", "consent", "unchanged", "explic
       if (change === "disconnect") {
         tv.socket.terminate();
         await until(
-          () => phone.state.devices?.find((device) => device.id === tv.id)?.online === false,
+          () =>
+            phone.state.devices?.find((device) => device.id === tv.id)
+              ?.online === false
         );
       }
       if (change === "consent")
-        resultOk(await tv.command({ type: "sharing", sharing: { audio: false, video: false } }));
+        resultOk(
+          await tv.command({
+            type: "sharing",
+            sharing: { audio: false, video: false },
+          })
+        );
       const before = phone.state.playbacks;
       response.resolve(
         Response.json({
           name: "Delayed list",
-          items: [{ name: "Delayed episode", weblink: "/video/2026/10/authority-episode.html" }],
-        }),
+          items: [
+            {
+              name: "Delayed episode",
+              weblink: "/video/2026/10/authority-episode.html",
+            },
+          ],
+        })
       );
       const result = await pending;
       if (change === "unchanged" || change === "explicit") {
         resultOk(result);
-        await until(() => phone.state.queue.some((entry) => entry.title === "Delayed episode"));
-        assert.equal(phone.state.controlling, change === "explicit" ? other.id : tv.id);
+        await until(() =>
+          phone.state.queue.some((entry) => entry.title === "Delayed episode")
+        );
+        assert.equal(
+          phone.state.controlling,
+          change === "explicit" ? other.id : tv.id
+        );
         assert.ok(
           phone.state.outputs?.some(
-            (output) => output.deviceId === (change === "explicit" ? other.id : tv.id),
-          ),
+            (output) =>
+              output.deviceId === (change === "explicit" ? other.id : tv.id)
+          )
         );
       } else {
         assert.equal(
           result.ok,
           false,
-          "stale catalogue intake must reject after the held provider response",
+          "stale catalogue intake must reject after the held provider response"
         );
         assert.deepEqual(
           phone.state.playbacks,
           before,
-          "a refused completion cannot alter the current output assignments",
+          "a refused completion cannot alter the current output assignments"
         );
         assert.equal(
           phone.state.queue.some((entry) => entry.title === "Delayed episode"),
-          false,
+          false
         );
         assert.equal(
           tv.state.queue.some((entry) => entry.title === "Delayed episode"),
-          false,
+          false
         );
         assert.equal(
           other.state.queue.some((entry) => entry.title === "Delayed episode"),
-          false,
+          false
         );
       }
-    },
+    }
   );
 }

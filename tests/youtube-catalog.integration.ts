@@ -1,26 +1,35 @@
-import type { DirectPage } from "@avoid.quest/sources/youtube-direct";
-import type { Media, Collection } from "@avoid.quest/sources";
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Database } from "../src/server/sqlite";
-import { createYouTubeBrowser, createYouTubePlaylistLoader } from "../src/server/providers/youtube";
-import { createProviders } from "../src/server/providers";
-import { createForLater } from "../src/server/for-later";
-import { providerItemId } from "../src/server/providers/http";
-import { providerMetadata } from "../src/server/provider-metadata";
-import { createContinuationResolver } from "../src/server/continuation";
-import { createSession } from "../src/server/session";
-import { openStore } from "../src/server/store";
-import { parseCommand } from "../src/server/validation";
+import { test } from "node:test";
+
+import type { Media, Collection } from "@avoid.quest/sources";
+import type { DirectPage } from "@avoid.quest/sources/youtube-direct";
+
 import {
   providerCollectionCursor,
   readCollectionSearch,
 } from "../src/client/collection-pagination";
-import type { BrowseRequest, ProviderItem, ProviderPage } from "../src/shared/providers";
+import { createContinuationResolver } from "../src/server/continuation";
+import { createForLater } from "../src/server/for-later";
+import { providerMetadata } from "../src/server/provider-metadata";
+import { createProviders } from "../src/server/providers";
+import { providerItemId } from "../src/server/providers/http";
+import {
+  createYouTubeBrowser,
+  createYouTubePlaylistLoader,
+} from "../src/server/providers/youtube";
+import { createSession } from "../src/server/session";
+import { Database } from "../src/server/sqlite";
+import { openStore } from "../src/server/store";
+import { parseCommand } from "../src/server/validation";
 import type { QueueEntry } from "../src/shared/protocol";
+import type {
+  BrowseRequest,
+  ProviderItem,
+  ProviderPage,
+} from "../src/shared/providers";
 
 const channel = "https://www.youtube.com/channel/UC4eYXhJI4-7wSWc8UNRwD4A";
 const alias = "https://www.youtube.com/@nprmusic";
@@ -48,7 +57,7 @@ function playlistPage(
     total = entries.length,
     url = playlist,
     offset = 0,
-  }: { total?: number | null; url?: string; offset?: number } = {},
+  }: { total?: number | null; url?: string; offset?: number } = {}
 ): DirectPage {
   const title = "Fixture playlist";
   return {
@@ -78,12 +87,17 @@ const get = (path: string) => new Request(`http://localhost${path}`);
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 function catalog(
-  browse: (request: BrowseRequest, signal?: AbortSignal) => Promise<ProviderPage>,
-  databasePath = ":memory:",
+  browse: (
+    request: BrowseRequest,
+    signal?: AbortSignal
+  ) => Promise<ProviderPage>,
+  databasePath = ":memory:"
 ) {
   return createProviders({
     databasePath,
-    browse: { youtube: browse } as Parameters<typeof createProviders>[0]["browse"],
+    browse: { youtube: browse } as Parameters<
+      typeof createProviders
+    >[0]["browse"],
   });
 }
 function forLater(providers: ReturnType<typeof createProviders>) {
@@ -103,7 +117,9 @@ function forLater(providers: ReturnType<typeof createProviders>) {
 
 test("channel aliases and search share one new favorite and canonical section links", async () => {
   const browse = createYouTubeBrowser(async (source) =>
-    source.kind === "search" ? { items: [channelItem] } : { items: [], collection: channelItem },
+    source.kind === "search"
+      ? { items: [channelItem] }
+      : { items: [], collection: channelItem }
   );
   const providers = catalog(browse);
   try {
@@ -119,22 +135,34 @@ test("channel aliases and search share one new favorite and canonical section li
       assert.equal(page.item?.id, searched.id);
       assert.deepEqual(
         page.items.map((item) => item.url),
-        ["videos", "playlists", "shorts", "streams"].map((tab) => `${channel}/${tab}`),
+        ["videos", "playlists", "shorts", "streams"].map(
+          (tab) => `${channel}/${tab}`
+        )
       );
       assert.deepEqual(
         page.items.map((item) => item.id),
-        page.items.map((item) => providerItemId("youtube", item.url)),
+        page.items.map((item) => providerItemId("youtube", item.url))
       );
       assert.equal(
-        (await providers.handle(post("/api/providers/favorites", { item: page.item }))).status,
-        200,
+        (
+          await providers.handle(
+            post("/api/providers/favorites", { item: page.item })
+          )
+        ).status,
+        200
       );
     }
     assert.equal(
-      (await providers.handle(post("/api/providers/favorites", { item: searched }))).status,
-      200,
+      (
+        await providers.handle(
+          post("/api/providers/favorites", { item: searched })
+        )
+      ).status,
+      200
     );
-    const { favorites } = await (await providers.handle(get("/api/providers/favorites"))).json();
+    const { favorites } = await (
+      await providers.handle(get("/api/providers/favorites"))
+    ).json();
     assert.equal(favorites.length, 1);
     assert.equal(favorites[0].url, channel);
     assert.equal(favorites[0].title, creator.title);
@@ -144,20 +172,36 @@ test("channel aliases and search share one new favorite and canonical section li
 });
 
 test("a saved item keeps its cover's sizes, one without them its address, and another site's are refused", async () => {
-  const browse = createYouTubeBrowser(async () => ({ items: [], collection: channelItem }));
+  const browse = createYouTubeBrowser(async () => ({
+    items: [],
+    collection: channelItem,
+  }));
   const providers = catalog(browse);
-  const save = (item: unknown) => providers.handle(post("/api/providers/favorites", { item }));
+  const save = (item: unknown) =>
+    providers.handle(post("/api/providers/favorites", { item }));
   try {
     const { item } = await browse({ url: channel });
     const thumbnail = "https://yt3.googleusercontent.com/avatar=s900";
     const images = [
       { url: thumbnail, width: 900, height: 900 },
-      { url: "https://yt3.googleusercontent.com/avatar=s176", width: 176, height: 176 },
+      {
+        url: "https://yt3.googleusercontent.com/avatar=s176",
+        width: 176,
+        height: 176,
+      },
     ];
-    for (const wrong of ["large", [{ url: "file:///etc/passwd", width: 1 }], [{ width: 1 }]])
-      assert.equal((await save({ ...item, thumbnail, images: wrong })).status, 400);
+    for (const wrong of [
+      "large",
+      [{ url: "file:///etc/passwd", width: 1 }],
+      [{ width: 1 }],
+    ])
+      assert.equal(
+        (await save({ ...item, thumbnail, images: wrong })).status,
+        400
+      );
     const saved = async () =>
-      (await (await providers.handle(get("/api/providers/favorites"))).json()).favorites[0];
+      (await (await providers.handle(get("/api/providers/favorites"))).json())
+        .favorites[0];
     assert.equal((await save({ ...item, thumbnail, images })).status, 200);
     assert.deepEqual((await saved()).images, images);
     const other = { ...item, thumbnail, images: undefined };
@@ -185,7 +229,7 @@ test("failed or unusable channel metadata keeps the requested identity and secti
       controller.abort();
       throw controller.signal.reason;
     })({ url: alias }, controller.signal),
-    { name: "AbortError" },
+    { name: "AbortError" }
   );
 });
 
@@ -204,12 +248,12 @@ test("legacy and newly saved ID titles use their known channel name without look
   };
   const db = new Database(databasePath);
   db.exec(
-    "CREATE TABLE provider_favorites (id TEXT PRIMARY KEY, item TEXT NOT NULL, position INTEGER NOT NULL)",
+    "CREATE TABLE provider_favorites (id TEXT PRIMARY KEY, item TEXT NOT NULL, position INTEGER NOT NULL)"
   );
   db.query("INSERT INTO provider_favorites VALUES (?, ?, ?)").run(
     legacy.id,
     JSON.stringify(legacy),
-    7,
+    7
   );
   let changes = 0,
     lookups = 0;
@@ -232,37 +276,55 @@ test("legacy and newly saved ID titles use their known channel name without look
     assert.deepEqual(await read(), [{ ...legacy, title: legacy.subtitle }]);
     assert.equal(
       db
-        .query<{ item: string }, [string]>("SELECT item FROM provider_favorites WHERE id = ?")
+        .query<{ item: string }, [string]>(
+          "SELECT item FROM provider_favorites WHERE id = ?"
+        )
         .get(legacy.id)?.item,
-      JSON.stringify(legacy),
+      JSON.stringify(legacy)
     );
-    assert.equal(changes, 0, "reading Saved leaves the stored legacy entry intact");
+    assert.equal(
+      changes,
+      0,
+      "reading Saved leaves the stored legacy entry intact"
+    );
     assert.equal(lookups, 0, "a known saved name needs no metadata lookup");
-    const saved = await providers.handle(post("/api/providers/favorites", { item: legacy }));
+    const saved = await providers.handle(
+      post("/api/providers/favorites", { item: legacy })
+    );
     assert.equal((await saved.json()).item.title, legacy.subtitle);
     assert.equal(
       JSON.parse(
         db
-          .query<{ item: string }, [string]>("SELECT item FROM provider_favorites WHERE id = ?")
-          .get(legacy.id)!.item,
+          .query<{ item: string }, [string]>(
+            "SELECT item FROM provider_favorites WHERE id = ?"
+          )
+          .get(legacy.id)!.item
       ).title,
-      legacy.subtitle,
+      legacy.subtitle
     );
     const custom = { ...legacy, title: "My  streams", description: "My note" };
     await providers.handle(post("/api/providers/favorites", { item: custom }));
     assert.deepEqual(await read(), [custom]);
     await providers.handle(
-      post("/api/providers/favorites", { item: { ...legacy, subtitle: undefined } }),
+      post("/api/providers/favorites", {
+        item: { ...legacy, subtitle: undefined },
+      })
     );
     assert.equal(
       (await read())[0]?.title,
       legacy.title,
-      "an unknown name keeps the address fallback",
+      "an unknown name keeps the address fallback"
     );
     await providers.handle(
-      post("/api/providers/favorites", { item: { ...legacy, kind: "collection" } }),
+      post("/api/providers/favorites", {
+        item: { ...legacy, kind: "collection" },
+      })
     );
-    assert.equal((await read())[0]?.title, legacy.title, "the fallback applies only to channels");
+    assert.equal(
+      (await read())[0]?.title,
+      legacy.title,
+      "the fallback applies only to channels"
+    );
   } finally {
     providers.close();
     db.close();
@@ -272,7 +334,9 @@ test("legacy and newly saved ID titles use their known channel name without look
 
 for (const duplicate of [false, true]) {
   test(`alias migration preserves chosen metadata${duplicate ? " from an existing canonical bookmark" : ""}`, async () => {
-    const providers = catalog(createYouTubeBrowser(runner({ collection: channelItem, items: [] })));
+    const providers = catalog(
+      createYouTubeBrowser(runner({ collection: channelItem, items: [] }))
+    );
     const saved: ProviderItem = {
       id: providerItemId("youtube", alias),
       provider: "youtube",
@@ -295,12 +359,18 @@ for (const duplicate of [false, true]) {
       url: `${alias}-other`,
     };
     const request = () =>
-      get(`/api/providers/youtube/items?${new URLSearchParams({ url: alias })}`);
+      get(
+        `/api/providers/youtube/items?${new URLSearchParams({ url: alias })}`
+      );
     const read = async () =>
-      (await (await providers.handle(get("/api/providers/favorites"))).json()).favorites;
+      (await (await providers.handle(get("/api/providers/favorites"))).json())
+        .favorites;
     try {
       await providers.handle(post("/api/providers/favorites", { item: saved }));
-      if (duplicate) await providers.handle(post("/api/providers/favorites", { item: canonical }));
+      if (duplicate)
+        await providers.handle(
+          post("/api/providers/favorites", { item: canonical })
+        );
       await providers.handle(post("/api/providers/favorites", { item: other }));
       assert.equal((await providers.handle(request())).status, 200);
       const expected = [
@@ -312,17 +382,20 @@ for (const duplicate of [false, true]) {
       assert.deepEqual(
         await read(),
         expected,
-        "cached resolution preserves the same bookmark and order",
+        "cached resolution preserves the same bookmark and order"
       );
       assert.equal(
         (
           await providers.handle(
-            new Request(`http://localhost/api/providers/favorites/${canonical.id}`, {
-              method: "DELETE",
-            }),
+            new Request(
+              `http://localhost/api/providers/favorites/${canonical.id}`,
+              {
+                method: "DELETE",
+              }
+            )
           )
         ).status,
-        204,
+        204
       );
       assert.deepEqual(await read(), [other]);
     } finally {
@@ -336,14 +409,18 @@ test("channel video credits survive browse, Save and full-list Queue metadata", 
   const run = runner({
     collection: channelItem,
     items: [
-      { ...video(), subtitle: creator.title, creator: { name: creator.title, url: channel } },
+      {
+        ...video(),
+        subtitle: creator.title,
+        creator: { name: creator.title, url: channel },
+      },
     ],
   });
   const providers = catalog(createYouTubeBrowser(run));
   const later = forLater(providers);
   try {
     const response = await providers.handle(
-      get(`/api/providers/youtube/items?${new URLSearchParams({ url })}`),
+      get(`/api/providers/youtube/items?${new URLSearchParams({ url })}`)
     );
     assert.equal(response.status, 200);
     const page = await response.json();
@@ -352,16 +429,23 @@ test("channel video credits survive browse, Save and full-list Queue metadata", 
     assert.deepEqual(item.creator, creator);
     assert.equal(item.subtitle, creator.title);
     const saved = await later.handle(
-      post("/api/for-later", { reference: { kind: "web", url: item.url, title: item.title } }),
+      post("/api/for-later", {
+        reference: { kind: "web", url: item.url, title: item.title },
+      })
     );
     assert.equal(saved.status, 201);
     assert.deepEqual(
-      (await (await later.handle(get("/api/for-later"))).json()).items[0].creator,
-      creator,
+      (await (await later.handle(get("/api/for-later"))).json()).items[0]
+        .creator,
+      creator
     );
     const loaded = (await createYouTubePlaylistLoader(run)(url)).items[0]!;
     assert.deepEqual(providerMetadata(loaded).creator, creator);
-    assert.equal(loaded.collection, undefined, "channel tabs do not define automatic continuation");
+    assert.equal(
+      loaded.collection,
+      undefined,
+      "channel tabs do not define automatic continuation"
+    );
   } finally {
     later.close();
     providers.close();
@@ -377,22 +461,29 @@ test("entry creators take precedence; playlist and search owners are never inher
     video(),
     { ...video("bcdefghijkl"), creator: { name: other.title, url: other.url } },
   ];
-  for (const url of [playlist, `${alias}/videos`, `${alias}/playlists`, undefined]) {
+  for (const url of [
+    playlist,
+    `${alias}/videos`,
+    `${alias}/playlists`,
+    undefined,
+  ]) {
     const run = runner(
       url === playlist
         ? playlistPage(entries)
-        : { items: entries, collection: url ? channelItem : undefined },
+        : { items: entries, collection: url ? channelItem : undefined }
     );
-    const page = await createYouTubeBrowser(run)(url ? { url } : { query: "music" });
+    const page = await createYouTubeBrowser(run)(
+      url ? { url } : { query: "music" }
+    );
     assert.deepEqual(
       page.items.map((item) => item.creator),
-      [undefined, other],
+      [undefined, other]
     );
     if (url && !url.endsWith("/playlists")) {
       const loaded = await createYouTubePlaylistLoader(run)(url);
       assert.deepEqual(
         loaded.items.map((item) => item.creator),
-        page.items.map((item) => item.creator),
+        page.items.map((item) => item.creator)
       );
     }
   }
@@ -400,12 +491,23 @@ test("entry creators take precedence; playlist and search owners are never inher
 
 test("complete playlist contexts preserve duplicate positions and continuation uses the selected occurrence", async () => {
   const load = createYouTubePlaylistLoader(
-    runner(playlistPage([video(), video("bcdefghijkl"), video(), video("cdefghijklm")])),
+    runner(
+      playlistPage([
+        video(),
+        video("bcdefghijkl"),
+        video(),
+        video("cdefghijklm"),
+      ])
+    )
   );
   const page = await load(playlist);
   assert.deepEqual(
     page.items.map((item) => item.collection),
-    [0, 1, 2, 3].map((index) => ({ title: "Fixture playlist", url: playlist, index })),
+    [0, 1, 2, 3].map((index) => ({
+      title: "Fixture playlist",
+      url: playlist,
+      index,
+    }))
   );
   const resolve = createContinuationResolver(async () => page);
   const selected = page.items[2]!;
@@ -417,63 +519,77 @@ test("complete playlist contexts preserve duplicate positions and continuation u
   };
   assert.deepEqual(
     (await resolve(entry, new AbortController().signal))?.entries.map(
-      (item) => item.collection?.index,
+      (item) => item.collection?.index
     ),
-    [3],
+    [3]
   );
   assert.equal(
     await resolve(
       { ...entry, collection: { ...selected.collection!, index: 1 } },
-      new AbortController().signal,
+      new AbortController().signal
     ),
-    null,
+    null
   );
   assert.equal(
     await resolve(
       { ...entry, collection: { title: "Fixture playlist", url: playlist } },
-      new AbortController().signal,
+      new AbortController().signal
     ),
     null,
-    "a duplicate needs its occurrence",
+    "a duplicate needs its occurrence"
   );
 });
 
 test("a list goes on from a video whose place in it has shifted", async () => {
   const load = createYouTubePlaylistLoader(
-    runner(playlistPage([video(), video("bcdefghijkl"), video("cdefghijklm")])),
+    runner(playlistPage([video(), video("bcdefghijkl"), video("cdefghijklm")]))
   );
   const { items } = await load(playlist);
   const played = items[1]!;
-  const rest = await createContinuationResolver(async () => ({ title: "List", items }))(
+  const rest = await createContinuationResolver(async () => ({
+    title: "List",
+    items,
+  }))(
     {
       id: "played",
       source: `web:${played.url}`,
       title: played.title,
       collection: { ...played.collection!, index: 2 },
     },
-    new AbortController().signal,
+    new AbortController().signal
   );
   assert.deepEqual(
     rest?.entries.map((item) => item.source),
-    [`web:${items[2]!.url}`],
+    [`web:${items[2]!.url}`]
   );
 });
 
 test("a playlist plays what it still has, and an empty or mismatched one is rejected", async () => {
-  const all = playlistPage([video(), video("bcdefghijkl"), video("cdefghijklm")]);
-  const gaps = { ...all, items: [all.items[0]!, channelItem, all.items[2]!], unavailable: true };
+  const all = playlistPage([
+    video(),
+    video("bcdefghijkl"),
+    video("cdefghijklm"),
+  ]);
+  const gaps = {
+    ...all,
+    items: [all.items[0]!, channelItem, all.items[2]!],
+    unavailable: true,
+  };
   const page = await createYouTubePlaylistLoader(runner(gaps))(playlist);
   assert.deepEqual(
     page.items.map((item) => item.collection?.index),
-    [0, 1],
+    [0, 1]
   );
   for (const [raw, error] of [
     [playlistPage([]), /empty/],
     [playlistPage([video()], { url: `${playlist}X` }), /sent another list/],
   ] as const)
-    await assert.rejects(createYouTubePlaylistLoader(runner(raw))(playlist), error);
+    await assert.rejects(
+      createYouTubePlaylistLoader(runner(raw))(playlist),
+      error
+    );
   const full = await createYouTubePlaylistLoader(
-    runner(playlistPage(Array.from({ length: 500 }, () => video()))),
+    runner(playlistPage(Array.from({ length: 500 }, () => video())))
   )(playlist);
   assert.equal(full.items.length, 500);
   assert.equal(full.items.at(-1)?.collection?.index, 499);
@@ -481,26 +597,33 @@ test("a playlist plays what it still has, and an empty or mismatched one is reje
     runner(
       playlistPage(
         Array.from({ length: 501 }, () => video()),
-        { total: 4626 },
-      ),
-    ),
+        { total: 4626 }
+      )
+    )
   )(playlist);
   assert.equal(long.items.length, 500);
   assert.equal(long.count, 4626);
   assert.equal(
     (
-      await createYouTubePlaylistLoader(runner(playlistPage([video(), video()], { total: null })))(
-        playlist,
-      )
+      await createYouTubePlaylistLoader(
+        runner(playlistPage([video(), video()], { total: null }))
+      )(playlist)
     ).items.length,
-    2,
+    2
   );
 });
 
 for (const mode of ["append", "play"] as const) {
   test(`whole-playlist ${mode} retains manual precedence without repeating queued occurrences`, async () => {
     const page = await createYouTubePlaylistLoader(
-      runner(playlistPage([video(), video("bcdefghijkl"), video(), video("cdefghijklm")])),
+      runner(
+        playlistPage([
+          video(),
+          video("bcdefghijkl"),
+          video(),
+          video("cdefghijklm"),
+        ])
+      )
     )(playlist);
     const entries = page.items.map((item, index): QueueEntry => ({
       id: `entry-${index}`,
@@ -521,19 +644,28 @@ for (const mode of ["append", "play"] as const) {
           resolutions++;
           return resolve(entry, signal);
         },
-      },
+      }
     );
     const played: string[] = [];
     const record = () =>
       played.push(
-        session.state.queue.find((entry) => entry.id === session.state.currentEntryId)!.source,
+        session.state.queue.find(
+          (entry) => entry.id === session.state.currentEntryId
+        )!.source
       );
     const next = () => {
-      session.command({ type: "next", playbackId: session.state.player.playbackId! });
+      session.command({
+        type: "next",
+        playbackId: session.state.player.playbackId!,
+      });
     };
     try {
-      const added = session.loadQueue(entries, mode === "play" ? "play" : "append");
-      if (mode !== "play") session.command({ type: "play", entryId: added[0]!.id });
+      const added = session.loadQueue(
+        entries,
+        mode === "play" ? "play" : "append"
+      );
+      if (mode !== "play")
+        session.command({ type: "play", entryId: added[0]!.id });
       record();
       await flush();
       const manual = {
@@ -550,7 +682,7 @@ for (const mode of ["append", "play"] as const) {
       record();
       assert.deepEqual(
         session.state.autoplay?.upcoming.map((entry) => entry.source),
-        [entries[3]!.source],
+        [entries[3]!.source]
       );
       next();
       record();
@@ -588,8 +720,10 @@ for (const mode of ["append", "play"] as const) {
 test("the last advertised page preserves every occurrence through route parsing, Save and Queue/Play commands", async () => {
   const run = async (_source: unknown, offset: number, limit: number) => ({
     ...playlistPage(
-      Array.from({ length: limit }, (_, index) => video(String(offset + index).padStart(11, "a"))),
-      { total: 2425, offset },
+      Array.from({ length: limit }, (_, index) =>
+        video(String(offset + index).padStart(11, "a"))
+      ),
+      { total: 2425, offset }
     ),
     nextCursor: String(offset + limit),
   });
@@ -597,9 +731,14 @@ test("the last advertised page preserves every occurrence through route parsing,
   const later = forLater(providers);
   try {
     const browse = createYouTubeBrowser(run);
-    assert.equal((await browse({ url: playlist, cursor: "2376" })).nextCursor, "2400");
+    assert.equal(
+      (await browse({ url: playlist, cursor: "2376" })).nextCursor,
+      "2400"
+    );
     const response = await providers.handle(
-      get(`/api/providers/youtube/items?${new URLSearchParams({ url: playlist, cursor: "2400" })}`),
+      get(
+        `/api/providers/youtube/items?${new URLSearchParams({ url: playlist, cursor: "2400" })}`
+      )
     );
     assert.equal(response.status, 200);
     const page: ProviderPage = await response.json();
@@ -607,12 +746,14 @@ test("the last advertised page preserves every occurrence through route parsing,
     assert.equal(page.nextCursor, undefined);
     assert.deepEqual(
       page.items.map((item) => item.collection?.index),
-      Array.from({ length: 24 }, (_, index) => 2400 + index),
+      Array.from({ length: 24 }, (_, index) => 2400 + index)
     );
     for (const item of page.items) {
       const context = item.collection!;
       const route = readCollectionSearch(
-        JSON.parse(JSON.stringify({ provider: "youtube", url: item.url, context })),
+        JSON.parse(
+          JSON.stringify({ provider: "youtube", url: item.url, context })
+        )
       );
       assert.deepEqual(route.context, context);
       assert.equal(providerCollectionCursor("youtube", context), "2400");
@@ -624,20 +765,24 @@ test("the last advertised page preserves every occurrence through route parsing,
             title: item.title,
             collection: { url: playlist, index: context.index },
           },
-        }),
+        })
       );
       assert.equal(saved.status, 201, `Save occurrence ${context.index}`);
       assert.deepEqual((await saved.json()).item.collection, context);
     }
-    assert.equal((await (await later.handle(get("/api/for-later"))).json()).items.length, 24);
+    assert.equal(
+      (await (await later.handle(get("/api/for-later"))).json()).items.length,
+      24
+    );
     for (const cursor of ["2401", "2424", "-24", "24.5"])
       await assert.rejects(browse({ url: playlist, cursor }), /too old/);
     for (const index of [-1, 0, 2399, 2400, 2401, 2423, 2424, 1.5]) {
       const context = { title: "Fixture playlist", url: playlist, index };
       const valid = Number.isInteger(index) && index >= 0 && index <= 2423;
       assert.equal(
-        readCollectionSearch({ provider: "youtube", url: video().url, context }).context?.index,
-        valid ? index : undefined,
+        readCollectionSearch({ provider: "youtube", url: video().url, context })
+          .context?.index,
+        valid ? index : undefined
       );
       const command = () =>
         parseCommand(
@@ -651,14 +796,19 @@ test("the last advertised page preserves every occurrence through route parsing,
               url: video().url,
               collection: context,
             },
-          }),
+          })
         );
       if (valid) assert.doesNotThrow(command);
       else assert.throws(command, /can't play this/);
       const saved = await later.handle(
         post("/api/for-later", {
-          reference: { kind: "web", url: video().url, title: "Boundary", collection: context },
-        }),
+          reference: {
+            kind: "web",
+            url: video().url,
+            title: "Boundary",
+            collection: context,
+          },
+        })
       );
       assert.equal(saved.status < 400, valid, `Save guard occurrence ${index}`);
     }

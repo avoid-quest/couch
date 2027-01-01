@@ -5,7 +5,8 @@ let send: ((message: BehindMessage) => void) | null = null;
 
 export function reportBehind(next: Partial<typeof behind>) {
   const merged = { ...behind, ...next };
-  if (merged.picture === behind.picture && merged.sound === behind.sound) return;
+  if (merged.picture === behind.picture && merged.sound === behind.sound)
+    return;
   behind = merged;
   send?.({ type: "behind", ...behind });
 }

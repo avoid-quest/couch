@@ -1,5 +1,6 @@
 import { watchLiveStatus } from "@avoid.quest/sources";
 import { Effect, Stream } from "effect";
+
 import type { RadioProgramme, SessionState } from "../shared/protocol";
 import type { RadioProgrammeDetails } from "../shared/radio";
 import { runtime } from "./runtime";
@@ -17,7 +18,7 @@ export function createRadioProgramme({
     get(
       stationId: string,
       streamUrl: string,
-      signal?: AbortSignal,
+      signal?: AbortSignal
     ): Promise<{ programme: RadioProgrammeDetails | null; retryAt: number }>;
   };
 }) {
@@ -28,7 +29,10 @@ export function createRadioProgramme({
     controller: AbortController;
   };
   const active = new Map<string, Active>();
-  const loaded = new Map<string, { playbackId: string; source: string; streamUrl: string }>();
+  const loaded = new Map<
+    string,
+    { playbackId: string; source: string; streamUrl: string }
+  >();
   let closed = false;
   function stop(key: string) {
     const current = active.get(key);
@@ -37,34 +41,52 @@ export function createRadioProgramme({
     return current;
   }
 
-  function follow({ playbackId, stationId, streamUrl, controller: { signal } }: Active) {
+  function follow({
+    playbackId,
+    stationId,
+    streamUrl,
+    controller: { signal },
+  }: Active) {
     const read = Effect.tryPromise({
       try: (reading) => metadata.get(stationId, streamUrl, reading),
       catch: () => "unread" as const,
     });
     run.runFork(
       watchLiveStatus(
-        Effect.map(read, ({ programme, retryAt }) => ({ programme, expiresAt: retryAt })),
+        Effect.map(read, ({ programme, retryAt }) => ({
+          programme,
+          expiresAt: retryAt,
+        }))
       ).pipe(
         Stream.runForEach((answer) =>
           Effect.sync(() =>
-            publish(playbackId, answer?.programme ? { ...answer.programme, playbackId } : null),
-          ),
-        ),
+            publish(
+              playbackId,
+              answer?.programme ? { ...answer.programme, playbackId } : null
+            )
+          )
+        )
       ),
-      { signal },
+      { signal }
     );
   }
 
   return {
-    load(playbackId: string, source: string, streamUrl: string, key = "default") {
+    load(
+      playbackId: string,
+      source: string,
+      streamUrl: string,
+      key = "default"
+    ) {
       loaded.set(key, { playbackId, source, streamUrl });
     },
     observe(state: SessionState, key = "default") {
       if (closed) return;
       const load = loaded.get(key),
         previous = active.get(key);
-      const source = state.queue.find((entry) => entry.id === state.currentEntryId)?.source;
+      const source = state.queue.find(
+        (entry) => entry.id === state.currentEntryId
+      )?.source;
       const candidate =
         source &&
         load?.source === source &&

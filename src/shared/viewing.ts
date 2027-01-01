@@ -1,10 +1,13 @@
 import type { CollectionLink, MediaCollection, CoverSizes } from "./media";
-import type { VideoQuality } from "./providers";
 import type { PlaybackActor, PlaybackCollection } from "./protocol";
+import type { VideoQuality } from "./providers";
 
 export const continueShown = 13;
 export const continueFrom = 60;
-export type HistorySelection = { collection: MediaCollection; quality?: VideoQuality };
+export type HistorySelection = {
+  collection: MediaCollection;
+  quality?: VideoQuality;
+};
 export type WatchingProfile = { id: string; name: string; personName?: string };
 type ViewingProgress = {
   position: number;

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { resolveAnimeSaturnLink } from "./kit-video.fixture";
 
 import { animesaturnOrigin } from "../src/shared/animesaturn";
+import { resolveAnimeSaturnLink } from "./kit-video.fixture";
 
 const origin = animesaturnOrigin;
 const page = `${origin}/one-piece-sub-ita-episode-1180/`;
@@ -14,10 +14,12 @@ const live = player("animesaturn_live"),
   mega = player("svcms");
 const liveStream =
   "https://srv30.sake.streampeaker.org/_t/1792273767/hWH05TYyXI6TUWHunF-qCw/DDL/ANIME/OnePiece/1180/playlist.m3u8";
-const progressive = "https://srv30.sake.streampeaker.org/DDL/ANIME/Suikoden/01.mp4?token=fixture";
+const progressive =
+  "https://srv30.sake.streampeaker.org/DDL/ANIME/Suikoden/01.mp4?token=fixture";
 const embed =
   "https://cdn2.megaplay.su/e/6cc193a4facd7d3d177fc90079bc86cec5da770737cc838d?autoplay=1";
-const megaStream = "https://cdn2.megaplay.su/hls/20260927_203701_5d832541/master.m3u8";
+const megaStream =
+  "https://cdn2.megaplay.su/hls/20260927_203701_5d832541/master.m3u8";
 const frame = (url: string) =>
   `<iframe src="${url.replaceAll("&", "&#038;")}" allowfullscreen></iframe>`;
 const html = `<meta property="og:image" content="${image}"><article itemtype="http://schema.org/Episode"><a href="${collection}"><span itemprop="name">One Piece Sub ITA</span></a><h1 class="entry-title">One Piece Sub ITA Episode 1180</h1>${frame(mega)}<button onclick="loadMi({ value: '${Buffer.from(frame(live)).toString("base64")}' });">HD</button></article>`;
@@ -26,7 +28,7 @@ const manifest =
 
 const fixture = (
   route: (url: string, init?: RequestInit) => string | Response,
-  requests: string[] = [],
+  requests: string[] = []
 ) =>
   (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -50,12 +52,18 @@ test("HD extraction reads public literals, validates HLS and preserves page meta
         return `<script>var src = ${JSON.stringify(liveStream)}; var isHls = true;</script>`;
       assert.equal(url, liveStream);
       return manifest;
-    }, requests),
+    }, requests)
   );
   assert.deepEqual(requests, [page, live, liveStream]);
   assert.equal(result.url, liveStream);
-  assert.deepEqual(result.metadata, { title: "One Piece Sub ITA Episode 1180", thumbnail: image });
-  assert.deepEqual(result.headers, { "User-Agent": "Mozilla/5.0", Referer: `${origin}/` });
+  assert.deepEqual(result.metadata, {
+    title: "One Piece Sub ITA Episode 1180",
+    thumbnail: image,
+  });
+  assert.deepEqual(result.headers, {
+    "User-Agent": "Mozilla/5.0",
+    Referer: `${origin}/`,
+  });
   assert.deepEqual(result.subtitles, []);
 });
 
@@ -74,7 +82,8 @@ test("Mega remains available when the HD player or its progressive MP4 is unavai
               ? new Response("Unavailable", { status: 503 })
               : `<script>var src = ${JSON.stringify(progressive)};</script>`;
           if (url === progressive) {
-            if (failure === "transport") throw new TypeError("fixture connection failed");
+            if (failure === "transport")
+              throw new TypeError("fixture connection failed");
             return new Response(
               new ReadableStream(
                 {
@@ -85,16 +94,17 @@ test("Mega remains available when the HD player or its progressive MP4 is unavai
                     cancelled = true;
                   },
                 },
-                { highWaterMark: 0 },
+                { highWaterMark: 0 }
               ),
-              { status: failure === "HTTP 503" ? 503 : 200 },
+              { status: failure === "HTTP 503" ? 503 : 200 }
             );
           }
           if (url === mega) return frame(embed);
-          if (url === embed) return `<script>var primary = ${JSON.stringify(megaStream)};</script>`;
+          if (url === embed)
+            return `<script>var primary = ${JSON.stringify(megaStream)};</script>`;
           assert.equal(url, megaStream);
           return manifest;
-        }, requests),
+        }, requests)
       );
       assert.equal(result.url, megaStream);
       assert.deepEqual(requests, [
@@ -113,10 +123,10 @@ test("unaccepted public embeds, stream hosts and invalid HLS responses are rejec
   for (const body of [
     `<script>var src = "https://127.0.0.1/private/master.m3u8";</script>`,
     frame(
-      "https://cdn2.megaplay.su.evil.example/e/6cc193a4facd7d3d177fc90079bc86cec5da770737cc838d",
+      "https://cdn2.megaplay.su.evil.example/e/6cc193a4facd7d3d177fc90079bc86cec5da770737cc838d"
     ),
     frame(
-      "https://name:secret@cdn2.megaplay.su/e/6cc193a4facd7d3d177fc90079bc86cec5da770737cc838d",
+      "https://name:secret@cdn2.megaplay.su/e/6cc193a4facd7d3d177fc90079bc86cec5da770737cc838d"
     ),
     `<script>var src = "https://srv30.sake.streampeaker.org:444/private/master.m3u8";</script>`,
     `<script>var src = ${JSON.stringify(liveStream)};</script>`,
@@ -132,28 +142,31 @@ test("unaccepted public embeds, stream hosts and invalid HLS responses are rejec
             if (url === live || url === mega) return body;
             assert.equal(url, liveStream);
             return "<html>Challenge page</html>";
-          }, requests),
+          }, requests)
         ),
-      /doesn't offer this to play/,
+      /doesn't offer this to play/
     );
     assert.ok(
-      requests.every((url) => new URL(url).hostname === "animesaturn.ro" || url === liveStream),
+      requests.every(
+        (url) =>
+          new URL(url).hostname === "animesaturn.ro" || url === liveStream
+      )
     );
   }
   const foreign = html
     .replace(frame(mega), frame("https://example.com/embed/"))
     .replace(
       Buffer.from(frame(live)).toString("base64"),
-      Buffer.from(frame("https://127.0.0.1/private")).toString("base64"),
+      Buffer.from(frame("https://127.0.0.1/private")).toString("base64")
     );
   const requested: string[] = [];
   await assert.rejects(
     resolveAnimeSaturnLink(
       page,
       undefined,
-      fixture(() => foreign, requested),
+      fixture(() => foreign, requested)
     ),
-    /doesn't offer this to play/,
+    /doesn't offer this to play/
   );
   assert.deepEqual(requested, [page]);
 });
@@ -173,7 +186,7 @@ test("collections and private targets fail before requests", async () => {
   ])
     await assert.rejects(
       () => resolveAnimeSaturnLink(url, undefined, never),
-      /Choose an AnimeSaturn episode/,
+      /Choose an AnimeSaturn episode/
     );
   assert.equal(calls, 0);
 });

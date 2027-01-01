@@ -11,5 +11,5 @@ addEventListener(
     root.toggleAttribute("data-still", true);
     addEventListener("pointermove", wake, { passive: true });
   },
-  { capture: true, passive: true },
+  { capture: true, passive: true }
 );

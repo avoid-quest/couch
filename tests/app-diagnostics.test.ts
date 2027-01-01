@@ -1,12 +1,19 @@
 import { expect, test } from "bun:test";
+
 import * as Sentry from "@sentry/node";
-import { appDiagnostic, logAppError, reportAppErrors } from "../app/diagnostics";
+
+import {
+  appDiagnostic,
+  logAppError,
+  reportAppErrors,
+} from "../app/diagnostics";
 import { redact } from "../packaging/tv/redact.js";
 import { logCrash, logPlaybackError } from "../src/server/playback-log";
 import { sentryOptions } from "../src/shared/sentry";
 
 test("Sentry spans keep route timings without the device address or pairing link", () => {
-  const link = "https://living-room.example:4100/pair/tv?token=private#pair=123456";
+  const link =
+    "https://living-room.example:4100/pair/tv?token=private#pair=123456";
   const span = sentryOptions.beforeSendSpan({
     name: link,
     attributes: {
@@ -21,7 +28,10 @@ test("Sentry spans keep route timings without the device address or pairing link
     },
   });
   expect(span.name).toBe("/pair/tv");
-  expect(span.attributes).toEqual({ "url.full": "/pair/tv", "http.response.status_code": 200 });
+  expect(span.attributes).toEqual({
+    "url.full": "/pair/tv",
+    "http.response.status_code": 200,
+  });
 });
 
 test("Sentry timings discard private path segments and keep recognized Couch routes", () => {
@@ -47,10 +57,17 @@ test("app evidence keeps only hosts for complete URL tokens, including embedded 
       const line = appDiagnostic(
         "main",
         "error",
-        `Input refused ${quote}https://synthetic-user:synthetic-password@media.example/movie's/private?sig=synthetic${separator}suffix${quote}`,
+        `Input refused ${quote}https://synthetic-user:synthetic-password@media.example/movie's/private?sig=synthetic${separator}suffix${quote}`
       );
       expect(line).toContain("media.example");
-      for (const value of ["https://", "synthetic", "movie", "private", "sig=", "suffix"])
+      for (const value of [
+        "https://",
+        "synthetic",
+        "movie",
+        "private",
+        "sig=",
+        "suffix",
+      ])
         expect(line).not.toContain(value);
       expect(line).not.toMatch(/[\p{Cc}\u2028\u2029]/u);
     }
@@ -86,7 +103,11 @@ test("updater cache messages redact unquoted paths containing spaces", () => {
     "/Users/review name/synthetic-update.zip",
     "C:\\Users\\review name\\synthetic-update.exe",
   ]) {
-    const line = appDiagnostic("update", "info", `Update has already been downloaded to ${path}).`);
+    const line = appDiagnostic(
+      "update",
+      "info",
+      `Update has already been downloaded to ${path}).`
+    );
     expect(line).not.toMatch(/review|name|synthetic-update/);
   }
 });
@@ -101,7 +122,7 @@ test("app evidence consumes quoted paths and embedded controls before flattening
         const line = appDiagnostic(
           "renderer",
           "error",
-          `ENOENT: open ${quote}${path}${quote}; refused https://user:pass@media.example/private?sig=synthetic`,
+          `ENOENT: open ${quote}${path}${quote}; refused https://user:pass@media.example/private?sig=synthetic`
         );
         expect(line).toContain("media.example");
         expect(line).not.toMatch(/synthetic|private|review|user:pass/);
@@ -111,15 +132,28 @@ test("app evidence consumes quoted paths and embedded controls before flattening
 });
 
 test("app evidence redacts JSON credential keys and escaped HTTP error descriptions", () => {
-  for (const key of ["token", "password", "secret", "api_key", "sig", "credentials"]) {
+  for (const key of [
+    "token",
+    "password",
+    "secret",
+    "api_key",
+    "sig",
+    "credentials",
+  ]) {
     for (const value of [
       "synthetic-credential",
       'synthetic-before"synthetic-after',
       "synthetic-before\\synthetic-after",
     ]) {
       const json = JSON.stringify({ [key]: value, status: 401 });
-      for (const message of [json, JSON.stringify(json), `{'${key}':'synthetic credential'}`]) {
-        expect(appDiagnostic("update", "error", `Response: ${message}`)).not.toContain("synthetic");
+      for (const message of [
+        json,
+        JSON.stringify(json),
+        `{'${key}':'synthetic credential'}`,
+      ]) {
+        expect(
+          appDiagnostic("update", "error", `Response: ${message}`)
+        ).not.toContain("synthetic");
       }
     }
   }
@@ -151,11 +185,16 @@ test("prefixed credential keys and PINs, quoted values with spaces, home paths a
 
 test("Main reports its own errors to Sentry redacted, and leaves the page's to the page", () => {
   const reports: string[] = [];
-  reportAppErrors((component, message) => reports.push(`${component}: ${message}`));
+  reportAppErrors((component, message) =>
+    reports.push(`${component}: ${message}`)
+  );
   const error = console.error;
   console.error = () => {};
   try {
-    logAppError("update", "Couldn't download https://cdn.example/couch.zip?token=synthetic");
+    logAppError(
+      "update",
+      "Couldn't download https://cdn.example/couch.zip?token=synthetic"
+    );
     logAppError("renderer", "host=localhost: Uncaught Error: synthetic");
   } finally {
     console.error = error;
@@ -182,14 +221,26 @@ test("Sentry reports drop device and Couch network addresses but keep media host
       "[in#0/hls @ 0x7f8b] Error opening input [0:a] at 12:34:56, type video/mp4",
       "[in#0/hls @ 0x7f8b] Error opening input [0:a] at 12:34:56, type video/mp4",
     ],
-    ["Decoder [aac] failed: open '/Users/someone/x.mp4'", "Decoder [aac] failed: open [path]"],
+    [
+      "Decoder [aac] failed: open '/Users/someone/x.mp4'",
+      "Decoder [aac] failed: open [path]",
+    ],
     [
       "connect ECONNREFUSED fe80::1:32400 or ::1:56065 or ::ffff:192.168.1.20:32400",
       "connect ECONNREFUSED [address] or [address] or [address]:32400",
     ],
-    ["connect ECONNREFUSED fe80::aa:bb:cc:dd:ee:01:32400", "connect ECONNREFUSED [address]"],
-    ["Error opening input file C:/Users/someone/Videos/a.mkv.", "Error opening input file [path]"],
-    ["Error opening input file file:/Users/someone/a.mp4.", "Error opening input file file:[path]"],
+    [
+      "connect ECONNREFUSED fe80::aa:bb:cc:dd:ee:01:32400",
+      "connect ECONNREFUSED [address]",
+    ],
+    [
+      "Error opening input file C:/Users/someone/Videos/a.mkv.",
+      "Error opening input file [path]",
+    ],
+    [
+      "Error opening input file file:/Users/someone/a.mp4.",
+      "Error opening input file file:[path]",
+    ],
     ["open '/Users/someone/Movies/Cut short (2024)/a.mk", "open '[path]"],
     ["HTTP/1.1 403 for video/mp4", "HTTP/1.1 403 for video/mp4"],
     ["video\x1b[0m/mp4 is unsupported", "video/mp4 is unsupported"],
@@ -219,22 +270,31 @@ test("a reported playback failure names neither the device nor a network address
       "playback-1",
       "on Living room TV",
       "web:http://192.168.1.27/stream?sig=private-signature",
-      "Alice's iPad can't play this format. Refused by http://192.168.1.27/stream?sig=private-signature",
+      "Alice's iPad can't play this format. Refused by http://192.168.1.27/stream?sig=private-signature"
     );
-    logPlaybackError("playback-1", "on Couch", undefined, "Couch couldn't prepare this picture.");
+    logPlaybackError(
+      "playback-1",
+      "on Couch",
+      undefined,
+      "Couch couldn't prepare this picture."
+    );
     await Sentry.flush(1000);
   } finally {
     console.log = log;
     await Sentry.close();
   }
   expect(sent).toHaveLength(2);
-  expect(sent[0]).toContain("This device can't play this format. Refused by [address]");
+  expect(sent[0]).toContain(
+    "This device can't play this format. Refused by [address]"
+  );
   expect(sent[1]).toContain("Couch couldn't prepare this picture.");
   expect(sent[0]).not.toMatch(/Living room|Alice|192\.168|private-signature/);
 });
 
 test("an error nobody expected says by file and line where it arose, and names nobody", () => {
-  const error = new Error("spawn C:\\Users\\Anna Lee\\Couch\\ffmpeg.exe EMFILE");
+  const error = new Error(
+    "spawn C:\\Users\\Anna Lee\\Couch\\ffmpeg.exe EMFILE"
+  );
   error.stack = [
     `Error: ${error.message}`,
     "    at advance (file:///C:/Users/Anna%20Lee/Couch/audio-worker.mjs:12:34)",
@@ -251,7 +311,9 @@ test("an error nobody expected says by file and line where it arose, and names n
     console.warn = warn;
   }
   expect(logged[0]).not.toMatch(/anna|lee/i);
-  expect(logged[0]).toMatch(/advance.*audio-worker\.mjs:12:34.*main\.js:56:78.*main\.mjs:3:4/);
+  expect(logged[0]).toMatch(
+    /advance.*audio-worker\.mjs:12:34.*main\.js:56:78.*main\.mjs:3:4/
+  );
 });
 
 test("error reporting keeps the Chromium features that Couch turned on", async () => {
@@ -261,7 +323,8 @@ test("error reporting keeps the Chromium features that Couch turned on", async (
     format: "cjs",
     external: ["electron"],
   });
-  if (!bundle.success) throw new AggregateError(bundle.logs, "The app's Sentry did not build.");
+  if (!bundle.success)
+    throw new AggregateError(bundle.logs, "The app's Sentry did not build.");
   const script = `
     const { EventEmitter } = require("node:events");
     process.versions.electron = "45.0.0";
@@ -294,10 +357,13 @@ test("error reporting keeps the Chromium features that Couch turned on", async (
     process.exit(0);
   `;
   const child = Bun.spawnSync([process.execPath, "-e", script], {
-    env: { ...process.env, COUCH_SENTRY_DESKTOP_DSN: "https://key@localhost/1" },
+    env: {
+      ...process.env,
+      COUCH_SENTRY_DESKTOP_DSN: "https://key@localhost/1",
+    },
     stdin: Buffer.from(await bundle.outputs[0]!.text()),
   });
   expect(child.stdout.toString().trim()).toBe(
-    "CouchFeature,DocumentPolicyIncludeJSCallStacksInCrashReports",
+    "CouchFeature,DocumentPolicyIncludeJSCallStacksInCrashReports"
   );
 });

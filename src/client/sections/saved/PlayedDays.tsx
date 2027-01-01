@@ -1,10 +1,12 @@
 import { useMemo } from "react";
+
 import { historyShape } from "@/art-shape";
 import { MediaTile } from "@/components/MediaTile";
 import { ShelfHeading, Wall } from "@/components/Shelf";
 import { itemLocation } from "@/detail-navigation";
 import { howFar } from "@/sections/home/continue";
 import { useHistoryActions } from "@/sections/home/item-menus";
+
 import type { HistoryItem } from "../../../shared/viewing";
 import { playedCaption, playedIn, type Played } from "./played";
 
@@ -44,7 +46,11 @@ export function PlayedDays({ items }: { items: HistoryItem[] }) {
   return (
     <div className="grid min-w-0 gap-8">
       {stretches.map(({ stretch, played }, index) => (
-        <section key={stretch} aria-label={stretch} className="grid min-w-0 gap-stack">
+        <section
+          key={stretch}
+          aria-label={stretch}
+          className="gap-stack grid min-w-0"
+        >
           <ShelfHeading title={stretch} />
           <Wall even label={stretch}>
             {played.map((one, place) => (

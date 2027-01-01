@@ -1,9 +1,10 @@
 import { SecureRandom } from "effect/crypto";
-import { isTvPresentation } from "./session/presentation";
 import { flushSync } from "react-dom";
-import { isRemoteField, remoteFields, type TextFocus } from "../shared/remote";
+
 import type { ServerMessage } from "../shared/protocol";
+import { isRemoteField, remoteFields, type TextFocus } from "../shared/remote";
 import { settingsPages } from "../shared/settings-pages";
+import { isTvPresentation } from "./session/presentation";
 
 export function connectRemoteText(report: (field: TextFocus | null) => void) {
   let focused: { element: HTMLInputElement; field: TextFocus } | null = null;
@@ -18,8 +19,13 @@ export function connectRemoteText(report: (field: TextFocus | null) => void) {
       !["text", "search"].includes(element.type) ||
       element.disabled ||
       element.readOnly ||
-      element.closest('[hidden], [inert], [aria-hidden="true"], [data-tv-local-only]') ||
-      !element.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+      element.closest(
+        '[hidden], [inert], [aria-hidden="true"], [data-tv-local-only]'
+      ) ||
+      !element.checkVisibility({
+        visibilityProperty: true,
+        opacityProperty: true,
+      })
     )
       return null;
     const kind = element.dataset.remoteField;
@@ -28,17 +34,28 @@ export function connectRemoteText(report: (field: TextFocus | null) => void) {
       element.id !== (kind === "find" ? "media-search" : "local-device-name")
     )
       return null;
-    if (kind === "device-name" && location.pathname !== settingsPages.device.path) return null;
+    if (
+      kind === "device-name" &&
+      location.pathname !== settingsPages.device.path
+    )
+      return null;
     return { element, kind };
   };
   const update = () => {
     if (!active) return;
     const input = currentInput();
     if (!input) focused = null;
-    else if (focused?.element !== input.element || focused.field.kind !== input.kind)
+    else if (
+      focused?.element !== input.element ||
+      focused.field.kind !== input.kind
+    )
       focused = {
         element: input.element,
-        field: { kind: input.kind, token: SecureRandom.uuidV4Unsafe(), value: input.element.value },
+        field: {
+          kind: input.kind,
+          token: SecureRandom.uuidV4Unsafe(),
+          value: input.element.value,
+        },
       };
     else focused.field = { ...focused.field, value: input.element.value };
     const field = focused?.field ?? null,
@@ -92,10 +109,10 @@ export function connectRemoteText(report: (field: TextFocus | null) => void) {
       )
         return false;
       flushSync(() => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
-          before.element,
-          message.text,
-        );
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value"
+        )!.set!.call(before.element, message.text);
         before.element.dispatchEvent(new Event("input", { bubbles: true }));
       });
       update();
@@ -106,7 +123,8 @@ export function connectRemoteText(report: (field: TextFocus | null) => void) {
       )
         return false;
       if (message.submit) {
-        if (!remoteFields[before.field.kind].submit || !before.element.form) return false;
+        if (!remoteFields[before.field.kind].submit || !before.element.form)
+          return false;
         before.element.form.requestSubmit();
       }
       return true;

@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
+
 import {
   defaultNativeInputBuffer,
   isCaptureRatePreference,
@@ -9,7 +10,7 @@ import {
 function storedPreference<T extends string>(
   key: string,
   valid: (value: unknown) => value is T,
-  fallback: T,
+  fallback: T
 ) {
   const listeners = new Set<() => void>();
   const read = (): T => {
@@ -38,23 +39,29 @@ function storedPreference<T extends string>(
         setError(undefined);
         listeners.forEach((listener) => listener());
       } catch {
-        setError("This browser didn't keep it. Allow this page to store data, then try again.");
+        setError(
+          "This browser didn't keep it. Allow this page to store data, then try again."
+        );
       }
     };
     return { value, save, error };
   }
   return { read, usePreference };
 }
-const capture = storedPreference("couch.live-capture-rate", isCaptureRatePreference, "auto");
+const capture = storedPreference(
+  "couch.live-capture-rate",
+  isCaptureRatePreference,
+  "auto"
+);
 const nativeBuffer = storedPreference(
   "couch.live-native-input-buffer",
   isNativeInputBufferPreference,
-  defaultNativeInputBuffer,
+  defaultNativeInputBuffer
 );
 const nativeChannels = storedPreference(
   "couch.live-native-input-channels",
   isNativeInputChannelPreference,
-  "1/2",
+  "1/2"
 );
 export const useNativeInputChannelPreference = nativeChannels.usePreference;
 export const readNativeInputBufferPreference = nativeBuffer.read;

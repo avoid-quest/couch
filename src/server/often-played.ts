@@ -1,9 +1,15 @@
 import { setImmediate } from "node:timers/promises";
+
 import type { QueueEntry } from "../shared/protocol";
-import { mediaIdentity, providerForUrl, publishes, type ProviderItem } from "../shared/providers";
+import {
+  mediaIdentity,
+  providerForUrl,
+  publishes,
+  type ProviderItem,
+} from "../shared/providers";
+import { seriesPage } from "../shared/series";
 import { playsSince } from "./continue";
 import { pageItemId } from "./providers/http";
-import { seriesPage } from "../shared/series";
 import { isEpisode, publicPage } from "./series";
 import type { Store } from "./store";
 
@@ -13,7 +19,8 @@ const often = 3;
 const atMost = 12;
 
 const pageKey = (url: string) =>
-  mediaIdentity(seriesPage(url)) ?? seriesPage(url).replace(/\/$/, "").toLowerCase();
+  mediaIdentity(seriesPage(url)) ??
+  seriesPage(url).replace(/\/$/, "").toLowerCase();
 
 function publisherOf(entry: QueueEntry): ProviderItem | undefined {
   const series = isEpisode(entry) ? entry.collection : undefined;
@@ -34,7 +41,10 @@ function publisherOf(entry: QueueEntry): ProviderItem | undefined {
 export function createOftenPlayed(store: Store, now = Date.now) {
   const read = async (saved: ProviderItem[]) => {
     const isSaved = new Set(saved.map(({ url }) => pageKey(url)));
-    const played = new Map<string, { item: ProviderItem; things: Set<string>; at: number }>();
+    const played = new Map<
+      string,
+      { item: ProviderItem; things: Set<string>; at: number }
+    >();
     let count = 0;
     for await (const plays of playsSince(store, now() - month))
       for (const { mediaId, lastPlayedAt: at, isSkipped } of plays) {
@@ -46,7 +56,9 @@ export function createOftenPlayed(store: Store, now = Date.now) {
         const thing = mediaIdentity(publicPage(entry) ?? "") ?? mediaId;
         played.set(item.id, {
           things: (before?.things ?? new Set()).add(thing),
-          ...(before && before.at > at ? { item: before.item, at: before.at } : { item, at }),
+          ...(before && before.at > at
+            ? { item: before.item, at: before.at }
+            : { item, at }),
         });
       }
     return [...played.values()]

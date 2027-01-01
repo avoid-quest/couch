@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test";
+
 import { connectAlive } from "../src/client/session/alive";
 
 const page = { hidden: false };

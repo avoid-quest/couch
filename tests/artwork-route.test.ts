@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import {
   artworkResponse,
   artworkSizeLimit,
@@ -7,19 +8,24 @@ import {
 } from "../src/server/artwork";
 
 const ask = (url: string, init?: RequestInit) =>
-  new Request(`http://couch.test/api/artwork?${new URLSearchParams({ url })}`, init);
+  new Request(
+    `http://couch.test/api/artwork?${new URLSearchParams({ url })}`,
+    init
+  );
 const paired = () => {};
 const stays = async () => undefined;
 const picture = (type: string, body: BodyInit = new Uint8Array([1, 2, 3])) =>
   (async () =>
-    new Response(body, { headers: { "content-type": type } })) as unknown as typeof fetch;
+    new Response(body, {
+      headers: { "content-type": type },
+    })) as unknown as typeof fetch;
 
 test("returns a public picture's bytes from Core's origin, marked so nothing in it runs", async () => {
   const response = await artworkResponse(
     ask("https://img.example/cover.jpg"),
     paired,
     stays,
-    picture("image/jpeg"),
+    picture("image/jpeg")
   );
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toBe("image/jpeg");
@@ -37,31 +43,44 @@ test("asks only for pairs, web addresses and raster pictures within the limit", 
           throw new Error("Pair this device first.");
         },
         stays,
-        picture("image/jpeg"),
+        picture("image/jpeg")
       )
-    ).status,
+    ).status
   ).toBe(401);
   for (const address of [
     "file:///etc/passwd",
     "https://user:secret@img.example/a.jpg",
     "not an address",
   ])
-    expect((await artworkResponse(ask(address), paired, stays, picture("image/jpeg"))).status).toBe(
-      400,
-    );
+    expect(
+      (
+        await artworkResponse(
+          ask(address),
+          paired,
+          stays,
+          picture("image/jpeg")
+        )
+      ).status
+    ).toBe(400);
   expect(
     (
       await artworkResponse(
         ask("https://img.example/logo.svg"),
         paired,
         stays,
-        picture("image/svg+xml"),
+        picture("image/svg+xml")
       )
-    ).status,
+    ).status
   ).toBe(415);
   expect(
-    (await artworkResponse(ask("https://img.example/page"), paired, stays, picture("text/html")))
-      .status,
+    (
+      await artworkResponse(
+        ask("https://img.example/page"),
+        paired,
+        stays,
+        picture("text/html")
+      )
+    ).status
   ).toBe(502);
   expect(
     (
@@ -69,9 +88,9 @@ test("asks only for pairs, web addresses and raster pictures within the limit", 
         ask("https://img.example/huge.png"),
         paired,
         stays,
-        picture("image/png", new Uint8Array(artworkSizeLimit + 1)),
+        picture("image/png", new Uint8Array(artworkSizeLimit + 1))
       )
-    ).status,
+    ).status
   ).toBe(502);
 });
 
@@ -80,7 +99,9 @@ test("a picture read before comes from Core's memory, not its host, and still on
   let fetches = 0;
   const counted = (async () => {
     fetches++;
-    return new Response(new Uint8Array([4, 5, 6]), { headers: { "content-type": "image/png" } });
+    return new Response(new Uint8Array([4, 5, 6]), {
+      headers: { "content-type": "image/png" },
+    });
   }) as unknown as typeof fetch;
   for (let read = 0; read < 2; read++) {
     const response = await artworkResponse(
@@ -88,10 +109,14 @@ test("a picture read before comes from Core's memory, not its host, and still on
       paired,
       stays,
       counted,
-      cache,
+      cache
     );
-    expect(response.headers.get("content-security-policy")).toContain("sandbox");
-    expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([4, 5, 6]);
+    expect(response.headers.get("content-security-policy")).toContain(
+      "sandbox"
+    );
+    expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([
+      4, 5, 6,
+    ]);
   }
   expect(fetches).toBe(1);
   expect(
@@ -103,16 +128,16 @@ test("a picture read before comes from Core's memory, not its host, and still on
         },
         stays,
         counted,
-        cache,
+        cache
       )
-    ).status,
+    ).status
   ).toBe(401);
   await artworkResponse(
     ask("https://img.example/page"),
     paired,
     stays,
     picture("text/html"),
-    cache,
+    cache
   );
   expect(
     (
@@ -121,9 +146,9 @@ test("a picture read before comes from Core's memory, not its host, and still on
         paired,
         stays,
         picture("image/jpeg"),
-        cache,
+        cache
       )
-    ).status,
+    ).status
   ).toBe(200);
 });
 
@@ -144,30 +169,47 @@ test("a saved picture is read from its address, or else from where it is by now"
   const video = "https://i.ytimg.com/vi/P60oN47lTrc/hq720";
   const old = "https://cdn.streamingcommunityz.old/images/a.webp";
   const moved = "https://cdn.streamingunity.now/images/a.webp";
-  const picture = () => new Response("picture", { headers: { "content-type": "Image/WebP" } });
-  const page = () => new Response("page", { headers: { "content-type": "text/html" } });
+  const picture = () =>
+    new Response("picture", { headers: { "content-type": "Image/WebP" } });
+  const page = () =>
+    new Response("page", { headers: { "content-type": "text/html" } });
   const cutShort = () =>
-    new Response(new ReadableStream({ start: (body) => body.error(new Error("reset")) }), {
-      headers: { "content-type": "image/webp" },
-    });
-  const read = async (saved: string, answers: Record<string, () => Response>) => {
+    new Response(
+      new ReadableStream({ start: (body) => body.error(new Error("reset")) }),
+      {
+        headers: { "content-type": "image/webp" },
+      }
+    );
+  const read = async (
+    saved: string,
+    answers: Record<string, () => Response>
+  ) => {
     const asked: string[] = [];
     const { status } = await artworkResponse(
       ask(saved),
       paired,
-      (address) => currentPicture(address, async () => "https://streamingunity.now"),
+      (address) =>
+        currentPicture(address, async () => "https://streamingunity.now"),
       (async (address: string) => {
         asked.push(address);
         return (answers[address] ?? page)();
       }) as unknown as typeof fetch,
-      createArtworkCache(),
+      createArtworkCache()
     );
     return [status, ...asked];
   };
   expect(await read(old, { [old]: picture })).toEqual([200, old]);
   expect(await read(old, { [moved]: picture })).toEqual([200, old, moved]);
-  expect(await read(old, { [old]: cutShort, [moved]: picture })).toEqual([200, old, moved]);
+  expect(await read(old, { [old]: cutShort, [moved]: picture })).toEqual([
+    200,
+    old,
+    moved,
+  ]);
   expect(await read(moved, {})).toEqual([502, moved]);
   const trial = `${video}_custom_2.jpg?sqp=x&rs=y`;
-  expect(await read(trial, { [`${video}.jpg`]: picture })).toEqual([200, trial, `${video}.jpg`]);
+  expect(await read(trial, { [`${video}.jpg`]: picture })).toEqual([
+    200,
+    trial,
+    `${video}.jpg`,
+  ]);
 });

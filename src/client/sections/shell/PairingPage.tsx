@@ -1,9 +1,11 @@
-import { useState, type ReactNode } from "react";
 import { Button } from "@avoid.quest/ui";
+import { useState, type ReactNode } from "react";
+
 import { DidntLoad, Problem } from "@/components/Problem";
 import { deviceName } from "@/copy";
 import { knownConnections } from "@/session/connection";
 import { useSessionGate } from "@/session/session-context";
+
 import { CouchSwitch } from "./CouchSwitch";
 import { Onboarding } from "./Onboarding";
 import { PairForm, usePairing } from "./PairForm";
@@ -30,7 +32,9 @@ export default function PairingPage({ status }: { status: ReactNode }) {
   const origin = credentials?.origin ?? device?.address ?? location.origin;
   const switchable =
     !tvPresentation &&
-    (nativeHost || !!credentials || knownConnections().some((item) => item.origin !== origin));
+    (nativeHost ||
+      !!credentials ||
+      knownConnections().some((item) => item.origin !== origin));
   const couch = switchable && (
     <span className="mt-1 flex flex-wrap items-baseline gap-x-3">
       <span className="min-w-0 whitespace-nowrap">
@@ -93,14 +97,19 @@ export default function PairingPage({ status }: { status: ReactNode }) {
       description={
         pairing.isByItself ? undefined : (
           <>
-            On {name}, choose Pair a device, then enter the code it shows.{couch}
+            On {name}, choose Pair a device, then enter the code it shows.
+            {couch}
           </>
         )
       }
     >
       {status}
       {lost}
-      {pairing.isByItself ? <StatusLine busy>Pairing…</StatusLine> : <PairForm pairing={pairing} />}
+      {pairing.isByItself ? (
+        <StatusLine busy>Pairing…</StatusLine>
+      ) : (
+        <PairForm pairing={pairing} />
+      )}
       {tvPresentation && (
         <Button
           variant="ghost"

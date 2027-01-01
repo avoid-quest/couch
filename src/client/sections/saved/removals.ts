@@ -1,8 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { failed } from "@/toasts";
+
 import { ApiError, apiSend, type ApiCredentials } from "@/api/client";
 import { createId } from "@/session/session";
 import { useOptionalSessionGate } from "@/session/session-context";
+import { failed } from "@/toasts";
+
 import { savedDomains, type SavedKind } from "../../../shared/saved";
 import { savedUndoMs } from "../../../shared/undo";
 import type { HistoryItem } from "../../../shared/viewing";
@@ -25,8 +27,8 @@ export function useRemovals(credentials: ApiCredentials) {
     const refresh = () =>
       Promise.all(
         [...new Set(items.map(({ kind }) => savedDomains[kind]))].map((key) =>
-          client.invalidateQueries({ queryKey: [key] }),
-        ),
+          client.invalidateQueries({ queryKey: [key] })
+        )
       );
     const send = async (): Promise<boolean> => {
       try {
@@ -47,16 +49,20 @@ export function useRemovals(credentials: ApiCredentials) {
     return send();
   };
   return {
-    fromContinue: (item: HistoryItem) => remove([{ kind: "continue", id: item.mediaId }]),
+    fromContinue: (item: HistoryItem) =>
+      remove([{ kind: "continue", id: item.mediaId }]),
     fromSaved: (all: KeptItem[]) => remove(all.map(removedOf)),
     takeBack: async (item: Removed) => {
       const isGone = (reason: unknown) =>
-        item.kind !== "list" && reason instanceof ApiError && reason.status === 404;
-      await apiSend(credentials, "/api/saved/remove", { items: [item], token: createId() }).catch(
-        (reason) => {
-          if (!isGone(reason)) throw reason;
-        },
-      );
+        item.kind !== "list" &&
+        reason instanceof ApiError &&
+        reason.status === 404;
+      await apiSend(credentials, "/api/saved/remove", {
+        items: [item],
+        token: createId(),
+      }).catch((reason) => {
+        if (!isGone(reason)) throw reason;
+      });
       await client.invalidateQueries({ queryKey: [savedDomains[item.kind]] });
     },
   };

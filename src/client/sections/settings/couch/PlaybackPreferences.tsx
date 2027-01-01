@@ -1,19 +1,21 @@
-import { NotSaved } from "@/components/Problem";
-import { playbackControls } from "@/session/playback-controls";
-import type { PlaybackControls } from "../../../../shared/protocol";
 import { useMutation } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+
 import { ChoiceRow } from "@/components/ChoiceRow";
+import { NotSaved } from "@/components/Problem";
 import { SettingsSection, SwitchRow } from "@/components/SettingsRow";
-import { Advanced } from "../Advanced";
-import type { WatchingProfile } from "../../../../shared/viewing";
+import { playbackControls } from "@/session/playback-controls";
+
+import { playbackSpeeds } from "../../../../shared/playback-default";
+import type { PlaybackControls } from "../../../../shared/protocol";
 import type {
   Action,
   PlaybackPreferences as Preferences,
   ProfilePlaybackPreferences,
 } from "../../../../shared/protocol";
+import type { WatchingProfile } from "../../../../shared/viewing";
 import { playbackLanguages } from "../../../playback-languages";
-import { playbackSpeeds } from "../../../../shared/playback-default";
+import { Advanced } from "../Advanced";
 
 const original = "original";
 
@@ -21,7 +23,10 @@ const first = ["it", "en"];
 const languages = (chosen: string) =>
   playbackLanguages(chosen)
     .map(({ code, name }) => ({ value: code, label: name }))
-    .toSorted((a, b) => Number(first.includes(b.value)) - Number(first.includes(a.value)));
+    .toSorted(
+      (a, b) =>
+        Number(first.includes(b.value)) - Number(first.includes(a.value))
+    );
 
 export function PlaybackPreferences({
   profile,
@@ -43,9 +48,16 @@ export function PlaybackPreferences({
   const controls = playbackControls({ controls: rights });
   const save = useMutation({
     mutationFn: (patch: Partial<ProfilePlaybackPreferences>) =>
-      onCommand({ type: "preferences", profileId: profile.id, preferences: patch }),
+      onCommand({
+        type: "preferences",
+        profileId: profile.id,
+        preferences: patch,
+      }),
   });
-  const values = { ...preferences.profile, ...(save.isPending ? save.variables : {}) };
+  const values = {
+    ...preferences.profile,
+    ...(save.isPending ? save.variables : {}),
+  };
   const disabled = !connected || save.isPending;
   const apply = (patch: Partial<ProfilePlaybackPreferences>) => {
     if (!disabled) save.mutate(patch);
@@ -53,7 +65,8 @@ export function PlaybackPreferences({
   const problem = (key: keyof ProfilePlaybackPreferences) =>
     save.variables && key in save.variables && <NotSaved save={save} />;
 
-  const subtitles = values.subtitles === "off" ? "off" : values.subtitleLanguage || "off";
+  const subtitles =
+    values.subtitles === "off" ? "off" : values.subtitleLanguage || "off";
   const speeds = [...new Set([...playbackSpeeds, values.speed])]
     .sort((a, b) => a - b)
     .map((value) => ({ value: String(value), label: `${value}×` }));
@@ -66,13 +79,16 @@ export function PlaybackPreferences({
               label="Subtitles"
               description="For everyone"
               value={subtitles}
-              options={[{ value: "off", label: "Off" }, ...languages(subtitles)]}
+              options={[
+                { value: "off", label: "Off" },
+                ...languages(subtitles),
+              ]}
               disabled={disabled}
               onValueChange={(choice) =>
                 apply(
                   choice === "off"
                     ? { subtitles: "off" }
-                    : { subtitles: "auto", subtitleLanguage: choice },
+                    : { subtitles: "auto", subtitleLanguage: choice }
                 )
               }
               problem={problem("subtitles")}
@@ -81,7 +97,10 @@ export function PlaybackPreferences({
               label="Audio language"
               description="For everyone"
               value={values.audioLanguage || original}
-              options={[{ value: original, label: "Original" }, ...languages(values.audioLanguage)]}
+              options={[
+                { value: original, label: "Original" },
+                ...languages(values.audioLanguage),
+              ]}
               disabled={disabled}
               onValueChange={(choice) =>
                 apply({ audioLanguage: choice === original ? "" : choice })

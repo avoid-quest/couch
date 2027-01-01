@@ -1,11 +1,18 @@
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+
 import { defaultDeviceName, isDeviceId } from "../shared/devices";
 import { ControllerError, deviceName } from "./devices";
 import type { Store } from "./store";
 
 export const TV_PAIRING_TTL = 10 * 60_000;
 
-type Pending = { secret: string; id: string; name: string; expiresAt: number; token?: string };
+type Pending = {
+  secret: string;
+  id: string;
+  name: string;
+  expiresAt: number;
+  token?: string;
+};
 
 export function createTvPairing(store: Store, onPaired: () => void) {
   const pending = new Map<string, Pending>();
@@ -15,7 +22,10 @@ export function createTvPairing(store: Store, onPaired: () => void) {
     const request = typeof code === "string" ? pending.get(code) : undefined;
     if (request && request.expiresAt > Date.now()) return request;
     if (request) pending.delete(code as string);
-    throw new ControllerError("This code expired. Use the one the TV shows now.", 404);
+    throw new ControllerError(
+      "This code expired. Use the one the TV shows now.",
+      404
+    );
   };
   return {
     request(id: unknown, name: unknown) {
@@ -23,11 +33,21 @@ export function createTvPairing(store: Store, onPaired: () => void) {
         window = Date.now();
         attempts = 0;
       }
-      if (++attempts > 20) throw new ControllerError("Too many tries. Try again in a minute.", 429);
+      if (++attempts > 20)
+        throw new ControllerError(
+          "Too many tries. Try again in a minute.",
+          429
+        );
       if (!isDeviceId(id))
-        throw new ControllerError("Update Couch on this device, then pair again.");
-      if (store.device(id)) throw new ControllerError("This device is already paired.", 409);
-      const label = name === undefined || name === "" ? defaultDeviceName(id) : deviceName(name);
+        throw new ControllerError(
+          "Update Couch on this device, then pair again."
+        );
+      if (store.device(id))
+        throw new ControllerError("This device is already paired.", 409);
+      const label =
+        name === undefined || name === ""
+          ? defaultDeviceName(id)
+          : deviceName(name);
       for (const [code, request] of pending)
         if (request.expiresAt <= Date.now()) pending.delete(code);
       let code: string;

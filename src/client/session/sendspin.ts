@@ -1,18 +1,19 @@
-import type { LiveAudioSettings } from "../../shared/audio-settings";
 import type * as Sendspin from "@sendspin/sendspin-js";
-import type { Codec, SendspinPlayer, SendspinPlayerConfig } from "@sendspin/sendspin-js";
+import type {
+  Codec,
+  SendspinPlayer,
+  SendspinPlayerConfig,
+} from "@sendspin/sendspin-js";
+
+import type { LiveAudioSettings } from "../../shared/audio-settings";
+import { median, steadyMs, windowSeconds } from "../../shared/live-need";
+import type { Tone } from "../../shared/tone";
 import { apiFetch, coreAnswerMs } from "../api/client";
-import { setSoundClock } from "./sound-clock";
-import { waitForTap } from "./tap-to-hear";
-import type { Credentials } from "./session";
-import { storage } from "./device-id";
-import { isAndroid } from "./presentation";
 import { failed } from "../toasts";
 import { reportBehind } from "./behind";
-import { median, steadyMs, windowSeconds } from "../../shared/live-need";
+import { storage } from "./device-id";
 import type { LivePlayer } from "./live-player";
-import { createTone } from "./tone";
-import type { Tone } from "../../shared/tone";
+import { isAndroid } from "./presentation";
 import {
   limitMs,
   measureRoomArrivals,
@@ -21,6 +22,10 @@ import {
   roomReportedMs,
   sampleRoomArrival,
 } from "./room-arrivals";
+import type { Credentials } from "./session";
+import { setSoundClock } from "./sound-clock";
+import { waitForTap } from "./tap-to-hear";
+import { createTone } from "./tone";
 
 type Player = SendspinPlayer | LivePlayer;
 const isOwn = (player: Player): player is LivePlayer => "sampleLoss" in player;
@@ -43,7 +48,10 @@ let hearing = false;
 let configuration: string | undefined;
 const dispose = (stopped: Player) => {
   const session = navigator.mediaSession,
-    kept = session && { metadata: session.metadata, playbackState: session.playbackState };
+    kept = session && {
+      metadata: session.metadata,
+      playbackState: session.playbackState,
+    };
   stopped.destroy();
   if (session) Object.assign(session, kept);
 };
@@ -54,7 +62,9 @@ if (AndroidAudioContext)
     configurable: true,
     value: undefined,
   });
-const firefox = /(?:Linux|Macintosh).*Firefox\/(\d+)/.exec(globalThis.navigator?.userAgent ?? "");
+const firefox = /(?:Linux|Macintosh).*Firefox\/(\d+)/.exec(
+  globalThis.navigator?.userAgent ?? ""
+);
 if (typeof AudioContext !== "undefined" && firefox && Number(firefox[1]) < 164)
   Object.defineProperties(AudioContext.prototype, {
     outputLatency: { configurable: true, value: 0.04 },
@@ -65,7 +75,9 @@ if (AndroidAudioContext)
   globalThis.AudioContext = class extends AndroidAudioContext {
     constructor(options?: AudioContextOptions) {
       super(
-        latencyHint && options?.latencyHint === undefined ? { ...options, latencyHint } : options,
+        latencyHint && options?.latencyHint === undefined
+          ? { ...options, latencyHint }
+          : options
       );
     }
   };
@@ -92,7 +104,13 @@ const freshSec = 0.002;
 const mostSteadyMs = 300;
 const clocks = new WeakMap<
   AudioContext,
-  { since: number; time: number; leads: number[]; runs: boolean; isAwaited: boolean }
+  {
+    since: number;
+    time: number;
+    leads: number[];
+    runs: boolean;
+    isAwaited: boolean;
+  }
 >();
 const clockOf = (context: AudioContext) => {
   const clock = clocks.get(context) ?? {
@@ -114,7 +132,8 @@ const clockRuns = (context: AudioContext) => {
   clock.leads = [...clock.leads, lead].slice(-steadySteps);
   if (clock.leads.length === 2) clock.since = now;
   const isSteady =
-    clock.leads.length === steadySteps && lead >= Math.max(...clock.leads) - freshSec;
+    clock.leads.length === steadySteps &&
+    lead >= Math.max(...clock.leads) - freshSec;
   clock.runs = isSteady || now - clock.since > mostSteadyMs;
   return clock.runs;
 };
@@ -136,7 +155,9 @@ const looksMs = 2000;
 const steadied = new WeakSet<AudioContext>();
 const steadyClock = (scheduler: unknown, context: AudioContext) => {
   const { clockSource } = scheduler as {
-    clockSource?: { getEstimatedTime?: (timeSec: number, nowMs: number) => number };
+    clockSource?: {
+      getEstimatedTime?: (timeSec: number, nowMs: number) => number;
+    };
   };
   if (!clockSource?.getEstimatedTime || steadied.has(context)) return;
   steadied.add(context);
@@ -166,7 +187,7 @@ let setTone: ReturnType<typeof createTone> | undefined;
 const openTone = (
   context: AudioContext,
   gain: AudioNode,
-  output: AudioNode = context.destination,
+  output: AudioNode = context.destination
 ) => {
   setTone = createTone(context, gain, output);
   setTone(tone);
@@ -216,17 +237,26 @@ const fillWholeFrames = () => {
   if (startWrapped || typeof AudioBufferSourceNode === "undefined") return;
   startWrapped = true;
   const start = AudioBufferSourceNode.prototype.start;
-  AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args) {
+  AudioBufferSourceNode.prototype.start = function (
+    this: AudioBufferSourceNode,
+    ...args
+  ) {
     const [when, offset = 0] = args,
       { buffer, context, playbackRate } = this;
-    if (!startsChunks || !buffer || when === undefined) return start.apply(this, args);
+    if (!startsChunks || !buffer || when === undefined)
+      return start.apply(this, args);
     const rate = context.sampleRate,
       frames = (buffer.duration - offset) * rate,
       starts = when * rate,
       last = chunkEnds.get(context);
-    const from = last !== undefined && Math.abs(starts - last) < 1 ? last : Math.round(starts),
+    const from =
+        last !== undefined && Math.abs(starts - last) < 1
+          ? last
+          : Math.round(starts),
       isWhole = playbackRate.value === 1 && !offset,
-      to = isWhole ? from + buffer.length : Math.round(starts + frames / playbackRate.value);
+      to = isWhole
+        ? from + buffer.length
+        : Math.round(starts + frames / playbackRate.value);
     if (frames < 1 || to <= from) {
       chunkEnds.set(context, from);
       return start.call(this, from / rate, buffer.duration);
@@ -240,7 +270,9 @@ const fillWholeFrames = () => {
   };
 };
 const sendspinName = (name: string) =>
-  new TextDecoder().decode(new TextEncoder().encode(name).subarray(0, 64), { stream: true });
+  new TextDecoder().decode(new TextEncoder().encode(name).subarray(0, 64), {
+    stream: true,
+  });
 let latencyReadings: number[] = [];
 let arrivals: number[] = [];
 let bufferTimer: ReturnType<typeof setInterval> | undefined;
@@ -249,7 +281,9 @@ let lossy: boolean[] = [];
 const lossySeconds = 5;
 const watchLive = (created: LivePlayer) => {
   if (connected !== created) return;
-  const lost = created.sampleLoss(hearing && sounding === created && created.isPlaying);
+  const lost = created.sampleLoss(
+    hearing && sounding === created && created.isPlaying
+  );
   if (lost !== undefined) lossy = [...lossy, lost > 0].slice(-lossySeconds);
   reportBehind({ sound: lossy.filter(Boolean).length > lossySeconds / 2 });
 };
@@ -280,7 +314,10 @@ const followOutput = (room: Player) => {
   if (known === inUse && !isSet) return;
   const earlier = isSet || !known ? saved : known[1]!,
     others = earliers.filter((output) => output !== known);
-  storage.setItem(earliersKey, JSON.stringify([...others, [outputMs, earlier]]));
+  storage.setItem(
+    earliersKey,
+    JSON.stringify([...others, [outputMs, earlier]])
+  );
   if (earlier === saved) return;
   storage.setItem(earlierKey, String(earlier));
   room.setSyncDelay(earlier);
@@ -318,7 +355,7 @@ export function listen(
   name: string,
   live?: LiveAudioSettings & { sourceId?: string },
   joins = false,
-  heardWith?: Tone,
+  heardWith?: Tone
 ) {
   tone = heardWith;
   setTone?.(tone);
@@ -349,20 +386,27 @@ export function listen(
   const current: Promise<Player> = (player ??= Promise.all([
     live || playsWorklets() ? undefined : import("@sendspin/sendspin-js"),
     live || playsWorklets() ? import("./live-player") : undefined,
-    apiFetch(credentials, "/api/audio/session", { method: "POST", credentials: "include" }),
+    apiFetch(credentials, "/api/audio/session", {
+      method: "POST",
+      credentials: "include",
+    }),
   ])
     .then(([sendspin, livePlayer]) => {
       if (sendspin) {
         fillWholeFrames();
         capAndroidHorizon(sendspin);
         waitForClock(sendspin);
-        measureRoomArrivals(sendspin, () => (connected && !isOwn(connected) ? connected : null));
+        measureRoomArrivals(sendspin, () =>
+          connected && !isOwn(connected) ? connected : null
+        );
       }
       if (!live) {
         arrivals = [];
         latencyReadings = [];
         reports = [];
-        roomNeedMs = Math.min(mostAtFirstMs, Number(storage.getItem(needKey))) || undefined;
+        roomNeedMs =
+          Math.min(mostAtFirstMs, Number(storage.getItem(needKey))) ||
+          undefined;
         opens = opensMs > 0 && !joins;
       }
       const options = {
@@ -373,7 +417,9 @@ export function listen(
         ...(live
           ? { codecs: liveCodecs(live.codec), minBufferMs: 0 }
           : {
-              requiredLeadTimeMs: opens ? (roomNeedMs ?? 250) + opensMs : roomNeedMs,
+              requiredLeadTimeMs: opens
+                ? (roomNeedMs ?? 250) + opensMs
+                : roomNeedMs,
               minBufferMs: roomNeedMs,
             }),
         onStateChange: (state) => {
@@ -383,7 +429,10 @@ export function listen(
       storage.setItem("sendspin-output-latency-us", "");
       const created = livePlayer
         ? new livePlayer.LivePlayer(options, Boolean(live), playsWorklets())
-        : new sendspin!.SendspinPlayer({ ...options, correctionThresholds: correction });
+        : new sendspin!.SendspinPlayer({
+            ...options,
+            correctionThresholds: correction,
+          });
       if (player !== current) return created;
       connected = created;
       if (livePlayer && created instanceof livePlayer.LivePlayer) {
@@ -395,8 +444,11 @@ export function listen(
       }
       lossy = [];
       bufferTimer = setInterval(
-        () => (live && isOwn(created) ? watchLive(created) : declareRoomNeed(created)),
-        1000,
+        () =>
+          live && isOwn(created)
+            ? watchLive(created)
+            : declareRoomNeed(created),
+        1000
       );
       void created.connect().catch(() => {});
       return created;
@@ -414,7 +466,8 @@ export function listen(
     reportBehind({ sound: false });
     failed("The sound didn't start.", reason);
     waitForTap(() => {
-      if (configuration === next) listen(on, watch, credentials, name, live, false, tone);
+      if (configuration === next)
+        listen(on, watch, credentials, name, live, false, tone);
     });
   }
   if (!hear) return;
@@ -429,7 +482,7 @@ export function listen(
           sounding = created;
           waitForTap(null);
         },
-        () => {},
+        () => {}
       );
       const retry = () => {
         if (player !== current || !hearing) return;
@@ -443,7 +496,7 @@ export function listen(
             if (player !== current || !hearing) return;
             failed("The sound didn't start.", reason);
             waitForTap(retry);
-          },
+          }
         );
       };
       setTimeout(() => {
@@ -458,5 +511,7 @@ setSoundClock((id) => {
     connected?.isConnected && connected.timeSyncInfo.synced && group === id
       ? connected.trackProgress
       : null;
-  return progress ? { position: progress.positionMs / 1000, speed: progress.playbackSpeed } : null;
+  return progress
+    ? { position: progress.positionMs / 1000, speed: progress.playbackSpeed }
+    : null;
 });

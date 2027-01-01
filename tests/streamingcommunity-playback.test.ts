@@ -1,12 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
+
 import { ExtractionError } from "../src/server/media-errors";
+import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
 
 const SC_ORIGIN = "https://streamingcommunityz.place";
 const VIX_TOKEN = "aff47512f4e237ec21d794b0d15b03c7";
 const VIX_EXPIRES = "1797414595";
 const VIX_EMBED = `https://vixcloud.cc/embed/803748?token=${VIX_TOKEN}&expires=${VIX_EXPIRES}&lang=it`;
-const VIX_THUMB_VTT = "https://sc-u16-01.vix-content.net/hls/17/a/5f/thumbnails/thumbnails.vtt";
+const VIX_THUMB_VTT =
+  "https://sc-u16-01.vix-content.net/hls/17/a/5f/thumbnails/thumbnails.vtt";
 const VIX_MASTER = [
   "#EXTM3U",
   '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Italian",DEFAULT=YES,AUTOSELECT=YES,LANGUAGE="ita",URI="https://vixcloud.cc/playlist/803748?type=audio&rendition=ita&token=abc&expires=1797414595"',
@@ -46,23 +48,27 @@ describe("StreamingCommunity playback and inspect", () => {
       seen.push(url);
       const referer = new Headers(init?.headers).get("referer");
       if (url === watchPage) return new Response(watchHtml);
-      if (url === iframePage) return new Response(`<iframe src="${VIX_EMBED}"></iframe>`);
+      if (url === iframePage)
+        return new Response(`<iframe src="${VIX_EMBED}"></iframe>`);
       if (url === VIX_EMBED) return new Response(vixHtml);
       if (url === masterUrl) return new Response(VIX_MASTER);
       if (url === VIX_THUMB_VTT) {
         expect(referer).toBeNull();
         return new Response(
-          "WEBVTT\n\n00:00:00.000 --> 00:00:16.000\nsprite-01.webp#xywh=0,0,180,101\n",
+          "WEBVTT\n\n00:00:00.000 --> 00:00:16.000\nsprite-01.webp#xywh=0,0,180,101\n"
         );
       }
       throw new Error(`Unexpected StreamingCommunity fetch: ${url}`);
     }) as typeof fetch;
 
-    const media = await resolveKitVideo("https://streamingcommunityz.old/watch/66767", {
-      streamingCommunityOrigin: SC_ORIGIN,
-      quality: "480p",
-      fetch: fetchImpl,
-    });
+    const media = await resolveKitVideo(
+      "https://streamingcommunityz.old/watch/66767",
+      {
+        streamingCommunityOrigin: SC_ORIGIN,
+        quality: "480p",
+        fetch: fetchImpl,
+      }
+    );
     expect(media!.source).toBe(masterUrl);
     expect(seen.filter((url) => url === watchPage)).toHaveLength(1);
     expect(media!.hls).toBe(true);
@@ -89,7 +95,8 @@ describe("StreamingCommunity playback and inspect", () => {
     const request = (async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url === watchPage) return new Response(watchHtml);
-      if (url === iframePage) return new Response(`<iframe src="${VIX_EMBED}"></iframe>`);
+      if (url === iframePage)
+        return new Response(`<iframe src="${VIX_EMBED}"></iframe>`);
       if (url === VIX_EMBED) return new Response(vixHtml);
       if (url !== masterUrl) throw new Error("Unexpected origin");
       let sent = 0;
@@ -102,11 +109,14 @@ describe("StreamingCommunity playback and inspect", () => {
           cancel() {
             cancelled = true;
           },
-        }),
+        })
       );
     }) as typeof fetch;
     await expect(
-      resolveKitVideo(watchPage, { streamingCommunityOrigin: SC_ORIGIN, fetch: request }),
+      resolveKitVideo(watchPage, {
+        streamingCommunityOrigin: SC_ORIGIN,
+        fetch: request,
+      })
     ).rejects.toThrow("can't play");
     expect(cancelled).toBe(true);
   });
@@ -131,7 +141,7 @@ describe("StreamingCommunity playback and inspect", () => {
       resolveKitVideo(`${SC_ORIGIN}/it/titles/55-some-series`, {
         streamingCommunityOrigin: SC_ORIGIN,
         fetch: fetchImpl,
-      }),
+      })
     ).rejects.toThrow(/film or episode/);
     expect(calls.every((url) => new URL(url).origin === SC_ORIGIN)).toBe(true);
 
@@ -139,14 +149,14 @@ describe("StreamingCommunity playback and inspect", () => {
       inspectKitVideo(`${SC_ORIGIN}/it/titles/55-some-series`, {
         streamingCommunityOrigin: SC_ORIGIN,
         fetch: fetchImpl,
-      }),
+      })
     ).rejects.toThrow(/film or episode/);
 
     expect(
       await inspectKitVideo(watchPage, {
         streamingCommunityOrigin: SC_ORIGIN,
         fetch: (async () => new Response(watchHtml)) as typeof fetch,
-      }),
+      })
     ).toEqual({
       title: "In nome di altri",
       thumbnail: `https://cdn.${new URL(SC_ORIGIN).hostname}/images/poster.jpg`,
@@ -172,7 +182,8 @@ describe("StreamingCommunity playback and inspect", () => {
       const url = String(input);
       if (url === titlePage) return new Response(titleHtml);
       if (url === watchPage) return new Response(watchHtml);
-      if (url === iframePage) return new Response(`<iframe src="${VIX_EMBED}"></iframe>`);
+      if (url === iframePage)
+        return new Response(`<iframe src="${VIX_EMBED}"></iframe>`);
       if (url === VIX_EMBED) return new Response(vixHtml);
       if (url === masterUrl) return new Response(VIX_MASTER);
       if (url === VIX_THUMB_VTT) return new Response("WEBVTT\n");
@@ -197,7 +208,10 @@ describe("StreamingCommunity playback and inspect", () => {
       ],
       [
         `<iframe src="${VIX_EMBED}"></iframe>`,
-        vixHtml.replace(`'expires': '${VIX_EXPIRES}'`, `'expires': '${VIX_EXPIRES}', 'extra': '1'`),
+        vixHtml.replace(
+          `'expires': '${VIX_EXPIRES}'`,
+          `'expires': '${VIX_EXPIRES}', 'extra': '1'`
+        ),
       ],
     ] as const) {
       const requested: string[] = [];
@@ -212,11 +226,13 @@ describe("StreamingCommunity playback and inspect", () => {
             if (url === VIX_EMBED) return new Response(embedBody);
             throw new Error(`Must not reach untrusted host: ${url}`);
           }) as typeof fetch,
-        }),
+        })
       ).rejects.toBeInstanceOf(ExtractionError);
-      expect(requested.filter((url) => ![watchPage, iframePage, VIX_EMBED].includes(url))).toEqual(
-        [],
-      );
+      expect(
+        requested.filter(
+          (url) => ![watchPage, iframePage, VIX_EMBED].includes(url)
+        )
+      ).toEqual([]);
     }
   });
 });

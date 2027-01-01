@@ -1,19 +1,21 @@
-import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
-import { DidntLoad } from "@/components/Problem";
-import { SettingsSection } from "@/components/SettingsRow";
+
+import { iptvSourcesQuery } from "@/api/iptv";
 import { radioSourcesQuery } from "@/api/radio";
 import { streamingCommunityQuery } from "@/api/settings";
-import { iptvSourcesQuery } from "@/api/iptv";
+import { DidntLoad } from "@/components/Problem";
+import { SettingsSection } from "@/components/SettingsRow";
+import type { SourceKind, SourceSettingsProps } from "@/components/sourceTypes";
+import { language } from "@/time-format";
+
 import { avoidRadioPlaylistId } from "../../../shared/radio";
 import { settingsPages } from "../../../shared/settings-pages";
+import { HiddenSettings } from "./sources/HiddenSettings";
 import { IptvSettings } from "./sources/IptvSettings";
 import { RadioSettings } from "./sources/RadioSettings";
 import { StreamingCommunitySettings } from "./sources/StreamingCommunitySettings";
-import { HiddenSettings } from "./sources/HiddenSettings";
-import { language } from "@/time-format";
-import type { SourceKind, SourceSettingsProps } from "@/components/sourceTypes";
 
 const plural = (count: number, one: string) =>
   `${count.toLocaleString(language)} ${one}${count === 1 ? "" : "s"}`;
@@ -23,12 +25,17 @@ export function SettingsSources({
   ...props
 }: SourceSettingsProps & { source?: SourceKind }) {
   if (source === "radio") return <RadioSettings {...props} />;
-  if (source === "streaming-community") return <StreamingCommunitySettings {...props} />;
+  if (source === "streaming-community")
+    return <StreamingCommunitySettings {...props} />;
   if (source === "iptv") return <IptvSettings {...props} />;
   return <SourcesOverview {...props} />;
 }
 
-function SourcesOverview({ credentials, connected, canManage }: SourceSettingsProps) {
+function SourcesOverview({
+  credentials,
+  connected,
+  canManage,
+}: SourceSettingsProps) {
   const available = connected && !!credentials;
   const empty = { origin: "", token: "" };
   const iptv = useQuery({
@@ -43,10 +50,13 @@ function SourcesOverview({ credentials, connected, canManage }: SourceSettingsPr
     ...streamingCommunityQuery(credentials ?? empty),
     enabled: available && canManage,
   });
-  const radioSources = radio.data?.sources.filter((item) => item.id !== avoidRadioPlaylistId);
+  const radioSources = radio.data?.sources.filter(
+    (item) => item.id !== avoidRadioPlaylistId
+  );
   const failed = [iptv, radio, streaming].filter((query) => query.isError);
   const lists = iptv.data?.sources;
-  const channels = lists?.reduce((total, item) => total + item.channelCount, 0) ?? 0;
+  const channels =
+    lists?.reduce((total, item) => total + item.channelCount, 0) ?? 0;
   return (
     <>
       {canManage && (
@@ -64,14 +74,18 @@ function SourcesOverview({ credentials, connected, canManage }: SourceSettingsPr
             page="source-radio"
             status={
               radioSources &&
-              (radioSources.length ? plural(radioSources.length, "list") : "avoid radio")
+              (radioSources.length
+                ? plural(radioSources.length, "list")
+                : "avoid radio")
             }
           />
           {failed.length > 0 && (
             <DidntLoad
               title="Some of this didn't load"
               error={failed[0]?.error}
-              onRetry={() => Promise.all(failed.map((query) => query.refetch()))}
+              onRetry={() =>
+                Promise.all(failed.map((query) => query.refetch()))
+              }
             />
           )}
         </SettingsSection>
@@ -82,7 +96,10 @@ function SourcesOverview({ credentials, connected, canManage }: SourceSettingsPr
         advanced={
           canManage && (
             <SettingsSection>
-              <SourceLink page="source-streaming-community" status={streaming.data?.origin} />
+              <SourceLink
+                page="source-streaming-community"
+                status={streaming.data?.origin}
+              />
             </SettingsSection>
           )
         }
@@ -102,14 +119,21 @@ function SourceLink({
     <Link
       data-slot="field"
       data-setting={settingsPages[page].label}
-      className="flex min-h-16 items-center gap-6 border-b border-border/60 py-3"
+      className="border-border/60 flex min-h-16 items-center gap-6 border-b py-3"
       to={settingsPages[page].path}
     >
       <span className="grid min-w-0 flex-1 gap-0.5 [overflow-wrap:anywhere]">
-        <span className="text-body font-medium">{settingsPages[page].label}</span>
-        {status && <span className="text-meta text-muted-foreground">{status}</span>}
+        <span className="text-body font-medium">
+          {settingsPages[page].label}
+        </span>
+        {status && (
+          <span className="text-meta text-muted-foreground">{status}</span>
+        )}
       </span>
-      <ChevronRight aria-hidden="true" className="size-4.5 text-muted-foreground" />
+      <ChevronRight
+        aria-hidden="true"
+        className="text-muted-foreground size-4.5"
+      />
     </Link>
   );
 }

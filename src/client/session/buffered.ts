@@ -5,7 +5,8 @@ const listeners = new Set<() => void>();
 
 export function setBuffered(next: typeof loaded) {
   if (next) next = { ...next, end: Math.floor(next.end) };
-  if (next?.playbackId === loaded?.playbackId && next?.end === loaded?.end) return;
+  if (next?.playbackId === loaded?.playbackId && next?.end === loaded?.end)
+    return;
   loaded = next;
   for (const listener of listeners) listener();
 }
@@ -20,7 +21,7 @@ export const useBufferedEnd = (playbackId: string | null | undefined) =>
   useSyncExternalStore(
     subscribe,
     () => (playbackId && loaded?.playbackId === playbackId ? loaded.end : null),
-    () => null,
+    () => null
   );
 
 export type LocalMedia = EventTarget & { readonly currentTime: number };

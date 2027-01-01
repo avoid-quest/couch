@@ -4,7 +4,8 @@ import { networkInterfaces, type NetworkInterfaceInfo } from "node:os";
 export type LanNetwork = { name: string; address: string; netmask: string };
 const ipv4 = (value: string) => {
   const parts = value.replace(/^::ffff:/, "").split(".");
-  return parts.length === 4 && parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255)
+  return parts.length === 4 &&
+    parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255)
     ? parts.reduce((value, part) => (value * 256 + Number(part)) >>> 0, 0)
     : null;
 };
@@ -14,7 +15,7 @@ export function selectLan(
   interfaces: NodeJS.Dict<NetworkInterfaceInfo[]>,
   selected?: string,
   address?: string,
-  priorities: ReadonlyMap<string, number> = new Map(),
+  priorities: ReadonlyMap<string, number> = new Map()
 ): LanNetwork {
   const priority = (name: string) =>
     priorities.get(name) ??
@@ -33,21 +34,27 @@ export function selectLan(
           !entry.internal &&
           /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(entry.address) &&
           (!address || entry.address === address) &&
-          (selected ? name === selected : !/^(docker|br-|veth|virbr|tun|tap|utun)/.test(name)),
+          (selected
+            ? name === selected
+            : !/^(docker|br-|veth|virbr|tun|tap|utun)/.test(name))
       )
-      .map((entry) => ({ name, address: entry.address, netmask: entry.netmask })),
+      .map((entry) => ({
+        name,
+        address: entry.address,
+        netmask: entry.netmask,
+      }))
   );
   if (networks.length === 0)
     throw new Error(
       selected || address
         ? "This computer isn't on that network. Connect it again."
-        : "This computer isn't on a home network. Connect it to Wi-Fi or a cable first.",
+        : "This computer isn't on a home network. Connect it to Wi-Fi or a cable first."
     );
   networks.sort(
     (a, b) =>
       priority(a.name) - priority(b.name) ||
       a.name.localeCompare(b.name, "en") ||
-      ipv4(a.address)! - ipv4(b.address)!,
+      ipv4(a.address)! - ipv4(b.address)!
   );
   return networks[0]!;
 }
@@ -69,7 +76,7 @@ async function lanUrls(
   port: number,
   advertised: string[],
   resolve = lookup,
-  port80 = false,
+  port80 = false
 ) {
   const ip = `https://${network.address}:${port}`;
   const results = await Promise.all(
@@ -77,10 +84,13 @@ async function lanUrls(
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         const url = new URL(value);
-        const aliasPort = Number(url.port || (url.protocol === "https:" ? 443 : 80));
+        const aliasPort = Number(
+          url.port || (url.protocol === "https:" ? 443 : 80)
+        );
         if (
           !["http:", "https:"].includes(url.protocol) ||
-          (aliasPort !== port && (aliasPort !== 80 || url.protocol !== "http:")) ||
+          (aliasPort !== port &&
+            (aliasPort !== 80 || url.protocol !== "http:")) ||
           url.pathname !== "/" ||
           url.username ||
           url.password ||
@@ -88,19 +98,27 @@ async function lanUrls(
           url.hash ||
           /[\s\\]/.test(value)
         )
-          throw new Error("Use Couch's port, without credentials, a proxy or a path.");
+          throw new Error(
+            "Use Couch's port, without credentials, a proxy or a path."
+          );
         if (aliasPort === 80 && port !== 80 && !port80)
-          throw new Error("Couch can't use port 80. Add Couch's port to the address.");
+          throw new Error(
+            "Couch can't use port 80. Add Couch's port to the address."
+          );
         const answers = await Promise.race([
           resolve(url.hostname, { all: true }),
           new Promise<never>((_, reject) => {
             timer = setTimeout(
-              () => reject(new Error("Nothing answered for this name. Check it.")),
-              5_000,
+              () =>
+                reject(new Error("Nothing answered for this name. Check it.")),
+              5_000
             );
           }),
         ]);
-        if (!answers.length || answers.some((answer) => answer.address !== network.address))
+        if (
+          !answers.length ||
+          answers.some((answer) => answer.address !== network.address)
+        )
           throw new Error("This name doesn't lead to this Couch.");
         return { url: secureOrigin(url.origin, port) };
       } catch (error) {
@@ -110,18 +128,27 @@ async function lanUrls(
       } finally {
         clearTimeout(timer);
       }
-    }),
+    })
   );
-  const errors = results.flatMap((result) => (result.error ? [result.error] : []));
+  const errors = results.flatMap((result) =>
+    result.error ? [result.error] : []
+  );
   return {
-    urls: [...new Set([...results.flatMap((result) => (result.url ? [result.url] : [])), ip])],
+    urls: [
+      ...new Set([
+        ...results.flatMap((result) => (result.url ? [result.url] : [])),
+        ip,
+      ]),
+    ],
     error: errors.length
       ? `${errors.join(" ")} Direct IP access remains available. Check COUCH_ADVERTISE_URLS and LAN DNS.`
       : null,
   };
 }
 
-export function createLanListener<T extends { stop(): Promise<void> }>(options: {
+export function createLanListener<
+  T extends { stop(): Promise<void> },
+>(options: {
   port: number;
   enabled: boolean;
   selected?: string;
@@ -131,7 +158,9 @@ export function createLanListener<T extends { stop(): Promise<void> }>(options: 
   start: (network: LanNetwork, port: number) => Promise<T>;
   changed: (urls: string[], error: string | null, suggested: string) => void;
   interfaces?: typeof networkInterfaces;
-  priorities?: ReadonlyMap<string, number> | (() => Promise<ReadonlyMap<string, number>>);
+  priorities?:
+    | ReadonlyMap<string, number>
+    | (() => Promise<ReadonlyMap<string, number>>);
   resolve?: typeof lookup;
 }) {
   let enabled = options.enabled,
@@ -140,7 +169,8 @@ export function createLanListener<T extends { stop(): Promise<void> }>(options: 
     port80: T | null = null,
     network: LanNetwork | null = null;
   let automaticNetwork: LanNetwork | null = null;
-  let priorities = typeof options.priorities === "function" ? undefined : options.priorities;
+  let priorities =
+    typeof options.priorities === "function" ? undefined : options.priorities;
   let pending: Promise<void> = Promise.resolve(),
     changes = 0,
     enabledAt = 0;
@@ -148,7 +178,11 @@ export function createLanListener<T extends { stop(): Promise<void> }>(options: 
   const selectedNetwork = () => {
     const interfaces = (options.interfaces ?? networkInterfaces)();
     if (automaticNetwork)
-      return selectLan(interfaces, automaticNetwork.name, automaticNetwork.address);
+      return selectLan(
+        interfaces,
+        automaticNetwork.name,
+        automaticNetwork.address
+      );
     return selectLan(interfaces, options.selected, options.address, priorities);
   };
   const stopAll = async () => {
@@ -168,7 +202,9 @@ export function createLanListener<T extends { stop(): Promise<void> }>(options: 
       .then(async () => {
         if (closed) return;
         const advertised =
-          typeof options.advertised === "function" ? options.advertised() : options.advertised;
+          typeof options.advertised === "function"
+            ? options.advertised()
+            : options.advertised;
         const wantsPort80 =
           options.port !== 80 &&
           advertised.some((value) => {
@@ -194,16 +230,19 @@ export function createLanListener<T extends { stop(): Promise<void> }>(options: 
           const moved = JSON.stringify(next) !== JSON.stringify(network);
           if ((active || port80) && (!enabled || moved)) await stopAll();
           if (closed) return;
-          if (enabled && !options.selected && !options.address) automaticNetwork ??= next;
+          if (enabled && !options.selected && !options.address)
+            automaticNetwork ??= next;
           network = next;
           if (enabled && !active) {
             try {
               active = await options.start(next, options.port);
             } catch (error) {
               console.warn(
-                `${new Date().toISOString()} LAN listener ${next.address}:${options.port}: ${error instanceof Error ? error.message : error}`,
+                `${new Date().toISOString()} LAN listener ${next.address}:${options.port}: ${error instanceof Error ? error.message : error}`
               );
-              throw new Error(`Couch can't use port ${options.port}. Another app may be using it.`);
+              throw new Error(
+                `Couch can't use port ${options.port}. Another app may be using it.`
+              );
             }
           }
           if (enabled && wantsPort80 && !port80) {
@@ -223,7 +262,7 @@ export function createLanListener<T extends { stop(): Promise<void> }>(options: 
             options.port,
             advertised,
             options.resolve,
-            !!port80,
+            !!port80
           );
           const candidates = options.suggested?.() ?? [];
           const defaults = candidates.length
@@ -231,10 +270,16 @@ export function createLanListener<T extends { stop(): Promise<void> }>(options: 
             : null;
           const suggested =
             defaults?.urls.find((url) =>
-              candidates.some((candidate) => secureOrigin(candidate, options.port) === url),
+              candidates.some(
+                (candidate) => secureOrigin(candidate, options.port) === url
+              )
             ) ?? "";
           if (!closed)
-            changed([...new Set([...(suggested ? [suggested] : []), ...urls])], error, suggested);
+            changed(
+              [...new Set([...(suggested ? [suggested] : []), ...urls])],
+              error,
+              suggested
+            );
         } catch (error) {
           await stopAll().catch(() => {});
           network = null;
@@ -261,7 +306,11 @@ export function createLanListener<T extends { stop(): Promise<void> }>(options: 
     try {
       next = selectedNetwork();
     } catch {}
-    if (JSON.stringify(next) !== JSON.stringify(network) || (enabled && next && !active)) poll();
+    if (
+      JSON.stringify(next) !== JSON.stringify(network) ||
+      (enabled && next && !active)
+    )
+      poll();
   }, 1_000);
   interfaceTimer.unref();
   const timer = setInterval(poll, 60_000);
@@ -282,9 +331,16 @@ export function createLanListener<T extends { stop(): Promise<void> }>(options: 
       (pending = pending
         .catch(() => {})
         .then(async () => {
-          if (enabled && (!active || !network)) throw new Error("Couch isn't on the network.");
+          if (enabled && (!active || !network))
+            throw new Error("Couch isn't on the network.");
           const selected = enabled ? network! : selectedNetwork();
-          const result = await lanUrls(selected, options.port, [value], options.resolve, true);
+          const result = await lanUrls(
+            selected,
+            options.port,
+            [value],
+            options.resolve,
+            true
+          );
           if (!result.urls.includes(secureOrigin(value, options.port)))
             throw new Error(result.error ?? "That address isn't available.");
           if (options.port !== 80 && !new URL(value).port && !port80) {
@@ -293,7 +349,9 @@ export function createLanListener<T extends { stop(): Promise<void> }>(options: 
               if (enabled) port80 = listener;
               else await listener.stop();
             } catch {
-              throw new Error("Couch can't use port 80. Add Couch's port to the address.");
+              throw new Error(
+                "Couch can't use port 80. Add Couch's port to the address."
+              );
             }
           }
         })),

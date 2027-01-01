@@ -1,9 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { browseMovies123, loadMovies123List, movies123Title } from "./kit-video.fixture";
-import { movies123PageUrl } from "../src/shared/movies123";
-import { providerForUrl, publicProviderMediaUrl } from "../src/shared/providers";
+
 import { createContinuationResolver } from "../src/server/continuation";
+import { movies123PageUrl } from "../src/shared/movies123";
+import {
+  providerForUrl,
+  publicProviderMediaUrl,
+} from "../src/shared/providers";
+import {
+  browseMovies123,
+  loadMovies123List,
+  movies123Title,
+} from "./kit-video.fixture";
 
 const origin = "https://ww8.123moviesfree.net";
 const site = "https://ww9.123moviesfree.net";
@@ -21,7 +29,10 @@ const catalog = `<main><div class="row list-movie"><a href=${movie.replace(origi
 <a href=https://123moviesfree.net.evil.example/movie/foreign-999/ class=poster><h2>Foreign</h2></a><a href=${origin}/hls/private/master.m3u8 class=poster><h2>Stream</h2></a></div>
 <a href=/movies//2/ aria-label=Next class=page-link>Next</a></main>`;
 
-const fixture = (body: string | ((url: string) => string), requests: string[] = []) =>
+const fixture = (
+  body: string | ((url: string) => string),
+  requests: string[] = []
+) =>
   (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     requests.push(url);
@@ -32,15 +43,30 @@ const fixture = (body: string | ((url: string) => string), requests: string[] = 
 
 test("public source references keep distinct film, season and episode identities", () => {
   assert.equal(providerForUrl(movie), "movies123");
-  assert.equal(providerForUrl("https://ww9.123moviesfree.net/movie/example-123/"), "movies123");
+  assert.equal(
+    providerForUrl("https://ww9.123moviesfree.net/movie/example-123/"),
+    "movies123"
+  );
   assert.equal(publicProviderMediaUrl(movie), movie);
-  assert.equal(publicProviderMediaUrl(`${season}?episode=2`), `${season}?episode=2`);
+  assert.equal(
+    publicProviderMediaUrl(`${season}?episode=2`),
+    `${season}?episode=2`
+  );
   assert.equal(publicProviderMediaUrl(season), undefined);
-  for (const host of ["ww9.123moviesfree.net", "www.123moviesfree.net", "123moviesfree.net"]) {
-    assert.equal(publicProviderMediaUrl(movie.replace("ww8.123moviesfree.net", host)), movie);
+  for (const host of [
+    "ww9.123moviesfree.net",
+    "www.123moviesfree.net",
+    "123moviesfree.net",
+  ]) {
     assert.equal(
-      publicProviderMediaUrl(`${season.replace("ww8.123moviesfree.net", host)}?episode=2`),
-      `${season}?episode=2`,
+      publicProviderMediaUrl(movie.replace("ww8.123moviesfree.net", host)),
+      movie
+    );
+    assert.equal(
+      publicProviderMediaUrl(
+        `${season.replace("ww8.123moviesfree.net", host)}?episode=2`
+      ),
+      `${season}?episode=2`
     );
   }
   for (const value of [
@@ -62,23 +88,34 @@ test("public source references keep distinct film, season and episode identities
 
 test("catalogue cards use public detail links and follow only the next catalogue page", async () => {
   const requests: string[] = [];
-  const first = await browseMovies123({}, undefined, fixture(catalog, requests));
+  const first = await browseMovies123(
+    {},
+    undefined,
+    fixture(catalog, requests)
+  );
   assert.equal(first.title, "123MoviesFree · Movies");
   assert.deepEqual(
     first.items.map((item) => [item.title, item.kind, item.url]),
     [
       ["A & B", "media", movie],
       ["Example — Season 2", "collection", season],
-    ],
+    ]
   );
   assert.equal(first.nextCursor, "2");
-  await browseMovies123({ cursor: first.nextCursor }, undefined, fixture(catalog, requests));
+  await browseMovies123(
+    { cursor: first.nextCursor },
+    undefined,
+    fixture(catalog, requests)
+  );
   assert.deepEqual(requests, [`${site}/movies/`, `${site}/movies/2/`]);
   const invalid = catalog.replace(
     "href=/movies//2/ aria-label=Next",
-    "href=https://private.example/2/ aria-label=Next",
+    "href=https://private.example/2/ aria-label=Next"
   );
-  assert.equal((await browseMovies123({}, undefined, fixture(invalid))).nextCursor, undefined);
+  assert.equal(
+    (await browseMovies123({}, undefined, fixture(invalid))).nextCursor,
+    undefined
+  );
 });
 
 test("search maps films and seasons and advances a bounded offset", async () => {
@@ -86,7 +123,15 @@ test("search maps films and seasons and advances a bounded offset", async () => 
   const body = JSON.stringify({
     data: [
       { t: "Example", s: "example-123", d: "m", q: "HD", y: 2019 },
-      { t: "Example — Season 2", s: "example-season-2-456", d: "s", e: 3, n: 2, q: "HD", y: 2024 },
+      {
+        t: "Example — Season 2",
+        s: "example-season-2-456",
+        d: "s",
+        e: 3,
+        n: 2,
+        q: "HD",
+        y: 2024,
+      },
       { t: "Foreign", s: "../../bad", d: "m" },
     ],
     meta: { total_items: 28 },
@@ -94,7 +139,7 @@ test("search maps films and seasons and advances a bounded offset", async () => 
   const page = await browseMovies123(
     { query: "Example & friend", cursor: "24" },
     undefined,
-    fixture(body, requests),
+    fixture(body, requests)
   );
   const request = new URL(requests[0]!);
   assert.equal(request.origin, site);
@@ -104,13 +149,13 @@ test("search maps films and seasons and advances a bounded offset", async () => 
   assert.equal(request.searchParams.get("limit"), "24");
   assert.deepEqual(
     page.items.map((item) => item.kind),
-    ["media", "collection"],
+    ["media", "collection"]
   );
   assert.equal(page.nextCursor, "27");
   const empty = await browseMovies123(
     { query: "nothing" },
     undefined,
-    fixture('{"data":[],"meta":{"total_items":0}}'),
+    fixture('{"data":[],"meta":{"total_items":0}}')
   );
   assert.deepEqual(empty.items, []);
   assert.equal(empty.nextCursor, undefined);
@@ -132,7 +177,7 @@ test("season lists contain ordered playable episodes and direct episode reads st
   assert.equal(page.item?.kind, "collection");
   assert.deepEqual(
     page.items.map((item) => item.url),
-    [1, 2, 3].map((episode) => `${season}?episode=${episode}`),
+    [1, 2, 3].map((episode) => `${season}?episode=${episode}`)
   );
   assert.ok(page.items.every((item) => item.kind === "media"));
   assert.deepEqual(page.items[1]?.collection, {
@@ -143,14 +188,14 @@ test("season lists contain ordered playable episodes and direct episode reads st
   const direct = await browseMovies123(
     { url: `${season}?episode=2` },
     undefined,
-    fixture(series, requests),
+    fixture(series, requests)
   );
   assert.equal(direct.item?.title, "Example — Season 2 — Episode 2");
   assert.deepEqual(direct.items, [direct.item]);
   assert.deepEqual(requests, [season.replace(origin, site)]);
   await assert.rejects(
     () => movies123Title(`${season}?episode=4`, undefined, fixture(series)),
-    /doesn't have this/,
+    /doesn't have this/
   );
 });
 
@@ -170,18 +215,26 @@ test("invalid targets and changed upstream markup fail without queueing unrelate
   ]) {
     await assert.rejects(() => browseMovies123(request, undefined, never));
   }
-  await assert.rejects(() => loadMovies123List(`${origin}/movies/`, undefined, never));
+  await assert.rejects(() =>
+    loadMovies123List(`${origin}/movies/`, undefined, never)
+  );
   assert.equal(requests, 0);
-  for (const body of ["<html>Challenge page</html>", film.replace("data-mid=123", "data-mid=999")])
-    await assert.rejects(() => movies123Title(movie, undefined, fixture(body)), /website changed/);
+  for (const body of [
+    "<html>Challenge page</html>",
+    film.replace("data-mid=123", "data-mid=999"),
+  ])
+    await assert.rejects(
+      () => movies123Title(movie, undefined, fixture(body)),
+      /website changed/
+    );
   await assert.rejects(
     () =>
       browseMovies123(
         { query: "Example" },
         undefined,
-        fixture('{"data":[{"unsupported":true}],"meta":{"total_items":1}}'),
+        fixture('{"data":[{"unsupported":true}],"meta":{"total_items":1}}')
       ),
-    /website changed/,
+    /website changed/
   );
 });
 
@@ -194,12 +247,17 @@ test("automatic continuation advances within the selected season only", async ()
     return page;
   });
   const continuation = await resolve(
-    { id: "first", source: `web:${first.url}`, title: first.title, collection: first.collection },
-    new AbortController().signal,
+    {
+      id: "first",
+      source: `web:${first.url}`,
+      title: first.title,
+      collection: first.collection,
+    },
+    new AbortController().signal
   );
   assert.deepEqual(
     continuation?.entries.map((entry) => entry.source),
-    page.items.slice(1).map((item) => `web:${item.url}`),
+    page.items.slice(1).map((item) => `web:${item.url}`)
   );
   const unrelated = await resolve(
     {
@@ -208,7 +266,7 @@ test("automatic continuation advances within the selected season only", async ()
       title: "Other",
       collection: first.collection,
     },
-    new AbortController().signal,
+    new AbortController().signal
   );
   assert.equal(unrelated, null);
 });
@@ -231,7 +289,7 @@ test("continuation never matches the same episode number from another season", a
         title: "Other season",
         collection,
       },
-      new AbortController().signal,
+      new AbortController().signal
     );
     assert.equal(continuation, null);
   }

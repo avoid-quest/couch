@@ -1,7 +1,12 @@
 import { expect, test } from "bun:test";
+
 import { choiceTabIndex } from "../src/client/components/ChoiceGroup";
 
-const options = [{ value: "off" }, { value: "original" }, { value: "italian", disabled: true }];
+const options = [
+  { value: "off" },
+  { value: "original" },
+  { value: "italian", disabled: true },
+];
 const stops = (chosen: string) =>
   options.map((option) => choiceTabIndex(options, chosen, option.value));
 

@@ -1,13 +1,20 @@
 import { SecureRandom } from "effect/crypto";
 
-export function createNativeTvMode(send?: (requestId: string, enabled: boolean) => void) {
+export function createNativeTvMode(
+  send?: (requestId: string, enabled: boolean) => void
+) {
   const pending = new Map<
     string,
-    { resolve: () => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }
+    {
+      resolve: () => void;
+      reject: (error: Error) => void;
+      timer: ReturnType<typeof setTimeout>;
+    }
   >();
   return {
     request(enabled: boolean): Promise<void> {
-      if (!send) return Promise.reject(new Error("TV mode needs the Couch app."));
+      if (!send)
+        return Promise.reject(new Error("TV mode needs the Couch app."));
       return new Promise((resolve, reject) => {
         const id = SecureRandom.uuidV4Unsafe();
         const timer = setTimeout(() => {
@@ -29,7 +36,8 @@ export function createNativeTvMode(send?: (requestId: string, enabled: boolean) 
       if (!request) return;
       pending.delete(message.requestId);
       clearTimeout(request.timer);
-      if (message.error) request.reject(new Error(String(message.error).slice(0, 4096)));
+      if (message.error)
+        request.reject(new Error(String(message.error).slice(0, 4096)));
       else request.resolve();
     },
     close() {

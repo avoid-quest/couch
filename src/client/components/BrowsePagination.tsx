@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import {
   Button,
   ButtonLink,
@@ -10,9 +9,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@avoid.quest/ui";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
+
 import { SelectList } from "@/components/SelectList";
 import { plainClick } from "@/detail-navigation";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 
 export function BrowsePagination({
   page,
@@ -63,9 +64,11 @@ export function BrowsePagination({
           >
             <SelectTrigger
               aria-label="Page"
-              className="w-auto border-0 bg-transparent text-muted-foreground shadow-none dark:bg-transparent"
+              className="text-muted-foreground w-auto border-0 bg-transparent shadow-none dark:bg-transparent"
             >
-              <SelectValue>{pages ? `Page ${page} of ${pages}` : `Page ${page}`}</SelectValue>
+              <SelectValue>
+                {pages ? `Page ${page} of ${pages}` : `Page ${page}`}
+              </SelectValue>
             </SelectTrigger>
             <SelectList>
               {Array.from({ length: pages ?? page }, (_, index) => (

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { keepScreenAwake } from "../src/client/screen-wake-lock";
 
 class ScreenLock extends EventTarget {
@@ -38,7 +39,9 @@ function fixture() {
     document.dispatchEvent(new Event("visibilitychange"));
   };
   const start = () =>
-    keepScreenAwake(document as unknown as Document, (status) => statuses.push(status));
+    keepScreenAwake(document as unknown as Document, (status) =>
+      statuses.push(status)
+    );
   return { document, view, locks, requests, statuses, visibility, start };
 }
 

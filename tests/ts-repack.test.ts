@@ -1,7 +1,14 @@
 import { afterEach, expect, mock, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { runHelperScript } from "./helper-script.fixture";
 
 const directory = mkdtempSync(join(tmpdir(), "couch-ts-repack-test-"));
@@ -16,7 +23,7 @@ const file = ${JSON.stringify(startedFile)};
 fs.writeFileSync(file + ".tmp", JSON.stringify({ pid: process.pid, cwd: process.cwd() }));
 fs.renameSync(file + ".tmp", file);
 setInterval(() => {}, 1000);
-`,
+`
 );
 mock.module("../src/server/helpers", () => ({
   useHelper: async () => ({ path: ffmpeg, release() {} }),
@@ -48,7 +55,11 @@ test("a load that stops waiting for its playlist stops FFmpeg and removes its fo
   using _script = runHelperScript(ffmpeg);
   const repacks = createRepacks(() => true);
   const controller = new AbortController();
-  const playlist = repacks.playlist("load", "http://127.0.0.1:9/channel.ts", controller.signal);
+  const playlist = repacks.playlist(
+    "load",
+    "http://127.0.0.1:9/channel.ts",
+    controller.signal
+  );
   playlist.catch(() => {});
   expect(await until(() => existsSync(startedFile))).toBe(true);
   const { pid, cwd } = childInfo();

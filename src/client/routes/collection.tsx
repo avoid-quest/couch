@@ -1,6 +1,11 @@
-import { createFileRoute, retainSearchParams, stripSearchParams } from "@tanstack/react-router";
-import { ProviderPage } from "../sections/find/ProviderPage";
+import {
+  createFileRoute,
+  retainSearchParams,
+  stripSearchParams,
+} from "@tanstack/react-router";
+
 import { readCollectionSearch } from "../collection-pagination";
+import { ProviderPage } from "../sections/find/ProviderPage";
 
 export const Route = createFileRoute("/collection")({
   validateSearch: readCollectionSearch,

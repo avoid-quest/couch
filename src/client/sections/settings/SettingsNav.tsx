@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { ButtonLink, useIsDesktop } from "@avoid.quest/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Blocks,
@@ -10,17 +10,22 @@ import {
   Speaker,
   type LucideIcon,
 } from "lucide-react";
-import { ButtonLink, useIsDesktop } from "@avoid.quest/ui";
+import { useState } from "react";
+
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { PageHeader } from "@/components/PageHeader";
 import { cn } from "@/lib/utils";
 import { focusPageControl } from "@/navigation";
+import { SearchHere } from "@/page-field";
 import { updateReady } from "@/sections/updates/update-presentation";
 import { deviceId } from "@/session/device-id";
-import { SearchHere } from "@/page-field";
 import { useSessionGate } from "@/session/session-context";
 import { useUpdateCenter } from "@/session/update-center";
-import { settingsPages, type SettingsPage } from "../../../shared/settings-pages";
+
+import {
+  settingsPages,
+  type SettingsPage,
+} from "../../../shared/settings-pages";
 import { useOpenSetting } from "./open-setting";
 import { useSettingsSearch, type Setting } from "./settings-list";
 import { pageLabel, useCanOpen, useCaretakers } from "./settings-scope";
@@ -35,7 +40,13 @@ const sections: { id: SettingsPage; icon?: LucideIcon }[] = [
   { id: "updates", icon: Download },
 ];
 
-export function SettingsNav({ active, index = false }: { active?: SettingsPage; index?: boolean }) {
+export function SettingsNav({
+  active,
+  index = false,
+}: {
+  active?: SettingsPage;
+  index?: boolean;
+}) {
   const navigate = useNavigate();
   const { tvPresentation } = useSessionGate();
   const isDesktop = useIsDesktop();
@@ -81,13 +92,20 @@ export function SettingsNav({ active, index = false }: { active?: SettingsPage; 
                 variant="ghost"
                 className={
                   index
-                    ? "h-auto min-h-14 w-full justify-start gap-4 rounded-none px-0 text-sm font-medium text-foreground"
-                    : "h-control-lg w-full justify-start gap-3 rounded-md px-3.5 text-sm font-normal text-muted-foreground hover:text-foreground dark:aria-[current=page]:bg-secondary aria-[current=page]:text-foreground"
+                    ? "text-foreground h-auto min-h-14 w-full justify-start gap-4 rounded-none px-0 text-sm font-medium"
+                    : "h-control-lg text-muted-foreground hover:text-foreground dark:aria-[current=page]:bg-secondary aria-[current=page]:text-foreground w-full justify-start gap-3 rounded-md px-3.5 text-sm font-normal"
                 }
                 data-settings-page={id}
-                data-page-first={(index ? row === 0 : current === id) || undefined}
+                data-page-first={
+                  (index ? row === 0 : current === id) || undefined
+                }
                 aria-current={current === id ? "page" : undefined}
-                render={<Link to={settingsPages[id].path} activeOptions={{ exact: true }} />}
+                render={
+                  <Link
+                    to={settingsPages[id].path}
+                    activeOptions={{ exact: true }}
+                  />
+                }
                 onClick={(event) => {
                   if (
                     index ||
@@ -101,7 +119,9 @@ export function SettingsNav({ active, index = false }: { active?: SettingsPage; 
                     return;
                   event.preventDefault();
                   void navigate({ to: settingsPages[id].path }).then(() => {
-                    const content = document.querySelector<HTMLElement>("[data-settings-content]");
+                    const content = document.querySelector<HTMLElement>(
+                      "[data-settings-content]"
+                    );
                     if (content) focusPageControl(content);
                   });
                 }}
@@ -113,14 +133,19 @@ export function SettingsNav({ active, index = false }: { active?: SettingsPage; 
                 )}
                 <span className="min-w-0 truncate">{pageLabel(id)}</span>
                 {id === "updates" && isUpdateReady && (
-                  <span className={cn("size-2 rounded-xs bg-current", !index && "ml-auto")}>
+                  <span
+                    className={cn(
+                      "size-2 rounded-xs bg-current",
+                      !index && "ml-auto"
+                    )}
+                  >
                     <span className="sr-only">, update ready</span>
                   </span>
                 )}
                 {index && (
                   <ChevronRight
                     aria-hidden="true"
-                    className="ml-auto size-4.5 text-muted-foreground"
+                    className="text-muted-foreground ml-auto size-4.5"
                   />
                 )}
               </ButtonLink>
@@ -128,7 +153,12 @@ export function SettingsNav({ active, index = false }: { active?: SettingsPage; 
         </div>
       )}
       {caretakers && (
-        <p className={cn("text-meta text-pretty text-muted-foreground", !index && "px-3.5")}>
+        <p
+          className={cn(
+            "text-meta text-muted-foreground text-pretty",
+            !index && "px-3.5"
+          )}
+        >
           {caretakers}
         </p>
       )}
@@ -136,10 +166,16 @@ export function SettingsNav({ active, index = false }: { active?: SettingsPage; 
   );
 }
 
-function Found({ settings, onShow }: { settings: Setting[]; onShow: (setting: Setting) => void }) {
+function Found({
+  settings,
+  onShow,
+}: {
+  settings: Setting[];
+  onShow: (setting: Setting) => void;
+}) {
   if (!settings.length)
     return (
-      <p role="status" className="py-3 text-body text-muted-foreground">
+      <p role="status" className="text-body text-muted-foreground py-3">
         No settings found
       </p>
     );
@@ -152,8 +188,12 @@ function Found({ settings, onShow }: { settings: Setting[]; onShow: (setting: Se
             className="grid min-h-14 w-full cursor-pointer content-center gap-0.5 rounded-md py-2 text-left"
             onClick={() => onShow(setting)}
           >
-            <span className="text-body font-medium text-pretty">{setting.label}</span>
-            <span className="text-meta text-muted-foreground">{pageLabel(setting.page)}</span>
+            <span className="text-body font-medium text-pretty">
+              {setting.label}
+            </span>
+            <span className="text-meta text-muted-foreground">
+              {pageLabel(setting.page)}
+            </span>
           </button>
         </li>
       ))}

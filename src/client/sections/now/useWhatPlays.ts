@@ -8,7 +8,9 @@ import { useSessionGate } from "@/session/session-context";
 export function useWhatPlays() {
   const { current } = useShell();
   const { state } = useSessionGate();
-  const share = state?.liveSources?.find((source) => source.id === current?.liveSourceId);
+  const share = state?.liveSources?.find(
+    (source) => source.id === current?.liveSourceId
+  );
   const show = useStationShow();
   const caption = current && mediaCaption(current);
   return {
@@ -19,7 +21,10 @@ export function useWhatPlays() {
       current &&
       !show &&
       !caption?.lead &&
-      !relatedLinks({ creator: current.creator, collection: current.collection }).links.length
+      !relatedLinks({
+        creator: current.creator,
+        collection: current.collection,
+      }).links.length
         ? current.subtitle
         : undefined,
     artwork: show?.artworkUrl

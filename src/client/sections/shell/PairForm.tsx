@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import { useMutation } from "@tanstack/react-query";
-import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { Button, Field, FieldLabel } from "@avoid.quest/ui";
+import { useMutation } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { REGEXP_ONLY_DIGITS } from "input-otp";
+import { useEffect, useRef, useState } from "react";
+
 import { Problem } from "@/components/Problem";
 import {
   InputOTP,
@@ -10,11 +11,12 @@ import {
   InputOTPSeparator,
   InputOTPSlot,
 } from "@/components/ui/input-otp";
-import { useSessionGate } from "@/session/session-context";
-import { deviceId, localDeviceName } from "@/session/device-id";
-import { suggestedDeviceName } from "@/session/connection";
-import type { Credentials } from "@/session/session";
 import { deviceName } from "@/copy";
+import { suggestedDeviceName } from "@/session/connection";
+import { deviceId, localDeviceName } from "@/session/device-id";
+import type { Credentials } from "@/session/session";
+import { useSessionGate } from "@/session/session-context";
+
 import { defaultDeviceName } from "../../../shared/devices";
 import { welcomePath } from "../../../shared/page-paths";
 
@@ -30,7 +32,9 @@ async function requestPairing(origin: string, code: string, hostName?: string) {
       name: localDeviceName() ?? suggestedDeviceName ?? defaultDeviceName(id),
     }),
   }).catch(() => {
-    throw new Error("Couch didn't answer. Check that you're on the same Wi-Fi.");
+    throw new Error(
+      "Couch didn't answer. Check that you're on the same Wi-Fi."
+    );
   });
   const result = (await response.json()) as {
     token?: string;
@@ -41,7 +45,7 @@ async function requestPairing(origin: string, code: string, hostName?: string) {
     throw new Error(
       response.status === 401
         ? `That code is wrong. Enter the one ${deviceName(hostName)} shows now.`
-        : result.error || "Pairing didn't work. Try again.",
+        : result.error || "Pairing didn't work. Try again."
     );
   return { origin, token: result.token, installationId: result.installationId };
 }
@@ -125,7 +129,11 @@ export function PairForm({
         </InputOTP>
       </Field>
       <Problem id="pairing-error" error={error} />
-      <Button type="submit" className="w-full" disabled={isPending || code.length !== 6}>
+      <Button
+        type="submit"
+        className="w-full"
+        disabled={isPending || code.length !== 6}
+      >
         {isPending ? "Pairing…" : "Pair"}
       </Button>
     </form>

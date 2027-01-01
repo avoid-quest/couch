@@ -2,7 +2,10 @@ import type { FxSettings } from "../../shared/fx";
 
 export type FxSave = { playbackId: string; settings: FxSettings };
 
-export function createFxSaves(send: (save: FxSave) => Promise<void>, wait = 150) {
+export function createFxSaves(
+  send: (save: FxSave) => Promise<void>,
+  wait = 150
+) {
   let playbackId: string | undefined;
   let draft: FxSave | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;

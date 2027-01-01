@@ -1,17 +1,33 @@
-import { Problem } from "@/components/Problem";
+import {
+  Button,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  Input,
+  Confirm,
+} from "@avoid.quest/ui";
 import { useRef, useState, type FormEvent, type RefObject } from "react";
-import { useSessionGate } from "@/session/session-context";
-import type { GuideSource } from "../../shared/iptv";
-import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { ItemMenu, useItemMenu } from "@/components/RowMenu";
-import { Button, Empty, EmptyDescription, EmptyHeader, Input, Confirm } from "@avoid.quest/ui";
-import { deviceName } from "@/copy";
-import { notice } from "@/toasts";
-import { language } from "@/time-format";
-import { Advanced } from "@/sections/settings/Advanced";
 
-export type GuideRequest = (path: string, init?: RequestInit) => Promise<Response>;
-type Props = { request: GuideRequest; sources: GuideSource[]; connected: boolean };
+import { Problem } from "@/components/Problem";
+import { ItemMenu, useItemMenu } from "@/components/RowMenu";
+import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
+import { deviceName } from "@/copy";
+import { Advanced } from "@/sections/settings/Advanced";
+import { useSessionGate } from "@/session/session-context";
+import { language } from "@/time-format";
+import { notice } from "@/toasts";
+
+import type { GuideSource } from "../../shared/iptv";
+
+export type GuideRequest = (
+  path: string,
+  init?: RequestInit
+) => Promise<Response>;
+type Props = {
+  request: GuideRequest;
+  sources: GuideSource[];
+  connected: boolean;
+};
 const updated = (at: number | null) =>
   at
     ? `updated ${new Date(at).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })}`
@@ -41,7 +57,14 @@ function Options({
     },
     { label: "Remove", run: onRemove },
   ]);
-  return <ItemMenu menu={menu} title={source.name} disabled={disabled} runAfterClose />;
+  return (
+    <ItemMenu
+      menu={menu}
+      title={source.name}
+      disabled={disabled}
+      runAfterClose
+    />
+  );
 }
 
 export function GuideSources({ request, sources, connected }: Props) {
@@ -53,9 +76,16 @@ export function GuideSources({ request, sources, connected }: Props) {
   const [guideUrl, setGuideUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState<{ at: string; reason: unknown } | null>(null);
+  const [error, setError] = useState<{ at: string; reason: unknown } | null>(
+    null
+  );
 
-  async function mutate(path: string, method: string, at: string, value?: unknown) {
+  async function mutate(
+    path: string,
+    method: string,
+    at: string,
+    value?: unknown
+  ) {
     setBusy(true);
     setError(null);
     try {
@@ -78,7 +108,7 @@ export function GuideSources({ request, sources, connected }: Props) {
             ? `Left out ${channels}, protected in a way Couch can't play`
             : !skipped.headers
               ? `Left out ${channels} that came twice`
-              : `Left out ${channels}, protected or listed twice`,
+              : `Left out ${channels}, protected or listed twice`
         );
       }
       return true;
@@ -99,11 +129,16 @@ export function GuideSources({ request, sources, connected }: Props) {
   async function save(event?: FormEvent, removeGuide = false) {
     event?.preventDefault();
     if (
-      await mutate(editing ? `sources/${editing.id}` : "sources", "POST", "form", {
-        name,
-        playlistUrl,
-        guideUrl: removeGuide ? null : guideUrl,
-      })
+      await mutate(
+        editing ? `sources/${editing.id}` : "sources",
+        "POST",
+        "form",
+        {
+          name,
+          playlistUrl,
+          guideUrl: removeGuide ? null : guideUrl,
+        }
+      )
     )
       edit(null);
   }
@@ -132,12 +167,18 @@ export function GuideSources({ request, sources, connected }: Props) {
                 ].join(", ")}
               </>
             }
-            problem={<Problem error={error?.at === source.id ? error.reason : source.error} />}
+            problem={
+              <Problem
+                error={error?.at === source.id ? error.reason : source.error}
+              />
+            }
           >
             <Button
               variant="secondary"
               disabled={disabled}
-              onClick={() => void mutate(`sources/${source.id}/refresh`, "POST", source.id)}
+              onClick={() =>
+                void mutate(`sources/${source.id}/refresh`, "POST", source.id)
+              }
             >
               {source.error ? "Try again" : "Refresh"}
             </Button>
@@ -168,7 +209,10 @@ export function GuideSources({ request, sources, connected }: Props) {
               onChange={(event) => setName(event.target.value)}
             />
           </SettingsRow>
-          <SettingsRow label="Address of an M3U list" htmlFor="guide-playlist-url">
+          <SettingsRow
+            label="Address of an M3U list"
+            htmlFor="guide-playlist-url"
+          >
             <Input
               id="guide-playlist-url"
               className="w-full"
@@ -209,7 +253,9 @@ export function GuideSources({ request, sources, connected }: Props) {
               </SettingsRow>
             </SettingsSection>
           </Advanced>
-          {error?.at === "form" && <Problem what="Couldn't save this list." error={error.reason} />}
+          {error?.at === "form" && (
+            <Problem what="Couldn't save this list." error={error.reason} />
+          )}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={disabled}>
               {busy ? "Saving…" : editing ? "Save" : "Add"}
@@ -225,7 +271,12 @@ export function GuideSources({ request, sources, connected }: Props) {
               </Button>
             )}
             {editing && (
-              <Button type="button" variant="ghost" disabled={busy} onClick={() => edit(null)}>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => edit(null)}
+              >
                 Cancel
               </Button>
             )}
@@ -242,7 +293,8 @@ export function GuideSources({ request, sources, connected }: Props) {
         onCancel={() => setRemoving(null)}
         onConfirm={() => {
           setRemoving(null);
-          if (removing) void mutate(`sources/${removing.id}`, "DELETE", removing.id);
+          if (removing)
+            void mutate(`sources/${removing.id}`, "DELETE", removing.id);
         }}
       />
     </div>

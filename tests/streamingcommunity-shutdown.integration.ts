@@ -1,15 +1,16 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { test } from "node:test";
+
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
 import { healStreamingCommunityOrigin } from "../src/server/streamingcommunity";
 
 const site = (origin: string) => {
   const response = new Response(
-    '<div data-page="{&quot;component&quot;:&quot;Home&quot;,&quot;props&quot;:{}}"></div>',
+    '<div data-page="{&quot;component&quot;:&quot;Home&quot;,&quot;props&quot;:{}}"></div>'
   );
   Object.defineProperty(response, "url", { value: origin });
   return response;
@@ -29,7 +30,8 @@ const originStore = (name: string) => {
 async function until(predicate: () => boolean) {
   const deadline = Date.now() + 1_000;
   while (!predicate()) {
-    if (Date.now() > deadline) throw new Error("Expected origin check did not finish.");
+    if (Date.now() > deadline)
+      throw new Error("Expected origin check did not finish.");
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }
@@ -56,10 +58,15 @@ test("startup follows and saves a successful redirect while Core is open", async
   try {
     release(site("https://streamingcommunityopenmoved.test"));
     await until(
-      () => observer.streamingCommunityOrigin() === "https://streamingcommunityopenmoved.test",
+      () =>
+        observer.streamingCommunityOrigin() ===
+        "https://streamingcommunityopenmoved.test"
     );
     await hub.close();
-    assert.equal(observer.streamingCommunityOrigin(), "https://streamingcommunityopenmoved.test");
+    assert.equal(
+      observer.streamingCommunityOrigin(),
+      "https://streamingcommunityopenmoved.test"
+    );
   } finally {
     observer.close();
     await hub.close();
@@ -74,8 +81,12 @@ test("unreachable discovery while active keeps the saved origin", async () => {
   }) as typeof fetch;
   const origin = store.streamingCommunityOrigin();
   assert.equal(
-    await healStreamingCommunityOrigin(store, new AbortController().signal, request),
-    origin,
+    await healStreamingCommunityOrigin(
+      store,
+      new AbortController().signal,
+      request
+    ),
+    origin
   );
   assert.deepEqual(store.writes, []);
 });

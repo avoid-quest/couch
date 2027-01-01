@@ -1,24 +1,32 @@
 import { SecureRandom } from "effect/crypto";
-import { takeRows, type Take } from "./saved";
-import { openSaved, placesIn, topPlace } from "./saved-order";
+
 import type { ForLaterReference } from "../shared/for-later";
 import type { PlaybackActor, QueueEntry } from "../shared/protocol";
 import { maxCollectionIndex } from "../shared/providers";
 import { ControllerError, settingField } from "./devices";
-import { capturePlaylistEntries } from "./playlists";
 import { PLAY_CANCELED } from "./messages";
+import { capturePlaylistEntries } from "./playlists";
 import { playbackMediaId } from "./progress";
+import { takeRows, type Take } from "./saved";
+import { openSaved, placesIn, topPlace } from "./saved-order";
 
 type Options = {
   databasePath: string;
   onChange: () => void;
-  lookup: (reference: Extract<ForLaterReference, { kind: "queue" }>) => Promise<QueueEntry>;
+  lookup: (
+    reference: Extract<ForLaterReference, { kind: "queue" }>
+  ) => Promise<QueueEntry>;
   webMetadata?: (
     url: string,
-    collection?: Extract<ForLaterReference, { kind: "web" }>["collection"],
+    collection?: Extract<ForLaterReference, { kind: "web" }>["collection"]
   ) => Pick<
     QueueEntry,
-    "subtitle" | "description" | "thumbnail" | "images" | "collection" | "creator"
+    | "subtitle"
+    | "description"
+    | "thumbnail"
+    | "images"
+    | "collection"
+    | "creator"
   >;
   isLiked?: (mediaId: string) => boolean;
   reservePlay: (playedBy?: PlaybackActor) => number;
@@ -28,13 +36,16 @@ type Options = {
     intent: number | undefined,
     authorize: () => void,
     playedBy?: PlaybackActor,
-    placement?: "next",
+    placement?: "next"
   ) => void;
 };
 type Row = { id: string; entry: string };
 const publicItem = (entry: QueueEntry) => {
   const { source, automaticTitle: _automaticTitle, ...item } = entry;
-  return { ...item, ...(source.startsWith("web:") ? { url: source.slice(4) } : {}) };
+  return {
+    ...item,
+    ...(source.startsWith("web:") ? { url: source.slice(4) } : {}),
+  };
 };
 
 export function createForLater({
@@ -49,10 +60,12 @@ export function createForLater({
 }: Options) {
   const db = openSaved(databasePath);
   db.exec(
-    `UPDATE for_later SET entry = replace(entry, '"live":true', '"endless":true') WHERE entry LIKE '%"live":true%'`,
+    `UPDATE for_later SET entry = replace(entry, '"live":true', '"endless":true') WHERE entry LIKE '%"live":true%'`
   );
   const get = (id: string) => {
-    const row = db.query<Row, [string]>("SELECT id, entry FROM for_later WHERE id = ?").get(id);
+    const row = db
+      .query<Row, [string]>("SELECT id, entry FROM for_later WHERE id = ?")
+      .get(id);
     if (!row) throw new ControllerError("It's no longer in Saved.", 404);
     return JSON.parse(row.entry) as QueueEntry;
   };
@@ -72,7 +85,7 @@ export function createForLater({
     async handle(
       request: Request,
       authorize = () => {},
-      playedBy?: PlaybackActor,
+      playedBy?: PlaybackActor
     ): Promise<Response> {
       const path = new URL(request.url).pathname;
       try {
@@ -82,7 +95,7 @@ export function createForLater({
             return Response.json({
               items: db
                 .query<Row & { watched: number | null }, []>(
-                  "SELECT id, entry, watched FROM for_later ORDER BY position, id",
+                  "SELECT id, entry, watched FROM for_later ORDER BY position, id"
                 )
                 .all()
                 .flatMap(({ entry, watched }) => {
@@ -96,8 +109,14 @@ export function createForLater({
               places: placesIn(db, "later"),
             });
           if (request.method !== "POST")
-            return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
-          const reference = (await settingField(request, "reference")) as ForLaterReference;
+            return new Response(null, {
+              status: 405,
+              headers: { Allow: "GET, POST" },
+            });
+          const reference = (await settingField(
+            request,
+            "reference"
+          )) as ForLaterReference;
           authorize();
           let entry: QueueEntry;
           if (
@@ -169,8 +188,12 @@ export function createForLater({
               id: SecureRandom.uuidV4Unsafe(),
               title: reference.title.trim().slice(0, 300),
               source: `web:${reference.url}`,
-              ...(reference.thumbnail ? { thumbnail: reference.thumbnail } : {}),
-              ...(reference.duration !== undefined ? { duration: reference.duration } : {}),
+              ...(reference.thumbnail
+                ? { thumbnail: reference.thumbnail }
+                : {}),
+              ...(reference.duration !== undefined
+                ? { duration: reference.duration }
+                : {}),
               ...webMetadata?.(reference.url, reference.collection),
             };
           } else {
@@ -183,45 +206,66 @@ export function createForLater({
               !/^[\w-]{1,80}$/.test((reference as { id: string }).id)
             )
               throw new ControllerError("Choose a queue item to save.");
-            const found = await lookup(reference as Extract<ForLaterReference, { kind: "queue" }>);
-            entry = capturePlaylistEntries([{ ...found, id: SecureRandom.uuidV4Unsafe() }])[0]!;
+            const found = await lookup(
+              reference as Extract<ForLaterReference, { kind: "queue" }>
+            );
+            entry = capturePlaylistEntries([
+              { ...found, id: SecureRandom.uuidV4Unsafe() },
+            ])[0]!;
           }
           authorize();
           const mediaId = playbackMediaId(entry);
           const result = db.transaction(() => {
             const existing = db
-              .query<Row, [string]>("SELECT id, entry FROM for_later WHERE source = ?")
+              .query<Row, [string]>(
+                "SELECT id, entry FROM for_later WHERE source = ?"
+              )
               .get(entry.source);
-            if (existing) return { item: publicItem(JSON.parse(existing.entry)), changed: false };
+            if (existing)
+              return {
+                item: publicItem(JSON.parse(existing.entry)),
+                changed: false,
+              };
             if (
-              db.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM for_later").get()!
-                .count >= 500
+              db
+                .query<{ count: number }, []>(
+                  "SELECT COUNT(*) AS count FROM for_later"
+                )
+                .get()!.count >= 500
             )
-              throw new ControllerError("Saved is full (500). Remove something first.");
+              throw new ControllerError(
+                "Saved is full (500). Remove something first."
+              );
             db.query(
-              "INSERT INTO for_later (id, source, entry, savedAt, position, watched) VALUES (?, ?, ?, ?, ?, ?)",
+              "INSERT INTO for_later (id, source, entry, savedAt, position, watched) VALUES (?, ?, ?, ?, ?, ?)"
             ).run(
               entry.id,
               entry.source,
               JSON.stringify(entry),
               Date.now(),
               topPlace(db),
-              mediaId && isLiked(mediaId) ? null : 0,
+              mediaId && isLiked(mediaId) ? null : 0
             );
             return { item: publicItem(entry), changed: true };
           })();
           if (result.changed) onChange();
           return Response.json(
             { item: result.item, isNew: result.changed },
-            { status: result.changed ? 201 : 200 },
+            { status: result.changed ? 201 : 200 }
           );
         }
-        const match = /^\/api\/for-later\/([\w-]{1,80})(?:\/(load))?$/.exec(path);
-        if (!match) throw new ControllerError("For later endpoint not found.", 404);
+        const match = /^\/api\/for-later\/([\w-]{1,80})(?:\/(load))?$/.exec(
+          path
+        );
+        if (!match)
+          throw new ControllerError("For later endpoint not found.", 404);
         const id = match[1]!;
         if (match[2]) {
           if (request.method !== "POST")
-            return new Response(null, { status: 405, headers: { Allow: "POST" } });
+            return new Response(null, {
+              status: 405,
+              headers: { Allow: "POST" },
+            });
           const mode = await settingField(request, "mode");
           authorize();
           if (mode !== "play" && mode !== "append" && mode !== "next")
@@ -235,13 +279,18 @@ export function createForLater({
             mode === "play" ? reservePlay(playedBy) : undefined,
             authorize,
             playedBy,
-            mode === "next" ? "next" : undefined,
+            mode === "next" ? "next" : undefined
           );
           return Response.json({ ok: true });
         }
         if (request.method !== "DELETE")
-          return new Response(null, { status: 405, headers: { Allow: "DELETE" } });
-        const { changes } = db.query("DELETE FROM for_later WHERE id = ?").run(id);
+          return new Response(null, {
+            status: 405,
+            headers: { Allow: "DELETE" },
+          });
+        const { changes } = db
+          .query("DELETE FROM for_later WHERE id = ?")
+          .run(id);
         if (changes) onChange();
         return Response.json({ ok: true });
       } catch (error) {
@@ -254,7 +303,7 @@ export function createForLater({
                 ? error.message
                 : "Couldn't open this. It may have been removed.",
           },
-          { status: error instanceof ControllerError ? error.status : 409 },
+          { status: error instanceof ControllerError ? error.status : 409 }
         );
       }
     },

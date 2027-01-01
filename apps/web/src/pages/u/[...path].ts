@@ -4,7 +4,8 @@ export const prerender = false;
 
 export const ALL: APIRoute = async ({ params, request }) => {
   const isScript = params.path === "script.js";
-  if (!isScript && params.path !== "api/send") return new Response("Not found", { status: 404 });
+  if (!isScript && params.path !== "api/send")
+    return new Response("Not found", { status: 404 });
   const methods = isScript ? ["GET", "HEAD"] : ["POST"];
   if (!methods.includes(request.method))
     return new Response("Method not allowed", {
@@ -28,7 +29,11 @@ export const ALL: APIRoute = async ({ params, request }) => {
   if (!isScript) {
     try {
       const event = await request.json();
-      if (!event?.payload || typeof event.payload !== "object" || Array.isArray(event.payload))
+      if (
+        !event?.payload ||
+        typeof event.payload !== "object" ||
+        Array.isArray(event.payload)
+      )
         throw new Error("Invalid event");
       event.payload.ip = request.headers.get("cf-connecting-ip") ?? undefined;
       body = JSON.stringify(event);
@@ -49,7 +54,7 @@ export const ALL: APIRoute = async ({ params, request }) => {
         body,
         redirect: "manual",
         signal: AbortSignal.timeout(10_000),
-      },
+      }
     );
     if (upstream.status >= 300 && upstream.status < 400) {
       await upstream.body?.cancel();
@@ -61,7 +66,8 @@ export const ALL: APIRoute = async ({ params, request }) => {
         "Content-Type":
           upstream.headers.get("Content-Type") ??
           (isScript ? "application/javascript" : "application/json"),
-        "Cache-Control": isScript && upstream.ok ? "public, max-age=3600" : "no-store",
+        "Cache-Control":
+          isScript && upstream.ok ? "public, max-age=3600" : "no-store",
       },
     });
   } catch {

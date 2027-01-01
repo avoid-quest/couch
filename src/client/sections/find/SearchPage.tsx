@@ -1,7 +1,9 @@
 import { useNavigate, useRouteContext } from "@tanstack/react-router";
-import { SearchPanel } from "./SearchPanel";
+
 import { useShell } from "@/sections/shell/AppShell";
 import { useSessionGate } from "@/session/session-context";
+
+import { SearchPanel } from "./SearchPanel";
 
 export function SearchPage() {
   const shell = useShell();

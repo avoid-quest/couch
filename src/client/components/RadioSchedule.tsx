@@ -1,11 +1,16 @@
 import type { ReactNode } from "react";
-import type { RadioProgrammeDetails, RadioScheduleEntry } from "../../shared/radio";
-import { ProgressLine } from "./DurationBar";
-import { useRadioClock } from "@/radio-clock";
-import { CoverFrame, MediaArtwork } from "./MediaArtwork";
-import { metaLine } from "@/media-caption";
-import { isToday, language } from "@/time-format";
+
 import { cn } from "@/lib/utils";
+import { metaLine } from "@/media-caption";
+import { useRadioClock } from "@/radio-clock";
+import { isToday, language } from "@/time-format";
+
+import type {
+  RadioProgrammeDetails,
+  RadioScheduleEntry,
+} from "../../shared/radio";
+import { ProgressLine } from "./DurationBar";
+import { CoverFrame, MediaArtwork } from "./MediaArtwork";
 
 export const radioTime = (at: number, now = Date.now()) =>
   new Date(at).toLocaleString(language, {
@@ -23,7 +28,12 @@ export function RadioProgress({
   className?: string;
 }) {
   const now = useRadioClock([], show);
-  if (show?.start === undefined || show.end === undefined || now < show.start || now >= show.end)
+  if (
+    show?.start === undefined ||
+    show.end === undefined ||
+    now < show.start ||
+    now >= show.end
+  )
     return null;
   return (
     <ProgressLine
@@ -44,7 +54,10 @@ export function RadioSlot({
 }) {
   return (
     <span className={className}>
-      <time dateTime={new Date(show.start).toISOString()} className="font-light tabular-nums">
+      <time
+        dateTime={new Date(show.start).toISOString()}
+        className="font-light tabular-nums"
+      >
         {radioTime(show.start)}
       </time>{" "}
       {show.title}
@@ -52,12 +65,21 @@ export function RadioSlot({
   );
 }
 
-export function RadioNext({ show, className }: { show?: RadioScheduleEntry; className?: string }) {
+export function RadioNext({
+  show,
+  className,
+}: {
+  show?: RadioScheduleEntry;
+  className?: string;
+}) {
   if (!show) return null;
   return (
     <section
       aria-label="Next programme"
-      className={cn("flex w-full max-w-prose min-w-0 items-start gap-3", className)}
+      className={cn(
+        "flex w-full max-w-prose min-w-0 items-start gap-3",
+        className
+      )}
     >
       {show.artworkUrl && (
         <CoverFrame
@@ -67,16 +89,20 @@ export function RadioNext({ show, className }: { show?: RadioScheduleEntry; clas
           aria-hidden="true"
           className="rounded-sm [--cover-h:3.5rem] [--cover-w:4.75rem]"
         >
-          <MediaArtwork thumbnail={show.artworkUrl} images={show.images} title={show.title} />
+          <MediaArtwork
+            thumbnail={show.artworkUrl}
+            images={show.images}
+            title={show.title}
+          />
         </CoverFrame>
       )}
-      <div className="grid min-w-0 gap-caption">
+      <div className="gap-caption grid min-w-0">
         <RadioSlot show={show} className="text-body break-words" />
         <p className="text-meta text-muted-foreground">
           {metaLine(...(show.categories ?? []), `until ${radioTime(show.end)}`)}
         </p>
         {show.description && (
-          <p className="line-clamp-2 text-meta break-words text-muted-foreground">
+          <p className="text-meta text-muted-foreground line-clamp-2 break-words">
             {show.description}
           </p>
         )}
@@ -97,8 +123,8 @@ export function RadioStationLine({
   return (
     <span
       className={cn(
-        "flex min-w-0 flex-wrap items-baseline gap-x-3 text-muted-foreground [&_[data-media-context]]:[font-size:inherit]",
-        className,
+        "text-muted-foreground flex min-w-0 flex-wrap items-baseline gap-x-3 [&_[data-media-context]]:[font-size:inherit]",
+        className
       )}
     >
       {station}

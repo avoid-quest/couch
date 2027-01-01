@@ -1,4 +1,5 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
+
 import { ALL } from "../apps/web/src/pages/u/[...path]";
 
 afterEach(() => {
@@ -13,15 +14,20 @@ function proxy(path: string, init?: RequestInit) {
 }
 
 test("the tracker stays on the fixed upstream and caches no cookies", async () => {
-  const upstream = spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
-    expect(String(url)).toBe("https://umami.net-work.studio/script.js");
-    const headers = new Headers(init?.headers);
-    expect(headers.has("cookie")).toBe(false);
-    expect(headers.has("authorization")).toBe(false);
-    return new Response("window.umami = {};", {
-      headers: { "Content-Type": "application/javascript", "Set-Cookie": "session=private" },
-    });
-  });
+  const upstream = spyOn(globalThis, "fetch").mockImplementation(
+    async (url, init) => {
+      expect(String(url)).toBe("https://umami.net-work.studio/script.js");
+      const headers = new Headers(init?.headers);
+      expect(headers.has("cookie")).toBe(false);
+      expect(headers.has("authorization")).toBe(false);
+      return new Response("window.umami = {};", {
+        headers: {
+          "Content-Type": "application/javascript",
+          "Set-Cookie": "session=private",
+        },
+      });
+    }
+  );
   const response = await proxy("script.js", {
     headers: { Cookie: "private", Authorization: "Bearer private" },
   });
@@ -72,16 +78,22 @@ test("download events preserve target OS, format, channel and session metadata w
 
 test("without Cloudflare's header the proxy removes client-supplied IPs", async () => {
   spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
-    expect(await new Request(url, init).json()).toEqual({ type: "event", payload: { url: "/" } });
+    expect(await new Request(url, init).json()).toEqual({
+      type: "event",
+      payload: { url: "/" },
+    });
     return Response.json({});
   });
   expect(
     (
       await proxy("api/send", {
         method: "POST",
-        body: JSON.stringify({ type: "event", payload: { url: "/", ip: "spoofed" } }),
+        body: JSON.stringify({
+          type: "event",
+          payload: { url: "/", ip: "spoofed" },
+        }),
       })
-    ).status,
+    ).status
   ).toBe(200);
 });
 
@@ -94,19 +106,23 @@ test("unrelated APIs, unsupported methods and invalid events never reach Umami",
   expect(script.headers.get("Allow")).toBe("GET, HEAD");
   expect((await proxy("api/send")).status).toBe(405);
   for (const body of ["{", "null", "{}", '{"payload":[]}']) {
-    expect((await proxy("api/send", { method: "POST", body })).status).toBe(400);
+    expect((await proxy("api/send", { method: "POST", body })).status).toBe(
+      400
+    );
   }
   expect(upstream).not.toHaveBeenCalled();
 });
 
 test("upstream errors and redirects are uncached and cannot redirect the browser off-origin", async () => {
   const upstream = spyOn(globalThis, "fetch").mockResolvedValue(
-    new Response("Unavailable", { status: 503 }),
+    new Response("Unavailable", { status: 503 })
   );
   const failed = await proxy("script.js");
   expect(failed.status).toBe(503);
   expect(failed.headers.get("Cache-Control")).toBe("no-store");
-  upstream.mockResolvedValue(Response.redirect("https://elsewhere.example", 302));
+  upstream.mockResolvedValue(
+    Response.redirect("https://elsewhere.example", 302)
+  );
   const redirected = await proxy("script.js");
   expect(redirected.status).toBe(502);
   expect(redirected.headers.has("Location")).toBe(false);

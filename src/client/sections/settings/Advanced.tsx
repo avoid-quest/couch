@@ -1,19 +1,31 @@
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@avoid.quest/ui";
 import { useLocation } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
-import { Button, Collapsible, CollapsibleContent, CollapsibleTrigger } from "@avoid.quest/ui";
+import { useEffect, useState, type ReactNode } from "react";
 
 export function Advanced({ children }: { children: ReactNode }) {
-  const { setting, __TSR_key: visit } = useLocation({ select: ({ state }) => state });
+  const { setting, __TSR_key: visit } = useLocation({
+    select: ({ state }) => state,
+  });
   const [isOpen, setIsOpen] = useState(!!setting?.advanced);
   useEffect(() => {
     if (setting?.advanced) setIsOpen(true);
   }, [visit]);
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-      <CollapsibleTrigger render={<Button variant="ghost" className="group -ml-4.5" />}>
+      <CollapsibleTrigger
+        render={<Button variant="ghost" className="group -ml-4.5" />}
+      >
         Advanced
-        <ChevronDown aria-hidden="true" className="group-aria-expanded:rotate-180" />
+        <ChevronDown
+          aria-hidden="true"
+          className="group-aria-expanded:rotate-180"
+        />
       </CollapsibleTrigger>
       <CollapsibleContent className="flex min-w-0 flex-col gap-8 pt-2">
         {children}

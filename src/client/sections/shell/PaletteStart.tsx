@@ -1,7 +1,9 @@
 import { History, X } from "lucide-react";
+
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { useHistoryHits } from "@/sections/find/useHouseHits";
 import { useContinue } from "@/sections/home/continue";
+
 import { HitRow } from "./PaletteResults";
 
 const shown = 6;
@@ -24,7 +26,7 @@ export function PaletteStart({
   const { items } = useContinue(true);
   const halfway = useHistoryHits(items).slice(0, shown);
   return (
-    <div className="grid gap-2 tv:grid-cols-2 tv:gap-x-8">
+    <div className="tv:grid-cols-2 tv:gap-x-8 grid gap-2">
       {recents.length > 0 && (
         <div data-palette-column>
           <CommandGroup heading="Recent searches" data-search-recents>
@@ -47,7 +49,7 @@ export function PaletteStart({
                     event.stopPropagation();
                     onForget(query);
                   }}
-                  className="-my-1.5 grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 group-hover/recent:opacity-100 group-aria-selected/recent:opacity-100 hover:text-foreground touch:size-11 touch:opacity-100 tv:hidden"
+                  className="text-muted-foreground hover:text-foreground touch:size-11 touch:opacity-100 tv:hidden -my-1.5 grid size-8 shrink-0 place-items-center rounded-md opacity-0 group-hover/recent:opacity-100 group-aria-selected/recent:opacity-100"
                 >
                   <X aria-hidden="true" className="size-4" />
                 </button>

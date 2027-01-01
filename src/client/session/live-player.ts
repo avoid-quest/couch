@@ -1,13 +1,25 @@
-import type { SendspinCoreConfig } from "@sendspin/sendspin-js";
-import workletUrl from "./live-worklet.ts?worker&url";
-import type { FeedStatus, FromFeed, FeedMessage, ToFeed, WorkletMessage } from "./live-feed";
-import { createLiveRing, liveRingReader, onLiveRing, type LiveRing } from "./live-ring";
-import { createLiveSources } from "./live-sources";
 import { holdAudioSession } from "@avoid.quest/media/playback";
 import { addStats, noStats, type LiveClock } from "@avoid.quest/media/sync";
+import type { SendspinCoreConfig } from "@sendspin/sendspin-js";
+
+import type { CouchApp } from "../../shared/app-bridge";
 import { median } from "../../shared/live-need";
 import { sendspinPower } from "../../shared/volume";
-import type { CouchApp } from "../../shared/app-bridge";
+import type {
+  FeedStatus,
+  FromFeed,
+  FeedMessage,
+  ToFeed,
+  WorkletMessage,
+} from "./live-feed";
+import {
+  createLiveRing,
+  liveRingReader,
+  onLiveRing,
+  type LiveRing,
+} from "./live-ring";
+import { createLiveSources } from "./live-sources";
+import workletUrl from "./live-worklet.ts?worker&url";
 import { couchApp } from "./native-context";
 
 const linuxChromium = /X11; Linux.*Chrome\//;
@@ -38,7 +50,8 @@ const anotherSec = 0.05;
 const anotherSeconds = 5;
 const reportSec = 0.1;
 const closeMs = 100;
-const gainOf = (volume: number, muted: boolean) => (muted ? 0 : (volume / 100) ** sendspinPower);
+const gainOf = (volume: number, muted: boolean) =>
+  muted ? 0 : (volume / 100) ** sendspinPower;
 const volumeRampSec = 0.015;
 
 type Latency = { latency: number; measured: boolean };
@@ -54,7 +67,12 @@ function reported(context: AudioContext): Latency {
   return { latency: context.baseLatency + output, measured: output > 0 };
 }
 
-function playHere(context: AudioContext, output: AudioNode, feed: MessagePort, ring?: LiveRing) {
+function playHere(
+  context: AudioContext,
+  output: AudioNode,
+  feed: MessagePort,
+  ring?: LiveRing
+) {
   const sources = createLiveSources(context, output, !!ring);
   let epoch = 0,
     reported = 0;
@@ -64,9 +82,13 @@ function playHere(context: AudioContext, output: AudioNode, feed: MessagePort, r
     feed.postMessage({ epoch, stats: sources.takeStats() });
   };
   const atEnd = (end: () => void) =>
-    context.addEventListener("statechange", () => context.state === "closed" && end());
+    context.addEventListener(
+      "statechange",
+      () => context.state === "closed" && end()
+    );
   if (ring) {
-    const seen = () => document.visibilityState === "visible" && sources.comesBack();
+    const seen = () =>
+      document.visibilityState === "visible" && sources.comesBack();
     document.addEventListener("visibilitychange", seen);
     atEnd(() => document.removeEventListener("visibilitychange", seen));
     const reader = liveRingReader(ring, sources);
@@ -76,7 +98,7 @@ function playHere(context: AudioContext, output: AudioNode, feed: MessagePort, r
         epoch = reader.epoch;
         sources.planIfDue();
         report();
-      }),
+      })
     );
   }
   const { port1: planner, port2: planned } = new MessageChannel();
@@ -104,7 +126,9 @@ function playHere(context: AudioContext, output: AudioNode, feed: MessagePort, r
 let lastShort: Promise<void> = Promise.resolve();
 
 const startWorker = () =>
-  new Worker(new URL("./live-feed-worker.ts", import.meta.url), { type: "module" });
+  new Worker(new URL("./live-feed-worker.ts", import.meta.url), {
+    type: "module",
+  });
 let ready: Worker | undefined;
 export function endReady() {
   ready?.terminate();
@@ -114,7 +138,10 @@ export function getReady() {
   if (ready) return;
   ready = startWorker();
   ready.onerror = endReady;
-  ready.postMessage({ type: "ready", pageMs: performance.now() } satisfies ToFeed);
+  ready.postMessage({
+    type: "ready",
+    pageMs: performance.now(),
+  } satisfies ToFeed);
 }
 
 export class LivePlayer {
@@ -151,7 +178,7 @@ export class LivePlayer {
   constructor(
     config: SendspinCoreConfig,
     private isLive: boolean,
-    private hasWorklet = true,
+    private hasWorklet = true
   ) {
     const { storage, onStateChange, ...rest } = config;
     this.storage = storage;
@@ -162,7 +189,8 @@ export class LivePlayer {
     });
     this.worker = (isLive && ready) || startWorker();
     if (isLive) ready = undefined;
-    this.worker.onmessage = ({ data }: MessageEvent<FromFeed>) => this.receive(data);
+    this.worker.onmessage = ({ data }: MessageEvent<FromFeed>) =>
+      this.receive(data);
     this.worker.onerror = (event) => {
       if (this.feed) return console.error("Couch live feed:", event.message);
       const error = new Error("Couch's player stopped.");
@@ -197,7 +225,9 @@ export class LivePlayer {
       positionMs = progress.positionMs + passedMs * progress.playbackSpeed;
     return {
       ...progress,
-      positionMs: progress.durationMs ? Math.min(positionMs, progress.durationMs) : positionMs,
+      positionMs: progress.durationMs
+        ? Math.min(positionMs, progress.durationMs)
+        : positionMs,
     };
   }
 
@@ -208,7 +238,10 @@ export class LivePlayer {
   }
   private async run() {
     const context = this.open();
-    await Promise.all([this.ready, context.state !== "running" && context.resume()]);
+    await Promise.all([
+      this.ready,
+      context.state !== "running" && context.resume(),
+    ]);
   }
   private openShort(liveOutput: NonNullable<CouchApp["liveOutput"]>) {
     const opened = lastShort.then(async () => {
@@ -263,7 +296,10 @@ export class LivePlayer {
 
   sampleLoss(counted: boolean) {
     const sounding =
-      counted && !this.interrupted && this.context?.state === "running" && this.isAttached;
+      counted &&
+      !this.interrupted &&
+      this.context?.state === "running" &&
+      this.isAttached;
     const { lost } = this.second;
     this.second = noStats();
     this.interrupted = false;
@@ -271,12 +307,16 @@ export class LivePlayer {
   }
 
   private send(message: FeedMessage, transfer: Transferable[] = []) {
-    this.worker.postMessage({ ...message, pageMs: performance.now() }, transfer);
+    this.worker.postMessage(
+      { ...message, pageMs: performance.now() },
+      transfer
+    );
   }
 
   private receive(message: FromFeed) {
     if (message.type === "state") return this.onStateChange?.(message.state);
-    if (message.type === "store") return this.storage?.setItem(message.key, message.value);
+    if (message.type === "store")
+      return this.storage?.setItem(message.key, message.value);
     if (message.type === "connected") {
       for (const { resolve, reject } of this.connecting.splice(0))
         if (message.error) reject(new Error(message.error));
@@ -284,13 +324,18 @@ export class LivePlayer {
       return;
     }
     const status = message.status,
-      volumeChanged = status.volume !== this.feed?.volume || status.muted !== this.feed?.muted;
+      volumeChanged =
+        status.volume !== this.feed?.volume ||
+        status.muted !== this.feed?.muted;
     this.feed = status;
     if (status.arrivals.length)
       this.arrival = Math.max(this.arrival ?? -Infinity, ...status.arrivals);
     addStats(this.second, status.stats);
     if (volumeChanged) this.updateVolume();
-    if (!this.isLive && performance.now() - (this.readings.at(-1)?.at ?? 0) > 2 * readingMs)
+    if (
+      !this.isLive &&
+      performance.now() - (this.readings.at(-1)?.at ?? 0) > 2 * readingMs
+    )
       this.read();
     this.sendClock();
   }
@@ -302,7 +347,9 @@ export class LivePlayer {
       latencyHint: this.isLive ? "interactive" : "playback",
     });
     this.context = context;
-    this.untold = linuxChromium.test(navigator.userAgent) ? context.baseLatency / 2 : 0;
+    this.untold = linuxChromium.test(navigator.userAgent)
+      ? context.baseLatency / 2
+      : 0;
     const release = (this.release = holdAudioSession("playback"));
     this.ready = this.attach(context).catch((error) => {
       if (this.context === context) {
@@ -324,14 +371,19 @@ export class LivePlayer {
     gain.connect(context.destination);
     this.onOutput?.(context, gain);
     const { port1, port2 } = new MessageChannel(),
-      ring = this.hasWorklet || "waitAsync" in Atomics ? createLiveRing() : undefined;
+      ring =
+        this.hasWorklet || "waitAsync" in Atomics
+          ? createLiveRing()
+          : undefined;
     if (this.hasWorklet) {
       const node = new AudioWorkletNode(context, "couch-live", {
         numberOfInputs: 0,
         outputChannelCount: [2],
       });
       node.connect(gain);
-      node.port.postMessage({ port: port1, ring, isLive: this.isLive }, [port1]);
+      node.port.postMessage({ port: port1, ring, isLive: this.isLive }, [
+        port1,
+      ]);
     } else playHere(context, gain, port1, ring);
     this.isAttached = true;
     this.send({ type: "port", port: port2, ring }, [port2]);
@@ -347,7 +399,11 @@ export class LivePlayer {
       context = this.context,
       feed = this.feed;
     if (!gain || !context || !feed) return;
-    gain.gain.setTargetAtTime(gainOf(feed.volume, feed.muted), context.currentTime, volumeRampSec);
+    gain.gain.setTargetAtTime(
+      gainOf(feed.volume, feed.muted),
+      context.currentTime,
+      volumeRampSec
+    );
   }
 
   private sendClock() {
@@ -390,12 +446,20 @@ export class LivePlayer {
     while (this.readings.length > 1 && now - this.readings[0]!.at >= windowMs)
       this.readings.shift();
     const clock = context.currentTime - now / 1000;
-    this.readings.push({ at: now, clock, latency: reading.latency + this.untold });
+    this.readings.push({
+      at: now,
+      clock,
+      latency: reading.latency + this.untold,
+    });
     const readMs = now - this.readings[0]!.at,
       full = readMs >= startMs;
     if (readMs < firstMs) return;
     if (!this.reports.length && !full) this.latency = this.told();
-    else if (!this.reports.length || this.reported !== Math.floor(now / windowMs)) this.report(now);
+    else if (
+      !this.reports.length ||
+      this.reported !== Math.floor(now / windowMs)
+    )
+      this.report(now);
     if (this.latency === undefined) return;
     const clocks = this.readings.map(({ clock }) => clock);
     const offset = median(clocks)! - this.latency;
@@ -413,7 +477,9 @@ export class LivePlayer {
   private report(now: number) {
     this.reported = Math.floor(now / windowMs);
     const told = this.told(),
-      reports = (this.reports = [...this.reports, told].slice(-settlingSeconds - reportSeconds)),
+      reports = (this.reports = [...this.reports, told].slice(
+        -settlingSeconds - reportSeconds
+      )),
       latest = reports.slice(-anotherSeconds);
     if (
       latest.length === anotherSeconds &&
@@ -423,6 +489,7 @@ export class LivePlayer {
     if (this.reports.length === 1) this.latency = told;
     if (this.reports.length < settlingSeconds + reportSeconds) return;
     const settled = median(this.reports.slice(settlingSeconds))!;
-    if (Math.abs(settled - this.latency!) > correctedSec) this.latency = settled;
+    if (Math.abs(settled - this.latency!) > correctedSec)
+      this.latency = settled;
   }
 }

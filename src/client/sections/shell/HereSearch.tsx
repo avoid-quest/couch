@@ -1,10 +1,12 @@
-import { useRef, useState } from "react";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@avoid.quest/ui";
+import { useRef, useState } from "react";
+
 import { cn } from "@/lib/utils";
 import { focusPageControl } from "@/navigation";
 import { searchEverywhere, type PageField } from "@/page-field";
 import { isLink } from "@/search-route";
 import { isTouch, isTvPresentation } from "@/session/presentation";
+
 import { ClearField, SearchToken } from "./SearchFieldParts";
 
 export function HereSearch({
@@ -55,13 +57,17 @@ export function HereSearch({
           onFocus={() => setTyped(found)}
           onBlur={() => setTyped(undefined)}
           onChange={({ target }) =>
-            isLink(target.value) ? searchEverywhere(target.value) : change(target.value)
+            isLink(target.value)
+              ? searchEverywhere(target.value)
+              : change(target.value)
           }
           onKeyDown={(event) => {
             const { selectionStart, form } = event.currentTarget;
             const buttons = [...(form?.querySelectorAll("button") ?? [])];
             const beside =
-              (event.key === "ArrowLeft" && selectionStart === 0 && buttons[0]) ||
+              (event.key === "ArrowLeft" &&
+                selectionStart === 0 &&
+                buttons[0]) ||
               (event.key === "ArrowRight" &&
                 value &&
                 selectionStart === value.length &&
@@ -84,7 +90,9 @@ export function HereSearch({
             }
           }}
         />
-        {value && <ClearField onClear={() => (change(""), input.current?.focus())} />}
+        {value && (
+          <ClearField onClear={() => (change(""), input.current?.focus())} />
+        )}
       </InputGroup>
     </form>
   );

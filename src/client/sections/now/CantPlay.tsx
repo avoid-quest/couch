@@ -1,10 +1,12 @@
-import type { ReactNode } from "react";
-import { RotateCcwIcon, SkipForwardIcon } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
 import { CantPlay as Unplayable } from "@avoid.quest/ui/video";
+import { RotateCcwIcon, SkipForwardIcon } from "lucide-react";
+import type { ReactNode } from "react";
+
 import { TRY_AGAIN } from "@/copy";
-import { whyParts } from "@/playback-status";
 import { cn } from "@/lib/utils";
+import { whyParts } from "@/playback-status";
+
 import type { QueueEntry } from "../../../shared/protocol";
 
 const longTitle = 24;
@@ -35,12 +37,18 @@ export function CantPlay({
       title={what}
       titleClassName={osd ? "text-page" : "text-heading"}
       advice={
-        rest ?? (onRetry ? "Try again later, or play something else." : "Play something else.")
+        rest ??
+        (onRetry
+          ? "Try again later, or play something else."
+          : "Play something else.")
       }
     >
       <div
         data-nav-row
-        className={cn("pointer-events-auto flex flex-wrap gap-2 pt-2", osd && "justify-center")}
+        className={cn(
+          "pointer-events-auto flex flex-wrap gap-2 pt-2",
+          osd && "justify-center"
+        )}
       >
         {onRetry && (
           <Button data-page-first disabled={disabled} onClick={onRetry}>

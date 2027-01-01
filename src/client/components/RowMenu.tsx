@@ -1,3 +1,5 @@
+import { Button, lazyPart } from "@avoid.quest/ui";
+import { MoreHorizontal } from "lucide-react";
 import {
   useLayoutEffect,
   useRef,
@@ -9,14 +11,14 @@ import {
   type ReactElement,
   type TouchEvent,
 } from "react";
-import { MoreHorizontal } from "lucide-react";
-import { Button, lazyPart } from "@avoid.quest/ui";
+
 import { startHold } from "@/hold";
+import { devicesFor } from "@/session/play-ways";
 import { failed } from "@/toasts";
+
+import type { PlayOutput } from "../../shared/play-on";
 import { LoadBoundary } from "./LoadBoundary";
 import { usePlayOn } from "./PlayOn";
-import { devicesFor } from "@/session/play-ways";
-import type { PlayOutput } from "../../shared/play-on";
 
 const RowMenuItems = lazyPart(() => import("./RowMenuItems"));
 
@@ -53,17 +55,29 @@ export function useItemMenu(actions: MenuAction[]) {
   const shown = actions.filter(
     (action) =>
       (queueAllowed !== false || !queueVerbs.includes(action.label)) &&
-      (!action.playOn || devicesFor(action, devices).length > 0),
+      (!action.playOn || devicesFor(action, devices).length > 0)
   );
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
-  const press = useRef<{ release: () => boolean; x: number; y: number } | null>(null);
+  const press = useRef<{ release: () => boolean; x: number; y: number } | null>(
+    null
+  );
   const held = useRef(false);
   if (!shown.length)
-    return { shown, on, open: false, setOpen, opener, item: emptyItemProps, target: {} };
+    return {
+      shown,
+      on,
+      open: false,
+      setOpen,
+      opener,
+      item: emptyItemProps,
+      target: {},
+    };
   const openFrom = (item: HTMLElement, target: EventTarget) => {
     const control =
-      target instanceof Element ? target.closest<HTMLElement>("button, a[href]") : null;
+      target instanceof Element
+        ? target.closest<HTMLElement>("button, a[href]")
+        : null;
     opener.current =
       control && item.contains(control)
         ? control
@@ -99,7 +113,10 @@ export function useItemMenu(actions: MenuAction[]) {
     onPointerMove: (event: PointerEvent<HTMLElement>) => {
       if (
         press.current &&
-        Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > 10
+        Math.hypot(
+          event.clientX - press.current.x,
+          event.clientY - press.current.y
+        ) > 10
       )
         cancel();
     },
@@ -116,7 +133,15 @@ export function useItemMenu(actions: MenuAction[]) {
       }
     },
   };
-  return { shown, on, open, setOpen, opener, item, target: { "data-item-menu": "" } };
+  return {
+    shown,
+    on,
+    open,
+    setOpen,
+    opener,
+    item,
+    target: { "data-item-menu": "" },
+  };
 }
 
 export function RowOptions({
@@ -128,7 +153,14 @@ export function RowOptions({
   actions: MenuAction[];
   disabled?: boolean;
 }) {
-  return <ItemMenu menu={useItemMenu(actions)} title={title} disabled={disabled} runAfterClose />;
+  return (
+    <ItemMenu
+      menu={useItemMenu(actions)}
+      title={title}
+      disabled={disabled}
+      runAfterClose
+    />
+  );
 }
 
 export function ItemMenu({
@@ -159,20 +191,30 @@ export function ItemMenu({
       const from = menu.opener.current ?? trigger.current,
         item = from?.closest("li"),
         list = item?.parentElement;
-      if (!acted.current || !from || !item || !list || !item.contains(document.activeElement))
+      if (
+        !acted.current ||
+        !from ||
+        !item ||
+        !list ||
+        !item.contains(document.activeElement)
+      )
         return;
       const index = [...list.children].indexOf(item),
-        same = from.matches("[data-row-options]") ? "[data-row-options]" : "[data-item-menu]";
+        same = from.matches("[data-row-options]")
+          ? "[data-row-options]"
+          : "[data-item-menu]";
       requestAnimationFrame(() => {
-        if (!list.isConnected || document.activeElement !== document.body) return;
+        if (!list.isConnected || document.activeElement !== document.body)
+          return;
         const next = list.children[Math.min(index, list.children.length - 1)],
           stop = ":is(button, a[href]):not(:disabled):not([tabindex='-1'])";
         (
-          next?.querySelector<HTMLElement>(same + stop) ?? next?.querySelector<HTMLElement>(stop)
+          next?.querySelector<HTMLElement>(same + stop) ??
+          next?.querySelector<HTMLElement>(stop)
         )?.focus();
       });
     },
-    [],
+    []
   );
   if (!menu.shown.length) return null;
   const openFromTrigger = () => {
@@ -194,7 +236,10 @@ export function ItemMenu({
         onFocus={RowMenuItems.preload}
         onClick={() => (menu.open ? menu.setOpen(false) : openFromTrigger())}
         onKeyDown={(event) => {
-          if (!menu.open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+          if (
+            !menu.open &&
+            (event.key === "ArrowDown" || event.key === "ArrowUp")
+          ) {
             event.preventDefault();
             openFromTrigger();
           }
@@ -230,7 +275,9 @@ export function ItemMenu({
               deferred.current = undefined;
               if (run) setTimeout(run);
             }}
-            tvLocalOnly={!!trigger.current?.closest("[data-tv-local-only], .tv-local-only")}
+            tvLocalOnly={
+              !!trigger.current?.closest("[data-tv-local-only], .tv-local-only")
+            }
           />
         </LoadBoundary>
       )}

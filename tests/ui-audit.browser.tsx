@@ -1,23 +1,36 @@
-import { Profiler, useState, type PropsWithChildren, type ProfilerOnRenderCallback } from "react";
-import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
+import {
+  createMemoryHistory,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
+import {
+  Profiler,
+  useState,
+  type PropsWithChildren,
+  type ProfilerOnRenderCallback,
+} from "react";
+import { createRoot } from "react-dom/client";
+
 import { routeTree } from "../src/client/routeTree.gen";
+import { deviceId, loadDeviceId } from "../src/client/session/device-id";
 import { SessionGateContext } from "../src/client/session/gate-context";
-import type { SessionGateValue } from "../src/client/session/session-context";
 import {
   PlaybackClockContext,
   emptyPlaybackClock,
   type PlaybackClock,
 } from "../src/client/session/playback-clock";
-import { deviceId, loadDeviceId } from "../src/client/session/device-id";
 import { isTvPresentation } from "../src/client/session/presentation";
-import { avoidRadioPlaylistId } from "../src/shared/radio";
+import type { SessionGateValue } from "../src/client/session/session-context";
 import type { Action } from "../src/shared/protocol";
+import { avoidRadioPlaylistId } from "../src/shared/radio";
 
 const wait = (ms = 160) => new Promise((resolve) => setTimeout(resolve, ms));
 const thumbnail = "https://i.ytimg.com/vi/vWLJeqLPfSU/hqdefault.jpg";
-const creator = { title: "NPR Music", url: "https://www.youtube.com/@nprmusic" };
+const creator = {
+  title: "NPR Music",
+  url: "https://www.youtube.com/@nprmusic",
+};
 const collection = {
   title: "Tiny Desk concerts",
   url: "https://www.youtube.com/playlist?list=PL1B627337ED6F55F0",
@@ -76,13 +89,17 @@ const history = {
   playable: true,
   queueEntryId: entry.id,
 };
-export async function mountUiAudit(onRender: ProfilerOnRenderCallback = () => {}) {
+export async function mountUiAudit(
+  onRender: ProfilerOnRenderCallback = () => {}
+) {
   const wasTv = document.body.classList.contains("tv-presentation");
   document.body.classList.toggle("tv-presentation", isTvPresentation());
   const root = createRoot(document.getElementById("fixture")!);
   const originalFetch = window.fetch;
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: 30_000 } },
+    defaultOptions: {
+      queries: { retry: false, refetchOnWindowFocus: false, staleTime: 30_000 },
+    },
   });
   await loadDeviceId();
   const id = deviceId();
@@ -108,14 +125,19 @@ export async function mountUiAudit(onRender: ProfilerOnRenderCallback = () => {}
       const provider = path.split("/")[3]!;
       const target = url.searchParams.get("url") ?? "";
       const single = target.includes("watch") || target.includes("track");
-      const title = target.includes("@") ? "NPR Music" : target ? "Tiny Desk concerts" : undefined;
+      const title = target.includes("@")
+        ? "NPR Music"
+        : target
+          ? "Tiny Desk concerts"
+          : undefined;
       body = {
         items: items.map((item) => ({
           ...item,
           provider,
           kind: provider === "twitch" ? "media" : item.kind,
           live: provider === "twitch",
-          url: provider === "twitch" ? "https://www.twitch.tv/nprmusic" : item.url,
+          url:
+            provider === "twitch" ? "https://www.twitch.tv/nprmusic" : item.url,
         })),
         ...(target
           ? {
@@ -134,11 +156,14 @@ export async function mountUiAudit(onRender: ProfilerOnRenderCallback = () => {}
       };
     } else if (path === "/api/providers/favorites")
       body = {
-        favorites: [{ ...media, kind: "channel", url: creator.url, title: creator.title }],
+        favorites: [
+          { ...media, kind: "channel", url: creator.url, title: creator.title },
+        ],
         places: {},
       };
     else if (path === "/api/updates/targets") body = [];
-    else if (path === "/api/updates/helpers") body = { status: "idle", checkedAt: null, items: [] };
+    else if (path === "/api/updates/helpers")
+      body = { status: "idle", checkedAt: null, items: [] };
     else if (path === "/api/devices")
       body = {
         devices: [
@@ -186,7 +211,12 @@ export async function mountUiAudit(onRender: ProfilerOnRenderCallback = () => {}
       };
     else if (path === "/api/radio/avoid")
       body = {
-        playlist: { id: avoidRadioPlaylistId, name: "avoid radio", stationCount: 1, error: null },
+        playlist: {
+          id: avoidRadioPlaylistId,
+          name: "avoid radio",
+          stationCount: 1,
+          error: null,
+        },
         stations: [station],
       };
     else if (path === "/api/radio/programmes")
@@ -225,7 +255,8 @@ export async function mountUiAudit(onRender: ProfilerOnRenderCallback = () => {}
         },
       };
     else if (path === "/api/identified-songs") body = { items: [] };
-    else if (path === "/api/radio/favorites") body = { favorites: [station], places: {} };
+    else if (path === "/api/radio/favorites")
+      body = { favorites: [station], places: {} };
     else if (path.startsWith("/api/radio/stations/")) body = { station };
     else if (path === "/api/radio/stations") body = { stations: [station] };
     else if (path === "/api/radio/playlists") body = { playlists: [] };
@@ -261,7 +292,11 @@ export async function mountUiAudit(onRender: ProfilerOnRenderCallback = () => {}
         groups: ["Culture"],
       };
     else if (path.endsWith("/logo")) return new Response(null, { status: 404 });
-    else return Response.json({ error: "Not available in this fixture." }, { status: 503 });
+    else
+      return Response.json(
+        { error: "Not available in this fixture." },
+        { status: 503 }
+      );
     return Response.json(body);
   };
   const baseState = {
@@ -381,7 +416,9 @@ export async function mountUiAudit(onRender: ProfilerOnRenderCallback = () => {}
   function Clock({ children }: PropsWithChildren) {
     const [clock, update] = useState(emptyPlaybackClock);
     setClock = update;
-    return <PlaybackClockContext value={clock}>{children}</PlaybackClockContext>;
+    return (
+      <PlaybackClockContext value={clock}>{children}</PlaybackClockContext>
+    );
   }
   const render = () =>
     root.render(
@@ -393,12 +430,15 @@ export async function mountUiAudit(onRender: ProfilerOnRenderCallback = () => {}
             </QueryClientProvider>
           </SessionGateContext>
         </Profiler>
-      </Clock>,
+      </Clock>
     );
   render();
   await wait(300);
   return {
-    async go(href: string, options: { player?: string; video?: boolean; live?: boolean } = {}) {
+    async go(
+      href: string,
+      options: { player?: string; video?: boolean; live?: boolean } = {}
+    ) {
       const current = options.live
         ? {
             ...entry,
@@ -418,7 +458,9 @@ export async function mountUiAudit(onRender: ProfilerOnRenderCallback = () => {}
           currentEntryId: options.player ? entry.id : null,
           queue: [current, { ...entry, id: "next", title: "The next concert" }],
           player: { ...baseState.player, status: options.player ?? "idle" },
-          outputs: [{ deviceId: id, picture: options.video ?? false, sound: true }],
+          outputs: [
+            { deviceId: id, picture: options.video ?? false, sound: true },
+          ],
           playbacks: [{ ...baseState.playbacks[0], audioOnly: !options.video }],
         },
       } as SessionGateValue;
@@ -426,7 +468,9 @@ export async function mountUiAudit(onRender: ProfilerOnRenderCallback = () => {}
       await router.navigate({ href });
       await wait(350);
     },
-    async updateSession(update: (current: SessionGateValue) => SessionGateValue) {
+    async updateSession(
+      update: (current: SessionGateValue) => SessionGateValue
+    ) {
       gate = update(gate);
       render();
       await wait();

@@ -1,19 +1,25 @@
-import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { useCallback, useState } from "react";
-import { Shelf } from "./Shelf";
-import { collectionLocation, keepSection } from "@/detail-navigation";
-import { collectionLinks } from "@/collection-target";
+
 import { providerCollectionCursor } from "@/collection-pagination";
-import { useShell } from "@/sections/shell/shell-context";
-import { useSessionGate } from "@/session/session-context";
+import { collectionLinks } from "@/collection-target";
+import { MediaRowsSkeleton } from "@/components/LoadingMedia";
+import { collectionLocation, keepSection } from "@/detail-navigation";
 import { HitTile, SourcesUnanswered } from "@/sections/find/Hits";
 import {
   providerNames,
   SearchOnlineResults,
   type SearchResultSummary,
 } from "@/sections/find/SearchOnlineResults";
+import { useShell } from "@/sections/shell/shell-context";
+import { useSessionGate } from "@/session/session-context";
+
 import type { CollectionLink, MediaCollection } from "../../shared/media";
-import { providerForUrl, type ProviderId, type ProviderItem } from "../../shared/providers";
+import {
+  providerForUrl,
+  type ProviderId,
+  type ProviderItem,
+} from "../../shared/providers";
+import { Shelf } from "./Shelf";
 
 const channelVideos = (creator?: CollectionLink): ProviderItem | undefined =>
   creator &&
@@ -84,10 +90,15 @@ function RelatedItems({
   const { credentials, available, openProvider, section } = useShell();
   const { connected, run, videoQualityPreference } = useSessionGate();
   const [summary, setSummary] = useState<SearchResultSummary | null>(null);
-  const report = useCallback((_: string, summary: SearchResultSummary) => setSummary(summary), []);
+  const report = useCallback(
+    (_: string, summary: SearchResultSummary) => setSummary(summary),
+    []
+  );
   const hits = summary?.hits ?? [];
   const isCurrent = (hit: (typeof hits)[number]) =>
-    currentUrl ? hit.url === currentUrl : !!currentTitle && hit.title === currentTitle;
+    currentUrl
+      ? hit.url === currentUrl
+      : !!currentTitle && hit.title === currentTitle;
   const occurrenceIndex =
     collection?.index == null
       ? -1
@@ -95,18 +106,22 @@ function RelatedItems({
           (hit) =>
             isCurrent(hit) &&
             hit.context?.url === collection.url &&
-            hit.context.index === collection.index,
+            hit.context.index === collection.index
         );
-  const currentIndex = occurrenceIndex < 0 ? hits.findIndex(isCurrent) : occurrenceIndex;
+  const currentIndex =
+    occurrenceIndex < 0 ? hits.findIndex(isCurrent) : occurrenceIndex;
   const start = Math.max(0, currentIndex - 2);
   const nearby = hits
     .slice(start, start + 5)
     .filter((hit, index) =>
-      occurrenceIndex < 0 ? !isCurrent(hit) : start + index !== occurrenceIndex,
+      occurrenceIndex < 0 ? !isCurrent(hit) : start + index !== occurrenceIndex
     )
     .slice(0, 4);
-  const cursor = collection ? providerCollectionCursor(target.provider, collection) : undefined;
-  const title = collection || more ? `More from ${target.title}` : `Browse ${target.title}`;
+  const cursor = collection
+    ? providerCollectionCursor(target.provider, collection)
+    : undefined;
+  const title =
+    collection || more ? `More from ${target.title}` : `Browse ${target.title}`;
   return (
     <section
       aria-label={title}
@@ -130,14 +145,22 @@ function RelatedItems({
         onEnqueued={() => {}}
       />
       {!connected && (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="text-muted-foreground text-sm">
           Connect to Couch to load this list.
         </p>
       )}
       {summary?.loading && !hits.length && <MediaRowsSkeleton count={4} />}
-      <Shelf title={title} href={keepSection(collectionLocation(target), section)}>
+      <Shelf
+        title={title}
+        href={keepSection(collectionLocation(target), section)}
+      >
         {nearby.map((hit) => (
-          <HitTile key={hit.id} hit={hit} pageFirst={false} showCollection={false} />
+          <HitTile
+            key={hit.id}
+            hit={hit}
+            pageFirst={false}
+            showCollection={false}
+          />
         ))}
       </Shelf>
       <SourcesUnanswered summaries={summary ? [[target.title, summary]] : []} />

@@ -1,5 +1,6 @@
-import { useState } from "react";
 import { catchTaps } from "@avoid.quest/media/player";
+import { useState } from "react";
+
 import { failed } from "../toasts";
 import { waitForTap } from "./tap-to-hear";
 
@@ -8,9 +9,12 @@ const part = <T>(load: () => Promise<T>) => {
   return () =>
     (loading ??= load().catch((cause: unknown) => {
       loading = undefined;
-      throw new Error("This didn't load. Check that you're on the same Wi-Fi, then try again.", {
-        cause,
-      });
+      throw new Error(
+        "This didn't load. Check that you're on the same Wi-Fi, then try again.",
+        {
+          cause,
+        }
+      );
     }));
 };
 let player: typeof import("./renderer") | undefined;
@@ -86,7 +90,10 @@ export const readyLive = () => {
   if (mayJoin())
     prepare(async () => {
       if (!mayJoin()) return;
-      const [ahead, sound] = await Promise.all([import("./live-player"), loadSyncedSound()]);
+      const [ahead, sound] = await Promise.all([
+        import("./live-player"),
+        loadSyncedSound(),
+      ]);
       livePlayer = ahead;
       if (mayJoin() && !sound.playsWorklets()) livePlayer.getReady();
     });
@@ -98,7 +105,8 @@ export function liveToJoin(is: boolean) {
   else livePlayer?.endReady();
 }
 
-export const preparePlayer = () => prepare(async () => void (isToJoin || (await loadPlayer())));
+export const preparePlayer = () =>
+  prepare(async () => void (isToJoin || (await loadPlayer())));
 
 export function listen(...wanted: Listen) {
   const [on, watch] = wanted;
@@ -112,6 +120,6 @@ export function listen(...wanted: Listen) {
       if (!on && !watch) return waitForTap(null);
       failed("The sound didn't start.", error);
       waitForTap(() => listen(...listening!));
-    },
+    }
   );
 }

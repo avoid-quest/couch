@@ -1,4 +1,9 @@
-import { defaultHomeRows, isHomePage, isHomeRowId, type HomeRow } from "../../shared/home";
+import {
+  defaultHomeRows,
+  isHomePage,
+  isHomeRowId,
+  type HomeRow,
+} from "../../shared/home";
 
 const storageKey = "couch.home-rows";
 const discoverKey = "couch.discover-rows";
@@ -19,7 +24,9 @@ function saved(storage: Pick<Storage, "getItem">, key: string): HomeRow[] {
       ? [{ id: row.id, shown, name: row.name }]
       : [];
   });
-  return known.filter((row, index) => known.findIndex((other) => other.id === row.id) === index);
+  return known.filter(
+    (row, index) => known.findIndex((other) => other.id === row.id) === index
+  );
 }
 
 export function ownHome(storage: Pick<Storage, "getItem">) {

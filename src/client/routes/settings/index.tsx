@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { SettingsIndex } from "../../sections/settings/SettingsNav";
+
 import { settingsPagePath } from "../../../shared/settings-pages";
+import { SettingsIndex } from "../../sections/settings/SettingsNav";
 
 export const Route = createFileRoute("/settings/")({
   beforeLoad: () => {

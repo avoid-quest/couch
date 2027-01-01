@@ -1,8 +1,3 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
-import { Problem } from "@/components/Problem";
-import { ApiError } from "@/api/client";
-import { SettingsRow } from "@/components/SettingsRow";
 import {
   Button,
   Checkbox,
@@ -12,11 +7,21 @@ import {
   Progress,
   Spinner,
 } from "@avoid.quest/ui";
+import { ChevronDown } from "lucide-react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+
+import { ApiError } from "@/api/client";
+import { Problem } from "@/components/Problem";
+import { SettingsRow } from "@/components/SettingsRow";
+import { errorText } from "@/error-text";
 import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
-import { errorText } from "@/error-text";
-import { useUpdateCenter, type UpdateCenterTarget } from "@/session/update-center";
+import {
+  useUpdateCenter,
+  type UpdateCenterTarget,
+} from "@/session/update-center";
+
 import { UPDATE_INTERRUPTS_PLAYBACK } from "../../../shared/updates";
 import { ReleaseNotes } from "./ReleaseNotes";
 import {
@@ -46,7 +51,8 @@ function MediaTools() {
       .filter((item) => item.status === "error")
       .map((item) => `${item.name}: ${item.error ?? "Update failed"}`)
       .join("; ");
-  const checking = helpers?.status === "checking" || batch?.helpers === "checking";
+  const checking =
+    helpers?.status === "checking" || batch?.helpers === "checking";
   return (
     <SettingsRow
       label="Media tools"
@@ -59,8 +65,8 @@ function MediaTools() {
     >
       <span
         className={cn(
-          "flex min-w-0 items-center gap-2 break-words text-sm",
-          problem && !skipped ? "text-foreground" : "text-muted-foreground",
+          "flex min-w-0 items-center gap-2 text-sm break-words",
+          problem && !skipped ? "text-foreground" : "text-muted-foreground"
         )}
       >
         {checking && <Spinner />}
@@ -109,7 +115,8 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
       await center.update(ids, interrupt);
     } catch (reason) {
       if (
-        (reason instanceof ApiError && reason.body.interruptionRequired === true) ||
+        (reason instanceof ApiError &&
+          reason.body.interruptionRequired === true) ||
         errorText(reason) === UPDATE_INTERRUPTS_PLAYBACK
       )
         setConfirmation(ids);
@@ -130,7 +137,10 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
   useLayoutEffect(() => {
     const element = actions.current!;
     const observer = new ResizeObserver(() =>
-      element.parentElement!.style.setProperty("--update-actions", `${element.offsetHeight}px`),
+      element.parentElement!.style.setProperty(
+        "--update-actions",
+        `${element.offsetHeight}px`
+      )
     );
     observer.observe(element);
     return () => observer.disconnect();
@@ -144,7 +154,8 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
           const item = center.batch?.items.find(
             (item) =>
               item.id === target.id &&
-              (item.status !== "updated" || (state?.version === item.version && !state.available)),
+              (item.status !== "updated" ||
+                (state?.version === item.version && !state.available))
           );
           const available = updateReady(state);
           const selectable = available && ready.length > 1;
@@ -164,8 +175,12 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
                   </span>
                   {state && (
                     <>
-                      <span className="block">{updateInstallHint(state, target.local)}</span>
-                      <span className="block">{automaticUpdateStatus(state)}</span>
+                      <span className="block">
+                        {updateInstallHint(state, target.local)}
+                      </span>
+                      <span className="block">
+                        {automaticUpdateStatus(state)}
+                      </span>
                     </>
                   )}
                 </>
@@ -179,7 +194,10 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
                   checked={choices[target.id] !== false}
                   disabled={disabled}
                   onCheckedChange={(checked) => {
-                    setChoices((previous) => ({ ...previous, [target.id]: checked }));
+                    setChoices((previous) => ({
+                      ...previous,
+                      [target.id]: checked,
+                    }));
                     setConfirmation(null);
                   }}
                 />
@@ -187,13 +205,17 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
               <span
                 className={cn(
                   "flex items-center gap-2 text-sm",
-                  available ? "text-foreground" : "text-muted-foreground",
+                  available ? "text-foreground" : "text-muted-foreground"
                 )}
               >
                 {(item?.status === "waiting" ||
                   item?.status === "installing" ||
                   updateBusy(state)) && <Spinner />}
-                {item ? batchStatuses[item.status] : state ? updateStatuses[state.status] : ""}
+                {item
+                  ? batchStatuses[item.status]
+                  : state
+                    ? updateStatuses[state.status]
+                    : ""}
               </span>
               {state?.status === "downloading" && state.progress !== null && (
                 <Progress
@@ -210,7 +232,9 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
           .map((item) => (
             <div key={item.id} className="text-sm">
               <span>{item.name}</span>
-              <span className="ml-3 text-muted-foreground">{batchStatuses[item.status]}</span>
+              <span className="text-muted-foreground ml-3">
+                {batchStatuses[item.status]}
+              </span>
               <Problem className="mt-1" error={item.error} />
             </div>
           ))}
@@ -222,9 +246,14 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
           onOpenChange={setNotes}
           className="**:scroll-mb-[calc(var(--update-actions)+.5rem)]"
         >
-          <CollapsibleTrigger render={<Button variant="ghost" className="-ml-3" />}>
+          <CollapsibleTrigger
+            render={<Button variant="ghost" className="-ml-3" />}
+          >
             What’s new
-            <ChevronDown aria-hidden="true" className={cn(notes && "rotate-180")} />
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(notes && "rotate-180")}
+            />
           </CollapsibleTrigger>
           <CollapsibleContent className="pt-3">
             {notes && <ReleaseNotes targets={ready} />}
@@ -234,7 +263,7 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
       <div
         ref={actions}
         data-nav-footer
-        className="sticky bottom-[var(--bottom-bar,0px)] in-[.electron]:bottom-0 z-10 -mt-3 space-y-3 bg-background py-3"
+        className="bg-background sticky bottom-[var(--bottom-bar,0px)] z-10 -mt-3 space-y-3 py-3 in-[.electron]:bottom-0"
       >
         <Problem error={error} />
         {confirmation ? (
@@ -243,8 +272,10 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
           </p>
         ) : (
           selected.length > 0 && (
-            <p className="text-sm text-muted-foreground">
-              {targets.some((target) => target.local && selected.includes(target.id))
+            <p className="text-muted-foreground text-sm">
+              {targets.some(
+                (target) => target.local && selected.includes(target.id)
+              )
                 ? "Selected apps restart. This app restarts last."
                 : "Selected apps restart."}
             </p>
@@ -257,7 +288,7 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
                 disabled={disabled}
                 onClick={() => {
                   const remaining = confirmation.filter((id) =>
-                    ready.some((target) => target.id === id),
+                    ready.some((target) => target.id === id)
                   );
                   if (remaining.length) void update(remaining, true);
                   else setConfirmation(null);
@@ -271,9 +302,10 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
             </>
           ) : (
             <>
-              {(ready.length > 0 || (center.busy && !!center.batch?.items.length)) && (
+              {(ready.length > 0 ||
+                (center.busy && !!center.batch?.items.length)) && (
                 <Button
-                  className="h-auto min-h-control max-w-full whitespace-normal py-1.5 text-left"
+                  className="min-h-control h-auto max-w-full py-1.5 text-left whitespace-normal"
                   disabled={disabled || center.checking || !selected.length}
                   onClick={() => void update(selected)}
                 >

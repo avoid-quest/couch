@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+
 import { devicesQuery } from "@/api/devices";
 import { deviceName } from "@/copy";
 import { deviceId, useLocalDeviceName } from "@/session/device-id";
@@ -6,8 +7,12 @@ import { couchApp } from "@/session/native-context";
 import { lineStart } from "@/session/play-ways";
 import { thisDevice } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
+
 import { defaultDeviceName } from "../../../shared/devices";
-import { settingsPages, type SettingPlace } from "../../../shared/settings-pages";
+import {
+  settingsPages,
+  type SettingPlace,
+} from "../../../shared/settings-pages";
 
 export function useSettingsScope() {
   const { identity, localHost, state, details } = useSessionGate();
@@ -23,12 +28,16 @@ export function useSettingsScope() {
 
 export const pageLabel = (page: SettingPlace) => {
   if (page === "home") return "Home";
-  return page === "device" ? lineStart(thisDevice()) : settingsPages[page].label;
+  return page === "device"
+    ? lineStart(thisDevice())
+    : settingsPages[page].label;
 };
 
 export function useHasTv() {
   const { details, state } = useSessionGate();
-  return !!details?.tvPresentation || !!state?.devices?.some((device) => device.tv);
+  return (
+    !!details?.tvPresentation || !!state?.devices?.some((device) => device.tv)
+  );
 }
 
 export function useCanOpen() {
@@ -40,7 +49,12 @@ export function useCanOpen() {
     if (page === "tv")
       return (
         administrator &&
-        !!(hasTv || details?.systemAudio || details?.tvModeChangeable || details?.tvAppliance)
+        !!(
+          hasTv ||
+          details?.systemAudio ||
+          details?.tvModeChangeable ||
+          details?.tvAppliance
+        )
       );
     if (page === "updates") return administrator || !!couchApp?.updates;
     return true;

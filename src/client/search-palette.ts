@@ -1,6 +1,7 @@
 import { searchRelevance } from "./search";
 
-const fold = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+const fold = (value: string) =>
+  value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 
 export function suggest(text: string, recents: string[], limit = 3) {
   const { strong } = searchRelevance(text, true);

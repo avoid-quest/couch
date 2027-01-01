@@ -7,7 +7,9 @@ export function sourceLabel(source: string) {
     if (url.protocol === "radio:") return "Radio";
     if (url.protocol === "live:") return "";
     const provider = providerForUrl(url.href);
-    return provider ? providerNames[provider] : url.hostname.replace(/^www\./, "") || "Media";
+    return provider
+      ? providerNames[provider]
+      : url.hostname.replace(/^www\./, "") || "Media";
   } catch {
     return "Media";
   }

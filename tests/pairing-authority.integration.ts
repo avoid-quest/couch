@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { saveDeviceName } from "../app/device-name";
 import { openStore } from "../src/server/store";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
@@ -24,44 +25,63 @@ test(
       id: visible.id,
       name: "Paired again",
     });
-    assert.equal(pair.status, 200, "a valid pairing code intentionally permits token replacement");
-    const replacement = (await pair.json()) as { token: string; device: { role: string } };
+    assert.equal(
+      pair.status,
+      200,
+      "a valid pairing code intentionally permits token replacement"
+    );
+    const replacement = (await pair.json()) as {
+      token: string;
+      device: { role: string };
+    };
     assert.equal(
       (await f.api("/api/devices/me", admin.token)).status,
       401,
-      "the previous token is revoked",
+      "the previous token is revoked"
     );
     await until(() => connected.socket.readyState === connected.socket.CLOSED);
     assert.equal(
-      (await f.api("/api/settings", replacement.token, { name: "Unauthorized rename" })).status,
+      (
+        await f.api("/api/settings", replacement.token, {
+          name: "Unauthorized rename",
+        })
+      ).status,
       403,
-      "public re-pair cannot grant admin-only settings access",
+      "public re-pair cannot grant admin-only settings access"
     );
     assert.equal(replacement.device.role, "controller");
     assert.equal(
       (await f.api("/api/devices/me", replacement.token)).status,
       200,
-      "legitimate re-pair retains Controller access",
+      "legitimate re-pair retains Controller access"
     );
     const host = await f.connect(f.host);
     const refused = await f.api("/api/pair", controller.token, {
       code: f.hub.pairingCode,
       id: host.id,
     });
-    assert.equal(refused.status, 409, "the host ID remains unavailable for public pairing");
+    assert.equal(
+      refused.status,
+      409,
+      "the host ID remains unavailable for public pairing"
+    );
     const setup = await f.api("/api/devices/claim-code");
     assert.equal(setup.status, 200);
     const { code } = (await setup.json()) as { code: string };
     assert.equal(
       (await f.api("/api/devices/claim", replacement.token, { code })).status,
       200,
-      "the explicit one-use no-admin recovery path remains available",
+      "the explicit one-use no-admin recovery path remains available"
     );
     assert.equal(
-      (await f.api("/api/settings", replacement.token, { name: "Recovered Couch" })).status,
-      200,
+      (
+        await f.api("/api/settings", replacement.token, {
+          name: "Recovered Couch",
+        })
+      ).status,
+      200
     );
-  },
+  }
 );
 
 test("a crowd pairs at once, and wrong codes stop after 20 a minute", async (t) => {
@@ -71,8 +91,11 @@ test("a crowd pairs at once, and wrong codes stop after 20 a minute", async (t) 
     (
       await Promise.all(
         Array.from({ length: count }, (_, index) =>
-          f.api("/api/pair", undefined, { code, id: String(100 + index).padEnd(43, "c") }),
-        ),
+          f.api("/api/pair", undefined, {
+            code,
+            id: String(100 + index).padEnd(43, "c"),
+          })
+        )
       )
     ).map((response) => response.status);
   const wrong = f.hub.pairingCode === "123456" ? "654321" : "123456";
@@ -80,7 +103,11 @@ test("a crowd pairs at once, and wrong codes stop after 20 a minute", async (t) 
   const tried = await pair(50, wrong);
   assert.equal(tried.filter((status) => status === 401).length, 20);
   assert.equal(tried.filter((status) => status === 429).length, 30);
-  assert.deepEqual(await pair(1, f.hub.pairingCode), [429], "a guess learns nothing meanwhile");
+  assert.deepEqual(
+    await pair(1, f.hub.pairingCode),
+    [429],
+    "a guess learns nothing meanwhile"
+  );
 });
 
 test("a name set in the app reaches every page, for Couch and for its host", async (t) => {
@@ -94,8 +121,8 @@ test("a name set in the app reaches every page, for Couch and for its host", asy
     [host, phone].every(
       ({ state }) =>
         state.installationName === "Kitchen" &&
-        state.devices.find(({ id }) => id === host.id)?.name === "Kitchen",
-    ),
+        state.devices.find(({ id }) => id === host.id)?.name === "Kitchen"
+    )
   );
 });
 
@@ -118,20 +145,31 @@ test(
       name: "First",
     });
     assert.equal(first.status, 200);
-    const initial = (await first.json()) as { token: string; device: { role: string } };
+    const initial = (await first.json()) as {
+      token: string;
+      device: { role: string };
+    };
     assert.equal(initial.device.role, "administrator");
     const later = await f.api("/api/pair", f.host.token, {
       code: f.hub.pairingCode,
       id: "s".repeat(43),
       name: "Second",
     });
-    const second = (await later.json()) as { token: string; device: { role: string } };
+    const second = (await later.json()) as {
+      token: string;
+      device: { role: string };
+    };
     assert.equal(second.device.role, "controller");
     assert.equal(
-      (await f.api("/api/devices/claim", second.token, { code: recoveryCode })).status,
-      200,
+      (await f.api("/api/devices/claim", second.token, { code: recoveryCode }))
+        .status,
+      200
     );
-    assert.equal((await f.api("/api/settings", second.token, { name: "Recovered" })).status, 200);
+    assert.equal(
+      (await f.api("/api/settings", second.token, { name: "Recovered" }))
+        .status,
+      200
+    );
     const thirdPair = await f.api("/api/pair", f.host.token, {
       code: f.hub.pairingCode,
       id: "r".repeat(43),
@@ -139,11 +177,12 @@ test(
     });
     const third = (await thirdPair.json()) as { token: string };
     assert.equal(
-      (await f.api("/api/devices/claim", third.token, { code: recoveryCode })).status,
+      (await f.api("/api/devices/claim", third.token, { code: recoveryCode }))
+        .status,
       401,
-      "the consumed recovery code cannot promote another Controller",
+      "the consumed recovery code cannot promote another Controller"
     );
-  },
+  }
 );
 
 test("a TV that shares from its own pairing on answers the admin's Remote at once", async (t) => {
@@ -154,8 +193,13 @@ test("a TV that shares from its own pairing on answers the admin's Remote at onc
   const asked = (await (
     await f.api("/api/pair/tv", undefined, { id, name: "Bedroom TV" })
   ).json()) as { code: string; secret: string };
-  assert.equal((await f.api(`/api/pair/tv/${asked.code}`, f.devices[0]!.token, {})).status, 200);
-  const { token } = (await (await f.api("/api/pair/tv/poll", undefined, asked)).json()) as {
+  assert.equal(
+    (await f.api(`/api/pair/tv/${asked.code}`, f.devices[0]!.token, {})).status,
+    200
+  );
+  const { token } = (await (
+    await f.api("/api/pair/tv/poll", undefined, asked)
+  ).json()) as {
     token: string;
   };
   const control = () => admin.command({ type: "control", deviceId: id });
@@ -163,13 +207,22 @@ test("a TV that shares from its own pairing on answers the admin's Remote at onc
   assert.equal((await control()).ok, false);
   await tv.command({ type: "sharing", sharing: { audio: true, video: true } });
   resultOk(await control());
-  resultOk(await admin.command({ type: "navigate", key: "down", deviceId: id }));
-  await until(() => tv.messages.some((message) => message.type === "navigation"));
+  resultOk(
+    await admin.command({ type: "navigate", key: "down", deviceId: id })
+  );
+  await until(() =>
+    tv.messages.some((message) => message.type === "navigation")
+  );
   const host = await f.connect(f.host);
   assert.deepEqual(
-    host.state.devices?.filter((device) => device.host).map((device) => device.id),
-    [host.id],
+    host.state.devices
+      ?.filter((device) => device.host)
+      .map((device) => device.id),
+    [host.id]
   );
-  await tv.command({ type: "sharing", sharing: { audio: false, video: false } });
+  await tv.command({
+    type: "sharing",
+    sharing: { audio: false, video: false },
+  });
   assert.equal((await control()).ok, false);
 });

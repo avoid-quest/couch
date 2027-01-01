@@ -1,6 +1,7 @@
-import type { ComponentProps, ReactNode } from "react";
-import { TriangleAlertIcon } from "lucide-react";
 import { Button, DidntLoad as Missing } from "@avoid.quest/ui";
+import { TriangleAlertIcon } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
+
 import { TRY_AGAIN } from "@/copy";
 import { errorText, isGeneric } from "@/error-text";
 import { cn } from "@/lib/utils";
@@ -10,7 +11,10 @@ export function DidntLoad({
   page = false,
   first = page,
   ...props
-}: Omit<ComponentProps<typeof Missing>, "reason" | "retryProps" | "titleClassName"> & {
+}: Omit<
+  ComponentProps<typeof Missing>,
+  "reason" | "retryProps" | "titleClassName"
+> & {
   error?: unknown;
   first?: boolean;
 }) {
@@ -43,7 +47,10 @@ export function Problem({
   return (
     <div
       role="alert"
-      className={cn("flex min-w-0 items-start gap-2 text-meta wrap-anywhere", className)}
+      className={cn(
+        "text-meta flex min-w-0 items-start gap-2 wrap-anywhere",
+        className
+      )}
       {...props}
     >
       <TriangleAlertIcon aria-hidden="true" className="mt-px size-4 shrink-0" />
@@ -53,7 +60,7 @@ export function Problem({
           <Button
             type="button"
             variant="link"
-            className="relative h-auto p-0 text-xs touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-3.5"
+            className="touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-3.5 relative h-auto p-0 text-xs"
             onClick={() => void onRetry()}
           >
             {TRY_AGAIN}
@@ -69,7 +76,11 @@ export function NotSaved<Value>({
   save,
   what = "Couldn't save this.",
 }: {
-  save: { error: Error | null; variables: Value | undefined; mutate: (value: Value) => void };
+  save: {
+    error: Error | null;
+    variables: Value | undefined;
+    mutate: (value: Value) => void;
+  };
   what?: string;
 }) {
   const { error, variables, mutate } = save;

@@ -1,9 +1,10 @@
-import { Suspense, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { readPlayerSearch } from "../session/player-control";
+import { Suspense, useState } from "react";
+
 import { LivePage } from "../sections/live/LivePage";
 import { loadPlayerPage, playerPage } from "../sections/now/later-player-page";
 import { livePlayback } from "../session/playback-controls";
+import { readPlayerSearch } from "../session/player-control";
 import { useSessionGate } from "../session/session-context";
 
 export const Route = createFileRoute("/now")({

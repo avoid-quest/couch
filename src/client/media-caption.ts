@@ -1,5 +1,10 @@
 import { formatDay } from "@/time-format";
-import { episodeSeries, episodeTitle, type MediaCollection } from "../shared/media";
+
+import {
+  episodeSeries,
+  episodeTitle,
+  type MediaCollection,
+} from "../shared/media";
 import type { HistoryItem } from "../shared/viewing";
 
 export function mediaCaption({
@@ -16,7 +21,9 @@ export function mediaCaption({
   if (!episode || !series) return { title, subtitle };
   return {
     title: series,
-    lead: [`S${Number(episode[1])} E${Number(episode[2])}`, episode[3]].filter(Boolean).join(", "),
+    lead: [`S${Number(episode[1])} E${Number(episode[2])}`, episode[3]]
+      .filter(Boolean)
+      .join(", "),
     subtitle: subtitle === series ? undefined : subtitle,
   };
 }
@@ -28,7 +35,7 @@ export const historyCaption = (item: HistoryItem) => {
     meta: metaLine(
       caption.lead,
       item.creator?.title === caption.subtitle ? undefined : caption.subtitle,
-      item.sourceLabel,
+      item.sourceLabel
     ),
   };
 };
@@ -39,16 +46,17 @@ export const metaLine = (...parts: (string | false | null | undefined)[]) =>
         .flatMap((part) => (part ? part.split(" · ") : []))
         .map((part) => part.replace(/\b\d{4}-\d{2}-\d{2}\b/g, formatDay))
         .map((part) => part.trim())
-        .filter(Boolean),
+        .filter(Boolean)
     ),
   ].join(", ");
 
 export function collectionSubtitle(
   subtitle: string | undefined,
   type: string | undefined,
-  source: string,
+  source: string
 ) {
-  if (!type || !["StreamingCommunity", "AnimeUnity"].includes(source)) return subtitle;
+  if (!type || !["StreamingCommunity", "AnimeUnity"].includes(source))
+    return subtitle;
   return subtitle
     ?.split(" · ")
     .filter((part) => {
@@ -70,7 +78,11 @@ export const withoutUrls = (text?: string | null) =>
       if (!found) return [line];
       const first = line.search(address);
       const head = line.slice(0, first).replace(label, "");
-      const rest = (found.length > 1 ? head : `${head} ${line.slice(first).replace(address, "")}`)
+      const rest = (
+        found.length > 1
+          ? head
+          : `${head} ${line.slice(first).replace(address, "")}`
+      )
         .replace(/\s+/g, " ")
         .trim();
       return words(rest) > 3 ? [rest] : [];
@@ -100,7 +112,9 @@ export function episodeLabel({
 }) {
   const episode = episodeTitle.exec(title);
   if (episode) return `S${Number(episode[1])} E${Number(episode[2])}`;
-  const season = collection?.title.match(/\b(?:Season|Stagione)\s+(\d{1,3})\b/i);
+  const season = collection?.title.match(
+    /\b(?:Season|Stagione)\s+(\d{1,3})\b/i
+  );
   return season && collection?.index != null
     ? `S${Number(season[1])} E${collection.index + 1}`
     : undefined;

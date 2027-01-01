@@ -1,11 +1,18 @@
+import type { QueueEntry } from "../shared/protocol";
 import { providerForUrl, type ProviderItem } from "../shared/providers";
 import type { HistoryItem } from "../shared/viewing";
-import type { QueueEntry } from "../shared/protocol";
-import type { Store } from "./store";
-import { streamingCommunityList, streamingCommunityWatchContext } from "./streamingcommunity";
-import { animeSaturnTitle, animeUnityTitle, movies123Title } from "./providers/video";
 import { archiveEpisode } from "./providers/archives";
 import { browseSpotify } from "./providers/spotify";
+import {
+  animeSaturnTitle,
+  animeUnityTitle,
+  movies123Title,
+} from "./providers/video";
+import type { Store } from "./store";
+import {
+  streamingCommunityList,
+  streamingCommunityWatchContext,
+} from "./streamingcommunity";
 
 export type ProviderMetadata = Pick<
   QueueEntry,
@@ -14,7 +21,7 @@ export type ProviderMetadata = Pick<
 
 export function providerMetadata(
   item?: ProviderItem,
-  selectedCollection = false,
+  selectedCollection = false
 ): ProviderMetadata {
   if (!item) return {};
   const result: ProviderMetadata = {};
@@ -28,7 +35,11 @@ export function providerMetadata(
   if (item.thumbnail) {
     try {
       const url = new URL(item.thumbnail);
-      if (["https:", "http:"].includes(url.protocol) && !url.username && !url.password)
+      if (
+        ["https:", "http:"].includes(url.protocol) &&
+        !url.username &&
+        !url.password
+      )
         result.thumbnail = url.href;
       if (item.images) result.images = item.images;
     } catch {}
@@ -46,7 +57,7 @@ export function providerMetadata(
 
 export async function resolveProviderMetadata(
   url: string,
-  signal: AbortSignal,
+  signal: AbortSignal
 ): Promise<ProviderMetadata> {
   const provider = providerForUrl(url);
   const title =
@@ -58,17 +69,22 @@ export async function resolveProviderMetadata(
           ? animeUnityTitle
           : undefined;
   if (title) return providerMetadata((await title(url, signal)).item);
-  if (provider === "archives") return providerMetadata(await archiveEpisode(url, signal));
-  if (provider === "spotify") return providerMetadata((await browseSpotify({ url }, signal)).item);
+  if (provider === "archives")
+    return providerMetadata(await archiveEpisode(url, signal));
+  if (provider === "spotify")
+    return providerMetadata((await browseSpotify({ url }, signal)).item);
   if (providerForUrl(url) !== "streamingcommunity") return {};
   const context = /\/titles\/\d+-[\w-]+$/.test(new URL(url).pathname)
     ? { titleUrl: url, seasonUrl: undefined, episodeId: undefined }
     : await streamingCommunityWatchContext(url, signal);
-  const page = await streamingCommunityList(context.seasonUrl ?? context.titleUrl, signal);
+  const page = await streamingCommunityList(
+    context.seasonUrl ?? context.titleUrl,
+    signal
+  );
   const item = page.items.find((item) =>
     context.episodeId !== undefined
       ? new URL(item.url).searchParams.get("e") === String(context.episodeId)
-      : item.url === context.titleUrl,
+      : item.url === context.titleUrl
   );
   return providerMetadata(item);
 }
@@ -129,7 +145,8 @@ export function createProviderMetadata({
             if (cache.size >= 100) cache.delete(cache.keys().next().value!);
             cache.set(url, {
               value,
-              expires: Date.now() + (Object.keys(value).length ? 20 : 5) * 60_000,
+              expires:
+                Date.now() + (Object.keys(value).length ? 20 : 5) * 60_000,
             });
           }
           task.resolve(value);
@@ -149,7 +166,9 @@ export function createProviderMetadata({
     cached,
     load,
     refreshHistory(items: HistoryItem[]) {
-      for (const item of items.filter((item) => !item.watched && item.position > 0)) {
+      for (const item of items.filter(
+        (item) => !item.watched && item.position > 0
+      )) {
         const entry = store.historySource(item.mediaId);
         if (!entry || !entry.source.startsWith("web:")) continue;
         void load(entry.source.slice(4))

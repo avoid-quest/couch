@@ -1,5 +1,10 @@
-import { deviceId, saveLocalDeviceName, useLocalDeviceName } from "@/session/device-id";
+import {
+  deviceId,
+  saveLocalDeviceName,
+  useLocalDeviceName,
+} from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
+
 import { defaultDeviceName } from "../../../../shared/devices";
 import { SavedField } from "../SavedField";
 
@@ -11,7 +16,9 @@ export function DeviceNameSettings() {
       id="local-device-name"
       data-remote-field="device-name"
       label="Name"
-      description={localHost ? "Also this Couch's name on every device." : undefined}
+      description={
+        localHost ? "Also this Couch's name on every device." : undefined
+      }
       value={savedName ?? (localHost ? "" : defaultDeviceName(deviceId()))}
       placeholder={localHost ? state?.installationName : undefined}
       onSave={saveLocalDeviceName}

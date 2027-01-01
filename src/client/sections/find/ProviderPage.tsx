@@ -1,19 +1,3 @@
-import { DidntLoad } from "@/components/Problem";
-import { BigPictureSkeleton } from "@/components/BigPicture";
-import { MediaRowsSkeleton, MediaTilesSkeleton } from "@/components/LoadingMedia";
-import { MediaContext, mediaSubtitle } from "@/components/MediaContext";
-import { browserActions } from "@/original-page";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { readCollectionSearch, collectionPagination } from "@/collection-pagination";
-import { collectionLocation, keepSection, useOwnSearch } from "@/detail-navigation";
-import { useHomeVerb } from "@/sections/home/home-rows";
-import { SearchHere } from "@/page-field";
-import { useShell } from "@/sections/shell/AppShell";
-import { useSessionGate } from "@/session/session-context";
-import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
-import { RelatedCollection } from "@/components/RelatedCollection";
-import { Strip } from "@/components/ContentFilters";
 import {
   Button,
   ButtonLink,
@@ -22,27 +6,55 @@ import {
   EmptyDescription,
   EmptyHeader,
 } from "@avoid.quest/ui";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+
+import { hasOnlySound, artShape, type ArtShape } from "@/art-shape";
+import {
+  readCollectionSearch,
+  collectionPagination,
+} from "@/collection-pagination";
+import { collectionLinks } from "@/collection-target";
+import { BigPictureSkeleton } from "@/components/BigPicture";
 import { BrowsePagination } from "@/components/BrowsePagination";
+import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
+import { Strip } from "@/components/ContentFilters";
+import { DetailHeader } from "@/components/DetailHeader";
+import {
+  MediaRowsSkeleton,
+  MediaTilesSkeleton,
+} from "@/components/LoadingMedia";
+import { MediaContext, mediaSubtitle } from "@/components/MediaContext";
 import { MediaTile } from "@/components/MediaTile";
+import { DidntLoad } from "@/components/Problem";
+import { RelatedCollection } from "@/components/RelatedCollection";
 import { Wall } from "@/components/Shelf";
+import {
+  collectionLocation,
+  keepSection,
+  useOwnSearch,
+} from "@/detail-navigation";
+import { isChannelTab, metaLine, pageTitle } from "@/media-caption";
+import { browserActions } from "@/original-page";
+import { SearchHere } from "@/page-field";
+import { ItemNotFound } from "@/sections/details/ItemPage";
+import { useHomeVerb } from "@/sections/home/home-rows";
+import { useSettingsScope } from "@/sections/settings/settings-scope";
+import { useShell } from "@/sections/shell/AppShell";
+import { useSessionGate } from "@/session/session-context";
+
+import type { CollectionLink } from "../../../shared/media";
+import { movies123Origin } from "../../../shared/movies123";
+import type { ProviderId } from "../../../shared/providers";
 import { HitList, HitTile, SourceProblems } from "./Hits";
 import { filterAfter, NoItems } from "./NoItems";
 import { Parts } from "./Parts";
-import { ItemNotFound } from "@/sections/details/ItemPage";
 import {
   providerNames,
   SearchOnlineResults,
   type SearchCollection,
   type SearchResultSummary,
 } from "./SearchOnlineResults";
-import { DetailHeader } from "@/components/DetailHeader";
-import { hasOnlySound, artShape, type ArtShape } from "@/art-shape";
-import { isChannelTab, metaLine, pageTitle } from "@/media-caption";
-import { collectionLinks } from "@/collection-target";
-import { useSettingsScope } from "@/sections/settings/settings-scope";
-import type { CollectionLink } from "../../../shared/media";
-import type { ProviderId } from "../../../shared/providers";
-import { movies123Origin } from "../../../shared/movies123";
 
 export function ProviderPage() {
   const state = useOwnSearch(readCollectionSearch);
@@ -71,7 +83,14 @@ function CollectionPage({
   url: string;
   search: ReturnType<typeof readCollectionSearch>;
 }) {
-  const { credentials, available, openProvider, current, playHistory, section } = useShell();
+  const {
+    credentials,
+    available,
+    openProvider,
+    current,
+    playHistory,
+    section,
+  } = useShell();
   const { connected, run, videoQualityPreference } = useSessionGate();
   const navigate = useNavigate();
   const cursor = search.cursors.at(-1);
@@ -80,8 +99,9 @@ function CollectionPage({
     summary: SearchResultSummary;
   } | null>(null);
   const report = useCallback(
-    (_: string, summary: SearchResultSummary) => setReported({ cursor, summary }),
-    [cursor],
+    (_: string, summary: SearchResultSummary) =>
+      setReported({ cursor, summary }),
+    [cursor]
   );
   const summary = reported?.cursor === cursor ? reported?.summary : undefined;
   const reportedCollection = summary?.collection ?? {
@@ -97,13 +117,17 @@ function CollectionPage({
   const page = summary?.page;
   const holder = search.context ?? page?.item?.collection ?? page?.parent;
   const trail =
-    holder && !("parent" in holder && holder.parent) && holder.title === collection.title
+    holder &&
+    !("parent" in holder && holder.parent) &&
+    holder.title === collection.title
       ? undefined
       : holder;
   const channel =
     page?.item?.kind === "channel" ||
     tab ||
-    (provider === "twitch" && !!url && !new URL(url).pathname.startsWith("/directory"));
+    (provider === "twitch" &&
+      !!url &&
+      !new URL(url).pathname.startsWith("/directory"));
   const shape = artShape(
     providerNames[provider],
     channel
@@ -112,7 +136,7 @@ function CollectionPage({
         ? (search.context ?? page?.item?.collection)
           ? "episode"
           : "media"
-        : "collection",
+        : "collection"
   );
   const cold = connected && (!summary || summary.loading) && !page;
   const path = url ? new URL(page?.item?.url ?? url).pathname : "";
@@ -122,10 +146,15 @@ function CollectionPage({
     (provider === "movies123" &&
       (!url ||
         path === "/" ||
-        /^\/(?:(?:movies|tv-series)(?:\/{1,2}[1-9]\d{0,3})?|home)\/?$/.test(path))) ||
+        /^\/(?:(?:movies|tv-series)(?:\/{1,2}[1-9]\d{0,3})?|home)\/?$/.test(
+          path
+        ))) ||
     (provider === "animesaturn" &&
-      (!url || path === "/" || /^\/anime(?:\/page\/[1-9]\d*)?\/?$/.test(path))) ||
-    (provider === "animeunity" && (!url || path === "/" || /^\/archivio\/?$/.test(path)));
+      (!url ||
+        path === "/" ||
+        /^\/anime(?:\/page\/[1-9]\d*)?\/?$/.test(path))) ||
+    (provider === "animeunity" &&
+      (!url || path === "/" || /^\/archivio\/?$/.test(path)));
   useEffect(() => {
     if (!posterCatalogue) return;
     const frame = requestAnimationFrame(() => {
@@ -139,12 +168,22 @@ function CollectionPage({
   const hits = (summary?.hits ?? []).filter((hit) =>
     `${hit.title} ${hit.meta}`
       .toLocaleLowerCase()
-      .includes(search.filter.trim().toLocaleLowerCase()),
+      .includes(search.filter.trim().toLocaleLowerCase())
   );
-  const paging = collectionPagination(hits.length, search.page, search.cursors, page?.nextCursor);
+  const paging = collectionPagination(
+    hits.length,
+    search.page,
+    search.cursors,
+    page?.nextCursor
+  );
   const currentId = hits.find((hit) => hit.url === source)?.id;
   const emptyRoot =
-    !url && connected && !!summary && !summary.loading && !summary.error && !summary.hits?.length;
+    !url &&
+    connected &&
+    !!summary &&
+    !summary.loading &&
+    !summary.error &&
+    !summary.hits?.length;
   const episodeList =
     (provider === "movies123" && /^\/season\/[\w-]+-\d+\/?$/.test(path)) ||
     /\/season-\d+|\/ContentSet-/.test(url) ||
@@ -176,7 +215,11 @@ function CollectionPage({
     hits.every((hit) => !hit.collection);
   let noun = "Items";
   if (provider === "bandcamp")
-    noun = !url ? "Albums" : hits.some((hit) => hit.collection) ? "Releases" : "Tracks";
+    noun = !url
+      ? "Albums"
+      : hits.some((hit) => hit.collection)
+        ? "Releases"
+        : "Tracks";
   else if (episodeList) noun = "Episodes";
   else if (seasonList) noun = "Seasons";
   const locationFor = (changes: {
@@ -186,8 +229,11 @@ function CollectionPage({
     part?: string;
   }) =>
     keepSection(
-      collectionLocation({ provider, url, collection: search.context }, { ...search, ...changes }),
-      search.from ? section : undefined,
+      collectionLocation(
+        { provider, url, collection: search.context },
+        { ...search, ...changes }
+      ),
+      search.from ? section : undefined
     );
   const href = (direction: "previous" | "next") =>
     locationFor({
@@ -250,7 +296,11 @@ function CollectionPage({
         <BigPictureSkeleton
           low
           above={
-            <ContentBreadcrumb title={collection.title} provider={provider} collection={trail} />
+            <ContentBreadcrumb
+              title={collection.title}
+              provider={provider}
+              collection={trail}
+            />
           }
         />
       ) : (
@@ -270,7 +320,7 @@ function CollectionPage({
         />
       )}
       {!connected && (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="text-muted-foreground text-sm">
           Connect to Couch to load this collection.
         </p>
       )}
@@ -284,7 +334,8 @@ function CollectionPage({
               onChange={(filter) => refine({ filter })}
             />
           )}
-          {((provider === "twitch" && !url) || (provider === "movies123" && posterCatalogue)) && (
+          {((provider === "twitch" && !url) ||
+            (provider === "movies123" && posterCatalogue)) && (
             <Strip label="Collection filters">
               {provider === "twitch" && !url && (
                 <ButtonLink
@@ -292,8 +343,11 @@ function CollectionPage({
                   render={
                     <Link
                       to={keepSection(
-                        collectionLocation({ provider, url: "https://www.twitch.tv/directory" }),
-                        section,
+                        collectionLocation({
+                          provider,
+                          url: "https://www.twitch.tv/directory",
+                        }),
+                        section
                       )}
                     />
                   }
@@ -312,7 +366,7 @@ function CollectionPage({
                             provider,
                             url: `${url ? new URL(url).origin : movies123Origin}/movies/`,
                           }),
-                          section,
+                          section
                         )}
                       />
                     }
@@ -328,7 +382,7 @@ function CollectionPage({
                             provider,
                             url: `${url ? new URL(url).origin : movies123Origin}/tv-series/`,
                           }),
-                          section,
+                          section
                         )}
                       />
                     }
@@ -386,9 +440,17 @@ function CollectionPage({
           ) : (
             <>
               {!tracks && !!hits.length ? (
-                <Wall even label={`${collection.title} ${noun.toLocaleLowerCase()}`}>
+                <Wall
+                  even
+                  label={`${collection.title} ${noun.toLocaleLowerCase()}`}
+                >
                   {hits.slice(paging.start, paging.end).map((hit, index) => (
-                    <HitTile key={hit.id} hit={hit} showSource={false} pageFirst={index === 0} />
+                    <HitTile
+                      key={hit.id}
+                      hit={hit}
+                      showSource={false}
+                      pageFirst={index === 0}
+                    />
                   ))}
                 </Wall>
               ) : (
@@ -397,7 +459,11 @@ function CollectionPage({
                   pageFirst
                   hits={hits.slice(paging.start, paging.end)}
                   currentId={currentId}
-                  numberOf={tracks ? (hit) => (summary?.hits ?? []).indexOf(hit) + 1 : undefined}
+                  numberOf={
+                    tracks
+                      ? (hit) => (summary?.hits ?? []).indexOf(hit) + 1
+                      : undefined
+                  }
                   pageLinks={[
                     url,
                     summary?.collection?.creator?.url,
@@ -408,9 +474,17 @@ function CollectionPage({
               )}
             </>
           )}
-          {connected && summary && !parts && !summary.loading && !summary.error && !hits.length && (
-            <NoItems filter={search.filter} onClear={() => refine({ filter: "" })} />
-          )}
+          {connected &&
+            summary &&
+            !parts &&
+            !summary.loading &&
+            !summary.error &&
+            !hits.length && (
+              <NoItems
+                filter={search.filter}
+                onClear={() => refine({ filter: "" })}
+              />
+            )}
           {pager}
         </>
       )}
@@ -421,7 +495,9 @@ function CollectionPage({
           retry={summary.retry}
         />
       ) : (
-        <SourceProblems summaries={summary ? [[providerNames[provider], summary]] : []} />
+        <SourceProblems
+          summaries={summary ? [[providerNames[provider], summary]] : []}
+        />
       )}
       {collection.single && (
         <RelatedCollection
@@ -460,7 +536,11 @@ function CollectionHeader({
       trail={trail}
       context={<MediaContext creator={creator} />}
       title={c.title}
-      meta={mediaSubtitle({ subtitle: c.subtitle, creator: c.creator, collection: c.context })}
+      meta={mediaSubtitle({
+        subtitle: c.subtitle,
+        creator: c.creator,
+        collection: c.context,
+      })}
       description={c.description}
       thumbnail={c.thumbnail}
       images={c.images}
@@ -484,9 +564,17 @@ function CollectionHeader({
         }
       }
       save={c.save && { ...c.save, disabled: c.disabled || c.save.disabled }}
-      playOn={c.playOn && { run: c.playOn, disabled, soundOnly: hasOnlySound(c.source) }}
+      playOn={
+        c.playOn && {
+          run: c.playOn,
+          disabled,
+          soundOnly: hasOnlySound(c.source),
+        }
+      }
       more={[
-        ...(c.url && !c.single ? homeVerb({ url: c.url, title: c.title }, within) : []),
+        ...(c.url && !c.single
+          ? homeVerb({ url: c.url, title: c.title }, within)
+          : []),
         ...browserActions(c.url),
       ]}
     />

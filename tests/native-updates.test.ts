@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import { updateApp } from "../src/client/session/native-updates";
 import {
   isTrayStatus,
@@ -23,7 +24,11 @@ function bridge() {
   let current = state;
   const app: Pick<
     CouchApp,
-    "update" | "updates" | "checkForUpdates" | "setUpdateChannel" | "installUpdate"
+    | "update"
+    | "updates"
+    | "checkForUpdates"
+    | "setUpdateChannel"
+    | "installUpdate"
   > = {
     async updates() {
       calls.push("read");
@@ -51,7 +56,9 @@ test("new native bridges receive the version shown when Restart to update was cl
     calls.push(action);
     return { ...state, status: "installing" };
   };
-  expect((await updateApp(app, { op: "install", version: "0.3.1" })).status).toBe("installing");
+  expect(
+    (await updateApp(app, { op: "install", version: "0.3.1" })).status
+  ).toBe("installing");
   expect(calls).toEqual([{ op: "install", version: "0.3.1" }]);
 });
 
@@ -62,9 +69,9 @@ test("older bridges cannot install a release that changed or is being checked", 
   ]) {
     const { app, calls } = bridge();
     app.updates = async () => next;
-    await expect(updateApp(app, { op: "install", version: "0.3.1" })).rejects.toThrow(
-      "available update changed",
-    );
+    await expect(
+      updateApp(app, { op: "install", version: "0.3.1" })
+    ).rejects.toThrow("available update changed");
     expect(calls).toEqual([]);
   }
 });
@@ -98,7 +105,9 @@ test("the tray takes only a short, well-formed status from a page, which may be 
     pair: false,
   };
   expect(isTrayStatus(status)).toBe(true);
-  expect(isTrayStatus({ ...status, sharing: "Sharing screen on TV" })).toBe(true);
+  expect(isTrayStatus({ ...status, sharing: "Sharing screen on TV" })).toBe(
+    true
+  );
   for (const value of [
     null,
     "Living room",

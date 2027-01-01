@@ -1,14 +1,24 @@
-import { useState, type ComponentProps } from "react";
+import {
+  Select,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@avoid.quest/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { failed } from "@/toasts";
-import { Problem } from "@/components/Problem";
+import { useState, type ComponentProps } from "react";
+
 import { apiSend } from "@/api/client";
 import { liveAudioSettingsQuery } from "@/api/settings";
-import { useNativeInputBufferPreference, useNativeInputChannelPreference } from "@/audio-settings";
-import { Select, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
+import {
+  useNativeInputBufferPreference,
+  useNativeInputChannelPreference,
+} from "@/audio-settings";
+import { Problem } from "@/components/Problem";
 import { SelectList } from "@/components/SelectList";
 import type { LiveSharing } from "@/session/live";
 import { useSessionGate } from "@/session/session-context";
+import { failed } from "@/toasts";
+
 import {
   isNativeInputBufferPreference,
   nativeInputBufferFrames,
@@ -30,19 +40,28 @@ function useLiveAudioSettings() {
   const save = useMutation({
     mutationFn: (change: Partial<LiveAudioSettings>) =>
       apiSend<LiveAudioSettings>(credentials!, "/api/settings/live-audio", {
-        settings: { ...client.getQueryData<LiveAudioSettings>(key)!, ...change },
+        settings: {
+          ...client.getQueryData<LiveAudioSettings>(key)!,
+          ...change,
+        },
       }),
     onSuccess: (value) => client.setQueryData(key, value),
   });
   return { settings: query.data, save, query, connected };
 }
 
-function LiveSettingsStatus({ live }: { live: ReturnType<typeof useLiveAudioSettings> }) {
+function LiveSettingsStatus({
+  live,
+}: {
+  live: ReturnType<typeof useLiveAudioSettings>;
+}) {
   const { query, save, connected } = live;
   if (query.error || save.error)
     return (
       <Problem
-        what={query.error ? "These settings didn't load." : "Couldn't save this."}
+        what={
+          query.error ? "These settings didn't load." : "Couldn't save this."
+        }
         error={query.error ?? save.error}
         onRetry={() => {
           if (query.error) return query.refetch();
@@ -66,7 +85,11 @@ function LiveSettingsStatus({ live }: { live: ReturnType<typeof useLiveAudioSett
 type CaptureSelectProps = Pick<
   ComponentProps<typeof Select<string>>,
   "value" | "disabled" | "open" | "onOpenChange"
-> & { id: string; restarting?: boolean; onValueChange: (value: string) => void };
+> & {
+  id: string;
+  restarting?: boolean;
+  onValueChange: (value: string) => void;
+};
 
 export function CaptureBufferSelect({
   id,
@@ -134,9 +157,13 @@ export function LiveSettings({
   const nativeBuffer = useNativeInputBufferPreference();
   const nativeChannels = useNativeInputChannelPreference();
   const [restarting, setRestarting] = useState(false);
-  const [opened, setOpened] = useState<"capture" | "channels" | "codec" | null>(null);
+  const [opened, setOpened] = useState<"capture" | "channels" | "codec" | null>(
+    null
+  );
   const native = sharing.captureFormat?.native;
-  const restart = (action: Parameters<typeof liveSharing.setCaptureInput>[0]) => {
+  const restart = (
+    action: Parameters<typeof liveSharing.setCaptureInput>[0]
+  ) => {
     setRestarting(true);
     void liveSharing
       .setCaptureInput(action)
@@ -151,15 +178,23 @@ export function LiveSettings({
           <CaptureChannelsSelect
             id="live-capture-channels"
             open={opened === "channels"}
-            onOpenChange={(open) => setOpened(open && !restarting ? "channels" : null)}
+            onOpenChange={(open) =>
+              setOpened(open && !restarting ? "channels" : null)
+            }
             channels={native.inputChannels ?? 2}
-            value={native.channelMap?.map((channel) => channel + 1).join("/") ?? "1/2"}
+            value={
+              native.channelMap?.map((channel) => channel + 1).join("/") ??
+              "1/2"
+            }
             disabled={!live.connected}
             restarting={restarting}
             onValueChange={(value) => {
               if (restarting) return;
               nativeChannels.save(value);
-              restart({ op: "channels", channelMap: nativeInputChannelMap(value) });
+              restart({
+                op: "channels",
+                channelMap: nativeInputChannelMap(value),
+              });
             }}
           />
         </Setting>
@@ -176,14 +211,19 @@ export function LiveSettings({
           <CaptureBufferSelect
             id="live-capture-buffer"
             open={opened === "capture"}
-            onOpenChange={(open) => setOpened(open && !restarting ? "capture" : null)}
+            onOpenChange={(open) =>
+              setOpened(open && !restarting ? "capture" : null)
+            }
             value={String(native.requestedFrames)}
             disabled={!live.connected}
             restarting={restarting}
             onValueChange={(value) => {
               if (restarting || !isNativeInputBufferPreference(value)) return;
               nativeBuffer.save(value);
-              restart({ op: "buffer", bufferFrames: nativeInputBufferFrames(value) });
+              restart({
+                op: "buffer",
+                bufferFrames: nativeInputBufferFrames(value),
+              });
             }}
           />
         </Setting>
@@ -191,7 +231,9 @@ export function LiveSettings({
       <Setting label="Codec" htmlFor="live-codec">
         <Select
           open={opened === "codec"}
-          onOpenChange={(open) => setOpened(open && !save.isPending ? "codec" : null)}
+          onOpenChange={(open) =>
+            setOpened(open && !save.isPending ? "codec" : null)
+          }
           value={settings?.codec ?? null}
           disabled={!live.connected || !settings}
           onValueChange={(codec) => {
@@ -212,10 +254,16 @@ export function LiveSettings({
           </SelectList>
         </Select>
       </Setting>
-      <p role="status" className="px-1 text-meta text-muted-foreground empty:hidden">
+      <p
+        role="status"
+        className="text-meta text-muted-foreground px-1 empty:hidden"
+      >
         {restarting ? "Restarting the input…" : ""}
       </p>
-      <Problem className="px-1" error={nativeBuffer.error || nativeChannels.error} />
+      <Problem
+        className="px-1"
+        error={nativeBuffer.error || nativeChannels.error}
+      />
       <LiveSettingsStatus live={live} />
     </>
   );

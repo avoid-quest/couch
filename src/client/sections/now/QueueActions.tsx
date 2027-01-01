@@ -1,10 +1,11 @@
-import { playbackControls } from "@/session/playback-controls";
-import { useOptionalSessionGate } from "@/session/session-context";
-import { browserActions, queuePageUrl } from "@/original-page";
-import type { useSave } from "@/sections/saved/save";
-import type { Action, QueueEntry } from "../../../shared/protocol";
 import type { MenuAction } from "@/components/RowMenu";
 import { queueItemLocation, useDetailNavigation } from "@/detail-navigation";
+import { browserActions, queuePageUrl } from "@/original-page";
+import type { useSave } from "@/sections/saved/save";
+import { playbackControls } from "@/session/playback-controls";
+import { useOptionalSessionGate } from "@/session/session-context";
+
+import type { Action, QueueEntry } from "../../../shared/protocol";
 
 export type QueueActionsProps = {
   save: ReturnType<typeof useSave>;
@@ -21,12 +22,26 @@ export function useQueueActions(props?: QueueActionsProps): MenuAction[] {
   const details = useDetailNavigation();
   const session = useOptionalSessionGate();
   if (!props || !playbackControls(session?.state).queue) return [];
-  const { save, entry, index, queue, connected, run, firstUpcomingIndex, lastUpcomingIndex } =
-    props;
-  const upcoming = index >= firstUpcomingIndex && firstUpcomingIndex < lastUpcomingIndex;
+  const {
+    save,
+    entry,
+    index,
+    queue,
+    connected,
+    run,
+    firstUpcomingIndex,
+    lastUpcomingIndex,
+  } = props;
+  const upcoming =
+    index >= firstUpcomingIndex && firstUpcomingIndex < lastUpcomingIndex;
   return [
     ...(!entry.liveSourceId
-      ? [{ label: "Details", run: () => details.open(queueItemLocation(entry)) }]
+      ? [
+          {
+            label: "Details",
+            run: () => details.open(queueItemLocation(entry)),
+          },
+        ]
       : []),
     ...(upcoming && index > firstUpcomingIndex
       ? [
@@ -44,7 +59,11 @@ export function useQueueActions(props?: QueueActionsProps): MenuAction[] {
             label: "Earlier",
             disabled: !connected,
             run: () =>
-              void run({ type: "move", entryId: entry.id, beforeEntryId: queue[index - 1]!.id }),
+              void run({
+                type: "move",
+                entryId: entry.id,
+                beforeEntryId: queue[index - 1]!.id,
+              }),
           },
         ]
       : []),

@@ -1,12 +1,15 @@
-import { describe, test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import type { ChildProcess } from "node:child_process";
 import { EventEmitter, once } from "node:events";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { syncBuiltinESMExports } from "node:module";
+import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { WebSocket, WebSocketServer } from "ws";
+import { describe, test, type TestContext } from "node:test";
+
+import { AudioScheduler } from "@sendspin/sendspin-js";
 import {
   AudioCodec,
   Identity,
@@ -15,12 +18,14 @@ import {
   SendspinSession,
   serverNowUs,
 } from "@sonn-audio/node-sendspin";
-import { createScheduledAudio, type Member } from "../src/server/scheduled-audio";
+import { WebSocket, WebSocketServer } from "ws";
+
+import {
+  createScheduledAudio,
+  type Member,
+} from "../src/server/scheduled-audio";
 import { createSendspin } from "../src/server/sendspin";
-import { connect, type Socket } from "node:net";
-import { syncBuiltinESMExports } from "node:module";
 import type { LiveSource } from "../src/shared/live-input";
-import { AudioScheduler } from "@sendspin/sendspin-js";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const liveCapture: LiveSource = {
@@ -35,7 +40,8 @@ const liveCapture: LiveSource = {
 const until = async (check: () => boolean, ms = 5000) => {
   const deadline = Date.now() + ms;
   while (!check()) {
-    if (Date.now() > deadline) throw new Error("Expected audio state did not arrive");
+    if (Date.now() > deadline)
+      throw new Error("Expected audio state did not arrive");
     await sleep(10);
   }
 };
@@ -53,13 +59,22 @@ test(
       ffmpeg: async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
     });
     const server = createServer();
-    server.on("upgrade", (request, socket, head) => audio.upgrade(request, socket as Socket, head));
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    server.on("upgrade", (request, socket, head) =>
+      audio.upgrade(request, socket as Socket, head)
+    );
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve)
+    );
     const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
     const healthy = new SendspinClient("healthy", "Healthy", [Roles.PLAYER], {
       playerSupport: {
         supported_formats: [
-          { codec: AudioCodec.PCM, sample_rate: 48000, channels: 2, bit_depth: 16 },
+          {
+            codec: AudioCodec.PCM,
+            sample_rate: 48000,
+            channels: 2,
+            bit_depth: 16,
+          },
         ],
         buffer_capacity: 1 << 20,
         supported_commands: [],
@@ -69,7 +84,8 @@ test(
     const group = audio.group("programme", (state) => {
       if (state.error) errors.push(state.error);
     });
-    let bad: WebSocket | undefined, timer: ReturnType<typeof setInterval> | undefined;
+    let bad: WebSocket | undefined,
+      timer: ReturnType<typeof setInterval> | undefined;
     t.after(async () => {
       clearInterval(timer);
       bad?.terminate();
@@ -121,22 +137,28 @@ test(
           name: "Bad",
           supported_roles: ["player@v1"],
           "player@v1_support": {
-            supported_formats: [{ codec: "pcm", sample_rate: 48000, channels: 2, bit_depth: 16 }],
+            supported_formats: [
+              { codec: "pcm", sample_rate: 48000, channels: 2, bit_depth: 16 },
+            ],
             buffer_capacity: 1 << 20,
             supported_commands: [],
           },
         },
-      }),
+      })
     );
     await greeting;
     bad.send(
-      '{"type":"client/state","payload":{"player":{"min_buffer_ms":1e309,"static_delay_ms":0}}}',
+      '{"type":"client/state","payload":{"player":{"min_buffer_ms":1e309,"static_delay_ms":0}}}'
     );
-    assert.deepEqual(errors, [], "a player's invalid timing must not fail other playbacks");
+    assert.deepEqual(
+      errors,
+      [],
+      "a player's invalid timing must not fail other playbacks"
+    );
     const before = frames.length;
     await until(() => frames.length > before + 10);
     assert.equal(audio.connected("healthy"), true);
-  },
+  }
 );
 
 test(
@@ -154,13 +176,22 @@ test(
     });
     const server = createServer(),
       sockets = new WebSocketServer({ server, maxPayload: 65536 });
-    sockets.on("connection", (socket, request) => audio.accept(socket, request));
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    sockets.on("connection", (socket, request) =>
+      audio.accept(socket, request)
+    );
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve)
+    );
     const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
     const healthy = new SendspinClient("healthy", "Receiver", [Roles.PLAYER], {
       playerSupport: {
         supported_formats: [
-          { codec: AudioCodec.OPUS, sample_rate: 48000, channels: 2, bit_depth: 16 },
+          {
+            codec: AudioCodec.OPUS,
+            sample_rate: 48000,
+            channels: 2,
+            bit_depth: 16,
+          },
         ],
         buffer_capacity: 131072,
         supported_commands: [],
@@ -214,7 +245,9 @@ test(
         name: "Bad peer",
         supported_roles: ["player@v1"],
         "player@v1_support": {
-          supported_formats: [{ codec: "pcm", sample_rate: 48000, channels: 2, bit_depth: 16 }],
+          supported_formats: [
+            { codec: "pcm", sample_rate: 48000, channels: 2, bit_depth: 16 },
+          ],
           buffer_capacity: 65536,
           supported_commands: [],
         },
@@ -226,21 +259,33 @@ test(
     await until(() => frames.length > before + 5);
     assert.deepEqual(errors, []);
     assert.equal(healthy.isConnected, true);
-  },
+  }
 );
 
 function playedBySdk(chunks: { at: number; frames: number }[]) {
   const scheduler = new AudioScheduler({
-    stateManager: { isPlaying: true, isChunkLive: () => true, resetStreamAnchors() {} },
+    stateManager: {
+      isPlaying: true,
+      isChunkLive: () => true,
+      resetStreamAnchors() {},
+    },
     timeFilter: {
       is_synchronized: true,
       error: 0,
       drift: 0,
-      computeClientTime: (us: number) => us - chunks[0]!.at + (performance.now() + 100) * 1000,
+      computeClientTime: (us: number) =>
+        us - chunks[0]!.at + (performance.now() + 100) * 1000,
     },
   } as never);
-  const createBuffer = (channels: number, length: number, sampleRate: number) => {
-    const data = Array.from({ length: channels }, () => new Float32Array(length));
+  const createBuffer = (
+    channels: number,
+    length: number,
+    sampleRate: number
+  ) => {
+    const data = Array.from(
+      { length: channels },
+      () => new Float32Array(length)
+    );
     return {
       numberOfChannels: channels,
       length,
@@ -249,9 +294,19 @@ function playedBySdk(chunks: { at: number; frames: number }[]) {
       getChannelData: (channel: number) => data[channel],
     };
   };
-  const createBufferSource = () => ({ playbackRate: {}, connect() {}, start() {}, stop() {} });
+  const createBufferSource = () => ({
+    playbackRate: {},
+    connect() {},
+    start() {},
+    stop() {},
+  });
   Object.assign(scheduler, {
-    audioContext: { state: "running", currentTime: 0, createBuffer, createBufferSource },
+    audioContext: {
+      state: "running",
+      currentTime: 0,
+      createBuffer,
+      createBufferSource,
+    },
     gainNode: {},
   });
   for (const { at, frames } of chunks)
@@ -263,7 +318,7 @@ function playedBySdk(chunks: { at: number; frames: number }[]) {
     });
   scheduler["processAudioQueue"]();
   const played: number[] = scheduler["scheduledSources"].map(
-    ({ serverTime }: { serverTime: number }) => serverTime,
+    ({ serverTime }: { serverTime: number }) => serverTime
   );
   scheduler.clearBuffers();
   return played;
@@ -281,8 +336,12 @@ test(
     });
     const server = createServer(),
       sockets = new WebSocketServer({ server });
-    sockets.on("connection", (socket, request) => audio.accept(socket, request));
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    sockets.on("connection", (socket, request) =>
+      audio.accept(socket, request)
+    );
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve)
+    );
     const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
     const clients: SendspinClient[] = [],
       timers: ReturnType<typeof setInterval>[] = [];
@@ -293,7 +352,11 @@ test(
       sockets.close();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     });
-    const listen = async (block: number, kind?: "timed" | "own", inputMs = 0) => {
+    const listen = async (
+      block: number,
+      kind?: "timed" | "own",
+      inputMs = 0
+    ) => {
       const senderTimed = kind === "timed",
         id = `buffer-${block}-${kind}-${inputMs}`,
         samples: number[] = [],
@@ -302,7 +365,9 @@ test(
       let writtenAt: number | undefined, firstAt: number | undefined;
       const client = new SendspinClient(id, id, [Roles.PLAYER], {
         playerSupport: {
-          supported_formats: [{ codec: "pcm", sample_rate: 48000, channels: 2, bit_depth: 16 }],
+          supported_formats: [
+            { codec: "pcm", sample_rate: 48000, channels: 2, bit_depth: 16 },
+          ],
           buffer_capacity: 1 << 20,
           supported_commands: [],
         },
@@ -311,14 +376,20 @@ test(
       client.addAudioChunkListener((at, data) => {
         firstAt ??= serverNowUs();
         const last = chunks.at(-1);
-        if (last && last.at + (last.frames * 1e6) / 48000 + inputMs * 1000 <= serverNowUs())
+        if (
+          last &&
+          last.at + (last.frames * 1e6) / 48000 + inputMs * 1000 <=
+            serverNowUs()
+        )
           late.add(samples.length);
         chunks.push({ at, frames: data.length / 4 });
         for (let i = 0; i < data.length; i += 4)
           samples.push(data.readInt16LE(i) + data.readInt16LE(i + 2) * 32768);
       });
       await client.connect(url);
-      await client.sendPlayerState({ min_buffer_ms: kind === "own" ? 0 : 2000 });
+      await client.sendPlayerState({
+        min_buffer_ms: kind === "own" ? 0 : 2000,
+      });
       audio.registerSource(id, { ...liveCapture, id, senderTimed });
       const group = audio.group(id, () => {});
       group.members([{ deviceId: id, level: 100 }]);
@@ -334,7 +405,10 @@ test(
         aheadUs = senderTimed ? 1_000_000 : 5_000 - inputMs * 1000;
       let sequence = 0;
       const timer = setInterval(() => {
-        while (origin + ((sequence + 1) * block * 1e6) / 48000 <= serverNowUs()) {
+        while (
+          origin + ((sequence + 1) * block * 1e6) / 48000 <=
+          serverNowUs()
+        ) {
           const position = sequence * block;
           const jitter = sequence % 2 ? -400 : 400;
           writtenAt ??= serverNowUs();
@@ -342,7 +416,8 @@ test(
             generation: id,
             sequence: sequence++,
             samplePosition: position,
-            capturedAtUs: Math.round(origin + (position * 1e6) / 48000) + aheadUs + jitter,
+            capturedAtUs:
+              Math.round(origin + (position * 1e6) / 48000) + aheadUs + jitter,
             sampleRate: 48000,
             channels: 2,
             pcm: Float32Array.from({ length: block * 2 }, (_, i) => {
@@ -362,25 +437,36 @@ test(
       assert.equal(
         wrong,
         -1,
-        `${block} frames: ${samples[wrong]} came after ${samples[wrong - 1]}, not the next sample`,
+        `${block} frames: ${samples[wrong]} came after ${samples[wrong - 1]}, not the next sample`
       );
       assert.deepEqual(
         playedBySdk(chunks),
         chunks.map(({ at }) => at),
-        `${block} frames: the SDK's player plays the chunks in the order Core sent them`,
+        `${block} frames: the SDK's player plays the chunks in the order Core sent them`
       );
       const firstMs = (firstAt! - writtenAt!) / 1000;
       if (inputMs > 200)
-        assert.ok(firstMs < 2500, `${id}: the first sound came after ${firstMs} ms`);
-      else if (kind) assert.ok(firstMs < 900, `${kind}: the first sound came after ${firstMs} ms`);
-      else assert.ok(firstMs > 900, `${block} frames: a chunk came after ${firstMs} ms, unplaced`);
+        assert.ok(
+          firstMs < 2500,
+          `${id}: the first sound came after ${firstMs} ms`
+        );
+      else if (kind)
+        assert.ok(
+          firstMs < 900,
+          `${kind}: the first sound came after ${firstMs} ms`
+        );
+      else
+        assert.ok(
+          firstMs > 900,
+          `${block} frames: a chunk came after ${firstMs} ms, unplaced`
+        );
     };
     await Promise.all([120, 256, 512, 1024].map((block) => listen(block)));
     await Promise.all([
       listen(256, "timed"),
       ...[20, 250, 600].map((inputMs) => listen(256, "own", inputMs)),
     ]);
-  },
+  }
 );
 
 test(
@@ -395,13 +481,22 @@ test(
     });
     const server = createServer(),
       sockets = new WebSocketServer({ server });
-    sockets.on("connection", (socket, request) => audio.accept(socket, request));
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    sockets.on("connection", (socket, request) =>
+      audio.accept(socket, request)
+    );
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve)
+    );
     const client = new SendspinClient("guest", "Guest", [Roles.PLAYER], {
       minBufferMs: 0,
       playerSupport: {
         supported_formats: [
-          { codec: AudioCodec.PCM, sample_rate: 48000, channels: 2, bit_depth: 16 },
+          {
+            codec: AudioCodec.PCM,
+            sample_rate: 48000,
+            channels: 2,
+            bit_depth: 16,
+          },
         ],
         buffer_capacity: 1 << 20,
         supported_commands: [],
@@ -430,7 +525,8 @@ test(
           generation: "capture",
           sequence,
           samplePosition: sequence * 240,
-          capturedAtUs: origin + sequence * 5000 + (sequence % 40 < 20 ? 10_000 : 0),
+          capturedAtUs:
+            origin + sequence * 5000 + (sequence % 40 < 20 ? 10_000 : 0),
           sampleRate: 48000,
           channels: 2,
           pcm: new Float32Array(480),
@@ -449,14 +545,16 @@ test(
     await sleep(1000);
     group.members([{ deviceId: "guest", level: 100 }]);
     await sleep(500);
-    await client.connect(`ws://127.0.0.1:${(server.address() as { port: number }).port}`);
+    await client.connect(
+      `ws://127.0.0.1:${(server.address() as { port: number }).port}`
+    );
     await until(() => chunks > 20);
     group.members([]);
     await sleep(500);
     assert.deepEqual(told, ["loading", "playing"]);
     clearInterval(timer);
     await until(() => told.at(-1) === "loading");
-  },
+  }
 );
 
 test(
@@ -471,8 +569,12 @@ test(
     });
     const server = createServer(),
       sockets = new WebSocketServer({ server });
-    sockets.on("connection", (socket, request) => audio.accept(socket, request));
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    sockets.on("connection", (socket, request) =>
+      audio.accept(socket, request)
+    );
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve)
+    );
     const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
     const heard = { pcm: 0, opus: 0 };
     let from = 0,
@@ -481,7 +583,12 @@ test(
       const client = new SendspinClient(codec, codec, [Roles.PLAYER], {
         playerSupport: {
           supported_formats: [
-            { codec: codec as AudioCodec, sample_rate: 48000, channels: 2, bit_depth: 16 },
+            {
+              codec: codec as AudioCodec,
+              sample_rate: 48000,
+              channels: 2,
+              bit_depth: 16,
+            },
           ],
           buffer_capacity: 1 << 20,
           supported_commands: [],
@@ -498,7 +605,9 @@ test(
     }
     audio.registerSource("capture", liveCapture);
     const group = audio.group("programme", () => {});
-    group.members(["pcm", "opus"].map((deviceId) => ({ deviceId, level: 100 })));
+    group.members(
+      ["pcm", "opus"].map((deviceId) => ({ deviceId, level: 100 }))
+    );
     group.send({
       type: "load",
       playbackId: "programme",
@@ -538,7 +647,7 @@ test(
     to = from + 900_000;
     heard.pcm = heard.opus = 0;
     await until(() => heard.pcm > 0 && heard.opus > 0, 10_000);
-  },
+  }
 );
 
 test(
@@ -550,16 +659,18 @@ test(
     await writeFile(
       join(folder, "slow"),
       `#!/bin/sh\nexec "${ffmpeg}" -readrate 0.5 -readrate_initial_burst 1.5 "$@"\n`,
-      { mode: 0o755 },
+      { mode: 0o755 }
     );
     let path = ffmpeg;
     const moved: Record<string, number> = {},
       last: Record<string, number> = {},
       print = console.log;
     t.mock.method(console, "log", (line: string) => {
-      const [, id, ms] = / (\S+) live input side opus: (-?\d+) ms/.exec(line) ?? [];
+      const [, id, ms] =
+        / (\S+) live input side opus: (-?\d+) ms/.exec(line) ?? [];
       if (id) {
-        moved[id] = (moved[id] ?? 0) + Math.max(0, Number(ms) - (last[id] ?? Number(ms)));
+        moved[id] =
+          (moved[id] ?? 0) + Math.max(0, Number(ms) - (last[id] ?? Number(ms)));
         last[id] = Number(ms);
       }
       print(line);
@@ -574,8 +685,12 @@ test(
     });
     const server = createServer(),
       sockets = new WebSocketServer({ server });
-    sockets.on("connection", (socket, request) => audio.accept(socket, request));
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    sockets.on("connection", (socket, request) =>
+      audio.accept(socket, request)
+    );
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve)
+    );
     const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
     const clients: SendspinClient[] = [],
       timers: ReturnType<typeof setInterval>[] = [];
@@ -591,7 +706,7 @@ test(
     const listen = async (
       id: string,
       min_buffer_ms: number,
-      { aheadUs = 0, static_delay_ms = 0, relaxed = false, heard = true } = {},
+      { aheadUs = 0, static_delay_ms = 0, relaxed = false, heard = true } = {}
     ) => {
       const packets: { at: number; came: number }[] = [],
         senderTimed = aheadUs > 0,
@@ -599,14 +714,21 @@ test(
       const client = new SendspinClient(id, id, [Roles.PLAYER], {
         playerSupport: {
           supported_formats: [
-            { codec: AudioCodec.OPUS, sample_rate: 48000, channels: 2, bit_depth: 16 },
+            {
+              codec: AudioCodec.OPUS,
+              sample_rate: 48000,
+              channels: 2,
+              bit_depth: 16,
+            },
           ],
           buffer_capacity: 1 << 20,
           supported_commands: [],
         },
       });
       clients.push(client);
-      client.addAudioChunkListener((at) => packets.push({ at, came: serverNowUs() }));
+      client.addAudioChunkListener((at) =>
+        packets.push({ at, came: serverNowUs() })
+      );
       await client.connect(url);
       await client.sendPlayerState({ min_buffer_ms, static_delay_ms });
       audio.registerSource(id, { ...liveCapture, id, senderTimed, intent });
@@ -635,7 +757,7 @@ test(
               channels: 2,
               pcm: new Float32Array(block * 2),
             });
-        }, 1),
+        }, 1)
       );
       if (heard) await until(() => packets.length > 20, 10_000);
       return packets;
@@ -650,14 +772,20 @@ test(
     await sleep(1400);
     const held = encoders.filter((_, i) => i !== 3);
     for (const encoder of held) encoder.kill("SIGSTOP");
-    await clients[2]!.sendPlayerState({ min_buffer_ms: 5000, static_delay_ms: 0 });
+    await clients[2]!.sendPlayerState({
+      min_buffer_ms: 5000,
+      static_delay_ms: 0,
+    });
     await sleep(1500);
     for (const encoder of held) encoder.kill("SIGCONT");
     const back = [late, timed, relaxed, early].map((packets) => ({
       packets,
       before: packets.length,
     }));
-    await until(() => back.every(({ packets, before }) => packets.length > before + 20), 10_000);
+    await until(
+      () => back.every(({ packets, before }) => packets.length > before + 20),
+      10_000
+    );
     for (const [name, packets, us, laterUs, id] of [
       ["Live", late, 5000, 0, "late"],
       ["Live without a place yet", early, 5000, 0, "early"],
@@ -669,130 +797,157 @@ test(
           const due = packets[i]!.at + us,
             waitedUs = at - due < laterUs ? 0 : laterUs,
             missing = at - due - waitedUs;
-          return missing > 2000 + (moved[id] ?? 0) * 1000 && came < due + waitedUs
+          return missing > 2000 + (moved[id] ?? 0) * 1000 &&
+            came < due + waitedUs
             ? [Math.round(missing / 1000)]
             : [];
         }),
         [],
-        `${name}: ms missing that could still be heard`,
+        `${name}: ms missing that could still be heard`
       );
     const before = slow.length;
     await until(() => slow.length > before + 200, 10_000);
-  },
+  }
 );
 
-test("a stalled Live listener resumes at playable audio", { timeout: 20_000 }, async (t) => {
-  const delay = 0;
-  const frames: number[] = [],
-    stalledFrames: number[] = [];
-  const audio = createScheduledAudio({
-    name: "Stall",
-    admit: (id) => ["healthy", "stalled"].includes(id),
-    changed() {},
-    ffmpeg: async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
-    sourceFailed() {},
-  });
-  const server = createServer(),
-    sockets = new WebSocketServer({ server });
-  const served: WebSocket[] = [];
-  sockets.on("connection", (socket, request) => {
-    served.push(socket);
-    audio.accept(socket, request);
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
-  const player = (id: string, heard: number[]) => {
-    const client = new SendspinClient(id, id, [Roles.PLAYER], {
-      playerSupport: {
-        supported_formats: [
-          { codec: AudioCodec.PCM, sample_rate: 48000, channels: 2, bit_depth: 16 },
-        ],
-        buffer_capacity: 1 << 20,
-        supported_commands: [],
-      },
+test(
+  "a stalled Live listener resumes at playable audio",
+  { timeout: 20_000 },
+  async (t) => {
+    const delay = 0;
+    const frames: number[] = [],
+      stalledFrames: number[] = [];
+    const audio = createScheduledAudio({
+      name: "Stall",
+      admit: (id) => ["healthy", "stalled"].includes(id),
+      changed() {},
+      ffmpeg: async () => process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+      sourceFailed() {},
     });
-    client.addAudioChunkListener((timestamp) => heard.push(timestamp));
-    return client;
-  };
-  const healthy = player("healthy", frames),
-    stalled = player("stalled", stalledFrames);
-  await healthy.connect(url);
-  await stalled.connect(url);
-  await healthy.sendPlayerState({ min_buffer_ms: 150, static_delay_ms: delay });
-  await stalled.sendPlayerState({ min_buffer_ms: 150, static_delay_ms: delay });
-  await until(() => audio.delay("stalled") === delay);
-  const stalledSocket = served.at(-1)!;
-  audio.registerSource("capture", liveCapture);
-  const group = audio.group("programme", () => {});
-  group.members([
-    { deviceId: "healthy", level: 100 },
-    { deviceId: "stalled", level: 100 },
-  ]);
-  group.send({
-    type: "load",
-    playbackId: "programme",
-    source: "",
-    liveSourceId: "capture",
-    live: true,
-    captureIntent: "live",
-  });
-  let sequence = 0;
-  const origin = serverNowUs(),
-    timer = setInterval(() => {
-      while (sequence < Math.floor((serverNowUs() - origin) / 10000)) {
-        audio.writeSource("capture", {
-          generation: "capture",
-          sequence,
-          samplePosition: sequence * 480,
-          capturedAtUs: origin + sequence * 10000,
-          sampleRate: 48000,
-          channels: 2,
-          pcm: new Float32Array(960),
-        });
-        sequence++;
+    const server = createServer(),
+      sockets = new WebSocketServer({ server });
+    const served: WebSocket[] = [];
+    sockets.on("connection", (socket, request) => {
+      served.push(socket);
+      audio.accept(socket, request);
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve)
+    );
+    const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const player = (id: string, heard: number[]) => {
+      const client = new SendspinClient(id, id, [Roles.PLAYER], {
+        playerSupport: {
+          supported_formats: [
+            {
+              codec: AudioCodec.PCM,
+              sample_rate: 48000,
+              channels: 2,
+              bit_depth: 16,
+            },
+          ],
+          buffer_capacity: 1 << 20,
+          supported_commands: [],
+        },
+      });
+      client.addAudioChunkListener((timestamp) => heard.push(timestamp));
+      return client;
+    };
+    const healthy = player("healthy", frames),
+      stalled = player("stalled", stalledFrames);
+    await healthy.connect(url);
+    await stalled.connect(url);
+    await healthy.sendPlayerState({
+      min_buffer_ms: 150,
+      static_delay_ms: delay,
+    });
+    await stalled.sendPlayerState({
+      min_buffer_ms: 150,
+      static_delay_ms: delay,
+    });
+    await until(() => audio.delay("stalled") === delay);
+    const stalledSocket = served.at(-1)!;
+    audio.registerSource("capture", liveCapture);
+    const group = audio.group("programme", () => {});
+    group.members([
+      { deviceId: "healthy", level: 100 },
+      { deviceId: "stalled", level: 100 },
+    ]);
+    group.send({
+      type: "load",
+      playbackId: "programme",
+      source: "",
+      liveSourceId: "capture",
+      live: true,
+      captureIntent: "live",
+    });
+    let sequence = 0;
+    const origin = serverNowUs(),
+      timer = setInterval(() => {
+        while (sequence < Math.floor((serverNowUs() - origin) / 10000)) {
+          audio.writeSource("capture", {
+            generation: "capture",
+            sequence,
+            samplePosition: sequence * 480,
+            capturedAtUs: origin + sequence * 10000,
+            sampleRate: 48000,
+            channels: 2,
+            pcm: new Float32Array(960),
+          });
+          sequence++;
+        }
+      }, 5);
+    t.after(async () => {
+      clearInterval(timer);
+      group.close();
+      audio.close();
+      await healthy.disconnect();
+      await stalled.disconnect();
+      sockets.close();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    });
+    await until(() => stalledFrames.length > 20 && frames.length > 20);
+    const socket = (
+      stalled as unknown as {
+        ws: { _socket: { pause(): void; resume(): void } };
       }
-    }, 5);
-  t.after(async () => {
-    clearInterval(timer);
-    group.close();
-    audio.close();
-    await healthy.disconnect();
-    await stalled.disconnect();
-    sockets.close();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-  });
-  await until(() => stalledFrames.length > 20 && frames.length > 20);
-  const socket = (stalled as unknown as { ws: { _socket: { pause(): void; resume(): void } } }).ws
-    ._socket;
-  let backlog = true,
-    writes = 0;
-  Object.defineProperty(stalledSocket, "bufferedAmount", {
-    configurable: true,
-    get: () => (backlog ? 1 << 20 : 0),
-  });
-  const send = stalledSocket.send.bind(stalledSocket);
-  stalledSocket.send = ((...args: Parameters<typeof send>) => {
-    writes++;
-    return send(...args);
-  }) as typeof send;
-  socket.pause();
-  const before = frames.length;
-  await sleep(4000);
-  assert.ok(
-    frames.length > before + 250,
-    "the healthy listener keeps receiving while another stalls",
-  );
-  assert.ok(writes < 10, `Core stops queueing audio for the stalled listener (${writes} writes)`);
-  assert.deepEqual(audio.status().stalled, ["stalled"]);
-  const resumed = serverNowUs() + delay * 1000;
-  stalledFrames.length = 0;
-  backlog = false;
-  socket.resume();
-  await until(() => stalledFrames.some((at) => at > resumed));
-  await sleep(500);
-  const stale = stalledFrames.filter((at) => at < resumed).length;
-  assert.ok(stale < 50, `stale chunks after resume: ${stale} of ${stalledFrames.length}`);
-});
+    ).ws._socket;
+    let backlog = true,
+      writes = 0;
+    Object.defineProperty(stalledSocket, "bufferedAmount", {
+      configurable: true,
+      get: () => (backlog ? 1 << 20 : 0),
+    });
+    const send = stalledSocket.send.bind(stalledSocket);
+    stalledSocket.send = ((...args: Parameters<typeof send>) => {
+      writes++;
+      return send(...args);
+    }) as typeof send;
+    socket.pause();
+    const before = frames.length;
+    await sleep(4000);
+    assert.ok(
+      frames.length > before + 250,
+      "the healthy listener keeps receiving while another stalls"
+    );
+    assert.ok(
+      writes < 10,
+      `Core stops queueing audio for the stalled listener (${writes} writes)`
+    );
+    assert.deepEqual(audio.status().stalled, ["stalled"]);
+    const resumed = serverNowUs() + delay * 1000;
+    stalledFrames.length = 0;
+    backlog = false;
+    socket.resume();
+    await until(() => stalledFrames.some((at) => at > resumed));
+    await sleep(500);
+    const stale = stalledFrames.filter((at) => at < resumed).length;
+    assert.ok(
+      stale < 50,
+      `stale chunks after resume: ${stale} of ${stalledFrames.length}`
+    );
+  }
+);
 
 async function concert(t: TestContext) {
   const audio = createScheduledAudio({
@@ -832,23 +987,31 @@ async function concert(t: TestContext) {
     sockets.close();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
-  const player = async (codecs = ["pcm", "opus"], identity = Identity.generate()) => {
+  const player = async (
+    codecs = ["pcm", "opus"],
+    identity = Identity.generate()
+  ) => {
     let chunks = new Set<string>(),
       count = 0;
     const stamps: number[] = [];
-    const client = new SendspinClient(identity.peerId, "Listener", [Roles.PLAYER], {
-      encryption: { identity, suite: "25519_AESGCM_SHA256" },
-      playerSupport: {
-        supported_formats: codecs.map((codec) => ({
-          codec: codec as AudioCodec,
-          sample_rate: 48_000,
-          channels: 2,
-          bit_depth: 16,
-        })),
-        buffer_capacity: 1 << 20,
-        supported_commands: [],
-      },
-    });
+    const client = new SendspinClient(
+      identity.peerId,
+      "Listener",
+      [Roles.PLAYER],
+      {
+        encryption: { identity, suite: "25519_AESGCM_SHA256" },
+        playerSupport: {
+          supported_formats: codecs.map((codec) => ({
+            codec: codec as AudioCodec,
+            sample_rate: 48_000,
+            channels: 2,
+            bit_depth: 16,
+          })),
+          buffer_capacity: 1 << 20,
+          supported_commands: [],
+        },
+      }
+    );
     clients.push(client);
     client.addAudioChunkListener((at, data, { codec }) => {
       stamps.push(at);
@@ -878,7 +1041,12 @@ async function concert(t: TestContext) {
         }
         await client.sendPlayerState({
           state: "synchronized",
-          format: { codec: codec as AudioCodec, sample_rate: rate, channels: 2, bit_depth: 16 },
+          format: {
+            codec: codec as AudioCodec,
+            sample_rate: rate,
+            channels: 2,
+            bit_depth: 16,
+          },
         });
       },
     };
@@ -902,7 +1070,10 @@ async function concert(t: TestContext) {
       states,
       play,
       join(...players: Player[]) {
-        members = [...members, ...players.map(({ id }) => ({ deviceId: id, level: 100 }))];
+        members = [
+          ...members,
+          ...players.map(({ id }) => ({ deviceId: id, level: 100 })),
+        ];
         group.members(members);
       },
       leave(player: Player) {
@@ -914,7 +1085,8 @@ async function concert(t: TestContext) {
   return {
     player,
     room,
-    players: (count: number) => Promise.all(Array.from({ length: count }, () => player())),
+    players: (count: number) =>
+      Promise.all(Array.from({ length: count }, () => player())),
     restart() {
       generation = "second";
       sequence = 0;
@@ -927,26 +1099,38 @@ const hear = (players: { hears(): Promise<string> }[]) =>
 const ten = Array.from({ length: 10 }, () => "pcm");
 
 describe("Live listeners that prefer PCM and take Opus", () => {
-  test("get PCM until ten have it, and keep what they got", { timeout: 30_000 }, async (t) => {
-    const { player, players, room, restart } = await concert(t),
-      hall = room("hall");
-    const first = await players(10),
-      late = await player();
-    hall.join(...first, late);
-    assert.deepEqual(await hear(first), ten);
-    assert.equal(await late.hears(), "opus", "the eleventh");
-    const chosen = [await player(["pcm"]), await player(["opus", "pcm"])];
-    hall.join(...chosen);
-    assert.deepEqual(await hear(chosen), ["pcm", "opus"], "a chosen codec stays");
-    hall.leave(first[0]!);
-    hall.leave(chosen[0]!);
-    restart();
-    assert.deepEqual(await hear(first.slice(1)), ten.slice(1));
-    assert.deepEqual(await hear([late, chosen[1]!]), ["opus", "opus"]);
-    const next = await player();
-    hall.join(next);
-    assert.equal(await next.hears(), "pcm", "the next to join takes the free place");
-  });
+  test(
+    "get PCM until ten have it, and keep what they got",
+    { timeout: 30_000 },
+    async (t) => {
+      const { player, players, room, restart } = await concert(t),
+        hall = room("hall");
+      const first = await players(10),
+        late = await player();
+      hall.join(...first, late);
+      assert.deepEqual(await hear(first), ten);
+      assert.equal(await late.hears(), "opus", "the eleventh");
+      const chosen = [await player(["pcm"]), await player(["opus", "pcm"])];
+      hall.join(...chosen);
+      assert.deepEqual(
+        await hear(chosen),
+        ["pcm", "opus"],
+        "a chosen codec stays"
+      );
+      hall.leave(first[0]!);
+      hall.leave(chosen[0]!);
+      restart();
+      assert.deepEqual(await hear(first.slice(1)), ten.slice(1));
+      assert.deepEqual(await hear([late, chosen[1]!]), ["opus", "opus"]);
+      const next = await player();
+      hall.join(next);
+      assert.equal(
+        await next.hears(),
+        "pcm",
+        "the next to join takes the free place"
+      );
+    }
+  );
 
   test("count over all the source's groups", { timeout: 30_000 }, async (t) => {
     const { player, players, room } = await concert(t),
@@ -957,104 +1141,156 @@ describe("Live listeners that prefer PCM and take Opus", () => {
     hall.join(...first.slice(0, 6));
     kitchen.join(...first.slice(6), late);
     assert.deepEqual(await hear(first), ten);
-    assert.equal(await late.hears(), "opus", "the eleventh, though only the fifth in its group");
-  });
-
-  test("don't keep a place their next connection gave up", { timeout: 30_000 }, async (t) => {
-    const { player, players, room } = await concert(t),
-      hall = room("hall");
-    const first = await players(10);
-    hall.join(...first);
-    assert.deepEqual(await hear(first), ten);
-    const again = await player(["opus", "pcm"], first[0]!.identity);
-    assert.equal(await again.hears(), "opus");
-    const next = await player();
-    hall.join(next);
-    assert.equal(await next.hears(), "pcm");
-    await again.client.disconnect();
     assert.equal(
-      await first[0]!.hears(),
+      await late.hears(),
       "opus",
-      "its older connection takes over as the eleventh",
+      "the eleventh, though only the fifth in its group"
     );
   });
 
-  test("get PCM when they join again with a place free", { timeout: 30_000 }, async (t) => {
-    const { player, players, room } = await concert(t),
-      hall = room("hall");
-    const first = await players(10),
-      late = await player();
-    hall.join(...first, late);
-    assert.equal(await late.hears(), "opus");
-    hall.leave(late);
-    hall.leave(first[0]!);
-    hall.join(late);
-    assert.equal(await late.hears(), "pcm");
-  });
-
-  test("get what they ask for while they can't play", { timeout: 30_000 }, async (t) => {
-    const { player, room, restart } = await concert(t),
-      hall = room("hall");
-    const listener = await player();
-    hall.join(listener);
-    assert.equal(await listener.hears(), "pcm");
-    await listener.asksFor("opus", { away: true });
-    assert.equal(await listener.hears(), "opus");
-    restart();
-    assert.equal(await listener.hears(), "opus", "though the input starts again");
-    await listener.asksFor("pcm", { away: true });
-    assert.equal(await listener.hears(), "pcm");
-  });
-
-  test("get what Core sends when they ask for what it doesn't", { timeout: 30_000 }, async (t) => {
-    const { player, players, room, restart } = await concert(t),
-      hall = room("hall");
-    const first = await players(10),
-      late = await player(["pcm", "opus", "flac"]);
-    hall.join(...first, late);
-    assert.equal(await late.hears(), "opus", "the eleventh");
-    for (const away of [true, false]) {
-      await late.asksFor("flac", { away });
-      assert.equal(await late.hears(), "opus", "still the eleventh, and told so");
-      await late.asksFor("opus");
+  test(
+    "don't keep a place their next connection gave up",
+    { timeout: 30_000 },
+    async (t) => {
+      const { player, players, room } = await concert(t),
+        hall = room("hall");
+      const first = await players(10);
+      hall.join(...first);
+      assert.deepEqual(await hear(first), ten);
+      const again = await player(["opus", "pcm"], first[0]!.identity);
+      assert.equal(await again.hears(), "opus");
+      const next = await player();
+      hall.join(next);
+      assert.equal(await next.hears(), "pcm");
+      await again.client.disconnect();
+      assert.equal(
+        await first[0]!.hears(),
+        "opus",
+        "its older connection takes over as the eleventh"
+      );
     }
-    restart();
-    assert.equal(await late.hears(), "opus");
-  });
+  );
 
-  test("don't get what an older connection asks for", { timeout: 30_000 }, async (t) => {
-    const { player, room, restart } = await concert(t),
-      hall = room("hall");
-    const older = await player(["opus", "pcm"]);
-    hall.join(older);
-    assert.equal(await older.hears(), "opus");
-    const newer = await player(["opus"], older.identity);
-    assert.equal(await newer.hears(), "opus");
-    await older.asksFor("pcm");
-    restart();
-    assert.equal(await newer.hears(), "opus");
-    const flac = await player(["flac"], older.identity);
-    await older.asksFor("opus");
-    await sleep(500);
-    assert.equal(flac.heard(), 0, "nor one that takes neither of Core's codecs");
-  });
+  test(
+    "get PCM when they join again with a place free",
+    { timeout: 30_000 },
+    async (t) => {
+      const { player, players, room } = await concert(t),
+        hall = room("hall");
+      const first = await players(10),
+        late = await player();
+      hall.join(...first, late);
+      assert.equal(await late.hears(), "opus");
+      hall.leave(late);
+      hall.leave(first[0]!);
+      hall.join(late);
+      assert.equal(await late.hears(), "pcm");
+    }
+  );
 
-  test("don't carry a codec between Live and relaxed", { timeout: 30_000 }, async (t) => {
-    const { player, players, room } = await concert(t),
-      hall = room("hall"),
-      cinema = room("cinema", "relaxed");
-    const first = await players(10),
-      late = await player();
-    hall.join(...first);
-    cinema.join(late);
-    assert.deepEqual(await hear([...first, late]), [...ten, "pcm"], "relaxed has no limit");
-    cinema.leave(late);
-    hall.join(late);
-    assert.equal(await late.hears(), "opus", "Live's eleventh, whatever it got before");
-    hall.leave(late);
-    cinema.join(late);
-    assert.equal(await late.hears(), "pcm", "relaxed starts from what the player offers");
-  });
+  test(
+    "get what they ask for while they can't play",
+    { timeout: 30_000 },
+    async (t) => {
+      const { player, room, restart } = await concert(t),
+        hall = room("hall");
+      const listener = await player();
+      hall.join(listener);
+      assert.equal(await listener.hears(), "pcm");
+      await listener.asksFor("opus", { away: true });
+      assert.equal(await listener.hears(), "opus");
+      restart();
+      assert.equal(
+        await listener.hears(),
+        "opus",
+        "though the input starts again"
+      );
+      await listener.asksFor("pcm", { away: true });
+      assert.equal(await listener.hears(), "pcm");
+    }
+  );
+
+  test(
+    "get what Core sends when they ask for what it doesn't",
+    { timeout: 30_000 },
+    async (t) => {
+      const { player, players, room, restart } = await concert(t),
+        hall = room("hall");
+      const first = await players(10),
+        late = await player(["pcm", "opus", "flac"]);
+      hall.join(...first, late);
+      assert.equal(await late.hears(), "opus", "the eleventh");
+      for (const away of [true, false]) {
+        await late.asksFor("flac", { away });
+        assert.equal(
+          await late.hears(),
+          "opus",
+          "still the eleventh, and told so"
+        );
+        await late.asksFor("opus");
+      }
+      restart();
+      assert.equal(await late.hears(), "opus");
+    }
+  );
+
+  test(
+    "don't get what an older connection asks for",
+    { timeout: 30_000 },
+    async (t) => {
+      const { player, room, restart } = await concert(t),
+        hall = room("hall");
+      const older = await player(["opus", "pcm"]);
+      hall.join(older);
+      assert.equal(await older.hears(), "opus");
+      const newer = await player(["opus"], older.identity);
+      assert.equal(await newer.hears(), "opus");
+      await older.asksFor("pcm");
+      restart();
+      assert.equal(await newer.hears(), "opus");
+      const flac = await player(["flac"], older.identity);
+      await older.asksFor("opus");
+      await sleep(500);
+      assert.equal(
+        flac.heard(),
+        0,
+        "nor one that takes neither of Core's codecs"
+      );
+    }
+  );
+
+  test(
+    "don't carry a codec between Live and relaxed",
+    { timeout: 30_000 },
+    async (t) => {
+      const { player, players, room } = await concert(t),
+        hall = room("hall"),
+        cinema = room("cinema", "relaxed");
+      const first = await players(10),
+        late = await player();
+      hall.join(...first);
+      cinema.join(late);
+      assert.deepEqual(
+        await hear([...first, late]),
+        [...ten, "pcm"],
+        "relaxed has no limit"
+      );
+      cinema.leave(late);
+      hall.join(late);
+      assert.equal(
+        await late.hears(),
+        "opus",
+        "Live's eleventh, whatever it got before"
+      );
+      hall.leave(late);
+      cinema.join(late);
+      assert.equal(
+        await late.hears(),
+        "pcm",
+        "relaxed starts from what the player offers"
+      );
+    }
+  );
 });
 
 for (const errors of [1, Infinity])
@@ -1073,10 +1309,14 @@ for (const errors of [1, Infinity])
       t.mock.method(
         SendspinSession.prototype,
         "sendPcmAudioFrame",
-        function (this: SendspinSession, frame: Parameters<typeof sendPcmAudioFrame>[0]) {
-          if (this.getClientId() === broken.id && left-- > 0) throw new Error("It can't be sent.");
+        function (
+          this: SendspinSession,
+          frame: Parameters<typeof sendPcmAudioFrame>[0]
+        ) {
+          if (this.getClientId() === broken.id && left-- > 0)
+            throw new Error("It can't be sent.");
           sendPcmAudioFrame.call(this, frame);
-        },
+        }
       );
       left = errors;
       await until(() => !broken.client.isConnected);
@@ -1087,9 +1327,9 @@ for (const errors of [1, Infinity])
       const { stamps } = other;
       assert.deepEqual(
         stamps.slice(1).filter((at, i) => at - stamps[i]! !== 10_000),
-        [],
+        []
       );
-    },
+    }
   );
 
 test(
@@ -1105,18 +1345,23 @@ test(
     await hear([one, other]);
     const { isAvailable } = SendspinSession.prototype;
     let left = 1;
-    t.mock.method(SendspinSession.prototype, "isAvailable", function (this: SendspinSession) {
-      if (this.getClientId() === one.id && left-- > 0) throw new Error("Its group can't go on.");
-      return isAvailable.call(this);
-    });
+    t.mock.method(
+      SendspinSession.prototype,
+      "isAvailable",
+      function (this: SendspinSession) {
+        if (this.getClientId() === one.id && left-- > 0)
+          throw new Error("Its group can't go on.");
+        return isAvailable.call(this);
+      }
+    );
     await until(() => hall.states.at(-1) === "error");
     hall.play();
     assert.equal(await one.hears(), "pcm");
     assert.deepEqual(
       other.stamps.slice(1).filter((at, i) => at - other.stamps[i]! !== 10_000),
-      [],
+      []
     );
-  },
+  }
 );
 
 test(
@@ -1131,18 +1376,23 @@ test(
     });
     t.after(() => audio.close());
     const states: string[] = [],
-      group = audio.group("programme", ({ status }) => void states.push(status));
+      group = audio.group(
+        "programme",
+        ({ status }) => void states.push(status)
+      );
     audio.registerSource("capture", liveCapture);
     group.screens(null as never);
     await until(() => states.at(-1) === "error");
     const { port } = new URL((await audio.directUpload("capture"))!),
       socket = connect(Number(port), "127.0.0.1");
     socket.on("error", () => {});
-    socket.write("GET // HTTP/1.1\r\nHost: a\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n");
+    socket.write(
+      "GET // HTTP/1.1\r\nHost: a\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n"
+    );
     await once(socket, "close");
     group.screens(null as never);
     await until(() => states.length === 2);
-  },
+  }
 );
 
 test(
@@ -1166,7 +1416,7 @@ test(
       sourceFailed: (_id, error) => failed.push(error),
     });
     const web = createServer((_request, response) =>
-      response.writeHead(200, { "Content-Type": "audio/wav" }).end(),
+      response.writeHead(200, { "Content-Type": "audio/wav" }).end()
     );
     await new Promise<void>((resolve) => web.listen(0, "127.0.0.1", resolve));
     t.after(async () => {
@@ -1201,7 +1451,7 @@ test(
       "Couch could not start the capture encoder.",
       "Couch couldn't start FFmpeg.",
     ]);
-  },
+  }
 );
 
 test(
@@ -1217,15 +1467,24 @@ test(
     });
     const server = createServer(),
       sockets = new WebSocketServer({ server });
-    sockets.on("connection", (socket, request) => audio.accept(socket, request));
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    sockets.on("connection", (socket, request) =>
+      audio.accept(socket, request)
+    );
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve)
+    );
     const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}`;
     const frames: number[] = [];
     const player = (id: string, capacity: number) =>
       new SendspinClient(id, id, [Roles.PLAYER], {
         playerSupport: {
           supported_formats: [
-            { codec: AudioCodec.PCM, sample_rate: 48000, channels: 2, bit_depth: 16 },
+            {
+              codec: AudioCodec.PCM,
+              sample_rate: 48000,
+              channels: 2,
+              bit_depth: 16,
+            },
           ],
           buffer_capacity: capacity,
           supported_commands: [],
@@ -1286,7 +1545,10 @@ test(
     });
     await until(() => frames.length > 20);
     for (const client of [frozen, muted]) {
-      const clock = client as unknown as { scheduleTimeSync(): void; stopTimeSync(): void };
+      const clock = client as unknown as {
+        scheduleTimeSync(): void;
+        stopTimeSync(): void;
+      };
       clock.scheduleTimeSync = () => {};
       clock.stopTimeSync();
     }
@@ -1296,5 +1558,5 @@ test(
     await until(() => audio.status().stalled.includes("frozen"));
     await sleep(4000);
     assert.deepEqual(audio.status().stalled.sort(), ["frozen", "full"]);
-  },
+  }
 );

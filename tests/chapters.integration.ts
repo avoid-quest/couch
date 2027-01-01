@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { setImmediate } from "node:timers/promises";
+
 import { createSession, type MediaSource } from "../src/server/session";
 import { openStore } from "../src/server/store";
 import type { PlaybackCommand } from "../src/shared/protocol";
@@ -24,7 +25,7 @@ function fixture(t: TestContext, resolve: () => MediaSource["chapters"]) {
         source: `https://media.example/${entry.id}-${entry.quality}.m3u8`,
         chapters: resolve(),
       }),
-    },
+    }
   );
   t.after(() => {
     session.close();
@@ -36,7 +37,12 @@ function fixture(t: TestContext, resolve: () => MediaSource["chapters"]) {
     play: async (id: string, duration?: number) => {
       session.command({
         type: "enqueue",
-        entry: { id, title: id, duration, source: `web:https://www.youtube.com/watch?v=${id}` },
+        entry: {
+          id,
+          title: id,
+          duration,
+          source: `web:https://www.youtube.com/watch?v=${id}`,
+        },
         playNow: true,
       });
       await setImmediate();
@@ -49,7 +55,14 @@ function fixture(t: TestContext, resolve: () => MediaSource["chapters"]) {
         duration: 300,
         seekable: true,
         tracks: [
-          { id: "v0", index: 0, kind: "video", label: "Video", language: "", selected: true },
+          {
+            id: "v0",
+            index: 0,
+            kind: "video",
+            label: "Video",
+            language: "",
+            selected: true,
+          },
         ],
       });
     },
@@ -66,7 +79,11 @@ test("an item keeps its chapters through reports and another quality", async (t)
   assert.deepEqual(f.session.state.player.chapters, chapters);
 
   const { playbackId } = f.session.state.player;
-  await f.session.command({ type: "videoQuality", playbackId: playbackId!, quality: "720p" });
+  await f.session.command({
+    type: "videoQuality",
+    playbackId: playbackId!,
+    quality: "720p",
+  });
   assert.notEqual(f.session.state.player.playbackId, playbackId);
   assert.deepEqual(f.session.state.player.chapters, chapters);
   f.report();
@@ -79,7 +96,10 @@ test("an item keeps its chapters through reports and another quality", async (t)
 
 test("an item starts before its chapters are there, and only it gets them", async (t) => {
   const answers: ((found: typeof chapters) => void)[] = [];
-  const f = fixture(t, () => () => new Promise((resolve) => answers.push(resolve)));
+  const f = fixture(
+    t,
+    () => () => new Promise((resolve) => answers.push(resolve))
+  );
   await f.play("abcdefghijk");
   assert.equal(f.commands.at(-1)?.type, "load");
   f.report();
@@ -102,7 +122,10 @@ test("a chapter past the item's end is left out", async (t) => {
 });
 
 test("an item whose chapters can't be read plays on", async (t) => {
-  const f = fixture(t, () => () => Promise.reject(new Error("YouTube did not answer")));
+  const f = fixture(
+    t,
+    () => () => Promise.reject(new Error("YouTube did not answer"))
+  );
   await f.play("abcdefghijk");
   f.report();
   assert.equal(f.session.state.player.status, "playing");

@@ -1,4 +1,5 @@
 import { hasPicture, isAudioOnly } from "@/sections/now/player-presentation";
+
 import type { PlaybackSummary, PlayerState } from "../../../shared/protocol";
 
 type PlaysAs = "heard" | "seen" | undefined;
@@ -6,11 +7,12 @@ type PlaysAs = "heard" | "seen" | undefined;
 export function heardOrSeen(
   player: Pick<PlayerState, "status" | "tracks"> | undefined,
   playback: PlaybackSummary | undefined,
-  showsPicture: boolean,
+  showsPicture: boolean
 ): PlaysAs {
   if (!showsPicture) return undefined;
   if (!playback?.audioOnly && hasPicture(player?.tracks)) return "seen";
-  return player?.status === "playing" && isAudioOnly(playback, null, player.tracks)
+  return player?.status === "playing" &&
+    isAudioOnly(playback, null, player.tracks)
     ? "heard"
     : undefined;
 }
@@ -18,9 +20,11 @@ export function heardOrSeen(
 export function pictureFollows(
   wasHeard: boolean,
   now: PlaysAs,
-  { isTv, isByHand }: { isTv: boolean; isByHand: boolean },
+  { isTv, isByHand }: { isTv: boolean; isByHand: boolean }
 ) {
   if (now === "heard") return { wasHeard: true, opens: false };
   if (isByHand) return { wasHeard: false, opens: false };
-  return now === "seen" ? { wasHeard: false, opens: wasHeard && isTv } : { wasHeard, opens: false };
+  return now === "seen"
+    ? { wasHeard: false, opens: wasHeard && isTv }
+    : { wasHeard, opens: false };
 }

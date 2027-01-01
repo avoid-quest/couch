@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { EventEmitter } from "node:events";
 import { runInNewContext } from "node:vm";
+
 import type { MessageBoxOptions, Session, WebContents } from "electron";
 
 const bundle = await Bun.build({
@@ -12,8 +13,12 @@ const bundle = await Bun.build({
 if (!bundle.success) throw new Error("Capture module did not build.");
 const code = await bundle.outputs[0]!.text();
 type Check = NonNullable<Parameters<Session["setPermissionCheckHandler"]>[0]>;
-type Request = NonNullable<Parameters<Session["setPermissionRequestHandler"]>[0]>;
-type Display = NonNullable<Parameters<Session["setDisplayMediaRequestHandler"]>[0]>;
+type Request = NonNullable<
+  Parameters<Session["setPermissionRequestHandler"]>[0]
+>;
+type Display = NonNullable<
+  Parameters<Session["setDisplayMediaRequestHandler"]>[0]
+>;
 const screen = { id: "screen:1:0", name: "Studio display", kind: "screen" };
 
 type Prompt = (options: MessageBoxOptions) => Promise<{ response: number }>;
@@ -22,7 +27,7 @@ function harness(
   platform = "darwin",
   version = "14.2",
   microphone: () => Promise<boolean> = async () => true,
-  prompt: Prompt = async () => ({ response: 1 }),
+  prompt: Prompt = async () => ({ response: 1 })
 ) {
   let now = 1000;
   let check!: Check, request!: Request, display!: Display;
@@ -40,7 +45,9 @@ function harness(
     Date: { now: () => now },
     process: { platform, getSystemVersion: () => version },
     require: () => ({
-      BrowserWindow: { fromWebContents: (from: unknown) => (from === contents ? window : null) },
+      BrowserWindow: {
+        fromWebContents: (from: unknown) => (from === contents ? window : null),
+      },
       dialog: {
         showMessageBox(parent: unknown, options: MessageBoxOptions) {
           prompts.push({ parent, options });
@@ -48,7 +55,10 @@ function harness(
         },
       },
       desktopCapturer: { getSources: async () => list },
-      systemPreferences: { askForMediaAccess: microphone, getMediaAccessStatus: () => "granted" },
+      systemPreferences: {
+        askForMediaAccess: microphone,
+        getMediaAccessStatus: () => "granted",
+      },
       session: {
         defaultSession: {
           setPermissionCheckHandler(handler: Check) {
@@ -67,7 +77,7 @@ function harness(
   const capture = module.exports.createCapture(
     () => contents,
     () => url,
-    "http://localhost:4100",
+    "http://localhost:4100"
   );
   capture.install();
   return {
@@ -88,15 +98,18 @@ function harness(
       permission: Parameters<Check>[1],
       overrides: Partial<Parameters<Check>[3]> = {},
       requester = contents,
-      origin = url,
+      origin = url
     ) {
-      return check(requester, permission, origin, { isMainFrame: true, ...overrides });
+      return check(requester, permission, origin, {
+        isMainFrame: true,
+        ...overrides,
+      });
     },
     request(
       permission: Parameters<Request>[1],
       mediaTypes: ("audio" | "video")[],
       isMainFrame = true,
-      requester = contents,
+      requester = contents
     ) {
       let granted = false;
       request(
@@ -105,28 +118,31 @@ function harness(
         (result) => {
           granted = result;
         },
-        { isMainFrame, requestingUrl: url, mediaTypes },
+        { isMainFrame, requestingUrl: url, mediaTypes }
       );
       return granted;
     },
     display(overrides: Partial<Parameters<Display>[0]> = {}) {
-      return new Promise<Parameters<Parameters<Display>[1]>[0] | null>((resolve, reject) => {
-        let answers = 0;
-        display(
-          {
-            frame: contents.mainFrame,
-            securityOrigin: url,
-            userGesture: true,
-            videoRequested: true,
-            audioRequested: true,
-            ...overrides,
-          },
-          (streams) => {
-            if (++answers > 1) reject(new Error("Main answered a display request twice."));
-            resolve(streams);
-          },
-        );
-      });
+      return new Promise<Parameters<Parameters<Display>[1]>[0] | null>(
+        (resolve, reject) => {
+          let answers = 0;
+          display(
+            {
+              frame: contents.mainFrame,
+              securityOrigin: url,
+              userGesture: true,
+              videoRequested: true,
+              audioRequested: true,
+              ...overrides,
+            },
+            (streams) => {
+              if (++answers > 1)
+                reject(new Error("Main answered a display request twice."));
+              resolve(streams);
+            }
+          );
+        }
+      );
     },
   };
 }
@@ -162,11 +178,17 @@ test("unsupported system audio never silently grants a screen without its reques
     const h = harness(platform, version);
     await h.capture.sources();
     for (const kind of ["screen", "system-audio"]) {
-      await expect(h.capture.prepare({ kind, sourceId: screen.id, audio: true })).rejects.toThrow();
+      await expect(
+        h.capture.prepare({ kind, sourceId: screen.id, audio: true })
+      ).rejects.toThrow();
       expect(h.check("display-capture")).toBe(false);
       expect(await h.display()).toBeNull();
     }
-    await h.capture.prepare({ kind: "screen", sourceId: screen.id, audio: false });
+    await h.capture.prepare({
+      kind: "screen",
+      sourceId: screen.id,
+      audio: false,
+    });
     expect(await h.display()).toEqual({ video: screen });
   }
 });
@@ -176,12 +198,18 @@ test("capture preparation never grants another origin, frame, camera or app wind
   await h.capture.sources();
   await h.capture.prepare({ kind: "screen", sourceId: screen.id, audio: true });
   expect(h.check("display-capture", { isMainFrame: false })).toBe(false);
-  expect(h.check("display-capture", {}, h.contents, "https://foreign.example")).toBe(false);
-  expect(h.check("display-capture", {}, { mainFrame: h.contents.mainFrame } as WebContents)).toBe(
-    false,
-  );
   expect(
-    await h.display({ frame: { url: h.contents.mainFrame.url } as typeof h.contents.mainFrame }),
+    h.check("display-capture", {}, h.contents, "https://foreign.example")
+  ).toBe(false);
+  expect(
+    h.check("display-capture", {}, {
+      mainFrame: h.contents.mainFrame,
+    } as WebContents)
+  ).toBe(false);
+  expect(
+    await h.display({
+      frame: { url: h.contents.mainFrame.url } as typeof h.contents.mainFrame,
+    })
   ).toBeNull();
   expect(await h.display()).toEqual({ video: screen, audio: "loopback" });
   for (const audio of [false, undefined]) {
@@ -200,7 +228,9 @@ test("capture preparation never grants another origin, frame, camera or app wind
   expect(h.check("fullscreen")).toBe(true);
   expect(h.request("fullscreen", [])).toBe(true);
   h.navigate("https://foreign.example");
-  await expect(h.capture.prepare({ kind: "microphone" })).rejects.toThrow("this computer's Couch");
+  await expect(h.capture.prepare({ kind: "microphone" })).rejects.toThrow(
+    "this computer's Couch"
+  );
   await expect(h.capture.sources()).rejects.toThrow("this computer's Couch");
 });
 
@@ -221,7 +251,9 @@ test("cancel, expiry and navigation revoke display selections", async () => {
   await h.capture.prepare({ kind: "screen", sourceId: screen.id });
   h.selectCouch("https://other-couch.local");
   expect(await h.display()).toBeNull();
-  await expect(h.capture.prepare({ kind: "screen", sourceId: "missing" })).rejects.toThrow();
+  await expect(
+    h.capture.prepare({ kind: "screen", sourceId: "missing" })
+  ).rejects.toThrow();
 });
 
 test("a saved Couch address grants its window's origin and nothing else", async () => {
@@ -230,22 +262,37 @@ test("a saved Couch address grants its window's origin and nothing else", async 
   h.navigate("https://couch.local:4100/find");
   await h.capture.sources();
   await h.capture.prepare({ kind: "screen", sourceId: screen.id, audio: true });
-  expect(h.check("display-capture", {}, h.contents, "https://couch.local:4100")).toBe(true);
-  expect(h.check("display-capture", {}, h.contents, "https://foreign.example")).toBe(false);
   expect(
-    h.check("display-capture", { isMainFrame: false }, h.contents, "https://couch.local:4100"),
+    h.check("display-capture", {}, h.contents, "https://couch.local:4100")
+  ).toBe(true);
+  expect(
+    h.check("display-capture", {}, h.contents, "https://foreign.example")
   ).toBe(false);
-  expect(await h.display({ securityOrigin: "https://couch.local:4100" })).toEqual({
+  expect(
+    h.check(
+      "display-capture",
+      { isMainFrame: false },
+      h.contents,
+      "https://couch.local:4100"
+    )
+  ).toBe(false);
+  expect(
+    await h.display({ securityOrigin: "https://couch.local:4100" })
+  ).toEqual({
     video: screen,
     audio: "loopback",
   });
   h.navigate("https://other-couch.local:4100/");
-  await expect(h.capture.prepare({ kind: "microphone" })).rejects.toThrow("this computer's Couch");
+  await expect(h.capture.prepare({ kind: "microphone" })).rejects.toThrow(
+    "this computer's Couch"
+  );
   for (const saved of [null, "not an address"]) {
     h.selectCouch(saved as string);
     h.navigate("https://couch.local:4100/");
     await expect(h.capture.sources()).rejects.toThrow("this computer's Couch");
-    expect(h.check("display-capture", {}, h.contents, "https://couch.local:4100")).toBe(false);
+    expect(
+      h.check("display-capture", {}, h.contents, "https://couch.local:4100")
+    ).toBe(false);
     h.navigate("data:text/html,couch");
     await expect(h.capture.sources()).rejects.toThrow("this computer's Couch");
   }
@@ -257,16 +304,20 @@ test("another Couch's page gets the microphone only after this computer's owner 
     "darwin",
     "14.2",
     async () => true,
-    async () => ({ response: answer }),
+    async () => ({ response: answer })
   );
   await h.capture.prepare({ kind: "microphone" });
   expect(h.request("media", ["audio"])).toBe(true);
   expect(h.prompts).toEqual([]);
   h.selectCouch("https://couch.local:4100/");
   h.navigate("https://couch.local:4100/settings");
-  await expect(h.capture.prepare({ kind: "microphone" })).rejects.toThrow("wasn't allowed");
+  await expect(h.capture.prepare({ kind: "microphone" })).rejects.toThrow(
+    "wasn't allowed"
+  );
   expect(h.prompts).toHaveLength(1);
-  const [{ parent, options }] = h.prompts as [{ parent: unknown; options: MessageBoxOptions }];
+  const [{ parent, options }] = h.prompts as [
+    { parent: unknown; options: MessageBoxOptions },
+  ];
   expect(parent).toBe(h.window);
   expect([options.defaultId, options.cancelId]).toEqual([0, 0]);
   expect(h.check("media", { mediaType: "audio" })).toBe(false);
@@ -277,9 +328,14 @@ test("another Couch's page gets the microphone only after this computer's owner 
   expect(h.request("media", ["audio"])).toBe(true);
   expect(h.request("media", ["video"])).toBe(false);
   expect(h.request("media", ["audio"], false)).toBe(false);
-  expect(h.check("media", { mediaType: "audio" }, h.contents, "https://foreign.example")).toBe(
-    false,
-  );
+  expect(
+    h.check(
+      "media",
+      { mediaType: "audio" },
+      h.contents,
+      "https://foreign.example"
+    )
+  ).toBe(false);
   await h.capture.prepare(null);
   expect(h.request("media", ["audio"])).toBe(false);
   await h.capture.prepare({ kind: "microphone" });
@@ -310,15 +366,17 @@ test("another Couch's page gets a screen, window or this computer's audio only a
   expect(await h.display({ userGesture: false })).toBeNull();
   expect(h.prompts).toEqual([]);
   expect(await h.display()).toBeNull();
-  const [{ parent, options }] = h.prompts as [{ parent: unknown; options: MessageBoxOptions }];
+  const [{ parent, options }] = h.prompts as [
+    { parent: unknown; options: MessageBoxOptions },
+  ];
   expect(parent).toBe(h.window);
   expect(options.message).toContain("“Studio display”");
   expect([options.defaultId, options.cancelId]).toEqual([0, 0]);
-  expect([h.check("display-capture"), h.check("media"), h.request("media", [])]).toEqual([
-    false,
-    false,
-    false,
-  ]);
+  expect([
+    h.check("display-capture"),
+    h.check("media"),
+    h.request("media", []),
+  ]).toEqual([false, false, false]);
   expect(await h.display()).toBeNull();
   expect(h.prompts).toHaveLength(1);
 
@@ -362,11 +420,24 @@ test("a display prompt answered after cancel, Close, navigation, a new request o
     ["navigation", (h) => h.capture.clear(), true],
     [
       "a new request",
-      (h) => h.capture.prepare({ kind: "screen", sourceId: "window:2:0", audio: true }),
+      (h) =>
+        h.capture.prepare({
+          kind: "screen",
+          sourceId: "window:2:0",
+          audio: true,
+        }),
       true,
     ],
-    ["the page leaving that Couch", (h) => h.navigate("https://foreign.example/"), false],
-    ["another Couch", (h) => h.selectCouch("https://other-couch.local:4100"), false],
+    [
+      "the page leaving that Couch",
+      (h) => h.navigate("https://foreign.example/"),
+      false,
+    ],
+    [
+      "another Couch",
+      (h) => h.selectCouch("https://other-couch.local:4100"),
+      false,
+    ],
   ];
   for (const [name, revoke, closesPrompt] of revocations) {
     let answer!: (answer: { response: number }) => void;
@@ -374,19 +445,26 @@ test("a display prompt answered after cancel, Close, navigation, a new request o
       () =>
         new Promise((resolve) => {
           answer = resolve;
-        }),
+        })
     );
     await h.capture.sources();
-    await h.capture.prepare({ kind: "screen", sourceId: screen.id, audio: true });
+    await h.capture.prepare({
+      kind: "screen",
+      sourceId: screen.id,
+      audio: true,
+    });
     const requesting = h.display();
-    expect([h.check("display-capture"), h.check("media"), h.request("media", [])]).toEqual([
-      false,
-      false,
-      false,
-    ]);
+    expect([
+      h.check("display-capture"),
+      h.check("media"),
+      h.request("media", []),
+    ]).toEqual([false, false, false]);
     expect(await h.display()).toBeNull();
     await revoke(h);
-    expect([name, h.prompts[0]!.options.signal!.aborted]).toEqual([name, closesPrompt]);
+    expect([name, h.prompts[0]!.options.signal!.aborted]).toEqual([
+      name,
+      closesPrompt,
+    ]);
     answer({ response: 1 });
     expect([name, await requesting]).toEqual([name, null]);
     expect([
@@ -399,39 +477,56 @@ test("a display prompt answered after cancel, Close, navigation, a new request o
 
 test("native capture consumes only a fresh local microphone grant, once", async () => {
   const h = harness();
-  expect(() => h.capture.consumeMicrophone()).toThrow("No current local microphone");
+  expect(() => h.capture.consumeMicrophone()).toThrow(
+    "No current local microphone"
+  );
   await h.capture.prepare({ kind: "microphone" });
   h.capture.consumeMicrophone();
-  expect(() => h.capture.consumeMicrophone()).toThrow("No current local microphone");
+  expect(() => h.capture.consumeMicrophone()).toThrow(
+    "No current local microphone"
+  );
   expect(h.request("media", ["audio"])).toBe(false);
   await h.capture.prepare({ kind: "microphone" });
   h.expire();
-  expect(() => h.capture.consumeMicrophone()).toThrow("No current local microphone");
+  expect(() => h.capture.consumeMicrophone()).toThrow(
+    "No current local microphone"
+  );
   h.selectCouch("https://remote.example");
   h.navigate("https://remote.example");
   await h.capture.prepare({ kind: "microphone" });
-  expect(() => h.capture.consumeMicrophone()).toThrow("No current local microphone");
+  expect(() => h.capture.consumeMicrophone()).toThrow(
+    "No current local microphone"
+  );
 });
 
 test("the hidden browser capture frame receives only its owner's temporary microphone grant", async () => {
   const h = harness();
   const helper = () =>
     Object.assign(new EventEmitter(), {
-      mainFrame: { url: "http://localhost:4100/capture-audio.html", detached: false },
+      mainFrame: {
+        url: "http://localhost:4100/capture-audio.html",
+        detached: false,
+      },
       isDestroyed: () => false,
     });
   const target = helper(),
     other = helper();
   const contents = target as unknown as WebContents;
-  expect(() => h.capture.delegateMicrophone(contents)).toThrow("No current microphone");
+  expect(() => h.capture.delegateMicrophone(contents)).toThrow(
+    "No current microphone"
+  );
   await h.capture.prepare({ kind: "microphone" });
   h.capture.delegateMicrophone(contents);
   expect(h.check("media", { mediaType: "audio" }, contents)).toBe(true);
   expect(h.request("media", ["audio"], true, contents)).toBe(true);
-  expect(h.check("media", { mediaType: "audio" }, other as unknown as WebContents)).toBe(false);
+  expect(
+    h.check("media", { mediaType: "audio" }, other as unknown as WebContents)
+  ).toBe(false);
   expect(h.check("media", { mediaType: "video" }, contents)).toBe(false);
   expect(h.request("media", ["audio", "video"], true, contents)).toBe(false);
-  expect(h.check("media", { mediaType: "audio", isMainFrame: false }, contents)).toBe(false);
+  expect(
+    h.check("media", { mediaType: "audio", isMainFrame: false }, contents)
+  ).toBe(false);
   expect(h.check("display-capture", {}, contents)).toBe(false);
   target.emit("did-start-navigation", {}, target.mainFrame.url, false, true);
   expect(h.check("media", { mediaType: "audio" }, contents)).toBe(false);

@@ -1,6 +1,11 @@
 import { Predicate } from "effect";
-import { takeRows, type Take } from "../saved";
-import { openSaved, placesIn, topPlace } from "../saved-order";
+
+import { animeSaturnPageUrl } from "../../shared/animesaturn";
+import { animeUnityPageUrl } from "../../shared/animeunity";
+import { archiveLink } from "../../shared/archives";
+import { mixcloudLink } from "../../shared/mixcloud";
+import { movies123PageUrl } from "../../shared/movies123";
+import { newestPart } from "../../shared/newest-list";
 import {
   mediaIdentity,
   publishes,
@@ -10,21 +15,39 @@ import {
   type ProviderItem,
   type ProviderPage,
 } from "../../shared/providers";
-import type { Latest } from "../newest";
-import { newestPart } from "../../shared/newest-list";
-import { pageItemId, ProviderError, providerItemId, withDeadline } from "./http";
+import { bandcampFanUrl } from "../../shared/providers";
 import { streamingCommunityOrigin as defaultStreamingCommunityOrigin } from "../../shared/streamingcommunity";
+import { ControllerError } from "../devices";
+import { ExtractionError } from "../media-errors";
+import type { Latest } from "../newest";
+import { takeRows, type Take } from "../saved";
+import { openSaved, placesIn, topPlace } from "../saved-order";
 import {
   streamingCommunityBrowse,
   streamingCommunityList,
   streamingCommunityPreview,
 } from "../streamingcommunity";
-import { browseYouTube, newestYouTube, youtubeChannelTitle } from "./youtube";
-import { browseTwitch, liveTwitchChannels } from "./twitch";
-import { browseRaiPlay } from "./raiplay";
+import { browseArchives, loadArchiveList } from "./archives";
 import { browseBandcamp } from "./bandcamp";
+import { loadBandcampAlbum } from "./bandcamp";
+import {
+  browseBandcampFan,
+  loadBandcampFan,
+  startBandcampFan,
+  type FanListRest,
+} from "./bandcamp-fans";
+import {
+  pageItemId,
+  ProviderError,
+  providerItemId,
+  withDeadline,
+} from "./http";
+import { browseMixcloud, loadMixcloudList } from "./mixcloud";
+import { browseRaiPlay } from "./raiplay";
+import { loadRaiPlayProgramme } from "./raiplay";
 import { browseSoundCloud, loadSoundCloudList } from "./soundcloud";
 import { browseSpotify, loadSpotifyList } from "./spotify";
+import { browseTwitch, liveTwitchChannels } from "./twitch";
 import {
   browseAnimeSaturn,
   browseAnimeUnity,
@@ -33,29 +56,15 @@ import {
   loadAnimeUnityList,
   loadMovies123List,
 } from "./video";
-import { browseMixcloud, loadMixcloudList } from "./mixcloud";
-import { browseArchives, loadArchiveList } from "./archives";
-import { archiveLink } from "../../shared/archives";
-import { mixcloudLink } from "../../shared/mixcloud";
-import { animeSaturnPageUrl } from "../../shared/animesaturn";
-import { animeUnityPageUrl } from "../../shared/animeunity";
-import { movies123PageUrl } from "../../shared/movies123";
-import { loadBandcampAlbum } from "./bandcamp";
-import {
-  browseBandcampFan,
-  loadBandcampFan,
-  startBandcampFan,
-  type FanListRest,
-} from "./bandcamp-fans";
-import { bandcampFanUrl } from "../../shared/providers";
-import { loadRaiPlayProgramme } from "./raiplay";
+import { browseYouTube, newestYouTube, youtubeChannelTitle } from "./youtube";
 import { loadYouTubePlaylist } from "./youtube";
-import { ExtractionError } from "../media-errors";
-import { ControllerError } from "../devices";
 
-type Adapter = (request: BrowseRequest, signal?: AbortSignal) => Promise<ProviderPage>;
+type Adapter = (
+  request: BrowseRequest,
+  signal?: AbortSignal
+) => Promise<ProviderPage>;
 const adapters = (
-  streamingCommunityOrigin: () => Promise<string>,
+  streamingCommunityOrigin: () => Promise<string>
 ): Record<ProviderId, Adapter> => ({
   youtube: browseYouTube,
   twitch: browseTwitch,
@@ -79,7 +88,11 @@ const maxReads = providerIds.size + 1;
 const newestTime = 15_000;
 
 function publicUrl(value: unknown, provider?: ProviderId): string {
-  if (typeof value !== "string" || value.length > 4096 || /[\u0000-\u0020\u007f\\]/.test(value))
+  if (
+    typeof value !== "string" ||
+    value.length > 4096 ||
+    /[\u0000-\u0020\u007f\\]/.test(value)
+  )
     throw new ProviderError("Couch can't open this link.", 400);
   let url: URL;
   try {
@@ -129,11 +142,13 @@ function savedItem(value: unknown): ProviderItem {
     title: value.title.trim(),
     url,
   };
-  if (value.thumbnail !== undefined) item.thumbnail = publicUrl(value.thumbnail);
+  if (value.thumbnail !== undefined)
+    item.thumbnail = publicUrl(value.thumbnail);
   if (value.images !== undefined) {
     if (!Array.isArray(value.images) || value.images.length > 16)
       throw new ProviderError("Invalid saved item metadata.", 400);
-    const pixels = (size: unknown) => (Number.isSafeInteger(size) ? Number(size) : undefined);
+    const pixels = (size: unknown) =>
+      Number.isSafeInteger(size) ? Number(size) : undefined;
     item.images = value.images.map((image) => ({
       url: publicUrl(image?.url),
       width: pixels(image?.width),
@@ -160,14 +175,15 @@ function savedItem(value: unknown): ProviderItem {
     item.duration = value.duration;
   }
   if (value.live !== undefined) {
-    if (typeof value.live !== "boolean") throw new ProviderError("Invalid live status.", 400);
+    if (typeof value.live !== "boolean")
+      throw new ProviderError("Invalid live status.", 400);
     item.live = value.live;
   }
   if (provider === "youtube" && item.kind === "channel")
     item.title = youtubeChannelTitle(
       url,
       item.title,
-      item.subtitle?.replace(/\s+/g, " ").trim().slice(0, 200),
+      item.subtitle?.replace(/\s+/g, " ").trim().slice(0, 200)
     );
   return item;
 }
@@ -175,15 +191,18 @@ function savedItem(value: unknown): ProviderItem {
 export async function loadProviderList(
   provider: ProviderId,
   url: string,
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ): Promise<ProviderPage> {
   if (provider === "soundcloud") return loadSoundCloudList(url, signal);
   if (provider === "spotify") return loadSpotifyList({ url }, signal);
   if (provider === "youtube") return loadYouTubePlaylist(url, signal);
   if (provider === "bandcamp")
-    return bandcampFanUrl(url) ? loadBandcampFan(url, signal) : loadBandcampAlbum(url, signal);
+    return bandcampFanUrl(url)
+      ? loadBandcampFan(url, signal)
+      : loadBandcampAlbum(url, signal);
   if (provider === "raiplay") return loadRaiPlayProgramme(url, signal);
-  if (provider === "streamingcommunity") return streamingCommunityList(url, signal);
+  if (provider === "streamingcommunity")
+    return streamingCommunityList(url, signal);
   if (provider === "movies123") return loadMovies123List(url, signal);
   if (provider === "animesaturn") return loadAnimeSaturnList(url, signal);
   if (provider === "animeunity") return loadAnimeUnityList(url, signal);
@@ -191,16 +210,18 @@ export async function loadProviderList(
   if (provider === "archives") return loadArchiveList(url, signal);
   const page = await browseTwitch({ url }, signal);
   const items = page.items.filter((item) => item.kind === "media");
-  if (!items.length) throw new ProviderError("Couch can't play this Twitch list.", 404);
+  if (!items.length)
+    throw new ProviderError("Couch can't play this Twitch list.", 404);
   return { ...page, items };
 }
 
 export function startProviderList(
   provider: ProviderId,
   url: string,
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ): Promise<ProviderPage & { more?: Promise<FanListRest> }> {
-  if (provider === "bandcamp" && bandcampFanUrl(url)) return startBandcampFan(url, signal);
+  if (provider === "bandcamp" && bandcampFanUrl(url))
+    return startBandcampFan(url, signal);
   return loadProviderList(provider, url, signal);
 }
 
@@ -226,15 +247,22 @@ export function createProviders({
       items
         .filter((item) => item.provider === "twitch" && item.kind === "channel")
         .map((item) => item.url)
-        .sort(),
+        .sort()
     );
     if (key === "[]") return items;
     if (asked?.key !== key || asked.expires < Date.now()) {
       asked = { key, expires: Date.now() + 20_000 };
-      void liveChannels(items, AbortSignal.any([AbortSignal.timeout(3_000), shutdown.signal]))
+      void liveChannels(
+        items,
+        AbortSignal.any([AbortSignal.timeout(3_000), shutdown.signal])
+      )
         .catch((): typeof channels => new Map())
         .then((now) => {
-          if (closed || JSON.stringify([...now]) === JSON.stringify([...channels])) return;
+          if (
+            closed ||
+            JSON.stringify([...now]) === JSON.stringify([...channels])
+          )
+            return;
           channels = now;
           onChange();
         });
@@ -242,12 +270,16 @@ export function createProviders({
     return items.map((item) =>
       item.provider === "twitch" && channels.has(item.url)
         ? { ...item, ...channels.get(item.url) }
-        : item,
+        : item
     );
   }
   const pending = new Map<
     string,
-    { promise: Promise<ProviderPage>; controller: AbortController; waiters: number }
+    {
+      promise: Promise<ProviderPage>;
+      controller: AbortController;
+      waiters: number;
+    }
   >();
   const shutdown = new AbortController();
   const waiting: Array<() => void> = [];
@@ -268,10 +300,13 @@ export function createProviders({
     else active--;
   }
   const wrongMethod = (allow: string) =>
-    Response.json({ error: "Method not allowed." }, { status: 405, headers: { Allow: allow } });
+    Response.json(
+      { error: "Method not allowed." },
+      { status: 405, headers: { Allow: allow } }
+    );
   function cachedItem(
     url: string,
-    collection?: Pick<NonNullable<ProviderItem["collection"]>, "url" | "index">,
+    collection?: Pick<NonNullable<ProviderItem["collection"]>, "url" | "index">
   ): ProviderItem | undefined {
     for (const { page, expires } of [...cache.values()].reverse()) {
       if (expires > Date.now()) {
@@ -281,27 +316,33 @@ export function createProviders({
             item.url === url &&
             (!collection ||
               (item.collection?.url === collection.url &&
-                item.collection.index === collection.index)),
+                item.collection.index === collection.index))
         );
         if (item) return item;
       }
     }
   }
 
-  function normalizeChannelFavorite(provider: ProviderId, url: string, page: ProviderPage) {
+  function normalizeChannelFavorite(
+    provider: ProviderId,
+    url: string,
+    page: ProviderPage
+  ) {
     const resolved = page.item;
     if (
       provider !== "youtube" ||
       !url ||
       resolved?.provider !== "youtube" ||
       resolved.kind !== "channel" ||
-      !/^https:\/\/www\.youtube\.com\/channel\/UC[A-Za-z0-9_-]{22}$/.test(resolved.url)
+      !/^https:\/\/www\.youtube\.com\/channel\/UC[A-Za-z0-9_-]{22}$/.test(
+        resolved.url
+      )
     )
       return;
     const id = providerItemId(provider, url);
     const row = db
       .query<{ item: string; position: number }, [string]>(
-        "SELECT item, position FROM provider_favorites WHERE id = ?",
+        "SELECT item, position FROM provider_favorites WHERE id = ?"
       )
       .get(id);
     if (!row) return;
@@ -317,7 +358,9 @@ export function createProviders({
       canonical.id === id
         ? null
         : db
-            .query<{ item: string }, [string]>("SELECT item FROM provider_favorites WHERE id = ?")
+            .query<{ item: string }, [string]>(
+              "SELECT item FROM provider_favorites WHERE id = ?"
+            )
             .get(canonical.id);
     let existing: ProviderItem | undefined;
     try {
@@ -326,20 +369,23 @@ export function createProviders({
     const title = youtubeChannelTitle(
       [previous.url, canonical.url],
       previous.title,
-      canonical.title,
+      canonical.title
     );
     const item = savedItem({
       ...canonical,
       ...previous,
       ...existing,
       url: canonical.url,
-      title: existing ? youtubeChannelTitle(existing.url, existing.title, title) : title,
+      title: existing
+        ? youtubeChannelTitle(existing.url, existing.title, title)
+        : title,
     });
     if (item.id === id && item.title === previous.title) return;
     db.transaction(() => {
-      if (item.id !== id) db.query("DELETE FROM provider_favorites WHERE id = ?").run(id);
+      if (item.id !== id)
+        db.query("DELETE FROM provider_favorites WHERE id = ?").run(id);
       db.query(
-        "INSERT INTO provider_favorites (id, item, position) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET item = excluded.item",
+        "INSERT INTO provider_favorites (id, item, position) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET item = excluded.item"
       ).run(item.id, JSON.stringify(item), row.position);
     })();
     onChange();
@@ -347,7 +393,9 @@ export function createProviders({
 
   const favorites = () =>
     db
-      .query<{ item: string }, []>("SELECT item FROM provider_favorites ORDER BY position, rowid")
+      .query<{ item: string }, []>(
+        "SELECT item FROM provider_favorites ORDER BY position, rowid"
+      )
       .all()
       .flatMap((row) => {
         try {
@@ -359,12 +407,14 @@ export function createProviders({
 
   let feedsRestUntil = 0;
   const feed = (url: string, signal: AbortSignal) =>
-    newestYouTube(url, withDeadline(signal, newestTime)).catch((error): ProviderItem[] => {
-      signal.throwIfAborted();
-      const isGone = error instanceof ProviderError && error.status === 404;
-      if (!isGone) feedsRestUntil = Date.now() + 60 * 60_000;
-      return [];
-    });
+    newestYouTube(url, withDeadline(signal, newestTime)).catch(
+      (error): ProviderItem[] => {
+        signal.throwIfAborted();
+        const isGone = error instanceof ProviderError && error.status === 404;
+        if (!isGone) feedsRestUntil = Date.now() + 60 * 60_000;
+        return [];
+      }
+    );
 
   return {
     take(asked: Parameters<Take>[0]) {
@@ -384,29 +434,43 @@ export function createProviders({
       favorites()
         .filter(publishes)
         .map((page) => ({ ...page, id: pageItemId(page.provider, page.url) })),
-    async latest({ provider, url }: ProviderItem, signal: AbortSignal): Promise<Latest> {
-      const page = (url: string) => browse[provider]({ url }, withDeadline(signal, newestTime));
+    async latest(
+      { provider, url }: ProviderItem,
+      signal: AbortSignal
+    ): Promise<Latest> {
+      const page = (url: string) =>
+        browse[provider]({ url }, withDeadline(signal, newestTime));
       const media = (items: ProviderItem[]) =>
         items.filter((item) => item.kind === "media" && !item.live);
       if (provider === "youtube") {
-        const dated = feedsRestUntil > Date.now() ? [] : await feed(url, signal);
-        const items = dated.length ? dated : media((await page(`${url}/videos`)).items);
+        const dated =
+          feedsRestUntil > Date.now() ? [] : await feed(url, signal);
+        const items = dated.length
+          ? dated
+          : media((await page(`${url}/videos`)).items);
         return { items, isWhole: false };
       }
       const all = await page(url);
-      const isSeries = provider === "raiplay" || provider === "streamingcommunity";
+      const isSeries =
+        provider === "raiplay" || provider === "streamingcommunity";
       const part = isSeries ? newestPart(all) : undefined;
       const list = part ? await page(part.url) : all;
       const { items, nextCursor } =
         provider === "raiplay" && part && list.nextCursor
-          ? await loadRaiPlayProgramme(part.url, withDeadline(signal, newestTime)).catch(() => list)
+          ? await loadRaiPlayProgramme(
+              part.url,
+              withDeadline(signal, newestTime)
+            ).catch(() => list)
           : list;
       const latest = provider === "bandcamp" ? items : media(items);
       return {
         items:
           provider === "streamingcommunity"
             ? latest
-                .map((item) => ({ ...item, id: mediaIdentity(item.url) ?? item.id }))
+                .map((item) => ({
+                  ...item,
+                  id: mediaIdentity(item.url) ?? item.id,
+                }))
                 .toReversed()
             : latest,
         isWhole: !nextCursor,
@@ -415,7 +479,8 @@ export function createProviders({
     async handle(request: Request, authorize = () => {}): Promise<Response> {
       const { pathname, searchParams } = new URL(request.url);
       try {
-        if (closed) throw new ProviderError("The provider catalog is closing.", 503);
+        if (closed)
+          throw new ProviderError("The provider catalog is closing.", 503);
         if (pathname === "/api/providers/favorites") {
           if (request.method === "GET")
             return Response.json({
@@ -423,52 +488,74 @@ export function createProviders({
               places: placesIn(db, "provider"),
             });
           if (request.method !== "POST") return wrongMethod("GET, POST");
-          if (request.headers.get("Content-Type")?.split(";")[0]?.trim() !== "application/json")
+          if (
+            request.headers.get("Content-Type")?.split(";")[0]?.trim() !==
+            "application/json"
+          )
             throw new ProviderError("Send a JSON object.", 400);
           const body: unknown = await request.json().catch(() => {
             throw new ProviderError("Invalid JSON body.", 400);
           });
           authorize();
-          if (!Predicate.isObject(body)) throw new ProviderError("Send a JSON object.", 400);
+          if (!Predicate.isObject(body))
+            throw new ProviderError("Send a JSON object.", 400);
           const item = savedItem(body.item);
-          if (closed) throw new ProviderError("The provider catalog is closing.", 503);
-          const isNew = !db.query("SELECT 1 FROM provider_favorites WHERE id = ?").get(item.id);
+          if (closed)
+            throw new ProviderError("The provider catalog is closing.", 503);
+          const isNew = !db
+            .query("SELECT 1 FROM provider_favorites WHERE id = ?")
+            .get(item.id);
           if (
             isNew &&
             db
-              .query<{ count: number }, []>("SELECT COUNT(*) AS count FROM provider_favorites")
+              .query<{ count: number }, []>(
+                "SELECT COUNT(*) AS count FROM provider_favorites"
+              )
               .get()!.count >= 500
           )
-            throw new ProviderError("Saved is full (500). Remove something first.", 400);
+            throw new ProviderError(
+              "Saved is full (500). Remove something first.",
+              400
+            );
           db.query(
-            "INSERT INTO provider_favorites (id, item, position) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET item = excluded.item",
+            "INSERT INTO provider_favorites (id, item, position) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET item = excluded.item"
           ).run(item.id, JSON.stringify(item), topPlace(db));
           onChange();
           return Response.json({ item, isNew });
         }
-        const favorite = /^\/api\/providers\/favorites\/([\w-]{1,100})$/.exec(pathname);
+        const favorite = /^\/api\/providers\/favorites\/([\w-]{1,100})$/.exec(
+          pathname
+        );
         if (favorite) {
           if (request.method !== "DELETE") return wrongMethod("DELETE");
-          if (db.query("DELETE FROM provider_favorites WHERE id = ?").run(favorite[1]!).changes)
+          if (
+            db
+              .query("DELETE FROM provider_favorites WHERE id = ?")
+              .run(favorite[1]!).changes
+          )
             onChange();
           return new Response(null, { status: 204 });
         }
-        const preview = /^\/api\/providers\/streamingcommunity\/titles\/(\d{1,8})$/.exec(pathname);
+        const preview =
+          /^\/api\/providers\/streamingcommunity\/titles\/(\d{1,8})$/.exec(
+            pathname
+          );
         if (preview) {
           if (request.method !== "GET") return wrongMethod("GET");
           return Response.json(
             await streamingCommunityPreview(
               Number(preview[1]),
               await streamingCommunityOrigin(),
-              AbortSignal.any([request.signal, shutdown.signal]),
-            ),
+              AbortSignal.any([request.signal, shutdown.signal])
+            )
           );
         }
         const match =
           /^\/api\/providers\/(youtube|twitch|raiplay|bandcamp|soundcloud|streamingcommunity|movies123|animesaturn|animeunity|mixcloud|archives|spotify)\/items$/.exec(
-            pathname,
+            pathname
           );
-        if (!match) return Response.json({ error: "Not found." }, { status: 404 });
+        if (!match)
+          return Response.json({ error: "Not found." }, { status: 404 });
         if (request.method !== "GET") return wrongMethod("GET");
         const provider = match[1] as ProviderId;
         const query = searchParams.get("q")?.trim() ?? "";
@@ -478,7 +565,9 @@ export function createProviders({
           query.length > 200 ||
           url.length > 4096 ||
           cursor.length > 4096 ||
-          [query, url, cursor].some((value) => /[\u0000-\u001f\u007f]/.test(value))
+          [query, url, cursor].some((value) =>
+            /[\u0000-\u001f\u007f]/.test(value)
+          )
         )
           throw new ProviderError("This search is too long.", 400);
         const key = JSON.stringify([provider, query, url, cursor]);
@@ -488,8 +577,15 @@ export function createProviders({
           return Response.json(cached.page);
         }
         const track =
-          provider === "soundcloud" && url && !query && !cursor ? cachedItem(url) : undefined;
-        if (track) return Response.json({ title: track.title, item: track, items: [track] });
+          provider === "soundcloud" && url && !query && !cursor
+            ? cachedItem(url)
+            : undefined;
+        if (track)
+          return Response.json({
+            title: track.title,
+            item: track,
+            items: [track],
+          });
         const callerSignal = AbortSignal.any([request.signal, shutdown.signal]);
         callerSignal.throwIfAborted();
         let work = pending.get(key);
@@ -504,7 +600,7 @@ export function createProviders({
                 ...(url ? { url } : {}),
                 ...(cursor ? { cursor } : {}),
               },
-              signal,
+              signal
             );
             signal.throwIfAborted();
             if (cache.size >= 100) cache.delete(cache.keys().next().value!);
@@ -517,7 +613,8 @@ export function createProviders({
           const promise = takeTurn()
             .then(() => read().finally(endTurn))
             .finally(() => {
-              if (pending.get(key)?.controller === controller) pending.delete(key);
+              if (pending.get(key)?.controller === controller)
+                pending.delete(key);
             });
           work = { promise, controller, waiters: 0 };
           pending.set(key, work);
@@ -541,15 +638,21 @@ export function createProviders({
         }
       } catch (error) {
         if (error instanceof ProviderError || error instanceof ControllerError)
-          return Response.json({ error: error.message }, { status: error.status });
+          return Response.json(
+            { error: error.message },
+            { status: error.status }
+          );
         if (error instanceof ExtractionError)
           return Response.json({ error: error.message }, { status: 502 });
         if (error instanceof DOMException && error.name === "TimeoutError")
           return Response.json(
             { error: "The website took too long to answer. Try again." },
-            { status: 502 },
+            { status: 502 }
           );
-        return Response.json({ error: "Couch couldn't load this. Try again." }, { status: 502 });
+        return Response.json(
+          { error: "Couch couldn't load this. Try again." },
+          { status: 502 }
+        );
       }
     },
     close() {

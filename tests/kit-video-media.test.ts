@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
+
 import type { MediaDelivery } from "@avoid.quest/sources";
-import { buildKitWebMedia, resolveVideoDelivery } from "../src/server/kit-video-media";
+
+import {
+  buildKitWebMedia,
+  resolveVideoDelivery,
+} from "../src/server/kit-video-media";
 import { catalogueTransport } from "../src/server/providers/http";
 import type { VideoDeliveryResult } from "../src/server/video-delivery";
 
@@ -18,17 +23,23 @@ describe("direct video delivery", () => {
         url,
         primary,
         video: [primary],
-        audio: [{ url: "file:///untrusted", protocol: "progressive", bitrate: 300 }],
+        audio: [
+          { url: "file:///untrusted", protocol: "progressive", bitrate: 300 },
+        ],
       },
     };
-    expect(resolveVideoDelivery(direct, { output: { picture: false, sound: true } }).source).toBe(
-      url,
-    );
+    expect(
+      resolveVideoDelivery(direct, { output: { picture: false, sound: true } })
+        .source
+    ).toBe(url);
   });
 
   test("chapters come with the media, or are asked for where they take a request", async () => {
     const url = "https://www.twitch.tv/videos/2911384262";
-    const primary = { url: "https://media.example/a.mp4", protocol: "progressive" } as const;
+    const primary = {
+      url: "https://media.example/a.mp4",
+      protocol: "progressive",
+    } as const;
     const chaptersOf = (delivery: Partial<MediaDelivery>) =>
       buildKitWebMedia({
         extractor: "test",
@@ -48,18 +59,20 @@ describe("direct video delivery", () => {
           data: {
             video: {
               moments: {
-                edges: [{ node: { description: "Chess", positionMilliseconds: 0 } }],
+                edges: [
+                  { node: { description: "Chess", positionMilliseconds: 0 } },
+                ],
               },
             },
           },
         }),
-      { preconnect: () => {} },
+      { preconnect: () => {} }
     );
     try {
       const ask = chaptersOf({ source: "twitch" });
-      expect(typeof ask === "function" && (await ask(AbortSignal.timeout(1000)))).toEqual([
-        { startSec: 0, title: "Chess" },
-      ]);
+      expect(
+        typeof ask === "function" && (await ask(AbortSignal.timeout(1000)))
+      ).toEqual([{ startSec: 0, title: "Chess" }]);
     } finally {
       catalogueTransport.fetch = fetch;
     }
@@ -67,13 +80,24 @@ describe("direct video delivery", () => {
 
   test("an audio-only item needs at least one usable rendition", () => {
     const url = "https://media.example/episode";
-    const invalid = { url: "file:///untrusted", protocol: "progressive" } as const;
-    const valid = { url: "https://media.example/audio.mp3", protocol: "progressive" } as const;
+    const invalid = {
+      url: "file:///untrusted",
+      protocol: "progressive",
+    } as const;
+    const valid = {
+      url: "https://media.example/audio.mp3",
+      protocol: "progressive",
+    } as const;
     const direct = { url, headers: {}, metadata: {}, subtitles: [] };
     const delivery = { source: "twitch", url, audio: [invalid] };
-    expect(() => resolveVideoDelivery({ ...direct, delivery })).toThrow(/can't play this link/);
+    expect(() => resolveVideoDelivery({ ...direct, delivery })).toThrow(
+      /can't play this link/
+    );
     expect(
-      resolveVideoDelivery({ ...direct, delivery: { ...delivery, audio: [invalid, valid] } }),
+      resolveVideoDelivery({
+        ...direct,
+        delivery: { ...delivery, audio: [invalid, valid] },
+      })
     ).toMatchObject({ source: valid.url, audioOnly: true });
   });
 
@@ -96,7 +120,7 @@ describe("direct video delivery", () => {
           ].join("\n"),
         },
       },
-      { quality: "best" },
+      { quality: "best" }
     );
     expect(media.hlsMaxHeight).toBe(1080);
     expect(media.videoQualities?.best).toBe("Up to 1080p");
@@ -107,11 +131,22 @@ describe("direct video delivery", () => {
       "https://ployan.me/hls/aaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbb-cccccccccccccccccccccccccccccccccc/master.m3u8";
     const direct: VideoDeliveryResult = {
       url: masterUrl,
-      headers: { Referer: "https://ployan.me/watch/", "User-Agent": "Mozilla/5.0" },
+      headers: {
+        Referer: "https://ployan.me/watch/",
+        "User-Agent": "Mozilla/5.0",
+      },
       metadata: { title: "7500", duration: 5520 },
       subtitles: [
-        { source: "https://ployan.me/sub/1234/en.vtt", title: "English", language: "en" },
-        { source: "https://ployan.me/sub/1234/it.vtt", title: "Italian", language: "it" },
+        {
+          source: "https://ployan.me/sub/1234/en.vtt",
+          title: "English",
+          language: "en",
+        },
+        {
+          source: "https://ployan.me/sub/1234/it.vtt",
+          title: "Italian",
+          language: "it",
+        },
       ],
       delivery: {
         source: "movies123",
@@ -120,12 +155,25 @@ describe("direct video delivery", () => {
         primary: {
           protocol: "hls",
           url: masterUrl,
-          requiredHeaders: { Referer: "https://ployan.me/watch/", "User-Agent": "Mozilla/5.0" },
+          requiredHeaders: {
+            Referer: "https://ployan.me/watch/",
+            "User-Agent": "Mozilla/5.0",
+          },
         },
         video: [
           { protocol: "hls", url: masterUrl },
-          { protocol: "hls", url: "https://ployan.me/hls/720.m3u8", height: 720, width: 1280 },
-          { protocol: "hls", url: "https://ployan.me/hls/480.m3u8", height: 480, width: 854 },
+          {
+            protocol: "hls",
+            url: "https://ployan.me/hls/720.m3u8",
+            height: 720,
+            width: 1280,
+          },
+          {
+            protocol: "hls",
+            url: "https://ployan.me/hls/480.m3u8",
+            height: 480,
+            width: 854,
+          },
         ],
       },
       manifest: {
@@ -134,7 +182,10 @@ describe("direct video delivery", () => {
       },
     };
 
-    const media = resolveVideoDelivery(direct, { quality: "480p", subtitleLanguage: "it" });
+    const media = resolveVideoDelivery(direct, {
+      quality: "480p",
+      subtitleLanguage: "it",
+    });
     expect(media.source).toBe(masterUrl);
     expect(media.hls).toBe(true);
     expect(media.hlsMaxHeight).toBe(480);
@@ -148,7 +199,9 @@ describe("direct video delivery", () => {
       referer: "https://ployan.me/watch/",
       "user-agent": "Mozilla/5.0",
     });
-    expect(media.subtitles?.map((track) => [track.title, track.language])).toEqual([
+    expect(
+      media.subtitles?.map((track) => [track.title, track.language])
+    ).toEqual([
       ["Italian", "it"],
       ["English", "en"],
     ]);
@@ -158,7 +211,10 @@ describe("direct video delivery", () => {
   test("converts pre-resolved progressive MP4 (AnimeSaturn) and VixCloud HLS (AnimeUnity) directly", () => {
     const mp4 = resolveVideoDelivery({
       url: "https://srv30.sake.streampeaker.org/DDL/ANIME/Show/01.mp4",
-      headers: { Referer: "https://animesaturn.ro/", "User-Agent": "Mozilla/5.0" },
+      headers: {
+        Referer: "https://animesaturn.ro/",
+        "User-Agent": "Mozilla/5.0",
+      },
       metadata: { title: "Show Episode 1" },
       subtitles: [],
       delivery: {
@@ -168,7 +224,10 @@ describe("direct video delivery", () => {
         primary: {
           protocol: "progressive",
           url: "https://srv30.sake.streampeaker.org/DDL/ANIME/Show/01.mp4",
-          requiredHeaders: { Referer: "https://animesaturn.ro/", "User-Agent": "Mozilla/5.0" },
+          requiredHeaders: {
+            Referer: "https://animesaturn.ro/",
+            "User-Agent": "Mozilla/5.0",
+          },
         },
         video: [
           {
@@ -178,7 +237,9 @@ describe("direct video delivery", () => {
         ],
       },
     });
-    expect(mp4.source).toBe("https://srv30.sake.streampeaker.org/DDL/ANIME/Show/01.mp4");
+    expect(mp4.source).toBe(
+      "https://srv30.sake.streampeaker.org/DDL/ANIME/Show/01.mp4"
+    );
     expect(mp4.hls).toBeUndefined();
     expect(mp4.videoQualities).toBeUndefined();
     expect(mp4.headers).toEqual({
@@ -191,10 +252,17 @@ describe("direct video delivery", () => {
     const animeUnity = resolveVideoDelivery(
       {
         url: vixMaster,
-        headers: { Referer: "https://vixcloud.cc/", "User-Agent": "Mozilla/5.0" },
+        headers: {
+          Referer: "https://vixcloud.cc/",
+          "User-Agent": "Mozilla/5.0",
+        },
         metadata: { title: "One Piece — Episode 1", duration: 1440 },
         subtitles: [
-          { source: "https://vixcloud.cc/sub/ita.vtt", title: "Italian", language: "ita" },
+          {
+            source: "https://vixcloud.cc/sub/ita.vtt",
+            title: "Italian",
+            language: "ita",
+          },
         ],
         delivery: {
           source: "animeunity",
@@ -203,7 +271,11 @@ describe("direct video delivery", () => {
           primary: { protocol: "hls", url: vixMaster },
           video: [
             { protocol: "hls", url: vixMaster },
-            { protocol: "hls", url: "https://vixcloud.cc/playlist/304645?type=video", height: 720 },
+            {
+              protocol: "hls",
+              url: "https://vixcloud.cc/playlist/304645?type=video",
+              height: 720,
+            },
           ],
         },
         manifest: {
@@ -216,7 +288,7 @@ describe("direct video delivery", () => {
           ].join("\n"),
         },
       },
-      { quality: "auto" },
+      { quality: "auto" }
     );
     expect(animeUnity.source).toBe(vixMaster);
     expect(animeUnity.hls).toBe(true);

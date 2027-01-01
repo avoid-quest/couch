@@ -5,7 +5,11 @@ export type CaptureSource = {
   kind: "screen" | "window";
   thumbnail?: string;
 };
-export type CaptureSelection = { kind: CaptureKind; sourceId?: string; audio?: boolean };
+export type CaptureSelection = {
+  kind: CaptureKind;
+  sourceId?: string;
+  audio?: boolean;
+};
 
 export const directUploadHeader = "couch-direct-upload";
 export type NativeBufferFrames = 120 | 256 | 512 | 1024;
@@ -46,4 +50,8 @@ export type NativeAudioInput = {
   nominalRate: 44100 | 48000;
   ownerHalBufferFrames: number;
 };
-export type AudioInput = { deviceId: string; label: string; nativeChannels?: number };
+export type AudioInput = {
+  deviceId: string;
+  label: string;
+  nativeChannels?: number;
+};

@@ -1,5 +1,7 @@
 import { TriangleAlert } from "lucide-react";
+
 import { cn } from "@/lib/utils";
+
 import { DeviceIcon } from "./DeviceIcon";
 
 export function DeviceName({
@@ -29,11 +31,16 @@ export function DeviceName({
             className={cn(
               "text-meta",
               failed
-                ? "flex items-start gap-1 text-foreground [overflow-wrap:anywhere]"
-                : "truncate text-muted-foreground in-data-highlighted:text-accent-foreground",
+                ? "text-foreground flex items-start gap-1 [overflow-wrap:anywhere]"
+                : "text-muted-foreground in-data-highlighted:text-accent-foreground truncate"
             )}
           >
-            {failed && <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />}
+            {failed && (
+              <TriangleAlert
+                aria-hidden="true"
+                className="mt-0.5 size-3.5 shrink-0"
+              />
+            )}
             {status}
           </span>
         )}

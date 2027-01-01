@@ -116,7 +116,7 @@ test("mpv cancels retired loads and preserves controls through cache stalls", ()
     player.close();
   `,
     ],
-    { cwd: new URL("../", import.meta.url), encoding: "utf8" },
+    { cwd: new URL("../", import.meta.url), encoding: "utf8" }
   );
   expect(result.stderr).toBe("");
   expect(result.status).toBe(0);

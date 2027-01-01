@@ -1,13 +1,15 @@
-import { freshRadioProgramme } from "../shared/radio";
-import { useRadioClock } from "@/radio-clock";
 import { useEffect } from "react";
+
+import { useRadioClock } from "@/radio-clock";
 import type { ClientSessionState } from "@/session/session";
+
+import { freshRadioProgramme } from "../shared/radio";
 
 function nativeWindowTitle(
   state: ClientSessionState | null,
   connected: boolean,
   fallbackName?: string,
-  now = Date.now(),
+  now = Date.now()
 ) {
   const name = state?.installationName ?? fallbackName;
   const current =
@@ -30,7 +32,7 @@ export function useNativeWindowTitle(
   nativeHost: boolean,
   state: ClientSessionState | null,
   connected: boolean,
-  fallbackName?: string,
+  fallbackName?: string
 ) {
   const now = useRadioClock([], state?.radioProgramme);
   const title = nativeWindowTitle(state, connected, fallbackName, now);

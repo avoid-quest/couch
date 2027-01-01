@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
-import WebSocket from "ws";
+
 import {
   AudioCodec,
   Identity,
@@ -12,10 +18,12 @@ import {
   SendspinClient,
   serverNowUs,
 } from "@sonn-audio/node-sendspin";
+import WebSocket from "ws";
+
+import { deviceId, loadDeviceId } from "../src/client/session/device-id";
+import { helper, startHelpers } from "../src/server/helpers";
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
-import { helper, startHelpers } from "../src/server/helpers";
-import { deviceId, loadDeviceId } from "../src/client/session/device-id";
 import type {
   Action,
   PlaybackCommand,
@@ -30,14 +38,19 @@ import { withState } from "./whole-state.fixture";
 export async function until(predicate: () => boolean) {
   const deadline = Date.now() + 15_000;
   while (!predicate()) {
-    if (Date.now() > deadline) throw new Error("Expected live playback state was not published.");
+    if (Date.now() > deadline)
+      throw new Error("Expected live playback state was not published.");
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
 
-export async function atOnce(page: { ask: () => Promise<void> }, predicate: () => boolean) {
+export async function atOnce(
+  page: { ask: () => Promise<void> },
+  predicate: () => boolean
+) {
   for (let answers = 0; !predicate(); answers++) {
-    if (answers === 20) throw new Error("Core told this page nothing of it at once.");
+    if (answers === 20)
+      throw new Error("Core told this page nothing of it at once.");
     await page.ask();
   }
 }
@@ -70,7 +83,9 @@ export async function liveFixture({
     executable = join(directory, executableName("ffmpeg"));
   const executables = nodeExecutables(directory, {
     workers: true,
-    ...(media ? { native: { path: executable, target: realFfmpeg!, log: encoderLog } } : {}),
+    ...(media
+      ? { native: { path: executable, target: realFfmpeg!, log: encoderLog } }
+      : {}),
   });
   let hub!: Awaited<ReturnType<typeof createHub>>;
   const sockets: WebSocket[] = [],
@@ -84,11 +99,12 @@ export async function liveFixture({
         captures.map(
           (capture) =>
             new Promise<void>((resolve) => {
-              if (capture.exitCode !== null || capture.signalCode !== null) return resolve();
+              if (capture.exitCode !== null || capture.signalCode !== null)
+                return resolve();
               capture.once("close", resolve);
               capture.kill("SIGKILL");
-            }),
-        ),
+            })
+        )
       );
       await Promise.all(speakers.map((speaker) => speaker.disconnect()));
     } finally {
@@ -142,13 +158,16 @@ else if (!process.argv.includes('pipe:0') && process.argv.includes('s16le')) {
 process.stdin.resume();
 setInterval(() => {}, 1000);
 `,
-      { mode: 0o755 },
+      { mode: 0o755 }
     );
     process.env.PATH = `${directory}${delimiter}${previousPath ?? ""}`;
     startHelpers(join(directory, "helpers"));
     await Promise.allSettled([helper("ffmpeg")]);
     const store = openStore(databasePath, true);
-    const hostIdentity = { id: Identity.generate().peerId, token: "h".repeat(64) };
+    const hostIdentity = {
+      id: Identity.generate().peerId,
+      token: "h".repeat(64),
+    };
     let identities: { key: Identity; id: string; token: string }[];
     try {
       identities = [
@@ -184,17 +203,25 @@ setInterval(() => {}, 1000);
       const identity = index === -1 ? hostIdentity : identities[index]!;
       const socket = new WebSocket(
         `${hub.origin.replace("http:", "ws:")}/api/ws?token=${identity.token}&device=${identity.id}${sharing}`,
-        { headers: { Origin: secure ? "https://receiver.example" : hub.origin } },
+        {
+          headers: { Origin: secure ? "https://receiver.example" : hub.origin },
+        }
       );
       sockets.push(socket);
       const messages: ServerMessage[] = [],
-        pending = new Map<string, (message: Extract<ServerMessage, { type: "result" }>) => void>();
+        pending = new Map<
+          string,
+          (message: Extract<ServerMessage, { type: "result" }>) => void
+        >();
       let state: SessionState | undefined,
         sequence = 0;
       await new Promise<void>((resolve, reject) => {
         socket.once("error", reject);
         socket.onmessage = (event) => {
-          const message = withState(socket, JSON.parse(String(event.data)) as ServerMessage);
+          const message = withState(
+            socket,
+            JSON.parse(String(event.data)) as ServerMessage
+          );
           messages.push(message);
           if (message.type === "state") {
             state = message.state;
@@ -214,8 +241,14 @@ setInterval(() => {}, 1000);
           socket.send(
             JSON.stringify({
               type: "player",
-              state: { ...state!.player, status: "playing", speed: 1, buffering: false, ...player },
-            }),
+              state: {
+                ...state!.player,
+                status: "playing",
+                speed: 1,
+                buffering: false,
+                ...player,
+              },
+            })
           ),
         get state() {
           return state!;
@@ -238,7 +271,8 @@ setInterval(() => {}, 1000);
           }),
         load: () => {
           const message = messages.findLast(
-            (message) => message.type === "player" && message.command.type === "load",
+            (message) =>
+              message.type === "player" && message.command.type === "load"
           );
           return message?.type === "player"
             ? (message.command as Extract<PlaybackCommand, { type: "load" }>)
@@ -260,14 +294,20 @@ setInterval(() => {}, 1000);
         if (message.type !== "livePeers") return;
         const open = uploads.get(message.sourceId);
         if (message.upload && !open) {
-          const upload = new WebSocket(uploadUrl(message.sourceId, uploadToken, device), {
-            headers: { Origin: hub.origin },
-          });
+          const upload = new WebSocket(
+            uploadUrl(message.sourceId, uploadToken, device),
+            {
+              headers: { Origin: hub.origin },
+            }
+          );
           sockets.push(upload);
           mine.add(upload);
           uploads.set(message.sourceId, upload);
           upload.once("open", () => {
-            uploadStarts.push({ sourceId: message.sourceId, at: performance.now() });
+            uploadStarts.push({
+              sourceId: message.sourceId,
+              at: performance.now(),
+            });
             if (!media) {
               upload.send(Buffer.from("fixture capture"));
               return;
@@ -299,7 +339,8 @@ setInterval(() => {}, 1000);
             upload.once("close", () => capture.kill("SIGKILL"));
           });
           upload.once("close", () => {
-            if (uploads.get(message.sourceId) === upload) uploads.delete(message.sourceId);
+            if (uploads.get(message.sourceId) === upload)
+              uploads.delete(message.sourceId);
           });
           upload.on("error", () => {});
         } else if (!message.upload && open) {
@@ -319,16 +360,19 @@ setInterval(() => {}, 1000);
       sourceId: string,
       device = 0,
       sample?: (position: number, channel: number) => number,
-      { sampleRate = 48000, channels = 2 } = {},
+      { sampleRate = 48000, channels = 2 } = {}
     ) => {
       await until(() =>
         client.messages.some(
           (message) =>
-            message.type === "livePeers" && message.sourceId === sourceId && message.upload,
-        ),
+            message.type === "livePeers" &&
+            message.sourceId === sourceId &&
+            message.upload
+        )
       );
       const demand = client.messages.findLast(
-        (message) => message.type === "livePeers" && message.sourceId === sourceId,
+        (message) =>
+          message.type === "livePeers" && message.sourceId === sourceId
       );
       const url = new URL(uploadUrl(sourceId, uploadToken, device));
       if (demand?.type === "livePeers" && demand.uploadId)
@@ -338,7 +382,12 @@ setInterval(() => {}, 1000);
       upload.on("error", () => {});
       await new Promise((resolve) => upload.once("open", resolve));
       upload.send(
-        JSON.stringify({ type: "start", generation: crypto.randomUUID(), offsetUs: 0, rttUs: 0 }),
+        JSON.stringify({
+          type: "start",
+          generation: crypto.randomUUID(),
+          offsetUs: 0,
+          rttUs: 0,
+        })
       );
       let sequence = 0;
       const origin = serverNowUs();
@@ -359,8 +408,11 @@ setInterval(() => {}, 1000);
           if (sample)
             for (let i = 0; i < frames * channels; i++)
               frame.writeFloatLE(
-                sample(sequence * frames + Math.floor(i / channels), i % channels),
-                40 + i * 4,
+                sample(
+                  sequence * frames + Math.floor(i / channels),
+                  i % channels
+                ),
+                40 + i * 4
               );
           upload.send(frame);
         }
@@ -370,7 +422,7 @@ setInterval(() => {}, 1000);
         upload.once("close", () => {
           clearInterval(timer);
           resolve();
-        }),
+        })
       );
       return {
         origin,
@@ -405,11 +457,16 @@ setInterval(() => {}, 1000);
           ? readFileSync(encoderLog, "utf8")
               .trim()
               .split("\n")
-              .map((line) => JSON.parse(line) as { pid: number; cwd: string; args: string })
+              .map(
+                (line) =>
+                  JSON.parse(line) as { pid: number; cwd: string; args: string }
+              )
           : [],
       restart: async () => {
         hubOptions.port = Number(new URL(hub.origin).port);
-        await Promise.all(speakers.splice(0).map((speaker) => speaker.disconnect()));
+        await Promise.all(
+          speakers.splice(0).map((speaker) => speaker.disconnect())
+        );
         await hub.close();
         for (const socket of sockets.splice(0)) socket.terminate();
         hub = await createHub(hubOptions);
@@ -417,7 +474,7 @@ setInterval(() => {}, 1000);
       publish: async (
         sourceId: string,
         kind: "screen" | "system-audio" | "microphone" = "screen",
-        audio = true,
+        audio = true
       ) => {
         assert.equal(
           (
@@ -430,28 +487,36 @@ setInterval(() => {}, 1000);
               video: kind === "screen",
             })
           ).ok,
-          true,
+          true
         );
       },
       speaker: async (
         index: number,
         codec = AudioCodec.PCM,
-        state?: Parameters<SendspinClient["sendPlayerState"]>[0],
+        state?: Parameters<SendspinClient["sendPlayerState"]>[0]
       ) => {
         const identity = identities[index]!,
           delays: number[] = [];
-        const speaker = new SendspinClient(identity.id, "Test speaker", [Roles.PLAYER], {
-          playerSupport: {
-            supported_formats: [{ codec, channels: 2, sample_rate: 48_000, bit_depth: 16 }],
-            buffer_capacity: 512 * 1024,
-            supported_commands: [PlayerCommand.SET_STATIC_DELAY],
-          },
-        });
+        const speaker = new SendspinClient(
+          identity.id,
+          "Test speaker",
+          [Roles.PLAYER],
+          {
+            playerSupport: {
+              supported_formats: [
+                { codec, channels: 2, sample_rate: 48_000, bit_depth: 16 },
+              ],
+              buffer_capacity: 512 * 1024,
+              supported_commands: [PlayerCommand.SET_STATIC_DELAY],
+            },
+          }
+        );
         speakers.push(speaker);
         chunks[index] = 0;
         speaker.addAudioChunkListener(() => chunks[index]!++);
         speaker.addServerCommandListener((command) => {
-          if (command.player?.command !== PlayerCommand.SET_STATIC_DELAY) return;
+          if (command.player?.command !== PlayerCommand.SET_STATIC_DELAY)
+            return;
           const delay = command.player.static_delay_ms!;
           delays.push(delay);
           speaker.setStaticDelayMs(delay);
@@ -459,7 +524,7 @@ setInterval(() => {}, 1000);
         });
         await speaker.connect(
           `${hub.origin.replace("http:", "ws:")}/api/audio/${identity.token}/sendspin`,
-          { timeoutMs: 15_000 },
+          { timeoutMs: 15_000 }
         );
         if (state) await speaker.sendPlayerState(state);
         return delays;
@@ -469,9 +534,13 @@ setInterval(() => {}, 1000);
         fetch(`${hub.origin}${path}`, {
           headers: {
             Authorization: `Bearer ${identities[0]!.token}`,
-            ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+            ...(body === undefined
+              ? {}
+              : { "Content-Type": "application/json" }),
           },
-          ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }),
+          ...(body === undefined
+            ? {}
+            : { method: "POST", body: JSON.stringify(body) }),
         }),
       subtitle: (playbackId: string) =>
         fetch(
@@ -483,7 +552,7 @@ setInterval(() => {}, 1000);
               "Content-Type": "application/octet-stream",
             },
             body: "WEBVTT\n\n00:00.000 --> 00:01.000\nHello",
-          },
+          }
         ),
       close,
     };

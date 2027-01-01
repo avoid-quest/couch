@@ -1,7 +1,14 @@
-import { DidntLoad, Problem } from "@/components/Problem";
-import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
-import { useEffect, useRef, useState } from "react";
+import {
+  Button,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  Spinner,
+  Confirm,
+} from "@avoid.quest/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+
 import { apiFetch, apiSend, type ApiCredentials } from "@/api/client";
 import {
   bluetoothQuery,
@@ -9,10 +16,15 @@ import {
   soundQuery,
   type ListedBluetoothState,
 } from "@/api/settings";
+import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
+import { DidntLoad, Problem } from "@/components/Problem";
 import { RowOptions } from "@/components/RowMenu";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { Button, Empty, EmptyDescription, EmptyHeader, Spinner, Confirm } from "@avoid.quest/ui";
-import type { BluetoothAction, BluetoothState } from "../../../../shared/bluetooth";
+
+import type {
+  BluetoothAction,
+  BluetoothState,
+} from "../../../../shared/bluetooth";
 import { createId } from "../../../session/session";
 
 type Change = (action: Omit<BluetoothAction, "owner">) => void;
@@ -25,9 +37,15 @@ export function BluetoothSettings({
   connected: boolean;
 }) {
   const queryClient = useQueryClient();
-  const bluetooth = useQuery({ ...bluetoothQuery(credentials), enabled: connected });
+  const bluetooth = useQuery({
+    ...bluetoothQuery(credentials),
+    enabled: connected,
+  });
   const sound = useQuery({ ...soundQuery(credentials), enabled: connected });
-  const [forgetting, setForgetting] = useState<{ address: string; name: string } | null>(null);
+  const [forgetting, setForgetting] = useState<{
+    address: string;
+    name: string;
+  } | null>(null);
   const operation = useRef<string | null>(null);
   const state = connected ? (bluetooth.data ?? null) : null;
   const send = (action: Omit<BluetoothAction, "owner">) =>
@@ -42,7 +60,10 @@ export function BluetoothSettings({
       )
         await send({ op: "cancel", token: state.operation.id });
       if (action.op !== "cancel") {
-        action.token = createId().replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+        action.token = createId().replace(
+          /^(.{8})(.{4})(.{4})(.{4})(.{12})$/,
+          "$1-$2-$3-$4-$5"
+        );
         operation.current = action.token;
       }
       return send(action);
@@ -50,11 +71,13 @@ export function BluetoothSettings({
     onSuccess: (result, action) =>
       queryClient.setQueryData<ListedBluetoothState>(
         bluetoothQuery(credentials).queryKey,
-        (previous) => bluetoothView(previous, result, action.op === "scan"),
+        (previous) => bluetoothView(previous, result, action.op === "scan")
       ),
   });
   const pending = mutation.isPending;
-  const problem = <Problem what="Bluetooth couldn't do this." error={mutation.error} />;
+  const problem = (
+    <Problem what="Bluetooth couldn't do this." error={mutation.error} />
+  );
   useEffect(
     () => () => {
       if (operation.current)
@@ -62,10 +85,12 @@ export function BluetoothSettings({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           keepalive: true,
-          body: JSON.stringify({ action: { op: "cancel", token: operation.current } }),
+          body: JSON.stringify({
+            action: { op: "cancel", token: operation.current },
+          }),
         }).catch(() => {});
     },
-    [credentials],
+    [credentials]
   );
 
   const change: Change = (action) => {
@@ -76,7 +101,10 @@ export function BluetoothSettings({
   const own = current?.id === operation.current;
   const searching = active && current?.kind === "scan";
   const deviceDisabled =
-    !connected || state?.adapter !== "available" || pending || (active && !(own && searching));
+    !connected ||
+    state?.adapter !== "available" ||
+    pending ||
+    (active && !(own && searching));
   const status = !current
     ? null
     : active
@@ -85,7 +113,8 @@ export function BluetoothSettings({
         : searching
           ? "Searching…"
           : current.message || "Connecting…"
-      : current.message || (current.kind === "scan" ? "Search done." : "Device updated.");
+      : current.message ||
+        (current.kind === "scan" ? "Search done." : "Device updated.");
 
   return (
     <>
@@ -108,22 +137,33 @@ export function BluetoothSettings({
           >
             <Button
               variant="secondary"
-              disabled={!connected || pending || (active && !(own && searching))}
+              disabled={
+                !connected || pending || (active && !(own && searching))
+              }
               onClick={() =>
-                change(own && searching ? { op: "cancel", token: current.id } : { op: "scan" })
+                change(
+                  own && searching
+                    ? { op: "cancel", token: current.id }
+                    : { op: "scan" }
+                )
               }
             >
               {searching && own ? "Stop" : "Search"}
             </Button>
           </SettingsRow>
         )}
-        {state?.adapter === "absent" && <Problem error="This computer has no Bluetooth." />}
+        {state?.adapter === "absent" && (
+          <Problem error="This computer has no Bluetooth." />
+        )}
         {state?.adapter === "blocked" && (
           <Problem error="Bluetooth is blocked. Turn off airplane mode." />
         )}
         {!state && connected && !bluetooth.error && <SettingsRowsSkeleton />}
         {status && (
-          <div role="status" className="flex flex-wrap items-center gap-3 text-sm">
+          <div
+            role="status"
+            className="flex flex-wrap items-center gap-3 text-sm"
+          >
             {active && <Spinner />}
             <span className="text-muted-foreground">{status}</span>
             {active && own && !searching && (
@@ -149,13 +189,17 @@ export function BluetoothSettings({
         {state?.adapter === "available" &&
           state.devices.map((device) => {
             const outputs =
-              sound.data?.outputs.filter((output) => output.bluetoothAddress === device.address) ??
-              [];
+              sound.data?.outputs.filter(
+                (output) => output.bluetoothAddress === device.address
+              ) ?? [];
             const selected =
-              sound.data?.routing?.selectedBluetoothAddress === device.address ||
-              outputs.some((output) => output.id === sound.data?.routing?.selectedOutput);
+              sound.data?.routing?.selectedBluetoothAddress ===
+                device.address ||
+              outputs.some(
+                (output) => output.id === sound.data?.routing?.selectedOutput
+              );
             const twin = state.devices.some(
-              (other) => other !== device && other.name === device.name,
+              (other) => other !== device && other.name === device.name
             );
             const label = [
               !device.available
@@ -176,7 +220,9 @@ export function BluetoothSettings({
                 key={device.address}
                 label={device.name}
                 description={label}
-                problem={mutation.variables?.device === device.address && problem}
+                problem={
+                  mutation.variables?.device === device.address && problem
+                }
               >
                 <Button
                   variant="secondary"
@@ -185,7 +231,10 @@ export function BluetoothSettings({
                   onClick={() =>
                     device.connected
                       ? change({ op: "disconnect", device: device.address })
-                      : change({ op: device.paired ? "connect" : "pair", device: device.address })
+                      : change({
+                          op: device.paired ? "connect" : "pair",
+                          device: device.address,
+                        })
                   }
                 >
                   {device.connected ? "Disconnect" : "Connect"}

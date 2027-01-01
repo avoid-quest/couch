@@ -1,8 +1,13 @@
 import { useState } from "react";
-import { Problem } from "@/components/Problem";
+
 import { ChoiceRow } from "@/components/ChoiceRow";
+import { Problem } from "@/components/Problem";
+
 import { interfaceSizes } from "../../../../shared/appearance";
-import { saveRemoteInterfaceSize, useRemoteInterfaceSize } from "../../../interface-size";
+import {
+  saveRemoteInterfaceSize,
+  useRemoteInterfaceSize,
+} from "../../../interface-size";
 
 const sizeChoices = interfaceSizes.map((size) => ({
   value: String(size.value),
@@ -22,7 +27,13 @@ export function DeviceTextSize() {
       value={String(size)}
       options={sizeChoices}
       onValueChange={(value) => void change(value)}
-      problem={<Problem error={unsaved && "It works for now, but this browser didn't keep it."} />}
+      problem={
+        <Problem
+          error={
+            unsaved && "It works for now, but this browser didn't keep it."
+          }
+        />
+      }
     />
   );
 }

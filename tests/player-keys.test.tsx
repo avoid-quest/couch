@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, expect, mock, test } from "bun:test";
+
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -20,7 +21,8 @@ let wayOn: Place | null = null;
 const root = {
   current: {
     contains: () => true,
-    querySelector: (selector: string) => (selector.includes("player-status") ? wayOn : pause),
+    querySelector: (selector: string) =>
+      selector.includes("player-status") ? wayOn : pause,
   },
 };
 let onKey = (_event: object) => {};
@@ -37,14 +39,18 @@ Object.assign(globalThis, {
   HTMLElement: Place,
   requestAnimationFrame: (callback: () => void) => callback(),
   window: {
-    addEventListener: (_type: string, listener: typeof onKey) => (onKey = listener),
+    addEventListener: (_type: string, listener: typeof onKey) =>
+      (onKey = listener),
     removeEventListener() {},
   },
 });
 afterAll(() => void Object.assign(globalThis, real));
 
 const react = await import("react");
-void mock.module("react", () => ({ ...react, useEffect: (effect: () => void) => effect() }));
+void mock.module("react", () => ({
+  ...react,
+  useEffect: (effect: () => void) => effect(),
+}));
 const video = await import("@avoid.quest/ui/video");
 const passedOn: string[] = [];
 void mock.module("@avoid.quest/ui/video", () => ({
@@ -52,13 +58,19 @@ void mock.module("@avoid.quest/ui/video", () => ({
   usePictureKey: () => (key: string) => !!passedOn.push(key),
 }));
 const identity = await import("../src/client/session/device-id");
-void mock.module("../src/client/session/device-id", () => ({ ...identity, deviceId: () => "tv" }));
+void mock.module("../src/client/session/device-id", () => ({
+  ...identity,
+  deviceId: () => "tv",
+}));
 let playing: Record<string, unknown> = {};
-void mock.module("../src/client/sections/now/usePlaying", () => ({ usePlaying: () => playing }));
+void mock.module("../src/client/sections/now/usePlaying", () => ({
+  usePlaying: () => playing,
+}));
 void mock.module("../src/client/sections/shell/shell-context", () => ({
   useShell: () => ({ leavePlayer() {} }),
 }));
-const { usePlayerKeys } = await import("../src/client/sections/now/usePlayerKeys");
+const { usePlayerKeys } =
+  await import("../src/client/sections/now/usePlayerKeys");
 
 const plays = ({ status = "playing", volume = 50, muted = false } = {}) => ({
   available: true,
@@ -66,15 +78,34 @@ const plays = ({ status = "playing", volume = 50, muted = false } = {}) => ({
   connected: true,
   osd: true,
   tvPresentation: true,
-  player: { playbackId: "film", status, seekable: status === "playing", volume },
+  player: {
+    playbackId: "film",
+    status,
+    seekable: status === "playing",
+    volume,
+  },
   run: async () => true,
   state: {
     controlling: "tv",
     controls: { programme: true, queue: true, seek: true },
     currentEntryId: "film",
-    devices: [{ id: "tv", name: "TV", online: true, sharing: { audio: true }, volume, muted }],
+    devices: [
+      {
+        id: "tv",
+        name: "TV",
+        online: true,
+        sharing: { audio: true },
+        volume,
+        muted,
+      },
+    ],
     outputs: [{ deviceId: "tv", picture: true, sound: true }],
-    player: { playbackId: "film", status, seekable: status === "playing", volume },
+    player: {
+      playbackId: "film",
+      status,
+      seekable: status === "playing",
+      volume,
+    },
     queue: [
       { id: "film", title: "Film", source: "web:https://example.com/film" },
       { id: "song", title: "Song", source: "web:https://example.com/song" },
@@ -110,7 +141,11 @@ function press(key: string) {
       info: false,
       infoOverPicture: false,
       closeInfo: nothing,
-      fullscreen: { supported: false, fullscreen: false, toggle: async () => {} },
+      fullscreen: {
+        supported: false,
+        fullscreen: false,
+        toggle: async () => {},
+      },
     });
     return null;
   }
@@ -137,7 +172,8 @@ test("from there Down opens Up next, Up goes to the controls, and the rest is th
   playing = plays({ status: "error" });
   wayOn = tryAgain;
   page.activeElement = tryAgain;
-  for (const key of ["Enter", "ArrowLeft", "ArrowRight"]) expect(press(key)).toBe(tryAgain);
+  for (const key of ["Enter", "ArrowLeft", "ArrowRight"])
+    expect(press(key)).toBe(tryAgain);
   expect(opened).not.toHaveBeenCalled();
   press("ArrowDown");
   expect(opened).toHaveBeenCalledTimes(1);

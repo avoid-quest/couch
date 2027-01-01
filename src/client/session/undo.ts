@@ -21,11 +21,16 @@ export type UndoPlan =
       expectedCurrent: string | null;
       expectedQueueIds: string[];
       resume: Resume;
-      removed: { entryIds: string[]; token: string; beforeEntryId: string | null };
+      removed: {
+        entryIds: string[];
+        token: string;
+        beforeEntryId: string | null;
+      };
     };
 
 function resume(state: SessionState): Resume {
-  return state.currentEntryId && ["loading", "playing", "paused"].includes(state.player.status)
+  return state.currentEntryId &&
+    ["loading", "playing", "paused"].includes(state.player.status)
     ? {
         entryId: state.currentEntryId,
         playbackId: state.player.playbackId,
@@ -39,7 +44,7 @@ function resume(state: SessionState): Resume {
 export function undoPlan(
   action: Action,
   before: SessionState,
-  after: SessionState,
+  after: SessionState
 ): UndoPlan | null {
   if (action.type === "stop") {
     const stoppedId = resume(before)?.playbackId;
@@ -48,7 +53,9 @@ export function undoPlan(
       : null;
   }
   if (action.type === "remove") {
-    const index = before.queue.findIndex((entry) => entry.id === action.entryId);
+    const index = before.queue.findIndex(
+      (entry) => entry.id === action.entryId
+    );
     if (
       index < 0 ||
       after.queue.some((entry) => entry.id === action.entryId) ||
@@ -57,7 +64,8 @@ export function undoPlan(
       return null;
     return {
       text: "Removed",
-      expectedCurrent: before.currentEntryId === action.entryId ? null : before.currentEntryId,
+      expectedCurrent:
+        before.currentEntryId === action.entryId ? null : before.currentEntryId,
       expectedQueueIds: after.queue.map((entry) => entry.id),
       resume: before.currentEntryId === action.entryId ? resume(before) : null,
       removed: {
@@ -69,15 +77,25 @@ export function undoPlan(
   }
   if (action.type === "clearUpNext") {
     const kept = new Set(after.queue.map((entry) => entry.id));
-    const cleared = before.queue.filter((entry) => !kept.has(entry.id)).map((entry) => entry.id);
-    if (!cleared.length || !after.queueRemoval || after.queueRemoval.entryId !== cleared[0])
+    const cleared = before.queue
+      .filter((entry) => !kept.has(entry.id))
+      .map((entry) => entry.id);
+    if (
+      !cleared.length ||
+      !after.queueRemoval ||
+      after.queueRemoval.entryId !== cleared[0]
+    )
       return null;
     return {
       text: "Cleared",
       expectedCurrent: before.currentEntryId,
       expectedQueueIds: after.queue.map((entry) => entry.id),
       resume: null,
-      removed: { entryIds: cleared, token: after.queueRemoval.token, beforeEntryId: null },
+      removed: {
+        entryIds: cleared,
+        token: after.queueRemoval.token,
+        beforeEntryId: null,
+      },
     };
   }
   return null;
@@ -86,13 +104,16 @@ export function undoPlan(
 export const emptied = (
   before: SessionState,
   after: SessionState,
-  removal: SessionState["queueRemoval"],
+  removal: SessionState["queueRemoval"]
 ): SessionState =>
   removal && after.playback !== before.playback && !resume(before)
     ? { ...before, queue: [], queueRemoval: removal }
     : after;
 
-export function undoStands(plan: UndoPlan, playbackId: string | null | undefined) {
+export function undoStands(
+  plan: UndoPlan,
+  playbackId: string | null | undefined
+) {
   return (state: SessionState) => {
     const playback = state.playbacks?.find(({ id }) => id === playbackId);
     if (!playback) return false;
@@ -106,17 +127,22 @@ export function undoStands(plan: UndoPlan, playbackId: string | null | undefined
       );
     if (!isShown) return !plan.resume;
     return (
-      plan.expectedQueueIds.every((id, index) => state.queue[index]?.id === id) &&
+      plan.expectedQueueIds.every(
+        (id, index) => state.queue[index]?.id === id
+      ) &&
       (!plan.resume || state.currentEntryId === plan.expectedCurrent)
     );
   };
 }
 
-export const leftStands = (playbackId: string | null | undefined, deviceId: string) => {
+export const leftStands = (
+  playbackId: string | null | undefined,
+  deviceId: string
+) => {
   let isOut = false;
   return (state: SessionState) => {
     const isIn = !!state.playbacks?.some(({ outputs }) =>
-      outputs.some((output) => output.deviceId === deviceId),
+      outputs.some((output) => output.deviceId === deviceId)
     );
     isOut ||= !isIn;
     if (!isOut) return true;
@@ -129,7 +155,7 @@ export const justQueued = (
   before: SessionState,
   now: SessionState,
   known: ReadonlySet<string>,
-  isOwn: (by: NonNullable<QueueEntry["addedBy"]>) => boolean,
+  isOwn: (by: NonNullable<QueueEntry["addedBy"]>) => boolean
 ) => {
   const isSame =
     now.controlling === before.controlling &&
@@ -138,25 +164,31 @@ export const justQueued = (
     ({ id, addedBy }) =>
       !known.has(id) &&
       !before.queue.some((entry) => entry.id === id) &&
-      (addedBy ? isOwn(addedBy) : isSame),
+      (addedBy ? isOwn(addedBy) : isSame)
   );
 };
 
 export const queuedStands =
-  (entryIds: string[], playbackId: string | null | undefined) => (state: SessionState) => {
+  (entryIds: string[], playbackId: string | null | undefined) =>
+  (state: SessionState) => {
     if (state.playback !== playbackId)
       return !!state.playbacks?.some(({ id }) => id === playbackId);
     const cursor = state.queue.findIndex(
-      ({ id }) => id === (state.currentEntryId ?? state.queueCursorEntryId),
+      ({ id }) => id === (state.currentEntryId ?? state.queueCursorEntryId)
     );
-    return state.queue.slice(cursor + 1).some(({ id }) => entryIds.includes(id));
+    return state.queue
+      .slice(cursor + 1)
+      .some(({ id }) => entryIds.includes(id));
   };
 
 const ids = (state: SessionState) => state.queue.map((entry) => entry.id);
 const same = (a: string[], b: string[]) =>
   a.length === b.length && a.every((id, index) => id === b[index]);
 const changed = () => new Error("Up next changed meanwhile.");
-function assertCurrent(current: () => SessionState | null, expected: SessionState) {
+function assertCurrent(
+  current: () => SessionState | null,
+  expected: SessionState
+) {
   const state = current();
   if (
     !state ||
@@ -171,14 +203,22 @@ async function observe(
   beforeQueue: string[],
   beforeCurrent: string | null,
   expectedQueue: string[],
-  expectedCurrent: string | null,
+  expectedCurrent: string | null
 ) {
   const deadline = Date.now() + 3_000;
   while (Date.now() < deadline) {
     const state = current();
     if (!state) throw changed();
-    if (same(ids(state), expectedQueue) && state.currentEntryId === expectedCurrent) return state;
-    if (!same(ids(state), beforeQueue) || state.currentEntryId !== beforeCurrent) throw changed();
+    if (
+      same(ids(state), expectedQueue) &&
+      state.currentEntryId === expectedCurrent
+    )
+      return state;
+    if (
+      !same(ids(state), beforeQueue) ||
+      state.currentEntryId !== beforeCurrent
+    )
+      throw changed();
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
   throw new Error("Couldn't bring all of it back.");
@@ -187,7 +227,9 @@ async function observe(
 function reorderedForPlay(state: SessionState, entryId: string) {
   const queue = ids(state);
   const index = queue.indexOf(entryId);
-  const cursor = queue.indexOf(state.currentEntryId ?? state.queueCursorEntryId ?? "");
+  const cursor = queue.indexOf(
+    state.currentEntryId ?? state.queueCursorEntryId ?? ""
+  );
   if (index < 0) throw changed();
   return index > cursor + 1
     ? [
@@ -201,10 +243,12 @@ function reorderedForPlay(state: SessionState, entryId: string) {
 export async function applyUndo(
   plan: UndoPlan,
   command: (action: Action) => Promise<unknown>,
-  current: () => SessionState | null,
+  current: () => SessionState | null
 ) {
-  if ("stoppedId" in plan) return command({ type: "undoStop", stoppedId: plan.stoppedId });
-  if (!plan.resume) return command({ type: "restoreRemoved", token: plan.removed.token });
+  if ("stoppedId" in plan)
+    return command({ type: "undoStop", stoppedId: plan.stoppedId });
+  if (!plan.resume)
+    return command({ type: "restoreRemoved", token: plan.removed.token });
   let state = current();
   if (
     !state ||
@@ -222,15 +266,30 @@ export async function applyUndo(
   restored.splice(before, 0, ...plan.removed.entryIds);
   assertCurrent(current, state);
   await command({ type: "restoreRemoved", token: plan.removed.token });
-  state = await observe(current, prior, state.currentEntryId, restored, state.currentEntryId);
+  state = await observe(
+    current,
+    prior,
+    state.currentEntryId,
+    restored,
+    state.currentEntryId
+  );
   if (plan.resume) {
     const nextQueue = reorderedForPlay(state, plan.resume.entryId);
     const priorQueue = ids(state);
     const priorCurrent = state.currentEntryId;
     assertCurrent(current, state);
     await command({ type: "play", entryId: plan.resume.entryId });
-    state = await observe(current, priorQueue, priorCurrent, nextQueue, plan.resume.entryId);
-    if ((plan.resume.seekable && plan.resume.position > 1) || plan.resume.paused) {
+    state = await observe(
+      current,
+      priorQueue,
+      priorCurrent,
+      nextQueue,
+      plan.resume.entryId
+    );
+    if (
+      (plan.resume.seekable && plan.resume.position > 1) ||
+      plan.resume.paused
+    ) {
       const deadline = Date.now() + 10_000;
       let player = current()?.player;
       while (
@@ -250,7 +309,8 @@ export async function applyUndo(
       ) {
         assertCurrent(current, state);
         if (plan.resume.seekable && plan.resume.position > 1) {
-          if (!player.seekable) throw new Error("Couldn't bring all of it back.");
+          if (!player.seekable)
+            throw new Error("Couldn't bring all of it back.");
           await command({
             type: "seek",
             playbackId: player.playbackId,
@@ -258,7 +318,11 @@ export async function applyUndo(
           });
         }
         if (plan.resume.paused && player.status !== "paused")
-          await command({ type: "pause", playbackId: player.playbackId, paused: true });
+          await command({
+            type: "pause",
+            playbackId: player.playbackId,
+            paused: true,
+          });
       } else throw new Error("Couldn't bring all of it back.");
     }
   }

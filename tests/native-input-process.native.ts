@@ -1,4 +1,3 @@
-import electron from "electron";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -6,7 +5,10 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+
+import electron from "electron";
 import { WebSocketServer } from "ws";
+
 import { acceptCaptureUpload } from "../src/server/capture-ingest";
 
 const blockMs = 400;
@@ -21,14 +23,15 @@ for (const [entry, output] of [
     format: "esm",
     external: ["electron"],
   });
-  if (!result.success) throw new AggregateError(result.logs, `${entry} build failed`);
+  if (!result.success)
+    throw new AggregateError(result.logs, `${entry} build failed`);
   await Bun.write(join(directory, output), await result.outputs[0]!.text());
 }
 const executable = join(directory, "capture");
 writeFileSync(
   executable,
   `#!${process.execPath}\nvoid import(${JSON.stringify(pathToFileURL(resolve("tests/fixtures/native-capture-helper.mjs")).href)});\n`,
-  { mode: 0o700 },
+  { mode: 0o700 }
 );
 
 const server = createServer(),
@@ -41,8 +44,8 @@ sockets.on("connection", (socket) =>
       arrivals.push(performance.timeOrigin + performance.now());
       return true;
     },
-    (error) => console.error("ingest", error),
-  ),
+    (error) => console.error("ingest", error)
+  )
 );
 server.listen(0, "127.0.0.1");
 await once(server, "listening");
@@ -73,7 +76,7 @@ app.whenReady().then(async () => {
     await source.stop();
     app.exit(0);
   } catch (error) { console.error(error); app.exit(1); }
-});`,
+});`
 );
 
 async function run(inMain: boolean) {
@@ -86,10 +89,14 @@ async function run(inMain: boolean) {
       env,
       stdout: "pipe",
       stderr: "inherit",
-    },
+    }
   );
   const output = await new Response(child.stdout).text();
-  assert.equal(await child.exited, 0, `probe ${inMain ? "in main" : "in its process"} failed`);
+  assert.equal(
+    await child.exited,
+    0,
+    `probe ${inMain ? "in main" : "in its process"} failed`
+  );
   const block = output.match(/BLOCK (\d+) (\d+)/);
   assert.ok(block, "probe blocked main");
   const [start, end] = [Number(block[1]), Number(block[2])];
@@ -98,17 +105,25 @@ async function run(inMain: boolean) {
     if (arrivals[i]! > start - 100 && arrivals[i - 1]! < end + 100)
       gap = Math.max(gap, arrivals[i]! - arrivals[i - 1]!);
   console.log(
-    `${inMain ? "reader in main" : "reader process"}: ${arrivals.length} packets, main blocked ${end - start} ms, largest gap ${gap.toFixed(1)} ms`,
+    `${inMain ? "reader in main" : "reader process"}: ${arrivals.length} packets, main blocked ${end - start} ms, largest gap ${gap.toFixed(1)} ms`
   );
   return gap;
 }
 
 try {
-  assert.ok((await run(true)) > blockMs * 0.75, "the probe sees a stall when main reads");
-  assert.ok((await run(false)) < 50, "a blocked main doesn't stop the reader process's upload");
+  assert.ok(
+    (await run(true)) > blockMs * 0.75,
+    "the probe sees a stall when main reads"
+  );
+  assert.ok(
+    (await run(false)) < 50,
+    "a blocked main doesn't stop the reader process's upload"
+  );
   console.log("PASS: blocking main doesn't stop a native input's upload");
 } finally {
   for (const socket of sockets.clients) socket.terminate();
-  await new Promise<void>((done) => sockets.close(() => server.close(() => done())));
+  await new Promise<void>((done) =>
+    sockets.close(() => server.close(() => done()))
+  );
   rmSync(directory, { recursive: true, force: true });
 }

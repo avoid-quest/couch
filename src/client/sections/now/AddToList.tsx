@@ -1,12 +1,14 @@
-import { useState, type RefObject } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Input } from "@avoid.quest/ui";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type RefObject } from "react";
+
 import { apiSend } from "@/api/client";
 import { playlistQuery, playlistsQuery } from "@/api/playlists";
-import { Problem } from "@/components/Problem";
 import { Pane } from "@/components/Pane";
+import { Problem } from "@/components/Problem";
 import { useRemovals } from "@/sections/saved/removals";
 import { useOptionalSessionGate } from "@/session/session-context";
+
 import type { SavedPlaylist } from "../../../shared/playlists";
 import type { QueueEntry } from "../../../shared/protocol";
 import { usePlaying } from "./usePlaying";
@@ -28,7 +30,10 @@ export function AddToList({
   const session = useOptionalSessionGate();
   const removals = useRemovals(credentials);
   const [name, setName] = useState("");
-  const lists = useQuery({ ...playlistsQuery(credentials), enabled: open && connected });
+  const lists = useQuery({
+    ...playlistsQuery(credentials),
+    enabled: open && connected,
+  });
   const add = useMutation({
     mutationFn: ({ path, body }: Target) =>
       apiSend<{ playlist: SavedPlaylist }>(
@@ -36,7 +41,7 @@ export function AddToList({
         path,
         { ...body, entryId: entry?.id },
         "POST",
-        20_000,
+        20_000
       ),
     onSuccess: async ({ playlist: { id, revision, entries } }, { isNew }) => {
       onClose();
@@ -82,7 +87,9 @@ export function AddToList({
               }
             >
               <span className="truncate">{name}</span>
-              <span className="text-muted-foreground tabular-nums">{entryCount}</span>
+              <span className="text-muted-foreground tabular-nums">
+                {entryCount}
+              </span>
             </Button>
           </li>
         ))}
@@ -92,7 +99,12 @@ export function AddToList({
         onSubmit={(event) => {
           event.preventDefault();
           const list = name.trim();
-          if (list) add.mutate({ path: "/api/playlists", body: { name: list }, isNew: true });
+          if (list)
+            add.mutate({
+              path: "/api/playlists",
+              body: { name: list },
+              isNew: true,
+            });
         }}
       >
         <Input
@@ -102,11 +114,18 @@ export function AddToList({
           maxLength={80}
           onChange={(event) => setName(event.target.value)}
         />
-        <Button type="submit" disabled={!connected || add.isPending || !name.trim()}>
+        <Button
+          type="submit"
+          disabled={!connected || add.isPending || !name.trim()}
+        >
           Create
         </Button>
       </form>
-      <Problem className="pt-2" what="Couldn't add it." error={add.error ?? lists.error} />
+      <Problem
+        className="pt-2"
+        what="Couldn't add it."
+        error={add.error ?? lists.error}
+      />
     </Pane>
   );
 }

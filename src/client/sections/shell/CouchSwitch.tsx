@@ -1,5 +1,3 @@
-import { useRef, useState } from "react";
-import { Keyboard, Plus, ScreenShare } from "lucide-react";
 import {
   Button,
   CouchMark,
@@ -9,21 +7,26 @@ import {
   lazyPart,
   useIsDesktop,
 } from "@avoid.quest/ui";
+import { Keyboard, Plus, ScreenShare } from "lucide-react";
+import { useRef, useState } from "react";
+
 import { LoadBoundary } from "@/components/LoadBoundary";
-import { useSessionGate } from "@/session/session-context";
-import { useSettingsScope } from "@/sections/settings/settings-scope";
 import { deviceName } from "@/copy";
-import type { Credentials } from "@/session/session";
+import { useSettingsScope } from "@/sections/settings/settings-scope";
 import { mayShare, ShareButton } from "@/sections/share/ShareControl";
+import type { Credentials } from "@/session/session";
+import { useSessionGate } from "@/session/session-context";
 import { failed } from "@/toasts";
 
 const CouchChoice = lazyPart(() =>
   import("@/sections/settings/this-device/CouchChoice").then((loaded) => ({
     default: loaded.CouchChoice,
-  })),
+  }))
 );
 const PairingDialog = lazyPart(() =>
-  import("@/components/PairingDialog").then((loaded) => ({ default: loaded.PairingDialog })),
+  import("@/components/PairingDialog").then((loaded) => ({
+    default: loaded.PairingDialog,
+  }))
 );
 
 export function CouchSwitch({
@@ -62,13 +65,13 @@ export function CouchSwitch({
             inline ? (
               <Button
                 variant="link"
-                className="h-auto p-0 text-sm font-normal text-foreground underline"
+                className="text-foreground h-auto p-0 text-sm font-normal underline"
                 aria-label="Change Couch"
               />
             ) : (
               <Button
                 variant="ghost"
-                className="-ml-3 min-w-0 shrink gap-2.5 px-3 text-foreground"
+                className="text-foreground -ml-3 min-w-0 shrink gap-2.5 px-3"
                 aria-label={`${name}: ${status}`}
               />
             )
@@ -91,11 +94,14 @@ export function CouchSwitch({
         >
           {open && (
             <LoadBoundary title="Couch options didn't load">
-              <CouchChoice credentials={credentials} installationName={installationName} />
+              <CouchChoice
+                credentials={credentials}
+                installationName={installationName}
+              />
             </LoadBoundary>
           )}
           {!inline && !isDesktop && mayShare() && (
-            <ShareButton className="w-full justify-start gap-3 text-foreground">
+            <ShareButton className="text-foreground w-full justify-start gap-3">
               <ScreenShare aria-hidden="true" />
               Share screen or sound
             </ShareButton>
@@ -103,7 +109,7 @@ export function CouchSwitch({
           {canPair && (
             <Button
               variant="ghost"
-              className="w-full justify-start gap-3 text-foreground"
+              className="text-foreground w-full justify-start gap-3"
               onPointerEnter={PairingDialog.preload}
               onFocus={PairingDialog.preload}
               onClick={() => {
@@ -119,7 +125,7 @@ export function CouchSwitch({
           {onShortcuts && (
             <Button
               variant="ghost"
-              className="w-full justify-start gap-3 text-foreground"
+              className="text-foreground w-full justify-start gap-3"
               onClick={() => {
                 setOpen(false);
                 onShortcuts(trigger.current);
@@ -127,7 +133,7 @@ export function CouchSwitch({
             >
               <Keyboard aria-hidden="true" />
               Keyboard shortcuts
-              <kbd aria-hidden="true" className="ml-auto text-muted-foreground">
+              <kbd aria-hidden="true" className="text-muted-foreground ml-auto">
                 ?
               </kbd>
             </Button>

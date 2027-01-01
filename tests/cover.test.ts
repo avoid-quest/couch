@@ -1,12 +1,17 @@
 import { expect, test } from "bun:test";
+
 import type { SourceItem } from "@avoid.quest/sources";
+
 import { coverAt } from "../src/client/cover";
 import { sourceMetadata } from "../src/server/kit-video-media";
 import { providerMetadata } from "../src/server/provider-metadata";
 import { withProviderItem } from "../src/server/providers/http";
 import { sourceItem } from "../src/server/providers/source";
 
-const at = (width: number) => ({ url: `https://pictures.example/${width}.jpg`, width });
+const at = (width: number) => ({
+  url: `https://pictures.example/${width}.jpg`,
+  width,
+});
 const nts = [at(1600), at(800), at(400), at(200)];
 
 test("a cover without sizes, or with another picture's, keeps its one address", () => {
@@ -27,12 +32,21 @@ test("an item and its place in history carry their cover's sizes, when there are
     url: "https://www.nts.live/shows/bonobo/episodes/bonobo-24th-december-2026",
     images,
   });
-  expect(sourceMetadata(item(nts))).toMatchObject({ thumbnail: nts[0]!.url, images: nts });
+  expect(sourceMetadata(item(nts))).toMatchObject({
+    thumbnail: nts[0]!.url,
+    images: nts,
+  });
   expect(sourceMetadata(item(nts.slice(0, 1)))).not.toHaveProperty("images");
   const several = sourceItem("archives", item(nts));
   expect(several).toMatchObject({ thumbnail: nts[0]!.url, images: nts });
-  expect(providerMetadata(several)).toMatchObject({ thumbnail: nts[0]!.url, images: nts });
-  const one = sourceItem("archives", item([{ url: "https://pictures.example/one.jpg" }]));
+  expect(providerMetadata(several)).toMatchObject({
+    thumbnail: nts[0]!.url,
+    images: nts,
+  });
+  const one = sourceItem(
+    "archives",
+    item([{ url: "https://pictures.example/one.jpg" }])
+  );
   expect(one.thumbnail).toBe("https://pictures.example/one.jpg");
   expect(one).not.toHaveProperty("images");
   expect(providerMetadata(one)).not.toHaveProperty("images");
@@ -44,7 +58,7 @@ test("the item of an open page, which can be saved, has its cover in every size 
     "mixcloud",
     "https://www.mixcloud.com/NTSRadio/",
     "channel",
-    page,
+    page
   );
   expect(item).toMatchObject({ thumbnail: nts[0]!.url, images: nts });
 });

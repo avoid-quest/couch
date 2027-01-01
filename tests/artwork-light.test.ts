@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+
 import {
   contrast,
   cropOf,
@@ -33,7 +34,9 @@ test("the quietest ink keeps 4.5:1 over the light, whatever the picture", () => 
 test("a film between black bars has the shape of its picture, and a dark one keeps its own", () => {
   const picture = (isBar: (x: number, y: number) => boolean) =>
     Array.from({ length: 64 * 64 }, (_, index) =>
-      isBar(index % 64, Math.floor(index / 64)) ? [0, 0, 0, 255] : [120, 110, 60, 255],
+      isBar(index % 64, Math.floor(index / 64))
+        ? [0, 0, 0, 255]
+        : [120, 110, 60, 255]
     ).flat();
   const shape = (isBar: (x: number, y: number) => boolean) =>
     shapeWithin(16 / 9, cropOf(picture(isBar), 64));
@@ -67,7 +70,9 @@ test("a read that failed isn't kept as no light: the next showing reads the pict
         drawImage() {},
         putImageData() {},
         getImageData: (_x: number, _y: number, wide: number, high: number) => ({
-          data: Array.from({ length: wide * high }, () => [30, 60, 220, 255]).flat(),
+          data: Array.from({ length: wide * high }, () => [
+            30, 60, 220, 255,
+          ]).flat(),
         }),
       }),
       toDataURL: () => "data:image/png;base64,blue",
@@ -84,17 +89,25 @@ test("a read that failed isn't kept as no light: the next showing reads the pict
 
 test("a picture of a kind Core never reads is asked for once, and has no light", async () => {
   const globals = globalThis as unknown as Record<string, unknown>;
-  const saved = { fetch: globals.fetch, createImageBitmap: globals.createImageBitmap };
+  const saved = {
+    fetch: globals.fetch,
+    createImageBitmap: globals.createImageBitmap,
+  };
   let asked = 0;
   globals.fetch = async () => {
     asked++;
-    return Response.json({ error: "Couldn't read that picture." }, { status: 415 });
+    return Response.json(
+      { error: "Couldn't read that picture." },
+      { status: 415 }
+    );
   };
   globals.createImageBitmap = async () => ({ close() {} });
   try {
     const credentials = { origin: "http://couch.test", token: "token" };
     for (let showing = 0; showing < 2; showing++)
-      expect(await readArt("https://example.test/logo.svg", credentials)).toEqual({
+      expect(
+        await readArt("https://example.test/logo.svg", credentials)
+      ).toEqual({
         light: null,
         glare: { title: 1, top: 1 },
         crop: { across: 1, down: 1 },
@@ -107,15 +120,23 @@ test("a picture of a kind Core never reads is asked for once, and has no light",
 });
 
 test("pictures leave connections to Core for sound while their hosts don't answer, and those still shown turn up once they do", async () => {
-  const asked: { url: string; answer: (response: Response | Promise<Response>) => void }[] = [];
+  const asked: {
+    url: string;
+    answer: (response: Response | Promise<Response>) => void;
+  }[] = [];
   const { fetch } = globalThis;
   globalThis.fetch = ((url: string) =>
-    new Promise<Response>((answer) => asked.push({ url, answer }))) as unknown as typeof fetch;
+    new Promise<Response>((answer) =>
+      asked.push({ url, answer })
+    )) as unknown as typeof fetch;
   const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
   try {
     const credentials = { origin: "https://couch.test", token: "fixture" };
     const read = (name: number) => {
-      const { url, release } = readPicture(`https://img.example/${name}.jpg`, credentials);
+      const { url, release } = readPicture(
+        `https://img.example/${name}.jpg`,
+        credentials
+      );
       return { release, url: url.catch(() => "failed") };
     };
     const left = Array.from({ length: 8 }, (_, index) => read(index));
@@ -136,9 +157,9 @@ test("pictures leave connections to Core for sound while their hosts don't answe
       await settle();
       expect(asked).toHaveLength(Math.min(7, done + 4));
     }
-    expect(asked.slice(3).map(({ url }) => Number(/(\d+)\.jpg/.exec(url)?.[1]))).toEqual([
-      4, 8, 9, 10,
-    ]);
+    expect(
+      asked.slice(3).map(({ url }) => Number(/(\d+)\.jpg/.exec(url)?.[1]))
+    ).toEqual([4, 8, 9, 10]);
     for (const { url } of next) expect(await url).toStartWith("blob:");
     expect(await Promise.all(left.map(({ url }) => url))).toEqual([
       "failed",

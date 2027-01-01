@@ -1,14 +1,19 @@
+import { collectionLinks } from "@/collection-target";
+import {
+  collectionLocation,
+  itemLocation,
+  useDetailNavigation,
+} from "@/detail-navigation";
+import { cn } from "@/lib/utils";
 import { radioBrowseLocation, radioBrowseSources } from "@/radio-navigation";
 import { searchLocation } from "@/search-route";
+
+import type { CollectionLink, MediaCollection } from "../../shared/media";
 import { providerNames } from "../../shared/providers";
 import type { ProviderId } from "../../shared/providers";
-import { collectionLinks } from "@/collection-target";
-import { collectionLocation, itemLocation, useDetailNavigation } from "@/detail-navigation";
-import type { MenuAction } from "./RowMenu";
-import { ContentLink } from "./ContentLink";
-import type { CollectionLink, MediaCollection } from "../../shared/media";
 import { providerForUrl, raiPlaySeason } from "../../shared/providers";
-import { cn } from "@/lib/utils";
+import { ContentLink } from "./ContentLink";
+import type { MenuAction } from "./RowMenu";
 
 export type Related = {
   source?: string;
@@ -20,7 +25,7 @@ export type Related = {
 export function relatedLinks({ collection, creator, radio, source }: Related) {
   const creatorProvider = creator && providerForUrl(creator.url);
   const provider = (Object.keys(providerNames) as ProviderId[]).find(
-    (id) => providerNames[id] === source,
+    (id) => providerNames[id] === source
   );
   const radioSource = radioBrowseSources.find((value) => value === source);
   const sourceHref = provider
@@ -37,8 +42,14 @@ export function relatedLinks({ collection, creator, radio, source }: Related) {
           {
             title: creator.title,
             href: ["bandcamp", "soundcloud"].includes(creatorProvider)
-              ? searchLocation({ query: creator.title, source: providerNames[creatorProvider] })
-              : collectionLocation({ provider: creatorProvider, url: creator.url }),
+              ? searchLocation({
+                  query: creator.title,
+                  source: providerNames[creatorProvider],
+                })
+              : collectionLocation({
+                  provider: creatorProvider,
+                  url: creator.url,
+                }),
           },
         ]
       : []),
@@ -49,16 +60,24 @@ export function relatedLinks({ collection, creator, radio, source }: Related) {
             all.length > 1 &&
             /ContentSet-[a-f0-9-]+/i.test(item.url) &&
             /^puntate$/i.test(item.title.trim())
-          ),
+          )
       )
       .map((item) => ({
         title: item.title,
         href: collectionLocation(item),
       })),
-    ...(radio ? [{ title: radio.title, href: itemLocation("radio", radio.id) }] : []),
+    ...(radio
+      ? [{ title: radio.title, href: itemLocation("radio", radio.id) }]
+      : []),
   ]
-    .filter((link, index, all) => all.findIndex((other) => other.href === link.href) === index)
-    .filter((link, index, all) => all.findLastIndex((o) => o.title === link.title) === index);
+    .filter(
+      (link, index, all) =>
+        all.findIndex((other) => other.href === link.href) === index
+    )
+    .filter(
+      (link, index, all) =>
+        all.findLastIndex((o) => o.title === link.title) === index
+    );
   return { links, sourceHref };
 }
 
@@ -71,7 +90,10 @@ export function useRelatedMenu(related: Related | undefined): MenuAction[] {
   }));
 }
 
-export function MediaContext({ className, ...related }: Related & { className?: string }) {
+export function MediaContext({
+  className,
+  ...related
+}: Related & { className?: string }) {
   const { source } = related;
   const { links, sourceHref } = relatedLinks(related);
   if (!links.length && !source) return null;
@@ -79,8 +101,8 @@ export function MediaContext({ className, ...related }: Related & { className?: 
     <span
       data-media-context
       className={cn(
-        "flex min-w-0 flex-wrap items-center gap-x-3 text-sm text-muted-foreground",
-        className,
+        "text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-3 text-sm",
+        className
       )}
     >
       {source && !sourceHref && <span>{source}</span>}
@@ -88,7 +110,7 @@ export function MediaContext({ className, ...related }: Related & { className?: 
         <ContentLink
           key={link.href}
           href={link.href}
-          className="inline-flex min-h-8 max-w-full items-center break-words touch:min-h-11"
+          className="touch:min-h-11 inline-flex min-h-8 max-w-full items-center break-words"
         >
           {link.title}
         </ContentLink>
@@ -97,7 +119,8 @@ export function MediaContext({ className, ...related }: Related & { className?: 
   );
 }
 
-const sameName = (value?: string) => value?.replace(/\s+/g, " ").trim().toLocaleLowerCase();
+const sameName = (value?: string) =>
+  value?.replace(/\s+/g, " ").trim().toLocaleLowerCase();
 export function mediaSubtitle({
   subtitle,
   creator,
@@ -115,9 +138,12 @@ export function mediaSubtitle({
     creator && providerForUrl(creator.url) ? creator.title : undefined,
     ...collectionLinks(collection).map((item) => item.title),
   ].map(sameName);
-  const raiPlay = [url, source?.replace(/^web:/, ""), collection?.url, creator?.url].some(
-    (link) => !!link && providerForUrl(link) === "raiplay",
-  );
+  const raiPlay = [
+    url,
+    source?.replace(/^web:/, ""),
+    collection?.url,
+    creator?.url,
+  ].some((link) => !!link && providerForUrl(link) === "raiplay");
   const byline = raiPlay ? subtitle?.replace(raiPlaySeason, "") : subtitle;
   return byline && linked.includes(sameName(byline)) ? undefined : byline;
 }

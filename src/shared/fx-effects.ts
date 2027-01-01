@@ -14,15 +14,16 @@ const LEFT_OUT = {
 
 const NOT_FOR_NOW = {
   Gate: "Starts shut below -6 dB, which silences most films until its threshold is turned down",
-  Vocoder: "Turns speech into noise, and the panel has no choices to change what it listens to",
+  Vocoder:
+    "Turns speech into noise, and the panel has no choices to change what it listens to",
 };
 
 export const FX_EFFECTS = OPENDAW_EFFECTS.filter(
-  ({ type }) => !isContainerType(type) && !Object.hasOwn(LEFT_OUT, type),
+  ({ type }) => !isContainerType(type) && !Object.hasOwn(LEFT_OUT, type)
 );
 
 export const OFFERED_FX_EFFECTS = FX_EFFECTS.filter(
-  ({ type }) => !Object.hasOwn(NOT_FOR_NOW, type),
+  ({ type }) => !Object.hasOwn(NOT_FOR_NOW, type)
 );
 
 const bandSwitch = (effect: EffectConfig, { part }: NumberParameter) => {
@@ -36,12 +37,13 @@ export const isBandOff = (effect: EffectConfig, knob: NumberParameter) => {
 };
 
 const isBandLevel = (effect: EffectConfig, { key, part }: NumberParameter) =>
-  key === `${part}.${Object.hasOwn(effect, `${part}.gain`) ? "gain" : "frequency"}`;
+  key ===
+  `${part}.${Object.hasOwn(effect, `${part}.gain`) ? "gain" : "frequency"}`;
 
 export const turnKnob = (
   effect: EffectConfig,
   knob: NumberParameter,
-  value: number,
+  value: number
 ): EffectConfig => {
   const key = isBandLevel(effect, knob) ? bandSwitch(effect, knob) : undefined;
   return {

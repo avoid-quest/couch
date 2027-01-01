@@ -1,4 +1,8 @@
 import { expect, mock, test } from "bun:test";
+
+import type { MediaRow } from "@avoid.quest/ui";
+import type { SortableList } from "@avoid.quest/ui/sortable";
+import type { SeekBar } from "@avoid.quest/ui/video";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -8,14 +12,14 @@ import {
 } from "@tanstack/react-router";
 import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { MediaRow } from "@avoid.quest/ui";
-import type { SortableList } from "@avoid.quest/ui/sortable";
-import type { SeekBar } from "@avoid.quest/ui/video";
+
 import type { CouchMedia as Media } from "../src/client/session/couch-media";
 import type { ClientSessionState } from "../src/client/session/session";
 import type { Action } from "../src/shared/protocol";
 
-globalThis.matchMedia ??= (() => ({ matches: false })) as unknown as typeof matchMedia;
+globalThis.matchMedia ??= (() => ({
+  matches: false,
+})) as unknown as typeof matchMedia;
 let seekBar: ComponentProps<typeof SeekBar>,
   upNext: ComponentProps<typeof SortableList>,
   rows: ComponentProps<typeof MediaRow>[] = [],
@@ -36,13 +40,18 @@ void mock.module("@avoid.quest/ui/video", () => ({
   SeekBar: (props: typeof seekBar) => void (seekBar = props),
 }));
 const videojs = await import("@videojs/react");
-void mock.module("@videojs/react", () => ({ ...videojs, useMedia: () => media }));
+void mock.module("@videojs/react", () => ({
+  ...videojs,
+  useMedia: () => media,
+}));
 void mock.module("../src/client/sections/now/SidePanel", () => ({
   SidePanel: ({ children }: { children: ReactNode }) => children,
 }));
 const { CouchMedia } = await import("../src/client/session/couch-media");
-const { PlaybackTimeline } = await import("../src/client/components/PlaybackTransport");
-const { ChaptersTool } = await import("../src/client/sections/now/ChaptersTool");
+const { PlaybackTimeline } =
+  await import("../src/client/components/PlaybackTransport");
+const { ChaptersTool } =
+  await import("../src/client/sections/now/ChaptersTool");
 const { QueuePanel } = await import("../src/client/sections/now/QueuePanel");
 const { loadDeviceId } = await import("../src/client/session/device-id");
 await loadDeviceId();
@@ -78,12 +87,17 @@ const run = async (action: Action) => {
 };
 const draw = async (children: ReactNode) => {
   [sent, rows] = [[], []];
-  const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory(),
+  });
   await router.load();
   renderToStaticMarkup(
     <RouterContextProvider router={router}>
-      <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
-    </RouterContextProvider>,
+      <QueryClientProvider client={new QueryClient()}>
+        {children}
+      </QueryClientProvider>
+    </RouterContextProvider>
   );
 };
 
@@ -97,7 +111,7 @@ test("an item moved in Up next goes before the one it was put in front of, or la
       nativeHost={false}
       defaultQuality="auto"
       run={run}
-    />,
+    />
   );
   expect(upNext.items.map(({ id }) => id)).toEqual(["one", "two", "three"]);
   void upNext.onMove({ id: "three", beforeId: "one" });
@@ -109,14 +123,22 @@ test("an item moved in Up next goes before the one it was put in front of, or la
 });
 
 test("a chapter goes to its first second", async () => {
-  await draw(<ChaptersTool state={state} run={run} open onOpenChange={() => {}} />);
+  await draw(
+    <ChaptersTool state={state} run={run} open onOpenChange={() => {}} />
+  );
   const { render } = rows[1]!;
   (render as { props: { onClick: () => void } }).props.onClick();
   expect(sent).toEqual([{ type: "seek", playbackId: "film", position: 42 }]);
 });
 
 test("arrow keys pressed quickly on the timeline go to Core as the first and the last", async () => {
-  const clock = { playbackId: "film", position: 10, duration: 90, at: Date.now(), rate: 0 };
+  const clock = {
+    playbackId: "film",
+    position: 10,
+    duration: 90,
+    at: Date.now(),
+    rate: 0,
+  };
   media = new CouchMedia(
     {
       playbackId: "film",
@@ -135,7 +157,7 @@ test("arrow keys pressed quickly on the timeline go to Core as the first and the
       loaded: null,
       local: null,
     },
-    run,
+    run
   );
   await draw(<PlaybackTimeline state={state} connected />);
   for (const second of [15, 20, 25]) {
@@ -143,5 +165,7 @@ test("arrow keys pressed quickly on the timeline go to Core as the first and the
     media.currentTime = second;
   }
   await Bun.sleep(450);
-  expect(sent.map((action) => action.type === "seek" && action.position)).toEqual([15, 25]);
+  expect(
+    sent.map((action) => action.type === "seek" && action.position)
+  ).toEqual([15, 25]);
 });

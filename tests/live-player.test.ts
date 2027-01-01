@@ -1,4 +1,12 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
+
+import {
+  createLiveTimeline,
+  noStats,
+  pageClock,
+  type LiveStats,
+} from "@avoid.quest/media/sync";
+
 import type {
   FromFeed,
   LiveFeed as Feed,
@@ -7,7 +15,6 @@ import type {
 } from "../src/client/session/live-feed";
 import type { OpusDecoder } from "../src/client/session/live-opus";
 import { liveRingReader, type LiveRing } from "../src/client/session/live-ring";
-import { createLiveTimeline, noStats, pageClock, type LiveStats } from "@avoid.quest/media/sync";
 import { sendspinVolume } from "../src/shared/volume";
 
 class FixtureCore {
@@ -58,9 +65,13 @@ mock.module("@sendspin/sendspin-js", () => ({
     }
   },
 }));
-mock.module("../src/client/session/live-worklet.ts?worker&url", () => ({ default: "worklet.js" }));
+mock.module("../src/client/session/live-worklet.ts?worker&url", () => ({
+  default: "worklet.js",
+}));
 let opus: Promise<OpusDecoder> = new Promise(() => {});
-mock.module("../src/client/session/live-opus", () => ({ loadOpusDecoder: () => opus }));
+mock.module("../src/client/session/live-opus", () => ({
+  loadOpusDecoder: () => opus,
+}));
 let liveOutput: ((open: boolean) => Promise<boolean>) | undefined;
 mock.module("../src/client/session/native-context", () => ({
   couchApp: {
@@ -112,7 +123,7 @@ class FixtureWorker {
         message.stored,
         message.pageMs,
         message.isLive,
-        (data) => this.onmessage({ data }),
+        (data) => this.onmessage({ data })
       );
     else this.feed?.handle(message);
   }
@@ -194,7 +205,10 @@ class FixtureContext {
     contexts.push(this);
   }
   getOutputTimestamp() {
-    return { contextTime: this.currentTime - this.told, performanceTime: this.now() };
+    return {
+      contextTime: this.currentTime - this.told,
+      performanceTime: this.now(),
+    };
   }
   resume() {}
   close() {
@@ -206,8 +220,10 @@ const seers = new Set<() => void>();
 const document = {
   hidden: false,
   visibilityState: "visible",
-  addEventListener: (_type: string, listener: () => void) => seers.add(listener),
-  removeEventListener: (_type: string, listener: () => void) => seers.delete(listener),
+  addEventListener: (_type: string, listener: () => void) =>
+    seers.add(listener),
+  removeEventListener: (_type: string, listener: () => void) =>
+    seers.delete(listener),
 };
 Object.assign(globalThis, {
   document,
@@ -217,7 +233,8 @@ Object.assign(globalThis, {
   Worker: FixtureWorker,
 });
 const { LiveFeed } = await import("../src/client/session/live-feed");
-const { endReady, getReady, LivePlayer } = await import("../src/client/session/live-player");
+const { endReady, getReady, LivePlayer } =
+  await import("../src/client/session/live-player");
 const config = { playerId: "fixture", baseUrl: "http://localhost" };
 const live = () => new LivePlayer({ ...config, minBufferMs: 0 }, true);
 const flush = (core: FixtureCore) => core.onVolumeUpdate();
@@ -250,8 +267,12 @@ beforeEach(() => {
   };
   spies = [
     spyOn(performance, "now").mockImplementation(() => nowMs),
-    spyOn(globalThis, "setInterval").mockImplementation(every as unknown as typeof setInterval),
-    spyOn(globalThis, "clearInterval").mockImplementation(clear as typeof clearInterval),
+    spyOn(globalThis, "setInterval").mockImplementation(
+      every as unknown as typeof setInterval
+    ),
+    spyOn(globalThis, "clearInterval").mockImplementation(
+      clear as typeof clearInterval
+    ),
   ];
 });
 
@@ -350,16 +371,27 @@ test("a tap after a failed worklet load starts sound on the same Live player", a
 
 const turn = () => new Promise((resolve) => setImmediate(resolve));
 const linuxApp = () => {
-  const app = { said: [] as (boolean | number)[], answer: (_stays: boolean) => {} };
+  const app = {
+    said: [] as (boolean | number)[],
+    answer: (_stays: boolean) => {},
+  };
   liveOutput = (open) => {
     app.said.push(open, contexts.length);
-    return new Promise((resolve) => (open ? (app.answer = resolve) : resolve(false)));
+    return new Promise((resolve) =>
+      open ? (app.answer = resolve) : resolve(false)
+    );
   };
-  return Object.assign(app, { [Symbol.dispose]: () => (liveOutput = undefined) });
+  return Object.assign(app, {
+    [Symbol.dispose]: () => (liveOutput = undefined),
+  });
 };
 
 test.each([
-  ["keeps the short output where it holds, also in silence", true, [["running", true]]],
+  [
+    "keeps the short output where it holds, also in silence",
+    true,
+    [["running", true]],
+  ],
   [
     "opens another output where the short one doesn't hold",
     false,
@@ -370,8 +402,9 @@ test.each([
   ],
 ])("Live in the Linux app %s", async (_, stays, outputs) => {
   using app = linuxApp();
-  using _fades = spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void) =>
-    run()) as unknown as typeof setTimeout);
+  using _fades = spyOn(globalThis, "setTimeout").mockImplementation(((
+    run: () => void
+  ) => run()) as unknown as typeof setTimeout);
   const player = live();
   try {
     const unlocked = player.unlock();
@@ -385,7 +418,9 @@ test.each([
     await turn();
     await player.unlock();
     expect(app.said).toEqual([false, 0, true, 1]);
-    expect(contexts.map(({ state, staysOpen }) => [state, staysOpen])).toEqual(outputs);
+    expect(contexts.map(({ state, staysOpen }) => [state, staysOpen])).toEqual(
+      outputs
+    );
   } finally {
     player.destroy();
   }
@@ -447,7 +482,10 @@ test("a Live player that ends while the Linux app prepares its output opens none
 
 test("the page says that it plays only while its Live player has a context", async () => {
   const session = { type: "auto" };
-  Object.defineProperty(navigator, "audioSession", { configurable: true, value: session });
+  Object.defineProperty(navigator, "audioSession", {
+    configurable: true,
+    value: session,
+  });
   const player = live();
   try {
     const failing = player.unlock();
@@ -488,7 +526,9 @@ test("a Live listener plays the volume Core sends as loud as a lone Device, and 
     for (const volume of [100, 80, 50, 30, 10]) {
       core.volume = sendspinVolume(volume);
       flush(core);
-      expect(Math.abs(20 * Math.log10(gains.at(-1)! / (volume / 100)))).toBeLessThan(0.3);
+      expect(
+        Math.abs(20 * Math.log10(gains.at(-1)! / (volume / 100)))
+      ).toBeLessThan(0.3);
     }
     core.muted = true;
     flush(core);
@@ -518,8 +558,20 @@ test("Live's chunks go to the worklet at once, one after the other, and only wha
     await unlocked;
     for (const atUs of [200_000, 205_400, 209_700, 220_000, 225_000])
       cores[0]!.onAudioData(sent(atUs));
-    expect(nodes[0]!.frames).toEqual([0, 240, 480, expect.any(Number), expect.any(Number)]);
-    const [, , third, fourth, fifth] = nodes[0]!.frames as [number, number, number, number, number];
+    expect(nodes[0]!.frames).toEqual([
+      0,
+      240,
+      480,
+      expect.any(Number),
+      expect.any(Number),
+    ]);
+    const [, , third, fourth, fifth] = nodes[0]!.frames as [
+      number,
+      number,
+      number,
+      number,
+      number,
+    ];
     expect((fourth - third) / 48).toBeCloseTo(10.3, 1);
     expect(fifth - fourth).toBe(240);
     cores[0]!.onStreamClear();
@@ -540,9 +592,9 @@ test("Live's sound is handed over to the player, so that no copy of it stays beh
     for (const chunk of chunks) cores[0]!.onAudioData(chunk);
     expect(nodes[0]!.frames).toEqual([0, 240]);
     expect(nodes[0]!.lengths).toEqual([240, 240]);
-    expect(chunks.flatMap(({ samples }) => samples.map(({ length }) => length))).toEqual([
-      0, 0, 0, 0,
-    ]);
+    expect(
+      chunks.flatMap(({ samples }) => samples.map(({ length }) => length))
+    ).toEqual([0, 0, 0, 0]);
   } finally {
     player.destroy();
   }
@@ -561,7 +613,10 @@ test("Live's Opus is decoded with libopus as it comes, and by the SDK where that
     core.handleBinaryMessage(packet(200_000));
     expect(nodes[0]!.chunks).toBe(0);
     const reset = mock(() => {});
-    ready({ decode: () => [new Float32Array(240), new Float32Array(240)], reset });
+    ready({
+      decode: () => [new Float32Array(240), new Float32Array(240)],
+      reset,
+    });
     await opus;
     core.handleBinaryMessage(packet(205_000));
     core.handleBinaryMessage(packet(210_000));
@@ -683,7 +738,9 @@ test("a room plays what came before its output ran, or before a tap allowed soun
     expect(first).toBeGreaterThanOrEqual(166);
     expect(node.frames.length).toBeWithin(66, 76);
     for (const [i, frame] of node.frames.entries())
-      expect(Math.abs(frame - frameOf(core, (first + i) * 60))).toBeLessThan(48);
+      expect(Math.abs(frame - frameOf(core, (first + i) * 60))).toBeLessThan(
+        48
+      );
     core.runFrom(12_000_000);
     passes(readsMs);
     expect(node.chunks).toBeWithin(99, 107);
@@ -770,7 +827,9 @@ test("a new Sync delay, another output and a context that stopped move all the s
     passes(readsMs);
     const off = () => {
       const first = Math.round((node.frames[0]! - frameOf(core, 0)) / 2880),
-        all = node.frames.map((frame, i) => (frame - frameOf(core, (first + i) * 60)) / 48);
+        all = node.frames.map(
+          (frame, i) => (frame - frameOf(core, (first + i) * 60)) / 48
+        );
       expect(Math.max(...all) - Math.min(...all)).toBeLessThan(1);
       return { ms: Math.round(all[0]!) + 0, chunks: all.length };
     };
@@ -786,7 +845,10 @@ test("a new Sync delay, another output and a context that stopped move all the s
       clock: { ...feed["clock"]!, offset: feed["clock"]!.offset - 0.15 },
       pageMs: performance.now(),
     });
-    expect((((held - node.frames[0]!) / 48 + 6000) % 60) - 30).toBeCloseTo(0, 0);
+    expect((((held - node.frames[0]!) / 48 + 6000) % 60) - 30).toBeCloseTo(
+      0,
+      0
+    );
     contexts[0]!.stateChanged();
     expect(node.frames).toEqual([]);
     passes(readsMs);
@@ -800,8 +862,14 @@ test("a song that starts in a moment is before its beginning until then", async 
   const { player, core } = await room();
   try {
     core.runFrom(5_000_000);
-    const progress = { track_progress: -250, track_duration: 60_000, playback_speed: 1000 };
-    core.config.onStateChange({ serverState: { metadata: { timestamp: 5_000_000, progress } } });
+    const progress = {
+      track_progress: -250,
+      track_duration: 60_000,
+      playback_speed: 1000,
+    };
+    core.config.onStateChange({
+      serverState: { metadata: { timestamp: 5_000_000, progress } },
+    });
     expect(player.trackProgress!.positionMs).toBeCloseTo(-250);
     passes(210);
     expect(player.trackProgress!.positionMs).toBeCloseTo(-40);
@@ -882,9 +950,12 @@ test.each([
   async (_, system, heard) => {
     const { userAgent } = navigator;
     const from = (value: string) =>
-      Object.defineProperty(navigator, "userAgent", { configurable: true, value });
+      Object.defineProperty(navigator, "userAgent", {
+        configurable: true,
+        value,
+      });
     from(
-      `Mozilla/5.0 (${system}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36`,
+      `Mozilla/5.0 (${system}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36`
     );
     const { says, placed, end } = await timed();
     try {
@@ -894,7 +965,7 @@ test.each([
       end();
       from(userAgent);
     }
-  },
+  }
 );
 
 test("a room that moves to another output is placed there within a few seconds, not glided", async () => {
@@ -904,9 +975,15 @@ test("a room that moves to another output is placed there within a few seconds, 
     const { epoch } = node;
     says(220, 3900);
     says(50, 3000);
-    expect({ placed: placed(), epoch: node.epoch }).toEqual({ placed: 50, epoch });
+    expect({ placed: placed(), epoch: node.epoch }).toEqual({
+      placed: 50,
+      epoch,
+    });
     says(220, 6000);
-    expect({ placed: placed(), epoch: node.epoch }).toEqual({ placed: 220, epoch: epoch + 1 });
+    expect({ placed: placed(), epoch: node.epoch }).toEqual({
+      placed: 220,
+      epoch: epoch + 1,
+    });
     expect(output()).toBe(220);
   } finally {
     end();
@@ -944,11 +1021,14 @@ test.each([100, 1001])(
     } finally {
       end();
     }
-  },
+  }
 );
 
 const sharing = async (run: () => Promise<void>) => {
-  Object.defineProperty(globalThis, "crossOriginIsolated", { configurable: true, value: true });
+  Object.defineProperty(globalThis, "crossOriginIsolated", {
+    configurable: true,
+    value: true,
+  });
   try {
     await run();
   } finally {
@@ -963,10 +1043,9 @@ test("a page that starts Live's sound itself finds it in the shared ring, with n
     try {
       await player.unlock();
       const [context] = contexts as [FixtureContext],
-        [written, taken] = [0, 1].map((at) => () => workers.at(-1)!.ring!.state[at]!) as [
-          () => number,
-          () => number,
-        ],
+        [written, taken] = [0, 1].map(
+          (at) => () => workers.at(-1)!.ring!.state[at]!
+        ) as [() => number, () => number],
         comes = () => {
           passes(5);
           cores[0]!.onAudioData(sent(nowMs * 1000));

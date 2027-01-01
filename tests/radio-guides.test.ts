@@ -1,9 +1,13 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { parseGuideChannels, parseGuidePrograms } from "../src/server/iptv-feeds";
-import { readRadioSource } from "../src/server/radio-playlists";
-import { createRadioGuides } from "../src/server/radio-guides";
+
+import {
+  parseGuideChannels,
+  parseGuidePrograms,
+} from "../src/server/iptv-feeds";
 import { retryAfter } from "../src/server/providers/http";
+import { createRadioGuides } from "../src/server/radio-guides";
+import { readRadioSource } from "../src/server/radio-playlists";
 import {
   radioNow,
   radioNext,
@@ -12,8 +16,14 @@ import {
   type RadioProgrammeDetails,
 } from "../src/shared/radio";
 
-const playlist = readFileSync(new URL("./fixtures/radio/community.m3u", import.meta.url), "utf8");
-const xml = readFileSync(new URL("./fixtures/radio/community.xml", import.meta.url), "utf8");
+const playlist = readFileSync(
+  new URL("./fixtures/radio/community.m3u", import.meta.url),
+  "utf8"
+);
+const xml = readFileSync(
+  new URL("./fixtures/radio/community.xml", import.meta.url),
+  "utf8"
+);
 const start = Date.parse("2026-10-24T23:30:00Z"),
   end = start + 3_600_000;
 const now = start + 900_000;
@@ -41,7 +51,12 @@ const guide: RadioGuide = {
       categories: ["Experimental"],
       description: "Guide description",
     },
-    { id: "two", title: "After Hours", start: end + 3_600_000, end: end + 7_200_000 },
+    {
+      id: "two",
+      title: "After Hours",
+      start: end + 3_600_000,
+      end: end + 7_200_000,
+    },
   ],
   live,
 };
@@ -49,27 +64,49 @@ const guide: RadioGuide = {
 test("a station's show changes with what's on, not with each answer or a live title's minute", () => {
   const minute = { programmes: [], live: { ...live, expiresAt: now + 59_000 } };
   const shown = radioShows({ main: guide, minute }, now);
-  const renewed = { ...live, sampledAt: now + 60_000, expiresAt: end + 960_000 };
+  const renewed = {
+    ...live,
+    sampledAt: now + 60_000,
+    expiresAt: end + 960_000,
+  };
   expect(radioShows({ main: guide, minute }, now + 60_000)).toEqual(shown);
   expect(
     radioShows(
-      { main: { ...guide, live: renewed }, minute: { programmes: [], live: renewed } },
-      now,
-    ),
+      {
+        main: { ...guide, live: renewed },
+        minute: { programmes: [], live: renewed },
+      },
+      now
+    )
   ).toEqual(shown);
   const next = { ...guide, live: { ...renewed, title: "Late Show" } };
-  expect(radioShows({ main: next }, now + 60_000).shows.main?.title).toBe("Late Show");
+  expect(radioShows({ main: next }, now + 60_000).shows.main?.title).toBe(
+    "Late Show"
+  );
   expect(radioShows({ main: guide }, end).shows.main).toBeNull();
 });
 
 test("texts that no tile shows and what's on later leave a station's show as it is", () => {
   const [one, two] = guide.programmes;
-  const later = { ...two!, start: two!.start + 1_800_000, end: two!.end + 1_800_000 };
+  const later = {
+    ...two!,
+    start: two!.start + 1_800_000,
+    end: two!.end + 1_800_000,
+  };
   const retold: RadioGuide = {
     programmes: [
       { ...one!, description: "Told anew" },
-      { ...later, title: "Later Hours", artworkUrl: "https://example.com/later.jpg" },
-      { id: "three", title: "Dawn", start: later.end, end: later.end + 3_600_000 },
+      {
+        ...later,
+        title: "Later Hours",
+        artworkUrl: "https://example.com/later.jpg",
+      },
+      {
+        id: "three",
+        title: "Dawn",
+        start: later.end,
+        end: later.end + 3_600_000,
+      },
     ],
     live: {
       ...live,
@@ -91,7 +128,7 @@ test("generic radio M3U discovers a relative guide, keeps exact IDs and does not
     "https://community.example/list.m3u",
     "source",
     async () => new Response(playlist),
-    new AbortController().signal,
+    new AbortController().signal
   );
   expect(source.discoveredGuideUrl).toBe("https://community.example/guide.xml");
   expect(source.stations).toHaveLength(3);
@@ -99,23 +136,27 @@ test("generic radio M3U discovers a relative guide, keeps exact IDs and does not
     "https://community.example/list.m3u",
     "other",
     async () => new Response(playlist),
-    new AbortController().signal,
+    new AbortController().signal
   );
   expect(other.stations[0]!.id).not.toBe(source.stations[0]!.id);
   const untrusted = await readRadioSource(
     "https://community.example/list.m3u",
     "source",
-    async () => new Response(playlist.replace("guide.xml", "http://127.0.0.1/private")),
-    new AbortController().signal,
+    async () =>
+      new Response(playlist.replace("guide.xml", "http://127.0.0.1/private")),
+    new AbortController().signal
   );
   expect(untrusted.discoveredGuideUrl).toBeNull();
   await expect(
     readRadioSource(
       "https://community.example/list.m3u",
       "source",
-      async () => new Response(playlist.replace('radio="true"', 'http-user-agent="custom"')),
-      new AbortController().signal,
-    ),
+      async () =>
+        new Response(
+          playlist.replace('radio="true"', 'http-user-agent="custom"')
+        ),
+      new AbortController().signal
+    )
   ).rejects.toThrow("need settings");
 });
 
@@ -138,16 +179,22 @@ test("shared XMLTV retains categories and optional safe artwork, permits partial
   expect(rows[1]!.artworkUrl).toBeUndefined();
   expect(rows[1]!.start).toBe(end + 3_600_000);
   expect(
-    parseGuidePrograms(xml, [{ id: "wrong", tvgId: "Community.main" }], { partial: true }),
+    parseGuidePrograms(xml, [{ id: "wrong", tvgId: "Community.main" }], {
+      partial: true,
+    })
   ).toEqual([]);
   expect(() => parseGuidePrograms(xml, channels)).toThrow("match");
-  expect(() => parseGuideChannels(playlist, "source", "https://example.com/list")).toThrow(
-    "radio stations",
-  );
-  expect(parseGuidePrograms('<tv><channel id="one"/></tv>', [{ id: "one", tvgId: "one" }])).toEqual(
-    [],
-  );
-  expect(() => parseGuidePrograms('<!DOCTYPE tv [<!ENTITY x "bad">]><tv/>', [])).toThrow("DOCTYPE");
+  expect(() =>
+    parseGuideChannels(playlist, "source", "https://example.com/list")
+  ).toThrow("radio stations");
+  expect(
+    parseGuidePrograms('<tv><channel id="one"/></tv>', [
+      { id: "one", tvgId: "one" },
+    ])
+  ).toEqual([]);
+  expect(() =>
+    parseGuidePrograms('<!DOCTYPE tv [<!ENTITY x "bad">]><tv/>', [])
+  ).toThrow("DOCTYPE");
 });
 
 test("schedule precedence, enrichment matching, freshness, gaps and next entries share one rule", () => {
@@ -165,17 +212,27 @@ test("schedule precedence, enrichment matching, freshness, gaps and next entries
     radioNow(
       {
         ...guide,
-        programmes: [{ ...guide.programmes[0]!, artworkUrl: "https://example.com/scheduled.jpg" }],
+        programmes: [
+          {
+            ...guide.programmes[0]!,
+            artworkUrl: "https://example.com/scheduled.jpg",
+          },
+        ],
       },
       "station",
-      now,
-    )?.artworkUrl,
+      now
+    )?.artworkUrl
   ).toBe("https://example.com/scheduled.jpg");
   expect(
-    radioNow({ ...guide, live: { ...live, sampledAt: start - 1 } }, "station", now)?.artworkUrl,
+    radioNow(
+      { ...guide, live: { ...live, sampledAt: start - 1 } },
+      "station",
+      now
+    )?.artworkUrl
   ).toBeUndefined();
   expect(
-    radioNow({ ...guide, live: { ...live, expiresAt: now } }, "station", now)?.artworkUrl,
+    radioNow({ ...guide, live: { ...live, expiresAt: now } }, "station", now)
+      ?.artworkUrl
   ).toBeUndefined();
   expect(radioNow(guide, "station", end)).toBeNull();
   expect(radioNext(guide, end)?.title).toBe("After Hours");
@@ -192,7 +249,9 @@ test("schedule precedence, enrichment matching, freshness, gaps and next entries
     ],
   };
   expect(radioNow(overlap, "station", now)?.expiresAt).toBe(now + 1000);
-  expect(radioNow(overlap, "station", now + 1000)?.title).toBe("New overlapping slot");
+  expect(radioNow(overlap, "station", now + 1000)?.title).toBe(
+    "New overlapping slot"
+  );
 });
 
 test("a broad schedule slot does not replace a fresh live show's title and artwork", () => {
@@ -205,17 +264,24 @@ test("a broad schedule slot does not replace a fresh live show's title and artwo
     description: "Schedule slot",
     categories: ["Talk"],
   };
-  const rotation: RadioGuide = { programmes: [slot, guide.programmes[1]!], live };
+  const rotation: RadioGuide = {
+    programmes: [slot, guide.programmes[1]!],
+    live,
+  };
   const current = radioNow(rotation, "station", now)!;
   expect(current.title).toBe(live.title);
   expect(current.artworkUrl).toBe(live.artworkUrl);
   expect(current.description).toBe(live.description);
   expect(current.expiresAt).toBe(end);
   expect(
-    radioNow({ ...rotation, live: { ...live, expiresAt: now } }, "station", now),
+    radioNow({ ...rotation, live: { ...live, expiresAt: now } }, "station", now)
   ).toMatchObject(slot);
   expect(
-    radioNow({ ...rotation, live: { ...live, sampledAt: start - 1 } }, "station", now),
+    radioNow(
+      { ...rotation, live: { ...live, sampledAt: start - 1 } },
+      "station",
+      now
+    )
   ).toMatchObject(slot);
   expect(radioNow(rotation, "station", end)).toBeNull();
 });
@@ -230,7 +296,10 @@ test("guide reads share cache and retry-after, restrict redirects, and explicitl
     fetch: async () => {
       calls++;
       if (mode === "limited")
-        return new Response(null, { status: 429, headers: { "Retry-After": "300" } });
+        return new Response(null, {
+          status: 429,
+          headers: { "Retry-After": "300" },
+        });
       if (mode === "redirect")
         return new Response(null, {
           status: 302,
@@ -256,13 +325,19 @@ test("guide reads share cache and retry-after, restrict redirects, and explicitl
   expect(calls).toBe(2);
   mode = "ok";
   const explicit = await hub.get(
-    { ...(source as object), guideUrl: "https://another.example/guide.xml" } as never,
-    stations,
+    {
+      ...(source as object),
+      guideUrl: "https://another.example/guide.xml",
+    } as never,
+    stations
   );
   expect(explicit.programmes.get("station")).toHaveLength(2);
   await hub.get(
-    { ...(source as object), guideUrl: "https://another.example/guide.xml" } as never,
-    stations,
+    {
+      ...(source as object),
+      guideUrl: "https://another.example/guide.xml",
+    } as never,
+    stations
   );
   expect(calls).toBe(3);
 });
@@ -275,7 +350,8 @@ test("a guide read that failed without the network is read again as soon as it i
     signal: new AbortController().signal,
     fetch: async () => {
       calls++;
-      if (!online) throw new TypeError("getaddrinfo ENOTFOUND community.example");
+      if (!online)
+        throw new TypeError("getaddrinfo ENOTFOUND community.example");
       return new Response(xml);
     },
   });
@@ -290,11 +366,15 @@ test("a guide read that failed without the network is read again as soon as it i
   await hub.get(source, stations);
   expect(calls).toBe(1);
   hub.expire();
-  expect((await hub.get(source, stations)).programmes.get("station")).toHaveLength(2);
+  expect(
+    (await hub.get(source, stations)).programmes.get("station")
+  ).toHaveLength(2);
   expect(calls).toBe(2);
   online = false;
   hub.expire();
-  expect((await hub.get(source, stations)).programmes.get("station")).toHaveLength(2);
+  expect(
+    (await hub.get(source, stations)).programmes.get("station")
+  ).toHaveLength(2);
   expect(calls).toBe(3);
 });
 
@@ -314,5 +394,7 @@ test("retryAfter reads delay-seconds digits or a GMT HTTP-date, held between 30 
     ["2026-12-14T12:05:00Z", undefined],
     ["Mon, 14 Dec 2026 13:05:00 +0100", undefined],
   ];
-  expect(cases.map(([header]) => retryAfter(header, now))).toEqual(cases.map(([, ms]) => ms));
+  expect(cases.map(([header]) => retryAfter(header, now))).toEqual(
+    cases.map(([, ms]) => ms)
+  );
 });

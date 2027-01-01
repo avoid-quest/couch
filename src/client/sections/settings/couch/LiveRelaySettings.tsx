@@ -5,15 +5,21 @@ import {
   CollapsibleTrigger,
   Input,
 } from "@avoid.quest/ui";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { NotSaved, Problem } from "@/components/Problem";
+
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { liveRelayQuery, localRelayQuery } from "@/api/settings";
-import { SettingsRow, SettingsSection, SwitchRow } from "@/components/SettingsRow";
+import { NotSaved, Problem } from "@/components/Problem";
+import {
+  SettingsRow,
+  SettingsSection,
+  SwitchRow,
+} from "@/components/SettingsRow";
 import { checkLiveRelay } from "@/session/check-live-relay";
 import { notice } from "@/toasts";
+
 import type {
   LiveRelay,
   LiveRelaySettings as RelaySettings,
@@ -36,11 +42,19 @@ export function LiveRelaySettings({
   host: boolean;
 }) {
   const client = useQueryClient();
-  const query = useQuery({ ...liveRelayQuery(credentials), enabled: connected });
-  const local = useQuery({ ...localRelayQuery(credentials), enabled: connected });
+  const query = useQuery({
+    ...liveRelayQuery(credentials),
+    enabled: connected,
+  });
+  const local = useQuery({
+    ...localRelayQuery(credentials),
+    enabled: connected,
+  });
   const toggle = useMutation({
     mutationFn: (enabled: boolean) =>
-      apiSend<LocalRelayState>(credentials, "/api/settings/live-relay/local", { enabled }),
+      apiSend<LocalRelayState>(credentials, "/api/settings/live-relay/local", {
+        enabled,
+      }),
     onSuccess: (result) => {
       client.setQueryData(localRelayQuery(credentials).queryKey, result);
       check.reset();
@@ -59,19 +73,26 @@ export function LiveRelaySettings({
     onSuccess: () =>
       notice(
         `${host ? "This device" : device} reaches the relay`,
-        "Try it from the device that listens too",
+        "Try it from the device that listens too"
       ),
   });
   const save = useMutation({
     mutationFn: (value: LiveRelay | null) =>
-      apiSend<RelaySettings>(credentials, "/api/settings/live-relay", { relay: value }),
+      apiSend<RelaySettings>(credentials, "/api/settings/live-relay", {
+        relay: value,
+      }),
     onSuccess: (result) => {
       client.setQueryData(liveRelayQuery(credentials).queryKey, result);
       setDraft(null);
       notice(result.relay ? "External relay saved" : "External relay removed");
     },
   });
-  const busy = !connected || query.isPending || query.isError || save.isPending || check.isPending;
+  const busy =
+    !connected ||
+    query.isPending ||
+    query.isError ||
+    save.isPending ||
+    check.isPending;
   const change = (key: keyof LiveRelay, value: string) => {
     setDraft({ ...relay, [key]: value });
     check.reset();
@@ -108,14 +129,24 @@ export function LiveRelaySettings({
           toggle.error ? (
             <NotSaved save={toggle} />
           ) : local.error ? (
-            <Problem what="This setting didn't load." error={local.error} onRetry={local.refetch} />
+            <Problem
+              what="This setting didn't load."
+              error={local.error}
+              onRetry={local.refetch}
+            />
           ) : (
             <Problem error={local.data?.error} />
           )
         }
-        checked={toggle.isPending ? toggle.variables : (local.data?.enabled ?? false)}
+        checked={
+          toggle.isPending ? toggle.variables : (local.data?.enabled ?? false)
+        }
         disabled={
-          !connected || local.isPending || local.isError || toggle.isPending || check.isPending
+          !connected ||
+          local.isPending ||
+          local.isError ||
+          toggle.isPending ||
+          check.isPending
         }
         onCheckedChange={(enabled) => toggle.mutate(enabled)}
       />
@@ -137,9 +168,14 @@ export function LiveRelaySettings({
         </>
       )}
       <Collapsible>
-        <CollapsibleTrigger render={<Button variant="ghost" className="group -ml-3.5" />}>
+        <CollapsibleTrigger
+          render={<Button variant="ghost" className="group -ml-3.5" />}
+        >
           External relay settings
-          <ChevronDown aria-hidden="true" className="group-aria-expanded:rotate-180" />
+          <ChevronDown
+            aria-hidden="true"
+            className="group-aria-expanded:rotate-180"
+          />
         </CollapsibleTrigger>
         <CollapsibleContent>
           <form onSubmit={submit}>
@@ -193,14 +229,22 @@ export function LiveRelaySettings({
             <div className="flex flex-wrap gap-2 pt-3">
               <Button
                 type="submit"
-                disabled={busy || !relay.urls || !relay.username || !relay.credential || !draft}
+                disabled={
+                  busy ||
+                  !relay.urls ||
+                  !relay.username ||
+                  !relay.credential ||
+                  !draft
+                }
               >
                 {save.isPending ? "Saving…" : "Save relay"}
               </Button>
               <Button
                 type="button"
                 variant="secondary"
-                disabled={busy || !!draft || !query.data?.relay || local.data?.enabled}
+                disabled={
+                  busy || !!draft || !query.data?.relay || local.data?.enabled
+                }
                 onClick={() => check.mutate(query.data!.relay!)}
               >
                 {check.isPending ? "Checking…" : "Check external relay"}
@@ -217,12 +261,22 @@ export function LiveRelaySettings({
                 Remove relay
               </Button>
             </div>
-            <Problem className="pt-3" what="Couldn't save the relay." error={save.error} />
-            {!local.data?.enabled && <Problem className="pt-3" error={check.error} />}
+            <Problem
+              className="pt-3"
+              what="Couldn't save the relay."
+              error={save.error}
+            />
+            {!local.data?.enabled && (
+              <Problem className="pt-3" error={check.error} />
+            )}
           </form>
         </CollapsibleContent>
       </Collapsible>
-      <Problem what="The external relay didn't load." error={query.error} onRetry={query.refetch} />
+      <Problem
+        what="The external relay didn't load."
+        error={query.error}
+        onRetry={query.refetch}
+      />
     </SettingsSection>
   );
 }

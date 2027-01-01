@@ -1,11 +1,13 @@
-import { parentPort, workerData } from "node:worker_threads";
 import { createServer } from "node:http";
+import { parentPort, workerData } from "node:worker_threads";
+
 import { WebSocketServer, type WebSocket } from "ws";
-import { createScheduledAudio } from "./scheduled-audio";
-import { acceptCaptureUpload } from "./capture-ingest";
-import type { CaptureAudioPacket } from "./capture-audio";
-import type { GroupCommand, Member } from "./scheduled-audio";
+
 import type { LiveSource } from "../shared/live-input";
+import type { CaptureAudioPacket } from "./capture-audio";
+import { acceptCaptureUpload } from "./capture-ingest";
+import { createScheduledAudio } from "./scheduled-audio";
+import type { GroupCommand, Member } from "./scheduled-audio";
 
 const port = parentPort!;
 const pending = new Map<number, (value: unknown) => void>();
@@ -41,24 +43,40 @@ const engine = createScheduledAudio({
   childStarted: (child) => {
     if (!child.pid) return;
     port.postMessage({ type: "child", pid: child.pid });
-    child.once("close", () => port.postMessage({ type: "childClosed", pid: child.pid }));
+    child.once("close", () =>
+      port.postMessage({ type: "childClosed", pid: child.pid })
+    );
   },
   ffmpeg: async () => {
-    const result = (await request("ffmpeg")) as { path?: string; leaseId: number; error?: string };
+    const result = (await request("ffmpeg")) as {
+      path?: string;
+      leaseId: number;
+      error?: string;
+    };
     if (!result.path) throw new Error(result.error);
     return {
       path: result.path,
-      release: () => port.postMessage({ type: "ffmpegRelease", id: result.leaseId }),
+      release: () =>
+        port.postMessage({ type: "ffmpegRelease", id: result.leaseId }),
     };
   },
-  saveDelay: (id, delay) => port.postMessage({ type: "delay", clientId: id, delay }),
+  saveDelay: (id, delay) =>
+    port.postMessage({ type: "delay", clientId: id, delay }),
   sourceFailed: (id, error) => {
     tickets.delete(id);
-    port.postMessage({ type: "sourceFailed", sourceId: id, epoch: registrations.get(id), error });
+    port.postMessage({
+      type: "sourceFailed",
+      sourceId: id,
+      epoch: registrations.get(id),
+      error,
+    });
   },
 });
 const uploads = new Map<string, WebSocket>();
-const tickets = new Map<string, { ticket: string; epoch: string; expiresAt: number }>();
+const tickets = new Map<
+  string,
+  { ticket: string; epoch: string; expiresAt: number }
+>();
 const ticketMs = 10_000;
 const takeTicket = (sourceId: string | null, ticket: string | null) => {
   const held = sourceId ? tickets.get(sourceId) : undefined;
@@ -66,7 +84,10 @@ const takeTicket = (sourceId: string | null, ticket: string | null) => {
   tickets.delete(sourceId!);
   return performance.now() < held.expiresAt ? held : undefined;
 };
-const groups = new Map<string, { epoch: string; group: ReturnType<typeof engine.group> }>();
+const groups = new Map<
+  string,
+  { epoch: string; group: ReturnType<typeof engine.group> }
+>();
 const server = createServer((_req, response) => response.writeHead(404).end());
 const websocket = new WebSocketServer({
   noServer: true,
@@ -98,7 +119,8 @@ server.on("upgrade", (req, socket, head) => {
       });
       acceptCaptureUpload(
         ws,
-        (packet) => uploads.get(sourceId) === ws && engine.writeSource(sourceId, packet),
+        (packet) =>
+          uploads.get(sourceId) === ws && engine.writeSource(sourceId, packet),
         (error) => {
           if (
             uploads.get(sourceId) === ws &&
@@ -106,7 +128,7 @@ server.on("upgrade", (req, socket, head) => {
             registrations.has(sourceId)
           )
             engine.failSource(sourceId, error);
-        },
+        }
       );
       return;
     }
@@ -168,9 +190,16 @@ port.on(
         groups.get(id)?.group.close();
         const group = engine.group(
           id,
-          (state) => port.postMessage({ type: "state", group: id, epoch, state }),
+          (state) =>
+            port.postMessage({ type: "state", group: id, epoch, state }),
           (source, error) =>
-            port.postMessage({ type: "logError", group: id, epoch, source, error }),
+            port.postMessage({
+              type: "logError",
+              group: id,
+              epoch,
+              source,
+              error,
+            })
         );
         groups.set(id, { epoch, group });
         return;
@@ -179,11 +208,17 @@ port.on(
       if (!entry || entry.epoch !== epoch) return;
       const { group } = entry;
       try {
-        if (message.method === "members") group.members(message.args![0] as Member[]);
-        if (message.method === "screens") group.screens(message.args![0] as string[]);
-        if (message.method === "send") group.send(message.args![0] as GroupCommand);
+        if (message.method === "members")
+          group.members(message.args![0] as Member[]);
+        if (message.method === "screens")
+          group.screens(message.args![0] as string[]);
+        if (message.method === "send")
+          group.send(message.args![0] as GroupCommand);
         if (message.method === "duration")
-          group.duration(message.args![0] as string, message.args![1] as number);
+          group.duration(
+            message.args![0] as string,
+            message.args![1] as number
+          );
       } catch (error) {
         group.broke(error);
       }
@@ -192,7 +227,10 @@ port.on(
         groups.delete(message.group!);
       }
     } else if (message.type === "register") {
-      const { sourceId, epoch } = message as { sourceId: string; epoch: string };
+      const { sourceId, epoch } = message as {
+        sourceId: string;
+        epoch: string;
+      };
       registrations.set(sourceId, epoch);
       engine.registerSource(sourceId, message.details);
     } else if (
@@ -201,7 +239,10 @@ port.on(
       registrations.get(message.sourceId!) === message.epoch
     )
       engine.updateSource(message.details!);
-    else if (message.type === "write" && registrations.get(message.sourceId!) === message.epoch) {
+    else if (
+      message.type === "write" &&
+      registrations.get(message.sourceId!) === message.epoch
+    ) {
       engine.writeSource(message.sourceId!, message.packet!);
       port.postMessage({
         type: "written",
@@ -209,13 +250,19 @@ port.on(
         epoch: message.epoch,
         bytes: message.packet!.pcm.byteLength,
       });
-    } else if (message.type === "ticket" && registrations.get(message.sourceId!) === message.epoch)
+    } else if (
+      message.type === "ticket" &&
+      registrations.get(message.sourceId!) === message.epoch
+    )
       tickets.set(message.sourceId!, {
         ticket: message.ticket!,
         epoch: message.epoch!,
         expiresAt: performance.now() + ticketMs,
       });
-    else if (message.type === "end" && registrations.get(message.sourceId!) === message.epoch) {
+    else if (
+      message.type === "end" &&
+      registrations.get(message.sourceId!) === message.epoch
+    ) {
       registrations.delete(message.sourceId!);
       tickets.delete(message.sourceId!);
       const socket = uploads.get(message.sourceId!);
@@ -223,13 +270,17 @@ port.on(
       socket?.close();
       engine.endSource(message.sourceId!);
     } else if (message.type === "drop") engine.drop(message.clientId!);
-    else if (message.type === "setDelay") engine.setDelay(message.clientId!, message.delay!);
+    else if (message.type === "setDelay")
+      engine.setDelay(message.clientId!, message.delay!);
     else if (message.type === "close") {
       for (const socket of websocket.clients) socket.terminate();
       void engine.close().then(() => server.close(() => port.close()));
     }
-  },
+  }
 );
 server.listen(0, "127.0.0.1", () =>
-  port.postMessage({ type: "ready", port: (server.address() as { port: number }).port }),
+  port.postMessage({
+    type: "ready",
+    port: (server.address() as { port: number }).port,
+  })
 );

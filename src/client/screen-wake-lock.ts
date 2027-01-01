@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+
 import type { PlaybackSummary } from "../shared/protocol";
 
 const storageKey = "couch.keep-screen-awake";
 type LockStatus = "active" | "released" | "blocked";
 
-export const playingOnDevice = (playbacks: PlaybackSummary[] | undefined, deviceId: string) =>
+export const playingOnDevice = (
+  playbacks: PlaybackSummary[] | undefined,
+  deviceId: string
+) =>
   playbacks?.some(
     (playback) =>
       ["loading", "playing"].includes(playback.status) &&
       playback.outputs.some(
-        (output) => output.deviceId === deviceId && (output.picture || output.sound),
-      ),
+        (output) =>
+          output.deviceId === deviceId && (output.picture || output.sound)
+      )
   ) ?? false;
 
 const readEnabled = () => {
@@ -21,7 +26,10 @@ const readEnabled = () => {
   }
 };
 
-export function keepScreenAwake(document: Document, onStatus: (status: LockStatus) => void) {
+export function keepScreenAwake(
+  document: Document,
+  onStatus: (status: LockStatus) => void
+) {
   const view = document.defaultView;
   if (!view?.isSecureContext || !view.navigator.wakeLock) return () => {};
   let stopped = false;
@@ -34,7 +42,8 @@ export function keepScreenAwake(document: Document, onStatus: (status: LockStatu
     void previous?.release().catch(() => {});
   };
   const request = async () => {
-    if (stopped || pending || lock || document.visibilityState !== "visible") return;
+    if (stopped || pending || lock || document.visibilityState !== "visible")
+      return;
     pending = true;
     const requestedAt = visibilityVersion;
     try {
@@ -56,11 +65,12 @@ export function keepScreenAwake(document: Document, onStatus: (status: LockStatu
           if (document.visibilityState !== "visible") return;
           onStatus("released");
         },
-        { once: true },
+        { once: true }
       );
       onStatus("active");
     } catch {
-      if (!stopped && document.visibilityState === "visible") onStatus("blocked");
+      if (!stopped && document.visibilityState === "visible")
+        onStatus("blocked");
     } finally {
       pending = false;
       if (requestedAt !== visibilityVersion) void request();
@@ -116,10 +126,13 @@ export function useScreenWakeLock(playing: boolean) {
     }
   }, []);
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
-  const interrupted = enabled && playing && (status === "blocked" || status === "released");
+  const interrupted =
+    enabled && playing && (status === "blocked" || status === "released");
   const reason =
     unavailable ??
-    (interrupted ? "This browser lets the screen sleep. Look in its battery settings." : null);
+    (interrupted
+      ? "This browser lets the screen sleep. Look in its battery settings."
+      : null);
   return useMemo(
     () => ({
       enabled,
@@ -130,6 +143,6 @@ export function useScreenWakeLock(playing: boolean) {
       retry,
       retryable: !unavailable && interrupted,
     }),
-    [enabled, save, error, reason, unavailable, retry, interrupted],
+    [enabled, save, error, reason, unavailable, retry, interrupted]
   );
 }

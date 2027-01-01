@@ -1,4 +1,5 @@
 import { beforeEach, expect, jest, mock, test } from "bun:test";
+
 import { parsePlayer } from "../src/server/validation";
 import type { PlaybackCommand, PlayerState } from "../src/shared/protocol";
 
@@ -38,18 +39,25 @@ const live = {
   },
   receive: ({ type }: { type: string }) => happened.push(`live ${type}`),
 };
-void mock.module("../src/client/session/parts", () => ({ loadPlayer: () => loading("player") }));
-void mock.module("../src/client/session/device-id", () => ({ localDeviceName: () => "Phone" }));
+void mock.module("../src/client/session/parts", () => ({
+  loadPlayer: () => loading("player"),
+}));
+void mock.module("../src/client/session/device-id", () => ({
+  localDeviceName: () => "Phone",
+}));
 const page = { hidden: false };
 Object.assign(globalThis, { document: page });
-const { connectPlayer, connectSharing } = await import("../src/client/session/player-connection");
+const { connectPlayer, connectSharing } =
+  await import("../src/client/session/player-connection");
 
 let reports: PlayerState[] = [];
 const connect = () =>
   connectPlayer({
     report: (state) => {
       reports.push(state);
-      expect(parsePlayer(JSON.stringify({ type: "player", state }))).not.toBeNull();
+      expect(
+        parsePlayer(JSON.stringify({ type: "player", state }))
+      ).not.toBeNull();
     },
     live: () => null,
     openLive: () => loading("live") as Promise<never>,
@@ -61,7 +69,8 @@ const load = (playbackId: string, changes = {}) =>
     type: "load",
     ...changes,
   }) as PlaybackCommand;
-const told = () => reports.map(({ playbackId, status }) => [playbackId, status]);
+const told = () =>
+  reports.map(({ playbackId, status }) => [playbackId, status]);
 beforeEach(() => {
   happened.length = 0;
   answers = [];
@@ -154,7 +163,11 @@ test("in Safari an error waits until a page that is being left is gone, but not 
     });
     for (let i = 0; i < 9; i++) await Promise.resolve();
     const loading = { ...playing, status: "loading" as const };
-    const broken = { ...playing, error: "This media couldn't load.", status: "error" as const };
+    const broken = {
+      ...playing,
+      error: "This media couldn't load.",
+      status: "error" as const,
+    };
     report(broken);
     expect(told().at(-1)).toEqual(["a", "error"]);
     Object.assign(globalThis, { GestureEvent: Event });
@@ -228,10 +241,9 @@ test("sharing that ends while live sharing still loads opens no picker and no mi
   await sharing.end();
   current = sharer;
   for (const { resolve } of answers) resolve(sharer);
-  expect((await Promise.allSettled(begun)).map(({ status }) => status)).toEqual([
-    "rejected",
-    "rejected",
-  ]);
+  expect((await Promise.allSettled(begun)).map(({ status }) => status)).toEqual(
+    ["rejected", "rejected"]
+  );
   expect(happened).toEqual(["load live", "load live"]);
   const next = sharing.start({} as never);
   answers.at(-1)!.resolve(sharer);

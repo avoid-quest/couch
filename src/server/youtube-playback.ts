@@ -5,11 +5,8 @@ import {
   type StreamFormat,
 } from "@avoid.quest/sources";
 import { YouTubeDirect } from "@avoid.quest/sources/youtube-direct";
-import { browseYouTube, youtubeThumbnail } from "./providers/youtube";
 import { Effect } from "effect";
-import { catalogueTransport } from "./providers/http";
-import { fetchHlsMaster, playbackFailure, RESOLVE_TIMEOUT_MS } from "./kit-video-transport";
-import { runtime } from "./runtime";
+
 import {
   buildKitWebMedia,
   buildQualityLabels,
@@ -20,10 +17,22 @@ import {
   sourceMetadata,
   type VideoDeliveryOptions,
 } from "./kit-video-media";
+import {
+  fetchHlsMaster,
+  playbackFailure,
+  RESOLVE_TIMEOUT_MS,
+} from "./kit-video-transport";
 import { ExtractionError } from "./media-errors";
+import { catalogueTransport } from "./providers/http";
+import { browseYouTube, youtubeThumbnail } from "./providers/youtube";
+import { runtime } from "./runtime";
 import type { WebMediaSource } from "./web-media";
 
-type Options = VideoDeliveryOptions & { signal: AbortSignal; vp9: boolean; playlist?: boolean };
+type Options = VideoDeliveryOptions & {
+  signal: AbortSignal;
+  vp9: boolean;
+  playlist?: boolean;
+};
 
 function candidates(formats: readonly StreamFormat[]) {
   return formats.flatMap((f) =>
@@ -38,7 +47,7 @@ function candidates(formats: readonly StreamFormat[]) {
             bandwidth: f.bitrate ?? 0,
           },
         ]
-      : [],
+      : []
   );
 }
 
@@ -55,13 +64,16 @@ async function probe(url: string, options: Options) {
   }
   await response.body?.cancel().catch(() => {});
   if ([403, 404, 410].includes(response.status)) return false;
-  if (!response.ok) throw new ExtractionError("YouTube refused to send this. Try again shortly.");
+  if (!response.ok)
+    throw new ExtractionError(
+      "YouTube refused to send this. Try again shortly."
+    );
   return true;
 }
 
 export async function selectYouTubeMedia(
   delivery: MediaDelivery,
-  options: Options,
+  options: Options
 ): Promise<WebMediaSource> {
   const { item } = delivery;
   const metadata = sourceMetadata(item, {
@@ -74,14 +86,17 @@ export async function selectYouTubeMedia(
   const soundOnly = options.output?.picture === false && options.output.sound;
   const pictureOnly = options.output?.picture && !options.output.sound;
   const audios = (delivery.audio ?? []).filter(
-    (row) => row.protocol === "progressive" && (options.vp9 || /^(mp4a|aac)/.test(row.codec ?? "")),
+    (row) =>
+      row.protocol === "progressive" &&
+      (options.vp9 || /^(mp4a|aac)/.test(row.codec ?? ""))
   );
   const audio = audios[0];
   const formats = (delivery.video ?? []).filter(
     (row) =>
       row.protocol === "progressive" &&
-      (/^(avc1|h264)/.test(row.codec ?? "") || (options.vp9 && /^vp0?9/.test(row.codec ?? ""))) &&
-      (!row.videoOnly || audio || pictureOnly),
+      (/^(avc1|h264)/.test(row.codec ?? "") ||
+        (options.vp9 && /^vp0?9/.test(row.codec ?? ""))) &&
+      (!row.videoOnly || audio || pictureOnly)
   );
   async function fromHls(hls: StreamFormat) {
     const url = mediaUrl(hls.url);
@@ -90,7 +105,7 @@ export async function selectYouTubeMedia(
       {},
       catalogueTransport.fetch,
       options.signal,
-      !!delivery.live,
+      !!delivery.live
     );
     const parsed = parseHlsManifest(manifest.text, manifest.url);
     const media = buildKitWebMedia({
@@ -103,14 +118,18 @@ export async function selectYouTubeMedia(
     if (parsed?.kind !== "master" || delivery.live) return media;
     const trackOf = (group: string | undefined) => {
       const tracks = parsed.renditions.filter(
-        (r) => r.type === "AUDIO" && r.groupId === group && r.url,
+        (r) => r.type === "AUDIO" && r.groupId === group && r.url
       );
       return (
-        tracks.find((r) => /original/i.test(r.name)) ?? tracks.find((r) => r.isDefault) ?? tracks[0]
+        tracks.find((r) => /original/i.test(r.name)) ??
+        tracks.find((r) => r.isDefault) ??
+        tracks[0]
       );
     };
     if (soundOnly) {
-      const best = parsed.variants.toSorted((a, b) => b.bandwidth - a.bandwidth)[0];
+      const best = parsed.variants.toSorted(
+        (a, b) => b.bandwidth - a.bandwidth
+      )[0];
       const track = trackOf(best?.audioGroup);
       return track?.url
         ? { ...media, source: mediaUrl(track.url), hlsMaxHeight: undefined }
@@ -119,9 +138,12 @@ export async function selectYouTubeMedia(
     const variants = parsed.variants.filter(
       (v) =>
         v.resolution &&
-        (!v.codecs || /avc1|h264/.test(v.codecs) || (options.vp9 && /vp0?9/.test(v.codecs))),
+        (!v.codecs ||
+          /avc1|h264/.test(v.codecs) ||
+          (options.vp9 && /vp0?9/.test(v.codecs)))
     );
-    const isVp9 = (url: string) => /vp0?9/.test(variants.find((v) => v.url === url)?.codecs ?? "");
+    const isVp9 = (url: string) =>
+      /vp0?9/.test(variants.find((v) => v.url === url)?.codecs ?? "");
     const all = variants.map((v) => ({
       url: v.url,
       height: Math.min(v.resolution!.height, v.resolution!.width),
@@ -133,20 +155,31 @@ export async function selectYouTubeMedia(
       (size) =>
         isVp9(size.url) ||
         !all.some(
-          (other) => isVp9(other.url) && other.height === size.height && other.fps === size.fps,
-        ),
+          (other) =>
+            isVp9(other.url) &&
+            other.height === size.height &&
+            other.fps === size.fps
+        )
     );
     if (!sizes.length)
-      throw new ExtractionError("YouTube doesn't offer this in a way Couch can play.");
+      throw new ExtractionError(
+        "YouTube doesn't offer this in a way Couch can play."
+      );
     const chosen = pickForChoice(sizes, choice);
     const group = variants.find((v) => v.url === chosen.url)?.audioGroup;
     const track = trackOf(group);
     if (group && !track?.url)
-      throw new ExtractionError("YouTube doesn't offer this in a way Couch can play.");
+      throw new ExtractionError(
+        "YouTube doesn't offer this in a way Couch can play."
+      );
     const video = mediaUrl(chosen.url);
     const paired =
       track?.url && !pictureOnly
-        ? { video, audio: mediaUrl(track.url), bandwidth: Math.max(1, chosen.bandwidth) }
+        ? {
+            video,
+            audio: mediaUrl(track.url),
+            bandwidth: Math.max(1, chosen.bandwidth),
+          }
         : undefined;
     return {
       ...media,
@@ -174,7 +207,7 @@ export async function selectYouTubeMedia(
   };
   const pickPrimary = (
     pool: typeof sizes,
-    sound: StreamFormat | undefined,
+    sound: StreamFormat | undefined
   ): StreamFormat | undefined => {
     if (soundOnly && sound) return sound;
     const chosen = pool.length ? pickForChoice(pool, choice) : undefined;
@@ -198,7 +231,8 @@ export async function selectYouTubeMedia(
   let checkedVideo: string | undefined;
   let videoRetries = 0;
   const maxAudioCandidates = Math.min(audios.length, 2);
-  const nextAudio = () => (audioIndex + 1 < maxAudioCandidates ? audios[++audioIndex] : undefined);
+  const nextAudio = () =>
+    audioIndex + 1 < maxAudioCandidates ? audios[++audioIndex] : undefined;
 
   while (remaining.length > 0 || (soundOnly && sound)) {
     const primary = pickPrimary(remaining, sound);
@@ -206,7 +240,9 @@ export async function selectYouTubeMedia(
     const source = mediaUrl(primary.url);
     const primaryWasSound = primary === sound;
     const audioSource =
-      primary.videoOnly && !pictureOnly && sound ? mediaUrl(sound.url) : undefined;
+      primary.videoOnly && !pictureOnly && sound
+        ? mediaUrl(sound.url)
+        : undefined;
     const [valid, soundOk] = await Promise.all([
       checkedVideo === source || probe(source, options),
       !audioSource || checkedSound || probe(audioSource, options),
@@ -217,12 +253,20 @@ export async function selectYouTubeMedia(
         url: source,
         delivery: { ...delivery, primary, audio: undefined, video: undefined },
       });
-      return { ...media, audioSource, videoQualities: buildQualityLabels(remaining, false) };
+      return {
+        ...media,
+        audioSource,
+        videoQualities: buildQualityLabels(remaining, false),
+      };
     }
     const audioFailed = !soundOk || (primaryWasSound && !valid);
     if (valid && !primaryWasSound) checkedVideo = source;
     if (audioSource && soundOk) checkedSound = true;
-    if (audioFailed && (valid || primaryWasSound) && audioIndex + 1 < maxAudioCandidates) {
+    if (
+      audioFailed &&
+      (valid || primaryWasSound) &&
+      audioIndex + 1 < maxAudioCandidates
+    ) {
       sound = nextAudio();
       checkedSound = false;
       continue;
@@ -235,11 +279,15 @@ export async function selectYouTubeMedia(
     }
     if (!valid && !primaryWasSound && ++videoRetries > 1) break;
     remaining = remaining.filter(
-      (row) => (valid || row.url !== source) && (sound || pictureOnly || !row.format.videoOnly),
+      (row) =>
+        (valid || row.url !== source) &&
+        (sound || pictureOnly || !row.format.videoOnly)
     );
   }
   if (hlsError) throw hlsError;
-  throw new ExtractionError("YouTube doesn't offer this in a way Couch can play.");
+  throw new ExtractionError(
+    "YouTube doesn't offer this in a way Couch can play."
+  );
 }
 
 export async function resolveYouTube(url: string, options: Options) {
@@ -250,9 +298,9 @@ export async function resolveYouTube(url: string, options: Options) {
           ...config,
           timeoutMs: RESOLVE_TIMEOUT_MS,
         })),
-        Effect.timeout(RESOLVE_TIMEOUT_MS),
+        Effect.timeout(RESOLVE_TIMEOUT_MS)
       ),
-      { signal: options.signal },
+      { signal: options.signal }
     )
     .catch(playbackFailure(options.signal));
   return selectYouTubeMedia(delivery, options);
@@ -261,7 +309,8 @@ export async function resolveYouTube(url: string, options: Options) {
 export async function inspectYouTube(source: string, signal?: AbortSignal) {
   const { items } = await browseYouTube({ url: source }, signal);
   const item = items[0];
-  if (!item) throw new ExtractionError("YouTube didn't send this video. Try again.");
+  if (!item)
+    throw new ExtractionError("YouTube didn't send this video. Try again.");
   return sanitizeMetadata({
     title: item.title,
     duration: item.duration,

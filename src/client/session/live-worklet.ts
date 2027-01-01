@@ -1,11 +1,15 @@
 import { createLiveTimeline } from "@avoid.quest/media/sync";
+
 import type { WorkletMessage } from "./live-feed";
 import { createLiveHider } from "./live-hider";
 import { liveRingReader, type LiveRing } from "./live-ring";
 
 declare const sampleRate: number;
 declare const currentFrame: number;
-declare function registerProcessor(name: string, processor: new () => object): void;
+declare function registerProcessor(
+  name: string,
+  processor: new () => object
+): void;
 declare class AudioWorkletProcessor {
   readonly port: MessagePort;
 }
@@ -15,7 +19,9 @@ const reportFrames = sampleRate / 10;
 registerProcessor(
   "couch-live",
   class extends AudioWorkletProcessor {
-    private timeline: ReturnType<typeof createLiveTimeline | typeof createLiveHider> | undefined;
+    private timeline:
+      | ReturnType<typeof createLiveTimeline | typeof createLiveHider>
+      | undefined;
     private epoch = 0;
     private offset = 0;
     private ring: ReturnType<typeof liveRingReader> | undefined;
@@ -26,7 +32,11 @@ registerProcessor(
       super();
       this.port.onmessage = ({
         data,
-      }: MessageEvent<{ port: MessagePort; ring?: LiveRing; isLive: boolean }>) => {
+      }: MessageEvent<{
+        port: MessagePort;
+        ring?: LiveRing;
+        isLive: boolean;
+      }>) => {
         const timeline = data.isLive
           ? createLiveHider()
           : createLiveTimeline(sampleRate, (30_000 + 5_000) / 5);
@@ -54,9 +64,12 @@ registerProcessor(
       this.next = currentFrame + (output[0]?.length ?? 0);
       if (this.timeline && this.next - this.reported >= reportFrames) {
         this.reported = this.next;
-        this.feed?.postMessage({ epoch: this.epoch, stats: this.timeline.takeStats() });
+        this.feed?.postMessage({
+          epoch: this.epoch,
+          stats: this.timeline.takeStats(),
+        });
       }
       return true;
     }
-  },
+  }
 );

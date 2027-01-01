@@ -1,5 +1,9 @@
 import { isSourceError, type LiveStatus } from "@avoid.quest/sources";
-import type { RadioProgrammeDetails, RadioScheduleEntry } from "../shared/radio";
+
+import type {
+  RadioProgrammeDetails,
+  RadioScheduleEntry,
+} from "../shared/radio";
 import { radioHttpUrl } from "./radio-playlists";
 
 const DAY = 24 * 60 * 60_000;
@@ -12,7 +16,7 @@ const text = (value: string | undefined, limit: number) =>
 function programme(
   status: LiveStatus,
   stationId: string,
-  now: number,
+  now: number
 ): RadioProgrammeDetails | null {
   const title = text(status.title, 500);
   if (!status.isLive || !title || status.expiresAt <= now) return null;
@@ -23,7 +27,7 @@ function programme(
     (["genre", "artist", "album"] as const).flatMap((key) => {
       const value = text(status[key], 500);
       return value ? [[key, value]] : [];
-    }),
+    })
   );
   return {
     ...details,
@@ -34,7 +38,9 @@ function programme(
     sampledAt: status.sampledAt,
     expiresAt: status.expiresAt,
     ...(artworkUrl ? { artworkUrl } : {}),
-    ...(status.images && status.images.length > 1 ? { images: status.images } : {}),
+    ...(status.images && status.images.length > 1
+      ? { images: status.images }
+      : {}),
     ...(programmeUrl ? { programmeUrl } : {}),
     ...(description ? { description } : {}),
   };
@@ -43,7 +49,13 @@ function programme(
 const schedule = (status: LiveStatus, now: number): RadioScheduleEntry[] =>
   (status.programmes ?? [])
     .flatMap(({ title, start, end, images, description, categories }) => {
-      if (start === undefined || end === undefined || end <= now || start > now + DAY) return [];
+      if (
+        start === undefined ||
+        end === undefined ||
+        end <= now ||
+        start > now + DAY
+      )
+        return [];
       const artworkUrl = radioHttpUrl(images?.[0]?.url);
       return [
         {
@@ -66,7 +78,11 @@ export type RadioShows = {
 };
 type Result = RadioShows & { retryAt: number };
 
-const shaped = (status: LiveStatus, stationId: string, now: number): RadioShows => ({
+const shaped = (
+  status: LiveStatus,
+  stationId: string,
+  now: number
+): RadioShows => ({
   programme: programme(status, stationId, now),
   programmes: schedule(status, now),
 });
@@ -76,7 +92,9 @@ const retryAfter = (error: unknown) =>
     ? Math.min(Math.max(error.retryAfterMs, RETRY), MAX_RETRY)
     : RETRY;
 
-export function createRadioMetadata(read: (stationId: string) => Promise<LiveStatus | null>) {
+export function createRadioMetadata(
+  read: (stationId: string) => Promise<LiveStatus | null>
+) {
   const last = new Map<string, LiveStatus>();
   const failedUntil = new Map<string, number>();
   const pending = new Map<string, Promise<Result>>();
@@ -87,13 +105,16 @@ export function createRadioMetadata(read: (stationId: string) => Promise<LiveSta
     return shaped(
       { ...status, expiresAt: status.endsAt ?? status.expiresAt },
       stationId,
-      Date.now(),
+      Date.now()
     );
   }
 
   function whileFailing(stationId: string, until: number): Result {
     const now = known(stationId);
-    return { ...now, retryAt: Math.min(until, now.programme?.expiresAt ?? until) };
+    return {
+      ...now,
+      retryAt: Math.min(until, now.programme?.expiresAt ?? until),
+    };
   }
 
   async function load(stationId: string): Promise<Result> {
@@ -103,8 +124,11 @@ export function createRadioMetadata(read: (stationId: string) => Promise<LiveSta
       else last.delete(stationId);
       const now = Date.now();
       return {
-        ...(status ? shaped(status, stationId, now) : { programme: null, programmes: [] }),
-        retryAt: status && status.expiresAt > now ? status.expiresAt : now + RETRY,
+        ...(status
+          ? shaped(status, stationId, now)
+          : { programme: null, programmes: [] }),
+        retryAt:
+          status && status.expiresAt > now ? status.expiresAt : now + RETRY,
       };
     } catch (error) {
       const until = Date.now() + retryAfter(error);
@@ -118,9 +142,11 @@ export function createRadioMetadata(read: (stationId: string) => Promise<LiveSta
     expire: () => failedUntil.clear(),
     get(stationId: string): Promise<Result> {
       const until = failedUntil.get(stationId) ?? 0;
-      if (until > Date.now()) return Promise.resolve(whileFailing(stationId, until));
+      if (until > Date.now())
+        return Promise.resolve(whileFailing(stationId, until));
       const work =
-        pending.get(stationId) ?? load(stationId).finally(() => pending.delete(stationId));
+        pending.get(stationId) ??
+        load(stationId).finally(() => pending.delete(stationId));
       pending.set(stationId, work);
       return work;
     },

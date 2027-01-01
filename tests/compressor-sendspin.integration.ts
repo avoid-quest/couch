@@ -1,17 +1,25 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { WebSocketServer } from "ws";
-import { AudioCodec, Identity, Roles, SendspinClient } from "@sonn-audio/node-sendspin";
-import { createSendspin } from "../src/server/sendspin";
+import { test } from "node:test";
+
 import { DEFAULT_COMPRESSOR_SETTINGS } from "@avoid.quest/media/effects";
+import {
+  AudioCodec,
+  Identity,
+  Roles,
+  SendspinClient,
+} from "@sonn-audio/node-sendspin";
+import { WebSocketServer } from "ws";
+
+import { createSendspin } from "../src/server/sendspin";
 import type { PlayerState } from "../src/shared/protocol";
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
-const available = spawnSync(ffmpeg, ["-version"], { stdio: "ignore" }).status === 0;
+const available =
+  spawnSync(ffmpeg, ["-version"], { stdio: "ignore" }).status === 0;
 async function until(predicate: () => boolean) {
   const deadline = Date.now() + 8000;
   while (!predicate()) {
@@ -22,11 +30,18 @@ async function until(predicate: () => boolean) {
 
 test(
   "one compressed Sendspin mix feeds Opus and PCM, preserves timestamps, and applies paused edits",
-  { timeout: 30_000, skip: !available && "Set COUCH_TEST_FFMPEG to a real FFmpeg." },
+  {
+    timeout: 30_000,
+    skip: !available && "Set COUCH_TEST_FFMPEG to a real FFmpeg.",
+  },
   async (t) => {
     const directory = mkdtempSync(join(tmpdir(), "couch-compressor-sendspin-")),
       clients: SendspinClient[] = [];
-    const keys = [Identity.generate(), Identity.generate(), Identity.generate()];
+    const keys = [
+      Identity.generate(),
+      Identity.generate(),
+      Identity.generate(),
+    ];
     const core = createSendspin({
       name: "Compressor fixture",
       admit: (id) => keys.some((key) => key.peerId === id),
@@ -63,7 +78,9 @@ test(
       "30",
       join(directory, "tone.wav"),
     ]);
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve)
+    );
     const address = server.address();
     assert.ok(address && typeof address === "object");
     const origin = `http://127.0.0.1:${address.port}`;
@@ -73,13 +90,20 @@ test(
       let starts = 0,
         clears = 0,
         ends = 0;
-      const client = new SendspinClient(key.peerId, `Receiver ${index}`, [Roles.PLAYER], {
-        playerSupport: {
-          supported_formats: [{ codec, channels: 2, sample_rate: 48_000, bit_depth: 16 }],
-          buffer_capacity: 2_000_000,
-          supported_commands: [],
-        },
-      });
+      const client = new SendspinClient(
+        key.peerId,
+        `Receiver ${index}`,
+        [Roles.PLAYER],
+        {
+          playerSupport: {
+            supported_formats: [
+              { codec, channels: 2, sample_rate: 48_000, bit_depth: 16 },
+            ],
+            buffer_capacity: 2_000_000,
+            supported_commands: [],
+          },
+        }
+      );
       clients.push(client);
       client.addStreamStartListener(() => {
         starts++;
@@ -94,9 +118,11 @@ test(
         frames.length = 0;
       });
       client.addAudioChunkListener((timestamp, bytes) =>
-        frames.push({ timestamp, bytes: Buffer.from(bytes) }),
+        frames.push({ timestamp, bytes: Buffer.from(bytes) })
       );
-      await client.connect(`${origin.replace("http:", "ws:")}/sendspin`, { timeoutMs: 3000 });
+      await client.connect(`${origin.replace("http:", "ws:")}/sendspin`, {
+        timeoutMs: 3000,
+      });
       return {
         id: key.peerId,
         frames,
@@ -134,16 +160,22 @@ test(
     const compressedRms = rms(0);
     assert.ok(
       compressedRms < 0.35 && compressedRms > 0.1,
-      `Expected gain reduction, received ${compressedRms}`,
+      `Expected gain reduction, received ${compressedRms}`
     );
     assert.ok(
       Math.abs(rms(0) / rms(1) - 2) < 0.01,
-      "Stereo-linked compression changed the channel balance",
+      "Stereo-linked compression changed the channel balance"
     );
     for (let i = 1; i < pcm.frames.length; i++)
-      assert.equal(pcm.frames[i]!.timestamp - pcm.frames[i - 1]!.timestamp, 100_000);
+      assert.equal(
+        pcm.frames[i]!.timestamp - pcm.frames[i - 1]!.timestamp,
+        100_000
+      );
     for (let i = 1; i < opus.frames.length; i++)
-      assert.equal(opus.frames[i]!.timestamp - opus.frames[i - 1]!.timestamp, 60_000);
+      assert.equal(
+        opus.frames[i]!.timestamp - opus.frames[i - 1]!.timestamp,
+        60_000
+      );
     const late = await receiver(2, AudioCodec.PCM);
     group.members([
       { deviceId: pcm.id, level: 100 },
@@ -153,15 +185,17 @@ test(
     await until(() => late.frames.length > 2);
     await until(() =>
       late.frames.every((frame) =>
-        pcm.frames.some((original) => original.timestamp === frame.timestamp),
-      ),
+        pcm.frames.some((original) => original.timestamp === frame.timestamp)
+      )
     );
-    const originals = new Map(pcm.frames.map((frame) => [frame.timestamp, frame.bytes]));
+    const originals = new Map(
+      pcm.frames.map((frame) => [frame.timestamp, frame.bytes])
+    );
     for (const frame of late.frames)
       assert.deepEqual(
         frame.bytes,
         originals.get(frame.timestamp),
-        "A receiver's volume must not change the shared samples",
+        "A receiver's volume must not change the shared samples"
       );
     const pausedEnds = pcm.ends;
     group.send({ type: "pause", playbackId: "tone", paused: true });
@@ -169,29 +203,40 @@ test(
     group.send({
       type: "compressor",
       playbackId: "tone",
-      settings: { ...DEFAULT_COMPRESSOR_SETTINGS, enabled: true, ratio: 1, gain: -6 },
+      settings: {
+        ...DEFAULT_COMPRESSOR_SETTINGS,
+        enabled: true,
+        ratio: 1,
+        gain: -6,
+      },
     });
     assert.equal(state?.status, "paused");
     group.send({ type: "pause", playbackId: "tone", paused: false });
     await until(() => pcm.frames.length > 10);
     assert.ok(
       Math.abs(rms(0) - (0.8 / Math.sqrt(2)) * 10 ** (-6 / 20)) < 0.003,
-      "Paused settings were not applied on resume",
+      "Paused settings were not applied on resume"
     );
     const clears = pcm.clears;
-    group.send({ type: "compressor", playbackId: "tone", settings: DEFAULT_COMPRESSOR_SETTINGS });
+    group.send({
+      type: "compressor",
+      playbackId: "tone",
+      settings: DEFAULT_COMPRESSOR_SETTINGS,
+    });
     await until(() => pcm.clears > clears && pcm.frames.length > 10);
     assert.ok(
       Math.abs(rms(0) - 0.8 / Math.sqrt(2)) < 0.003,
-      "Disabling did not restore unprocessed samples",
+      "Disabling did not restore unprocessed samples"
     );
     const cuts = pcm.clears;
     group.send({ type: "seek", playbackId: "tone", position: 5.0003 });
     await until(() => pcm.clears > cuts && pcm.frames.length > 0);
-    const begins = Array.from({ length: 12 }, (_, i) => pcm.frames[0]!.bytes.readInt16LE(i * 4));
+    const begins = Array.from({ length: 12 }, (_, i) =>
+      pcm.frames[0]!.bytes.readInt16LE(i * 4)
+    );
     assert.ok(
       Math.max(...begins.map(Math.abs)) < 0.1 * 0.8 * 32768,
-      `The sound clicks where it was cut: ${begins.join(" ")}`,
+      `The sound clicks where it was cut: ${begins.join(" ")}`
     );
     const liveClears = pcm.clears;
     group.send({
@@ -199,14 +244,21 @@ test(
       playbackId: "live",
       source: `${origin}/tone.wav`,
       liveSourceId: "capture",
-      compressor: { ...DEFAULT_COMPRESSOR_SETTINGS, enabled: true, threshold: -60 },
+      compressor: {
+        ...DEFAULT_COMPRESSOR_SETTINGS,
+        enabled: true,
+        threshold: -60,
+      },
     });
     await until(
-      () => pcm.clears > liveClears && pcm.frames.length > 10 && state?.playbackId === "live",
+      () =>
+        pcm.clears > liveClears &&
+        pcm.frames.length > 10 &&
+        state?.playbackId === "live"
     );
     assert.ok(
       Math.abs(rms(0) - 0.8 / Math.sqrt(2)) < 0.003,
-      "Buffered live sharing was compressed",
+      "Buffered live sharing was compressed"
     );
-  },
+  }
 );

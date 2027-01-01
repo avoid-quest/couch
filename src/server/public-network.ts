@@ -1,8 +1,12 @@
-import { createPublicNodeFetch, PublicNodeFetchError } from "@avoid.quest/sources/node-http";
-import { publicSocketLookup } from "@avoid.quest/sources/node";
-import { Schema } from "effect";
 import type { LookupAddress } from "node:dns";
 import type { LookupFunction } from "node:net";
+
+import { publicSocketLookup } from "@avoid.quest/sources/node";
+import {
+  createPublicNodeFetch,
+  PublicNodeFetchError,
+} from "@avoid.quest/sources/node-http";
+import { Schema } from "effect";
 
 export { stripCrossOriginHeaders } from "@avoid.quest/sources";
 
@@ -16,15 +20,21 @@ export class PublicNetworkError extends TypeError {
 export const publicLookup: LookupFunction = (hostname, options, callback) =>
   publicSocketLookup(hostname, options, (error, address, family) =>
     error
-      ? callback(error.code === "ERR_NON_PUBLIC_ADDRESS" ? new PublicNetworkError() : error, "", 4)
-      : callback(null, address, family),
+      ? callback(
+          error.code === "ERR_NON_PUBLIC_ADDRESS"
+            ? new PublicNetworkError()
+            : error,
+          "",
+          4
+        )
+      : callback(null, address, family)
   );
 
 export const lookupPublic = (hostname: string) =>
   new Promise<LookupAddress[]>((resolve, reject) =>
     publicLookup(hostname, { all: true }, (error, addresses) =>
-      error ? reject(error) : resolve(addresses as LookupAddress[]),
-    ),
+      error ? reject(error) : resolve(addresses as LookupAddress[])
+    )
   );
 
 const isRefusal = Schema.is(PublicNodeFetchError);
@@ -47,7 +57,10 @@ export const publicResponseContext = (response: Response) => {
   return headers && { headers: { ...headers } };
 };
 
-export async function publicFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+export async function publicFetch(
+  input: RequestInfo | URL,
+  init?: RequestInit
+): Promise<Response> {
   try {
     return await kit.fetch(input, init);
   } catch (error) {

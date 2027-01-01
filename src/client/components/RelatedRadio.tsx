@@ -1,14 +1,16 @@
-import { MediaRowsSkeleton } from "@/components/LoadingMedia";
-import { useCallback, useState } from "react";
-import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useCallback, useState } from "react";
+
 import { radioStationQuery } from "@/api/radio";
+import { MediaRowsSkeleton } from "@/components/LoadingMedia";
+import { radioBrowseLocation } from "@/radio-navigation";
+import { HitList, SourcesUnanswered } from "@/sections/find/Hits";
+import type { SearchResultSummary } from "@/sections/find/SearchOnlineResults";
+import { SearchRadioResults } from "@/sections/find/SearchRadioResults";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
-import { HitList, SourcesUnanswered } from "@/sections/find/Hits";
-import { SearchRadioResults } from "@/sections/find/SearchRadioResults";
-import type { SearchResultSummary } from "@/sections/find/SearchOnlineResults";
-import { radioBrowseLocation } from "@/radio-navigation";
+
 import { avoidRadioPlaylistId, type RadioStation } from "../../shared/radio";
 
 export function RelatedRadio({
@@ -25,8 +27,11 @@ export function RelatedRadio({
     enabled: connected && !!stationId && !known,
   });
   const station = known ?? query.data;
-  if (stationId && !station && query.isPending && connected) return <MediaRowsSkeleton count={4} />;
-  return <RadioItems key={station?.sourceId ?? "directory"} station={station} />;
+  if (stationId && !station && query.isPending && connected)
+    return <MediaRowsSkeleton count={4} />;
+  return (
+    <RadioItems key={station?.sourceId ?? "directory"} station={station} />
+  );
 }
 
 function RadioItems({ station }: { station?: RadioStation }) {
@@ -39,9 +44,12 @@ function RadioItems({ station }: { station?: RadioStation }) {
         ? "Radio playlists"
         : "Radio directory";
   const [summary, setSummary] = useState<SearchResultSummary | null>(null);
-  const report = useCallback((_: string, summary: SearchResultSummary) => setSummary(summary), []);
+  const report = useCallback(
+    (_: string, summary: SearchResultSummary) => setSummary(summary),
+    []
+  );
   const hits = (summary?.hits ?? []).filter(
-    (hit) => !station || hit.id !== `${source}:${station.id}`,
+    (hit) => !station || hit.id !== `${source}:${station.id}`
   );
   return (
     <section
@@ -53,7 +61,7 @@ function RadioItems({ station }: { station?: RadioStation }) {
         <Link
           data-text-link
           to={radioBrowseLocation(source)}
-          className="inline-flex min-h-8 items-center hover:text-foreground hover:underline"
+          className="hover:text-foreground inline-flex min-h-8 items-center hover:underline"
         >
           More stations
         </Link>
@@ -71,12 +79,16 @@ function RadioItems({ station }: { station?: RadioStation }) {
         onCommand={run}
       />
       {!connected && (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="text-muted-foreground text-sm">
           Connect to Couch to load stations.
         </p>
       )}
       {summary?.loading && !hits.length && <MediaRowsSkeleton count={4} />}
-      <HitList showSource={false} hits={hits.slice(0, 4)} label="More stations" />
+      <HitList
+        showSource={false}
+        hits={hits.slice(0, 4)}
+        label="More stations"
+      />
       <SourcesUnanswered summaries={summary ? [[source, summary]] : []} />
     </section>
   );

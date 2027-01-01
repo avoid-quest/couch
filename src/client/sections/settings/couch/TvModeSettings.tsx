@@ -1,8 +1,9 @@
 import { Confirm } from "@avoid.quest/ui";
-import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Problem } from "@/components/Problem";
+import { useState } from "react";
+
 import { apiSend, type ApiCredentials } from "@/api/client";
+import { Problem } from "@/components/Problem";
 import { SwitchRow } from "@/components/SettingsRow";
 
 type Props = {
@@ -12,7 +13,12 @@ type Props = {
   enabled: boolean;
 };
 
-export function TvModeSettings({ credentials, connected, couch, enabled }: Props) {
+export function TvModeSettings({
+  credentials,
+  connected,
+  couch,
+  enabled,
+}: Props) {
   const [requested, setRequested] = useState<boolean | null>(null);
   const saving = useMutation({
     mutationFn: (value: boolean) =>
@@ -36,7 +42,11 @@ export function TvModeSettings({ credentials, connected, couch, enabled }: Props
         data-tv-local-only
         open={requested !== null}
         busy={busy}
-        title={requested ? `Restart ${couch} in TV mode?` : `Restart ${couch} in desktop mode?`}
+        title={
+          requested
+            ? `Restart ${couch} in TV mode?`
+            : `Restart ${couch} in desktop mode?`
+        }
         description="Couch will stop playback and briefly disconnect paired devices. Your library, pairing and network sharing settings stay saved."
         verb={busy ? "Restarting…" : "Restart Couch"}
         onCancel={() => setRequested(null)}

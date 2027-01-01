@@ -1,15 +1,23 @@
-import { useState } from "react";
 import { Button } from "@avoid.quest/ui";
-import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
+import { useState } from "react";
+
 import { RowOptions } from "@/components/RowMenu";
-import type { Credentials } from "@/session/session";
-import { connectionHash, forgetConnection, knownConnections } from "@/session/connection";
-import { deviceNameHash } from "@/session/device-id";
-import { isNativeHost } from "@/session/native-context";
-import { useOptionalSessionGate } from "@/session/session-context";
+import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
 import { deviceName } from "@/copy";
 import { AppCouchChoice } from "@/sections/shell/AppCouchChoice";
-import { AnotherCouchForm, ForgetCouchDialog } from "@/sections/shell/CouchForms";
+import {
+  AnotherCouchForm,
+  ForgetCouchDialog,
+} from "@/sections/shell/CouchForms";
+import {
+  connectionHash,
+  forgetConnection,
+  knownConnections,
+} from "@/session/connection";
+import { deviceNameHash } from "@/session/device-id";
+import { isNativeHost } from "@/session/native-context";
+import type { Credentials } from "@/session/session";
+import { useOptionalSessionGate } from "@/session/session-context";
 
 type Props = { credentials: Credentials | null; installationName?: string };
 
@@ -24,7 +32,9 @@ export function CouchChoice(props: Props) {
 function destinationOrigin(address: string): string | null {
   try {
     const url = new URL(
-      /^[a-z]+:\/\//i.test(address.trim()) ? address.trim() : `http://${address.trim()}`,
+      /^[a-z]+:\/\//i.test(address.trim())
+        ? address.trim()
+        : `http://${address.trim()}`
     );
     return ["http:", "https:"].includes(url.protocol) &&
       !url.username &&
@@ -41,7 +51,10 @@ function destinationOrigin(address: string): string | null {
 
 function BrowserCouchChoice({ credentials, installationName }: Props) {
   const gate = useOptionalSessionGate();
-  const [forgetting, setForgetting] = useState<{ origin: string; name: string } | null>(null);
+  const [forgetting, setForgetting] = useState<{
+    origin: string;
+    name: string;
+  } | null>(null);
   const [address, setAddress] = useState("");
   const [target, setTarget] = useState<string | null>(null);
   const [addressError, setAddressError] = useState("");
@@ -61,7 +74,11 @@ function BrowserCouchChoice({ credentials, installationName }: Props) {
     <>
       <SettingsSection title="Couch">
         {[{ origin, name }, ...others].map((item) => (
-          <SettingsRow key={item.origin} label={item.name} description={new URL(item.origin).host}>
+          <SettingsRow
+            key={item.origin}
+            label={item.name}
+            description={new URL(item.origin).host}
+          >
             {item.origin !== origin ? (
               <>
                 <Button variant="secondary" onClick={() => choose(item.origin)}>
@@ -69,12 +86,14 @@ function BrowserCouchChoice({ credentials, installationName }: Props) {
                 </Button>
                 <RowOptions
                   title={item.name}
-                  actions={[{ label: "Forget", run: () => setForgetting(item) }]}
+                  actions={[
+                    { label: "Forget", run: () => setForgetting(item) },
+                  ]}
                 />
               </>
             ) : (
               <>
-                <span className="text-sm text-muted-foreground">In use</span>
+                <span className="text-muted-foreground text-sm">In use</span>
                 {credentials && gate && (
                   <Button
                     variant="ghost"
@@ -95,7 +114,10 @@ function BrowserCouchChoice({ credentials, installationName }: Props) {
           >
             <Button
               onClick={() =>
-                location.assign(target + connectionHash(deviceNameHash(), { origin, name }, target))
+                location.assign(
+                  target +
+                    connectionHash(deviceNameHash(), { origin, name }, target)
+                )
               }
             >
               Switch

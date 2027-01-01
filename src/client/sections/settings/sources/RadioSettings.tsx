@@ -1,15 +1,23 @@
-import { DidntLoad, Problem } from "@/components/Problem";
-import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
-import { useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { avoidRadioPlaylistId, type RadioPlaylist } from "../../../../shared/radio";
-import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import { RowOptions } from "@/components/RowMenu";
 import { Button, Input, Confirm } from "@avoid.quest/ui";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
+
 import { apiFetch } from "@/api/client";
 import { radioSourcesQuery } from "@/api/radio";
-import type { SourceCredentials, SourceSettingsProps } from "@/components/sourceTypes";
+import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
+import { DidntLoad, Problem } from "@/components/Problem";
+import { RowOptions } from "@/components/RowMenu";
+import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
+import type {
+  SourceCredentials,
+  SourceSettingsProps,
+} from "@/components/sourceTypes";
 import { language } from "@/time-format";
+
+import {
+  avoidRadioPlaylistId,
+  type RadioPlaylist,
+} from "../../../../shared/radio";
 import { Advanced } from "../Advanced";
 
 const empty: SourceCredentials = { origin: "", token: "" };
@@ -18,17 +26,26 @@ const updated = (at: number | null) =>
     ? `updated ${new Date(at).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })}`
     : "Not imported yet";
 
-const playlistPath = ({ id }: RadioPlaylist) => `playlists/${encodeURIComponent(id)}`;
-const refreshPath = (playlist: RadioPlaylist) => `${playlistPath(playlist)}/refresh`;
+const playlistPath = ({ id }: RadioPlaylist) =>
+  `playlists/${encodeURIComponent(id)}`;
+const refreshPath = (playlist: RadioPlaylist) =>
+  `${playlistPath(playlist)}/refresh`;
 
-export function RadioSettings({ credentials, connected, canManage }: SourceSettingsProps) {
+export function RadioSettings({
+  credentials,
+  connected,
+  canManage,
+}: SourceSettingsProps) {
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [guideUrl, setGuideUrl] = useState("");
   const [removing, setRemoving] = useState<RadioPlaylist | null>(null);
   const available = connected && canManage && !!credentials;
-  const page = useQuery({ ...radioSourcesQuery(credentials ?? empty), enabled: available });
+  const page = useQuery({
+    ...radioSourcesQuery(credentials ?? empty),
+    enabled: available,
+  });
   const mutation = useMutation({
     mutationFn: async ({
       path,
@@ -42,11 +59,16 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
       const response = await apiFetch(credentials!, `/api/radio/${path}`, {
         method,
         ...(body
-          ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+          ? {
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body),
+            }
           : {}),
       });
       const result =
-        response.status === 204 ? null : ((await response.json()) as { playlist?: RadioPlaylist });
+        response.status === 204
+          ? null
+          : ((await response.json()) as { playlist?: RadioPlaylist });
       if (result?.playlist?.error) throw new Error(result.playlist.error);
       return result?.playlist;
     },
@@ -63,7 +85,7 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
   const update = (
     path: string,
     method: string,
-    body?: { name: string; url: string; guideUrl?: string | null },
+    body?: { name: string; url: string; guideUrl?: string | null }
   ) => {
     if (canWrite) mutation.mutate({ path, method, body });
   };
@@ -103,7 +125,11 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
                   .join(", ")}
               </>
             }
-            problem={problem("avoid?refresh=true") || <Problem error={builtIn?.error} />}
+            problem={
+              problem("avoid?refresh=true") || (
+                <Problem error={builtIn?.error} />
+              )
+            }
           >
             <Button
               variant="secondary"
@@ -171,7 +197,10 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
         )}
       </SettingsSection>
       <form onSubmit={add}>
-        <SettingsSection title="Add a list" description="Adding one again updates it.">
+        <SettingsSection
+          title="Add a list"
+          description="Adding one again updates it."
+        >
           <SettingsRow label="Name" htmlFor="radio-source-name">
             <Input
               className="w-full"
@@ -184,7 +213,10 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
               value={name}
             />
           </SettingsRow>
-          <SettingsRow label="Address of an M3U list" htmlFor="radio-source-url">
+          <SettingsRow
+            label="Address of an M3U list"
+            htmlFor="radio-source-url"
+          >
             <Input
               className="w-full"
               disabled={!canWrite}
@@ -218,10 +250,17 @@ export function RadioSettings({ credentials, connected, canManage }: SourceSetti
             </SettingsSection>
           </Advanced>
           <div>
-            <Button type="submit" disabled={!canWrite || !name.trim() || !url.trim()}>
-              {mutation.isPending && mutation.variables?.body ? "Adding…" : "Add"}
+            <Button
+              type="submit"
+              disabled={!canWrite || !name.trim() || !url.trim()}
+            >
+              {mutation.isPending && mutation.variables?.body
+                ? "Adding…"
+                : "Add"}
             </Button>
-            {problem("playlists") && <div className="pt-3">{problem("playlists")}</div>}
+            {problem("playlists") && (
+              <div className="pt-3">{problem("playlists")}</div>
+            )}
           </div>
         </SettingsSection>
       </form>

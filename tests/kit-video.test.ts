@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
+
 import { createGuardedFetch } from "../src/server/kit-video-transport";
 import { catalogueTransport } from "../src/server/providers/http";
+import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
 
 const neverFetch = (() => {
   throw new Error("Unexpected network request");
@@ -22,17 +23,19 @@ describe("routing and input validation", () => {
   });
 
   test("rejects non-HTTP(S) URLs, embedded credentials and unsupported quality before fetching", async () => {
-    await expect(resolveKitVideo("file:///etc/passwd", { fetch: neverFetch })).rejects.toThrow(
-      /can't play this link/,
-    );
     await expect(
-      resolveKitVideo("https://user:pass@www.twitch.tv/pgl", { fetch: neverFetch }),
+      resolveKitVideo("file:///etc/passwd", { fetch: neverFetch })
+    ).rejects.toThrow(/can't play this link/);
+    await expect(
+      resolveKitVideo("https://user:pass@www.twitch.tv/pgl", {
+        fetch: neverFetch,
+      })
     ).rejects.toThrow(/can't play this link/);
     await expect(
       resolveKitVideo("https://www.twitch.tv/pgl", {
         quality: "2160p" as never,
         fetch: neverFetch,
-      }),
+      })
     ).rejects.toThrow(/quality isn't there/);
   });
 
@@ -43,18 +46,24 @@ describe("routing and input validation", () => {
       resolveKitVideo("https://www.twitch.tv/pgl", {
         signal: controller.signal,
         fetch: neverFetch,
-      }),
+      })
     ).rejects.toThrow(/Canceled/);
   });
 });
 
 function redirectingSite(...locations: string[]) {
   const sent: { url: string; method?: string; headers: Headers }[] = [];
-  catalogueTransport.fetch = (async (url: string, { method, headers, redirect }: RequestInit) => {
+  catalogueTransport.fetch = (async (
+    url: string,
+    { method, headers, redirect }: RequestInit
+  ) => {
     sent.push({ url, method, headers: new Headers(headers) });
     const Location = locations[sent.length - 1];
-    if (Location && redirect === "error") throw new TypeError("can't play a redirect");
-    return Location ? new Response(null, { status: 302, headers: { Location } }) : new Response();
+    if (Location && redirect === "error")
+      throw new TypeError("can't play a redirect");
+    return Location
+      ? new Response(null, { status: 302, headers: { Location } })
+      : new Response();
   }) as typeof fetch;
   return sent;
 }
@@ -64,15 +73,22 @@ test("a player's rules hold for every redirect, and a header it lost never comes
     createGuardedFetch({
       maxRedirects,
       allow: (url, method) => url.protocol === "https:" && method === "GET",
-      transformUrl: (url) => new URL(url.href.replace("http://rai.test", "https://rai.test")),
+      transformUrl: (url) =>
+        new URL(url.href.replace("http://rai.test", "https://rai.test")),
       sanitizeHeaders: (url, headers) => {
         if (url.hostname === "cdn.test") headers.delete("range");
       },
     });
-  const headers = { Authorization: "secret", Cookie: "secret", Range: "bytes=0-1" };
+  const headers = {
+    Authorization: "secret",
+    Cookie: "secret",
+    Range: "bytes=0-1",
+  };
   const back = ["https://cdn.test/a", "http://rai.test/b"];
   let sent = redirectingSite(...back);
-  expect((await guarded(2)("https://rai.test/", { headers })).url).toBe("https://rai.test/b");
+  expect((await guarded(2)("https://rai.test/", { headers })).url).toBe(
+    "https://rai.test/b"
+  );
   expect(sent.map(({ headers }) => [...headers.keys()])).toEqual([
     ["authorization", "cookie", "range"],
     [],
@@ -83,11 +99,15 @@ test("a player's rules hold for every redirect, and a header it lost never comes
     [1, 2],
   ] as const) {
     sent = redirectingSite(...back);
-    await expect(guarded(limit)("https://rai.test/")).rejects.toThrow("can't play");
+    await expect(guarded(limit)("https://rai.test/")).rejects.toThrow(
+      "can't play"
+    );
     expect(sent).toHaveLength(asked);
   }
   sent = redirectingSite();
-  await expect(guarded(2)("https://rai.test/", { method: "POST" })).rejects.toThrow("can't play");
+  await expect(
+    guarded(2)("https://rai.test/", { method: "POST" })
+  ).rejects.toThrow("can't play");
   expect(sent).toEqual([]);
 });
 
@@ -114,7 +134,9 @@ test("uses the AnimeSaturn HLS master for picture quality and previews", async (
       const url = String(input);
       if (url === page) return new Response(html);
       if (url === live)
-        return new Response(`<script>var src = ${JSON.stringify(liveStream)};</script>`);
+        return new Response(
+          `<script>var src = ${JSON.stringify(liveStream)};</script>`
+        );
       if (url === liveStream) return new Response(hls);
       throw new Error(`Unexpected AnimeSaturn fetch: ${url}`);
     }) as typeof fetch,
@@ -148,8 +170,11 @@ test("video-delivery stops reading a chunked oversized HLS playlist early", asyn
         const url = String(input);
         if (url === page) return new Response(html);
         if (url === live)
-          return new Response(`<script>var src = ${JSON.stringify(liveStream)};</script>`);
-        if (url !== liveStream) throw new Error(`Unexpected AnimeSaturn fetch: ${url}`);
+          return new Response(
+            `<script>var src = ${JSON.stringify(liveStream)};</script>`
+          );
+        if (url !== liveStream)
+          throw new Error(`Unexpected AnimeSaturn fetch: ${url}`);
         return new Response(
           new ReadableStream({
             pull(controller) {
@@ -159,18 +184,21 @@ test("video-delivery stops reading a chunked oversized HLS playlist early", asyn
             cancel() {
               cancelled = true;
             },
-          }),
+          })
         );
       }) as typeof fetch,
-    }),
-  ).rejects.toThrow("The website doesn't offer this to play. Look for it elsewhere in Search.");
+    })
+  ).rejects.toThrow(
+    "The website doesn't offer this to play. Look for it elsewhere in Search."
+  );
   expect(cancelled).toBe(true);
   expect(sent).toBeLessThan(12);
 });
 
 test("sound-only HLS keeps cross-origin audio renditions behind the master when headers include signed or custom credentials", async () => {
   const { buildKitWebMedia } = await import("../src/server/kit-video-media");
-  const masterUrl = "https://vixcloud.cc/playlist/42?token=0123456789abcdef&expires=1797414560";
+  const masterUrl =
+    "https://vixcloud.cc/playlist/42?token=0123456789abcdef&expires=1797414560";
   const crossOriginAudio = "https://cdn-audio.example/track/audio.m3u8";
   const master = [
     "#EXTM3U",
@@ -179,7 +207,10 @@ test("sound-only HLS keeps cross-origin audio renditions behind the master when 
     "video-720.m3u8",
   ].join("\n");
   for (const headers of [
-    { Referer: "https://vixcloud.cc/embed/42?token=secret", Authorization: "Bearer tok" },
+    {
+      Referer: "https://vixcloud.cc/embed/42?token=secret",
+      Authorization: "Bearer tok",
+    },
     { "X-Api-Key": "secret-key", "X-Auth-Token": "tok-123" },
   ]) {
     const media = buildKitWebMedia({
@@ -210,7 +241,9 @@ test("sound-only HLS keeps cross-origin audio renditions behind the master when 
           "User-Agent": "CouchTest/1.0",
         },
       },
-      audio: [{ url: "https://cdn-b.example/audio.mp3", protocol: "progressive" }],
+      audio: [
+        { url: "https://cdn-b.example/audio.mp3", protocol: "progressive" },
+      ],
     },
     output: { sound: true, picture: false },
   });
@@ -247,22 +280,27 @@ test("video-delivery filters disallowed hosts out of secondary stream candidates
       if (url === page)
         return new Response(
           `<article itemtype="http://schema.org/Episode"><a href="${collection}"><span itemprop="name">Sample</span></a><h1 class="entry-title">Sample Episode 2</h1><iframe src="${player.replaceAll("&", "&amp;")}"></iframe></article>`,
-          { headers: { "content-type": "text/html" } },
+          { headers: { "content-type": "text/html" } }
         );
       if (url === player)
-        return new Response(`<script>var src = ${JSON.stringify(masterUrl)};</script>`, {
-          headers: { "content-type": "text/html" },
-        });
+        return new Response(
+          `<script>var src = ${JSON.stringify(masterUrl)};</script>`,
+          {
+            headers: { "content-type": "text/html" },
+          }
+        );
       if (url === masterUrl)
         return new Response(master, {
           headers: { "content-type": "application/vnd.apple.mpegurl" },
         });
       return new Response("not found", { status: 404 });
     },
-    { preconnect: () => {} },
+    { preconnect: () => {} }
   ) as typeof fetch;
   const result = await videoResolver("animesaturn")(page);
   expect(result.url).toBe(masterUrl);
   expect(result.delivery?.video?.map((f) => f.url)).toContain(allowedVariant);
-  expect(result.delivery?.video?.map((f) => f.url)).not.toContain(smuggledVariant);
+  expect(result.delivery?.video?.map((f) => f.url)).not.toContain(
+    smuggledVariant
+  );
 });

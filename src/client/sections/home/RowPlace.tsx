@@ -1,13 +1,15 @@
 import { useContext, useEffect, useRef, type ReactNode } from "react";
+
 import type { ArtShape } from "@/art-shape";
 import { MediaTilesSkeleton } from "@/components/LoadingMedia";
 import { Problem } from "@/components/Problem";
 import { Shelf } from "@/components/Shelf";
 import { errorText } from "@/error-text";
-import { LeadSkeleton } from "./Lead";
-import { InPreview } from "./RowPreview";
 import { storage } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
+
+import { LeadSkeleton } from "./Lead";
+import { InPreview } from "./RowPreview";
 
 export function useLastHeight(id: string, loading: boolean) {
   const root = useRef<HTMLDivElement>(null);
@@ -17,12 +19,15 @@ export function useLastHeight(id: string, loading: boolean) {
   useEffect(() => {
     if (loading || isPreview || !root.current) return;
     const observer = new ResizeObserver(([entry]) =>
-      storage.setItem(key, String(entry?.borderBoxSize[0]?.blockSize ?? 0)),
+      storage.setItem(key, String(entry?.borderBoxSize[0]?.blockSize ?? 0))
     );
     observer.observe(root.current);
     return () => observer.disconnect();
   }, [loading, key, isPreview]);
-  return { root, lastHeight: last === null || isPreview ? undefined : Number(last) };
+  return {
+    root,
+    lastHeight: last === null || isPreview ? undefined : Number(last),
+  };
 }
 
 export function RowPlace({
@@ -67,7 +72,7 @@ export function RowPlace({
           role="status"
           error={error && `This may be out of date. ${errorText(error)}`}
           onRetry={onRetry}
-          className="mt-2 text-muted-foreground"
+          className="text-muted-foreground mt-2"
         />
       )}
     </div>

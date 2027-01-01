@@ -1,15 +1,22 @@
-import { test } from "node:test";
-import { executableName, nodeExecutables } from "./executable.fixture";
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AudioCodec, Identity, Roles, SendspinClient } from "@sonn-audio/node-sendspin";
+import { test } from "node:test";
+
+import {
+  AudioCodec,
+  Identity,
+  Roles,
+  SendspinClient,
+} from "@sonn-audio/node-sendspin";
+
 import { createSendspin, type SyncedLoad } from "../src/server/sendspin";
 import { prepareSource } from "../src/server/source-preparation";
 import type { PlayerState } from "../src/shared/protocol";
+import { executableName, nodeExecutables } from "./executable.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const until = async (check: () => boolean, label: string) => {
@@ -122,7 +129,8 @@ for (const choice of cases)
       native: { path: decoder, target: ffmpeg, log: launches },
     });
     writeFileSync(decoder, "fixture", { mode: 0o755 });
-    const startedDecoders = () => readFileSync(launches, "utf8").trim().split("\n");
+    const startedDecoders = () =>
+      readFileSync(launches, "utf8").trim().split("\n");
     const requested: string[] = [];
     const master =
       '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="English",LANGUAGE="en",DEFAULT=YES,URI="en.m3u8"\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Italian",LANGUAGE="it",DEFAULT=NO,URI="it.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=900000,AUDIO="a",CODECS="avc1.640028,mp4a.40.2"\npicture.m3u8\n';
@@ -136,10 +144,13 @@ for (const choice of cases)
       } else if (/^\/(en|it)\.m3u8$/.test(path)) {
         response.setHeader("Content-Type", "application/vnd.apple.mpegurl");
         response.end(
-          `#EXTM3U\n#EXT-X-TARGETDURATION:7\n#EXTINF:6,\n${path.slice(1, 3)}.aac\n${choice.live ? "" : "#EXT-X-ENDLIST\n"}`,
+          `#EXTM3U\n#EXT-X-TARGETDURATION:7\n#EXTINF:6,\n${path.slice(1, 3)}.aac\n${choice.live ? "" : "#EXT-X-ENDLIST\n"}`
         );
       } else if (/^\/(en|it)\.aac$/.test(path) || path === "/movie.mka") {
-        response.setHeader("Content-Type", path.endsWith("aac") ? "audio/aac" : "audio/x-matroska");
+        response.setHeader(
+          "Content-Type",
+          path.endsWith("aac") ? "audio/aac" : "audio/x-matroska"
+        );
         response.end(readFileSync(join(directory, path.slice(1))));
       } else response.writeHead(404).end();
     });
@@ -153,32 +164,46 @@ for (const choice of cases)
       ffmpeg: async () => decoder,
     });
     server.on("upgrade", (request, socket, head) =>
-      core.upgrade(request, socket as import("node:net").Socket, head),
+      core.upgrade(request, socket as import("node:net").Socket, head)
     );
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve)
+    );
     const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
     const prepared = await prepareSource(
       { source: `${origin}/master.m3u8` },
       { picture: false, sound: true },
-      AbortSignal.timeout(3000),
+      AbortSignal.timeout(3000)
     );
     assert.ok(prepared.audioManifest);
     audioMaster = prepared.audioManifest.text;
-    const client = new SendspinClient(identity.peerId, "Software listener", [Roles.PLAYER], {
-      playerSupport: {
-        supported_formats: [
-          { codec: AudioCodec.PCM, sample_rate: 48000, channels: 2, bit_depth: 16 },
-        ],
-        buffer_capacity: 512 * 1024,
-        supported_commands: [],
-      },
-    });
+    const client = new SendspinClient(
+      identity.peerId,
+      "Software listener",
+      [Roles.PLAYER],
+      {
+        playerSupport: {
+          supported_formats: [
+            {
+              codec: AudioCodec.PCM,
+              sample_rate: 48000,
+              channels: 2,
+              bit_depth: 16,
+            },
+          ],
+          buffer_capacity: 512 * 1024,
+          supported_commands: [],
+        },
+      }
+    );
     let clears = 0;
     client.addStreamClearListener(() => {
       clears++;
       chunks.length = 0;
     });
-    client.addAudioChunkListener((_timestamp, data) => chunks.push(Buffer.from(data)));
+    client.addAudioChunkListener((_timestamp, data) =>
+      chunks.push(Buffer.from(data))
+    );
     const group = core.group("language", (state) => states.push(state));
     t.after(async () => {
       group.close();
@@ -207,8 +232,15 @@ for (const choice of cases)
       },
     };
     group.send(load);
-    await until(() => chunks.length >= 8 || states.at(-1)?.status === "error", "no decoded PCM");
-    assert.notEqual(states.at(-1)?.status, "error", states.at(-1)?.error ?? undefined);
+    await until(
+      () => chunks.length >= 8 || states.at(-1)?.status === "error",
+      "no decoded PCM"
+    );
+    assert.notEqual(
+      states.at(-1)?.status,
+      "error",
+      states.at(-1)?.error ?? undefined
+    );
     const energy = (frequency: number, bytes: Buffer) => {
       let re = 0,
         im = 0;
@@ -224,8 +256,10 @@ for (const choice of cases)
         english = energy(440, bytes),
         italian = energy(880, bytes);
       assert.ok(
-        choice.expected === "it" ? italian > english * 100 : english > italian * 100,
-        `decoded wrong tone: en=${english}, it=${italian}`,
+        choice.expected === "it"
+          ? italian > english * 100
+          : english > italian * 100,
+        `decoded wrong tone: en=${english}, it=${italian}`
       );
       const selected = states
         .at(-1)
@@ -235,28 +269,48 @@ for (const choice of cases)
     };
     assertLanguage();
     if (choice.muxed) {
-      const samples = new Int16Array(new Uint8Array(Buffer.concat(chunks.slice(0, 8))).buffer);
+      const samples = new Int16Array(
+        new Uint8Array(Buffer.concat(chunks.slice(0, 8))).buffer
+      );
       for (const side of [0, 1]) {
-        const peak = Math.max(...samples.filter((_sample, index) => index % 2 === side));
-        assert.ok(Math.abs(peak - 32768 / 8) < 10, `side ${side} peaks at ${peak}`);
+        const peak = Math.max(
+          ...samples.filter((_sample, index) => index % 2 === side)
+        );
+        assert.ok(
+          Math.abs(peak - 32768 / 8) < 10,
+          `side ${side} peaks at ${peak}`
+        );
       }
     } else {
       assert.ok(requested.includes(`/${choice.expected}.aac`));
-      assert.ok(!requested.includes(`/${choice.expected === "it" ? "en" : "it"}.aac`));
+      assert.ok(
+        !requested.includes(`/${choice.expected === "it" ? "en" : "it"}.aac`)
+      );
       assert.ok(!requested.includes("/picture.m3u8"));
     }
     if (choice.live) return;
     const beforeSeek = startedDecoders();
     const clearsBeforeSeek = clears;
     group.send({ type: "seek", playbackId: "language", position: 1 });
-    await until(() => clears > clearsBeforeSeek && chunks.length >= 8, "no PCM after seek");
+    await until(
+      () => clears > clearsBeforeSeek && chunks.length >= 8,
+      "no PCM after seek"
+    );
     assertLanguage();
     const afterSeek = startedDecoders();
-    assert.equal(afterSeek.length, beforeSeek.length + 1, "seek starts exactly one new decoder");
+    assert.equal(
+      afterSeek.length,
+      beforeSeek.length + 1,
+      "seek starts exactly one new decoder"
+    );
     assert.notEqual(
       afterSeek.at(-1)!.split("|")[0],
       beforeSeek.at(-1)!.split("|")[0],
-      "the previous decoder was replaced",
+      "the previous decoder was replaced"
     );
-    assert.match(afterSeek.at(-1)!, / -ss 1 -i /, "the new decoder seeks in source time");
+    assert.match(
+      afterSeek.at(-1)!,
+      / -ss 1 -i /,
+      "the new decoder seeks in source time"
+    );
   });

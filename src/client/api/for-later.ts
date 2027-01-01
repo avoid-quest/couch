@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+
 import type { ForLaterItem } from "../../shared/for-later";
 import { playOnQuery, type PlayOutput } from "../../shared/play-on";
 import { apiJson, apiSend, type ApiCredentials } from "./client";
@@ -11,7 +12,7 @@ export const forLaterQuery = (credentials: ApiCredentials) =>
       apiJson<{ items: ForLaterItem[]; places: Record<string, number> }>(
         credentials,
         "/api/for-later",
-        { signal },
+        { signal }
       ),
   });
 
@@ -19,12 +20,12 @@ export const loadForLater = (
   credentials: ApiCredentials,
   id: string,
   mode: "play" | "append" | "next",
-  on?: PlayOutput[],
+  on?: PlayOutput[]
 ) =>
   apiSend(
     credentials,
     `/api/for-later/${encodeURIComponent(id)}/load${playOnQuery(on)}`,
     { mode },
     "POST",
-    30_000,
+    30_000
   );

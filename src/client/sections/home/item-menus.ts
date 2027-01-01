@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
+
 import { useHidden } from "@/api/hidden";
 import { hasOnlySound } from "@/art-shape";
 import { FROM_START, usePlayOn } from "@/components/PlayOn";
@@ -10,6 +11,7 @@ import { useRemovals } from "@/sections/saved/removals";
 import { useSave } from "@/sections/saved/save";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
+
 import type { PlayOutput } from "../../../shared/play-on";
 import { providerNames, type ProviderItem } from "../../../shared/providers";
 import type { HistoryItem } from "../../../shared/viewing";
@@ -39,10 +41,17 @@ export function useHistoryActions() {
     available && !start.isPending && !!(item.playable || item.queueEntryId);
   const resume = (item: HistoryItem, on?: PlayOutput[]) =>
     start.mutate({ item, fromStart: item.position === 0, on });
-  const openDetails = (item: HistoryItem) => details.open(itemLocation("history", item.mediaId));
+  const openDetails = (item: HistoryItem) =>
+    details.open(itemLocation("history", item.mediaId));
   const menu = (item: HistoryItem, isInContinue: boolean): MenuAction[] => [
-    { label: resumeVerb(item), disabled: !canPlay(item), run: () => resume(item) },
-    ...(isInContinue ? [{ label: "Details", run: () => openDetails(item) }] : []),
+    {
+      label: resumeVerb(item),
+      disabled: !canPlay(item),
+      run: () => resume(item),
+    },
+    ...(isInContinue
+      ? [{ label: "Details", run: () => openDetails(item) }]
+      : []),
     ...(item.position > 0
       ? [
           {
@@ -75,7 +84,13 @@ export function useHistoryActions() {
         ]
       : []),
   ];
-  return { canPlay, resume, openDetails, removeFromContinue: removals.fromContinue, menu };
+  return {
+    canPlay,
+    resume,
+    openDetails,
+    removeFromContinue: removals.fromContinue,
+    menu,
+  };
 }
 
 export function useFoundActions() {
@@ -94,7 +109,11 @@ export function useFoundActions() {
       disabled: !connected,
       run: () => void enqueueProvider(item, false, { placement: "next" }),
     },
-    { label: "Queue", disabled: !connected, run: () => void enqueueProvider(item, false) },
+    {
+      label: "Queue",
+      disabled: !connected,
+      run: () => void enqueueProvider(item, false),
+    },
     save({ kind: "found", item }),
     ...browserActions(item.url),
     { label: "Hide", disabled: !connected, run: () => void hide(item) },

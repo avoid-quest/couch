@@ -48,4 +48,8 @@ export type SoundProfile = {
   selectable: boolean;
   bluetoothAddress?: string;
 };
-export type SavedSoundProfile = { card: string; profile: string; bluetoothAddress?: string };
+export type SavedSoundProfile = {
+  card: string;
+  profile: string;
+  bluetoothAddress?: string;
+};

@@ -1,11 +1,19 @@
 import { useIsDesktop } from "@avoid.quest/ui";
-import { useEffect, useRef, useState, type ComponentProps, type RefObject } from "react";
 import { useLocation } from "@tanstack/react-router";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type RefObject,
+} from "react";
+
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { Pane } from "@/components/Pane";
 import { useShell } from "@/sections/shell/shell-context";
 import { isTvPresentation } from "@/session/presentation";
 import type { ClientSessionState } from "@/session/session";
+
 import type { Action } from "../../../shared/protocol";
 import type { QueuePanel } from "./QueuePanel";
 import { SidePanel } from "./SidePanel";
@@ -36,12 +44,16 @@ export function UpNextTool({
   const own = useRef<HTMLButtonElement>(null);
   const anchor = button ?? own;
   const list = useRef<HTMLDivElement>(null);
-  const cameFrom = useLocation({ select: (location) => location.state.detailFocus });
+  const cameFrom = useLocation({
+    select: (location) => location.state.detailFocus,
+  });
   const [List, setList] = useState(() => loaded);
   const isNeeded = open || hasUpNext(state);
   useEffect(() => {
     if (List || !isNeeded) return;
-    void import("./QueuePanel").then(({ QueuePanel }) => setList(() => (loaded = QueuePanel)));
+    void import("./QueuePanel").then(({ QueuePanel }) =>
+      setList(() => (loaded = QueuePanel))
+    );
   }, [List, isNeeded]);
   const isOver = useIsDesktop() || isTvPresentation();
   const panel = {
@@ -51,8 +63,12 @@ export function UpNextTool({
     ref: list,
     initialFocus: () =>
       (cameFrom &&
-        list.current?.querySelectorAll<HTMLElement>(cameFrom.selector)[cameFrom.index]) ??
-      list.current?.querySelector<HTMLElement>("[data-plays-now], [data-play]:not(:disabled)") ??
+        list.current?.querySelectorAll<HTMLElement>(cameFrom.selector)[
+          cameFrom.index
+        ]) ??
+      list.current?.querySelector<HTMLElement>(
+        "[data-plays-now], [data-play]:not(:disabled)"
+      ) ??
       true,
     finalFocus,
     trigger: <UpNextButton ref={anchor} state={state} />,
@@ -73,6 +89,10 @@ export function UpNextTool({
   return beside ? (
     <SidePanel {...panel} />
   ) : (
-    <Pane {...panel} anchor={anchor} className="w-[min(28rem,calc(100vw-2rem))] p-4" />
+    <Pane
+      {...panel}
+      anchor={anchor}
+      className="w-[min(28rem,calc(100vw-2rem))] p-4"
+    />
   );
 }

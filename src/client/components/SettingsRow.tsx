@@ -1,4 +1,3 @@
-import { Children, useId, type ComponentProps, type ReactNode } from "react";
 import {
   Field,
   FieldContent,
@@ -9,6 +8,8 @@ import {
   FieldTitle,
   Switch,
 } from "@avoid.quest/ui";
+import { Children, useId, type ComponentProps, type ReactNode } from "react";
+
 import { cn } from "@/lib/utils";
 
 export type SettingsRowProps = Omit<ComponentProps<"div">, "children"> & {
@@ -19,7 +20,8 @@ export type SettingsRowProps = Omit<ComponentProps<"div">, "children"> & {
   children?: ReactNode;
 };
 
-const settingName = (label: ReactNode) => (typeof label === "string" ? label : undefined);
+const settingName = (label: ReactNode) =>
+  typeof label === "string" ? label : undefined;
 
 export function SettingsRow({
   label,
@@ -35,15 +37,15 @@ export function SettingsRow({
     <Field
       data-setting={settingName(label)}
       className={cn(
-        "relative min-h-16 flex-row flex-wrap items-center gap-x-6 gap-y-2 border-b border-border/60 py-3 *:w-auto",
-        className,
+        "border-border/60 relative min-h-16 flex-row flex-wrap items-center gap-x-6 gap-y-2 border-b py-3 *:w-auto",
+        className
       )}
       {...props}
     >
       <FieldContent
         className={cn(
           "min-w-0 gap-0.5 [overflow-wrap:anywhere]",
-          description ? "basis-40" : "basis-24",
+          description ? "basis-40" : "basis-24"
         )}
       >
         {htmlFor ? (
@@ -64,7 +66,9 @@ export function SettingsRow({
           {children}
         </div>
       )}
-      {problem && <div className="min-w-0 basis-full empty:hidden">{problem}</div>}
+      {problem && (
+        <div className="min-w-0 basis-full empty:hidden">{problem}</div>
+      )}
     </Field>
   );
 }
@@ -86,9 +90,18 @@ export function SwitchRow({
 }) {
   const id = useId();
   return (
-    <SettingsRow className={cn(!disabled && wholeRow, className)} htmlFor={id} {...row}>
+    <SettingsRow
+      className={cn(!disabled && wholeRow, className)}
+      htmlFor={id}
+      {...row}
+    >
       {children}
-      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} />
+      <Switch
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={onCheckedChange}
+      />
     </SettingsRow>
   );
 }
@@ -98,7 +111,10 @@ export function SettingsGroup({
   description,
   children,
   ...props
-}: Omit<ComponentProps<"div">, "title"> & { title: ReactNode; description?: ReactNode }) {
+}: Omit<ComponentProps<"div">, "title"> & {
+  title: ReactNode;
+  description?: ReactNode;
+}) {
   const id = useId();
   return (
     <div
@@ -106,13 +122,17 @@ export function SettingsGroup({
       aria-labelledby={id}
       data-slot="settings-group"
       data-setting={settingName(title)}
-      className="border-b border-border/60 pt-4 pb-1 [&_[data-slot=field]]:min-h-13 [&_[data-slot=field]]:border-0 [&_[data-slot=field]]:py-1.5 [&_[data-slot=field]]:pl-4"
+      className="border-border/60 border-b pt-4 pb-1 [&_[data-slot=field]]:min-h-13 [&_[data-slot=field]]:border-0 [&_[data-slot=field]]:py-1.5 [&_[data-slot=field]]:pl-4"
       {...props}
     >
       <p id={id} className="text-body font-medium">
         {title}
       </p>
-      {description && <p className="text-meta text-pretty text-muted-foreground">{description}</p>}
+      {description && (
+        <p className="text-meta text-muted-foreground text-pretty">
+          {description}
+        </p>
+      )}
       {children}
     </div>
   );
@@ -146,7 +166,7 @@ export function SettingsSection({
         </FieldDescription>
       )}
       {Children.toArray(children).length > 0 && (
-        <div className="@container flex min-w-0 flex-col [&>:not([data-slot=field],[data-slot=settings-group])]:mt-4 [&>:last-child]:border-b-0">
+        <div className="@container flex min-w-0 flex-col [&>:last-child]:border-b-0 [&>:not([data-slot=field],[data-slot=settings-group])]:mt-4">
           {children}
         </div>
       )}

@@ -1,15 +1,23 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Button, formatMediaDuration } from "@avoid.quest/ui";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+
+import type { ArtShape } from "@/art-shape";
 import { BigPicture } from "@/components/BigPicture";
 import { ContentLink } from "@/components/ContentLink";
-import { Button, formatMediaDuration } from "@avoid.quest/ui";
 import { ProgressLine } from "@/components/DurationBar";
-import { FROM_START, usePlayOn } from "@/components/PlayOn";
 import { PlayButton } from "@/components/PlayButton";
-import { SaveToggle } from "@/components/SaveToggle";
+import { FROM_START, usePlayOn } from "@/components/PlayOn";
 import { ItemMenu, useItemMenu, type MenuAction } from "@/components/RowMenu";
-import type { ArtShape } from "@/art-shape";
-import { metaLine, withoutUrls } from "@/media-caption";
+import { SaveToggle } from "@/components/SaveToggle";
 import { cn } from "@/lib/utils";
+import { metaLine, withoutUrls } from "@/media-caption";
+
 import type { CoverSizes } from "../../shared/media";
 import type { PlayOutput } from "../../shared/play-on";
 
@@ -17,7 +25,13 @@ type Verb = { label: string; run: () => void; disabled?: boolean };
 
 export const verbRow = "verbs";
 
-export function Description({ text, className }: { text?: string | null; className?: string }) {
+export function Description({
+  text,
+  className,
+}: {
+  text?: string | null;
+  className?: string;
+}) {
   const shown = withoutUrls(text);
   const [open, setOpen] = useState(false);
   const [long, setLong] = useState(false);
@@ -39,8 +53,8 @@ export function Description({ text, className }: { text?: string | null; classNa
         ref={body}
         id={id}
         className={cn(
-          "whitespace-pre-line text-body break-words text-soft",
-          !open && "line-clamp-3",
+          "text-body text-soft break-words whitespace-pre-line",
+          !open && "line-clamp-3"
         )}
       >
         {shown}
@@ -100,7 +114,11 @@ export function DetailHeader({
   next?: Omit<Verb, "label">;
   queue?: Verb;
   save?: { saved: boolean; run: () => void; disabled?: boolean };
-  playOn?: { run: (on: PlayOutput[]) => void; disabled?: boolean; soundOnly?: boolean };
+  playOn?: {
+    run: (on: PlayOutput[]) => void;
+    disabled?: boolean;
+    soundOnly?: boolean;
+  };
   more?: MenuAction[];
   trail?: ReactNode;
   children?: ReactNode;
@@ -130,7 +148,10 @@ export function DetailHeader({
   ].find(Boolean);
   const verbs = !!(play || queue || save || more.length);
   const started = !!position && !!duration;
-  const line = metaLine(meta, duration != null && !started && formatMediaDuration(duration));
+  const line = metaLine(
+    meta,
+    duration != null && !started && formatMediaDuration(duration)
+  );
   return (
     <BigPicture
       low
@@ -142,7 +163,10 @@ export function DetailHeader({
       title={title}
       titled={
         titleHref && (
-          <ContentLink href={titleHref} className="no-underline hover:underline">
+          <ContentLink
+            href={titleHref}
+            className="no-underline hover:underline"
+          >
             {title}
           </ContentLink>
         )
@@ -155,7 +179,11 @@ export function DetailHeader({
               {line && <span>{line}</span>}
               {context}
             </p>
-            {started ? <ProgressLine position={position} duration={duration} /> : progress}
+            {started ? (
+              <ProgressLine position={position} duration={duration} />
+            ) : (
+              progress
+            )}
           </div>
         )
       }

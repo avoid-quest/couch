@@ -60,7 +60,13 @@ function harness() {
       if (name === "native-input-test")
         return {
           nativeAudioInputs: async () => [
-            { uid: "umc", name: "UMC", channels: 4, nominalRate: 48000, ownerHalBufferFrames: 512 },
+            {
+              uid: "umc",
+              name: "UMC",
+              channels: 4,
+              nominalRate: 48000,
+              ownerHalBufferFrames: 512,
+            },
           ],
           nativeAudioInput: (...args: unknown[]) => {
             calls.spawned++;
@@ -94,7 +100,7 @@ function harness() {
     capture as never,
     "http://localhost:4100",
     () => "test-token",
-    "/test/capture",
+    "/test/capture"
   );
   return {
     live,
@@ -106,7 +112,12 @@ function harness() {
     },
   };
 }
-const selection = { op: "prepare", id: "publication", deviceId: "native:umc", bufferFrames: 120 };
+const selection = {
+  op: "prepare",
+  id: "publication",
+  deviceId: "native:umc",
+  bufferFrames: 120,
+};
 
 test("native preparation requires microphone authority and consumes it before spawn", async () => {
   const h = harness();
@@ -131,9 +142,9 @@ test("native selection and uploads retain local owner, publication and token bou
   await expect(h.live.action(selection)).rejects.toThrow("this computer");
   expect(h.calls.spawned).toBe(0);
   h.owner.mainFrame.url = "http://localhost:4100/";
-  await expect(h.live.action({ ...selection, deviceId: "native:missing" })).rejects.toThrow(
-    "no longer available",
-  );
+  await expect(
+    h.live.action({ ...selection, deviceId: "native:missing" })
+  ).rejects.toThrow("no longer available");
   await h.live.action(selection);
   await expect(
     h.live.action({
@@ -144,10 +155,16 @@ test("native selection and uploads retain local owner, publication and token bou
         "ws://localhost:4100/api/live/upload?token=wrong&sourceId=publication&key=" +
         "a".repeat(64) +
         "&uploadId=one",
-    }),
+    })
   ).rejects.toThrow("this publication");
   expect(h.calls.commands).toBe(0);
-  h.owner.emit("did-start-navigation", {}, "http://localhost:4100/", false, true);
+  h.owner.emit(
+    "did-start-navigation",
+    {},
+    "http://localhost:4100/",
+    false,
+    true
+  );
   expect(h.signal()?.aborted).toBe(true);
   await h.live.stop();
 });
@@ -158,11 +175,12 @@ for (const change of ["frame", "origin", "detached"] as const)
     try {
       await h.live.action(selection);
       if (change === "frame") h.owner.mainFrame = { ...h.owner.mainFrame };
-      else if (change === "origin") h.owner.mainFrame.url = "https://other.example/saved";
+      else if (change === "origin")
+        h.owner.mainFrame.url = "https://other.example/saved";
       else h.owner.mainFrame.detached = true;
-      await expect(h.live.action({ op: "mute", id: selection.id, muted: true })).rejects.toThrow(
-        "canceled",
-      );
+      await expect(
+        h.live.action({ op: "mute", id: selection.id, muted: true })
+      ).rejects.toThrow("canceled");
       expect(h.calls.commands).toBe(0);
     } finally {
       await h.live.stop();

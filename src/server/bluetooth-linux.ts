@@ -1,10 +1,20 @@
-import { SecureRandom } from "effect/crypto";
 import { execFile } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
-import type { BluetoothAction, BluetoothOperation, BluetoothState } from "../shared/bluetooth";
+
+import { SecureRandom } from "effect/crypto";
+
+import type {
+  BluetoothAction,
+  BluetoothOperation,
+  BluetoothState,
+} from "../shared/bluetooth";
 
 const limit = 60_000;
-const run = (args: string[], timeout: number, signal?: AbortSignal): Promise<string> =>
+const run = (
+  args: string[],
+  timeout: number,
+  signal?: AbortSignal
+): Promise<string> =>
   new Promise((resolve, reject) => {
     execFile(
       "/usr/bin/bluetoothctl",
@@ -27,27 +37,30 @@ const run = (args: string[], timeout: number, signal?: AbortSignal): Promise<str
               failure ??
                 (error?.killed
                   ? "Bluetooth didn't answer. Try again."
-                  : "Bluetooth isn't running. Check that bluez is installed on this computer."),
-            ),
+                  : "Bluetooth isn't running. Check that bluez is installed on this computer.")
+            )
           );
         else resolve(stdout);
-      },
+      }
     );
   });
 const devices = async (filter?: string) =>
   new Set(
     (await run(filter ? ["devices", filter] : ["devices"], 4_000))
       .matchAll(/^Device ((?:[0-9A-F]{2}:){5}[0-9A-F]{2})/gm)
-      .map((match) => match[1]!),
+      .map((match) => match[1]!)
   );
 const blocked = () => {
   try {
     return readdirSync("/sys/class/rfkill").some(
       (name) =>
-        readFileSync(`/sys/class/rfkill/${name}/type`, "utf8").trim() === "bluetooth" &&
+        readFileSync(`/sys/class/rfkill/${name}/type`, "utf8").trim() ===
+          "bluetooth" &&
         ["soft", "hard"].some(
-          (kind) => readFileSync(`/sys/class/rfkill/${name}/${kind}`, "utf8").trim() === "1",
-        ),
+          (kind) =>
+            readFileSync(`/sys/class/rfkill/${name}/${kind}`, "utf8").trim() ===
+            "1"
+        )
     );
   } catch {
     return false;
@@ -58,7 +71,11 @@ export function linuxBluetooth() {
   let owner = "";
   let operation: BluetoothOperation | null = null;
   let abort: AbortController | null = null;
-  const settle = (id: string, status: BluetoothOperation["status"], message: string | null) => {
+  const settle = (
+    id: string,
+    status: BluetoothOperation["status"],
+    message: string | null
+  ) => {
     if (operation?.id === id && operation.status === "running")
       operation = { ...operation, status, message };
   };
@@ -66,17 +83,21 @@ export function linuxBluetooth() {
     const device = action.device!;
     if (action.op === "power") await run(["power", "on"], 10_000, signal);
     else if (action.op === "scan")
-      await run(["--timeout", "30", "scan", "on"], 35_000, signal).catch((error) => {
-        if (!signal.aborted) throw error;
-      });
+      await run(["--timeout", "30", "scan", "on"], 35_000, signal).catch(
+        (error) => {
+          if (!signal.aborted) throw error;
+        }
+      );
     else if (action.op === "pair") {
       await run(["--agent", "NoInputNoOutput", "pair", device], limit, signal);
       await run(["trust", device], 10_000, signal);
       await run(["connect", device], limit, signal);
     } else if (action.op === "connect" || action.op === "reconnect")
       await run(["connect", device], limit, signal);
-    else if (action.op === "disconnect") await run(["disconnect", device], 10_000, signal);
-    else if (action.op === "forget") await run(["remove", device], 10_000, signal);
+    else if (action.op === "disconnect")
+      await run(["disconnect", device], 10_000, signal);
+    else if (action.op === "forget")
+      await run(["remove", device], 10_000, signal);
     else throw new Error("Unknown Bluetooth action.");
   };
   const inventory = async (): Promise<BluetoothState> => {
@@ -98,7 +119,9 @@ export function linuxBluetooth() {
           : /Powered: yes/.test(controller)
             ? "available"
             : "off",
-      devices: [...all.matchAll(/^Device ((?:[0-9A-F]{2}:){5}[0-9A-F]{2}) ?(.*)$/gm)]
+      devices: [
+        ...all.matchAll(/^Device ((?:[0-9A-F]{2}:){5}[0-9A-F]{2}) ?(.*)$/gm),
+      ]
         .slice(0, 128)
         .map(([, address, name]) => ({
           address: address!,
@@ -112,11 +135,16 @@ export function linuxBluetooth() {
   };
   return {
     async request(action: BluetoothAction): Promise<BluetoothState> {
-      if (!action.owner || action.owner.length > 128) throw new Error("Invalid Bluetooth owner.");
+      if (!action.owner || action.owner.length > 128)
+        throw new Error("Invalid Bluetooth owner.");
       if (action.op === "cancel") {
-        if (owner === action.owner && (!action.token || operation?.id === action.token)) {
+        if (
+          owner === action.owner &&
+          (!action.token || operation?.id === action.token)
+        ) {
           abort?.abort();
-          if (operation) settle(operation.id, "cancelled", "Bluetooth stopped.");
+          if (operation)
+            settle(operation.id, "cancelled", "Bluetooth stopped.");
         }
       } else if (action.op !== "read") {
         if (operation?.status === "running")
@@ -136,7 +164,11 @@ export function linuxBluetooth() {
         void perform(action, controller.signal).then(
           () => settle(id, "finished", null),
           (error: Error) =>
-            settle(id, "error", controller.signal.aborted ? "Bluetooth stopped." : error.message),
+            settle(
+              id,
+              "error",
+              controller.signal.aborted ? "Bluetooth stopped." : error.message
+            )
         );
       }
       return inventory();

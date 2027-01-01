@@ -21,7 +21,7 @@ export const ownPlaceMs = 200;
 
 export function createLiveLead(
   log: (line: string) => void = () => {},
-  nowMs = () => performance.now(),
+  nowMs = () => performance.now()
 ) {
   type Input = {
     reading: number;
@@ -36,7 +36,12 @@ export function createLiveLead(
   const logged = new Map<string, { needMs: number; atMs: number }>();
   return {
     arrived(wire: Wire, capturedAtUs: number, nowUs: number) {
-      const input = inputs.get(wire) ?? { reading: 0, tenths: [], thin: [], readings: [] };
+      const input = inputs.get(wire) ?? {
+        reading: 0,
+        tenths: [],
+        thin: [],
+        readings: [],
+      };
       inputs.set(wire, input);
       input.firstUs ??= nowUs;
       const reading = Math.floor((nowUs - input.firstUs) / readingUs);
@@ -48,18 +53,29 @@ export function createLiveLead(
             : [];
         const late = input.thin.length ? [Math.min(...input.thin)] : latest;
         if (input.reading > 0 && input.thin.length % 3 === 0) {
-          input.readings = [...input.readings, Math.max(...late)].slice(-inputReadings);
+          input.readings = [...input.readings, Math.max(...late)].slice(
+            -inputReadings
+          );
           const before = input.ms;
           if (before === undefined || input.held) {
             input.ms = Math.round(lateMs(late));
             input.held = undefined;
           } else if (input.readings.length >= leastReadings) {
             const { readings } = input,
-              nineInTen = readings.toSorted((a, b) => a - b)[Math.ceil(0.9 * readings.length) - 1]!,
-              needMs = Math.max(nineInTen, recurringMs(readings, inputApart) - calmMs);
-            input.ms = followNeed(before, Math.round(Math.min(needMs, median(readings)! + mostMs)));
+              nineInTen = readings.toSorted((a, b) => a - b)[
+                Math.ceil(0.9 * readings.length) - 1
+              ]!,
+              needMs = Math.max(
+                nineInTen,
+                recurringMs(readings, inputApart) - calmMs
+              );
+            input.ms = followNeed(
+              before,
+              Math.round(Math.min(needMs, median(readings)! + mostMs))
+            );
           }
-          if (input.ms !== before) log(`live input side ${wire}: ${input.ms} ms`);
+          if (input.ms !== before)
+            log(`live input side ${wire}: ${input.ms} ms`);
         }
         input.reading = reading;
         input.tenths = [];
@@ -67,25 +83,35 @@ export function createLiveLead(
       const tenth = Math.floor((nowUs - input.firstUs) / 100_000);
       input.tenths[tenth] = Math.max(
         input.tenths[tenth] ?? -Infinity,
-        (nowUs - capturedAtUs) / 1000,
+        (nowUs - capturedAtUs) / 1000
       );
     },
-    leadMs(clientId: string, wire: Wire, declaredMs: number | undefined, name = clientId) {
+    leadMs(
+      clientId: string,
+      wire: Wire,
+      declaredMs: number | undefined,
+      name = clientId
+    ) {
       const known = listeners.get(clientId);
       const inputMs = inputs.get(wire)?.ms;
-      if (inputMs === undefined || declaredMs === undefined) return known?.playsMs ?? 0;
+      if (inputMs === undefined || declaredMs === undefined)
+        return known?.playsMs ?? 0;
       const needMs = Math.max(0, declaredMs + inputMs),
         atMs = nowMs(),
-        fallenMs = known ? known.playsMs - ((atMs - known.atMs) / 1000) * fallMs : 0,
+        fallenMs = known
+          ? known.playsMs - ((atMs - known.atMs) / 1000) * fallMs
+          : 0,
         playsMs = Math.max(needMs, fallenMs);
       const last = logged.get(clientId);
       if (
         needMs !== last?.needMs &&
-        (!last || needMs > last.needMs + steadyMs || atMs - last.atMs >= logEveryMs)
+        (!last ||
+          needMs > last.needMs + steadyMs ||
+          atMs - last.atMs >= logEveryMs)
       ) {
         const from = Math.round(playsMs);
         log(
-          `live listener ${JSON.stringify(name)} ${wire}: declares ${declaredMs} ms, input side ${inputMs} ms, plays ${needMs} ms after capture${from > needMs ? `, on its way there from ${from} ms` : ""}`,
+          `live listener ${JSON.stringify(name)} ${wire}: declares ${declaredMs} ms, input side ${inputMs} ms, plays ${needMs} ms after capture${from > needMs ? `, on its way there from ${from} ms` : ""}`
         );
         logged.set(clientId, { needMs, atMs });
       }

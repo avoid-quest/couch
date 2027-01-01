@@ -1,9 +1,18 @@
-import type { ReactNode } from "react";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@avoid.quest/ui";
 import { ChevronDown } from "lucide-react";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@avoid.quest/ui";
+import type { ReactNode } from "react";
+
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { cn } from "@/lib/utils";
-import type { LiveVideoFrameRate, LiveVideoQuality } from "../../../shared/live-input";
+
+import type {
+  LiveVideoFrameRate,
+  LiveVideoQuality,
+} from "../../../shared/live-input";
 import { frameRates, qualityLabels } from "./share";
 
 export function Fold({
@@ -19,7 +28,7 @@ export function Fold({
     <Collapsible>
       <CollapsibleTrigger className="group flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-1 text-left text-sm">
         {label}
-        <span className="flex min-w-0 items-center gap-1 text-meta text-muted-foreground tabular-nums">
+        <span className="text-meta text-muted-foreground flex min-w-0 items-center gap-1 tabular-nums">
           <span className="truncate">{value}</span>
           <ChevronDown
             aria-hidden="true"
@@ -27,7 +36,9 @@ export function Fold({
           />
         </span>
       </CollapsibleTrigger>
-      <CollapsibleContent className="grid gap-1 pb-2">{children}</CollapsibleContent>
+      <CollapsibleContent className="grid gap-1 pb-2">
+        {children}
+      </CollapsibleContent>
     </Collapsible>
   );
 }
@@ -44,9 +55,15 @@ export function Setting({
   children: ReactNode;
 }) {
   return (
-    <div data-nav-row className="flex min-h-11 items-center justify-between gap-3 px-1 py-1">
+    <div
+      data-nav-row
+      className="flex min-h-11 items-center justify-between gap-3 px-1 py-1"
+    >
       <div className="grid min-w-0">
-        <label htmlFor={htmlFor} className={cn("text-body", htmlFor && "cursor-pointer")}>
+        <label
+          htmlFor={htmlFor}
+          className={cn("text-body", htmlFor && "cursor-pointer")}
+        >
           {label}
         </label>
         {help && <p className="text-meta text-muted-foreground">{help}</p>}
@@ -92,7 +109,10 @@ export function Quality({
           const next = frameRates.find((rate) => String(rate) === value);
           if (next) onFrameRate(next);
         }}
-        options={frameRates.map((rate) => ({ value: String(rate), label: `${rate} FPS` }))}
+        options={frameRates.map((rate) => ({
+          value: String(rate),
+          label: `${rate} FPS`,
+        }))}
       />
     </Fold>
   );

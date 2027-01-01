@@ -1,8 +1,23 @@
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useLayoutEffect, useMemo, useRef } from "react";
+
+import {
+  radioFavoritesListQuery,
+  radioProgrammesQuery,
+  radioSearchQuery,
+} from "@/api/radio";
+import { itemLocation, useDetailNavigation } from "@/detail-navigation";
 import { errorText } from "@/error-text";
 import { browserActions } from "@/original-page";
-import { useLayoutEffect, useMemo, useRef } from "react";
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { itemLocation, useDetailNavigation } from "@/detail-navigation";
+import { useRadioBoundaryClock } from "@/radio-clock";
+import { useSave, type Save } from "@/sections/saved/save";
+
+import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
+import type { Action } from "../../../shared/protocol";
 import {
   avoidRadioPlaylistId,
   radioNow,
@@ -12,25 +27,25 @@ import {
   type RadioGuide,
   type RadioStation,
 } from "../../../shared/radio";
-import { radioFavoritesListQuery, radioProgrammesQuery, radioSearchQuery } from "@/api/radio";
-import { useRadioBoundaryClock } from "@/radio-clock";
-import { useSave, type Save } from "@/sections/saved/save";
 import { createId } from "../../session/session";
-import type { Action } from "../../../shared/protocol";
 import {
   useSearchAction,
   type SearchPlaybackProps,
   type SearchHit,
   type SearchResultSummary,
 } from "./SearchOnlineResults";
-import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
 
 export type RadioSource = "avoid radio" | "Radio playlists" | "Radio directory";
 const emptyHits: SearchHit[] = [];
 const emptyStations: RadioStation[] = [];
 
 type RadioActs = {
-  play: (station: RadioStation, playNow: boolean, on?: PlayOutput[], placement?: "next") => void;
+  play: (
+    station: RadioStation,
+    playNow: boolean,
+    on?: PlayOutput[],
+    placement?: "next"
+  ) => void;
   open: (href: string) => void;
 };
 
@@ -47,7 +62,7 @@ function createRadioPlay({
     station: RadioStation,
     playNow: boolean,
     on?: PlayOutput[],
-    placement?: "next",
+    placement?: "next"
   ) {
     const how = {
       playNow,
@@ -57,14 +72,25 @@ function createRadioPlay({
     const send = async () =>
       (await onCommand?.(
         station.sourceId
-          ? { type: "enqueueRadio", stationId: station.id, entryId: createId(), ...how }
+          ? {
+              type: "enqueueRadio",
+              stationId: station.id,
+              entryId: createId(),
+              ...how,
+            }
           : {
               type: "enqueue",
-              entry: { id: createId(), title: station.name, source: station.url, kind: "radio" },
+              entry: {
+                id: createId(),
+                title: station.name,
+                source: station.url,
+                kind: "radio",
+              },
               ...how,
-            },
+            }
       )) ?? false;
-    if (playNow) void start(`${station.id} ${playOnQuery(on)}`, "Couldn't play", send);
+    if (playNow)
+      void start(`${station.id} ${playOnQuery(on)}`, "Couldn't play", send);
     else void action("Couldn't queue", send);
   };
 }
@@ -94,10 +120,16 @@ function filterRadioStations({
       ? stations
       : [
           ...stations,
-          ...(favorites ?? []).filter((station) => matches(station) && !stationIds.has(station.id)),
+          ...(favorites ?? []).filter(
+            (station) => matches(station) && !stationIds.has(station.id)
+          ),
         ]
   ).filter((station) =>
-    radioMatches(station, query, radioNow(programmes?.[station.id], station.id, now)),
+    radioMatches(
+      station,
+      query,
+      radioNow(programmes?.[station.id], station.id, now)
+    )
   );
 }
 
@@ -150,7 +182,7 @@ function buildRadioHits({
               ? [programme.title, ...radioShowLabels(programme)]
               : [...(station.tags ?? []), station.groupTitle]),
             title,
-          ].filter(Boolean),
+          ].filter(Boolean)
         ),
       ].join(" · "),
       description: programme?.description,
@@ -252,9 +284,13 @@ function useRadioSearchSource({
     placeholderData: carried ? keepPreviousData : undefined,
     refetchOnMount: true,
   });
-  const stations = enabled ? (search.data?.stations ?? emptyStations) : emptyStations;
+  const stations = enabled
+    ? (search.data?.stations ?? emptyStations)
+    : emptyStations;
   const loading =
-    enabled && connected && (search.isPending || (search.isPlaceholderData && search.isFetching));
+    enabled &&
+    connected &&
+    (search.isPending || (search.isPlaceholderData && search.isFetching));
   const error = enabled
     ? search.error
       ? errorText(search.error)
@@ -263,9 +299,17 @@ function useRadioSearchSource({
   const results = useMemo(
     () =>
       enabled
-        ? filterRadioStations({ directory, avoid, stations, favorites, query, programmes, now })
+        ? filterRadioStations({
+            directory,
+            avoid,
+            stations,
+            favorites,
+            query,
+            programmes,
+            now,
+          })
         : emptyStations,
-    [enabled, directory, avoid, stations, favorites, query, programmes, now],
+    [enabled, directory, avoid, stations, favorites, query, programmes, now]
   );
   const hits = useMemo(
     () =>
@@ -281,7 +325,7 @@ function useRadioSearchSource({
         busy,
         acts,
       }),
-    [results, save, programmes, now, source, browse, canPlay, hasCommand, busy],
+    [results, save, programmes, now, source, browse, canPlay, hasCommand, busy]
   );
   const retryRef = useRef(async () => {});
   useLayoutEffect(() => {
@@ -292,7 +336,10 @@ function useRadioSearchSource({
         refetchType: "none",
       });
       await client
-        .fetchQuery({ ...radioSearchQuery(credentials, source, query, avoid), staleTime: 0 })
+        .fetchQuery({
+          ...radioSearchQuery(credentials, source, query, avoid),
+          staleTime: 0,
+        })
         .catch(() => {});
     };
   });
@@ -308,7 +355,16 @@ function useRadioSearchSource({
       warning: saveError || undefined,
       hits,
     };
-  }, [enabled, connected, search.data, results.length, hits, loading, error, saveError]);
+  }, [
+    enabled,
+    connected,
+    search.data,
+    results.length,
+    hits,
+    loading,
+    error,
+    saveError,
+  ]);
 }
 
 export function useRadioSearchSources({
@@ -355,7 +411,10 @@ export function useRadioSearchSources({
     enabled: enabled && connected && active && (wantAvoid || wantPlaylists),
     refetchInterval: 60_000,
   });
-  const guides = useMemo(() => Object.values(programmes.data ?? {}), [programmes.data]);
+  const guides = useMemo(
+    () => Object.values(programmes.data ?? {}),
+    [programmes.data]
+  );
   const now = useRadioBoundaryClock(guides);
   const play = createRadioPlay({
     onCommand,
@@ -403,15 +462,24 @@ export function useRadioSearchSources({
       ...(playlistsSummary ? { "Radio playlists": playlistsSummary } : {}),
       ...(directorySummary ? { "Radio directory": directorySummary } : {}),
     }),
-    [avoidSummary, playlistsSummary, directorySummary],
+    [avoidSummary, playlistsSummary, directorySummary]
   );
 }
 
-type Props = SearchPlaybackProps & { query: string; browse?: boolean; source: RadioSource };
+type Props = SearchPlaybackProps & {
+  query: string;
+  browse?: boolean;
+  source: RadioSource;
+};
 export function SearchRadioResults(props: Props) {
   return (
     <RadioResults
-      key={JSON.stringify([props.origin, props.token, props.source, props.query])}
+      key={JSON.stringify([
+        props.origin,
+        props.token,
+        props.source,
+        props.query,
+      ])}
       {...props}
     />
   );
@@ -438,7 +506,10 @@ function RadioResults(props: Props) {
     actions,
   })[source];
   useLayoutEffect(() => {
-    onResults?.(source, summary ?? { count: 0, loading: connected, error: false, hits: [] });
+    onResults?.(
+      source,
+      summary ?? { count: 0, loading: connected, error: false, hits: [] }
+    );
   }, [source, summary, connected, onResults]);
   return null;
 }

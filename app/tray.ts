@@ -5,6 +5,7 @@ import {
   type MenuItemConstructorOptions,
   type NativeImage,
 } from "electron";
+
 import type { TrayAction, TrayStatus } from "../src/shared/app-bridge";
 import type { UpdateState } from "../src/shared/updates";
 
@@ -38,7 +39,10 @@ export function createTray(options: Options) {
   };
 }
 
-function menu(status: TrayStatus | null, options: Options): MenuItemConstructorOptions[] {
+function menu(
+  status: TrayStatus | null,
+  options: Options
+): MenuItemConstructorOptions[] {
   const separator = { type: "separator" } as const;
   return [
     ...(status
@@ -52,7 +56,9 @@ function menu(status: TrayStatus | null, options: Options): MenuItemConstructorO
         ]
       : []),
     { label: "Open Couch", click: options.open },
-    ...(status?.pair ? [{ label: "Pair a device…", click: () => options.act("pair") }] : []),
+    ...(status?.pair
+      ? [{ label: "Pair a device…", click: () => options.act("pair") }]
+      : []),
     { label: "Settings…", click: () => options.act("settings") },
     ...(status?.sharing
       ? [
@@ -70,15 +76,20 @@ function menu(status: TrayStatus | null, options: Options): MenuItemConstructorO
 
 function updateItem(options: Options): MenuItemConstructorOptions {
   const state = options.updates();
-  if (state.status === "checking") return { label: "Checking for updates…", enabled: false };
+  if (state.status === "checking")
+    return { label: "Checking for updates…", enabled: false };
   if (state.status === "downloading")
     return {
       label: `Downloading update${state.progress === null ? "" : ` (${state.progress}%)`}…`,
       enabled: false,
     };
-  if (state.status === "installing") return { label: "Installing update…", enabled: false };
+  if (state.status === "installing")
+    return { label: "Installing update…", enabled: false };
   if (state.status === "ready" && state.available)
-    return { label: `Restart to update to ${state.available}`, click: options.restartToUpdate };
+    return {
+      label: `Restart to update to ${state.available}`,
+      click: options.restartToUpdate,
+    };
   return { label: "Check for updates", click: options.checkForUpdates };
 }
 
@@ -96,16 +107,24 @@ function withDot(icon: NativeImage) {
     Math.min(1, Math.max(0, edge + 0.5 - distance));
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {
-      const distance = Math.hypot(x + 0.5 - (width - radius), y + 0.5 - (height - radius));
+      const distance = Math.hypot(
+        x + 0.5 - (width - radius),
+        y + 0.5 - (height - radius)
+      );
       const cleared = coverage(radius + gap, distance),
         dot = coverage(radius, distance);
       if (!cleared) continue;
       const at = (y * width + x) * 4;
       for (let channel = 0; channel < 4; channel++)
         pixels[at + channel] =
-          pixels[at + channel]! * (1 - cleared) + (channel < 3 ? colour[channel]! : 255) * dot;
+          pixels[at + channel]! * (1 - cleared) +
+          (channel < 3 ? colour[channel]! : 255) * dot;
     }
-  const image = nativeImage.createFromBitmap(pixels, { width, height, scaleFactor });
+  const image = nativeImage.createFromBitmap(pixels, {
+    width,
+    height,
+    scaleFactor,
+  });
   image.setTemplateImage(template);
   return image;
 }

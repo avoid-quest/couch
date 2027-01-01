@@ -1,7 +1,14 @@
+import {
+  Select,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@avoid.quest/ui";
 import type { LucideIcon } from "lucide-react";
-import { Select, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
+
 import { SelectList } from "@/components/SelectList";
 import { cn } from "@/lib/utils";
+
 import type { Option } from "./ContentFilters";
 
 export function FilterSelect<T extends string>({
@@ -20,13 +27,16 @@ export function FilterSelect<T extends string>({
   className?: string;
 }) {
   return (
-    <Select<T> value={value} onValueChange={(next) => next != null && onChange(next)}>
+    <Select<T>
+      value={value}
+      onValueChange={(next) => next != null && onChange(next)}
+    >
       <SelectTrigger
         aria-label={label}
         className={cn(
           "max-w-full min-w-0 sm:max-w-64 [&_[data-slot=select-value]]:min-w-0",
           Sign && "max-md:[&>svg]:hidden",
-          className,
+          className
         )}
       >
         <SelectValue>
@@ -43,7 +53,9 @@ export function FilterSelect<T extends string>({
             {option.detail != null && (
               <span className="ml-2 tabular-nums opacity-65">
                 {" "}
-                {typeof option.detail === "number" ? `(${option.detail})` : option.detail}
+                {typeof option.detail === "number"
+                  ? `(${option.detail})`
+                  : option.detail}
               </span>
             )}
           </SelectItem>

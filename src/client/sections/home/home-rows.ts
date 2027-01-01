@@ -1,11 +1,13 @@
-import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
+
 import { homeQuery, useChangeHome } from "@/api/home";
 import type { MenuAction } from "@/components/RowMenu";
 import { metaLine } from "@/media-caption";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import { undoable } from "@/toasts";
+
 import {
   isHomePage,
   isHomeRowId,
@@ -33,7 +35,8 @@ export const homeRowLabels = {
   animeunity: "AnimeUnity",
   sources: "Sources",
 } as const satisfies Record<HomeRowId, string>;
-export const rowName = ({ id, name = "" }: HomeRow) => (isHomeRowId(id) ? homeRowLabels[id] : name);
+export const rowName = ({ id, name = "" }: HomeRow) =>
+  isHomeRowId(id) ? homeRowLabels[id] : name;
 
 export function useHomeRows() {
   const { credentials } = useShell();
@@ -46,10 +49,15 @@ export function useHomeVerb() {
   const rows = useHomeRows().data?.rows;
   const change = useChangeHome(credentials);
   return useCallback(
-    ({ url: id, title }: CollectionLink, within?: CollectionLink): MenuAction[] => {
+    (
+      { url: id, title }: CollectionLink,
+      within?: CollectionLink
+    ): MenuAction[] => {
       if (!rows || !isHomePage(id)) return [];
       const row = rows.find((other) => other.id === id);
-      const name = row?.name ?? (isPartOf(id, within) ? metaLine(within?.title, title) : title);
+      const name =
+        row?.name ??
+        (isPartOf(id, within) ? metaLine(within?.title, title) : title);
       const act = (text: string, changes: HomeChange[]) => {
         change(changes);
         undoable(text, () => change(undoOf(rows, changes)));
@@ -57,7 +65,10 @@ export function useHomeVerb() {
       const after = ["continue"];
       return [
         row?.shown
-          ? { label: "Remove from Home", run: () => act("Removed from Home", [{ remove: id }]) }
+          ? {
+              label: "Remove from Home",
+              run: () => act("Removed from Home", [{ remove: id }]),
+            }
           : {
               label: "Add to Home",
               run: () =>
@@ -68,28 +79,35 @@ export function useHomeVerb() {
                         { id, shown: true },
                         { id, after },
                       ]
-                    : [{ add: { id, name, shown: true }, after }],
+                    : [{ add: { id, name, shown: true }, after }]
                 ),
             },
       ];
     },
-    [rows, change],
+    [rows, change]
   );
 }
 
 export function keptOrder<T>(
   order: readonly string[],
   items: readonly T[],
-  key: (item: T) => string,
+  key: (item: T) => string
 ): T[] {
   const rank = new Map(order.map((id, index) => [id, index]));
   return items
-    .map((item, index) => ({ item, rank: rank.get(key(item)) ?? order.length + index }))
+    .map((item, index) => ({
+      item,
+      rank: rank.get(key(item)) ?? order.length + index,
+    }))
     .sort((a, b) => a.rank - b.rank)
     .map(({ item }) => item);
 }
 
-export function useKeptOrder<T>(items: T[], key: (item: T) => string, ready = true): T[] {
+export function useKeptOrder<T>(
+  items: T[],
+  key: (item: T) => string,
+  ready = true
+): T[] {
   const [kept, setKept] = useState<string[] | null>(null);
   const order = kept ?? (ready && items.length ? items.map(key) : null);
   if (order && !kept) setKept(order);
@@ -99,13 +117,16 @@ export function useKeptOrder<T>(items: T[], key: (item: T) => string, ready = tr
 export function arrangeHome(
   rows: readonly HomeRow[],
   isFilled: (id: HomeRow["id"]) => boolean | undefined,
-  isFirstVisit: boolean,
+  isFirstVisit: boolean
 ) {
   const first: HomeRow["id"][] = isFirstVisit ? ["radio", "new"] : [];
-  const placeOf = ({ id }: HomeRow) => (first.includes(id) ? first.indexOf(id) : first.length);
+  const placeOf = ({ id }: HomeRow) =>
+    first.includes(id) ? first.indexOf(id) : first.length;
   const arranged = rows.toSorted((a, b) => placeOf(a) - placeOf(b));
   return {
     rows: arranged,
-    lead: arranged.find(({ id }) => first.includes(id) || isFilled(id) !== false)?.id,
+    lead: arranged.find(
+      ({ id }) => first.includes(id) || isFilled(id) !== false
+    )?.id,
   };
 }

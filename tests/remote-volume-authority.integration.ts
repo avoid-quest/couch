@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
 
 for (const guarded of [true, false])
@@ -25,66 +26,108 @@ for (const guarded of [true, false])
           video: false,
           audioDelivery: "pcm",
           intent: "live",
-        }),
+        })
       );
-      resultOk(await tv.command({ type: "playLive", sourceId: "remote-live", deviceId: tv.id }));
+      resultOk(
+        await tv.command({
+          type: "playLive",
+          sourceId: "remote-live",
+          deviceId: tv.id,
+        })
+      );
       const volume = { type: "volume", deviceId: tv.id, volume: 32 } as const;
       assert.equal(
         (await phone.command(volume)).ok,
         false,
-        "merely naming a shared Live receiver grants no Remote authority",
+        "merely naming a shared Live receiver grants no Remote authority"
       );
       resultOk(await phone.command({ type: "control", deviceId: tv.id }));
       const envelope = guarded ? tv.id : undefined;
       resultOk(await phone.command(volume, envelope));
-      resultOk(await phone.command({ type: "mute", deviceId: tv.id, muted: true }, envelope));
-      await until(() => tv.state.devices?.find((device) => device.id === tv.id)?.muted === true);
-      assert.equal(tv.state.devices!.find((device) => device.id === tv.id)!.volume, 32);
-      resultOk(await phone.command({ type: "mute", deviceId: tv.id, muted: false }, envelope));
       resultOk(
-        await other.command({ type: "playLive", sourceId: "remote-live", deviceId: other.id }),
+        await phone.command(
+          { type: "mute", deviceId: tv.id, muted: true },
+          envelope
+        )
+      );
+      await until(
+        () =>
+          tv.state.devices?.find((device) => device.id === tv.id)?.muted ===
+          true
+      );
+      assert.equal(
+        tv.state.devices!.find((device) => device.id === tv.id)!.volume,
+        32
+      );
+      resultOk(
+        await phone.command(
+          { type: "mute", deviceId: tv.id, muted: false },
+          envelope
+        )
+      );
+      resultOk(
+        await other.command({
+          type: "playLive",
+          sourceId: "remote-live",
+          deviceId: other.id,
+        })
       );
       assert.equal(
         (await other.command(volume)).ok,
         false,
-        "an audience member cannot forge another receiver's volume",
+        "an audience member cannot forge another receiver's volume"
       );
       assert.equal(
         (await phone.command({ ...volume, deviceId: other.id }, envelope)).ok,
         false,
-        "a Remote cannot address another TV",
+        "a Remote cannot address another TV"
       );
       assert.equal(
         (await phone.command(volume, other.id)).ok,
         false,
-        "a mismatched envelope is refused",
+        "a mismatched envelope is refused"
       );
       resultOk(await phone.command({ type: "control", deviceId: other.id }));
       assert.equal(
         (await phone.command(volume, envelope)).ok,
         false,
-        "selection replacement revokes the old target",
+        "selection replacement revokes the old target"
       );
       resultOk(await phone.command({ type: "control", deviceId: tv.id }));
-      resultOk(await tv.command({ type: "sharing", sharing: { audio: false, video: true } }));
+      resultOk(
+        await tv.command({
+          type: "sharing",
+          sharing: { audio: false, video: true },
+        })
+      );
       assert.equal(
         (await phone.command(volume, envelope)).ok,
         false,
-        "shared video does not grant audio consent",
+        "shared video does not grant audio consent"
       );
-      resultOk(await tv.command({ type: "sharing", sharing: { audio: true, video: true } }));
+      resultOk(
+        await tv.command({
+          type: "sharing",
+          sharing: { audio: true, video: true },
+        })
+      );
       resultOk(await phone.command(volume, envelope));
       tv.socket.terminate();
       await until(
-        () => phone.state.devices?.find((device) => device.id === tv.id)?.online === false,
+        () =>
+          phone.state.devices?.find((device) => device.id === tv.id)?.online ===
+          false
       );
       assert.equal(
         (await phone.command({ ...volume, volume: 41 }, envelope)).ok,
         false,
-        "Remote authority requires the selected TV to stay connected",
+        "Remote authority requires the selected TV to stay connected"
       );
-      assert.equal(phone.state.devices!.find((device) => device.id === tv.id)!.volume, 32);
-    },
+      assert.equal(
+        phone.state.devices!.find((device) => device.id === tv.id)!.volume,
+        32
+      );
+    }
   );
 
 test(
@@ -99,23 +142,42 @@ test(
     resultOk(
       await tv.command({
         type: "enqueue",
-        entry: { id: "ordinary", title: "Ordinary queue", source: `${f.hub.origin}/api/health` },
-      }),
+        entry: {
+          id: "ordinary",
+          title: "Ordinary queue",
+          source: `${f.hub.origin}/api/health`,
+        },
+      })
     );
-    resultOk(await tv.command({ type: "output", deviceId: speaker.id, level: 40 }));
-    resultOk(await speaker.command({ type: "mute", deviceId: speaker.id, muted: true }));
+    resultOk(
+      await tv.command({ type: "output", deviceId: speaker.id, level: 40 })
+    );
+    resultOk(
+      await speaker.command({ type: "mute", deviceId: speaker.id, muted: true })
+    );
     resultOk(await phone.command({ type: "control", deviceId: tv.id }));
-    await until(() => phone.state.outputs?.filter((output) => output.sound).length === 2);
-    resultOk(await phone.command({ type: "mute", deviceId: speaker.id, muted: false }));
-    resultOk(await phone.command({ type: "volume", deviceId: speaker.id, volume: 37 }));
     await until(
-      () => phone.state.devices?.find((device) => device.id === speaker.id)?.volume === 37,
+      () => phone.state.outputs?.filter((output) => output.sound).length === 2
     );
-    assert.equal(phone.state.devices!.find((device) => device.id === speaker.id)!.muted, false);
+    resultOk(
+      await phone.command({ type: "mute", deviceId: speaker.id, muted: false })
+    );
+    resultOk(
+      await phone.command({ type: "volume", deviceId: speaker.id, volume: 37 })
+    );
+    await until(
+      () =>
+        phone.state.devices?.find((device) => device.id === speaker.id)
+          ?.volume === 37
+    );
+    assert.equal(
+      phone.state.devices!.find((device) => device.id === speaker.id)!.muted,
+      false
+    );
     assert.equal(
       phone.state.controlling,
       tv.id,
-      "a mixer row adjustment must not change the selected TV",
+      "a mixer row adjustment must not change the selected TV"
     );
-  },
+  }
 );

@@ -1,9 +1,14 @@
+import { isCompressorPatch } from "@avoid.quest/media/effects";
 import { Predicate } from "effect";
+
+import { isDeviceSharing } from "../shared/device-sharing";
 import type {
   LiveFailedMessage,
   LiveSignalMessage,
   LiveUploadFailedMessage,
 } from "../shared/live-input";
+import type { MediaCollection } from "../shared/media";
+import { isPlayOn, type PlayOutput } from "../shared/play-on";
 import type {
   Action,
   BehindMessage,
@@ -12,14 +17,14 @@ import type {
   PlayerState,
   QueueEntry,
 } from "../shared/protocol";
-import type { MediaCollection } from "../shared/media";
-import { maxCollectionIndex, providerForUrl, providerNames } from "../shared/providers";
-import { isDeviceSharing } from "../shared/device-sharing";
-import { isPlayOn, type PlayOutput } from "../shared/play-on";
-import { isCompressorPatch } from "@avoid.quest/media/effects";
+import {
+  maxCollectionIndex,
+  providerForUrl,
+  providerNames,
+} from "../shared/providers";
+import { MAX_TONE } from "../shared/tone";
 import { parseFxSettings } from "./fx";
 import { safePlaybackError } from "./playback-log";
-import { MAX_TONE } from "../shared/tone";
 
 const id = (value: unknown): value is string =>
   typeof value === "string" && /^[\w-]{1,80}$/.test(value);
@@ -27,7 +32,10 @@ const optionalId = (value: unknown) => value === undefined || id(value);
 const toneStep = (value: unknown) =>
   Number.isInteger(value) && Math.abs(value as number) <= MAX_TONE;
 const number = (value: unknown, max: number): value is number =>
-  typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= max;
+  typeof value === "number" &&
+  Number.isFinite(value) &&
+  value >= 0 &&
+  value <= max;
 const liveMetadata = (value: unknown) =>
   Predicate.isObject(value) &&
   Object.entries(value).every(
@@ -35,12 +43,13 @@ const liveMetadata = (value: unknown) =>
       ["title", "description"].includes(key) &&
       typeof text === "string" &&
       text.length <= 200 &&
-      !/[\u0000-\u001f\u007f]/.test(text),
+      !/[\u0000-\u001f\u007f]/.test(text)
   );
 const providerIds = new Set(Object.keys(providerNames));
 const mediaShapes = new Set(["atom", "playlist"]);
 const videoQuality = (value: unknown) =>
-  value === undefined || ["auto", "best", "1080p", "720p", "480p"].includes(String(value));
+  value === undefined ||
+  ["auto", "best", "1080p", "720p", "480p"].includes(String(value));
 const playOutputs = (value: unknown): value is PlayOutput[] =>
   Array.isArray(value) &&
   value.every(
@@ -48,24 +57,36 @@ const playOutputs = (value: unknown): value is PlayOutput[] =>
       Predicate.isObject(output) &&
       id(output.deviceId) &&
       [output.picture, output.sound].every(
-        (channel) => channel === undefined || typeof channel === "boolean",
-      ),
+        (channel) => channel === undefined || typeof channel === "boolean"
+      )
   ) &&
   isPlayOn(value);
 const playOptions = (value: Record<string, unknown>) =>
   (value.playNow === undefined || typeof value.playNow === "boolean") &&
   (value.fromStart === undefined ||
     (value.playNow === true && typeof value.fromStart === "boolean")) &&
-  (value.placement === undefined || (value.placement === "next" && value.playNow !== true)) &&
-  (value.deviceId === undefined || (value.playNow === true && id(value.deviceId))) &&
+  (value.placement === undefined ||
+    (value.placement === "next" && value.playNow !== true)) &&
+  (value.deviceId === undefined ||
+    (value.playNow === true && id(value.deviceId))) &&
   (value.outputs === undefined ||
-    (value.playNow === true && value.deviceId === undefined && playOutputs(value.outputs)));
+    (value.playNow === true &&
+      value.deviceId === undefined &&
+      playOutputs(value.outputs)));
 const httpUrl = (value: unknown): value is string => {
-  if (typeof value !== "string" || value.length > 4096 || /[\u0000-\u0020\u007f]/.test(value))
+  if (
+    typeof value !== "string" ||
+    value.length > 4096 ||
+    /[\u0000-\u0020\u007f]/.test(value)
+  )
     return false;
   try {
     const url = new URL(value);
-    return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password;
+    return (
+      ["http:", "https:"].includes(url.protocol) &&
+      !url.username &&
+      !url.password
+    );
   } catch {
     return false;
   }
@@ -81,7 +102,7 @@ const collectionLink = (value: unknown, provider: unknown) =>
 
 export const validProviderCollection = (
   value: unknown,
-  provider: unknown,
+  provider: unknown
 ): value is MediaCollection =>
   Predicate.isObject(value) &&
   collectionLink(value, provider) &&
@@ -101,9 +122,15 @@ function validEntry(value: unknown): value is QueueEntry {
     value.source.length > 4096
   )
     return false;
-  if (value.kind !== undefined && (value.kind !== "radio" || !httpUrl(value.source))) return false;
+  if (
+    value.kind !== undefined &&
+    (value.kind !== "radio" || !httpUrl(value.source))
+  )
+    return false;
   try {
-    const url = new URL(value.source.startsWith("web:") ? value.source.slice(4) : value.source);
+    const url = new URL(
+      value.source.startsWith("web:") ? value.source.slice(4) : value.source
+    );
     if (url.username || url.password) return false;
     return ["http:", "https:"].includes(url.protocol);
   } catch {
@@ -123,11 +150,17 @@ function validAction(value: unknown): value is Action {
         ["microphone", "system-audio", "screen"].includes(value.kind) &&
         typeof value.audio === "boolean" &&
         typeof value.video === "boolean" &&
-        (value.intent === undefined || value.intent === "relaxed" || value.intent === "live") &&
+        (value.intent === undefined ||
+          value.intent === "relaxed" ||
+          value.intent === "live") &&
         (value.audioDelivery === undefined ||
-          (value.audioDelivery === "pcm" && value.audio === true && value.video === false)) &&
+          (value.audioDelivery === "pcm" &&
+            value.audio === true &&
+            value.video === false)) &&
         (value.intent !== "live" ||
-          (value.audioDelivery === "pcm" && value.audio === true && value.video === false)) &&
+          (value.audioDelivery === "pcm" &&
+            value.audio === true &&
+            value.video === false)) &&
         (value.metadata === undefined ||
           (value.intent === "live" && liveMetadata(value.metadata))) &&
         (value.kind === "screen"
@@ -151,7 +184,10 @@ function validAction(value: unknown): value is Action {
     case "playLive":
       return (
         id(value.sourceId) &&
-        playOptions({ ...value, playNow: value.playNow === undefined ? true : value.playNow }) &&
+        playOptions({
+          ...value,
+          playNow: value.playNow === undefined ? true : value.playNow,
+        }) &&
         (value.picture === undefined || typeof value.picture === "boolean") &&
         (value.sound === undefined || typeof value.sound === "boolean")
       );
@@ -159,7 +195,8 @@ function validAction(value: unknown): value is Action {
       return (
         Predicate.isObject(value.group) &&
         id(value.group.id) &&
-        (value.group.name === undefined || typeof value.group.name === "string") &&
+        (value.group.name === undefined ||
+          typeof value.group.name === "string") &&
         (value.group.outputs === undefined ||
           (playOutputs(value.group.outputs) && value.group.outputs.length > 1))
       );
@@ -172,7 +209,9 @@ function validAction(value: unknown): value is Action {
     case "compressor":
       return id(value.playbackId) && isCompressorPatch(value.settings);
     case "fx":
-      return id(value.playbackId) && parseFxSettings(value.settings) !== undefined;
+      return (
+        id(value.playbackId) && parseFxSettings(value.settings) !== undefined
+      );
     case "control":
     case "playsOn":
       return value.deviceId === null || id(value.deviceId);
@@ -189,9 +228,17 @@ function validAction(value: unknown): value is Action {
       return (
         (value.deviceId === undefined || id(value.deviceId)) &&
         typeof value.key === "string" &&
-        ["up", "down", "left", "right", "select", "menu", "back", "home", "info"].includes(
-          value.key,
-        )
+        [
+          "up",
+          "down",
+          "left",
+          "right",
+          "select",
+          "menu",
+          "back",
+          "home",
+          "info",
+        ].includes(value.key)
       );
     case "enqueue":
       return validEntry(value.entry) && playOptions(value);
@@ -204,7 +251,9 @@ function validAction(value: unknown): value is Action {
         httpUrl(value.url) &&
         playOptions(value) &&
         (value.playbackId === undefined ||
-          (id(value.playbackId) && value.deviceId === undefined && value.outputs === undefined)) &&
+          (id(value.playbackId) &&
+            value.deviceId === undefined &&
+            value.outputs === undefined)) &&
         videoQuality(value.quality) &&
         (value.collection === undefined ||
           (validProviderCollection(value.collection, value.provider) &&
@@ -226,7 +275,9 @@ function validAction(value: unknown): value is Action {
             !/[\u0000-\u001f\u007f]/.test(value.title))) &&
         (value.thumbnail === undefined || httpUrl(value.thumbnail)) &&
         (value.quality === undefined ||
-          ["auto", "best", "1080p", "720p", "480p"].includes(String(value.quality)))
+          ["auto", "best", "1080p", "720p", "480p"].includes(
+            String(value.quality)
+          ))
       );
     case "remove":
       return id(value.entryId);
@@ -243,10 +294,14 @@ function validAction(value: unknown): value is Action {
       return true;
     case "play":
       return (
-        id(value.entryId) && (value.fromStart === undefined || typeof value.fromStart === "boolean")
+        id(value.entryId) &&
+        (value.fromStart === undefined || typeof value.fromStart === "boolean")
       );
     case "move":
-      return id(value.entryId) && (value.beforeEntryId === null || id(value.beforeEntryId));
+      return (
+        id(value.entryId) &&
+        (value.beforeEntryId === null || id(value.beforeEntryId))
+      );
     case "pause":
       return id(value.playbackId) && typeof value.paused === "boolean";
     case "seek":
@@ -257,12 +312,13 @@ function validAction(value: unknown): value is Action {
           value.relative === true && typeof value.position === "number"
             ? Math.abs(value.position)
             : value.position,
-          365 * 24 * 60 * 60,
+          365 * 24 * 60 * 60
         )
       );
     case "mute":
       return (
-        typeof value.muted === "boolean" && (value.deviceId === undefined || id(value.deviceId))
+        typeof value.muted === "boolean" &&
+        (value.deviceId === undefined || id(value.deviceId))
       );
     case "volume":
       return (
@@ -271,26 +327,39 @@ function validAction(value: unknown): value is Action {
         (value.moving === undefined || value.moving === true)
       );
     case "tone":
-      return id(value.deviceId) && toneStep(value.bass) && toneStep(value.treble);
+      return (
+        id(value.deviceId) && toneStep(value.bass) && toneStep(value.treble)
+      );
     case "preferences":
       return (
         id(value.profileId) &&
         Predicate.isObject(value.preferences) &&
         Object.keys(value.preferences).some((key) =>
-          ["audioLanguage", "subtitleLanguage", "subtitles", "speed", "autoplay"].includes(key),
+          [
+            "audioLanguage",
+            "subtitleLanguage",
+            "subtitles",
+            "speed",
+            "autoplay",
+          ].includes(key)
         ) &&
         (value.preferences.autoplay === undefined ||
           typeof value.preferences.autoplay === "boolean") &&
-        [value.preferences.audioLanguage, value.preferences.subtitleLanguage].every(
+        [
+          value.preferences.audioLanguage,
+          value.preferences.subtitleLanguage,
+        ].every(
           (language) =>
             language === undefined ||
-            (typeof language === "string" && /^(?:[a-z]{2,3})?$/i.test(language)),
+            (typeof language === "string" &&
+              /^(?:[a-z]{2,3})?$/i.test(language))
         ) &&
         (value.preferences.subtitles === undefined ||
           (typeof value.preferences.subtitles === "string" &&
             ["auto", "off"].includes(value.preferences.subtitles))) &&
         (value.preferences.speed === undefined ||
-          (number(value.preferences.speed, 4) && value.preferences.speed >= 0.25))
+          (number(value.preferences.speed, 4) &&
+            value.preferences.speed >= 0.25))
       );
     case "savePlaybackDefault":
       return (
@@ -311,7 +380,9 @@ function validAction(value: unknown): value is Action {
     case "holdSpeed":
       return id(value.playbackId) && typeof value.held === "boolean";
     case "speed":
-      return id(value.playbackId) && number(value.speed, 4) && value.speed >= 0.25;
+      return (
+        id(value.playbackId) && number(value.speed, 4) && value.speed >= 0.25
+      );
     case "audioDelay":
     case "subtitleDelay":
       return (
@@ -349,7 +420,9 @@ function validAction(value: unknown): value is Action {
         (value.picture === undefined || typeof value.picture === "boolean") &&
         (value.level === undefined || number(value.level, 100)) &&
         (value.delay === undefined || number(value.delay, 5000)) &&
-        (value.picture !== undefined || value.level !== undefined || value.delay !== undefined)
+        (value.picture !== undefined ||
+          value.level !== undefined ||
+          value.delay !== undefined)
       );
     default:
       return false;
@@ -389,10 +462,12 @@ export function parseLiveSignal(message: string): LiveSignalMessage | null {
       candidate.candidate.length > 4096 ||
       (candidate.sdpMid !== undefined &&
         candidate.sdpMid !== null &&
-        (typeof candidate.sdpMid !== "string" || candidate.sdpMid.length > 256)) ||
+        (typeof candidate.sdpMid !== "string" ||
+          candidate.sdpMid.length > 256)) ||
       (candidate.sdpMLineIndex !== undefined &&
         candidate.sdpMLineIndex !== null &&
-        (!number(candidate.sdpMLineIndex, 255) || !Number.isInteger(candidate.sdpMLineIndex))) ||
+        (!number(candidate.sdpMLineIndex, 255) ||
+          !Number.isInteger(candidate.sdpMLineIndex))) ||
       (candidate.usernameFragment !== undefined &&
         candidate.usernameFragment !== null &&
         (typeof candidate.usernameFragment !== "string" ||
@@ -417,10 +492,18 @@ export function parseLiveSignal(message: string): LiveSignalMessage | null {
                     ? { sdpMid: candidate!.sdpMid as string | null }
                     : {}),
                   ...(candidate!.sdpMLineIndex !== undefined
-                    ? { sdpMLineIndex: candidate!.sdpMLineIndex as number | null }
+                    ? {
+                        sdpMLineIndex: candidate!.sdpMLineIndex as
+                          | number
+                          | null,
+                      }
                     : {}),
                   ...(candidate!.usernameFragment !== undefined
-                    ? { usernameFragment: candidate!.usernameFragment as string | null }
+                    ? {
+                        usernameFragment: candidate!.usernameFragment as
+                          | string
+                          | null,
+                      }
                     : {}),
                 },
         };
@@ -441,10 +524,16 @@ export function parseLiveFailed(message: string): LiveFailedMessage | null {
     typeof value.error !== "string"
   )
     return null;
-  return { type: "liveFailed", peerId: value.peerId, error: safePlaybackError(value.error) };
+  return {
+    type: "liveFailed",
+    peerId: value.peerId,
+    error: safePlaybackError(value.error),
+  };
 }
 
-export function parseLiveUploadFailed(message: string): LiveUploadFailedMessage | null {
+export function parseLiveUploadFailed(
+  message: string
+): LiveUploadFailedMessage | null {
   let value: unknown;
   try {
     value = JSON.parse(message);
@@ -486,7 +575,14 @@ export function parseBehind(message: string): BehindMessage | null {
 
 const finite = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value);
-const playerStatuses = ["idle", "loading", "playing", "paused", "ended", "error"];
+const playerStatuses = [
+  "idle",
+  "loading",
+  "playing",
+  "paused",
+  "ended",
+  "error",
+];
 const mediaTrack = (value: unknown): value is MediaTrack =>
   Predicate.isObject(value) &&
   id(value.id) &&
@@ -502,7 +598,11 @@ export function parsePlayer(message: string): PlayerState | null {
   } catch {
     return null;
   }
-  if (!Predicate.isObject(value) || value.type !== "player" || !Predicate.isObject(value.state))
+  if (
+    !Predicate.isObject(value) ||
+    value.type !== "player" ||
+    !Predicate.isObject(value.state)
+  )
     return null;
   const {
     playbackId,
@@ -534,7 +634,9 @@ export function parsePlayer(message: string): PlayerState | null {
     (audioDelay !== undefined && !finite(audioDelay)) ||
     !finite(subtitleDelay) ||
     (tracks !== undefined &&
-      (!Array.isArray(tracks) || tracks.length > 64 || !tracks.every(mediaTrack))) ||
+      (!Array.isArray(tracks) ||
+        tracks.length > 64 ||
+        !tracks.every(mediaTrack))) ||
     (timeline !== undefined &&
       (!Predicate.isObject(timeline) ||
         !["hls", "media", "unavailable"].includes(String(timeline.mapping)) ||
@@ -567,7 +669,9 @@ export function parsePlayer(message: string): PlayerState | null {
       ? {}
       : {
           timeline: {
-            mapping: timeline.mapping as NonNullable<PlayerState["timeline"]>["mapping"],
+            mapping: timeline.mapping as NonNullable<
+              PlayerState["timeline"]
+            >["mapping"],
             ...(typeof timeline.error === "string"
               ? { error: safePlaybackError(timeline.error) }
               : {}),
@@ -591,7 +695,10 @@ export function parseCommand(message: string): ClientMessage {
     !(value.targetDeviceId === undefined || id(value.targetDeviceId))
   )
     throw new Error("Couch can't play this.");
-  const guard = value.targetDeviceId === undefined ? {} : { targetDeviceId: value.targetDeviceId };
+  const guard =
+    value.targetDeviceId === undefined
+      ? {}
+      : { targetDeviceId: value.targetDeviceId };
   if (value.action.type === "videoQuality") {
     const { playbackId, quality } = value.action;
     return {
@@ -622,7 +729,11 @@ export function parseCommand(message: string): ClientMessage {
         group: {
           id,
           name,
-          outputs: outputs?.map(({ deviceId, picture, sound }) => ({ deviceId, picture, sound })),
+          outputs: outputs?.map(({ deviceId, picture, sound }) => ({
+            deviceId,
+            picture,
+            sound,
+          })),
         },
       },
     };
@@ -635,7 +746,9 @@ export function parseCommand(message: string): ClientMessage {
       action: {
         type: "navigate",
         key: value.action.key,
-        ...(value.action.deviceId === undefined ? {} : { deviceId: value.action.deviceId }),
+        ...(value.action.deviceId === undefined
+          ? {}
+          : { deviceId: value.action.deviceId }),
       },
     };
   if (value.action.type === "enqueueProvider") {
@@ -671,9 +784,16 @@ export function parseCommand(message: string): ClientMessage {
               collection: {
                 title: collection.title,
                 url: collection.url,
-                ...(collection.index === undefined ? {} : { index: collection.index }),
+                ...(collection.index === undefined
+                  ? {}
+                  : { index: collection.index }),
                 ...(collection.parent
-                  ? { parent: { title: collection.parent.title, url: collection.parent.url } }
+                  ? {
+                      parent: {
+                        title: collection.parent.title,
+                        url: collection.parent.url,
+                      },
+                    }
                   : {}),
               },
             }),
@@ -696,10 +816,18 @@ export function parseCommand(message: string): ClientMessage {
       action: {
         type: "enqueue",
         entry: { id, title, source, ...(kind ? { kind, endless: true } : {}) },
-        ...(value.action.playNow === undefined ? {} : { playNow: value.action.playNow }),
-        ...(value.action.placement === undefined ? {} : { placement: value.action.placement }),
-        ...(value.action.deviceId === undefined ? {} : { deviceId: value.action.deviceId }),
-        ...(value.action.outputs === undefined ? {} : { outputs: value.action.outputs }),
+        ...(value.action.playNow === undefined
+          ? {}
+          : { playNow: value.action.playNow }),
+        ...(value.action.placement === undefined
+          ? {}
+          : { placement: value.action.placement }),
+        ...(value.action.deviceId === undefined
+          ? {}
+          : { deviceId: value.action.deviceId }),
+        ...(value.action.outputs === undefined
+          ? {}
+          : { outputs: value.action.outputs }),
       },
     };
   }
@@ -714,7 +842,9 @@ export function parseCommand(message: string): ClientMessage {
         type: "preferences",
         profileId: value.action.profileId,
         preferences: {
-          ...(audioLanguage === undefined ? {} : { audioLanguage: audioLanguage.toLowerCase() }),
+          ...(audioLanguage === undefined
+            ? {}
+            : { audioLanguage: audioLanguage.toLowerCase() }),
           ...(subtitleLanguage === undefined
             ? {}
             : { subtitleLanguage: subtitleLanguage.toLowerCase() }),

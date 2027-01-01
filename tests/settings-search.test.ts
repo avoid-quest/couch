@@ -1,10 +1,14 @@
 import { expect, test } from "bun:test";
-import { findSettings, settings } from "../src/client/sections/settings/settings-list";
+
+import {
+  findSettings,
+  settings,
+} from "../src/client/sections/settings/settings-list";
 import { settingsPages } from "../src/shared/settings-pages";
 
 const find = (text: string) =>
   findSettings(settings, text, (page) =>
-    page === "home" ? "Home" : settingsPages[page].label,
+    page === "home" ? "Home" : settingsPages[page].label
   ).map(({ label }) => label);
 
 test("Settings finds a row by its name, its section and the words people use for it", () => {

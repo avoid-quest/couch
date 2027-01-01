@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+
 import type { IdentifiedSong } from "../../shared/identified-song";
 import { apiFetch, type ApiCredentials } from "./client";
 
@@ -7,7 +8,7 @@ const path = "/api/identified-songs";
 export const identifySong = (
   credentials: ApiCredentials,
   playbackId: string,
-  signal: AbortSignal,
+  signal: AbortSignal
 ) =>
   apiFetch(
     credentials,
@@ -18,7 +19,7 @@ export const identifySong = (
       body: JSON.stringify({ playbackId }),
       signal,
     },
-    60_000,
+    60_000
   ).then((response) => response.json() as Promise<IdentifiedSong>);
 
 export const identifiedSongsQuery = (credentials: ApiCredentials) =>
@@ -26,6 +27,6 @@ export const identifiedSongsQuery = (credentials: ApiCredentials) =>
     queryKey: ["identified", credentials.origin, credentials.token] as const,
     queryFn: ({ signal }) =>
       apiFetch(credentials, path, { signal }).then(
-        (response) => response.json() as Promise<{ items: IdentifiedSong[] }>,
+        (response) => response.json() as Promise<{ items: IdentifiedSong[] }>
       ),
   });

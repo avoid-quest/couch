@@ -22,7 +22,7 @@ const isSame = (one: KeptId | undefined, other: KeptId) =>
 export function moved<T>(
   order: T[],
   { item, past, by }: SavedMove,
-  idOf: (one: T) => KeptId | undefined,
+  idOf: (one: T) => KeptId | undefined
 ): T[] | undefined {
   const from = order.findIndex((one) => isSame(idOf(one), item));
   const to = order.findIndex((one) => isSame(idOf(one), past));

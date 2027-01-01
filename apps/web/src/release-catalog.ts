@@ -29,8 +29,8 @@ function installers(release: GitHubRelease | undefined): Catalog[Channel] {
         .map((asset) => [
           format,
           { version, filename: asset.name, url: asset.browser_download_url },
-        ]),
-    ),
+        ])
+    )
   );
 }
 
@@ -53,7 +53,9 @@ export async function currentCatalog(): Promise<Catalog> {
     ]);
     return {
       stable: installers(latest),
-      preview: installers((list as GitHubRelease[]).find((release) => release.prerelease)),
+      preview: installers(
+        (list as GitHubRelease[]).find((release) => release.prerelease)
+      ),
     };
   } catch {
     return fallback;

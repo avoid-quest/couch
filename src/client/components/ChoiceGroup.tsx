@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
-import { Check } from "lucide-react";
 import { ToggleGroup, ToggleGroupItem } from "@avoid.quest/ui";
+import { Check } from "lucide-react";
+import type { ReactNode } from "react";
+
 import { cn } from "@/lib/utils";
 
 export type Choice<T extends string> = {
@@ -13,9 +14,10 @@ export type Choice<T extends string> = {
 export function choiceTabIndex(
   options: { value: string; disabled?: boolean }[],
   chosen: string,
-  own: string,
+  own: string
 ) {
-  if (!options.some((option) => option.value === chosen && !option.disabled)) return undefined;
+  if (!options.some((option) => option.value === chosen && !option.disabled))
+    return undefined;
   return own === chosen ? 0 : -1;
 }
 
@@ -48,7 +50,7 @@ export function ChoiceGroup<T extends string>({
       className={cn(
         "flex-wrap gap-0",
         orientation === "vertical" && "w-full flex-col items-stretch",
-        className,
+        className
       )}
     >
       {options.map((option) => (
@@ -59,10 +61,15 @@ export function ChoiceGroup<T extends string>({
           tabIndex={choiceTabIndex(options, value, option.value)}
           className="justify-start gap-2 px-2 font-normal aria-pressed:bg-transparent data-pressed:bg-transparent"
         >
-          <Check aria-hidden="true" className={option.value === value ? "" : "invisible"} />
+          <Check
+            aria-hidden="true"
+            className={option.value === value ? "" : "invisible"}
+          />
           {option.label}
           {option.count != null && (
-            <span className="ml-auto pl-3 text-muted-foreground">{option.count}</span>
+            <span className="text-muted-foreground ml-auto pl-3">
+              {option.count}
+            </span>
           )}
         </ToggleGroupItem>
       ))}

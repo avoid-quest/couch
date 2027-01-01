@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test";
+
 import {
   close,
   currentLine,
@@ -65,8 +66,13 @@ test("nothing covers, replaces or closes Tap to hear: without the tap this devic
 
 test("what failed stays longer: with Try again, or with why, which helps only who can't", () => {
   let tries = 0;
-  failed("Couldn't save.", new TypeError("Failed to fetch"), { retry: () => tries++ });
-  expect(currentLine()).toMatchObject({ text: "Couldn't save", detail: undefined });
+  failed("Couldn't save.", new TypeError("Failed to fetch"), {
+    retry: () => tries++,
+  });
+  expect(currentLine()).toMatchObject({
+    text: "Couldn't save",
+    detail: undefined,
+  });
   jest.advanceTimersByTime(9_000);
   currentLine()?.action?.run();
   expect(tries).toBe(1);
@@ -91,7 +97,9 @@ test("a line stays while somebody points at it, for the rest of its time", () =>
 
 test("an Undo ends when it can't be done any more, not because the page looks at another device", () => {
   const state = (running?: true) =>
-    ({ playbacks: [{ id: "film", running, outputs: [] }] }) as unknown as SessionState;
+    ({
+      playbacks: [{ id: "film", running, outputs: [] }],
+    }) as unknown as SessionState;
   undoable("Stopped here", nothing, {
     stands: ({ playbacks }) => !playbacks?.[0]?.running,
   });

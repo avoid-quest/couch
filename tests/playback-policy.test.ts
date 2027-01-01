@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
+
+import { parseCommand } from "../src/server/validation";
+import type { LiveSource } from "../src/shared/live-input";
 import {
   playbackActionAllowed,
   playbackControls,
   playbackDelivery,
 } from "../src/shared/playback-policy";
-import { parseCommand } from "../src/server/validation";
 import type { Action } from "../src/shared/protocol";
-import type { LiveSource } from "../src/shared/live-input";
 
 const source: LiveSource = {
   id: "input",
@@ -22,17 +23,30 @@ describe("Core playback policy", () => {
   test("split picture/sound shares a clock, independent Direct playback does not", () => {
     expect(playbackDelivery({ outputs: [speaker] })).toBe("direct");
     expect(
-      playbackDelivery({ outputs: [speaker, { deviceId: "tv", picture: true, sound: false }] }),
+      playbackDelivery({
+        outputs: [speaker, { deviceId: "tv", picture: true, sound: false }],
+      })
     ).toBe("scheduled");
-    expect(playbackDelivery({ outputs: [{ ...speaker, picture: true }] })).toBe("direct");
-    expect(playbackDelivery({ outputs: [{ ...speaker, sound: false }] })).toBe("direct");
+    expect(playbackDelivery({ outputs: [{ ...speaker, picture: true }] })).toBe(
+      "direct"
+    );
+    expect(playbackDelivery({ outputs: [{ ...speaker, sound: false }] })).toBe(
+      "direct"
+    );
   });
 
   test("a timestamped input plays the same way on one device, on two and on none", () => {
     for (const intent of ["live", "relaxed"] as const)
-      for (const outputs of [[], [speaker], [speaker, { ...speaker, deviceId: "kitchen" }]])
+      for (const outputs of [
+        [],
+        [speaker],
+        [speaker, { ...speaker, deviceId: "kitchen" }],
+      ])
         expect(
-          playbackDelivery({ source: { ...source, intent, audioDelivery: "pcm" }, outputs }),
+          playbackDelivery({
+            source: { ...source, intent, audioDelivery: "pcm" },
+            outputs,
+          })
         ).toBe("scheduled");
     expect(playbackDelivery({ source, outputs: [speaker] })).toBe("webrtc");
     expect(
@@ -40,7 +54,7 @@ describe("Core playback policy", () => {
         source: { ...source, video: true },
         outputs: [speaker, { ...speaker, deviceId: "tv" }],
         inSync: true,
-      }),
+      })
     ).toBe("scheduled");
   });
 
@@ -48,9 +62,10 @@ describe("Core playback policy", () => {
     const programme = { authorized: true, receiving: true };
     expect(playbackControls(programme).subtitleDelay).toBe(true);
     for (const scheduled of [false, true])
-      expect(playbackControls({ ...programme, capture: true, scheduled }).subtitleDelay).toBe(
-        false,
-      );
+      expect(
+        playbackControls({ ...programme, capture: true, scheduled })
+          .subtitleDelay
+      ).toBe(false);
   });
 
   test("audience reception never grants programme rights, including legacy actions", () => {
@@ -77,25 +92,40 @@ describe("Core playback policy", () => {
       { type: "remove", entryId: "e" },
       {
         type: "enqueue",
-        entry: { id: "e", title: "New programme", source: "https://example.com/a.mp3" },
+        entry: {
+          id: "e",
+          title: "New programme",
+          source: "https://example.com/a.mp3",
+        },
       },
     ];
-    for (const action of mutations) expect(playbackActionAllowed(action, listener)).toBe(false);
-    expect(playbackActionAllowed({ type: "leave", playbackId: "p" }, listener)).toBe(true);
-    expect(playbackActionAllowed({ type: "volume", deviceId: "me", volume: 0 }, listener)).toBe(
-      true,
-    );
-    expect(playbackActionAllowed({ type: "mute", deviceId: "me", muted: true }, listener)).toBe(
-      true,
-    );
-    expect(playbackControls({ intent: "live", authorized: true, receiving: false }).leave).toBe(
-      false,
-    );
+    for (const action of mutations)
+      expect(playbackActionAllowed(action, listener)).toBe(false);
+    expect(
+      playbackActionAllowed({ type: "leave", playbackId: "p" }, listener)
+    ).toBe(true);
+    expect(
+      playbackActionAllowed(
+        { type: "volume", deviceId: "me", volume: 0 },
+        listener
+      )
+    ).toBe(true);
+    expect(
+      playbackActionAllowed(
+        { type: "mute", deviceId: "me", muted: true },
+        listener
+      )
+    ).toBe(true);
+    expect(
+      playbackControls({ intent: "live", authorized: true, receiving: false })
+        .leave
+    ).toBe(false);
   });
 });
 
 test("wire validation rejects live video/legacy ingestion and carries runtime intent", () => {
-  const envelope = (action: unknown) => JSON.stringify({ type: "command", requestId: "r", action });
+  const envelope = (action: unknown) =>
+    JSON.stringify({ type: "command", requestId: "r", action });
   const publication = {
     type: "publishLive",
     sourceId: "input",
@@ -116,12 +146,22 @@ test("wire validation rejects live video/legacy ingestion and carries runtime in
     { audioDelivery: "recorder" },
     { intent: "instant" },
   ])
-    expect(() => parseCommand(envelope({ ...publication, ...patch }))).toThrow();
+    expect(() =>
+      parseCommand(envelope({ ...publication, ...patch }))
+    ).toThrow();
   expect(
-    parseCommand(envelope({ type: "playLive", sourceId: "input", picture: false, sound: true }))
-      .action,
+    parseCommand(
+      envelope({
+        type: "playLive",
+        sourceId: "input",
+        picture: false,
+        sound: true,
+      })
+    ).action
   ).toMatchObject({ picture: false, sound: true });
-  expect(parseCommand(envelope({ type: "leave", playbackId: "p" })).action.type).toBe("leave");
+  expect(
+    parseCommand(envelope({ type: "leave", playbackId: "p" })).action.type
+  ).toBe("leave");
   expect(() => parseCommand(envelope({ type: "leave" }))).toThrow();
 });
 
@@ -132,7 +172,7 @@ test("Live details are bounded plain text; empty fields clear and malformed meta
         type: "command",
         requestId: "r",
         action: { type: "updateLiveMetadata", sourceId: "input", metadata },
-      }),
+      })
     );
   for (const metadata of [
     { title: "" },

@@ -1,8 +1,9 @@
-import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import type { NetworkInterfaceInfo } from "node:os";
 import type { lookup } from "node:dns/promises";
+import type { NetworkInterfaceInfo } from "node:os";
+import { test, type TestContext } from "node:test";
 import { setImmediate } from "node:timers/promises";
+
 import { createLanListener, selectLan } from "../src/server/lan-listener";
 
 const a: NetworkInterfaceInfo = {
@@ -18,10 +19,14 @@ const b = { ...a, address: "192.168.2.20", cidr: "192.168.2.20/24" };
 test("Windows automatically prefers Ethernet, then Wi-Fi, over virtual adapters", () => {
   const virtual = { ...a, address: "172.28.16.1" };
   assert.equal(
-    selectLan({ "vEthernet (WSL)": [virtual], "Wi-Fi": [b], Ethernet: [a] }).name,
-    "Ethernet",
+    selectLan({ "vEthernet (WSL)": [virtual], "Wi-Fi": [b], Ethernet: [a] })
+      .name,
+    "Ethernet"
   );
-  assert.equal(selectLan({ "vEthernet (WSL)": [virtual], "Wi-Fi": [b] }).name, "Wi-Fi");
+  assert.equal(
+    selectLan({ "vEthernet (WSL)": [virtual], "Wi-Fi": [b] }).name,
+    "Wi-Fi"
+  );
 });
 
 test("Linux automatically prefers Ethernet over Wi-Fi regardless of inventory order", () => {
@@ -30,11 +35,14 @@ test("Linux automatically prefers Ethernet over Wi-Fi regardless of inventory or
 });
 
 test("multiple adapters and addresses resolve consistently without configuration", () => {
-  const inventory = { "Ethernet 2": [b], Ethernet: [{ ...a, address: "192.168.1.100" }, a] };
+  const inventory = {
+    "Ethernet 2": [b],
+    Ethernet: [{ ...a, address: "192.168.1.100" }, a],
+  };
   assert.equal(selectLan(inventory).address, a.address);
   assert.equal(
     selectLan(Object.fromEntries(Object.entries(inventory).reverse())).address,
-    a.address,
+    a.address
   );
   assert.equal(selectLan(inventory, "Ethernet 2").address, b.address);
   assert.equal(selectLan(inventory, "Ethernet").address, a.address);
@@ -88,7 +96,11 @@ for (const loss of ["interface", "address"])
     assert.equal(servers.length, 2);
     f.inventory({ eth0: [a], eth1: [b] });
     await f.lan.refresh();
-    assert.deepEqual(f.lan.servers, servers, "adding B must keep A's listeners");
+    assert.deepEqual(
+      f.lan.servers,
+      servers,
+      "adding B must keep A's listeners"
+    );
 
     f.inventory(loss === "interface" ? { eth1: [b] } : { eth0: [b] });
     t.mock.timers.tick(1_000);
@@ -99,7 +111,7 @@ for (const loss of ["interface", "address"])
     assert.match(f.error()!, /isn't on (that|a home) network/);
     assert.ok(
       f.starts.every((listener) => listener.stopped),
-      "both the main and port 80 listeners must close",
+      "both the main and port 80 listeners must close"
     );
     for (let attempt = 0; attempt < 3; attempt++)
       await assert.rejects(f.lan.refresh(), /isn't on (that|a home) network/);
@@ -115,6 +127,9 @@ for (const loss of ["interface", "address"])
     assert.equal(f.lan.servers.length, 2);
     assert.equal(f.starts.length, 4);
     assert.ok(f.starts.every((listener) => listener.address === a.address));
-    assert.deepEqual(f.urls(), ["https://couch.home:4100", `https://${a.address}:4100`]);
+    assert.deepEqual(f.urls(), [
+      "https://couch.home:4100",
+      `https://${a.address}:4100`,
+    ]);
     assert.equal(f.error(), null);
   });

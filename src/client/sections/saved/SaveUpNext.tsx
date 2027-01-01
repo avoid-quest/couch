@@ -1,6 +1,8 @@
 import { Button } from "@avoid.quest/ui";
+
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
+
 import { useSaveEvening } from "./save";
 
 const maxLists = 100;
@@ -23,7 +25,9 @@ export function SaveUpNext({ listCount }: { listCount: number }) {
         Save Up next
       </Button>
       {isFull && (
-        <p className="text-meta text-muted-foreground">{maxLists}-list limit. Remove one first.</p>
+        <p className="text-meta text-muted-foreground">
+          {maxLists}-list limit. Remove one first.
+        </p>
       )}
     </div>
   );

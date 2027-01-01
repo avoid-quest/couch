@@ -2,10 +2,12 @@ import { InvalidInput, Session } from "@avoid.quest/sources";
 import { StreamingCommunity } from "@avoid.quest/sources/streamingcommunity";
 import { Effect } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { sourceItem, withPageCache } from "./providers/source";
-import { stripCrossOriginHeaders } from "./public-network";
-import { ExtractionError } from "./media-errors";
-import { buildKitWebMedia, mediaUrl, sanitizeMetadata } from "./kit-video-media";
+
+import {
+  buildKitWebMedia,
+  mediaUrl,
+  sanitizeMetadata,
+} from "./kit-video-media";
 import {
   createGuardedFetch,
   isCleanHttps,
@@ -15,6 +17,9 @@ import {
   type KitVideoOptions,
   type KitInspectOptions,
 } from "./kit-video-transport";
+import { ExtractionError } from "./media-errors";
+import { sourceItem, withPageCache } from "./providers/source";
+import { stripCrossOriginHeaders } from "./public-network";
 import { runtime } from "./runtime";
 import type { WebMediaMetadata, WebMediaSource } from "./web-media";
 
@@ -25,14 +30,14 @@ const isVixCloudMasterPlaylist = (url: URL, embed: URL) =>
   url.origin === embed.origin &&
   url.pathname === embed.pathname.replace("/embed/", "/playlist/") &&
   [...url.searchParams.keys()].every((key) =>
-    ["b", "h", "token", "expires", "asn"].includes(key),
+    ["b", "h", "token", "expires", "asn"].includes(key)
   ) &&
   /^[a-z\d_-]{16,128}$/i.test(url.searchParams.get("token") ?? "") &&
   /^[1-9]\d{8,12}$/.test(url.searchParams.get("expires") ?? "");
 
 export async function resolveStreamingCommunity(
   target: string,
-  options: KitVideoOptions,
+  options: KitVideoOptions
 ): Promise<WebMediaSource> {
   const origin = new URL(target).origin;
   const scOptions = { servers: [origin], trackers: [] as const };
@@ -43,17 +48,26 @@ export async function resolveStreamingCommunity(
     allow: (url, method) => {
       if (method !== "GET" || !isCleanHttps(url) || url.hash) return false;
       if (url.origin === origin) return true;
-      if (VIX_EMBED_HOST_RE.test(url.hostname) && /^\/embed\/[1-9]\d*$/.test(url.pathname)) {
+      if (
+        VIX_EMBED_HOST_RE.test(url.hostname) &&
+        /^\/embed\/[1-9]\d*$/.test(url.pathname)
+      ) {
         embed = url;
         return true;
       }
       if (!embed) return false;
       if (url.pathname.endsWith(".vtt") && !url.search)
-        return url.origin === embed.origin || VIX_CONTENT_HOST_RE.test(url.hostname);
+        return (
+          url.origin === embed.origin || VIX_CONTENT_HOST_RE.test(url.hostname)
+        );
       return isVixCloudMasterPlaylist(url, embed);
     },
     sanitizeHeaders: (url, headers) => {
-      if (embed && url.origin !== embed.origin && url.pathname.endsWith(".vtt")) {
+      if (
+        embed &&
+        url.origin !== embed.origin &&
+        url.pathname.endsWith(".vtt")
+      ) {
         stripCrossOriginHeaders(headers);
         headers.delete("referer");
       }
@@ -69,12 +83,15 @@ export async function resolveStreamingCommunity(
         source: "streamingcommunity",
       });
     }
-    return [item, yield* StreamingCommunity.getMedia(target, scOptions)] as const;
+    return [
+      item,
+      yield* StreamingCommunity.getMedia(target, scOptions),
+    ] as const;
   }).pipe(
     Effect.timeout(RESOLVE_TIMEOUT_MS),
     withPageCache,
     Effect.provide(Session.layer),
-    Effect.provideService(FetchHttpClient.Fetch, guarded),
+    Effect.provideService(FetchHttpClient.Fetch, guarded)
   );
   const [item, delivery] = await runtime
     .runPromise(read, { signal: options.signal })
@@ -108,24 +125,30 @@ export async function resolveStreamingCommunity(
 
 export async function inspectStreamingCommunity(
   target: string,
-  options: KitInspectOptions,
+  options: KitInspectOptions
 ): Promise<WebMediaMetadata> {
   const origin = new URL(target).origin;
   const guarded = createGuardedFetch({
     maxRedirects: 0,
     allow: (url, method) =>
-      method === "GET" && isCleanHttps(url) && !url.hash && url.origin === origin,
+      method === "GET" &&
+      isCleanHttps(url) &&
+      !url.hash &&
+      url.origin === origin,
   });
-  const read = StreamingCommunity.get(target, { servers: [origin], trackers: [] }).pipe(
+  const read = StreamingCommunity.get(target, {
+    servers: [origin],
+    trackers: [],
+  }).pipe(
     Effect.timeout(INSPECT_TIMEOUT_MS),
-    Effect.provideService(FetchHttpClient.Fetch, guarded),
+    Effect.provideService(FetchHttpClient.Fetch, guarded)
   );
   const item = await runtime
     .runPromise(read, { signal: options.signal })
     .catch(playbackFailure(options.signal));
   if (item.type === "collection") {
     throw new ExtractionError(
-      "Paste a StreamingCommunity film or episode link. Browsing, series and season links are not supported.",
+      "Paste a StreamingCommunity film or episode link. Browsing, series and season links are not supported."
     );
   }
   const mapped = sourceItem("streamingcommunity", item);

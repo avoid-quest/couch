@@ -1,18 +1,22 @@
 import assert from "node:assert/strict";
 import childProcess, { execFileSync } from "node:child_process";
-import { syncBuiltinESMExports } from "node:module";
 import dns from "node:dns";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
+import { syncBuiltinESMExports } from "node:module";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setImmediate as immediate } from "node:timers/promises";
 import { afterEach, test } from "node:test";
+import { setImmediate as immediate } from "node:timers/promises";
+
 import { ControllerError } from "../src/server/devices";
+import {
+  createSongIdentification,
+  sampleSound,
+} from "../src/server/identify-song";
 import { createPublicMediaProxy } from "../src/server/public-media-proxy";
 import { lookupPublic } from "../src/server/public-network";
-import { createSongIdentification, sampleSound } from "../src/server/identify-song";
 import { SongRecognitionError } from "../src/server/song-recognition";
 import { openDatabase } from "../src/server/sqlite";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
@@ -21,7 +25,9 @@ for (const privatePlayback of [true, false]) {
   test(`Core doesn't listen to ${privatePlayback ? "a private Playback" : "a private address"}`, async (t) => {
     const f = await authorityFixture(t);
     t.after(() => f.close());
-    t.mock.method(dns.promises, "lookup", async () => [{ address: "127.0.0.1", family: 4 }]);
+    t.mock.method(dns.promises, "lookup", async () => [
+      { address: "127.0.0.1", family: 4 },
+    ]);
     const phone = await f.connect();
     const tv = await f.connect(f.devices[2]!);
     const receiver = privatePlayback ? tv : phone;
@@ -36,39 +42,61 @@ for (const privatePlayback of [true, false]) {
         },
         playNow: true,
         deviceId: receiver.id,
-      }),
+      })
     );
     await until(() => !!receiver.state.player.playbackId);
     const playbackId = receiver.state.player.playbackId!;
     if (privatePlayback) {
-      resultOk(await tv.command({ type: "sharing", sharing: { audio: false, video: false } }));
-      assert.equal((await phone.command({ type: "pause", playbackId, paused: true })).ok, false);
+      resultOk(
+        await tv.command({
+          type: "sharing",
+          sharing: { audio: false, video: false },
+        })
+      );
+      assert.equal(
+        (await phone.command({ type: "pause", playbackId, paused: true })).ok,
+        false
+      );
     }
     let samples = 0;
     const spawn = childProcess.spawn;
-    t.mock.method(childProcess, "spawn", (...args: Parameters<typeof spawn>) => {
-      if (args[1]?.includes("s16le")) {
-        samples++;
-        throw new Error("A private source reached the sampler");
+    t.mock.method(
+      childProcess,
+      "spawn",
+      (...args: Parameters<typeof spawn>) => {
+        if (args[1]?.includes("s16le")) {
+          samples++;
+          throw new Error("A private source reached the sampler");
+        }
+        return spawn(...args);
       }
-      return spawn(...args);
-    });
+    );
     syncBuiltinESMExports();
     t.after(() => {
       t.mock.restoreAll();
       syncBuiltinESMExports();
     });
-    const response = await f.api("/api/identified-songs", f.devices[1]!.token, { playbackId });
-    assert.equal(response.status, privatePlayback ? 403 : 409, await response.text());
+    const response = await f.api("/api/identified-songs", f.devices[1]!.token, {
+      playbackId,
+    });
+    assert.equal(
+      response.status,
+      privatePlayback ? 403 : 409,
+      await response.text()
+    );
     assert.equal(samples, 0);
-    assert.deepEqual((await (await f.api("/api/identified-songs")).json()).items, []);
+    assert.deepEqual(
+      (await (await f.api("/api/identified-songs")).json()).items,
+      []
+    );
   });
 }
 
 const playbackId = "playing-now";
 const source = "http://127.0.0.1:1/api/relay/playing-now/bytes/signed.mp3";
 const playing = async (id: string) => {
-  if (id !== playbackId) throw new SongRecognitionError("This isn't playing anymore.", 404);
+  if (id !== playbackId)
+    throw new SongRecognitionError("This isn't playing anymore.", 404);
   return {
     sound: { source, audioStream: 1 },
     heardIn: {
@@ -113,11 +141,21 @@ function createRecognition(options: Partial<Options>) {
       recognition.handle(request, authorize, actor),
   };
 }
-const history = (recognition: ReturnType<typeof createRecognition>, authorize = allow) =>
-  recognition.handle(new Request("http://localhost/api/identified-songs"), authorize);
+const history = (
+  recognition: ReturnType<typeof createRecognition>,
+  authorize = allow
+) =>
+  recognition.handle(
+    new Request("http://localhost/api/identified-songs"),
+    authorize
+  );
 
 test("an episode is heard at the second it plays, on its own sound track, and says where to go back to", async () => {
-  const track = { title: "Found song", artist: "Artist", provider: "shazam" as const };
+  const track = {
+    title: "Found song",
+    artist: "Artist",
+    provider: "shazam" as const,
+  };
   const recognition = createRecognition({
     sample: async (sound) => {
       assert.deepEqual(sound, { source, audioStream: 1, position: 2530 });
@@ -154,7 +192,7 @@ test("recognition is manual, takes only what plays, and returns an uncached no-m
   assert.equal(samples, 0);
   const put = await recognition.handle(
     new Request("http://localhost/api/identified-songs", { method: "PUT" }),
-    allow,
+    allow
   );
   assert.equal(put.status, 405);
   assert.equal(put.headers.get("Allow"), "GET, POST");
@@ -167,15 +205,21 @@ test("recognition is manual, takes only what plays, and returns an uncached no-m
     { url: source },
   ])
     assert.equal((await recognition.handle(post(body), allow)).status, 400);
-  assert.equal((await recognition.handle(post({ playbackId: "ended" }), allow)).status, 404);
+  assert.equal(
+    (await recognition.handle(post({ playbackId: "ended" }), allow)).status,
+    404
+  );
   assert.equal(
     (
       await recognition.handle(
-        new Request("http://localhost/api/identified-songs", { method: "POST", body: "{}" }),
-        allow,
+        new Request("http://localhost/api/identified-songs", {
+          method: "POST",
+          body: "{}",
+        }),
+        allow
       )
     ).status,
-    415,
+    415
   );
   assert.equal(samples, 0);
   const response = await recognition.handle(post(), allow);
@@ -189,7 +233,7 @@ test("recognition is manual, takes only what plays, and returns an uncached no-m
   assert.equal(
     result.sampledAt,
     1_700_000_000_000,
-    "the result uses the capture time, not the request time",
+    "the result uses the capture time, not the request time"
   );
   await immediate();
   assert.equal(samples, 1);
@@ -202,7 +246,11 @@ test("authorization is rechecked before recognition and before returning a recog
       let authorized = true,
         matches = 0;
       const authorize = () => {
-        if (!authorized) throw new ControllerError("This device was removed. Pair again.", 401);
+        if (!authorized)
+          throw new ControllerError(
+            "This device was removed. Pair again.",
+            401
+          );
       };
       const recognition = createRecognition({
         sample: async () => {
@@ -217,17 +265,25 @@ test("authorization is rechecked before recognition and before returning a recog
       });
       const response = await recognition.handle(post(), authorize);
       assert.equal(response.status, 401);
-      assert.deepEqual(await response.json(), { error: "This device was removed. Pair again." });
+      assert.deepEqual(await response.json(), {
+        error: "This device was removed. Pair again.",
+      });
       assert.equal(matches, revokedAt === "sample" ? 0 : 1);
       assert.deepEqual(
         (await (await history(recognition)).json()).items,
         [],
-        "Revoked requests must not enter history",
+        "Revoked requests must not enter history"
       );
     });
 });
 
-for (const revokedAt of ["lookup", "sample", "fingerprint", "recognize", "error"] as const) {
+for (const revokedAt of [
+  "lookup",
+  "sample",
+  "fingerprint",
+  "recognize",
+  "error",
+] as const) {
   test(`Playback programme permission is rechecked after ${revokedAt}`, async () => {
     let permitted = true;
     let matches = 0;
@@ -240,7 +296,11 @@ for (const revokedAt of ["lookup", "sample", "fingerprint", "recognize", "error"
         assert.deepEqual(actor, requester);
         return () => {
           authorize();
-          if (!permitted) throw new ControllerError("Others can't control what plays there.", 403);
+          if (!permitted)
+            throw new ControllerError(
+              "Others can't control what plays there.",
+              403
+            );
         };
       },
       playing: async (id) => {
@@ -249,7 +309,8 @@ for (const revokedAt of ["lookup", "sample", "fingerprint", "recognize", "error"
       },
       sample: async () => {
         if (revokedAt === "sample" || revokedAt === "error") revoke();
-        if (revokedAt === "error") throw new Error("Sampling failed after consent changed");
+        if (revokedAt === "error")
+          throw new Error("Sampling failed after consent changed");
         return { pcm: Buffer.from("audio"), sampledAt: Date.now() };
       },
       recognize: async (_pcm, _signal, _request, beforeRequest) => {
@@ -268,18 +329,31 @@ for (const revokedAt of ["lookup", "sample", "fingerprint", "recognize", "error"
 }
 
 test("one song that can't be read hides none of the others", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "couch-recognition-unreadable-"));
+  const directory = await mkdtemp(
+    join(tmpdir(), "couch-recognition-unreadable-")
+  );
   t.after(() => rm(directory, { recursive: true, force: true }));
   const databasePath = join(directory, "couch.sqlite");
   const recognition = createRecognition({
     databasePath,
-    sample: async () => ({ pcm: Buffer.from("audio"), sampledAt: 1_700_000_000_000 }),
+    sample: async () => ({
+      pcm: Buffer.from("audio"),
+      sampledAt: 1_700_000_000_000,
+    }),
     recognize: async () => null,
   });
   const entry = await (await recognition.handle(post(), allow)).json();
   const db = openDatabase(databasePath);
-  db.query("INSERT INTO radio_recognitions VALUES (?, ?, ?)").run("cut", 1, '{"id":');
-  db.query("INSERT INTO radio_recognitions VALUES (?, ?, ?)").run("empty", 2, "{}");
+  db.query("INSERT INTO radio_recognitions VALUES (?, ?, ?)").run(
+    "cut",
+    1,
+    '{"id":'
+  );
+  db.query("INSERT INTO radio_recognitions VALUES (?, ?, ?)").run(
+    "empty",
+    2,
+    "{}"
+  );
   db.close();
   const response = await history(recognition);
   assert.equal(response.status, 200);
@@ -290,23 +364,30 @@ test("history survives reopening, and keeps what was found when only stations co
   const directory = await mkdtemp(join(tmpdir(), "couch-recognition-history-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const databasePath = join(directory, "couch.sqlite");
-  const track = { title: "Found song", artist: "The artist", provider: "shazam" as const };
+  const track = {
+    title: "Found song",
+    artist: "The artist",
+    provider: "shazam" as const,
+  };
   const old = {
     id: "old",
     track,
     sampledAt: 1_600_000_000_000,
-    station: { id: "01234567-89ab-4cde-8fab-0123456789ab", name: "Radio Blackout" },
+    station: {
+      id: "01234567-89ab-4cde-8fab-0123456789ab",
+      name: "Radio Blackout",
+    },
     programme: "ARSIDER",
     requestedBy: requester,
   };
   const db = openDatabase(databasePath);
   db.exec(
-    "CREATE TABLE radio_recognitions (id TEXT PRIMARY KEY, sampledAt INTEGER NOT NULL, entry TEXT NOT NULL)",
+    "CREATE TABLE radio_recognitions (id TEXT PRIMARY KEY, sampledAt INTEGER NOT NULL, entry TEXT NOT NULL)"
   );
   db.query("INSERT INTO radio_recognitions VALUES (?, ?, ?)").run(
     old.id,
     old.sampledAt,
-    JSON.stringify(old),
+    JSON.stringify(old)
   );
   db.close();
   let changes = 0;
@@ -316,7 +397,10 @@ test("history survives reopening, and keeps what was found when only stations co
     onChange: () => {
       changes++;
     },
-    sample: async () => ({ pcm: Buffer.from("audio"), sampledAt: 1_700_000_000_000 }),
+    sample: async () => ({
+      pcm: Buffer.from("audio"),
+      sampledAt: 1_700_000_000_000,
+    }),
     recognize: async () => track,
   };
   const first = createRecognition(options);
@@ -330,20 +414,25 @@ test("history survives reopening, and keeps what was found when only stations co
   const { station: _station, programme: _programme, ...kept } = old;
   assert.deepEqual(
     (await response.json()).items,
-    [entry, { ...kept, heardIn: { title: "Radio Blackout", programme: "ARSIDER" } }],
-    "Everything found is kept, newest first",
+    [
+      entry,
+      { ...kept, heardIn: { title: "Radio Blackout", programme: "ARSIDER" } },
+    ],
+    "Everything found is kept, newest first"
   );
   assert.equal(entry.requestedBy.name, "Original phone");
   const saved = openDatabase(databasePath);
   const row = saved
-    .query<{ entry: string }, [string]>("SELECT entry FROM radio_recognitions WHERE id = ?")
+    .query<{ entry: string }, [string]>(
+      "SELECT entry FROM radio_recognitions WHERE id = ?"
+    )
     .get(entry.id);
   saved.close();
   const { station, programme } = JSON.parse(row!.entry);
   assert.deepEqual(
     [station.name, programme],
     ["ARSIDER MARANZATO", "ARSIDER"],
-    "A Couch that knows only stations shows it, too",
+    "A Couch that knows only stations shows it, too"
   );
   assert.equal(
     (
@@ -351,7 +440,7 @@ test("history survives reopening, and keeps what was found when only stations co
         throw new ControllerError("Pair again.", 401);
       })
     ).status,
-    401,
+    401
   );
   reopened.close();
 });
@@ -373,7 +462,7 @@ async function closedProxy(url: string) {
       });
       socket.once("error", reject);
     }),
-    { code: "ECONNREFUSED" },
+    { code: "ECONNREFUSED" }
   );
 }
 
@@ -400,30 +489,36 @@ test(
         "wav",
         "pipe:1",
       ],
-      { maxBuffer: 4 * 1024 * 1024 },
+      { maxBuffer: 4 * 1024 * 1024 }
     );
     const film = execFileSync(
       ffmpeg,
       [
         ..."-hide_banner -loglevel error -f lavfi -i sine=frequency=440:sample_rate=16000".split(
-          " ",
+          " "
         ),
-        ..."-f lavfi -i aevalsrc=sin(2*PI*t*if(lt(t\\,20)\\,440\\,1000)):s=16000".split(" "),
+        ..."-f lavfi -i aevalsrc=sin(2*PI*t*if(lt(t\\,20)\\,440\\,1000)):s=16000".split(
+          " "
+        ),
         ..."-map 0 -map 1 -t 40 -c:a pcm_s16le -f matroska pipe:1".split(" "),
       ],
-      { maxBuffer: 4 * 1024 * 1024 },
+      { maxBuffer: 4 * 1024 * 1024 }
     );
     const show = execFileSync(
       ffmpeg,
-      "-hide_banner -loglevel error -f lavfi -i sine -t 300 -b:a 128k -f mp3 pipe:1".split(" "),
-      { maxBuffer: 8 * 1024 * 1024 },
+      "-hide_banner -loglevel error -f lavfi -i sine -t 300 -b:a 128k -f mp3 pipe:1".split(
+        " "
+      ),
+      { maxBuffer: 8 * 1024 * 1024 }
     );
     let privateContacts = 0,
       released = 0;
     const showReads: number[] = [];
     const server = createServer((request, response) => {
       if (request.url === "/show.mp3") {
-        const from = Number(/^bytes=(\d+)-/.exec(request.headers.range ?? "")?.[1] ?? 0);
+        const from = Number(
+          /^bytes=(\d+)-/.exec(request.headers.range ?? "")?.[1] ?? 0
+        );
         showReads.push(from);
         response.writeHead(206, {
           "Content-Length": show.length - from,
@@ -434,9 +529,11 @@ test(
       }
       if (request.url === "/secret.ts") privateContacts++;
       if (request.url === "/private.m3u8") {
-        response.writeHead(200, { "Content-Type": "application/vnd.apple.mpegurl" });
+        response.writeHead(200, {
+          "Content-Type": "application/vnd.apple.mpegurl",
+        });
         response.end(
-          `#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:12\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:12,\nhttp://127.0.0.1:${port}/secret.ts\n#EXT-X-ENDLIST\n`,
+          `#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:12\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:12,\nhttp://127.0.0.1:${port}/secret.ts\n#EXT-X-ENDLIST\n`
         );
         return;
       }
@@ -460,12 +557,16 @@ test(
         },
       }),
       proxy: async (signal: AbortSignal) => {
-        const proxy = await createPublicMediaProxy(signal, undefined, async (hostname) => {
-          checked.push(hostname);
-          return hostname === "radio.test"
-            ? [{ address: "127.0.0.1", family: 4 }]
-            : lookupPublic(hostname);
-        });
+        const proxy = await createPublicMediaProxy(
+          signal,
+          undefined,
+          async (hostname) => {
+            checked.push(hostname);
+            return hostname === "radio.test"
+              ? [{ address: "127.0.0.1", family: 4 }]
+              : lookupPublic(hostname);
+          }
+        );
         preparedAt = Date.now();
         proxies.push(proxy.url);
         return proxy;
@@ -477,40 +578,58 @@ test(
         const { pcm, sampledAt } = await sampleSound(
           { source: `http://radio.test:${port}/radio.wav` },
           AbortSignal.timeout(5000),
-          dependencies,
+          dependencies
         );
         assert.equal(pcm.length, 12 * 16_000 * 2);
         assert.ok(pcm.some((byte) => byte !== 0));
         assert.ok(
           sampledAt >= preparedAt && sampledAt <= Date.now(),
-          "capture time excludes helper and proxy preparation",
+          "capture time excludes helper and proxy preparation"
         );
         assert.equal(released, 1);
         await closedProxy(proxies.at(-1)!);
-      },
+      }
     );
-    await t.test("a film is heard on its chosen sound track, at the second it plays", async () => {
-      const { pcm } = await sampleSound(
-        { source: `http://radio.test:${port}/film.mkv`, audioStream: 1, position: 24 },
-        AbortSignal.timeout(5000),
-        dependencies,
-      );
-      const crossings = Array.from({ length: pcm.length / 2 - 1 }, (_, index) =>
-        Number(pcm.readInt16LE(index * 2) < 0 !== pcm.readInt16LE(index * 2 + 2) < 0),
-      ).reduce((sum, crossing) => sum + crossing, 0);
-      const hertz = crossings / 2 / (pcm.length / 2 / 16_000);
-      assert.ok(Math.abs(hertz - 1000) < 5, `heard ${hertz} Hz`);
-      assert.equal(released, 2);
-    });
-    await t.test("a long show is read where it plays, not from its beginning", async () => {
-      const { pcm } = await sampleSound(
-        { source: `http://radio.test:${port}/show.mp3`, position: 240 },
-        AbortSignal.timeout(5000),
-        dependencies,
-      );
-      assert.equal(pcm.length, 12 * 16_000 * 2);
-      assert.ok(Math.abs(showReads.at(-1)! / show.length - 240 / 300) < 0.01, `${showReads}`);
-    });
+    await t.test(
+      "a film is heard on its chosen sound track, at the second it plays",
+      async () => {
+        const { pcm } = await sampleSound(
+          {
+            source: `http://radio.test:${port}/film.mkv`,
+            audioStream: 1,
+            position: 24,
+          },
+          AbortSignal.timeout(5000),
+          dependencies
+        );
+        const crossings = Array.from(
+          { length: pcm.length / 2 - 1 },
+          (_, index) =>
+            Number(
+              pcm.readInt16LE(index * 2) < 0 !==
+                pcm.readInt16LE(index * 2 + 2) < 0
+            )
+        ).reduce((sum, crossing) => sum + crossing, 0);
+        const hertz = crossings / 2 / (pcm.length / 2 / 16_000);
+        assert.ok(Math.abs(hertz - 1000) < 5, `heard ${hertz} Hz`);
+        assert.equal(released, 2);
+      }
+    );
+    await t.test(
+      "a long show is read where it plays, not from its beginning",
+      async () => {
+        const { pcm } = await sampleSound(
+          { source: `http://radio.test:${port}/show.mp3`, position: 240 },
+          AbortSignal.timeout(5000),
+          dependencies
+        );
+        assert.equal(pcm.length, 12 * 16_000 * 2);
+        assert.ok(
+          Math.abs(showReads.at(-1)! / show.length - 240 / 300) < 0.01,
+          `${showReads}`
+        );
+      }
+    );
     await t.test(
       "private direct streams and HLS children never reach the destination",
       async () => {
@@ -519,15 +638,19 @@ test(
           `http://radio.test:${port}/private.m3u8`,
         ]) {
           await assert.rejects(
-            sampleSound({ source: url }, AbortSignal.timeout(5000), dependencies),
-            /Couldn't listen to this/,
+            sampleSound(
+              { source: url },
+              AbortSignal.timeout(5000),
+              dependencies
+            ),
+            /Couldn't listen to this/
           );
           await closedProxy(proxies.at(-1)!);
         }
         assert.ok(checked.includes("127.0.0.1"));
         assert.equal(privateContacts, 0);
         assert.equal(released, 5);
-      },
+      }
     );
-  },
+  }
 );

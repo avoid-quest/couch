@@ -1,18 +1,23 @@
-import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useState } from "react";
+
 import { providerPageQuery } from "@/api/providers";
 import { artShape, majorityShape } from "@/art-shape";
 import { MediaTilesSkeleton } from "@/components/LoadingMedia";
 import { Shelf } from "@/components/Shelf";
 import { collectionLocation } from "@/detail-navigation";
-import { pressPlays, shapeOf } from "@/sections/find/search-hits";
-import { SearchOnlineResults, type SearchResultSummary } from "@/sections/find/SearchOnlineResults";
 import { HitTile, SourcesUnanswered } from "@/sections/find/Hits";
+import { pressPlays, shapeOf } from "@/sections/find/search-hits";
+import {
+  SearchOnlineResults,
+  type SearchResultSummary,
+} from "@/sections/find/SearchOnlineResults";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
+
+import { newestLast, newestPart } from "../../../shared/newest-list";
 import { providerNames, type ProviderId } from "../../../shared/providers";
 import { shelfLength } from "./HomeSources";
-import { newestLast, newestPart } from "../../../shared/newest-list";
 import { useLastHeight } from "./RowPlace";
 
 const refreshEvery = 15 * 60_000;
@@ -31,7 +36,10 @@ export function PageShelf({
   const [near, setNear] = useState<boolean>();
   const [above, setAbove] = useState(false);
   const [summary, setSummary] = useState<SearchResultSummary>();
-  const report = useCallback((_: string, next: SearchResultSummary) => setSummary(next), []);
+  const report = useCallback(
+    (_: string, next: SearchResultSummary) => setSummary(next),
+    []
+  );
   const loading = !summary?.page && !summary?.error;
   const { root, lastHeight } = useLastHeight(url, loading || !!summary?.error);
   useEffect(() => {
@@ -41,7 +49,7 @@ export function PageShelf({
         setNear((was) => was || isIntersecting);
         if (boundingClientRect.top < 0) setAbove(true);
       },
-      { rootMargin: "200px" },
+      { rootMargin: "200px" }
     );
     observer.observe(root.current!);
     return () => observer.disconnect();
@@ -52,7 +60,10 @@ export function PageShelf({
   });
   const part = page.data && newestPart(page.data);
   const all = summary?.hits?.filter((hit) => hit.live || hit.url !== url) ?? [];
-  const newestFirst = summary?.page && newestLast(provider, summary.page) ? all.toReversed() : all;
+  const newestFirst =
+    summary?.page && newestLast(provider, summary.page)
+      ? all.toReversed()
+      : all;
   const hits = newestFirst
     .slice(0, shelfLength)
     .map(pressPlays)
@@ -60,12 +71,17 @@ export function PageShelf({
       ...hit,
       primary: { ...hit.primary, disabled: hit.primary.disabled && !available },
     }));
-  const shape = majorityShape(hits.map(shapeOf), artShape(providerNames[provider], "episode"));
+  const shape = majorityShape(
+    hits.map(shapeOf),
+    artShape(providerNames[provider], "episode")
+  );
   return (
     <div
       ref={root}
       className="grid min-w-0 content-start gap-2"
-      data-unsettled={(near !== false && loading && !lastHeight && !above) || undefined}
+      data-unsettled={
+        (near !== false && loading && !lastHeight && !above) || undefined
+      }
       style={loading ? { minHeight: lastHeight } : undefined}
     >
       {near && (
@@ -87,18 +103,27 @@ export function PageShelf({
           onEnqueued={() => {}}
         />
       )}
-      <Shelf title={name} href={collectionLocation({ provider, url })} loading={loading}>
+      <Shelf
+        title={name}
+        href={collectionLocation({ provider, url })}
+        loading={loading}
+      >
         {loading ? (
           <MediaTilesSkeleton shape={shape} />
         ) : (
           hits.map((hit, index) => (
-            <HitTile key={hit.id} hit={hit} showSource={false} pageFirst={index === 0} />
+            <HitTile
+              key={hit.id}
+              hit={hit}
+              showSource={false}
+              pageFirst={index === 0}
+            />
           ))
         )}
       </Shelf>
       {summary && <SourcesUnanswered summaries={[[name, summary]]} />}
       {!loading && !hits.length && !summary.error && (
-        <p className="text-sm text-muted-foreground">Nothing here right now.</p>
+        <p className="text-muted-foreground text-sm">Nothing here right now.</p>
       )}
     </div>
   );

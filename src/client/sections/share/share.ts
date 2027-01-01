@@ -1,10 +1,23 @@
-import { AppWindow, Cable, Monitor, Volume2, type LucideIcon } from "lucide-react";
+import {
+  AppWindow,
+  Cable,
+  Monitor,
+  Volume2,
+  type LucideIcon,
+} from "lucide-react";
+
 import { metaLine } from "@/media-caption";
 import { deviceId } from "@/session/device-id";
 import type { LiveSharing } from "@/session/live";
 import type { LiveRoute } from "@/session/live-route";
 import type { ClientSessionState } from "@/session/session";
-import { picker, receiverStatus, soundActions, type Row } from "@/session/where-it-plays";
+import {
+  picker,
+  receiverStatus,
+  soundActions,
+  type Row,
+} from "@/session/where-it-plays";
+
 import type { CaptureKind, CaptureSource } from "../../../shared/capture";
 import {
   defaultLiveFrameRate,
@@ -42,7 +55,13 @@ const screen: ShareKind = {
 };
 export const shareKinds: ShareKind[] = [
   screen,
-  { id: "window", label: "Window", icon: AppWindow, capture: "screen", pictures: "window" },
+  {
+    id: "window",
+    label: "Window",
+    icon: AppWindow,
+    capture: "screen",
+    pictures: "window",
+  },
   {
     id: "sound",
     label: "This computer's sound",
@@ -61,13 +80,24 @@ export const shareKinds: ShareKind[] = [
   },
 ];
 
-const pickedSurface = ({ stream, surface }: Pick<LiveSharing, "stream" | "surface">) =>
+const pickedSurface = ({
+  stream,
+  surface,
+}: Pick<LiveSharing, "stream" | "surface">) =>
   stream.getVideoTracks()[0]?.getSettings().displaySurface ?? surface;
-export const surfaceName = (sharing: Pick<LiveSharing, "stream" | "surface">) => {
+export const surfaceName = (
+  sharing: Pick<LiveSharing, "stream" | "surface">
+) => {
   const surface = pickedSurface(sharing);
-  return surface === "window" ? "Window" : surface === "browser" ? "Browser tab" : undefined;
+  return surface === "window"
+    ? "Window"
+    : surface === "browser"
+      ? "Browser tab"
+      : undefined;
 };
-export const shareTitle = (sharing: Pick<LiveSharing, "source" | "stream" | "surface">) =>
+export const shareTitle = (
+  sharing: Pick<LiveSharing, "source" | "stream" | "surface">
+) =>
   sharing.source.metadata?.title ||
   (sharing.source.kind === "screen" && surfaceName(sharing)) ||
   liveTitle(sharing.source);
@@ -88,7 +118,10 @@ export const qualityLabels: Record<LiveVideoQuality, string> = {
 };
 export const frameRates: LiveVideoFrameRate[] = [30, 60, 120];
 
-export function unavailable(kind: ShareKind, can: { display: boolean; systemAudio: boolean }) {
+export function unavailable(
+  kind: ShareKind,
+  can: { display: boolean; systemAudio: boolean }
+) {
   if (kind.capture !== "microphone" && !can.display)
     return "This browser can share only an audio input. For the rest, use the Couch app on a computer.";
   if (kind.capture === "system-audio" && !can.systemAudio)
@@ -104,7 +137,7 @@ export function selectionOf(
     quality: LiveVideoQuality;
     frameRate?: LiveVideoFrameRate;
     sound: boolean;
-  },
+  }
 ): LiveSelection {
   const source = kind.pictures
     ? choice.source
@@ -117,44 +150,64 @@ export function selectionOf(
           videoQuality: choice.quality,
           videoFrameRate: choice.frameRate ?? defaultLiveFrameRate,
           includeAudio: choice.sound,
-          surface: kind.pictures === "screen" ? ("monitor" as const) : ("window" as const),
+          surface:
+            kind.pictures === "screen"
+              ? ("monitor" as const)
+              : ("window" as const),
         }
       : {}),
-    ...(kind.inputs && choice.audioDeviceId && choice.audioDeviceId !== "default"
+    ...(kind.inputs &&
+    choice.audioDeviceId &&
+    choice.audioDeviceId !== "default"
       ? { audioDeviceId: choice.audioDeviceId }
       : {}),
   };
 }
 
-export const shareTargets = (state: ClientSessionState | null | undefined, here: string) =>
+export const shareTargets = (
+  state: ClientSessionState | null | undefined,
+  here: string
+) =>
   (state?.devices ?? []).filter(
     (device) =>
-      device.id !== here && device.online && (device.sharing?.audio || device.sharing?.video),
+      device.id !== here &&
+      device.online &&
+      (device.sharing?.audio || device.sharing?.video)
   );
 
 export const takesShare = (
   { sharing }: DeviceSummary,
   kind: Pick<ShareKind, "pictures">,
-  sound: boolean,
-) => (kind.pictures ? !!sharing?.video || (!!sharing?.audio && sound) : !!sharing?.audio);
+  sound: boolean
+) =>
+  kind.pictures
+    ? !!sharing?.video || (!!sharing?.audio && sound)
+    : !!sharing?.audio;
 
-export const playsThere = (state: ClientSessionState | null | undefined, id: string) =>
+export const playsThere = (
+  state: ClientSessionState | null | undefined,
+  id: string
+) =>
   state?.playbacks?.find(
-    (playback) => playback.running && playback.outputs.some((output) => output.deviceId === id),
+    (playback) =>
+      playback.running &&
+      playback.outputs.some((output) => output.deviceId === id)
   );
 
 export const playThere = (
   { id, muted }: Pick<DeviceSummary, "id" | "muted">,
-  source: Pick<LiveSource, "id" | "audio">,
+  source: Pick<LiveSource, "id" | "audio">
 ): [play: Action, ...unmute: Action[]] => [
   { type: "playLive", sourceId: source.id, deviceId: id },
-  ...(muted && source.audio ? [{ type: "mute", deviceId: id, muted: false } as const] : []),
+  ...(muted && source.audio
+    ? [{ type: "mute", deviceId: id, muted: false } as const]
+    : []),
 ];
 
 export async function joinHere(
   run: (action: Action) => Promise<boolean>,
   state: Pick<ClientSessionState, "devices"> | null,
-  source: LiveSource,
+  source: LiveSource
 ) {
   const id = deviceId();
   const isMuted = !!state?.devices?.find((device) => device.id === id)?.muted;
@@ -167,10 +220,10 @@ export async function joinHere(
 export function firstTargets(
   state: ClientSessionState | null | undefined,
   kind: ShareKind,
-  here: string,
+  here: string
 ) {
   const free = shareTargets(state, here).filter(
-    (device) => takesShare(device, kind, true) && !playsThere(state, device.id),
+    (device) => takesShare(device, kind, true) && !playsThere(state, device.id)
   );
   const first =
     free.find((device) => device.id === state?.playsOn?.deviceId) ??
@@ -190,14 +243,16 @@ export type Viewer = {
 };
 export function viewersOf(
   state: ClientSessionState | null | undefined,
-  sourceId: string,
+  sourceId: string
 ): Viewer[] {
   const viewers = new Map<string, Viewer>();
   const source = state?.liveSources?.find((item) => item.id === sourceId);
   for (const playback of state?.playbacks ?? [])
     if (playback.liveSourceId === sourceId)
       for (const output of playback.outputs) {
-        const device = state?.devices?.find((item) => item.id === output.deviceId);
+        const device = state?.devices?.find(
+          (item) => item.id === output.deviceId
+        );
         const picture = output.picture && source?.video !== false,
           sound = output.sound && source?.audio !== false;
         if (device?.online && (picture || sound))
@@ -215,21 +270,32 @@ export function viewersOf(
   return [...viewers.values()];
 }
 
-export function shareRows(state: ClientSessionState | null, source: LiveSource, here: string) {
+export function shareRows(
+  state: ClientSessionState | null,
+  source: LiveSource,
+  here: string
+) {
   const playbacks = new Map<string, PlaybackSummary>();
   if (!state) return { rows: [], playbacks };
-  const all = state.playbacks?.filter((item) => item.liveSourceId === source.id) ?? [];
+  const all =
+    state.playbacks?.filter((item) => item.liveSourceId === source.id) ?? [];
   const pick = (playback?: PlaybackSummary) =>
     picker(
-      { ...state, playback: playback?.id ?? null, outputs: playback?.outputs ?? [] },
-      { here },
+      {
+        ...state,
+        playback: playback?.id ?? null,
+        outputs: playback?.outputs ?? [],
+      },
+      { here }
     );
   const main =
     all.find((item) => item.outputs.length && !item.private) ??
     all.find((item) => !item.private) ??
     all[0];
   const { rows, inSync } = pick(main);
-  const sent: Pick<ShareKind, "pictures"> = { pictures: source.video ? "screen" : undefined };
+  const sent: Pick<ShareKind, "pictures"> = {
+    pictures: source.video ? "screen" : undefined,
+  };
   return {
     main,
     inSync: main?.private ? undefined : inSync,
@@ -238,11 +304,16 @@ export function shareRows(state: ClientSessionState | null, source: LiveSource, 
       .filter((row) => row.device.id !== heldOutOf(source))
       .map((row): Row => {
         const { id } = row.device;
-        const own = all.find((item) => item.outputs.some((output) => output.deviceId === id));
+        const own = all.find((item) =>
+          item.outputs.some((output) => output.deviceId === id)
+        );
         const playback = own ?? main;
         if (playback) playbacks.set(id, playback);
-        if (own && own !== main) return pick(own).rows.find((item) => item.device.id === id) ?? row;
-        const isClosed = main ? main.private : !takesShare(row.device, sent, source.audio);
+        if (own && own !== main)
+          return pick(own).rows.find((item) => item.device.id === id) ?? row;
+        const isClosed = main
+          ? main.private
+          : !takesShare(row.device, sent, source.audio);
         if (own || !isClosed || !row.plays.enabled) return row;
         return {
           ...row,
@@ -256,14 +327,14 @@ export function shareRows(state: ClientSessionState | null, source: LiveSource, 
 export function switchActions(
   row: Row,
   playback: PlaybackSummary | undefined,
-  source: LiveSource,
+  source: LiveSource
 ): Action[] {
   const { device, plays } = row;
   if (!playback) return playThere(device, source);
   const { action } = plays;
   const actions = soundActions(
     row,
-    action.type === "output" ? { ...action, playbackId: playback.id } : action,
+    action.type === "output" ? { ...action, playbackId: playback.id } : action
   );
   return !plays.on && !playback.outputs.length
     ? [...actions, { type: "pause", playbackId: playback.id, paused: false }]
@@ -273,14 +344,16 @@ export function switchActions(
 export function viewerLine(
   viewer: Viewer,
   route: LiveRoute | undefined,
-  source: Pick<LiveSource, "audio" | "video">,
+  source: Pick<LiveSource, "audio" | "video">
 ) {
   const status = receiverStatus(viewer);
   if (viewer.error) return status;
-  const isPart = source.audio && source.video && viewer.picture !== viewer.sound;
-  const isRelayed = (!viewer.delivery || viewer.delivery === "webrtc") && route === "relay";
+  const isPart =
+    source.audio && source.video && viewer.picture !== viewer.sound;
+  const isRelayed =
+    (!viewer.delivery || viewer.delivery === "webrtc") && route === "relay";
   return metaLine(
     isPart && (viewer.picture ? "Picture only" : "Sound only"),
-    status || (isRelayed && "Through the relay"),
+    status || (isRelayed && "Through the relay")
   );
 }

@@ -1,5 +1,5 @@
-import { errorText } from "../error-text";
 import { queryOptions } from "@tanstack/react-query";
+
 import {
   avoidRadioPlaylistId,
   type AvoidRadioCatalog,
@@ -8,9 +8,14 @@ import {
   type RadioGuide,
   type RadioStation,
 } from "../../shared/radio";
+import { errorText } from "../error-text";
 import { apiFetch, type ApiCredentials } from "./client";
 
-const radioRequest = (credentials: ApiCredentials, path: string, init: RequestInit = {}) =>
+const radioRequest = (
+  credentials: ApiCredentials,
+  path: string,
+  init: RequestInit = {}
+) =>
   apiFetch(credentials, `/api/radio/${path}`, {
     ...init,
     headers: { "Content-Type": "application/json", ...init.headers },
@@ -22,8 +27,12 @@ export const radioStationQuery = (credentials: ApiCredentials, id: string) =>
     staleTime: 30_000,
     retry: false,
     queryFn: ({ signal }) =>
-      radioRequest(credentials, `stations/${encodeURIComponent(id)}`, { signal })
-        .then((response) => response.json() as Promise<{ station: RadioStation }>)
+      radioRequest(credentials, `stations/${encodeURIComponent(id)}`, {
+        signal,
+      })
+        .then(
+          (response) => response.json() as Promise<{ station: RadioStation }>
+        )
         .then((result) => result.station),
   });
 
@@ -33,7 +42,11 @@ export const radioFavoritesListQuery = (credentials: ApiCredentials) =>
     staleTime: 30_000,
     queryFn: ({ signal }) =>
       radioRequest(credentials, "favorites", { signal }).then(
-        (r) => r.json() as Promise<{ favorites: RadioStation[]; places: Record<string, number> }>,
+        (r) =>
+          r.json() as Promise<{
+            favorites: RadioStation[];
+            places: Record<string, number>;
+          }>
       ),
   });
 
@@ -42,7 +55,7 @@ export const radioSourcesQuery = (credentials: ApiCredentials) =>
     queryKey: ["radio", "sources"],
     queryFn: ({ signal }) =>
       radioRequest(credentials, "sources", { signal }).then(
-        (response) => response.json() as Promise<{ sources: RadioPlaylist[] }>,
+        (response) => response.json() as Promise<{ sources: RadioPlaylist[] }>
       ),
   });
 
@@ -51,7 +64,12 @@ export const radioProgrammesQuery = (credentials: ApiCredentials) =>
     queryKey: ["radio", "programmes"] as const,
     queryFn: ({ signal }) =>
       radioRequest(credentials, "programmes", { signal })
-        .then((response) => response.json() as Promise<{ programmes: Record<string, RadioGuide> }>)
+        .then(
+          (response) =>
+            response.json() as Promise<{
+              programmes: Record<string, RadioGuide>;
+            }>
+        )
         .then((result) => result.programmes),
     staleTime: 30_000,
   });
@@ -60,7 +78,7 @@ export const radioSearchQuery = (
   credentials: ApiCredentials,
   source: "avoid radio" | "Radio playlists" | "Radio directory",
   query: string,
-  refresh = false,
+  refresh = false
 ) =>
   queryOptions({
     queryKey: [
@@ -71,31 +89,44 @@ export const radioSearchQuery = (
     ] as const,
     staleTime: 30_000,
     select: (data: { stations: RadioStation[]; error?: string }) => {
-      if (query.length > 100) throw new Error("Search radio with at most 100 characters.");
+      if (query.length > 100)
+        throw new Error("Search radio with at most 100 characters.");
       return data;
     },
     retry: false,
-    queryFn: async ({ signal }): Promise<{ stations: RadioStation[]; error?: string }> => {
+    queryFn: async ({
+      signal,
+    }): Promise<{ stations: RadioStation[]; error?: string }> => {
       if (source !== "avoid radio" && query.length > 100)
         throw new Error("Search radio with at most 100 characters.");
       const read = <T>(path: string) =>
         apiFetch(credentials, path, { signal }, 30_000).then(
-          (response) => response.json() as Promise<T>,
+          (response) => response.json() as Promise<T>
         );
       const search = new URLSearchParams({ q: query });
       if (source === "avoid radio") {
         const { playlist, stations } = await read<AvoidRadioCatalog>(
-          `/api/radio/avoid${refresh ? "?refresh=true" : ""}`,
+          `/api/radio/avoid${refresh ? "?refresh=true" : ""}`
         );
-        return { stations, ...(playlist?.error ? { error: playlist.error } : {}) };
+        return {
+          stations,
+          ...(playlist?.error ? { error: playlist.error } : {}),
+        };
       }
       if (source === "Radio directory")
-        return read<{ stations: RadioStation[] }>(`/api/radio/stations?${search}`);
-      const { playlists: all } = await read<{ playlists: RadioPlaylistSummary[] }>(
-        "/api/radio/playlists",
+        return read<{ stations: RadioStation[] }>(
+          `/api/radio/stations?${search}`
+        );
+      const { playlists: all } = await read<{
+        playlists: RadioPlaylistSummary[];
+      }>("/api/radio/playlists");
+      const playlists = all.filter(
+        (playlist) => playlist.id !== avoidRadioPlaylistId
       );
-      const playlists = all.filter((playlist) => playlist.id !== avoidRadioPlaylistId);
-      const results: RadioStation[][] = Array.from({ length: playlists.length }, () => []);
+      const results: RadioStation[][] = Array.from(
+        { length: playlists.length },
+        () => []
+      );
       const failures: string[] = [];
       let index = 0;
       await Promise.all(
@@ -106,18 +137,22 @@ export const radioSearchQuery = (
             try {
               results[current] = (
                 await read<{ stations: RadioStation[] }>(
-                  `/api/radio/playlists/${encodeURIComponent(playlist.id)}/stations`,
+                  `/api/radio/playlists/${encodeURIComponent(playlist.id)}/stations`
                 )
               ).stations;
             } catch (reason) {
               failures.push(`${playlist.name}: ${errorText(reason)}`);
             }
           }
-        }),
+        })
       );
       signal.throwIfAborted();
       return {
-        stations: [...new Map(results.flat().map((station) => [station.id, station])).values()],
+        stations: [
+          ...new Map(
+            results.flat().map((station) => [station.id, station])
+          ).values(),
+        ],
         ...(failures.length ? { error: failures.join(" ") } : {}),
       };
     },

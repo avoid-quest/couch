@@ -1,7 +1,8 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useDebouncedValue } from "@tanstack/react-pacer";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { useLayoutEffect, useMemo, useRef } from "react";
+
 import { apiSend } from "@/api/client";
 import { forLaterQuery, loadForLater } from "@/api/for-later";
 import { useHidden } from "@/api/hidden";
@@ -31,18 +32,26 @@ import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 import { sourceLabel } from "@/source-label";
 import { failed } from "@/toasts";
+
 import type { ForLaterItem } from "../../../shared/for-later";
 import type { IdentifiedSong } from "../../../shared/identified-song";
-import type { PlaylistLoadMode, SavedPlaylistSummary } from "../../../shared/playlists";
 import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
-import { providerForUrl, providerNames, type ProviderItem } from "../../../shared/providers";
+import type {
+  PlaylistLoadMode,
+  SavedPlaylistSummary,
+} from "../../../shared/playlists";
+import {
+  providerForUrl,
+  providerNames,
+  type ProviderItem,
+} from "../../../shared/providers";
 import { queueCursorIndex } from "../../../shared/queue";
 import type { RadioStation } from "../../../shared/radio";
 import { continueFrom, type HistoryItem } from "../../../shared/viewing";
 import { identityOf } from "../../search";
 import { collectionLabel } from "./collection-label";
-import type { SearchHit, SharedOnlineCatalogs } from "./SearchOnlineResults";
 import { pressPlays, watchedChannel } from "./search-hits";
+import type { SearchHit, SharedOnlineCatalogs } from "./SearchOnlineResults";
 
 const pause = 120;
 
@@ -53,20 +62,32 @@ type Ways = {
   play: (on?: PlayOutput[]) => void;
   queue?: (placement?: "next") => void;
 };
-const waysToPlay = ({ verb, disabled, soundOnly, play, queue }: Ways): MenuAction[] => [
+const waysToPlay = ({
+  verb,
+  disabled,
+  soundOnly,
+  play,
+  queue,
+}: Ways): MenuAction[] => [
   { label: verb, disabled, run: () => play() },
   { label: "Play on", disabled, soundOnly, playOn: play },
   ...(queue
     ? [
         { label: "Play next", disabled, run: () => queue("next") },
-        { label: verb === "Play all" ? "Queue all" : "Queue", disabled, run: () => queue() },
+        {
+          label: verb === "Play all" ? "Queue all" : "Queue",
+          disabled,
+          run: () => queue(),
+        },
       ]
     : []),
 ];
 
-const byline = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(" · ");
+const byline = (...parts: (string | undefined)[]) =>
+  parts.filter(Boolean).join(" · ");
 
-type Held = Partial<SearchHit> & Pick<SearchHit, "id" | "source" | "title" | "actions">;
+type Held = Partial<SearchHit> &
+  Pick<SearchHit, "id" | "source" | "title" | "actions">;
 const heldHit = (hit: Held): SearchHit => ({
   kind: hasOnlySound(hit.source) ? "Music" : "Video",
   meta: "",
@@ -84,7 +105,18 @@ function useActs() {
   const api = credentials ?? { origin: "", token: "" };
   const removals = useRemovals(api);
   const { isHidden, hide } = useHidden(api, connected);
-  const now = { shell, state, run, queue, play, details, navigate, removals, api, hide };
+  const now = {
+    shell,
+    state,
+    run,
+    queue,
+    play,
+    details,
+    navigate,
+    removals,
+    api,
+    hide,
+  };
   const latest = useRef(now);
   useLayoutEffect(() => {
     latest.current = now;
@@ -112,10 +144,11 @@ function fromHistory(
   item: HistoryItem,
   latest: Latest,
   canPlay: boolean,
-  isInContinue = false,
+  isInContinue = false
 ): SearchHit {
   const { title, lead, subtitle } = mediaCaption(item);
-  const isLeft = !item.watched && item.position >= (isInContinue ? 1 : continueFrom);
+  const isLeft =
+    !item.watched && item.position >= (isInContinue ? 1 : continueFrom);
   return heldHit({
     id: `played:${item.mediaId}`,
     source: item.sourceLabel ?? "",
@@ -137,8 +170,12 @@ function fromHistory(
         soundOnly: hasOnlySound(item.sourceLabel),
         play: (on) =>
           void latest.current.play(
-            (on) => latest.current.shell.playHistory(item, { fromStart: !isLeft, on }),
-            on,
+            (on) =>
+              latest.current.shell.playHistory(item, {
+                fromStart: !isLeft,
+                on,
+              }),
+            on
           ),
         queue: (placement) =>
           attempt("Couldn't queue", () =>
@@ -146,9 +183,9 @@ function fromHistory(
               apiSend(
                 latest.current.api,
                 `/api/progress/${encodeURIComponent(item.mediaId)}/queue`,
-                { profileId: latest.current.state?.activeProfile.id, placement },
-              ),
-            ),
+                { profileId: latest.current.state?.activeProfile.id, placement }
+              )
+            )
           ),
       }),
       ...(isLeft
@@ -158,7 +195,10 @@ function fromHistory(
               disabled: !canPlay || !item.playable,
               run: () =>
                 void latest.current.play((on) =>
-                  latest.current.shell.playHistory(item, { fromStart: true, on }),
+                  latest.current.shell.playHistory(item, {
+                    fromStart: true,
+                    on,
+                  })
                 ),
             },
           ]
@@ -178,11 +218,15 @@ export function useHistoryHits(items: HistoryItem[] | undefined) {
         if (!first?.run) return hit;
         return {
           ...hit,
-          primary: { label: first.label, run: first.run, disabled: first.disabled },
+          primary: {
+            label: first.label,
+            run: first.run,
+            disabled: first.disabled,
+          },
           actions: [...hit.actions, hit.primary],
         };
       }),
-    [items, latest, canPlay],
+    [items, latest, canPlay]
   );
 }
 
@@ -196,14 +240,31 @@ export function useHouseHits(query: string): {
   isReading: boolean;
   catalogs: HouseSearchCatalogs;
 } {
-  const { latest, api, state, connected, credentials, isHidden, hide, canPlay } = useActs();
+  const {
+    latest,
+    api,
+    state,
+    connected,
+    credentials,
+    isHidden,
+    hide,
+    canPlay,
+  } = useActs();
   const homeVerb = useHomeVerb();
   const asked = query.trim();
   const [settled] = useDebouncedValue(asked, { wait: pause });
   const held = { enabled: connected && !!credentials && !!asked };
   const savedItems = useQuery({ ...forLaterQuery(api), ...held, retry: false }),
-    savedPages = useQuery({ ...providerFavoritesQuery(api), ...held, retry: false }),
-    savedStations = useQuery({ ...radioFavoritesListQuery(api), ...held, retry: false }),
+    savedPages = useQuery({
+      ...providerFavoritesQuery(api),
+      ...held,
+      retry: false,
+    }),
+    savedStations = useQuery({
+      ...radioFavoritesListQuery(api),
+      ...held,
+      retry: false,
+    }),
     savedLists = useQuery({ ...playlistsQuery(api), ...held }),
     identified = useQuery({ ...identifiedSongsQuery(api), ...held }),
     history = useQuery({
@@ -218,7 +279,9 @@ export function useHouseHits(query: string): {
     songs = identified.data?.items,
     played = history.data?.items;
   const radioFavorites = savedStations.error ? null : (stations ?? null);
-  const radioSaveError = savedStations.error ? errorText(savedStations.error) : "";
+  const radioSaveError = savedStations.error
+    ? errorText(savedStations.error)
+    : "";
   const save = useSave(api, !!asked);
   const catalogs = useMemo<HouseSearchCatalogs>(
     () => ({
@@ -229,17 +292,25 @@ export function useHouseHits(query: string): {
       radioFavorites,
       radioSaveError,
     }),
-    [save, isHidden, hide, homeVerb, radioFavorites, radioSaveError],
+    [save, isHidden, hide, homeVerb, radioFavorites, radioSaveError]
   );
   const isReading =
     held.enabled &&
     (settled !== asked ||
       history.isPlaceholderData ||
-      [savedItems, savedPages, savedStations, savedLists, identified, history].some(
-        (read) => read.isLoading,
-      ));
+      [
+        savedItems,
+        savedPages,
+        savedStations,
+        savedLists,
+        identified,
+        history,
+      ].some((read) => read.isLoading));
   const cursor = state ? queueCursorIndex(state) : -1;
-  const upcoming = useMemo(() => state?.queue.slice(cursor + 1) ?? [], [state?.queue, cursor]);
+  const upcoming = useMemo(
+    () => state?.queue.slice(cursor + 1) ?? [],
+    [state?.queue, cursor]
+  );
   const hasQuery = asked !== "";
   const upcomingHits = useMemo(() => {
     if (!hasQuery) return [];
@@ -266,21 +337,29 @@ export function useHouseHits(query: string): {
             {
               label: "Play",
               disabled: !canPlay,
-              run: () => void latest.current.run({ type: "play", entryId: entry.id }),
+              run: () =>
+                void latest.current.run({ type: "play", entryId: entry.id }),
             },
             ...browserActions(url),
             {
               label: "Remove from Up next",
               disabled: !connected,
-              run: () => void latest.current.run({ type: "unqueue", entryIds: [entry.id] }),
+              run: () =>
+                void latest.current.run({
+                  type: "unqueue",
+                  entryIds: [entry.id],
+                }),
             },
           ],
-        }),
+        })
       );
     });
   }, [hasQuery, upcoming, canPlay, connected]);
 
-  const watched = useMemo(() => watchedChannel(settled, played ?? []), [settled, played]);
+  const watched = useMemo(
+    () => watchedChannel(settled, played ?? []),
+    [settled, played]
+  );
   const channel = useQuery({
     ...providerPageQuery(api, "youtube", { url: watched?.url ?? "" }),
     enabled: held.enabled && !!watched,
@@ -301,14 +380,17 @@ export function useHouseHits(query: string): {
               thumbnail: channel.data?.item?.thumbnail,
               images: channel.data?.item?.images,
               primary: {
-                ...opens(latest, collectionLocation({ provider: "youtube", url: watched.url })),
+                ...opens(
+                  latest,
+                  collectionLocation({ provider: "youtube", url: watched.url })
+                ),
                 label: "Open",
               },
               actions: browserActions(watched.url),
             }),
           ]
         : [],
-    [watched, channel.data, hasQuery],
+    [watched, channel.data, hasQuery]
   );
 
   const savedHits = useMemo<{ middle: SearchHit[]; songs: SearchHit[] }>(() => {
@@ -339,14 +421,18 @@ export function useHouseHits(query: string): {
               attempt("Couldn't play", () =>
                 latest.current.play(
                   (on) => loadForLater(latest.current.api, item.id, "play", on),
-                  on,
-                ),
+                  on
+                )
               ),
             queue: (placement) =>
               attempt("Couldn't queue", () =>
                 latest.current.queue(() =>
-                  loadForLater(latest.current.api, item.id, placement ?? "append"),
-                ),
+                  loadForLater(
+                    latest.current.api,
+                    item.id,
+                    placement ?? "append"
+                  )
+                )
               ),
           }),
           {
@@ -354,7 +440,7 @@ export function useHouseHits(query: string): {
             disabled: !connected,
             run: () =>
               attempt("Couldn't remove", () =>
-                latest.current.removals.fromSaved([{ kind: "later", item }]),
+                latest.current.removals.fromSaved([{ kind: "later", item }])
               ),
           },
           ...browserActions(item.url),
@@ -374,7 +460,9 @@ export function useHouseHits(query: string): {
         meta: item.subtitle ?? "",
         creator: item.creator,
         collection,
-        ...(item.kind === "media" || hasOnlySound(source) ? {} : { kind: "Channels" }),
+        ...(item.kind === "media" || hasOnlySound(source)
+          ? {}
+          : { kind: "Channels" }),
         thumbnail: item.thumbnail,
         images: item.images,
         primary: { ...opens(latest, collectionLocation(item)), label: "Open" },
@@ -386,11 +474,14 @@ export function useHouseHits(query: string): {
                 soundOnly: hasOnlySound(source),
                 play: (on) =>
                   void latest.current.play(
-                    (on) => latest.current.shell.enqueueProvider(item, true, { on }),
-                    on,
+                    (on) =>
+                      latest.current.shell.enqueueProvider(item, true, { on }),
+                    on
                   ),
                 queue: (placement) =>
-                  void latest.current.shell.enqueueProvider(item, false, { placement }),
+                  void latest.current.shell.enqueueProvider(item, false, {
+                    placement,
+                  }),
               })
             : []),
           {
@@ -398,7 +489,7 @@ export function useHouseHits(query: string): {
             disabled: !connected,
             run: () =>
               attempt("Couldn't remove", () =>
-                latest.current.removals.fromSaved([{ kind: "provider", item }]),
+                latest.current.removals.fromSaved([{ kind: "provider", item }])
               ),
           },
           ...(item.kind === "media" ? [] : homeVerb(item)),
@@ -415,7 +506,12 @@ export function useHouseHits(query: string): {
         live: true,
         title: station.name,
         meta: metaLine("Station", station.groupTitle),
-        radio: { id: station.id, title: station.name, url: station.url, tags: station.tags },
+        radio: {
+          id: station.id,
+          title: station.name,
+          url: station.url,
+          tags: station.tags,
+        },
         thumbnail: station.logoUrl,
         primary: opens(latest, itemLocation("radio", station.id)),
         actions: [
@@ -425,18 +521,23 @@ export function useHouseHits(query: string): {
             soundOnly: true,
             play: (on) =>
               void latest.current.play(
-                (on) => latest.current.shell.enqueueRadio(station, true, { on }),
-                on,
+                (on) =>
+                  latest.current.shell.enqueueRadio(station, true, { on }),
+                on
               ),
             queue: (placement) =>
-              void latest.current.shell.enqueueRadio(station, false, { placement }),
+              void latest.current.shell.enqueueRadio(station, false, {
+                placement,
+              }),
           }),
           {
             label: "Remove from Saved",
             disabled: !connected,
             run: () =>
               attempt("Couldn't remove", () =>
-                latest.current.removals.fromSaved([{ kind: "radio", item: station }]),
+                latest.current.removals.fromSaved([
+                  { kind: "radio", item: station },
+                ])
               ),
           },
           ...browserActions(station.homepage),
@@ -452,7 +553,7 @@ export function useHouseHits(query: string): {
           {
             revision: list.revision,
             mode,
-          },
+          }
         );
       return heldHit({
         id: `list:${list.id}`,
@@ -469,10 +570,12 @@ export function useHouseHits(query: string): {
           verb: "Play all",
           disabled: !canPlay || !list.entryCount,
           play: (on) =>
-            attempt("Couldn't play", () => latest.current.play((on) => load("play", on), on)),
+            attempt("Couldn't play", () =>
+              latest.current.play((on) => load("play", on), on)
+            ),
           queue: (placement) =>
             attempt("Couldn't queue", () =>
-              latest.current.queue(() => load(placement ?? "append")),
+              latest.current.queue(() => load(placement ?? "append"))
             ),
         }),
       });
@@ -482,7 +585,11 @@ export function useHouseHits(query: string): {
       if (!track) return [];
       const { mediaId, position } = heardIn;
       const song = [track.artist, track.title].filter(Boolean).join(" ");
-      const href = searchLocation({ query: song, source: "All", kind: "audio" });
+      const href = searchLocation({
+        query: song,
+        source: "All",
+        kind: "audio",
+      });
       return [
         pressPlays(
           heldHit({
@@ -491,10 +598,16 @@ export function useHouseHits(query: string): {
             kind: "Music",
             title: track.title,
             meta: `heard in ${heardIn.title}`,
-            creator: track.artist ? { title: track.artist, url: "" } : undefined,
+            creator: track.artist
+              ? { title: track.artist, url: "" }
+              : undefined,
             identified: true,
             thumbnail: track.artworkUrl,
-            primary: { label: "Find", href, run: () => void latest.current.navigate({ href }) },
+            primary: {
+              label: "Find",
+              href,
+              run: () => void latest.current.navigate({ href }),
+            },
             actions:
               mediaId && position !== undefined
                 ? [
@@ -504,12 +617,12 @@ export function useHouseHits(query: string): {
                       run: () =>
                         void latest.current.shell.playHistory(
                           { mediaId, playable: true },
-                          { position },
+                          { position }
                         ),
                     },
                   ]
                 : [],
-          }),
+          })
         ),
       ];
     };
@@ -537,21 +650,34 @@ export function useHouseHits(query: string): {
                   },
                 ],
               }
-            : hit,
-        ),
+            : hit
+        )
       );
     }
 
     return {
       middle: [
         ...laterHits,
-        ...(kept ?? []).filter((item) => !isHidden(item)).map((item) => pressPlays(fromKept(item))),
+        ...(kept ?? [])
+          .filter((item) => !isHidden(item))
+          .map((item) => pressPlays(fromKept(item))),
         ...(stations ?? []).map((station) => pressPlays(fromStation(station))),
         ...(lists ?? []).map((list) => pressPlays(fromList(list))),
       ],
       songs: (songs ?? []).flatMap(fromSong),
     };
-  }, [hasQuery, later, kept, stations, lists, songs, canPlay, connected, homeVerb, isHidden]);
+  }, [
+    hasQuery,
+    later,
+    kept,
+    stations,
+    lists,
+    songs,
+    canPlay,
+    connected,
+    homeVerb,
+    isHidden,
+  ]);
 
   const pastHits = useMemo<{ left: SearchHit[]; done: SearchHit[] }>(() => {
     if (!hasQuery) return { left: [], done: [] };
@@ -578,7 +704,7 @@ export function useHouseHits(query: string): {
                 },
               ],
             }
-          : base,
+          : base
       );
       if (hit.position) left.push(hit);
       else done.push(hit);

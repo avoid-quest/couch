@@ -1,20 +1,31 @@
-import { Fragment, useState, type ReactNode } from "react";
-import { getRouteApi } from "@tanstack/react-router";
 import { Button, lazyPart } from "@avoid.quest/ui";
+import { getRouteApi } from "@tanstack/react-router";
+import { Fragment, useState, type ReactNode } from "react";
+
 import { LoadBoundary } from "@/components/LoadBoundary";
-import { DidntLoad } from "@/components/Problem";
 import { PageHeader } from "@/components/PageHeader";
+import { DidntLoad } from "@/components/Problem";
 import { PlayingNow } from "@/sections/shell/PlayingNow";
+
+import {
+  defaultHomeRows,
+  isHomePage,
+  type HomeRow,
+} from "../../../shared/home";
 import type { PlayOutput } from "../../../shared/play-on";
-import { defaultHomeRows, isHomePage, type HomeRow } from "../../../shared/home";
 import { providerForUrl } from "../../../shared/providers";
 import type { HistoryItem, HistorySelection } from "../../../shared/viewing";
 import { useContinue } from "./continue";
 import { useFilledRows } from "./filled-rows";
 import { ChannelsRow, PasteLink, useNothingYet } from "./FirstVisit";
 import { arrangeHome, useHomeRows } from "./home-rows";
+import {
+  LiveTvRow,
+  SavedSourceRow,
+  SourcesLine,
+  sourceHomes,
+} from "./HomeSources";
 import { LeadSkeleton } from "./Lead";
-import { LiveTvRow, SavedSourceRow, SourcesLine, sourceHomes } from "./HomeSources";
 import { NewRow } from "./NewRow";
 import { RadioRow } from "./RadioRow";
 import { UpNextRow } from "./UpNextRow";
@@ -28,12 +39,12 @@ export type HistoryPlayback = (
     position?: number;
     on?: PlayOutput[];
     selection?: HistorySelection;
-  },
+  }
 ) => Promise<boolean>;
 
 const EditHome = lazyPart(() => import("./EditHome"));
 const PageShelf = lazyPart(() =>
-  import("./PageShelf").then((loaded) => ({ default: loaded.PageShelf })),
+  import("./PageShelf").then((loaded) => ({ default: loaded.PageShelf }))
 );
 const route = getRouteApi("/");
 const untouched = defaultHomeRows
@@ -47,7 +58,9 @@ export function HomePage() {
   const home = useHomeRows();
   const rows = home.data?.rows ?? [];
   const visible = edit ? rows : rows.filter((row) => row.shown);
-  const { holds, ...continued } = useContinue(visible.some((row) => row.id === "continue"));
+  const { holds, ...continued } = useContinue(
+    visible.some((row) => row.id === "continue")
+  );
   const isFilled = useFilledRows(visible, continued);
   const nothingYet = useNothingYet();
   const [isFirstVisit, setIsFirstVisit] = useState(false);
@@ -63,7 +76,8 @@ export function HomePage() {
     ? { rows: visible, lead: undefined }
     : arrangeHome(visible, isFilled, isFirstVisit);
   const firstSource = shown.find(
-    (row) => sourceHomes.some((home) => home === row.id) && isFilled(row.id) !== false,
+    (row) =>
+      sourceHomes.some((home) => home === row.id) && isFilled(row.id) !== false
   )?.id;
   const row = ({ id, name = "" }: HomeRow): ReactNode => {
     if (isHomePage(id)) {
@@ -76,7 +90,8 @@ export function HomePage() {
         )
       );
     }
-    if (id === "continue") return <ContinueRow {...continued} lead={lead === id} />;
+    if (id === "continue")
+      return <ContinueRow {...continued} lead={lead === id} />;
     if (id === "new") return <NewRow />;
     if (id === "later") return <LaterRow holds={holds} />;
     if (id === "recent") return <RecentRow holds={holds} />;
@@ -87,7 +102,11 @@ export function HomePage() {
     return <SavedSourceRow provider={id} saysWhatFailed={firstSource === id} />;
   };
   return (
-    <section data-page="Home" aria-label="Home" className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
+    <section
+      data-page="Home"
+      aria-label="Home"
+      className="grid min-w-0 grid-cols-[minmax(0,1fr)]"
+    >
       {edit ? (
         <LoadBoundary page title="Home editor didn't load">
           {home.data && (

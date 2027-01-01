@@ -1,23 +1,34 @@
-import type { LiveAudioSettings } from "./audio-settings";
-import type { RadioProgrammeDetails } from "./radio";
-import type { CollectionLink, MediaCollection, MediaShape, CoverSizes } from "./media";
-import type { ProviderId, VideoQuality } from "./providers";
-import type { WatchingProfile } from "./viewing";
-import type { TvAppearance } from "./appearance";
-import type { DeviceSharing } from "./device-sharing";
-import type { LiveMetadata, LivePeer, LiveSignalMessage, LiveSource } from "./live-input";
-import type { CaptureKind } from "./capture";
 import type { CompressorSettings } from "@avoid.quest/media/effects";
 import type { Chapter } from "@avoid.quest/sources";
+
+import type { UpdateAction, UpdateState } from "./app-bridge";
+import type { TvAppearance } from "./appearance";
+import type { LiveAudioSettings } from "./audio-settings";
+import type { CaptureKind } from "./capture";
+import type { DeviceSharing } from "./device-sharing";
+import type { DisplayAction, DisplayState } from "./display";
 import type { FxSettings } from "./fx";
+import type {
+  LiveMetadata,
+  LivePeer,
+  LiveSignalMessage,
+  LiveSource,
+} from "./live-input";
+import type {
+  CollectionLink,
+  MediaCollection,
+  MediaShape,
+  CoverSizes,
+} from "./media";
 import type { PlayOutput } from "./play-on";
-import type { Tone } from "./tone";
+import type { ProviderId, VideoQuality } from "./providers";
+import type { RadioProgrammeDetails } from "./radio";
 import type { RemoteTextField } from "./remote";
 import type { Edit, SessionPart } from "./session-parts";
 import type { SetupStep } from "./setup";
 import type { SoundRouteState } from "./sound";
-import type { UpdateAction, UpdateState } from "./app-bridge";
-import type { DisplayAction, DisplayState } from "./display";
+import type { Tone } from "./tone";
+import type { WatchingProfile } from "./viewing";
 export type { VideoQuality } from "./providers";
 
 export type PlaybackActor = { deviceId: string; name: string; tab?: string };
@@ -61,10 +72,18 @@ export type PlaybackPreferences = {
   profile: ProfilePlaybackPreferences;
   device: { audioDelay: number };
 };
-export type ExternalSubtitle = { source: string; title: string; language?: string };
+export type ExternalSubtitle = {
+  source: string;
+  title: string;
+  language?: string;
+};
 type NowPlaying = { title: string; artist?: string };
 export type RadioProgramme = RadioProgrammeDetails & { playbackId: string };
-export type RadioRetry = { attempt: number; maximum: number; retryAt: number | null };
+export type RadioRetry = {
+  attempt: number;
+  maximum: number;
+  retryAt: number | null;
+};
 export type Domain =
   | "progress"
   | "radio"
@@ -93,7 +112,14 @@ export type NavigationKey =
 
 export type PlayerState = {
   playbackId: string | null;
-  status: "unavailable" | "idle" | "loading" | "playing" | "paused" | "ended" | "error";
+  status:
+    | "unavailable"
+    | "idle"
+    | "loading"
+    | "playing"
+    | "paused"
+    | "ended"
+    | "error";
   buffering?: boolean;
   position: number;
   duration: number | null;
@@ -113,7 +139,13 @@ export type PlayerState = {
   timeline?: { mapping: "hls" | "media" | "unavailable"; error?: string };
 };
 
-export type ReceiverState = "joining" | "playing" | "behind" | "stalled" | "relayed" | "cant-play";
+export type ReceiverState =
+  | "joining"
+  | "playing"
+  | "behind"
+  | "stalled"
+  | "relayed"
+  | "cant-play";
 export type Output = {
   deviceId: string;
   picture: boolean;
@@ -226,7 +258,9 @@ export type SessionState = {
   videoQualities?: VideoQualityLabels | null;
   systemAudio?: SoundRouteState;
 };
-export type VideoQualityLabels = Partial<Record<Exclude<VideoQuality, "auto">, string>>;
+export type VideoQualityLabels = Partial<
+  Record<Exclude<VideoQuality, "auto">, string>
+>;
 
 type CouchState = Pick<
   SessionState,
@@ -272,7 +306,11 @@ export type Action =
       sound?: boolean;
     }
   | { type: "inSync"; inSync: boolean; playbackId?: string }
-  | { type: "compressor"; playbackId: string; settings: Partial<CompressorSettings> }
+  | {
+      type: "compressor";
+      playbackId: string;
+      settings: Partial<CompressorSettings>;
+    }
   | { type: "fx"; playbackId: string; settings: FxSettings }
   | { type: "sharing"; sharing: DeviceSharing }
   | { type: "screenQuality"; quality: VideoQuality }
@@ -283,7 +321,13 @@ export type Action =
   | { type: "playsOn"; deviceId: string | null }
   | { type: "selectPlayback"; playbackId: string }
   | { type: "navigate"; key: NavigationKey; deviceId?: string }
-  | { type: "text"; deviceId: string; token: string; text: string; submit?: boolean }
+  | {
+      type: "text";
+      deviceId: string;
+      token: string;
+      text: string;
+      submit?: boolean;
+    }
   | {
       type: "enqueue";
       entry: QueueEntry;
@@ -342,14 +386,23 @@ export type Action =
   | { type: "mute"; muted: boolean; deviceId?: string }
   | { type: "volume"; volume: number; deviceId?: string; moving?: true }
   | ({ type: "tone"; deviceId: string } & Tone)
-  | { type: "preferences"; profileId: string; preferences: Partial<ProfilePlaybackPreferences> }
+  | {
+      type: "preferences";
+      profileId: string;
+      preferences: Partial<ProfilePlaybackPreferences>;
+    }
   | {
       type: "savePlaybackDefault";
       profileId: string;
       playbackId: string;
       setting: "audio" | "subtitles" | "speed";
     }
-  | { type: "track"; playbackId: string; kind: "audio" | "subtitle"; index: number }
+  | {
+      type: "track";
+      playbackId: string;
+      kind: "audio" | "subtitle";
+      index: number;
+    }
   | { type: "speed"; playbackId: string; speed: number }
   | { type: "holdSpeed"; playbackId: string; held: boolean }
   | { type: "audioDelay"; playbackId: string; delay: number }
@@ -376,8 +429,15 @@ export type ClientMessage = {
   targetDeviceId?: string;
 };
 export type PlayerMessage = { type: "player"; state: PlayerState };
-export type BehindMessage = { type: "behind"; picture: boolean; sound: boolean };
-export type PlaybackClock = Pick<PlayerState, "playbackId" | "position" | "duration"> & {
+export type BehindMessage = {
+  type: "behind";
+  picture: boolean;
+  sound: boolean;
+};
+export type PlaybackClock = Pick<
+  PlayerState,
+  "playbackId" | "position" | "duration"
+> & {
   at: number;
   rate: number;
 };
@@ -386,17 +446,32 @@ export type ServerMessage =
   | { type: "alive" }
   | { type: "liveIceServers"; iceServers: RTCIceServer[] }
   | LiveSignalMessage
-  | { type: "livePeers"; sourceId: string; peers: LivePeer[]; upload: boolean; uploadId?: string }
+  | {
+      type: "livePeers";
+      sourceId: string;
+      peers: LivePeer[];
+      upload: boolean;
+      uploadId?: string;
+    }
   | { type: "updates"; requestId: string; action: UpdateAction }
   | ({ type: "clock" } & PlaybackClock)
   | { type: "time"; now: number }
   | { type: "couch"; couch: CouchState }
   | { type: "queue"; queue: SessionState["queue"] }
-  | { type: "playback"; playback: Omit<SessionState, keyof CouchState | "queue" | "outputs"> }
+  | {
+      type: "playback";
+      playback: Omit<SessionState, keyof CouchState | "queue" | "outputs">;
+    }
   | { type: "outputs"; outputs: Output[] }
   | { type: "edit"; part: SessionPart; edit: Edit }
   | { type: "navigation"; key: NavigationKey }
-  | { type: "text"; requestId: string; token: string; text: string; submit: boolean }
+  | {
+      type: "text";
+      requestId: string;
+      token: string;
+      text: string;
+      submit: boolean;
+    }
   | { type: "player"; command: PlaybackCommand }
   | {
       type: "sendspin";
@@ -467,7 +542,12 @@ export type PlaybackCommand =
   | { type: "pause"; playbackId: string; paused: boolean }
   | { type: "seek"; playbackId: string; position: number }
   | { type: "volume"; volume: number }
-  | { type: "track"; playbackId: string; kind: "audio" | "subtitle"; index: number }
+  | {
+      type: "track";
+      playbackId: string;
+      kind: "audio" | "subtitle";
+      index: number;
+    }
   | { type: "speed"; playbackId: string; speed: number }
   | { type: "audioDelay"; playbackId: string; delay: number }
   | { type: "subtitleDelay"; playbackId: string; delay: number }

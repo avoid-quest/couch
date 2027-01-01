@@ -1,12 +1,18 @@
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
-import { couchApp } from "./session/native-context";
-import { isTvPresentation } from "./session/presentation";
+import {
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
+
 import {
   defaultTvAppearance,
   isInterfaceSize,
   type InterfaceSize,
   type TvAppearance,
 } from "../shared/appearance";
+import { couchApp } from "./session/native-context";
+import { isTvPresentation } from "./session/presentation";
 
 const key = "couch.remote-interface-size";
 const changed = "couch-interface-size";
@@ -27,7 +33,11 @@ const refreshNative = () => {
   void couchApp
     .interfaceSize()
     .then((value) => {
-      if (request === nativeRequest && isInterfaceSize(value) && current !== value) {
+      if (
+        request === nativeRequest &&
+        isInterfaceSize(value) &&
+        current !== value
+      ) {
         current = value;
         window.dispatchEvent(new Event(changed));
       }
@@ -50,7 +60,8 @@ const subscribe = (listener: () => void) => {
   return () => {
     window.removeEventListener("storage", storage);
     window.removeEventListener(changed, listener);
-    if (native && --subscribers === 0) window.removeEventListener("focus", refreshNative);
+    if (native && --subscribers === 0)
+      window.removeEventListener("focus", refreshNative);
   };
 };
 
@@ -72,7 +83,7 @@ export const useRemoteInterfaceSize = () =>
   useSyncExternalStore<InterfaceSize>(
     subscribe,
     () => current,
-    () => 1,
+    () => 1
   );
 
 export function usePreviewSeconds(appearance: TvAppearance) {
@@ -97,7 +108,10 @@ export function useInterfaceSize(appearance = defaultTvAppearance) {
     : remote;
   const scale = size;
   useLayoutEffect(() => {
-    document.documentElement.style.setProperty("--interface-scale", String(scale));
+    document.documentElement.style.setProperty(
+      "--interface-scale",
+      String(scale)
+    );
     window.dispatchEvent(new Event("couch-interface-size-applied"));
   }, [scale]);
 }

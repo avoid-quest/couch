@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { ButtonLink, Spinner } from "@avoid.quest/ui";
 import { Link } from "@tanstack/react-router";
 import { CircleExclamationPoint, CircleArrowUp } from "lucide-react";
-import { ButtonLink, Spinner } from "@avoid.quest/ui";
+import { useEffect, useState } from "react";
+
 import { deviceId } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
 import { useUpdateCenter } from "@/session/update-center";
+
 import { updateInterrupts, updateReady } from "./update-presentation";
 
 export function UpdateCue() {
@@ -18,7 +20,9 @@ export function UpdateCue() {
     return () => document.removeEventListener("fullscreenchange", changed);
   }, []);
   const ready = targets.filter((target) => updateReady(target.state)).length;
-  const downloading = targets.some((target) => target.state?.status === "downloading");
+  const downloading = targets.some(
+    (target) => target.state?.status === "downloading"
+  );
   const failed =
     checkFailed ||
     batch?.helpers === "failed" ||
@@ -51,13 +55,21 @@ export function UpdateCue() {
       render={<Link to="/settings/couch/updates" />}
     >
       {busy ? (
-        <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />
+        <Spinner
+          role="presentation"
+          aria-hidden="true"
+          aria-label={undefined}
+        />
       ) : ready ? (
         <CircleArrowUp aria-hidden="true" />
       ) : failed ? (
         <CircleExclamationPoint aria-hidden="true" />
       ) : (
-        <Spinner role="presentation" aria-hidden="true" aria-label={undefined} />
+        <Spinner
+          role="presentation"
+          aria-hidden="true"
+          aria-label={undefined}
+        />
       )}
       <span className="touch:sr-only tv:not-sr-only">{label}</span>
     </ButtonLink>

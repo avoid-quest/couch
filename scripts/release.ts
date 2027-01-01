@@ -6,7 +6,8 @@ if (channel !== "preview" && channel !== "production")
 
 const git = (...args: string[]) => {
   const result = Bun.spawnSync(["git", ...args]);
-  if (!result.success) throw new Error(`git ${args.join(" ")} failed: ${result.stderr}`);
+  if (!result.success)
+    throw new Error(`git ${args.join(" ")} failed: ${result.stderr}`);
   return result.stdout.toString().trim();
 };
 const compare = (a: number[], b: number[]) => {
@@ -22,7 +23,9 @@ const releases = git("tag", "--list", "v*")
           {
             tag,
             preview: match[4] !== undefined,
-            parts: match.slice(1).map((n) => (n === undefined ? Infinity : Number(n))),
+            parts: match
+              .slice(1)
+              .map((n) => (n === undefined ? Infinity : Number(n))),
           },
         ]
       : [];
@@ -45,7 +48,7 @@ if (channel === "preview") {
     0,
     ...previews
       .filter((release) => compare(release.parts.slice(0, 3), base) === 0)
-      .map((release) => release.parts[3]!),
+      .map((release) => release.parts[3]!)
   );
   parts = [...base, n + 1];
   ref = git("rev-parse", "HEAD");
@@ -57,10 +60,14 @@ if (channel === "preview") {
   if (!latest) throw new Error("No preview to promote");
   parts = [...latest.parts.slice(0, 3), Infinity];
   if (productions.some((release) => compare(release.parts, parts) === 0))
-    throw new Error(`${latest.tag} was promoted already; publish a newer preview first`);
+    throw new Error(
+      `${latest.tag} was promoted already; publish a newer preview first`
+    );
   ref = git("rev-list", "-n", "1", latest.tag);
 }
-const version = parts.slice(0, 3).join(".") + (channel === "preview" ? `-preview.${parts[3]}` : "");
+const version =
+  parts.slice(0, 3).join(".") +
+  (channel === "preview" ? `-preview.${parts[3]}` : "");
 const previous =
   (channel === "preview" ? previews : productions)
     .filter((release) => compare(release.parts, parts) < 0)
@@ -75,5 +82,5 @@ console.log(
     `ref=${ref}`,
     `previous_tag=${previous}`,
     `skip=${skip}`,
-  ].join("\n"),
+  ].join("\n")
 );

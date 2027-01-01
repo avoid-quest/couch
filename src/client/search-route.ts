@@ -32,9 +32,19 @@ export const resultKinds = [
   "channels",
 ] as const;
 export type ResultKind = (typeof resultKinds)[number];
-const searchKinds = [...resultKinds, "music", "audio", "radio", "live"] as const;
+const searchKinds = [
+  ...resultKinds,
+  "music",
+  "audio",
+  "radio",
+  "live",
+] as const;
 export type SearchKind = (typeof searchKinds)[number];
-export type SearchRouteState = { query: string; source: string; kind?: SearchKind };
+export type SearchRouteState = {
+  query: string;
+  source: string;
+  kind?: SearchKind;
+};
 const sourceKinds: Record<string, readonly SearchKind[]> = {
   "Shared sources": ["live"],
   YouTube: ["videos", "channels", "songs", "live", "audio"],
@@ -55,10 +65,12 @@ const sourceKinds: Record<string, readonly SearchKind[]> = {
   "Radio directory": ["stations", "radio"],
 };
 export const canReturn = (source: string, kind?: SearchKind) =>
-  !kind || source === "All" || (sourceKinds[source] ?? searchKinds).includes(kind);
+  !kind ||
+  source === "All" ||
+  (sourceKinds[source] ?? searchKinds).includes(kind);
 
 export function readSearchState(
-  search: string | Record<string, string | string[] | undefined>,
+  search: string | Record<string, string | string[] | undefined>
 ): SearchRouteState {
   let params: URLSearchParams;
   if (typeof search === "string") {
@@ -66,7 +78,8 @@ export function readSearchState(
   } else {
     const entries: [string, string][] = [];
     for (const [key, value] of Object.entries(search)) {
-      if (value !== undefined) entries.push([key, Array.isArray(value) ? (value[0] ?? "") : value]);
+      if (value !== undefined)
+        entries.push([key, Array.isArray(value) ? (value[0] ?? "") : value]);
     }
     params = new URLSearchParams(entries);
   }
@@ -74,14 +87,16 @@ export function readSearchState(
   return {
     ...(kind ? { kind } : {}),
     query: (params.get("q") ?? "").slice(0, 4096),
-    source: searchSources.find((source) => source === params.get("source")) ?? "All",
+    source:
+      searchSources.find((source) => source === params.get("source")) ?? "All",
   };
 }
 
 export function searchLocation(state: SearchRouteState) {
   const params = new URLSearchParams();
   if (state.query) params.set("q", state.query);
-  if (state.kind && searchKinds.includes(state.kind)) params.set("kind", state.kind);
+  if (state.kind && searchKinds.includes(state.kind))
+    params.set("kind", state.kind);
   if (state.source !== "All" && searchSources.includes(state.source))
     params.set("source", state.source);
   return `/search${params.size ? `?${params}` : ""}`;

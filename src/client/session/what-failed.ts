@@ -1,13 +1,17 @@
-import type { Action, SessionState } from "../../shared/protocol";
-import { failed } from "../toasts";
 import { ALREADY_QUEUED } from "../../shared/play-on";
+import type { Action, SessionState } from "../../shared/protocol";
 import { TOO_LATE } from "../../shared/undo";
+import { failed } from "../toasts";
 
 // @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
 export class Unanswered extends Error {}
 
 export const wasAnswered = (reason: unknown) =>
-  !(reason instanceof Unanswered || reason instanceof TypeError || reason instanceof DOMException);
+  !(
+    reason instanceof Unanswered ||
+    reason instanceof TypeError ||
+    reason instanceof DOMException
+  );
 
 export function whatFailed(action: Action): string {
   switch (action.type) {
@@ -54,7 +58,10 @@ export function whatFailed(action: Action): string {
 }
 
 type Seen =
-  | Pick<SessionState, "queue" | "currentEntryId" | "player" | "playback" | "playbacks">
+  | Pick<
+      SessionState,
+      "queue" | "currentEntryId" | "player" | "playback" | "playbacks"
+    >
   | null
   | undefined;
 
@@ -63,7 +70,9 @@ function isStillNamed(action: Action, state: Seen) {
   return (
     !named ||
     state?.player.playbackId === named ||
-    !!state?.playbacks?.some(({ id, playing }) => id === named || playing === named)
+    !!state?.playbacks?.some(
+      ({ id, playing }) => id === named || playing === named
+    )
   );
 }
 
@@ -73,7 +82,9 @@ export function sameItem(action: Action, state: Seen): Action {
     case "seek":
     case "next":
     case "stop": {
-      const playing = state?.playbacks?.find(({ id }) => id === action.playbackId)?.playing;
+      const playing = state?.playbacks?.find(
+        ({ id }) => id === action.playbackId
+      )?.playing;
       return playing ? { ...action, playbackId: playing } : action;
     }
     default:
@@ -119,9 +130,14 @@ export function canRepeat(action: Action, reason: unknown, state: Seen) {
 export const hadHappened = (reason: unknown) =>
   reason instanceof Error && reason.message === ALREADY_QUEUED;
 
-const isTooLate = (reason: unknown) => reason instanceof Error && reason.message === TOO_LATE;
+const isTooLate = (reason: unknown) =>
+  reason instanceof Error && reason.message === TOO_LATE;
 
-export function undoPress(undo: () => Promise<unknown>, isCurrent: () => boolean, repeats = false) {
+export function undoPress(
+  undo: () => Promise<unknown>,
+  isCurrent: () => boolean,
+  repeats = false
+) {
   const press = () => {
     if (!isCurrent()) return;
     undo().catch((reason) => {

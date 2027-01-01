@@ -1,5 +1,9 @@
 import { queryOptions } from "@tanstack/react-query";
-import type { SavedPlaylist, SavedPlaylistSummary } from "../../shared/playlists";
+
+import type {
+  SavedPlaylist,
+  SavedPlaylistSummary,
+} from "../../shared/playlists";
 import { apiJson, type ApiCredentials } from "./client";
 
 export const playlistsQuery = (credentials: ApiCredentials) =>
@@ -7,12 +11,10 @@ export const playlistsQuery = (credentials: ApiCredentials) =>
     staleTime: 30_000,
     queryKey: ["playlists", "list"],
     queryFn: ({ signal }) =>
-      apiJson<{ playlists: SavedPlaylistSummary[]; places: Record<string, number> }>(
-        credentials,
-        "/api/playlists",
-        { signal },
-        10_000,
-      ),
+      apiJson<{
+        playlists: SavedPlaylistSummary[];
+        places: Record<string, number>;
+      }>(credentials, "/api/playlists", { signal }, 10_000),
   });
 
 export const playlistQuery = (credentials: ApiCredentials, id: string) =>
@@ -24,6 +26,6 @@ export const playlistQuery = (credentials: ApiCredentials, id: string) =>
         credentials,
         `/api/playlists/${encodeURIComponent(id)}`,
         { signal },
-        10_000,
+        10_000
       ),
   });

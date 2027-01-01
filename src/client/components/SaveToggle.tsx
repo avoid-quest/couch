@@ -1,6 +1,7 @@
-import type { ComponentProps } from "react";
-import { Bookmark } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
+import { Bookmark } from "lucide-react";
+import type { ComponentProps } from "react";
+
 import { cn } from "@/lib/utils";
 
 export function SaveToggle({

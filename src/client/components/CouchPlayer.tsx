@@ -1,14 +1,23 @@
 import { VideoPlayer } from "@avoid.quest/ui/video";
 import { useContext, useLayoutEffect, useState, type ReactNode } from "react";
-import type { Action } from "../../shared/protocol";
-import { playbackSpeeds } from "../../shared/playback-default";
-import { isRadio } from "../../shared/radio";
-import { CouchMedia, onlyVolume, type CouchMediaSource } from "@/session/couch-media";
-import { deviceId } from "@/session/device-id";
-import { PlaybackClockContext, type PlaybackClock } from "@/session/playback-clock";
+
 import { localMedia, useBufferedEnd } from "@/session/buffered";
+import {
+  CouchMedia,
+  onlyVolume,
+  type CouchMediaSource,
+} from "@/session/couch-media";
+import { deviceId } from "@/session/device-id";
+import {
+  PlaybackClockContext,
+  type PlaybackClock,
+} from "@/session/playback-clock";
 import { livePlayback, playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
+
+import { playbackSpeeds } from "../../shared/playback-default";
+import type { Action } from "../../shared/protocol";
+import { isRadio } from "../../shared/radio";
 import { muted, stalls } from "./PlaybackTransport";
 
 export function CouchPlayer({
@@ -28,7 +37,11 @@ export function CouchPlayer({
   useLayoutEffect(() => media.follow(local), [media, local]);
   useLayoutEffect(() => media.sync(source, run));
   return (
-    <VideoPlayer media={state && media} chapters={state?.player.chapters} speeds={playbackSpeeds}>
+    <VideoPlayer
+      media={state && media}
+      chapters={state?.player.chapters}
+      speeds={playbackSpeeds}
+    >
       {children}
     </VideoPlayer>
   );
@@ -37,14 +50,20 @@ export function CouchPlayer({
 function couchMediaSource(
   state: ClientSessionState | null,
   clock: PlaybackClock,
-  loaded: number | null,
+  loaded: number | null
 ): CouchMediaSource {
   const player = state?.player;
   if (livePlayback(state)) {
     const own = state?.devices?.find((device) => device.id === deviceId());
-    return onlyVolume(deviceId(), own?.volume ?? player?.volume ?? 0, own?.muted ?? false);
+    return onlyVolume(
+      deviceId(),
+      own?.volume ?? player?.volume ?? 0,
+      own?.muted ?? false
+    );
   }
-  const current = state?.queue.find((entry) => entry.id === state.currentEntryId);
+  const current = state?.queue.find(
+    (entry) => entry.id === state.currentEntryId
+  );
   const playbackId = player?.playbackId ?? null;
   return {
     playbackId,

@@ -1,4 +1,12 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+
 import { CommandItem } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { isTvPresentation } from "@/session/presentation";
@@ -11,7 +19,8 @@ export type Chip = {
 };
 
 const scrolls = () =>
-  isTvPresentation() || matchMedia("(max-width: 959px), (pointer: coarse)").matches;
+  isTvPresentation() ||
+  matchMedia("(max-width: 959px), (pointer: coarse)").matches;
 
 function useFit(signature: string, chips: Chip[], active: boolean) {
   const row = useRef<HTMLDivElement>(null);
@@ -21,7 +30,8 @@ function useFit(signature: string, chips: Chip[], active: boolean) {
     .filter((value) => value !== "")
     .join(",");
   const [fit, setFit] = useState({ signature, count: total, width: 0 });
-  if (fit.signature !== signature) setFit({ signature, count: total, width: fit.width });
+  if (fit.signature !== signature)
+    setFit({ signature, count: total, width: fit.width });
   const measuredWidth = useRef<number | null>(null);
   useLayoutEffect(() => {
     const line = row.current;
@@ -57,12 +67,15 @@ function useFit(signature: string, chips: Chip[], active: boolean) {
       if (index < fit.count || chips[index]?.checked) shownIndexes.push(index);
     }
     const hasMore = children.length > shownIndexes.length;
-    const moreWidth = hasMore ? (children.at(-1)?.getBoundingClientRect().width ?? 0) : 0;
+    const moreWidth = hasMore
+      ? (children.at(-1)?.getBoundingClientRect().width ?? 0)
+      : 0;
     const widths = new Map<number, number>();
     for (let i = 0; i < shownIndexes.length; i++) {
       const idx = shownIndexes[i];
       const element = children[i];
-      if (idx !== undefined && element) widths.set(idx, element.getBoundingClientRect().width);
+      if (idx !== undefined && element)
+        widths.set(idx, element.getBoundingClientRect().width);
     }
     let nextCount = 1;
     for (let candidate = fit.count - 1; candidate >= 1; candidate--) {
@@ -83,7 +96,9 @@ function useFit(signature: string, chips: Chip[], active: boolean) {
         break;
       }
     }
-    setFit((current) => (current.count === nextCount ? current : { ...current, count: nextCount }));
+    setFit((current) =>
+      current.count === nextCount ? current : { ...current, count: nextCount }
+    );
   }, [signature, checkedKey, fit.count, fit.width, active, total]);
   return { row, fit: fit.count };
 }
@@ -101,25 +116,33 @@ export const ScopeChips = memo(function ScopeChips({
   const [revealed, setRevealed] = useState<string | null>(null);
   const wraps = !scrolls();
   const { row, fit } = useFit(signature, chips, wraps && !revealed);
-  const shown = chips.filter((chip, index) => revealed || !wraps || index < fit || chip.checked);
+  const shown = chips.filter(
+    (chip, index) => revealed || !wraps || index < fit || chip.checked
+  );
   const hidden = chips.filter((chip) => !shown.includes(chip));
   useEffect(() => {
     if (!revealed || !onMore) return;
     const frame = requestAnimationFrame(() => onMore(revealed));
     return () => cancelAnimationFrame(frame);
   }, [revealed]);
-  const checked = chips.filter((chip) => chip.checked).map((chip) => chip.label);
+  const checked = chips
+    .filter((chip) => chip.checked)
+    .map((chip) => chip.label);
   const before = useRef<string[]>([]);
   useLayoutEffect(() => {
-    const label = checked.find((each) => !before.current.includes(each)) ?? checked[0];
+    const label =
+      checked.find((each) => !before.current.includes(each)) ?? checked[0];
     before.current = checked;
     const line = row.current;
-    const chosen = label && line?.querySelector<HTMLElement>(`[data-chip="${CSS.escape(label)}"]`);
+    const chosen =
+      label &&
+      line?.querySelector<HTMLElement>(`[data-chip="${CSS.escape(label)}"]`);
     if (wraps || !line || !chosen) return;
     const bounds = line.getBoundingClientRect(),
       option = chosen.getBoundingClientRect();
     line.scrollLeft +=
-      Math.min(0, option.left - bounds.left) || Math.max(0, option.right - bounds.right);
+      Math.min(0, option.left - bounds.left) ||
+      Math.max(0, option.right - bounds.right);
   }, [signature, checked.join("|"), wraps]);
   const look =
     "shrink-0 gap-1.5 rounded-md px-2.5 whitespace-nowrap text-white/60 data-[checked=true]:text-white";
@@ -128,8 +151,10 @@ export const ScopeChips = memo(function ScopeChips({
       ref={row}
       className={cn(
         "flex min-w-0 gap-2",
-        wraps ? "flex-wrap" : "-my-1 flex-nowrap overflow-x-auto py-1 [scrollbar-width:none]",
-        className,
+        wraps
+          ? "flex-wrap"
+          : "-my-1 [scrollbar-width:none] flex-nowrap overflow-x-auto py-1",
+        className
       )}
     >
       {shown.map((chip) => (
@@ -141,7 +166,7 @@ export const ScopeChips = memo(function ScopeChips({
           onSelect={chip.onPress}
           className={cn(
             look,
-            "min-h-control! text-sm! touch:min-h-11! tv:min-h-12! tv:text-base! [&>svg]:hidden!",
+            "min-h-control! touch:min-h-11! tv:min-h-12! tv:text-base! text-sm! [&>svg]:hidden!"
           )}
         >
           {chip.label}

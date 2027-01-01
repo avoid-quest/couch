@@ -1,17 +1,28 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
 import { AudioSlider, Button } from "@avoid.quest/ui";
+import { ChevronRight } from "lucide-react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+
 import { CompressorControls } from "@/components/CompressorControls";
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { deviceId } from "@/session/device-id";
 import { useHere } from "@/session/here";
 import { cantMix, noTone, type Row } from "@/session/where-it-plays";
+
 import { MAX_TONE, type Tone } from "../../../shared/tone";
 import { RemoteLink } from "./DeviceRow";
 import { pageLine, rowName, type MixerProps } from "./parts";
 
 const FxControls = lazy(() =>
-  import("@/components/FxControls").then(({ FxControls }) => ({ default: FxControls })),
+  import("@/components/FxControls").then(({ FxControls }) => ({
+    default: FxControls,
+  }))
 );
 
 export function SoundPage({
@@ -24,15 +35,20 @@ export function SoundPage({
   const { cantRunFx } = useHere(state.player.playbackId);
   const { compressor, fx } = state;
   const { playbackId } = state.player;
-  const isShare = !!state.queue.find((entry) => entry.id === state.currentEntryId)?.liveSourceId;
+  const isShare = !!state.queue.find(
+    (entry) => entry.id === state.currentEntryId
+  )?.liveSourceId;
   const playback = state.playbacks?.find((item) => item.id === state.playback);
   const isPrivate =
     !!state.outputs?.length &&
     !state.outputs.some((output) => {
-      const sharing = state.devices?.find((device) => device.id === output.deviceId)?.sharing;
+      const sharing = state.devices?.find(
+        (device) => device.id === output.deviceId
+      )?.sharing;
       return (
         output.deviceId === deviceId() ||
-        ((!output.picture || sharing?.video) && (!output.sound || sharing?.audio))
+        ((!output.picture || sharing?.video) &&
+          (!output.sound || sharing?.audio))
       );
     });
   const unavailable = !connected
@@ -52,7 +68,10 @@ export function SoundPage({
           playbackId={playbackId}
           run={run}
           unavailable={
-            unavailable ?? (cantMix(state) ? "The browser that plays it can't do this." : undefined)
+            unavailable ??
+            (cantMix(state)
+              ? "The browser that plays it can't do this."
+              : undefined)
           }
         />
       )}
@@ -86,12 +105,20 @@ export function SoundPage({
                 className={pageLine}
                 onClick={() => onDevice(row.device.id)}
               >
-                <DeviceIcon device={row.device} className="size-5 text-muted-foreground" />
+                <DeviceIcon
+                  device={row.device}
+                  className="text-muted-foreground size-5"
+                />
                 <span className="min-w-0 flex-1 truncate">{rowName(row)}</span>
                 {(!!row.sync?.delay || row.device.tone) && (
-                  <span className="text-meta text-muted-foreground">Changed</span>
+                  <span className="text-meta text-muted-foreground">
+                    Changed
+                  </span>
                 )}
-                <ChevronRight aria-hidden="true" className="size-4.5 text-muted-foreground" />
+                <ChevronRight
+                  aria-hidden="true"
+                  className="text-muted-foreground size-4.5"
+                />
               </Button>
             </li>
           ))}
@@ -101,7 +128,12 @@ export function SoundPage({
   );
 }
 
-export function DevicePage({ row, state, connected, run }: { row: Row } & MixerProps) {
+export function DevicePage({
+  row,
+  state,
+  connected,
+  run,
+}: { row: Row } & MixerProps) {
   const { device, mine, sync, move } = row;
   return (
     <>
@@ -109,7 +141,9 @@ export function DevicePage({ row, state, connected, run }: { row: Row } & MixerP
         <Earlier
           delay={sync.delay}
           disabled={!connected}
-          onCommit={(delay) => void run({ type: "output", deviceId: device.id, delay })}
+          onCommit={(delay) =>
+            void run({ type: "output", deviceId: device.id, delay })
+          }
         />
       )}
       {(mine || device.sharing?.audio) && (
@@ -120,7 +154,11 @@ export function DevicePage({ row, state, connected, run }: { row: Row } & MixerP
           onTurn={(tone) => run({ type: "tone", deviceId: device.id, ...tone })}
         />
       )}
-      {!move && <p className="px-1 py-2 text-body text-muted-foreground">It plays only here.</p>}
+      {!move && (
+        <p className="text-body text-muted-foreground px-1 py-2">
+          It plays only here.
+        </p>
+      )}
       <div data-nav-row className="flex flex-wrap items-center gap-2 pt-1">
         {move && (
           <Button
@@ -133,7 +171,9 @@ export function DevicePage({ row, state, connected, run }: { row: Row } & MixerP
           </Button>
         )}
         <RemoteLink device={device} />
-        {move?.reason && <p className="text-meta text-muted-foreground">{move.reason}</p>}
+        {move?.reason && (
+          <p className="text-meta text-muted-foreground">{move.reason}</p>
+        )}
       </div>
     </>
   );
@@ -151,10 +191,12 @@ const Setting = ({
   children: ReactNode;
 }) => (
   <div data-nav-row className="grid gap-x-3 px-1">
-    <div className="grid min-h-11 grid-cols-[4rem_minmax(0,1fr)_4rem] items-center gap-3 text-body">
+    <div className="text-body grid min-h-11 grid-cols-[4rem_minmax(0,1fr)_4rem] items-center gap-3">
       <span>{label}</span>
       {children}
-      <span className="text-right text-meta text-muted-foreground tabular-nums">{value}</span>
+      <span className="text-meta text-muted-foreground text-right tabular-nums">
+        {value}
+      </span>
     </div>
     {help && <p className="text-meta text-muted-foreground">{help}</p>}
   </div>
@@ -242,13 +284,21 @@ function BassAndTreble({
               disabled={disabled || !!unavailable}
               className={settingSlider}
               onValueCancel={() => setDraft(sent.current)}
-              onValueChange={([next = 0]) => setDraft({ ...value, [band]: Math.round(next) })}
-              onValueCommit={([next = 0]) => void turn({ ...value, [band]: Math.round(next) })}
+              onValueChange={([next = 0]) =>
+                setDraft({ ...value, [band]: Math.round(next) })
+              }
+              onValueCommit={([next = 0]) =>
+                void turn({ ...value, [band]: Math.round(next) })
+              }
             />
           </Setting>
         );
       })}
-      {unavailable && <p className="px-1 pb-1 text-meta text-muted-foreground">{unavailable}</p>}
+      {unavailable && (
+        <p className="text-meta text-muted-foreground px-1 pb-1">
+          {unavailable}
+        </p>
+      )}
     </>
   );
 }

@@ -30,6 +30,7 @@ import {
   type RecognizedSong,
 } from "@avoid.quest/media/recognize";
 import { Schema } from "effect";
+
 import { StatusError } from "./messages";
 import { runtime } from "./runtime";
 
@@ -39,7 +40,8 @@ export class SongRecognitionError extends StatusError {
   }
 }
 
-const audioError = () => new SongRecognitionError("Couldn't listen to this. Try again.");
+const audioError = () =>
+  new SongRecognitionError("Couldn't listen to this. Try again.");
 const isRecognizeError = Schema.is(AudioRecognizeError);
 const statuses: Partial<Record<AudioRecognizeError["code"], number>> = {
   RATE_LIMITED: 503,
@@ -50,23 +52,29 @@ export async function recognizeSong(
   pcm: Buffer,
   signal: AbortSignal,
   request: (url: string, options: RequestInit) => Promise<Response> = fetch,
-  beforeRequest: () => void = () => {},
+  beforeRequest: () => void = () => {}
 ): Promise<RecognizedSong | null> {
   signal.throwIfAborted();
-  if (pcm.length < 32_000 || pcm.length > 12 * 32_000 || pcm.length % 2) throw audioError();
-  const signature = await runtime.runPromise(generateShazamSignature(pcm), { signal });
+  if (pcm.length < 32_000 || pcm.length > 12 * 32_000 || pcm.length % 2)
+    throw audioError();
+  const signature = await runtime.runPromise(generateShazamSignature(pcm), {
+    signal,
+  });
   signal.throwIfAborted();
   if (!signature.peakCount) return null;
   beforeRequest();
   try {
     return await runtime.runPromise(
       lookupShazam(signature, { fetch: request, timeoutMs: 20_000 }),
-      { signal },
+      { signal }
     );
   } catch (error) {
     signal.throwIfAborted();
     if (isRecognizeError(error))
-      throw new SongRecognitionError(error.message, statuses[error.code] ?? 502);
+      throw new SongRecognitionError(
+        error.message,
+        statuses[error.code] ?? 502
+      );
     throw new SongRecognitionError("Couldn't identify this song. Try again.");
   }
 }

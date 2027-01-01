@@ -1,11 +1,15 @@
 import { expect, test } from "bun:test";
+
 import { playbackCapabilities } from "../src/client/components/PlaybackTransport";
+import { playbackStatus, statusLine } from "../src/client/playback-status";
 import { deviceId, loadDeviceId } from "../src/client/session/device-id";
 import type { ClientSessionState } from "../src/client/session/session";
-import { playbackStatus, statusLine } from "../src/client/playback-status";
 import { playbackControls } from "../src/shared/playback-policy";
 
-const state = (status: ClientSessionState["player"]["status"], extra: object = {}) =>
+const state = (
+  status: ClientSessionState["player"]["status"],
+  extra: object = {}
+) =>
   ({
     installationName: "Living room",
     currentEntryId: "one",
@@ -19,8 +23,14 @@ const state = (status: ClientSessionState["player"]["status"], extra: object = {
 
 test("a pause that Core gives a reason for says it, and one that somebody pressed stays quiet", () => {
   const error = "The selected audio output is unavailable.";
-  const lost = state("paused", { player: { status: "paused", playbackId: "playback", error } });
-  expect(playbackStatus(lost, true)).toEqual({ label: "Paused", detail: error, busy: false });
+  const lost = state("paused", {
+    player: { status: "paused", playbackId: "playback", error },
+  });
+  expect(playbackStatus(lost, true)).toEqual({
+    label: "Paused",
+    detail: error,
+    busy: false,
+  });
   expect(playbackStatus(state("paused"), true).quiet).toBe(true);
 });
 
@@ -40,7 +50,8 @@ test("a device that can't play what other devices play says why, and theirs don'
   const error = "Failed to open media";
   const other = { deviceId: "kitchen", picture: false, sound: true };
   const here = { deviceId: deviceId(), picture: true, sound: true };
-  const told = (outputs: object[]) => playbackStatus(state("playing", { outputs }), true);
+  const told = (outputs: object[]) =>
+    playbackStatus(state("playing", { outputs }), true);
   expect(told([other, { ...here, error }])).toEqual({
     label: "Can't play here",
     detail: error,
@@ -54,25 +65,39 @@ test("Next can recover from loading or failure, but never acts while offline or 
     expect(playbackCapabilities(state(status), true).nextReady).toBe(true);
     expect(playbackCapabilities(state(status), false).nextReady).toBe(false);
   }
-  expect(playbackCapabilities(state("unavailable"), true).nextReady).toBe(false);
+  expect(playbackCapabilities(state("unavailable"), true).nextReady).toBe(
+    false
+  );
 });
 
 test("Next continues into what Autoplay picked, only while Autoplay is on", () => {
-  const last = (autoplay: object) => state("playing", { currentEntryId: "two", autoplay });
+  const last = (autoplay: object) =>
+    state("playing", { currentEntryId: "two", autoplay });
   expect(
-    playbackCapabilities(last({ enabled: true, contextTitle: null, upcoming: [] }), true).hasNext,
+    playbackCapabilities(
+      last({ enabled: true, contextTitle: null, upcoming: [] }),
+      true
+    ).hasNext
   ).toBe(false);
   expect(
     playbackCapabilities(
-      last({ enabled: true, contextTitle: "Series", upcoming: [{ id: "three" }] }),
-      true,
-    ).hasNext,
+      last({
+        enabled: true,
+        contextTitle: "Series",
+        upcoming: [{ id: "three" }],
+      }),
+      true
+    ).hasNext
   ).toBe(true);
   expect(
     playbackCapabilities(
-      last({ enabled: false, contextTitle: "Series", upcoming: [{ id: "three" }] }),
-      true,
-    ).hasNext,
+      last({
+        enabled: false,
+        contextTitle: "Series",
+        upcoming: [{ id: "three" }],
+      }),
+      true
+    ).hasNext
   ).toBe(false);
 });
 
@@ -89,7 +114,9 @@ test("relaxed captures can pause without seeking, while Live listeners retain th
         scheduled: true,
       }),
     });
-    expect(playbackCapabilities(capture, true).pausable).toBe(intent === "relaxed");
+    expect(playbackCapabilities(capture, true).pausable).toBe(
+      intent === "relaxed"
+    );
     expect(playbackCapabilities(capture, true).seekable).toBe(false);
   }
 });
@@ -100,19 +127,27 @@ test("an unseekable live stream or station pauses and resumes, as anything with 
     { id: "one", source: "radio:station", kind: "radio", endless: true },
   ]) {
     const queue = [entry];
-    expect(playbackCapabilities(state("playing", { queue }), true).pausable).toBe(true);
-    expect(playbackCapabilities(state("paused", { queue }), true).pausable).toBe(true);
+    expect(
+      playbackCapabilities(state("playing", { queue }), true).pausable
+    ).toBe(true);
+    expect(
+      playbackCapabilities(state("paused", { queue }), true).pausable
+    ).toBe(true);
   }
 });
 
 test("the bar's one line says why something can't play, not only that", () => {
   const line = (error: string) =>
-    statusLine(playbackStatus({ player: { status: "error", error } } as never, true));
+    statusLine(
+      playbackStatus({ player: { status: "error", error } } as never, true)
+    );
   expect(line("This is copy-protected, so Couch can't play it.")).toBe(
-    "This is copy-protected, so Couch can't play it",
+    "This is copy-protected, so Couch can't play it"
   );
   expect(line("The website refused to send this. Try again.")).toBe(
-    "The website refused to send this",
+    "The website refused to send this"
   );
-  expect(statusLine(playbackStatus({ player: { status: "playing" } } as never, true))).toBe("");
+  expect(
+    statusLine(playbackStatus({ player: { status: "playing" } } as never, true))
+  ).toBe("");
 });

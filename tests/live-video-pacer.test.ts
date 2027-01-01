@@ -29,7 +29,9 @@ test("the pacer presents a lone first frame at the next display tick and release
     },
   });
   const scope = {
-    onmessage: undefined as unknown as (event: { data: unknown }) => Promise<void>,
+    onmessage: undefined as unknown as (event: {
+      data: unknown;
+    }) => Promise<void>,
     requestAnimationFrame(callback: () => void) {
       tick = callback;
       return 1;
@@ -38,7 +40,9 @@ test("the pacer presents a lone first frame at the next display tick and release
     postMessage() {},
   };
   runInNewContext(code, { self: scope, ReadableStream, WritableStream });
-  const running = scope.onmessage({ data: { readable: input, writable: output } });
+  const running = scope.onmessage({
+    data: { readable: input, writable: output },
+  });
   await new Promise<void>((resolve) => setImmediate(resolve));
   expect(writes).toEqual([]);
   tick();

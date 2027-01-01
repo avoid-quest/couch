@@ -1,12 +1,14 @@
-import { useState } from "react";
-import { Square, Users } from "lucide-react";
 import { Button, Spinner } from "@avoid.quest/ui";
+import { Square, Users } from "lucide-react";
+import { useState } from "react";
+
+import { Pane } from "@/components/Pane";
 import { cn } from "@/lib/utils";
+
 import { Preview } from "./Preview";
 import { RunningShare } from "./RunningShare";
-import type { Sharing } from "./ShareControl";
-import { Pane } from "@/components/Pane";
 import { shareTitle } from "./share";
+import type { Sharing } from "./ShareControl";
 
 export function SharingPill({
   shared,
@@ -26,7 +28,11 @@ export function SharingPill({
     <div
       data-live-sharing
       data-tv-local-only
-      className={cn("glass flex min-w-0 items-center", isWide && "w-full", className)}
+      className={cn(
+        "glass flex min-w-0 items-center",
+        isWide && "w-full",
+        className
+      )}
     >
       <Pane
         data-tv-local-only
@@ -39,11 +45,14 @@ export function SharingPill({
             type="button"
             aria-label={`Sharing ${title}, ${count}`}
             title={`Sharing ${title}`}
-            className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md pr-2 pl-2 text-left text-body"
+            className="text-body flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md pr-2 pl-2 text-left"
           >
             <Preview
               sharing={sharing}
-              className={cn("h-8 shrink-0", sharing.source.video && "rounded-md")}
+              className={cn(
+                "h-8 shrink-0",
+                sharing.source.video && "rounded-md"
+              )}
             />
             <span
               data-share-title
@@ -51,14 +60,16 @@ export function SharingPill({
             >
               {title}
             </span>
-            <span className="flex shrink-0 items-center gap-1 text-meta text-muted-foreground tabular-nums">
+            <span className="text-meta text-muted-foreground flex shrink-0 items-center gap-1 tabular-nums">
               <Users aria-hidden="true" className="size-3.5" />
               {viewers.length}
             </span>
           </button>
         }
       >
-        {open && <RunningShare shared={shared} onClose={() => setOpen(false)} />}
+        {open && (
+          <RunningShare shared={shared} onClose={() => setOpen(false)} />
+        )}
       </Pane>
       <Button
         variant="ghost"

@@ -26,7 +26,7 @@ export async function lanInterfacePriorities() {
           "-NonInteractive",
           "-Command",
           "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; ConvertTo-Json -Compress -InputObject @(Get-NetAdapter | Select-Object Name, HardwareInterface, NdisPhysicalMedium, InterfaceType)",
-        ]),
+        ])
       );
       for (const adapter of adapters)
         priorities.set(
@@ -36,18 +36,25 @@ export async function lanInterfacePriorities() {
             : [1, 9].includes(adapter.NdisPhysicalMedium)
               ? 1
               : adapter.NdisPhysicalMedium === 14 ||
-                  (adapter.NdisPhysicalMedium === 0 && adapter.InterfaceType === 6)
+                  (adapter.NdisPhysicalMedium === 0 &&
+                    adapter.InterfaceType === 6)
                 ? 0
-                : 2,
+                : 2
         );
     } else if (process.platform === "darwin") {
-      const output = await run("/usr/sbin/networksetup", ["-listallhardwareports"]);
+      const output = await run("/usr/sbin/networksetup", [
+        "-listallhardwareports",
+      ]);
       for (const [, port, name] of output.matchAll(
-        /Hardware Port: ([^\r\n]+)\r?\nDevice: ([^\s]+)/g,
+        /Hardware Port: ([^\r\n]+)\r?\nDevice: ([^\s]+)/g
       )) {
         priorities.set(
           name!,
-          /Wi-Fi|AirPort/i.test(port!) ? 1 : /Ethernet|\bLAN\b/i.test(port!) ? 0 : 2,
+          /Wi-Fi|AirPort/i.test(port!)
+            ? 1
+            : /Ethernet|\bLAN\b/i.test(port!)
+              ? 0
+              : 2
         );
       }
     } else if (process.platform === "linux") {
@@ -60,7 +67,7 @@ export async function lanInterfacePriorities() {
               readFile(`${path}/type`, "utf8"),
               access(`${path}/wireless`).then(
                 () => true,
-                () => false,
+                () => false
               ),
             ]);
             priorities.set(
@@ -71,10 +78,10 @@ export async function lanInterfacePriorities() {
                   ? 3
                   : type.trim() === "1" && !/^DEVTYPE=/m.test(details)
                     ? 0
-                    : 2,
+                    : 2
             );
           } catch {}
-        }),
+        })
       );
     }
   } catch {}

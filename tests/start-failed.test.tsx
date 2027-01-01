@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
+
 import { renderToStaticMarkup } from "react-dom/server";
+
 import { StartFailed } from "../src/client/StartFailed";
 
 test("a first visit that breaks off says so, and can be tried again", () => {

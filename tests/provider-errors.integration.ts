@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createProviders } from "../src/server/providers/index";
 
 import { ExtractionError, UnavailableError } from "../src/server/media-errors";
+import { readProviderText } from "../src/server/providers/http";
+import { createProviders } from "../src/server/providers/index";
 import { createSession } from "../src/server/session";
 import { openStore } from "../src/server/store";
-import { readProviderText } from "../src/server/providers/http";
 
 test("the providers handler preserves a safe extraction error", async () => {
   const message = "This isn't available in your region.";
@@ -19,8 +19,8 @@ test("the providers handler preserves a safe extraction error", async () => {
   try {
     const response = await providers.handle(
       new Request(
-        "http://localhost/api/providers/bandcamp/items?url=https%3A%2F%2Fartist.bandcamp.com%2Ftrack%2Ftitle",
-      ),
+        "http://localhost/api/providers/bandcamp/items?url=https%3A%2F%2Fartist.bandcamp.com%2Ftrack%2Ftitle"
+      )
     );
     assert.equal(response.status, 502);
     assert.equal((await response.json()).error, message);
@@ -31,7 +31,9 @@ test("the providers handler preserves a safe extraction error", async () => {
 
 for (const error of [
   new Error("fetch failed: https://media.example/stream?signature=PRIVATE"),
-  Object.assign(new Error("https://media.example/?token=PRIVATE"), { name: "ExtractionError" }),
+  Object.assign(new Error("https://media.example/?token=PRIVATE"), {
+    name: "ExtractionError",
+  }),
 ]) {
   test("unknown exceptions and lookalikes stay generic; failures are retried", async () => {
     let calls = 0;
@@ -45,7 +47,7 @@ for (const error of [
     });
     const request = () =>
       new Request(
-        "http://localhost/api/providers/bandcamp/items?url=https%3A%2F%2Fartist.bandcamp.com%2Ftrack%2Ftitle",
+        "http://localhost/api/providers/bandcamp/items?url=https%3A%2F%2Fartist.bandcamp.com%2Ftrack%2Ftitle"
       );
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -68,13 +70,16 @@ test("a provider fetch timeout gets safe copy", async () => {
     databasePath: ":memory:",
     browse: {
       youtube: async () => {
-        throw new DOMException("https://private.example/?token=PRIVATE", "TimeoutError");
+        throw new DOMException(
+          "https://private.example/?token=PRIVATE",
+          "TimeoutError"
+        );
       },
     } as Parameters<typeof createProviders>[0]["browse"],
   });
   try {
     const response = await providers.handle(
-      new Request("http://localhost/api/providers/youtube/items"),
+      new Request("http://localhost/api/providers/youtube/items")
     );
     assert.equal(response.status, 502);
     assert.deepEqual(await response.json(), {
@@ -97,16 +102,16 @@ for (const declared of [false, true])
           cancelled = true;
         },
       }),
-      { headers: declared ? { "Content-Length": "9999999" } : {} },
+      { headers: declared ? { "Content-Length": "9999999" } : {} }
     );
     await assert.rejects(
       readProviderText(
         response,
         4 * 1024 * 1024,
         AbortSignal.timeout(12_000),
-        new Error("The provider returned too much data."),
+        new Error("The provider returned too much data.")
       ),
-      /The provider returned too much data\./,
+      /The provider returned too much data\./
     );
     assert.equal(cancelled, true);
   });
@@ -120,20 +125,31 @@ for (const lasting of [true, false])
       () => {},
       {
         resolveSource: async (entry) => {
-          if (entry.id === "two") return { source: "https://media.example/two.mp4" };
+          if (entry.id === "two")
+            return { source: "https://media.example/two.mp4" };
           throw lasting
-            ? new UnavailableError("This is copy-protected, so Couch can't play it.")
+            ? new UnavailableError(
+                "This is copy-protected, so Couch can't play it."
+              )
             : new ExtractionError("Couch can't play this page.");
         },
-      },
+      }
     );
     const settled = async (status: string) => {
-      for (let tick = 0; tick < 50 && session.state.player.status !== status; tick++)
+      for (
+        let tick = 0;
+        tick < 50 && session.state.player.status !== status;
+        tick++
+      )
         await new Promise<void>((resolve) => setImmediate(resolve));
       assert.equal(session.state.player.status, status);
     };
     try {
-      const entry = (id: string) => ({ id, title: id, source: `web:https://media.example/${id}` });
+      const entry = (id: string) => ({
+        id,
+        title: id,
+        source: `web:https://media.example/${id}`,
+      });
       session.command({ type: "enqueue", entry: entry("one"), playNow: true });
       await settled("error");
       assert.equal(!!session.state.player.lasting, lasting);

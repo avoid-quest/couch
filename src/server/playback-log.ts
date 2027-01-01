@@ -42,14 +42,18 @@ export function ffmpegErrorLog() {
     const lines = (partial + safe).split("\n");
     partial = lines.pop()!.slice(-4000);
     for (const line of lines) {
-      if (!line.includes("Parsed_ashowinfo")) log = (log + line + "\n").slice(-4000);
+      if (!line.includes("Parsed_ashowinfo"))
+        log = (log + line + "\n").slice(-4000);
     }
   };
   return {
     write: (text: string) => append(text),
     last: () => {
       append("", true);
-      return safePlaybackError((log + partial).trim().split("\n").at(-1) ?? "", 200);
+      return safePlaybackError(
+        (log + partial).trim().split("\n").at(-1) ?? "",
+        200
+      );
     },
   };
 }
@@ -59,19 +63,19 @@ export function logPlaybackError(
   where: string,
   source: string | undefined,
   message: string,
-  report = true,
+  report = true
 ) {
   if (report)
     reportPlaybackFailure(
       where,
       mediaAddress(source?.replace(/^web:/, "") ?? "").host,
-      safePlaybackError(message),
+      safePlaybackError(message)
     );
   console.log(
     `${new Date().toISOString()} player error ${id.slice(0, 8)} ${where} host=${hostOf(source)}: ${safePlaybackError(message)}`.replace(
       /[\p{Cc}\u2028\u2029]/gu,
-      " ",
-    ),
+      " "
+    )
   );
 }
 
@@ -83,6 +87,6 @@ export function logCrash(where: string, error: unknown) {
     lines
       .map((line) => redact(line))
       .join(" ")
-      .slice(0, 1000),
+      .slice(0, 1000)
   );
 }

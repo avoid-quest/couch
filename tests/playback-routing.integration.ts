@@ -1,11 +1,19 @@
 import assert from "node:assert/strict";
-import { test, type TestContext } from "node:test";
 import cp from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+
 import { AudioCodec, Roles, SendspinClient } from "@sonn-audio/node-sendspin";
+
 import { helper, startHelpers } from "../src/server/helpers";
 import { catalogueTransport } from "../src/server/providers/http";
 import { openStore } from "../src/server/store";
@@ -27,7 +35,7 @@ process.stderr.write('Duration: 00:01:00.00\\n');
 setInterval(() => fs.writeSync(3, Buffer.alloc(19200)), 100);
 process.stdin.resume();
 `,
-    { mode: 0o755 },
+    { mode: 0o755 }
   );
   startHelpers(join(directory, "helpers"));
   await helper("ffmpeg");
@@ -47,13 +55,14 @@ process.stdin.resume();
       assert.deepEqual(
         forcedPlayback,
         { children: [], workers: [] },
-        "playback children and workers must stop before forced cleanup",
+        "playback children and workers must stop before forced cleanup"
       );
     },
   };
 }
 
-const upstream = (source: string) => new URL(source).searchParams.get("url") ?? source;
+const upstream = (source: string) =>
+  new URL(source).searchParams.get("url") ?? source;
 
 test("a broadcast saved while live seeks on two speakers after it becomes a recording", async (t) => {
   const f = await webFixture(t);
@@ -78,9 +87,15 @@ test("a broadcast saved while live seeks on two speakers after it becomes a reco
     await until(() => receiver.state.player.status === "playing");
     assert.equal(receiver.state.queue[0]?.endless, false);
     await f.speaker(2);
-    const join = await receiver.command({ type: "output", deviceId: other.id, level: 50 });
+    const join = await receiver.command({
+      type: "output",
+      deviceId: other.id,
+      level: 50,
+    });
     assert.ok(join.ok, join.error);
-    await until(() => f.heard(2) > 0 && receiver.state.player.status === "playing");
+    await until(
+      () => f.heard(2) > 0 && receiver.state.player.status === "playing"
+    );
     assert.equal(receiver.state.controls?.seek, true);
   } finally {
     await f.close();
@@ -93,11 +108,15 @@ test("a video whose phone left while Core resolved it says so, and plays once th
     const { fetch } = catalogueTransport,
       asked = Promise.withResolvers<void>(),
       answer = Promise.withResolvers<void>();
-    t.mock.method(catalogueTransport, "fetch", async (...request: Parameters<typeof fetch>) => {
-      asked.resolve();
-      await answer.promise;
-      return fetch(...request);
-    });
+    t.mock.method(
+      catalogueTransport,
+      "fetch",
+      async (...request: Parameters<typeof fetch>) => {
+        asked.resolve();
+        await answer.promise;
+        return fetch(...request);
+      }
+    );
     const phone = await f.connect(2, "&video=1&audio=1&vp9=1");
     void phone.command({
       type: "enqueueWeb",
@@ -109,10 +128,15 @@ test("a video whose phone left while Core resolved it says so, and plays once th
     await asked.promise;
     phone.socket.close();
     await until(
-      () => !f.receiver.state.devices.some(({ id, online }) => id === phone.id && online),
+      () =>
+        !f.receiver.state.devices.some(
+          ({ id, online }) => id === phone.id && online
+        )
     );
     answer.resolve();
-    await until(() => f.receiver.state.playbacks!.some(({ status }) => status === "unavailable"));
+    await until(() =>
+      f.receiver.state.playbacks!.some(({ status }) => status === "unavailable")
+    );
     const back = await f.connect(2, "&video=1&audio=1&vp9=1");
     assert.equal(back.state.player.error, "Other is offline.");
     back.report({ playbackId: null, status: "idle", error: null });
@@ -142,13 +166,20 @@ for (const [when, secondsLater, status] of [
       });
       assert.ok(play.ok, play.error);
       await until(() => !!phone.load());
-      phone.report({ status: "error", position: 0, error: "This media couldn't load." });
+      phone.report({
+        status: "error",
+        position: 0,
+        error: "This media couldn't load.",
+      });
       await until(() => phone.state.player.status === "error");
       const { now } = Date;
       t.mock.method(Date, "now", () => now() + secondsLater * 1000);
       phone.socket.close();
       await until(
-        () => !f.receiver.state.devices.some(({ id, online }) => id === phone.id && online),
+        () =>
+          !f.receiver.state.devices.some(
+            ({ id, online }) => id === phone.id && online
+          )
       );
       const back = await f.connect(2, "&video=1&audio=1&vp9=1");
       assert.equal(back.state.player.status, status);
@@ -172,10 +203,15 @@ test(
     t.after(async () => {
       try {
         await client?.disconnect();
-        if (fixture) assert.deepEqual(await fixture.close(), { children: [], workers: [] });
+        if (fixture)
+          assert.deepEqual(await fixture.close(), {
+            children: [],
+            workers: [],
+          });
       } finally {
         origin?.closeAllConnections();
-        if (origin) await new Promise<void>((resolve) => origin!.close(() => resolve()));
+        if (origin)
+          await new Promise<void>((resolve) => origin!.close(() => resolve()));
         rmSync(directory, { recursive: true, force: true });
       }
     });
@@ -204,8 +240,16 @@ test(
     ]);
     const expected = cp.execFileSync(
       ffmpeg,
-      ["-v", "error", "-i", join(directory, "tone.m3u8"), "-f", "s16le", "pipe:1"],
-      { maxBuffer: 4_000_000 },
+      [
+        "-v",
+        "error",
+        "-i",
+        join(directory, "tone.m3u8"),
+        "-f",
+        "s16le",
+        "pipe:1",
+      ],
+      { maxBuffer: 4_000_000 }
     );
     let interrupted = false;
     let resumed = false;
@@ -219,13 +263,16 @@ test(
       const bytes = complete.subarray(from, to + 1);
       if (range) {
         response.statusCode = 206;
-        response.setHeader("Content-Range", `bytes ${from}-${to}/${complete.length}`);
+        response.setHeader(
+          "Content-Range",
+          `bytes ${from}-${to}/${complete.length}`
+        );
       }
       response.setHeader("ETag", JSON.stringify(path));
       response.setHeader("Accept-Ranges", "bytes");
       response.setHeader(
         "Content-Type",
-        path.endsWith(".m3u8") ? "application/vnd.apple.mpegurl" : "video/mp2t",
+        path.endsWith(".m3u8") ? "application/vnd.apple.mpegurl" : "video/mp2t"
       );
       response.setHeader("Content-Length", bytes.length);
       if (path.endsWith("segment06.ts") && !interrupted) {
@@ -238,24 +285,38 @@ test(
       }
     });
     origin = server;
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve)
+    );
     const address = server.address();
     assert.ok(address && typeof address === "object");
     const source = `http://127.0.0.1:${address.port}/tone.m3u8`;
-    const f = await liveFixture({ media: { ffmpeg, recording: new Uint8Array() } });
+    const f = await liveFixture({
+      media: { ffmpeg, recording: new Uint8Array() },
+    });
     fixture = f;
     const identity = f.identities[1]!;
     const frames: Buffer[] = [];
     let received = 0;
-    const speaker = new SendspinClient(identity.id, "Programme speaker", [Roles.PLAYER], {
-      playerSupport: {
-        supported_formats: [
-          { codec: AudioCodec.PCM, channels: 2, sample_rate: 48_000, bit_depth: 16 },
-        ],
-        buffer_capacity: 2_000_000,
-        supported_commands: [],
-      },
-    });
+    const speaker = new SendspinClient(
+      identity.id,
+      "Programme speaker",
+      [Roles.PLAYER],
+      {
+        playerSupport: {
+          supported_formats: [
+            {
+              codec: AudioCodec.PCM,
+              channels: 2,
+              sample_rate: 48_000,
+              bit_depth: 16,
+            },
+          ],
+          buffer_capacity: 2_000_000,
+          supported_commands: [],
+        },
+      }
+    );
     client = speaker;
     speaker.addAudioChunkListener((_timestamp, bytes) => {
       received += bytes.length;
@@ -263,7 +324,7 @@ test(
     });
     await speaker.connect(
       `${f.hub.origin.replace("http:", "ws:")}/api/audio/${identity.token}/sendspin`,
-      { timeoutMs: 3_000 },
+      { timeoutMs: 3_000 }
     );
     await f.receiver.command({
       type: "enqueue",
@@ -276,8 +337,14 @@ test(
     await until(() => f.receiver.state.player.status === "playing");
     const other = await f.connect(2, "&video=1&audio=1");
     assert.equal(
-      (await f.receiver.command({ type: "output", deviceId: other.id, picture: true })).ok,
-      true,
+      (
+        await f.receiver.command({
+          type: "output",
+          deviceId: other.id,
+          picture: true,
+        })
+      ).ok,
+      true
     );
     for (const id of ["first", "next"]) {
       if (id === "next") {
@@ -294,7 +361,7 @@ test(
               playNow: true,
             })
           ).ok,
-          true,
+          true
         );
       }
       await until(() => !!release);
@@ -302,20 +369,28 @@ test(
       release!();
       const deadline = Date.now() + 15_000;
       while (received < expected.length) {
-        assert.notEqual(f.receiver.state.player.status, "error", f.receiver.state.player.error);
+        assert.notEqual(
+          f.receiver.state.player.status,
+          "error",
+          f.receiver.state.player.error
+        );
         assert.ok(
           Date.now() < deadline,
-          `the recovered programme did not finish: ${JSON.stringify({ status: f.receiver.state.player.status, bytes: received, expected: expected.length, resumed })}`,
+          `the recovered programme did not finish: ${JSON.stringify({ status: f.receiver.state.player.status, bytes: received, expected: expected.length, resumed })}`
         );
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
-      assert.equal(resumed, true, "the missing segment bytes must be requested");
+      assert.equal(
+        resumed,
+        true,
+        "the missing segment bytes must be requested"
+      );
       assert.ok(
         Buffer.concat(frames).equals(expected),
-        "shared HLS lost or repeated decoded samples",
+        "shared HLS lost or repeated decoded samples"
       );
     }
-  },
+  }
 );
 
 test(
@@ -326,14 +401,22 @@ test(
     try {
       await f.receiver.command({
         type: "enqueue",
-        entry: { id: "seed", title: "Seed", source: `${f.hub.origin}/api/health` },
+        entry: {
+          id: "seed",
+          title: "Seed",
+          source: `${f.hub.origin}/api/health`,
+        },
         playNow: true,
         deviceId: f.receiver.id,
       });
       await until(() => !!f.receiver.load());
       f.receiver.report();
       await until(() => f.receiver.state.player.status === "playing");
-      await f.receiver.command({ type: "output", deviceId: f.receiver.id, level: 0 });
+      await f.receiver.command({
+        type: "output",
+        deviceId: f.receiver.id,
+        level: 0,
+      });
       await f.receiver.command({
         type: "enqueue",
         entry: {
@@ -345,36 +428,49 @@ test(
       });
       await until(
         () =>
-          f.receiver.load()?.playbackId === f.receiver.state.player.playbackId &&
-          f.receiver.state.currentEntryId === "programme",
+          f.receiver.load()?.playbackId ===
+            f.receiver.state.player.playbackId &&
+          f.receiver.state.currentEntryId === "programme"
       );
       f.receiver.report({ position: 13, duration: 60, seekable: true });
       await until(() => f.receiver.state.player.position === 13);
       const playbackId = f.receiver.state.player.playbackId!;
       const other = await f.connect(2, "&video=1&audio=1");
-      await f.receiver.command({ type: "output", deviceId: other.id, picture: true });
+      await f.receiver.command({
+        type: "output",
+        deviceId: other.id,
+        picture: true,
+      });
       await until(() => f.receiver.state.player.timeline?.mapping === "media");
       assert.equal(
         f.receiver.state.outputs?.some((output) => output.sound),
-        false,
+        false
       );
       const resolutions = f.youtube.runs.length,
         sounds = f.youtube.sounds().length;
       await f.speaker(2);
-      const joined = await f.receiver.command({ type: "output", deviceId: other.id, level: 80 });
+      const joined = await f.receiver.command({
+        type: "output",
+        deviceId: other.id,
+        level: 80,
+      });
       assert.equal(joined.ok, true, joined.error ?? "");
       await until(() => f.youtube.runs.length > resolutions);
       await until(() => f.youtube.sounds().length > sounds);
       await until(() => f.heard(2) > 0);
       assert.equal(f.receiver.state.player.playbackId, playbackId);
       assert.ok(f.receiver.state.player.position >= 13);
-      const paused = await f.receiver.command({ type: "pause", playbackId, paused: true });
+      const paused = await f.receiver.command({
+        type: "pause",
+        playbackId,
+        paused: true,
+      });
       assert.equal(paused.ok, true, paused.error ?? "");
       await until(() => f.receiver.state.player.status === "paused");
     } finally {
       await f.close();
     }
-  },
+  }
 );
 
 for (const restored of ["sound", "picture"] as const)
@@ -386,7 +482,11 @@ for (const restored of ["sound", "picture"] as const)
       try {
         await f.receiver.command({
           type: "enqueue",
-          entry: { id: "seed", title: "Seed", source: `${f.hub.origin}/api/health` },
+          entry: {
+            id: "seed",
+            title: "Seed",
+            source: `${f.hub.origin}/api/health`,
+          },
           playNow: true,
           deviceId: f.receiver.id,
         });
@@ -409,8 +509,9 @@ for (const restored of ["sound", "picture"] as const)
         });
         await until(
           () =>
-            f.receiver.load()?.playbackId === f.receiver.state.player.playbackId &&
-            f.receiver.state.currentEntryId === "programme",
+            f.receiver.load()?.playbackId ===
+              f.receiver.state.player.playbackId &&
+            f.receiver.state.currentEntryId === "programme"
         );
         const loaded = f.receiver.load()!,
           playback = f.receiver.state.playback;
@@ -418,7 +519,7 @@ for (const restored of ["sound", "picture"] as const)
           upstream(loaded.source),
           restored === "sound"
             ? "https://cdn.googlevideo.com/video-only.mp4"
-            : "https://cdn.googlevideo.com/audio.m4a",
+            : "https://cdn.googlevideo.com/audio.m4a"
         );
         assert.equal(loaded.audioSource, undefined);
         f.receiver.report({
@@ -437,7 +538,14 @@ for (const restored of ["sound", "picture"] as const)
               language: "en",
               selected: false,
             },
-            { id: "a1", kind: "audio", index: 1, label: "Italian", language: "it", selected: true },
+            {
+              id: "a1",
+              kind: "audio",
+              index: 1,
+              label: "Italian",
+              language: "it",
+              selected: true,
+            },
             {
               id: "s0",
               kind: "subtitle",
@@ -451,7 +559,11 @@ for (const restored of ["sound", "picture"] as const)
         await until(() => f.receiver.state.player.status === "paused");
         await f.receiver.command({
           type: "enqueue",
-          entry: { id: "next", title: "Next", source: `${f.hub.origin}/api/health` },
+          entry: {
+            id: "next",
+            title: "Next",
+            source: `${f.hub.origin}/api/health`,
+          },
         });
         const queue = f.receiver.state.queue.map((entry) => entry.id),
           resolutions = f.youtube.runs.length;
@@ -465,10 +577,16 @@ for (const restored of ["sound", "picture"] as const)
         assert.equal(
           f.youtube.runs.length,
           resolutions + 1,
-          "a resolver cannot restore a channel it was never asked for",
+          "a resolver cannot restore a channel it was never asked for"
         );
-        assert.equal(upstream(fresh.source), "https://cdn.googlevideo.com/video-only.mp4");
-        assert.equal(upstream(fresh.audioSource!), "https://cdn.googlevideo.com/audio.m4a");
+        assert.equal(
+          upstream(fresh.source),
+          "https://cdn.googlevideo.com/video-only.mp4"
+        );
+        assert.equal(
+          upstream(fresh.audioSource!),
+          "https://cdn.googlevideo.com/audio.m4a"
+        );
         assert.deepEqual(fresh.output, { picture: true, sound: true });
         assert.equal(fresh.playbackId, loaded.playbackId);
         assert.equal(fresh.startPosition, 13);
@@ -480,10 +598,10 @@ for (const restored of ["sound", "picture"] as const)
         assert.equal(f.receiver.state.playback, playback);
         assert.deepEqual(
           f.receiver.state.queue.map((entry) => entry.id),
-          queue,
+          queue
         );
       } finally {
         await f.close();
       }
-    },
+    }
   );

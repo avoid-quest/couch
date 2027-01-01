@@ -9,8 +9,13 @@ export const toneBands = ({ bass, treble }: Tone = { bass: 0, treble: 0 }) =>
 
 export const toneFilter = (tone: Tone) =>
   toneBands(tone)
-    .map(({ type, frequency, gain }) => `${type}=f=${frequency}:g=${gain}:t=s:w=1:r=f32`)
+    .map(
+      ({ type, frequency, gain }) =>
+        `${type}=f=${frequency}:g=${gain}:t=s:w=1:r=f32`
+    )
     .join(",");
 
-export const heldBack = (volume: number, { bass, treble }: Tone = { bass: 0, treble: 0 }) =>
-  volume * 10 ** ((-Math.max(0, bass, treble) * volume) / 100 / 20);
+export const heldBack = (
+  volume: number,
+  { bass, treble }: Tone = { bass: 0, treble: 0 }
+) => volume * 10 ** ((-Math.max(0, bass, treble) * volume) / 100 / 20);

@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { test } from "node:test";
-import { WebSocket } from "ws";
+
 import {
   AudioCodec,
   beginClientHandshake,
@@ -11,6 +11,8 @@ import {
   Roles,
   SendspinClient,
 } from "@sonn-audio/node-sendspin";
+import { WebSocket } from "ws";
+
 import { liveFixture, until } from "./live-input.fixture";
 
 test(
@@ -18,7 +20,10 @@ test(
   { timeout: 10_000 },
   async (t) => {
     const f = await liveFixture({
-        media: { ffmpeg: process.env.COUCH_TEST_FFMPEG ?? "ffmpeg", recording: new Uint8Array() },
+        media: {
+          ffmpeg: process.env.COUCH_TEST_FFMPEG ?? "ffmpeg",
+          recording: new Uint8Array(),
+        },
       }),
       identity = f.identities[0]!;
     t.after(() => f.close());
@@ -29,8 +34,13 @@ test(
     for (const window of [host, otherHost]) {
       assert.equal(window.socket.readyState, WebSocket.OPEN);
       assert.equal(
-        (await window.command({ type: "sharing", sharing: { audio: true, video: false } })).ok,
-        true,
+        (
+          await window.command({
+            type: "sharing",
+            sharing: { audio: true, video: false },
+          })
+        ).ok,
+        true
       );
     }
     assert.equal(
@@ -45,7 +55,7 @@ test(
           audioDelivery: "pcm",
         })
       ).ok,
-      true,
+      true
     );
     const capture = await f.streamCapture(f.publisher, "rebound-capture");
     t.after(() => capture.stop());
@@ -54,31 +64,45 @@ test(
     assert.equal(
       JSON.parse(String((await clock)[0])).type,
       "clock",
-      "the upload reaches the worker before rebinding",
+      "the upload reaches the worker before rebinding"
     );
     assert.equal(capture.upload.readyState, WebSocket.OPEN);
     const oldId = identity.id;
     identity.id = Identity.generate().peerId;
     const rebound = await f.connect(0);
     assert.equal(rebound.id, identity.id);
-    assert.equal((await f.api("/api/devices/me")).status, 200, "rebinding preserves the token");
+    assert.equal(
+      (await f.api("/api/devices/me")).status,
+      200,
+      "rebinding preserves the token"
+    );
     await until(
       () =>
         f.publisher.socket.readyState === WebSocket.CLOSED &&
-        capture.upload.readyState === WebSocket.CLOSED,
+        capture.upload.readyState === WebSocket.CLOSED
     ).catch(() =>
       assert.deepEqual(
-        { control: f.publisher.socket.readyState, upload: capture.upload.readyState },
+        {
+          control: f.publisher.socket.readyState,
+          upload: capture.upload.readyState,
+        },
         { control: WebSocket.CLOSED, upload: WebSocket.CLOSED },
-        "the old control connection and active capture upload must close after rebinding",
-      ),
+        "the old control connection and active capture upload must close after rebinding"
+      )
     );
-    assert.ok(!rebound.state.liveSources?.some((source) => source.deviceId === oldId));
+    assert.ok(
+      !rebound.state.liveSources?.some((source) => source.deviceId === oldId)
+    );
     for (const window of [host, otherHost]) {
       assert.equal(window.socket.readyState, WebSocket.OPEN);
       assert.equal(
-        (await window.command({ type: "sharing", sharing: { audio: true, video: false } })).ok,
-        true,
+        (
+          await window.command({
+            type: "sharing",
+            sharing: { audio: true, video: false },
+          })
+        ).ok,
+        true
       );
     }
     const refused = new WebSocket(capture.upload.url, { origin: f.hub.origin });
@@ -92,8 +116,12 @@ test(
         resolve(response.statusCode!);
       });
     });
-    assert.equal(status, 403, "old capture credentials cannot open another upload");
-  },
+    assert.equal(
+      status,
+      403,
+      "old capture credentials cannot open another upload"
+    );
+  }
 );
 
 test(
@@ -105,7 +133,12 @@ test(
     const player = new SendspinClient(identity.id, "Receiver", [Roles.PLAYER], {
       playerSupport: {
         supported_formats: [
-          { codec: AudioCodec.PCM, sample_rate: 48000, channels: 2, bit_depth: 16 },
+          {
+            codec: AudioCodec.PCM,
+            sample_rate: 48000,
+            channels: 2,
+            bit_depth: 16,
+          },
         ],
         buffer_capacity: 65536,
         supported_commands: [],
@@ -116,12 +149,15 @@ test(
       await f.close();
     });
     await player.connect(
-      `${f.hub.origin.replace("http:", "ws:")}/api/audio/${identity.token}/sendspin`,
+      `${f.hub.origin.replace("http:", "ws:")}/api/audio/${identity.token}/sendspin`
     );
     assert.equal(player.isConnected, true);
-    assert.equal((await f.api("/api/settings/sharing", { enabled: false })).status, 200);
+    assert.equal(
+      (await f.api("/api/settings/sharing", { enabled: false })).status,
+      200
+    );
     await until(() => !player.isConnected);
-  },
+  }
 );
 
 test(
@@ -131,7 +167,7 @@ test(
     const f = await liveFixture(),
       identity = f.identities[1]!;
     const socket = new WebSocket(
-      `${f.hub.origin.replace("http:", "ws:")}/api/audio/${identity.token}/sendspin`,
+      `${f.hub.origin.replace("http:", "ws:")}/api/audio/${identity.token}/sendspin`
     );
     socket.on("error", () => {});
     t.after(async () => {
@@ -141,7 +177,10 @@ test(
     await once(socket, "open");
     const greeting = once(socket, "message");
     socket.send(
-      beginClientHandshake({ identity: identity.key, suite: "25519_AESGCM_SHA256" }).clientInit,
+      beginClientHandshake({
+        identity: identity.key,
+        suite: "25519_AESGCM_SHA256",
+      }).clientInit
     );
     await greeting;
     const closed = await Promise.race([
@@ -154,9 +193,9 @@ test(
     assert.equal(
       closed,
       true,
-      "the deadline must cover the complete handshake, not just its first frame",
+      "the deadline must cover the complete handshake, not just its first frame"
     );
-  },
+  }
 );
 
 test(
@@ -165,40 +204,57 @@ test(
   async (t) => {
     const f = await liveFixture(),
       identity = f.identities[0]!;
-    const player = new SendspinClient(identity.id, "Publisher", [Roles.PLAYER], {
-      playerSupport: {
-        supported_formats: [
-          { codec: AudioCodec.PCM, sample_rate: 48000, channels: 2, bit_depth: 16 },
-        ],
-        buffer_capacity: 65536,
-        supported_commands: [],
-      },
-    });
+    const player = new SendspinClient(
+      identity.id,
+      "Publisher",
+      [Roles.PLAYER],
+      {
+        playerSupport: {
+          supported_formats: [
+            {
+              codec: AudioCodec.PCM,
+              sample_rate: 48000,
+              channels: 2,
+              bit_depth: 16,
+            },
+          ],
+          buffer_capacity: 65536,
+          supported_commands: [],
+        },
+      }
+    );
     t.after(async () => {
       await player.disconnect();
       await f.close();
     });
     await player.connect(
-      `${f.hub.origin.replace("http:", "ws:")}/api/audio/${identity.token}/sendspin`,
+      `${f.hub.origin.replace("http:", "ws:")}/api/audio/${identity.token}/sendspin`
     );
     await f.publish("old-token-publication", "microphone");
     const paired = await fetch(`${f.hub.origin}/api/pair`, {
       method: "POST",
       headers: { Origin: f.hub.origin, "Content-Type": "application/json" },
-      body: JSON.stringify({ code: f.hub.pairingCode, id: identity.id, name: "Publisher" }),
+      body: JSON.stringify({
+        code: f.hub.pairingCode,
+        id: identity.id,
+        name: "Publisher",
+      }),
     });
     assert.equal(paired.status, 200);
     assert.equal(
       (await f.api("/api/devices/me")).status,
       401,
-      "the old bearer token is already invalid",
+      "the old bearer token is already invalid"
     );
     await until(() => !player.isConnected);
     await until(() => f.publisher.socket.readyState === WebSocket.CLOSED);
     await until(
-      () => !f.receiver.state.liveSources?.some((source) => source.id === "old-token-publication"),
+      () =>
+        !f.receiver.state.liveSources?.some(
+          (source) => source.id === "old-token-publication"
+        )
     );
-  },
+  }
 );
 
 test(
@@ -224,26 +280,37 @@ test(
     assert.doesNotMatch(
       cookie,
       /Domain=|Max-Age=|Expires=/i,
-      "the cookie is host-only and lasts for the browser session",
+      "the cookie is host-only and lasts for the browser session"
     );
-    assert.equal((await authorize({ Origin: "https://evil.example" })).status, 403);
-    const wrongHost = await new Promise<number | undefined>((resolve, reject) => {
-      const request = httpRequest(
-        `${f.hub.origin}/api/audio/session`,
-        {
-          method: "POST",
-          headers: { Host: "evil.example", Authorization: `Bearer ${identity.token}` },
-        },
-        (response) => {
-          response.resume();
-          resolve(response.statusCode);
-        },
-      );
-      request.on("error", reject);
-      request.end();
-    });
+    assert.equal(
+      (await authorize({ Origin: "https://evil.example" })).status,
+      403
+    );
+    const wrongHost = await new Promise<number | undefined>(
+      (resolve, reject) => {
+        const request = httpRequest(
+          `${f.hub.origin}/api/audio/session`,
+          {
+            method: "POST",
+            headers: {
+              Host: "evil.example",
+              Authorization: `Bearer ${identity.token}`,
+            },
+          },
+          (response) => {
+            response.resume();
+            resolve(response.statusCode);
+          }
+        );
+        request.on("error", reject);
+        request.end();
+      }
+    );
     assert.equal(wrongHost, 403);
-    assert.equal((await authorize({ Authorization: "Bearer invalid" })).status, 401);
+    assert.equal(
+      (await authorize({ Authorization: "Bearer invalid" })).status,
+      401
+    );
     const secureCookie = await new Promise<string>((resolve, reject) => {
       const request = httpsRequest(
         `${f.hub.origin.replace("http:", "https:")}/api/audio/session`,
@@ -255,7 +322,7 @@ test(
         (response) => {
           response.resume();
           resolve(response.headers["set-cookie"]?.[0] ?? "");
-        },
+        }
       );
       request.on("error", reject);
       request.end();
@@ -263,7 +330,10 @@ test(
     assert.match(secureCookie, /; Secure$/);
     const upgrade = (path: string, headers: Record<string, string> = {}) =>
       new Promise<number>((resolve) => {
-        const socket = new WebSocket(`${f.hub.origin.replace("http:", "ws:")}${path}`, { headers });
+        const socket = new WebSocket(
+          `${f.hub.origin.replace("http:", "ws:")}${path}`,
+          { headers }
+        );
         sockets.push(socket);
         socket.once("open", () => resolve(101));
         socket.on("error", () => resolve(0));
@@ -276,12 +346,18 @@ test(
     assert.equal(await upgrade("/sendspin"), 401);
     const headers = { Cookie: cookie.split(";")[0]! };
     for (const path of ["/sendspin", `/api/audio/${identity.token}/sendspin`]) {
-      assert.equal(await upgrade(path, { ...headers, Origin: "https://evil.example" }), 403);
-      assert.equal(await upgrade(path, { ...headers, Host: "evil.example" }), 403);
+      assert.equal(
+        await upgrade(path, { ...headers, Origin: "https://evil.example" }),
+        403
+      );
+      assert.equal(
+        await upgrade(path, { ...headers, Host: "evil.example" }),
+        403
+      );
       assert.equal(
         await upgrade(path, headers),
         101,
-        "non-browser clients may omit Origin but still need their token",
+        "non-browser clients may omit Origin but still need their token"
       );
     }
     assert.equal(
@@ -291,14 +367,14 @@ test(
           headers: { Authorization: `Bearer ${"h".repeat(64)}` },
         })
       ).status,
-      200,
+      200
     );
     assert.equal(
       await upgrade("/sendspin", headers),
       401,
-      "revocation also invalidates a retained cookie",
+      "revocation also invalidates a retained cookie"
     );
-  },
+  }
 );
 
 test(
@@ -308,7 +384,7 @@ test(
     const f = await liveFixture(),
       identity = f.identities[1]!;
     const socket = new WebSocket(
-      `${f.hub.origin.replace("http:", "ws:")}/api/audio/${identity.token}/sendspin`,
+      `${f.hub.origin.replace("http:", "ws:")}/api/audio/${identity.token}/sendspin`
     );
     socket.on("error", () => {});
     t.after(async () => {
@@ -321,24 +397,36 @@ test(
     socket.send(
       JSON.stringify({
         type: "client/hello",
-        payload: { client_id: f.identities[0]!.id, version: 1, supported_roles: ["controller@v1"] },
-      }),
+        payload: {
+          client_id: f.identities[0]!.id,
+          version: 1,
+          supported_roles: ["controller@v1"],
+        },
+      })
     );
     await once(socket, "close");
     assert.deepEqual(received, []);
-  },
+  }
 );
 
-test("after twenty wrong codes pairing waits, whoever tries", { timeout: 10_000 }, async (t) => {
-  const f = await liveFixture();
-  t.after(() => f.close());
-  const body = { code: "wrong", id: Identity.generate().peerId, name: "Unpaired" };
-  for (let attempt = 0; attempt < 21; attempt++) {
-    const response = await fetch(`${f.hub.origin}/api/pair`, {
-      method: "POST",
-      headers: { Origin: f.hub.origin, "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    assert.equal(response.status, attempt < 20 ? 401 : 429);
+test(
+  "after twenty wrong codes pairing waits, whoever tries",
+  { timeout: 10_000 },
+  async (t) => {
+    const f = await liveFixture();
+    t.after(() => f.close());
+    const body = {
+      code: "wrong",
+      id: Identity.generate().peerId,
+      name: "Unpaired",
+    };
+    for (let attempt = 0; attempt < 21; attempt++) {
+      const response = await fetch(`${f.hub.origin}/api/pair`, {
+        method: "POST",
+        headers: { Origin: f.hub.origin, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      assert.equal(response.status, attempt < 20 ? 401 : 429);
+    }
   }
-});
+);

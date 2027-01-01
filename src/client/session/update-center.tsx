@@ -1,3 +1,4 @@
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
   useContext,
@@ -6,7 +7,7 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+
 import type { HelperUpdates } from "../../shared/helper-updates";
 import {
   UPDATE_INTERRUPTS_PLAYBACK,
@@ -16,12 +17,12 @@ import {
   type UpdateTarget,
 } from "../../shared/updates";
 import { ApiError, apiJson, apiSend } from "../api/client";
+import { errorText } from "../error-text";
+import { notice } from "../toasts";
 import { deviceId, useLocalDeviceName } from "./device-id";
 import { couchApp } from "./native-context";
 import { updateApp } from "./native-updates";
-import { notice } from "../toasts";
 import { useSessionGate } from "./session-context";
-import { errorText } from "../error-text";
 import {
   batchActive,
   batchLifetime,
@@ -60,15 +61,22 @@ const UpdateCenterContext = createContext<UpdateCenterValue | null>(null);
 
 export function useUpdateCenter() {
   const value = useContext(UpdateCenterContext);
-  if (!value) throw new Error("useUpdateCenter must be used inside UpdateCenterProvider.");
+  if (!value)
+    throw new Error(
+      "useUpdateCenter must be used inside UpdateCenterProvider."
+    );
   return value;
 }
 
 export function UpdateCenterProvider({ children }: PropsWithChildren) {
   const { credentials, details, identity } = useSessionGate();
-  const origin = credentials?.origin ?? (typeof location === "undefined" ? "" : location.origin);
+  const origin =
+    credentials?.origin ??
+    (typeof location === "undefined" ? "" : location.origin);
   const installation =
-    credentials?.installationId ?? details?.installationId ?? `local:${deviceId()}`;
+    credentials?.installationId ??
+    details?.installationId ??
+    `local:${deviceId()}`;
   const storageKey = updateBatchKey(origin, installation, deviceId());
   return (
     <UpdateCenterSession
@@ -105,15 +113,22 @@ const pause = (signal: AbortSignal) =>
     signal.addEventListener("abort", aborted, { once: true });
   });
 
-function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ storageKey: string }>) {
-  const { credentials, identity, localHost, connected, details } = useSessionGate();
+function UpdateCenterSession({
+  children,
+  storageKey,
+}: PropsWithChildren<{ storageKey: string }>) {
+  const { credentials, identity, localHost, connected, details } =
+    useSessionGate();
   const canMaintain =
-    !!credentials && (identity?.authority === "host" || identity?.authority === "administrator");
+    !!credentials &&
+    (identity?.authority === "host" || identity?.authority === "administrator");
   const client = useQueryClient();
   const name = useLocalDeviceName();
   const [local, setLocal] = useState<UpdateState>();
   const [localError, setLocalError] = useState<string>();
-  const [actionErrors, setActionErrors] = useState<Record<string, string | undefined>>({});
+  const [actionErrors, setActionErrors] = useState<
+    Record<string, string | undefined>
+  >({});
   const [helperActionError, setHelperActionError] = useState<string>();
   const [checking, setChecking] = useState(false);
   const [running, setRunning] = useState(false);
@@ -132,7 +147,9 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
   const active = batchActive(batch);
   const clearActionError = (id: string, next: UpdateState) => {
     if (!next.error && next.status !== "error")
-      setActionErrors((errors) => (errors[id] ? { ...errors, [id]: undefined } : errors));
+      setActionErrors((errors) =>
+        errors[id] ? { ...errors, [id]: undefined } : errors
+      );
   };
   const updateBatch = (next: UpdateBatch | null) => {
     batchRef.current = next;
@@ -165,8 +182,9 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
         if (!disposed && revision === localRevision.current) receive(next);
       },
       (error) => {
-        if (!disposed && revision === localRevision.current) setLocalError(errorText(error));
-      },
+        if (!disposed && revision === localRevision.current)
+          setLocalError(errorText(error));
+      }
     );
     return () => {
       disposed = true;
@@ -185,11 +203,14 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
   const remote = canMaintain
     ? (
         discovery.data ??
-        (details?.updates ? [{ id: "host", name: details.name, tv: !!details.tvPresentation }] : [])
+        (details?.updates
+          ? [{ id: "host", name: details.name, tv: !!details.tvPresentation }]
+          : [])
       ).filter(
         (target) =>
           !couchApp?.updates ||
-          (target.id !== identity?.device?.id && !(target.id === "host" && localHost)),
+          (target.id !== identity?.device?.id &&
+            !(target.id === "host" && localHost))
       )
     : [];
   for (const item of batch?.items ?? []) {
@@ -206,9 +227,13 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
       queryKey: ["updates", target.id],
       enabled: connected,
       queryFn: async ({ signal }: { signal: AbortSignal }) => {
-        const next = await apiJson<UpdateState>(credentials!, `/api/updates${suffix(target.id)}`, {
-          signal,
-        });
+        const next = await apiJson<UpdateState>(
+          credentials!,
+          `/api/updates${suffix(target.id)}`,
+          {
+            signal,
+          }
+        );
         clearActionError(target.id, next);
         return next;
       },
@@ -225,7 +250,9 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
     queryFn: ({ signal }) =>
       apiJson<HelperUpdates>(credentials!, "/api/updates/helpers", { signal }),
     refetchInterval: (query) =>
-      active || query.state.data?.status === "checking" ? interval : idleInterval,
+      active || query.state.data?.status === "checking"
+        ? interval
+        : idleInterval,
     retry: false,
   });
   const targets: UpdateCenterTarget[] = [
@@ -258,7 +285,10 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
   const localAction = async (action: UpdateAction) => {
     const revision = localRevision.current;
     const next = await updateApp(couchApp!, action);
-    if (!lifetime.current.signal.aborted && revision === localRevision.current) {
+    if (
+      !lifetime.current.signal.aborted &&
+      revision === localRevision.current
+    ) {
       localRevision.current++;
       setLocal(next);
       setLocalError(undefined);
@@ -271,7 +301,11 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
     const next =
       id === "app"
         ? await localAction({ op: "read" })
-        : await apiJson<UpdateState>(credentials!, `/api/updates${suffix(id)}`, { signal });
+        : await apiJson<UpdateState>(
+            credentials!,
+            `/api/updates${suffix(id)}`,
+            { signal }
+          );
     signal.throwIfAborted();
     if (id !== "app") client.setQueryData(["updates", id], next);
     clearActionError(id, next);
@@ -281,12 +315,18 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
     resume: boolean,
     startedAt: number,
     previousCheck: number | null | undefined,
-    signal: AbortSignal,
+    signal: AbortSignal
   ) => {
-    if (!canMaintain) throw new Error("Only an admin can update this Couch's media tools.");
+    if (!canMaintain)
+      throw new Error("Only an admin can update this Couch's media tools.");
     let next = resume
-      ? await apiJson<HelperUpdates>(credentials!, "/api/updates/helpers", { signal })
-      : await apiSend<HelperUpdates>(credentials!, "/api/updates/helpers/check");
+      ? await apiJson<HelperUpdates>(credentials!, "/api/updates/helpers", {
+          signal,
+        })
+      : await apiSend<HelperUpdates>(
+          credentials!,
+          "/api/updates/helpers/check"
+        );
     while (true) {
       signal.throwIfAborted();
       client.setQueryData(["updates", "helpers"], next);
@@ -306,12 +346,18 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
       }
       if (next.status !== "checking")
         throw new Error(
-          "Media tool maintenance was interrupted. Check again before restarting Couch.",
+          "Media tool maintenance was interrupted. Check again before restarting Couch."
         );
       if (Date.now() - startedAt > batchLifetime)
-        throw new Error("Media tools are still updating. Check again before restarting Couch.");
+        throw new Error(
+          "Media tools are still updating. Check again before restarting Couch."
+        );
       await pause(signal);
-      next = await apiJson<HelperUpdates>(credentials!, "/api/updates/helpers", { signal });
+      next = await apiJson<HelperUpdates>(
+        credentials!,
+        "/api/updates/helpers",
+        { signal }
+      );
     }
   };
   const execute = async (initial: UpdateBatch) => {
@@ -324,7 +370,8 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
         signal,
         save: (next) => saveUpdateBatch(localStorage, storageKey, next),
         changed: updateBatch,
-        helpers: (resume, startedAt) => helpers(resume, startedAt, initial.helperCheckedAt, signal),
+        helpers: (resume, startedAt) =>
+          helpers(resume, startedAt, initial.helperCheckedAt, signal),
         install: async (item, interrupt) => {
           const current = await read(item.id, signal);
           if (current.version === item.version) return;
@@ -333,11 +380,15 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
           try {
             const next =
               item.id === "app"
-                ? await localAction({ op: "install", version: item.version, interrupt })
+                ? await localAction({
+                    op: "install",
+                    version: item.version,
+                    interrupt,
+                  })
                 : await apiSend<UpdateState>(
                     credentials!,
                     `/api/updates/install${suffix(item.id)}${interrupt ? "&interrupt=1" : ""}`,
-                    { version: item.version },
+                    { version: item.version }
                   );
             if (next.error) throw new Error(next.error);
           } catch (error) {
@@ -369,12 +420,14 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
               last.at >= item.startedAt! &&
               ["failed", "rolled-back"].includes(last.outcome)
             )
-              throw new Error(last.error ?? `Couch ${item.version} did not start.`);
+              throw new Error(
+                last.error ?? `Couch ${item.version} did not start.`
+              );
             if (Date.now() - item.startedAt! >= restartTimeout) break;
             await pause(signal);
           }
           throw new Error(
-            `Couch ${item.version} didn't come back. Look at that device, then try again.`,
+            `Couch ${item.version} didn't come back. Look at that device, then try again.`
           );
         },
       });
@@ -389,7 +442,9 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
               : "Media tools updated";
         notice(
           message,
-          initial.helpers === "skipped" ? "The media tools weren't checked" : undefined,
+          initial.helpers === "skipped"
+            ? "The media tools weren't checked"
+            : undefined
         );
       }
     } finally {
@@ -411,7 +466,9 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
     }
     const needsServer =
       !["updated", "skipped"].includes(batch!.helpers) ||
-      batch!.items.some((item) => item.id !== "app" && item.status !== "updated");
+      batch!.items.some(
+        (item) => item.id !== "app" && item.status !== "updated"
+      );
     if (needsServer && identity && !canMaintain) {
       const stopped: UpdateBatch = {
         ...batch!,
@@ -447,11 +504,14 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
             else {
               next = await apiSend<UpdateState>(
                 credentials!,
-                `/api/updates/check${suffix(target.id)}`,
+                `/api/updates/check${suffix(target.id)}`
               );
               signal.throwIfAborted();
               client.setQueryData(["updates", target.id], next);
-              setActionErrors((errors) => ({ ...errors, [target.id]: undefined }));
+              setActionErrors((errors) => ({
+                ...errors,
+                [target.id]: undefined,
+              }));
             }
             while (activeState(next)) {
               if (Date.now() - startedAt > batchLifetime)
@@ -469,7 +529,10 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
             }
           } catch (error) {
             failed = true;
-            setActionErrors((errors) => ({ ...errors, [target.id]: errorText(error) }));
+            setActionErrors((errors) => ({
+              ...errors,
+              [target.id]: errorText(error),
+            }));
           }
         }),
         ...(canMaintain
@@ -482,7 +545,9 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
           : []),
       ]);
       if (!failed && !signal.aborted) {
-        const tools = canMaintain && client.getQueryData<HelperUpdates>(["updates", "helpers"]);
+        const tools =
+          canMaintain &&
+          client.getQueryData<HelperUpdates>(["updates", "helpers"]);
         if (tools && tools.items.some((item) => item.status === "updated"))
           notice("Media tools updated");
         else if (states.every((state) => state.status === "up-to-date"))
@@ -494,7 +559,8 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
     }
   };
   const update = async (ids: string[], interrupt = false) => {
-    if (runner.current || checkingRef.current || batchActive(batchRef.current)) return;
+    if (runner.current || checkingRef.current || batchActive(batchRef.current))
+      return;
     setHelperActionError(undefined);
     const next = createUpdateBatch(targets, ids, canMaintain, interrupt);
     if (!next.items.length && next.helpers === "updated") return;
@@ -502,13 +568,18 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
     try {
       if (canMaintain) {
         try {
-          const before = await apiJson<HelperUpdates>(credentials!, "/api/updates/helpers", {
-            signal: lifetime.current.signal,
-          });
+          const before = await apiJson<HelperUpdates>(
+            credentials!,
+            "/api/updates/helpers",
+            {
+              signal: lifetime.current.signal,
+            }
+          );
           next.helperCheckedAt = before.checkedAt;
         } catch (error) {
           if (!(error instanceof ApiError) || error.status !== 404) throw error;
-          const unsupported = "This Couch is too old for this. Update its app first.";
+          const unsupported =
+            "This Couch is too old for this. Update its app first.";
           if (!next.items.length) throw new Error(unsupported);
           next.helpers = "skipped";
           next.helperError = unsupported;
@@ -516,7 +587,11 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
       }
       saveUpdateBatch(localStorage, storageKey, next);
     } catch (error) {
-      updateBatch({ ...next, helpers: "failed", helperError: errorText(error) });
+      updateBatch({
+        ...next,
+        helpers: "failed",
+        helperError: errorText(error),
+      });
       throw error;
     } finally {
       checkingRef.current = false;
@@ -531,9 +606,13 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
     else {
       if (!canMaintain || !targets.some((target) => target.id === id))
         throw new Error("Choose a connected Couch app.");
-      const next = await apiSend<UpdateState>(credentials!, `/api/updates/channel${suffix(id)}`, {
-        channel,
-      });
+      const next = await apiSend<UpdateState>(
+        credentials!,
+        `/api/updates/channel${suffix(id)}`,
+        {
+          channel,
+        }
+      );
       client.setQueryData(["updates", id], next);
     }
   };
@@ -542,17 +621,24 @@ function UpdateCenterSession({ children, storageKey }: PropsWithChildren<{ stora
     canMaintain,
     helpers: canMaintain ? helperQuery.data : undefined,
     helperError:
-      helperActionError ?? (helperQuery.error ? errorText(helperQuery.error) : undefined),
+      helperActionError ??
+      (helperQuery.error ? errorText(helperQuery.error) : undefined),
     batch,
     busy: running || active,
     checking:
       checking ||
       targets.some((target) => activeState(target.state)) ||
       helperQuery.data?.status === "checking",
-    checkFailed: !!helperActionError || targets.some((target) => !!actionErrors[target.id]),
+    checkFailed:
+      !!helperActionError ||
+      targets.some((target) => !!actionErrors[target.id]),
     check,
     update,
     setChannel,
   };
-  return <UpdateCenterContext.Provider value={value}>{children}</UpdateCenterContext.Provider>;
+  return (
+    <UpdateCenterContext.Provider value={value}>
+      {children}
+    </UpdateCenterContext.Provider>
+  );
 }

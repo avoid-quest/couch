@@ -1,13 +1,14 @@
 import { Predicate } from "effect";
-import type { DeviceIdentity } from "../shared/devices";
+
 import type { BluetoothAction, BluetoothState } from "../shared/bluetooth";
+import type { DeviceIdentity } from "../shared/devices";
 import { ControllerError, json, settingField, errorAnswer } from "./devices";
 import { ADMIN_ONLY } from "./messages";
 
 export async function bluetoothSettings(
   request: Request,
   identity: () => DeviceIdentity | null,
-  invoke?: (action: BluetoothAction) => Promise<BluetoothState>,
+  invoke?: (action: BluetoothAction) => Promise<BluetoothState>
 ) {
   const authorize = () => {
     const caller = identity();
@@ -23,7 +24,8 @@ export async function bluetoothSettings(
     const owner = authorize();
     const path = new URL(request.url).pathname;
     let action: BluetoothAction;
-    if (path === "/api/bluetooth" && request.method === "GET") action = { op: "read", owner };
+    if (path === "/api/bluetooth" && request.method === "GET")
+      action = { op: "read", owner };
     else if (path === "/api/bluetooth" && request.method === "POST") {
       const value = await settingField(request, "action");
       authorize();
@@ -31,9 +33,15 @@ export async function bluetoothSettings(
         throw new ControllerError("Choose a Bluetooth action.", 400);
       const input = value as Record<string, unknown>;
       if (
-        !["scan", "power", "pair", "connect", "disconnect", "forget", "cancel"].includes(
-          String(input.op),
-        )
+        ![
+          "scan",
+          "power",
+          "pair",
+          "connect",
+          "disconnect",
+          "forget",
+          "cancel",
+        ].includes(String(input.op))
       )
         throw new ControllerError("Unknown Bluetooth action.", 400);
       action = { op: input.op as BluetoothAction["op"], owner };
@@ -50,7 +58,8 @@ export async function bluetoothSettings(
       )
         throw new ControllerError("That device is gone. Search again.", 400);
     } else return json({ error: "Not found." }, 404);
-    if (!invoke) return json({ error: "Bluetooth isn't available on this Couch." }, 503);
+    if (!invoke)
+      return json({ error: "Bluetooth isn't available on this Couch." }, 503);
     const result = await invoke(action);
     try {
       authorize();

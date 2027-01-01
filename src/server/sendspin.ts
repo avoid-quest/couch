@@ -1,20 +1,22 @@
-import { Worker } from "node:worker_threads";
 import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
-import { connect, type Socket } from "node:net";
 import type { IncomingMessage } from "node:http";
+import { connect, type Socket } from "node:net";
+import { resolve } from "node:path";
+import { promisify } from "node:util";
+import { Worker } from "node:worker_threads";
+
 import { WebSocket } from "ws";
-import { logCrash, logPlaybackError } from "./playback-log";
-import { useHelper } from "./helpers";
-import { loopbackPeer } from "./lan-listener";
+
+import type { LiveSource } from "../shared/live-input";
 import type { PlayerState } from "../shared/protocol";
 import type { CaptureAudioPacket } from "./capture-audio";
-import type { Ffmpeg } from "./scheduled-capture";
+import { useHelper } from "./helpers";
+import { loopbackPeer } from "./lan-listener";
+import { logCrash, logPlaybackError } from "./playback-log";
 import type { GroupCommand, Member } from "./scheduled-audio";
-import type { LiveSource } from "../shared/live-input";
+import type { Ffmpeg } from "./scheduled-capture";
 export type { Member, SyncedLoad } from "./scheduled-audio";
 
 export function createSendspin(options: {
@@ -30,15 +32,18 @@ export function createSendspin(options: {
 }) {
   const secret = randomUUID();
   const beside = new URL("./audio-worker.mjs", import.meta.url);
-  const worker = new Worker(existsSync(beside) ? beside : resolve("build/audio-worker.mjs"), {
-    resourceLimits: { maxYoungGenerationSizeMb: 24 },
-    workerData: {
-      serverId: options.serverId,
-      privateKey: options.privateKey,
-      name: options.name,
-      secret,
-    },
-  });
+  const worker = new Worker(
+    existsSync(beside) ? beside : resolve("build/audio-worker.mjs"),
+    {
+      resourceLimits: { maxYoungGenerationSizeMb: 24 },
+      workerData: {
+        serverId: options.serverId,
+        privateKey: options.privateKey,
+        name: options.name,
+        secret,
+      },
+    }
+  );
   type Group = {
     epoch: string;
     observe: (state: PlayerState) => void;
@@ -47,26 +52,32 @@ export function createSendspin(options: {
     live?: boolean;
   };
   const groups = new Map<string, Group>(),
-    sources = new Map<string, { epoch: string; queued: number; error?: string }>();
+    sources = new Map<
+      string,
+      { epoch: string; queued: number; error?: string }
+    >();
   const connections = new Set<WebSocket | Socket>();
   const devices = new Map<Socket, string>();
   const uploads = new Map<string, WebSocket>();
   const prioritize = () => {
     const live = new Set(
       [...groups.values()].flatMap((group) =>
-        group.live ? group.members.map((member) => member.deviceId) : [],
-      ),
+        group.live ? group.members.map((member) => member.deviceId) : []
+      )
     );
     for (const [socket, deviceId] of devices)
       try {
-        ((socket as { _parent?: Socket | null })._parent ?? socket).setTypeOfService?.(
-          live.has(deviceId) ? 0xc0 : 0,
-        );
+        (
+          (socket as { _parent?: Socket | null })._parent ?? socket
+        ).setTypeOfService?.(live.has(deviceId) ? 0xc0 : 0);
       } catch {}
   };
   let clients = new Set<string>(),
     delays = new Map<string, number>(),
-    receivers = new Map<string, { error: string; group: string; epoch: string }>(),
+    receivers = new Map<
+      string,
+      { error: string; group: string; epoch: string }
+    >(),
     stalled = new Set<string>(),
     started = new Set<string>();
   let closed = false,
@@ -81,7 +92,7 @@ export function createSendspin(options: {
     if (!helper) return;
     const released = helper.then(
       (lease) => lease.release(),
-      () => {},
+      () => {}
     );
     releases.add(released);
     void released.then(() => releases.delete(released));
@@ -107,7 +118,8 @@ export function createSendspin(options: {
         try {
           process.kill(pid, 0);
         } catch (error) {
-          if ((error as NodeJS.ErrnoException).code === "ESRCH") children.delete(pid);
+          if ((error as NodeJS.ErrnoException).code === "ESRCH")
+            children.delete(pid);
         }
       }
       if (!children.size) return;
@@ -117,7 +129,7 @@ export function createSendspin(options: {
             const { stdout } = await promisify(execFile)(
               "ps",
               ["-o", "pid=,ppid=,stat=", "-p", [...children].join(",")],
-              { timeout: 1000 },
+              { timeout: 1000 }
             );
             for (const line of stdout.trim().split("\n")) {
               const [pid, parent, state] = line.trim().split(/\s+/);
@@ -130,7 +142,8 @@ export function createSendspin(options: {
           try {
             process.kill(pid, 0);
           } catch (error) {
-            if ((error as NodeJS.ErrnoException).code === "ESRCH") children.delete(pid);
+            if ((error as NodeJS.ErrnoException).code === "ESRCH")
+              children.delete(pid);
           }
         }
         if (children.size) throw new Error("An audio encoder did not stop.");
@@ -182,7 +195,7 @@ export function createSendspin(options: {
       }
       for (const id of helpers.keys()) releaseHelper(id);
       resolve();
-    }),
+    })
   );
   worker.on("message", async (message) => {
     if (message.type === "ffmpegRelease") {
@@ -211,29 +224,45 @@ export function createSendspin(options: {
           ? options
               .ffmpeg()
               .then((selected) =>
-                typeof selected === "string" ? { path: selected, release() {} } : selected,
+                typeof selected === "string"
+                  ? { path: selected, release() {} }
+                  : selected
               )
           : useHelper("ffmpeg");
         helpers.set(message.id, helper);
         const { path } = await helper;
         if (closed || failed) releaseHelper(message.id);
-        else post({ type: "reply", id: message.id, value: { path, leaseId: message.id } });
+        else
+          post({
+            type: "reply",
+            id: message.id,
+            value: { path, leaseId: message.id },
+          });
       } catch (error) {
         releaseHelper(message.id);
         post({
           type: "reply",
           id: message.id,
-          value: { error: error instanceof Error ? error.message : "FFmpeg unavailable" },
+          value: {
+            error:
+              error instanceof Error ? error.message : "FFmpeg unavailable",
+          },
         });
       }
     } else if (message.type === "logError") {
       const group = groups.get(message.group);
       if (group && group.epoch === message.epoch)
-        logPlaybackError(message.group, "Synced", message.source, message.error);
+        logPlaybackError(
+          message.group,
+          "Synced",
+          message.source,
+          message.error
+        );
     } else if (message.type === "state") {
       const group = groups.get(message.group);
       if (group && group.epoch === message.epoch) group.observe(message.state);
-    } else if (message.type === "delay") options.saveDelay?.(message.clientId, message.delay);
+    } else if (message.type === "delay")
+      options.saveDelay?.(message.clientId, message.delay);
     else if (message.type === "sourceFailed") {
       const source = sources.get(message.sourceId);
       if (!source || source.epoch !== message.epoch) return;
@@ -264,11 +293,11 @@ export function createSendspin(options: {
           ([id, error, group, epoch]: [string, string, string, string]) => [
             id,
             { error, group, epoch },
-          ],
-        ),
+          ]
+        )
       );
       const changed = [...new Set([...before.keys(), ...known()])].filter(
-        (id) => before.get(id) !== stateOf(id),
+        (id) => before.get(id) !== stateOf(id)
       );
       if (changed.length) options.changed(changed);
     }
@@ -292,10 +321,13 @@ export function createSendspin(options: {
           socket.terminate();
           return;
         }
-        upstream = new WebSocket(`ws://127.0.0.1:${port}/?secret=${secret}&${query}`, {
-          perMessageDeflate: false,
-          maxPayload: 1024 * 1024,
-        });
+        upstream = new WebSocket(
+          `ws://127.0.0.1:${port}/?secret=${secret}&${query}`,
+          {
+            perMessageDeflate: false,
+            maxPayload: 1024 * 1024,
+          }
+        );
         const other = upstream;
         connections.add(other);
         other.once("close", () => connections.delete(other));
@@ -303,17 +335,24 @@ export function createSendspin(options: {
           from: WebSocket,
           to: WebSocket,
           data: WebSocket.RawData,
-          binary: boolean,
+          binary: boolean
         ) => {
-          if (from.readyState !== WebSocket.OPEN || to.readyState !== WebSocket.OPEN) {
+          if (
+            from.readyState !== WebSocket.OPEN ||
+            to.readyState !== WebSocket.OPEN
+          ) {
             socket.terminate();
             other.terminate();
             return;
           }
           to.send(data, { binary });
         };
-        socket.on("message", (data, binary) => forward(socket, other, data, binary));
-        other.on("message", (data, binary) => forward(other, socket, data, binary));
+        socket.on("message", (data, binary) =>
+          forward(socket, other, data, binary)
+        );
+        other.on("message", (data, binary) =>
+          forward(other, socket, data, binary)
+        );
         other.once("open", () => socket.resume());
         other.on("error", () => socket.terminate());
         other.once("close", (code, reason) => {
@@ -326,7 +365,12 @@ export function createSendspin(options: {
       })
       .catch(() => socket.terminate());
   };
-  const upgrade = (request: IncomingMessage, socket: Socket, head: Buffer, deviceId?: string) => {
+  const upgrade = (
+    request: IncomingMessage,
+    socket: Socket,
+    head: Buffer,
+    deviceId?: string
+  ) => {
     if (closed || failed) {
       socket.destroy();
       return;
@@ -361,7 +405,8 @@ export function createSendspin(options: {
             buffer: () => reading,
             callback: (bytes) => {
               const packet = reading.subarray(0, bytes);
-              if (socket.writableLength) return socket.write(Buffer.from(packet));
+              if (socket.writableLength)
+                return socket.write(Buffer.from(packet));
               [reading, leaving] = [leaving, reading];
               return socket.write(packet);
             },
@@ -378,11 +423,12 @@ export function createSendspin(options: {
         upstream.once("connect", () => {
           clearTimeout(timeout);
           const headers = request.rawHeaders.reduce(
-            (all, value, i, list) => (i % 2 ? all : all + `${value}: ${list[i + 1]}\r\n`),
-            "",
+            (all, value, i, list) =>
+              i % 2 ? all : all + `${value}: ${list[i + 1]}\r\n`,
+            ""
           );
           upstream.write(
-            `GET /?secret=${secret}&loopback=${loopbackPeer(request.socket.remoteAddress ?? "")}${deviceId ? `&device=${encodeURIComponent(deviceId)}` : ""} HTTP/1.1\r\n${headers}\r\n`,
+            `GET /?secret=${secret}&loopback=${loopbackPeer(request.socket.remoteAddress ?? "")}${deviceId ? `&device=${encodeURIComponent(deviceId)}` : ""} HTTP/1.1\r\n${headers}\r\n`
           );
           if (head.length) upstream.write(head);
           socket.pipe(upstream);
@@ -400,8 +446,11 @@ export function createSendspin(options: {
   };
   const accept = Object.assign(
     (socket: WebSocket, request: IncomingMessage) =>
-      bridge(socket, `loopback=${loopbackPeer(request.socket.remoteAddress ?? "")}`),
-    { upgrade },
+      bridge(
+        socket,
+        `loopback=${loopbackPeer(request.socket.remoteAddress ?? "")}`
+      ),
+    { upgrade }
   );
   return {
     accept,
@@ -424,14 +473,19 @@ export function createSendspin(options: {
         send(command: GroupCommand) {
           if (groups.get(id) !== group) return;
           if (command.type === "load" || command.type === "stop") {
-            group.live = "captureIntent" in command && command.captureIntent === "live";
+            group.live =
+              "captureIntent" in command && command.captureIntent === "live";
             prioritize();
           }
           if (command.type === "load") {
             group.playbackId = command.playbackId;
             if (failed && !closed)
               queueMicrotask(() => {
-                if (groups.get(id) === group && group.playbackId === command.playbackId && !closed)
+                if (
+                  groups.get(id) === group &&
+                  group.playbackId === command.playbackId &&
+                  !closed
+                )
                   observe({
                     playbackId: command.playbackId,
                     status: "error",
@@ -445,7 +499,8 @@ export function createSendspin(options: {
           } else if (command.type === "stop") group.playbackId = undefined;
           call("send", command);
         },
-        duration: (playbackId: string, seconds: number) => call("duration", playbackId, seconds),
+        duration: (playbackId: string, seconds: number) =>
+          call("duration", playbackId, seconds),
         close() {
           call("close");
           if (groups.get(id) === group) groups.delete(id);
@@ -487,20 +542,37 @@ export function createSendspin(options: {
       return true;
     },
     acceptSource(socket: WebSocket, id: string) {
-      if (closed || failed || !sources.has(id) || sources.get(id)?.error || uploads.has(id))
+      if (
+        closed ||
+        failed ||
+        !sources.has(id) ||
+        sources.get(id)?.error ||
+        uploads.has(id)
+      )
         return false;
       uploads.set(id, socket);
       socket.once("close", () => {
         if (uploads.get(id) === socket) uploads.delete(id);
       });
-      bridge(socket, `source=${encodeURIComponent(id)}&epoch=${sources.get(id)!.epoch}`);
+      bridge(
+        socket,
+        `source=${encodeURIComponent(id)}&epoch=${sources.get(id)!.epoch}`
+      );
       return true;
     },
     async directUpload(id: string) {
       const epoch = sources.get(id)?.epoch;
       const port = await ready.catch(() => undefined);
       const source = sources.get(id);
-      if (closed || failed || !port || !source || source.epoch !== epoch || source.error) return;
+      if (
+        closed ||
+        failed ||
+        !port ||
+        !source ||
+        source.epoch !== epoch ||
+        source.error
+      )
+        return;
       if (uploads.has(id)) return;
       const ticket = randomUUID();
       post({ type: "ticket", ticket, sourceId: id, epoch });
@@ -526,12 +598,15 @@ export function createSendspin(options: {
     stalled: (id: string) => stalled.has(id),
     started: (id: string) => started.has(id),
     delay: (id: string) =>
-      delays.get(id) ?? options.savedDelay?.(id) ?? (clients.has(id) ? 0 : undefined),
+      delays.get(id) ??
+      options.savedDelay?.(id) ??
+      (clients.has(id) ? 0 : undefined),
     setDelay(id: string, delay: number) {
       post({ type: "setDelay", clientId: id, delay });
     },
     drop(id: string) {
-      for (const [socket, deviceId] of devices) if (deviceId === id) socket.destroy();
+      for (const [socket, deviceId] of devices)
+        if (deviceId === id) socket.destroy();
       post({ type: "drop", clientId: id });
     },
     close() {
@@ -556,7 +631,10 @@ export function createSendspin(options: {
           await Promise.race([
             Promise.all(releases),
             new Promise<void>((resolve) => {
-              releaseTimeout = setTimeout(resolve, Math.max(0, deadline - Date.now()));
+              releaseTimeout = setTimeout(
+                resolve,
+                Math.max(0, deadline - Date.now())
+              );
             }),
           ]);
         } finally {

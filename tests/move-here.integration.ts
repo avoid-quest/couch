@@ -1,8 +1,9 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { liveFixture } from "./live-input.fixture";
+import { test } from "node:test";
+
 import { joined, loadsSince, until } from "./joined-rooms.fixture";
+import { liveFixture } from "./live-input.fixture";
 
 for (const picture of [false, true])
   test(
@@ -12,7 +13,9 @@ for (const picture of [false, true])
       const f = await liveFixture({ receiverQuery: "&video=1&audio=1" });
       try {
         const { tv, playbackId, told, from } = await joined(f, { picture });
-        await until(() => told(from).some((command) => command.type === "follow"));
+        await until(() =>
+          told(from).some((command) => command.type === "follow")
+        );
         const video = {
           index: 0,
           label: "Video",
@@ -20,7 +23,12 @@ for (const picture of [false, true])
           id: "video-0",
           kind: "video",
         } as const;
-        const italian = { index: 1, label: "Italiano", language: "it", id: "subtitle-1" } as const;
+        const italian = {
+          index: 1,
+          label: "Italiano",
+          language: "it",
+          id: "subtitle-1",
+        } as const;
         const report = (client: typeof tv, selected: boolean) =>
           client.report({
             playbackId,
@@ -38,7 +46,10 @@ for (const picture of [false, true])
         }
         report(tv, true);
         await until(() => f.receiver.state.player.subtitleDelay === 2);
-        const moved = await f.receiver.command({ type: "solo", deviceId: f.receiver.id });
+        const moved = await f.receiver.command({
+          type: "solo",
+          deviceId: f.receiver.id,
+        });
         assert.ok(moved.ok, moved.error);
         await until(() => f.receiver.load()?.output?.sound === true);
         const load = f.receiver.load()!;
@@ -48,7 +59,7 @@ for (const picture of [false, true])
       } finally {
         await f.close();
       }
-    },
+    }
   );
 
 test(
@@ -65,37 +76,63 @@ test(
       assert.ok(arranged.ok, arranged.error);
       await until(() => f.receiver.state.outputs?.length === 1);
       assert.deepEqual(
-        f.receiver.state.outputs?.map(({ deviceId, picture, sound }) => [deviceId, picture, sound]),
-        [[f.receiver.id, false, true]],
+        f.receiver.state.outputs?.map(({ deviceId, picture, sound }) => [
+          deviceId,
+          picture,
+          sound,
+        ]),
+        [[f.receiver.id, false, true]]
       );
-      await until(() => tv.messages.some((m) => m.type === "player" && m.command.type === "stop"));
+      await until(() =>
+        tv.messages.some(
+          (m) => m.type === "player" && m.command.type === "stop"
+        )
+      );
     } finally {
       await f.close();
     }
-  },
+  }
 );
 
-test("Move here goes on where the film is by then", { timeout: 20_000 }, async () => {
-  const f = await liveFixture();
-  try {
-    const { tv, playbackId } = await joined(f);
-    await f.receiver.command({ type: "output", deviceId: f.receiver.id, level: 0 });
-    await until(() => f.receiver.state.playbacks?.at(0)?.outputs.length === 1);
-    await until(() => tv.load()?.paused === false);
-    tv.report({ playbackId, position: 40, duration: 100, seekable: true });
-    await until(() =>
-      tv.messages.some((message) => message.type === "clock" && message.position === 40),
-    );
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    const moved = await f.receiver.command({ type: "solo", deviceId: f.receiver.id });
-    assert.ok(moved.ok, moved.error);
-    await until(() => (f.receiver.load()?.startPosition ?? 0) > 0);
-    const { startPosition } = f.receiver.load()!;
-    assert.ok(startPosition! >= 40.6 && startPosition! < 41.2, `at ${startPosition}`);
-  } finally {
-    await f.close();
+test(
+  "Move here goes on where the film is by then",
+  { timeout: 20_000 },
+  async () => {
+    const f = await liveFixture();
+    try {
+      const { tv, playbackId } = await joined(f);
+      await f.receiver.command({
+        type: "output",
+        deviceId: f.receiver.id,
+        level: 0,
+      });
+      await until(
+        () => f.receiver.state.playbacks?.at(0)?.outputs.length === 1
+      );
+      await until(() => tv.load()?.paused === false);
+      tv.report({ playbackId, position: 40, duration: 100, seekable: true });
+      await until(() =>
+        tv.messages.some(
+          (message) => message.type === "clock" && message.position === 40
+        )
+      );
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      const moved = await f.receiver.command({
+        type: "solo",
+        deviceId: f.receiver.id,
+      });
+      assert.ok(moved.ok, moved.error);
+      await until(() => (f.receiver.load()?.startPosition ?? 0) > 0);
+      const { startPosition } = f.receiver.load()!;
+      assert.ok(
+        startPosition! >= 40.6 && startPosition! < 41.2,
+        `at ${startPosition}`
+      );
+    } finally {
+      await f.close();
+    }
   }
-});
+);
 
 const filmServer = async () => {
   let gate = Promise.resolve(),
@@ -139,18 +176,26 @@ test(
       const { tv } = await joined(f, { source: film.source, speed: 2 });
       await new Promise((resolve) => setTimeout(resolve, 200));
       const answer = film.hold();
-      await tv.command({ type: "output", deviceId: tv.id, level: 0, picture: false });
+      await tv.command({
+        type: "output",
+        deviceId: tv.id,
+        level: 0,
+        picture: false,
+      });
       await new Promise((resolve) => setTimeout(resolve, 1200));
       assert.equal(room.load(), undefined);
       answer();
       await until(() => !!room.load());
       const { startPosition } = room.load()!;
-      assert.ok(startPosition! >= 10.4 && startPosition! < 11.2, `at ${startPosition}`);
+      assert.ok(
+        startPosition! >= 10.4 && startPosition! < 11.2,
+        `at ${startPosition}`
+      );
     } finally {
       film.close();
       await f.close();
     }
-  },
+  }
 );
 
 test(
@@ -160,10 +205,15 @@ test(
     const f = await liveFixture({ receiverQuery: "&video=1&audio=1" });
     try {
       const { tv, told, from } = await joined(f, { station: true });
-      await until(() => f.heard(1) > 0 && f.receiver.state.player.status === "playing");
+      await until(
+        () => f.heard(1) > 0 && f.receiver.state.player.status === "playing"
+      );
       await until(() => told(from).some(({ type }) => type === "stop"));
       const before = f.receiver.messages.length;
-      const moved = await f.receiver.command({ type: "solo", deviceId: f.receiver.id });
+      const moved = await f.receiver.command({
+        type: "solo",
+        deviceId: f.receiver.id,
+      });
       assert.ok(moved.ok, moved.error);
       await until(() => f.receiver.state.outputs?.length === 1);
       const heard = f.heard(1);
@@ -174,12 +224,12 @@ test(
     } finally {
       await f.close();
     }
-  },
+  }
 );
 
 const switchedOff = async (
   f: Awaited<ReturnType<typeof liveFixture>>,
-  { source = `${f.hub.origin}/api/health`, secure = false, again = false } = {},
+  { source = `${f.hub.origin}/api/health`, secure = false, again = false } = {}
 ) => {
   const tv = await f.connect(2, "&video=1&audio=1", secure);
   await f.receiver.command({
@@ -198,7 +248,12 @@ const switchedOff = async (
     await until(() => tv.load()!.playbackId !== first);
     assert.equal(tv.load()!.startPosition, 40);
   }
-  await f.receiver.command({ type: "output", deviceId: tv.id, picture: false, level: 0 });
+  await f.receiver.command({
+    type: "output",
+    deviceId: tv.id,
+    picture: false,
+    level: 0,
+  });
   await until(() => f.receiver.state.outputs?.length === 0);
   return { tv, playbackId: f.receiver.state.player.playbackId! };
 };
@@ -210,20 +265,27 @@ test(
     const f = await liveFixture();
     try {
       const { tv, playbackId } = await switchedOff(f);
-      const played = await f.receiver.command({ type: "pause", playbackId, paused: false });
+      const played = await f.receiver.command({
+        type: "pause",
+        playbackId,
+        paused: false,
+      });
       assert.ok(played.ok, played.error);
       await until(() => tv.load()?.playbackId !== playbackId);
       const { paused, startPosition } = tv.load()!;
       assert.equal(paused, false);
-      assert.ok(startPosition! >= 40 && startPosition! < 42, `at ${startPosition}`);
+      assert.ok(
+        startPosition! >= 40 && startPosition! < 42,
+        `at ${startPosition}`
+      );
       assert.deepEqual(
         f.receiver.state.outputs?.map((output) => output.deviceId),
-        [tv.id],
+        [tv.id]
       );
     } finally {
       await f.close();
     }
-  },
+  }
 );
 
 test(
@@ -235,22 +297,32 @@ test(
       const { tv, playbackId } = await switchedOff(f);
       await tv.command({
         type: "enqueue",
-        entry: { id: "song", title: "Song", source: `${f.hub.origin}/api/health` },
+        entry: {
+          id: "song",
+          title: "Song",
+          source: `${f.hub.origin}/api/health`,
+        },
         playNow: true,
         deviceId: tv.id,
       });
       await until(() => tv.state.currentEntryId === "song");
       const { playbackId: song } = tv.load()!;
-      const played = await f.receiver.command({ type: "pause", playbackId, paused: false });
+      const played = await f.receiver.command({
+        type: "pause",
+        playbackId,
+        paused: false,
+      });
       assert.equal(played.ok, false);
       assert.match(played.error!, /^Other is playing something else/);
       assert.equal(tv.load()?.playbackId, song);
-      const film = f.receiver.state.playbacks?.find(({ title }) => title === "Film");
+      const film = f.receiver.state.playbacks?.find(
+        ({ title }) => title === "Film"
+      );
       assert.deepEqual(film?.outputs, []);
     } finally {
       await f.close();
     }
-  },
+  }
 );
 
 for (const after of ["nothing", "another film"])
@@ -270,7 +342,11 @@ for (const after of ["nothing", "another film"])
             deviceId: room.id,
           });
           await until(() => !!room.load());
-          room.report({ playbackId: room.load()!.playbackId, position: 30, duration: 100 });
+          room.report({
+            playbackId: room.load()!.playbackId,
+            position: 30,
+            duration: 100,
+          });
           await until(() => f.receiver.state.player.status === "playing");
         }
         const before = room.load();
@@ -283,10 +359,18 @@ for (const after of ["nothing", "another film"])
         });
         await until(() => f.receiver.state.currentEntryId === "film");
         await until(() => f.receiver.state.outputs?.length === 1);
-        await f.receiver.command({ type: "output", deviceId: room.id, level: 0 });
+        await f.receiver.command({
+          type: "output",
+          deviceId: room.id,
+          level: 0,
+        });
         await until(() => f.receiver.state.outputs?.length === 0);
         const playbackId = f.receiver.state.player.playbackId!;
-        const played = await f.receiver.command({ type: "pause", playbackId, paused: false });
+        const played = await f.receiver.command({
+          type: "pause",
+          playbackId,
+          paused: false,
+        });
         assert.ok(played.ok, played.error);
         assert.equal(f.receiver.state.outputs?.length, 1);
         assert.equal(room.load(), before);
@@ -297,7 +381,7 @@ for (const after of ["nothing", "another film"])
         film.close();
         await f.close();
       }
-    },
+    }
   );
 
 test(
@@ -314,14 +398,18 @@ test(
       });
       await until(() => !!f.publisher.state.player.playbackId);
       const playbackId = f.publisher.state.player.playbackId!;
-      const played = await f.receiver.command({ type: "pause", playbackId, paused: false });
+      const played = await f.receiver.command({
+        type: "pause",
+        playbackId,
+        paused: false,
+      });
       assert.ok(played.ok, played.error);
       assert.deepEqual(f.publisher.state.outputs, []);
       assert.equal(f.receiver.load(), undefined);
     } finally {
       await f.close();
     }
-  },
+  }
 );
 
 test(
@@ -331,14 +419,18 @@ test(
     const f = await liveFixture();
     try {
       const { tv, playbackId } = await switchedOff(f, { again: true });
-      const played = await f.receiver.command({ type: "pause", playbackId, paused: false });
+      const played = await f.receiver.command({
+        type: "pause",
+        playbackId,
+        paused: false,
+      });
       assert.ok(played.ok, played.error);
       await until(() => tv.load()?.playbackId !== playbackId);
       assert.equal(tv.load()!.startPosition, 40);
     } finally {
       await f.close();
     }
-  },
+  }
 );
 
 test(
@@ -350,13 +442,22 @@ test(
       const tv = await f.connect(2, "&video=1&audio=1");
       await tv.command({
         type: "enqueue",
-        entry: { id: "film", title: "Film", source: `${f.hub.origin}/api/health` },
+        entry: {
+          id: "film",
+          title: "Film",
+          source: `${f.hub.origin}/api/health`,
+        },
         playNow: true,
         deviceId: tv.id,
       });
       await until(() => !!tv.load());
       const first = tv.load()!.playbackId;
-      tv.report({ playbackId: first, position: 40, duration: 100, seekable: true });
+      tv.report({
+        playbackId: first,
+        position: 40,
+        duration: 100,
+        seekable: true,
+      });
       await until(() => tv.state.player.status === "playing");
       await tv.command({ type: "stop", playbackId: first });
       await tv.command({ type: "play", entryId: "film" });
@@ -368,7 +469,7 @@ test(
     } finally {
       await f.close();
     }
-  },
+  }
 );
 
 for (const status of ["loading", "error"] as const)
@@ -382,13 +483,22 @@ for (const status of ["loading", "error"] as const)
           const page = await f.connect(2, "&video=1&audio=1");
           await page.command({
             type: "enqueue",
-            entry: { id: "film", title: "Film", source: `${f.hub.origin}/api/health` },
+            entry: {
+              id: "film",
+              title: "Film",
+              source: `${f.hub.origin}/api/health`,
+            },
             playNow: true,
             deviceId: page.id,
           });
           await until(() => !!page.load());
           const first = page.load()!.playbackId;
-          page.report({ playbackId: first, position: 40, duration: 100, seekable: true });
+          page.report({
+            playbackId: first,
+            position: 40,
+            duration: 100,
+            seekable: true,
+          });
           await until(() => page.state.player.status === "playing");
           await page.command({ type: "stop", playbackId: first });
           await page.command({ type: "play", entryId: "film" });
@@ -399,14 +509,25 @@ for (const status of ["loading", "error"] as const)
           page.report({ ...film, status: "loading", position: 40 });
           await until(() => page.state.player.seekable);
           if (position === 0) {
-            const sought = await page.command({ type: "seek", playbackId, position });
+            const sought = await page.command({
+              type: "seek",
+              playbackId,
+              position,
+            });
             assert.ok(sought.ok, sought.error);
           }
-          page.report({ ...film, status, position, error: status === "error" ? "Aborted" : null });
+          page.report({
+            ...film,
+            status,
+            position,
+            error: status === "error" ? "Aborted" : null,
+          });
           await page.ask();
           page.socket.close();
           await until(
-            () => !f.receiver.state.devices?.find((device) => device.id === page.id)?.online,
+            () =>
+              !f.receiver.state.devices?.find((device) => device.id === page.id)
+                ?.online
           );
           const back = await f.connect(2, "&video=1&audio=1");
           await until(() => !!back.load());
@@ -414,7 +535,7 @@ for (const status of ["loading", "error"] as const)
         } finally {
           await f.close();
         }
-      },
+      }
     );
 
 test(
@@ -426,16 +547,22 @@ test(
       const host = await f.connect(-1),
         { playbackId } = await switchedOff(f),
         tv = await f.connect(0, "&tv=1&video=1&audio=1");
-      const played = await tv.command({ type: "pause", playbackId, paused: false });
+      const played = await tv.command({
+        type: "pause",
+        playbackId,
+        paused: false,
+      });
       assert.ok(played.ok, played.error);
       await until(() => !!tv.load() || !!host.load());
       assert.equal(host.load(), undefined);
-      await until(() => tv.state.controlling === tv.id && tv.state.outputs?.length === 1);
+      await until(
+        () => tv.state.controlling === tv.id && tv.state.outputs?.length === 1
+      );
       assert.equal(tv.state.outputs![0]!.deviceId, tv.id);
     } finally {
       await f.close();
     }
-  },
+  }
 );
 
 test(
@@ -447,13 +574,27 @@ test(
       const tv = await f.connect(2, "&tv=1&video=1&audio=1"),
         phone = f.receiver,
         source = `${f.hub.origin}/api/health`;
-      const play = async (by: typeof tv, id: string, deviceId: string, on = tv) => {
+      const play = async (
+        by: typeof tv,
+        id: string,
+        deviceId: string,
+        on = tv
+      ) => {
         const entry = { id, title: id, source: `${source}?${id}` };
-        const played = await by.command({ type: "enqueue", entry, playNow: true, deviceId });
+        const played = await by.command({
+          type: "enqueue",
+          entry,
+          playNow: true,
+          deviceId,
+        });
         assert.ok(played.ok, played.error);
         await until(() => on.state.currentEntryId === id && !!on.load());
         await until(() => on.load()!.playbackId === on.state.player.playbackId);
-        on.report({ playbackId: on.load()!.playbackId, position: 10, duration: 100 });
+        on.report({
+          playbackId: on.load()!.playbackId,
+          position: 10,
+          duration: 100,
+        });
         await until(() => on.state.player.status === "playing");
       };
       await play(phone, "elsewhere", phone.id, phone);
@@ -476,7 +617,7 @@ test(
     } finally {
       await f.close();
     }
-  },
+  }
 );
 
 test(
@@ -486,20 +627,37 @@ test(
     const f = await liveFixture(),
       film = await filmServer();
     try {
-      const { tv: room, playbackId } = await switchedOff(f, { source: film.source, secure: true });
+      const { tv: room, playbackId } = await switchedOff(f, {
+        source: film.source,
+        secure: true,
+      });
       const answer = film.hold(),
         asked = film.asked();
-      const playing = f.receiver.command({ type: "pause", playbackId, paused: false });
+      const playing = f.receiver.command({
+        type: "pause",
+        playbackId,
+        paused: false,
+      });
       await until(() => film.asked() > asked);
       room.socket.close();
-      await until(() => !f.receiver.state.devices?.find((device) => device.id === room.id)?.online);
+      await until(
+        () =>
+          !f.receiver.state.devices?.find((device) => device.id === room.id)
+            ?.online
+      );
       answer();
       const played = await playing;
       assert.equal(played.ok, false);
       assert.doesNotMatch(played.error!, /Can't move it here/);
-      await until(() => f.receiver.state.player.error === "Waiting for a device.");
+      await until(
+        () => f.receiver.state.player.error === "Waiting for a device."
+      );
       const back = await f.connect(2, "&video=1&audio=1", true);
-      const joined = await f.receiver.command({ type: "output", deviceId: back.id, level: 50 });
+      const joined = await f.receiver.command({
+        type: "output",
+        deviceId: back.id,
+        level: 50,
+      });
       assert.ok(joined.ok, joined.error);
       await until(() => !!back.load());
       assert.equal(back.load()!.paused, true);
@@ -507,7 +665,7 @@ test(
       film.close();
       await f.close();
     }
-  },
+  }
 );
 
 for (const fails of [false, true])
@@ -518,11 +676,15 @@ for (const fails of [false, true])
       const f = await liveFixture(),
         film = await filmServer();
       try {
-        const { tv, playbackId } = await switchedOff(f, { source: film.source, secure: true });
+        const { tv, playbackId } = await switchedOff(f, {
+          source: film.source,
+          secure: true,
+        });
         const answer = film.hold(),
           asked = film.asked(),
           before = tv.messages.length;
-        const press = (paused = false) => f.receiver.command({ type: "pause", playbackId, paused });
+        const press = (paused = false) =>
+          f.receiver.command({ type: "pause", playbackId, paused });
         const first = press();
         await until(() => film.asked() > asked);
         await press(true);
@@ -535,19 +697,23 @@ for (const fails of [false, true])
         if (fails) {
           tv.socket.close();
           await until(
-            () => !f.receiver.state.devices?.find((device) => device.id === tv.id)?.online,
+            () =>
+              !f.receiver.state.devices?.find((device) => device.id === tv.id)
+                ?.online
           );
         }
         answer();
         const results = await Promise.all([first, second]);
         assert.deepEqual(
           results.map(({ ok }) => ok),
-          [!fails, !fails],
+          [!fails, !fails]
         );
         if (fails) {
           assert.ok(results[0].error);
           assert.equal(results[1].error, results[0].error);
-          await until(() => f.receiver.state.player.error === "Waiting for a device.");
+          await until(
+            () => f.receiver.state.player.error === "Waiting for a device."
+          );
         } else {
           await until(() => tv.load()?.playbackId !== playbackId);
           assert.equal(tv.load()!.paused, false);
@@ -557,5 +723,5 @@ for (const fails of [false, true])
         film.close();
         await f.close();
       }
-    },
+    }
   );

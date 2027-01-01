@@ -1,7 +1,3 @@
-import type { LucideIcon } from "lucide-react";
-import { errorText } from "@/error-text";
-import { browserActions } from "@/original-page";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -10,10 +6,42 @@ import {
   type InfiniteData,
   type InfiniteQueryObserverResult,
 } from "@tanstack/react-query";
+import type { LucideIcon } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+
+import { useHidden } from "@/api/hidden";
+import { historyQuery } from "@/api/progress";
+import {
+  providerBrowseQuery,
+  providerPageQuery,
+  providerFavoritesQuery,
+  type ProviderSearchPage,
+} from "@/api/providers";
+import { collectionLinks } from "@/collection-target";
+import { usePlayOn } from "@/components/PlayOn";
+import type { MenuAction } from "@/components/RowMenu";
 import { collectionLocation } from "@/detail-navigation";
+import { errorText } from "@/error-text";
+import { episodeLabel } from "@/media-caption";
+import { browserActions } from "@/original-page";
+import { linkPlays } from "@/pasted-link";
+import { useHomeVerb } from "@/sections/home/home-rows";
+import { useSave, type Save } from "@/sections/saved/save";
+import { useOptionalSessionGate } from "@/session/session-context";
+import { failed } from "@/toasts";
+
+import type { GuideChannel } from "../../../shared/iptv";
+import type {
+  CollectionLink,
+  MediaCollection,
+  CoverSizes,
+} from "../../../shared/media";
 import type { Action } from "../../../shared/protocol";
-import type { CollectionLink, MediaCollection, CoverSizes } from "../../../shared/media";
-import type { ProviderId, ProviderItem, VideoQuality } from "../../../shared/providers";
+import type {
+  ProviderId,
+  ProviderItem,
+  VideoQuality,
+} from "../../../shared/providers";
 import {
   linkTarget,
   mediaIdentity,
@@ -21,30 +49,20 @@ import {
   providerMediaPage,
   providerShape,
 } from "../../../shared/providers";
-import {
-  providerBrowseQuery,
-  providerPageQuery,
-  providerFavoritesQuery,
-  type ProviderSearchPage,
-} from "@/api/providers";
-import { useHidden } from "@/api/hidden";
-import { useHomeVerb } from "@/sections/home/home-rows";
-import { useSave, type Save } from "@/sections/saved/save";
-import { historyQuery } from "@/api/progress";
-import { usePlayOn } from "@/components/PlayOn";
-import { useOptionalSessionGate } from "@/session/session-context";
-import { failed } from "@/toasts";
-import type { MenuAction } from "@/components/RowMenu";
-import { listsPlaying, nextEpisode, progressFor, seriesResumeFor } from "./provider-progress";
-import type { GuideChannel } from "../../../shared/iptv";
 import type { HistoryItem } from "../../../shared/viewing";
-import { collectionLinks } from "@/collection-target";
-import { linkPlays } from "@/pasted-link";
-import { episodeLabel } from "@/media-caption";
+import {
+  listsPlaying,
+  nextEpisode,
+  progressFor,
+  seriesResumeFor,
+} from "./provider-progress";
 
 const samePage = (a: string, b: string) => {
   try {
-    return new URL(a).pathname.replace(/\/$/, "") === new URL(b).pathname.replace(/\/$/, "");
+    return (
+      new URL(a).pathname.replace(/\/$/, "") ===
+      new URL(b).pathname.replace(/\/$/, "")
+    );
   } catch {
     return false;
   }
@@ -88,7 +106,12 @@ export type SearchHit = {
   held?: true;
   identified?: true;
   sign?: LucideIcon;
-  primary: { label: string; disabled?: boolean; run: () => void; href?: string };
+  primary: {
+    label: string;
+    disabled?: boolean;
+    run: () => void;
+    href?: string;
+  };
   actions: MenuAction[];
 };
 export type SearchCollection = {
@@ -136,10 +159,10 @@ export type SearchPlaybackProps = {
   onCommand?: (action: Action) => Promise<boolean>;
 };
 export { providerNames } from "../../../shared/providers";
-import { providerNames } from "../../../shared/providers";
 import { playOnQuery, type PlayOutput } from "../../../shared/play-on";
+import { providerNames } from "../../../shared/providers";
 export function useSearchAction(
-  props: Pick<SearchPlaybackProps, "origin" | "token" | "connected">,
+  props: Pick<SearchPlaybackProps, "origin" | "token" | "connected">
 ) {
   const [busy, setBusy] = useState(false);
   const lifetime = useRef<AbortController | null>(null);
@@ -150,7 +173,12 @@ export function useSearchAction(
     return () => controller.abort();
   }, [props.origin, props.token, props.connected]);
   type Work = (signal: AbortSignal) => Promise<boolean | void>;
-  async function attempt(signal: AbortSignal, failure: string, work: Work, again: () => void) {
+  async function attempt(
+    signal: AbortSignal,
+    failure: string,
+    work: Work,
+    again: () => void
+  ) {
     try {
       await work(signal);
     } catch (reason) {
@@ -158,12 +186,21 @@ export function useSearchAction(
     }
   }
   const starting = useRef(new Set<string>());
-  async function start(target: string | undefined, failure: string, work: Work) {
+  async function start(
+    target: string | undefined,
+    failure: string,
+    work: Work
+  ) {
     const signal = lifetime.current?.signal;
     if (!props.connected || !signal || signal.aborted) return;
     if (target !== undefined && starting.current.has(target)) return;
     if (target !== undefined) starting.current.add(target);
-    await attempt(signal, failure, work, () => void start(target, failure, work));
+    await attempt(
+      signal,
+      failure,
+      work,
+      () => void start(target, failure, work)
+    );
     if (target !== undefined) starting.current.delete(target);
   }
   async function action(failure: string, work: Work) {
@@ -189,13 +226,15 @@ type Props = SearchPlaybackProps & {
   context?: MediaCollection;
   onPlayHistory?: (
     item: HistoryItem,
-    options: { fromStart?: boolean; on?: PlayOutput[] },
+    options: { fromStart?: boolean; on?: PlayOutput[] }
   ) => Promise<boolean>;
 };
 const emptyItems: ProviderItem[] = [];
 const emptyHits: SearchHit[] = [];
 const isMusicProvider = (provider: ProviderId) =>
-  ["bandcamp", "soundcloud", "mixcloud", "spotify", "archives"].includes(provider);
+  ["bandcamp", "soundcloud", "mixcloud", "spotify", "archives"].includes(
+    provider
+  );
 
 export type SharedOnlineCatalogs = {
   save: Save;
@@ -205,7 +244,7 @@ export type SharedOnlineCatalogs = {
 };
 
 function mergeBrowsePages(
-  data: InfiniteData<ProviderSearchPage> | undefined,
+  data: InfiniteData<ProviderSearchPage> | undefined
 ): ProviderSearchPage | null {
   if (!data?.pages.length) return null;
   const pages = data.pages,
@@ -224,9 +263,9 @@ function mergeBrowsePages(
     }
   const [firstPage] = pages;
   if (!firstPage) return null;
-  const warning = [...new Set(pages.flatMap((part) => (part.warning ? [part.warning] : [])))].join(
-    " ",
-  );
+  const warning = [
+    ...new Set(pages.flatMap((part) => (part.warning ? [part.warning] : []))),
+  ].join(" ");
   return {
     ...firstPage,
     items,
@@ -241,7 +280,7 @@ type ProviderActs = {
     playNow: boolean,
     placement?: "next",
     on?: PlayOutput[],
-    fromStart?: boolean,
+    fromStart?: boolean
   ) => void;
   hide: ReturnType<typeof useHidden>["hide"];
   onOpenCollection?: (item: ProviderItem) => void;
@@ -267,7 +306,7 @@ function createProviderPlay({
     playNow: boolean,
     placement?: "next",
     on?: PlayOutput[],
-    fromStart = false,
+    fromStart = false
   ) {
     const send = async (signal: AbortSignal) => {
       const ok = await onCommand?.({
@@ -287,7 +326,8 @@ function createProviderPlay({
       if (ok && !signal.aborted) onEnqueued?.();
       return ok ?? false;
     };
-    const single = item.kind === "media" ? `${item.url} ${playOnQuery(on)}` : undefined;
+    const single =
+      item.kind === "media" ? `${item.url} ${playOnQuery(on)}` : undefined;
     if (playNow) void start(single, "Couldn't play", send);
     else void action("Couldn't queue", send);
   };
@@ -329,9 +369,17 @@ function buildProviderHits({
       creator: item.creator,
       source: providerNames[provider],
       title: item.title,
-      meta: [item.subtitle, providerNames[provider]].filter(Boolean).join(" · "),
+      meta: [item.subtitle, providerNames[provider]]
+        .filter(Boolean)
+        .join(" · "),
       description: item.description,
-      kind: music ? "Music" : item.kind !== "media" ? "Channels" : item.live ? "Stream" : "Video",
+      kind: music
+        ? "Music"
+        : item.kind !== "media"
+          ? "Channels"
+          : item.live
+            ? "Stream"
+            : "Video",
       duration: item.duration,
       live: item.live,
       collection: label,
@@ -355,7 +403,8 @@ function buildProviderHits({
                 label: "Play on",
                 disabled: !canPlay || busy || !hasCommand,
                 soundOnly: music,
-                playOn: (on: PlayOutput[]) => acts.current.play(item, true, undefined, on),
+                playOn: (on: PlayOutput[]) =>
+                  acts.current.play(item, true, undefined, on),
               },
               {
                 label: "Play next",
@@ -381,7 +430,8 @@ function buildProviderHits({
                       label: "Play on",
                       disabled: !canPlay || busy || !hasCommand,
                       soundOnly: music,
-                      playOn: (on: PlayOutput[]) => acts.current.play(item, true, undefined, on),
+                      playOn: (on: PlayOutput[]) =>
+                        acts.current.play(item, true, undefined, on),
                     },
                     {
                       label: "Play next",
@@ -396,10 +446,16 @@ function buildProviderHits({
                   ]
                 : []),
               ...(pageSection(item) && !saveAction.saved ? [] : [saveAction]),
-              ...(collectionHomeVerb ? collectionHomeVerb(item, collectionPageItem) : []),
+              ...(collectionHomeVerb
+                ? collectionHomeVerb(item, collectionPageItem)
+                : []),
             ]),
         ...browserActions(item.url),
-        { label: "Hide", disabled: !connected, run: () => void acts.current.hide(item) },
+        {
+          label: "Hide",
+          disabled: !connected,
+          run: () => void acts.current.hide(item),
+        },
       ],
     };
   });
@@ -452,7 +508,8 @@ export function useOnlineSearchSource({
   const request = useMemo(() => ({ query }), [query]);
   const visibleKey = `${origin}\0${token}\0${query}`;
   const settled = useRef({ key: "", ready: false });
-  const refetchInterval = enabled && connected && active && provider === "twitch" ? 20_000 : false;
+  const refetchInterval =
+    enabled && connected && active && provider === "twitch" ? 20_000 : false;
   const browse = useInfiniteQuery({
     ...providerBrowseQuery(credentials, provider, request),
     enabled: enabled && connected,
@@ -470,20 +527,28 @@ export function useOnlineSearchSource({
   });
   const page = useMemo(
     () => (enabled ? mergeBrowsePages(browse.data) : null),
-    [enabled, browse.data],
+    [enabled, browse.data]
   );
   const isCarried = browse.isPlaceholderData;
   useLayoutEffect(() => {
-    settled.current = { key: visibleKey, ready: enabled && !!page && !isCarried };
+    settled.current = {
+      key: visibleKey,
+      ready: enabled && !!page && !isCarried,
+    };
   }, [visibleKey, enabled, page, isCarried]);
   const loading = enabled && (!page || isCarried) && browse.isFetching;
   const error = enabled && browse.error ? errorText(browse.error) : "";
-  const [visibleState, setVisibleState] = useState({ key: visibleKey, count: 60 });
-  if (visibleState.key !== visibleKey) setVisibleState({ key: visibleKey, count: 60 });
+  const [visibleState, setVisibleState] = useState({
+    key: visibleKey,
+    count: 60,
+  });
+  if (visibleState.key !== visibleKey)
+    setVisibleState({ key: visibleKey, count: 60 });
   const visible = Math.max(visibleState.count, page?.items.length ?? 0);
   const shown = useMemo(
-    () => (page ? page.items.filter((item) => !catalogs.isHidden(item)) : emptyItems),
-    [page, catalogs.isHidden],
+    () =>
+      page ? page.items.filter((item) => !catalogs.isHidden(item)) : emptyItems,
+    [page, catalogs.isHidden]
   );
   const visibleShown = useMemo(() => shown.slice(0, visible), [shown, visible]);
   const music = isMusicProvider(provider);
@@ -533,7 +598,7 @@ export function useOnlineSearchSource({
       actions.busy,
       canPlay,
       hasCommand,
-    ],
+    ]
   );
   async function more() {
     if (!page || browse.isFetchingNextPage || loading || !connected) return;
@@ -555,7 +620,15 @@ export function useOnlineSearchSource({
   const moreDisabled = !connected || loading || browse.isFetchingNextPage;
   return useMemo<SearchResultSummary | undefined>(() => {
     if (!enabled || (!connected && !page)) return undefined;
-    if (loading && !hits.length && !error && !page?.warning && !hasMore && !page) return undefined;
+    if (
+      loading &&
+      !hits.length &&
+      !error &&
+      !page?.warning &&
+      !hasMore &&
+      !page
+    )
+      return undefined;
     return {
       page: page ?? undefined,
       count: shown.length,
@@ -563,7 +636,8 @@ export function useOnlineSearchSource({
       error: !!error,
       errorMessage: error,
       retry: () => {
-        if (controls.current.browse.isFetchNextPageError) void controls.current.more();
+        if (controls.current.browse.isFetchNextPageError)
+          void controls.current.more();
         else void controls.current.browse.refetch();
       },
       warning: page?.warning,
@@ -571,11 +645,27 @@ export function useOnlineSearchSource({
       moreDisabled,
       hits,
     };
-  }, [enabled, connected, page, shown.length, loading, error, hasMore, moreDisabled, hits]);
+  }, [
+    enabled,
+    connected,
+    page,
+    shown.length,
+    loading,
+    error,
+    hasMore,
+    moreDisabled,
+    hits,
+  ]);
 }
 
 export function SearchOnlineResults(props: Props) {
-  const key = JSON.stringify([props.origin, props.token, props.provider, props.url, props.cursor]);
+  const key = JSON.stringify([
+    props.origin,
+    props.token,
+    props.provider,
+    props.url,
+    props.cursor,
+  ]);
   return props.url ? (
     <CollectionOnlineResults key={key} {...props} />
   ) : (
@@ -585,17 +675,21 @@ export function SearchOnlineResults(props: Props) {
 function CollectionOnlineResults(props: Props) {
   const playOn = usePlayOn();
   const state = useOptionalSessionGate()?.state;
-  const current = state?.queue.find((entry) => entry.id === state.currentEntryId);
+  const current = state?.queue.find(
+    (entry) => entry.id === state.currentEntryId
+  );
   const playingHere =
     !!state?.player &&
     ["loading", "playing", "paused"].includes(state.player.status) &&
     current?.source.startsWith("web:")
-      ? mediaIdentity(providerMediaPage(current.source.slice(4)) ?? current.source.slice(4))
+      ? mediaIdentity(
+          providerMediaPage(current.source.slice(4)) ?? current.source.slice(4)
+        )
       : undefined;
   return <OnlineResults {...props} playOn={playOn} playingHere={playingHere} />;
 }
 function OnlineResults(
-  props: Props & { playOn?: ReturnType<typeof usePlayOn>; playingHere?: string },
+  props: Props & { playOn?: ReturnType<typeof usePlayOn>; playingHere?: string }
 ) {
   const { provider, playingHere } = props;
   const client = useQueryClient();
@@ -621,13 +715,16 @@ function OnlineResults(
   });
   const page = useMemo<ProviderSearchPage | null>(
     () => (props.paged ? (single.data ?? null) : mergeBrowsePages(browse.data)),
-    [browse.data, single.data, props.paged],
+    [browse.data, single.data, props.paged]
   );
-  const fetching = props.connected && (props.paged ? single.isFetching : browse.isFetching);
+  const fetching =
+    props.connected && (props.paged ? single.isFetching : browse.isFetching);
   const loading = fetching && !page;
   const failure = props.paged ? single.error : browse.error;
   const error = failure ? errorText(failure) : "";
-  const [visible, setVisible] = useState(() => Math.max(60, page?.items.length ?? 0));
+  const [visible, setVisible] = useState(() =>
+    Math.max(60, page?.items.length ?? 0)
+  );
   const kept = useQuery({
     ...providerFavoritesQuery(props),
     enabled: props.connected,
@@ -639,11 +736,11 @@ function OnlineResults(
   const homeVerb = useHomeVerb();
   const shown = useMemo(
     () => (page ? page.items.filter((item) => !isHidden(item)) : emptyItems),
-    [page, isHidden],
+    [page, isHidden]
   );
   const visibleShown = useMemo(
     () => (props.paged ? shown : shown.slice(0, visible)),
-    [shown, props.paged, visible],
+    [shown, props.paged, visible]
   );
   const history = useQuery({
     ...historyQuery(props, provider),
@@ -655,17 +752,22 @@ function OnlineResults(
     page?.items.length &&
     page.items.every(
       (item) =>
-        item.kind === "collection" && /\b(?:season|stagione)\b/i.test(`${item.title} ${item.url}`),
+        item.kind === "collection" &&
+        /\b(?:season|stagione)\b/i.test(`${item.title} ${item.url}`)
     )
       ? page.items
       : undefined;
   const latest =
     seasons &&
     history.data?.items
-      .filter((progress) => seasons.some((season) => inCollection(progress, season.url)))
+      .filter((progress) =>
+        seasons.some((season) => inCollection(progress, season.url))
+      )
       .sort((a, b) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0))[0];
   const season =
-    seasons && (seasons.find((season) => latest && inCollection(latest, season.url)) ?? seasons[0]);
+    seasons &&
+    (seasons.find((season) => latest && inCollection(latest, season.url)) ??
+      seasons[0]);
   const seasonPage = useQuery({
     ...providerPageQuery(props, provider, { url: season?.url ?? "" }),
     enabled: props.connected && !!season,
@@ -691,7 +793,11 @@ function OnlineResults(
     start,
     action,
   });
-  const acts = useRef<ProviderActs>({ play, hide, onOpenCollection: props.onOpenCollection });
+  const acts = useRef<ProviderActs>({
+    play,
+    hide,
+    onOpenCollection: props.onOpenCollection,
+  });
   useLayoutEffect(() => {
     acts.current = { play, hide, onOpenCollection: props.onOpenCollection };
   });
@@ -725,7 +831,7 @@ function OnlineResults(
       busy,
       props.canPlay,
       hasCommand,
-    ],
+    ]
   );
   const contextKey = props.url ? JSON.stringify(props.context) : "";
   useLayoutEffect(() => {
@@ -738,16 +844,24 @@ function OnlineResults(
           .getQueriesData<InfiniteData<ProviderSearchPage>>({
             queryKey: ["search", "providers", provider],
           })
-          .flatMap(([, data]) => data?.pages.flatMap((part) => part.items) ?? []),
+          .flatMap(
+            ([, data]) => data?.pages.flatMap((part) => part.items) ?? []
+          ),
       ].filter((item) => item.provider === provider && item.url === pageUrl);
       const canonical = page?.item ?? known[0];
       const selected = canonical && {
         ...canonical,
         collection: props.context ?? canonical.collection,
-        thumbnail: canonical.thumbnail ?? known.find((item) => item.thumbnail)?.thumbnail,
-        images: canonical.images ?? known.find((item) => item.thumbnail)?.images,
-        description: canonical.description ?? known.find((item) => item.description)?.description,
-        subtitle: canonical.subtitle ?? known.find((item) => item.subtitle)?.subtitle,
+        thumbnail:
+          canonical.thumbnail ??
+          known.find((item) => item.thumbnail)?.thumbnail,
+        images:
+          canonical.images ?? known.find((item) => item.thumbnail)?.images,
+        description:
+          canonical.description ??
+          known.find((item) => item.description)?.description,
+        subtitle:
+          canonical.subtitle ?? known.find((item) => item.subtitle)?.subtitle,
       };
       const episodeList =
         selected?.kind === "collection" &&
@@ -760,12 +874,16 @@ function OnlineResults(
           provider === "animesaturn" ||
           provider === "animeunity");
       const historyItems = history.data?.items ?? [];
-      const seasonEpisodes = seasonPage.data?.items.filter((item) => item.kind === "media") ?? [];
+      const seasonEpisodes =
+        seasonPage.data?.items.filter((item) => item.kind === "media") ?? [];
       const episodes = episodeList && page ? page.items : seasonEpisodes;
       const afterPlaying =
-        selected?.kind !== "media" && listsPlaying(episodes, playingHere || undefined);
+        selected?.kind !== "media" &&
+        listsPlaying(episodes, playingHere || undefined);
       const liveNow =
-        provider === "twitch" && selected?.kind === "channel" && page?.items[0]?.live
+        provider === "twitch" &&
+        selected?.kind === "channel" &&
+        page?.items[0]?.live
           ? page.items[0]
           : undefined;
       const start =
@@ -777,7 +895,9 @@ function OnlineResults(
               ? nextEpisode(episodes, historyItems, playingHere || undefined)
               : undefined;
       const animeResume =
-        selected && !afterPlaying && ["animesaturn", "animeunity"].includes(provider)
+        selected &&
+        !afterPlaying &&
+        ["animesaturn", "animeunity"].includes(provider)
           ? seriesResumeFor(selected, historyItems)
           : undefined;
       const progress =
@@ -788,14 +908,20 @@ function OnlineResults(
             ? seriesResumeFor(selected, historyItems)
             : undefined);
       const resume =
-        progress?.playable && !progress.watched && progress.position > 0 ? progress : undefined;
+        progress?.playable && !progress.watched && progress.position > 0
+          ? progress
+          : undefined;
       const resumeSelection =
         resume &&
         selected?.kind === "media" &&
         start?.collection &&
         (start.collection.url !== resume.collection?.url ||
-          (start.collection.index != null && start.collection.index !== resume.collection?.index))
-          ? { collection: start.collection, ...(!music ? { quality: props.quality } : {}) }
+          (start.collection.index != null &&
+            start.collection.index !== resume.collection?.index))
+          ? {
+              collection: start.collection,
+              ...(!music ? { quality: props.quality } : {}),
+            }
           : undefined;
       const onPlayHistory = props.onPlayHistory;
       const playOn = props.playOn;
@@ -809,8 +935,8 @@ function OnlineResults(
                   on: outputs,
                   ...(resumeSelection ? { selection: resumeSelection } : {}),
                 }),
-              on,
-            ),
+              on
+            )
           );
         else if (start) play(start, true, undefined, on, fromStart);
       };
@@ -826,11 +952,13 @@ function OnlineResults(
                     provider,
                     url: season.url,
                     shape: "playlist",
-                    ...(season.collection ? { collection: season.collection } : {}),
+                    ...(season.collection
+                      ? { collection: season.collection }
+                      : {}),
                     playNow: true,
                     quality: props.quality,
                     ...(on ? { outputs: on } : {}),
-                  }) ?? Promise.resolve(false),
+                  }) ?? Promise.resolve(false)
               )
           : undefined;
       const episode =
@@ -841,7 +969,10 @@ function OnlineResults(
             : start
               ? episodeLabel(start)
               : playSeason && season
-                ? episodeLabel({ title: "", collection: { ...season, index: 0 } })
+                ? episodeLabel({
+                    title: "",
+                    collection: { ...season, index: 0 },
+                  })
                 : undefined;
       const list = (playNow: boolean, on?: PlayOutput[], placement?: "next") =>
         props.onCommand &&
@@ -857,14 +988,21 @@ function OnlineResults(
                     url: pageUrl,
                     shape: selected?.kind === "media" ? "atom" : "playlist",
                     ...(!playNow
-                      ? { title: page.title || selected?.title || providerNames[provider] }
+                      ? {
+                          title:
+                            page.title ||
+                            selected?.title ||
+                            providerNames[provider],
+                        }
                       : {}),
-                    ...(selected?.collection ? { collection: selected.collection } : {}),
+                    ...(selected?.collection
+                      ? { collection: selected.collection }
+                      : {}),
                     playNow,
                     quality: props.quality,
                     ...(on ? { outputs: on } : {}),
                     ...(placement ? { placement } : {}),
-                  }) ?? Promise.resolve(false),
+                  }) ?? Promise.resolve(false)
               )
           : undefined;
       collection = {
@@ -874,10 +1012,14 @@ function OnlineResults(
         title: page?.title || selected?.title || providerNames[provider],
         thumbnail: page?.thumbnail ?? selected?.thumbnail,
         images: page?.images ?? selected?.images,
-        description: page?.description ?? selected?.description ?? progress?.description,
+        description:
+          page?.description ?? selected?.description ?? progress?.description,
         subtitle: page?.subtitle ?? selected?.subtitle,
         source: providerNames[provider],
-        disabled: busy || !props.connected || (!!props.onPlayHistory && history.isLoading),
+        disabled:
+          busy ||
+          !props.connected ||
+          (!!props.onPlayHistory && history.isLoading),
         single: selected?.kind === "media",
         playAll:
           start || resume
@@ -891,23 +1033,35 @@ function OnlineResults(
           start || resume
             ? (on) => startItem(false, on)
             : (playSeason ??
-              (!afterPlaying && list(true) ? (on) => list(true, on)?.() : undefined)),
+              (!afterPlaying && list(true)
+                ? (on) => list(true, on)?.()
+                : undefined)),
         queueAll:
-          selected?.kind === "media" && props.onCommand ? () => play(selected, false) : list(false),
+          selected?.kind === "media" && props.onCommand
+            ? () => play(selected, false)
+            : list(false),
         playNext:
           selected?.kind === "media" && props.onCommand
             ? () => play(selected, false, "next")
             : list(false, undefined, "next"),
         playLabel:
-          [resume ? "Continue" : start || playSeason ? "Play" : undefined, episode]
+          [
+            resume ? "Continue" : start || playSeason ? "Play" : undefined,
+            episode,
+          ]
             .filter(Boolean)
             .join(" ") || undefined,
         position: resume?.position,
         duration:
           resume?.duration ??
-          (selected?.kind === "media" && !selected.live ? selected.duration : undefined),
+          (selected?.kind === "media" && !selected.live
+            ? selected.duration
+            : undefined),
         fromStart: resume ? () => startItem(true) : undefined,
-        save: selected && pageSection(selected) && !selectedSave?.saved ? undefined : selectedSave,
+        save:
+          selected && pageSection(selected) && !selectedSave?.saved
+            ? undefined
+            : selectedSave,
       };
     }
     props.onResults?.(providerNames[provider], {

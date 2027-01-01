@@ -1,12 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useLocation } from "@tanstack/react-router";
 import { useCloseOnBack } from "@avoid.quest/ui";
+import { useLocation } from "@tanstack/react-router";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+
 import { usePlaying } from "./usePlaying";
 
 export function usePlayerInfo(surface: () => HTMLElement | null | undefined) {
   const { state, current, artworkStage } = usePlaying();
   const location = useLocation();
-  const infoKey = current ? `${state?.playback}:${current.id}:${current.source}` : null;
+  const infoKey = current
+    ? `${state?.playback}:${current.id}:${current.source}`
+    : null;
   const [infoFor, setInfoFor] = useState<string | null>(null);
   const info = !!infoKey && infoFor === infoKey;
   useCloseOnBack(info, () => setInfoFor(null));
@@ -27,7 +30,9 @@ export function usePlayerInfo(surface: () => HTMLElement | null | undefined) {
       return;
     surface()?.focus({ preventScroll: true });
   }, [info]);
-  const infoRequest = location.state.playerInfo ? location.state.__TSR_key : undefined;
+  const infoRequest = location.state.playerInfo
+    ? location.state.__TSR_key
+    : undefined;
   const servedInfo = useRef<string>(undefined);
   useEffect(() => {
     if (!infoRequest || !infoKey || servedInfo.current === infoRequest) return;

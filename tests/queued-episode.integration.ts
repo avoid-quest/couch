@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { catalogueTransport } from "../src/server/providers/http";
 import { openStore } from "../src/server/store";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
@@ -10,14 +11,23 @@ const page = `<div id=mid data-mid=123 data-mode=serie></div><h1>Example - Seaso
   <button class=server id=srv-1></button>${[1, 2, 3].map((id) => `<button class=episode id=ep-${id}></button>`).join("")}`;
 
 test("an episode from Up next that plays to its end has the one after it in Continue", async (t) => {
-  t.mock.method(catalogueTransport, "fetch", async (input: string | URL | Request) => {
-    const { hostname, pathname } = new URL(input instanceof Request ? input.url : input);
-    if (hostname.endsWith("123moviesfree.net")) return new Response(page);
-    if (pathname.startsWith("/get/")) return Response.json({ code: 200, mode: "direct", info });
-    if (pathname.endsWith(".m3u8"))
-      return new Response("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1400000\n720/index.m3u8\n");
-    return Response.json([]);
-  });
+  t.mock.method(
+    catalogueTransport,
+    "fetch",
+    async (input: string | URL | Request) => {
+      const { hostname, pathname } = new URL(
+        input instanceof Request ? input.url : input
+      );
+      if (hostname.endsWith("123moviesfree.net")) return new Response(page);
+      if (pathname.startsWith("/get/"))
+        return Response.json({ code: 200, mode: "direct", info });
+      if (pathname.endsWith(".m3u8"))
+        return new Response(
+          "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1400000\n720/index.m3u8\n"
+        );
+      return Response.json([]);
+    }
+  );
   const couch = await authorityFixture(t);
   t.after(couch.close);
   await couch.hub.close();
@@ -37,12 +47,15 @@ test("an episode from Up next that plays to its end has the one after it in Cont
   const window = await couch.connect(couch.devices[0], "&audio=1&video=1");
   const loads = () =>
     window.messages.filter(
-      (message) => message.type === "player" && message.command.type === "load",
+      (message) => message.type === "player" && message.command.type === "load"
     ).length;
   resultOk(await window.command({ type: "play", entryId: "before" }));
   await until(() => loads() === 1);
   resultOk(
-    await window.command({ type: "next", playbackId: window.state.player.playbackId ?? "" }),
+    await window.command({
+      type: "next",
+      playbackId: window.state.player.playbackId ?? "",
+    })
   );
   await until(() => loads() === 2);
   for (const [status, position] of [
@@ -52,7 +65,9 @@ test("an episode from Up next that plays to its end has the one after it in Cont
     window.report({ status, position, duration: 1260 });
   const held = async () => {
     const answer = await couch.api("/api/progress/history?unfinished");
-    return (await answer.json()).items.map(({ title }: { title: string }) => title);
+    return (await answer.json()).items.map(
+      ({ title }: { title: string }) => title
+    );
   };
   const deadline = Date.now() + 5_000;
   while (!(await held()).length && Date.now() < deadline)

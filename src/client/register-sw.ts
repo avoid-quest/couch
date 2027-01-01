@@ -10,7 +10,9 @@ export function registerAppShellWorker(document: Document = window.document) {
   )
     return false;
   const register = () => {
-    void view.navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+    void view.navigator.serviceWorker
+      .register("/sw.js", { scope: "/" })
+      .catch(() => {});
   };
   if (document.readyState === "complete") register();
   else view.addEventListener("load", register, { once: true });
@@ -19,7 +21,8 @@ export function registerAppShellWorker(document: Document = window.document) {
 
 export async function reloadAppShell() {
   try {
-    const registration = await window.navigator.serviceWorker?.getRegistration("/");
+    const registration =
+      await window.navigator.serviceWorker?.getRegistration("/");
     await registration?.unregister();
   } catch {}
   window.location.reload();

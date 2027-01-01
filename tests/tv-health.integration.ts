@@ -1,10 +1,10 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { test } from "node:test";
 import { promisify } from "node:util";
 
 const checker = resolve("packaging/tv/check-health.js");
@@ -24,7 +24,7 @@ async function check({
   await writeFile(join(directory, "other.sqlite"), "");
   await writeFile(
     join(directory, "operating-mode.json"),
-    JSON.stringify({ mode: remote ? "remote" : "local" }),
+    JSON.stringify({ mode: remote ? "remote" : "local" })
   );
   if (linkedData) await symlink(directory, `${directory}-link`);
   const child = `
@@ -77,7 +77,7 @@ async function check({
     return await promisify(execFile)(
       process.execPath,
       [checker, String(app.pid), linkedData ? `${directory}-link` : directory],
-      { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 5000 },
+      { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 5000 }
     );
   } finally {
     const exited = once(app, "exit");
@@ -95,36 +95,63 @@ test(
     const result = JSON.parse((await check()).stdout);
     assert.equal(result.mode, "local");
     assert.ok(result.corePid > 0);
-  },
+  }
 );
 
-test("the check follows an administrator's data-directory symlink", options, async () => {
-  assert.equal(JSON.parse((await check({ linkedData: true })).stdout).mode, "local");
-});
+test(
+  "the check follows an administrator's data-directory symlink",
+  options,
+  async () => {
+    assert.equal(
+      JSON.parse((await check({ linkedData: true })).stdout).mode,
+      "local"
+    );
+  }
+);
 
-test("a healthy HTTP server using another database fails", options, async () => {
-  await assert.rejects(check({ wrongData: true }), /Core is using another data directory/);
-});
+test(
+  "a healthy HTTP server using another database fails",
+  options,
+  async () => {
+    await assert.rejects(
+      check({ wrongData: true }),
+      /Core is using another data directory/
+    );
+  }
+);
 
-test("a Core that owns the correct database but fails health is rejected", options, async () => {
-  await assert.rejects(check({ unhealthy: true }), /Core is unhealthy/);
-});
+test(
+  "a Core that owns the correct database but fails health is rejected",
+  options,
+  async () => {
+    await assert.rejects(check({ unhealthy: true }), /Core is unhealthy/);
+  }
+);
 
 for (const mediaFirst of [true, false])
   test(
     `a healthy Core passes with its media listener ${mediaFirst ? "first" : "last"}`,
     options,
     async () => {
-      assert.equal(JSON.parse((await check({ mediaFirst })).stdout).mode, "local");
-    },
+      assert.equal(
+        JSON.parse((await check({ mediaFirst })).stdout).mode,
+        "local"
+      );
+    }
   );
 
-test("a hanging media response does not hide a healthy Core", options, async () => {
-  assert.equal(
-    JSON.parse((await check({ mediaFirst: true, mediaResponse: "hanging" })).stdout).mode,
-    "local",
-  );
-});
+test(
+  "a hanging media response does not hide a healthy Core",
+  options,
+  async () => {
+    assert.equal(
+      JSON.parse(
+        (await check({ mediaFirst: true, mediaResponse: "hanging" })).stdout
+      ).mode,
+      "local"
+    );
+  }
+);
 
 test("Another Couch passes without a local Core", options, async () => {
   const result = JSON.parse((await check({ remote: true })).stdout);

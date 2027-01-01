@@ -1,10 +1,12 @@
 import { memo } from "react";
+
 import { MediaTile } from "@/components/MediaTile";
 import { usePlayOn } from "@/components/PlayOn";
 import { Shelf } from "@/components/Shelf";
 import { itemLocation } from "@/detail-navigation";
 import { metaLine } from "@/media-caption";
 import { useShell } from "@/sections/shell/shell-context";
+
 import { avoidRadioPlaylistId, stationSources } from "../../../shared/radio";
 import { homeRowLabels, useKeptOrder } from "./home-rows";
 import { DidntLoadShelf, shelfLength } from "./HomeSources";
@@ -16,10 +18,20 @@ const title = homeRowLabels.radio;
 
 export const RadioRow = memo(function RadioRow({ lead }: { lead: boolean }) {
   const { recentRadio, available, enqueueRadio } = useShell();
-  const { stations: all, show, meta, loading, favorites, builtIn } = useOnAir(true, recentRadio);
+  const {
+    stations: all,
+    show,
+    meta,
+    loading,
+    favorites,
+    builtIn,
+  } = useOnAir(true, recentRadio);
   const { on } = usePlayOn();
   const menu = useStationMenu();
-  const stations = useKeptOrder(all, (station) => station.id, !loading).slice(0, shelfLength);
+  const stations = useKeptOrder(all, (station) => station.id, !loading).slice(
+    0,
+    shelfLength
+  );
   const error = favorites.error ?? builtIn.error;
   const retry = () => Promise.all([favorites.refetch(), builtIn.refetch()]);
   if (error && !stations.length)
@@ -30,7 +42,7 @@ export const RadioRow = memo(function RadioRow({ lead }: { lead: boolean }) {
       meta(station) ||
         (station.sourceId === avoidRadioPlaylistId
           ? undefined
-          : station.groupTitle || station.countryCode),
+          : station.groupTitle || station.countryCode)
     );
     const picture = {
       thumbnail: now?.artworkUrl ?? station.logoUrl,
@@ -74,7 +86,12 @@ export const RadioRow = memo(function RadioRow({ lead }: { lead: boolean }) {
       onRetry={retry}
     >
       {!first ? null : lead ? (
-        <Lead label={title} heading={title} href="/radio" items={[first, ...others]} />
+        <Lead
+          label={title}
+          heading={title}
+          href="/radio"
+          items={[first, ...others]}
+        />
       ) : (
         <Shelf title={title} label="Radio stations" href="/radio">
           {leading.map((item) => item.tile)}

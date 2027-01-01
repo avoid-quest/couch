@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
-import { createReleaseHistory, releaseNoteItems } from "../src/server/release-notes";
+
+import {
+  createReleaseHistory,
+  releaseNoteItems,
+} from "../src/server/release-notes";
 import { compareUpdateVersions } from "../src/shared/releases";
 
 test("generated release notes lead with changes, without installation or contributor boilerplate", () => {
@@ -14,13 +18,15 @@ xattr ...
 * [Share a screen](https://example.com) &amp; sound
 ## New Contributors
 * @someone made their first contribution
-**Full Changelog**: https://github.com/avoid-quest/couch/compare/v0.3.0...v0.4.0`),
+**Full Changelog**: https://github.com/avoid-quest/couch/compare/v0.3.0...v0.4.0`)
   ).toEqual(["Keep sound playing", "Share a screen & sound"]);
 });
 
 test("release comparison orders stable after previews and compares preview numbers numerically", () => {
   expect(
-    ["0.4.0-preview.2", "0.3.1", "0.4.0", "0.4.0-preview.11"].sort(compareUpdateVersions),
+    ["0.4.0-preview.2", "0.3.1", "0.4.0", "0.4.0-preview.11"].sort(
+      compareUpdateVersions
+    )
   ).toEqual(["0.3.1", "0.4.0-preview.2", "0.4.0-preview.11", "0.4.0"]);
   expect(compareUpdateVersions("0.4.0", "0.4.0")).toBe(0);
 });
@@ -42,7 +48,10 @@ test("release history shares requests across channels, excludes drafts and retai
       release("garbled"),
     ]);
   }) as typeof fetch);
-  const [stable, preview] = await Promise.all([history("latest", 1), history("preview", 1)]);
+  const [stable, preview] = await Promise.all([
+    history("latest", 1),
+    history("preview", 1),
+  ]);
   expect(stable.releases.map((item) => item.version)).toEqual(["0.3.1"]);
   expect(preview.releases).toEqual([
     {

@@ -1,6 +1,3 @@
-import { useState } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { apiJson } from "@/api/client";
 import {
   Button,
   Collapsible,
@@ -12,16 +9,21 @@ import {
   SelectValue,
   Spinner,
 } from "@avoid.quest/ui";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { apiJson } from "@/api/client";
 import { SelectList } from "@/components/SelectList";
 import { cn } from "@/lib/utils";
 import { useSessionGate } from "@/session/session-context";
 import type { UpdateCenterTarget } from "@/session/update-center";
+import { language } from "@/time-format";
+
 import {
   compareUpdateVersions,
   type ReleaseHistory,
   type ReleaseNotes as Release,
 } from "../../../shared/releases";
-import { language } from "@/time-format";
 import { isUpdateVersion } from "../../../shared/updates";
 
 function ReleaseEntry({ release }: { release: Release }) {
@@ -29,7 +31,7 @@ function ReleaseEntry({ release }: { release: Release }) {
     <article className="space-y-2">
       <div className="flex flex-wrap items-baseline gap-x-3">
         <h3 className="text-base font-medium">Couch {release.version}</h3>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           {release.version.includes("-preview.") ? "Preview" : "Stable"}
           {release.publishedAt &&
             `, ${new Date(release.publishedAt).toLocaleDateString(language, { dateStyle: "long" })}`}
@@ -38,7 +40,7 @@ function ReleaseEntry({ release }: { release: Release }) {
       {release.items.length > 0 && (
         <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed">
           {release.items.map((item, index) => (
-            <li className="whitespace-pre-wrap break-words" key={index}>
+            <li className="break-words whitespace-pre-wrap" key={index}>
               {item}
             </li>
           ))}
@@ -48,9 +50,10 @@ function ReleaseEntry({ release }: { release: Release }) {
         href={release.url}
         target="_blank"
         rel="noreferrer"
-        className="inline-block text-sm text-muted-foreground underline underline-offset-4"
+        className="text-muted-foreground inline-block text-sm underline underline-offset-4"
       >
-        Full release on GitHub<span className="sr-only"> (opens in a new tab)</span>
+        Full release on GitHub
+        <span className="sr-only"> (opens in a new tab)</span>
       </a>
     </article>
   );
@@ -58,7 +61,9 @@ function ReleaseEntry({ release }: { release: Release }) {
 
 function clip(item: string) {
   const characters = [...item];
-  return characters.length > 140 ? `${characters.slice(0, 139).join("").trimEnd()}…` : item;
+  return characters.length > 140
+    ? `${characters.slice(0, 139).join("").trimEnd()}…`
+    : item;
 }
 
 function preview(releases: Release[]) {
@@ -78,7 +83,9 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
   const [all, setAll] = useState(false);
   const choices = targets.filter((target) => target.state);
   const ranges = new Set(
-    choices.map(({ state }) => `${state!.channel} ${state!.version} ${state!.available}`),
+    choices.map(
+      ({ state }) => `${state!.channel} ${state!.version} ${state!.available}`
+    )
   );
   const target =
     choices.find((target) => target.id === selected) ??
@@ -93,9 +100,10 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
       apiJson<ReleaseHistory>(
         credentials!,
         `/api/updates/releases?channel=${channel}&page=${pageParam}`,
-        { signal },
+        { signal }
       ),
-    getNextPageParam: (page, pages) => (page.more ? pages.length + 1 : undefined),
+    getNextPageParam: (page, pages) =>
+      page.more ? pages.length + 1 : undefined,
     staleTime: 5 * 60_000,
     retry: false,
   });
@@ -103,9 +111,17 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
   const installed = target?.state?.version;
   const available = target?.state?.available;
   const changed = releases.filter((release) => {
-    if (!available) return installed ? release.version === installed : release === releases[0];
+    if (!available)
+      return installed
+        ? release.version === installed
+        : release === releases[0];
     if (release.version === available) return true;
-    if (!installed || !isUpdateVersion(installed) || !isUpdateVersion(available)) return false;
+    if (
+      !installed ||
+      !isUpdateVersion(installed) ||
+      !isUpdateVersion(available)
+    )
+      return false;
     const after = compareUpdateVersions(release.version, installed),
       before = compareUpdateVersions(release.version, available);
     return after !== null && before !== null && after > 0 && before <= 0;
@@ -118,20 +134,29 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
     isUpdateVersion(available) &&
     compareUpdateVersions(available, installed) > 0;
   const shown = all ? changed : preview(changed);
-  const total = changed.reduce((count, release) => count + release.items.length, 0);
+  const total = changed.reduce(
+    (count, release) => count + release.items.length,
+    0
+  );
   const more =
     all ||
     shown.length < changed.length ||
     shown.some(
       (release, index) =>
         release.items.length < changed[index]!.items.length ||
-        release.items.some((item, at) => item !== changed[index]!.items[at]),
+        release.items.some((item, at) => item !== changed[index]!.items[at])
     );
   return (
     <div className="max-w-[72ch] space-y-5">
       {ranges.size > 1 && (
-        <Select value={target?.id ?? null} onValueChange={(id) => id && setSelected(id)}>
-          <SelectTrigger aria-label="Release notes for device" className="w-full sm:w-72">
+        <Select
+          value={target?.id ?? null}
+          onValueChange={(id) => id && setSelected(id)}
+        >
+          <SelectTrigger
+            aria-label="Release notes for device"
+            className="w-full sm:w-72"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectList>
@@ -145,7 +170,11 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
       )}
       {(since || more) && (
         <div className="flex flex-wrap items-center gap-x-2">
-          {since && <p className="text-sm text-muted-foreground">Changes since {installed}</p>}
+          {since && (
+            <p className="text-muted-foreground text-sm">
+              Changes since {installed}
+            </p>
+          )}
           {more && (
             <Button
               variant="ghost"
@@ -163,13 +192,16 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
         </div>
       )}
       {query.isPending && credentials && (
-        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+        <p
+          role="status"
+          className="text-muted-foreground flex items-center gap-2 text-sm"
+        >
           <Spinner />
           Loading release notes…
         </p>
       )}
       {(!credentials || query.isError) && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           What's new didn't load. You can still update.
           {credentials && (
             <>
@@ -185,7 +217,7 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
         <ReleaseEntry release={release} key={release.version} />
       ))}
       {query.isSuccess && !changed.length && !query.hasNextPage && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground text-sm">
           {available || installed
             ? `No release notes found for Couch ${available ?? installed}. You can still update.`
             : "No release notes found."}
@@ -193,7 +225,9 @@ export function ReleaseNotes({ targets }: { targets: UpdateCenterTarget[] }) {
       )}
       {(history.length > 0 || query.hasNextPage) && (
         <Collapsible open={older} onOpenChange={setOlder}>
-          <CollapsibleTrigger render={<Button variant="ghost" className="-ml-3" />}>
+          <CollapsibleTrigger
+            render={<Button variant="ghost" className="-ml-3" />}
+          >
             {older ? "Hide release history" : "Release history"}
           </CollapsibleTrigger>
           <CollapsibleContent className="space-y-6 pt-3">

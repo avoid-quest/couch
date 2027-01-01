@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+
 import { forLaterQuery } from "@/api/for-later";
 import { iptvSourcesQuery } from "@/api/iptv";
 import { playlistsQuery } from "@/api/playlists";
@@ -9,28 +10,32 @@ import { isOnHome } from "@/sections/saved/kept";
 import { useShell } from "@/sections/shell/shell-context";
 import { playbackControls } from "@/session/playback-controls";
 import { useSessionGate } from "@/session/session-context";
+
 import type { HomeRow } from "../../../shared/home";
 import type { useContinue } from "./continue";
 import { isLiveNow, sourceHomes } from "./HomeSources";
 
 export function useFilledRows(
   shown: HomeRow[],
-  continued: Pick<ReturnType<typeof useContinue>, "items" | "isPending">,
+  continued: Pick<ReturnType<typeof useContinue>, "items" | "isPending">
 ) {
   const { credentials, recentRadio } = useShell();
   const { state, connected } = useSessionGate();
-  const has = (...ids: HomeRow["id"][]) => connected && shown.some((row) => ids.includes(row.id));
+  const has = (...ids: HomeRow["id"][]) =>
+    connected && shown.some((row) => ids.includes(row.id));
   const kept = [
     useQuery({
       ...forLaterQuery(credentials),
       enabled: has("later"),
-      select: ({ items }) => items.some((item) => isOnHome({ kind: "later", item })),
+      select: ({ items }) =>
+        items.some((item) => isOnHome({ kind: "later", item })),
       notifyOnChangeProps: ["data", "isPending"],
     }),
     useQuery({
       ...providerFavoritesQuery(credentials),
       enabled: has("later"),
-      select: ({ favorites }) => favorites.some((item) => isOnHome({ kind: "provider", item })),
+      select: ({ favorites }) =>
+        favorites.some((item) => isOnHome({ kind: "provider", item })),
       notifyOnChangeProps: ["data", "isPending"],
     }),
     useQuery({
@@ -51,14 +56,15 @@ export function useFilledRows(
     enabled: has(...sourceHomes),
     select: ({ favorites }) =>
       sourceHomes.filter((provider) =>
-        favorites.some((item) => item.provider === provider && isLiveNow(item)),
+        favorites.some((item) => item.provider === provider && isLiveNow(item))
       ),
     notifyOnChangeProps: ["data"],
   });
   const newest = useQuery({
     ...newestQuery(credentials),
     enabled: has("new"),
-    select: ({ items, isReading }) => items.length > 0 || (isReading ? undefined : false),
+    select: ({ items, isReading }) =>
+      items.length > 0 || (isReading ? undefined : false),
     notifyOnChangeProps: ["data"],
   });
   const channels = useQuery({
@@ -81,7 +87,8 @@ export function useFilledRows(
     notifyOnChangeProps: ["data"],
   });
   return (id: HomeRow["id"]): boolean | undefined => {
-    if (id === "continue") return continued.isPending ? undefined : continued.items.length > 0;
+    if (id === "continue")
+      return continued.isPending ? undefined : continued.items.length > 0;
     if (id === "new") return newest.data;
     if (id === "later")
       return (
@@ -92,10 +99,18 @@ export function useFilledRows(
     if (id === "live-tv") return channels.data;
     if (id === "upNext") {
       const next = state?.queue.at(-1)?.id;
-      return !!next && next !== state?.currentEntryId && playbackControls(state).queue;
+      return (
+        !!next &&
+        next !== state?.currentEntryId &&
+        playbackControls(state).queue
+      );
     }
     if (id === "radio")
-      return recentRadio.length > 0 || saved.data || (saved.isPending ? undefined : builtIn.data);
+      return (
+        recentRadio.length > 0 ||
+        saved.data ||
+        (saved.isPending ? undefined : builtIn.data)
+      );
     const provider = sourceHomes.find((home) => home === id);
     return provider ? favorites.data?.includes(provider) : true;
   };

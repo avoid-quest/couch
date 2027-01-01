@@ -1,10 +1,12 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { SecureRandom } from "effect/crypto";
 import { extname } from "node:path";
+
+import { SecureRandom } from "effect/crypto";
+
 import type { ExternalSubtitle, PlayerState } from "../shared/protocol";
 import { ControllerError } from "./devices";
-import { STORAGE_ERROR } from "./messages";
 import { boundedBytes } from "./iptv-feeds";
+import { STORAGE_ERROR } from "./messages";
 import { publicFetch } from "./public-network";
 
 export const subtitleSizeLimit = 2 * 1024 * 1024;
@@ -15,14 +17,15 @@ const webVtt = (content: string, srt: boolean) =>
     : content;
 
 const key = randomBytes(32);
-const sign = (url: string) => createHmac("sha256", key).update(url).digest("base64url");
+const sign = (url: string) =>
+  createHmac("sha256", key).update(url).digest("base64url");
 export const sourceSubtitle = (url: string) =>
   `/api/subtitles/${sign(url)}.vtt?${new URLSearchParams({ url })}`;
 
 export function createSubtitles(
   player: (playbackId: string) => PlayerState | undefined,
   attach: (playbackId: string, subtitle: ExternalSubtitle) => void,
-  publicRequest: typeof fetch = publicFetch,
+  publicRequest: typeof fetch = publicFetch
 ) {
   const files = new Map<string, { playbackId: string; text: string }>();
   let pending = 0;
@@ -35,7 +38,8 @@ export function createSubtitles(
   };
   return {
     async handle(request: Request, authorize = () => {}) {
-      const json = (body: unknown, status = 200) => Response.json(body, { status });
+      const json = (body: unknown, status = 200) =>
+        Response.json(body, { status });
       if (request.method !== "POST")
         return json({ error: "Use POST to add a subtitle file." }, 405);
       const url = new URL(request.url);
@@ -54,7 +58,10 @@ export function createSubtitles(
       if (request.headers.get("content-type") !== "application/octet-stream")
         return json({ error: "Send the subtitle file as binary data." }, 415);
       if (pending >= 4 || files.size + pending >= 20)
-        return json({ error: "This has as many subtitle files as it can." }, 429);
+        return json(
+          { error: "This has as many subtitle files as it can." },
+          429
+        );
       pending++;
       try {
         if (Number(request.headers.get("content-length")) > subtitleSizeLimit)
@@ -69,7 +76,10 @@ export function createSubtitles(
             size += value.byteLength;
             if (size > subtitleSizeLimit) {
               void reader.cancel().catch(() => {});
-              return json({ error: "Choose a subtitle file up to 2 MiB." }, 413);
+              return json(
+                { error: "Choose a subtitle file up to 2 MiB." },
+                413
+              );
             }
             chunks.push(value);
           }
@@ -78,18 +88,29 @@ export function createSubtitles(
         }
         const bytes = Buffer.concat(chunks, size);
         authorize();
-        if (!bytes.length) return json({ error: "Choose a subtitle file up to 2 MiB." }, 413);
+        if (!bytes.length)
+          return json({ error: "Choose a subtitle file up to 2 MiB." }, 413);
         const content = new TextDecoder().decode(bytes);
         if (content.includes("\0") || !cues.test(content))
-          return json({ error: "Couch can't read this file. Choose another." }, 400);
+          return json(
+            { error: "Couch can't read this file. Choose another." },
+            400
+          );
         if (!current(playbackId))
-          return json({ error: "What plays changed. Add the file again." }, 409);
+          return json(
+            { error: "What plays changed. Add the file again." },
+            409
+          );
         const path = `/api/subtitles/${SecureRandom.uuidV4Unsafe()}.vtt`;
-        files.set(path, { playbackId, text: webVtt(content, extension !== ".vtt") });
+        files.set(path, {
+          playbackId,
+          text: webVtt(content, extension !== ".vtt"),
+        });
         attach(playbackId, { source: path, title: name });
         return json({ ok: true });
       } catch (error) {
-        if (error instanceof ControllerError) return json({ error: error.message }, error.status);
+        if (error instanceof ControllerError)
+          return json({ error: error.message }, error.status);
         return json({ error: STORAGE_ERROR("the subtitle") }, 400);
       } finally {
         pending--;
@@ -101,19 +122,29 @@ export function createSubtitles(
     },
     stopped: retain,
     moved(from: string | null, to: string) {
-      for (const file of files.values()) if (file.playbackId === from) file.playbackId = to;
+      for (const file of files.values())
+        if (file.playbackId === from) file.playbackId = to;
     },
     async serve(address: URL) {
       const vtt = (text: string) =>
         new Response(text, {
-          headers: { "Content-Type": "text/vtt; charset=utf-8", "Cache-Control": "no-store" },
+          headers: {
+            "Content-Type": "text/vtt; charset=utf-8",
+            "Cache-Control": "no-store",
+          },
         });
       const file = files.get(address.pathname);
       if (file) return vtt(file.text);
       const url = address.searchParams.get("url") ?? "";
-      const given = Buffer.from(address.pathname.slice("/api/subtitles/".length, -".vtt".length));
+      const given = Buffer.from(
+        address.pathname.slice("/api/subtitles/".length, -".vtt".length)
+      );
       const expected = Buffer.from(sign(url));
-      if (!url || given.length !== expected.length || !timingSafeEqual(given, expected))
+      if (
+        !url ||
+        given.length !== expected.length ||
+        !timingSafeEqual(given, expected)
+      )
         return new Response("Not found", { status: 404 });
       const signal = AbortSignal.timeout(10_000);
       const content = await publicRequest(url, { signal, redirect: "error" })
@@ -122,11 +153,15 @@ export function createSubtitles(
             await response.body?.cancel();
             return "";
           }
-          return new TextDecoder().decode(await boundedBytes(response, subtitleSizeLimit, signal));
+          return new TextDecoder().decode(
+            await boundedBytes(response, subtitleSizeLimit, signal)
+          );
         })
         .catch(() => "");
       if (content.includes("\0") || !cues.test(content))
-        return new Response("The source's subtitles couldn't be read.", { status: 502 });
+        return new Response("The source's subtitles couldn't be read.", {
+          status: 502,
+        });
       return vtt(webVtt(content, !/^\uFEFF?WEBVTT/.test(content)));
     },
     close() {

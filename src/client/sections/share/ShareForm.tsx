@@ -1,11 +1,27 @@
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import {
+  Button,
+  Spinner,
+  Switch,
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@avoid.quest/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { Check, RefreshCw } from "lucide-react";
-import { Button, Spinner, Switch, ToggleGroup, ToggleGroupItem } from "@avoid.quest/ui";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+
+import {
+  useNativeInputBufferPreference,
+  useNativeInputChannelPreference,
+} from "@/audio-settings";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { Problem } from "@/components/Problem";
-import { useNativeInputBufferPreference, useNativeInputChannelPreference } from "@/audio-settings";
 import { errorText } from "@/error-text";
 import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
@@ -13,6 +29,7 @@ import { couchApp } from "@/session/native-context";
 import { useSessionGate } from "@/session/session-context";
 import { playsNow } from "@/session/where-it-plays";
 import { failed } from "@/toasts";
+
 import {
   nativeInputChannelMap,
   nativeInputChannelPreference,
@@ -26,8 +43,8 @@ import {
   type LiveVideoQuality,
 } from "../../../shared/live-input";
 import { Fold, Quality, Setting } from "./Fold";
-import { LiveField } from "./LiveMetadata";
 import { CaptureBufferSelect, CaptureChannelsSelect } from "./LiveInput";
+import { LiveField } from "./LiveMetadata";
 import { Pictures } from "./Pictures";
 import {
   firstTargets,
@@ -65,7 +82,9 @@ export function ShareForm({
   const navigate = useNavigate();
   const here = deviceId();
   const [isSoundLive, setIsSoundLive] = useState(false);
-  const isLive = localHost && (!!kind.inputs || (kind.capture === "system-audio" && isSoundLive));
+  const isLive =
+    localHost &&
+    (!!kind.inputs || (kind.capture === "system-audio" && isSoundLive));
   const [sources, setSources] = useState<CaptureSource[] | null>(null);
   const [sourceId, setSourceId] = useState("");
   const [inputs, setInputs] = useState<AudioInput[] | null>(null);
@@ -75,24 +94,35 @@ export function ShareForm({
   const inputChannels = isLive
     ? inputs?.find((input) => input.deviceId === inputId)?.nativeChannels
     : undefined;
-  const channelPreference = nativeInputChannelPreference(nativeChannels.value, inputChannels ?? 2);
+  const channelPreference = nativeInputChannelPreference(
+    nativeChannels.value,
+    inputChannels ?? 2
+  );
   const [sound, setSound] = useState(canShareSound);
   const [quality, setQuality] = useState<LiveVideoQuality>("1080p");
-  const [frameRate, setFrameRate] = useState<LiveVideoFrameRate>(defaultLiveFrameRate);
+  const [frameRate, setFrameRate] =
+    useState<LiveVideoFrameRate>(defaultLiveFrameRate);
   const [metadata, setMetadata] = useState<LiveMetadata>({});
   const [pending, setPending] = useState(false);
   const [listing, setListing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
   const lists = !!couchApp?.captureSources && !kind.inputs;
-  const pictures = kind.pictures && sources?.filter((source) => source.kind === kind.pictures);
-  const source = pictures ? pictures.find((item) => item.id === sourceId) : undefined;
+  const pictures =
+    kind.pictures && sources?.filter((source) => source.kind === kind.pictures);
+  const source = pictures
+    ? pictures.find((item) => item.id === sourceId)
+    : undefined;
   const devices = shareTargets(state, here);
   const [targets, setTargets] = useState<string[] | null>(null);
   const wanted = targets ?? (isLive ? [] : firstTargets(state, kind, here));
-  const waitsForPlace = !isLive && !targets && !wanted.length && devices.length > 0;
-  const takes = (device: (typeof devices)[number]) => takesShare(device, kind, sound);
-  const chosen = devices.filter((device) => wanted.includes(device.id) && takes(device));
+  const waitsForPlace =
+    !isLive && !targets && !wanted.length && devices.length > 0;
+  const takes = (device: (typeof devices)[number]) =>
+    takesShare(device, kind, sound);
+  const chosen = devices.filter(
+    (device) => wanted.includes(device.id) && takes(device)
+  );
   const elsewhere = state?.liveSources?.find((item) => item.deviceId === here);
   const available = connected && !pending && !listing;
   const isChosen = kind.pictures
@@ -105,13 +135,16 @@ export function ShareForm({
   const starting = useRef(false);
   useEffect(
     () => () => {
-      if (starting.current && !liveSharing.current()) void endLive().catch(() => {});
+      if (starting.current && !liveSharing.current())
+        void endLive().catch(() => {});
     },
-    [],
+    []
   );
 
   const checkAccess = async () => {
-    setBlocked((await couchApp?.captureAccess?.(kind.capture).catch(() => null)) ?? null);
+    setBlocked(
+      (await couchApp?.captureAccess?.(kind.capture).catch(() => null)) ?? null
+    );
   };
   const look = async (work: () => Promise<void>) => {
     if (listing || pending) return;
@@ -130,9 +163,15 @@ export function ShareForm({
     look(async () => {
       const next = (await couchApp?.captureSources?.()) ?? [];
       setSources(next);
-      const first = kind.pictures === "screen" && next.find((item) => item.kind === "screen");
+      const first =
+        kind.pictures === "screen" &&
+        next.find((item) => item.kind === "screen");
       setSourceId((previous) =>
-        next.some((item) => item.id === previous) ? previous : first ? first.id : "",
+        next.some((item) => item.id === previous)
+          ? previous
+          : first
+            ? first.id
+            : ""
       );
       if (next.length) setBlocked(null);
       else await checkAccess();
@@ -146,9 +185,16 @@ export function ShareForm({
       setInputs(next);
       setBlocked(null);
       setInputId((previous) =>
-        next.some((input) => input.deviceId === previous) ? previous : isLive ? "" : "default",
+        next.some((input) => input.deviceId === previous)
+          ? previous
+          : isLive
+            ? ""
+            : "default"
       );
-      if (!next.length) setError("No microphone or line-in found. Connect one, then try again.");
+      if (!next.length)
+        setError(
+          "No microphone or line-in found. Connect one, then try again."
+        );
     });
   const find = lists ? findPictures : kind.inputs ? findInputs : undefined;
   useEffect(() => void find?.(), []);
@@ -204,7 +250,7 @@ export function ShareForm({
               (reason) => {
                 failed(`Couldn't play on ${device.name}`, reason);
                 return false;
-              },
+              }
             )
           : await run(play);
         playing ||= isThere;
@@ -219,7 +265,11 @@ export function ShareForm({
     }
   };
 
-  const what = kind.inputs ? "inputs" : kind.pictures === "window" ? "windows" : "screens";
+  const what = kind.inputs
+    ? "inputs"
+    : kind.pictures === "window"
+      ? "windows"
+      : "screens";
   return (
     <form
       className="grid min-w-0 gap-3"
@@ -239,9 +289,13 @@ export function ShareForm({
             disabled={!available}
             onClick={() => void find()}
           >
-            {listing ? <Spinner aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
+            {listing ? (
+              <Spinner aria-hidden="true" />
+            ) : (
+              <RefreshCw aria-hidden="true" />
+            )}
           </Button>
-        ),
+        )
       )}
       {blocked ? (
         <Problem
@@ -252,7 +306,7 @@ export function ShareForm({
             <Button
               type="button"
               variant="link"
-              className="h-auto p-0 text-xs touch:min-h-11"
+              className="touch:min-h-11 h-auto p-0 text-xs"
               onClick={() =>
                 void couchApp
                   ?.openCaptureSettings?.(kind.capture)
@@ -277,7 +331,7 @@ export function ShareForm({
         )
       )}
       {!lists && !kind.inputs && (
-        <p className="px-1 text-meta text-muted-foreground">
+        <p className="text-meta text-muted-foreground px-1">
           {kind.pictures
             ? "Your browser asks which one."
             : "Your browser asks for a tab or a screen. Turn on its sound there: only the sound is shared."}
@@ -326,7 +380,11 @@ export function ShareForm({
       {devices.length > 0 && (
         <div className="grid gap-1.5 px-1">
           <h3 id="share-play-on" className="text-meta text-muted-foreground">
-            {isLive ? "Also on speakers here" : waitsForPlace ? "Choose where it plays" : "Play on"}
+            {isLive
+              ? "Also on speakers here"
+              : waitsForPlace
+                ? "Choose where it plays"
+                : "Play on"}
           </h3>
           <ToggleGroup
             multiple
@@ -345,9 +403,9 @@ export function ShareForm({
                   key={device.id}
                   value={device.id}
                   className={cn(
-                    "h-auto min-h-control max-w-full gap-1.5 rounded-md bg-secondary font-normal whitespace-normal hover:bg-secondary-hover aria-pressed:bg-secondary data-pressed:bg-secondary",
+                    "min-h-control bg-secondary hover:bg-secondary-hover aria-pressed:bg-secondary data-pressed:bg-secondary h-auto max-w-full gap-1.5 rounded-md font-normal whitespace-normal",
                     playing && "py-1",
-                    !chosen.includes(device) && "text-muted-foreground",
+                    !chosen.includes(device) && "text-muted-foreground"
                   )}
                   disabled={!takes(device)}
                   title={takes(device) ? undefined : "Private"}
@@ -360,7 +418,7 @@ export function ShareForm({
                   <span className="grid min-w-0 text-left wrap-anywhere">
                     {device.name}
                     {playing && (
-                      <span className="line-clamp-1 text-meta text-muted-foreground">
+                      <span className="text-meta text-muted-foreground line-clamp-1">
                         {playsNow(playing)}
                       </span>
                     )}
@@ -375,13 +433,18 @@ export function ShareForm({
         {kind.pictures && (
           <>
             <Setting
-              label={couchApp?.captureSources ? "With this computer's sound" : "With its sound"}
+              label={
+                couchApp?.captureSources
+                  ? "With this computer's sound"
+                  : "With its sound"
+              }
               htmlFor="share-sound"
               help={
                 !canShareSound
                   ? "This computer can't share its sound"
                   : couchApp?.captureSources
-                    ? kind.pictures === "window" && "Everything it plays, not only this window"
+                    ? kind.pictures === "window" &&
+                      "Everything it plays, not only this window"
                     : "Turn it on where your browser asks"
               }
             >
@@ -425,7 +488,10 @@ export function ShareForm({
                 onValueChange={nativeBuffer.save}
               />
             </Setting>
-            <Problem className="px-1" error={nativeBuffer.error || nativeChannels.error} />
+            <Problem
+              className="px-1"
+              error={nativeBuffer.error || nativeChannels.error}
+            />
           </Fold>
         )}
       </div>
@@ -448,13 +514,22 @@ export function ShareForm({
           )}
         </Button>
         {pending && (
-          <Button type="button" variant="ghost" className="w-full" onClick={onDone}>
+          <Button
+            type="button"
+            variant="ghost"
+            className="w-full"
+            onClick={onDone}
+          >
             Cancel
           </Button>
         )}
       </div>
       <span role="status" className="sr-only">
-        {pending ? "Starting sharing…" : listing && kind.inputs ? "Finding inputs…" : ""}
+        {pending
+          ? "Starting sharing…"
+          : listing && kind.inputs
+            ? "Finding inputs…"
+            : ""}
       </span>
     </form>
   );
@@ -496,7 +571,7 @@ function InputChoice({
   ];
   if (!options.length)
     return isListing ? (
-      <p className="flex items-center gap-2 px-1 py-3 text-body text-muted-foreground">
+      <p className="text-body text-muted-foreground flex items-center gap-2 px-1 py-3">
         <Spinner aria-hidden="true" />
         Finding inputs…
       </p>

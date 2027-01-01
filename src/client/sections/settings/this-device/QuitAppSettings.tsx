@@ -1,10 +1,17 @@
+import { Button } from "@avoid.quest/ui";
 import { useMutation } from "@tanstack/react-query";
+
 import { Problem } from "@/components/Problem";
 import { SettingsRow } from "@/components/SettingsRow";
-import { Button } from "@avoid.quest/ui";
 import { couchApp } from "@/session/native-context";
 
-export function QuitAppSettings({ host, couch }: { host: boolean; couch: string }) {
+export function QuitAppSettings({
+  host,
+  couch,
+}: {
+  host: boolean;
+  couch: string;
+}) {
   const quitting = useMutation({ mutationFn: () => couchApp!.quit!() });
   if (!couchApp?.quit) return null;
   return (
@@ -18,7 +25,11 @@ export function QuitAppSettings({ host, couch }: { host: boolean; couch: string 
       }
       problem={<Problem what="Couldn't quit." error={quitting.error} />}
     >
-      <Button variant="secondary" disabled={quitting.isPending} onClick={() => quitting.mutate()}>
+      <Button
+        variant="secondary"
+        disabled={quitting.isPending}
+        onClick={() => quitting.mutate()}
+      >
         {quitting.isPending ? "Quitting…" : "Quit Couch"}
       </Button>
     </SettingsRow>

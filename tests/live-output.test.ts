@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
 import { createLiveOutput } from "../app/live-output";
 
 const page = 4000;
@@ -19,7 +20,7 @@ const thread = (pid: number, tid: number, name: string, policy = 0) => {
   mkdirSync(join(proc, `${pid}/task/${tid}`), { recursive: true });
   writeFileSync(
     join(proc, `${pid}/task/${tid}/stat`),
-    `${tid} (${name}) S ${fields.slice(3).join(" ")}\n`,
+    `${tid} (${name}) S ${fields.slice(3).join(" ")}\n`
   );
 };
 const program = (pid: number, name: string) => {
@@ -60,11 +61,13 @@ testLinux(
     const usual = (run?: (args: string[]) => void) => {
       const { output, said } = start(run);
       expect(output).toBeUndefined();
-      expect(Object.fromEntries(switches)).toEqual({ "disable-features": "Other" });
+      expect(Object.fromEntries(switches)).toEqual({
+        "disable-features": "Other",
+      });
       return said;
     };
     expect(usual()).toBe(
-      "Live's output: 512 frames, as pipewire doesn't play this computer's sound",
+      "Live's output: 512 frames, as pipewire doesn't play this computer's sound"
     );
     program(100, "pipewire");
     thread(100, 101, "data-loop.0", 2);
@@ -78,7 +81,7 @@ testLinux(
       "disable-features": "Other,AudioServiceOutOfProcess",
       "audio-buffer-size": "0",
     });
-  },
+  }
 );
 
 const openLive = () => {
@@ -96,7 +99,7 @@ testLinux(
     pipeWire(2);
     const live = createLiveOutput(
       commandLine,
-      system((args) => asked.push(args)),
+      system((args) => asked.push(args))
     )!;
     asked = [];
     live.opens(page);
@@ -105,43 +108,49 @@ testLinux(
     expect(await live.stays(page)).toBe(true);
     expect(switches.get("audio-buffer-size")).toBe("0");
     expect(asked.map((args) => args.at(-2)).toSorted()).toEqual(
-      [`${page + 11}`, `${page + 21}`, "11", `${page}`].toSorted(),
+      [`${page + 11}`, `${page + 21}`, "11", `${page}`].toSorted()
     );
-    expect(asked.filter(([file]) => file!.endsWith("prlimit")).map((args) => args[2])).toEqual([
-      `${page}`,
-    ]);
+    expect(
+      asked.filter(([file]) => file!.endsWith("prlimit")).map((args) => args[2])
+    ).toEqual([`${page}`]);
     expect(log.mock.calls.flat()).toEqual(["Live's output: 128 frames"]);
-  },
+  }
 );
 
-testLinux("Live's output doesn't stay when rtkit refuses, and the log says why once", async () => {
-  using log = spyOn(console, "log").mockImplementation(() => {});
-  pipeWire(2);
-  const live = createLiveOutput(
-    commandLine,
-    system((args) => (args.includes("get-property") ? undefined : refuse())),
-  )!;
-  for (let opened = 0; opened < 2; opened++) {
-    live.opens(page);
-    rmSync(join(proc, `${page}`), { recursive: true, force: true });
-    openLive();
-    thread(page, page + 12 + opened, "AudioOutputDevi");
-    expect(await live.stays(page)).toBe(false);
+testLinux(
+  "Live's output doesn't stay when rtkit refuses, and the log says why once",
+  async () => {
+    using log = spyOn(console, "log").mockImplementation(() => {});
+    pipeWire(2);
+    const live = createLiveOutput(
+      commandLine,
+      system((args) => (args.includes("get-property") ? undefined : refuse()))
+    )!;
+    for (let opened = 0; opened < 2; opened++) {
+      live.opens(page);
+      rmSync(join(proc, `${page}`), { recursive: true, force: true });
+      openLive();
+      thread(page, page + 12 + opened, "AudioOutputDevi");
+      expect(await live.stays(page)).toBe(false);
+      expect(switches.get("audio-buffer-size")).toBe("0");
+    }
+    expect(log.mock.calls.flat()).toEqual([
+      "Live's output: 128 frames",
+      "Live's output: 512 frames, as rtkit refused: Call failed: Access denied",
+    ]);
+  }
+);
+
+testLinux(
+  "the short buffers don't stay for others when Live ends before its output opens",
+  () => {
+    using _log = spyOn(console, "log").mockImplementation(() => {});
+    using later = spyOn(globalThis, "setTimeout");
+    pipeWire(2);
+    createLiveOutput(commandLine, system())!.opens(page);
+    expect(switches.get("audio-buffer-size")).toBe("128");
+    const [end] = later.mock.calls.at(-1)! as unknown as [() => void];
+    end();
     expect(switches.get("audio-buffer-size")).toBe("0");
   }
-  expect(log.mock.calls.flat()).toEqual([
-    "Live's output: 128 frames",
-    "Live's output: 512 frames, as rtkit refused: Call failed: Access denied",
-  ]);
-});
-
-testLinux("the short buffers don't stay for others when Live ends before its output opens", () => {
-  using _log = spyOn(console, "log").mockImplementation(() => {});
-  using later = spyOn(globalThis, "setTimeout");
-  pipeWire(2);
-  createLiveOutput(commandLine, system())!.opens(page);
-  expect(switches.get("audio-buffer-size")).toBe("128");
-  const [end] = later.mock.calls.at(-1)! as unknown as [() => void];
-  end();
-  expect(switches.get("audio-buffer-size")).toBe("0");
-});
+);

@@ -1,13 +1,19 @@
 import type { PlaybackCollection } from "../shared/protocol";
 import { providerForUrl, type ProviderItem } from "../shared/providers";
 
-export function collectionLinks(collection?: PlaybackCollection): ProviderItem[] {
+export function collectionLinks(
+  collection?: PlaybackCollection
+): ProviderItem[] {
   if (!collection) return [];
   const provider = providerForUrl(collection.url);
   if (!provider) return [];
   let parent = collection.parent;
   const url = new URL(collection.url);
-  if (!parent && provider === "streamingcommunity" && /\/season-\d+$/.test(url.pathname)) {
+  if (
+    !parent &&
+    provider === "streamingcommunity" &&
+    /\/season-\d+$/.test(url.pathname)
+  ) {
     url.pathname = url.pathname.replace(/\/season-\d+$/, "");
     parent = {
       title: collection.title.replace(/\s+-\s+Season \d+$/i, "") || "Series",
@@ -15,7 +21,9 @@ export function collectionLinks(collection?: PlaybackCollection): ProviderItem[]
     };
   }
   return [
-    ...(parent && parent.url !== collection.url && providerForUrl(parent.url) === provider
+    ...(parent &&
+    parent.url !== collection.url &&
+    providerForUrl(parent.url) === provider
       ? [parent]
       : []),
     collection,

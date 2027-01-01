@@ -1,5 +1,11 @@
+import {
+  Select,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@avoid.quest/ui";
 import { useId, type ReactNode } from "react";
-import { Select, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
+
 import { SelectList } from "./SelectList";
 import { SettingsRow, type SettingsRowProps } from "./SettingsRow";
 

@@ -1,17 +1,21 @@
-import { memo, useRef, type PointerEvent, type ReactNode } from "react";
+import { Kbd, Spinner } from "@avoid.quest/ui";
 import { Ellipsis } from "lucide-react";
+import { memo, useRef, type PointerEvent, type ReactNode } from "react";
+
+import { CoverFrame } from "@/components/MediaArtwork";
+import { FROM_START, usePlayOn } from "@/components/PlayOn";
 import { CommandItem } from "@/components/ui/command";
 import { TRY_AGAIN } from "@/copy";
-import { Kbd, Spinner } from "@avoid.quest/ui";
-import { FROM_START, usePlayOn } from "@/components/PlayOn";
-import { cn } from "@/lib/utils";
 import { startHold } from "@/hold";
+import { cn } from "@/lib/utils";
 import type { SearchScope } from "@/search-scope";
-import type { SearchHit, SearchResultSummary } from "@/sections/find/SearchOnlineResults";
-import { CoverFrame } from "@/components/MediaArtwork";
 import { coverOf, HitArt } from "@/sections/find/Hits";
 import { groupLabels } from "@/sections/find/search-groups";
 import { resultMeta, names } from "@/sections/find/search-hits";
+import type {
+  SearchHit,
+  SearchResultSummary,
+} from "@/sections/find/SearchOnlineResults";
 import { useSearch } from "@/sections/find/useSearch";
 
 const perKind = 3;
@@ -34,11 +38,17 @@ export const rowMenu = (hit: SearchHit) =>
   hit.actions
     .filter(
       (action) =>
-        menuVerbs.includes(action.label) && action.label !== hit.primary.label && action.run,
+        menuVerbs.includes(action.label) &&
+        action.label !== hit.primary.label &&
+        action.run
     )
     .sort((a, b) => menuVerbs.indexOf(a.label) - menuVerbs.indexOf(b.label));
 
-export function usePaletteHits(text: string, scope: SearchScope, moved: boolean) {
+export function usePaletteHits(
+  text: string,
+  scope: SearchScope,
+  moved: boolean
+) {
   const search = useSearch({
     query: text,
     scope,
@@ -56,7 +66,10 @@ export function usePaletteHits(text: string, scope: SearchScope, moved: boolean)
     awaitsTop: search.awaitsBest,
     isComplete: search.isComplete,
     groups,
-    hits: [...(search.best ? [search.best] : []), ...groups.flatMap((group) => group.hits)],
+    hits: [
+      ...(search.best ? [search.best] : []),
+      ...groups.flatMap((group) => group.hits),
+    ],
     more: search.groups
       .filter((group) => group.hits.length > (group.room ?? perKind))
       .map((group) => groupLabels[group.id].toLowerCase()),
@@ -74,7 +87,13 @@ function Art({ hit, className }: { hit: SearchHit; className?: string }) {
   );
 }
 
-function MoreButton({ label, onPress }: { label: string; onPress: () => void }) {
+function MoreButton({
+  label,
+  onPress,
+}: {
+  label: string;
+  onPress: () => void;
+}) {
   return (
     <button
       type="button"
@@ -85,7 +104,7 @@ function MoreButton({ label, onPress }: { label: string; onPress: () => void }) 
         event.stopPropagation();
         onPress();
       }}
-      className="-my-1 ml-auto hidden size-11 shrink-0 place-items-center rounded-md text-muted-foreground touch:grid tv:hidden"
+      className="text-muted-foreground touch:grid tv:hidden -my-1 ml-auto hidden size-11 shrink-0 place-items-center rounded-md"
     >
       <Ellipsis aria-hidden="true" className="size-5" />
     </button>
@@ -116,7 +135,9 @@ function MenuRows({
 }
 
 function useRowHold(onMenu: () => void) {
-  const press = useRef<{ release: () => boolean; x: number; y: number } | null>(null);
+  const press = useRef<{ release: () => boolean; x: number; y: number } | null>(
+    null
+  );
   const held = useRef(false);
   const cancel = () => {
     press.current?.release();
@@ -146,13 +167,19 @@ function useRowHold(onMenu: () => void) {
     onPointerMove: (event: PointerEvent) => {
       if (
         press.current &&
-        Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > 10
+        Math.hypot(
+          event.clientX - press.current.x,
+          event.clientY - press.current.y
+        ) > 10
       )
         cancel();
     },
     onPointerUp: cancel,
     onPointerCancel: cancel,
-    onClickCapture: (event: { preventDefault: () => void; stopPropagation: () => void }) => {
+    onClickCapture: (event: {
+      preventDefault: () => void;
+      stopPropagation: () => void;
+    }) => {
       if (!held.current) return;
       event.preventDefault();
       event.stopPropagation();
@@ -193,21 +220,35 @@ export const HitRow = memo(function HitRow({
           hit={hit}
           className={cn(
             large ? "[--cover-h:3.5rem]" : "[--cover-h:2.5rem]",
-            unavailable && menuable && "opacity-50",
+            unavailable && menuable && "opacity-50"
           )}
         />
-        <span className={cn("grid min-w-0 flex-1", unavailable && menuable && "opacity-50")}>
-          <span className={cn("truncate", large ? "text-body font-medium" : "text-body")}>
+        <span
+          className={cn(
+            "grid min-w-0 flex-1",
+            unavailable && menuable && "opacity-50"
+          )}
+        >
+          <span
+            className={cn(
+              "truncate",
+              large ? "text-body font-medium" : "text-body"
+            )}
+          >
             {hit.title}
           </span>
-          <span className="truncate text-meta text-muted-foreground tv:text-sm">
+          <span className="text-meta text-muted-foreground tv:text-sm truncate">
             {resultMeta(hit)}
           </span>
         </span>
         {menuable && <MoreButton label={hit.title} onPress={toggle} />}
       </CommandItem>
       {menu && (
-        <MenuRows hit={hit} onRun={onRun} indent={large ? "pl-[4.75rem]" : "pl-[3.875rem]"} />
+        <MenuRows
+          hit={hit}
+          onRun={onRun}
+          indent={large ? "pl-[4.75rem]" : "pl-[3.875rem]"}
+        />
       )}
     </>
   );
@@ -225,15 +266,17 @@ export function TopHero({
   onRun: (run: () => void) => void;
 }) {
   const { on } = usePlayOn();
-  const queue = hit.actions.find((action) => action.label.startsWith("Queue") && action.run);
+  const queue = hit.actions.find(
+    (action) => action.label.startsWith("Queue") && action.run
+  );
   const verb = "min-h-12! rounded-md px-6 text-body";
   return (
     <>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-x-8 px-2 pb-4">
-        <Art hit={hit} className="[--cover-h:12rem] shadow-(--object-shadow)" />
+        <Art hit={hit} className="shadow-(--object-shadow) [--cover-h:12rem]" />
         <div className="grid min-w-0 gap-3">
           <p className="text-page leading-tight font-semibold">{hit.title}</p>
-          <p className="text-base text-muted-foreground">{resultMeta(hit)}</p>
+          <p className="text-muted-foreground text-base">{resultMeta(hit)}</p>
           <div className="flex gap-2">
             <CommandItem
               value="top:main"
@@ -254,7 +297,12 @@ export function TopHero({
               </CommandItem>
             )}
             {rowMenu(hit).length > 0 && (
-              <CommandItem value="top:more" aria-label="More" onSelect={onMenu} className={verb}>
+              <CommandItem
+                value="top:more"
+                aria-label="More"
+                onSelect={onMenu}
+                className={verb}
+              >
                 <Ellipsis aria-hidden="true" className="size-6!" />
               </CommandItem>
             )}
@@ -278,7 +326,8 @@ export function PaletteFoot({
   const status = [
     asking.length > 0 &&
       `Searching ${asking.length > 2 ? `${asking.length} sources` : names(asking)}…`,
-    failed.length > 0 && `${names(failed.map(([source]) => source))} didn't answer.`,
+    failed.length > 0 &&
+      `${names(failed.map(([source]) => source))} didn't answer.`,
   ].filter(Boolean);
   const key = (label: ReactNode, verb: string) => (
     <span className="flex items-center gap-1">
@@ -289,8 +338,10 @@ export function PaletteFoot({
   return (
     <div
       className={cn(
-        "sticky -bottom-2 mt-1 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t bg-solid px-2.5 pt-2 pb-3 text-meta text-muted-foreground touch:bg-background tv:-bottom-8 tv:bg-background tv:pb-8 tv:text-sm",
-        status.length ? "flex" : "hidden pointer-fine:flex touch:hidden tv:hidden",
+        "bg-solid text-meta text-muted-foreground touch:bg-background tv:-bottom-8 tv:bg-background tv:pb-8 tv:text-sm sticky -bottom-2 mt-1 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t px-2.5 pt-2 pb-3",
+        status.length
+          ? "flex"
+          : "touch:hidden tv:hidden hidden pointer-fine:flex"
       )}
     >
       <span role="status" className="flex min-w-0 items-center gap-1.5">
@@ -301,7 +352,7 @@ export function PaletteFoot({
         <CommandItem
           value="retry"
           onSelect={() => failed.forEach(([, summary]) => summary.retry?.())}
-          className="mr-auto min-h-8! rounded-md px-3 text-meta! text-foreground touch:min-h-11!"
+          className="text-meta! text-foreground touch:min-h-11! mr-auto min-h-8! rounded-md px-3"
         >
           {TRY_AGAIN}
         </CommandItem>
@@ -309,7 +360,7 @@ export function PaletteFoot({
       {keys && (
         <span
           aria-hidden="true"
-          className="hidden items-center gap-3 pointer-fine:flex touch:hidden tv:hidden"
+          className="touch:hidden tv:hidden hidden items-center gap-3 pointer-fine:flex"
         >
           {key(<Kbd>Enter</Kbd>, keys.enter)}
           {keys.queue &&
@@ -318,7 +369,7 @@ export function PaletteFoot({
                 <Kbd>Shift</Kbd>
                 <Kbd>Enter</Kbd>
               </>,
-              keys.queue,
+              keys.queue
             )}
           {keys.menu && key(<Kbd>→</Kbd>, "More")}
         </span>

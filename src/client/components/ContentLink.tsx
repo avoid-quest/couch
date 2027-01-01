@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+
 import { detailHref, useDetailNavigation } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
 
@@ -15,8 +16,8 @@ export function ContentLink({
       {...props}
       href={detailHref(href)}
       className={cn(
-        "rounded-sm underline decoration-foreground/30 underline-offset-4 hover:text-foreground hover:decoration-foreground",
-        className,
+        "decoration-foreground/30 hover:text-foreground hover:decoration-foreground rounded-sm underline underline-offset-4",
+        className
       )}
       onClick={(event) => {
         onClick?.(event);

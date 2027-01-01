@@ -1,5 +1,6 @@
-import { useEffect, useState, type ComponentProps } from "react";
 import type { QRCodeSVG } from "qrcode.react";
+import { useEffect, useState, type ComponentProps } from "react";
+
 import { loadQr } from "@/session/parts";
 
 export function Qr({ className, ...props }: ComponentProps<typeof QRCodeSVG>) {
@@ -12,7 +13,7 @@ export function Qr({ className, ...props }: ComponentProps<typeof QRCodeSVG>) {
         (loaded) => shown && setQr(loaded),
         () => {
           if (shown) next = setTimeout(load, 3000);
-        },
+        }
       );
     load();
     return () => {
@@ -20,5 +21,9 @@ export function Qr({ className, ...props }: ComponentProps<typeof QRCodeSVG>) {
       clearTimeout(next);
     };
   }, []);
-  return qr ? <qr.QRCodeSVG className={className} {...props} /> : <div className={className} />;
+  return qr ? (
+    <qr.QRCodeSVG className={className} {...props} />
+  ) : (
+    <div className={className} />
+  );
 }

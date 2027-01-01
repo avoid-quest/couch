@@ -1,25 +1,32 @@
-import { useContext, useRef, useState } from "react";
 import { Button, formatMediaDuration, lazyPart } from "@avoid.quest/ui";
+import { useContext, useRef, useState } from "react";
+
+import { entryShape } from "@/art-shape";
 import { useDurationClock } from "@/components/DurationBar";
 import { LoadBoundary } from "@/components/LoadBoundary";
-import { entryShape } from "@/art-shape";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { Pane } from "@/components/Pane";
 import { ShelfHeading } from "@/components/Shelf";
 import { mediaCaption, metaLine } from "@/media-caption";
+import {
+  useQueueActions,
+  type QueueActionsProps,
+} from "@/sections/now/QueueActions";
 import { useSave } from "@/sections/saved/save";
-import { useQueueActions, type QueueActionsProps } from "@/sections/now/QueueActions";
 import { useShell } from "@/sections/shell/shell-context";
 import { PlaybackClockContext, positionAt } from "@/session/playback-clock";
 import { playbackControls } from "@/session/playback-controls";
 import { useSessionGate } from "@/session/session-context";
 import { formatEndTime, knownLength } from "@/time-format";
+
 import type { QueueEntry } from "../../../shared/protocol";
 import { homeRowLabels } from "./home-rows";
 
 const QueuePanel = lazyPart(() =>
-  import("@/sections/now/QueuePanel").then((loaded) => ({ default: loaded.QueuePanel })),
+  import("@/sections/now/QueuePanel").then((loaded) => ({
+    default: loaded.QueuePanel,
+  }))
 );
 
 const listLength = 4;
@@ -32,13 +39,17 @@ export function UpNextRow() {
   const more = useRef<HTMLButtonElement>(null);
   const clockContext = useContext(PlaybackClockContext);
   const queue = state?.queue ?? [];
-  const currentIndex = queue.findIndex((entry) => entry.id === state?.currentEntryId);
+  const currentIndex = queue.findIndex(
+    (entry) => entry.id === state?.currentEntryId
+  );
   const cursor =
     currentIndex >= 0
       ? currentIndex
       : queue.findIndex((entry) => entry.id === state?.queueCursorEntryId);
   const upcoming = playbackControls(state).queue ? queue.slice(cursor + 1) : [];
-  const tickedNow = useDurationClock(upcoming.length > 0 && clockContext.rate === 0);
+  const tickedNow = useDurationClock(
+    upcoming.length > 0 && clockContext.rate === 0
+  );
   const now = tickedNow || Date.now();
   const length = current
     ? current.endless
@@ -48,7 +59,8 @@ export function UpNextRow() {
   let clock =
     length == null
       ? null
-      : Math.max(0, length - positionAt(clockContext)) / (state?.player.speed || 1);
+      : Math.max(0, length - positionAt(clockContext)) /
+        (state?.player.speed || 1);
   const plan = upcoming.map((entry) => {
     const starts = clock,
       seconds = knownLength(entry);
@@ -100,7 +112,7 @@ export function UpNextRow() {
             <Button
               ref={more}
               variant="ghost"
-              className="-ml-4.5 text-muted-foreground"
+              className="text-muted-foreground -ml-4.5"
               onPointerEnter={QueuePanel.preload}
               onFocus={QueuePanel.preload}
             >
@@ -147,8 +159,18 @@ function UpNextEntry({
       pageFirst={pageFirst}
       related={{ collection: entry.collection, creator: entry.creator }}
       title={caption.title}
-      art={<MediaArtwork thumbnail={entry.thumbnail} images={entry.images} title={entry.title} />}
-      cover={{ shape: entryShape(entry), thumbnail: entry.thumbnail, images: entry.images }}
+      art={
+        <MediaArtwork
+          thumbnail={entry.thumbnail}
+          images={entry.images}
+          title={entry.title}
+        />
+      }
+      cover={{
+        shape: entryShape(entry),
+        thumbnail: entry.thumbnail,
+        images: entry.images,
+      }}
       meta={metaLine(caption.lead, meta)}
       value={ends}
       primary={{ label: "Play", disabled, onClick: onPlay }}

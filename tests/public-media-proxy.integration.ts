@@ -1,11 +1,18 @@
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
 import { createServer, request } from "node:http";
-import { connect, createServer as createTcpServer, type Server, type Socket } from "node:net";
-import { test } from "node:test";
+import {
+  connect,
+  createServer as createTcpServer,
+  type Server,
+  type Socket,
+} from "node:net";
 import { Readable } from "node:stream";
+import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+
 import { RetryAgent } from "undici";
+
 import { createPublicMediaProxy } from "../src/server/public-media-proxy";
 import { lookupPublic } from "../src/server/public-network";
 
@@ -15,13 +22,14 @@ async function listen(server: Server): Promise<number> {
   assert.ok(address && typeof address !== "string");
   return address.port;
 }
-const stop = (server: Server) => new Promise<void>((resolve) => server.close(() => resolve()));
+const stop = (server: Server) =>
+  new Promise<void>((resolve) => server.close(() => resolve()));
 const auth = (proxy: string) =>
   `Basic ${Buffer.from(`${new URL(proxy).username}:${new URL(proxy).password}`).toString("base64")}`;
 function get(
   proxy: string,
   target: string,
-  authorized = true,
+  authorized = true
 ): Promise<{ status: number; body: string; location?: string }> {
   const address = new URL(proxy);
   return new Promise((resolve, reject) => {
@@ -40,9 +48,9 @@ function get(
             status: response.statusCode!,
             body: Buffer.concat(chunks).toString(),
             location: response.headers.location,
-          }),
+          })
         );
-      },
+      }
     );
     req.on("error", reject);
     req.end();
@@ -51,7 +59,7 @@ function get(
 function tunnel(
   proxy: string,
   target: string,
-  authorized = true,
+  authorized = true
 ): Promise<{ status: number; socket: Socket }> {
   const address = new URL(proxy);
   return new Promise((resolve, reject) => {
@@ -62,14 +70,18 @@ function tunnel(
       path: target,
       headers: authorized ? { "Proxy-Authorization": auth(proxy) } : {},
     });
-    req.on("connect", (response, socket) => resolve({ status: response.statusCode!, socket }));
+    req.on("connect", (response, socket) =>
+      resolve({ status: response.statusCode!, socket })
+    );
     req.on("error", reject);
     req.end();
   });
 }
 
 async function interrupted(mode = "resume") {
-  const bytes = Buffer.from(Array.from({ length: 65_536 }, (_, index) => index % 251));
+  const bytes = Buffer.from(
+    Array.from({ length: 65_536 }, (_, index) => index % 251)
+  );
   const contacts: { range?: string; etag?: string }[] = [];
   let cut!: () => void;
   const disconnected = new Promise<void>((resolve) => (cut = resolve));
@@ -79,7 +91,8 @@ async function interrupted(mode = "resume") {
     const from = range ? Number(range[1]) : 0;
     const to = range?.[2] ? Number(range[2]) : bytes.length - 1;
     const retry = contacts.length > 1;
-    if (mode === "upload") return req.resume().once("end", () => response.destroy());
+    if (mode === "upload")
+      return req.resume().once("end", () => response.destroy());
     response.writeHead(mode === "ignored" && retry ? 200 : 206, {
       "Content-Length": to - from + 1,
       ETag: mode === "changed" && retry ? '"new"' : '"same"',
@@ -96,10 +109,14 @@ async function interrupted(mode = "resume") {
   });
   const port = await listen(upstream);
   const cancellation = new AbortController();
-  const proxy = await createPublicMediaProxy(cancellation.signal, undefined, async (hostname) => {
-    assert.equal(hostname, "public.test");
-    return [{ address: "127.0.0.1", family: 4 }];
-  });
+  const proxy = await createPublicMediaProxy(
+    cancellation.signal,
+    undefined,
+    async (hostname) => {
+      assert.equal(hostname, "public.test");
+      return [{ address: "127.0.0.1", family: 4 }];
+    }
+  );
   const failures: Error[] = [];
   void proxy.failure.then((error) => failures.push(error));
   let received = 0;
@@ -123,7 +140,7 @@ async function interrupted(mode = "resume") {
           });
           response.once("end", () => resolve(Buffer.concat(chunks)));
           response.once("error", reject);
-        },
+        }
       );
       req.once("error", reject);
       req.end(method === "POST" ? "upload" : undefined);
@@ -154,7 +171,10 @@ for (const [from, to] of [
   test(`interrupted media resumes within its original byte range ${from}-${to}`, async () => {
     const f = await interrupted();
     try {
-      assert.deepEqual(await f.read(`bytes=${from}-${to}`), f.bytes.subarray(from, to + 1));
+      assert.deepEqual(
+        await f.read(`bytes=${from}-${to}`),
+        f.bytes.subarray(from, to + 1)
+      );
       assert.deepEqual(f.contacts, [
         { range: `bytes=${from}-${to}`, etag: undefined },
         { range: `bytes=${from + 4096}-${to}`, etag: '"same"' },
@@ -216,15 +236,23 @@ test("a read that fails after its last byte is whole, and one that fails before 
       (async function* () {
         yield Buffer.from("segments");
         throw new Error("Request failed with status 416");
-      })(),
+      })()
     ),
   }));
-  const proxy = await createPublicMediaProxy(new AbortController().signal, undefined, async () => [
-    { address: "127.0.0.1", family: 4 },
-  ]);
+  const proxy = await createPublicMediaProxy(
+    new AbortController().signal,
+    undefined,
+    async () => [{ address: "127.0.0.1", family: 4 }]
+  );
   try {
-    assert.equal((await get(proxy.url, "http://public.test/whole.ts")).body, "segments");
-    assert.equal(await Promise.race([proxy.failure, delay(50, "plays on")]), "plays on");
+    assert.equal(
+      (await get(proxy.url, "http://public.test/whole.ts")).body,
+      "segments"
+    );
+    assert.equal(
+      await Promise.race([proxy.failure, delay(50, "plays on")]),
+      "plays on"
+    );
     length = 9;
     void get(proxy.url, "http://public.test/cut.ts").catch(() => {});
     assert.match((await proxy.failure).message, /interrupted/);
@@ -242,9 +270,18 @@ test("extractor proxy authenticates and rejects private HTTP and CONNECT destina
   const port = await listen(upstream);
   const proxy = await createPublicMediaProxy(new AbortController().signal);
   try {
-    assert.equal((await get(proxy.url, `http://127.0.0.1:${port}/secret`, false)).status, 407);
-    assert.equal((await get(proxy.url, `http://127.0.0.1:${port}/secret`)).status, 403);
-    assert.equal((await get(proxy.url, `http://[::ffff:127.0.0.1]:${port}/secret`)).status, 403);
+    assert.equal(
+      (await get(proxy.url, `http://127.0.0.1:${port}/secret`, false)).status,
+      407
+    );
+    assert.equal(
+      (await get(proxy.url, `http://127.0.0.1:${port}/secret`)).status,
+      403
+    );
+    assert.equal(
+      (await get(proxy.url, `http://[::ffff:127.0.0.1]:${port}/secret`)).status,
+      403
+    );
     const unauthenticated = await tunnel(proxy.url, `127.0.0.1:${port}`, false);
     assert.equal(unauthenticated.status, 407);
     unauthenticated.socket.destroy();
@@ -265,7 +302,9 @@ test("HTTP forwarding pins the checked address, preserves Host and rechecks redi
     assert.equal(req.headers.host, `public.test:${port}`);
     assert.equal(req.headers["proxy-authorization"], undefined);
     if (req.url === "/redirect") {
-      response.writeHead(302, { Location: `http://private.test:${port}/secret` });
+      response.writeHead(302, {
+        Location: `http://private.test:${port}/secret`,
+      });
       response.end();
     } else response.end("public fixture");
   });
@@ -278,11 +317,17 @@ test("HTTP forwarding pins the checked address, preserves Host and rechecks redi
       names.push(hostname);
       if (hostname !== "public.test") throw new Error("private address");
       return [{ address: "127.0.0.1", family: 4 }];
-    },
+    }
   );
   try {
-    assert.equal((await get(proxy.url, `http://public.test:${port}/media`)).body, "public fixture");
-    const redirect = await get(proxy.url, `http://public.test:${port}/redirect`);
+    assert.equal(
+      (await get(proxy.url, `http://public.test:${port}/media`)).body,
+      "public fixture"
+    );
+    const redirect = await get(
+      proxy.url,
+      `http://public.test:${port}/redirect`
+    );
     assert.equal(redirect.status, 302);
     assert.equal((await get(proxy.url, redirect.location!)).status, 403);
     assert.deepEqual(names, ["public.test", "public.test", "private.test"]);
@@ -304,31 +349,42 @@ test("CONNECT uses the checked address and closes established tunnels on cancell
   const port = await listen(upstream);
   const cancellation = new AbortController();
   const names: string[] = [];
-  const proxy = await createPublicMediaProxy(cancellation.signal, undefined, async (hostname) => {
-    names.push(hostname);
-    return [{ address: "127.0.0.1", family: 4 }];
-  });
+  const proxy = await createPublicMediaProxy(
+    cancellation.signal,
+    undefined,
+    async (hostname) => {
+      names.push(hostname);
+      return [{ address: "127.0.0.1", family: 4 }];
+    }
+  );
   try {
     const established = await tunnel(proxy.url, `public.test:${port}`);
     assert.equal(established.status, 200);
-    const data = new Promise<Buffer>((resolve) => established.socket.once("data", resolve));
+    const data = new Promise<Buffer>((resolve) =>
+      established.socket.once("data", resolve)
+    );
     established.socket.write("tunnel bytes");
     assert.equal(String(await data), "tunnel bytes");
     assert.deepEqual(names, ["public.test"]);
-    const closed = new Promise<void>((resolve) => established.socket.once("close", resolve));
+    const closed = new Promise<void>((resolve) =>
+      established.socket.once("close", resolve)
+    );
     cancellation.abort();
     await closed;
     await proxy.close();
     const address = new URL(proxy.url);
     await assert.rejects(
       new Promise<void>((resolve, reject) => {
-        const socket = connect({ host: address.hostname, port: Number(address.port) });
+        const socket = connect({
+          host: address.hostname,
+          port: Number(address.port),
+        });
         socket.once("connect", () => {
           socket.destroy();
           resolve();
         });
         socket.once("error", reject);
-      }),
+      })
     );
   } finally {
     await proxy.close();
@@ -346,17 +402,20 @@ test("a native task may reach only its configured loopback relay playback subtre
   const port = await listen(upstream);
   const origin = `http://127.0.0.1:${port}`;
   const relay = `${origin}/api/relay/current/playlist/signature?url=https%3A%2F%2Fpublic.test%2Fmaster.m3u8`;
-  const proxy = await createPublicMediaProxy(new AbortController().signal, relay);
+  const proxy = await createPublicMediaProxy(
+    new AbortController().signal,
+    relay
+  );
   try {
     assert.equal((await get(proxy.url, relay)).body, "relay fixture");
     assert.equal(
       (
         await get(
           proxy.url,
-          `${origin}/api/relay/current/bytes/child-signature?url=https%3A%2F%2Fpublic.test%2Fsegment.ts`,
+          `${origin}/api/relay/current/bytes/child-signature?url=https%3A%2F%2Fpublic.test%2Fsegment.ts`
         )
       ).body,
-      "relay fixture",
+      "relay fixture"
     );
     for (const target of [
       `${origin}/api/settings`,
@@ -380,7 +439,7 @@ test("a native task may reach only its configured loopback relay playback subtre
     ])
       await assert.rejects(
         () => createPublicMediaProxy(new AbortController().signal, invalid),
-        /signed loopback playback relay/,
+        /signed loopback playback relay/
       );
   } finally {
     await proxy.close();
@@ -422,9 +481,11 @@ test(
         response.end(segment);
         return;
       }
-      response.writeHead(200, { "Content-Type": "application/vnd.apple.mpegurl" });
+      response.writeHead(200, {
+        "Content-Type": "application/vnd.apple.mpegurl",
+      });
       response.end(
-        `#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:0.1,\n${malicious ? `http://127.0.0.1:${privatePort}/secret.ts` : `http://127.0.0.1:${port}/api/relay/current/bytes/segment-signature.ts?${new URLSearchParams({ url: "https://public.test/segment.ts?expires=1999999999&token=fixture" })}`}\n#EXT-X-ENDLIST\n`,
+        `#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:0.1,\n${malicious ? `http://127.0.0.1:${privatePort}/secret.ts` : `http://127.0.0.1:${port}/api/relay/current/bytes/segment-signature.ts?${new URLSearchParams({ url: "https://public.test/segment.ts?expires=1999999999&token=fixture" })}`}\n#EXT-X-ENDLIST\n`
       );
     });
     const port = await listen(gateway);
@@ -436,7 +497,7 @@ test(
       async (hostname) => {
         checked.push(hostname);
         return lookupPublic(hostname);
-      },
+      }
     );
     const decode = () =>
       new Promise<{ code: number | string; stderr: string }>((resolve) =>
@@ -473,8 +534,9 @@ test(
               no_proxy: "",
             },
           },
-          (error, _stdout, stderr) => resolve({ code: error?.code ?? 0, stderr }),
-        ),
+          (error, _stdout, stderr) =>
+            resolve({ code: error?.code ?? 0, stderr })
+        )
       );
     try {
       const allowed = await decode();
@@ -482,10 +544,13 @@ test(
       malicious = true;
       const denied = await decode();
       assert.notEqual(denied.code, 0);
-      assert.match(denied.stderr, /Error when loading first segment.*secret\.ts/);
+      assert.match(
+        denied.stderr,
+        /Error when loading first segment.*secret\.ts/
+      );
       assert.ok(
         checked.includes("127.0.0.1"),
-        "the nested request reached the proxy's public-address policy",
+        "the nested request reached the proxy's public-address policy"
       );
       assert.equal(privateContacts, 0);
     } finally {
@@ -493,5 +558,5 @@ test(
       await stop(gateway);
       await stop(privateServer);
     }
-  },
+  }
 );

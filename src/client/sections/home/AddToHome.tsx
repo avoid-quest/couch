@@ -1,6 +1,3 @@
-import { useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
 import {
   Button,
   Popover,
@@ -13,9 +10,14 @@ import {
   SheetTrigger,
   useIsDesktop,
 } from "@avoid.quest/ui";
+import { useQuery } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
+import { useState, type ReactNode } from "react";
+
 import { providerFavoritesQuery } from "@/api/providers";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
+
 import { homeRowIds, isHomePage, type HomeRow } from "../../../shared/home";
 import { rowName } from "./home-rows";
 import { RowPreview } from "./RowPreview";
@@ -86,12 +88,20 @@ function Choices({
 }) {
   const { credentials } = useShell();
   const { connected } = useSessionGate();
-  const saved = useQuery({ ...providerFavoritesQuery(credentials), enabled: connected });
+  const saved = useQuery({
+    ...providerFavoritesQuery(credentials),
+    enabled: connected,
+  });
   const own = homeRowIds.map((id): HomeRow => ({ id, shown: true }));
-  const pages = (saved.data?.favorites ?? []).flatMap(({ kind, url, title }): HomeRow[] =>
-    kind !== "media" && isHomePage(url) ? [{ id: url, shown: true, name: title }] : [],
+  const pages = (saved.data?.favorites ?? []).flatMap(
+    ({ kind, url, title }): HomeRow[] =>
+      kind !== "media" && isHomePage(url)
+        ? [{ id: url, shown: true, name: title }]
+        : []
   );
-  const left = [...own, ...pages].filter((row) => !rows.some((other) => other.id === row.id));
+  const left = [...own, ...pages].filter(
+    (row) => !rows.some((other) => other.id === row.id)
+  );
   return (
     <>
       <ul data-nav-row className="grid grid-cols-2 gap-2 md:grid-cols-3">
@@ -99,12 +109,12 @@ function Choices({
           <li key={row.id} className="min-w-0">
             <Button
               variant="ghost"
-              className="grid h-auto w-full justify-stretch gap-2 p-2 text-left whitespace-normal text-foreground"
+              className="text-foreground grid h-auto w-full justify-stretch gap-2 p-2 text-left whitespace-normal"
               aria-label={`Add ${rowName(row)}`}
               onClick={() => onAdd(row)}
             >
               <RowPreview className="h-24">{preview(row)}</RowPreview>
-              <span className="flex min-w-0 items-center gap-2 text-body font-medium">
+              <span className="text-body flex min-w-0 items-center gap-2 font-medium">
                 <Plus aria-hidden="true" className="size-4 shrink-0" />
                 <span className="truncate">{rowName(row)}</span>
               </span>

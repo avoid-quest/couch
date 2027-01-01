@@ -9,6 +9,6 @@ export function useTvName() {
     localName ??
       state?.devices?.find((device) => device.id === deviceId())?.name ??
       state?.installationName ??
-      details?.name,
+      details?.name
   );
 }

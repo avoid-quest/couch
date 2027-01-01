@@ -1,7 +1,8 @@
 import { SecureRandom } from "effect/crypto";
-import { openDatabase } from "./sqlite";
+
 import type { HiddenRule } from "../shared/hidden";
 import { ControllerError, settingField, failure } from "./devices";
+import { openDatabase } from "./sqlite";
 
 const limit = 1000;
 const text = (value: unknown, max: number) =>
@@ -18,7 +19,7 @@ export function createHidden({
 }) {
   const db = openDatabase(databasePath);
   db.exec(
-    "CREATE TABLE IF NOT EXISTS hidden (id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('item', 'word')), value TEXT NOT NULL, label TEXT NOT NULL, createdAt INTEGER NOT NULL, UNIQUE (kind, value))",
+    "CREATE TABLE IF NOT EXISTS hidden (id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('item', 'word')), value TEXT NOT NULL, label TEXT NOT NULL, createdAt INTEGER NOT NULL, UNIQUE (kind, value))"
   );
   return {
     async handle(request: Request, authorize = () => {}): Promise<Response> {
@@ -30,35 +31,48 @@ export function createHidden({
             return Response.json({
               rules: db
                 .query<HiddenRule, []>(
-                  "SELECT id, kind, value, label, createdAt FROM hidden ORDER BY createdAt DESC, id",
+                  "SELECT id, kind, value, label, createdAt FROM hidden ORDER BY createdAt DESC, id"
                 )
                 .all(),
             });
           if (request.method !== "POST")
-            return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
-          const rule = (await settingField(request, "rule")) as Partial<HiddenRule> | null;
+            return new Response(null, {
+              status: 405,
+              headers: { Allow: "GET, POST" },
+            });
+          const rule = (await settingField(
+            request,
+            "rule"
+          )) as Partial<HiddenRule> | null;
           authorize();
           const kind = rule?.kind;
           const value =
-            kind === "word" ? text(rule?.value, 100).toLowerCase() : text(rule?.value, 2100);
+            kind === "word"
+              ? text(rule?.value, 100).toLowerCase()
+              : text(rule?.value, 2100);
           if ((kind !== "item" && kind !== "word") || !value)
             throw new ControllerError(
-              kind === "word" ? "Enter a word to hide." : "Choose something to hide.",
+              kind === "word"
+                ? "Enter a word to hide."
+                : "Choose something to hide."
             );
           const label = text(rule?.label, 300) || value;
           const result = db.transaction(() => {
             const existing = db
               .query<HiddenRule, [string, string]>(
-                "SELECT id, kind, value, label, createdAt FROM hidden WHERE kind = ? AND value = ?",
+                "SELECT id, kind, value, label, createdAt FROM hidden WHERE kind = ? AND value = ?"
               )
               .get(kind, value);
             if (existing) return { rule: existing, changed: false };
             if (
-              db.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM hidden").get()!
-                .count >= limit
+              db
+                .query<{ count: number }, []>(
+                  "SELECT COUNT(*) AS count FROM hidden"
+                )
+                .get()!.count >= limit
             )
               throw new ControllerError(
-                `Couch can hide ${limit} things. Remove one before hiding more.`,
+                `Couch can hide ${limit} things. Remove one before hiding more.`
               );
             const added: HiddenRule = {
               id: SecureRandom.uuidV4Unsafe(),
@@ -68,18 +82,32 @@ export function createHidden({
               createdAt: Date.now(),
             };
             db.query(
-              "INSERT INTO hidden (id, kind, value, label, createdAt) VALUES (?, ?, ?, ?, ?)",
-            ).run(added.id, added.kind, added.value, added.label, added.createdAt);
+              "INSERT INTO hidden (id, kind, value, label, createdAt) VALUES (?, ?, ?, ?, ?)"
+            ).run(
+              added.id,
+              added.kind,
+              added.value,
+              added.label,
+              added.createdAt
+            );
             return { rule: added, changed: true };
           })();
           if (result.changed) onChange();
-          return Response.json({ rule: result.rule }, { status: result.changed ? 201 : 200 });
+          return Response.json(
+            { rule: result.rule },
+            { status: result.changed ? 201 : 200 }
+          );
         }
         const match = /^\/api\/hidden\/([\w-]{1,80})$/.exec(path);
-        if (!match) throw new ControllerError("Hidden endpoint not found.", 404);
+        if (!match)
+          throw new ControllerError("Hidden endpoint not found.", 404);
         if (request.method !== "DELETE")
-          return new Response(null, { status: 405, headers: { Allow: "DELETE" } });
-        if (db.query("DELETE FROM hidden WHERE id = ?").run(match[1]!).changes) onChange();
+          return new Response(null, {
+            status: 405,
+            headers: { Allow: "DELETE" },
+          });
+        if (db.query("DELETE FROM hidden WHERE id = ?").run(match[1]!).changes)
+          onChange();
         return Response.json({ ok: true });
       } catch (error) {
         return failure(error, "Couldn't change what's hidden.");

@@ -1,5 +1,3 @@
-import { identityOf } from "@/search";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   Collapsible,
@@ -12,16 +10,37 @@ import {
   EmptyTitle,
   Spinner,
 } from "@avoid.quest/ui";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { Shelf, ShelfHeading, Wall } from "@/components/Shelf";
 import { cn } from "@/lib/utils";
-import { houseSource, searchLocation, type SearchRouteState } from "@/search-route";
+import { identityOf } from "@/search";
+import {
+  houseSource,
+  searchLocation,
+  type SearchRouteState,
+} from "@/search-route";
 import { hasScope, scopeLabels, type SearchScope } from "@/search-scope";
 import { useWide } from "@/useRoom";
+
 import { BestMatch, BestMatchSkeleton } from "./BestMatch";
 import { HitList, HitTile, SourcesUnanswered } from "./Hits";
 import { FoundDevices, FoundSettings } from "./HouseThings";
-import { artistSongs, groupLabels, type Group, type GroupId } from "./search-groups";
+import {
+  artistSongs,
+  groupLabels,
+  type Group,
+  type GroupId,
+} from "./search-groups";
 import { names, resultMeta } from "./search-hits";
 import { SearchFilters } from "./SearchFilters";
 import type { SearchHit } from "./SearchOnlineResults";
@@ -32,7 +51,8 @@ const asShelf: readonly GroupId[] = ["albums", "films", "videos"];
 const rowLimit = 6,
   shelfLimit = 12;
 const groupSources = { shared: "Shared sources", house: houseSource };
-const isWholeSource = (source: string) => Object.values(groupSources).includes(source);
+const isWholeSource = (source: string) =>
+  Object.values(groupSources).includes(source);
 const songsBeside = 3;
 const limitOf = (id: GroupId) => (asShelf.includes(id) ? shelfLimit : rowLimit);
 const metaByGroup: Record<GroupId, (hit: SearchHit) => string> = {
@@ -87,35 +107,57 @@ export function SearchResults({
   const { query, kind, source } = searchState;
   const scope: SearchScope = { kind, source };
   const panel = useRef<HTMLElement>(null);
-  const { best, awaitsBest, isComplete, groups, loose, count, things, asking, summaries } =
-    useSearch({
-      query,
-      scope,
-      active,
-      limit: kind || isWholeSource(source) ? undefined : limitOf,
-    });
+  const {
+    best,
+    awaitsBest,
+    isComplete,
+    groups,
+    loose,
+    count,
+    things,
+    asking,
+    summaries,
+  } = useSearch({
+    query,
+    scope,
+    active,
+    limit: kind || isWholeSource(source) ? undefined : limitOf,
+  });
   const { devices, settings } = things;
   const isWide = useWide();
   const beside = useMemo(
-    () => (isWide && !kind ? artistSongs(best, groups).slice(0, songsBeside) : []),
-    [isWide, kind, best, groups],
+    () =>
+      isWide && !kind ? artistSongs(best, groups).slice(0, songsBeside) : [],
+    [isWide, kind, best, groups]
   );
   const shown = groups
-    .map((group) => ({ ...group, hits: group.hits.filter((hit) => !beside.includes(hit)) }))
+    .map((group) => ({
+      ...group,
+      hits: group.hits.filter((hit) => !beside.includes(hit)),
+    }))
     .filter((group) => group.hits.length);
   const onFilterChange = useCallback(
-    (next: SearchScope) => onSearchChange({ query, kind: next.kind, source: next.source }),
-    [onSearchChange, query],
+    (next: SearchScope) =>
+      onSearchChange({ query, kind: next.kind, source: next.source }),
+    [onSearchChange, query]
   );
   useFirstVerb(panel, !!best && !best.primary.disabled, query);
   const focusedHit = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
-    if (!active || !focusedHit.current || document.activeElement !== document.body) return;
+    if (
+      !active ||
+      !focusedHit.current ||
+      document.activeElement !== document.body
+    )
+      return;
     const id = CSS.escape(focusedHit.current);
     const target =
       panel.current?.querySelector<HTMLElement>(
-        `[data-hit-id="${id}"] [data-play], [data-hit-id="${id}"][data-media-tile]`,
-      ) ?? panel.current?.querySelector<HTMLElement>("[data-play], [data-media-tile]");
+        `[data-hit-id="${id}"] [data-play], [data-hit-id="${id}"][data-media-tile]`
+      ) ??
+      panel.current?.querySelector<HTMLElement>(
+        "[data-play], [data-media-tile]"
+      );
     target?.focus({ preventScroll: true });
   }, [groups, best, active]);
   useEffect(() => {
@@ -123,11 +165,21 @@ export function SearchResults({
   }, [query]);
   const isDone = connected && isComplete && !asking.length;
   const nothing =
-    isDone && !count && !loose.length && !devices.found.length && !settings.found.length;
-  const more = summaries.flatMap(([, summary]) => (summary.more ? [summary] : []));
+    isDone &&
+    !count &&
+    !loose.length &&
+    !devices.found.length &&
+    !settings.found.length;
+  const more = summaries.flatMap(([, summary]) =>
+    summary.more ? [summary] : []
+  );
   const searching =
-    asking.length > 2 ? `Searching ${asking.length} sources` : `Searching ${names(asking)}`;
-  const ofTheHouse = shown.filter(({ id }) => id === "shared" || id === "house"),
+    asking.length > 2
+      ? `Searching ${asking.length} sources`
+      : `Searching ${names(asking)}`;
+  const ofTheHouse = shown.filter(
+      ({ id }) => id === "shared" || id === "house"
+    ),
     ofTheSources = shown.filter((group) => !ofTheHouse.includes(group));
   const kindOf = (group: Group) => (
     <Kind
@@ -148,10 +200,14 @@ export function SearchResults({
       className="min-w-0 space-y-8"
       aria-label="Search results"
       onFocusCapture={(event) => {
-        focusedHit.current = event.target.closest<HTMLElement>("[data-hit-id]")?.dataset.hitId;
+        focusedHit.current =
+          event.target.closest<HTMLElement>("[data-hit-id]")?.dataset.hitId;
       }}
       onBlurCapture={(event) => {
-        if (event.relatedTarget instanceof Node && !panel.current?.contains(event.relatedTarget))
+        if (
+          event.relatedTarget instanceof Node &&
+          !panel.current?.contains(event.relatedTarget)
+        )
           focusedHit.current = undefined;
       }}
     >
@@ -163,13 +219,20 @@ export function SearchResults({
           : `${count} ${count === 1 ? "result" : "results"} for “${query}”.`}
       </p>
       {devices.isNamed && <FoundDevices rows={devices.found} />}
-      {settings.isNamed && <FoundSettings settings={settings.found.slice(0, rowLimit)} />}
+      {settings.isNamed && (
+        <FoundSettings settings={settings.found.slice(0, rowLimit)} />
+      )}
       {awaitsBest && (
         <>
-          <BestMatchSkeleton searching={connected && asking.length ? searching : undefined} />
+          <BestMatchSkeleton
+            searching={connected && asking.length ? searching : undefined}
+          />
           {!shown.length && (
-            <div className="lg:[&>div]:grid lg:[&>div]:grid-cols-2 lg:[&>div]:gap-x-12 **:border-0">
-              <MediaRowsSkeleton count={rowLimit} label="Loading search results…" />
+            <div className="**:border-0 lg:[&>div]:grid lg:[&>div]:grid-cols-2 lg:[&>div]:gap-x-12">
+              <MediaRowsSkeleton
+                count={rowLimit}
+                label="Loading search results…"
+              />
             </div>
           )}
         </>
@@ -178,7 +241,11 @@ export function SearchResults({
         <div className="grid items-center gap-x-12 lg:grid-cols-2">
           <BestMatch key={identityOf(best)} hit={best} />
           {beside.length > 0 && (
-            <Rows hits={beside} label={`Songs by ${best.title}`} className="lg:grid-cols-1" />
+            <Rows
+              hits={beside}
+              label={`Songs by ${best.title}`}
+              className="lg:grid-cols-1"
+            />
           )}
         </div>
       )}
@@ -202,12 +269,17 @@ export function SearchResults({
           <EmptyHeader>
             <EmptyTitle>
               <h2>
-                Nothing {hasScope(scope) ? `in ${scopeLabels(scope).join(" on ")}` : "found"} for “
-                {query}”
+                Nothing{" "}
+                {hasScope(scope)
+                  ? `in ${scopeLabels(scope).join(" on ")}`
+                  : "found"}{" "}
+                for “{query}”
               </h2>
             </EmptyTitle>
             {!hasScope(scope) && (
-              <EmptyDescription>Try fewer words or paste a link.</EmptyDescription>
+              <EmptyDescription>
+                Try fewer words or paste a link.
+              </EmptyDescription>
             )}
           </EmptyHeader>
           {hasScope(scope) ? (
@@ -234,7 +306,7 @@ export function SearchResults({
       {loose.length > 0 && <Loose key={query} hits={loose} query={query} />}
       <div className="grid min-h-11 content-start gap-2">
         {connected && asking.length > 0 && !awaitsBest && (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <p className="text-muted-foreground flex items-center gap-2 text-sm">
             <Spinner aria-hidden="true" className="size-3.5" />
             {searching}
           </p>
@@ -270,10 +342,15 @@ const Rows = memo(
     before.id === after.id &&
     before.pageFirst === after.pageFirst &&
     before.className === after.className &&
-    sameHits(before.hits, after.hits),
+    sameHits(before.hits, after.hits)
 );
 
-type KindProps = { group: Group; isWhole: boolean; href: string; pageFirst: boolean };
+type KindProps = {
+  group: Group;
+  isWhole: boolean;
+  href: string;
+  pageFirst: boolean;
+};
 const isSameKind = (before: KindProps, after: KindProps) =>
   before.isWhole === after.isWhole &&
   before.href === after.href &&
@@ -301,14 +378,16 @@ const Kind = memo(function Kind({
         />
       </section>
     );
-  const tiles = (isWhole ? hits : hits.slice(0, shelfLimit)).map((hit, index) => (
-    <HitTile
-      key={hit.id}
-      hit={hit}
-      meta={resultMeta(hit, id)}
-      pageFirst={pageFirst && index === 0}
-    />
-  ));
+  const tiles = (isWhole ? hits : hits.slice(0, shelfLimit)).map(
+    (hit, index) => (
+      <HitTile
+        key={hit.id}
+        hit={hit}
+        meta={resultMeta(hit, id)}
+        pageFirst={pageFirst && index === 0}
+      />
+    )
+  );
   if (isWhole) return <Wall label={label}>{tiles}</Wall>;
   return (
     <Shelf title={label} href={href}>
@@ -325,12 +404,13 @@ function Loose({ hits, query }: { hits: SearchHit[]; query: string }) {
         render={
           <Button
             variant="ghost"
-            className="-ml-2.5 h-auto min-h-8 max-w-full justify-self-start text-left whitespace-normal text-muted-foreground touch:min-h-11"
+            className="text-muted-foreground touch:min-h-11 -ml-2.5 h-auto min-h-8 max-w-full justify-self-start text-left whitespace-normal"
           />
         }
       >
         {open ? "Hide" : "Show"} {hits.length}{" "}
-        {hits.length === 1 ? "result that doesn't" : "results that don't"} mention “{query}”
+        {hits.length === 1 ? "result that doesn't" : "results that don't"}{" "}
+        mention “{query}”
       </CollapsibleTrigger>
       <CollapsibleContent>
         <Rows hits={hits} label="Other results" />
