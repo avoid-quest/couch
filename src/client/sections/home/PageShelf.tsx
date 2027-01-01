@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { providerPageQuery } from "@/api/providers";
 import { artShape, majorityShape } from "@/art-shape";
@@ -8,10 +8,7 @@ import { Shelf } from "@/components/Shelf";
 import { collectionLocation } from "@/detail-navigation";
 import { HitTile, SourcesUnanswered } from "@/sections/find/Hits";
 import { pressPlays, shapeOf } from "@/sections/find/search-hits";
-import {
-  SearchOnlineResults,
-  type SearchResultSummary,
-} from "@/sections/find/SearchOnlineResults";
+import { useSourceList } from "@/sections/find/SearchOnlineResults";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 
@@ -31,39 +28,42 @@ export function PageShelf({
   url: string;
   name: string;
 }) {
-  const { credentials, available, openProvider } = useShell();
-  const { connected, run, videoQualityPreference } = useSessionGate();
+  const { credentials, available } = useShell();
+  const { connected } = useSessionGate();
   const [near, setNear] = useState<boolean>();
   const [above, setAbove] = useState(false);
-  const [summary, setSummary] = useState<SearchResultSummary>();
-  const report = useCallback(
-    (_: string, next: SearchResultSummary) => setSummary(next),
-    []
-  );
-  const loading = !summary?.page && !summary?.error;
-  const { root, lastHeight } = useLastHeight(url, loading || !!summary?.error);
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const { boundingClientRect, isIntersecting } = entries.at(-1)!;
-        setNear((was) => was || isIntersecting);
-        if (boundingClientRect.top < 0) setAbove(true);
-      },
-      { rootMargin: "200px" }
-    );
-    observer.observe(root.current!);
-    return () => observer.disconnect();
-  }, []);
   const page = useQuery({
     ...providerPageQuery(credentials, provider, { url }),
     enabled: connected && !!near,
   });
   const part = page.data && newestPart(page.data);
-  const all = summary?.hits?.filter((hit) => hit.live || hit.url !== url) ?? [];
+  const { summary } = useSourceList({
+    provider,
+    url: part?.url ?? url,
+    cursor: page.data?.lastCursor,
+    isPaged: true,
+    isWanted: !!near,
+    refreshEvery,
+  });
+  const loading = !summary.page && !summary.error;
+  const { root, lastHeight } = useLastHeight(url, loading || !!summary.error);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser says when the row comes near.
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const last = entries.at(-1);
+        if (!last) return;
+        setNear((was) => was || last.isIntersecting);
+        if (last.boundingClientRect.top < 0) setAbove(true);
+      },
+      { rootMargin: "200px" }
+    );
+    if (root.current) observer.observe(root.current);
+    return () => observer.disconnect();
+  }, [root]);
+  const all = summary.hits?.filter((hit) => hit.live || hit.url !== url) ?? [];
   const newestFirst =
-    summary?.page && newestLast(provider, summary.page)
-      ? all.toReversed()
-      : all;
+    summary.page && newestLast(provider, summary.page) ? all.toReversed() : all;
   const hits = newestFirst
     .slice(0, shelfLength)
     .map(pressPlays)
@@ -84,25 +84,6 @@ export function PageShelf({
       }
       style={loading ? { minHeight: lastHeight } : undefined}
     >
-      {near && (
-        <SearchOnlineResults
-          provider={provider}
-          url={part?.url ?? url}
-          cursor={page.data?.lastCursor}
-          paged
-          refreshEvery={refreshEvery}
-          onOpenCollection={openProvider}
-          onResults={report}
-          origin={credentials.origin}
-          token={credentials.token}
-          connected={connected}
-          canPlay={available}
-          active
-          onCommand={run}
-          quality={videoQualityPreference.quality}
-          onEnqueued={() => {}}
-        />
-      )}
       <Shelf
         title={name}
         href={collectionLocation({ provider, url })}
@@ -121,7 +102,7 @@ export function PageShelf({
           ))
         )}
       </Shelf>
-      {summary && <SourcesUnanswered summaries={[[name, summary]]} />}
+      <SourcesUnanswered summaries={[[name, summary]]} />
       {!loading && !hits.length && !summary.error && (
         <p className="text-muted-foreground text-sm">Nothing here right now.</p>
       )}

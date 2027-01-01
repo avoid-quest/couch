@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { createElement } from "react";
+import { act, createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { answering, foldCopies, searchRelevance } from "../src/client/search";
@@ -18,8 +18,10 @@ import {
 } from "../src/client/sections/find/search-groups";
 import {
   collectionLabel,
+  useSearchAction,
   type SearchHit,
 } from "../src/client/sections/find/SearchOnlineResults";
+import { usePress } from "../src/client/sections/find/usePress";
 import { matchesHidden } from "../src/shared/hidden";
 import {
   providerNames,
@@ -32,6 +34,7 @@ import {
   type RadioStation,
 } from "../src/shared/radio";
 import answers from "./fixtures/search-answers.json";
+import { renderHook } from "./hook.fixture";
 
 test("one-character words participate in close and strong matches", () => {
   const x = searchRelevance("x");
@@ -1204,4 +1207,43 @@ test("only a setting's or a device's own name leads, not a word people look for 
   );
   expect(isCalled("screan", ["Screen"])).toBe(false);
   expect(isCalled("kitchen", ["Kitchen speaker", "Kitchen "])).toBe(true);
+});
+
+test("what starts on one page doesn't hold back the same item on the next", async () => {
+  const session = { origin: "", token: "", connected: true };
+  const started: string[] = [];
+  let start: ReturnType<typeof useSearchAction>["start"] | undefined;
+  const list = renderHook<string>((page) => {
+    ({ start } = useSearchAction(session, page));
+  }, "first");
+  const play = (page: string) =>
+    start?.("song", "Couldn't play", () => {
+      started.push(page);
+      return page === "first"
+        ? Promise.withResolvers<boolean>().promise
+        : Promise.resolve(true);
+    });
+  void play("first");
+  void play("first");
+  list.render("second");
+  await play("second");
+  await play("second");
+  expect(started).toEqual(["first", "second", "second"]);
+  list.end();
+});
+
+test("a pasted link whose Play breaks off can be pressed again", async () => {
+  const session = { origin: "", token: "", connected: true };
+  let link: ReturnType<typeof usePress> | undefined;
+  let done = 0;
+  const page = renderHook(() => {
+    link = usePress(session, () => done++);
+  }, undefined);
+  await act(async () => {
+    await link?.press(() => Promise.reject(new Error("gone"))).catch(() => {});
+  });
+  expect(link?.pending).toBe(false);
+  await act(async () => link?.press(() => Promise.resolve(true)));
+  expect(done).toBe(1);
+  page.end();
 });

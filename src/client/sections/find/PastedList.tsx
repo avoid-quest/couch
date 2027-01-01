@@ -1,5 +1,5 @@
 import { Button, Skeleton } from "@avoid.quest/ui";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 
 import { BigTitle } from "@/components/BigPicture";
 import { verbRow } from "@/components/DetailHeader";
@@ -29,12 +29,10 @@ import {
 import { BestMatchSkeleton } from "./BestMatch";
 import { HitList, HitTile, SourcesUnanswered } from "./Hits";
 import { pressPlays } from "./search-hits";
-import {
-  SearchOnlineResults,
-  type SearchResultSummary,
-} from "./SearchOnlineResults";
+import { useSourceList } from "./SearchOnlineResults";
 import type { Props } from "./SearchPanel";
 import { useFirstVerb } from "./useFirstVerb";
+import { usePress } from "./usePress";
 
 function ListSkeleton() {
   return (
@@ -66,15 +64,16 @@ export function PastedList({
   const target = linkTarget(url)!;
   const credentials = props.origin && props.token ? props : null;
   const list = usePastedList(credentials, url, target);
-  const [summary, setSummary] = useState<SearchResultSummary>();
-  const onResults = useCallback(
-    (_: string, next: SearchResultSummary) => setSummary(next),
-    []
-  );
-  const [pending, setPending] = useState(false);
+  const { summary } = useSourceList({
+    provider: target.provider,
+    url,
+    isPaged: true,
+    quality,
+    onQueued: onDone,
+  });
   const navigation = useDetailNavigation();
-  const page = summary?.page;
-  const hits = (summary?.hits ?? []).map(pressPlays);
+  const page = summary.page;
+  const hits = (summary.hits ?? []).map(pressPlays);
   usePageLight(page?.thumbnail ?? hits[0]?.thumbnail);
   const title = list.title ?? page?.title ?? new URL(url).hostname;
   const shows =
@@ -89,27 +88,13 @@ export function PastedList({
     list.count !== undefined && listUnit(target.provider, list.count)
   );
   const listCommand = useListCommand(props.onCommand);
-  const lifetime = useRef<AbortController | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    lifetime.current = controller;
-    setPending(false);
-    return () => controller.abort();
-  }, [props.origin, props.token, props.connected]);
-  async function send(verb: LinkVerb, on?: PlayOutput[]) {
-    if (!props.onCommand || pending || !lifetime.current) return;
-    const signal = lifetime.current.signal;
-    setPending(true);
-    try {
-      const ok = await listCommand(
-        linkAction(url, target, verb, quality, list, on),
-        list
+  const { pending, press } = usePress(props, onDone);
+  const send = (verb: LinkVerb, on?: PlayOutput[]) => {
+    if (props.onCommand)
+      void press(() =>
+        listCommand(linkAction(url, target, verb, quality, list, on), list)
       );
-      if (ok && !signal.aborted) onDone();
-    } finally {
-      if (!signal.aborted) setPending(false);
-    }
-  }
+  };
   const disabled = !props.connected || pending || !props.onCommand;
   const limit = listLimit(list.count);
   const root = useRef<HTMLElement>(null);
@@ -127,7 +112,7 @@ export function PastedList({
             title={title}
             label={listLabel("Play all", list.count)}
             disabled={disabled || !props.canPlay}
-            onPlay={() => void send("play")}
+            onPlay={() => send("play")}
             actions={linkWays(target, send, {
               disabled,
               canPlay: props.canPlay,
@@ -151,7 +136,7 @@ export function PastedList({
           </p>
         )}
       </div>
-      {summary?.loading && <ListSkeleton />}
+      {summary.loading && <ListSkeleton />}
       {shows.length > 1
         ? shows.map(({ show, hits: episodes }) => (
             <Shelf
@@ -176,16 +161,7 @@ export function PastedList({
             <HitList hits={hits} label={title} showSource={false} />
           )}
       <SourcesUnanswered
-        summaries={summary ? [[providerNames[target.provider], summary]] : []}
-      />
-      <SearchOnlineResults
-        {...props}
-        onResults={onResults}
-        provider={target.provider}
-        url={url}
-        paged
-        quality={quality}
-        onEnqueued={onDone}
+        summaries={[[providerNames[target.provider], summary]]}
       />
     </section>
   );

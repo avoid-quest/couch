@@ -1,21 +1,16 @@
-import { useCallback, useState } from "react";
-
 import { providerCollectionCursor } from "@/collection-pagination";
 import { collectionLinks } from "@/collection-target";
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
 import { collectionLocation, keepSection } from "@/detail-navigation";
 import { HitTile, SourcesUnanswered } from "@/sections/find/Hits";
-import {
-  providerNames,
-  SearchOnlineResults,
-  type SearchResultSummary,
-} from "@/sections/find/SearchOnlineResults";
+import { useSourceList } from "@/sections/find/SearchOnlineResults";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 
 import type { CollectionLink, MediaCollection } from "../../shared/media";
 import {
   providerForUrl,
+  providerNames,
   type ProviderId,
   type ProviderItem,
 } from "../../shared/providers";
@@ -87,14 +82,18 @@ function RelatedItems({
   currentUrl?: string;
   currentTitle?: string;
 }) {
-  const { credentials, available, openProvider, section } = useShell();
-  const { connected, run, videoQualityPreference } = useSessionGate();
-  const [summary, setSummary] = useState<SearchResultSummary | null>(null);
-  const report = useCallback(
-    (_: string, summary: SearchResultSummary) => setSummary(summary),
-    []
-  );
-  const hits = summary?.hits ?? [];
+  const { section } = useShell();
+  const { connected } = useSessionGate();
+  const cursor = collection
+    ? providerCollectionCursor(target.provider, collection)
+    : undefined;
+  const { summary } = useSourceList({
+    provider: target.provider,
+    url: target.url,
+    cursor,
+    isPaged: true,
+  });
+  const hits = summary.hits ?? [];
   const isCurrent = (hit: (typeof hits)[number]) =>
     currentUrl
       ? hit.url === currentUrl
@@ -117,39 +116,20 @@ function RelatedItems({
       occurrenceIndex < 0 ? !isCurrent(hit) : start + index !== occurrenceIndex
     )
     .slice(0, 4);
-  const cursor = collection
-    ? providerCollectionCursor(target.provider, collection)
-    : undefined;
   const title =
     collection || more ? `More from ${target.title}` : `Browse ${target.title}`;
   return (
     <section
       aria-label={title}
-      hidden={!!summary && !summary.loading && !summary.error && !nearby.length}
+      hidden={connected && !summary.loading && !summary.error && !nearby.length}
       className="mt-10 min-w-0 space-y-4"
     >
-      <SearchOnlineResults
-        provider={target.provider}
-        url={target.url}
-        cursor={cursor}
-        paged
-        onResults={report}
-        onOpenCollection={openProvider}
-        origin={credentials.origin}
-        token={credentials.token}
-        connected={connected}
-        canPlay={available}
-        active
-        onCommand={run}
-        quality={videoQualityPreference.quality}
-        onEnqueued={() => {}}
-      />
       {!connected && (
         <p role="status" className="text-muted-foreground text-sm">
           Connect to Couch to load this list.
         </p>
       )}
-      {summary?.loading && !hits.length && <MediaRowsSkeleton count={4} />}
+      {summary.loading && !hits.length && <MediaRowsSkeleton count={4} />}
       <Shelf
         title={title}
         href={keepSection(collectionLocation(target), section)}
@@ -163,7 +143,7 @@ function RelatedItems({
           />
         ))}
       </Shelf>
-      <SourcesUnanswered summaries={summary ? [[target.title, summary]] : []} />
+      <SourcesUnanswered summaries={[[target.title, summary]]} />
     </section>
   );
 }

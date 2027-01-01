@@ -1,6 +1,6 @@
 import { Button } from "@avoid.quest/ui";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 import { historyQuery } from "@/api/progress";
 import { collectionLinks } from "@/collection-target";
@@ -11,15 +11,15 @@ import { SearchHere } from "@/page-field";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
 
-import type { ProviderId, ProviderItem } from "../../../shared/providers";
+import {
+  providerNames,
+  type ProviderId,
+  type ProviderItem,
+} from "../../../shared/providers";
 import type { HistoryItem } from "../../../shared/viewing";
 import { HitTile, SourceProblems } from "./Hits";
 import { filterAfter, NoItems } from "./NoItems";
-import {
-  providerNames,
-  SearchOnlineResults,
-  type SearchResultSummary,
-} from "./SearchOnlineResults";
+import { useSourceList } from "./SearchOnlineResults";
 
 const pathOf = (url: string) => new URL(url).pathname.replace(/\/$/, "");
 export function partToOpen(
@@ -50,32 +50,23 @@ export function Parts({
   filter: string;
   onChange: (change: { part?: string; filter: string }) => void;
 }) {
-  const { credentials, available, openProvider, playHistory } = useShell();
-  const { connected, run, videoQualityPreference } = useSessionGate();
+  const { credentials } = useShell();
+  const { connected } = useSessionGate();
   const history = useQuery({
     ...historyQuery(credentials),
     enabled: connected,
   });
   const [opened, setOpened] = useState<string>();
-  const [reported, setReported] = useState<{
-    url: string;
-    summary: SearchResultSummary;
-  }>();
   if (!opened && !history.isPending)
     setOpened(partToOpen(parts, history.data?.items ?? []));
   const url = parts.find((part) => pathOf(part.url) === chosen)?.url ?? opened;
-  const report = useCallback(
-    (_: string, summary: SearchResultSummary) =>
-      url && setReported({ url, summary }),
-    [url]
-  );
-  const summary = reported?.url === url ? reported?.summary : undefined;
-  const all = summary?.hits ?? [];
+  const { summary } = useSourceList({ provider, url, isWanted: !!url });
+  const all = summary.hits ?? [];
   const wanted = filter.trim().toLocaleLowerCase();
   const hits = all.filter((hit) =>
     `${hit.title} ${hit.meta}`.toLocaleLowerCase().includes(wanted)
   );
-  const isLoading = !summary || !!summary.loading;
+  const isLoading = !url || summary.loading;
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
       {(all.length > filterAfter || filter) && (
@@ -96,24 +87,6 @@ export function Parts({
           }))}
         />
       </Strip>
-      {url && (
-        <SearchOnlineResults
-          key={url}
-          provider={provider}
-          url={url}
-          onOpenCollection={openProvider}
-          onResults={report}
-          onPlayHistory={playHistory}
-          origin={credentials.origin}
-          token={credentials.token}
-          connected={connected}
-          canPlay={available}
-          active
-          onCommand={run}
-          quality={videoQualityPreference.quality}
-          onEnqueued={() => {}}
-        />
-      )}
       {(isLoading || hits.length > 0) && (
         <Wall
           even
@@ -133,7 +106,7 @@ export function Parts({
       {connected && !isLoading && !summary.error && !hits.length && (
         <NoItems filter={filter} onClear={() => onChange({ filter: "" })} />
       )}
-      {summary?.more && (
+      {summary.more && (
         <Button
           variant="secondary"
           className="justify-self-start"
@@ -143,9 +116,7 @@ export function Parts({
           More
         </Button>
       )}
-      <SourceProblems
-        summaries={summary ? [[providerNames[provider], summary]] : []}
-      />
+      <SourceProblems summaries={[[providerNames[provider], summary]]} />
     </div>
   );
 }
