@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
 import {
   radioFavoritesListQuery,
@@ -11,7 +12,7 @@ import { itemLocation, useDetailNavigation } from "@/detail-navigation";
 import { metaLine } from "@/media-caption";
 import { browserActions } from "@/original-page";
 import { playbackStatus } from "@/playback-status";
-import { useRadioBoundaryClock } from "@/radio-clock";
+import { useRadioBoundaryClock, useWakeAt } from "@/radio-clock";
 import { useSave } from "@/sections/saved/save";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
@@ -50,6 +51,7 @@ export function useOnAir(enabled = true, recent: RadioStation[] = []) {
   ]);
   const shownIds = new Set(stations.map(({ id }) => id));
   const programmesShown = connected && enabled;
+  const [now, setNow] = useState(() => Date.now());
   const programmes = useQuery({
     ...radioProgrammesQuery(credentials),
     enabled: programmesShown,
@@ -58,13 +60,11 @@ export function useOnAir(enabled = true, recent: RadioStation[] = []) {
       radioShows(
         Object.fromEntries(
           Object.entries(guides).filter(([id]) => shownIds.has(id))
-        )
+        ),
+        now
       ),
   });
-  useRadioBoundaryClock(
-    [],
-    programmes.data && { expiresAt: programmes.data.next }
-  );
+  useWakeAt(programmes.data?.next ?? Infinity, now, setNow);
   const show = (id: string) => programmes.data?.shows[id] ?? null;
   const playing = (station: RadioStation) =>
     current?.kind === "radio" &&

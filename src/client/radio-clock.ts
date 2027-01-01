@@ -3,46 +3,59 @@ import { useEffect, useState } from "react";
 import type { RadioGuide, RadioProgrammeDetails } from "../shared/radio";
 import { useDurationClock } from "./components/DurationBar";
 
-export function useRadioClock(
-  guides: RadioGuide[] = [],
-  programme?: RadioProgrammeDetails | null
+const longestWaitMs = 60_000;
+
+export function useWakeAt(
+  next: number,
+  now: number,
+  setNow: (now: number) => void
 ) {
-  const progressNow = useDurationClock(!!programme || guides.length > 0);
-  return Math.max(progressNow, useRadioBoundaryClock(guides, programme));
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A timer waits for the computer's clock, which can be set to another time meanwhile.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const wait = () => {
+      const left = Math.max(1, next - Date.now());
+      timer = setTimeout(
+        () => {
+          const time = Date.now();
+          if (time >= next || time < now) setNow(time);
+          else wait();
+        },
+        Math.min(left, longestWaitMs)
+      );
+    };
+    wait();
+    return () => clearTimeout(timer);
+  }, [next, now, setNow]);
 }
 
 export function useRadioBoundaryClock(
   guides: RadioGuide[] = [],
   programme?: Pick<RadioProgrammeDetails, "start" | "end" | "expiresAt"> | null
 ) {
-  const [boundaryNow, tick] = useState(Date.now);
-  const now = Date.now();
-  let next = Infinity,
-    previous = -Infinity;
-  const deadline = (at?: number) => {
-    if (at === undefined) return;
-    if (at > now) next = Math.min(next, at);
-    else previous = Math.max(previous, at);
+  const [now, setNow] = useState(() => Date.now());
+  let next = Infinity;
+  const turn = (at?: number) => {
+    if (at !== undefined && at > now) next = Math.min(next, at);
   };
-  deadline(programme?.expiresAt);
-  deadline(programme?.start);
-  deadline(programme?.end);
-  for (const guide of guides) {
-    deadline(guide.live?.expiresAt);
-    for (const show of guide.programmes) {
-      deadline(show.start);
-      deadline(show.end);
+  turn(programme?.expiresAt);
+  turn(programme?.start);
+  turn(programme?.end);
+  for (const { live, programmes } of guides) {
+    turn(live?.expiresAt);
+    for (const { start, end } of programmes) {
+      turn(start);
+      turn(end);
     }
   }
-  useEffect(() => {
-    if (previous > boundaryNow || boundaryNow >= next)
-      tick(Math.max(Date.now(), previous));
-    if (!Number.isFinite(next)) return;
-    const timer = setTimeout(
-      () => tick(Math.max(Date.now(), next)),
-      Math.max(1, next - Date.now())
-    );
-    return () => clearTimeout(timer);
-  }, [next, previous]);
-  return boundaryNow;
+  useWakeAt(next, now, setNow);
+  return now;
+}
+
+export function useRadioClock(
+  guides: RadioGuide[] = [],
+  programme?: RadioProgrammeDetails | null
+) {
+  const progressNow = useDurationClock(!!programme || guides.length > 0);
+  return Math.max(progressNow, useRadioBoundaryClock(guides, programme));
 }

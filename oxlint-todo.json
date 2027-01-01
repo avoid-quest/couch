@@ -88,7 +88,6 @@
     "src/client/main.tsx",
     "src/client/native-window-title.ts",
     "src/client/navigation.ts",
-    "src/client/radio-clock.ts",
     "src/client/routes/__root.tsx",
     "src/client/screen-wake-lock.ts",
     "src/client/sections/find/ScopeChips.tsx",
@@ -804,7 +803,6 @@
     "src/client/components/RelatedRadio.tsx",
     "src/client/components/RowMenu.tsx",
     "src/client/components/Shelf.tsx",
-    "src/client/radio-clock.ts",
     "src/client/routes/now.tsx",
     "src/client/routes/settings/couch/devices.tsx",
     "src/client/search.ts",
@@ -1244,7 +1242,6 @@
     "src/client/components/Shelf.tsx",
     "src/client/detail-navigation.ts",
     "src/client/main.tsx",
-    "src/client/radio-clock.ts",
     "src/client/routes/__root.tsx",
     "src/client/screen-wake-lock.ts",
     "src/client/sections/find/ScopeChips.tsx",
@@ -1274,7 +1271,6 @@
   "react/hook-use-state": [
     "src/client/components/CouchPlayer.tsx",
     "src/client/components/PlaybackTransport.tsx",
-    "src/client/radio-clock.ts",
     "src/client/routes/now.tsx",
     "src/client/sections/mixer/DeviceList.tsx",
     "src/client/sections/now/UpNextTool.tsx",
@@ -1325,7 +1321,6 @@
   ],
   "react/purity": [
     "src/client/interface-size.ts",
-    "src/client/radio-clock.ts",
     "src/client/sections/home/UpNextRow.tsx",
     "src/client/sections/now/PlayerStatus.tsx",
     "src/client/sections/settings/couch/DisplaySettings.tsx"
@@ -1356,7 +1351,6 @@
     "src/client/components/PlaybackThumbnail.tsx",
     "src/client/components/useIdentifySong.ts",
     "src/client/interface-size.ts",
-    "src/client/radio-clock.ts",
     "src/client/screen-wake-lock.ts",
     "src/client/sections/home/live-tv-channels.ts",
     "src/client/sections/mixer/SoundPage.tsx",
