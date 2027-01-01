@@ -41,12 +41,11 @@ async function appUpdate() {
   const files: AppManifest["files"] = {};
   for (const entry of await readdir(unpacked, { recursive: true })) {
     const file = entry.split(sep).join("/");
-    if (
-      file === exe ||
-      file === asar ||
-      !(await stat(join(unpacked, file))).isFile()
-    )
-      continue;
+    if (file === exe || file === asar) continue;
+    // oxlint-disable-next-line no-await-in-loop -- holds one file in memory at a time
+    const about = await stat(join(unpacked, file));
+    if (!about.isFile()) continue;
+    // oxlint-disable-next-line no-await-in-loop -- holds one file in memory at a time
     files[file] = await hash(file);
   }
   const manifest: AppManifest = {

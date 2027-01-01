@@ -34,6 +34,7 @@ export async function findAppUpdate(
   const installed = dirname(process.execPath);
   for (const [file, hash] of Object.entries(manifest.files)) {
     const path = join(installed, file);
+    // oxlint-disable-next-line no-await-in-loop -- the first file that differs ends the comparison
     if (!existsSync(path) || (await sha256(path)) !== hash) return null;
   }
   return manifest;

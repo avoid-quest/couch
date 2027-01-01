@@ -9,6 +9,25 @@ import { isMissing } from "./is-missing.ts";
 const exec = promisify(execFile);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
+async function moduleNotices(entry: string) {
+  const [name, version, directory] = entry.split("|");
+  if (!name || !version || !directory)
+    throw new Error("Could not identify a bundled relay dependency.");
+  const files = await readdir(directory, { withFileTypes: true });
+  const licenses = files.filter(
+    (file) =>
+      file.isFile() && /^(?:licen[sc]e|copying)(?:\..*)?$/i.test(file.name)
+  );
+  if (!licenses.length)
+    throw new Error(`Missing license for bundled relay dependency ${name}.`);
+  return Promise.all(
+    licenses.map(
+      async (file) =>
+        `${name} ${version} — ${file.name}\n\n${await readFile(join(directory, file.name), "utf8")}`
+    )
+  );
+}
+
 export async function buildRelay(
   platform: string,
   arch: string,
@@ -87,22 +106,11 @@ export async function buildRelay(
       return readFile(join(goroot, "..", "LICENSE"), "utf8");
     }
   );
-  const notices = [`Go runtime\n\n${runtimeLicense}`];
-  for (const entry of new Set(modules.split(/\r?\n/).filter(Boolean))) {
-    const [name, version, directory] = entry.split("|");
-    if (!name || !version || !directory)
-      throw new Error("Could not identify a bundled relay dependency.");
-    const licenses = (await readdir(directory, { withFileTypes: true })).filter(
-      (file) =>
-        file.isFile() && /^(?:licen[sc]e|copying)(?:\..*)?$/i.test(file.name)
-    );
-    if (!licenses.length)
-      throw new Error(`Missing license for bundled relay dependency ${name}.`);
-    for (const file of licenses)
-      notices.push(
-        `${name} ${version} — ${file.name}\n\n${await readFile(join(directory, file.name), "utf8")}`
-      );
-  }
+  const entries = [...new Set(modules.split(/\r?\n/).filter(Boolean))];
+  const notices = [
+    `Go runtime\n\n${runtimeLicense}`,
+    ...(await Promise.all(entries.map(moduleNotices))).flat(),
+  ];
   await writeFile(
     join(destination, "THIRD-PARTY-NOTICES.txt"),
     notices.join("\n\n--------------------\n\n")

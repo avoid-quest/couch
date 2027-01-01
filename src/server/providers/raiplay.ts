@@ -130,6 +130,7 @@ export function createRaiPlayProgrammeLoader(
     let cursor: string | undefined;
     for (;;) {
       signal?.throwIfAborted();
+      // oxlint-disable-next-line no-await-in-loop -- each page names the next
       const result = await browse(
         { url, ...(cursor ? { cursor } : {}) },
         signal
@@ -177,7 +178,9 @@ export function createRaiPlayProgrammeLoader(
         !/\/ContentSet-[a-f0-9-]+\.json$/i.test(new URL(item.url).pathname)
       )
         continue;
-      for (const episode of (await allItems(item.url, signal)).items) {
+      // oxlint-disable-next-line no-await-in-loop -- asks RaiPlay for one set of episodes at a time
+      const set = await allItems(item.url, signal);
+      for (const episode of set.items) {
         if (episode.kind === "media") episodes.set(episode.id, episode);
       }
       if (episodes.size > 500)

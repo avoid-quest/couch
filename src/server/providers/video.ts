@@ -130,6 +130,7 @@ function videoCatalogue(provider: VideoSite) {
         400
       );
     while (result.nextCursor) {
+      // oxlint-disable-next-line no-await-in-loop -- each page names the next
       const next = await browse(
         { url, cursor: result.nextCursor },
         cancellation

@@ -48,6 +48,7 @@ export function createOftenPlayed(store: Store, now = Date.now) {
     let count = 0;
     for await (const plays of playsSince(store, now() - month))
       for (const { mediaId, lastPlayedAt: at, isSkipped } of plays) {
+        // oxlint-disable-next-line no-await-in-loop -- lets Core answer others between two parts of a long history
         if (++count % 100 === 0) await setImmediate();
         const entry = isSkipped ? null : store.historySource(mediaId);
         const item = entry ? publisherOf(entry) : undefined;

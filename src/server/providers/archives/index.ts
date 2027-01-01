@@ -135,6 +135,7 @@ export async function loadArchiveList(
   const first = await listArchivePage(link, undefined, signal);
   const items = [...first.items];
   for (let cursor = first.nextCursor; cursor && items.length < maxList;) {
+    // oxlint-disable-next-line no-await-in-loop -- each page names the next
     const page = await listArchivePage(link, cursor, signal);
     items.push(...page.items);
     cursor = page.items.length ? page.nextCursor : undefined;

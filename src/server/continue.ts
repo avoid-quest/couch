@@ -17,6 +17,7 @@ export async function* playsSince(store: Store, time: number) {
     if (!plays.length) return;
     yield plays;
     after = plays.at(-1)?.row ?? after;
+    // oxlint-disable-next-line no-await-in-loop -- lets Core answer others between two parts of a long history
     await setImmediate();
   }
 }
@@ -52,6 +53,7 @@ export function createContinue({
     let read = 0;
     for await (const plays of playsSince(store, time))
       for (const { mediaId, lastPlayedAt: at, isSkipped } of plays) {
+        // oxlint-disable-next-line no-await-in-loop -- lets Core answer others between two parts of a long history
         if (!known.has(mediaId) && ++read % atOnce === 0) await setImmediate();
         const { identity, series } = about(mediaId, at);
         for (const key of [identity, isSkipped ? undefined : series])
@@ -104,6 +106,7 @@ export function createContinue({
     let read = 0;
     const waiting = new Map<string, number>();
     for (const { mediaId, continueAt } of store.waitingEpisodes()) {
+      // oxlint-disable-next-line no-await-in-loop -- lets Core answer others between two parts of a long history
       if (++read % atOnce === 0) await setImmediate();
       const { series } = about(mediaId, 0);
       if (series)
@@ -118,6 +121,7 @@ export function createContinue({
     const finished: { entry: QueueEntry; at: number }[] = [];
     for (const [, { mediaId, at }] of last) {
       if (finished.length === continueShown) break;
+      // oxlint-disable-next-line no-await-in-loop -- lets Core answer others between two parts of a long history
       if (++read % atOnce === 0) await setImmediate();
       const entry =
         store.sharedProgress(mediaId)?.watched && store.historySource(mediaId);
@@ -125,6 +129,7 @@ export function createContinue({
     }
     let isWhole = true;
     for (const { entry, at } of finished)
+      // oxlint-disable-next-line no-await-in-loop -- asks a website for one next episode at a time
       if (!(await follow(entry, at, true))) isWhole = false;
     if (isWhole) store.saveContinueFilled();
   };
@@ -134,6 +139,7 @@ export function createContinue({
     async unfinished(limit: number): Promise<HistoryItem[]> {
       for (let count = limit; ; count *= 2) {
         const held = store.unfinishedHistory(count);
+        // oxlint-disable-next-line no-await-in-loop -- reads further back only when this part shows too little
         const items = await withoutOld(held);
         if (items.length < limit && held.length === count) continue;
         filling ??= fill().catch((error: unknown) =>
