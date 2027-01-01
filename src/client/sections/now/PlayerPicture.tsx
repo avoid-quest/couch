@@ -210,7 +210,7 @@ export function PlayerPicture({
       <Hotkey keys="Space" action="togglePaused" disabled={!canTogglePaused || !remoteKeys} />
       <Hotkey keys="<" action="speedDown" disabled={!speed} />
       <Hotkey keys=">" action="speedUp" disabled={!speed} />
-      <PlayerSigns className="bg-(--player-surface) text-body text-white" />
+      <PlayerSigns className="bg-(--player-surface) text-base text-white" />
       {hold.isFast && player?.speed === 2 && (
         <span
           role="status"

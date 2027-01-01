@@ -109,7 +109,6 @@ export function PlayerBand({
             picture="max-w-56 sm:max-w-72 outline-2 outline-white"
             times={isPhone || peek ? "beside" : undefined}
             timesClassName="text-sm"
-            // A remote's Left and Right act on the picture.
             tellsSeeks={tvPresentation && osd}
           />
           {/* On air there is nothing to seek: how far the show got stands in the timeline's place. */}
@@ -145,7 +144,6 @@ export function PlayerBand({
                       run={run}
                     />
                   </PlayerControl>
-                  {/* Which ones is in Options. */}
                   <CaptionsButton disabled={!transportReady} />
                   {/* A phone has them at the top. */}
                   {!isPhone && (
