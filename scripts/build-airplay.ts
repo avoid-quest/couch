@@ -36,7 +36,6 @@ const run = (command: string, args: string[], cwd: string) =>
     );
   });
 
-/*! The package stages the exact source beside it (GPL-3.0 §6). */
 export async function buildAirPlay(platform: string, arch: string, destination: string) {
   if (platform !== "linux") return;
   if (arch !== hostArch())
