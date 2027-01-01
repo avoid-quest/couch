@@ -126,7 +126,7 @@ test("only a successful Play whose destination is the playing source's publisher
     ],
     liveSources: waiting(0).liveSources,
   } as ClientSessionState;
-  const before = {
+  const before: ClientSessionState = {
     ...playing,
     playsOn: { deviceId: "mac" },
   };

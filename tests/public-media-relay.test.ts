@@ -9,7 +9,7 @@ import {
 } from "bun:test";
 
 import { createPassThrough } from "../src/server/pass-through";
-import { urlOf, present, statusOf, textOf } from "./values.fixture";
+import { urlOf, present, statusOf } from "./values.fixture";
 
 const sourceOf = async (found: Promise<{ source: string }>) => {
   const { source } = await found;
@@ -130,8 +130,10 @@ function sourceHeaders(headers: Headers, authorized: boolean) {
 
 const linkIn = (playlist: string) =>
   present(playlist.split("\n").find((line) => line && !line.startsWith("#")));
-const firstLink = async (f: ReturnType<typeof fixture>, link: string) =>
-  linkIn(await textOf(f.serve(link)));
+const firstLink = async (f: ReturnType<typeof fixture>, link: string) => {
+  const answer = await f.serve(link);
+  return linkIn(await answer.text());
+};
 
 test("a public file a Device may read over HTTPS goes direct; plain HTTP stays relayed", async () => {
   const f = fixture();
@@ -268,7 +270,8 @@ test("public segments go direct only from the probed HTTPS origin, and their pla
   destination(playlist, "playlist", variant);
   expect(f.relay.direct("playing", [media.source])).toBe(false);
   for (let reload = 0; reload < 2; reload++) {
-    const text = await textOf(f.serve(playlist));
+    const answer = await f.serve(playlist);
+    const text = await answer.text();
     const children = [...text.matchAll(/URI="([^"]+)"/gu)]
       .map((match) => present(match[1]))
       .concat(text.split("\n").filter((line) => line && !line.startsWith("#")));
@@ -839,7 +842,8 @@ test("a refused playlist renews the item once, and the links Core gave read the 
     target,
     signal()
   );
-  const all = await textOf(f.serve(media.source));
+  const answer = await f.serve(media.source);
+  const all = await answer.text();
   const link = present(
     all.split("\n").find((line) => line && !line.startsWith("#"))
   );
@@ -1011,7 +1015,8 @@ async function ageing(
     signal()
   );
   const links = async (link: string) => {
-    const all = await textOf(f.serve(link));
+    const answer = await f.serve(link);
+    const all = await answer.text();
     return [...all.matchAll(/https:[^\s"]+/gu)].map(([url]) => url);
   };
   const given = async () => {
@@ -1335,7 +1340,8 @@ test("an endless stream whose renewed segments are refused too spends its renewa
   );
   const variant = await firstLink(f, media.source);
   const links = async () => {
-    const all = await textOf(f.serve(variant));
+    const answer = await f.serve(variant);
+    const all = await answer.text();
     return all.split("\n").filter((line) => line && !line.startsWith("#"));
   };
   const [first, second] = await links();

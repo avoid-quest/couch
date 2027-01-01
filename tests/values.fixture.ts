@@ -31,7 +31,7 @@ export type Parts<Whole> = Whole extends Method
         : Whole
       : Whole;
 
-export function standIn<Whole>(parts: {
+export function standIn<Whole extends object>(parts: {
   [Part in keyof Whole]?: Parts<Whole[Part]>;
 }): Whole {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- A stand-in has only what the test is about, and that is the point of it.
@@ -83,11 +83,6 @@ export async function firstOf(event: Promise<unknown[]>) {
 export async function statusOf<Status>(answer: Promise<{ status: Status }>) {
   const { status } = await answer;
   return status;
-}
-
-export async function textOf(answer: Promise<Response>) {
-  const response = await answer;
-  return response.text();
 }
 
 export async function bodyOf<Shape>(

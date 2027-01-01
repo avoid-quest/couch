@@ -25,7 +25,7 @@ void mock.module("../src/client/audio-settings", () => ({
   useNativeInputChannelPreference: () => preference,
 }));
 const query = {
-  data: { codec: "auto" },
+  data: { codec: "auto" } satisfies LiveAudioSettings,
   error: null,
   isFetching: false,
   refetch: () => Promise.resolve(),

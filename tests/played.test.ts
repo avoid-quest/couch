@@ -19,7 +19,7 @@ const item = (
   url: string,
   ago: number,
   rest: Partial<HistoryItem> = {}
-) => ({
+): HistoryItem => ({
   mediaId: url,
   title,
   url,

@@ -572,7 +572,7 @@ test("the same hits lead with the same one whoever answered first, and the one s
     collection: "List",
     url: "https://open.spotify.com/playlist/2enCZC6FjkZDdEW7rKBfw0",
   } as SearchHit;
-  const live = { ...channel, live: true };
+  const live: SearchHit = { ...channel, live: true };
   const song = {
     ...hit("Spotify", "Friday Morning"),
     kind: "Music",
@@ -838,7 +838,7 @@ test("what the house has comes first and once, and leads by its whole name", () 
     held: true,
     actions: [verb("Continue")],
   } as SearchHit;
-  const other = {
+  const other: SearchHit = {
     ...own,
     id: "played:2",
     title: "Jazz",

@@ -69,7 +69,7 @@ describe("Play on, before anybody chooses", () => {
     } as ClientSessionState),
     ...extra,
   });
-  const kitchen = {
+  const kitchen: Partial<ClientSessionState> = {
     playsOn: { deviceId: "kitchen" },
   };
 
@@ -91,7 +91,7 @@ describe("Play on, before anybody chooses", () => {
     expect(firstTargets(home(plays(true)), present(screen), "here")).toEqual(
       []
     );
-    const busy = {
+    const busy: Partial<ClientSessionState> = {
       ...plays(true),
       playsOn: { deviceId: "tv" },
     };
@@ -150,7 +150,7 @@ describe("who's watching", () => {
   });
 
   test("leaves out an offline device whose output stays in the playback", () => {
-    const away = {
+    const away: ClientSessionState = {
       ...state,
       devices: state.devices?.map((item) =>
         item.id === "tv" ? { ...item, online: false } : item

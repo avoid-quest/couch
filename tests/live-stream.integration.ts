@@ -9,7 +9,7 @@ import { test, type TestContext } from "node:test";
 import { WebSocket, WebSocketServer } from "ws";
 
 import { createLiveStreams } from "../src/server/live-stream";
-import { textIn, present, closed, statusOf, textOf } from "./values.fixture";
+import { textIn, present, closed, statusOf } from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const hasFfmpeg =
@@ -186,7 +186,8 @@ void test(
     assert.equal(uploader.client.readyState, WebSocket.OPEN);
     let playlist = "";
     await until(async () => {
-      playlist = await textOf(f.streams.response("screen", "stream.m3u8"));
+      const answer = await f.streams.response("screen", "stream.m3u8");
+      playlist = await answer.text();
       return Number(/#EXT-X-MEDIA-SEQUENCE:(\d+)/u.exec(playlist)?.[1]) > 5;
     });
     const segments = playlist
