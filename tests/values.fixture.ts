@@ -3,23 +3,22 @@ export function present<Value>(value: Value): NonNullable<Value> {
   return value;
 }
 
-export function instanceOf<Kind>(
-  kind: abstract new (...input: never[]) => Kind,
-  value: unknown
-): Kind {
-  if (!(value instanceof kind)) throw new TypeError(`It isn't a ${kind.name}`);
-  return value;
-}
-
-type Parts<Whole> = Whole extends (...input: never[]) => unknown
+type Method = (...input: never[]) => unknown;
+export type Parts<Whole> = Whole extends Method
   ? Whole
-  : Whole extends readonly (infer Item)[]
-    ? readonly Parts<Item>[]
+  : Whole extends readonly unknown[]
+    ? number extends Whole["length"]
+      ? readonly Parts<Whole[number]>[]
+      : { [Place in keyof Whole]: Parts<Whole[Place]> }
     : Whole extends object
-      ? { [Part in keyof Whole]?: Parts<Whole[Part]> }
+      ? [Extract<Whole[keyof Whole], Method>] extends [never]
+        ? { [Part in keyof Whole]?: Parts<Whole[Part]> }
+        : Whole
       : Whole;
 
-export function standIn<Whole>(parts: Parts<Whole>): Whole {
+export function standIn<Whole>(parts: {
+  [Part in keyof Whole]?: Parts<Whole[Part]>;
+}): Whole {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- A stand-in has only what the test is about, and that is the point of it.
   return parts as Whole;
 }

@@ -8,7 +8,6 @@ import {
   parseUpdateOutcome,
   UPDATE_INTERRUPTS_PLAYBACK,
 } from "../src/shared/updates";
-import { instanceOf } from "./values.fixture";
 
 const state: UpdateState = {
   version: "0.3.0",
@@ -181,9 +180,9 @@ test("native replies are correlated and validate untrusted client state", async 
   const updates = createNativeUpdates((id, action) =>
     sent.push({ id, action })
   );
-  const first = updates
-      .request({ op: "read" })
-      .catch((error) => error as Error),
+  const first = expect(updates.request({ op: "read" })).rejects.toThrow(
+      new Error("Couch's updater didn't respond. Try again.")
+    ),
     second = updates.request({ op: "check" });
   updates.receive({ requestId: "stale", state });
   updates.receive({ requestId: sent[1]!.id, state });
@@ -192,14 +191,12 @@ test("native replies are correlated and validate untrusted client state", async 
     requestId: sent[0]!.id,
     state: { ...state, version: {} } as unknown as UpdateState,
   });
-  expect(instanceOf(Error, await first).message).toBe(
-    "Couch's updater didn't respond. Try again."
+  await first;
+  const pending = expect(updates.request({ op: "read" })).rejects.toThrow(
+    new Error("Couch is restarting.")
   );
-  const pending = updates
-    .request({ op: "read" })
-    .catch((error) => error as Error);
   updates.close();
-  expect(instanceOf(Error, await pending).message).toBe("Couch is restarting.");
+  await pending;
 });
 
 test("malformed release strings in native replies cannot reach remote settings", async () => {

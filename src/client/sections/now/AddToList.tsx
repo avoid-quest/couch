@@ -13,7 +13,7 @@ import type { SavedPlaylist } from "../../../shared/playlists";
 import type { QueueEntry } from "../../../shared/protocol";
 import { usePlaying } from "./usePlaying";
 
-type Target = { path: string; body: object; isNew?: boolean };
+export type Target = { path: string; body: object; isNew?: boolean };
 
 export function AddToList({
   place,

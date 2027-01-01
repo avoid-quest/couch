@@ -5,11 +5,12 @@ import { playbackStatus, statusLine } from "../src/client/playback-status";
 import { deviceId, loadDeviceId } from "../src/client/session/device-id";
 import type { ClientSessionState } from "../src/client/session/session";
 import { playbackControls } from "../src/shared/playback-policy";
-import { standIn } from "./values.fixture";
+import type { Output } from "../src/shared/protocol";
+import { standIn, type Parts } from "./values.fixture";
 
 const state = (
   status: ClientSessionState["player"]["status"],
-  extra: object = {}
+  extra: Parts<ClientSessionState> = {}
 ) =>
   standIn<ClientSessionState>({
     installationName: "Living room",
@@ -37,7 +38,11 @@ test("a pause that Core gives a reason for says it, and one that somebody presse
 
 test("without a device a film's pause stays quiet, and a shared source says why it waits", () => {
   const error = "Mac shares this. Choose another device to play it.";
-  const player = { status: "paused", playbackId: "playback", error };
+  const player = {
+    status: "paused" as const,
+    playbackId: "playback",
+    error,
+  };
   const film = state("paused", { player, outputs: [] });
   expect(playbackStatus(film, true).quiet).toBe(true);
   const queue = [
@@ -58,7 +63,7 @@ test("a device that can't play what other devices play says why, and theirs don'
   const error = "Failed to open media";
   const other = { deviceId: "kitchen", picture: false, sound: true };
   const here = { deviceId: deviceId(), picture: true, sound: true };
-  const told = (outputs: object[]) =>
+  const told = (outputs: Output[]) =>
     playbackStatus(state("playing", { outputs }), true);
   expect(told([other, { ...here, error }])).toEqual({
     label: "Can't play here",
@@ -79,7 +84,7 @@ test("Next can recover from loading or failure, but never acts while offline or 
 });
 
 test("Next continues into what Autoplay picked, only while Autoplay is on", () => {
-  const last = (autoplay: object) =>
+  const last = (autoplay: Parts<ClientSessionState>["autoplay"]) =>
     state("playing", { currentEntryId: "two", autoplay });
   expect(
     playbackCapabilities(
@@ -112,7 +117,7 @@ test("Next continues into what Autoplay picked, only while Autoplay is on", () =
 test("relaxed captures can pause without seeking, while Live listeners retain their own controls", () => {
   for (const intent of ["relaxed", "live"] as const) {
     const capture = state("playing", {
-      queue: [{ id: "one", source: "", live: true, liveSourceId: "input" }],
+      queue: [{ id: "one", source: "", endless: true, liveSourceId: "input" }],
       controls: playbackControls({
         intent,
         authorized: true,
@@ -133,7 +138,7 @@ test("an unseekable live stream or station pauses and resumes, as anything with 
   for (const entry of [
     { id: "one", source: "web:https://example.com/live", endless: true },
     { id: "one", source: "radio:station", kind: "radio", endless: true },
-  ]) {
+  ] as const) {
     const queue = [entry];
     expect(
       playbackCapabilities(state("playing", { queue }), true).pausable

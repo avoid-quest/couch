@@ -5,6 +5,7 @@ import {
   SongRecognitionError,
 } from "../src/server/song-recognition";
 import { canIdentify } from "../src/shared/identified-song";
+import type { QueueEntry } from "../src/shared/protocol";
 
 function audio(silence = false) {
   const pcm = Buffer.alloc(3 * 16000 * 2);
@@ -136,7 +137,10 @@ test("unsafe or unrelated service links are not exposed", async () => {
 });
 
 test("everything that plays can be identified, except a track that says which song it is", () => {
-  const entry = (source: string, more: object = {}) => ({
+  const entry = (
+    source: string,
+    more: Partial<QueueEntry> = {}
+  ): QueueEntry => ({
     id: "1",
     title: "Title",
     source,

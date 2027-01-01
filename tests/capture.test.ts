@@ -2,7 +2,12 @@ import { expect, test } from "bun:test";
 import { EventEmitter } from "node:events";
 import { runInNewContext } from "node:vm";
 
-import type { MessageBoxOptions, Session, WebContents } from "electron";
+import type {
+  MessageBoxOptions,
+  Session,
+  WebContents,
+  WebFrameMain,
+} from "electron";
 
 import type { CaptureSource } from "../src/shared/capture";
 import { standIn } from "./values.fixture";
@@ -45,7 +50,9 @@ function harness(
   let check!: Check, request!: Request, display!: Display;
   let url = "http://localhost:4100";
   const mainFrame = { url };
-  const contents = standIn<WebContents>({ mainFrame });
+  const contents = standIn<WebContents>({
+    mainFrame: standIn<WebFrameMain>(mainFrame),
+  });
   const window = { id: 1 };
   const prompts: { parent: unknown; options: MessageBoxOptions }[] = [];
   const list = [screen, { id: "window:2:0", name: "Music app" }];
