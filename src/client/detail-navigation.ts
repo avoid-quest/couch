@@ -246,7 +246,7 @@ export function DetailFocusRestoration() {
         params.delete(name);
     }
     params.sort();
-    const pageKey = location.pathname + "?" + params;
+    const pageKey = `${location.pathname}?${params}`;
     const samePage = previousPage.current === pageKey;
     previousPage.current = pageKey;
     if (filterable && samePage) return;

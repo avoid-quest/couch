@@ -26,7 +26,7 @@ function UpdatesContent() {
   const channels = targets.filter((target) => target.state);
   const run = (action: () => Promise<unknown>) => {
     setError(null);
-    void action().catch((reason) => setError(errorText(reason)));
+    void action().catch((reason: unknown) => setError(errorText(reason)));
   };
   return (
     <>

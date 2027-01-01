@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Predicate } from "effect";
 import { useCallback, useMemo, useState } from "react";
 
 import { continueQuery } from "@/api/progress";
@@ -92,7 +93,7 @@ export function useContinue(enabled: boolean) {
 }
 
 export const timeLeft = ({ duration, position, lastPlayedAt }: HistoryItem) => {
-  if (lastPlayedAt == null) return "next episode";
+  if (Predicate.isNullish(lastPlayedAt)) return "next episode";
   if (!duration) return undefined;
   return `${formatRuntime(Math.max(0, duration - position))}${position > 0 ? " left" : ""}`;
 };

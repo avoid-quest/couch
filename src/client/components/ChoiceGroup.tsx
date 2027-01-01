@@ -1,4 +1,5 @@
 import { ToggleGroup, ToggleGroupItem } from "@avoid.quest/ui";
+import { Predicate } from "effect";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -66,7 +67,7 @@ export function ChoiceGroup<T extends string>({
             className={option.value === value ? "" : "invisible"}
           />
           {option.label}
-          {option.count != null && (
+          {Predicate.isNotNullish(option.count) && (
             <span className="text-muted-foreground ml-auto pl-3">
               {option.count}
             </span>

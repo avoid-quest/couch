@@ -2,6 +2,7 @@ import {
   isMistyped,
   searchWords as unicodeSearchWords,
 } from "@avoid.quest/sources";
+import { Predicate } from "effect";
 
 import { mediaIdentity } from "../shared/providers";
 import { isUnspaced } from "../shared/search-words";
@@ -40,9 +41,11 @@ function pageKey(url?: string) {
       const video =
         /(?:^|\.)youtube\.com$/.test(host) && page.searchParams.get("v");
       const names = video
-        ? [["v", video]]
-        : [...page.searchParams].filter(([name]) => !isAside(name)).toSorted();
-      query = names.map((pair) => pair.join("=")).join("&");
+        ? [`v=${video}`]
+        : [...page.searchParams]
+            .filter(([name]) => !isAside(name))
+            .map((pair) => pair.join("="));
+      query = names.toSorted((a, b) => Number(a > b) - Number(a < b)).join("&");
     }
     key = `${host}${path}`.toLowerCase() + (query && `?${query}`);
   } catch {
@@ -123,8 +126,8 @@ const sameLength = (one: number, other: number) =>
 function sameRecording(kept: Copyable, hit: Copyable) {
   if (
     kept.source === hit.source ||
-    kept.duration == null ||
-    hit.duration == null
+    Predicate.isNullish(kept.duration) ||
+    Predicate.isNullish(hit.duration)
   )
     return false;
   const artist = wordsOf(kept).artistText;

@@ -13,6 +13,7 @@ import {
   VolumeControl,
 } from "@avoid.quest/ui/video";
 import { useMedia } from "@videojs/react";
+import { Predicate } from "effect";
 import { SkipForward, Volume2, VolumeX } from "lucide-react";
 import {
   useEffect,
@@ -265,7 +266,8 @@ export function PlayButton({
   const hasFailed =
     isCurrent &&
     (player.status === "error" ||
-      (player.status === "loading" && state.radioRetry?.retryAt != null));
+      (player.status === "loading" &&
+        Predicate.isNotNullish(state.radioRetry?.retryAt)));
   const enabled =
     hasEnded || hasFailed
       ? available && programme && !player.lasting

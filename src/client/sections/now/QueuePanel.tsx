@@ -15,6 +15,7 @@ import {
 } from "@avoid.quest/ui/sortable";
 import { useMutation } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
+import { Predicate } from "effect";
 import { ChevronDown, type LucideIcon } from "lucide-react";
 import {
   memo,
@@ -79,10 +80,13 @@ function board(entries: readonly QueueEntry[], startsIn: number | null) {
     const length = knownLength(entry);
     plan.push({
       entry,
-      time: starts == null ? undefined : formatEndTime(starts),
-      length: length == null ? null : formatMediaDuration(length),
+      time: Predicate.isNullish(starts) ? undefined : formatEndTime(starts),
+      length: Predicate.isNullish(length) ? null : formatMediaDuration(length),
     });
-    starts = starts == null || length == null ? null : starts + length;
+    starts =
+      Predicate.isNullish(starts) || Predicate.isNullish(length)
+        ? null
+        : starts + length;
   }
   return plan;
 }
@@ -160,14 +164,15 @@ export function QueuePanel({
       ? null
       : (playbackClock.duration ?? knownLength(current))
     : 0;
-  const startsIn =
-    currentLength == null
-      ? null
-      : Math.max(0, currentLength - (playbackClock.position ?? 0)) /
-        (state?.player.speed || 1);
+  const startsIn = Predicate.isNullish(currentLength)
+    ? null
+    : Math.max(0, currentLength - (playbackClock.position ?? 0)) /
+      (state?.player.speed || 1);
   const doneIn = upNext.reduce<number | null>((seconds, entry) => {
     const length = knownLength(entry);
-    return seconds == null || length == null ? null : seconds + length;
+    return Predicate.isNullish(seconds) || Predicate.isNullish(length)
+      ? null
+      : seconds + length;
   }, startsIn);
   const autoplay = state?.autoplay;
   const autoplayList = useAutoplayList(credentials, state?.playback, autoplay);
@@ -273,7 +278,8 @@ export function QueuePanel({
                 {upNext.length
                   ? metaLine(
                       `${upNext.length} to play`,
-                      doneIn != null && `until ${formatEndTime(doneIn)}`
+                      Predicate.isNotNullish(doneIn) &&
+                        `until ${formatEndTime(doneIn)}`
                     )
                   : "Nothing queued"}
               </h3>
@@ -419,7 +425,7 @@ export function QueuePanel({
           </CollapsibleTrigger>
           <CollapsibleContent>
             <ul aria-label="Played" className={rows}>
-              {[...previous].reverse().map((entry) => (
+              {previous.toReversed().map((entry) => (
                 <QueueRow
                   key={entry.id}
                   entry={entry}

@@ -5,9 +5,10 @@ export const Route = createFileRoute("/discover/$")({
     const page = ["radio", "live-tv"].includes(params._splat ?? "")
       ? `/${params._splat}`
       : "/";
-    throw redirect({
+    redirect({
       href: page === "/" ? "/" : `${page}${location.searchStr}`,
       replace: true,
+      throw: true,
     });
   },
 });

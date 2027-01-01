@@ -101,19 +101,17 @@ const interruption = (error: unknown) =>
     (error instanceof ApiError &&
       error.status === 409 &&
       error.body.interruptionRequired === true));
-const pause = (signal: AbortSignal) =>
-  new Promise<void>((resolve, reject) => {
-    signal.throwIfAborted();
-    const aborted = () => {
-      clearTimeout(timer);
-      reject(signal.reason);
-    };
-    const timer = setTimeout(() => {
-      signal.removeEventListener("abort", aborted);
-      resolve();
-    }, interval);
-    signal.addEventListener("abort", aborted, { once: true });
-  });
+async function pause(signal: AbortSignal) {
+  signal.throwIfAborted();
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const timer = setTimeout(resolve, interval);
+  const stop = () => resolve();
+  signal.addEventListener("abort", stop, { once: true });
+  await promise;
+  clearTimeout(timer);
+  signal.removeEventListener("abort", stop);
+  signal.throwIfAborted();
+}
 
 function UpdateCenterSession({
   children,
@@ -182,10 +180,10 @@ function UpdateCenterSession({
     const unsubscribe = couchApp.onUpdates(receive);
     const revision = localRevision.current;
     void couchApp.updates().then(
-      (next) => {
-        if (!disposed && revision === localRevision.current) receive(next);
+      (found) => {
+        if (!disposed && revision === localRevision.current) receive(found);
       },
-      (error) => {
+      (error: unknown) => {
         if (!disposed && revision === localRevision.current)
           setLocalError(errorText(error));
       }
@@ -547,10 +545,12 @@ function UpdateCenterSession({
         }),
         ...(canMaintain
           ? [
-              helpers(false, startedAt, undefined, signal).catch((error) => {
-                failed = true;
-                setHelperActionError(errorText(error));
-              }),
+              helpers(false, startedAt, undefined, signal).catch(
+                (error: unknown) => {
+                  failed = true;
+                  setHelperActionError(errorText(error));
+                }
+              ),
             ]
           : []),
       ]);
@@ -590,7 +590,8 @@ function UpdateCenterSession({
           if (!(error instanceof ApiError) || error.status !== 404) throw error;
           const unsupported =
             "This Couch is too old for this. Update its app first.";
-          if (!next.items.length) throw new Error(unsupported);
+          if (!next.items.length)
+            throw new Error(unsupported, { cause: error });
           next.helpers = "skipped";
           next.helperError = unsupported;
         }

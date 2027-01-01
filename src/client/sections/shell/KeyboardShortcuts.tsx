@@ -53,8 +53,8 @@ export function KeyboardShortcuts({
     store.state.seek(store.state.currentTime + seconds);
   const toggle = () =>
     store.state.paused ? store.state.play() : store.state.pause();
-  const onPicture = (key: string, elsewhere: () => void) => () => {
-    if (section !== "Now" || live || !pressOnPicture(key)) elsewhere();
+  const onPicture = (key: string, elsewhere: () => unknown) => () => {
+    if (section !== "Now" || live || !pressOnPicture(key)) void elsewhere();
   };
   const own = live
     ? state?.devices?.find((device) => device.id === deviceId())
@@ -121,7 +121,7 @@ export function KeyboardShortcuts({
       enabled: seek,
       action: onPicture(hotkey, () => {
         if (store.state.duration > 0)
-          store.state.seek((store.state.duration * digit) / 10);
+          void store.state.seek((store.state.duration * digit) / 10);
       }),
     })),
     {

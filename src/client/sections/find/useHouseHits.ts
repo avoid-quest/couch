@@ -131,7 +131,7 @@ function useActs() {
 type Latest = ReturnType<typeof useActs>["latest"];
 
 const attempt = (what: string, work: () => Promise<unknown>) =>
-  void work().catch((reason) => failed(what, reason));
+  void work().catch((reason: unknown) => failed(what, reason));
 const opens = (latest: Latest, href: string) => ({
   label: "Details",
   href,

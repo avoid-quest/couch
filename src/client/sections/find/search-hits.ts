@@ -1,3 +1,5 @@
+import { Predicate } from "effect";
+
 import { artShape, type ArtShape } from "@/art-shape";
 import { mediaSubtitle } from "@/components/MediaContext";
 import { collectionSubtitle, metaLine } from "@/media-caption";
@@ -69,7 +71,8 @@ export const hitMeta = (hit: SearchHit, showCollection = true) =>
     !!hit.also?.length && `also on ${names(hit.also)}`
   );
 const lengthOf = (hit: SearchHit) => {
-  if (hit.live || hit.collection || hit.duration == null) return undefined;
+  if (hit.live || hit.collection || Predicate.isNullish(hit.duration))
+    return undefined;
   return hit.position
     ? `${formatRuntime(Math.max(0, hit.duration - hit.position))} left`
     : formatRuntime(hit.duration);

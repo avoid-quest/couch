@@ -10,8 +10,8 @@ export const Route = createFileRoute("/settings/$")({
   beforeLoad: ({ location }) => {
     const path = location.pathname.replace(/\/$/, "");
     if (homeEditorAliases.includes(path))
-      throw redirect({ to: "/", search: { edit: true }, replace: true });
+      redirect({ to: "/", search: { edit: true }, replace: true, throw: true });
     const page = settingsAliases[path] ?? "device";
-    throw redirect({ href: settingsPagePath(page), replace: true });
+    redirect({ href: settingsPagePath(page), replace: true, throw: true });
   },
 });

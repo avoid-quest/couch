@@ -6,7 +6,11 @@ import { SettingsIndex } from "../../sections/settings/SettingsNav";
 export const Route = createFileRoute("/settings/")({
   beforeLoad: () => {
     if (matchMedia("(width >= 48rem)").matches)
-      throw redirect({ href: settingsPagePath("device"), replace: true });
+      redirect({
+        href: settingsPagePath("device"),
+        replace: true,
+        throw: true,
+      });
   },
   component: SettingsIndex,
 });

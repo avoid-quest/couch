@@ -11,9 +11,10 @@ export const Route = createFileRoute("/find")({
         : browse === "live-tv"
           ? "/live-tv"
           : "/search";
-    throw redirect({
+    redirect({
       href: `${path}${search.size ? `?${search}` : ""}`,
       replace: true,
+      throw: true,
     });
   },
 });

@@ -4,6 +4,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@avoid.quest/ui";
+import { Predicate } from "effect";
 import type { LucideIcon } from "lucide-react";
 
 import { SelectList } from "@/components/SelectList";
@@ -29,7 +30,7 @@ export function FilterSelect<T extends string>({
   return (
     <Select<T>
       value={value}
-      onValueChange={(next) => next != null && onChange(next)}
+      onValueChange={(next) => Predicate.isNotNullish(next) && onChange(next)}
     >
       <SelectTrigger
         aria-label={label}
@@ -50,7 +51,7 @@ export function FilterSelect<T extends string>({
         {options.map((option) => (
           <SelectItem key={option.value} value={option.value}>
             {option.label}
-            {option.detail != null && (
+            {Predicate.isNotNullish(option.detail) && (
               <span className="ml-2 tabular-nums opacity-65">
                 {" "}
                 {typeof option.detail === "number"

@@ -155,7 +155,7 @@ export function DevicesSettings({
               `/api/devices/${target.id}`,
               undefined,
               "DELETE"
-            ).catch((error) => {
+            ).catch((error: unknown) => {
               if (!(error instanceof ApiError && error.status === 404))
                 throw error;
             }));

@@ -19,7 +19,7 @@ export function useQueuePlayed(credentials: ApiCredentials) {
           }
         )
       )
-      .catch((reason) =>
+      .catch((reason: unknown) =>
         failed("Couldn't queue", reason, {
           retry: wasAnswered(reason) ? () => queue(item, placement) : undefined,
         })

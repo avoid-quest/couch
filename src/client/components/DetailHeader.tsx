@@ -1,4 +1,5 @@
 import { Button, formatMediaDuration } from "@avoid.quest/ui";
+import { Predicate } from "effect";
 import {
   useId,
   useLayoutEffect,
@@ -152,7 +153,9 @@ export function DetailHeader({
   const started = !!position && !!duration;
   const line = metaLine(
     meta,
-    duration != null && !started && formatMediaDuration(duration)
+    Predicate.isNotNullish(duration) &&
+      !started &&
+      formatMediaDuration(duration)
   );
   return (
     <BigPicture

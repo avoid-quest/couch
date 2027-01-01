@@ -189,7 +189,7 @@ export function LiveTvPage() {
         disabled={!connected || guide.isFetching || updating}
         onSelectPage={(page) => go({ page })}
         onNavigate={(href) => {
-          go({
+          void go({
             page: Number(
               new URL(href, location.origin).searchParams.get("page") ?? 1
             ),

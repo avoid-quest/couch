@@ -75,7 +75,7 @@ async function hideItem(
         .catch((reason: unknown) =>
           failed("Couldn't show it again", reason, { retry: show })
         )
-        .finally(readAgain);
+        .finally(() => void readAgain());
     };
     undoable("Hidden", show);
   } catch (reason) {

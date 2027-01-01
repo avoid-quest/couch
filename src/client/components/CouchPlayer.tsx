@@ -1,4 +1,5 @@
 import { VideoPlayer } from "@avoid.quest/ui/video";
+import { Predicate } from "effect";
 import { useContext, useLayoutEffect, type ReactNode } from "react";
 
 import { useOnce } from "@/once";
@@ -75,7 +76,8 @@ function couchMediaSource(
     buffering: stalls(player),
     failed:
       player?.status === "error" ||
-      (player?.status === "loading" && state?.radioRetry?.retryAt != null),
+      (player?.status === "loading" &&
+        Predicate.isNotNullish(state?.radioRetry?.retryAt)),
     clock,
     length: current?.duration ?? null,
     seekable: !!player?.seekable && playbackControls(state).seek,

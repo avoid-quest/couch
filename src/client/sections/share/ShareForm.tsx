@@ -245,7 +245,7 @@ export function ShareForm({
       const isThere: boolean = playing
         ? await command(play).then(
             () => true,
-            (reason) => {
+            (reason: unknown) => {
               failed(`Couldn't play on ${device.name}`, reason);
               return false;
             }
@@ -326,7 +326,7 @@ export function ShareForm({
               onClick={() =>
                 void couchApp
                   ?.openCaptureSettings?.(kind.capture)
-                  .catch((reason) => setError(errorText(reason)))
+                  .catch((reason: unknown) => setError(errorText(reason)))
               }
             >
               Open System Settings

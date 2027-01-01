@@ -5,6 +5,7 @@ import {
   SortableList,
 } from "@avoid.quest/ui/sortable";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Predicate } from "effect";
 import { useRef, useState } from "react";
 
 import { ApiError, apiSend } from "@/api/client";
@@ -234,7 +235,7 @@ export function PlaylistPage({
                       }}
                       title={entry.title}
                       meta={
-                        !entry.endless && entry.duration != null
+                        !entry.endless && Predicate.isNotNullish(entry.duration)
                           ? formatRuntime(entry.duration)
                           : undefined
                       }

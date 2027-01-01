@@ -60,7 +60,7 @@ function ReleaseEntry({ release }: { release: Release }) {
 }
 
 function clip(item: string) {
-  const characters = [...item];
+  const characters = Array.from(item);
   return characters.length > 140
     ? `${characters.slice(0, 139).join("").trimEnd()}…`
     : item;

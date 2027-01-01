@@ -6,7 +6,7 @@ import { ApiError, apiFetch, apiJson, type ApiCredentials } from "./client";
 export async function iptvRequest(
   credentials: ApiCredentials,
   path: string,
-  init: RequestInit = {}
+  init: Omit<RequestInit, "headers"> = {}
 ) {
   try {
     return await apiFetch(
@@ -14,14 +14,16 @@ export async function iptvRequest(
       `/api/iptv/${path}`,
       {
         ...init,
-        headers: { "Content-Type": "application/json", ...init.headers },
+        headers: { "Content-Type": "application/json" },
       },
       25_000
     );
   } catch (error) {
     init.signal?.throwIfAborted();
     if (error instanceof DOMException && error.name === "TimeoutError")
-      throw new Error("This list took too long to answer. Try again.");
+      throw new Error("This list took too long to answer. Try again.", {
+        cause: error,
+      });
     throw error;
   }
 }

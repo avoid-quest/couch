@@ -1,3 +1,5 @@
+import { Predicate } from "effect";
+
 import { providerCollectionCursor } from "@/collection-pagination";
 import { collectionLinks } from "@/collection-target";
 import { MediaRowsSkeleton } from "@/components/LoadingMedia";
@@ -98,15 +100,14 @@ function RelatedItems({
     currentUrl
       ? hit.url === currentUrl
       : !!currentTitle && hit.title === currentTitle;
-  const occurrenceIndex =
-    collection?.index == null
-      ? -1
-      : hits.findIndex(
-          (hit) =>
-            isCurrent(hit) &&
-            hit.context?.url === collection.url &&
-            hit.context.index === collection.index
-        );
+  const occurrenceIndex = Predicate.isNullish(collection?.index)
+    ? -1
+    : hits.findIndex(
+        (hit) =>
+          isCurrent(hit) &&
+          hit.context?.url === collection.url &&
+          hit.context.index === collection.index
+      );
   const currentIndex =
     occurrenceIndex < 0 ? hits.findIndex(isCurrent) : occurrenceIndex;
   const start = Math.max(0, currentIndex - 2);

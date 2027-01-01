@@ -268,7 +268,7 @@ export function readArt(
           if (art) cache.set(src, art);
           return art;
         },
-        (error) => {
+        (error: unknown) => {
           if (!(error instanceof ApiError) || error.status !== 415) return null;
           const unread = {
             light: null,

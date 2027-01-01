@@ -48,7 +48,9 @@ export function useTrayStatus(connection: string) {
   }, [couch, connection, remoteControlEnabled, sharing, pair]);
   const act = useEffectEvent((action: TrayAction) => {
     if (action === "stop-sharing") {
-      endLive().catch((reason) => failed("Couldn't stop sharing", reason));
+      endLive().catch((reason: unknown) =>
+        failed("Couldn't stop sharing", reason)
+      );
       return;
     }
     if (action === "pair")

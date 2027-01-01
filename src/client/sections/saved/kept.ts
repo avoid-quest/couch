@@ -1,3 +1,5 @@
+import { Predicate } from "effect";
+
 import {
   hasOnlySound,
   historyShape,
@@ -82,7 +84,9 @@ export function factsOf(kept: KeptItem): Facts {
           caption.lead,
           item.creator?.title ?? caption.subtitle,
           source,
-          !item.endless && item.duration != null && formatRuntime(item.duration)
+          !item.endless &&
+            Predicate.isNotNullish(item.duration) &&
+            formatRuntime(item.duration)
         ),
         tab:
           item.kind === "radio"
@@ -112,7 +116,9 @@ export function factsOf(kept: KeptItem): Facts {
             label,
             source
           ),
-          item.duration != null && !item.live && formatRuntime(item.duration)
+          Predicate.isNotNullish(item.duration) &&
+            !item.live &&
+            formatRuntime(item.duration)
         ),
         tab: isChannel(item)
           ? "channels"
@@ -138,7 +144,7 @@ export function factsOf(kept: KeptItem): Facts {
           "List",
           source && providerNames[source.provider],
           `${entryCount} ${entryCount === 1 ? "item" : "items"}`,
-          totalDuration != null && formatRuntime(totalDuration)
+          Predicate.isNotNullish(totalDuration) && formatRuntime(totalDuration)
         ),
         tab: "lists",
         shape: "square",
@@ -152,7 +158,7 @@ export function factsOf(kept: KeptItem): Facts {
         title: caption.title,
         meta: metaLine(
           caption.meta,
-          item.duration != null &&
+          Predicate.isNotNullish(item.duration) &&
             (item.position > 0
               ? `${formatRuntime(Math.max(0, item.duration - item.position))} left`
               : formatRuntime(item.duration))

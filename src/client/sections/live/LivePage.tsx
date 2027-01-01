@@ -45,7 +45,11 @@ export function LivePage({
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser leaves full screen with the page.
   useEffect(() => () => void exit(), [exit]);
   useCouchHotkeys([
-    { hotkey: "F", enabled: canFullscreen, action: fullscreen.toggle },
+    {
+      hotkey: "F",
+      enabled: canFullscreen,
+      action: () => void fullscreen.toggle(),
+    },
   ]);
   if (!source) return null;
   const title = liveTitle(source),

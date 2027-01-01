@@ -4,6 +4,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
+import { Predicate } from "effect";
 import { useCallback } from "react";
 
 import { apiSend, type ApiCredentials } from "@/api/client";
@@ -63,7 +64,7 @@ const referenceTo = ({
   url,
   title,
   ...(thumbnail && isPicture(thumbnail) ? { thumbnail } : {}),
-  ...(duration != null && duration >= 0 && duration <= 86_400
+  ...(Predicate.isNotNullish(duration) && duration >= 0 && duration <= 86_400
     ? { duration }
     : {}),
   ...(collection

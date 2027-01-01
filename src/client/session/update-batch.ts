@@ -218,12 +218,14 @@ export async function runUpdateBatch(
           })
         );
         await actions.install(
-          batch.items.find((item) => item.id === active)!,
+          batch.items.find((item) => item.id === planned.id)!,
           batch.interrupt === true
         );
       }
       actions.signal.throwIfAborted();
-      await actions.confirm(batch.items.find((item) => item.id === active)!);
+      await actions.confirm(
+        batch.items.find((item) => item.id === planned.id)!
+      );
       save(itemState(planned.id, { status: "updated", error: undefined }));
     }
   } catch (error) {
