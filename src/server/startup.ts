@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 
 import type { DeviceIdentity } from "../shared/devices";
 import type { StartupState } from "../shared/startup";
@@ -7,24 +8,23 @@ import { ADMIN_ONLY } from "./messages";
 
 const help =
   "From SSH, run sudo lightdm --show-config and inspect sudo journalctl -u 'couch-autostart@*'. Repair the couch-appliance installation or conflicting LightDM overrides, then refresh.";
-const command = (file: string, args: string[]): Promise<string> =>
-  new Promise((resolve, reject) => {
-    execFile(
-      file,
-      args,
-      {
-        env: { PATH: "/usr/sbin:/usr/bin:/sbin:/bin", LC_ALL: "C" },
-        encoding: "utf8",
-        timeout: 5_000,
-        maxBuffer: 128 * 1024,
-        killSignal: "SIGKILL",
-      },
-      (error, stdout, stderr) =>
-        error
-          ? reject(new Error(`The TV startup operation failed. ${help}`))
-          : resolve(stdout + stderr)
-    );
-  });
+const exec = promisify(execFile);
+async function command(file: string, args: string[]) {
+  try {
+    const { stdout, stderr } = await exec(file, args, {
+      env: { PATH: "/usr/sbin:/usr/bin:/sbin:/bin", LC_ALL: "C" },
+      encoding: "utf8",
+      timeout: 5_000,
+      maxBuffer: 128 * 1024,
+      killSignal: "SIGKILL",
+    });
+    return stdout + stderr;
+  } catch (error) {
+    throw new Error(`The TV startup operation failed. ${help}`, {
+      cause: error,
+    });
+  }
+}
 
 function startupEnabled(configuration: string): boolean {
   if (

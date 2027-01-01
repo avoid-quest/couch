@@ -58,11 +58,12 @@ function lanes(count: number) {
   const waiting: (() => void)[] = [];
   return async <T>(task: () => Promise<T>, first = false): Promise<T> => {
     if (running < count) running++;
-    else
-      await new Promise<void>((resolve) => {
-        if (first) waiting.unshift(resolve);
-        else waiting.push(resolve);
-      });
+    else {
+      const turn = Promise.withResolvers<void>();
+      if (first) waiting.unshift(turn.resolve);
+      else waiting.push(turn.resolve);
+      await turn.promise;
+    }
     try {
       return await task();
     } finally {
@@ -151,8 +152,8 @@ async function nextPage(
   signal?: AbortSignal
 ) {
   const read = Bandcamp.list(fan.url, { cursor, limit: count }).pipe(
-    Effect.mapError((error) =>
-      error._tag === "InvalidInput"
+    Effect.mapError((failure) =>
+      failure._tag === "InvalidInput"
         ? new ProviderError("This page is too old. Open it again.", 400)
         : unavailable()
     )

@@ -1,6 +1,8 @@
 import { execFile } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
+import { promisify } from "node:util";
 
+import { Predicate } from "effect";
 import { SecureRandom } from "effect/crypto";
 
 import type {
@@ -11,40 +13,35 @@ import type {
 import { messageOf } from "../shared/message-of";
 
 const limit = 60_000;
-const run = (
-  args: string[],
-  timeout: number,
-  signal?: AbortSignal
-): Promise<string> =>
-  new Promise((resolve, reject) => {
-    execFile(
-      "/usr/bin/bluetoothctl",
-      args,
-      {
-        env: { ...process.env, LC_ALL: "C" },
-        encoding: "utf8",
-        timeout,
-        signal,
-        maxBuffer: 1024 * 1024,
-        killSignal: "SIGKILL",
-      },
-      (error, stdout) => {
-        const failure = /^.*(?:Failed|not available|No default controller).*$/m
-          .exec(stdout)?.[0]
-          ?.trim();
-        if (error || failure)
-          reject(
-            new Error(
-              failure ??
-                (error?.killed
-                  ? "Bluetooth didn't answer. Try again."
-                  : "Bluetooth isn't running. Check that bluez is installed on this computer.")
-            )
-          );
-        else resolve(stdout);
-      }
-    );
-  });
+const exec = promisify(execFile);
+const answerOf = (error: unknown) =>
+  Predicate.hasProperty(error, "stdout") ? String(error.stdout) : "";
+const wasKilled = (error: unknown) =>
+  Predicate.hasProperty(error, "killed") && error.killed === true;
+
+async function run(args: string[], timeout: number, signal?: AbortSignal) {
+  const { stdout, error } = await exec("/usr/bin/bluetoothctl", args, {
+    env: { ...process.env, LC_ALL: "C" },
+    encoding: "utf8",
+    timeout,
+    signal,
+    maxBuffer: 1024 * 1024,
+    killSignal: "SIGKILL",
+  }).then(
+    (answer) => ({ stdout: answer.stdout, error: undefined }),
+    (reason: unknown) => ({ stdout: answerOf(reason), error: reason })
+  );
+  const failure = /^.*(?:Failed|not available|No default controller).*$/m
+    .exec(stdout)?.[0]
+    ?.trim();
+  if (error === undefined && !failure) return stdout;
+  throw new Error(
+    failure ??
+      (wasKilled(error)
+        ? "Bluetooth didn't answer. Try again."
+        : "Bluetooth isn't running. Check that bluez is installed on this computer.")
+  );
+}
 const devices = async (filter?: string) =>
   new Set(
     (await run(filter ? ["devices", filter] : ["devices"], 4_000))
@@ -100,6 +97,22 @@ export function linuxBluetooth() {
     else if (action.op === "forget")
       await run(["remove", device], 10_000, signal);
     else throw new Error("Unknown Bluetooth action.");
+  };
+  const operate = async (
+    id: string,
+    action: BluetoothAction,
+    signal: AbortSignal
+  ) => {
+    try {
+      await perform(action, signal);
+      settle(id, "finished", null);
+    } catch (error) {
+      settle(
+        id,
+        "error",
+        signal.aborted ? "Bluetooth stopped." : messageOf(error)
+      );
+    }
   };
   const inventory = async (): Promise<BluetoothState> => {
     const controller = await run(["show"], 4_000).catch((error: unknown) => {
@@ -162,17 +175,7 @@ export function linuxBluetooth() {
           endsAt: Date.now() + limit,
           message: null,
         };
-        void perform(action, controller.signal).then(
-          () => settle(id, "finished", null),
-          (error: unknown) =>
-            settle(
-              id,
-              "error",
-              controller.signal.aborted
-                ? "Bluetooth stopped."
-                : messageOf(error)
-            )
-        );
+        void operate(id, action, controller.signal);
       }
       return inventory();
     },

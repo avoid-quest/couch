@@ -18,25 +18,25 @@ export class PublicNetworkError extends TypeError {
   }
 }
 
-export const publicLookup: LookupFunction = (hostname, options, callback) =>
-  publicSocketLookup(hostname, options, (error, address, family) =>
-    error
-      ? callback(
-          error.code === "ERR_NON_PUBLIC_ADDRESS"
-            ? new PublicNetworkError()
-            : error,
-          "",
-          4
-        )
-      : callback(null, address, family)
+const ours = (failure: NodeJS.ErrnoException) =>
+  failure.code === "ERR_NON_PUBLIC_ADDRESS"
+    ? new PublicNetworkError()
+    : failure;
+
+export const publicLookup: LookupFunction = (hostname, options, answer) =>
+  publicSocketLookup(hostname, options, (failure, address, family) =>
+    failure ? answer(ours(failure), "", 4) : answer(null, address, family)
   );
 
-export const lookupPublic = (hostname: string) =>
-  new Promise<LookupAddress[]>((resolve, reject) =>
-    publicLookup(hostname, { all: true }, (error, addresses) =>
-      error ? reject(error) : resolve(Array.isArray(addresses) ? addresses : [])
-    )
+export function lookupPublic(hostname: string): Promise<LookupAddress[]> {
+  const { promise, resolve, reject } = Promise.withResolvers<LookupAddress[]>();
+  publicLookup(hostname, { all: true }, (failure, addresses) =>
+    failure
+      ? reject(failure)
+      : resolve(Array.isArray(addresses) ? addresses : [])
   );
+  return promise;
+}
 
 const isRefusal = Schema.is(PublicNodeFetchError);
 

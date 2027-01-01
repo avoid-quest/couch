@@ -43,15 +43,16 @@ async function read(
   source: string,
   signal: AbortSignal | undefined
 ): Promise<MediaDelivery> {
-  return runtime
-    .runPromise(Web.getMedia(source, { timeoutMs: PAGE_TIMEOUT_MS }), {
-      signal,
-    })
-    .catch((error: unknown) => {
-      signal?.throwIfAborted();
-      if (!isSourceError(error)) throw error;
-      throw lasting(error) ? unsupported() : unanswered();
-    });
+  try {
+    return await runtime.runPromise(
+      Web.getMedia(source, { timeoutMs: PAGE_TIMEOUT_MS }),
+      { signal }
+    );
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (!isSourceError(error)) throw error;
+    throw lasting(error) ? unsupported() : unanswered();
+  }
 }
 
 const embeddedYouTube = ({ embed }: MediaDelivery) =>

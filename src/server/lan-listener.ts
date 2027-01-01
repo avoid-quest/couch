@@ -110,15 +110,15 @@ async function lanUrls(
           throw new Error(
             "Couch can't use port 80. Add Couch's port to the address."
           );
+        const late = Promise.withResolvers<never>();
+        timer = setTimeout(
+          () =>
+            late.reject(new Error("Nothing answered for this name. Check it.")),
+          5_000
+        );
         const answers = await Promise.race([
           resolve(url.hostname, { all: true }),
-          new Promise<never>((_, reject) => {
-            timer = setTimeout(
-              () =>
-                reject(new Error("Nothing answered for this name. Check it.")),
-              5_000
-            );
-          }),
+          late.promise,
         ]);
         if (
           !answers.length ||

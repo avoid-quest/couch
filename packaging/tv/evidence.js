@@ -26,15 +26,11 @@ class TimeoutError extends Error {
 }
 export async function observe(timeout, read) {
   const started = performance.now();
-  let timer;
+  const late = Promise.withResolvers();
+  const timer = setTimeout(() => late.reject(new TimeoutError()), timeout);
   const ms = () => Math.round(performance.now() - started);
   try {
-    const value = await Promise.race([
-      read(),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new TimeoutError()), timeout);
-      }),
-    ]);
+    const value = await Promise.race([read(), late.promise]);
     return { status: "observed", ms: ms(), value };
   } catch (error) {
     return error instanceof TimeoutError

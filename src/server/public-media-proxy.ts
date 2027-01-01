@@ -226,10 +226,10 @@ export async function createPublicMediaProxy(
   });
   server.maxConnections = 64;
   server.headersTimeout = 5000;
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", resolve);
-  });
+  const started = Promise.withResolvers<void>();
+  server.once("error", started.reject);
+  server.listen(0, "127.0.0.1", started.resolve);
+  await started.promise;
   server.unref();
   let closing: Promise<void> | undefined;
   const close = (): Promise<void> =>
@@ -237,10 +237,9 @@ export async function createPublicMediaProxy(
       closed = true;
       signal.removeEventListener("abort", abort);
       for (const socket of sockets) socket.destroy();
-      await Promise.all([
-        requests.destroy(),
-        new Promise<void>((resolve) => server.close(() => resolve())),
-      ]);
+      const ended = Promise.withResolvers<void>();
+      server.close(() => ended.resolve());
+      await Promise.all([requests.destroy(), ended.promise]);
     })());
   const abort = () => {
     void close();

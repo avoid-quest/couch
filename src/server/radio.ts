@@ -398,6 +398,40 @@ export function createRadio({
     return { playlist: summary, stations };
   }
 
+  async function searchDirectory(key: string, q: string, countrycode: string) {
+    const read = (name: string, tag?: string) =>
+      radioBrowser(
+        RadioBrowser.search(name, {
+          ...(tag ? { tag } : {}),
+          ...(countrycode ? { countryCode: countrycode } : {}),
+          httpsOnly: false,
+          limit: 50,
+          ...mirrorOptions,
+        })
+      );
+    let whole = true;
+    const byGenre = () =>
+      read("", q).catch(() => {
+        whole = false;
+        return { items: [] };
+      });
+    try {
+      const pages = await Promise.all(q ? [read(q), byGenre()] : [read("")]);
+      const stations = uniqueStations(
+        pages.flatMap((page) => page.items.map(directoryStation))
+      );
+      if (whole) {
+        makeRoom(cache, 50);
+        cache.set(key, { stations, expires: Date.now() + 5 * 60_000 });
+      }
+      return stations;
+    } catch (error) {
+      throw unavailable(error);
+    } finally {
+      pending.delete(key);
+    }
+  }
+
   async function stationGuide(
     current: RadioStation
   ): Promise<{ guide: RadioGuide; retryAt: number }> {
@@ -552,41 +586,7 @@ export function createRadio({
       if (cached && cached.expires > Date.now()) return cached.stations;
       let result = pending.get(key);
       if (!result) {
-        const read = (name: string, tag?: string) =>
-          radioBrowser(
-            RadioBrowser.search(name, {
-              ...(tag ? { tag } : {}),
-              ...(countrycode ? { countryCode: countrycode } : {}),
-              httpsOnly: false,
-              limit: 50,
-              ...mirrorOptions,
-            })
-          );
-        let whole = true;
-        const byGenre = async () =>
-          read("", q).catch(() => {
-            whole = false;
-            return { items: [] };
-          });
-        result = Promise.all(q ? [read(q), byGenre()] : [read("")])
-          .then(
-            (pages) =>
-              uniqueStations(
-                pages.flatMap((page) => page.items.map(directoryStation))
-              ),
-            (error: unknown) => {
-              throw unavailable(error);
-            }
-          )
-          .then((stations) => {
-            if (!whole) return stations;
-            makeRoom(cache, 50);
-            cache.set(key, { stations, expires: Date.now() + 5 * 60_000 });
-            return stations;
-          })
-          .finally(() => {
-            pending.delete(key);
-          });
+        result = searchDirectory(key, q, countrycode);
         pending.set(key, result);
       }
       return result;

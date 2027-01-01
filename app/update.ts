@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 
 import { Predicate } from "effect";
@@ -202,21 +203,26 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
     }
   };
   let swapping: Promise<void> | null = null;
-  const swap = (relaunch: boolean) =>
-    (swapping ??= swapAppOnExit(relaunch).catch((error: unknown) => {
+  const startSwap = async (relaunch: boolean) => {
+    try {
+      await swapAppOnExit(relaunch);
+    } catch (error) {
       swapping = null;
       throw error;
-    }));
+    }
+  };
+  const swap = (relaunch: boolean) => (swapping ??= startSwap(relaunch));
+  const swapAtQuit = async () => {
+    try {
+      await swap(false);
+    } catch (error) {
+      logAppError("update", `Couldn't start the update: ${messageOf(error)}`);
+    }
+  };
   if (windows)
     app.on("quit", (_event, code) => {
       if (code !== 0) return;
-      if (appOnly)
-        return void swap(false).catch((error: unknown) =>
-          logAppError(
-            "update",
-            `Couldn't start the update: ${messageOf(error)}`
-          )
-        );
+      if (appOnly) return void swapAtQuit();
       if (staged && autoUpdater.autoInstallOnAppQuit) remember(staged);
     });
 
@@ -238,20 +244,30 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
       });
       throw error;
     }
-    void finishInstall(expected, delay, interrupt).catch((error: unknown) => {
+    void installNow(expected, delay, interrupt);
+  }
+
+  async function installNow(
+    version: string,
+    delay: number,
+    interrupt: boolean
+  ) {
+    try {
+      await finishInstall(version, delay, interrupt);
+    } catch (error) {
+      const message = messageOf(error);
       set({
         status: "ready",
         error:
           error instanceof Error
-            ? error.message
+            ? message
             : "Couldn't install the update. Try again later.",
       });
-      const message = messageOf(error);
       const failure = `Couldn't install the update: ${message}`;
       if (message === UPDATE_INTERRUPTS_PLAYBACK || isReported(error))
         printDiagnostic("update", "error", failure);
       else logAppError("update", failure);
-    });
+    }
   }
 
   async function finishInstall(
@@ -259,7 +275,7 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
     delay: number,
     interrupt: boolean
   ) {
-    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    if (delay) await sleep(delay);
     if (!interrupt && (await playing?.()))
       throw new Error(UPDATE_INTERRUPTS_PLAYBACK);
     if (appOnly === version) {

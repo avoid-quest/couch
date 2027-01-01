@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import { once } from "node:events";
 import { createReadStream, existsSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
@@ -98,8 +99,5 @@ export async function swapAppOnExit(relaunch: boolean) {
     }
   );
   helper.unref();
-  return new Promise<void>((resolve, reject) => {
-    helper.once("spawn", resolve);
-    helper.once("error", reject);
-  });
+  await once(helper, "spawn");
 }

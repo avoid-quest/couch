@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 
 import { parseHlsManifest } from "@avoid.quest/sources";
 import { Predicate } from "effect";
@@ -32,37 +33,41 @@ import { ADMIN_ONLY } from "./messages";
 import { savedJson } from "./saved-state";
 import { openDatabase } from "./sqlite";
 
+const exec = promisify(execFile);
 const linux = process.platform === "linux";
+async function probed(ffmpeg: string, url: string, signal: AbortSignal) {
+  try {
+    const { stderr } = await exec(
+      ffmpeg,
+      [
+        "-hide_banner",
+        "-nostdin",
+        "-protocol_whitelist",
+        "http,https,tcp,tls",
+        "-probesize",
+        "1000000",
+        "-analyzeduration",
+        "3000000",
+        "-i",
+        url,
+      ],
+      { timeout: 10_000, signal }
+    );
+    return stderr;
+  } catch (error) {
+    return Predicate.hasProperty(error, "stderr") ? String(error.stderr) : "";
+  }
+}
+
 async function transport(
   url: string,
   signal: AbortSignal,
   hevc: boolean
 ): Promise<{ mpegts?: true; mpv?: true; hostMpv?: true }> {
   const ffmpeg = await leaseHelper("ffmpeg");
-  const probe = await new Promise<string>((resolve) => {
-    try {
-      execFile(
-        ffmpeg.path,
-        [
-          "-hide_banner",
-          "-nostdin",
-          "-protocol_whitelist",
-          "http,https,tcp,tls",
-          "-probesize",
-          "1000000",
-          "-analyzeduration",
-          "3000000",
-          "-i",
-          url,
-        ],
-        { timeout: 10_000, signal },
-        (_error, _stdout, stderr) => resolve(String(stderr))
-      ).once("close", () => ffmpeg.release());
-    } catch (error) {
-      ffmpeg.release();
-      throw error;
-    }
-  });
+  const probe = await probed(ffmpeg.path, url, signal).finally(() =>
+    ffmpeg.release()
+  );
   signal.throwIfAborted();
   if (!/^Input #0, mpegts\b/m.test(probe)) return {};
   const hostMpv = linux && /Stream #.*: Video: hevc\b/.test(probe);

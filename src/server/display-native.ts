@@ -26,23 +26,24 @@ export function createNativeDisplay(
         return Promise.reject(
           new Error("The screen is still changing. Try again in a moment.")
         );
-      return new Promise((resolve, reject) => {
-        const id = SecureRandom.uuidV4Unsafe();
-        pending = {
-          id,
-          resolve,
-          reject,
-          timer: setTimeout(
-            () => fail("The screen didn't answer. It goes back by itself."),
-            5_000
-          ),
-        };
-        try {
-          send(id, action);
-        } catch {
-          fail("Couch can't reach the screen right now. Try again.");
-        }
-      });
+      const { promise, resolve, reject } =
+        Promise.withResolvers<DisplayState>();
+      const id = SecureRandom.uuidV4Unsafe();
+      pending = {
+        id,
+        resolve,
+        reject,
+        timer: setTimeout(
+          () => fail("The screen didn't answer. It goes back by itself."),
+          5_000
+        ),
+      };
+      try {
+        send(id, action);
+      } catch {
+        fail("Couch can't reach the screen right now. Try again.");
+      }
+      return promise;
     },
     receive(message: {
       requestId: string;

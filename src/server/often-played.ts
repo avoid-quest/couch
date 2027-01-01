@@ -70,13 +70,18 @@ export function createOftenPlayed(store: Store, now = Date.now) {
       .map(({ item }) => item);
   };
   let known: { at: number; items: Promise<ProviderItem[]> } | undefined;
+  const readAgain = async (saved: ProviderItem[]) => {
+    try {
+      return await read(saved);
+    } catch (error) {
+      logFailure("What the house often plays couldn't be read", error);
+      known = undefined;
+      return [];
+    }
+  };
   return async (saved: ProviderItem[]) => {
     if (!known || Math.abs(now() - known.at) >= hour) {
-      const items = read(saved).catch((error: unknown): ProviderItem[] => {
-        logFailure("What the house often plays couldn't be read", error);
-        known = undefined;
-        return [];
-      });
+      const items = readAgain(saved);
       known = { at: now(), items };
     }
     const isSaved = new Set(saved.map(({ url }) => pageKey(url)));

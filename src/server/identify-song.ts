@@ -43,6 +43,92 @@ async function leased(
   }
 }
 
+function hear(
+  ffmpeg: string,
+  { source, audioStream = 0, position }: AudibleSource,
+  proxyUrl: string,
+  signal: AbortSignal
+): Promise<Buffer> {
+  const heard = Promise.withResolvers<Buffer>();
+  const child = spawn(
+    ffmpeg,
+    [
+      "-hide_banner",
+      "-nostdin",
+      "-nostats",
+      "-loglevel",
+      "error",
+      "-protocol_whitelist",
+      "http,https,tcp,tls,crypto,httpproxy",
+      "-format_whitelist",
+      "aac,ac3,aiff,ape,asf,flac,flv,hls,matroska,webm,mov,mp3,mpeg,mpegts,ogg,wav,wv",
+      "-rw_timeout",
+      "10000000",
+      "-http_proxy",
+      proxyUrl,
+      ...(position ? ["-fflags", "+fastseek", "-ss", String(position)] : []),
+      "-i",
+      source,
+      "-map",
+      `0:a:${audioStream}`,
+      "-vn",
+      "-sn",
+      "-dn",
+      "-t",
+      String(sampleSeconds),
+      "-ac",
+      "1",
+      "-ar",
+      String(sampleRate),
+      "-c:a",
+      "pcm_s16le",
+      "-f",
+      "s16le",
+      "pipe:1",
+    ],
+    {
+      stdio: ["ignore", "pipe", "ignore"],
+      env: {
+        ...process.env,
+        http_proxy: proxyUrl,
+        https_proxy: proxyUrl,
+        HTTP_PROXY: proxyUrl,
+        HTTPS_PROXY: proxyUrl,
+        all_proxy: "",
+        ALL_PROXY: "",
+        no_proxy: "",
+        NO_PROXY: "",
+      },
+    }
+  );
+  const chunks: Buffer[] = [];
+  let size = 0,
+    failure: Error | undefined;
+  const abort = () => {
+    child.kill("SIGKILL");
+  };
+  signal.addEventListener("abort", abort, { once: true });
+  if (signal.aborted) abort();
+  child.stdout.on("data", (chunk: Buffer) => {
+    if (failure) return;
+    size += chunk.length;
+    if (size > sampleLimit) {
+      failure = sampleError();
+      child.kill("SIGKILL");
+    } else chunks.push(chunk);
+  });
+  child.once("error", () => {
+    failure = sampleError();
+  });
+  child.once("close", (code) => {
+    signal.removeEventListener("abort", abort);
+    if (failure || code !== 0 || size < sampleRate * 2 || size % 2)
+      heard.reject(failure ?? sampleError());
+    else heard.resolve(Buffer.concat(chunks));
+  });
+  return heard.promise;
+}
+
 export async function sampleSound(
   { source, audioStream = 0, position }: AudibleSource,
   signal: AbortSignal,
@@ -60,86 +146,13 @@ export async function sampleSound(
     const { url: proxyUrl } = proxy;
     signal.throwIfAborted();
     const sampledAt = Date.now();
-    const pcm = await new Promise<Buffer>((resolve, reject) => {
-      const child = spawn(
-        executable.path,
-        [
-          "-hide_banner",
-          "-nostdin",
-          "-nostats",
-          "-loglevel",
-          "error",
-          "-protocol_whitelist",
-          "http,https,tcp,tls,crypto,httpproxy",
-          "-format_whitelist",
-          "aac,ac3,aiff,ape,asf,flac,flv,hls,matroska,webm,mov,mp3,mpeg,mpegts,ogg,wav,wv",
-          "-rw_timeout",
-          "10000000",
-          "-http_proxy",
-          proxyUrl,
-          ...(position
-            ? ["-fflags", "+fastseek", "-ss", String(position)]
-            : []),
-          "-i",
-          source,
-          "-map",
-          `0:a:${audioStream}`,
-          "-vn",
-          "-sn",
-          "-dn",
-          "-t",
-          String(sampleSeconds),
-          "-ac",
-          "1",
-          "-ar",
-          String(sampleRate),
-          "-c:a",
-          "pcm_s16le",
-          "-f",
-          "s16le",
-          "pipe:1",
-        ],
-        {
-          stdio: ["ignore", "pipe", "ignore"],
-          env: {
-            ...process.env,
-            http_proxy: proxyUrl,
-            https_proxy: proxyUrl,
-            HTTP_PROXY: proxyUrl,
-            HTTPS_PROXY: proxyUrl,
-            all_proxy: "",
-            ALL_PROXY: "",
-            no_proxy: "",
-            NO_PROXY: "",
-          },
-        }
-      );
-      const chunks: Buffer[] = [];
-      let size = 0,
-        failure: Error | undefined;
-      const abort = () => {
-        child.kill("SIGKILL");
-      };
-      signal.addEventListener("abort", abort, { once: true });
-      if (signal.aborted) abort();
-      child.stdout.on("data", (chunk: Buffer) => {
-        if (failure) return;
-        size += chunk.length;
-        if (size > sampleLimit) {
-          failure = sampleError();
-          child.kill("SIGKILL");
-        } else chunks.push(chunk);
-      });
-      child.once("error", () => {
-        failure = sampleError();
-      });
-      child.once("close", (code) => {
-        signal.removeEventListener("abort", abort);
-        if (failure || code !== 0 || size < sampleRate * 2 || size % 2)
-          reject(failure ?? sampleError());
-        else resolve(Buffer.concat(chunks));
-      });
-    }).finally(() => signal.throwIfAborted());
+    const pcm = await hear(
+      executable.path,
+      { source, audioStream, position },
+      proxyUrl,
+      signal
+    );
+    signal.throwIfAborted();
     return { pcm: pcm.subarray(0, sampleSeconds * sampleRate * 2), sampledAt };
   } finally {
     executable.release();

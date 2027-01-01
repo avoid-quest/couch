@@ -105,22 +105,27 @@ export async function readStatus(directory: string): Promise<HelperStatus> {
   return status;
 }
 
+async function record(
+  directory: string,
+  change: (status: HelperStatus) => void
+) {
+  try {
+    const status = await readStatus(directory);
+    change(status);
+    await writeJson(join(directory, "status.json"), status);
+  } catch (error) {
+    logFailure(
+      `Couch helpers: couldn't record the helpers' status: ${messageOf(error)}`
+    );
+  }
+}
+
 let writing = Promise.resolve();
 
 export function updateStatus(
   directory: string,
   change: (status: HelperStatus) => void
 ) {
-  writing = writing
-    .then(async () => {
-      const status = await readStatus(directory);
-      change(status);
-      await writeJson(join(directory, "status.json"), status);
-    })
-    .catch((error: unknown) =>
-      logFailure(
-        `Couch helpers: couldn't record the helpers' status: ${messageOf(error)}`
-      )
-    );
+  writing = writing.then(() => record(directory, change));
   return writing;
 }
