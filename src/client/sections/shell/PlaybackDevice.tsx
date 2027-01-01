@@ -99,7 +99,7 @@ export function NativeModeGate({ children }: PropsWithChildren) {
         setChoice(value.choice);
         setIsNew(value.isNew);
       })
-      .catch((reason) => {
+      .catch((reason: unknown) => {
         if (!disposed) setError(message(reason));
       })
       .finally(() => {

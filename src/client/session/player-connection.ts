@@ -38,7 +38,12 @@ export function connectPlayer(options: {
     failed: (error: unknown) => void
   ) => {
     last = last.then(async () => {
-      if (!closed) await work().catch(failed);
+      if (closed) return;
+      try {
+        await work();
+      } catch (error) {
+        failed(error);
+      }
     });
   };
   let held: ReturnType<typeof setTimeout> | undefined;

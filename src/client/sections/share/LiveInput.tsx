@@ -168,7 +168,7 @@ export function LiveSettings({
     void liveSharing
       .setCaptureInput(action)
       .then(onCaptureChange)
-      .catch((reason) => failed("Couldn't change the sound", reason))
+      .catch((reason: unknown) => failed("Couldn't change the sound", reason))
       .finally(() => setRestarting(false));
   };
   return (

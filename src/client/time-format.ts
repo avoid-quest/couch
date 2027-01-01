@@ -1,3 +1,5 @@
+import { Predicate } from "effect";
+
 import type { QueueEntry } from "../shared/protocol";
 
 export const language = "en-GB";
@@ -50,7 +52,7 @@ export const formatDay = (day: string | number) => {
 
 export function knownLength(entry: QueueEntry): number | null {
   return entry.endless ||
-    entry.duration == null ||
+    Predicate.isNullish(entry.duration) ||
     !Number.isFinite(entry.duration)
     ? null
     : Math.max(0, entry.duration);

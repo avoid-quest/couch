@@ -1,4 +1,5 @@
 import { Button, formatMediaDuration } from "@avoid.quest/ui";
+import { Predicate } from "effect";
 import { memo } from "react";
 
 import { MediaArtwork } from "@/components/MediaArtwork";
@@ -182,7 +183,7 @@ export const HitList = memo(function HitList({
               title={episode.title}
               number={numberOf?.(hit)}
               value={
-                track && !hit.live && hit.duration != null
+                track && !hit.live && Predicate.isNotNullish(hit.duration)
                   ? formatMediaDuration(hit.duration)
                   : undefined
               }

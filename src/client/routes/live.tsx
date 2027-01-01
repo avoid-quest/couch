@@ -21,9 +21,10 @@ export const Route = createFileRoute("/live")({
       if (value) next.set(to, value);
     }
     const path = tv ? "/live-tv" : next.size ? "/radio" : "/";
-    throw redirect({
+    redirect({
       href: `${path}${next.size ? `?${next}` : ""}`,
       replace: true,
+      throw: true,
     });
   },
 });

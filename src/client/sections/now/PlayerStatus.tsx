@@ -1,5 +1,6 @@
 import { Spinner } from "@avoid.quest/ui";
 import { LoadingSign } from "@avoid.quest/ui/video";
+import { Predicate } from "effect";
 
 import { stalls } from "@/components/PlaybackTransport";
 import { cn } from "@/lib/utils";
@@ -14,7 +15,8 @@ import { usePlaying } from "./usePlaying";
 export function PlayerStatus() {
   const { state, connected, run, player, current, osd } = usePlaying();
   const retry =
-    state?.radioRetry?.retryAt != null && player?.status === "loading"
+    Predicate.isNotNullish(state?.radioRetry?.retryAt) &&
+    player?.status === "loading"
       ? state.radioRetry
       : null;
   const now = useNow(retry?.retryAt ?? undefined);

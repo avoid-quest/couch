@@ -200,7 +200,11 @@ export function PlayerPage({
     return () => window.removeEventListener("couch-info", press);
   }, []);
   useCouchHotkeys([
-    { hotkey: "F", enabled: fullscreen.supported, action: fullscreen.toggle },
+    {
+      hotkey: "F",
+      enabled: fullscreen.supported,
+      action: () => void fullscreen.toggle(),
+    },
     { hotkey: "I", enabled: !!current, action: toggleInfo },
   ]);
 

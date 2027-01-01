@@ -1,4 +1,5 @@
 import { Button, formatMediaDuration, lazyPart } from "@avoid.quest/ui";
+import { Predicate } from "effect";
 import { useContext, useRef, useState } from "react";
 
 import { entryShape } from "@/art-shape";
@@ -57,11 +58,10 @@ export function UpNextRow() {
       ? null
       : clockContext.duration || knownLength(current)
     : 0;
-  let clock =
-    length == null
-      ? null
-      : Math.max(0, length - positionAt(clockContext)) /
-        (state?.player.speed || 1);
+  let clock = Predicate.isNullish(length)
+    ? null
+    : Math.max(0, length - positionAt(clockContext)) /
+      (state?.player.speed || 1);
   const plan: {
     entry: QueueEntry;
     starts: number | null;
@@ -70,7 +70,10 @@ export function UpNextRow() {
   for (const entry of upcoming) {
     const seconds = knownLength(entry);
     plan.push({ entry, starts: clock, seconds });
-    clock = clock == null || seconds == null ? null : clock + seconds;
+    clock =
+      Predicate.isNullish(clock) || Predicate.isNullish(seconds)
+        ? null
+        : clock + seconds;
   }
   const title = homeRowLabels.upNext;
   if (!upcoming.length) return null;
@@ -78,7 +81,11 @@ export function UpNextRow() {
     <section aria-label={title} className="grid min-w-0 gap-2">
       <ShelfHeading
         title={title}
-        time={clock != null ? `until ${formatEndTime(clock, now)}` : undefined}
+        time={
+          Predicate.isNotNullish(clock)
+            ? `until ${formatEndTime(clock, now)}`
+            : undefined
+        }
       />
       <MediaList aria-label={title}>
         {plan.slice(0, listLength).map(({ entry, starts, seconds }, index) => (
@@ -90,7 +97,7 @@ export function UpNextRow() {
             onPlay={() => void run({ type: "play", entryId: entry.id })}
             meta={formatMediaDuration(seconds ?? undefined) ?? undefined}
             ends={
-              seconds != null && starts != null
+              Predicate.isNotNullish(seconds) && Predicate.isNotNullish(starts)
                 ? `ends ${formatEndTime(starts + seconds, now)}`
                 : undefined
             }

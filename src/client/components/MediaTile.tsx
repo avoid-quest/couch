@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import type { CSSProperties, HTMLAttributes, MouseEventHandler } from "react";
 
 import { shapeRatio, type ArtShape } from "@/art-shape";
@@ -57,7 +58,7 @@ export function MediaTile({
     <>
       <span data-tile-art data-logo={logo || undefined}>
         <MediaArtwork thumbnail={thumbnail} images={images} title={title} />
-        {progress != null && (
+        {Predicate.isNotNullish(progress) && (
           <span
             aria-hidden="true"
             data-tile-progress

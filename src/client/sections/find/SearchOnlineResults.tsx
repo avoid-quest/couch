@@ -6,6 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { Predicate } from "effect";
 import type { LucideIcon } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef } from "react";
 
@@ -207,10 +208,9 @@ function mergeBrowsePages(
     ids = new Set<string>();
   for (const part of pages)
     for (const item of part.items) {
-      const id =
-        item.collection?.index == null
-          ? item.id
-          : `${item.id}:${item.collection.url}:${item.collection.index}`;
+      const id = Predicate.isNullish(item.collection?.index)
+        ? item.id
+        : `${item.id}:${item.collection.url}:${item.collection.index}`;
       if (!ids.has(id)) {
         ids.add(id);
         items.push(item);
@@ -318,7 +318,7 @@ function buildProviderHits({
     const saveAction = save({ kind: "found", item });
     const label = collectionLabel(item);
     return {
-      id: `${provider}:${item.id}${item.collection?.index == null ? "" : `:${item.collection.index}`}`,
+      id: `${provider}:${item.id}${Predicate.isNullish(item.collection?.index) ? "" : `:${item.collection.index}`}`,
       url: item.url,
       context: item.collection,
       creator: item.creator,
@@ -925,7 +925,7 @@ export function useSourceHeader(
     selected?.kind === "media" &&
     start?.collection &&
     (start.collection.url !== resume.collection?.url ||
-      (start.collection.index != null &&
+      (Predicate.isNotNullish(start.collection.index) &&
         start.collection.index !== resume.collection?.index))
       ? {
           collection: start.collection,

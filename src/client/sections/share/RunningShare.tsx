@@ -57,8 +57,8 @@ function useRoutes(isDirect: boolean) {
     if (!isDirect) return;
     let isOpen = true;
     const read = () =>
-      void liveSharing.routes().then((next) => {
-        if (isOpen) setRoutes(next);
+      void liveSharing.routes().then((found) => {
+        if (isOpen) setRoutes(found);
       });
     read();
     const timer = setInterval(read, 2_000);

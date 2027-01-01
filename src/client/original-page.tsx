@@ -47,6 +47,7 @@ export function originalPageUrl(value?: string | null): string | undefined {
       case "movies123":
         url.searchParams.delete("episode");
         break;
+      default:
     }
     return url.href;
   } catch {

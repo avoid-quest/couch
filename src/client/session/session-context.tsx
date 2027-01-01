@@ -438,7 +438,7 @@ export function SessionGate({ children }: PropsWithChildren) {
         setHost(info);
         setCredentials({ origin: info.origin, token: info.token });
       })
-      .catch((reason) => {
+      .catch((reason: unknown) => {
         if (!disposed) failed("Couch didn't start", reason);
       })
       .finally(() => {
@@ -633,7 +633,7 @@ export function SessionGate({ children }: PropsWithChildren) {
       localStorage.setItem(tokenKey, value.token);
       localStorage.setItem(installationKey, value.installationId);
     } catch {}
-    void shareOncePaired().catch((reason) =>
+    void shareOncePaired().catch((reason: unknown) =>
       failed("Others can't play here yet", reason)
     );
     setCredentials(value);

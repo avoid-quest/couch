@@ -14,11 +14,11 @@ import { apiFetch, type ApiCredentials } from "./client";
 const radioRequest = (
   credentials: ApiCredentials,
   path: string,
-  init: RequestInit = {}
+  init: Omit<RequestInit, "headers"> = {}
 ) =>
   apiFetch(credentials, `/api/radio/${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...init.headers },
+    headers: { "Content-Type": "application/json" },
   });
 
 export const radioStationQuery = (credentials: ApiCredentials, id: string) =>

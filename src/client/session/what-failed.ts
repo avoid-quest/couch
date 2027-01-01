@@ -140,7 +140,7 @@ export function undoPress(
 ) {
   const press = () => {
     if (!isCurrent()) return;
-    undo().catch((reason) => {
+    undo().catch((reason: unknown) => {
       if (!isCurrent()) return;
       const retry = repeats && !isTooLate(reason) ? press : undefined;
       failed("Couldn't undo", reason, { retry });

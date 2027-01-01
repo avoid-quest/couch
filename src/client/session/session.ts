@@ -242,7 +242,11 @@ export function useSession(
         } catch (error) {
           clearTimeout(timer);
           pending.current.delete(requestId);
-          reject(error);
+          reject(
+            new Error("Couch isn't connected. Try again when it's back.", {
+              cause: error,
+            })
+          );
         }
       });
     },
@@ -702,7 +706,10 @@ export function useSession(
           };
           void couchApp.update(message.action).then(
             (state) => reply({ state }),
-            (error: Error) => reply({ error: error.message })
+            (error: unknown) =>
+              reply({
+                error: error instanceof Error ? error.message : String(error),
+              })
           );
         } else if (message.type === "player") {
           player?.play(message.command);

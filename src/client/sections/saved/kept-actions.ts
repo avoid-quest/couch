@@ -121,7 +121,7 @@ export function useKeptActions(onOpenList: (id: string) => void) {
           await add(kept, placement);
           left.shift();
         }
-      }).catch((reason) =>
+      }).catch((reason: unknown) =>
         failed("Couldn't queue", reason, {
           retry: wasAnswered(reason) ? () => void send() : undefined,
         })

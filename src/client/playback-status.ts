@@ -1,3 +1,5 @@
+import { Predicate } from "effect";
+
 import { deviceName } from "./copy";
 import { deviceId } from "./session/device-id";
 import type { ClientSessionState } from "./session/session";
@@ -36,7 +38,7 @@ export function playbackStatus(
     };
   if (player.status === "loading") {
     const retry = state?.radioRetry;
-    if (retry?.retryAt != null)
+    if (Predicate.isNotNullish(retry?.retryAt))
       return {
         label: "Reconnecting…",
         detail: `Trying again in ${Math.max(0, Math.ceil((retry.retryAt - now) / 1000))} s (${retry.attempt} of ${retry.maximum}).`,

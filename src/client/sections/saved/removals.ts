@@ -60,7 +60,7 @@ export function useRemovals(credentials: ApiCredentials) {
       await apiSend(credentials, "/api/saved/remove", {
         items: [item],
         token: createId(),
-      }).catch((reason) => {
+      }).catch((reason: unknown) => {
         if (!isGone(reason)) throw reason;
       });
       await client.invalidateQueries({ queryKey: [savedDomains[item.kind]] });

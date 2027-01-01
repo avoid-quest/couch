@@ -109,7 +109,8 @@ export function providerCollectionCursor(
   collection: MediaCollection
 ) {
   const size = remotePageSize(provider, collection.url);
-  if (!size || collection.index == null || collection.index < size) return;
+  if (!size || Predicate.isNullish(collection.index) || collection.index < size)
+    return;
   const page = Math.floor(collection.index / size);
   return String(provider === "animesaturn" ? page : page * size);
 }

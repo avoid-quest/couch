@@ -1,3 +1,5 @@
+import { Predicate } from "effect";
+
 import { formatDay } from "@/time-format";
 
 import {
@@ -115,7 +117,7 @@ export function episodeLabel({
   const season = collection?.title.match(
     /\b(?:Season|Stagione)\s+(\d{1,3})\b/i
   );
-  return season && collection?.index != null
+  return season && Predicate.isNotNullish(collection?.index)
     ? `S${Number(season[1])} E${collection.index + 1}`
     : undefined;
 }
