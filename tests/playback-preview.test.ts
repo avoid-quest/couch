@@ -7,6 +7,7 @@ import {
   previewImageLimit,
   type PreviewSource,
 } from "../src/server/playback-preview";
+import { statusOf } from "./values.fixture";
 
 const source = (): PreviewSource => ({
   metadata: {
@@ -44,21 +45,21 @@ test("metadata hides private descriptors; absent or unauthorized sources do no i
   expect(await response.json()).toEqual(source().metadata);
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   expect(
-    (
-      await playbackPreviewResponse(
+    await statusOf(
+      playbackPreviewResponse(
         request(),
         () => Promise.resolve(undefined),
         paired
       )
-    ).status
+    )
   ).toBe(204);
   let read = false;
   const denied = () => {
     throw new Error("No permission");
   };
   expect(
-    (
-      await playbackPreviewResponse(
+    await statusOf(
+      playbackPreviewResponse(
         request("0"),
         () =>
           Promise.try(() => {
@@ -67,17 +68,17 @@ test("metadata hides private descriptors; absent or unauthorized sources do no i
           }),
         denied
       )
-    ).status
+    )
   ).toBe(404);
   expect(read).toBe(false);
   expect(
-    (
-      await playbackPreviewResponse(
+    await statusOf(
+      playbackPreviewResponse(
         request("99"),
         () => Promise.try(() => source()),
         paired
       )
-    ).status
+    )
   ).toBe(404);
 });
 
@@ -119,14 +120,14 @@ test("image reads deduplicate and enforce byte, raster dimension and signature l
         })
       )) as typeof fetch);
     expect(
-      (
-        await playbackPreviewResponse(
+      await statusOf(
+        playbackPreviewResponse(
           request("0"),
           () => Promise.try(() => source()),
           paired,
           read
         )
-      ).status
+      )
     ).not.toBe(200);
   }
 });

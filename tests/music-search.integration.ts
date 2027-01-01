@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { createProviders } from "../src/server/providers";
 import { catalogueTransport } from "../src/server/providers/http";
 import { browseSoundCloud } from "../src/server/providers/soundcloud";
+import { statusOf } from "./values.fixture";
 
 void test("SoundCloud details reuse fresh search metadata without resolving again", async (t) => {
   let apiCalls = 0;
@@ -64,12 +65,12 @@ void test("SoundCloud details reuse fresh search metadata without resolving agai
       )
     );
   try {
-    const search = await (
-      await providers.handle(
-        new Request("http://localhost/api/providers/soundcloud/items?q=artist")
-      )
-    ).json();
-    const page = await (await details()).json();
+    const response = await providers.handle(
+      new Request("http://localhost/api/providers/soundcloud/items?q=artist")
+    );
+    const search = await response.json();
+    const answer = await details();
+    const page = await answer.json();
     assert.deepEqual(page, {
       title: "Track",
       item: search.items[0],
@@ -81,7 +82,7 @@ void test("SoundCloud details reuse fresh search metadata without resolving agai
       "Opening a search result must not resolve the track again"
     );
     now += 60_001;
-    assert.equal((await details()).status, 200);
+    assert.equal(await statusOf(details()), 200);
     assert.equal(apiCalls, 2, "Expired metadata must still be refreshed");
   } finally {
     providers.close();

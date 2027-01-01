@@ -7,6 +7,7 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { createLiveInputs } from "../src/server/live-input";
 import type { ServerMessage } from "../src/shared/protocol";
+import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
 
 void test(
@@ -30,18 +31,14 @@ void test(
         type: "sharing",
         sharing: { audio: true, video: true },
       });
-      assert.equal(
-        (await f.receiver.command({ type: "playLive", sourceId: "event" })).ok,
-        true
+      resultOk(
+        await f.receiver.command({ type: "playLive", sourceId: "event" })
       );
       await until(() => !!f.receiver.load()?.livePeerId);
       const before = f.receiver.messages.length,
         original = f.receiver.load()!.livePeerId;
       const other = await f.connect(2, "&audio=1&video=1");
-      assert.equal(
-        (await other.command({ type: "playLive", sourceId: "event" })).ok,
-        true
-      );
+      resultOk(await other.command({ type: "playLive", sourceId: "event" }));
       await until(() => f.receiver.state.outputs?.length === 2);
       assert.equal(f.receiver.load()!.livePeerId, original);
       assert.deepEqual(
@@ -52,15 +49,12 @@ void test(
       );
       for (const volume of [37, 0, 62]) {
         const after = f.receiver.messages.length;
-        assert.equal(
-          (
-            await f.publisher.command({
-              type: "volume",
-              deviceId: f.receiver.id,
-              volume,
-            })
-          ).ok,
-          true
+        resultOk(
+          await f.publisher.command({
+            type: "volume",
+            deviceId: f.receiver.id,
+            volume,
+          })
         );
         await until(() =>
           f.receiver.messages

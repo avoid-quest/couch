@@ -6,6 +6,7 @@ import { test, type TestContext } from "node:test";
 
 import { openStore } from "../src/server/store";
 import { aliveMessage } from "../src/shared/protocol";
+import { resultOk, resultRefused } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
 
 async function fixture(t: TestContext) {
@@ -35,21 +36,15 @@ async function fixture(t: TestContext) {
   f = await liveFixture();
   const first = f.receiver,
     second = await f.connect(2, "&audio=1&video=1");
-  assert.equal(
-    (
-      await first.command({
-        type: "sharing",
-        sharing: { audio: true, video: true },
-      })
-    ).ok,
-    true
+  resultOk(
+    await first.command({
+      type: "sharing",
+      sharing: { audio: true, video: true },
+    })
   );
   await f.publish("event", "microphone");
   for (const receiver of [first, second])
-    assert.equal(
-      (await receiver.command({ type: "playLive", sourceId: "event" })).ok,
-      true
-    );
+    resultOk(await receiver.command({ type: "playLive", sourceId: "event" }));
   await until(() =>
     [first, second].every(
       (receiver) =>
@@ -67,20 +62,15 @@ void test(
     const { first, second, saved } = await fixture(t);
     saved.saveDeviceSyncDelay(first.id, 13);
     saved.saveDeviceSyncDelay(second.id, 29);
-    assert.equal(
-      (await first.command({ type: "volume", deviceId: first.id, volume: 40 }))
-        .ok,
-      true
+    resultOk(
+      await first.command({ type: "volume", deviceId: first.id, volume: 40 })
     );
-    assert.equal(
-      (
-        await second.command({
-          type: "volume",
-          deviceId: second.id,
-          volume: 80,
-        })
-      ).ok,
-      true
+    resultOk(
+      await second.command({
+        type: "volume",
+        deviceId: second.id,
+        volume: 80,
+      })
     );
     await until(() =>
       [first, second].every((receiver) => receiver.state.player.volume === 80)
@@ -90,27 +80,20 @@ void test(
         receiver.state.outputs?.map((output) => output.delay),
         [13, 29]
       );
-    assert.equal(
-      (
-        await second.command({
-          type: "sharing",
-          sharing: { audio: false, video: false },
-        })
-      ).ok,
-      true
+    resultOk(
+      await second.command({
+        type: "sharing",
+        sharing: { audio: false, video: false },
+      })
     );
     await until(() => first.state.player.volume === 40);
     assert.equal(second.state.player.volume, 80);
-    assert.equal(
-      (await first.command({ type: "volume", deviceId: second.id, volume: 10 }))
-        .ok,
-      false
+    resultRefused(
+      await first.command({ type: "volume", deviceId: second.id, volume: 10 })
     );
     saved.saveDeviceSyncDelay(second.id, 47);
-    assert.equal(
-      (await second.command({ type: "volume", deviceId: second.id, volume: 0 }))
-        .ok,
-      true
+    resultOk(
+      await second.command({ type: "volume", deviceId: second.id, volume: 0 })
     );
     await until(() =>
       [first, second].every(
@@ -120,14 +103,11 @@ void test(
           )?.delay === 47
       )
     );
-    assert.equal(
-      (
-        await first.command({
-          type: "sharing",
-          sharing: { audio: false, video: false },
-        })
-      ).ok,
-      true
+    resultOk(
+      await first.command({
+        type: "sharing",
+        sharing: { audio: false, video: false },
+      })
     );
     await until(() => second.state.player.volume === 0);
     assert.equal(first.state.player.volume, 40);

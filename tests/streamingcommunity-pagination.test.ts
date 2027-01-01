@@ -38,9 +38,8 @@ test("root catalog advances to its cursor and returns to page one", async () => 
   const second = await streamingCommunityBrowse({ cursor: first.nextCursor });
   expect(first.items[0]?.title).toBe("Title 1");
   expect(second.items[0]?.title).toBe("Title 61");
-  expect((await streamingCommunityBrowse({ cursor: "1" })).items).toEqual(
-    first.items
-  );
+  const { items } = await streamingCommunityBrowse({ cursor: "1" });
+  expect(items).toEqual(first.items);
 });
 
 test.each([

@@ -17,7 +17,9 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
+import { resultOk, resultRefused } from "./hub-authority.fixture";
 import { publicSite } from "./public-site.fixture";
+import { statusOf } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const until = async (check: () => boolean) => {
@@ -169,20 +171,17 @@ void test("hls: a controller without media reads the current preview; private, r
   };
   const tv = await connect(tvId, true),
     controller = await connect(controllerId, false);
-  assert.equal(
-    (
-      await tv.command({
-        type: "enqueue",
-        entry: {
-          id: "film",
-          title: "Film",
-          source: "web:https://preview.example/watch",
-        },
-        playNow: true,
-        deviceId: tvId,
-      })
-    ).ok,
-    true
+  resultOk(
+    await tv.command({
+      type: "enqueue",
+      entry: {
+        id: "film",
+        title: "Film",
+        source: "web:https://preview.example/watch",
+      },
+      playNow: true,
+      deviceId: tvId,
+    })
   );
   await until(() =>
     tv.messages.some(
@@ -194,7 +193,7 @@ void test("hls: a controller without media reads the current preview; private, r
     fetch(`${hub.origin}/api/playback-preview?playbackId=${playbackId}`, {
       headers: { Authorization: `Bearer ${token}`, Origin: hub.origin },
     });
-  assert.equal((await read("invalid")).status, 401);
+  assert.equal(await statusOf(read("invalid")), 401);
   assert.equal(
     manifests,
     0,
@@ -224,14 +223,12 @@ void test("hls: a controller without media reads the current preview; private, r
   tv.report();
   await until(() => tv.state.player.status === "playing");
   failExtraction = true;
-  assert.equal(
-    (await tv.command({ type: "videoQuality", playbackId, quality: "720p" }))
-      .ok,
-    false
+  resultRefused(
+    await tv.command({ type: "videoQuality", playbackId, quality: "720p" })
   );
   assert.equal(tv.state.player.playbackId, playbackId);
   assert.equal(
-    (await read()).status,
+    await statusOf(read()),
     200,
     "failed quality change retains the active preview"
   );
@@ -250,10 +247,8 @@ void test("hls: a controller without media reads the current preview; private, r
     return controller.signal;
   });
   const previousId = playbackId;
-  assert.equal(
-    (await tv.command({ type: "videoQuality", playbackId, quality: "720p" }))
-      .ok,
-    true
+  resultOk(
+    await tv.command({ type: "videoQuality", playbackId, quality: "720p" })
   );
   await until(() => tv.state.player.playbackId !== previousId);
   playbackId = tv.state.player.playbackId!;
@@ -263,29 +258,23 @@ void test("hls: a controller without media reads the current preview; private, r
   );
   deadlineMock.mock.restore();
   assert.equal(
-    (await read()).status,
+    await statusOf(read()),
     200,
     "successful quality change outlives its extraction deadline"
   );
   assert.equal(
-    (
-      await fetch(
-        `${hub.origin}/api/playback-preview?playbackId=${previousId}`,
-        {
-          headers: { Authorization: `Bearer ${tokens[tvId]}` },
-        }
-      )
-    ).status,
+    await statusOf(
+      fetch(`${hub.origin}/api/playback-preview?playbackId=${previousId}`, {
+        headers: { Authorization: `Bearer ${tokens[tvId]}` },
+      })
+    ),
     404
   );
-  assert.equal(
-    (
-      await tv.command({
-        type: "sharing",
-        sharing: { audio: false, video: false },
-      })
-    ).ok,
-    true
+  resultOk(
+    await tv.command({
+      type: "sharing",
+      sharing: { audio: false, video: false },
+    })
   );
   await until(
     () =>
@@ -293,25 +282,22 @@ void test("hls: a controller without media reads the current preview; private, r
       false
   );
   assert.equal(
-    (await read()).status,
+    await statusOf(read()),
     404,
     "private output denies another controller"
   );
-  assert.equal(
-    (
-      await tv.command({
-        type: "sharing",
-        sharing: { audio: true, video: true },
-      })
-    ).ok,
-    true
+  resultOk(
+    await tv.command({
+      type: "sharing",
+      sharing: { audio: true, video: true },
+    })
   );
   await until(
     () =>
       tv.state.devices?.find((device) => device.id === tvId)?.sharing?.audio ===
       true
   );
-  assert.equal((await read()).status, 200);
+  assert.equal(await statusOf(read()), 200);
   const replaced = await fetch(`${hub.origin}/api/pair`, {
     method: "POST",
     headers: { Origin: hub.origin, "Content-Type": "application/json" },
@@ -322,7 +308,7 @@ void test("hls: a controller without media reads the current preview; private, r
     }),
   });
   assert.equal(replaced.status, 200);
-  assert.equal((await read()).status, 401, "replaced token loses access");
-  assert.equal((await tv.command({ type: "stop" })).ok, true);
-  assert.equal((await read(tokens[tvId])).status, 404);
+  assert.equal(await statusOf(read()), 401, "replaced token loses access");
+  resultOk(await tv.command({ type: "stop" }));
+  assert.equal(await statusOf(read(tokens[tvId])), 404);
 });

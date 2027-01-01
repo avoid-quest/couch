@@ -155,7 +155,8 @@ test("Bandcamp search keeps limits, zero-padded art_id covers, and distinguishes
 
   catalogueTransport.fetch = (() =>
     Promise.resolve(Response.json({ auto: { results: [] } }))) as typeof fetch;
-  expect((await browseBandcamp({ query: "missing" })).items).toEqual([]);
+  const { items } = await browseBandcamp({ query: "missing" });
+  expect(items).toEqual([]);
 
   for (const body of [
     CHALLENGE,

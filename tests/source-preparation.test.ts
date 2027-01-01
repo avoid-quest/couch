@@ -8,6 +8,7 @@ import {
   prepareSource,
 } from "../src/server/source-preparation";
 import type { WebMediaSource } from "../src/server/web-media";
+import { statusOf } from "./values.fixture";
 
 const request = spyOn(globalThis, "fetch");
 beforeEach(() => request.mockReset());
@@ -130,9 +131,8 @@ test("audio-only HLS retains the language choices and classifies only audio with
   );
   expect(selected.audioManifest?.text).not.toMatch(/video|avc1|RESOLUTION/);
   expect(await preparation.live(selected.source, selected)).toBe(true);
-  expect(
-    (await preparation.select({ source }, channels)).audioManifest
-  ).toEqual(selected.audioManifest);
+  const { audioManifest } = await preparation.select({ source }, channels);
+  expect(audioManifest).toEqual(selected.audioManifest);
   expect(await preparation.live(selected.source, selected)).toBe(true);
   expect(request.mock.calls.map((call) => String(call[0]))).toEqual([
     source,
@@ -250,19 +250,20 @@ test("synthetic HLS protects every audio choice and child with playback signatur
       expect(child.status).toBe(200);
       expect(fetched.at(-1)!.headers.has("authorization")).toBe(index === 0);
       expect(fetched.at(-1)!.headers.has("cookie")).toBe(index === 0);
-      const segment = (await child.text())
+      const all = await child.text();
+      const segment = all
         .split("\n")
         .find((line) => line && !line.startsWith("#"))!;
       expect(new URL(segment).pathname).toContain("/api/relay/playing/bytes/");
-      expect((await relay.serve(new Request(segment))).status).toBe(206);
+      expect(await statusOf(relay.serve(new Request(segment)))).toBe(206);
       expect(fetched.at(-1)!.headers.has("authorization")).toBe(index === 0);
     }
     const count = fetched.length;
     const tampered = new URL(choices[0]!);
     tampered.searchParams.set("url", "https://media.example/video.m3u8");
-    expect((await relay.serve(new Request(tampered.href))).status).toBe(404);
+    expect(await statusOf(relay.serve(new Request(tampered.href)))).toBe(404);
     active = false;
-    expect((await relay.serve(new Request(routed.source))).status).toBe(404);
+    expect(await statusOf(relay.serve(new Request(routed.source)))).toBe(404);
     expect(fetched).toHaveLength(count);
     expect(fetched.some((read) => /master|video/.test(read.url))).toBe(false);
     expect(request).not.toHaveBeenCalled();
@@ -399,15 +400,12 @@ test("playlist sniffing retains its size limit and public destination guard", as
   ).rejects.toThrow("too big");
   expect(cancelled).toBe(true);
   request.mockClear();
-  expect(
-    (
-      await prepareSource(
-        { source: "http://127.0.0.1/stream", publicNetwork: true },
-        channels,
-        signal()
-      )
-    ).hls
-  ).toBe(false);
+  const { hls } = await prepareSource(
+    { source: "http://127.0.0.1/stream", publicNetwork: true },
+    channels,
+    signal()
+  );
+  expect(hls).toBe(false);
   expect(request).not.toHaveBeenCalled();
 });
 
@@ -425,10 +423,12 @@ test("an endless media playlist starts its sound where hls.js starts the picture
       ].join("\n")
     );
   request.mockResolvedValueOnce(playlist(["#EXT-X-TARGETDURATION:6"], 15));
-  expect(
-    (await audioInput("https://media.example/audio.m3u8", {}, signal()))
-      .pictureStart
-  ).toBe(9);
+  const { pictureStart } = await audioInput(
+    "https://media.example/audio.m3u8",
+    {},
+    signal()
+  );
+  expect(pictureStart).toBe(9);
   request.mockResolvedValueOnce(
     playlist(
       [
@@ -438,13 +438,17 @@ test("an endless media playlist starts its sound where hls.js starts the picture
       15
     )
   );
-  expect(
-    (await audioInput("https://media.example/audio.m3u8", {}, signal()))
-      .pictureStart
-  ).toBe(2);
+  const heldBack = await audioInput(
+    "https://media.example/audio.m3u8",
+    {},
+    signal()
+  );
+  expect(heldBack.pictureStart).toBe(2);
   request.mockResolvedValueOnce(playlist(["#EXT-X-TARGETDURATION:6"], 3));
-  expect(
-    (await audioInput("https://media.example/audio.m3u8", {}, signal()))
-      .pictureStart
-  ).toBe(2);
+  const short = await audioInput(
+    "https://media.example/audio.m3u8",
+    {},
+    signal()
+  );
+  expect(short.pictureStart).toBe(2);
 });

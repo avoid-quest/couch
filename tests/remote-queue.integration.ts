@@ -18,7 +18,8 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
-import { closed, listening } from "./values.fixture";
+import { resultOk, resultRefused } from "./hub-authority.fixture";
+import { closed, listening, statusOf, bodyOf } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const fetchLocal = globalThis.fetch;
@@ -181,39 +182,27 @@ async function fixture() {
 
 const entry = (id: string, source: string) => ({ id, title: id, source });
 async function choose(f: Awaited<ReturnType<typeof fixture>>) {
-  assert.equal(
-    (
-      await f.phone.command({
-        type: "enqueue",
-        entry: entry("chosen", f.source),
-        playNow: true,
-        deviceId: tvId,
-      })
-    ).ok,
-    true
+  resultOk(
+    await f.phone.command({
+      type: "enqueue",
+      entry: entry("chosen", f.source),
+      playNow: true,
+      deviceId: tvId,
+    })
   );
-  assert.equal(
-    (
-      await f.phone.command({
-        type: "enqueue",
-        entry: entry("waiting", f.source),
-      })
-    ).ok,
-    true
+  resultOk(
+    await f.phone.command({
+      type: "enqueue",
+      entry: entry("waiting", f.source),
+    })
   );
-  assert.equal(
-    (
-      await f.phone.command({
-        type: "enqueue",
-        entry: entry("later", f.source),
-      })
-    ).ok,
-    true
+  resultOk(
+    await f.phone.command({
+      type: "enqueue",
+      entry: entry("later", f.source),
+    })
   );
-  assert.equal(
-    (await f.phone.command({ type: "control", deviceId: tvId })).ok,
-    true
-  );
+  resultOk(await f.phone.command({ type: "control", deviceId: tvId }));
   await until(() => f.phone.state.player.status === "playing");
 }
 const queueIds = (state: SessionState) => state.queue.map((entry) => entry.id);
@@ -242,19 +231,19 @@ for (const target of [undefined, tvId])
       assert.equal(saved.status, 201);
       const { playlist } = (await saved.json()) as { playlist: SavedPlaylist };
       assert.equal(
-        (
-          await api(`/${playlist.id}/load?on=${tvId}`, {
+        await statusOf(
+          api(`/${playlist.id}/load?on=${tvId}`, {
             mode: "play",
             revision: playlist.revision,
           })
-        ).status,
+        ),
         200
       );
       await until(() => f.phone.state.autoplay?.upcoming.length === 2);
       const [first, second] = f.phone.state.autoplay!.upcoming;
       const evening = async () =>
         (
-          (await (await api("", {})).json()) as { playlist: SavedPlaylist }
+          (await bodyOf(api("", {}))) as { playlist: SavedPlaylist }
         ).playlist.entries.map(({ title }) => title);
       const titles = f.phone.state.queue.map(({ title }) => title);
       assert.deepEqual(await evening(), [
@@ -270,16 +259,14 @@ for (const target of [undefined, tvId])
         { type: "remove", entryId: first!.id },
         { type: "move", entryId: first!.id, beforeEntryId: null },
       ] as const) {
-        assert.equal(
-          (await f.phone.command(action, tvId)).ok,
-          false,
+        resultRefused(
+          await f.phone.command(action, tvId),
           "Autoplay picks are not queue-edit targets"
         );
       }
       await f.phone.command({ type: "control", deviceId: hostId });
-      assert.equal(
-        (await f.phone.command({ type: "play", entryId: second!.id }, tvId)).ok,
-        false,
+      resultRefused(
+        await f.phone.command({ type: "play", entryId: second!.id }, tvId),
         "A stale target must still reject Play"
       );
       await f.phone.command({ type: "control", deviceId: tvId });
@@ -294,10 +281,8 @@ for (const target of [undefined, tvId])
         titles,
         "What Up next doesn't show isn't saved"
       );
-      assert.equal(
-        (await f.phone.command({ type: "play", entryId: second!.id }, target))
-          .ok,
-        false,
+      resultRefused(
+        await f.phone.command({ type: "play", entryId: second!.id }, target),
         "Disabled Autoplay must reject Play"
       );
       await f.phone.command({
@@ -319,10 +304,8 @@ for (const target of [undefined, tvId])
       assert.equal(f.host.state.currentEntryId, "other");
       assert.deepEqual(queueIds(f.host.state), ["other"]);
       assert.deepEqual(f.phone.state.autoplay?.upcoming, []);
-      assert.equal(
-        (await f.phone.command({ type: "play", entryId: first!.id }, target))
-          .ok,
-        false,
+      resultRefused(
+        await f.phone.command({ type: "play", entryId: first!.id }, target),
         "A consumed suggestion must reject Play"
       );
     } finally {
@@ -410,26 +393,17 @@ void test("saved lists capture the caller's selected Up next and reject stale re
     });
     await choose(f);
     await save(hostToken, "Host", ["host-next"]);
-    assert.equal(
-      (await f.phone.command({ type: "control", deviceId: hostId })).ok,
-      true
-    );
+    resultOk(await f.phone.command({ type: "control", deviceId: hostId }));
     await save(f.phoneToken, "Phone looking at host", ["host-next"]);
     await save(f.tvToken, "TV looking at itself", ["waiting", "later"]);
-    assert.equal(
-      (await f.phone.command({ type: "control", deviceId: tvId })).ok,
-      true
-    );
+    resultOk(await f.phone.command({ type: "control", deviceId: tvId }));
     let playlist = await save(f.phoneToken, "Phone", ["waiting", "later"]);
     const update = {
       revision: playlist.revision,
       operation: "saveQueue",
       scope: "upNext",
     };
-    assert.equal(
-      (await f.tv.command({ type: "play", entryId: "waiting" })).ok,
-      true
-    );
+    resultOk(await f.tv.command({ type: "play", entryId: "waiting" }));
     await until(() => f.phone.state.currentEntryId === "waiting");
     const replaced = await api(f.phoneToken, `/${playlist.id}`, update);
     assert.equal(replaced.status, 200);
@@ -439,10 +413,10 @@ void test("saved lists capture the caller's selected Up next and reject stale re
       ["later"]
     );
     assert.equal(
-      (await api(f.phoneToken, `/${playlist.id}`, update)).status,
+      await statusOf(api(f.phoneToken, `/${playlist.id}`, update)),
       409
     );
-    assert.equal((await f.tv.command({ type: "stop" })).ok, true);
+    resultOk(await f.tv.command({ type: "stop" }));
     await until(
       () =>
         f.phone.state.currentEntryId === null &&
@@ -457,27 +431,25 @@ void test("saved lists capture the caller's selected Up next and reject stale re
       wholeList.entries.map((entry) => entry.id),
       ["chosen", "waiting", "later"]
     );
-    assert.equal(
-      (await f.tv.command({ type: "play", entryId: "later" })).ok,
-      true
-    );
+    resultOk(await f.tv.command({ type: "play", entryId: "later" }));
     await until(() => f.phone.state.currentEntryId === "later");
     const exhausted = { ...update, revision: playlist.revision };
     assert.equal(
-      (await api(f.phoneToken, `/${playlist.id}`, exhausted)).status,
+      await statusOf(api(f.phoneToken, `/${playlist.id}`, exhausted)),
       400
     );
     assert.equal(
-      (await api(f.phoneToken, "", { name: "Empty", scope: "upNext" })).status,
+      await statusOf(api(f.phoneToken, "", { name: "Empty", scope: "upNext" })),
       400
     );
     assert.equal(
-      (await api("invalid", `/${playlist.id}`, exhausted)).status,
+      await statusOf(api("invalid", `/${playlist.id}`, exhausted)),
       401
     );
+    const answer = await api(f.phoneToken, `/${playlist.id}`);
     assert.deepEqual(
       (
-        (await (await api(f.phoneToken, `/${playlist.id}`)).json()) as {
+        (await answer.json()) as {
           playlist: SavedPlaylist;
         }
       ).playlist,
@@ -491,12 +463,12 @@ void test("saved lists capture the caller's selected Up next and reject stale re
     });
     assert.equal(revoke.status, 200);
     assert.equal(
-      (await api(f.phoneToken, `/${playlist.id}`, exhausted)).status,
+      await statusOf(api(f.phoneToken, `/${playlist.id}`, exhausted)),
       401
     );
     assert.deepEqual(
       (
-        (await (await api(hostToken, `/${playlist.id}`)).json()) as {
+        (await bodyOf(api(hostToken, `/${playlist.id}`))) as {
           playlist: SavedPlaylist;
         }
       ).playlist,
@@ -523,10 +495,7 @@ void test("delayed Remote queue and transport commands cannot follow their entri
       { type: "stop", playbackId },
       { type: "stop" },
     ];
-    assert.equal(
-      (await f.phone.command({ type: "solo", deviceId: hostId })).ok,
-      true
-    );
+    resultOk(await f.phone.command({ type: "solo", deviceId: hostId }));
     await until(() => f.host.state.player.status === "playing");
     for (const target of [undefined, tvId])
       for (const action of captured) {
@@ -562,10 +531,7 @@ void test("a station from the radio directory is still a station on the screen i
     });
     await f.phone.command({ type: "control", deviceId: tvId });
     await until(() => f.phone.state.player.status === "playing");
-    assert.equal(
-      (await f.phone.command({ type: "solo", deviceId: hostId })).ok,
-      true
-    );
+    resultOk(await f.phone.command({ type: "solo", deviceId: hostId }));
     const loads = (messages: WholeMessage[]) =>
       messages.flatMap((message) =>
         message.type === "player" && message.command.type === "load"
@@ -605,9 +571,8 @@ void test("captured queue/Undo actions reject a target switch, offline TV and re
     ];
     await f.phone.command({ type: "control", deviceId: hostId });
     for (const action of actions)
-      assert.equal(
-        (await f.phone.command(action, tvId)).ok,
-        false,
+      resultRefused(
+        await f.phone.command(action, tvId),
         `${action.type} after target switch`
       );
     await f.phone.command({ type: "control", deviceId: tvId });
@@ -618,9 +583,8 @@ void test("captured queue/Undo actions reject a target switch, offline TV and re
         false
     );
     for (const action of actions)
-      assert.equal(
-        (await f.phone.command(action, tvId)).ok,
-        false,
+      resultRefused(
+        await f.phone.command(action, tvId),
         `${action.type} offline`
       );
     const returned = await f.connect(f.tvToken, tvId, "&tv=1&audio=1&video=1");
@@ -629,16 +593,15 @@ void test("captured queue/Undo actions reject a target switch, offline TV and re
         f.phone.state.devices?.find((device) => device.id === tvId)?.online ===
         true
     );
-    assert.equal((await f.phone.command(actions[0]!, tvId)).ok, true);
+    resultOk(await f.phone.command(actions[0]!, tvId));
     assert.deepEqual(queueIds(f.phone.state), ["chosen", "waiting", "later"]);
     await returned.command({
       type: "sharing",
       sharing: { audio: false, video: false },
     });
     for (const action of actions)
-      assert.equal(
-        (await f.phone.command(action, tvId)).ok,
-        false,
+      resultRefused(
+        await f.phone.command(action, tvId),
         `${action.type} revoked`
       );
     assert.equal(f.phone.state.controlling, tvId);
@@ -651,42 +614,30 @@ void test("captured queue/Undo actions reject a target switch, offline TV and re
 void test("new queue additions use the selected idle TV and ordinary explicit Play on can change that choice", async () => {
   const f = await fixture();
   try {
-    assert.equal(
-      (await f.phone.command({ type: "control", deviceId: tvId })).ok,
-      true
-    );
-    assert.equal(
-      (
-        await f.phone.command({
-          type: "enqueue",
-          entry: entry("idle-added", f.source),
-        })
-      ).ok,
-      true
+    resultOk(await f.phone.command({ type: "control", deviceId: tvId }));
+    resultOk(
+      await f.phone.command({
+        type: "enqueue",
+        entry: entry("idle-added", f.source),
+      })
     );
     assert.deepEqual(queueIds(f.phone.state), ["idle-added"]);
     assert.equal(f.phone.state.controlling, tvId);
     assert.deepEqual(queueIds(f.host.state), []);
-    assert.equal(
-      (
-        await f.phone.command({
-          type: "enqueue",
-          entry: entry("explicit", f.source),
-          playNow: true,
-          deviceId: hostId,
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.phone.command({
+        type: "enqueue",
+        entry: entry("explicit", f.source),
+        playNow: true,
+        deviceId: hostId,
+      })
     );
     await until(
       () =>
         f.phone.state.controlling === hostId &&
         f.phone.state.currentEntryId === "explicit"
     );
-    assert.equal(
-      (await f.phone.command({ type: "control", deviceId: tvId })).ok,
-      true
-    );
+    resultOk(await f.phone.command({ type: "control", deviceId: tvId }));
     assert.deepEqual(queueIds(f.phone.state), ["idle-added"]);
   } finally {
     await f.close();

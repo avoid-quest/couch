@@ -10,6 +10,11 @@ import { newestYouTube } from "../src/server/providers/youtube";
 import { openDatabase } from "../src/server/sqlite";
 import type { ProviderItem } from "../src/shared/providers";
 
+const titlesOf = async (found: Promise<{ titles: string[] }>) => {
+  const { titles } = await found;
+  return titles;
+};
+
 const hour = 60 * 60_000;
 const day = 24 * hour;
 const today = Date.parse("2026-12-31T12:00:00Z");
@@ -57,9 +62,10 @@ function couch(
     now: () => time,
   });
   const look = async () => {
-    const answer = await (
-      await newest.handle(new Request("http://couch.test/api/new"))
-    ).json();
+    const response = await newest.handle(
+      new Request("http://couch.test/api/new")
+    );
+    const answer = await response.json();
     const { items, isReading } = answer as {
       items: ProviderItem[];
       isReading: boolean;
@@ -117,7 +123,8 @@ test("each source is asked at most once an hour, also one that doesn't answer, w
   await lookTwice();
   expect(asked).toHaveLength(2);
   pass(60_000);
-  expect((await lookTwice()).titles).toEqual(["works", "breaks"]);
+  const { titles } = await lookTwice();
+  expect(titles).toEqual(["works", "breaks"]);
   await lookTwice();
   expect(asked).toHaveLength(4);
   close();
@@ -129,9 +136,10 @@ test("New goes on after the computer's clock was wrong and is put right", async 
   await lookTwice();
   pass(365 * day);
   answers.page = ["c", "b", "a"].map(undated);
-  expect((await lookTwice()).titles).toEqual(["c"]);
+  const { titles } = await lookTwice();
+  expect(titles).toEqual(["c"]);
   pass(-365 * day);
-  expect((await lookTwice()).titles).toEqual(["c"]);
+  expect(await titlesOf(lookTwice())).toEqual(["c"]);
   expect(asked).toHaveLength(3);
   await lookTwice();
   expect(asked).toHaveLength(3);
@@ -149,7 +157,8 @@ test("what nobody follows any more leaves New", async () => {
   });
   await lookTwice();
   follows.pop();
-  expect((await look()).titles).toEqual(["stays"]);
+  const { titles } = await look();
+  expect(titles).toEqual(["stays"]);
   close();
 });
 
@@ -196,10 +205,11 @@ test("an old one that moves up into a list that goes on isn't new; in a whole on
     await lookTwice();
     pass(hour);
     answers.page = ["c", "a", "older"].map(undated);
-    expect((await lookTwice()).titles).toEqual([...shown]);
+    const { titles } = await lookTwice();
+    expect(titles).toEqual([...shown]);
     pass(hour);
     answers.page = ["c", "b", "a"].map(undated);
-    expect((await lookTwice()).titles).toEqual([]);
+    expect(await titlesOf(lookTwice())).toEqual([]);
     close();
   }
 });
@@ -213,9 +223,10 @@ test("a label's new release is new though it has hundreds, and what it has isn't
   await lookTwice();
   pass(hour);
   answers.label = [undated("release"), ...old];
-  expect((await lookTwice()).titles).toEqual(["release"]);
+  const { titles } = await lookTwice();
+  expect(titles).toEqual(["release"]);
   pass(hour);
-  expect((await lookTwice()).titles).toEqual(["release"]);
+  expect(await titlesOf(lookTwice())).toEqual(["release"]);
   close();
 });
 
@@ -226,19 +237,20 @@ test("a page taken out of Saved and put back within the hour keeps its news, als
   await lookTwice();
   pass(hour);
   answers.back = [undated("appeared"), undated("old")];
-  expect((await lookTwice()).titles).toEqual(["appeared", "stays"]);
+  const { titles } = await lookTwice();
+  expect(titles).toEqual(["appeared", "stays"]);
   pass(3 * hour);
   follows.pop();
-  expect((await lookTwice()).titles).toEqual(["stays"]);
+  expect(await titlesOf(lookTwice())).toEqual(["stays"]);
   pass(hour / 2);
   follows.push("back");
-  expect((await look()).titles).toEqual(["appeared", "stays"]);
+  expect(await titlesOf(look())).toEqual(["appeared", "stays"]);
   follows.pop();
   await lookTwice();
   pass(hour);
   await lookTwice();
   follows.push("back");
-  expect((await lookTwice()).titles).toEqual(["stays"]);
+  expect(await titlesOf(lookTwice())).toEqual(["stays"]);
   close();
 });
 
@@ -271,7 +283,8 @@ test("a series is new once, at its newest episode, whichever season it is in", a
     ],
     other: [episode("S05E01", 4, 7, 2.5)],
   });
-  expect((await lookTwice()).titles).toEqual(["S02E02", "S05E01"]);
+  const { titles } = await lookTwice();
+  expect(titles).toEqual(["S02E02", "S05E01"]);
   close();
 });
 
@@ -283,7 +296,8 @@ test("a page that fails at first remembers at its first answer", async () => {
   await lookTwice();
   pass(hour);
   answers.page = ["b", "a"].map(undated);
-  expect((await lookTwice()).titles).toEqual([]);
+  const { titles } = await lookTwice();
+  expect(titles).toEqual([]);
   close();
 });
 

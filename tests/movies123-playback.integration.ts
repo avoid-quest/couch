@@ -374,10 +374,8 @@ void test("123MoviesFree can use advertised Server 2 when Server 1 is absent", a
 
 void test("123MoviesFree uses its advertised alternate when the direct lookup returns 404", async () => {
   const { request } = embedFixture({ missing: true });
-  assert.equal(
-    (await resolveMovies123Link(movie, undefined, request)).url,
-    alternate
-  );
+  const { url } = await resolveMovies123Link(movie, undefined, request);
+  assert.equal(url, alternate);
 });
 
 void test("123MoviesFree never tries an unadvertised fallback server", async () => {

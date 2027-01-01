@@ -7,7 +7,7 @@ import { playbackMediaId } from "../src/server/progress";
 import { openStore, type Store } from "../src/server/store";
 import type { QueueEntry } from "../src/shared/protocol";
 import type { HistoryItem } from "../src/shared/viewing";
-import { present, standIn } from "./values.fixture";
+import { present, standIn, bodyOf } from "./values.fixture";
 
 const mediaId = `media:${"a".repeat(64)}`;
 async function history(
@@ -38,7 +38,8 @@ async function history(
     }
   );
   try {
-    return present((await read(store))[0]);
+    const [first] = await read(store);
+    return present(first);
   } finally {
     store.close();
   }
@@ -64,8 +65,14 @@ async function read(store: Store, query = ""): Promise<HistoryItem[]> {
     false
   );
   assert.equal(response.status, 200);
-  return (await response.json()).items;
+  const { items } = await bodyOf<{ items: HistoryItem[] }>(response);
+  return items;
 }
+
+const urlOf = async (played: Promise<HistoryItem>) => {
+  const { url } = await played;
+  return url;
+};
 
 void test("history gives a cover in the sizes it was played with", async () => {
   const images = [600, 200].map((width) => ({
@@ -73,10 +80,8 @@ void test("history gives a cover in the sizes it was played with", async () => {
     width,
   }));
   const url = "web:https://www.raiplay.it/video/2026/09/episode.html";
-  assert.deepEqual(
-    (await history(url, undefined, false, images)).images,
-    images
-  );
+  const sized = await history(url, undefined, false, images);
+  assert.deepEqual(sized.images, images);
   const before = await history(url);
   assert.equal(before.thumbnail, "https://art.example/poster.png");
   assert.equal(before.images, undefined);
@@ -133,24 +138,25 @@ for (const source of [
 
 void test("known public URL variations expose canonical provider identity", async () => {
   assert.equal(
-    (await history("web:https://youtu.be/abcdefghijk")).url,
+    await urlOf(history("web:https://youtu.be/abcdefghijk")),
     "https://www.youtube.com/watch?v=abcdefghijk"
   );
   assert.equal(
-    (await history("web:https://raiplay.it/video/2026/09/episode.json")).url,
+    await urlOf(history("web:https://raiplay.it/video/2026/09/episode.json")),
     "https://www.raiplay.it/video/2026/09/episode.html"
   );
   assert.equal(
-    (await history("web:https://www.animeunity.to/anime/12-one-piece/5987"))
-      .url,
+    await urlOf(
+      history("web:https://www.animeunity.to/anime/12-one-piece/5987")
+    ),
     "https://www.animeunity.so/anime/12-one-piece/5987"
   );
 });
 
 void test("live and radio history cannot expose a finite provider identity", async () => {
   const source = "web:https://www.youtube.com/watch?v=abcdefghijk";
-  assert.equal((await history(source, undefined, true)).url, undefined);
-  assert.equal((await history(source, "radio")).url, undefined);
+  assert.equal(await urlOf(history(source, undefined, true)), undefined);
+  assert.equal(await urlOf(history(source, "radio")), undefined);
 });
 
 void test("a half-watched film stays in Continue however much was finished since", async () => {
@@ -202,7 +208,8 @@ void test("a half-watched film stays in Continue however much was finished since
         [film, 183],
       ]
     );
-    assert.equal((await read(store)).length, 40);
+    const { length: count } = await read(store);
+    assert.equal(count, 40);
   } finally {
     store.close();
   }
@@ -237,15 +244,17 @@ void test("a search finds everything ever played, by its title or by whom it is,
       }
     );
   try {
-    const titles = async (query: string) =>
-      (await read(store, `?q=${encodeURIComponent(query)}`)).map(
-        ({ title }) => title
-      );
+    const titles = async (query: string) => {
+      const all = await read(store, `?q=${encodeURIComponent(query)}`);
+      return all.map(({ title }) => title);
+    };
     assert.deepEqual(await titles("maria tambien"), ["Maria También"]);
     assert.deepEqual(await titles("khruang"), ["Maria También"]);
     assert.deepEqual(await titles("kruangbin"), ["Maria También"]);
-    for (const number of [499, 500, plays - 1])
-      assert.equal((await titles(`mix ${number}`))[0], `Mix ${number}`);
+    for (const number of [499, 500, plays - 1]) {
+      const [best] = await titles(`mix ${number}`);
+      assert.equal(best, `Mix ${number}`);
+    }
     assert.deepEqual(await titles("blender"), []);
   } finally {
     store.close();
@@ -308,11 +317,10 @@ void test("Continue holds what is watched again, not what was skipped in its fir
     };
     store.saveProgress("household", item, entry);
   };
-  const titles = async () =>
-    (await read(store, "?unfinished")).map((item: HistoryItem) => [
-      item.title,
-      item.watched,
-    ]);
+  const titles = async () => {
+    const all = await read(store, "?unfinished");
+    return all.map((item: HistoryItem) => [item.title, item.watched]);
+  };
   try {
     play("film", 0, true, 1);
     play("skipped", 59, false, 2);

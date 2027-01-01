@@ -4,7 +4,9 @@ import { test } from "node:test";
 
 import { sendspinGroup } from "../src/server/sendspin-group";
 import type { PlaybackCommand } from "../src/shared/protocol";
+import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
+import { statusOf, firstOf } from "./values.fixture";
 
 type Fixture = Awaited<ReturnType<typeof liveFixture>>;
 type Receiver = Fixture["receiver"];
@@ -55,16 +57,13 @@ const uploadRequested = (f: Fixture) =>
     ?.upload === true;
 async function addOther(f: Fixture) {
   const other = await f.connect(2, "&audio=1&video=1");
-  assert.equal(
-    (
-      await f.publisher.command({
-        type: "output",
-        deviceId: other.id,
-        level: 50,
-        picture: true,
-      })
-    ).ok,
-    true
+  resultOk(
+    await f.publisher.command({
+      type: "output",
+      deviceId: other.id,
+      level: 50,
+      picture: true,
+    })
   );
   await until(() => !!other.load());
   return other;
@@ -75,15 +74,12 @@ async function start(f: Fixture) {
     type: "sharing",
     sharing: { audio: true, video: true },
   });
-  assert.equal(
-    (
-      await f.publisher.command({
-        type: "playLive",
-        sourceId: "screen",
-        deviceId: f.receiver.id,
-      })
-    ).ok,
-    true
+  resultOk(
+    await f.publisher.command({
+      type: "playLive",
+      sourceId: "screen",
+      deviceId: f.receiver.id,
+    })
   );
   await until(() => !!f.receiver.load());
   rtc(f.receiver.load()!);
@@ -103,10 +99,7 @@ void test(
       await f.speaker(1);
       const other = await addOther(f);
       const before = [loads(f.receiver).length, loads(other).length];
-      assert.equal(
-        (await f.publisher.command({ type: "inSync", inSync: true })).ok,
-        true
-      );
+      resultOk(await f.publisher.command({ type: "inSync", inSync: true }));
       await until(
         () =>
           loads(f.receiver).length > before[0]! &&
@@ -127,10 +120,7 @@ void test(
       );
       assert.equal(f.publisher.state.currentEntryId, entry);
       const back = [loads(f.receiver).length, loads(other).length];
-      assert.equal(
-        (await f.publisher.command({ type: "inSync", inSync: false })).ok,
-        true
-      );
+      resultOk(await f.publisher.command({ type: "inSync", inSync: false }));
       await until(
         () =>
           loads(f.receiver).length > back[0]! && loads(other).length > back[1]!
@@ -164,15 +154,12 @@ void test(
       const group = f.publisher.state.playback!;
       const source = `${f.hub.origin}/api/health`;
       await f.publisher.command({ type: "playsOn", deviceId: f.receiver.id });
-      assert.equal(
-        (
-          await f.publisher.command({
-            type: "enqueue",
-            entry: { id: "next", title: "Next", source },
-            playNow: true,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.publisher.command({
+          type: "enqueue",
+          entry: { id: "next", title: "Next", source },
+          playNow: true,
+        })
       );
       await until(() => f.receiver.load()?.source === source);
       assert.equal("livePeerId" in f.receiver.load()!, false);
@@ -250,7 +237,7 @@ void test(
       );
       await until(() => loads(f.receiver).length > before[0]!);
       relayed(f.receiver.load()!, f.receiver);
-      assert.equal((await fetch(f.receiver.load()!.source)).status, 200);
+      assert.equal(await statusOf(fetch(f.receiver.load()!.source)), 200);
       assert.equal(
         lines.some((line) => line.includes("player error")),
         false,
@@ -327,7 +314,8 @@ void test(
       window.socket.send(
         JSON.stringify({ type: "liveFailed", peerId, error: "Spoofed." })
       );
-      assert.deepEqual((await closed)[0], 1008);
+      const code = await firstOf(closed);
+      assert.equal(code, 1008);
       assert.equal(rtc(f.receiver.load()!), peerId);
       f.publisher.socket.send(
         JSON.stringify({
@@ -361,7 +349,8 @@ void test(
           signal: { candidate: null },
         })
       );
-      assert.deepEqual((await closed)[0], 1008);
+      const code = await firstOf(closed);
+      assert.equal(code, 1008);
       assert.equal(
         f.receiver.messages.some(
           (message) =>

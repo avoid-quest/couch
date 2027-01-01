@@ -44,7 +44,8 @@ void test("any paired device saves a group, every page has it, and it is there a
   resultOk(await other.command(save(film)));
   resultOk(await other.command({ type: "removeGroup", id: "down" }));
   await couch.restart();
-  assert.deepEqual((await couch.connect()).state.groups, [film]);
+  const { state } = await couch.connect();
+  assert.deepEqual(state.groups, [film]);
 });
 
 void test("two people who change one group at once each keep their change", async (t) => {
@@ -63,7 +64,7 @@ void test("two people who change one group at once each keep their change", asyn
       save({ id: "all", name: "Everywhere", outputs: on(admin, tv) })
     ),
   ]);
-  both.forEach(resultOk);
+  for (const result of both) resultOk(result);
   await until(() => two.state.groups?.length === 3);
   assert.deepEqual(
     two.state.groups?.find(({ id }) => id === "down"),
@@ -82,11 +83,10 @@ void test("a group has a name and devices Couch knows, and there are at most twe
   const couch = await authorityFixture(t);
   t.after(couch.close);
   const page = await couch.connect();
-  for (const name of ["", "   ", "a".repeat(61), "Down\nstairs"])
-    assert.equal(
-      (await page.command(save({ ...downstairs, name }))).error,
-      "Use a name with 1 to 60 characters."
-    );
+  for (const name of ["", "   ", "a".repeat(61), "Down\nstairs"]) {
+    const { error } = await page.command(save({ ...downstairs, name }));
+    assert.equal(error, "Use a name with 1 to 60 characters.");
+  }
   const unknown = await page.command(
     save({ ...downstairs, outputs: on(phone, "z".repeat(43)) })
   );
@@ -96,10 +96,8 @@ void test("a group has a name and devices Couch knows, and there are at most twe
   );
   for (let index = 0; index < 20; index++)
     resultOk(await page.command(save({ ...downstairs, id: `group-${index}` })));
-  assert.match(
-    (await page.command(save(downstairs))).error ?? "",
-    /^Couch holds 20 groups/
-  );
+  const { error } = await page.command(save(downstairs));
+  assert.match(error ?? "", /^Couch holds 20 groups/);
   resultOk(await page.command(save({ id: "group-3", name: "Kitchen" })));
 });
 
@@ -117,7 +115,8 @@ for (const [what, group] of Object.entries({
     const page = await couch.connect();
     void page.command(save(group));
     await until(() => page.socket.readyState === page.socket.CLOSED);
-    assert.deepEqual((await couch.connect()).state.groups, []);
+    const { state } = await couch.connect();
+    assert.deepEqual(state.groups, []);
   });
 
 void test("a device that is forgotten leaves its groups, and one left with a single device goes", async (t) => {
@@ -142,7 +141,8 @@ void test("a device that is forgotten leaves its groups, and one left with a sin
   await until(() => page.state.groups?.length === 1);
   assert.deepEqual(page.state.groups, left);
   await couch.restart();
-  assert.deepEqual((await couch.connect()).state.groups, left);
+  const { state } = await couch.connect();
+  assert.deepEqual(state.groups, left);
 });
 
 void test("a device an older Couch forgot is in no group, which can still change", () => {

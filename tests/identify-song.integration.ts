@@ -19,11 +19,22 @@ import { lookupPublic } from "../src/server/public-network";
 import { SongRecognitionError } from "../src/server/song-recognition";
 import { openDatabase } from "../src/server/sqlite";
 import type { IdentifiedSong } from "../src/shared/identified-song";
-import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
-import { closed, listening, connects } from "./values.fixture";
+import {
+  authorityFixture,
+  resultOk,
+  until,
+  resultRefused,
+} from "./hub-authority.fixture";
+import {
+  closed,
+  listening,
+  connects,
+  statusOf,
+  bodyOf,
+} from "./values.fixture";
 
 async function readItems(response: Response) {
-  const { items }: { items: IdentifiedSong[] } = await response.json();
+  const { items } = await bodyOf<{ items: IdentifiedSong[] }>(response);
   return items;
 }
 
@@ -59,9 +70,8 @@ for (const privatePlayback of [true, false]) {
           sharing: { audio: false, video: false },
         })
       );
-      assert.equal(
-        (await phone.command({ type: "pause", playbackId, paused: true })).ok,
-        false
+      resultRefused(
+        await phone.command({ type: "pause", playbackId, paused: true })
       );
     }
     let samples = 0;
@@ -170,8 +180,9 @@ void test("an episode is heard at the second it plays, on its own sound track, a
   });
   const response = await recognition.handle(post(), allow);
   assert.equal(response.status, 200);
-  const entry: IdentifiedSong = await response.json();
-  assert.deepEqual(entry.heardIn, (await playing(playbackId)).heardIn);
+  const entry = await bodyOf<IdentifiedSong>(response);
+  const { heardIn } = await playing(playbackId);
+  assert.deepEqual(entry.heardIn, heardIn);
   assert.deepEqual(entry.track, track);
   assert.deepEqual(await readItems(await history(recognition)), [entry]);
   assert.equal(JSON.stringify(entry).includes(source), false);
@@ -211,28 +222,28 @@ void test("recognition is manual, takes only what plays, and returns an uncached
     { playbackId, url: source },
     { url: source },
   ])
-    assert.equal((await recognition.handle(post(body), allow)).status, 400);
+    assert.equal(await statusOf(recognition.handle(post(body), allow)), 400);
   assert.equal(
-    (await recognition.handle(post({ playbackId: "ended" }), allow)).status,
+    await statusOf(recognition.handle(post({ playbackId: "ended" }), allow)),
     404
   );
   assert.equal(
-    (
-      await recognition.handle(
+    await statusOf(
+      recognition.handle(
         new Request("http://localhost/api/identified-songs", {
           method: "POST",
           body: "{}",
         }),
         allow
       )
-    ).status,
+    ),
     415
   );
   assert.equal(samples, 0);
   const response = await recognition.handle(post(), allow);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("Cache-Control"), "no-store");
-  const result: IdentifiedSong = await response.json();
+  const result = await bodyOf<IdentifiedSong>(response);
   assert.deepEqual(result.requestedBy, requester);
   assert.equal(typeof result.id, "string");
   assert.deepEqual(await readItems(await history(recognition)), [result]);
@@ -354,9 +365,8 @@ void test("one song that can't be read hides none of the others", async (t) => {
       }),
     recognize: () => Promise.resolve(null),
   });
-  const entry: IdentifiedSong = await (
-    await recognition.handle(post(), allow)
-  ).json();
+  const answer = await recognition.handle(post(), allow);
+  const entry = await bodyOf<IdentifiedSong>(answer);
   const db = openDatabase(databasePath);
   db.query("INSERT INTO radio_recognitions VALUES (?, ?, ?)").run(
     "cut",
@@ -419,9 +429,8 @@ void test("history survives reopening, and keeps what was found when only statio
     recognize: () => Promise.resolve(track),
   };
   const first = createRecognition(options);
-  const entry: IdentifiedSong = await (
-    await first.handle(post(), allow, actor)
-  ).json();
+  const answer = await first.handle(post(), allow, actor);
+  const entry = await bodyOf<IdentifiedSong>(answer);
   assert.equal(changes, 1);
   actor.name = "Renamed phone";
   first.close();
@@ -454,11 +463,11 @@ void test("history survives reopening, and keeps what was found when only statio
     "A Couch that knows only stations shows it, too"
   );
   assert.equal(
-    (
-      await history(reopened, () => {
+    await statusOf(
+      history(reopened, () => {
         throw new ControllerError("Pair again.", 401);
       })
-    ).status,
+    ),
     401
   );
   reopened.close();

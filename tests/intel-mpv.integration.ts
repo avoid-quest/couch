@@ -191,8 +191,9 @@ for (const scenario of scenarios)
 
     startHelpers(helpers);
     await helper("ffmpeg");
+    const { selected } = await readStatus(helpers);
     assert.equal(
-      (await readStatus(helpers)).selected.mpv,
+      selected.mpv,
       undefined,
       "startup does not require the optional native player"
     );
@@ -217,8 +218,9 @@ for (const scenario of scenarios)
             ? cached
             : join(helpers, "mpv", "v0.41.0", "mpv.app/Contents/MacOS/mpv");
       assert.equal(await helper("mpv"), expected);
+      const { error } = await updateHelper(helpers, "mpv");
       assert.equal(
-        (await updateHelper(helpers, "mpv")).error,
+        error,
         null,
         "manual checks keep a compatible local copy usable"
       );

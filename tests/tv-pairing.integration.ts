@@ -11,6 +11,7 @@ import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
 import { TV_PAIRING_TTL } from "../src/server/tv-pairing";
 import type { DeviceSummary, ServerMessage } from "../src/shared/protocol";
+import { statusOf, bodyOf } from "./values.fixture";
 import { withState } from "./whole-state.fixture";
 
 const hostToken = "h".repeat(64);
@@ -75,27 +76,24 @@ void test("an admin approves a TV's code and the TV collects its credentials onc
   try {
     const request = await f.ask();
     assert.match(request.code, /^\d{6}$/);
-    assert.deepEqual(
-      await (await f.poll(request.code, request.secret)).json(),
-      { waiting: true }
-    );
-    assert.deepEqual(
-      await (await f.approve(request.code, f.admin, "GET")).json(),
-      {
-        name: "Living room TV",
-      }
-    );
+    const response = await f.poll(request.code, request.secret);
+    assert.deepEqual(await response.json(), { waiting: true });
+    const answer = await f.approve(request.code, f.admin, "GET");
+    assert.deepEqual(await answer.json(), {
+      name: "Living room TV",
+    });
     const approved = await f.approve(request.code, f.admin);
     assert.equal(approved.status, 200);
-    assert.equal((await approved.json()).device.name, "Living room TV");
+    const { device } = await bodyOf<{ device: DeviceSummary }>(approved);
+    assert.equal(device.name, "Living room TV");
     assert.equal(
-      (await f.approve(request.code, f.admin)).status,
+      await statusOf(f.approve(request.code, f.admin)),
       409,
       "a code is approved once"
     );
-    const credentials = (await (
-      await f.poll(request.code, request.secret)
-    ).json()) as {
+    const credentials = (await bodyOf(
+      f.poll(request.code, request.secret)
+    )) as {
       token: string;
       installationId: string;
       device: { id: string; role: string };
@@ -108,14 +106,14 @@ void test("an admin approves a TV's code and the TV collects its credentials onc
     });
     assert.equal(me.status, 200, "the collected token is a paired device's");
     assert.equal(
-      (await f.poll(request.code, request.secret)).status,
+      await statusOf(f.poll(request.code, request.secret)),
       404,
       "credentials are handed over once"
     );
     const second = await f.ask();
-    assert.equal((await f.approve(second.code, hostToken)).status, 200);
+    assert.equal(await statusOf(f.approve(second.code, hostToken)), 200);
     assert.equal(
-      (await f.post("/api/pair/tv", { id: request.id, name: "Again" })).status,
+      await statusOf(f.post("/api/pair/tv", { id: request.id, name: "Again" })),
       409
     );
   } finally {
@@ -129,8 +127,8 @@ void test("a request expires after ten minutes", async () => {
     mock.timers.enable({ apis: ["Date"], now: Date.now() });
     const request = await f.ask();
     mock.timers.tick(TV_PAIRING_TTL + 1);
-    assert.equal((await f.approve(request.code, f.admin)).status, 404);
-    assert.equal((await f.poll(request.code, request.secret)).status, 404);
+    assert.equal(await statusOf(f.approve(request.code, f.admin)), 404);
+    assert.equal(await statusOf(f.poll(request.code, request.secret)), 404);
   } finally {
     mock.timers.reset();
     await f.close();
@@ -141,7 +139,7 @@ void test("a wrong secret collects nothing", async () => {
   const f = await fixture();
   try {
     const request = await f.ask();
-    assert.equal((await f.approve(request.code, f.admin)).status, 200);
+    assert.equal(await statusOf(f.approve(request.code, f.admin)), 200);
     for (const secret of [
       "",
       "x".repeat(request.secret.length),
@@ -150,12 +148,12 @@ void test("a wrong secret collects nothing", async () => {
     ]) {
       const response = await f.poll(request.code, secret as string);
       assert.equal(response.status, 401);
-      assert.equal((await response.json()).token, undefined);
+      const refusal = await bodyOf<object>(response);
+      assert.ok(!("token" in refusal));
     }
-    assert.ok(
-      (await (await f.poll(request.code, request.secret)).json()).token,
-      "the TV still collects its own"
-    );
+    const own = await f.poll(request.code, request.secret);
+    const { token } = await bodyOf<{ token?: string }>(own);
+    assert.ok(token, "the TV still collects its own");
   } finally {
     await f.close();
   }
@@ -179,25 +177,23 @@ void test("only a paired admin approves", async () => {
   const f = await fixture();
   try {
     const request = await f.ask();
-    assert.equal((await f.approve(request.code)).status, 401);
-    assert.equal((await f.approve(request.code, "not-a-token")).status, 401);
-    assert.equal((await f.approve(request.code, f.controller)).status, 403);
+    assert.equal(await statusOf(f.approve(request.code)), 401);
+    assert.equal(await statusOf(f.approve(request.code, "not-a-token")), 401);
+    assert.equal(await statusOf(f.approve(request.code, f.controller)), 403);
     assert.equal(
-      (await f.approve(request.code, f.controller, "GET")).status,
+      await statusOf(f.approve(request.code, f.controller, "GET")),
       403
     );
-    assert.deepEqual(
-      await (await f.poll(request.code, request.secret)).json(),
-      { waiting: true }
-    );
+    const response = await f.poll(request.code, request.secret);
+    assert.deepEqual(await response.json(), { waiting: true });
     assert.equal(
-      (
-        await fetch(`${f.hub.origin}/api/pair/tv`, {
+      await statusOf(
+        fetch(`${f.hub.origin}/api/pair/tv`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: "{}",
         })
-      ).status,
+      ),
       403
     );
   } finally {
@@ -251,31 +247,26 @@ void test("a paired TV is still a TV after Core restarts", async () => {
         headers: { Origin: hub.origin, "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-    const request = (await (
-      await post("/api/pair/tv", { id, name: "Living room TV" })
-    ).json()) as {
+    const response = await post("/api/pair/tv", { id, name: "Living room TV" });
+    const request = (await response.json()) as {
       code: string;
       secret: string;
     };
     assert.equal(
-      (
-        await fetch(`${hub.origin}/api/pair/tv/${request.code}`, {
+      await statusOf(
+        fetch(`${hub.origin}/api/pair/tv/${request.code}`, {
           method: "POST",
           headers: { Authorization: `Bearer ${hostToken}` },
         })
-      ).status,
+      ),
       200
     );
-    const { token } = (await (
-      await post("/api/pair/tv/poll", request)
-    ).json()) as {
+    const answer = await post("/api/pair/tv/poll", request);
+    const { token } = (await answer.json()) as {
       token: string;
     };
-    assert.equal(
-      (await devices(hub, token, id, true)).find((device) => device.id === id)
-        ?.tv,
-      true
-    );
+    const all = await devices(hub, token, id, true);
+    assert.equal(all.find((device) => device.id === id)?.tv, true);
     await hub.close();
     hub = await createHub({
       databasePath,
@@ -283,9 +274,8 @@ void test("a paired TV is still a TV after Core restarts", async () => {
       hostname: "127.0.0.1",
       port: 0,
     });
-    const seen = (await devices(hub, admin, phone)).find(
-      (device) => device.id === id
-    );
+    const known = await devices(hub, admin, phone);
+    const seen = known.find((device) => device.id === id);
     assert.deepEqual([seen?.online, seen?.tv], [false, true]);
   } finally {
     await hub.close();

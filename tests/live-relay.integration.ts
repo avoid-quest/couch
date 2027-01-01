@@ -15,7 +15,7 @@ import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
 import { openStore } from "../src/server/store";
 import type { LiveRelay } from "../src/shared/live-relay";
-import { present } from "./values.fixture";
+import { present, statusOf, bodyOf, firstOf } from "./values.fixture";
 
 type OwnRelay = {
   enabled: boolean;
@@ -24,7 +24,7 @@ type OwnRelay = {
   relay?: LiveRelay;
 };
 const readRelay = async (response: Response) => {
-  const relay: OwnRelay = await response.json();
+  const relay = await bodyOf<OwnRelay>(response);
   return relay;
 };
 
@@ -113,9 +113,7 @@ void test(
       });
     const currentRelay = async (token: string) =>
       (
-        (await (
-          await request("/api/live/ice-servers", token)
-        ).json()) as LiveRelay[]
+        (await bodyOf(request("/api/live/ice-servers", token))) as LiveRelay[]
       ).find((value) => value.urls.startsWith("turn:"));
     const deadline = Date.now() + 4000;
     let original: LiveRelay | undefined;
@@ -141,22 +139,27 @@ void test(
       ]();
       child.stdin.on("error", () => {});
       child.stdin.write(`${JSON.stringify(relay)}\n`);
-      const response = async () =>
-        JSON.parse((await lines.next()).value ?? "null") as {
+      const response = async () => {
+        const { value } = await lines.next();
+        return JSON.parse(value ?? "null") as {
           allocated?: boolean;
           released?: boolean;
         };
-      const allocated = (await response()).allocated;
+      };
+      const { allocated } = await response();
       return {
         allocated,
         async released() {
           child.stdin.end('"released"\n');
-          assert.equal((await response()).released, true);
-          assert.equal((await exited)[0], 0);
+          const { released } = await response();
+          assert.equal(released, true);
+          const code = await firstOf(exited);
+          assert.equal(code, 0);
         },
         async close() {
           child.stdin.end();
-          assert.equal((await exited)[0], 0);
+          const code = await firstOf(exited);
+          assert.equal(code, 0);
         },
       };
     };
@@ -185,11 +188,11 @@ void test(
     });
     await once(socket, "open");
     assert.equal(
-      (await request(`/api/devices/${removedId}`, hostToken, "DELETE")).status,
+      await statusOf(request(`/api/devices/${removedId}`, hostToken, "DELETE")),
       200
     );
     assert.equal(
-      (await request("/api/live/ice-servers", removedToken)).status,
+      await statusOf(request("/api/live/ice-servers", removedToken)),
       401
     );
     await existing.released();
@@ -236,17 +239,21 @@ void test(
     );
     await rename(executable, `${executable}.retired`);
     assert.equal(
-      (await request(`/api/devices/${survivorId}`, hostToken, "DELETE")).status,
+      await statusOf(
+        request(`/api/devices/${survivorId}`, hostToken, "DELETE")
+      ),
       200
     );
     await admitted.released();
     assert.equal(
-      (await request("/api/live/ice-servers", survivorToken)).status,
+      await statusOf(request("/api/live/ice-servers", survivorToken)),
       401
     );
     assert.equal(await currentRelay(hostToken), undefined);
     assert.equal(
-      (await readRelay(await request("/api/settings/live-relay/local"))).status,
+      await statusOf(
+        readRelay(await request("/api/settings/live-relay/local"))
+      ),
       "error"
     );
   }
@@ -292,7 +299,8 @@ void test(
       200,
       "normal app must offer its own relay without external infrastructure"
     );
-    assert.equal((await readRelay(initial)).enabled, false);
+    const { enabled } = await readRelay(initial);
+    assert.equal(enabled, false);
     const external = {
       urls: "turn:external.invalid:3478",
       username: "external",
@@ -305,6 +313,10 @@ void test(
       request("/api/live/ice-servers").then((response) =>
         response.json()
       ) as Promise<RTCIceServer[]>;
+    const turns = async () => {
+      const all = await ice();
+      return all.filter((value) => String(value.urls).startsWith("turn:"));
+    };
     const running = async () => {
       const deadline = Date.now() + 3000;
       for (;;) {
@@ -317,24 +329,26 @@ void test(
       }
     };
     assert.equal(
-      (await request("/api/settings/live-relay/local", { enabled: true }))
-        .status,
+      await statusOf(
+        request("/api/settings/live-relay/local", { enabled: true })
+      ),
       200
     );
     const first = await running();
     assert.equal(await reachable(first.relay.urls), true);
     assert.ok(first.relay.urls.startsWith(`turn:${network!.address}:`));
+    const all = await ice();
     assert.deepEqual(
-      (await ice()).filter((value) => String(value.urls).startsWith("turn:")),
+      all.filter((value) => String(value.urls).startsWith("turn:")),
       [first.relay],
       "built-in On never quietly uses external TURN"
     );
     assert.equal(
-      (await request("/api/live/ice-servers", undefined, "unpaired")).status,
+      await statusOf(request("/api/live/ice-servers", undefined, "unpaired")),
       401
     );
     assert.equal(
-      (await request("/api/settings/sharing", { enabled: false })).status,
+      await statusOf(request("/api/settings/sharing", { enabled: false })),
       200
     );
     assert.equal(
@@ -342,11 +356,8 @@ void test(
       false,
       "sharing Off releases helper listener"
     );
-    assert.equal((await state()).status, "waiting");
-    assert.deepEqual(
-      (await ice()).filter((value) => String(value.urls).startsWith("turn:")),
-      []
-    );
+    assert.equal(await statusOf(state()), "waiting");
+    assert.deepEqual(await turns(), []);
     await request("/api/settings/sharing", { enabled: true });
     const second = await running();
     assert.notEqual(
@@ -373,54 +384,45 @@ void test(
       false,
       "toggle Off stops helper"
     );
-    assert.deepEqual(
-      (await ice()).filter((value) => String(value.urls).startsWith("turn:")),
-      [external]
-    );
+    assert.deepEqual(await turns(), [external]);
     await hub.close();
     hub = await createHub(options);
-    assert.equal((await state()).status, "off", "saved Off persists");
+    assert.equal(await statusOf(state()), "off", "saved Off persists");
     const pair = (id: string) =>
       fetch(`${hub.origin}/api/pair`, {
         method: "POST",
         headers: { Origin: hub.origin, "Content-Type": "application/json" },
         body: JSON.stringify({ code: hub.pairingCode, id, name: "Receiver" }),
       }).then(async (response) => {
-        const { token }: { token?: string } = await response.json();
+        const { token } = await bodyOf<{ token?: string }>(response);
         return present(token);
       });
     const admin = await pair("p".repeat(43)),
       controller = await pair("q".repeat(43));
     assert.ok(admin && controller);
     assert.equal(
-      (await request("/api/settings/live-relay/local", undefined, controller))
-        .status,
+      await statusOf(
+        request("/api/settings/live-relay/local", undefined, controller)
+      ),
       403
     );
     assert.equal(
-      (
-        await request(
-          "/api/settings/live-relay/local",
-          { enabled: true },
-          controller
-        )
-      ).status,
+      await statusOf(
+        request("/api/settings/live-relay/local", { enabled: true }, controller)
+      ),
       403
     );
-    assert.equal((await state()).status, "off");
+    assert.equal(await statusOf(state()), "off");
     assert.equal(
-      (await request("/api/settings/live-relay/local", undefined, admin))
-        .status,
+      await statusOf(
+        request("/api/settings/live-relay/local", undefined, admin)
+      ),
       200
     );
     assert.equal(
-      (
-        await request(
-          "/api/settings/live-relay/local",
-          { enabled: false },
-          admin
-        )
-      ).status,
+      await statusOf(
+        request("/api/settings/live-relay/local", { enabled: false }, admin)
+      ),
       200
     );
     await hub.close();
@@ -430,18 +432,19 @@ void test(
     });
     await request("/api/settings/live-relay/local", { enabled: true });
     const deadline = Date.now() + 2000;
-    while ((await state()).status !== "error") {
+    while ((await statusOf(state())) !== "error") {
       assert.ok(Date.now() < deadline);
       await sleep(10);
     }
-    assert.match(present((await state()).error), /could not be launched/);
+    const { error } = await state();
+    assert.match(present(error), /could not be launched/);
     assert.deepEqual(
-      (await ice()).filter((value) => String(value.urls).startsWith("turn:")),
+      await turns(),
       [],
       "failed built-in start must not use external fallback"
     );
     assert.equal(
-      (await fetch(`${hub.origin}/api/health`)).status,
+      await statusOf(fetch(`${hub.origin}/api/health`)),
       200,
       "relay failure leaves Core available"
     );

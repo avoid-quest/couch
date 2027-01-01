@@ -25,13 +25,14 @@ import { createSession } from "../src/server/session";
 import { Database } from "../src/server/sqlite";
 import { openStore } from "../src/server/store";
 import { parseCommand } from "../src/server/validation";
+import type { ForLaterItem } from "../src/shared/for-later";
 import type { QueueEntry } from "../src/shared/protocol";
 import type {
   BrowseRequest,
   ProviderItem,
   ProviderPage,
 } from "../src/shared/providers";
-import { present, standIn } from "./values.fixture";
+import { present, standIn, statusOf, bodyOf } from "./values.fixture";
 
 type Browse = NonNullable<Parameters<typeof createProviders>[0]["browse"]>;
 
@@ -104,8 +105,13 @@ function catalog(
 }
 async function readFavorites(providers: ReturnType<typeof createProviders>) {
   const response = await providers.handle(get("/api/providers/favorites"));
-  const { favorites }: { favorites: ProviderItem[] } = await response.json();
+  const { favorites } = await bodyOf<{ favorites: ProviderItem[] }>(response);
   return favorites;
+}
+async function readLater(later: ReturnType<typeof forLater>) {
+  const response = await later.handle(get("/api/for-later"));
+  const { items } = await bodyOf<{ items: ForLaterItem[] }>(response);
+  return items;
 }
 function forLater(providers: ReturnType<typeof createProviders>) {
   return createForLater({
@@ -130,7 +136,8 @@ void test("channel aliases and search share one new favorite and canonical secti
   );
   const providers = catalog(browse);
   try {
-    const searched = (await browse({ query: "NPR Music" })).items[0]!;
+    const { items } = await browse({ query: "NPR Music" });
+    const searched = items[0]!;
     for (const path of [
       "@nprmusic",
       "c/nprmusic",
@@ -151,20 +158,18 @@ void test("channel aliases and search share one new favorite and canonical secti
         page.items.map((item) => providerItemId("youtube", item.url))
       );
       assert.equal(
-        (
-          await providers.handle(
+        await statusOf(
+          providers.handle(
             post("/api/providers/favorites", { item: page.item })
           )
-        ).status,
+        ),
         200
       );
     }
     assert.equal(
-      (
-        await providers.handle(
-          post("/api/providers/favorites", { item: searched })
-        )
-      ).status,
+      await statusOf(
+        providers.handle(post("/api/providers/favorites", { item: searched }))
+      ),
       200
     );
     const favorites = await readFavorites(providers);
@@ -203,15 +208,20 @@ void test("a saved item keeps its cover's sizes, one without them its address, a
       [{ width: 1 }],
     ])
       assert.equal(
-        (await save({ ...item, thumbnail, images: wrong })).status,
+        await statusOf(save({ ...item, thumbnail, images: wrong })),
         400
       );
-    const saved = async () => present((await readFavorites(providers))[0]);
-    assert.equal((await save({ ...item, thumbnail, images })).status, 200);
-    assert.deepEqual((await saved()).images, images);
+    const saved = async () => {
+      const all = await readFavorites(providers);
+      return present(all[0]);
+    };
+    assert.equal(await statusOf(save({ ...item, thumbnail, images })), 200);
+    const sized = await saved();
+    assert.deepEqual(sized.images, images);
     const other = { ...item, thumbnail, images: undefined };
-    assert.equal((await save(other)).status, 200);
-    assert.equal((await saved()).thumbnail, thumbnail);
+    assert.equal(await statusOf(save(other)), 200);
+    const plain = await saved();
+    assert.equal(plain.thumbnail, thumbnail);
   } finally {
     providers.close();
   }
@@ -299,7 +309,8 @@ void test("legacy and newly saved ID titles use their known channel name without
     const saved = await providers.handle(
       post("/api/providers/favorites", { item: legacy })
     );
-    assert.equal((await saved.json()).item.title, legacy.subtitle);
+    const { item } = await saved.json();
+    assert.equal(item.title, legacy.subtitle);
     assert.equal(
       JSON.parse(
         db
@@ -318,8 +329,9 @@ void test("legacy and newly saved ID titles use their known channel name without
         item: { ...legacy, subtitle: undefined },
       })
     );
+    const [first] = await read();
     assert.equal(
-      (await read())[0]?.title,
+      first?.title,
       legacy.title,
       "an unknown name keeps the address fallback"
     );
@@ -328,8 +340,9 @@ void test("legacy and newly saved ID titles use their known channel name without
         item: { ...legacy, kind: "collection" },
       })
     );
+    const [unknown] = await read();
     assert.equal(
-      (await read())[0]?.title,
+      unknown?.title,
       legacy.title,
       "the fallback applies only to channels"
     );
@@ -378,7 +391,7 @@ for (const duplicate of [false, true]) {
           post("/api/providers/favorites", { item: canonical })
         );
       await providers.handle(post("/api/providers/favorites", { item: other }));
-      assert.equal((await providers.handle(request())).status, 200);
+      assert.equal(await statusOf(providers.handle(request())), 200);
       const expected = [
         other,
         duplicate ? canonical : { ...saved, id: canonical.id, url: channel },
@@ -391,8 +404,8 @@ for (const duplicate of [false, true]) {
         "cached resolution preserves the same bookmark and order"
       );
       assert.equal(
-        (
-          await providers.handle(
+        await statusOf(
+          providers.handle(
             new Request(
               `http://localhost/api/providers/favorites/${canonical.id}`,
               {
@@ -400,7 +413,7 @@ for (const duplicate of [false, true]) {
               }
             )
           )
-        ).status,
+        ),
         204
       );
       assert.deepEqual(await read(), [other]);
@@ -429,7 +442,7 @@ void test("channel video credits survive browse, Save and full-list Queue metada
       get(`/api/providers/youtube/items?${new URLSearchParams({ url })}`)
     );
     assert.equal(response.status, 200);
-    const page: ProviderPage = await response.json();
+    const page = await bodyOf<ProviderPage>(response);
     const item = present(page.items[0]);
     assert.deepEqual(page.parent, creator);
     assert.deepEqual(item.creator, creator);
@@ -440,12 +453,10 @@ void test("channel video credits survive browse, Save and full-list Queue metada
       })
     );
     assert.equal(saved.status, 201);
-    assert.deepEqual(
-      (await (await later.handle(get("/api/for-later"))).json()).items[0]
-        .creator,
-      creator
-    );
-    const loaded = (await createYouTubePlaylistLoader(run)(url)).items[0]!;
+    const [kept] = await readLater(later);
+    assert.deepEqual(kept?.creator, creator);
+    const list = await createYouTubePlaylistLoader(run)(url);
+    const loaded = present(list.items[0]);
     assert.deepEqual(providerMetadata(loaded).creator, creator);
     assert.equal(
       loaded.collection,
@@ -523,10 +534,9 @@ void test("complete playlist contexts preserve duplicate positions and continuat
     title: selected.title,
     collection: selected.collection,
   };
+  const next = await resolve(entry, new AbortController().signal);
   assert.deepEqual(
-    (await resolve(entry, new AbortController().signal))?.entries.map(
-      (item) => item.collection?.index
-    ),
+    next?.entries.map((item) => item.collection?.index),
     [3]
   );
   assert.equal(
@@ -611,14 +621,10 @@ void test("a playlist plays what it still has, and an empty or mismatched one is
   )(playlist);
   assert.equal(long.items.length, 500);
   assert.equal(long.count, 4626);
-  assert.equal(
-    (
-      await createYouTubePlaylistLoader(
-        runner(playlistPage([video(), video()], { total: null }))
-      )(playlist)
-    ).items.length,
-    2
-  );
+  const { items } = await createYouTubePlaylistLoader(
+    runner(playlistPage([video(), video()], { total: null }))
+  )(playlist);
+  assert.equal(items.length, 2);
 });
 
 for (const mode of ["append", "play"] as const) {
@@ -744,17 +750,15 @@ void test("the last advertised page preserves every occurrence through route par
   const later = forLater(providers);
   try {
     const browse = createYouTubeBrowser(run);
-    assert.equal(
-      (await browse({ url: playlist, cursor: "2376" })).nextCursor,
-      "2400"
-    );
+    const { nextCursor } = await browse({ url: playlist, cursor: "2376" });
+    assert.equal(nextCursor, "2400");
     const response = await providers.handle(
       get(
         `/api/providers/youtube/items?${new URLSearchParams({ url: playlist, cursor: "2400" })}`
       )
     );
     assert.equal(response.status, 200);
-    const page: ProviderPage = await response.json();
+    const page = await bodyOf<ProviderPage>(response);
     assert.equal(page.items.length, 24);
     assert.equal(page.nextCursor, undefined);
     assert.deepEqual(
@@ -781,12 +785,11 @@ void test("the last advertised page preserves every occurrence through route par
         })
       );
       assert.equal(saved.status, 201, `Save occurrence ${context.index}`);
-      assert.deepEqual((await saved.json()).item.collection, context);
+      const { item: kept } = await bodyOf<{ item: ForLaterItem }>(saved);
+      assert.deepEqual(kept.collection, context);
     }
-    assert.equal(
-      (await (await later.handle(get("/api/for-later"))).json()).items.length,
-      24
-    );
+    const all = await readLater(later);
+    assert.equal(all.length, 24);
     for (const cursor of ["2401", "2424", "-24", "24.5"])
       await assert.rejects(browse({ url: playlist, cursor }), /too old/);
     for (const index of [-1, 0, 2399, 2400, 2401, 2423, 2424, 1.5]) {

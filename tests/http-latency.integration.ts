@@ -227,7 +227,8 @@ void test(
       true
     );
     const { body } = await fetch(source);
-    assert.equal((await body!.getReader().read()).value?.length, sound.length);
+    const { value } = await body!.getReader().read();
+    assert.equal(value?.length, sound.length);
   }
 );
 

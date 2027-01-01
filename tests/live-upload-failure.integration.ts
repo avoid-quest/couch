@@ -3,7 +3,9 @@ import { once } from "node:events";
 import { test } from "node:test";
 
 import { parseLiveUploadFailed } from "../src/server/validation";
+import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
+import { statusOf, firstOf } from "./values.fixture";
 
 type Fixture = Awaited<ReturnType<typeof liveFixture>>;
 type Client = Fixture["publisher"];
@@ -25,32 +27,26 @@ const fail = (client: Client, sourceId = "screen", uploadId?: string) =>
   client.socket.send(failureMessage(client, sourceId, uploadId));
 async function start(f: Fixture) {
   const owner = await f.connect(0);
-  assert.equal(
-    (
-      await owner.command({
-        type: "publishLive",
-        sourceId: "screen",
-        uploadToken: f.uploadToken,
-        kind: "screen",
-        audio: true,
-        video: true,
-      })
-    ).ok,
-    true
+  resultOk(
+    await owner.command({
+      type: "publishLive",
+      sourceId: "screen",
+      uploadToken: f.uploadToken,
+      kind: "screen",
+      audio: true,
+      video: true,
+    })
   );
   await f.receiver.command({
     type: "sharing",
     sharing: { audio: true, video: true },
   });
-  assert.equal(
-    (
-      await owner.command({
-        type: "playLive",
-        sourceId: "screen",
-        deviceId: f.receiver.id,
-      })
-    ).ok,
-    true
+  resultOk(
+    await owner.command({
+      type: "playLive",
+      sourceId: "screen",
+      deviceId: f.receiver.id,
+    })
   );
   await until(() => !!f.receiver.load()?.livePeerId);
   f.receiver.report();
@@ -59,16 +55,13 @@ async function start(f: Fixture) {
 }
 async function addOther(f: Fixture, owner: Client) {
   const other = await f.connect(2, "&audio=1&video=1");
-  assert.equal(
-    (
-      await owner.command({
-        type: "output",
-        deviceId: other.id,
-        level: 50,
-        picture: true,
-      })
-    ).ok,
-    true
+  resultOk(
+    await owner.command({
+      type: "output",
+      deviceId: other.id,
+      level: 50,
+      picture: true,
+    })
   );
   await until(() => !!other.load()?.livePeerId);
   return other;
@@ -163,18 +156,15 @@ void test(
         requested
       );
       f.answerUploads(owner);
-      assert.equal(
-        (
-          await owner.command({
-            type: "playLive",
-            sourceId: "screen",
-            deviceId: f.receiver.id,
-          })
-        ).ok,
-        true
+      resultOk(
+        await owner.command({
+          type: "playLive",
+          sourceId: "screen",
+          deviceId: f.receiver.id,
+        })
       );
       await until(() => !!f.receiver.load()?.hls && uploadRequested(owner));
-      assert.equal((await fetch(f.receiver.load()!.source)).status, 200);
+      assert.equal(await statusOf(fetch(f.receiver.load()!.source)), 200);
       assert.equal(loads(other), before.loads);
       assert.equal(other.load()!.livePeerId, peer);
       assert.equal(
@@ -203,40 +193,32 @@ void test(
         const intruder = await f.connect(device);
         const closed = once(intruder.socket, "close");
         fail(intruder, "screen", uploadRequest(owner)!.uploadId);
+        const code = await firstOf(closed);
         assert.deepEqual(
-          (await closed)[0],
+          code,
           1008,
           "another tab of the same Device has no publisher permission"
         );
         assert.equal(uploadRequested(owner), true);
         assert.equal(owner.state.liveSources?.[0]?.id, "screen");
       }
-      assert.equal(
-        (await owner.command({ type: "endLive", sourceId: "screen" })).ok,
-        true
+      resultOk(await owner.command({ type: "endLive", sourceId: "screen" }));
+      resultOk(
+        await owner.command({
+          type: "publishLive",
+          sourceId: "replacement",
+          uploadToken: f.uploadToken,
+          kind: "screen",
+          audio: true,
+          video: true,
+        })
       );
-      assert.equal(
-        (
-          await owner.command({
-            type: "publishLive",
-            sourceId: "replacement",
-            uploadToken: f.uploadToken,
-            kind: "screen",
-            audio: true,
-            video: true,
-          })
-        ).ok,
-        true
-      );
-      assert.equal(
-        (
-          await owner.command({
-            type: "playLive",
-            sourceId: "replacement",
-            deviceId: f.receiver.id,
-          })
-        ).ok,
-        true
+      resultOk(
+        await owner.command({
+          type: "playLive",
+          sourceId: "replacement",
+          deviceId: f.receiver.id,
+        })
       );
       await until(() => f.receiver.load()?.liveSourceId === "replacement");
       f.receiver.report();
@@ -264,33 +246,27 @@ void test(
 const clock = "The audio input's capture clock was interrupted.";
 async function startSound(f: Fixture) {
   const owner = await f.connect(0);
-  assert.equal(
-    (
-      await owner.command({
-        type: "publishLive",
-        sourceId: "mic",
-        uploadToken: f.uploadToken,
-        kind: "microphone",
-        audio: true,
-        video: false,
-        audioDelivery: "pcm",
-      })
-    ).ok,
-    true
+  resultOk(
+    await owner.command({
+      type: "publishLive",
+      sourceId: "mic",
+      uploadToken: f.uploadToken,
+      kind: "microphone",
+      audio: true,
+      video: false,
+      audioDelivery: "pcm",
+    })
   );
   await f.receiver.command({
     type: "sharing",
     sharing: { audio: true, video: false },
   });
-  assert.equal(
-    (
-      await owner.command({
-        type: "playLive",
-        sourceId: "mic",
-        deviceId: f.receiver.id,
-      })
-    ).ok,
-    true
+  resultOk(
+    await owner.command({
+      type: "playLive",
+      sourceId: "mic",
+      deviceId: f.receiver.id,
+    })
   );
   await until(() => uploadRequested(owner));
   return owner;

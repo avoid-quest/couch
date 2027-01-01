@@ -113,10 +113,8 @@ void test("catalogue cards use public detail links and follow only the next cata
     "href=/movies//2/ aria-label=Next",
     "href=https://private.example/2/ aria-label=Next"
   );
-  assert.equal(
-    (await browseMovies123({}, undefined, fixture(invalid))).nextCursor,
-    undefined
-  );
+  const { nextCursor } = await browseMovies123({}, undefined, fixture(invalid));
+  assert.equal(nextCursor, undefined);
 });
 
 void test("search maps films and seasons and advances a bounded offset", async () => {

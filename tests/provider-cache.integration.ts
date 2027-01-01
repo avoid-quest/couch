@@ -4,6 +4,7 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { createProviders } from "../src/server/providers/index";
 import type { BrowseRequest, ProviderPage } from "../src/shared/providers";
+import { statusOf } from "./values.fixture";
 
 const page: ProviderPage = { items: [], title: "Shared result" };
 const tick = () => nextTurn();
@@ -81,7 +82,8 @@ void test("one caller cancels promptly without canceling the other caller's work
     );
     assert.equal(upstream?.aborted, false);
     gate.resolve(page);
-    assert.deepEqual(await (await right).json(), page);
+    const response = await right;
+    assert.deepEqual(await response.json(), page);
   } finally {
     gate.resolve(page);
     providers.close();
@@ -98,7 +100,7 @@ void test("shared failures leave no negative cache or stuck pending entry", asyn
     gate.reject(new Error("fixture"));
     for (const response of await Promise.all(reads))
       assert.equal(response.status, 502);
-    assert.equal((await providers.handle(request())).status, 200);
+    assert.equal(await statusOf(providers.handle(request())), 200);
     assert.equal(calls, 2);
   } finally {
     providers.close();
@@ -172,8 +174,9 @@ void test("more reads than Core makes at once wait their turn, and all answer", 
     await tick();
     assert.equal(started.length, 13);
     while (running.size) await finish(running.keys().next().value!);
+    const all = await Promise.all(reads);
     assert.deepEqual(
-      (await Promise.all(reads)).map((response) => response.status),
+      all.map((response) => response.status),
       Array.from({ length: 20 }, () => 200)
     );
     assert.deepEqual(
@@ -197,9 +200,9 @@ void test("a read canceled in line asks nobody, and one canceled upstream keeps 
     );
     await tick();
     inLine.abort();
-    assert.equal((await reads[13]!).status, 502);
+    assert.equal(await statusOf(reads[13]!), 502);
     first.abort();
-    assert.equal((await reads[0]!).status, 502);
+    assert.equal(await statusOf(reads[0]!), 502);
     await tick();
     assert.equal(started.length, 13);
     await finish("q0");
@@ -208,7 +211,7 @@ void test("a read canceled in line asks nobody, and one canceled upstream keeps 
     await finish("q1");
     assert.equal(started.at(-1), "q13");
     await finish("q13");
-    assert.equal((await again).status, 200);
+    assert.equal(await statusOf(again), 200);
   } finally {
     providers.close();
   }

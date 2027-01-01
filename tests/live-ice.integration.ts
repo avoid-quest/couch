@@ -12,6 +12,7 @@ import WebSocket from "ws";
 import { createHub } from "../src/server/hub";
 import { liveTurnFromEnvironment } from "../src/server/live-ice";
 import { openStore } from "../src/server/store";
+import { statusOf, bodyOf } from "./values.fixture";
 
 void test("TURN environment configuration is optional and requires a complete TURN URL and credentials", () => {
   assert.equal(liveTurnFromEnvironment({}), undefined);
@@ -68,31 +69,35 @@ void test("TURN credentials reach only admitted paired devices and never public 
       },
     });
   try {
-    assert.equal((await request()).status, 401);
-    assert.equal((await request("invalid")).status, 401);
-    assert.equal((await request(token, "https://foreign.example")).status, 403);
+    assert.equal(await statusOf(request()), 401);
+    assert.equal(await statusOf(request("invalid")), 401);
+    assert.equal(
+      await statusOf(request(token, "https://foreign.example")),
+      403
+    );
     const admitted = await request(token);
     assert.equal(admitted.status, 200);
     assert.equal(admitted.headers.get("cache-control"), "no-store");
     assert.deepEqual(await admitted.json(), [liveTurn]);
-    assert.deepEqual(await (await request(hostToken)).json(), [liveTurn]);
+    const answer = await request(hostToken);
+    assert.deepEqual(await answer.json(), [liveTurn]);
     const discovery = await fetch(`${hub.origin}/api/connection`).then(
       (response) => response.text()
     );
     assert.ok(!discovery.includes(liveTurn.username));
     assert.ok(!discovery.includes(liveTurn.credential));
     assert.equal(
-      (
-        await fetch(`${hub.origin}/api/devices/${id}`, {
+      await statusOf(
+        fetch(`${hub.origin}/api/devices/${id}`, {
           method: "DELETE",
           headers: { Authorization: `Bearer ${hostToken}`, Origin: hub.origin },
         })
-      ).status,
+      ),
       200
     );
-    assert.equal((await request(token)).status, 401);
+    assert.equal(await statusOf(request(token)), 401);
     assert.deepEqual(
-      await (await request(hostToken)).json(),
+      await bodyOf(request(hostToken)),
       [liveTurn],
       "device removal must not change external relay settings"
     );
@@ -107,7 +112,8 @@ void test("TURN credentials reach only admitted paired devices and never public 
     assert.equal(disabled.status, 200);
     const rejected = await request(token);
     assert.equal(rejected.status, 503);
-    assert.ok(!(await rejected.text()).includes(liveTurn.credential));
+    const all = await rejected.text();
+    assert.ok(!all.includes(liveTurn.credential));
   } finally {
     await hub.close();
     await rm(directory, { recursive: true, force: true });
@@ -183,15 +189,13 @@ void test(
         200,
         "normal packaged settings must configure the proven relay route without launch variables"
       );
-      assert.deepEqual(
-        await (await request("/api/live/ice-servers", token)).json(),
-        [relay]
-      );
+      const answer = await request("/api/live/ice-servers", token);
+      assert.deepEqual(await answer.json(), [relay]);
       assert.deepEqual(await waitUpdate(2), [relay]);
       socket.close();
       await once(socket, "close");
       assert.deepEqual(
-        await (await request("/api/settings/live-relay", token)).json(),
+        await bodyOf(request("/api/settings/live-relay", token)),
         {
           relay,
           source: "saved",
@@ -204,15 +208,16 @@ void test(
           body
         );
         assert.equal(refused.status, 403);
-        assert.ok(!(await refused.text()).includes(relay.credential));
+        const all = await refused.text();
+        assert.ok(!all.includes(relay.credential));
       }
       assert.equal(
-        (await request("/api/settings/live-relay", "unpaired")).status,
+        await statusOf(request("/api/settings/live-relay", "unpaired")),
         401
       );
       assert.equal(
-        (
-          await fetch(`${hub.origin}/api/devices/${id}/role`, {
+        await statusOf(
+          fetch(`${hub.origin}/api/devices/${id}/role`, {
             method: "POST",
             headers: {
               Authorization: `Bearer ${hostToken}`,
@@ -220,20 +225,21 @@ void test(
             },
             body: JSON.stringify({ role: "controller" }),
           })
-        ).status,
+        ),
         200
       );
       assert.equal(
-        (await request("/api/settings/live-relay", token)).status,
+        await statusOf(request("/api/settings/live-relay", token)),
         403
       );
       assert.equal(
-        (await request("/api/settings/live-relay", token, { relay: null }))
-          .status,
+        await statusOf(
+          request("/api/settings/live-relay", token, { relay: null })
+        ),
         403
       );
       assert.equal(
-        (await request("/api/live/ice-servers", "invalid")).status,
+        await statusOf(request("/api/live/ice-servers", "invalid")),
         401
       );
       for (const path of ["/api/connection", "/api/health"]) {
@@ -246,7 +252,8 @@ void test(
         relay: { ...relay, urls: "https://invalid.example" },
       });
       assert.equal(invalid.status, 400);
-      assert.ok(!(await invalid.text()).includes(relay.credential));
+      const refusal = await invalid.text();
+      assert.ok(!refusal.includes(relay.credential));
       await hub.close();
       hub = await createHub({
         databasePath,
@@ -255,20 +262,18 @@ void test(
         port: 0,
       });
       assert.deepEqual(
-        await (await request("/api/live/ice-servers", token)).json(),
+        await bodyOf(request("/api/live/ice-servers", token)),
         [relay],
         "restart with no TURN launch configuration retains authenticated ICE"
       );
-      assert.deepEqual(
-        await (await request("/api/settings/live-relay")).json(),
-        {
-          relay,
-          source: "saved",
-        }
-      );
+      assert.deepEqual(await bodyOf(request("/api/settings/live-relay")), {
+        relay,
+        source: "saved",
+      });
       assert.equal(
-        (await request("/api/settings/live-relay", hostToken, { relay: null }))
-          .status,
+        await statusOf(
+          request("/api/settings/live-relay", hostToken, { relay: null })
+        ),
         200
       );
       await hub.close();
@@ -280,7 +285,7 @@ void test(
         liveTurn: relay,
       });
       assert.deepEqual(
-        await (await request("/api/live/ice-servers", token)).json(),
+        await bodyOf(request("/api/live/ice-servers", token)),
         [],
         "saved removal overrides launch defaults"
       );

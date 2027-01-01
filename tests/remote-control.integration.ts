@@ -15,6 +15,7 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
+import { resultOk, resultRefused } from "./hub-authority.fixture";
 import { atOnce, liveFixture } from "./live-input.fixture";
 import { closed, listening } from "./values.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
@@ -152,10 +153,7 @@ void test(
   async () => {
     const f = await fixture();
     try {
-      assert.equal(
-        (await f.phone.command({ type: "control", deviceId: tvId })).ok,
-        true
-      );
+      resultOk(await f.phone.command({ type: "control", deviceId: tvId }));
       await until(() => f.phone.state.controlling === tvId);
       assert.deepEqual(
         f.phone.state.devices?.find((device) => device.id === phoneId)?.sharing,
@@ -168,28 +166,22 @@ void test(
         f.phone.state.outputs?.some((output) => output.deviceId === phoneId),
         false
       );
-      assert.equal(
-        (
-          await f.phone.command(
-            { type: "navigate", key: "down", deviceId: tvId },
-            tvId
-          )
-        ).ok,
-        true
+      resultOk(
+        await f.phone.command(
+          { type: "navigate", key: "down", deviceId: tvId },
+          tvId
+        )
       );
       await until(() =>
         f.tv.messages.some(
           (message) => message.type === "navigation" && message.key === "down"
         )
       );
-      assert.equal(
-        (
-          await f.phone.command(
-            { type: "navigate", key: "menu", deviceId: tvId },
-            tvId
-          )
-        ).ok,
-        true
+      resultOk(
+        await f.phone.command(
+          { type: "navigate", key: "menu", deviceId: tvId },
+          tvId
+        )
       );
       await until(() =>
         f.tv.messages.some(
@@ -218,10 +210,7 @@ void test(
       await until(() => f.phone.socket.readyState === WebSocket.CLOSED);
       const returned = await f.connect(f.phoneToken, phoneId);
       assert.equal(returned.state.controlling, phoneId);
-      assert.equal(
-        (await returned.command({ type: "control", deviceId: tvId })).ok,
-        true
-      );
+      resultOk(await returned.command({ type: "control", deviceId: tvId }));
       await until(() => returned.state.controlling === tvId);
       f.tv.socket.terminate();
       await until(
@@ -230,14 +219,11 @@ void test(
             ?.online === false
       );
       assert.equal(returned.state.controlling, tvId);
-      assert.equal(
-        (
-          await returned.command(
-            { type: "navigate", key: "down", deviceId: tvId },
-            tvId
-          )
-        ).ok,
-        false
+      resultRefused(
+        await returned.command(
+          { type: "navigate", key: "down", deviceId: tvId },
+          tvId
+        )
       );
       await f.connect(f.tvToken, tvId, "&tv=1&audio=1&video=1");
       await until(
@@ -259,10 +245,7 @@ void test(
   async () => {
     const f = await fixture();
     try {
-      assert.equal(
-        (await f.phone.command({ type: "control", deviceId: tvId })).ok,
-        true
-      );
+      resultOk(await f.phone.command({ type: "control", deviceId: tvId }));
       const focus = (field: string, token = "focus1") =>
         f.tv.socket.send(
           JSON.stringify({
@@ -279,17 +262,14 @@ void test(
         text: "Caffè 日本 🍋",
         submit: true,
       } satisfies Action;
-      assert.equal((await f.phone.command(action, tvId)).ok, true);
+      resultOk(await f.phone.command(action, tvId));
       await until(() =>
         f.tv.messages.some((message) => message.type === "text")
       );
-      assert.equal(
-        (await f.phone.command({ ...action, text: "" }, tvId)).ok,
-        true
-      );
+      resultOk(await f.phone.command({ ...action, text: "" }, tvId));
       f.tv.socket.send(JSON.stringify({ type: "textFocus", field: null }));
       await until(() => !f.phone.state.textField);
-      assert.equal((await f.phone.command(action, tvId)).ok, false);
+      resultRefused(await f.phone.command(action, tvId));
       f.phone.socket.send(
         JSON.stringify({
           type: "textFocus",
@@ -301,45 +281,27 @@ void test(
       assert.equal(f.phone.state.textField, null);
       focus("device-name", "name1");
       await until(() => f.phone.state.textField?.token === "name1");
-      assert.equal(
-        (
-          await f.phone.command(
-            { ...action, token: "name1", text: "x".repeat(61) },
-            tvId
-          )
-        ).ok,
-        false
+      resultRefused(
+        await f.phone.command(
+          { ...action, token: "name1", text: "x".repeat(61) },
+          tvId
+        )
       );
-      assert.equal(
-        (await f.phone.command({ type: "control", deviceId: hostId })).ok,
-        true
+      resultOk(await f.phone.command({ type: "control", deviceId: hostId }));
+      resultRefused(await f.phone.command({ ...action, token: "name1" }, tvId));
+      resultRefused(
+        await f.phone.command(
+          { type: "volume", deviceId: tvId, volume: 12 },
+          tvId
+        )
       );
-      assert.equal(
-        (await f.phone.command({ ...action, token: "name1" }, tvId)).ok,
-        false
-      );
-      assert.equal(
-        (
-          await f.phone.command(
-            { type: "volume", deviceId: tvId, volume: 12 },
-            tvId
-          )
-        ).ok,
-        false
-      );
-      assert.equal((await f.phone.command({ type: "stop" }, tvId)).ok, false);
-      assert.equal(
-        (await f.phone.command({ type: "control", deviceId: tvId })).ok,
-        true
-      );
+      resultRefused(await f.phone.command({ type: "stop" }, tvId));
+      resultOk(await f.phone.command({ type: "control", deviceId: tvId }));
       await f.tv.command({
         type: "sharing",
         sharing: { audio: false, video: false },
       });
-      assert.equal(
-        (await f.phone.command({ ...action, token: "name1" }, tvId)).ok,
-        false
-      );
+      resultRefused(await f.phone.command({ ...action, token: "name1" }, tvId));
     } finally {
       await f.close();
     }
@@ -353,26 +315,20 @@ void test(
     const f = await fixture();
     try {
       const entry = (id: string) => ({ id, title: id, source: f.source });
-      assert.equal(
-        (
-          await f.host.command({
-            type: "enqueue",
-            entry: entry("host-item"),
-            playNow: true,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.host.command({
+          type: "enqueue",
+          entry: entry("host-item"),
+          playNow: true,
+        })
       );
-      assert.equal(
-        (
-          await f.tv.command({
-            type: "enqueue",
-            entry: entry("tv-item"),
-            playNow: true,
-            deviceId: tvId,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.tv.command({
+          type: "enqueue",
+          entry: entry("tv-item"),
+          playNow: true,
+          deviceId: tvId,
+        })
       );
       await until(
         () => !!f.tv.state.player.playbackId && !!f.host.state.player.playbackId
@@ -383,10 +339,7 @@ void test(
         id: playback.id,
         outputs: playback.outputs,
       }));
-      assert.equal(
-        (await f.phone.command({ type: "control", deviceId: tvId })).ok,
-        true
-      );
+      resultOk(await f.phone.command({ type: "control", deviceId: tvId }));
       await until(() => f.phone.state.controlling === tvId);
       assert.equal(f.phone.state.player.playbackId, tvPlayback);
       assert.deepEqual(
@@ -396,57 +349,37 @@ void test(
         })),
         outputs
       );
-      assert.equal(
-        (
-          await f.phone.command(
-            { type: "pause", playbackId: hostPlayback, paused: true },
-            tvId
-          )
-        ).ok,
-        false
+      resultRefused(
+        await f.phone.command(
+          { type: "pause", playbackId: hostPlayback, paused: true },
+          tvId
+        )
       );
-      assert.equal(
-        (
-          await f.phone.command(
-            { type: "volume", deviceId: hostId, volume: 12 },
-            tvId
-          )
-        ).ok,
-        false
+      resultRefused(
+        await f.phone.command(
+          { type: "volume", deviceId: hostId, volume: 12 },
+          tvId
+        )
       );
-      assert.equal(
-        (
-          await f.phone.command(
-            { type: "volume", deviceId: tvId, volume: 37 },
-            tvId
-          )
-        ).ok,
-        true
+      resultOk(
+        await f.phone.command(
+          { type: "volume", deviceId: tvId, volume: 37 },
+          tvId
+        )
       );
       await until(
         () =>
           f.phone.state.devices?.find((device) => device.id === tvId)
             ?.volume === 37
       );
-      assert.equal(
-        (await f.phone.command({ type: "play", entryId: "host-item" }, tvId))
-          .ok,
-        false
+      resultRefused(
+        await f.phone.command({ type: "play", entryId: "host-item" }, tvId)
       );
-      assert.equal(
-        (await f.phone.command({ type: "control", deviceId: hostId })).ok,
-        true
-      );
+      resultOk(await f.phone.command({ type: "control", deviceId: hostId }));
       await until(() => f.phone.state.controlling === hostId);
       assert.equal(f.phone.state.player.playbackId, hostPlayback);
-      assert.equal(
-        (
-          await f.phone.command(
-            { type: "stop", playbackId: tvPlayback },
-            hostId
-          )
-        ).ok,
-        false
+      resultRefused(
+        await f.phone.command({ type: "stop", playbackId: tvPlayback }, hostId)
       );
     } finally {
       await f.close();
@@ -475,16 +408,13 @@ void test(
         playNow: true,
         deviceId: tvId,
       });
-      assert.equal(
-        (
-          await f.tv.command({
-            type: "output",
-            deviceId: phoneId,
-            picture: true,
-            level: 50,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.tv.command({
+          type: "output",
+          deviceId: phoneId,
+          picture: true,
+          level: 50,
+        })
       );
       await until(
         () =>
@@ -507,10 +437,7 @@ void test("a TV that closes takes its text field from the Remote at once", async
   const f = await liveFixture();
   try {
     const tv = await f.connect(2, "&tv=1&audio=1&video=1");
-    assert.equal(
-      (await f.receiver.command({ type: "control", deviceId: tv.id })).ok,
-      true
-    );
+    resultOk(await f.receiver.command({ type: "control", deviceId: tv.id }));
     const field = { kind: "find", token: "focus1", value: "" };
     tv.socket.send(JSON.stringify({ type: "textFocus", field }));
     await until(() => f.receiver.state.textField?.token === "focus1");

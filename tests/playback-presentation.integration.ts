@@ -7,6 +7,7 @@ import { openStore } from "../src/server/store";
 import { createSubtitles } from "../src/server/subtitles";
 import type { WebMediaSource } from "../src/server/web-media";
 import type { PlaybackCommand, SessionState } from "../src/shared/protocol";
+import { statusOf } from "./values.fixture";
 
 void test("only explicit starts request a new picture presentation", async () => {
   const store = openStore(":memory:");
@@ -457,7 +458,7 @@ void test("uploaded subtitles survive the retired Stop acknowledgement during ex
       (command) => command.type === "addSubtitle"
     )!;
     const url = new URL(added.source, "http://couch");
-    assert.equal((await subtitles.serve(url)).status, 200);
+    assert.equal(await statusOf(subtitles.serve(url)), 200);
     session.observe({
       ...session.state.player,
       status: "error",
@@ -468,10 +469,10 @@ void test("uploaded subtitles survive the retired Stop acknowledgement during ex
       playbackId: null,
       status: "idle",
     });
-    assert.equal((await subtitles.serve(url)).status, 200);
+    assert.equal(await statusOf(subtitles.serve(url)), 200);
     recovery.resolve(replacement);
     await flush();
-    assert.equal((await subtitles.serve(url)).status, 200);
+    assert.equal(await statusOf(subtitles.serve(url)), 200);
     const load = commands.findLast((command) => command.type === "load")!;
     assert.deepEqual(load.subtitles, [
       { source: added.source, title: "custom.vtt" },

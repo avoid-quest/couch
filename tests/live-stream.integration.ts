@@ -9,7 +9,7 @@ import { test, type TestContext } from "node:test";
 import { WebSocket, WebSocketServer } from "ws";
 
 import { createLiveStreams } from "../src/server/live-stream";
-import { closed } from "./values.fixture";
+import { closed, statusOf, textOf } from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const hasFfmpeg =
@@ -186,9 +186,7 @@ void test(
     assert.equal(uploader.client.readyState, WebSocket.OPEN);
     let playlist = "";
     await until(async () => {
-      playlist = await (
-        await f.streams.response("screen", "stream.m3u8")
-      ).text();
+      playlist = await textOf(f.streams.response("screen", "stream.m3u8"));
       return Number(/#EXT-X-MEDIA-SEQUENCE:(\d+)/.exec(playlist)?.[1]) > 5;
     });
     const segments = playlist
@@ -196,15 +194,15 @@ void test(
       .filter((line) => line.endsWith(".ts"));
     assert.ok(segments.length > 0 && segments.length <= 8);
     assert.equal(
-      (await f.streams.response("screen", "segment-000000000.ts")).status,
+      await statusOf(f.streams.response("screen", "segment-000000000.ts")),
       404
     );
     assert.equal(
-      (await f.streams.response("screen", "../stream.m3u8")).status,
+      await statusOf(f.streams.response("screen", "../stream.m3u8")),
       404
     );
     assert.equal(
-      (await f.streams.response("screen", "stream.m3u8.tmp")).status,
+      await statusOf(f.streams.response("screen", "stream.m3u8.tmp")),
       404
     );
     const segment = await f.streams.response("screen", segments.at(-1)!);
@@ -236,18 +234,18 @@ void test(
     );
     assert.equal(decoded.status, 0, String(decoded.stderr));
     for (const rendition of ["audio", "video"] as const) {
-      const filtered = await (
-        await f.streams.response("screen", "stream.m3u8", rendition)
-      ).text();
+      const response = await f.streams.response(
+        "screen",
+        "stream.m3u8",
+        rendition
+      );
+      const filtered = await response.text();
       const name = filtered
         .split("\n")
         .filter((line) => line.endsWith(".ts"))
         .at(-1)!;
-      const input = Buffer.from(
-        await (
-          await f.streams.response("screen", name, rendition)
-        ).arrayBuffer()
-      );
+      const answer = await f.streams.response("screen", name, rendition);
+      const input = Buffer.from(await answer.arrayBuffer());
       const included = rendition === "audio" ? "a" : "v",
         excluded = rendition === "audio" ? "v" : "a";
       assert.equal(
@@ -290,9 +288,8 @@ void test(
         `${rendition} output must omit the unselected captured track`
       );
       if (rendition === "video") {
-        const combined = Buffer.from(
-          await (await f.streams.response("screen", name)).arrayBuffer()
-        );
+        const response = await f.streams.response("screen", name);
+        const combined = Buffer.from(await response.arrayBuffer());
         assert.equal(
           videoPts(input),
           videoPts(combined),
@@ -311,7 +308,7 @@ void test(
     f.streams.end("screen");
     await f.streams.close();
     assert.equal(
-      (await f.streams.response("screen", "stream.m3u8")).status,
+      await statusOf(f.streams.response("screen", "stream.m3u8")),
       404
     );
     await assert.rejects(access(join(encoder.directory, "av")));
@@ -370,14 +367,15 @@ for (const rate of [10, 60])
       for (let at = 0; at < recording.length; at += 16_384)
         uploader.client.send(recording.subarray(at, at + 16_384));
       await f.streams.ready("misleading-fps", AbortSignal.timeout(10_000));
-      const playlist = await (
-        await f.streams.response("misleading-fps", "stream.m3u8")
-      ).text();
+      const response = await f.streams.response(
+        "misleading-fps",
+        "stream.m3u8"
+      );
+      const playlist = await response.text();
       const name = playlist.split("\n").find((line) => line.endsWith(".ts"))!;
       const seconds = Number(/#EXTINF:([\d.]+)/.exec(playlist)?.[1]);
-      const segment = Buffer.from(
-        await (await f.streams.response("misleading-fps", name)).arrayBuffer()
-      );
+      const answer = await f.streams.response("misleading-fps", name);
+      const segment = Buffer.from(await answer.arrayBuffer());
       const frames = decodedFrames(segment);
       assert.ok(
         Math.abs(frames - seconds * rate) <= 1,
@@ -445,7 +443,7 @@ void test(
     first.client.send("not binary media");
     await until(() => Promise.resolve(f.failures.length === 1));
     await assert.rejects(f.streams.ready("bad"), /isn't shared anymore/);
-    assert.equal((await f.streams.response("bad", "stream.m3u8")).status, 404);
+    assert.equal(await statusOf(f.streams.response("bad", "stream.m3u8")), 404);
     await f.streams.start("gone", { audio: true, video: false });
     const gone = await f.upload("gone");
     gone.client.close();
@@ -489,13 +487,11 @@ void test(
     for (let at = 0; at < recording.length; at += 16_384)
       uploader.client.send(recording.subarray(at, at + 16_384));
     await f.streams.ready("picture", AbortSignal.timeout(10_000));
-    const playlist = await (
-      await f.streams.response("picture", "stream.m3u8")
-    ).text();
+    const response = await f.streams.response("picture", "stream.m3u8");
+    const playlist = await response.text();
     const name = playlist.split("\n").find((line) => line.endsWith(".ts"))!;
-    const bytes = Buffer.from(
-      await (await f.streams.response("picture", name)).arrayBuffer()
-    );
+    const answer = await f.streams.response("picture", name);
+    const bytes = Buffer.from(await answer.arrayBuffer());
     const audio = spawnSync(
       ffmpeg,
       [
@@ -537,9 +533,8 @@ void test(
       ).status,
       0
     );
-    const picture = Buffer.from(
-      await (await f.streams.response("picture", name, "video")).arrayBuffer()
-    );
+    const pictureOnly = await f.streams.response("picture", name, "video");
+    const picture = Buffer.from(await pictureOnly.arrayBuffer());
     assert.equal(
       videoPts(picture),
       videoPts(bytes),

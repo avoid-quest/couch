@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
+import { statusOf } from "./values.fixture";
 
 async function granted(link: string, rendition: string) {
   assert.ok(link.includes(`/${rendition}/`), link);
-  assert.equal((await fetch(link)).status, 200);
+  assert.equal(await statusOf(fetch(link)), 200);
   assert.equal(
-    (await fetch(new URL("segment-000000000.ts", link))).status,
+    await statusOf(fetch(new URL("segment-000000000.ts", link))),
     200
   );
   for (const other of ["av", "audio", "video"].filter(
@@ -15,28 +17,28 @@ async function granted(link: string, rendition: string) {
   )) {
     const forged = link.replace(`/${rendition}/`, `/${other}/`);
     assert.equal(
-      (await fetch(forged)).status,
+      await statusOf(fetch(forged)),
       404,
       "a rendition cannot reuse another rendition's signature"
     );
     assert.equal(
-      (await fetch(new URL("segment-000000000.ts", forged))).status,
+      await statusOf(fetch(new URL("segment-000000000.ts", forged))),
       404
     );
     assert.equal(
-      (await fetch(new URL(`../${other}/stream.m3u8`, link))).status,
+      await statusOf(fetch(new URL(`../${other}/stream.m3u8`, link))),
       404
     );
     assert.equal(
-      (await fetch(new URL(`%2e%2e%2f${other}%2fstream.m3u8`, link))).status,
+      await statusOf(fetch(new URL(`%2e%2e%2f${other}%2fstream.m3u8`, link))),
       404
     );
   }
 }
 async function revoked(link: string) {
-  assert.equal((await fetch(link)).status, 404);
+  assert.equal(await statusOf(fetch(link)), 404);
   assert.equal(
-    (await fetch(new URL("segment-000000000.ts", link))).status,
+    await statusOf(fetch(new URL("segment-000000000.ts", link))),
     404
   );
 }
@@ -52,15 +54,12 @@ void test(
         type: "sharing",
         sharing: { audio: true, video: true },
       });
-      assert.equal(
-        (
-          await f.publisher.command({
-            type: "playLive",
-            sourceId: "screen",
-            deviceId: f.receiver.id,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.publisher.command({
+          type: "playLive",
+          sourceId: "screen",
+          deviceId: f.receiver.id,
+        })
       );
       await until(() => !!f.receiver.load()?.livePeerId);
       f.receiver.socket.send(
@@ -77,16 +76,13 @@ void test(
       await until(() => f.publisher.state.player.status === "playing");
 
       const other = await f.connect(2, "&audio=1&video=1");
-      assert.equal(
-        (
-          await f.publisher.command({
-            type: "output",
-            deviceId: other.id,
-            picture: true,
-            level: 50,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.publisher.command({
+          type: "output",
+          deviceId: other.id,
+          picture: true,
+          level: 50,
+        })
       );
       await until(() => !!other.load()?.livePeerId);
       other.socket.send(
@@ -100,15 +96,12 @@ void test(
       const shared = other.load()!.source;
       await granted(shared, "av");
 
-      assert.equal(
-        (
-          await f.publisher.command({
-            type: "output",
-            deviceId: f.receiver.id,
-            picture: false,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.publisher.command({
+          type: "output",
+          deviceId: f.receiver.id,
+          picture: false,
+        })
       );
       await until(() => f.receiver.load()!.source.includes("/audio/"));
       const audio = f.receiver.load()!.source;
@@ -116,25 +109,23 @@ void test(
       await revoked(av);
       await granted(shared, "av");
       assert.equal(
-        (await fetch(audio.replace(`/${f.receiver.id}/`, `/${other.id}/`)))
-          .status,
+        await statusOf(
+          fetch(audio.replace(`/${f.receiver.id}/`, `/${other.id}/`))
+        ),
         404
       );
       assert.equal(
-        (await fetch(audio.replace(`/${f.receiver.id}/`, "/core/"))).status,
+        await statusOf(fetch(audio.replace(`/${f.receiver.id}/`, "/core/"))),
         404
       );
 
-      assert.equal(
-        (
-          await f.publisher.command({
-            type: "output",
-            deviceId: f.receiver.id,
-            picture: true,
-            level: 0,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.publisher.command({
+          type: "output",
+          deviceId: f.receiver.id,
+          picture: true,
+          level: 0,
+        })
       );
       await until(() => f.receiver.load()!.source.includes("/video/"));
       const video = f.receiver.load()!.source;
@@ -143,25 +134,19 @@ void test(
       await revoked(av);
       await granted(shared, "av");
 
-      assert.equal(
-        (await f.publisher.command({ type: "inSync", inSync: true })).ok,
-        true
-      );
+      resultOk(await f.publisher.command({ type: "inSync", inSync: true }));
       await until(() => !!f.receiver.load()?.follow && !!other.load()?.follow);
       await granted(f.receiver.load()!.source, "video");
       await granted(other.load()!.source, "video");
       await revoked(shared);
       await revoked(audio);
-      assert.equal(
-        (
-          await f.publisher.command({
-            type: "output",
-            deviceId: f.receiver.id,
-            picture: false,
-            level: 50,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.publisher.command({
+          type: "output",
+          deviceId: f.receiver.id,
+          picture: false,
+          level: 50,
+        })
       );
       await revoked(video);
       assert.equal(

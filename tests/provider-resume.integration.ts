@@ -15,10 +15,10 @@ import type {
   QueueEntry,
 } from "../src/shared/protocol";
 import type { HistoryItem } from "../src/shared/viewing";
-import { present } from "./values.fixture";
+import { present, statusOf, bodyOf } from "./values.fixture";
 
 async function readHistory(response: Response) {
-  const { items }: { items: HistoryItem[] } = await response.json();
+  const { items } = await bodyOf<{ items: HistoryItem[] }>(response);
   return items;
 }
 
@@ -84,7 +84,8 @@ for (const source of [
           new Request("http://couch.local/api/progress/history"),
           false
         );
-        const history = present((await readHistory(response))[0]);
+        const [first] = await readHistory(response);
+        const history = present(first);
         assert.equal(history.url, url);
         assert.equal(history.mediaId, mediaId);
         assert.ok(!("source" in history));
@@ -278,14 +279,15 @@ void test("history selection validates context and preserves profile, authorizat
       { collection, source: url },
     ]) {
       assert.equal(
-        (await request({ selection })).status,
+        await statusOf(request({ selection })),
         400,
         JSON.stringify(selection)
       );
     }
     assert.equal(
-      (await request({ selection: { collection }, profileId: "old-profile" }))
-        .status,
+      await statusOf(
+        request({ selection: { collection }, profileId: "old-profile" })
+      ),
       409
     );
     let checks = 0;
@@ -296,7 +298,7 @@ void test("history selection validates context and preserves profile, authorizat
     assert.equal(denied.status, 403);
     assert.equal(checks, 1);
     assert.equal(
-      (await request({ selection: { collection } })).status,
+      await statusOf(request({ selection: { collection } })),
       409,
       "A new occurrence still needs queue capacity"
     );
@@ -307,7 +309,7 @@ void test("history selection validates context and preserves profile, authorizat
     );
     assert.equal(commands.length, 0);
     assert.equal(
-      (await request({})).status,
+      await statusOf(request({})),
       200,
       "Ordinary history may reuse its existing occurrence in a full queue"
     );
@@ -526,10 +528,10 @@ function seriesCouch(entries: (after: QueueEntry) => QueueEntry[]) {
         session.observe({ ...report, status: "ended", position: 1500 });
       else void session.command({ type: "stop" });
     },
-    held: async () =>
-      (await readHistory(await ask("history?unfinished"))).map(
-        ({ title, position }) => [title, position]
-      ),
+    held: async () => {
+      const all = await readHistory(await ask("history?unfinished"));
+      return all.map(({ title, position }) => [title, position]);
+    },
     close: () => {
       session.close();
       store.close();
@@ -579,10 +581,9 @@ void test("an episode that never gets past its first moment leaves its series wh
     assert.deepEqual(await couch.held(), [["Episode 4", 700]]);
     void couch.session.command({ type: "stop" });
     assert.deepEqual(await couch.held(), [["Episode 4", 700]]);
+    const all = await readHistory(await couch.ask("history"));
     assert.deepEqual(
-      (await readHistory(await couch.ask("history"))).map(
-        ({ title }: { title: string }) => title
-      ),
+      all.map(({ title }: { title: string }) => title),
       ["Episode 4"]
     );
   } finally {
@@ -595,9 +596,8 @@ void test("the next episode leaves Continue at Remove, and Undo brings it back",
   try {
     await couch.play(episode(1), 1400, "ended");
     const next = encodeURIComponent(playbackMediaId(episode(2))!);
-    const { item }: { item: HistoryItem } = await (
-      await couch.ask(next)
-    ).json();
+    const response = await couch.ask(next);
+    const { item } = await bodyOf<{ item: HistoryItem }>(response);
     assert.equal(item.title, "Episode 2");
     const undo = couch.remove(episode(2));
     assert.deepEqual(await couch.held(), []);

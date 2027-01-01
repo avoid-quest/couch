@@ -8,6 +8,7 @@ import { Identity } from "@sonn-audio/node-sendspin";
 
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
+import { statusOf, bodyOf } from "./values.fixture";
 
 const hostToken = "h".repeat(64);
 async function fixture(
@@ -58,27 +59,26 @@ void test("an admin switches TV mode through the Couch app; others can't", async
       }),
   });
   try {
-    assert.equal(
-      (
-        await fetch(`${f.hub.origin}/api/connection`).then((response) =>
-          response.json()
-        )
-      ).tvModeChangeable,
-      true
+    const { tvModeChangeable } = await bodyOf<{ tvModeChangeable: boolean }>(
+      fetch(`${f.hub.origin}/api/connection`)
     );
+    assert.equal(tvModeChangeable, true);
     assert.equal(
-      (await f.post("/api/settings/tv-mode", "unpaired", { enabled: true }))
-        .status,
+      await statusOf(
+        f.post("/api/settings/tv-mode", "unpaired", { enabled: true })
+      ),
       401
     );
     assert.equal(
-      (await f.post("/api/settings/tv-mode", f.controller, { enabled: true }))
-        .status,
+      await statusOf(
+        f.post("/api/settings/tv-mode", f.controller, { enabled: true })
+      ),
       403
     );
     assert.equal(
-      (await f.post("/api/settings/tv-mode", f.admin, { enabled: "yes" }))
-        .status,
+      await statusOf(
+        f.post("/api/settings/tv-mode", f.admin, { enabled: "yes" })
+      ),
       400
     );
     assert.deepEqual(requests, [], "refused requests never reach the app");
@@ -88,8 +88,9 @@ void test("an admin switches TV mode through the Couch app; others can't", async
     assert.equal(admitted.status, 200);
     assert.deepEqual(await admitted.json(), { enabled: true });
     assert.equal(
-      (await f.post("/api/settings/tv-mode", hostToken, { enabled: false }))
-        .status,
+      await statusOf(
+        f.post("/api/settings/tv-mode", hostToken, { enabled: false })
+      ),
       200
     );
     assert.deepEqual(requests, [true, false]);
@@ -101,39 +102,40 @@ void test("an admin switches TV mode through the Couch app; others can't", async
 void test("Share on network is admin-managed, and a demoted admin loses it", async () => {
   const f = await fixture();
   try {
+    const response = await fetch(`${f.hub.origin}/api/settings/sharing`, {
+      headers: { Authorization: `Bearer ${f.controller}` },
+    });
     assert.deepEqual(
-      await (
-        await fetch(`${f.hub.origin}/api/settings/sharing`, {
-          headers: { Authorization: `Bearer ${f.controller}` },
-        })
-      ).json(),
+      await response.json(),
       { enabled: true },
       "every paired device reads it"
     );
     assert.equal(
-      (await f.post("/api/settings/sharing", f.controller, { enabled: false }))
-        .status,
+      await statusOf(
+        f.post("/api/settings/sharing", f.controller, { enabled: false })
+      ),
       403
     );
     assert.equal(
-      (
-        await f.post(`/api/devices/${f.adminId}/role`, hostToken, {
+      await statusOf(
+        f.post(`/api/devices/${f.adminId}/role`, hostToken, {
           role: "controller",
         })
-      ).status,
+      ),
       200
     );
     assert.equal(
-      (await f.post("/api/settings/sharing", f.admin, { enabled: false }))
-        .status,
+      await statusOf(
+        f.post("/api/settings/sharing", f.admin, { enabled: false })
+      ),
       403
     );
     assert.equal(
-      (
-        await f.post(`/api/devices/${f.adminId}/role`, hostToken, {
+      await statusOf(
+        f.post(`/api/devices/${f.adminId}/role`, hostToken, {
           role: "administrator",
         })
-      ).status,
+      ),
       200
     );
     const off = await f.post("/api/settings/sharing", f.admin, {
@@ -142,14 +144,16 @@ void test("Share on network is admin-managed, and a demoted admin loses it", asy
     assert.equal(off.status, 200);
     assert.deepEqual(await off.json(), { enabled: false });
     assert.equal(
-      (await f.post("/api/settings/sharing", f.admin, { enabled: true }))
-        .status,
+      await statusOf(
+        f.post("/api/settings/sharing", f.admin, { enabled: true })
+      ),
       503,
       "only the host turns sharing back on"
     );
     assert.equal(
-      (await f.post("/api/settings/sharing", hostToken, { enabled: true }))
-        .status,
+      await statusOf(
+        f.post("/api/settings/sharing", hostToken, { enabled: true })
+      ),
       200
     );
   } finally {
@@ -166,47 +170,45 @@ void test("Live audio settings are the host's and admins': controllers can't rea
     });
   try {
     assert.equal(
-      (await f.post(path, "unpaired", { settings: { codec: "pcm" } })).status,
+      await statusOf(f.post(path, "unpaired", { settings: { codec: "pcm" } })),
       401
     );
     assert.equal(
-      (await f.post(path, f.controller, { settings: { codec: "pcm" } })).status,
+      await statusOf(
+        f.post(path, f.controller, { settings: { codec: "pcm" } })
+      ),
       403
     );
-    assert.equal((await read(f.controller)).status, 403);
-    assert.equal(
-      (await read(f.admin).then((response) => response.json())).codec,
-      "auto",
-      "a refused change leaves the default"
-    );
+    assert.equal(await statusOf(read(f.controller)), 403);
+    const { codec } = await bodyOf<{ codec: string }>(read(f.admin));
+    assert.equal(codec, "auto", "a refused change leaves the default");
     for (const settings of [{ codec: "flac" }, {}, null])
-      assert.equal((await f.post(path, f.admin, { settings })).status, 400);
+      assert.equal(await statusOf(f.post(path, f.admin, { settings })), 400);
     const saved = await f.post(path, f.admin, {
       settings: { codec: "pcm", minBufferMs: 400 },
     });
     assert.equal(saved.status, 200);
     assert.deepEqual(await saved.json(), { codec: "pcm" });
     assert.equal(
-      (await f.post(path, hostToken, { settings: { codec: "opus" } })).status,
+      await statusOf(f.post(path, hostToken, { settings: { codec: "opus" } })),
       200
     );
     assert.equal(
-      (
-        await f.post(`/api/devices/${f.adminId}/role`, hostToken, {
+      await statusOf(
+        f.post(`/api/devices/${f.adminId}/role`, hostToken, {
           role: "controller",
         })
-      ).status,
+      ),
       200
     );
     assert.equal(
-      (await f.post(path, f.admin, { settings: { codec: "pcm" } })).status,
+      await statusOf(f.post(path, f.admin, { settings: { codec: "pcm" } })),
       403,
       "a demoted admin loses them"
     );
-    assert.equal(
-      (await read(hostToken).then((response) => response.json())).codec,
-      "opus"
-    );
+    const last = await read(hostToken);
+    const kept = await bodyOf<{ codec: string }>(last);
+    assert.equal(kept.codec, "opus");
   } finally {
     await f.close();
   }

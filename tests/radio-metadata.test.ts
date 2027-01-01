@@ -40,7 +40,8 @@ test("everybody who asks at once shares one read, and the next one is new", asyn
   const [one, other] = await Promise.all([get(), get()]);
   expect(one).toBe(other);
   expect(one.programme?.title).toBe("First");
-  expect((await get()).programme?.title).toBe("Second");
+  const { programme } = await get();
+  expect(programme?.title).toBe("Second");
   expect(reads()).toBe(2);
 });
 
@@ -99,12 +100,14 @@ test("a show stays while reads fail, until it ends, and a broken station is aske
 test("waits as long as a busy station asks, and asks at once when the network is back", async () => {
   const busy = new RateLimited({ message: "busy", retryAfterMs: 5 * MINUTE });
   const { expire, get, reads } = station(busy, show("Back"));
-  expect((await get()).retryAt).toBe(NOW + 5 * MINUTE);
+  const { retryAt } = await get();
+  expect(retryAt).toBe(NOW + 5 * MINUTE);
   setSystemTime(NOW + 4 * MINUTE);
   await get();
   expect(reads()).toBe(1);
   expire();
-  expect((await get()).programme?.title).toBe("Back");
+  const { programme } = await get();
+  expect(programme?.title).toBe("Back");
 });
 
 test("a show and the ones after it have their picture in every size, when there are several", async () => {
@@ -127,5 +130,6 @@ test("a show and the ones after it have their picture in every size, when there 
     artworkUrl: images[0]!.url,
     images,
   });
-  expect((await get()).programme).not.toHaveProperty("images");
+  const { programme } = await get();
+  expect(programme).not.toHaveProperty("images");
 });

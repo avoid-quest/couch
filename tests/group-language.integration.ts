@@ -7,6 +7,7 @@ import { test, type TestContext } from "node:test";
 
 import { checkHelper, helper, startHelpers } from "../src/server/helpers";
 import type { MediaTrack, PlaybackCommand } from "../src/shared/protocol";
+import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
 import { closed, listening } from "./values.fixture";
 
@@ -74,15 +75,12 @@ async function fixture(t: TestContext, preference = "en") {
     checkHelper("mpv"),
   ]);
   assert.deepEqual(checked[0], { status: "fulfilled", value: executable });
-  assert.equal(
-    (
-      await f.receiver.command({
-        type: "preferences",
-        profileId: f.receiver.state.activeProfile.id,
-        preferences: { audioLanguage: preference },
-      })
-    ).ok,
-    true
+  resultOk(
+    await f.receiver.command({
+      type: "preferences",
+      profileId: f.receiver.state.activeProfile.id,
+      preferences: { audioLanguage: preference },
+    })
   );
   const other = await f.connect(2, "&audio=1&video=1");
   await f.speaker(2);
@@ -154,16 +152,13 @@ void test(
       speed: 1.5,
     });
     await until(() => f.receiver.state.player.position === 13);
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "track",
-          playbackId: original.playbackId,
-          kind: "audio",
-          index: 1,
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.receiver.command({
+        type: "track",
+        playbackId: original.playbackId,
+        kind: "audio",
+        index: 1,
+      })
     );
     f.receiver.report({
       status: "paused",
@@ -174,14 +169,11 @@ void test(
       speed: 1.5,
     });
     await until(() => f.receiver.state.player.status === "paused");
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "enqueue",
-          entry: { id: "next", title: "Next", source: f.source },
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.receiver.command({
+        type: "enqueue",
+        entry: { id: "next", title: "Next", source: f.source },
+      })
     );
     const queue = f.receiver.state.queue.map((entry) => entry.id),
       playback = f.receiver.state.playback;
@@ -212,15 +204,12 @@ void test(
       "the group must reject unsupported track-switch commands"
     );
     assert.match(trackReply.error!, /can't be changed here/);
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "pause",
-          playbackId: original.playbackId,
-          paused: false,
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.receiver.command({
+        type: "pause",
+        playbackId: original.playbackId,
+        paused: false,
+      })
     );
     await until(
       () =>
@@ -232,15 +221,12 @@ void test(
       "takeover must decode the explicitly selected Italian stream"
     );
     let before = f.invocations().length;
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "seek",
-          playbackId: original.playbackId,
-          position: 23,
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.receiver.command({
+        type: "seek",
+        playbackId: original.playbackId,
+        position: 23,
+      })
     );
     await until(() => f.invocations().length > before);
     assert.equal(
@@ -250,15 +236,12 @@ void test(
     );
     assert.ok(f.invocations().at(-1)!.includes("23"));
     before = f.invocations().length;
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "speed",
-          playbackId: original.playbackId,
-          speed: 1.25,
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.receiver.command({
+        type: "speed",
+        playbackId: original.playbackId,
+        speed: 1.25,
+      })
     );
     await until(() => f.invocations().length > before);
     assert.equal(
@@ -267,29 +250,23 @@ void test(
       "decoder restart must retain explicit audio selection"
     );
     assert.match(f.invocations().at(-1)!.join(" "), /atempo=1\.25/);
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "pause",
-          playbackId: original.playbackId,
-          paused: true,
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.receiver.command({
+        type: "pause",
+        playbackId: original.playbackId,
+        paused: true,
+      })
     );
     await until(() => f.receiver.state.player.status === "paused");
     const position = f.receiver.state.player.position;
     const previous = f.receiver.load();
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "output",
-          deviceId: f.other.id,
-          picture: false,
-          level: 0,
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.receiver.command({
+        type: "output",
+        deviceId: f.other.id,
+        picture: false,
+        level: 0,
+      })
     );
     await until(
       () =>
@@ -326,14 +303,11 @@ void test(
       speed: 1.25,
       tracks: tracks(1),
     });
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "next",
-          playbackId: original.playbackId,
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.receiver.command({
+        type: "next",
+        playbackId: original.playbackId,
+      })
     );
     await until(
       () =>
@@ -362,34 +336,28 @@ void test(
   { timeout: 15_000 },
   async (t) => {
     const f = await fixture(t, "it");
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "enqueue",
-          entry: {
-            id: "seed",
-            title: "Seed",
-            source: `${f.hub.origin}/api/health`,
-          },
-          playNow: true,
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.receiver.command({
+        type: "enqueue",
+        entry: {
+          id: "seed",
+          title: "Seed",
+          source: `${f.hub.origin}/api/health`,
+        },
+        playNow: true,
+      })
     );
     await until(() => !!f.receiver.load());
     f.receiver.report();
     await until(() => f.receiver.state.player.status === "playing");
     await f.joinGroup();
-    assert.equal(
-      (
-        await f.receiver.command({
-          type: "output",
-          deviceId: f.receiver.id,
-          picture: false,
-          level: 80,
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.receiver.command({
+        type: "output",
+        deviceId: f.receiver.id,
+        picture: false,
+        level: 80,
+      })
     );
     const before = f.invocations().length;
     await f.play();

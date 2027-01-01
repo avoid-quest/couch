@@ -65,6 +65,29 @@ export async function connects(address: string) {
   }
 }
 
+export async function firstOf(event: Promise<unknown[]>) {
+  const [first] = await event;
+  return first;
+}
+
+export async function statusOf<Status>(answer: Promise<{ status: Status }>) {
+  const { status } = await answer;
+  return status;
+}
+
+export async function textOf(answer: Promise<Response>) {
+  const response = await answer;
+  return response.text();
+}
+
+export async function bodyOf<Shape>(
+  answer: Body | Promise<Body>
+): Promise<Shape> {
+  const response = await answer;
+  // oxlint-disable-next-line typescript/no-unsafe-return -- JSON has no type, and what a test reads of it, it also compares.
+  return response.json();
+}
+
 export async function answerTo(request: ClientRequest) {
   const answered = Promise.withResolvers<IncomingMessage>();
   request.once("response", answered.resolve);

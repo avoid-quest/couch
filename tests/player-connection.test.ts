@@ -242,9 +242,8 @@ test("sharing that ends while live sharing still loads opens no picker and no mi
   await sharing.end();
   current = sharer;
   for (const { resolve } of answers) resolve(sharer);
-  expect((await Promise.allSettled(begun)).map(({ status }) => status)).toEqual(
-    ["rejected", "rejected"]
-  );
+  const all = await Promise.allSettled(begun);
+  expect(all.map(({ status }) => status)).toEqual(["rejected", "rejected"]);
   expect(happened).toEqual(["load live", "load live"]);
   const next = sharing.start({} as never);
   answers.at(-1)!.resolve(sharer);

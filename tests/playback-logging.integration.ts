@@ -19,7 +19,8 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
-import { listening } from "./values.fixture";
+import { resultOk } from "./hub-authority.fixture";
+import { listening, statusOf } from "./values.fixture";
 import { withState } from "./whole-state.fixture";
 
 async function until(predicate: () => boolean) {
@@ -148,20 +149,17 @@ async function fixture(t: TestContext, name = "Test TV") {
       return tv.state;
     },
     start: async () => {
-      assert.equal(
-        (
-          await tv.command({
-            type: "enqueue",
-            entry: {
-              id: "film",
-              title: "Film",
-              source: `${hub.origin}/api/health?token=synthetic-direct-secret`,
-            },
-            playNow: true,
-            deviceId,
-          })
-        ).ok,
-        true
+      resultOk(
+        await tv.command({
+          type: "enqueue",
+          entry: {
+            id: "film",
+            title: "Film",
+            source: `${hub.origin}/api/health?token=synthetic-direct-secret`,
+          },
+          playNow: true,
+          deviceId,
+        })
       );
       await until(() => tv.commands.some((command) => command.type === "load"));
       return tv.commands.find((command) => command.type === "load")!.playbackId;
@@ -186,7 +184,8 @@ void test(
         "Input refused\u0085for\u009bdevice\u2028line\u2029paragraph\nhttps://media.example/path?sig=synthetic-signed-secret https://synthetic-user:synthetic-password@auth.example/private http://direct.example/file?key=synthetic-direct-secret " +
         "x".repeat(400),
     });
-    assert.equal((await f.barrier()).ok, true);
+    const { ok } = await f.barrier();
+    assert.equal(ok, true);
     const errors = f.errors();
     assert.equal(errors.length, 1);
     const line = errors[0]!;
@@ -331,11 +330,12 @@ void test(
     });
     await until(() => f.commands.some((command) => command.type === "load"));
     const load = f.commands.find((command) => command.type === "load")!;
-    const playlist = await (await fetch(load.source)).text();
+    const answer = await fetch(load.source);
+    const playlist = await answer.text();
     const next = playlist
       .split("\n")
       .filter((line) => line && !line.startsWith("#"))[1]!;
-    const ask = async () => assert.equal((await fetch(next)).status, 404);
+    const ask = async () => assert.equal(await statusOf(fetch(next)), 404);
     const { playbackId } = load;
     f.report({ playbackId, status: "playing" });
     await f.barrier();

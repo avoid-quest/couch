@@ -268,18 +268,18 @@ void test("Live PCM at 48 kHz leaves with its capture block, before the encoder 
   skipUs = 250_000;
   write(128, 0.25);
   write(128, 0.375);
+  const all = await sent();
   assert.deepEqual(
-    (await sent()).map(({ at, data }) => [at, data.length / 4]),
+    all.map(({ at, data }) => [at, data.length / 4]),
     [
       [1_013_333, 128],
       [1_266_000, 2 * 128],
     ]
   );
   write(1024);
-  assert.deepEqual(
-    (await sent()).map(({ data }) => data.length / 4),
-    [1024]
-  );
+  const [later, ...none] = await sent();
+  assert.equal(later && later.data.length / 4, 1024);
+  assert.deepEqual(none, []);
   source.write({
     generation: "mono",
     sampleRate: 48000,

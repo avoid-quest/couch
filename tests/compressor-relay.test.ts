@@ -39,9 +39,8 @@ test("Direct media needs no relay when off, but Web Audio requires CORS-readable
   expect(new URL(readable.source).pathname).toContain(
     "/api/relay/playing/bytes/"
   );
-  expect(await (await relay.serve(new Request(readable.source))).text()).toBe(
-    "audio"
-  );
+  const response = await relay.serve(new Request(readable.source));
+  expect(await response.text()).toBe("audio");
   await relay.close();
 });
 
@@ -69,9 +68,8 @@ test("compressed HLS protects every segment and key even when its playlist allow
     AbortSignal.timeout(3000),
     true
   );
-  const playlist = await (
-    await relay.serve(new Request(readable.source))
-  ).text();
+  const response = await relay.serve(new Request(readable.source));
+  const playlist = await response.text();
   const urls = [
     ...playlist.matchAll(/https:\/\/couch\.example\/api\/relay\/[^\s"]+/g),
   ].map((match) => match[0]);

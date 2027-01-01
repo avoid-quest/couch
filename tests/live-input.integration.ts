@@ -8,7 +8,9 @@ import WebSocket from "ws";
 
 import { openStore } from "../src/server/store";
 import { parseCommand } from "../src/server/validation";
+import { resultRefused, resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
+import { statusOf, bodyOf } from "./values.fixture";
 import type { WholeMessage } from "./whole-state.fixture";
 
 const rejectedUpload = (url: string, origin: string) => {
@@ -33,26 +35,25 @@ void test(
   async () => {
     const f = await liveFixture();
     try {
-      assert.equal(
-        (await (await f.api("/api/connection")).json()).player,
-        "idle"
-      );
+      const told = async () => {
+        const connection = await f.api("/api/connection");
+        const { player } = await bodyOf<{ player: string }>(connection);
+        return player;
+      };
+      assert.equal(await told(), "idle");
       await f.publish("screen");
       assert.equal(f.publisher.state.playbacks?.length, 0);
       assert.equal(
-        (await (await f.api("/api/connection")).json()).player,
+        await told(),
         "playing",
         "native update guards must see a publisher even without receivers"
       );
-      assert.equal(
-        (
-          await f.publisher.command({
-            type: "playLive",
-            sourceId: "screen",
-            deviceId: f.receiver.id,
-          })
-        ).ok,
-        false
+      resultRefused(
+        await f.publisher.command({
+          type: "playLive",
+          sourceId: "screen",
+          deviceId: f.receiver.id,
+        })
       );
       assert.equal(
         JSON.stringify(f.receiver.state).includes(f.uploadToken),
@@ -89,20 +90,15 @@ void test(
         403
       );
       const sameDevice = await f.connect(0);
-      assert.equal(
-        (await sameDevice.command({ type: "endLive", sourceId: "screen" })).ok,
-        false
+      resultRefused(
+        await sameDevice.command({ type: "endLive", sourceId: "screen" })
       );
-      assert.equal(
-        (await f.receiver.command({ type: "endLive", sourceId: "screen" })).ok,
-        false
+      resultRefused(
+        await f.receiver.command({ type: "endLive", sourceId: "screen" })
       );
       f.publisher.socket.terminate();
       await until(() => !f.receiver.state.liveSources?.length);
-      assert.equal(
-        (await (await f.api("/api/connection")).json()).player,
-        "idle"
-      );
+      assert.equal(await told(), "idle");
       assert.equal(
         await rejectedUpload(
           f.uploadUrl("screen", f.uploadToken),
@@ -124,7 +120,7 @@ const newest = async (link: string) => {
   return {
     playlist: response.status,
     segment,
-    status: segment ? (await fetch(new URL(segment, link))).status : 0,
+    status: segment ? await statusOf(fetch(new URL(segment, link))) : 0,
   };
 };
 const after = async (link: string, segment = "") => {
@@ -173,15 +169,12 @@ void test(
       const other = await f.connect(2, "&audio=1&video=1"),
         removed = await f.connect(3, "&audio=1&video=1");
       await f.speaker(1);
-      assert.equal(
-        (
-          await f.publisher.command({
-            type: "playLive",
-            sourceId: "screen",
-            deviceId: removed.id,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.publisher.command({
+          type: "playLive",
+          sourceId: "screen",
+          deviceId: removed.id,
+        })
       );
       await until(() => !!removed.load());
       const direct = removed.load()!;
@@ -189,21 +182,15 @@ void test(
       assert.equal(direct.source, "");
       assert.equal(direct.hls, undefined);
       removed.report();
-      assert.equal(
-        (await f.publisher.command({ type: "inSync", inSync: true })).ok,
-        true
-      );
+      resultOk(await f.publisher.command({ type: "inSync", inSync: true }));
       for (const client of [f.receiver, other])
-        assert.equal(
-          (
-            await f.publisher.command({
-              type: "output",
-              deviceId: client.id,
-              level: 50,
-              picture: true,
-            })
-          ).ok,
-          true
+        resultOk(
+          await f.publisher.command({
+            type: "output",
+            deviceId: client.id,
+            level: 50,
+            picture: true,
+          })
         );
       const screens = [removed, f.receiver, other];
       await until(() =>
@@ -229,12 +216,15 @@ void test(
         "Core's decoder reads its own link"
       );
       assert.equal(
-        (await fetch(saved.replace(`/${removed.id}/`, `/${f.receiver.id}/`)))
-          .status,
+        await statusOf(
+          fetch(saved.replace(`/${removed.id}/`, `/${f.receiver.id}/`))
+        ),
         404
       );
       assert.equal(
-        (await fetch(receiving.replace(`/${f.receiver.id}/`, "/core/"))).status,
+        await statusOf(
+          fetch(receiving.replace(`/${f.receiver.id}/`, "/core/"))
+        ),
         404
       );
       const before = await newest(saved),
@@ -256,10 +246,10 @@ void test(
           )
       );
       const fresh = await after(receiving, before.segment);
-      assert.equal((await fetch(saved)).status, 404);
-      assert.equal((await fetch(new URL(fresh.segment!, saved))).status, 404);
+      assert.equal(await statusOf(fetch(saved)), 404);
+      assert.equal(await statusOf(fetch(new URL(fresh.segment!, saved))), 404);
       assert.equal(fresh.status, 200);
-      assert.equal((await after(watching, before.segment)).status, 200);
+      assert.equal(await statusOf(after(watching, before.segment)), 200);
       const heard = f.heard(1);
       await until(() => f.heard(1) > heard);
       assert.deepEqual(
@@ -276,11 +266,10 @@ void test(
         );
 
       clearInterval(feeding);
-      assert.equal(
-        (await f.publisher.command({ type: "endLive", sourceId: "screen" })).ok,
-        true
+      resultOk(
+        await f.publisher.command({ type: "endLive", sourceId: "screen" })
       );
-      assert.equal((await fetch(receiving)).status, 404);
+      assert.equal(await statusOf(fetch(receiving)), 404);
     } finally {
       responses.unsubscribe(observe);
       clearInterval(feeding);
@@ -307,36 +296,27 @@ void test(
       });
       await until(() => !!f.receiver.load());
       const load = f.receiver.load()!;
-      assert.equal(
-        (
-          await f.publisher.command({
-            type: "pause",
-            playbackId: load.playbackId,
-            paused: true,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.publisher.command({
+          type: "pause",
+          playbackId: load.playbackId,
+          paused: true,
+        })
       );
       const preferences = f.publisher.state.preferences;
-      assert.equal(
-        (
-          await f.publisher.command({
-            type: "audioDelay",
-            playbackId: load.playbackId,
-            delay: 0.08,
-          })
-        ).ok,
-        false
+      resultRefused(
+        await f.publisher.command({
+          type: "audioDelay",
+          playbackId: load.playbackId,
+          delay: 0.08,
+        })
       );
-      assert.equal(
-        (
-          await f.publisher.command({
-            type: "speed",
-            playbackId: load.playbackId,
-            speed: 2,
-          })
-        ).ok,
-        false
+      resultRefused(
+        await f.publisher.command({
+          type: "speed",
+          playbackId: load.playbackId,
+          speed: 2,
+        })
       );
       assert.deepEqual(
         f.publisher.state.preferences,
@@ -369,8 +349,9 @@ void test(
         saved.close();
       }
       assert.equal(
-        (await f.api("/api/playlists", { name: "Next", scope: "upNext" }))
-          .status,
+        await statusOf(
+          f.api("/api/playlists", { name: "Next", scope: "upNext" })
+        ),
         201
       );
       const stops = () =>
@@ -421,19 +402,16 @@ void test(
       await f.publisher.command({ type: "playsOn", deviceId: f.receiver.id });
       const playback = f.publisher.state.playback,
         outputs = f.publisher.state.outputs;
-      assert.equal(
-        (
-          await f.publisher.command({
-            type: "enqueue",
-            entry: {
-              id: "normal",
-              title: "Normal",
-              source: `${f.hub.origin}/api/health`,
-            },
-            playNow: true,
-          })
-        ).ok,
-        true
+      resultOk(
+        await f.publisher.command({
+          type: "enqueue",
+          entry: {
+            id: "normal",
+            title: "Normal",
+            source: `${f.hub.origin}/api/health`,
+          },
+          playNow: true,
+        })
       );
       assert.equal(f.publisher.state.playback, playback);
       assert.deepEqual(f.publisher.state.outputs, outputs);

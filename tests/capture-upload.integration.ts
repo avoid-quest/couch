@@ -6,7 +6,13 @@ import { test } from "node:test";
 import WebSocket from "ws";
 
 import { directUploadHeader } from "../src/shared/capture";
+import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
+
+const typeOf = async (found: Promise<{ type: string }>) => {
+  const { type } = await found;
+  return type;
+};
 
 void test(
   "PCM upload belongs to one authenticated current publication request",
@@ -16,20 +22,17 @@ void test(
     const uploads: WebSocket[] = [];
     try {
       const host = await fixture.connect(-1);
-      assert.equal(
-        (
-          await host.command({
-            type: "publishLive",
-            sourceId: "audio-upload",
-            uploadToken: fixture.uploadToken,
-            kind: "microphone",
-            audio: true,
-            video: false,
-            intent: "live",
-            audioDelivery: "pcm",
-          })
-        ).ok,
-        true
+      resultOk(
+        await host.command({
+          type: "publishLive",
+          sourceId: "audio-upload",
+          uploadToken: fixture.uploadToken,
+          kind: "microphone",
+          audio: true,
+          video: false,
+          intent: "live",
+          audioDelivery: "pcm",
+        })
       );
       await until(() =>
         host.messages.some(
@@ -73,7 +76,8 @@ void test(
         socket.send(JSON.stringify({ type: "clock", clientUs: 1000 }));
         return promise;
       };
-      assert.equal((await exchange(first)).type, "clock");
+      const { type } = await exchange(first);
+      assert.equal(type, "clock");
       const duplicate = await open();
       const [code] = await once(duplicate, "close");
       assert.equal(
@@ -81,8 +85,9 @@ void test(
         1008,
         "a second active upload cannot reset this source's encoder"
       );
+      const { type: kind } = await exchange(first);
       assert.equal(
-        (await exchange(first)).type,
+        kind,
         "clock",
         "duplicate refusal does not poison its owner"
       );
@@ -90,7 +95,7 @@ void test(
       await once(first, "close");
       const replacement = await open();
       assert.equal(
-        (await exchange(replacement)).type,
+        await typeOf(exchange(replacement)),
         "clock",
         "closed ownership releases for replacement"
       );
@@ -122,7 +127,7 @@ void test(
       const ticket = await direct();
       assert.notEqual(new URL(ticket).port, url.port);
       const own = await open(ticket);
-      assert.equal((await exchange(own)).type, "clock");
+      assert.equal(await typeOf(exchange(own)), "clock");
       await assert.rejects(
         once(new WebSocket(ticket), "open"),
         "a ticket admits one connection"
@@ -134,7 +139,7 @@ void test(
         1008,
         "a second ticket cannot take over the source's upload"
       );
-      assert.equal((await exchange(own)).type, "clock");
+      assert.equal(await typeOf(exchange(own)), "clock");
       const older = await direct(),
         next = await direct();
       own.close();
@@ -144,7 +149,7 @@ void test(
         "an older ticket no longer counts"
       );
       const reader = await open(next);
-      assert.equal((await exchange(reader)).type, "clock");
+      assert.equal(await typeOf(exchange(reader)), "clock");
       const unused = await direct();
       const closed = once(reader, "close");
       await host.command({ type: "endLive", sourceId: "audio-upload" });

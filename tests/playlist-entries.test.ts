@@ -9,6 +9,7 @@ import {
 } from "../src/server/playlists";
 import { openDatabase } from "../src/server/sqlite";
 import type { SavedPlaylist } from "../src/shared/playlists";
+import { statusOf, bodyOf } from "./values.fixture";
 
 afterEach(() => {
   setSystemTime();
@@ -83,9 +84,9 @@ test("what plays starts a list or joins one, once, and what a device shares join
       "Pelota",
       "A mix",
     ]);
-    expect((await add("mix", both.playlist!.revision)).status).toBe(409);
-    expect((await add("shared", both.playlist!.revision)).status).toBe(400);
-    expect((await add("gone", both.playlist!.revision)).status).toBe(404);
+    expect(await statusOf(add("mix", both.playlist!.revision))).toBe(409);
+    expect(await statusOf(add("shared", both.playlist!.revision))).toBe(400);
+    expect(await statusOf(add("gone", both.playlist!.revision))).toBe(404);
   } finally {
     lists.close();
     rmSync(folder, { recursive: true });
@@ -112,25 +113,31 @@ test("an evening is saved whole, named by the day it began, and can be named aft
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    return (await playlists.handle(request)).json();
+    const response = await playlists.handle(request);
+    const { playlist } = await bodyOf<{ playlist: SavedPlaylist }>(response);
+    return playlist;
   };
   setSystemTime(new Date(2026, 11, 31, 23, 30));
-  const { playlist } = await send("", {});
+  const playlist = await send("", {});
   expect(playlist.name).toBe("31 December");
-  expect(playlist.entries.map(({ title }: { title: string }) => title)).toEqual(
-    ["played", "playing", "waiting"]
-  );
-  expect((await send("", {})).playlist.id, "a second press").toBe(playlist.id);
+  expect(playlist.entries.map(({ title }) => title)).toEqual([
+    "played",
+    "playing",
+    "waiting",
+  ]);
+  const again = await send("", {});
+  expect(again.id, "a second press").toBe(playlist.id);
   evening.push(song("later"));
   setSystemTime(new Date(2027, 0, 1, 4, 30));
-  expect((await send("", {})).playlist.name).toBe("31 December 2");
+  const night = await send("", {});
+  expect(night.name).toBe("31 December 2");
   evening.push(song("tomorrow"));
   setSystemTime(new Date(2027, 0, 1, 12));
-  expect((await send("", {})).playlist.name).toBe("1 January");
+  const day = await send("", {});
+  expect(day.name).toBe("1 January");
   const rename = { operation: "rename", revision: 1, name: "New Year" };
-  expect((await send(`/${playlist.id}`, rename)).playlist.name).toBe(
-    "New Year"
-  );
+  const renamed = await send(`/${playlist.id}`, rename);
+  expect(renamed.name).toBe("New Year");
   playlists.close();
 });
 

@@ -7,6 +7,7 @@ import {
   matchesHidden,
   type HiddenRule,
 } from "../src/shared/hidden";
+import { statusOf } from "./values.fixture";
 
 const request = (path: string, method = "GET", body?: unknown) =>
   new Request(`http://couch.test${path}`, {
@@ -57,9 +58,8 @@ test("Core keeps hidden items and words, once each, until one is removed", async
       })
     );
     expect(changes).toBe(2);
-    const listed = (await (
-      await hidden.handle(request("/api/hidden"))
-    ).json()) as {
+    const response = await hidden.handle(request("/api/hidden"));
+    const listed = (await response.json()) as {
       rules: HiddenRule[];
     };
     expect(listed.rules.map((item) => item.label).sort()).toEqual([
@@ -68,31 +68,32 @@ test("Core keeps hidden items and words, once each, until one is removed", async
     ]);
 
     expect(
-      (
-        await hidden.handle(
+      await statusOf(
+        hidden.handle(
           request("/api/hidden", "POST", {
             rule: { kind: "word", value: "  " },
           })
         )
-      ).status
+      )
     ).toBe(400);
     expect(
-      (
-        await hidden.handle(
+      await statusOf(
+        hidden.handle(
           request("/api/hidden", "POST", {
             rule: { kind: "channel", value: "x" },
           })
         )
-      ).status
+      )
     ).toBe(400);
 
     expect(
-      (await hidden.handle(request(`/api/hidden/${rule.id}`, "DELETE"))).status
+      await statusOf(hidden.handle(request(`/api/hidden/${rule.id}`, "DELETE")))
     ).toBe(200);
     expect(changes).toBe(3);
+    const answer = await hidden.handle(request("/api/hidden"));
     expect(
       (
-        (await (await hidden.handle(request("/api/hidden"))).json()) as {
+        (await answer.json()) as {
           rules: HiddenRule[];
         }
       ).rules.map((item) => item.label)
@@ -108,18 +109,18 @@ test("a removed device can't read or change what's hidden", async () => {
     const removed = () => {
       throw new ControllerError("This device was removed. Pair again.", 401);
     };
-    expect((await hidden.handle(request("/api/hidden"), removed)).status).toBe(
+    expect(await statusOf(hidden.handle(request("/api/hidden"), removed))).toBe(
       401
     );
     expect(
-      (
-        await hidden.handle(
+      await statusOf(
+        hidden.handle(
           request("/api/hidden", "POST", {
             rule: { kind: "word", value: "x" },
           }),
           removed
         )
-      ).status
+      )
     ).toBe(401);
   } finally {
     hidden.close();
@@ -160,13 +161,12 @@ test("a word rule matches the same on a device in any locale", async () => {
   };
   const hidden = createHidden({ databasePath: ":memory:", onChange: () => {} });
   try {
-    const { rule } = (await (
-      await hidden.handle(
-        request("/api/hidden", "POST", {
-          rule: { kind: "word", value: "I", label: "I" },
-        })
-      )
-    ).json()) as { rule: HiddenRule };
+    const response = await hidden.handle(
+      request("/api/hidden", "POST", {
+        rule: { kind: "word", value: "I", label: "I" },
+      })
+    );
+    const { rule } = (await response.json()) as { rule: HiddenRule };
     expect(rule.value).toBe("i");
     expect(
       matchesHidden([rule], {

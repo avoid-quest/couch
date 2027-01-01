@@ -170,6 +170,10 @@ export async function authorityFixture(
   };
 }
 
-export function resultOk(result: Extract<ServerMessage, { type: "result" }>) {
-  assert.equal(result.ok, true, result.error ?? "");
-}
+type CommandResult = Extract<ServerMessage, { type: "result" }>;
+export const resultOk = (result: CommandResult, why = result.error ?? "") =>
+  assert.equal(result.ok, true, why);
+export const resultRefused = (
+  result: CommandResult,
+  why = "Core took a command it should refuse"
+) => assert.equal(result.ok, false, why);

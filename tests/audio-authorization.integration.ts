@@ -14,8 +14,9 @@ import {
 } from "@sonn-audio/node-sendspin";
 import { WebSocket } from "ws";
 
+import { resultOk } from "./hub-authority.fixture";
 import { liveFixture, until } from "./live-input.fixture";
-import { answerTo } from "./values.fixture";
+import { answerTo, statusOf, firstOf } from "./values.fixture";
 
 void test(
   "rebinding a paired ID refuses its old control and capture upload while host windows stay connected",
@@ -35,36 +36,31 @@ void test(
     const otherHost = await f.connect(f.identities.length - 1);
     for (const window of [host, otherHost]) {
       assert.equal(window.socket.readyState, WebSocket.OPEN);
-      assert.equal(
-        (
-          await window.command({
-            type: "sharing",
-            sharing: { audio: true, video: false },
-          })
-        ).ok,
-        true
+      resultOk(
+        await window.command({
+          type: "sharing",
+          sharing: { audio: true, video: false },
+        })
       );
     }
-    assert.equal(
-      (
-        await f.publisher.command({
-          type: "publishLive",
-          sourceId: "rebound-capture",
-          uploadToken: f.uploadToken,
-          kind: "microphone",
-          audio: true,
-          video: false,
-          audioDelivery: "pcm",
-        })
-      ).ok,
-      true
+    resultOk(
+      await f.publisher.command({
+        type: "publishLive",
+        sourceId: "rebound-capture",
+        uploadToken: f.uploadToken,
+        kind: "microphone",
+        audio: true,
+        video: false,
+        audioDelivery: "pcm",
+      })
     );
     const capture = await f.streamCapture(f.publisher, "rebound-capture");
     t.after(() => capture.stop());
     const clock = once(capture.upload, "message");
     capture.upload.send(JSON.stringify({ type: "clock", clientUs: 1 }));
+    const message = await firstOf(clock);
     assert.equal(
-      JSON.parse(String((await clock)[0])).type,
+      JSON.parse(String(message)).type,
       "clock",
       "the upload reaches the worker before rebinding"
     );
@@ -74,7 +70,7 @@ void test(
     const rebound = await f.connect(0);
     assert.equal(rebound.id, identity.id);
     assert.equal(
-      (await f.api("/api/devices/me")).status,
+      await statusOf(f.api("/api/devices/me")),
       200,
       "rebinding preserves the token"
     );
@@ -97,14 +93,11 @@ void test(
     );
     for (const window of [host, otherHost]) {
       assert.equal(window.socket.readyState, WebSocket.OPEN);
-      assert.equal(
-        (
-          await window.command({
-            type: "sharing",
-            sharing: { audio: true, video: false },
-          })
-        ).ok,
-        true
+      resultOk(
+        await window.command({
+          type: "sharing",
+          sharing: { audio: true, video: false },
+        })
       );
     }
     const refused = new WebSocket(capture.upload.url, { origin: f.hub.origin });
@@ -154,7 +147,7 @@ void test(
     );
     assert.equal(player.isConnected, true);
     assert.equal(
-      (await f.api("/api/settings/sharing", { enabled: false })).status,
+      await statusOf(f.api("/api/settings/sharing", { enabled: false })),
       200
     );
     await until(() => !player.isConnected);
@@ -240,7 +233,7 @@ void test(
     });
     assert.equal(paired.status, 200);
     assert.equal(
-      (await f.api("/api/devices/me")).status,
+      await statusOf(f.api("/api/devices/me")),
       401,
       "the old bearer token is already invalid"
     );
@@ -281,7 +274,7 @@ void test(
       "the cookie is host-only and lasts for the browser session"
     );
     assert.equal(
-      (await authorize({ Origin: "https://evil.example" })).status,
+      await statusOf(authorize({ Origin: "https://evil.example" })),
       403
     );
     const wrongHost = await answerTo(
@@ -295,7 +288,7 @@ void test(
     );
     assert.equal(wrongHost.statusCode, 403);
     assert.equal(
-      (await authorize({ Authorization: "Bearer invalid" })).status,
+      await statusOf(authorize({ Authorization: "Bearer invalid" })),
       401
     );
     const secure = await answerTo(
@@ -343,12 +336,12 @@ void test(
       );
     }
     assert.equal(
-      (
-        await fetch(`${f.hub.origin}/api/devices/${identity.id}`, {
+      await statusOf(
+        fetch(`${f.hub.origin}/api/devices/${identity.id}`, {
           method: "DELETE",
           headers: { Authorization: `Bearer ${"h".repeat(64)}` },
         })
-      ).status,
+      ),
       200
     );
     assert.equal(

@@ -35,6 +35,7 @@ import type {
 } from "../src/shared/protocol";
 import { aliveMessage } from "../src/shared/protocol";
 import { executableName, nodeExecutables } from "./executable.fixture";
+import { resultOk } from "./hub-authority.fixture";
 import { withState, type WholeMessage } from "./whole-state.fixture";
 
 export async function until(predicate: () => boolean) {
@@ -477,18 +478,15 @@ setInterval(() => {}, 1000);
         kind: "screen" | "system-audio" | "microphone" = "screen",
         audio = true
       ) => {
-        assert.equal(
-          (
-            await publisher.command({
-              type: "publishLive",
-              sourceId,
-              uploadToken,
-              kind,
-              audio,
-              video: kind === "screen",
-            })
-          ).ok,
-          true
+        resultOk(
+          await publisher.command({
+            type: "publishLive",
+            sourceId,
+            uploadToken,
+            kind,
+            audio,
+            video: kind === "screen",
+          })
         );
       },
       speaker: async (

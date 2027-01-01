@@ -87,9 +87,8 @@ test("a player's rules hold for every redirect, and a header it lost never comes
   };
   const back = ["https://cdn.test/a", "http://rai.test/b"];
   let sent = redirectingSite(...back);
-  expect((await guarded(2)("https://rai.test/", { headers })).url).toBe(
-    "https://rai.test/b"
-  );
+  const landed = await guarded(2)("https://rai.test/", { headers });
+  expect(landed.url).toBe("https://rai.test/b");
   expect(sent.map(({ headers }) => [...headers.keys()])).toEqual([
     ["authorization", "cookie", "range"],
     [],

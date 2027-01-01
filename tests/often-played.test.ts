@@ -7,6 +7,7 @@ import { createProviders } from "../src/server/providers";
 import { openStore } from "../src/server/store";
 import type { QueueEntry } from "../src/shared/protocol";
 import type { ProviderItem } from "../src/shared/providers";
+import { bodyOf } from "./values.fixture";
 
 const day = 24 * 60 * 60_000;
 const today = Date.parse("2026-12-31T12:00:00Z");
@@ -35,8 +36,10 @@ function house() {
   const often = createOftenPlayed(store, () => time);
   return {
     pass: (ms: number) => void (time += ms),
-    often: async (saved: ProviderItem[] = []) =>
-      (await often(saved)).map(({ title, url }) => [title, url]),
+    often: async (saved: ProviderItem[] = []) => {
+      const all = await often(saved);
+      return all.map(({ title, url }) => [title, url]);
+    },
     items: often,
     store,
     play(
@@ -152,7 +155,8 @@ test("a Played that can't be read once leaves New what is saved, and is read aga
   );
   expect(await often([])).toEqual([]);
   isBroken = false;
-  expect((await often([])).map(({ title }) => title)).toEqual(["calm"]);
+  const all = await often([]);
+  expect(all.map(({ title }) => title)).toEqual(["calm"]);
   close();
 });
 
@@ -170,7 +174,8 @@ test("saving what the house plays often keeps its new episodes in New, and what 
         body: JSON.stringify({ item }),
       })
     );
-    return (await answer.json()).item.id;
+    const { item: kept } = await bodyOf<{ item: { id: string } }>(answer);
+    return kept.id;
   };
   let time = today;
   let listed = ["old"];
@@ -199,7 +204,8 @@ test("saving what the house plays often keeps its new episodes in New, and what 
     const answer = await newest.handle(
       new Request("http://couch.test/api/new")
     );
-    return (await answer.json()).items.map(({ title }: ProviderItem) => title);
+    const { items } = await bodyOf<{ items: ProviderItem[] }>(answer);
+    return items.map(({ title }) => title);
   };
   await look();
   await settled.promise;
