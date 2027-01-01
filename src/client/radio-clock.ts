@@ -8,18 +8,20 @@ export function useRadioBoundaryClock(
   programme?: Pick<RadioProgrammeDetails, "start" | "end" | "expiresAt"> | null
 ) {
   const [now, setNow] = useState(() => Date.now());
-  const turns = [
-    programme?.expiresAt,
-    programme?.start,
-    programme?.end,
-    ...guides.flatMap(({ live, programmes }) => [
-      live?.expiresAt,
-      ...programmes.flatMap(({ start, end }) => [start, end]),
-    ]),
-  ];
-  const next = Math.min(
-    ...turns.filter((at): at is number => at !== undefined && at > now)
-  );
+  let next = Infinity;
+  const turn = (at?: number) => {
+    if (at !== undefined && at > now) next = Math.min(next, at);
+  };
+  turn(programme?.expiresAt);
+  turn(programme?.start);
+  turn(programme?.end);
+  for (const { live, programmes } of guides) {
+    turn(live?.expiresAt);
+    for (const { start, end } of programmes) {
+      turn(start);
+      turn(end);
+    }
+  }
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A timer waits for the next show to start or end.
   useEffect(() => {
     if (!Number.isFinite(next)) return;
