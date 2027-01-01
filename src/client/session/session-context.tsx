@@ -416,7 +416,7 @@ export function SessionGate({ children }: PropsWithChildren) {
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The app says when this computer's addresses change.
   useEffect(() => {
     if (localHost)
-      return couchApp!.onAddresses((urls) =>
+      return couchApp?.onAddresses((urls) =>
         setHost((current) => (current ? { ...current, urls } : current))
       );
   }, [localHost]);
@@ -429,9 +429,9 @@ export function SessionGate({ children }: PropsWithChildren) {
 
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The app starts Core on this computer, and says where it is.
   useEffect(() => {
-    if (!localHost) return;
+    if (!localHost || !couchApp) return;
     let disposed = false;
-    void couchApp!
+    void couchApp
       .connection()
       .then((info) => {
         if (disposed) return;
@@ -565,12 +565,13 @@ export function SessionGate({ children }: PropsWithChildren) {
         const removal = await command(pinned, targetDeviceId);
         const after = readObservation();
         if (
+          after &&
           current() &&
           attempt === commandAttempt.current &&
           choosesHere(action, before, after)
         )
           setRequestedChooser(
-            `${after!.playback}:here:${++chooserRequests.current}`
+            `${after.playback}:here:${++chooserRequests.current}`
           );
         if (before && current() && attempt === commandAttempt.current) {
           const undoable =

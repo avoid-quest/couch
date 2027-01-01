@@ -335,6 +335,8 @@ const filterLabels: Record<Filter, string> = {
   error: "Can't play",
   offline: "Off",
 };
+const isFilter = (name: string): name is Filter =>
+  Object.hasOwn(filterLabels, name);
 const filtersOf = (row: Row): Filter[] => [
   ...(row.picture.on ? ["picture" as const] : []),
   ...(row.level.sound ? ["sound" as const] : []),
@@ -348,7 +350,8 @@ const filtersOf = (row: Row): Filter[] => [
   ...(!row.device.online ? ["offline" as const] : []),
 ];
 export const counts = (rows: Row[]) =>
-  (Object.keys(filterLabels) as Filter[])
+  Object.keys(filterLabels)
+    .filter(isFilter)
     .map((filter) => ({
       filter,
       label: filterLabels[filter],

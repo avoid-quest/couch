@@ -39,12 +39,12 @@ function SessionRouter() {
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The router asks its routes again who this is and what they may show.
   useLayoutEffect(() => {
     void router.invalidate();
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- The routes read all of this from the router's context.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Another Couch or another person gets other answers.
   }, [queryClient, viewer]);
   return (
     <RouterProvider
       router={router}
-      context={{ queryClient, identity, localHost, connected, isLive }}
+      context={{ identity, localHost, connected, isLive }}
     />
   );
 }

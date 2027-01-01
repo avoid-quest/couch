@@ -61,7 +61,9 @@ export function LiveRelaySettings({
     },
   });
   const [draft, setDraft] = useState<LiveRelay | null>(null);
-  const relay = draft ?? query.data?.relay ?? emptyRelay;
+  const ownRelay = local.data?.relay;
+  const savedRelay = query.data?.relay;
+  const relay = draft ?? savedRelay ?? emptyRelay;
   const checking = useRef<AbortController | null>(null);
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A check of the relay ends with the page.
   useEffect(() => () => checking.current?.abort(), []);
@@ -113,8 +115,8 @@ export function LiveRelaySettings({
         ? "Starting the bundled relay…"
         : local.data?.status === "waiting"
           ? "It starts once this Couch is shared on the network."
-          : local.data && !local.data.enabled && query.data?.relay
-            ? query.data.source === "environment"
+          : local.data && !local.data.enabled && savedRelay
+            ? query.data?.source === "environment"
               ? "Using an external relay from launch settings."
               : "Using the saved external relay."
             : undefined;
@@ -160,8 +162,8 @@ export function LiveRelaySettings({
           >
             <Button
               variant="secondary"
-              disabled={!connected || !local.data.relay || check.isPending}
-              onClick={() => check.mutate(local.data!.relay!)}
+              disabled={!connected || !ownRelay || check.isPending}
+              onClick={() => ownRelay && check.mutate(ownRelay)}
             >
               {check.isPending ? "Checking…" : "Check relay"}
             </Button>
@@ -243,17 +245,15 @@ export function LiveRelaySettings({
               <Button
                 type="button"
                 variant="secondary"
-                disabled={
-                  busy || !!draft || !query.data?.relay || local.data?.enabled
-                }
-                onClick={() => check.mutate(query.data!.relay!)}
+                disabled={busy || !!draft || !savedRelay || local.data?.enabled}
+                onClick={() => savedRelay && check.mutate(savedRelay)}
               >
                 {check.isPending ? "Checking…" : "Check external relay"}
               </Button>
               <Button
                 type="button"
                 variant="ghost"
-                disabled={busy || !query.data?.relay}
+                disabled={busy || !savedRelay}
                 onClick={() => {
                   check.reset();
                   save.mutate(null);

@@ -408,7 +408,6 @@ export async function mountUiAudit(
     routeTree,
     history: createMemoryHistory({ initialEntries: ["/"] }),
     context: {
-      queryClient: client,
       identity: gate.identity,
       localHost: false,
       connected: true,

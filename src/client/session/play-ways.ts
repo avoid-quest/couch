@@ -138,8 +138,9 @@ export function tickChannel(
   id: string,
   channel: "picture" | "sound"
 ): Ticks {
-  const tick = ticks.get(id)!,
-    next = { ...tick, [channel]: !tick[channel] };
+  const tick = ticks.get(id);
+  if (!tick) return ticks;
+  const next = { ...tick, [channel]: !tick[channel] };
   const others = [...ticks].filter(([other]) => other !== id);
   return new Map(next.picture || next.sound ? [...others, [id, next]] : others);
 }

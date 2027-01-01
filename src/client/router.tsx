@@ -6,7 +6,6 @@ import { routeTree } from "./routeTree.gen";
 export const router = createRouter({
   routeTree,
   context: {
-    queryClient: undefined!,
     identity: null,
     localHost: false,
     connected: false,
