@@ -9,6 +9,7 @@ import { SetupQr } from "@/components/SetupQr";
 import { deviceId, saveLocalDeviceName } from "@/session/device-id";
 import type { Credentials } from "@/session/session";
 import { useSessionGate } from "@/session/session-context";
+import { useStateFor } from "@/state-for";
 
 import { defaultDeviceName, UNNAMED_COUCH } from "../../../shared/devices";
 import { Onboarding } from "./Onboarding";
@@ -40,34 +41,42 @@ export function FirstRun({ credentials }: { credentials: Credentials }) {
   });
   const busy = finish.isPending || leave.isPending;
   const isShared = details?.remoteControlEnabled;
+  const { mutate: startSharing } = share;
+  const sharesByItself =
+    device.isNew &&
+    connected &&
+    isShared === false &&
+    share.isIdle &&
+    leave.isIdle;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A new Couch goes on the network once Core answers.
   useEffect(() => {
-    if (
-      device.isNew &&
-      connected &&
-      isShared === false &&
-      share.isIdle &&
-      leave.isIdle
-    )
-      share.mutate();
-  }, [connected, isShared]);
+    if (sharesByItself) startSharing();
+  }, [sharesByItself, startSharing]);
+  const isWaiting = share.isError && !busy;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A timer asks Core again.
   useEffect(() => {
-    if (!share.isError || busy) return;
-    const again = setTimeout(() => share.mutate(), againMs);
-    return () => clearTimeout(again);
-  }, [share.isError, share.submittedAt, busy]);
+    if (!isWaiting) return;
+    const again = setInterval(() => startSharing(), againMs);
+    return () => clearInterval(again);
+  }, [isWaiting, startSharing]);
   const isUnnamed = state?.installationName === UNNAMED_COUCH;
   const name = useMutation({ mutationFn: saveLocalDeviceName });
+  const { mutate: saveName } = name;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core says that this Couch has no name yet.
   useEffect(() => {
-    if (isUnnamed) name.mutate(defaultDeviceName(deviceId()));
-  }, [isUnnamed]);
+    if (isUnnamed) saveName(defaultDeviceName(deviceId()));
+  }, [isUnnamed, saveName]);
   const joined = state?.devices?.findLast((item) => item.id !== deviceId());
   const isPlayingHere = !!state?.playbacks?.some(
     ({ running, outputs }) =>
       running && outputs.some((output) => output.deviceId === deviceId())
   );
+  const isSetUp = isPlayingHere && finish.isIdle;
+  const { mutate: finishSetup } = finish;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Somebody started something here from a phone, so the setup is over.
   useEffect(() => {
-    if (isPlayingHere && finish.isIdle) finish.mutate();
-  }, [isPlayingHere]);
+    if (isSetUp) finishSetup();
+  }, [isSetUp, finishSetup]);
   const error = name.error ?? finish.error ?? leave.error ?? shareError;
   const failure = <Problem error={error} />;
   if (joined)
@@ -184,8 +193,7 @@ function CouchName({
   name: string;
   onSave: (name: string) => Promise<unknown>;
 }) {
-  const [draft, setDraft] = useState(name);
-  useEffect(() => setDraft(name), [name]);
+  const [draft, setDraft] = useStateFor(name, () => name);
   const save = () => {
     if (!draft.trim()) setDraft(name);
     else if (draft.trim() !== name)

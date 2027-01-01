@@ -1,13 +1,14 @@
 import { Button, NowPlayingBar } from "@avoid.quest/ui";
 import { useRouter } from "@tanstack/react-router";
 import { WifiOffIcon } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
 import { deviceName, TRY_AGAIN } from "@/copy";
 import { cn } from "@/lib/utils";
 import { reloadAppShell } from "@/register-sw";
 import { useSessionGate } from "@/session/session-context";
+import { useStateFor } from "@/state-for";
 import { close, currentLine, hold, onLine, type Line } from "@/toasts";
 
 import { returnLostFocus } from "./bottom-bar";
@@ -26,28 +27,34 @@ const isLong = 5_000;
 function useConnectionLine(): Shown | undefined {
   const { status, state, details, localHost, reconnect } = useSessionGate();
   const isLost = status === "reconnecting" || status === "server-unavailable";
-  const [stage, setStage] = useState<"moment" | "lost" | "long">("moment");
-  const [tries, setTries] = useState(0);
+  const [tries, setTries] = useStateFor(isLost, () => 0);
+  const [stage, setStage] = useStateFor<"moment" | "lost" | "long">(
+    `${isLost} ${tries}`,
+    () => (tries ? "lost" : "moment")
+  );
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Timers count how long a page in sight has been without Couch.
   useEffect(() => {
-    setStage(tries ? "lost" : "moment");
-    if (!isLost) return setTries(0);
+    if (!isLost) return;
     let timers: ReturnType<typeof setTimeout>[] = [];
     const count = () => {
-      timers.forEach(clearTimeout);
-      timers = [];
-      if (document.hidden) return setStage("moment");
       timers = [
         setTimeout(() => setStage("lost"), settles),
         setTimeout(() => setStage("long"), isLong),
       ];
     };
-    count();
-    document.addEventListener("visibilitychange", count);
+    const turn = () => {
+      timers.forEach(clearTimeout);
+      if (document.hidden) setStage("moment");
+      else count();
+    };
+    if (!document.hidden) count();
+    document.addEventListener("visibilitychange", turn);
     return () => {
       timers.forEach(clearTimeout);
-      document.removeEventListener("visibilitychange", count);
+      document.removeEventListener("visibilitychange", turn);
     };
-  }, [isLost, tries]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Try again counts from the start.
+  }, [isLost, tries, setStage]);
   const name = deviceName(state?.installationName ?? details?.name);
   if (status === "build-mismatch")
     return {
@@ -228,6 +235,7 @@ function LineRow({
   const router = useRouter();
   const row = useRef<HTMLDivElement>(null);
   const cameFrom = useRef<HTMLElement | null>(null);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A line that goes lets go of its own clock.
   useEffect(
     () => () => {
       hold("pointer", false);

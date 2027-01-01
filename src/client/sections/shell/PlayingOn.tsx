@@ -37,6 +37,7 @@ export function PlayingOn({
   const playHereToo = usePlayHereToo();
   const { title, artwork, from } = useShownItem(playback);
   const [isBlocked, setIsBlocked] = useState(false);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser says when it lets no sound out.
   useEffect(() => onBlocked(setIsBlocked), []);
   const isPaused = playback.status === "paused";
   const own = playback.outputs.find(

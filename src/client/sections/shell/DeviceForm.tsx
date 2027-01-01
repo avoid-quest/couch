@@ -22,15 +22,16 @@ export default function DeviceForm() {
   const [address, setAddress] = useState(device?.address ?? "");
   const [confirm, setConfirm] = useState<string | null>(null);
   const [forgetting, setForgetting] = useState<string | null>(null);
-  const [names] = useState(targetNames);
+  const names = targetNames();
   useNavigation(() => {});
   if (!device) return null;
-  const selectRemote = async (
-    target: string,
-    confirmed = !device.localSetupComplete
-  ) => {
+  const selectRemote = async (target: string, isConfirmed = false) => {
     try {
-      await device.choose("remote", target, confirmed);
+      await device.choose(
+        "remote",
+        target,
+        isConfirmed || !device.localSetupComplete
+      );
     } catch (reason) {
       const text = message(reason);
       if (text.startsWith("confirmation-required:")) {

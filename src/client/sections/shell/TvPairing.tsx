@@ -1,6 +1,6 @@
 import { Button, CouchMark, Spinner } from "@avoid.quest/ui";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useId, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, type ReactNode } from "react";
 
 import { ApiError } from "@/api/client";
 import { DidntLoad } from "@/components/Problem";
@@ -73,15 +73,19 @@ export function TvPairing({
     retry: false,
     gcTime: 0,
   });
+  const { token, installationId } = poll.data ?? {};
+  const enter = useEffectEvent(join);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core says between two polls that somebody let this TV in.
   useEffect(() => {
-    const { token, installationId } = poll.data ?? {};
     if (token && installationId)
-      join({ origin: pairingOrigin, token, installationId });
-  }, [poll.data]);
+      enter({ origin: pairingOrigin, token, installationId });
+  }, [pairingOrigin, token, installationId]);
+  const { refetch: askForCode } = request;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core says between two polls that it no longer knows the code.
   useEffect(() => {
     if (poll.error instanceof ApiError && poll.error.status === 404)
-      void request.refetch();
-  }, [poll.error]);
+      void askForCode();
+  }, [poll.error, askForCode]);
   const name = details?.name ?? "Couch";
   const base = new URL(details?.urls?.[0] ?? pairingOrigin);
   const link = code && `${base.origin}/pair/tv?code=${code}`;

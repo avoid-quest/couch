@@ -15,6 +15,7 @@ import { useRadioBoundaryClock } from "@/radio-clock";
 import { useSave } from "@/sections/saved/save";
 import { useShell } from "@/sections/shell/shell-context";
 import { useSessionGate } from "@/session/session-context";
+import { useStateFor } from "@/state-for";
 
 import {
   isRadio,
@@ -89,6 +90,26 @@ export function useOnAir(enabled = true, recent: RadioStation[] = []) {
           : (station.tags?.slice(0, 2) ?? []))
       ),
   };
+}
+
+export function useFirstStations<Station extends Pick<RadioStation, "id">>({
+  pending,
+  stations,
+  show,
+}: {
+  pending: boolean;
+  stations: Station[];
+  show: (id: string) => unknown;
+}) {
+  const answered = pending ? undefined : stations.length > 0;
+  const [first] = useStateFor(answered, () =>
+    pending
+      ? undefined
+      : stations
+          .toSorted((a, b) => Number(!show(a.id)) - Number(!show(b.id)))
+          .slice(0, 3)
+  );
+  return first;
 }
 
 export function useStationMenu() {

@@ -1,4 +1,4 @@
-import { act, createElement } from "react";
+import { act, createElement, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 
 Object.assign(globalThis, {
@@ -26,7 +26,8 @@ function emptyPage(): Element {
 
 export function renderHook<Props>(
   useHook: (props: Props) => unknown,
-  first: Props
+  first: Props,
+  within = (hook: ReactNode) => hook
 ) {
   const root = createRoot(emptyPage());
   const Probe = ({ props }: { props: Props }) => {
@@ -35,7 +36,7 @@ export function renderHook<Props>(
   };
   const render = (props: Props) => {
     act(() => {
-      root.render(createElement(Probe, { props }));
+      root.render(within(createElement(Probe, { props })));
     });
   };
   render(first);

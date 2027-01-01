@@ -1,5 +1,11 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 
+import { notifyManager, QueryClientProvider } from "@tanstack/react-query";
+import { act, createElement } from "react";
+
+import { useFirstStations, useOnAir } from "../src/client/sections/home/on-air";
+import type { ShellValue } from "../src/client/sections/shell/AppShell";
+import { ShellContext } from "../src/client/sections/shell/shell-context";
 import { firstChoice } from "../src/client/session/first-choice";
 import {
   liveInTheHouse,
@@ -8,10 +14,15 @@ import {
   playsInTheHouse,
   playStation,
 } from "../src/client/session/first-minute";
+import { SessionGateContext } from "../src/client/session/gate-context";
 import { linkedCodeAfter } from "../src/client/session/pairing-link";
+import { createQueries } from "../src/client/session/queries";
+import type { SessionGateValue } from "../src/client/session/session-context";
 import type { AppMode } from "../src/shared/app-bridge";
 import type { DeviceSummary, PlaybackSummary } from "../src/shared/protocol";
 import type { RadioStation } from "../src/shared/radio";
+import { renderHook } from "./hook.fixture";
+import { standIn } from "./values.fixture";
 
 const here = "here";
 const device = (
@@ -197,4 +208,74 @@ test("the first station is an ordinary Play, so it chooses no place, and the oth
     [station, true],
     [{ type: "output", deviceId: "tv", picture: true, level: 50 }],
   ]);
+});
+
+test("a new device is offered stations once the radio answers, also when it failed at first", async () => {
+  const names = ["a", "b", "c", "d"];
+  const answers: Record<string, unknown> = {
+    "/api/radio/favorites": { favorites: names.map((id) => ({ id })) },
+    "/api/radio/programmes": {
+      programmes: {
+        c: {
+          programmes: [],
+          live: {
+            stationId: "c",
+            provider: "radio",
+            title: "On now",
+            expiresAt: Number.MAX_SAFE_INTEGER,
+          },
+        },
+      },
+    },
+  };
+  let isAway = true;
+  using _network = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(
+      (input: string | URL | Request) => {
+        const path = input instanceof Request ? input.url : String(input);
+        return isAway
+          ? Promise.reject(new TypeError("Failed to fetch"))
+          : Promise.resolve(Response.json(answers[path] ?? { stations: [] }));
+      },
+      { preconnect() {} }
+    )
+  );
+  const client = createQueries();
+  client.setDefaultOptions({ queries: { retry: false } });
+  const credentials = { origin: "", token: "" };
+  let offered: (string | undefined)[] | undefined;
+  const page = renderHook(
+    () => {
+      offered = useFirstStations(useOnAir())?.map(({ id }) => id);
+    },
+    undefined,
+    (hook) =>
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(
+          SessionGateContext,
+          { value: standIn<SessionGateValue>({ connected: true }) },
+          createElement(
+            ShellContext,
+            { value: standIn<ShellValue>({ credentials }) },
+            hook
+          )
+        )
+      )
+  );
+  const settled = () =>
+    act(async () => {
+      await client.invalidateQueries();
+      const { promise: drawn, resolve } = Promise.withResolvers<void>();
+      notifyManager.schedule(resolve);
+      await drawn;
+    });
+  expect(offered).toBeUndefined();
+  await settled();
+  expect(offered).toEqual([]);
+  isAway = false;
+  await settled();
+  expect(offered).toEqual(["c", "a", "b"]);
+  page.end();
 });

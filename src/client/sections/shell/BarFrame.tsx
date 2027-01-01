@@ -27,6 +27,7 @@ export function BarFrame({
   const router = useRouter();
   const notice = useNotice(news);
   const focusWithin = useRef(false);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A bar that goes with the focus in it gives the focus to the page.
   useLayoutEffect(
     () => () => {
       if (focusWithin.current) returnLostFocus(router);
