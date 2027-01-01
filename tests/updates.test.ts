@@ -279,6 +279,9 @@ test("an update's manifest counts only when it is whole", () => {
     files: { "resources/relay.exe": sha256("relay") },
   };
   expect(isAppManifest(manifest)).toBe(true);
+  expect(
+    isAppManifest({ ...manifest, asar: { ...manifest.asar, size: 0 } })
+  ).toBe(true);
   for (const broken of [
     null,
     [],
