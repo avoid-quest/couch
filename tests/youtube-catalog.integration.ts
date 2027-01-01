@@ -121,7 +121,7 @@ function forLater(providers: ReturnType<typeof createProviders>) {
   });
 }
 
-test("channel aliases and search share one new favorite and canonical section links", async () => {
+void test("channel aliases and search share one new favorite and canonical section links", async () => {
   const browse = createYouTubeBrowser(async (source) =>
     source.kind === "search"
       ? { items: [channelItem] }
@@ -175,7 +175,7 @@ test("channel aliases and search share one new favorite and canonical section li
   }
 });
 
-test("a saved item keeps its cover's sizes, one without them its address, and another site's are refused", async () => {
+void test("a saved item keeps its cover's sizes, one without them its address, and another site's are refused", async () => {
   const browse = createYouTubeBrowser(async () => ({
     items: [],
     collection: channelItem,
@@ -214,7 +214,7 @@ test("a saved item keeps its cover's sizes, one without them its address, and an
   }
 });
 
-test("failed or unusable channel metadata keeps the requested identity and sections", async () => {
+void test("failed or unusable channel metadata keeps the requested identity and sections", async () => {
   for (const unavailable of [true, false]) {
     const page = await createYouTubeBrowser(async () => {
       if (unavailable) throw new Error("metadata unavailable");
@@ -235,7 +235,7 @@ test("failed or unusable channel metadata keeps the requested identity and secti
   );
 });
 
-test("legacy and newly saved ID titles use their known channel name without looking up or rewriting legacy data", async () => {
+void test("legacy and newly saved ID titles use their known channel name without looking up or rewriting legacy data", async () => {
   const directory = mkdtempSync(join(tmpdir(), "couch-youtube-title-"));
   const databasePath = join(directory, "favorites.sqlite");
   const url = "https://www.youtube.com/channel/UCDKjZ6tnLsoxSEfy0GMsfbw";
@@ -333,7 +333,7 @@ test("legacy and newly saved ID titles use their known channel name without look
 });
 
 for (const duplicate of [false, true]) {
-  test(`alias migration preserves chosen metadata${duplicate ? " from an existing canonical bookmark" : ""}`, async () => {
+  void test(`alias migration preserves chosen metadata${duplicate ? " from an existing canonical bookmark" : ""}`, async () => {
     const providers = catalog(
       createYouTubeBrowser(runner({ collection: channelItem, items: [] }))
     );
@@ -402,7 +402,7 @@ for (const duplicate of [false, true]) {
   });
 }
 
-test("channel video credits survive browse, Save and full-list Queue metadata", async () => {
+void test("channel video credits survive browse, Save and full-list Queue metadata", async () => {
   const url = `${alias}/videos`;
   const run = runner({
     collection: channelItem,
@@ -450,7 +450,7 @@ test("channel video credits survive browse, Save and full-list Queue metadata", 
   }
 });
 
-test("entry creators take precedence; playlist and search owners are never inherited", async () => {
+void test("entry creators take precedence; playlist and search owners are never inherited", async () => {
   const other = {
     title: "Another channel",
     url: "https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv",
@@ -487,7 +487,7 @@ test("entry creators take precedence; playlist and search owners are never inher
   }
 });
 
-test("complete playlist contexts preserve duplicate positions and continuation uses the selected occurrence", async () => {
+void test("complete playlist contexts preserve duplicate positions and continuation uses the selected occurrence", async () => {
   const load = createYouTubePlaylistLoader(
     runner(
       playlistPage([
@@ -538,7 +538,7 @@ test("complete playlist contexts preserve duplicate positions and continuation u
   );
 });
 
-test("a list goes on from a video whose place in it has shifted", async () => {
+void test("a list goes on from a video whose place in it has shifted", async () => {
   const load = createYouTubePlaylistLoader(
     runner(playlistPage([video(), video("bcdefghijkl"), video("cdefghijklm")]))
   );
@@ -562,7 +562,7 @@ test("a list goes on from a video whose place in it has shifted", async () => {
   );
 });
 
-test("a playlist plays what it still has, and an empty or mismatched one is rejected", async () => {
+void test("a playlist plays what it still has, and an empty or mismatched one is rejected", async () => {
   const all = playlistPage([
     video(),
     video("bcdefghijkl"),
@@ -612,7 +612,7 @@ test("a playlist plays what it still has, and an empty or mismatched one is reje
 });
 
 for (const mode of ["append", "play"] as const) {
-  test(`whole-playlist ${mode} retains manual precedence without repeating queued occurrences`, async () => {
+  void test(`whole-playlist ${mode} retains manual precedence without repeating queued occurrences`, async () => {
     const page = await createYouTubePlaylistLoader(
       runner(
         playlistPage([
@@ -652,7 +652,7 @@ for (const mode of ["append", "play"] as const) {
         )!.source
       );
     const next = () => {
-      session.command({
+      void session.command({
         type: "next",
         playbackId: session.state.player.playbackId!,
       });
@@ -663,7 +663,7 @@ for (const mode of ["append", "play"] as const) {
         mode === "play" ? "play" : "append"
       );
       if (mode !== "play")
-        session.command({ type: "play", entryId: added[0]!.id });
+        void session.command({ type: "play", entryId: added[0]!.id });
       record();
       await flush();
       const manual = {
@@ -671,7 +671,11 @@ for (const mode of ["append", "play"] as const) {
         title: "Manual choice",
         source: `web:${video("defghijklmn").url}`,
       };
-      session.command({ type: "enqueue", entry: manual, placement: "next" });
+      void session.command({
+        type: "enqueue",
+        entry: manual,
+        placement: "next",
+      });
       next();
       record();
       next();
@@ -715,7 +719,7 @@ for (const mode of ["append", "play"] as const) {
   });
 }
 
-test("the last advertised page preserves every occurrence through route parsing, Save and Queue/Play commands", async () => {
+void test("the last advertised page preserves every occurrence through route parsing, Save and Queue/Play commands", async () => {
   const run = async (_source: unknown, offset: number, limit: number) => ({
     ...playlistPage(
       Array.from({ length: limit }, (_, index) =>

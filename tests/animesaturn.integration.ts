@@ -45,7 +45,7 @@ const fixture = (
     return body instanceof Response ? body : new Response(body);
   }) as typeof fetch;
 
-test("AnimeSaturn page references canonicalize public anime and episode paths", () => {
+void test("AnimeSaturn page references canonicalize public anime and episode paths", () => {
   assert.equal(isAnimeSaturnHost("www.animesaturn.ro"), true);
   assert.equal(isAnimeSaturnHost("animesaturn.ro.evil.example"), false);
   for (const path of [
@@ -75,7 +75,7 @@ test("AnimeSaturn page references canonicalize public anime and episode paths", 
     assert.equal(animeSaturnPageUrl(url), undefined, url);
 });
 
-test("catalogue and search retain only title cards in the main content", async () => {
+void test("catalogue and search retain only title cards in the main content", async () => {
   const requests: { url: string; init?: RequestInit }[] = [];
   const page = await browseAnimeSaturn(
     {},
@@ -140,7 +140,7 @@ test("catalogue and search retain only title cards in the main content", async (
   );
 });
 
-test("title lists expose ordered episodes with exact collection positions", async () => {
+void test("title lists expose ordered episodes with exact collection positions", async () => {
   const page = await loadAnimeSaturnList(
     titleUrl,
     undefined,
@@ -176,7 +176,7 @@ test("title lists expose ordered episodes with exact collection positions", asyn
   });
 });
 
-test("large titles browse bounded public chunks, while queue loading enforces 500 entries", async () => {
+void test("large titles browse bounded public chunks, while queue loading enforces 500 entries", async () => {
   const requests: { url: string; init?: RequestInit }[] = [];
   const route = (url: string, init?: RequestInit) => {
     if (url === titleUrl) return title(1180);
@@ -225,7 +225,7 @@ test("large titles browse bounded public chunks, while queue loading enforces 50
   assert.equal(requests.length, before + 1);
 });
 
-test("invalid inputs and upstream changes cannot become unrelated queue entries", async () => {
+void test("invalid inputs and upstream changes cannot become unrelated queue entries", async () => {
   let calls = 0;
   const never = fixture(() => {
     calls++;

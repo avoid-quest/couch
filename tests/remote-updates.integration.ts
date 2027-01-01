@@ -14,7 +14,7 @@ import type {
   UpdateTarget,
 } from "../src/shared/app-bridge";
 
-test(
+void test(
   "a phone administrator updates a Client TV through its paired WebSocket",
   { timeout: 15_000 },
   async () => {

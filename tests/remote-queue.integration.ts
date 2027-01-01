@@ -217,7 +217,7 @@ async function choose(f: Awaited<ReturnType<typeof fixture>>) {
 const queueIds = (state: SessionState) => state.queue.map((entry) => entry.id);
 
 for (const target of [undefined, tvId])
-  test(`Remote plays the selected TV's Autoplay picks without admitting queue edits or stale targets (${target ? "guarded" : "legacy"})`, async () => {
+  void test(`Remote plays the selected TV's Autoplay picks without admitting queue edits or stale targets (${target ? "guarded" : "legacy"})`, async () => {
     const f = await fixture();
     const api = (path: string, body: unknown) =>
       fetchLocal(`${f.hub.origin}/api/playlists${path}`, {
@@ -328,7 +328,7 @@ for (const target of [undefined, tvId])
     }
   });
 
-test("a window gets the queue as it opens and when it changes, not with Pause or volume", async () => {
+void test("a window gets the queue as it opens and when it changes, not with Pause or volume", async () => {
   const f = await fixture();
   try {
     await choose(f);
@@ -373,7 +373,7 @@ test("a window gets the queue as it opens and when it changes, not with Pause or
   }
 });
 
-test("saved lists capture the caller's selected Up next and reject stale replacements after remote advance", async () => {
+void test("saved lists capture the caller's selected Up next and reject stale replacements after remote advance", async () => {
   const f = await fixture();
   const api = (token: string, path: string, body?: unknown) =>
     fetchLocal(`${f.hub.origin}/api/playlists${path}`, {
@@ -505,7 +505,7 @@ test("saved lists capture the caller's selected Up next and reject stale replace
   }
 });
 
-test("delayed Remote queue and transport commands cannot follow their entries to another TV, with or without an envelope", async () => {
+void test("delayed Remote queue and transport commands cannot follow their entries to another TV, with or without an envelope", async () => {
   const f = await fixture();
   try {
     await choose(f);
@@ -548,7 +548,7 @@ test("delayed Remote queue and transport commands cannot follow their entries to
   }
 });
 
-test("a station from the radio directory is still a station on the screen it moves to", async () => {
+void test("a station from the radio directory is still a station on the screen it moves to", async () => {
   const f = await fixture();
   try {
     const station = { ...entry("station", f.source), kind: "radio" as const };
@@ -578,7 +578,7 @@ test("a station from the radio directory is still a station on the screen it mov
   }
 });
 
-test("captured queue/Undo actions reject a target switch, offline TV and revoked sharing; reconnect restores only the same TV", async () => {
+void test("captured queue/Undo actions reject a target switch, offline TV and revoked sharing; reconnect restores only the same TV", async () => {
   const f = await fixture();
   try {
     await f.host.command({
@@ -646,7 +646,7 @@ test("captured queue/Undo actions reject a target switch, offline TV and revoked
   }
 });
 
-test("new queue additions use the selected idle TV and ordinary explicit Play on can change that choice", async () => {
+void test("new queue additions use the selected idle TV and ordinary explicit Play on can change that choice", async () => {
   const f = await fixture();
   try {
     assert.equal(

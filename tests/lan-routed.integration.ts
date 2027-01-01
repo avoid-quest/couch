@@ -40,7 +40,7 @@ const routed =
       }
     : undefined);
 
-test(
+void test(
   "managed Couch accepts a real HTTPS client from another routed subnet",
   { skip: !routed, timeout: 10_000 },
   async (t) => {

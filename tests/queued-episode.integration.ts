@@ -10,7 +10,7 @@ const info = `${"a".repeat(16)}-${"b".repeat(24)}-${"c".repeat(66)}`;
 const page = `<div id=mid data-mid=123 data-mode=serie></div><h1>Example - Season 1</h1>
   <button class=server id=srv-1></button>${[1, 2, 3].map((id) => `<button class=episode id=ep-${id}></button>`).join("")}`;
 
-test("an episode from Up next that plays to its end has the one after it in Continue", async (t) => {
+void test("an episode from Up next that plays to its end has the one after it in Continue", async (t) => {
   t.mock.method(
     catalogueTransport,
     "fetch",

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { catalogueTransport } from "../src/server/providers/http";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
 
-test(
+void test(
   "completing an unrelated REST request preserves a pending catalogue Playback",
   { timeout: 15_000 },
   async (t) => {

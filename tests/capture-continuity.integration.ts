@@ -20,7 +20,7 @@ const until = async (check: () => boolean, ms = 10_000) => {
 };
 
 for (const lost of [1, 50])
-  test(`a browser's capture gap of ${lost * 10} ms becomes silence without ending the source`, async (t) => {
+  void test(`a browser's capture gap of ${lost * 10} ms becomes silence without ending the source`, async (t) => {
     const errors: string[] = [],
       pcm: Buffer[] = [];
     const source = createScheduledCapture(
@@ -57,7 +57,7 @@ for (const lost of [1, 50])
     assert.equal(bytes.readInt16LE(end * 4), 8192);
   });
 
-test(
+void test(
   "FFmpeg converts native mono/stereo rates to PCM and Opus and retires old capture generations",
   { timeout: 15_000 },
   async (t) => {
@@ -164,7 +164,7 @@ test(
   }
 );
 
-test("a relaxed capture sends the relaxed decoder's 60 ms Opus and 100 ms PCM chunks", async (t) => {
+void test("a relaxed capture sends the relaxed decoder's 60 ms Opus and 100 ms PCM chunks", async (t) => {
   const errors: string[] = [],
     output: { wire: string; duration: number }[] = [];
   const source = createScheduledCapture(
@@ -206,7 +206,7 @@ test("a relaxed capture sends the relaxed decoder's 60 ms Opus and 100 ms PCM ch
     );
 });
 
-test("Live PCM at 48 kHz leaves with its capture block, before the encoder has started", async (t) => {
+void test("Live PCM at 48 kHz leaves with its capture block, before the encoder has started", async (t) => {
   const chunks: { at: number; duration: number; data: Buffer }[] = [];
   const source = createScheduledCapture(
     () => new Promise(() => {}),
@@ -300,7 +300,7 @@ for (const [sampleRate, relaxed] of [
   [44_100, false],
   [48_000, true],
 ] as const)
-  test(
+  void test(
     `an encoder held up costs only the sound that is too old (${sampleRate} Hz${relaxed ? ", relaxed" : ""})`,
     { skip: process.platform === "win32", timeout: 20_000 },
     async (t) => {
@@ -420,7 +420,7 @@ for (const [sampleRate, relaxed] of [
     }
   );
 
-test(
+void test(
   "an encoder that stands still for good ends the share",
   { skip: process.platform === "win32", timeout: 20_000 },
   async (t) => {
@@ -461,7 +461,7 @@ test(
   }
 );
 
-test("a share goes on while FFmpeg downloads, and Opus listeners hear it from then on", async (t) => {
+void test("a share goes on while FFmpeg downloads, and Opus listeners hear it from then on", async (t) => {
   const errors: string[] = [],
     chunks: { wire: string; at: number; end: number }[] = [];
   const source = createScheduledCapture(
@@ -519,7 +519,7 @@ for (const [when, sampleRate, atStart, twice] of [
   ["just as the source begins", 48_000, true, false],
   ["with a source at 96 kHz", 96_000, false, false],
 ] as const)
-  test(
+  void test(
     `a Core that stood still ${when} goes on with the sound that is new, but not after five seconds`,
     { timeout: 30_000 },
     async (t) => {

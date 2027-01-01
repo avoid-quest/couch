@@ -173,7 +173,7 @@ async function fixture(t: TestContext) {
 }
 
 for (const intake of ["enqueueWeb", "enqueueProvider"] as const)
-  test(
+  void test(
     `${intake} Play extracts once and retains title, artwork and creator`,
     options,
     async (t) => {
@@ -215,7 +215,7 @@ for (const intake of ["enqueueWeb", "enqueueProvider"] as const)
     }
   );
 
-test(
+void test(
   "a queued link is inspected immediately without starting playback",
   options,
   async (t) => {
@@ -232,7 +232,7 @@ test(
   }
 );
 
-test(
+void test(
   "playback metadata does not replace a supplied title",
   options,
   async (t) => {

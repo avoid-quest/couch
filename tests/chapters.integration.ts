@@ -35,7 +35,7 @@ function fixture(t: TestContext, resolve: () => MediaSource["chapters"]) {
     session,
     commands,
     play: async (id: string, duration?: number) => {
-      session.command({
+      void session.command({
         type: "enqueue",
         entry: {
           id,
@@ -69,7 +69,7 @@ function fixture(t: TestContext, resolve: () => MediaSource["chapters"]) {
   };
 }
 
-test("an item keeps its chapters through reports and another quality", async (t) => {
+void test("an item keeps its chapters through reports and another quality", async (t) => {
   let resolved: MediaSource["chapters"] = chapters;
   const f = fixture(t, () => resolved);
   await f.play("abcdefghijk");
@@ -90,11 +90,11 @@ test("an item keeps its chapters through reports and another quality", async (t)
   assert.deepEqual(f.session.state.player.chapters, chapters);
   assert.ok(f.commands.every((command) => !("chapters" in command)));
 
-  f.session.command({ type: "stop" });
+  void f.session.command({ type: "stop" });
   assert.deepEqual(f.session.state.player.chapters, []);
 });
 
-test("an item starts before its chapters are there, and only it gets them", async (t) => {
+void test("an item starts before its chapters are there, and only it gets them", async (t) => {
   const answers: ((found: typeof chapters) => void)[] = [];
   const f = fixture(
     t,
@@ -115,13 +115,13 @@ test("an item starts before its chapters are there, and only it gets them", asyn
   assert.deepEqual(f.session.state.player.chapters, chapters);
 });
 
-test("a chapter past the item's end is left out", async (t) => {
+void test("a chapter past the item's end is left out", async (t) => {
   const f = fixture(t, () => chapters);
   await f.play("abcdefghijk", 90);
   assert.deepEqual(f.session.state.player.chapters, [chapters[0]]);
 });
 
-test("an item whose chapters can't be read plays on", async (t) => {
+void test("an item whose chapters can't be read plays on", async (t) => {
   const f = fixture(
     t,
     () => () => Promise.reject(new Error("YouTube did not answer"))

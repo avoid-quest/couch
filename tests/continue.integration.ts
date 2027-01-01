@@ -68,7 +68,7 @@ function house(next?: (finished: QueueEntry) => QueueEntry | undefined) {
   };
 }
 
-test("a series has one place in Continue, where it was left last", async () => {
+void test("a series has one place in Continue, where it was left last", async () => {
   const { start, play, takeOut, close } = house();
   const held = start();
   try {
@@ -87,7 +87,7 @@ test("a series has one place in Continue, where it was left last", async () => {
   }
 });
 
-test("films from one RaiPlay collection each have their place, episodes of one programme share one", async () => {
+void test("films from one RaiPlay collection each have their place, episodes of one programme share one", async () => {
   const { start, play, close } = house();
   const of = (name: string, url: string): QueueEntry => ({
     ...film(name),
@@ -104,7 +104,7 @@ test("films from one RaiPlay collection each have their place, episodes of one p
   }
 });
 
-test("an older episode doesn't come up when the one in Continue is taken out", async () => {
+void test("an older episode doesn't come up when the one in Continue is taken out", async () => {
   const { start, play, takeOut, close } = house();
   const held = start();
   try {
@@ -117,7 +117,7 @@ test("an older episode doesn't come up when the one in Continue is taken out", a
   }
 });
 
-test("what one series left behind takes no place from the others", async () => {
+void test("what one series left behind takes no place from the others", async () => {
   const { start, play, close } = house();
   try {
     play(film("Film"), 700);
@@ -128,7 +128,7 @@ test("what one series left behind takes no place from the others", async () => {
   }
 });
 
-test("a series stands once though two of its episodes wait", async () => {
+void test("a series stands once though two of its episodes wait", async () => {
   const { start, play, store, close } = house();
   try {
     play(episode(1, 1), 0, true, episode(1, 2));
@@ -146,7 +146,7 @@ async function filled(held: () => Promise<string[]>) {
   return held();
 }
 
-test("the next episode of what was finished before stands in Continue, and sites are asked once", async () => {
+void test("the next episode of what was finished before stands in Continue, and sites are asked once", async () => {
   const { asked, start, play, takeOut, close } = house((finished) =>
     finished.id === "2-3" ? undefined : episode(Number(finished.id[0]), 9)
   );
@@ -167,7 +167,7 @@ test("the next episode of what was finished before stands in Continue, and sites
   }
 });
 
-test("the fill asks for as many series as Continue shows, the latest ones", async () => {
+void test("the fill asks for as many series as Continue shows, the latest ones", async () => {
   const { asked, start, play, close } = house(() => undefined);
   try {
     for (let series = 1; series <= 20; series++)
@@ -182,7 +182,7 @@ test("the fill asks for as many series as Continue shows, the latest ones", asyn
   }
 });
 
-test("an episode finished once more has the one after it waiting again", async () => {
+void test("an episode finished once more has the one after it waiting again", async () => {
   const { store, play, takeOut, close } = house();
   const continuing = createContinue({
     store,
@@ -205,7 +205,7 @@ test("an episode finished once more has the one after it waiting again", async (
   }
 });
 
-test("a long Played is read a little at a time, and what is known not again", async () => {
+void test("a long Played is read a little at a time, and what is known not again", async () => {
   const { store, play, close } = house();
   let reads = 0,
     most = 0;
@@ -251,7 +251,7 @@ test("a long Played is read a little at a time, and what is known not again", as
   }
 });
 
-test("a site that doesn't answer is asked again after Core's next start", async () => {
+void test("a site that doesn't answer is asked again after Core's next start", async () => {
   let isUp = false;
   const { asked, start, play, takeOut, close } = house((finished) => {
     if (finished.id === "1-1") return episode(1, 2);
@@ -276,7 +276,7 @@ test("a site that doesn't answer is asked again after Core's next start", async 
   }
 });
 
-test("StreamingCommunity is asked for an episode's season, and for the next one only after its last", async () => {
+void test("StreamingCommunity is asked for an episode's season, and for the next one only after its last", async () => {
   const series = `${site}/it/titles/7-show`;
   const asked: string[] = [];
   const row = (season: number, number: number): ProviderItem => ({

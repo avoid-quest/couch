@@ -6,7 +6,7 @@ import { parseCommand } from "../src/server/validation";
 import { liveFixture, until } from "./live-input.fixture";
 
 for (const master of ["/master.m3u8", "/stream"])
-  test(
+  void test(
     `Core sound-only Direct selects ${master} without video; restoring picture keeps its queue`,
     { timeout: 15_000 },
     async () => {
@@ -184,7 +184,7 @@ for (const master of ["/master.m3u8", "/stream"])
     }
   );
 
-test(
+void test(
   "relative transport seeks accumulate through buffering and delayed observations",
   { timeout: 10000 },
   async () => {
@@ -327,7 +327,7 @@ test(
 );
 
 for (const relative of [false, true])
-  test(`a ${relative ? "relative" : "absolute"} no-op seek does not pin later transport controls`, async () => {
+  void test(`a ${relative ? "relative" : "absolute"} no-op seek does not pin later transport controls`, async () => {
     const f = await liveFixture();
     try {
       await f.receiver.command({
@@ -401,7 +401,7 @@ for (const relative of [false, true])
     }
   });
 
-test("a speed hold restores the chosen speed on disconnect and yields to an explicit speed change", async () => {
+void test("a speed hold restores the chosen speed on disconnect and yields to an explicit speed change", async () => {
   const f = await liveFixture();
   try {
     await f.receiver.command({

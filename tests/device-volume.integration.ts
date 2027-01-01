@@ -199,7 +199,7 @@ const level = (messages: WholeMessage[]) => {
     : undefined;
 };
 
-test(
+void test(
   "mute preserves the displayed volume and allows changing it before unmuting",
   { timeout: 10_000 },
   async () => {
@@ -227,7 +227,7 @@ test(
   }
 );
 
-test(
+void test(
   "All is independent attenuation, restores from zero and preserves individual volume and mute",
   { timeout: 15_000 },
   async () => {
@@ -283,7 +283,7 @@ test(
   }
 );
 
-test(
+void test(
   "All trims synced speakers without joining inactive devices or disturbing another Playback",
   { timeout: 15_000 },
   async () => {
@@ -354,7 +354,7 @@ test(
   }
 );
 
-test(
+void test(
   "Raising sound while All is at 0 brings All back and leaves muted devices silent",
   { timeout: 15_000 },
   async () => {
@@ -392,7 +392,7 @@ test(
   }
 );
 
-test(
+void test(
   "The one Volume folds a trim into device levels, keeping their proportion even from All at 0",
   { timeout: 15_000 },
   async () => {
@@ -433,7 +433,7 @@ test(
   }
 );
 
-test(
+void test(
   "A volume that a finger still moves plays at once; the room hears of it, and it is saved, with the last one",
   { timeout: 20_000 },
   async () => {
@@ -547,7 +547,7 @@ test(
   }
 );
 
-test(
+void test(
   "Bass and Treble stay with their Device, reach its page in a group, and what they raise isn't cut off",
   { timeout: 15_000 },
   async () => {
@@ -626,7 +626,7 @@ test(
   }
 );
 
-test("A Playback saved before the All trim plays at 100", () => {
+void test("A Playback saved before the All trim plays at 100", () => {
   const directory = mkdtempSync(join(tmpdir(), "couch-device-volume-")),
     path = join(directory, "couch.sqlite");
   try {
@@ -643,7 +643,7 @@ test("A Playback saved before the All trim plays at 100", () => {
   }
 });
 
-test(
+void test(
   "A Playback keeps its All trim across a Core restart",
   { timeout: 15_000 },
   async () => {

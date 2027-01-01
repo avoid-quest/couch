@@ -8,7 +8,7 @@ import { readDeviceName } from "../app/device-name";
 import { createDevices } from "../src/server/devices";
 import { openStore } from "../src/server/store";
 
-test("clients own their name, and administrators name only the host", async () => {
+void test("clients own their name, and administrators name only the host", async () => {
   const directory = mkdtempSync(join(tmpdir(), "couch-device-identity-"));
   const store = openStore(join(directory, "couch.sqlite"), true);
   try {

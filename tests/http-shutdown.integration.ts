@@ -156,7 +156,7 @@ async function stopped(
 }
 
 for (const mode of modes) {
-  test(
+  void test(
     `${mode}: completed keep-alive closes before concurrent and repeated stop settle`,
     { timeout: 5000 },
     async (t) => {
@@ -188,7 +188,7 @@ for (const mode of modes) {
     }
   );
 
-  test(
+  void test(
     `${mode}: stop aborts an in-flight handler`,
     { timeout: 5000 },
     async (t) => {
@@ -210,7 +210,7 @@ for (const mode of modes) {
     }
   );
 
-  test(
+  void test(
     `${mode}: what waits for an answer runs when its page has left`,
     { timeout: 5000 },
     async (t) => {
@@ -231,7 +231,7 @@ for (const mode of modes) {
     }
   );
 
-  test(
+  void test(
     `${mode}: generic and custom WebSocket owners receive messages and close on stop`,
     { timeout: 5000 },
     async (t) => {
@@ -276,7 +276,7 @@ for (const mode of modes) {
     }
   );
 
-  test(
+  void test(
     `${mode}: request conversion, HEAD, body limit and rejected upgrade remain intact`,
     { timeout: 5000 },
     async (t) => {
@@ -341,7 +341,7 @@ for (const mode of modes) {
 const lanAddress = Object.values(networkInterfaces())
   .flat()
   .find((address) => address?.family === "IPv4" && !address.internal)?.address;
-test(
+void test(
   "shared listener retains the LAN HTTP redirect and refuses insecure upgrades",
   { skip: !lanAddress, timeout: 5000 },
   async (t) => {

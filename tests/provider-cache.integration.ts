@@ -31,7 +31,7 @@ function catalog(
   });
 }
 
-test("twelve identical pending reads share one upstream call and independent responses", async () => {
+void test("twelve identical pending reads share one upstream call and independent responses", async () => {
   const gate = Promise.withResolvers<ProviderPage>();
   let calls = 0;
   const providers = catalog(async () => {
@@ -59,7 +59,7 @@ test("twelve identical pending reads share one upstream call and independent res
   }
 });
 
-test("one caller cancels promptly without canceling the other caller's work", async () => {
+void test("one caller cancels promptly without canceling the other caller's work", async () => {
   const gate = Promise.withResolvers<ProviderPage>();
   let upstream: AbortSignal | undefined;
   const providers = catalog(async (_, signal) => {
@@ -87,7 +87,7 @@ test("one caller cancels promptly without canceling the other caller's work", as
   }
 });
 
-test("shared failures leave no negative cache or stuck pending entry", async () => {
+void test("shared failures leave no negative cache or stuck pending entry", async () => {
   const gate = Promise.withResolvers<ProviderPage>();
   let calls = 0;
   const providers = catalog(async () => (++calls === 1 ? gate.promise : page));
@@ -104,7 +104,7 @@ test("shared failures leave no negative cache or stuck pending entry", async () 
   }
 });
 
-test("provider, query, URL and cursor remain distinct and resolved TTLs expire", async () => {
+void test("provider, query, URL and cursor remain distinct and resolved TTLs expire", async () => {
   const realNow = Date.now;
   let now = realNow(),
     calls = 0;
@@ -158,7 +158,7 @@ function slowCatalog() {
   return { providers, started, running, finish };
 }
 
-test("more reads than Core makes at once wait their turn, and all answer", async () => {
+void test("more reads than Core makes at once wait their turn, and all answer", async () => {
   const { providers, started, running, finish } = slowCatalog();
   try {
     const reads = Array.from({ length: 20 }, (_, i) =>
@@ -180,7 +180,7 @@ test("more reads than Core makes at once wait their turn, and all answer", async
   }
 });
 
-test("a read canceled in line asks nobody, and one canceled upstream keeps its place until it settles", async () => {
+void test("a read canceled in line asks nobody, and one canceled upstream keeps its place until it settles", async () => {
   const { providers, started, finish } = slowCatalog();
   const first = new AbortController();
   const inLine = new AbortController();
@@ -209,7 +209,7 @@ test("a read canceled in line asks nobody, and one canceled upstream keeps its p
   }
 });
 
-test("closing answers the reads in line without starting them", async () => {
+void test("closing answers the reads in line without starting them", async () => {
   const { providers, started } = slowCatalog();
   const reads = Array.from({ length: 15 }, (_, i) =>
     providers.handle(request(`q${i}`))

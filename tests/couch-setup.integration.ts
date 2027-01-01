@@ -228,7 +228,7 @@ function inspect(environment: ReturnType<typeof fixture>, asRoot = true) {
   };
 }
 
-test(
+void test(
   "a fresh machine's inspection predicts exactly what --tv then does",
   rootOptions,
   () => {
@@ -300,7 +300,7 @@ test(
   }
 );
 
-test(
+void test(
   "a completed setup's inspection keeps administrator files, data and masks as --tv does",
   rootOptions,
   () => {
@@ -389,32 +389,36 @@ const conflicts: [string, Scenario][] = [
   ],
 ];
 for (const [refusal, scenario] of conflicts)
-  test(`inspection and --tv agree on refusing: ${refusal}`, rootOptions, () => {
-    using environment = fixture({ installed: packages, ...scenario });
-    const plan = inspect(environment);
-    assert.equal(plan.status, 1);
-    assert.deepEqual(plan.refuse, [refusal]);
-    const applied = environment.run("--tv", true);
-    assert.equal(applied.status, 1);
-    assert.match(
-      applied.stderr,
-      new RegExp(
-        `^couch-setup: ${refusal.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}$`,
-        "m"
-      )
-    );
-    assert.doesNotMatch(
-      applied.events,
-      /^(apt-get|adduser|chgrp|couch) |^systemctl /m,
-      "A refused setup changes no package, account or service"
-    );
-  });
+  void test(
+    `inspection and --tv agree on refusing: ${refusal}`,
+    rootOptions,
+    () => {
+      using environment = fixture({ installed: packages, ...scenario });
+      const plan = inspect(environment);
+      assert.equal(plan.status, 1);
+      assert.deepEqual(plan.refuse, [refusal]);
+      const applied = environment.run("--tv", true);
+      assert.equal(applied.status, 1);
+      assert.match(
+        applied.stderr,
+        new RegExp(
+          `^couch-setup: ${refusal.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}$`,
+          "m"
+        )
+      );
+      assert.doesNotMatch(
+        applied.events,
+        /^(apt-get|adduser|chgrp|couch) |^systemctl /m,
+        "A refused setup changes no package, account or service"
+      );
+    }
+  );
 
 for (const [manifest, damage] of [
   ["files", "missing"],
   ["packages", "empty"],
 ] as const)
-  test(
+  void test(
     `a ${manifest} list that is ${damage} refuses before anything changes`,
     rootOptions,
     () => {
@@ -458,7 +462,7 @@ for (const [manifest, damage] of [
     }
   );
 
-test(
+void test(
   "--refresh adds only missing packages and non-policy files to a completed setup",
   rootOptions,
   () => {

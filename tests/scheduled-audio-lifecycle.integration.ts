@@ -19,7 +19,7 @@ async function until(predicate: () => boolean) {
   }
 }
 
-test("a screen reporting a film's duration before its speakers start keeps seeking available", async (t) => {
+void test("a screen reporting a film's duration before its speakers start keeps seeking available", async (t) => {
   const states: PlayerState[] = [];
   const audio = createScheduledAudio({
     name: "Couch",
@@ -103,7 +103,7 @@ async function programme(t: TestContext) {
   return { group, states, errors, children, url, requested: () => requested };
 }
 
-test("retired FFmpeg stderr, error and close cannot change the replacement programme", async (t) => {
+void test("retired FFmpeg stderr, error and close cannot change the replacement programme", async (t) => {
   const { group, states, errors, children, url, requested } =
     await programme(t);
   group.send({ type: "load", playbackId: "A", source: url });
@@ -146,7 +146,7 @@ test("retired FFmpeg stderr, error and close cannot change the replacement progr
   );
 });
 
-test("what comes next is decoded while its forerunner plays, and heard of only at its turn", async (t) => {
+void test("what comes next is decoded while its forerunner plays, and heard of only at its turn", async (t) => {
   const { group, states, children, url } = await programme(t),
     decodes = (child: (typeof children)[number]) =>
       child.stdio[3]!.write(Buffer.alloc(192_000));
@@ -188,7 +188,7 @@ test("what comes next is decoded while its forerunner plays, and heard of only a
   assert.equal(states.at(-1)!.status, "paused");
 });
 
-test("an item that fails takes what was made ready after it along", async (t) => {
+void test("an item that fails takes what was made ready after it along", async (t) => {
   const { group, states, children, url } = await programme(t);
   group.send({ type: "load", playbackId: "A", source: url });
   await until(() => children.length === 1);
@@ -203,7 +203,7 @@ test("an item that fails takes what was made ready after it along", async (t) =>
   assert.equal(kill.mock.callCount(), 1);
 });
 
-test("a live picture-only group plays on its plain timeline when the decoder for its clock fails", async (t) => {
+void test("a live picture-only group plays on its plain timeline when the decoder for its clock fails", async (t) => {
   const cp = process.getBuiltinModule("node:child_process");
   const children: ChildProcess[] = [];
   const spawn = cp.spawn;
@@ -259,7 +259,7 @@ test("a live picture-only group plays on its plain timeline when the decoder for
   children[1]!.emit("close", 1);
 });
 
-test("a picture without sound still plays its last second when a room joins", async (t) => {
+void test("a picture without sound still plays its last second when a room joins", async (t) => {
   const states: PlayerState[] = [];
   const audio = createScheduledAudio({
     name: "Couch",
@@ -284,7 +284,7 @@ test("a picture without sound still plays its last second when a room joins", as
   assert.equal(states.at(-1)?.status, "playing");
 });
 
-test("a group without sound goes on with an item that is ready at once", async (t) => {
+void test("a group without sound goes on with an item that is ready at once", async (t) => {
   const states: PlayerState[] = [],
     source = "https://media.example/film.mp4";
   const audio = createScheduledAudio({

@@ -121,7 +121,7 @@ async function requestedAudio(load: Load) {
   return offered;
 }
 
-test(
+void test(
   "selected Italian and its menu survive picture off and restoration with the same queue and position",
   { timeout: 15_000 },
   async (t) => {
@@ -187,7 +187,7 @@ test(
   }
 );
 
-test(
+void test(
   "Core classifies sound-only HLS from the preferred live rendition instead of the finite default",
   { timeout: 15_000 },
   async (t) => {

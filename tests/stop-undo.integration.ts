@@ -25,7 +25,7 @@ const until = async (predicate: () => boolean, timeout = 3_000) => {
   }
 };
 
-test(
+void test(
   "Stop keeps the last item until its Undo has had time, then the Playback ends",
   { timeout: 40_000 },
   async () => {

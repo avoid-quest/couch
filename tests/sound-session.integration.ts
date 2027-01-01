@@ -93,7 +93,7 @@ const flush = async () => {
   for (let i = 0; i < 10; i++) await setImmediate();
 };
 
-test("a repaired audio session clears the startup failure without a server event", async (t) => {
+void test("a repaired audio session clears the startup failure without a server event", async (t) => {
   const session = audioSession(t);
   let saved: string | null = null;
   const routing = createSoundRouting({
@@ -119,7 +119,7 @@ test("a repaired audio session clears the startup failure without a server event
   assert.equal(routing.prepare(), "speakers");
 });
 
-test("audio session loss interrupts playback and recovery preserves its saved output", async (t) => {
+void test("audio session loss interrupts playback and recovery preserves its saved output", async (t) => {
   const session = audioSession(t);
   session.set(null);
   let active = true,
@@ -159,7 +159,7 @@ test("audio session loss interrupts playback and recovery preserves its saved ou
 });
 
 for (const destination of ["browser", "host picture"] as const)
-  test(
+  void test(
     `${destination} playback resumes without the host's audio session`,
     { skip: process.platform !== "linux" },
     async (t) => {
@@ -226,7 +226,7 @@ for (const destination of ["browser", "host picture"] as const)
     }
   );
 
-test("losing an audio output while buffering preserves the paused programme for explicit resume", async () => {
+void test("losing an audio output while buffering preserves the paused programme for explicit resume", async () => {
   const store = openStore(":memory:");
   const commands: PlaybackCommand[] = [];
   const session = createSession(

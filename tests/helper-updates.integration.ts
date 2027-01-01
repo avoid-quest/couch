@@ -142,7 +142,7 @@ function fixture(t: TestContext) {
   };
 }
 
-test(
+void test(
   "reads are passive, and checks without Core helper setup cannot write to an implicit directory",
   options,
   async (t) => {
@@ -169,7 +169,7 @@ test(
   }
 );
 
-test(
+void test(
   "only manual checks refresh compatible managed FFmpeg, retaining copies in use",
   options,
   async (t) => {
@@ -210,7 +210,7 @@ test(
 );
 
 for (const failure of ["download", "checksum", "run"] as const)
-  test(
+  void test(
     `a ${failure} failure retains a working helper and reports the error`,
     options,
     async (t) => {
@@ -251,7 +251,7 @@ for (const failure of ["download", "checksum", "run"] as const)
     }
   );
 
-test(
+void test(
   "offline release checks keep the newer managed copy but do not report it current",
   options,
   async (t) => {
@@ -272,7 +272,7 @@ test(
   }
 );
 
-test(
+void test(
   "newer managed copies are not downgraded to the offered release",
   options,
   async (t) => {
@@ -299,7 +299,7 @@ test(
   }
 );
 
-test(
+void test(
   "installed Linux mpv stays system-managed, while an old one reports a required package update",
   options,
   async (t) => {
@@ -330,7 +330,7 @@ test(
   }
 );
 
-test(
+void test(
   "an interrupted download or status write is discarded and repaired",
   options,
   async (t) => {
@@ -349,7 +349,7 @@ test(
   }
 );
 
-test(
+void test(
   "a managed copy that no longer runs is discarded and replaced at startup",
   options,
   async (t) => {
@@ -366,7 +366,7 @@ test(
   }
 );
 
-test(
+void test(
   "Couch removes what it kept for yt-dlp and never checks or downloads it",
   options,
   async (t) => {

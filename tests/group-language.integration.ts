@@ -137,7 +137,7 @@ async function fixture(t: TestContext, preference = "en") {
   };
 }
 
-test(
+void test(
   "explicit Italian beats the English default through group seek/restart and returns to Direct; Next clears it",
   { timeout: 20_000 },
   async (t) => {
@@ -356,7 +356,7 @@ test(
   }
 );
 
-test(
+void test(
   "an initial group decodes the Italian profile preference without video",
   { timeout: 15_000 },
   async (t) => {

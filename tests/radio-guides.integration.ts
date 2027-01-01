@@ -13,7 +13,7 @@ import { avoidRadioPlaylistId, radioNow } from "../src/shared/radio";
 const m3u = readFileSync("tests/fixtures/radio/community.m3u", "utf8");
 const xml = readFileSync("tests/fixtures/radio/community.xml", "utf8");
 
-test("generic source-scoped guides, explicit override, favourites, directory tags and no-guide sources survive reload", async () => {
+void test("generic source-scoped guides, explicit override, favourites, directory tags and no-guide sources survive reload", async () => {
   const realNow = Date.now;
   Date.now = () => Date.parse("2026-10-24T23:45:00Z");
   const scratch = mkdtempSync(join(tmpdir(), "couch-radio-guides-"));
@@ -131,7 +131,7 @@ test("generic source-scoped guides, explicit override, favourites, directory tag
   }
 });
 
-test("avoid radio lists Kit's stations under their saved IDs; browsing and playback share one live read with its guide", async () => {
+void test("avoid radio lists Kit's stations under their saved IDs; browsing and playback share one live read with its guide", async () => {
   const hour = 3_600_000;
   const start = Math.floor(Date.now() / hour) * hour;
   const iso = (time: number) => new Date(time).toISOString();
@@ -265,7 +265,7 @@ test("avoid radio lists Kit's stations under their saved IDs; browsing and playb
   }
 });
 
-test("the shows of all stations are read one station at a time, so Core passes on sound in between", async () => {
+void test("the shows of all stations are read one station at a time, so Core passes on sound in between", async () => {
   let together = 0,
     most = 0,
     reads = 0;
@@ -291,7 +291,7 @@ test("the shows of all stations are read one station at a time, so Core passes o
   }
 });
 
-test("a slow station holds up nobody: the others' shows come first, and its own with a change", async () => {
+void test("a slow station holds up nobody: the others' shows come first, and its own with a change", async () => {
   const slow = Promise.withResolvers<Response>();
   const silent = Promise.withResolvers<Response>();
   let changes = 0;
@@ -335,7 +335,7 @@ test("a slow station holds up nobody: the others' shows come first, and its own 
   }
 });
 
-test("a station whose service got slow and broken keeps its coming shows, and is not asked in a loop", async () => {
+void test("a station whose service got slow and broken keeps its coming shows, and is not asked in a loop", async () => {
   let reads = 0,
     looks = 0,
     broken = false;
@@ -397,7 +397,7 @@ test("a station whose service got slow and broken keeps its coming shows, and is
   }
 });
 
-test("a forced avoid radio refresh after a finished one reads its stations again", async () => {
+void test("a forced avoid radio refresh after a finished one reads its stations again", async () => {
   let changes = 0;
   const radio = createRadio({
     databasePath: ":memory:",
@@ -418,7 +418,7 @@ test("a forced avoid radio refresh after a finished one reads its stations again
   }
 });
 
-test("a failed live read keeps the programme that is still on air", async () => {
+void test("a failed live read keeps the programme that is still on air", async () => {
   const realNow = Date.now;
   let offset = 0;
   Date.now = () => realNow() + offset;
@@ -473,7 +473,7 @@ test("a failed live read keeps the programme that is still on air", async () => 
   }
 });
 
-test("an existing installation adds guide columns without changing saved station identities", async () => {
+void test("an existing installation adds guide columns without changing saved station identities", async () => {
   const scratch = mkdtempSync(join(tmpdir(), "couch-radio-upgrade-"));
   const databasePath = join(scratch, "couch.sqlite");
   const saved = {

@@ -86,7 +86,7 @@ async function fallback(f: Fixture, owner: Client) {
 const barrier = (client: Client) =>
   client.command({ type: "sharing", sharing: { audio: false, video: false } });
 
-test("upload failure validation bounds and redacts errors and discards unvalidated siblings", () => {
+void test("upload failure validation bounds and redacts errors and discards unvalidated siblings", () => {
   const message = {
     type: "liveUploadFailed",
     sourceId: "screen",
@@ -118,7 +118,7 @@ test("upload failure validation bounds and redacts errors and discards unvalidat
   assert.equal(parseLiveUploadFailed("invalid JSON"), null);
 });
 
-test(
+void test(
   "a pre-socket buffered failure leaves a healthy direct receiver playing, and Play explicitly retries",
   { timeout: 15_000 },
   async () => {
@@ -187,7 +187,7 @@ test(
   }
 );
 
-test(
+void test(
   "only the exact publisher can fail a requested upload; ended and unrequested source notifications are ignored",
   { timeout: 15_000 },
   async () => {
@@ -306,7 +306,7 @@ const failSound = (owner: Client) =>
     })
   );
 
-test("a sound input's failed upload ends the share", async () => {
+void test("a sound input's failed upload ends the share", async () => {
   const f = await liveFixture();
   try {
     const owner = await startSound(f);

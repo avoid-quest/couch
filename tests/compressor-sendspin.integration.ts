@@ -28,7 +28,7 @@ async function until(predicate: () => boolean) {
   }
 }
 
-test(
+void test(
   "one compressed Sendspin mix feeds Opus and PCM, preserves timestamps, and applies paused edits",
   {
     timeout: 30_000,
@@ -60,7 +60,7 @@ test(
     sockets.on("connection", (socket, request) => core.accept(socket, request));
     t.after(async () => {
       group.close();
-      core.close();
+      await core.close();
       await Promise.all(clients.map((client) => client.disconnect()));
       await new Promise<void>((resolve) => sockets.close(() => resolve()));
       server.closeAllConnections();

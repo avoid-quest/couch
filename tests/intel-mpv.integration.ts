@@ -79,7 +79,7 @@ const scenarios: Array<{
 ];
 
 for (const scenario of scenarios)
-  test(scenario.name, { skip: !linux, timeout: 10_000 }, async (t) => {
+  void test(scenario.name, { skip: !linux, timeout: 10_000 }, async (t) => {
     const directory = mkdtempSync(join(tmpdir(), "couch-intel-mpv-"));
     const bin = join(directory, "bin"),
       helpers = join(directory, "helpers");

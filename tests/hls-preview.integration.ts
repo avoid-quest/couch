@@ -33,7 +33,7 @@ const until = async (check: () => boolean) => {
 };
 
 for (const mode of ["vod", "live", "absent"])
-  test(`direct HTTP HLS ${mode} uses existing probe bytes and keeps preview optional`, async (t) => {
+  void test(`direct HTTP HLS ${mode} uses existing probe bytes and keeps preview optional`, async (t) => {
     const directory = mkdtempSync(join(tmpdir(), "couch-hls-direct-"));
     const databasePath = join(directory, "couch.sqlite"),
       deviceId = "d".repeat(43);

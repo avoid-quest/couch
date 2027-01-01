@@ -10,7 +10,7 @@ import { standIn } from "./values.fixture";
 
 type Browse = NonNullable<Parameters<typeof createProviders>[0]["browse"]>;
 
-test("the providers handler preserves a safe extraction error", async () => {
+void test("the providers handler preserves a safe extraction error", async () => {
   const message = "This isn't available in your region.";
   const bandcamp = async () => {
     throw new ExtractionError(message);
@@ -38,7 +38,7 @@ for (const error of [
     name: "ExtractionError",
   }),
 ]) {
-  test("unknown exceptions and lookalikes stay generic; failures are retried", async () => {
+  void test("unknown exceptions and lookalikes stay generic; failures are retried", async () => {
     let calls = 0;
     const bandcamp = async () => {
       if (++calls < 3) throw error;
@@ -68,7 +68,7 @@ for (const error of [
   });
 }
 
-test("a provider fetch timeout gets safe copy", async () => {
+void test("a provider fetch timeout gets safe copy", async () => {
   const providers = createProviders({
     databasePath: ":memory:",
     browse: standIn<Browse>({
@@ -94,7 +94,7 @@ test("a provider fetch timeout gets safe copy", async () => {
 });
 
 for (const declared of [false, true])
-  test(`a provider read bounds a ${declared ? "declared" : "chunked"} response and cancels its body`, async () => {
+  void test(`a provider read bounds a ${declared ? "declared" : "chunked"} response and cancels its body`, async () => {
     let cancelled = false;
     const response = new Response(
       new ReadableStream({
@@ -120,7 +120,7 @@ for (const declared of [false, true])
   });
 
 for (const lasting of [true, false])
-  test(`a source that ${lasting ? "can't play here is marked lasting" : "failed otherwise can be tried again"}, until the next item`, async () => {
+  void test(`a source that ${lasting ? "can't play here is marked lasting" : "failed otherwise can be tried again"}, until the next item`, async () => {
     const store = openStore(":memory:");
     const session = createSession(
       { ...store, ...store.playback("errors") },
@@ -153,10 +153,18 @@ for (const lasting of [true, false])
         title: id,
         source: `web:https://media.example/${id}`,
       });
-      session.command({ type: "enqueue", entry: entry("one"), playNow: true });
+      void session.command({
+        type: "enqueue",
+        entry: entry("one"),
+        playNow: true,
+      });
       await settled("error");
       assert.equal(!!session.state.player.lasting, lasting);
-      session.command({ type: "enqueue", entry: entry("two"), playNow: true });
+      void session.command({
+        type: "enqueue",
+        entry: entry("two"),
+        playNow: true,
+      });
       await settled("loading");
       assert.equal(session.state.player.lasting, undefined);
     } finally {

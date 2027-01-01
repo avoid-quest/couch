@@ -72,7 +72,7 @@ function fixture({
 }
 
 for (const series of [false, true])
-  test(`123MoviesFree resolves a ${series ? "selected episode" : "movie"} through its published metadata contract`, async () => {
+  void test(`123MoviesFree resolves a ${series ? "selected episode" : "movie"} through its published metadata contract`, async () => {
     const { calls, request } = fixture({ page: detail(series) });
     const before = Math.floor(Date.now() / 1000);
     const result = await resolveMovies123Link(
@@ -117,7 +117,7 @@ for (const series of [false, true])
     );
   });
 
-test("123MoviesFree discovers alternate, SDH and forced subtitle tracks without losing their labels", async () => {
+void test("123MoviesFree discovers alternate, SDH and forced subtitle tracks without losing their labels", async () => {
   const { calls, request } = fixture({
     subtitles: () =>
       Response.json([
@@ -162,7 +162,7 @@ test("123MoviesFree discovers alternate, SDH and forced subtitle tracks without 
   assert.equal(calls[3]!.url, `${movieSubtitles}index.json`);
 });
 
-test("123MoviesFree rejects foreign, traversing and non-subtitle files and deduplicates URLs", async () => {
+void test("123MoviesFree rejects foreign, traversing and non-subtitle files and deduplicates URLs", async () => {
   const files = [
     "https://untrusted.example/en.vtt",
     "http://ployan.me/sub/2223232a27203e22/en.vtt",
@@ -187,7 +187,7 @@ test("123MoviesFree rejects foreign, traversing and non-subtitle files and dedup
   ]);
 });
 
-test("123MoviesFree still plays video when the optional subtitle index is unavailable or invalid", async () => {
+void test("123MoviesFree still plays video when the optional subtitle index is unavailable or invalid", async () => {
   for (const subtitles of [
     () => new Response("Unavailable", { status: 502 }),
     () => new Response("<html>not JSON</html>"),
@@ -203,7 +203,7 @@ test("123MoviesFree still plays video when the optional subtitle index is unavai
   }
 });
 
-test("123MoviesFree rejects collection and foreign links before fetching", async () => {
+void test("123MoviesFree rejects collection and foreign links before fetching", async () => {
   for (const url of [
     season,
     "https://123moviesfree.net.evil.example/movie/7500-100943/",
@@ -218,7 +218,7 @@ test("123MoviesFree rejects collection and foreign links before fetching", async
   }
 });
 
-test("123MoviesFree requires the selected episode and direct server to be listed", async () => {
+void test("123MoviesFree requires the selected episode and direct server to be listed", async () => {
   for (const [url, page, expected] of [
     [`${season}?episode=4`, detail(true), ProviderError],
     [movie, detail(false, [5]), ExtractionError],
@@ -337,7 +337,7 @@ function embedFixture({
 }
 
 for (const series of [false, true])
-  test(`123MoviesFree recovers an unavailable direct ${series ? "episode" : "film"} through its advertised Server 2`, async () => {
+  void test(`123MoviesFree recovers an unavailable direct ${series ? "episode" : "film"} through its advertised Server 2`, async () => {
     const { calls, request } = embedFixture({ series });
     const result = await resolveMovies123Link(
       series ? `${season}?episode=2` : movie,
@@ -367,7 +367,7 @@ for (const series of [false, true])
     );
   });
 
-test("123MoviesFree can use advertised Server 2 when Server 1 is absent", async () => {
+void test("123MoviesFree can use advertised Server 2 when Server 1 is absent", async () => {
   const { calls, request } = embedFixture({ servers: [2, 5] });
   const result = await resolveMovies123Link(movie, undefined, request);
   assert.equal(result.url, alternate);
@@ -375,7 +375,7 @@ test("123MoviesFree can use advertised Server 2 when Server 1 is absent", async 
   assert.equal(decodeRequest(calls[1]!.url).split("+")[2], "2");
 });
 
-test("123MoviesFree uses its advertised alternate when the direct lookup returns 404", async () => {
+void test("123MoviesFree uses its advertised alternate when the direct lookup returns 404", async () => {
   const { request } = embedFixture({ missing: true });
   assert.equal(
     (await resolveMovies123Link(movie, undefined, request)).url,
@@ -383,7 +383,7 @@ test("123MoviesFree uses its advertised alternate when the direct lookup returns
   );
 });
 
-test("123MoviesFree never tries an unadvertised fallback server", async () => {
+void test("123MoviesFree never tries an unadvertised fallback server", async () => {
   const { calls, request } = embedFixture({ servers: [1, 5] });
   await assert.rejects(
     resolveMovies123Link(movie, undefined, request),
@@ -392,7 +392,7 @@ test("123MoviesFree never tries an unadvertised fallback server", async () => {
   assert.equal(calls.length, 3);
 });
 
-test("123MoviesFree rejects foreign destinations, wrong media kinds and mismatched fallback episodes", async () => {
+void test("123MoviesFree rejects foreign destinations, wrong media kinds and mismatched fallback episodes", async () => {
   for (const [series, destination] of [
     [false, "https://127.0.0.1/private"],
     [false, "tv/214162/2-2-1793148309"],
@@ -417,7 +417,7 @@ test("123MoviesFree rejects foreign destinations, wrong media kinds and mismatch
   }
 });
 
-test("123MoviesFree authenticates fallback metadata and binds it to its request nonce", async () => {
+void test("123MoviesFree authenticates fallback metadata and binds it to its request nonce", async () => {
   for (const change of [
     (v: Record<string, unknown>) => ({ ...v, n: "unrelated" }),
     (v: Record<string, unknown>) => ({ ...v, v: 1 }),
@@ -437,7 +437,7 @@ test("123MoviesFree authenticates fallback metadata and binds it to its request 
   }
 });
 
-test("123MoviesFree rejects non-HLS and unsafe fallback sources without leaking their URLs", async () => {
+void test("123MoviesFree rejects non-HLS and unsafe fallback sources without leaking their URLs", async () => {
   for (const stream of [
     {
       status: "success",
@@ -470,7 +470,7 @@ test("123MoviesFree rejects non-HLS and unsafe fallback sources without leaking 
   }
 });
 
-test("123MoviesFree rejects unsupported Server 1 and malformed player destinations", async () => {
+void test("123MoviesFree rejects unsupported Server 1 and malformed player destinations", async () => {
   for (const metadata of [
     { code: 200, mode: "embed", info: "https://untrusted.example/player" },
     { code: 404, mode: "direct", info: encryptedInfo },

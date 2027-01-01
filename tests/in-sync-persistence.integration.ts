@@ -8,7 +8,7 @@ import { Database } from "../src/server/sqlite";
 import { openStore } from "../src/server/store";
 import { liveFixture, until } from "./live-input.fixture";
 
-test("older Playback rows default In sync to false", () => {
+void test("older Playback rows default In sync to false", () => {
   const directory = mkdtempSync(
       join(process.env.COUCH_DATA_DIR ?? tmpdir(), "old-sync-")
     ),
@@ -30,7 +30,7 @@ test("older Playback rows default In sync to false", () => {
   }
 });
 
-test(
+void test(
   "In sync survives a Core restart without restoring publication or output authority",
   { timeout: 15_000 },
   async (t) => {

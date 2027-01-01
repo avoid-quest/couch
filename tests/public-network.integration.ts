@@ -30,7 +30,7 @@ import {
 import { createRadio, RadioError } from "../src/server/radio";
 import { publicSite } from "./public-site.fixture";
 
-test("lookup returns the exact checked answers and rejects mixed or empty DNS results", async (t) => {
+void test("lookup returns the exact checked answers and rejects mixed or empty DNS results", async (t) => {
   let answers: dns.LookupAddress[] = [
     { address: "93.184.216.34", family: 4 },
     { address: "2606:4700:4700::1111", family: 6 },
@@ -65,7 +65,7 @@ test("lookup returns the exact checked answers and rejects mixed or empty DNS re
   await assert.rejects(() => lookupPublic("public.test"), PublicNetworkError);
 });
 
-test("literal and DNS private targets never reach a local sentinel", async (t) => {
+void test("literal and DNS private targets never reach a local sentinel", async (t) => {
   let hits = 0;
   const server = http.createServer((_request, response) => {
     hits++;
@@ -107,7 +107,7 @@ test("literal and DNS private targets never reach a local sentinel", async (t) =
   assert.equal(hits, 0);
 });
 
-test("Kit's sources leave Core's runtime through Kit's pinned client, which never reaches a private target", async (t) => {
+void test("Kit's sources leave Core's runtime through Kit's pinned client, which never reaches a private target", async (t) => {
   let hits = 0;
   const server = http.createServer((_request, response) => {
     hits++;
@@ -142,7 +142,7 @@ test("Kit's sources leave Core's runtime through Kit's pinned client, which neve
   assert.equal(hits, 0);
 });
 
-test("Kit's sources send no trace headers to a third party through Core's runtime", async (t) => {
+void test("Kit's sources send no trace headers to a third party through Core's runtime", async (t) => {
   const received: http.IncomingHttpHeaders[] = [];
   publicSite(t, "directory.public.test", (request, response) => {
     received.push(request.headers);
@@ -166,7 +166,7 @@ test("Kit's sources send no trace headers to a third party through Core's runtim
       assert.equal(headers[name], undefined, name);
 });
 
-test("public HLS relay rejects signed private variants, keys and segments before sentinel contact", async (t) => {
+void test("public HLS relay rejects signed private variants, keys and segments before sentinel contact", async (t) => {
   let contacts = 0;
   const sentinel = http.createServer((_request, response) => {
     contacts++;
@@ -230,7 +230,7 @@ test("public HLS relay rejects signed private variants, keys and segments before
   assert.equal(contacts, 0);
 });
 
-test("Core's media listener is literal loopback, guarded and media-only", async (t) => {
+void test("Core's media listener is literal loopback, guarded and media-only", async (t) => {
   let contacts = 0;
   const sentinel = http.createServer((_request, response) => {
     contacts++;
@@ -360,7 +360,7 @@ function transport(t: TestContext, route: (call: Call) => Spec) {
   return calls;
 }
 
-test("public fetch preserves the original URL host and streams its response", async (t) => {
+void test("public fetch preserves the original URL host and streams its response", async (t) => {
   const calls = transport(t, () => ({
     headers: { "Content-Type": "text/plain", "Set-Cookie": "anonymous=yes" },
     body: "public content",
@@ -381,7 +381,7 @@ test("public fetch preserves the original URL host and streams its response", as
   assert.equal(typeof calls[0]?.options.lookup, "function");
 });
 
-test("public fetch reaches a public host on a port the Fetch spec calls bad", async (t) => {
+void test("public fetch reaches a public host on a port the Fetch spec calls bad", async (t) => {
   publicSite(t, "radio.public.test", (request, response) =>
     response.end(request.url)
   );
@@ -391,7 +391,7 @@ test("public fetch reaches a public host on a port the Fetch spec calls bad", as
   assert.equal(await response.text(), "/stream");
 });
 
-test(
+void test(
   "a HEAD response has a null body and releases its connection",
   { timeout: 2_000 },
   async (t) => {
@@ -411,7 +411,7 @@ test(
   }
 );
 
-test(
+void test(
   "a status the Fetch API can't represent is refused and releases its connection",
   { timeout: 2_000 },
   async (t) => {
@@ -429,7 +429,7 @@ test(
   }
 );
 
-test("preview manifests and their image children retain DNS and redirect public-network guards", async (t) => {
+void test("preview manifests and their image children retain DNS and redirect public-network guards", async (t) => {
   for (const phase of ["manifest", "image"])
     for (const destination of [
       "http://127.0.0.1/private",
@@ -472,7 +472,7 @@ test("preview manifests and their image children retain DNS and redirect public-
     }
 });
 
-test("every HLS preview hop retains public DNS and redirect checks, without playback credentials", async (t) => {
+void test("every HLS preview hop retains public DNS and redirect checks, without playback credentials", async (t) => {
   for (const phase of ["master", "media", "playlist", "image"])
     for (const destination of [
       "http://127.0.0.1/private",
@@ -528,7 +528,7 @@ test("every HLS preview hop retains public DNS and redirect checks, without play
     }
 });
 
-test("redirects cannot reach private literals, credentials or a rebound DNS answer", async (t) => {
+void test("redirects cannot reach private literals, credentials or a rebound DNS answer", async (t) => {
   for (const destination of [
     "http://127.0.0.1/private",
     "http://[::ffff:127.0.0.1]/private",
@@ -564,7 +564,7 @@ test("redirects cannot reach private literals, credentials or a rebound DNS answ
   assert.equal(lookups, 2);
 });
 
-test("public redirects strip credentials, change POST to GET, and expose the final URL", async (t) => {
+void test("public redirects strip credentials, change POST to GET, and expose the final URL", async (t) => {
   const calls = transport(t, (call) =>
     call.url.hostname === "public.test"
       ? { status: 303, headers: { Location: "https://cdn.public.test/final" } }
@@ -608,7 +608,7 @@ test("public redirects strip credentials, change POST to GET, and expose the fin
   assert.equal(response.headers.has("connectionIpFamily"), false);
 });
 
-test("redirects keep same-origin credentials but never restore them after an origin change", async (t) => {
+void test("redirects keep same-origin credentials but never restore them after an origin change", async (t) => {
   const calls = transport(t, (call) => {
     const next =
       call.url.pathname === "/start"
@@ -661,7 +661,7 @@ for (const [label, referer, expected] of [
   ["malformed URL", "not a URL", undefined],
   ["file URL", "file:///private-path", undefined],
 ] as const) {
-  test(`cross-origin redirects sanitize referrers containing ${label}`, async (t) => {
+  void test(`cross-origin redirects sanitize referrers containing ${label}`, async (t) => {
     const calls = transport(t, (call) =>
       call.url.hostname === "public.test"
         ? {
@@ -689,7 +689,7 @@ for (const [label, referer, expected] of [
   });
 }
 
-test("a redirect to plain HTTP for a URL that requires SSL stays on HTTPS", async (t) => {
+void test("a redirect to plain HTTP for a URL that requires SSL stays on HTTPS", async (t) => {
   const calls = transport(t, (call) =>
     call.url.hostname === "rr5.public.test"
       ? {
@@ -712,7 +712,7 @@ test("a redirect to plain HTTP for a URL that requires SSL stays on HTTPS", asyn
   assert.equal(calls[1]?.url.protocol, "https:");
 });
 
-test("manual and forbidden redirects do not issue another request; loops are bounded", async (t) => {
+void test("manual and forbidden redirects do not issue another request; loops are bounded", async (t) => {
   const calls = transport(t, () => ({
     status: 302,
     headers: { Location: "/next" },

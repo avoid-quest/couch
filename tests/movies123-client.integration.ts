@@ -11,7 +11,7 @@ import type { HistoryItem } from "../src/shared/viewing";
 const season = "https://ww8.123moviesfree.net/season/example-season-1-123/";
 const episode = `${season}?episode=1`;
 
-test("a 123MoviesFree season resumes its unfinished episode without mixing episode numbers or seasons", () => {
+void test("a 123MoviesFree season resumes its unfinished episode without mixing episode numbers or seasons", () => {
   const first: ProviderItem = {
     id: "episode-1",
     provider: "movies123",
@@ -62,7 +62,7 @@ test("a 123MoviesFree season resumes its unfinished episode without mixing episo
   );
 });
 
-test("123MoviesFree film resume and next episode match progress from alternate public hosts", () => {
+void test("123MoviesFree film resume and next episode match progress from alternate public hosts", () => {
   const first: ProviderItem = {
     id: "first",
     provider: "movies123",

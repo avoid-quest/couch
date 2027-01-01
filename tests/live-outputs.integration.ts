@@ -83,7 +83,7 @@ const playingNow = (client: Client) =>
   client.state.queue.find((entry) => entry.id === client.state.currentEntryId)
     ?.title;
 
-test(
+void test(
   "closing the publishing socket without Stop sharing removes its sources, even across a same-device reconnect",
   { timeout: 15_000 },
   async () => {
@@ -141,7 +141,7 @@ test(
   }
 );
 
-test(
+void test(
   "two devices using Play on This device share one playback and a repeat does not restart it",
   { timeout: 15_000 },
   async () => {
@@ -237,7 +237,7 @@ test(
   }
 );
 
-test(
+void test(
   "joining a private playback is refused and changes nothing, so it gives no control of it",
   { timeout: 15_000 },
   async () => {
@@ -356,7 +356,7 @@ test(
   }
 );
 
-test(
+void test(
   "Stop ends reception and keeps capture; Stop sharing ends the source everywhere",
   { timeout: 15_000 },
   async () => {
@@ -414,7 +414,7 @@ test(
   }
 );
 
-test(
+void test(
   "unpairing a held publisher retires its output, and the remaining receiver plays the next item",
   { timeout: 15_000 },
   async () => {
@@ -482,7 +482,7 @@ test(
   }
 );
 
-test(
+void test(
   "Play on a receiver whose playback holds a private publisher starts without it, and leaves it held there",
   { timeout: 15_000 },
   async () => {
@@ -544,7 +544,7 @@ test(
   }
 );
 
-test("a publisher that comes back without sharing its outputs takes a private share from everybody's sight at once", async () => {
+void test("a publisher that comes back without sharing its outputs takes a private share from everybody's sight at once", async () => {
   const f = await liveFixture();
   try {
     await f.publisher.command({
@@ -595,7 +595,7 @@ test("a publisher that comes back without sharing its outputs takes a private sh
   }
 });
 
-test("a page plays elsewhere at once as the device it would play on opens or closes", async () => {
+void test("a page plays elsewhere at once as the device it would play on opens or closes", async () => {
   const f = await liveFixture();
   try {
     await f.receiver.command({
@@ -623,7 +623,7 @@ test("a page plays elsewhere at once as the device it would play on opens or clo
   }
 });
 
-test("a share that waits for a device stays with who shares and who received it, not with who stopped something else", async () => {
+void test("a share that waits for a device stays with who shares and who received it, not with who stopped something else", async () => {
   const f = await liveFixture({ askEveryDevice: false });
   try {
     const laptop = await f.connect(2, "&audio=1&video=1");
@@ -684,7 +684,7 @@ test("a share that waits for a device stays with who shares and who received it,
   }
 });
 
-test("who plays in a group hears at once that one of its speakers went", async () => {
+void test("who plays in a group hears at once that one of its speakers went", async () => {
   const f = await liveFixture();
   try {
     await f.receiver.command({
@@ -719,7 +719,7 @@ test("who plays in a group hears at once that one of its speakers went", async (
   }
 });
 
-test("a publisher that joins a Live takes a private share from everybody's sight at once", async () => {
+void test("a publisher that joins a Live takes a private share from everybody's sight at once", async () => {
   const f = await liveFixture({ extraDevices: 1 });
   const joins = async (page: typeof f.receiver, sourceId: string) => {
     const { ok, error } = await page.command({
@@ -764,7 +764,7 @@ test("a publisher that joins a Live takes a private share from everybody's sight
   }
 });
 
-test(
+void test(
   "a private receiver joining the publisher's waiting playback leaves the publisher in control of it, and no further",
   { timeout: 15_000 },
   async () => {
@@ -859,7 +859,7 @@ test(
   }
 );
 
-test(
+void test(
   "capture alone gives the publisher no control of a separate private playback of its source",
   { timeout: 15_000 },
   async () => {

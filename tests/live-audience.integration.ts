@@ -23,7 +23,7 @@ const publication = {
   intent: "live",
 } as const;
 
-test(
+void test(
   "live audience can join privately, set its own zero level and leave; all programme entrypoints reject",
   { timeout: 15_000 },
   async () => {
@@ -258,7 +258,7 @@ test(
   }
 );
 
-test(
+void test(
   "the Couch computer's own outputs play its Live audio input beside a listener",
   { timeout: 15_000 },
   async () => {
@@ -298,7 +298,7 @@ test(
 );
 
 for (const played of [false, true])
-  test(
+  void test(
     `once Live audio ends, its publisher's Play is its own again, not a speaker it added${played ? ", after what played there" : ""}`,
     { timeout: 15_000 },
     async () => {
@@ -346,7 +346,7 @@ for (const played of [false, true])
     }
   );
 
-test(
+void test(
   "timestamped uploads require the current publication upload identity",
   { timeout: 15_000 },
   async () => {
@@ -402,7 +402,7 @@ test(
   }
 );
 
-test(
+void test(
   "an audio-only legacy join never requests permission for a disabled private screen",
   { timeout: 15_000 },
   async () => {
@@ -449,7 +449,7 @@ test(
   }
 );
 
-test(
+void test(
   "a Live listener cannot change another device's level, even one that shares its speaker",
   { timeout: 15_000 },
   async () => {
@@ -555,7 +555,7 @@ test(
   }
 );
 
-test("a listener who joins costs the others less than one whole list", async () => {
+void test("a listener who joins costs the others less than one whole list", async () => {
   const f = await liveFixture({ extraDevices: 12 });
   const listen = async (index: number) => {
     const device = await f.connect(index);
@@ -616,7 +616,7 @@ test("a listener who joins costs the others less than one whole list", async () 
   }
 });
 
-test("listeners hear together who else came, joined and went, and whoever joins hears it at once", async () => {
+void test("listeners hear together who else came, joined and went, and whoever joins hears it at once", async () => {
   const f = await liveFixture({ extraDevices: 8 });
   const listen = async (device: Awaited<ReturnType<typeof f.connect>>) => {
     const { ok } = await device.command({
@@ -666,7 +666,7 @@ test("listeners hear together who else came, joined and went, and whoever joins 
   }
 });
 
-test("while people keep coming every page hears of each within a second, and not all pages at the same time", async () => {
+void test("while people keep coming every page hears of each within a second, and not all pages at the same time", async () => {
   const f = await liveFixture({ extraDevices: 69 });
   try {
     const pages = [f.receiver],
@@ -709,7 +709,7 @@ test("while people keep coming every page hears of each within a second, and not
 });
 
 for (const how of ["leaves", "is removed from"])
-  test(`who ${how} a Live with Remote open isn't led back into it as Remote closes`, async () => {
+  void test(`who ${how} a Live with Remote open isn't led back into it as Remote closes`, async () => {
     const f = await liveFixture();
     try {
       const host = await f.connect(-1, "&tv=1"),
@@ -748,7 +748,7 @@ for (const how of ["leaves", "is removed from"])
     }
   });
 
-test("who left a Live, or was taken out of it, shows nothing of it, and queues without it", async () => {
+void test("who left a Live, or was taken out of it, shows nothing of it, and queues without it", async () => {
   const f = await liveFixture();
   try {
     const host = await f.connect(-1),
@@ -804,7 +804,7 @@ test("who left a Live, or was taken out of it, shows nothing of it, and queues w
   }
 });
 
-test("a device that someone else adds to a Live hears it at once, and so does whoever added it", async () => {
+void test("a device that someone else adds to a Live hears it at once, and so does whoever added it", async () => {
   const f = await liveFixture();
   try {
     const host = await f.connect(-1),

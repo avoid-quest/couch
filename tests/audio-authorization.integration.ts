@@ -15,7 +15,7 @@ import { WebSocket } from "ws";
 
 import { liveFixture, until } from "./live-input.fixture";
 
-test(
+void test(
   "rebinding a paired ID refuses its old control and capture upload while host windows stay connected",
   { timeout: 10_000 },
   async (t) => {
@@ -124,7 +124,7 @@ test(
   }
 );
 
-test(
+void test(
   "turning network sharing off closes an established paired audio session",
   { timeout: 10_000 },
   async (t) => {
@@ -160,7 +160,7 @@ test(
   }
 );
 
-test(
+void test(
   "an unfinished Noise handshake cannot hold an audio connection indefinitely",
   { timeout: 15_000 },
   async (t) => {
@@ -198,7 +198,7 @@ test(
   }
 );
 
-test(
+void test(
   "pairing a device again closes audio and publications authorized with its old token",
   { timeout: 10_000 },
   async (t) => {
@@ -257,7 +257,7 @@ test(
   }
 );
 
-test(
+void test(
   "audio session cookies and both upgrade routes retain host, origin and token checks",
   { timeout: 10_000 },
   async (t) => {
@@ -377,7 +377,7 @@ test(
   }
 );
 
-test(
+void test(
   "plaintext hello cannot claim another device behind an authenticated token",
   { timeout: 10_000 },
   async (t) => {
@@ -409,7 +409,7 @@ test(
   }
 );
 
-test(
+void test(
   "after twenty wrong codes pairing waits, whoever tries",
   { timeout: 10_000 },
   async (t) => {

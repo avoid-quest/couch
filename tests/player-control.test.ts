@@ -41,7 +41,7 @@ function fixture() {
   return { session, calls };
 }
 
-test("a captured queue handler and shortcut keep the route's TV after another selection is rendered", async () => {
+void test("a captured queue handler and shortcut keep the route's TV after another selection is rendered", async () => {
   const { session, calls } = fixture();
   const route = readPlayerSearch({ queue: "true", targetDeviceId: tvB });
   assert.deepEqual(route, { queue: true, targetDeviceId: tvB });
@@ -69,7 +69,7 @@ test("a captured queue handler and shortcut keep the route's TV after another se
   assert.equal(calls.at(-1)?.target, undefined);
 });
 
-test("stale/foreign player snapshots, offline, private and disconnected targets disable the whole scoped journey", async () => {
+void test("stale/foreign player snapshots, offline, private and disconnected targets disable the whole scoped journey", async () => {
   const { session, calls } = fixture();
   const state = session.state!;
   for (const changed of [

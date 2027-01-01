@@ -28,7 +28,7 @@ const downstairs: DeviceGroup = {
   outputs: on(phone, tv),
 };
 
-test("any paired device saves a group, every page has it, and it is there after a restart", async (t) => {
+void test("any paired device saves a group, every page has it, and it is there after a restart", async (t) => {
   const couch = await authorityFixture(t);
   t.after(couch.close);
   const saver = await couch.connect(couch.devices[1]);
@@ -47,7 +47,7 @@ test("any paired device saves a group, every page has it, and it is there after 
   assert.deepEqual((await couch.connect()).state.groups, [film]);
 });
 
-test("two people who change one group at once each keep their change", async (t) => {
+void test("two people who change one group at once each keep their change", async (t) => {
   const couch = await authorityFixture(t);
   t.after(couch.close);
   const one = await couch.connect(couch.devices[0]);
@@ -78,7 +78,7 @@ test("two people who change one group at once each keep their change", async (t)
   assert.equal(late.error, "Somebody removed this group meanwhile.");
 });
 
-test("a group has a name and devices Couch knows, and there are at most twenty", async (t) => {
+void test("a group has a name and devices Couch knows, and there are at most twenty", async (t) => {
   const couch = await authorityFixture(t);
   t.after(couch.close);
   const page = await couch.connect();
@@ -111,7 +111,7 @@ for (const [what, group] of Object.entries({
     outputs: [...on(phone), { deviceId: tv, picture: false, sound: false }],
   },
 }))
-  test(`a page that saves a group with ${what} is refused`, async (t) => {
+  void test(`a page that saves a group with ${what} is refused`, async (t) => {
     const couch = await authorityFixture(t);
     t.after(couch.close);
     const page = await couch.connect();
@@ -120,7 +120,7 @@ for (const [what, group] of Object.entries({
     assert.deepEqual((await couch.connect()).state.groups, []);
   });
 
-test("a device that is forgotten leaves its groups, and one left with a single device goes", async (t) => {
+void test("a device that is forgotten leaves its groups, and one left with a single device goes", async (t) => {
   const couch = await authorityFixture(t);
   t.after(couch.close);
   const page = await couch.connect();
@@ -145,7 +145,7 @@ test("a device that is forgotten leaves its groups, and one left with a single d
   assert.deepEqual((await couch.connect()).state.groups, left);
 });
 
-test("a device an older Couch forgot is in no group, which can still change", () => {
+void test("a device an older Couch forgot is in no group, which can still change", () => {
   const directory = mkdtempSync(join(tmpdir(), "couch-groups-"));
   const path = join(directory, "couch.sqlite");
   const store = openStore(path);
@@ -173,7 +173,7 @@ test("a device an older Couch forgot is in no group, which can still change", ()
   }
 });
 
-test("a device that comes with another ID stays in its groups", () => {
+void test("a device that comes with another ID stays in its groups", () => {
   const store = openStore(":memory:");
   try {
     const token = store.pair(phone, "Phone");

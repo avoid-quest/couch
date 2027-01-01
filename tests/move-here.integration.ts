@@ -6,7 +6,7 @@ import { joined, loadsSince, until } from "./joined-rooms.fixture";
 import { liveFixture } from "./live-input.fixture";
 
 for (const picture of [false, true])
-  test(
+  void test(
     `Move here to a room with ${picture ? "a picture without subtitles" : "the sound"} keeps the subtitles and their delay`,
     { timeout: 20_000 },
     async () => {
@@ -62,7 +62,7 @@ for (const picture of [false, true])
     }
   );
 
-test(
+void test(
   "an arrangement of one room alone is a move there, with only what it names",
   { timeout: 20_000 },
   async () => {
@@ -94,7 +94,7 @@ test(
   }
 );
 
-test(
+void test(
   "Move here goes on where the film is by then",
   { timeout: 20_000 },
   async () => {
@@ -137,15 +137,16 @@ test(
 const filmServer = async () => {
   let gate = Promise.resolve(),
     asked = 0;
-  const server = createServer(async (_request, response) => {
+  const server = createServer((_request, response) => {
     asked++;
-    await gate;
-    response.writeHead(206, {
-      "Content-Type": "video/mp4",
-      "Content-Range": "bytes 0-1/100000",
-      "Content-Length": 2,
+    void gate.then(() => {
+      response.writeHead(206, {
+        "Content-Type": "video/mp4",
+        "Content-Range": "bytes 0-1/100000",
+        "Content-Length": 2,
+      });
+      response.end("ok");
     });
-    response.end("ok");
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
@@ -165,7 +166,7 @@ const filmServer = async () => {
   };
 };
 
-test(
+void test(
   "a room loads the film where it stopped, however long that takes",
   { timeout: 20_000 },
   async () => {
@@ -198,7 +199,7 @@ test(
   }
 );
 
-test(
+void test(
   "Move here to a room that plays the station leaves its sound alone",
   { timeout: 20_000 },
   async () => {
@@ -258,7 +259,7 @@ const switchedOff = async (
   return { tv, playbackId: f.receiver.state.player.playbackId! };
 };
 
-test(
+void test(
   "Play goes on where the film was after its last device was switched off",
   { timeout: 20_000 },
   async () => {
@@ -288,7 +289,7 @@ test(
   }
 );
 
-test(
+void test(
   "Play on a Playback without a device doesn't interrupt what the device plays by then",
   { timeout: 20_000 },
   async () => {
@@ -326,7 +327,7 @@ test(
 );
 
 for (const after of ["nothing", "another film"])
-  test(
+  void test(
     `Play starts a film whose device was switched off while Core still opened it, after ${after}`,
     { timeout: 20_000 },
     async () => {
@@ -384,7 +385,7 @@ for (const after of ["nothing", "another film"])
     }
   );
 
-test(
+void test(
   "Play on a shared source without a device leaves it waiting in Where it plays",
   { timeout: 20_000 },
   async () => {
@@ -412,7 +413,7 @@ test(
   }
 );
 
-test(
+void test(
   "Play keeps a film's saved place when its device was switched off before it told its place",
   { timeout: 20_000 },
   async () => {
@@ -433,7 +434,7 @@ test(
   }
 );
 
-test(
+void test(
   "a film goes on at its saved place in a page that opens before the last one told its place",
   { timeout: 20_000 },
   async () => {
@@ -474,7 +475,7 @@ test(
 
 for (const status of ["loading", "error"] as const)
   for (const position of [40, 0])
-    test(
+    void test(
       `a film whose page closes while it is ${status === "error" ? "broken off" : "loading"} opens again at ${position ? "its place" : "the start, where somebody took it"}`,
       { timeout: 20_000 },
       async () => {
@@ -538,7 +539,7 @@ for (const status of ["loading", "error"] as const)
       }
     );
 
-test(
+void test(
   "Play on a TV goes on on that TV, not on the Couch computer",
   { timeout: 20_000 },
   async () => {
@@ -565,7 +566,7 @@ test(
   }
 );
 
-test(
+void test(
   "a TV shows what plays on it: not what ends elsewhere, and what comes after a film that moved away",
   { timeout: 20_000 },
   async () => {
@@ -620,7 +621,7 @@ test(
   }
 );
 
-test(
+void test(
   "a Play that failed says that the film waits, and a device that joins later doesn't start it",
   { timeout: 20_000 },
   async () => {
@@ -669,7 +670,7 @@ test(
 );
 
 for (const fails of [false, true])
-  test(
+  void test(
     `Play pressed again while the film opens ${fails ? "fails" : "starts"} with the first`,
     { timeout: 20_000 },
     async () => {

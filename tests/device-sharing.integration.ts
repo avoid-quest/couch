@@ -119,7 +119,7 @@ async function until(predicate: () => boolean) {
   }
 }
 
-test("a device tells its screen's quality to the others, for as long as it's online", async () => {
+void test("a device tells its screen's quality to the others, for as long as it's online", async () => {
   const f = await fixture();
   try {
     const told = () =>
@@ -138,7 +138,7 @@ test("a device tells its screen's quality to the others, for as long as it's onl
   }
 });
 
-test(
+void test(
   "pairing grants no output consent, even to admins; audio sharing excludes video and stops on revoke",
   { timeout: 15_000 },
   async () => {
@@ -236,7 +236,7 @@ test(
   }
 );
 
-test(
+void test(
   "explicit self playback works while private and a foreign playback ID cannot control it",
   { timeout: 15_000 },
   async () => {
@@ -319,7 +319,7 @@ test(
   }
 );
 
-test(
+void test(
   "a sharing device that disconnects keeps its output and resumes when it reconnects",
   { timeout: 15_000 },
   async () => {
@@ -382,7 +382,7 @@ test(
   }
 );
 
-test(
+void test(
   "revoking consent while a source resolves prevents its late load from starting playback",
   { timeout: 15_000 },
   async () => {
@@ -456,7 +456,7 @@ test(
     }
   }
 );
-test(
+void test(
   "initial sound-only HLS selects its audio rendition",
   { timeout: 15_000 },
   async () => {
@@ -544,7 +544,7 @@ test(
   }
 );
 
-test(
+void test(
   "Play from a controller cannot pull a device out of, or replace, its private picture",
   { timeout: 15_000 },
   async () => {
@@ -645,7 +645,7 @@ test(
   }
 );
 
-test(
+void test(
   "turning Share on network off keeps what a device started on the host playing",
   { timeout: 15_000 },
   async () => {
@@ -703,7 +703,7 @@ test(
   }
 );
 
-test("everybody hears which series plays elsewhere, unless it plays where they may not control it", async (t) => {
+void test("everybody hears which series plays elsewhere, unless it plays where they may not control it", async (t) => {
   const couch = await authorityFixture(t);
   t.after(couch.close);
   await couch.hub.close();

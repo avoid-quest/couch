@@ -41,7 +41,7 @@ async function revoked(link: string) {
   );
 }
 
-test(
+void test(
   "fallback grants only selected channels and revokes saved links while other receivers keep the shared source",
   { timeout: 20_000 },
   async () => {

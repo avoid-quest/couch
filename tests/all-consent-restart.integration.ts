@@ -216,7 +216,7 @@ async function pause(
   await until(() => device.state.player.status === "paused");
 }
 
-test(
+void test(
   "new private speaker keeps its own level after Core restart",
   { timeout: 12_000 },
   async () => {

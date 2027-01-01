@@ -8,7 +8,7 @@ import { createLiveInputs } from "../src/server/live-input";
 import type { ServerMessage } from "../src/shared/protocol";
 import { liveFixture, until } from "./live-input.fixture";
 
-test(
+void test(
   "receiver churn preserves a healthy live peer without repeating its volume",
   { timeout: 15_000 },
   async () => {
@@ -126,7 +126,7 @@ function routing() {
   return { live, messages, publish, notices };
 }
 
-test("ending or replacing a publication cancels queued lists and keeps current upload and peer authority", async () => {
+void test("ending or replacing a publication cancels queued lists and keeps current upload and peer authority", async () => {
   const { live, messages, publish, notices } = routing();
   try {
     publish();

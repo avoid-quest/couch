@@ -133,7 +133,7 @@ async function fixture(t: TestContext) {
   return { streams, upload, failures, encoders };
 }
 
-test(
+void test(
   "one continuous upload becomes bounded HLS with real audio and video before EOF",
   { skip: !hasFfmpeg, timeout: 25_000 },
   async (t) => {
@@ -314,7 +314,7 @@ test(
 );
 
 for (const rate of [10, 60])
-  test(
+  void test(
     `misleading WebM metadata preserves ${rate} captured frames per second`,
     { skip: !hasFfmpeg, timeout: 15_000 },
     async (t) => {
@@ -427,7 +427,7 @@ for (const rate of [10, 60])
     }
   );
 
-test(
+void test(
   "duplicate, textual and disconnected uploads cannot leave a live encoder",
   { skip: !hasFfmpeg, timeout: 10_000 },
   async (t) => {
@@ -448,7 +448,7 @@ test(
   }
 );
 
-test(
+void test(
   "picture-only input includes a silent clock track for shared playback",
   { skip: !hasFfmpeg, timeout: 15_000 },
   async (t) => {
@@ -562,7 +562,7 @@ test(
   }
 );
 
-test(
+void test(
   "an input that sends no bytes expires and reports an upload error",
   { skip: !hasFfmpeg, timeout: 10_000 },
   async (t) => {

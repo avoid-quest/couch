@@ -48,7 +48,7 @@ for (const source of sources) {
     })),
   };
 
-  test(`${source.provider} routes browse, cache and save public collections`, async () => {
+  void test(`${source.provider} routes browse, cache and save public collections`, async () => {
     let calls = 0;
     const providers = createProviders({
       databasePath: ":memory:",
@@ -96,7 +96,7 @@ for (const source of sources) {
     }
   });
 
-  test(`${source.provider} continues only the selected anime and canonical episode`, async () => {
+  void test(`${source.provider} continues only the selected anime and canonical episode`, async () => {
     const resolve = createContinuationResolver(async (provider, url) => {
       assert.equal(provider, source.provider);
       assert.equal(url, source.series);

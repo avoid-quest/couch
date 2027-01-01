@@ -71,9 +71,12 @@ export async function runPlayerPerformance({
       },
       (error) => errors.push(String(error))
     );
-    latest.finished.then(() => {
-      sample.finished = performance.now() - sample.started;
-    });
+    latest.finished.then(
+      () => {
+        sample.finished = performance.now() - sample.started;
+      },
+      (error) => errors.push(String(error))
+    );
     return latest;
   }) as typeof document.startViewTransition;
   const destinations =

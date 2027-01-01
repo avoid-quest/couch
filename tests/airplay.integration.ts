@@ -404,7 +404,7 @@ const closed = (fake: Fake, socket: number, type = "RAOP") => {
   fake.send({ log: `Connection closed on socket ${socket}` });
 };
 
-test("Ask for a code is saved apart from the identity an older build writes", async (t) => {
+void test("Ask for a code is saved apart from the identity an older build writes", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "couch-airplay-store-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const path = join(directory, "couch.sqlite");
@@ -427,7 +427,7 @@ test("Ask for a code is saved apart from the identity an older build writes", as
   store.close();
 });
 
-test(
+void test(
   "public AirPlay discovery exposes capability while settings stay admin-only across role changes",
   { skip: !linux },
   async (t) => {
@@ -507,7 +507,7 @@ test(
   }
 );
 
-test(
+void test(
   "AirPlay rechecks the administrator after restarting the receiver",
   { skip: !linux },
   async (t) => {
@@ -535,7 +535,7 @@ test(
   }
 );
 
-test(
+void test(
   "AirPlay stays off until an admin turns it on, and runs UxPlay only in Couch's own data",
   { skip: !linux },
   async (t) => {
@@ -644,7 +644,7 @@ test(
   }
 );
 
-test(
+void test(
   "a connection is not admission: only a sender's decoded sound publishes and starts playback",
   { skip: !linux },
   async (t) => {
@@ -758,7 +758,7 @@ test(
   }
 );
 
-test(
+void test(
   "incoming AirPlay automatically delivers the sender's sound through scheduled PCM without HLS, and the sender leaving ends it everywhere",
   { skip: !linux || !hasFfmpeg, timeout: 60_000 },
   async (t) => {
@@ -837,7 +837,7 @@ test(
   }
 );
 
-test(
+void test(
   "audio-only AirPlay plays when the sender means it heard, also on a speaker that joins later",
   { skip: !linux || !hasFfmpeg, timeout: 60_000 },
   async (t) => {
@@ -890,7 +890,7 @@ test(
   }
 );
 
-test(
+void test(
   "a sender clock that steps back half a second plays on without a gap, at its new time",
   { skip: !linux || !hasFfmpeg, timeout: 60_000 },
   async (t) => {
@@ -962,7 +962,7 @@ test(
   }
 );
 
-test(
+void test(
   "AirPlay sound whose sender time Couch can't use plays by its arrival",
   { skip: !linux || !hasFfmpeg, timeout: 30_000 },
   async (t) => {
@@ -979,7 +979,7 @@ test(
   }
 );
 
-test(
+void test(
   "a read of AirPlay sound that changes timing partway is two sources, split where it changes",
   { skip: !linux || !hasFfmpeg, timeout: 30_000 },
   async (t) => {
@@ -1000,7 +1000,7 @@ test(
   }
 );
 
-test(
+void test(
   "incoming AirPlay takes only the host output, regardless of its selected device, and respects Stop",
   { skip: !linux || !hasFfmpeg, timeout: 30_000 },
   async (t) => {
@@ -1119,7 +1119,7 @@ test(
   }
 );
 
-test(
+void test(
   "a device that stops sharing its speakers leaves AirPlay waiting, and AirPlay stays published",
   { skip: !linux || !hasFfmpeg, timeout: 60_000 },
   async (t) => {
@@ -1190,7 +1190,7 @@ test(
   }
 );
 
-test(
+void test(
   "turning AirPlay off ends the receiver and its source; a crashing receiver restarts a bounded number of times",
   { skip: !linux },
   async (t) => {
@@ -1232,25 +1232,29 @@ test(
   }
 );
 
-test("a new code restarts AirPlay with it", { skip: !linux }, async (t) => {
-  const { airplay, next, request, directory } = await fixture(t);
-  await request("/api/settings/airplay", { body: { enabled: true } });
-  let fake = await next(1);
-  await ready(fake, airplay);
-  const before = (await airplay()).code;
-  const response = await request("/api/settings/airplay/code", { body: {} });
-  assert.equal(response.status, 200);
-  const after = ((await response.json()) as AirPlayState).code;
-  assert.notEqual(after, before);
-  await until(() => !alive(fake.pid));
-  fake = await next(2);
-  assert.equal(
-    await readFile(join(directory, "data", "airplay", "uxplayrc"), "utf8"),
-    `pw ${after}\n`
-  );
-});
+void test(
+  "a new code restarts AirPlay with it",
+  { skip: !linux },
+  async (t) => {
+    const { airplay, next, request, directory } = await fixture(t);
+    await request("/api/settings/airplay", { body: { enabled: true } });
+    let fake = await next(1);
+    await ready(fake, airplay);
+    const before = (await airplay()).code;
+    const response = await request("/api/settings/airplay/code", { body: {} });
+    assert.equal(response.status, 200);
+    const after = ((await response.json()) as AirPlayState).code;
+    assert.notEqual(after, before);
+    await until(() => !alive(fake.pid));
+    fake = await next(2);
+    assert.equal(
+      await readFile(join(directory, "data", "airplay", "uxplayrc"), "utf8"),
+      `pw ${after}\n`
+    );
+  }
+);
 
-test(
+void test(
   "with Ask for a code off, UxPlay has no password and any sender plays",
   { skip: !linux },
   async (t) => {
@@ -1323,30 +1327,34 @@ test(
   }
 );
 
-test("UxPlay ends with Core however Core ends", { skip: !linux }, async (t) => {
-  const { directory, uxplay, fakes, next } = await fixture(t);
-  const core = spawn(process.execPath, [process.argv[1]!], {
-    env: {
-      ...process.env,
-      COUCH_TEST_AIRPLAY_CORE: JSON.stringify({
-        executable: uxplay,
-        directory: join(directory, "core"),
-      }),
-    },
-    stdio: "ignore",
-  });
-  t.after(() => {
+void test(
+  "UxPlay ends with Core however Core ends",
+  { skip: !linux },
+  async (t) => {
+    const { directory, uxplay, fakes, next } = await fixture(t);
+    const core = spawn(process.execPath, [process.argv[1]!], {
+      env: {
+        ...process.env,
+        COUCH_TEST_AIRPLAY_CORE: JSON.stringify({
+          executable: uxplay,
+          directory: join(directory, "core"),
+        }),
+      },
+      stdio: "ignore",
+    });
+    t.after(() => {
+      core.kill("SIGKILL");
+    });
+    const fake = await next(1);
+    assert.ok(alive(fake.pid));
     core.kill("SIGKILL");
-  });
-  const fake = await next(1);
-  assert.ok(alive(fake.pid));
-  core.kill("SIGKILL");
-  await until(() => !alive(fake.pid));
-  assert.equal(fakes.length, 1);
-});
+    await until(() => !alive(fake.pid));
+    assert.equal(fakes.length, 1);
+  }
+);
 
 const gstLaunch = process.env.COUCH_TEST_GST_LAUNCH;
-test(
+void test(
   "sound framed by GStreamer's rtpL16pay and rtpstreampay plays as sent",
   { skip: !linux || !hasFfmpeg || !gstLaunch, timeout: 60_000 },
   async (t) => {
@@ -1431,7 +1439,7 @@ const listening = async (pid: number) => {
     .filter((fields) => fields[3] === "0A" && sockets.has(fields[9]!))
     .map((fields) => parseInt(fields[1]!.split(":")[1]!, 16));
 };
-test(
+void test(
   "the real UxPlay starts with Couch's arguments, and a connection that never pairs publishes nothing",
   { skip: !linux || !realUxPlay, timeout: 60_000 },
   async (t) => {
@@ -1525,7 +1533,7 @@ const alacFrame = Buffer.from(
   "IAAQAAACwAACDQoBYf6SAN//jAAkDwgBAAAAAAAAAA/4Baf+AWj/gFo+o+iBhAAAAAgccOgKMAAgpgAMAII4ygQtxYFmFqpK/D7PVMTpFotGcYZ5vWkKCdA7h0SVzrKqzMIZKmXn291aWSkZKTTVaGnHHXC6tzLXvXiAz9S0EtlE+U92lpK7wFSKIaSrJHMmIirhxopVdRl0jPTJV7+byer3eCtlRgpUCoQmdrAripmRhDPixuxkaDPj5Pc0WrsSsoU5x9DI0Gl1zc5qwpxTQU2po+kqms7RSKIDiVaRTQrvCGhk97bUhTR/wFf4",
   "base64"
 );
-test(
+void test(
   "the real UxPlay sets up sound only for a sender that answers with the code",
   { skip: !linux || !realUxPlay, timeout: 60_000 },
   async (t) => {

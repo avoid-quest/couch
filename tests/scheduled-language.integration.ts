@@ -71,7 +71,7 @@ const cases = [
   },
 ];
 for (const choice of cases)
-  test(choice.name, { timeout: 15000 }, async (t) => {
+  void test(choice.name, { timeout: 15000 }, async (t) => {
     const directory = mkdtempSync(join(tmpdir(), "couch-language-"));
     for (const [language, frequency] of [
       ["en", 440],
@@ -207,7 +207,7 @@ for (const choice of cases)
     const group = core.group("language", (state) => states.push(state));
     t.after(async () => {
       group.close();
-      core.close();
+      await core.close();
       await client.disconnect();
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));

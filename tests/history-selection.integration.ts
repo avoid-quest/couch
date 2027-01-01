@@ -21,7 +21,7 @@ import { executableName, nodeExecutables } from "./executable.fixture";
 import { withState } from "./whole-state.fixture";
 import { youtubeFixture } from "./youtube.fixture";
 
-test(
+void test(
   "Core resumes alias history on the requested device with selected occurrence and quality",
   { timeout: 15_000 },
   async (t) => {

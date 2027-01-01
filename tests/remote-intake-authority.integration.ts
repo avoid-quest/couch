@@ -11,7 +11,7 @@ for (const change of [
   "unchanged",
   "explicit",
 ] as const) {
-  test(
+  void test(
     `catalogue preparation retains its original Remote target (${change})`,
     { timeout: 15_000 },
     async (t) => {

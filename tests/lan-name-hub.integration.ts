@@ -21,7 +21,7 @@ const candidate = Object.entries(networkInterfaces()).find(
     }
   }
 );
-test(
+void test(
   "Core admits and certifies its detected name, exposes it in Settings, and preserves customization",
   { skip: !candidate, timeout: 10000 },
   async (t) => {

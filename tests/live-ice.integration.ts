@@ -12,7 +12,7 @@ import { createHub } from "../src/server/hub";
 import { liveTurnFromEnvironment } from "../src/server/live-ice";
 import { openStore } from "../src/server/store";
 
-test("TURN environment configuration is optional and requires a complete TURN URL and credentials", () => {
+void test("TURN environment configuration is optional and requires a complete TURN URL and credentials", () => {
   assert.equal(liveTurnFromEnvironment({}), undefined);
   assert.deepEqual(
     liveTurnFromEnvironment({
@@ -39,7 +39,7 @@ test("TURN environment configuration is optional and requires a complete TURN UR
   }
 });
 
-test("TURN credentials reach only admitted paired devices and never public discovery", async () => {
+void test("TURN credentials reach only admitted paired devices and never public discovery", async () => {
   const directory = await mkdtemp(join(tmpdir(), "couch-live-ice-"));
   const databasePath = join(directory, "couch.sqlite"),
     hostToken = "h".repeat(64);
@@ -113,7 +113,7 @@ test("TURN credentials reach only admitted paired devices and never public disco
   }
 });
 
-test(
+void test(
   "a host can save a relay for paired playback and keep it across a normal restart",
   { timeout: 5000 },
   async () => {
