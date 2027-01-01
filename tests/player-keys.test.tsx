@@ -3,6 +3,8 @@ import { afterAll, beforeEach, expect, mock, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { deviceId, loadDeviceId } from "../src/client/session/device-id";
+
 class Place {
   constructor(readonly inside?: string) {}
   closest = (selector: string) => (selector === this.inside ? this : null);
@@ -57,11 +59,8 @@ void mock.module("@avoid.quest/ui/video", () => ({
   ...video,
   usePictureKey: () => (key: string) => !!passedOn.push(key),
 }));
-const identity = await import("../src/client/session/device-id");
-void mock.module("../src/client/session/device-id", () => ({
-  ...identity,
-  deviceId: () => "tv",
-}));
+await loadDeviceId();
+const here = deviceId();
 let playing: Record<string, unknown> = {};
 void mock.module("../src/client/sections/now/usePlaying", () => ({
   usePlaying: () => playing,
@@ -86,12 +85,12 @@ const plays = ({ status = "playing", volume = 50, muted = false } = {}) => ({
   },
   run: () => Promise.resolve(true),
   state: {
-    controlling: "tv",
+    controlling: here,
     controls: { programme: true, queue: true, seek: true },
     currentEntryId: "film",
     devices: [
       {
-        id: "tv",
+        id: here,
         name: "TV",
         online: true,
         sharing: { audio: true },
@@ -99,7 +98,7 @@ const plays = ({ status = "playing", volume = 50, muted = false } = {}) => ({
         muted,
       },
     ],
-    outputs: [{ deviceId: "tv", picture: true, sound: true }],
+    outputs: [{ deviceId: here, picture: true, sound: true }],
     player: {
       playbackId: "film",
       status,

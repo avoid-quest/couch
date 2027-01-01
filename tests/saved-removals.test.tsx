@@ -1,8 +1,11 @@
-import { afterEach, expect, mock, spyOn, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { useRemovals } from "../src/client/sections/saved/removals";
+import { SessionGateContext } from "../src/client/session/gate-context";
+import type { SessionGateValue } from "../src/client/session/session-context";
 import { undoPress } from "../src/client/session/what-failed";
 import {
   close,
@@ -12,24 +15,16 @@ import {
 } from "../src/client/toasts";
 import { createSaved } from "../src/server/saved";
 import type { ForLaterItem } from "../src/shared/for-later";
+import { standIn } from "./values.fixture";
 
-const context = await import("../src/client/session/session-context");
-await mock.module("../src/client/session/session-context", () => ({
-  ...context,
-  useOptionalSessionGate: () => ({
-    offerUndo: (
-      text: string,
-      undo: () => Promise<unknown>,
-      limits: UndoLimits = {}
-    ) =>
-      undoable(
-        text,
-        undoPress(undo, () => true, limits.repeats),
-        limits
-      ),
-  }),
-}));
-const { useRemovals } = await import("../src/client/sections/saved/removals");
+const session = standIn<SessionGateValue>({
+  offerUndo: (text, undo, limits: UndoLimits = {}) =>
+    undoable(
+      text,
+      undoPress(undo, () => true, limits.repeats),
+      limits
+    ),
+});
 
 const network = spyOn(globalThis, "fetch");
 afterEach(() => {
@@ -75,7 +70,9 @@ function page(ids: string[]) {
   }
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <Screen />
+      <SessionGateContext value={session}>
+        <Screen />
+      </SessionGateContext>
     </QueryClientProvider>
   );
   const item = (id: string): ForLaterItem => ({ id, title: id });
