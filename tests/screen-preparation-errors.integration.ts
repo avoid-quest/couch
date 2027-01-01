@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 
-import type { ServerMessage } from "../src/shared/protocol";
 import { liveFixture, until } from "./live-input.fixture";
+import type { WholeMessage } from "./whole-state.fixture";
 import { youtubeFixture } from "./youtube.fixture";
 
 async function fixture(t: TestContext) {
@@ -58,7 +58,7 @@ async function fixture(t: TestContext) {
   };
 }
 
-const loads = (messages: ServerMessage[]) =>
+const loads = (messages: WholeMessage[]) =>
   messages.filter(
     (message) => message.type === "player" && message.command.type === "load"
   ).length;

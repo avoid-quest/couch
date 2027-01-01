@@ -131,19 +131,34 @@ for (const scenario of scenarios)
       executable(cached, scenario.cached, scenario.brokenCache);
     process.env.PATH = bin;
     const exec = childProcess.execFile;
-    t.mock.method(childProcess, "execFile", (path, args, options, callback) => {
-      if (path !== "/usr/bin/sw_vers")
-        return exec(path, args, options, callback);
-      assert.deepEqual(args, ["-productVersion"]);
-      queueMicrotask(() =>
-        callback(
-          scenario.os ? null : new Error("sw_vers unavailable"),
-          scenario.os,
-          ""
-        )
-      );
-      return {} as childProcess.ChildProcess;
-    });
+    t.mock.method(
+      childProcess,
+      "execFile",
+      (
+        path: string,
+        args: string[],
+        options: childProcess.ExecFileOptionsWithStringEncoding,
+        callback: (
+          error: childProcess.ExecException | null,
+          stdout: string,
+          stderr: string
+        ) => void
+      ) => {
+        if (path !== "/usr/bin/sw_vers")
+          return exec(path, args, options, callback);
+        assert.deepEqual(args, ["-productVersion"]);
+        queueMicrotask(() =>
+          callback(
+            scenario.os
+              ? null
+              : Object.assign(new Error("sw_vers unavailable"), { cmd: path }),
+            scenario.os,
+            ""
+          )
+        );
+        return {} as childProcess.ChildProcess;
+      }
+    );
     syncBuiltinESMExports();
     t.mock.method(console, "error", () => {});
     const requests: string[] = [];
@@ -178,13 +193,13 @@ for (const scenario of scenarios)
       undefined,
       "startup does not require the optional native player"
     );
-    assert.deepEqual(requests, []);
+    assert.deepEqual([...requests], []);
     if (scenario.expected === "blocked") {
       await assert.rejects(
         helper("mpv"),
         /This channel needs mpv.*Automatic Intel mpv downloads require macOS 15.*Install a compatible mpv 0\.35/
       );
-      assert.deepEqual(requests, []);
+      assert.deepEqual([...requests], []);
       if (scenario.brokenCache) assert.equal(existsSync(cached), false);
       assert.equal(
         await helper("ffmpeg"),
@@ -207,6 +222,6 @@ for (const scenario of scenarios)
       if (scenario.expected === "download") {
         assert.ok(requests.includes(url));
         assert.equal(readFileSync(expected, "utf8"), program("mpv 0.41.0"));
-      } else assert.deepEqual(requests, []);
+      } else assert.deepEqual([...requests], []);
     }
   });

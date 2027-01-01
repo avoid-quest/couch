@@ -111,7 +111,7 @@ async function fixture(t: TestContext) {
   const upload = async (sourceId: string) => {
     const connected = once(server, "connection");
     const address = server.address();
-    assert.ok(typeof address !== "string");
+    assert.ok(address && typeof address !== "string");
     const client = new WebSocket(`ws://127.0.0.1:${address.port}`);
     clients.push(client);
     const messages: { type: string; error?: string }[] = [];

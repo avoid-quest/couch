@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import childProcess from "node:child_process";
+import type { PathLike } from "node:fs";
 import fs from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import type { NetworkInterfaceInfo } from "node:os";
@@ -134,19 +135,19 @@ for (const devtype of [true, false])
       "guest",
       "gone",
     ]);
-    t.mock.method(fs, "realpath", async (path) => {
+    t.mock.method(fs, "realpath", async (path: PathLike) => {
       const name = String(path).split("/").at(-1);
       if (name === "gone") throw new Error("adapter removed");
       return `/sys/devices/${name === "guest" ? "virtual" : "pci0000:00"}/net/${name}`;
     });
-    t.mock.method(fs, "readFile", async (path) =>
+    t.mock.method(fs, "readFile", async (path: PathLike) =>
       String(path).endsWith("/type")
         ? "1\n"
         : devtype && String(path).includes("/a-radio/")
           ? "DEVTYPE=wlan\nINTERFACE=a-radio\n"
           : "INTERFACE=office\n"
     );
-    t.mock.method(fs, "access", async (path) => {
+    t.mock.method(fs, "access", async (path: PathLike) => {
       if (!String(path).endsWith("/a-radio/wireless"))
         throw new Error("not wireless");
     });

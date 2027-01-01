@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 
-import type { ServerMessage } from "../src/shared/protocol";
 import { liveFixture } from "./live-input.fixture";
+import type { WholeMessage } from "./whole-state.fixture";
 
 export async function until(predicate: () => boolean) {
   const deadline = Date.now() + 15_000;
@@ -100,7 +100,7 @@ export const joined = async (
 };
 
 export const loadsSince = (
-  client: { messages: ServerMessage[] },
+  client: { messages: WholeMessage[] },
   from: number
 ) =>
   client.messages

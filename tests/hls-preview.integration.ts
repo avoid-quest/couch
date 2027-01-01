@@ -14,7 +14,7 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { publicSite } from "./public-site.fixture";
-import { withState } from "./whole-state.fixture";
+import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const declaration =
   '#EXT-X-IMAGE-STREAM-INF:BANDWIDTH=10,RESOLUTION=160x90,CODECS="jpeg",URI="images.m3u8"\n';
@@ -88,7 +88,7 @@ for (const mode of ["vod", "live", "absent"])
       await hub.close();
       rmSync(directory, { recursive: true, force: true });
     });
-    const messages: ServerMessage[] = [];
+    const messages: WholeMessage[] = [];
     let state: SessionState | undefined;
     socket.on("message", (data) => {
       const message = withState(

@@ -20,7 +20,7 @@ import type {
 } from "../src/shared/protocol";
 import { addStation, joined, until } from "./joined-rooms.fixture";
 import { liveFixture } from "./live-input.fixture";
-import { withState } from "./whole-state.fixture";
+import { withState, type WholeMessage } from "./whole-state.fixture";
 
 test(
   "a screen still loading doesn't take the picture out of a Synced Playback",
@@ -49,7 +49,7 @@ test(
         { headers: { Origin: hub.origin } }
       );
       sockets.push(socket);
-      const messages: ServerMessage[] = [],
+      const messages: WholeMessage[] = [],
         pending = new Map<
           string,
           (message: Extract<ServerMessage, { type: "result" }>) => void
@@ -101,7 +101,7 @@ test(
           }),
       };
     };
-    const loads = (messages: ServerMessage[]) =>
+    const loads = (messages: WholeMessage[]) =>
       messages.filter(
         (message) =>
           message.type === "player" && message.command.type === "load"

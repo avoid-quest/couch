@@ -254,8 +254,21 @@ function embedFixture({
     status: "success",
     type: "hls",
     url: alternate,
-    subtitles: [] as unknown[],
+    subtitles: [],
   },
+}: {
+  missing?: boolean;
+  series?: boolean;
+  servers?: number[];
+  destination?: string;
+  envelope?: (value: Record<string, unknown>) => Response;
+  playlist?: () => Response;
+  stream?: {
+    status: string;
+    type: string;
+    url: string;
+    subtitles: unknown[];
+  };
 } = {}) {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
   const salt = randomBytes(8),

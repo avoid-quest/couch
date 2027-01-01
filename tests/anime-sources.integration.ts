@@ -4,6 +4,9 @@ import { test } from "node:test";
 import { createContinuationResolver } from "../src/server/continuation";
 import { createProviders } from "../src/server/providers";
 import type { ProviderItem, ProviderPage } from "../src/shared/providers";
+import { standIn } from "./values.fixture";
+
+type Browse = NonNullable<Parameters<typeof createProviders>[0]["browse"]>;
 
 const sources = [
   {
@@ -49,12 +52,12 @@ for (const source of sources) {
     let calls = 0;
     const providers = createProviders({
       databasePath: ":memory:",
-      browse: {
+      browse: standIn<Browse>({
         [source.provider]: async () => {
           calls++;
           return page;
         },
-      } as Parameters<typeof createProviders>[0]["browse"],
+      }),
     });
     try {
       const request = () =>

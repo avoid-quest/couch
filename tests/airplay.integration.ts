@@ -36,7 +36,7 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
-import { withState } from "./whole-state.fixture";
+import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const hasFfmpeg =
@@ -278,7 +278,7 @@ async function fixture(
       { headers: { Origin: hub.origin } }
     );
     sockets.push(socket);
-    const messages: ServerMessage[] = [],
+    const messages: WholeMessage[] = [],
       pending = new Map<
         string,
         (message: Extract<ServerMessage, { type: "result" }>) => void

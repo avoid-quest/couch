@@ -17,6 +17,7 @@ import { WebSocketServer } from "ws";
 
 import { createSendspin } from "../src/server/sendspin";
 import { sendspinGroup } from "../src/server/sendspin-group";
+import { present, progressOf } from "./values.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const available =
@@ -241,7 +242,7 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
           first.frames.at(-1)!.timestamp >= second.frames.at(-1)!.timestamp &&
           [first, second].every((receiver) =>
             receiver.metadata.some(
-              (item) => item.progress?.playback_speed === 1000
+              (item) => progressOf(item)?.playback_speed === 1000
             )
           ),
         "Late receiver did not join the live clock"
@@ -262,12 +263,14 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
       assertShared();
       for (const receiver of [first, second]) {
         const point = receiver.metadata.findLast(
-          (item) => item.progress?.playback_speed === 1000
+          (item) => progressOf(item)?.playback_speed === 1000
         )!;
         const expectedPts =
           audioPts + (point.timestamp - first.frames[0]!.timestamp) / 1_000_000;
         assert.ok(
-          Math.abs(point.progress!.track_progress / 1000 - expectedPts) < 0.03,
+          Math.abs(
+            present(progressOf(point)).track_progress / 1000 - expectedPts
+          ) < 0.03,
           "picture metadata must track source PTS on the shared audio clock"
         );
       }
@@ -307,21 +310,23 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
           interval,
           "the existing receiver's clock must remain continuous across joins"
         );
-      const pictureBefore = first.metadata.at(-1)!.progress!.track_progress;
+      const pictureBefore = present(
+        progressOf(first.metadata.at(-1))
+      ).track_progress;
       const metadataBefore = first.metadata.length;
       group.members([]);
       await until(
         () =>
-          (first.metadata.at(-1)?.progress?.track_progress ?? 0) >
+          (progressOf(first.metadata.at(-1))?.track_progress ?? 0) >
           pictureBefore + 100,
         "Pictures lost their timeline when all speakers left"
       );
-      assert.equal(first.metadata.at(-1)!.progress!.playback_speed, 1000);
+      assert.equal(progressOf(first.metadata.at(-1))?.playback_speed, 1000);
       assert.ok(
         first.metadata
           .slice(metadataBefore)
           .filter((item) => item.progress)
-          .every((item) => item.progress!.playback_speed === 1000),
+          .every((item) => progressOf(item)?.playback_speed === 1000),
         "removing the last speaker must not pause the pictures' running clock"
       );
       t.diagnostic(
@@ -547,8 +552,9 @@ test(
     ]);
     const { metadata } = await heard(t, directory, 3.8);
     const latest = () =>
-      metadata.findLast((item) => item.progress?.playback_speed === 1000)
-        ?.progress;
+      progressOf(
+        metadata.findLast((item) => progressOf(item)?.playback_speed === 1000)
+      );
     await until(
       () => (latest()?.track_progress ?? 0) > 11_000,
       `The clock stopped at ${latest()?.track_progress} ms`

@@ -12,6 +12,7 @@ import { describe, test, type TestContext } from "node:test";
 import { AudioScheduler } from "@sendspin/sendspin-js";
 import {
   AudioCodec,
+  ClientStateType,
   Identity,
   Roles,
   SendspinClient,
@@ -138,7 +139,12 @@ test(
           supported_roles: ["player@v1"],
           "player@v1_support": {
             supported_formats: [
-              { codec: "pcm", sample_rate: 48000, channels: 2, bit_depth: 16 },
+              {
+                codec: AudioCodec.PCM,
+                sample_rate: 48000,
+                channels: 2,
+                bit_depth: 16,
+              },
             ],
             buffer_capacity: 1 << 20,
             supported_commands: [],
@@ -246,7 +252,12 @@ test(
         supported_roles: ["player@v1"],
         "player@v1_support": {
           supported_formats: [
-            { codec: "pcm", sample_rate: 48000, channels: 2, bit_depth: 16 },
+            {
+              codec: AudioCodec.PCM,
+              sample_rate: 48000,
+              channels: 2,
+              bit_depth: 16,
+            },
           ],
           buffer_capacity: 65536,
           supported_commands: [],
@@ -366,7 +377,12 @@ test(
       const client = new SendspinClient(id, id, [Roles.PLAYER], {
         playerSupport: {
           supported_formats: [
-            { codec: "pcm", sample_rate: 48000, channels: 2, bit_depth: 16 },
+            {
+              codec: AudioCodec.PCM,
+              sample_rate: 48000,
+              channels: 2,
+              bit_depth: 16,
+            },
           ],
           buffer_capacity: 1 << 20,
           supported_commands: [],
@@ -1040,7 +1056,7 @@ async function concert(t: TestContext) {
           await sleep(100);
         }
         await client.sendPlayerState({
-          state: "synchronized",
+          state: ClientStateType.SYNCHRONIZED,
           format: {
             codec: codec as AudioCodec,
             sample_rate: rate,

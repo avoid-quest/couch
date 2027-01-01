@@ -17,7 +17,7 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { publicSite } from "./public-site.fixture";
-import { withState } from "./whole-state.fixture";
+import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const until = async (check: () => boolean) => {
   const end = Date.now() + 5000;
@@ -120,7 +120,7 @@ test("hls: a controller without media reads the current preview; private, replac
       { headers: { Origin: hub.origin } }
     );
     sockets.push(socket);
-    const messages: ServerMessage[] = [];
+    const messages: WholeMessage[] = [];
     let state: SessionState | undefined,
       seq = 0;
     const pending = new Map<

@@ -15,7 +15,7 @@ import type {
   SessionState,
 } from "../src/shared/protocol";
 import { atOnce, liveFixture } from "./live-input.fixture";
-import { withState } from "./whole-state.fixture";
+import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const fetchLocal = globalThis.fetch;
 globalThis.fetch = ((input, init) =>
@@ -59,7 +59,7 @@ async function fixture() {
       { headers: { Origin: hub.origin } }
     );
     sockets.push(socket);
-    const messages: ServerMessage[] = [],
+    const messages: WholeMessage[] = [],
       pending = new Map<
         string,
         (value: Extract<ServerMessage, { type: "result" }>) => void

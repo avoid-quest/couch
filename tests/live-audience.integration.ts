@@ -593,8 +593,11 @@ test("a listener who joins costs the others less than one whole list", async () 
       () => !!state?.outputs?.some((output) => output.deviceId === late.id)
     );
     late.socket.close();
-    await until(() =>
-      state?.devices?.some((device) => device.id === late.id && !device.online)
+    await until(
+      () =>
+        !!state?.devices?.some(
+          (device) => device.id === late.id && !device.online
+        )
     );
     const shown = ({ outputs, playbacks, devices }: SessionState) => ({
       outputs,

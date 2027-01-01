@@ -14,7 +14,7 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
-import { withState } from "./whole-state.fixture";
+import { withState, type WholeMessage } from "./whole-state.fixture";
 
 export async function until(predicate: () => boolean) {
   const deadline = Date.now() + 5_000;
@@ -62,7 +62,7 @@ export async function authorityFixture(
       { headers: { Origin: hub.origin } }
     );
     sockets.push(socket);
-    const messages: ServerMessage[] = [];
+    const messages: WholeMessage[] = [];
     const pending = new Map<
       string,
       (message: Extract<ServerMessage, { type: "result" }>) => void

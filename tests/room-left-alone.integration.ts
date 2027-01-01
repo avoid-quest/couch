@@ -6,11 +6,11 @@ import { isDeepStrictEqual } from "node:util";
 import { effect } from "@avoid.quest/media/opendaw";
 
 import { playbackCapabilities } from "../src/client/components/PlaybackTransport";
-import type { ServerMessage } from "../src/shared/protocol";
 import { joined, loadsSince, until } from "./joined-rooms.fixture";
 import { liveFixture } from "./live-input.fixture";
+import type { WholeMessage } from "./whole-state.fixture";
 
-const isListening = (client: { messages: ServerMessage[] }) => {
+const isListening = (client: { messages: WholeMessage[] }) => {
   const last = client.messages.findLast(
     (message) => message.type === "sendspin"
   );

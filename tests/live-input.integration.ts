@@ -7,8 +7,8 @@ import WebSocket from "ws";
 
 import { openStore } from "../src/server/store";
 import { parseCommand } from "../src/server/validation";
-import type { ServerMessage } from "../src/shared/protocol";
 import { liveFixture, until } from "./live-input.fixture";
+import type { WholeMessage } from "./whole-state.fixture";
 
 const rejectedUpload = (url: string, origin: string) =>
   new Promise<number>((resolve, reject) => {
@@ -135,7 +135,7 @@ const after = async (link: string, segment = "") => {
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
 };
-const loadCount = (client: { messages: ServerMessage[] }) =>
+const loadCount = (client: { messages: WholeMessage[] }) =>
   client.messages.filter(
     (message) => message.type === "player" && message.command.type === "load"
   ).length;

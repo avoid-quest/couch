@@ -14,6 +14,18 @@ import { createHub } from "../src/server/hub";
 import { selectLan } from "../src/server/lan-listener";
 import { openStore } from "../src/server/store";
 import type { LiveRelay } from "../src/shared/live-relay";
+import { present } from "./values.fixture";
+
+type OwnRelay = {
+  enabled: boolean;
+  status: string;
+  error?: string;
+  relay?: LiveRelay;
+};
+const readRelay = async (response: Response) => {
+  const relay: OwnRelay = await response.json();
+  return relay;
+};
 
 const relayExecutable = join(
   process.cwd(),
@@ -159,10 +171,12 @@ test(
     );
     t.after(() => socket.terminate());
     socket.on("message", (data) => {
-      const message = JSON.parse(String(data));
+      const message: { type: string; iceServers?: LiveRelay[] } = JSON.parse(
+        String(data)
+      );
       if (message.type === "liveIceServers")
         updates.push(
-          message.iceServers.filter((value: LiveRelay) =>
+          present(message.iceServers).filter((value) =>
             value.urls.startsWith("turn:")
           )
         );
@@ -230,7 +244,7 @@ test(
     );
     assert.equal(await currentRelay(hostToken), undefined);
     assert.equal(
-      (await (await request("/api/settings/live-relay/local")).json()).status,
+      (await readRelay(await request("/api/settings/live-relay/local"))).status,
       "error"
     );
   }
@@ -276,7 +290,7 @@ test(
       200,
       "normal app must offer its own relay without external infrastructure"
     );
-    assert.equal((await initial.json()).enabled, false);
+    assert.equal((await readRelay(initial)).enabled, false);
     const external = {
       urls: "turn:external.invalid:3478",
       username: "external",
@@ -284,9 +298,7 @@ test(
     };
     await request("/api/settings/live-relay", { relay: external });
     const state = () =>
-      request("/api/settings/live-relay/local").then((response) =>
-        response.json()
-      );
+      request("/api/settings/live-relay/local").then(readRelay);
     const ice = () =>
       request("/api/live/ice-servers").then((response) =>
         response.json()
@@ -295,7 +307,8 @@ test(
       const deadline = Date.now() + 3000;
       for (;;) {
         const current = await state();
-        if (current.status === "running") return current;
+        if (current.status === "running")
+          return { ...current, relay: present(current.relay) };
         assert.ok(Date.now() < deadline, "bundled relay must become ready");
         assert.notEqual(current.status, "error", current.error);
         await new Promise((resolve) => setTimeout(resolve, 10));
@@ -370,18 +383,16 @@ test(
         method: "POST",
         headers: { Origin: hub.origin, "Content-Type": "application/json" },
         body: JSON.stringify({ code: hub.pairingCode, id, name: "Receiver" }),
-      }).then((response) => response.json());
+      }).then(async (response) => {
+        const { token }: { token?: string } = await response.json();
+        return present(token);
+      });
     const admin = await pair("p".repeat(43)),
       controller = await pair("q".repeat(43));
-    assert.ok(admin.token && controller.token);
+    assert.ok(admin && controller);
     assert.equal(
-      (
-        await request(
-          "/api/settings/live-relay/local",
-          undefined,
-          controller.token
-        )
-      ).status,
+      (await request("/api/settings/live-relay/local", undefined, controller))
+        .status,
       403
     );
     assert.equal(
@@ -389,14 +400,14 @@ test(
         await request(
           "/api/settings/live-relay/local",
           { enabled: true },
-          controller.token
+          controller
         )
       ).status,
       403
     );
     assert.equal((await state()).status, "off");
     assert.equal(
-      (await request("/api/settings/live-relay/local", undefined, admin.token))
+      (await request("/api/settings/live-relay/local", undefined, admin))
         .status,
       200
     );
@@ -405,7 +416,7 @@ test(
         await request(
           "/api/settings/live-relay/local",
           { enabled: false },
-          admin.token
+          admin
         )
       ).status,
       200
@@ -421,7 +432,7 @@ test(
       assert.ok(Date.now() < deadline);
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
-    assert.match((await state()).error, /could not be launched/);
+    assert.match(present((await state()).error), /could not be launched/);
     assert.deepEqual(
       (await ice()).filter((value) => String(value.urls).startsWith("turn:")),
       [],

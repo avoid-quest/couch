@@ -48,7 +48,7 @@ test("a screen reporting a film's duration before its speakers start keeps seeki
 
 async function programme(t: TestContext) {
   const cp = process.getBuiltinModule("node:child_process");
-  const children: (ChildProcess & {
+  const children: (Omit<ChildProcess, "stdio"> & {
     stdout: PassThrough;
     stderr: PassThrough;
     stdio: PassThrough[];

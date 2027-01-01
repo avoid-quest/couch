@@ -17,7 +17,7 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
-import { withState } from "./whole-state.fixture";
+import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const fetchLocal = globalThis.fetch;
 globalThis.fetch = ((input, init) =>
@@ -61,7 +61,7 @@ async function fixture() {
       { headers: { Origin: hub.origin } }
     );
     sockets.push(socket);
-    const messages: ServerMessage[] = [],
+    const messages: WholeMessage[] = [],
       pending = new Map<
         string,
         (value: Extract<ServerMessage, { type: "result" }>) => void
@@ -564,7 +564,7 @@ test("a station from the radio directory is still a station on the screen it mov
       (await f.phone.command({ type: "solo", deviceId: hostId })).ok,
       true
     );
-    const loads = (messages: ServerMessage[]) =>
+    const loads = (messages: WholeMessage[]) =>
       messages.flatMap((message) =>
         message.type === "player" && message.command.type === "load"
           ? [message.command]

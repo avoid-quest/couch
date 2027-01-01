@@ -121,7 +121,7 @@ test("a name set in the app reaches every page, for Couch and for its host", asy
     [host, phone].every(
       ({ state }) =>
         state.installationName === "Kitchen" &&
-        state.devices.find(({ id }) => id === host.id)?.name === "Kitchen"
+        state.devices?.find(({ id }) => id === host.id)?.name === "Kitchen"
     )
   );
 });

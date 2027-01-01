@@ -17,7 +17,7 @@ Run one unit file with `bun run test <path>`. Plain `bun test` shares one proces
 
 ### Integration tests
 
-`tests/*.integration.ts` run on Core's runtime, Node:
+`tests/*.integration.ts` run on Core's runtime, Node. `bun run typecheck` reads them a second time with Node's types alone (`tests/tsconfig.node.json`), since Bun's hide what Node doesn't have:
 
 ```sh
 bun run test:integration                 # all of them

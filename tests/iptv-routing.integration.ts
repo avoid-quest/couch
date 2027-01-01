@@ -27,7 +27,7 @@ import type {
 } from "../src/shared/protocol";
 import { toneFilter } from "../src/shared/tone";
 import { executableName, nodeExecutables } from "./executable.fixture";
-import { withState } from "./whole-state.fixture";
+import { withState, type WholeMessage } from "./whole-state.fixture";
 
 async function until(predicate: () => boolean, timeout = 3_000) {
   const deadline = Date.now() + timeout;
@@ -227,7 +227,7 @@ async function fixture(raw = false) {
       { headers: { Origin: hub.origin } }
     );
     sockets.push(socket);
-    const messages: ServerMessage[] = [];
+    const messages: WholeMessage[] = [];
     const pending = new Map<
       string,
       (message: Extract<ServerMessage, { type: "result" }>) => void

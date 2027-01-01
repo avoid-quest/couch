@@ -22,7 +22,7 @@ import type {
 } from "../src/shared/protocol";
 import { streamingCommunityOrigin } from "../src/shared/streamingcommunity";
 import { sendspinVolume } from "../src/shared/volume";
-import { withState } from "./whole-state.fixture";
+import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const originalFetch = globalThis.fetch;
 before(() => {
@@ -64,7 +64,7 @@ async function fixture() {
       { headers: { Origin: hub.origin } }
     );
     sockets.push(socket);
-    const messages: ServerMessage[] = [],
+    const messages: WholeMessage[] = [],
       pending = new Map<
         string,
         (message: Extract<ServerMessage, { type: "result" }>) => void
@@ -183,7 +183,7 @@ async function until(predicate: () => boolean) {
   }
 }
 
-const directLevel = (messages: ServerMessage[]) => {
+const directLevel = (messages: WholeMessage[]) => {
   const message = messages.findLast(
     (message) => message.type === "player" && message.command.type === "volume"
   );

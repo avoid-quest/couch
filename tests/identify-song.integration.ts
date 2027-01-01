@@ -19,7 +19,13 @@ import { createPublicMediaProxy } from "../src/server/public-media-proxy";
 import { lookupPublic } from "../src/server/public-network";
 import { SongRecognitionError } from "../src/server/song-recognition";
 import { openDatabase } from "../src/server/sqlite";
+import type { IdentifiedSong } from "../src/shared/identified-song";
 import { authorityFixture, resultOk, until } from "./hub-authority.fixture";
+
+async function readItems(response: Response) {
+  const { items }: { items: IdentifiedSong[] } = await response.json();
+  return items;
+}
 
 for (const privatePlayback of [true, false]) {
   test(`Core doesn't listen to ${privatePlayback ? "a private Playback" : "a private address"}`, async (t) => {
@@ -85,10 +91,7 @@ for (const privatePlayback of [true, false]) {
       await response.text()
     );
     assert.equal(samples, 0);
-    assert.deepEqual(
-      (await (await f.api("/api/identified-songs")).json()).items,
-      []
-    );
+    assert.deepEqual(await readItems(await f.api("/api/identified-songs")), []);
   });
 }
 
@@ -165,10 +168,10 @@ test("an episode is heard at the second it plays, on its own sound track, and sa
   });
   const response = await recognition.handle(post(), allow);
   assert.equal(response.status, 200);
-  const entry = await response.json();
+  const entry: IdentifiedSong = await response.json();
   assert.deepEqual(entry.heardIn, (await playing(playbackId)).heardIn);
   assert.deepEqual(entry.track, track);
-  assert.deepEqual((await (await history(recognition)).json()).items, [entry]);
+  assert.deepEqual(await readItems(await history(recognition)), [entry]);
   assert.equal(JSON.stringify(entry).includes(source), false);
 });
 
@@ -225,10 +228,10 @@ test("recognition is manual, takes only what plays, and returns an uncached no-m
   const response = await recognition.handle(post(), allow);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("Cache-Control"), "no-store");
-  const result = await response.json();
+  const result: IdentifiedSong = await response.json();
   assert.deepEqual(result.requestedBy, requester);
   assert.equal(typeof result.id, "string");
-  assert.deepEqual((await (await history(recognition)).json()).items, [result]);
+  assert.deepEqual(await readItems(await history(recognition)), [result]);
   assert.equal(result.track, null);
   assert.equal(
     result.sampledAt,
@@ -270,7 +273,7 @@ test("authorization is rechecked before recognition and before returning a recog
       });
       assert.equal(matches, revokedAt === "sample" ? 0 : 1);
       assert.deepEqual(
-        (await (await history(recognition)).json()).items,
+        await readItems(await history(recognition)),
         [],
         "Revoked requests must not enter history"
       );
@@ -324,7 +327,7 @@ for (const revokedAt of [
     const response = await recognition.handle(post(), allow);
     assert.equal(response.status, 403);
     assert.equal(matches, revokedAt === "recognize" ? 1 : 0);
-    assert.deepEqual((await (await history(recognition)).json()).items, []);
+    assert.deepEqual(await readItems(await history(recognition)), []);
   });
 }
 
@@ -342,7 +345,9 @@ test("one song that can't be read hides none of the others", async (t) => {
     }),
     recognize: async () => null,
   });
-  const entry = await (await recognition.handle(post(), allow)).json();
+  const entry: IdentifiedSong = await (
+    await recognition.handle(post(), allow)
+  ).json();
   const db = openDatabase(databasePath);
   db.query("INSERT INTO radio_recognitions VALUES (?, ?, ?)").run(
     "cut",
@@ -357,7 +362,7 @@ test("one song that can't be read hides none of the others", async (t) => {
   db.close();
   const response = await history(recognition);
   assert.equal(response.status, 200);
-  assert.deepEqual((await response.json()).items, [entry]);
+  assert.deepEqual(await readItems(response), [entry]);
 });
 
 test("history survives reopening, and keeps what was found when only stations could be identified", async (t) => {
@@ -404,7 +409,9 @@ test("history survives reopening, and keeps what was found when only stations co
     recognize: async () => track,
   };
   const first = createRecognition(options);
-  const entry = await (await first.handle(post(), allow, actor)).json();
+  const entry: IdentifiedSong = await (
+    await first.handle(post(), allow, actor)
+  ).json();
   assert.equal(changes, 1);
   actor.name = "Renamed phone";
   first.close();
@@ -413,7 +420,7 @@ test("history survives reopening, and keeps what was found when only stations co
   assert.equal(response.headers.get("Cache-Control"), "no-store");
   const { station: _station, programme: _programme, ...kept } = old;
   assert.deepEqual(
-    (await response.json()).items,
+    await readItems(response),
     [
       entry,
       { ...kept, heardIn: { title: "Radio Blackout", programme: "ARSIDER" } },
@@ -428,9 +435,11 @@ test("history survives reopening, and keeps what was found when only stations co
     )
     .get(entry.id);
   saved.close();
-  const { station, programme } = JSON.parse(row!.entry);
+  const older: { station: { name: string }; programme: string } = JSON.parse(
+    row!.entry
+  );
   assert.deepEqual(
-    [station.name, programme],
+    [older.station.name, older.programme],
     ["ARSIDER MARANZATO", "ARSIDER"],
     "A Couch that knows only stations shows it, too"
   );
