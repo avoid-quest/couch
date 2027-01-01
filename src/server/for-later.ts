@@ -235,7 +235,7 @@ export function createForLater({
                 .query<{ count: number }, []>(
                   "SELECT COUNT(*) AS count FROM for_later"
                 )
-                .get()!.count >= 500
+                .one().count >= 500
             )
               throw new ControllerError(
                 "Saved is full (500). Remove something first."
@@ -258,13 +258,11 @@ export function createForLater({
             { status: result.changed ? 201 : 200 }
           );
         }
-        const match = /^\/api\/for-later\/([\w-]{1,80})(?:\/(load))?$/.exec(
-          path
-        );
-        if (!match)
+        const [, id, load] =
+          /^\/api\/for-later\/([\w-]{1,80})(?:\/(load))?$/.exec(path) ?? [];
+        if (!id)
           throw new ControllerError("For later endpoint not found.", 404);
-        const id = match[1]!;
-        if (match[2]) {
+        if (load) {
           if (request.method !== "POST")
             return new Response(null, {
               status: 405,

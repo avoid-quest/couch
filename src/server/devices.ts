@@ -154,14 +154,12 @@ export function createDevices({
             );
           return json({ code: pairingCode });
         }
-        const target = /^\/api\/devices\/([\w-]{1,80})(?:\/(name|role))?$/.exec(
-          path
-        );
-        if (target && !["claim", "claim-code"].includes(target[1]!)) {
-          const id = target[1]!;
+        const [, id, field] =
+          /^\/api\/devices\/([\w-]{1,80})(?:\/(name|role))?$/.exec(path) ?? [];
+        if (id && !["claim", "claim-code"].includes(id)) {
           const authorize = () => {
             const current = requireIdentity();
-            if (target[2] !== "name") administrator();
+            if (field !== "name") administrator();
             else if (current.device?.id !== id)
               throw new ControllerError(
                 "Change this name on that device.",
@@ -169,7 +167,7 @@ export function createDevices({
               );
           };
           authorize();
-          if (!target[2]) {
+          if (!field) {
             if (request.method !== "DELETE") return methods("DELETE");
             const name = store
               .devices()
@@ -180,10 +178,10 @@ export function createDevices({
             return json({ ok: true });
           }
           if (request.method !== "POST") return methods("POST");
-          const value = await settingField(request, target[2]);
+          const value = await settingField(request, field);
           authorize();
           const device =
-            target[2] === "name"
+            field === "name"
               ? store.renameDevice(id, value)
               : store.setDeviceRole(id, value);
           onChange(device);

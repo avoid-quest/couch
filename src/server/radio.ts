@@ -28,6 +28,7 @@ import {
   radioMatches,
 } from "../shared/radio";
 import { guideUrl } from "./iptv-feeds";
+import { makeRoom } from "./make-room";
 import { StatusError } from "./messages";
 import { createRadioGuides } from "./radio-guides";
 import { createRadioMetadata, type RadioShows } from "./radio-metadata";
@@ -264,6 +265,10 @@ export function createRadio({
     db
       .query<RadioPlaylist, [string]>(`${playlistSelect} WHERE p.id = ?`)
       .get(id);
+  const keptPlaylist = (id: string) =>
+    db
+      .query<RadioPlaylist, [string]>(`${playlistSelect} WHERE p.id = ?`)
+      .one(id);
   const listed = (id: string) =>
     db
       .query<{ station: string }, [string]>(
@@ -336,7 +341,7 @@ export function createRadio({
           ).run(Date.now(), discoveredGuideUrl, id);
         })();
         onChange();
-        return getPlaylist(id)!;
+        return keptPlaylist(id);
       } catch (error) {
         authorize();
         if (closed) throw new RadioError("The radio catalog is closing.", 503);
@@ -366,7 +371,7 @@ export function createRadio({
     db.query(
       "INSERT OR IGNORE INTO radio_playlists (id, name, url) VALUES (?, ?, ?)"
     ).run(avoidRadioPlaylistId, "avoid radio", avoidRadioRowUrl);
-    let playlist = getPlaylist(avoidRadioPlaylistId)!;
+    let playlist = keptPlaylist(avoidRadioPlaylistId);
     if (
       refreshes.has(avoidRadioPlaylistId) ||
       ((refresh ||
@@ -379,7 +384,7 @@ export function createRadio({
         playlist = await refreshPlaylist(avoidRadioPlaylistId);
       } catch {
         assertOpen();
-        playlist = getPlaylist(avoidRadioPlaylistId)!;
+        playlist = keptPlaylist(avoidRadioPlaylistId);
       }
     }
     const stations = sourceStations(avoidRadioPlaylistId);
@@ -464,8 +469,11 @@ export function createRadio({
     let index = 0;
     await Promise.all(
       Array.from({ length: Math.min(3, sources.length) }, async () => {
-        while (index < sources.length && !signal.aborted) {
-          const source = sources[index++]!;
+        for (
+          let source = sources[index++];
+          source && !signal.aborted;
+          source = sources[index++]
+        ) {
           const stations = sourceStations(source.id);
           if (source.id === avoidRadioPlaylistId) {
             // oxlint-disable-next-line no-await-in-loop -- reads three lists at a time
@@ -571,7 +579,7 @@ export function createRadio({
           )
           .then((stations) => {
             if (!whole) return stations;
-            if (cache.size >= 50) cache.delete(cache.keys().next().value!);
+            makeRoom(cache, 50);
             cache.set(key, { stations, expires: Date.now() + 5 * 60_000 });
             return stations;
           })
@@ -695,7 +703,7 @@ export function createRadio({
           .query<{ count: number }, [string]>(
             "SELECT COUNT(*) AS count FROM radio_playlists WHERE id != ?"
           )
-          .get(avoidRadioPlaylistId)!.count >= 30
+          .one(avoidRadioPlaylistId).count >= 30
       )
         throw new RadioError(
           "Couch keeps up to 30 radio lists. Remove one first."

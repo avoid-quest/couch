@@ -110,18 +110,18 @@ export function createRadioSettings(
           authorize();
           return Response.json({ playlist }, { status: 201 });
         }
-        const match =
-          /^\/api\/radio\/playlists\/([\w-]{1,80})(\/refresh)?$/.exec(path);
-        if (!match)
-          return Response.json({ error: "Not found." }, { status: 404 });
-        if (match[2]) {
+        const [, id, refresh] =
+          /^\/api\/radio\/playlists\/([\w-]{1,80})(\/refresh)?$/.exec(path) ??
+          [];
+        if (!id) return Response.json({ error: "Not found." }, { status: 404 });
+        if (refresh) {
           if (request.method !== "POST") return methods("POST");
-          const playlist = await radio.refreshPlaylist(match[1]!, authorize);
+          const playlist = await radio.refreshPlaylist(id, authorize);
           authorize();
           return Response.json({ playlist });
         }
         if (request.method !== "DELETE") return methods("DELETE");
-        radio.removePlaylist(match[1]!);
+        radio.removePlaylist(id);
         return new Response(null, { status: 204 });
       } catch (caught) {
         let error = caught;

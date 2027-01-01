@@ -1,6 +1,7 @@
 import type { QueueEntry } from "../shared/protocol";
 import { providerForUrl, type ProviderItem } from "../shared/providers";
 import type { HistoryItem } from "../shared/viewing";
+import { makeRoom } from "./make-room";
 import { archiveEpisode } from "./providers/archives";
 import { browseSpotify } from "./providers/spotify";
 import {
@@ -142,7 +143,7 @@ export function createProviderMetadata({
         .catch(() => ({}))
         .then((value) => {
           if (!shutdown.signal.aborted) {
-            if (cache.size >= 100) cache.delete(cache.keys().next().value!);
+            makeRoom(cache, 100);
             cache.set(url, {
               value,
               expires:

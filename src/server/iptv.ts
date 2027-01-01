@@ -338,10 +338,9 @@ export function createGuide({
       if (refreshes.get(source.id) === controller) refreshes.delete(source.id);
     }
     publishSourcesChanged(changed);
-    return {
-      source: sources().find((item) => item.id === source.id)!,
-      skipped,
-    };
+    const saved = sources().find((item) => item.id === source.id);
+    if (!saved) throw new GuideError("That source is gone.", 404);
+    return { source: saved, skipped };
   }
 
   async function body(req: Request): Promise<Record<string, unknown>> {
@@ -369,12 +368,12 @@ export function createGuide({
     return value;
   }
 
-  async function logo(item: PrivateChannel) {
+  async function logo(item: PrivateChannel, logoUrl: string) {
     const cached = db
       .query<{ type: string; data: Uint8Array }, [string, string]>(
         "SELECT type, data FROM iptv_logos WHERE id = ? AND url = ?"
       )
-      .get(item.id, item.logoUrl!);
+      .get(item.id, logoUrl);
     if (cached) return cached;
     let pending = logos.get(item.id);
     if (!pending) {
@@ -382,7 +381,7 @@ export function createGuide({
         throw new GuideError("Artwork is busy. Try again shortly.", 503);
       pending = (async () => {
         const { bytes } = await guideFetch(
-          item.logoUrl!,
+          logoUrl,
           256 * 1024,
           request,
           AbortSignal.any([shutdown.signal, AbortSignal.timeout(5_000)])
@@ -404,17 +403,17 @@ export function createGuide({
             415
           );
         assertOpen();
-        if (channel(item.id).logoUrl !== item.logoUrl)
+        if (channel(item.id).logoUrl !== logoUrl)
           throw new GuideError("The channel changed.", 409);
         db.query(
           "INSERT OR REPLACE INTO iptv_logos VALUES (?, ?, ?, ?, ?)"
-        ).run(item.id, item.logoUrl!, type, data, Date.now());
+        ).run(item.id, logoUrl, type, data, Date.now());
         while (
           db
             .query<{ size: number }, []>(
               "SELECT COALESCE(SUM(length(data)), 0) AS size FROM iptv_logos"
             )
-            .get()!.size >
+            .one().size >
           16 * 1024 * 1024
         )
           db.exec(
@@ -530,16 +529,16 @@ export function createGuide({
             201
           );
         }
-        const sourcePath =
-          /^\/api\/iptv\/sources\/([\w-]{1,80})(\/refresh)?$/.exec(path);
-        if (sourcePath) {
+        const [, sourceId, refreshing] =
+          /^\/api\/iptv\/sources\/([\w-]{1,80})(\/refresh)?$/.exec(path) ?? [];
+        if (sourceId) {
           if (
             !["POST", "DELETE"].includes(req.method) ||
-            (sourcePath[2] && req.method !== "POST")
+            (refreshing && req.method !== "POST")
           )
-            return methods(sourcePath[2] ? "POST" : "POST, DELETE");
+            return methods(refreshing ? "POST" : "POST, DELETE");
           administrator();
-          const source = definition(sourcePath[1]!);
+          const source = definition(sourceId);
           if (req.method === "DELETE") {
             refreshes.get(source.id)?.abort();
             const removed = db
@@ -564,7 +563,7 @@ export function createGuide({
             publishSourcesChanged(removed);
             return new Response(null, { status: 204 });
           }
-          if (sourcePath[2])
+          if (refreshing)
             return json(await refresh(source, administrator, req.signal));
           const value = await body(req);
           administrator();
@@ -645,27 +644,27 @@ export function createGuide({
             at,
           } satisfies GuidePage);
         }
-        const channelPath =
+        const [, channelId, part] =
           /^\/api\/iptv\/channels\/([a-f0-9]{64})\/(programs|play|queue|next|logo|capabilities)$/.exec(
             path
-          );
-        if (channelPath) {
-          const item = channel(channelPath[1]!);
-          if (["play", "queue", "next"].includes(channelPath[2]!)) {
+          ) ?? [];
+        if (channelId) {
+          const item = channel(channelId);
+          if (part === "play" || part === "queue" || part === "next") {
             if (req.method !== "POST") return methods("POST");
             caller();
             const current = channel(item.id);
             enqueue(
               publicChannel(current),
-              channelPath[2] === "play",
+              part === "play",
               caller,
               playedBy,
-              channelPath[2] === "next" ? "next" : undefined
+              part === "next" ? "next" : undefined
             );
             return json({ ok: true });
           }
           if (req.method !== "GET") return methods("GET");
-          if (channelPath[2] === "capabilities") {
+          if (part === "capabilities") {
             let liveEdge: "reload" | null = null;
             try {
               const media = await guideFetch(
@@ -688,7 +687,7 @@ export function createGuide({
             caller();
             return json({ liveEdge, catchup: null });
           }
-          if (channelPath[2] === "programs") {
+          if (part === "programs") {
             const start = Number(query.get("start") ?? Date.now());
             const end = Number(query.get("end") ?? start + 24 * 60 * 60_000);
             if (
@@ -713,7 +712,7 @@ export function createGuide({
           }
           if (!item.logoUrl)
             throw new GuideError("This channel has no logo.", 404);
-          const image = await logo(item);
+          const image = await logo(item, item.logoUrl);
           caller();
           return new Response(Buffer.from(image.data), {
             headers: {
