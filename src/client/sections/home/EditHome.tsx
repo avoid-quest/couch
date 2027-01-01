@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { DndContext, type DragEndEvent, type UniqueIdentifier } from "@dnd-kit/core";
-import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { Eye, EyeOff, Pencil, Trash2, Undo2 } from "lucide-react";
 import {
   Button,
@@ -10,12 +8,11 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@avoid.quest/ui";
+import { SortableHandle, SortableItem, SortableList } from "@avoid.quest/ui/sortable";
 import { useChangeHome } from "@/api/home";
-import { reorderedIds, SortableRow, useDndSensors, type RowDrag } from "@/lib/dnd";
 import { cn } from "@/lib/utils";
 import { useShell } from "@/sections/shell/shell-context";
 import {
-  above,
   defaultHomeRows,
   isHomePage,
   undoOf,
@@ -44,7 +41,6 @@ export default function EditHome({
 }) {
   const { credentials } = useShell();
   const send = useChangeHome(credentials);
-  const sensors = useDndSensors();
   const list = useRef<HTMLOListElement>(null);
   const [past, setPast] = useState<HomeChange[][]>([]);
   const [carriedByKeys, setCarriedByKeys] = useState(false);
@@ -70,11 +66,6 @@ export default function EditHome({
     row.scrollIntoView({ block: "nearest" });
     row.querySelector<HTMLElement>("[aria-roledescription=sortable]")?.focus();
   }, [focused, rows]);
-  const drop = ({ active, over }: DragEndEvent) => {
-    setCarriedByKeys(false);
-    const next = over && reorderedIds(rows, (row) => row.id, `${active.id}`, `${over.id}`);
-    if (next) change({ id: `${active.id}`, after: above(next, `${active.id}`) });
-  };
   const remove = (row: HomeRow, index: number) => {
     change({ remove: row.id });
     setFocused((rows[index + 1] ?? rows[index - 1])?.id);
@@ -92,12 +83,6 @@ export default function EditHome({
       { order: next.map((row) => row.id) },
     );
   };
-  const nameOf = (id: UniqueIdentifier) => {
-    const row = rows.find((other) => other.id === id);
-    return row ? rowName(row) : "";
-  };
-  const placeOf = (id: UniqueIdentifier | undefined) =>
-    `${rows.findIndex((row) => row.id === id) + 1} of ${rows.length}`;
 
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
@@ -125,51 +110,35 @@ export default function EditHome({
         />
         <Button onClick={onDone}>Done</Button>
       </header>
-      <DndContext
-        sensors={sensors}
-        onDragStart={({ activatorEvent }) =>
-          setCarriedByKeys(activatorEvent instanceof KeyboardEvent)
-        }
-        onDragCancel={() => setCarriedByKeys(false)}
-        onDragEnd={drop}
-        accessibility={{
-          screenReaderInstructions: {
-            draggable: "OK or Space picks the row up, Up and Down move it, OK puts it down.",
-          },
-          announcements: {
-            onDragStart: ({ active }) => `${nameOf(active.id)}, ${placeOf(active.id)}`,
-            onDragOver: ({ over }) => placeOf(over?.id),
-            onDragEnd: ({ active, over }) => `${nameOf(active.id)} is ${placeOf(over?.id)}`,
-            onDragCancel: ({ active }) => `${nameOf(active.id)} is back at ${placeOf(active.id)}`,
-          },
-        }}
+      <SortableList
+        items={rows}
+        nameOf={rowName}
+        onCarry={(by) => setCarriedByKeys(by === "keys")}
+        onMove={({ id, ids }) => change({ id, after: ids.slice(0, ids.indexOf(id)).toReversed() })}
       >
-        <SortableContext items={rows.map((row) => row.id)} strategy={verticalListSortingStrategy}>
-          <ol ref={list} aria-label="Rows of Home" className="-mx-3 grid min-w-0">
-            {rows.map((row, index) => (
-              <SortableRow
+        {(ordered) => (
+          // A row that is put down stands under the eye: the page doesn't follow those that made room.
+          <ol
+            ref={list}
+            aria-label="Rows of Home"
+            className="-mx-3 grid min-w-0 [overflow-anchor:none]"
+          >
+            {ordered.map((row, index) => (
+              <EditedRow
                 key={row.id}
-                id={row.id}
-                label={`Move ${rowName(row)}`}
+                row={row}
                 pageFirst={index === 0}
+                isEmpty={isFilled(row.id) === false}
+                onShow={(shown) => change({ id: row.id, shown })}
+                onRename={(name) => change({ id: row.id, name })}
+                onRemove={() => remove(row, index)}
               >
-                {(drag) => (
-                  <EditedRow
-                    row={row}
-                    drag={drag}
-                    isEmpty={isFilled(row.id) === false}
-                    onShow={(shown) => change({ id: row.id, shown })}
-                    onRename={(name) => change({ id: row.id, name })}
-                    onRemove={() => remove(row, index)}
-                  >
-                    {preview(row)}
-                  </EditedRow>
-                )}
-              </SortableRow>
+                {preview(row)}
+              </EditedRow>
             ))}
           </ol>
-        </SortableContext>
-      </DndContext>
+        )}
+      </SortableList>
       <Button variant="secondary" className="justify-self-start" onClick={reset}>
         Reset to default
       </Button>
@@ -179,7 +148,7 @@ export default function EditHome({
 
 function EditedRow({
   row,
-  drag,
+  pageFirst,
   isEmpty,
   onShow,
   onRename,
@@ -187,7 +156,8 @@ function EditedRow({
   children,
 }: {
   row: HomeRow;
-  drag: RowDrag;
+  /** Its handle is where the page starts. */
+  pageFirst: boolean;
   isEmpty: boolean;
   onShow: (shown: boolean) => void;
   onRename: (name: string) => void;
@@ -198,60 +168,66 @@ function EditedRow({
   const state = !row.shown ? "Hidden" : isEmpty ? "Empty" : undefined;
   const verb = row.shown ? "Hide" : "Show";
   return (
-    <li
-      ref={drag.setNodeRef}
-      style={drag.style}
-      data-row={row.id}
-      data-nav-row
-      className={cn(
-        "grid min-h-15 min-w-0 items-center gap-x-3 rounded-md px-3 py-2",
-        "grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_11rem_minmax(0,1fr)_auto]",
-        drag.isDragging && "relative z-10 bg-solid shadow-2xl",
-      )}
-    >
-      {drag.handle}
-      <p className="min-w-0 text-body font-medium wrap-anywhere">
-        {name}
-        {state && (
-          <span className="ml-2 text-meta font-normal text-muted-foreground md:ml-0 md:block">
-            {state}
-          </span>
-        )}
-      </p>
-      <RowPreview
-        className={cn(
-          "max-h-24 max-md:col-span-2 max-md:col-start-2 max-md:row-start-2 max-md:max-h-20",
-          state && "opacity-35",
-        )}
-      >
-        {children}
-      </RowPreview>
-      <div className="flex items-center gap-0.5">
-        {isHomePage(row.id) && <Rename name={name} onRename={onRename} />}
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`${verb} ${name}`}
-          title={verb}
-          onClick={() => onShow(!row.shown)}
-        >
-          {row.shown ? (
-            <Eye aria-hidden="true" />
-          ) : (
-            <EyeOff aria-hidden="true" className="text-muted-foreground" />
+    <SortableItem
+      id={row.id}
+      render={
+        <li
+          data-row={row.id}
+          data-nav-row
+          className={cn(
+            "grid min-h-15 min-w-0 items-center gap-x-3 rounded-md px-3 py-2",
+            "grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_11rem_minmax(0,1fr)_auto]",
+            "data-dragging:bg-solid data-dragging:shadow-2xl",
           )}
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`Remove ${name}`}
-          title="Remove"
-          onClick={onRemove}
         >
-          <Trash2 aria-hidden="true" />
-        </Button>
-      </div>
-    </li>
+          <SortableHandle
+            data-page-first={pageFirst || undefined}
+            className="hover:text-foreground"
+          />
+          <p className="min-w-0 text-body font-medium wrap-anywhere">
+            {name}
+            {state && (
+              <span className="ml-2 text-meta font-normal text-muted-foreground md:ml-0 md:block">
+                {state}
+              </span>
+            )}
+          </p>
+          <RowPreview
+            className={cn(
+              "max-h-24 max-md:col-span-2 max-md:col-start-2 max-md:row-start-2 max-md:max-h-20",
+              state && "opacity-35",
+            )}
+          >
+            {children}
+          </RowPreview>
+          <div className="flex items-center gap-0.5">
+            {isHomePage(row.id) && <Rename name={name} onRename={onRename} />}
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`${verb} ${name}`}
+              title={verb}
+              onClick={() => onShow(!row.shown)}
+            >
+              {row.shown ? (
+                <Eye aria-hidden="true" />
+              ) : (
+                <EyeOff aria-hidden="true" className="text-muted-foreground" />
+              )}
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`Remove ${name}`}
+              title="Remove"
+              onClick={onRemove}
+            >
+              <Trash2 aria-hidden="true" />
+            </Button>
+          </div>
+        </li>
+      }
+    />
   );
 }
 
