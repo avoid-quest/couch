@@ -561,7 +561,7 @@ void test(
       await shares(false);
       await assert.rejects(
         last(35, present(b).id),
-        /let others use its speakers/
+        /let others use its speakers/u
       );
       await play(7, 20);
       assert.deepEqual(volumes(), [7, 20]);

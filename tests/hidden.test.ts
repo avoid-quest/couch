@@ -62,7 +62,7 @@ test("Core keeps hidden items and words, once each, until one is removed", async
     const listed = (await response.json()) as {
       rules: HiddenRule[];
     };
-    expect(listed.rules.map((item) => item.label).sort()).toEqual([
+    expect(listed.rules.map((item) => item.label).toSorted()).toEqual([
       "Fiorello",
       "Random",
     ]);
@@ -103,12 +103,12 @@ test("Core keeps hidden items and words, once each, until one is removed", async
   }
 });
 
+const removed = () => {
+  throw new ControllerError("This device was removed. Pair again.", 401);
+};
 test("a removed device can't read or change what's hidden", async () => {
   const hidden = createHidden({ databasePath: ":memory:", onChange: () => {} });
   try {
-    const removed = () => {
-      throw new ControllerError("This device was removed. Pair again.", 401);
-    };
     expect(await statusOf(hidden.handle(request("/api/hidden"), removed))).toBe(
       401
     );

@@ -2,13 +2,13 @@ import { expect, test } from "bun:test";
 
 import { parseCommand } from "../src/server/validation";
 
+const command = (settings: unknown) =>
+  JSON.stringify({
+    type: "command",
+    requestId: "request",
+    action: { type: "compressor", playbackId: "playing", settings },
+  });
 test("compressor commands admit bounded partial edits and reject invalid DSP values", () => {
-  const command = (settings: unknown) =>
-    JSON.stringify({
-      type: "command",
-      requestId: "request",
-      action: { type: "compressor", playbackId: "playing", settings },
-    });
   expect(
     parseCommand(command({ enabled: true, threshold: -24, attack: 0.1 })).action
   ).toEqual({
@@ -24,7 +24,7 @@ test("compressor commands admit bounded partial edits and reject invalid DSP val
     { ratio: 21 },
     { gain: "1,anull" },
     { detector: "peak" },
-    { threshold: NaN },
+    { threshold: Number.NaN },
   ]) {
     expect(() => parseCommand(command(settings))).toThrow();
   }

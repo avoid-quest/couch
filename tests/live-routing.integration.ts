@@ -130,7 +130,7 @@ void test("ending or replacing a publication cancels queued lists and keeps curr
     live.upload("event", true);
     assert.throws(
       () => live.end("stranger", "event"),
-      /Only the window that shares this/
+      /Only the window that shares this/u
     );
     live.end("publisher", "event");
     assert.deepEqual(
@@ -184,7 +184,7 @@ void test("ending or replacing a publication cancels queued lists and keeps curr
     } as const;
     assert.throws(
       () => live.receive("publisher", candidate),
-      /no live peer permission/
+      /no live peer permission/u
     );
     messages.length = 0;
     live.upload("event", false);

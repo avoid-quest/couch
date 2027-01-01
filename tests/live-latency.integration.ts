@@ -71,7 +71,7 @@ for (const silent of [false, true])
                   `#EXTINF:1.000000,\nsegment${end - 7 + index}.ts\n`
               ).join("")
           );
-        } else if (/^segment\d+\.ts$/.test(file)) {
+        } else if (/^segment\d+\.ts$/u.test(file)) {
           response.setHeader("Content-Type", "video/mp2t");
           response.end(readFileSync(join(directory, file)));
         } else response.writeHead(404).end();
@@ -151,7 +151,7 @@ for (const silent of [false, true])
         { encoding: "utf8" }
       );
       assert.equal(probe.status, 0, probe.stderr);
-      const pts = /Parsed_showinfo.*?\bn:\s*0\s.*?pts_time:([\d.]+)/.exec(
+      const pts = /Parsed_showinfo.*?\bn:\s*0\s.*?pts_time:([\d.]+)/u.exec(
         probe.stderr
       );
       assert.ok(pts);

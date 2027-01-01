@@ -72,6 +72,16 @@ const cases = [
     muxed: true,
   },
 ];
+const energy = (frequency: number, bytes: Buffer) => {
+  let re = 0,
+    im = 0;
+  for (let i = 0; i < bytes.length / 4; i++) {
+    const sample = bytes.readInt16LE(i * 4) / 32768;
+    re += sample * Math.cos((2 * Math.PI * frequency * i) / 48000);
+    im += sample * Math.sin((2 * Math.PI * frequency * i) / 48000);
+  }
+  return re * re + im * im;
+};
 for (const choice of cases)
   void test(choice.name, { timeout: 15000 }, async (t) => {
     const directory = mkdtempSync(join(tmpdir(), "couch-language-"));
@@ -143,12 +153,12 @@ for (const choice of cases)
       if (path === "/master.m3u8" || path === "/audio-master.m3u8") {
         response.setHeader("Content-Type", "application/vnd.apple.mpegurl");
         response.end(path === "/master.m3u8" ? master : audioMaster);
-      } else if (/^\/(en|it)\.m3u8$/.test(path)) {
+      } else if (/^\/(en|it)\.m3u8$/u.test(path)) {
         response.setHeader("Content-Type", "application/vnd.apple.mpegurl");
         response.end(
           `#EXTM3U\n#EXT-X-TARGETDURATION:7\n#EXTINF:6,\n${path.slice(1, 3)}.aac\n${choice.live ? "" : "#EXT-X-ENDLIST\n"}`
         );
-      } else if (/^\/(en|it)\.aac$/.test(path) || path === "/movie.mka") {
+      } else if (/^\/(en|it)\.aac$/u.test(path) || path === "/movie.mka") {
         response.setHeader(
           "Content-Type",
           path.endsWith("aac") ? "audio/aac" : "audio/x-matroska"
@@ -241,16 +251,6 @@ for (const choice of cases)
       "error",
       states.at(-1)?.error ?? undefined
     );
-    const energy = (frequency: number, bytes: Buffer) => {
-      let re = 0,
-        im = 0;
-      for (let i = 0; i < bytes.length / 4; i++) {
-        const sample = bytes.readInt16LE(i * 4) / 32768;
-        re += sample * Math.cos((2 * Math.PI * frequency * i) / 48000);
-        im += sample * Math.sin((2 * Math.PI * frequency * i) / 48000);
-      }
-      return re * re + im * im;
-    };
     const assertLanguage = () => {
       const bytes = Buffer.concat(chunks.slice(0, 8)),
         english = energy(440, bytes),
@@ -310,7 +310,7 @@ for (const choice of cases)
     );
     assert.match(
       present(afterSeek.at(-1)),
-      / -ss 1 -i /,
+      / -ss 1 -i /u,
       "the new decoder seeks in source time"
     );
   });

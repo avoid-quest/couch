@@ -11,7 +11,7 @@ test("the dev server serves openDAW's worklets and workers typed and cross-origi
   });
   try {
     await server.listen();
-    const origin = server.resolvedUrls?.local[0]?.replace(/\/$/, "");
+    const origin = server.resolvedUrls?.local[0]?.replace(/\/$/u, "");
     expect(origin).toBeDefined();
     for (const path of [
       "/opendaw/processors.js",

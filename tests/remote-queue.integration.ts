@@ -24,7 +24,7 @@ import { withState, type WholeMessage } from "./whole-state.fixture";
 
 const fetchLocal = globalThis.fetch;
 globalThis.fetch = ((input, init) =>
-  /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/.test(String(input))
+  /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/u.test(String(input))
     ? fetchLocal(input, init)
     : Promise.resolve(new Response(""))) as typeof fetch;
 
@@ -532,6 +532,12 @@ void test("delayed Remote queue and transport commands cannot follow their entri
   }
 });
 
+const loads = (messages: WholeMessage[]) =>
+  messages.flatMap((message) =>
+    message.type === "player" && message.command.type === "load"
+      ? [message.command]
+      : []
+  );
 void test("a station from the radio directory is still a station on the screen it moves to", async () => {
   const f = await fixture();
   try {
@@ -545,12 +551,6 @@ void test("a station from the radio directory is still a station on the screen i
     await f.phone.command({ type: "control", deviceId: tvId });
     await until(() => f.phone.state.player.status === "playing");
     resultOk(await f.phone.command({ type: "solo", deviceId: hostId }));
-    const loads = (messages: WholeMessage[]) =>
-      messages.flatMap((message) =>
-        message.type === "player" && message.command.type === "load"
-          ? [message.command]
-          : []
-      );
     await until(() => loads(f.host.messages).length > 0);
     assert.equal(loads(f.tv.messages).at(-1)?.radio, true);
     assert.equal(loads(f.host.messages).at(-1)?.radio, true);

@@ -20,7 +20,9 @@ void test("only explicit starts request a new picture presentation", async () =>
       state = structuredClone(next);
     },
     {
-      resolveSource: (entry) => ({ source: entry.source.replace(/^web:/, "") }),
+      resolveSource: (entry) => ({
+        source: entry.source.replace(/^web:/u, ""),
+      }),
     }
   );
   const actor = { deviceId: "phone", name: "Phone" };
@@ -503,7 +505,9 @@ void test("Core sends a new position anchor only when where it plays or how it m
       if (clock) clocks.push(clock);
     },
     {
-      resolveSource: (entry) => ({ source: entry.source.replace(/^web:/, "") }),
+      resolveSource: (entry) => ({
+        source: entry.source.replace(/^web:/u, ""),
+      }),
       now: () => now,
     }
   );
@@ -550,7 +554,9 @@ void test("a change or a repeated report keeps the position anchor, so it doesn'
       if (clock) clocks.push(clock);
     },
     {
-      resolveSource: (entry) => ({ source: entry.source.replace(/^web:/, "") }),
+      resolveSource: (entry) => ({
+        source: entry.source.replace(/^web:/u, ""),
+      }),
       now: () => now,
     }
   );
@@ -599,7 +605,7 @@ void test("starting an async source from idle skips stop, while replacing active
           source: string;
         }>();
         pending.push(() =>
-          resolve({ source: entry.source.replace(/^web:/, "") })
+          resolve({ source: entry.source.replace(/^web:/u, "") })
         );
         return promise;
       },
@@ -690,7 +696,9 @@ void test("a load begins where the film is by now, also when the system's clock 
     },
     () => {},
     {
-      resolveSource: (entry) => ({ source: entry.source.replace(/^web:/, "") }),
+      resolveSource: (entry) => ({
+        source: entry.source.replace(/^web:/u, ""),
+      }),
       now: () => now,
     }
   );

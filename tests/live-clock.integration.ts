@@ -55,7 +55,7 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
           present(request.url),
           "http://localhost"
         ).pathname.slice(1);
-        if (!/^(?:index\.m3u8|segment\d+\.ts)$/.test(name)) {
+        if (!/^(?:index\.m3u8|segment\d+\.ts)$/u.test(name)) {
           response.writeHead(404).end();
           return;
         }
@@ -355,7 +355,7 @@ async function heard(t: TestContext, directory: string, seconds: number) {
       present(request.url),
       "http://localhost"
     ).pathname.slice(1);
-    if (!/^[\w-]+\.(?:m3u8|m4s|mp4|ts)$/.test(name)) {
+    if (!/^[\w-]+\.(?:m3u8|m4s|mp4|ts)$/u.test(name)) {
       response.writeHead(404).end();
       return;
     }

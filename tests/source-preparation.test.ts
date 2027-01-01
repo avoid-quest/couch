@@ -129,7 +129,7 @@ test("audio-only HLS retains the language choices and classifies only audio with
   expect(selected.audioManifest?.text).toContain(
     'CODECS="mp4a.40.2",AUDIO="aac"'
   );
-  expect(selected.audioManifest?.text).not.toMatch(/video|avc1|RESOLUTION/);
+  expect(selected.audioManifest?.text).not.toMatch(/video|avc1|RESOLUTION/u);
   expect(await preparation.live(selected.source, selected)).toBe(true);
   const { audioManifest } = await preparation.select({ source }, channels);
   expect(audioManifest).toEqual(selected.audioManifest);
@@ -233,7 +233,7 @@ test("synthetic HLS protects every audio choice and child with playback signatur
     expect(response.status).toBe(200);
     const text = await response.text();
     expect(text).not.toContain("video");
-    const choices = [...text.matchAll(/URI="([^"]+)"/g)].map((match) =>
+    const choices = [...text.matchAll(/URI="([^"]+)"/gu)].map((match) =>
       present(match[1])
     );
     expect(choices).toHaveLength(2);
@@ -269,7 +269,7 @@ test("synthetic HLS protects every audio choice and child with playback signatur
     active = false;
     expect(await statusOf(relay.serve(new Request(routed.source)))).toBe(404);
     expect(fetched).toHaveLength(count);
-    expect(fetched.some((read) => /master|video/.test(read.url))).toBe(false);
+    expect(fetched.some((read) => /master|video/u.test(read.url))).toBe(false);
     expect(request).not.toHaveBeenCalled();
   } finally {
     await relay.close();
@@ -413,19 +413,19 @@ test("playlist sniffing retains its size limit and public destination guard", as
   expect(request).not.toHaveBeenCalled();
 });
 
+const playlist = (header: string[], count: number) =>
+  manifest(
+    [
+      "#EXTM3U",
+      ...header,
+      ...Array.from({ length: count }, (_, index) => [
+        `#EXTINF:2.000,live`,
+        `${index}.m4s`,
+      ]).flat(),
+      "",
+    ].join("\n")
+  );
 test("an endless media playlist starts its sound where hls.js starts the picture", async () => {
-  const playlist = (header: string[], count: number) =>
-    manifest(
-      [
-        "#EXTM3U",
-        ...header,
-        ...Array.from({ length: count }, (_, index) => [
-          `#EXTINF:2.000,live`,
-          `${index}.m4s`,
-        ]).flat(),
-        "",
-      ].join("\n")
-    );
   request.mockResolvedValueOnce(playlist(["#EXT-X-TARGETDURATION:6"], 15));
   const { pictureStart } = await audioInput(
     "https://media.example/audio.m3u8",

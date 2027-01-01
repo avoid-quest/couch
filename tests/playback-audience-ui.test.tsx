@@ -276,27 +276,27 @@ test("Play/Pause can pause a started programme while it buffers", () => {
   }
 });
 
-test("Stop's question is about what is in view: something else there closes it", () => {
-  const stopIn = (playback: string) => {
-    const outputs = [here, "tv"].map((id) => ({
-      deviceId: id,
-      picture: false,
-      sound: true,
-    }));
-    state = {
-      ...fixture(),
-      controls: undefined,
-      playback,
-      playbacks: [],
-      liveSources: [],
-      outputs,
-    };
-    return present(
-      elements(StopPlayback({ state, connected: true, run })).find(
-        (element) => element.type === StopButton
-      )
-    );
+const stopIn = (playback: string) => {
+  const outputs = [here, "tv"].map((id) => ({
+    deviceId: id,
+    picture: false,
+    sound: true,
+  }));
+  state = {
+    ...fixture(),
+    controls: undefined,
+    playback,
+    playbacks: [],
+    liveSources: [],
+    outputs,
   };
+  return present(
+    elements(StopPlayback({ state, connected: true, run })).find(
+      (element) => element.type === StopButton
+    )
+  );
+};
+test("Stop's question is about what is in view: something else there closes it", () => {
   expect(stopIn("film").props.here).not.toBeNull();
   expect(stopIn("film").key).not.toBe(stopIn("music").key);
 });
@@ -417,15 +417,15 @@ test("Join is heard on a muted device, from the bar, the page and Search, and on
   expect(sent).toEqual(joined);
 });
 
+const now = (change: Partial<Parameters<typeof listeningNow>[0]> = {}) =>
+  listeningNow({
+    player: { status: "playing" },
+    receiver: "playing",
+    connected: true,
+    isBlocked: false,
+    ...change,
+  });
 test("a listener is listening only once its own player has sound, though the Live plays", () => {
-  const now = (change: Partial<Parameters<typeof listeningNow>[0]> = {}) =>
-    listeningNow({
-      player: { status: "playing" },
-      receiver: "playing",
-      connected: true,
-      isBlocked: false,
-      ...change,
-    });
   expect(now()).toBe("listening");
   expect(now({ receiver: "joining" })).toBe("joining");
   expect(now({ receiver: "joining", isBlocked: true })).toBe("joining");
@@ -490,6 +490,12 @@ test("audience volume and mute read and change only its own device; Remote can n
   ]);
 });
 
+const turn = async (volume: number, targetDeviceId?: string) => {
+  sent.length = 0;
+  volumeOf(targetDeviceId).volume = volume;
+  await Bun.sleep(1);
+  return [...sent];
+};
 test("turning up what is muted lets it be heard, for one device as for all of them", async () => {
   const outputs = [here, "tv"].map((id) => ({
     deviceId: id,
@@ -507,12 +513,6 @@ test("turning up what is muted lets it be heard, for one device as for all of th
     liveSources: [],
     outputs,
     devices,
-  };
-  const turn = async (volume: number, targetDeviceId?: string) => {
-    sent.length = 0;
-    volumeOf(targetDeviceId).volume = volume;
-    await Bun.sleep(1);
-    return [...sent];
   };
   expect(await turn(0.4)).toEqual([
     { type: "volume", volume: 40 },

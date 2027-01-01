@@ -61,11 +61,11 @@ test("optional malformed categories do not discard radio or television programme
   ).toThrow("can't read this guide");
 });
 
+const guide = (rows: string) => () =>
+  parseGuidePrograms(`<tv><channel id="one"/>${rows}</tv>`, [
+    { id: "station", tvgId: "one" },
+  ]);
 test("what is wrong with a guide or a list is named, not the person's own link", () => {
-  const guide = (rows: string) => () =>
-    parseGuidePrograms(`<tv><channel id="one"/>${rows}</tv>`, [
-      { id: "station", tvgId: "one" },
-    ]);
   expect(
     guide(
       '<programme channel="one" start="20261323100000 +0000" stop="20261323110000 +0000"><title>Bad</title></programme>'
@@ -87,16 +87,16 @@ test("what is wrong with a guide or a list is named, not the person's own link",
   ).toThrow("This list has a channel");
 });
 
+const moved = (location: string) =>
+  (() =>
+    Promise.resolve(
+      new Response(null, {
+        status: 302,
+        headers: { Location: location },
+      })
+    )) as typeof fetch;
 test("a discovered guide stays on its playlist's origin and a redirect loop stops", async () => {
   const signal = new AbortController().signal;
-  const moved = (location: string) =>
-    (() =>
-      Promise.resolve(
-        new Response(null, {
-          status: 302,
-          headers: { Location: location },
-        })
-      )) as typeof fetch;
   await expect(
     guideFetch(
       "https://tv.example/guide.xml",

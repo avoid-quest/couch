@@ -3,13 +3,13 @@ import { expect, test } from "bun:test";
 import { createLiveLead } from "../src/server/live-lead";
 import { recurringMs } from "../src/shared/live-need";
 
+const byPairs = (latestMs: number[], apart: number) =>
+  Math.max(
+    ...latestMs.flatMap((ms, i) =>
+      latestMs.slice(i + apart).map((other) => Math.min(ms, other))
+    )
+  );
 test("the lateness that recurs is found without listing every pair of readings", () => {
-  const byPairs = (latestMs: number[], apart: number) =>
-    Math.max(
-      ...latestMs.flatMap((ms, i) =>
-        latestMs.slice(i + apart).map((other) => Math.min(ms, other))
-      )
-    );
   for (let length = 0; length < 40; length++) {
     const latestMs = Array.from(
       { length },

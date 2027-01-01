@@ -44,12 +44,12 @@ test("a channel opens on its videos, and a series on the season somebody is in",
   expect(partToOpen([], played)).toBeUndefined();
 });
 
+const target = (item: Parameters<typeof archiveOf>[0]) =>
+  new URL(archiveOf(item).href, "http://couch.test").searchParams.get("url");
 test("a show's title leads to all its episodes; an episode of nobody's show leads to itself", () => {
   const url =
     "https://www.nts.live/shows/harbour/episodes/harbour-31st-december-2026";
   const show = { title: "Harbour", url: "https://www.nts.live/shows/harbour" };
-  const target = (item: Parameters<typeof archiveOf>[0]) =>
-    new URL(archiveOf(item).href, "http://couch.test").searchParams.get("url");
   const episode = {
     kind: "media",
     title: "Harbour, 31 December",
@@ -64,11 +64,11 @@ test("a show's title leads to all its episodes; an episode of nobody's show lead
   ).toBeUndefined();
 });
 
+const from = (title: string, id: string) =>
+  ({
+    creator: { title, url: `https://www.youtube.com/channel/${id}` },
+  }) as HistoryItem;
 test("Search leads with the channel that is asked for by name and watched often, not with the one watched most", () => {
-  const from = (title: string, id: string) =>
-    ({
-      creator: { title, url: `https://www.youtube.com/channel/${id}` },
-    }) as HistoryItem;
   const often = from("Harbour Films", "UC1111111111111111111111");
   const most = from("Kitchen Radio", "UC2222222222222222222222");
   const played = [most, often, most, often, most];

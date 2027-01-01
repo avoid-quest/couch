@@ -145,7 +145,7 @@ void test("unaccepted public embeds, stream hosts and invalid HLS responses are 
             return "<html>Challenge page</html>";
           }, requests)
         ),
-      /doesn't offer this to play/
+      /doesn't offer this to play/u
     );
     assert.ok(
       requests.every(
@@ -167,7 +167,7 @@ void test("unaccepted public embeds, stream hosts and invalid HLS responses are 
       undefined,
       fixture(() => foreign, requested)
     ),
-    /doesn't offer this to play/
+    /doesn't offer this to play/u
   );
   assert.deepEqual(requested, [page]);
 });
@@ -187,7 +187,7 @@ void test("collections and private targets fail before requests", async () => {
   ])
     await assert.rejects(
       () => resolveAnimeSaturnLink(url, undefined, never),
-      /Choose an AnimeSaturn episode/
+      /Choose an AnimeSaturn episode/u
     );
   assert.equal(calls, 0);
 });

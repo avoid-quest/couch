@@ -41,6 +41,7 @@ const command = (settings: unknown) =>
     action: { type: "fx", playbackId: "playing", settings },
   });
 
+const chain = (effects: unknown[]) => ({ enabled: true, effects });
 test("FX commands admit complete chains of offered effects and refuse anything the controls couldn't write", () => {
   const settings = { enabled: true, effects: [delay, reverb] };
   expect(parseCommand(command(settings)).action).toEqual({
@@ -51,7 +52,6 @@ test("FX commands admit complete chains of offered effects and refuse anything t
   expect(parseCommand(command(DEFAULT_FX_SETTINGS)).action).toMatchObject({
     settings: DEFAULT_FX_SETTINGS,
   });
-  const chain = (effects: unknown[]) => ({ enabled: true, effects });
   for (const settings of [
     null,
     [],
@@ -232,13 +232,13 @@ test("a chain with a Gate or a Vocoder still plays, though FX doesn't offer them
   expect(parseFxSettings(settings)).toEqual(settings);
 });
 
+const knob = (of: Parameters<typeof knobsOf>[0], name: string) => {
+  const found = knobsOf(of).find(({ key }) => key === name);
+  if (!found) throw new Error(`No ${name}`);
+  return found;
+};
 test("turning the gain of a band that openDAW starts off switches it on, and Core takes that", () => {
   const eq = effect("Revamp", "eq");
-  const knob = (of: Parameters<typeof knobsOf>[0], name: string) => {
-    const found = knobsOf(of).find(({ key }) => key === name);
-    if (!found) throw new Error(`No ${name}`);
-    return found;
-  };
   const gain = knob("Revamp", "midBell.gain");
   expect(isBandOff(eq, gain)).toBe(true);
   const turned = turnKnob(eq, gain, 3);

@@ -80,7 +80,7 @@ void test(
       await until(() => !!state);
       await assert.rejects(
         command({ type: "stop", playbackId: "stale-media-session-playback" }),
-        /isn't playing anymore/
+        /isn't playing anymore/u
       );
       await command({ type: "sharing", sharing: { audio: true, video: true } });
       assert.equal(
@@ -101,7 +101,7 @@ void test(
       await command({ type: "stop" });
       await assert.rejects(
         command({ type: "stop", playbackId: "stale-media-session-playback" }),
-        /isn't playing anymore/
+        /isn't playing anymore/u
       );
       await sleep(1_000);
       assert.equal(present(state).currentEntryId, null);

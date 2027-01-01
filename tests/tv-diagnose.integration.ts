@@ -40,6 +40,14 @@ const path = process.env.PATH;
 
 type Scenario = { hang?: boolean; leaks?: boolean };
 
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
 async function report(scenario: Scenario = {}, json = true) {
   const directory = mkdtempSync(join(tmpdir(), "couch-diagnose-"));
   const root = join(directory, "root"),
@@ -211,14 +219,6 @@ async function report(scenario: Scenario = {}, json = true) {
         !stdout.includes(secret) && !stderr.includes(secret),
         `The report must not contain ${secret}:\n${stdout}\n${stderr}`
       );
-    const alive = (pid: number) => {
-      try {
-        process.kill(pid, 0);
-        return true;
-      } catch {
-        return false;
-      }
-    };
     const running = existsSync(join(directory, "pids"))
       ? readFileSync(join(directory, "pids"), "utf8")
           .trim()
@@ -281,7 +281,7 @@ void test(
     );
     assert.match(
       observed("health").error,
-      /^Error: /,
+      /^Error: /u,
       "The check's error, not Node's version line"
     );
     assert.deepEqual(observed("mode"), {
@@ -314,7 +314,7 @@ void test(
     });
     const update = observed("update");
     assert.equal(update.outcome, "rolled-back");
-    assert.match(update.error, /updates\.example/);
+    assert.match(update.error, /updates\.example/u);
     assert.deepEqual(observed("timer"), { state: "masked" });
     assert.deepEqual(observed("display").connectors, [
       {
@@ -398,14 +398,14 @@ void test(
     assert.equal(result.observations.package.status, "unavailable");
     assert.match(
       result.observations.package.reason,
-      /^dpkg-query: \{"\[credentials\]\} \[credentials\] \[credentials\] +\[path\]$/
+      /^dpkg-query: \{"\[credentials\]\} \[credentials\] \[credentials\] +\[path\]$/u
     );
     assert.match(
       result.observations.update.value.error,
-      /^Couch 0\.3\.2 is unhealthy: /
+      /^Couch 0\.3\.2 is unhealthy: /u
     );
     assert.equal(
-      (result.observations.update.value.error.match(/\[credentials\]/g) ?? [])
+      (result.observations.update.value.error.match(/\[credentials\]/gu) ?? [])
         .length,
       6,
       result.observations.update.value.error
@@ -418,11 +418,11 @@ void test(
     const { stdout } = await report({ leaks: true }, false);
     assert.match(
       stdout,
-      /^Package: unavailable \(dpkg-query: \{"\[credentials\]\} \[credentials\]/m
+      /^Package: unavailable \(dpkg-query: \{"\[credentials\]\} \[credentials\]/mu
     );
     assert.match(
       stdout,
-      /^Updates: last auto run rolled-back 0\.3\.2 at .*: Couch 0\.3\.2 is unhealthy: /m
+      /^Updates: last auto run rolled-back 0\.3\.2 at .*: Couch 0\.3\.2 is unhealthy: /mu
     );
   }
 );

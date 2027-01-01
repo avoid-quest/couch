@@ -171,10 +171,10 @@ test("a link no source, YouTube or Kit Web source plays says the website isn't s
   const playing = createWebMediaResolver()(url);
   await expect(playing).rejects.toBeInstanceOf(UnavailableError);
   await expect(playing).rejects.toThrow(
-    /^Couch can't play from this website\.$/
+    /^Couch can't play from this website\.$/u
   );
   await expect(inspectOtherSite(url)).rejects.toThrow(
-    /^Couch can't play from this website\.$/
+    /^Couch can't play from this website\.$/u
   );
 });
 

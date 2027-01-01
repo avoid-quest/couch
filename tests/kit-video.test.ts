@@ -26,18 +26,18 @@ describe("routing and input validation", () => {
   test("rejects non-HTTP(S) URLs, embedded credentials and unsupported quality before fetching", async () => {
     await expect(
       resolveKitVideo("file:///etc/passwd", { fetch: neverFetch })
-    ).rejects.toThrow(/can't play this link/);
+    ).rejects.toThrow(/can't play this link/u);
     await expect(
       resolveKitVideo("https://user:pass@www.twitch.tv/pgl", {
         fetch: neverFetch,
       })
-    ).rejects.toThrow(/can't play this link/);
+    ).rejects.toThrow(/can't play this link/u);
     await expect(
       resolveKitVideo("https://www.twitch.tv/pgl", {
         quality: "2160p" as never,
         fetch: neverFetch,
       })
-    ).rejects.toThrow(/quality isn't there/);
+    ).rejects.toThrow(/quality isn't there/u);
   });
 
   test("preserves caller aborts without misclassifying them as extraction failures", async () => {
@@ -48,7 +48,7 @@ describe("routing and input validation", () => {
         signal: controller.signal,
         fetch: neverFetch,
       })
-    ).rejects.toThrow(/Canceled/);
+    ).rejects.toThrow(/Canceled/u);
   });
 });
 
@@ -70,17 +70,17 @@ function redirectingSite(...locations: string[]) {
   return sent;
 }
 
+const guarded = (maxRedirects?: number) =>
+  createGuardedFetch({
+    maxRedirects,
+    allow: (url, method) => url.protocol === "https:" && method === "GET",
+    transformUrl: (url) =>
+      new URL(url.href.replace("http://rai.test", "https://rai.test")),
+    sanitizeHeaders: (url, headers) => {
+      if (url.hostname === "cdn.test") headers.delete("range");
+    },
+  });
 test("a player's rules hold for every redirect, and a header it lost never comes back", async () => {
-  const guarded = (maxRedirects?: number) =>
-    createGuardedFetch({
-      maxRedirects,
-      allow: (url, method) => url.protocol === "https:" && method === "GET",
-      transformUrl: (url) =>
-        new URL(url.href.replace("http://rai.test", "https://rai.test")),
-      sanitizeHeaders: (url, headers) => {
-        if (url.hostname === "cdn.test") headers.delete("range");
-      },
-    });
   const headers = {
     Authorization: "secret",
     Cookie: "secret",

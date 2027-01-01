@@ -24,7 +24,7 @@ void test("playing an Autoplay pick keeps queued items and continues after the c
     },
     () => {},
     {
-      resolveSource: (item) => ({ source: item.source.replace(/^web:/, "") }),
+      resolveSource: (item) => ({ source: item.source.replace(/^web:/u, "") }),
       resolveContinuation: () => ({
         title: "Series",
         entries: [entry("one"), entry("two"), entry("three")],
@@ -45,7 +45,7 @@ void test("playing an Autoplay pick keeps queued items and continues after the c
         session.command({ type: "play", entryId: "two" }, () => {
           throw new Error("Not authorized");
         }),
-      /Not authorized/
+      /Not authorized/u
     );
     assert.deepEqual(session.state, before);
     void session.command({
@@ -55,7 +55,7 @@ void test("playing an Autoplay pick keeps queued items and continues after the c
     });
     assert.throws(
       () => session.command({ type: "play", entryId: "two" }),
-      /no longer in Up next/
+      /no longer in Up next/u
     );
     void session.command({
       type: "preferences",
@@ -95,7 +95,7 @@ void test("playing an Autoplay pick keeps queued items and continues after the c
     );
     assert.throws(
       () => session.command({ type: "play", entryId: "one" }),
-      /no longer in Up next/
+      /no longer in Up next/u
     );
   } finally {
     session.close();
@@ -131,7 +131,7 @@ void test("playing an Autoplay pick cannot evict a waiting entry from a full que
     const before = session.state;
     assert.throws(
       () => session.command({ type: "play", entryId: "suggestion" }),
-      /Up next is full/
+      /Up next is full/u
     );
     assert.deepEqual(session.state, before);
   } finally {
@@ -200,7 +200,7 @@ void test("Up next pages through the whole Autoplay list, and any of it plays", 
     () => {},
     () => {},
     {
-      resolveSource: (item) => ({ source: item.source.replace(/^web:/, "") }),
+      resolveSource: (item) => ({ source: item.source.replace(/^web:/u, "") }),
       resolveContinuation: () => ({
         title: "Playlist",
         entries: Array.from({ length: 60 }, (_, index) =>
@@ -242,7 +242,7 @@ void test("an item that breaks off before its end goes on to Autoplay's next one
     () => {},
     () => {},
     {
-      resolveSource: (item) => ({ source: item.source.replace(/^web:/, "") }),
+      resolveSource: (item) => ({ source: item.source.replace(/^web:/u, "") }),
       resolveContinuation: () => ({
         title: "Playlist",
         entries: [entry("following"), entry("last")],
@@ -299,7 +299,7 @@ void test("a Play waiting for its list outlasts Autoplay moving on, and Stop or 
     () => {},
     (next) => (state = next),
     {
-      resolveSource: (item) => ({ source: item.source.replace(/^web:/, "") }),
+      resolveSource: (item) => ({ source: item.source.replace(/^web:/u, "") }),
       resolveContinuation: () => ({
         title: "Collection",
         entries: [entry("following")],
@@ -330,7 +330,7 @@ void test("a Play waiting for its list outlasts Autoplay moving on, and Stop or 
     void session.command({ type: "stop" });
     assert.throws(
       () => session.playNewEntries([entry("late")], { intent: stopped }),
-      /something else started/
+      /something else started/u
     );
     const reset = session.reservePlay();
     session.viewing(
@@ -340,7 +340,7 @@ void test("a Play waiting for its list outlasts Autoplay moving on, and Stop or 
     );
     assert.throws(
       () => session.playNewEntries([entry("late")], { intent: reset }),
-      /something else started/
+      /something else started/u
     );
     void session.command({
       type: "enqueue",
@@ -354,7 +354,7 @@ void test("a Play waiting for its list outlasts Autoplay moving on, and Stop or 
     });
     assert.throws(
       () => session.playNewEntries([entry("late")], { intent: skipped }),
-      /something else started/
+      /something else started/u
     );
   } finally {
     session.close();
@@ -369,7 +369,7 @@ void test("a list read in parts extends the Autoplay it started, and nothing tha
     { ...store, ...playback },
     () => {},
     () => {},
-    { resolveSource: (item) => ({ source: item.source.replace(/^web:/, "") }) }
+    { resolveSource: (item) => ({ source: item.source.replace(/^web:/u, "") }) }
   );
   try {
     session.playNewEntries([entry("first")], {
@@ -406,6 +406,11 @@ void test("a list read in parts extends the Autoplay it started, and nothing tha
   }
 });
 
+const part = () => {
+  const { promise, resolve } =
+    Promise.withResolvers<ReturnType<typeof entry>[]>();
+  return { later: promise, deliver: resolve };
+};
 void test("a list whose first part ends, or is skipped past, before its later part comes plays on with it", async () => {
   const store = openStore(":memory:");
   const playback = store.playback("late-part");
@@ -416,7 +421,7 @@ void test("a list whose first part ends, or is skipped past, before its later pa
     { ...store, ...playback },
     () => {},
     (next) => (state = next),
-    { resolveSource: (item) => ({ source: item.source.replace(/^web:/, "") }) }
+    { resolveSource: (item) => ({ source: item.source.replace(/^web:/u, "") }) }
   );
   const ended = () =>
     session.observe({
@@ -425,11 +430,6 @@ void test("a list whose first part ends, or is skipped past, before its later pa
       position: 100,
       duration: 100,
     });
-  const part = () => {
-    const { promise, resolve } =
-      Promise.withResolvers<ReturnType<typeof entry>[]>();
-    return { later: promise, deliver: resolve };
-  };
   try {
     session.playNewEntries([entry("first")], {
       continuation: { title: "Collection", entries: [entry("second")] },
@@ -476,7 +476,7 @@ void test("a queued item played after a list's last loaded item keeps the list's
     { ...store, ...playback },
     () => {},
     (next) => (state = next),
-    { resolveSource: (item) => ({ source: item.source.replace(/^web:/, "") }) }
+    { resolveSource: (item) => ({ source: item.source.replace(/^web:/u, "") }) }
   );
   const ended = () =>
     session.observe({

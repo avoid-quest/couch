@@ -58,8 +58,8 @@ test("a long Up next draws its first rows; all of it, with what follows, on Back
       </RouterContextProvider>
     );
     return {
-      waiting: markup.match(/data-queue-entry-id="waiting/g)?.length,
-      autoplay: markup.match(/data-queue-entry-id="autoplay/g)?.length,
+      waiting: markup.match(/data-queue-entry-id="waiting/gu)?.length,
+      autoplay: markup.match(/data-queue-entry-id="autoplay/gu)?.length,
       played: markup.includes("Played"),
     };
   };

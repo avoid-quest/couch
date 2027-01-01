@@ -45,7 +45,7 @@ test("one request sends a fingerprint, duration and empty location, returning on
       );
       expect(options.redirect).toBe("manual");
       const body = JSON.parse(String(options.body));
-      expect(Object.keys(body).sort()).toEqual([
+      expect(Object.keys(body).toSorted()).toEqual([
         "context",
         "geolocation",
         "signature",
@@ -139,16 +139,13 @@ test("unsafe or unrelated service links are not exposed", async () => {
   }
 });
 
+const entry = (source: string, more: Partial<QueueEntry> = {}): QueueEntry => ({
+  id: "1",
+  title: "Title",
+  source,
+  ...more,
+});
 test("everything that plays can be identified, except a track that says which song it is", () => {
-  const entry = (
-    source: string,
-    more: Partial<QueueEntry> = {}
-  ): QueueEntry => ({
-    id: "1",
-    title: "Title",
-    source,
-    ...more,
-  });
   for (const [known, playing] of [
     [
       true,

@@ -112,7 +112,7 @@ async function fixture(t: TestContext, allowLanHttp = false) {
   };
   const ws = (token: string, origin = http, id = device, tls = false) => {
     const socket = new WebSocket(
-      `${(tls ? https : http).replace(/^http/, "ws")}/api/ws?token=${token}&device=${id}`,
+      `${(tls ? https : http).replace(/^http/u, "ws")}/api/ws?token=${token}&device=${id}`,
       { origin, ca, allowPartialTrustChain: true }
     );
     sockets.push(socket);
@@ -225,13 +225,13 @@ void test(
       }
     }
     for (const token of ["unpaired", hostToken])
-      await assert.rejects(once(f.ws(token), "open"), /401/);
+      await assert.rejects(once(f.ws(token), "open"), /401/u);
     const paired = await f.pair("123456");
     assert.equal(paired.status, 200);
     const token = await readToken(paired);
     await assert.rejects(
       once(f.ws(token, "http://foreign.example"), "open"),
-      /403/
+      /403/u
     );
     const socket = f.ws(token);
     const ready = Promise.withResolvers<void>();
@@ -289,7 +289,7 @@ void test("HTTP compatibility cannot opt an unrestricted listener into plaintext
       hostToken,
     });
     await hub.close();
-  }, /managed LAN listener/);
+  }, /managed LAN listener/u);
 });
 
 void test(

@@ -162,7 +162,7 @@ type Fake = {
 const alive = (pid: number) => {
   try {
     process.kill(pid, 0);
-    return !/^\d+ \(.*\) Z/.test(readFileSync(`/proc/${pid}/stat`, "utf8"));
+    return !/^\d+ \(.*\) Z/u.test(readFileSync(`/proc/${pid}/stat`, "utf8"));
   } catch {
     return false;
   }
@@ -190,7 +190,7 @@ async function fixture(
 ) {
   const fetchLocal = globalThis.fetch;
   globalThis.fetch = ((input, init) =>
-    /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/.test(String(input))
+    /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/u.test(String(input))
       ? fetchLocal(input, init)
       : Promise.resolve(new Response(""))) as typeof fetch;
   const directory = await mkdtemp(join(tmpdir(), "couch-airplay-")),
@@ -563,7 +563,7 @@ void test(
     assert.equal(initial.status, "off");
     assert.match(
       initial.code,
-      /^[a-hj-km-np-z2-9]{4}(?:-[a-hj-km-np-z2-9]{4}){2}$/,
+      /^[a-hj-km-np-z2-9]{4}(?:-[a-hj-km-np-z2-9]{4}){2}$/u,
       "a password that can't be guessed by trying"
     );
     assert.equal(
@@ -1229,7 +1229,7 @@ void test(
       return status === "error";
     });
     const { error } = await airplay();
-    assert.match(present(error), /keeps stopping/);
+    assert.match(present(error), /keeps stopping/u);
     await sleep(1_500);
     assert.equal(fakes.length, 5, "restarts are bounded");
     await request("/api/settings/airplay", { body: { enabled: false } });
@@ -1376,13 +1376,9 @@ echo 'RAOP initialized success'
 echo 'connection request from GStreamer (gst-launch) with deviceID = 02:00:00:00:00:02'
 exec ${gstLaunch} -q ${pipeline}
 `;
-    const { airplay, next, request, connect, receiver, hear } = await fixture(
-      t,
-      {
-        uxplay: script,
-      }
-    );
-    void next;
+    const { airplay, request, connect, receiver, hear } = await fixture(t, {
+      uxplay: script,
+    });
     await request("/api/settings/airplay", { body: { enabled: true } });
     const device = await connect(receiver.id, receiver.token);
     await until(() => !!device.state.liveSources?.length, 15_000);
@@ -1433,16 +1429,24 @@ const listening = async (pid: number) => {
     handles.map((fd) => readlink(`/proc/${pid}/fd/${fd}`).catch(() => ""))
   );
   const sockets = new Set(
-    all.flatMap((link) => /^socket:\[(\d+)\]$/.exec(link)?.[1] ?? [])
+    all.flatMap((link) => /^socket:\[(\d+)\]$/u.exec(link)?.[1] ?? [])
   );
   const connections = await readFile(`/proc/${pid}/net/tcp`, "utf8");
   const table = connections
     .split("\n")
     .slice(1)
-    .map((line) => line.trim().split(/\s+/));
+    .map((line) => line.trim().split(/\s+/u));
   return table
     .filter((fields) => fields[3] === "0A" && sockets.has(present(fields[9])))
-    .map((fields) => parseInt(present(present(fields[1]).split(":")[1]), 16));
+    .map((fields) =>
+      Number.parseInt(present(present(fields[1]).split(":")[1]), 16)
+    );
+};
+const ask = async (socket: NetSocket, sequence: number) => {
+  socket.write(
+    `GET /info RTSP/1.0\r\nCSeq: ${sequence}\r\nUser-Agent: AirPlay/800.0\r\n\r\n`
+  );
+  return String(((await once(socket, "data")) as [Buffer])[0]);
 };
 void test(
   "the real UxPlay starts with Couch's arguments, and a connection that never pairs publishes nothing",
@@ -1464,7 +1468,7 @@ void test(
     const all = await readdir("/proc");
     const commands = await Promise.all(
       all
-        .filter((entry) => /^\d+$/.test(entry))
+        .filter((entry) => /^\d+$/u.test(entry))
         .map(
           async (entry) =>
             [
@@ -1491,12 +1495,6 @@ void test(
       log.mock.calls.filter((call) =>
         String(call.arguments[0]).endsWith(` ${line}`)
       ).length;
-    const ask = async (socket: NetSocket, sequence: number) => {
-      socket.write(
-        `GET /info RTSP/1.0\r\nCSeq: ${sequence}\r\nUser-Agent: AirPlay/800.0\r\n\r\n`
-      );
-      return String(((await once(socket, "data")) as [Buffer])[0]);
-    };
     const open = async () => {
       const socket = createConnection({
         host: "127.0.0.1",
@@ -1507,15 +1505,15 @@ void test(
     };
     const first = await open(),
       second = await open();
-    assert.match(await ask(first, 1), /^RTSP\/1\.0 200/);
+    assert.match(await ask(first, 1), /^RTSP\/1\.0 200/u);
     await until(() => logged("airplay sender connected") === 1);
-    assert.match(await ask(second, 1), /^RTSP\/1\.0 409/);
+    assert.match(await ask(second, 1), /^RTSP\/1\.0 409/u);
     await sleep(500);
     assert.equal(await player(), "idle");
     assert.deepEqual(host.state.liveSources ?? [], []);
     first.end();
     await until(() => logged("airplay sender disconnected") === 1);
-    assert.match(await ask(second, 2), /^RTSP\/1\.0 200/);
+    assert.match(await ask(second, 2), /^RTSP\/1\.0 200/u);
     await until(() => logged("airplay sender connected") === 2);
     second.end();
     await until(() => logged("airplay sender disconnected") === 2);
@@ -1561,7 +1559,7 @@ void test(
     const all = await readdir("/proc");
     const commands = await Promise.all(
       all
-        .filter((entry) => /^\d+$/.test(entry))
+        .filter((entry) => /^\d+$/u.test(entry))
         .map(
           async (entry) =>
             [
@@ -1599,7 +1597,7 @@ void test(
           const end = data.indexOf("\r\n\r\n");
           if (end < 0) return;
           const headers = data.subarray(0, end).toString(),
-            length = Number(/Content-Length: (\d+)/i.exec(headers)?.[1] ?? 0);
+            length = Number(/Content-Length: (\d+)/iu.exec(headers)?.[1] ?? 0);
           if (data.length < end + 4 + length) return;
           socket.off("data", got);
           socket.off("close", closed);
@@ -1621,7 +1619,7 @@ void test(
       return { socket, setup };
     };
     const digest = (challenge: string, password: string) => {
-      const nonce = present(present(/nonce="([^"]+)"/.exec(challenge))[1]),
+      const nonce = present(present(/nonce="([^"]+)"/u.exec(challenge))[1]),
         uri = "rtsp://127.0.0.1/1";
       return `Digest username="AirPlay", realm="raop", nonce="${nonce}", uri="${uri}", response="${md5(`${md5(`AirPlay:raop:${password}`)}:${nonce}:${md5(`SETUP:${uri}`)}`)}"`;
     };
@@ -1715,7 +1713,7 @@ void test(
     assert.equal(challenged.status, 401);
     assert.match(
       challenged.headers,
-      /WWW-Authenticate: Digest realm="raop", nonce="/
+      /WWW-Authenticate: Digest realm="raop", nonce="/u
     );
     assert.equal(
       await statusOf(

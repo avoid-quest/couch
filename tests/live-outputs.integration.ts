@@ -312,7 +312,7 @@ void test(
         sourceId: "screen",
         deviceId: other.id,
       });
-      assert.match(present(error), /is private on Receiver/);
+      assert.match(present(error), /is private on Receiver/u);
       resultRefused(
         await f.publisher.command({
           type: "playLive",
@@ -789,7 +789,7 @@ void test(
         sourceId: "screen",
         deviceId: other.id,
       });
-      assert.match(present(error), /is private on Receiver/);
+      assert.match(present(error), /is private on Receiver/u);
       resultRefused(
         await other.command({
           type: "stop",

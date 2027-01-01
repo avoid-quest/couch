@@ -123,9 +123,9 @@ describe("Core playback policy", () => {
   });
 });
 
+const envelope = (action: unknown) =>
+  JSON.stringify({ type: "command", requestId: "r", action });
 test("wire validation rejects live video/legacy ingestion and carries runtime intent", () => {
-  const envelope = (action: unknown) =>
-    JSON.stringify({ type: "command", requestId: "r", action });
   const publication = {
     type: "publishLive",
     sourceId: "input",
@@ -165,15 +165,15 @@ test("wire validation rejects live video/legacy ingestion and carries runtime in
   expect(() => parseCommand(envelope({ type: "leave" }))).toThrow();
 });
 
+const parse = (metadata: unknown) =>
+  parseCommand(
+    JSON.stringify({
+      type: "command",
+      requestId: "r",
+      action: { type: "updateLiveMetadata", sourceId: "input", metadata },
+    })
+  );
 test("Live details are bounded plain text; empty fields clear and malformed metadata rejects", () => {
-  const parse = (metadata: unknown) =>
-    parseCommand(
-      JSON.stringify({
-        type: "command",
-        requestId: "r",
-        action: { type: "updateLiveMetadata", sourceId: "input", metadata },
-      })
-    );
   for (const metadata of [
     { title: "" },
     { title: "x".repeat(200), description: "Piano · first set" },

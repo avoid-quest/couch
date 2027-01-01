@@ -93,7 +93,7 @@ describe("direct video delivery", () => {
     const direct = { url, headers: {}, metadata: {}, subtitles: [] };
     const delivery = { source: "twitch", url, audio: [invalid] };
     expect(() => resolveVideoDelivery({ ...direct, delivery })).toThrow(
-      /can't play this link/
+      /can't play this link/u
     );
     expect(
       resolveVideoDelivery({

@@ -95,11 +95,11 @@ test("a line stays while somebody points at it, for the rest of its time", () =>
   expect(currentLine()).toBeUndefined();
 });
 
+const state = (running?: true) =>
+  ({
+    playbacks: [{ id: "film", running, outputs: [] }],
+  }) as unknown as SessionState;
 test("an Undo ends when it can't be done any more, not because the page looks at another device", () => {
-  const state = (running?: true) =>
-    ({
-      playbacks: [{ id: "film", running, outputs: [] }],
-    }) as unknown as SessionState;
   undoable("Stopped here", nothing, {
     stands: ({ playbacks }) => !playbacks?.[0]?.running,
   });

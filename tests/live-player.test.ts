@@ -951,6 +951,11 @@ test("a room keeps its place while its output's report wanders, and corrects it 
   }
 });
 
+const from = (value: string) =>
+  Object.defineProperty(navigator, "userAgent", {
+    configurable: true,
+    value,
+  });
 test.each([
   ["Linux", "X11; Linux x86_64", 61],
   ["a Mac", "Macintosh; Intel Mac OS X 10_15_7", 50],
@@ -959,11 +964,6 @@ test.each([
   "Chrome on %s: only a Linux computer tells half a buffer too little",
   async (_, system, heard) => {
     const { userAgent } = navigator;
-    const from = (value: string) =>
-      Object.defineProperty(navigator, "userAgent", {
-        configurable: true,
-        value,
-      });
     from(
       `Mozilla/5.0 (${system}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36`
     );

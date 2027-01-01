@@ -58,13 +58,13 @@ test("without a device a film's pause stays quiet, and a shared source says why 
   expect(shared.detail).toBe(error);
 });
 
+const told = (outputs: Output[]) =>
+  playbackStatus(state("playing", { outputs }), true);
 test("a device that can't play what other devices play says why, and theirs don't", async () => {
   await loadDeviceId();
   const error = "Failed to open media";
   const other = { deviceId: "kitchen", picture: false, sound: true };
   const here = { deviceId: deviceId(), picture: true, sound: true };
-  const told = (outputs: Output[]) =>
-    playbackStatus(state("playing", { outputs }), true);
   expect(told([other, { ...here, error }])).toEqual({
     label: "Can't play here",
     detail: error,
@@ -83,9 +83,9 @@ test("Next can recover from loading or failure, but never acts while offline or 
   );
 });
 
+const last = (autoplay: Parts<ClientSessionState>["autoplay"]) =>
+  state("playing", { currentEntryId: "two", autoplay });
 test("Next continues into what Autoplay picked, only while Autoplay is on", () => {
-  const last = (autoplay: Parts<ClientSessionState>["autoplay"]) =>
-    state("playing", { currentEntryId: "two", autoplay });
   expect(
     playbackCapabilities(
       last({ enabled: true, contextTitle: null, upcoming: [] }),
@@ -149,11 +149,11 @@ test("an unseekable live stream or station pauses and resumes, as anything with 
   }
 });
 
+const line = (error: string) =>
+  statusLine(
+    playbackStatus({ player: { status: "error", error } } as never, true)
+  );
 test("the bar's one line says why something can't play, not only that", () => {
-  const line = (error: string) =>
-    statusLine(
-      playbackStatus({ player: { status: "error", error } } as never, true)
-    );
   expect(line("This is copy-protected, so Couch can't play it.")).toBe(
     "This is copy-protected, so Couch can't play it"
   );

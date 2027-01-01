@@ -141,9 +141,9 @@ test("joining names its Playback, and is heard even from a device turned down to
   ).toEqual({ type: "playLive", sourceId: "input", deviceId: here });
 });
 
+const during = (...statuses: Parameters<typeof linkedCodeAfter>[1][]) =>
+  statuses.reduce(linkedCodeAfter, "123456");
 test("a link's code is gone once a saved pairing connects, and stays for one that is refused", () => {
-  const during = (...statuses: Parameters<typeof linkedCodeAfter>[1][]) =>
-    statuses.reduce(linkedCodeAfter, "123456");
   expect(during("connecting", "syncing", "connected", "pairing-required")).toBe(
     ""
   );

@@ -164,6 +164,8 @@ test("a RaiPlay programme names a set once, and its episodes by their programme 
   ]);
 });
 
+const command = (value: unknown) =>
+  JSON.stringify({ type: "command", requestId: "test", action: value });
 test("a value in a list isn't taken for the value", () => {
   const action = {
     type: "enqueueProvider",
@@ -172,8 +174,6 @@ test("a value in a list isn't taken for the value", () => {
     url: "https://www.raiplay.it/video/2026/09/episode.html",
     quality: "best",
   };
-  const command = (value: unknown) =>
-    JSON.stringify({ type: "command", requestId: "test", action: value });
   expect(parseCommand(command(action)).action).toMatchObject(action);
   for (const key of ["provider", "shape", "quality"] as const)
     expect(() =>
@@ -198,8 +198,6 @@ test("playback accepts only bounded parent links from the same provider", () => 
     url: "https://www.raiplay.it/video/2026/09/episode.html",
     collection,
   };
-  const command = (value: unknown) =>
-    JSON.stringify({ type: "command", requestId: "test", action: value });
   expect(parseCommand(command(action)).action).toMatchObject({
     collection: {
       ...collection,

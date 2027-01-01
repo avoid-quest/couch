@@ -61,7 +61,7 @@ for (const intent of ["live", "relaxed"] as const)
       const player = new SendspinCore({
         suite: "aesgcm",
         storage,
-        url: `${f.hub.origin.replace(/^http/, "ws")}/sendspin`,
+        url: `${f.hub.origin.replace(/^http/u, "ws")}/sendspin`,
         codecs: ["pcm"],
         minBufferMs: 150,
       });
@@ -170,7 +170,7 @@ void test(
     const player = new SendspinCore({
       suite: "aesgcm",
       storage,
-      url: `${f.hub.origin.replace(/^http/, "ws")}/api/audio/${identity.token}/sendspin`,
+      url: `${f.hub.origin.replace(/^http/u, "ws")}/api/audio/${identity.token}/sendspin`,
       codecs: ["pcm"],
       reconnect: { maxAttempts: 0 },
     });

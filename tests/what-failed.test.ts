@@ -70,12 +70,12 @@ test("Try again never reaches what plays by now instead of what was meant", () =
   ).toBe(true);
 });
 
+const kitchen = (playing: string) =>
+  ({
+    ...state("a"),
+    playbacks: [{ id: "kitchen", playing }],
+  }) as unknown as SessionState;
 test("Try again on another device's Pause means its song, and goes once the next one plays there", () => {
-  const kitchen = (playing: string) =>
-    ({
-      ...state("a"),
-      playbacks: [{ id: "kitchen", playing }],
-    }) as unknown as SessionState;
   for (const action of [
     { type: "pause", playbackId: "kitchen", paused: true },
     { type: "next", playbackId: "kitchen" },

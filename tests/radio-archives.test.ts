@@ -196,7 +196,7 @@ test("LYL's residents for a style list every past episode of their shows once, n
   expect(page.items[0]).toMatchObject({
     provider: "archives",
     kind: "media",
-    creator: { url: expect.stringMatching(/^https:\/\/lyl\.live\/show\//) },
+    creator: { url: expect.stringMatching(/^https:\/\/lyl\.live\/show\//u) },
     collection: { title: "Baile Funk", url },
   });
   const { items } = await loadArchiveList(url);
@@ -499,14 +499,14 @@ test("Mixcloud search and the playlists index respect the same Retry-After", asy
     )
   );
   await expect(browseMixcloud({ query: "lyl" })).rejects.toThrow(
-    /Try again in 30 s/
+    /Try again in 30 s/u
   );
   await expect(browseMixcloud({ query: "nts" })).rejects.toThrow(
-    /Try again in/
+    /Try again in/u
   );
   await expect(
     browseMixcloud({ url: "https://www.mixcloud.com/lylradio/playlists/" })
-  ).rejects.toThrow(/Try again in/);
+  ).rejects.toThrow(/Try again in/u);
   expect(asked).toHaveLength(1);
 });
 
@@ -622,8 +622,8 @@ test("NTS counts a show's episodes, and a picture off the station's own hosts is
   ]);
 });
 
+const at = (url: string, index: number) => ({ title: "List", url, index });
 test("an item on a later page of a remote list is found on that page", () => {
-  const at = (url: string, index: number) => ({ title: "List", url, index });
   expect(
     providerCollectionCursor(
       "archives",

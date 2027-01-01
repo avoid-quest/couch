@@ -214,7 +214,7 @@ test("malformed release strings in native replies cannot reach remote settings",
     { ...state, version: "" },
     { ...state, available: "0.3.1;reboot" },
     { ...state, channel: "nightly" },
-    { ...state, progress: NaN },
+    { ...state, progress: Number.NaN },
     { ...state, error: "x".repeat(4097) },
     {
       ...state,

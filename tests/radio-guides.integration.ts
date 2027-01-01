@@ -137,10 +137,21 @@ void test("generic source-scoped guides, explicit override, favourites, director
   }
 });
 
+const iso = (time: number) => new Date(time).toISOString();
+const get = () => new Request("http://couch.local/api/radio/programmes");
+const post = () =>
+  new Request("http://couch.local/api/radio/playlists", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: "Bad",
+      url: "https://example.com/list",
+      guideUrl: "file:///etc/passwd",
+    }),
+  });
 void test("avoid radio lists Kit's stations under their saved IDs; browsing and playback share one live read with its guide", async () => {
   const hour = 3_600_000;
   const start = Math.floor(Date.now() / hour) * hour;
-  const iso = (time: number) => new Date(time).toISOString();
   const slot = (title: string, from: number, genre: string) => ({
     broadcast_title: title,
     start_timestamp: iso(from),
@@ -230,7 +241,6 @@ void test("avoid radio lists Kit's stations under their saved IDs; browsing and 
     );
     assert.equal(radio.getPlayable(item.id).source, item.url);
     const settings = createRadioSettings(radio);
-    const get = () => new Request("http://couch.local/api/radio/programmes");
     assert.equal(await statusOf(settings.handle(get(), () => null)), 401);
     assert.equal(
       await statusOf(
@@ -242,16 +252,6 @@ void test("avoid radio lists Kit's stations under their saved IDs; browsing and 
       ),
       200
     );
-    const post = () =>
-      new Request("http://couch.local/api/radio/playlists", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: "Bad",
-          url: "https://example.com/list",
-          guideUrl: "file:///etc/passwd",
-        }),
-      });
     assert.equal(
       await statusOf(
         settings.handle(post(), () => ({
@@ -327,7 +327,7 @@ void test("a slow station holds up nobody: the others' shows come first, and its
   const titles = async () =>
     Object.values(await radio.programmes())
       .map(({ live }) => live?.title)
-      .sort();
+      .toSorted();
   try {
     await radio.avoid();
     changes = 0;
@@ -438,7 +438,6 @@ void test("a failed live read keeps the programme that is still on air", async (
   Date.now = () => realNow() + offset;
   const hour = 3_600_000;
   const start = realNow() - 60_000;
-  const iso = (time: number) => new Date(time).toISOString();
   const slot = (title: string, from: number) => ({
     broadcast_title: title,
     start_timestamp: iso(from),

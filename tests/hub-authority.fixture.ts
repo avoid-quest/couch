@@ -33,7 +33,7 @@ export async function authorityFixture(
 ) {
   const fetchLocal = globalThis.fetch;
   globalThis.fetch = ((input, init) =>
-    /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/.test(String(input))
+    /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/u.test(String(input))
       ? fetchLocal(input, init)
       : Promise.resolve(new Response(""))) as typeof fetch;
   const directory = mkdtempSync(

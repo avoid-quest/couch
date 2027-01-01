@@ -114,7 +114,7 @@ test("lazy chains use relative final redirect bases, one track, no credentials, 
       calls.push(url);
       expect(init?.credentials).toBe("omit");
       expect(init?.redirect).toBe("manual");
-      expect([...new Headers(init?.headers).keys()].sort()).toEqual([
+      expect([...new Headers(init?.headers).keys()].toSorted()).toEqual([
         "accept",
         "user-agent",
       ]);

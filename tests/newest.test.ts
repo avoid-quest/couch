@@ -264,17 +264,17 @@ test("an item twice in one answer is new once, with the date one of them has", a
   close();
 });
 
+const episode = (
+  title: string,
+  number: number,
+  show: number,
+  daysAgo: number
+): ProviderItem => ({
+  ...track(title, daysAgo),
+  provider: "streamingcommunity",
+  url: `https://streamingcommunityz.rip/it/watch/${show}?e=${number}`,
+});
 test("a series is new once, at its newest episode, whichever season it is in", async () => {
-  const episode = (
-    title: string,
-    number: number,
-    show: number,
-    daysAgo: number
-  ): ProviderItem => ({
-    ...track(title, daysAgo),
-    provider: "streamingcommunity",
-    url: `https://streamingcommunityz.rip/it/watch/${show}?e=${number}`,
-  });
   const { lookTwice, close } = couch(["show", "other"], {
     show: [
       episode("S01E09", 1, 42, 3),

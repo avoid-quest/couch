@@ -28,7 +28,7 @@ const detail = (series = false, servers = [1, 2, 5]) =>
 function decodeRequest(url: string): string {
   const value = new URL(url);
   assert.equal(value.origin, "https://ployan.me");
-  assert.match(value.pathname, /^\/get\/[\da-f]{16}-[\da-f]{24}-[\da-f]+$/);
+  assert.match(value.pathname, /^\/get\/[\da-f]{16}-[\da-f]{24}-[\da-f]+$/u);
   const [salt, iv, encrypted] = value.pathname
     .slice(5)
     .split("-")
@@ -313,7 +313,7 @@ function embedFixture({
           series ? "/flixhq/tv/214162/2/2" : "/flixhq/movie/509585"
         );
         const nonce = parsed.searchParams.get("_n");
-        assert.match(present(nonce), /^[\w-]{22}$/);
+        assert.match(present(nonce), /^[\w-]{22}$/u);
         const key = createHash("sha256")
           .update(`${nonce}|K3p8vQ2mX9rL5wZ0fN7bG1sH4tJ6dC9_y8S3wM1nQ5pL2`)
           .digest();

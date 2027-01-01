@@ -123,7 +123,7 @@ export async function mountUiAudit(
       },
     ];
     let body: unknown;
-    if (/\/providers\/[^/]+\/items$/.test(path)) {
+    if (/\/providers\/[^/]+\/items$/u.test(path)) {
       const provider = present(path.split("/")[3]);
       const target = url.searchParams.get("url") ?? "";
       const single = target.includes("watch") || target.includes("track");

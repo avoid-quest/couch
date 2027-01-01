@@ -50,6 +50,16 @@ describe("Play on", () => {
   });
 });
 
+const plays = (running?: true) =>
+  ({
+    playbacks: [
+      {
+        id: "film",
+        running,
+        outputs: [{ deviceId: "tv", picture: true, sound: true }],
+      },
+    ],
+  }) as Partial<ClientSessionState>;
 describe("Play on, before anybody chooses", () => {
   const [screen, , sound] = shareKinds;
   const tv = device("tv", { tv: true });
@@ -59,16 +69,6 @@ describe("Play on, before anybody chooses", () => {
     } as ClientSessionState),
     ...extra,
   });
-  const plays = (running?: true) =>
-    ({
-      playbacks: [
-        {
-          id: "film",
-          running,
-          outputs: [{ deviceId: "tv", picture: true, sound: true }],
-        },
-      ],
-    }) as Partial<ClientSessionState>;
   const kitchen = {
     playsOn: { deviceId: "kitchen" },
   } as Partial<ClientSessionState>;
@@ -189,6 +189,7 @@ describe("who's watching", () => {
   });
 });
 
+const on = (deviceId: string) => ({ deviceId, picture: true, sound: true });
 describe("the devices of a running share", () => {
   const source: LiveSource = {
     id: "s",
@@ -198,7 +199,6 @@ describe("the devices of a running share", () => {
     audio: true,
     video: true,
   };
-  const on = (deviceId: string) => ({ deviceId, picture: true, sound: true });
   const shared = (
     id: string,
     outputs: PlaybackSummary["outputs"],
@@ -391,25 +391,25 @@ test("before anybody plays a share, only a device that can take it is offered it
   expect(offered(true, true)).toEqual({ speaker: true, screen: true });
 });
 
+const picked = (displaySurface?: string) =>
+  shareTitle({
+    source: { kind: "screen", name: "Laptop · Screen" } as LiveSource,
+    surface: "window",
+    stream: {
+      getVideoTracks: () => [{ getSettings: () => ({ displaySurface }) }],
+    } as unknown as MediaStream,
+  });
 test("a share is named by what was picked, not by what was asked for", () => {
-  const picked = (displaySurface?: string) =>
-    shareTitle({
-      source: { kind: "screen", name: "Laptop · Screen" } as LiveSource,
-      surface: "window",
-      stream: {
-        getVideoTracks: () => [{ getSettings: () => ({ displaySurface }) }],
-      } as unknown as MediaStream,
-    });
   expect(picked("monitor")).toBe("Screen");
   expect(picked("window")).toBe("Window");
   expect(picked()).toBe("Window");
 });
 
+const report = (entries: Record<string, object>) =>
+  new Map(
+    Object.entries(entries).map(([id, value]) => [id, { id, ...value }])
+  ) as unknown as RTCStatsReport;
 describe("routes", () => {
-  const report = (entries: Record<string, object>) =>
-    new Map(
-      Object.entries(entries).map(([id, value]) => [id, { id, ...value }])
-    ) as unknown as RTCStatsReport;
   test("read the selected candidate pair: relayed when either end's candidate is the relay's", () => {
     expect(
       routeOf(

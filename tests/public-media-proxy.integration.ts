@@ -100,7 +100,7 @@ async function interrupted(mode = "resume") {
   const { promise: disconnected, resolve: cut } = Promise.withResolvers<void>();
   const upstream = createServer((req, response) => {
     contacts.push({ range: req.headers.range, etag: req.headers["if-match"] });
-    const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
+    const range = /^bytes=(\d+)-(\d*)$/u.exec(req.headers.range ?? "");
     const from = range ? Number(range[1]) : 0;
     const to = range?.[2] ? Number(range[2]) : bytes.length - 1;
     const retry = contacts.length > 1;
@@ -271,7 +271,7 @@ void test("a read that fails after its last byte is whole, and one that fails be
     length = 9;
     void get(proxy.url, "http://public.test/cut.ts").catch(() => {});
     const { message } = await proxy.failure;
-    assert.match(message, /interrupted/);
+    assert.match(message, /interrupted/u);
   } finally {
     await proxy.close();
   }
@@ -441,7 +441,7 @@ void test("a native task may reach only its configured loopback relay playback s
     ])
       await assert.rejects(
         () => createPublicMediaProxy(new AbortController().signal, invalid),
-        /signed loopback playback relay/
+        /signed loopback playback relay/u
       );
   } finally {
     await proxy.close();
@@ -551,7 +551,7 @@ void test(
       assert.notEqual(denied.code, 0);
       assert.match(
         denied.stderr,
-        /Error when loading first segment.*secret\.ts/
+        /Error when loading first segment.*secret\.ts/u
       );
       assert.ok(
         checked.includes("127.0.0.1"),

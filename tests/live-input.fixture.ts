@@ -74,7 +74,7 @@ export async function liveFixture({
   const previousPath = process.env.PATH;
   const realFfmpeg =
     media &&
-    (/[\\/]/.test(media.ffmpeg)
+    (/[\\/]/u.test(media.ffmpeg)
       ? resolve(media.ffmpeg)
       : (previousPath ?? "")
           .split(delimiter)
@@ -133,7 +133,7 @@ export async function liveFixture({
   };
   try {
     globalThis.fetch = ((input, init) =>
-      /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/.test(String(input))
+      /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::|\/)/u.test(String(input))
         ? fetchLocal(input, init)
         : Promise.resolve(new Response(""))) as typeof fetch;
     writeFileSync(

@@ -124,6 +124,7 @@ test("invalid, overlapping, unbounded and non-image cue metadata fail locally", 
     expect(parsePreviewVtt(body, base)).toBeUndefined();
 });
 
+const readImage = () => Promise.resolve(null);
 test("lazy manifests deduplicate per source, use the final redirect base and never expose URLs", async () => {
   let calls = 0;
   const read = createPreviewResolver(((_url, options) =>
@@ -137,7 +138,6 @@ test("lazy manifests deduplicate per source, use the final redirect base and nev
       return result;
     })) as typeof fetch);
   const source = present(vttPreview(base));
-  const readImage = () => Promise.resolve(null);
   const results = await Promise.all(
     [1, 2, 3].map(() =>
       playbackPreviewResponse(

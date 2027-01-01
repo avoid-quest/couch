@@ -14,6 +14,7 @@ afterEach(() => {
   onlineManager.setOnline(true);
 });
 
+const settled = () => Bun.sleep(5);
 test("a page out of sight reads what changed once it's looked at, and nothing else", async () => {
   const client = createQueries(),
     read = { radio: 0, progress: 0 };
@@ -24,7 +25,6 @@ test("a page out of sight reads what changed once it's looked at, and nothing el
       queryFn: () => ++read[domain],
     }).subscribe(() => {})
   );
-  const settled = () => Bun.sleep(5);
   await settled();
   expect(read).toEqual({ radio: 1, progress: 1 });
   outdate(client, "radio");

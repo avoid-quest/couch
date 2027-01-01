@@ -13,8 +13,8 @@ import {
   animeUnityTitle,
   browseAnimeUnity,
   loadAnimeUnityList,
+  resolveAnimeUnityLink,
 } from "./kit-video.fixture";
-import { resolveAnimeUnityLink } from "./kit-video.fixture";
 import { present, statusOf, bodyOf } from "./values.fixture";
 
 const transport = "https://animeunity.cv";
@@ -43,9 +43,9 @@ const ep = (number = 1, extra: Record<string, unknown> = {}) => ({
 });
 const attribute = (value: unknown) =>
   JSON.stringify(value)
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
+    .replace(/&/gu, "&amp;")
+    .replace(/"/gu, "&quot;")
+    .replace(/'/gu, "&#039;");
 const embed =
   "https://vixcloud.cc/embed/304645?token=55119f2c6d8c2ba4fc85ee216976e62e&expires=1797414560&canPlayFHD=1";
 function titleHtml(
@@ -54,7 +54,7 @@ function titleHtml(
   selected: unknown = rows[0],
   extra: Record<string, unknown> = {}
 ) {
-  return `<video-player anime="${attribute({ ...row, ...extra })}" episode="${attribute(selected)}" episodes="${attribute(rows)}" episodes_count="${count}" embed_url="${embed.replace(/&/g, "&amp;")}"></video-player>`;
+  return `<video-player anime="${attribute({ ...row, ...extra })}" episode="${attribute(selected)}" episodes="${attribute(rows)}" episodes_count="${count}" embed_url="${embed.replace(/&/gu, "&amp;")}"></video-player>`;
 }
 function archiveHtml(rows: unknown[], total = rows.length) {
   return `<meta name="csrf-token" content="JgDTH2JZ5KXR9AIq1112AtObea7nh6PpxOtkxioi"><archivio records="${attribute(rows)}" tot_count="${total}"></archivio>`;
@@ -272,7 +272,7 @@ void test("invalid redirects are never followed", async () => {
     }, calls);
     await assert.rejects(
       () => browseAnimeUnity({}, undefined, request),
-      /didn't load/
+      /didn't load/u
     );
     assert.ok(
       !calls.some((call) => new URL(call.url).host === new URL(candidate).host),
@@ -395,7 +395,7 @@ void test("queue lists collect bounded ranges and never silently truncate a long
             : titleHtml(rows, 122)
         )
       ),
-    /changed/
+    /changed/u
   );
   const calls: Call[] = [];
   await assert.rejects(
@@ -405,7 +405,7 @@ void test("queue lists collect bounded ranges and never silently truncate a long
         undefined,
         fixture(titleHtml(rows, 1180), calls)
       ),
-    /more than 500/
+    /more than 500/u
   );
   assert.ok(!calls.some((call) => call.url.includes("/info_api/")));
 });
@@ -441,7 +441,7 @@ void test("unpublished episodes and malformed title identities cannot enter play
           titleHtml([ep(), ep(2, { public: 0 })], 2, ep(2, { public: 0 }))
         )
       ),
-    /doesn't have this/
+    /doesn't have this/u
   );
   await assert.rejects(
     () =>
@@ -450,7 +450,7 @@ void test("unpublished episodes and malformed title identities cannot enter play
         undefined,
         fixture(titleHtml([ep()], 1, ep(), { id: 999 }))
       ),
-    /website changed/
+    /website changed/u
   );
   const long = await browseAnimeUnity(
     { url: anime },
@@ -561,7 +561,7 @@ void test("playback follows the Vixcloud domain published by AnimeUnity and pins
           undefined,
           fixture(titleHtml().replaceAll("vixcloud.cc", host))
         ),
-      /AnimeUnity changed/
+      /AnimeUnity changed/u
     );
   }
   await assert.rejects(
@@ -571,7 +571,7 @@ void test("playback follows the Vixcloud domain published by AnimeUnity and pins
         undefined,
         playback(playerHtml.replaceAll("vixcloud.cc", "vixcloud.co"))
       ),
-    /AnimeUnity changed/
+    /AnimeUnity changed/u
   );
 });
 
@@ -585,7 +585,7 @@ void test("changed player fields, foreign playlists and non-HLS responses fail c
   ])
     await assert.rejects(
       () => resolveAnimeUnityLink(episode, undefined, playback(html)),
-      /AnimeUnity changed/
+      /AnimeUnity changed/u
     );
   await assert.rejects(
     () =>
@@ -594,7 +594,7 @@ void test("changed player fields, foreign playlists and non-HLS responses fail c
         undefined,
         playback(playerHtml, "<html>Challenge</html>")
       ),
-    /AnimeUnity changed|doesn't offer this to play/
+    /AnimeUnity changed|doesn't offer this to play/u
   );
   const calls: Call[] = [];
   await assert.rejects(
@@ -604,11 +604,21 @@ void test("changed player fields, foreign playlists and non-HLS responses fail c
         undefined,
         playback(playerHtml, manifest, calls)
       ),
-    /Choose an episode/
+    /Choose an episode/u
   );
   assert.equal(calls.length, 0);
 });
 
+const send = (path: string, body?: unknown, method = body ? "POST" : "GET") =>
+  new Request(`http://localhost${path}`, {
+    method,
+    ...(body
+      ? {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }
+      : {}),
+  });
 void test("existing AnimeUnity saves match browsed identities and toggle without duplicates", async () => {
   const providers = createProviders({ databasePath: ":memory:" });
   const later = createForLater({
@@ -619,16 +629,6 @@ void test("existing AnimeUnity saves match browsed identities and toggle without
     reservePlay: () => 0,
     enqueue() {},
   });
-  const send = (path: string, body?: unknown, method = body ? "POST" : "GET") =>
-    new Request(`http://localhost${path}`, {
-      method,
-      ...(body
-        ? {
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-          }
-        : {}),
-    });
   const legacyAnime = "https://www.animeunity.so/anime/12-one-piece";
   const legacyEpisode = `${legacyAnime}/5987`;
   try {

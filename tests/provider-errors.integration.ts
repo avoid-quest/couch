@@ -31,6 +31,10 @@ void test("the providers handler preserves a safe extraction error", async () =>
   }
 });
 
+const request = () =>
+  new Request(
+    "http://localhost/api/providers/bandcamp/items?url=https%3A%2F%2Fartist.bandcamp.com%2Ftrack%2Ftitle"
+  );
 for (const error of [
   new Error("fetch failed: https://media.example/stream?signature=PRIVATE"),
   Object.assign(new Error("https://media.example/?token=PRIVATE"), {
@@ -48,10 +52,6 @@ for (const error of [
       databasePath: ":memory:",
       browse: standIn<Browse>({ bandcamp }),
     });
-    const request = () =>
-      new Request(
-        "http://localhost/api/providers/bandcamp/items?url=https%3A%2F%2Fartist.bandcamp.com%2Ftrack%2Ftitle"
-      );
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
         const response = await providers.handle(request());
@@ -115,7 +115,7 @@ for (const declared of [false, true])
         AbortSignal.timeout(12_000),
         new Error("The provider returned too much data.")
       ),
-      /The provider returned too much data\./
+      /The provider returned too much data\./u
     );
     assert.equal(cancelled, true);
   });

@@ -325,22 +325,22 @@ test("Bandcamp track and album pages resolve in one GET, verify streamable audio
   });
 });
 
+const collected = (
+  id: number,
+  type: "a" | "t",
+  host: string,
+  slug: string,
+  tracks?: number
+) => ({
+  tralbum_id: id,
+  tralbum_type: type,
+  item_url: `https://${host}.bandcamp.com/${type === "a" ? "album" : "track"}/${slug}`,
+  item_title: `${slug} & co`,
+  band_name: host,
+  item_art_id: 3_758_392_852,
+  ...(tracks === undefined ? {} : { num_streamable_tracks: tracks }),
+});
 test("Bandcamp fan pages browse in one GET, page with POST API, and Play all expands albums concurrently", async () => {
-  const collected = (
-    id: number,
-    type: "a" | "t",
-    host: string,
-    slug: string,
-    tracks?: number
-  ) => ({
-    tralbum_id: id,
-    tralbum_type: type,
-    item_url: `https://${host}.bandcamp.com/${type === "a" ? "album" : "track"}/${slug}`,
-    item_title: `${slug} & co`,
-    band_name: host,
-    item_art_id: 3_758_392_852,
-    ...(tracks === undefined ? {} : { num_streamable_tracks: tracks }),
-  });
   const blob = {
     fan_data: { fan_id: 957_304, name: "Bimbo in Lacrime", username: "fan" },
     collection_data: {
@@ -488,14 +488,14 @@ test("Bandcamp fan pages browse in one GET, page with POST API, and Play all exp
   expect(more?.short).toBe(true);
 });
 
+const release = (id: number, slug: string, tracks: number) => ({
+  tralbum_id: id,
+  tralbum_type: "a",
+  item_url: `https://label.bandcamp.com/album/${slug}`,
+  item_title: slug,
+  num_streamable_tracks: tracks,
+});
 test("Play all on a Bandcamp fan's list reads spare releases in place of a failed album", async () => {
-  const release = (id: number, slug: string, tracks: number) => ({
-    tralbum_id: id,
-    tralbum_type: "a",
-    item_url: `https://label.bandcamp.com/album/${slug}`,
-    item_title: slug,
-    num_streamable_tracks: tracks,
-  });
   const first = Object.fromEntries(
     Array.from({ length: 8 }, (_, index) => [
       `a${index}`,

@@ -139,6 +139,13 @@ test("Can't play counts and shows an output when its Playback fails", () => {
   expect({ count, visible }).toEqual({ count: 1, visible: ["tv"] });
 });
 
+const live = (outputs: Output[], source: LiveSource) =>
+  session({
+    devices: [device("mac"), device("tv"), device("kitchen")],
+    outputs,
+    film: { liveSourceId: "s" },
+    liveSources: [source],
+  });
 describe("Picture and Sound", () => {
   test("a station's Sound brings a lent screen along, so a video played next shows there", () => {
     const state = session({
@@ -372,13 +379,6 @@ describe("Picture and Sound", () => {
   });
 
   test("a source without sound plays none on a device that chose sound, and its Picture, the last channel it plays, still takes the sound out", () => {
-    const live = (outputs: Output[], source: LiveSource) =>
-      session({
-        devices: [device("mac"), device("tv"), device("kitchen")],
-        outputs,
-        film: { liveSourceId: "s" },
-        liveSources: [source],
-      });
     const silent = live([both("tv"), sound("kitchen")], {
       ...screen,
       audio: false,
@@ -397,12 +397,11 @@ describe("Picture and Sound", () => {
   });
 });
 
+const foreign = (sharing: DeviceSummary["sharing"]) => [
+  device(here, { sharing: { audio: false, video: false } }),
+  device("phone", { sharing }),
+];
 describe("consent", () => {
-  const foreign = (sharing: DeviceSummary["sharing"]) => [
-    device(here, { sharing: { audio: false, video: false } }),
-    device("phone", { sharing }),
-  ];
-
   test("a device turned down to 0 is only silent: its sound and its slider stay", () => {
     const state = session({ outputs: [both("tv")] });
     expect(volumeAction(row(state, "tv"), 0)).toEqual({
@@ -560,10 +559,9 @@ describe("consent", () => {
   });
 });
 
+const waiting = (choosing?: number) =>
+  session({ film: { liveSourceId: "s", choosing } });
 describe("the chooser", () => {
-  const waiting = (choosing?: number) =>
-    session({ film: { liveSourceId: "s", choosing } });
-
   test("a waiting source's request names its playback and Core's count", () => {
     expect(chooserRequest(waiting(3))).toBe("film:3");
     expect(chooserRequest(waiting())).toBeNull();
@@ -584,6 +582,23 @@ describe("the chooser", () => {
   });
 });
 
+const listening = (host?: true) =>
+  row(
+    session({
+      devices: [device(here, { host }), device("phone")],
+      others: [
+        other({
+          id: "gig",
+          title: "Evening at the Loft",
+          mode: "live",
+          plays: "sound",
+          status: "playing",
+          outputs: [sound("phone")],
+        }),
+      ],
+    }),
+    "phone"
+  );
 describe("whether a device plays it", () => {
   test("its switch brings all it may use, and takes all of it out", () => {
     const state = session({
@@ -633,23 +648,6 @@ describe("whether a device plays it", () => {
   });
 
   test("only the Couch computer takes a device out of a Live, and its row says that somebody listens", () => {
-    const listening = (host?: true) =>
-      row(
-        session({
-          devices: [device(here, { host }), device("phone")],
-          others: [
-            other({
-              id: "gig",
-              title: "Evening at the Loft",
-              mode: "live",
-              plays: "sound",
-              status: "playing",
-              outputs: [sound("phone")],
-            }),
-          ],
-        }),
-        "phone"
-      );
     expect(listening()).toMatchObject({
       status: "Listening to Evening at the Loft",
       plays: { enabled: false },
@@ -683,6 +681,18 @@ describe("whether a device plays it", () => {
   });
 });
 
+const arranged = (sharing: DeviceSummary["sharing"]) => {
+  const state = session({
+    devices: [
+      device(here),
+      device("tv"),
+      device("kitchen", { online: false, sharing }),
+    ],
+    outputs: [both("tv"), sound("kitchen")],
+  });
+  const offered = hereToo(rows(state))?.sound;
+  return offered && offered.enabled && offered.actions.at(-1);
+};
 describe("this device while it isn't in it", () => {
   const soundHere = { deviceId: here, picture: false, sound: true };
 
@@ -708,18 +718,6 @@ describe("this device while it isn't in it", () => {
   });
 
   test("Sound here takes a speaker that's off out too, unless it is its owner's own", () => {
-    const arranged = (sharing: DeviceSummary["sharing"]) => {
-      const state = session({
-        devices: [
-          device(here),
-          device("tv"),
-          device("kitchen", { online: false, sharing }),
-        ],
-        outputs: [both("tv"), sound("kitchen")],
-      });
-      const offered = hereToo(rows(state))?.sound;
-      return offered && offered.enabled && offered.actions.at(-1);
-    };
     expect(arranged(shared)).toEqual({
       type: "arrange",
       outputs: [soundHere, { deviceId: "tv", sound: false }],
@@ -854,14 +852,14 @@ test("Bass and Treble say where they do nothing: in a Live, a share straight fro
     );
   };
   expect(why({ mode: "live", delivery: "scheduled" })).toMatch(
-    /don't work in a Live\. What you set/
+    /don't work in a Live\. What you set/u
   );
-  expect(why({ delivery: "webrtc" })).toMatch(/with a shared screen or sound/);
+  expect(why({ delivery: "webrtc" })).toMatch(/with a shared screen or sound/u);
   expect(why({ liveSourceId: "share", delivery: "scheduled" })).toBeUndefined();
   expect(why({ delivery: "direct" })).toBeUndefined();
   const blocked = { cantMix: true };
   expect(why({ delivery: "direct" }, blocked)).toMatch(
-    /in this device's browser/
+    /in this device's browser/u
   );
   expect(why({ delivery: "scheduled" }, blocked)).toBeUndefined();
   expect(why({ delivery: "direct" }, blocked, "radio")).toBeUndefined();

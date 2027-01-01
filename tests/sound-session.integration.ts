@@ -144,7 +144,7 @@ void test("audio session loss interrupts playback and recovery preserves its sav
   t.mock.timers.tick(250);
   await flush();
   assert.equal(interruptions, 1);
-  assert.match(present(routing.state.error), /pactl info/);
+  assert.match(present(routing.state.error), /pactl info/u);
   session.set(null);
   t.mock.timers.tick(5_000);
   await flush();
@@ -219,7 +219,7 @@ for (const destination of ["browser", "host picture"] as const)
             deviceId: host.id,
           });
           assert.equal(local.ok, false);
-          assert.match(present(local.error), /pactl/);
+          assert.match(present(local.error), /pactl/u);
         }
       } finally {
         await f.close();

@@ -519,6 +519,8 @@ void test("a share goes on while FFmpeg downloads, and Opus listeners hear it fr
   );
 });
 
+const standStill = (ms: number) =>
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 for (const [when, sampleRate, atStart, twice] of [
   ["for a moment", 48_000, false, false],
   ["twice", 48_000, false, true],
@@ -541,8 +543,6 @@ for (const [when, sampleRate, atStart, twice] of [
       });
       const server = createServer(),
         sockets = new WebSocketServer({ server });
-      const standStill = (ms: number) =>
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
       sockets.on("connection", (socket) => {
         acceptCaptureUpload(
           socket,

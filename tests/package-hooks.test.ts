@@ -68,7 +68,7 @@ test("Mac update metadata merges architectures and the updater selects the match
       });
       const info = load(await readFile(file, "utf8"));
       expect(
-        info.files.map((entry: { url: string }) => entry.url).sort()
+        info.files.map((entry: { url: string }) => entry.url).toSorted()
       ).toEqual(expected.toSorted());
       const files = info.files.map(
         (entry: { url: string; sha512: string }) => ({

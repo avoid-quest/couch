@@ -205,6 +205,7 @@ test("Live that stood still for longer than the shared ring holds goes on with t
   expect(present(output[0]).every((sample) => sample === 0.5)).toBe(true);
 });
 
+const other = () => Bun.sleep(1);
 test("a page whose chunks come faster than it takes them still gets to do other work, and takes them all", async () => {
   const ring = sharedRing(),
     write = liveRingWriter(ring);
@@ -221,7 +222,6 @@ test("a page whose chunks come faster than it takes them still gets to do other 
       offset: 0,
     });
   });
-  const other = () => Bun.sleep(1);
   await other();
   expect(takes).toBeLessThan(1000);
   while (takes < 5) await other();

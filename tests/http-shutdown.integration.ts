@@ -161,7 +161,7 @@ for (const mode of modes) {
           text.endsWith("0\r\n\r\n")
         );
         request(socket);
-        assert.match(await response, /^HTTP\/1.1 200/);
+        assert.match(await response, /^HTTP\/1.1 200/u);
         assert.equal(socket.destroyed, false);
       }
       const closed = once(socket, "close");
@@ -357,7 +357,7 @@ void test(
       "GET /a?b=c HTTP/1.1\r\nHost: couch.example:1234\r\nConnection: keep-alive\r\n\r\n"
     );
     const text = await response;
-    assert.match(text, /^HTTP\/1.1 308/);
+    assert.match(text, /^HTTP\/1.1 308/u);
     assert.ok(text.includes("Location: https://couch.example:8443/a?b=c"));
     const upgrade = await f.client(false, lanAddress),
       closed = once(upgrade, "close");

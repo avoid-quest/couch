@@ -334,6 +334,8 @@ test("a mistyped word still finds the song, behind what was typed right", () => 
   ]);
 });
 
+const ids = (...args: Parameters<typeof readyGroups>) =>
+  readyGroups(...args).map(({ id }) => id);
 test("kinds show from the top down, and a slow source holds up only its own kind", () => {
   const of = (
     id: Parameters<typeof readyGroups>[0][number]["id"],
@@ -342,8 +344,6 @@ test("kinds show from the top down, and a slow source holds up only its own kind
     id,
     hits: titles.map((title) => hit("Any", title)),
   });
-  const ids = (...args: Parameters<typeof readyGroups>) =>
-    readyGroups(...args).map(({ id }) => id);
   const groups = [of("songs", "a"), of("videos"), of("mixes", "b")];
   expect(ids(groups, ["YouTube"], 700)).toEqual(["songs"]);
   expect(ids(groups, [], 0)).toEqual(["songs", "mixes"]);
@@ -539,6 +539,10 @@ test("a playlist somebody named like the search leads neither a radio episode no
   expect(rank(spotify("album"))).toBeGreaterThan(rank(episode));
 });
 
+const leads = (...hits: SearchHit[]) => [
+  leadingHit(hits, "khruangbin"),
+  leadingHit(hits.toReversed(), "khruangbin"),
+];
 test("the same hits lead with the same one whoever answered first, and the one shown stays on a tie", () => {
   const channel = {
     ...hit("Twitch", "Khruangbin"),
@@ -569,10 +573,6 @@ test("the same hits lead with the same one whoever answered first, and the one s
     url: "https://open.spotify.com/playlist/2enCZC6FjkZDdEW7rKBfw0",
   } as SearchHit;
   const live = { ...channel, live: true } as SearchHit;
-  const leads = (...hits: SearchHit[]) => [
-    leadingHit(hits, "khruangbin"),
-    leadingHit(hits.toReversed(), "khruangbin"),
-  ];
   const song = {
     ...hit("Spotify", "Friday Morning"),
     kind: "Music",
@@ -802,6 +802,8 @@ test("the best match waits for the house's own lists, and not for a film site th
   expect(bestMatch([song], { query, ...hangs })).toBeUndefined();
 });
 
+const styles = (name: string) =>
+  `https://lyl.live/shows/residents?styles=${name}`;
 test("what only the end of an address names is told apart", () => {
   const upload = (url: string) => ({ ...hit("YouTube", url), url });
   const show = (copy: string) => ({
@@ -814,17 +816,15 @@ test("what only the end of an address names is told apart", () => {
   const list = (id: string) => `https://www.youtube.com/playlist?list=${id}`;
   expect(rows(list("PLa"), list("PLb"))).toBe(2);
   expect(rows(list("PLa"), `${list("PLa")}&si=shared`)).toBe(1);
-  const styles = (name: string) =>
-    `https://lyl.live/shows/residents?styles=${name}`;
   expect(rows(styles("Ambient"), styles("Jazz"))).toBe(2);
   expect(rows(styles("Ambient"), `${styles("Ambient")}&utm_source=x`)).toBe(1);
   const video = "https://www.youtube.com/watch?v=aaaaaaaaaaa";
   expect(rows(video, `${video}&list=PLa&index=3`)).toBe(1);
 });
 
+const verb = (label: string) => ({ label, run: () => {} });
 test("what the house has comes first and once, and leads by its whole name", () => {
   const url = "https://soundcloud.com/khruangbin/texas-sun";
-  const verb = (label: string) => ({ label, run: () => {} });
   const online = {
     ...hit("SoundCloud", "Texas Sun"),
     kind: "Music",
@@ -1129,11 +1129,11 @@ test("what leads still does once somebody saves it", () => {
   ).toBe(saved);
 });
 
+const rule = (kind: "item" | "word", value: string) => [
+  { id: "1", kind, value, label: "", createdAt: 0 },
+];
 test("hiding a film reaches it at the address it was played from, and a word everything", () => {
   const site = "https://streamingcommunityz.tours/it";
-  const rule = (kind: "item" | "word", value: string) => [
-    { id: "1", kind, value, label: "", createdAt: 0 },
-  ];
   const played = {
     provider: "streamingcommunity",
     url: `${site}/watch/112`,

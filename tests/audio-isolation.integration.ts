@@ -678,7 +678,7 @@ void test(
       print = console.log;
     t.mock.method(console, "log", (line: string) => {
       const [, id, ms] =
-        / (\S+) live input side opus: (-?\d+) ms/.exec(line) ?? [];
+        / (\S+) live input side opus: (-?\d+) ms/u.exec(line) ?? [];
       if (id) {
         moved[id] =
           (moved[id] ?? 0) + Math.max(0, Number(ms) - (last[id] ?? Number(ms)));

@@ -146,7 +146,7 @@ describe("StreamingCommunity playback and inspect", () => {
         streamingCommunityOrigin: SC_ORIGIN,
         fetch: fetchImpl,
       })
-    ).rejects.toThrow(/film or episode/);
+    ).rejects.toThrow(/film or episode/u);
     expect(calls.every((url) => new URL(url).origin === SC_ORIGIN)).toBe(true);
 
     await expect(
@@ -154,7 +154,7 @@ describe("StreamingCommunity playback and inspect", () => {
         streamingCommunityOrigin: SC_ORIGIN,
         fetch: fetchImpl,
       })
-    ).rejects.toThrow(/film or episode/);
+    ).rejects.toThrow(/film or episode/u);
 
     expect(
       await inspectKitVideo(watchPage, {

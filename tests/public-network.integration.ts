@@ -3,8 +3,7 @@ import dns from "node:dns";
 import type { LookupOptions } from "node:dns";
 import { once } from "node:events";
 import http from "node:http";
-import net, { type LookupFunction } from "node:net";
-import type { AddressInfo } from "node:net";
+import net, { type LookupFunction, type AddressInfo } from "node:net";
 import { Readable } from "node:stream";
 import { test, type TestContext } from "node:test";
 import tls from "node:tls";
@@ -131,7 +130,7 @@ void test("Kit's sources leave Core's runtime through Kit's pinned client, which
       (error: unknown) =>
         error instanceof RadioError &&
         isSourceError(error.cause) &&
-        /non-public/i.test(error.cause.message)
+        /non-public/iu.test(error.cause.message)
     );
   }
   assert.equal(hits, 0);
@@ -196,7 +195,7 @@ void test("public HLS relay rejects signed private variants, keys and segments b
     );
     const answer = await relay.serve(new Request(media.source));
     const rewritten = await answer.text();
-    const children = [...rewritten.matchAll(/URI="([^"]+)"/g)].map((match) =>
+    const children = [...rewritten.matchAll(/URI="([^"]+)"/gu)].map((match) =>
       present(match[1])
     );
     children.push(
@@ -711,12 +710,12 @@ void test("manual and forbidden redirects do not issue another request; loops ar
   assert.equal(calls.length, 1);
   await assert.rejects(
     () => publicFetch("https://public.test/start", { redirect: "error" }),
-    /redirected/
+    /redirected/u
   );
   assert.equal(calls.length, 2);
   await assert.rejects(
     () => publicFetch("https://public.test/start"),
-    /redirected/
+    /redirected/u
   );
   assert.equal(calls.length, 23);
 });

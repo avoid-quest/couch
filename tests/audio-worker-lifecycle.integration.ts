@@ -99,7 +99,7 @@ void test(
     bad.members([{ deviceId: "unconnected", level: 100 }]);
     bad.send(f.load);
     await until(() => f.states.some((state) => state.status === "error"));
-    assert.match(present(present(f.states.at(-1)).error), /broken Ogg stream/);
+    assert.match(present(present(f.states.at(-1)).error), /broken Ogg stream/u);
     assert.deepEqual(
       f.failures,
       [],

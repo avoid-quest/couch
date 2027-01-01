@@ -17,6 +17,11 @@ const session = standIn<SessionGateValue>({
   queue: (work) => work(),
 });
 
+const refused = async (press: () => void) => {
+  const before = currentLine()?.id;
+  press();
+  while (currentLine()?.id === before) await Bun.sleep(1);
+};
 test("Try again after a refused Play next puts the item next, not last", async () => {
   const asked: unknown[] = [];
   const core = spyOn(globalThis, "fetch").mockImplementation(((
@@ -40,11 +45,6 @@ test("Try again after a refused Play next puts the item next, not last", async (
       <Screen />
     </SessionGateContext>
   );
-  const refused = async (press: () => void) => {
-    const before = currentLine()?.id;
-    press();
-    while (currentLine()?.id === before) await Bun.sleep(1);
-  };
   await refused(() =>
     queue({ mediaId: "film", title: "Film" } as HistoryItem, "next")
   );

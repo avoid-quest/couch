@@ -95,17 +95,17 @@ void test("a favorite saved with main's station ID is still found, played and ma
   }
 });
 
+const station = (id: number, name: string) => ({
+  stationuuid: `00000000-0000-4000-8000-00000000000${id}`,
+  name,
+  url: `https://audio.example/${id}`,
+  homepage: "",
+  countrycode: "US",
+  codec: "MP3",
+  bitrate: 128,
+});
 void test("a directory search finds stations by name, then by genre, each once", async () => {
   let genres = false;
-  const station = (id: number, name: string) => ({
-    stationuuid: `00000000-0000-4000-8000-00000000000${id}`,
-    name,
-    url: `https://audio.example/${id}`,
-    homepage: "",
-    countrycode: "US",
-    codec: "MP3",
-    bitrate: 128,
-  });
   const radio = createRadio({
     databasePath: ":memory:",
     servers: ["https://fixture.api.radio-browser.info"],

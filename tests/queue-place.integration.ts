@@ -28,7 +28,7 @@ function open(databasePath: string) {
     { ...store, ...playback },
     () => {},
     () => {},
-    { resolveSource: (item) => ({ source: item.source.replace(/^web:/, "") }) }
+    { resolveSource: (item) => ({ source: item.source.replace(/^web:/u, "") }) }
   );
   return {
     session,
@@ -60,7 +60,7 @@ void test("two removals are undone one after the other, newest first", () => {
     assert.deepEqual(queue(), ["playing", "second"]);
     assert.throws(
       () => session.command({ type: "restoreRemoved", token: first }),
-      /Up next changed/
+      /Up next changed/u
     );
     void session.command({ type: "restoreRemoved", token: third });
     assert.deepEqual(queue(), ["playing", "second", "third"]);
@@ -70,7 +70,7 @@ void test("two removals are undone one after the other, newest first", () => {
     assert.equal(session.state.currentEntryId, "playing");
     assert.throws(
       () => session.command({ type: "restoreRemoved", token: first }),
-      /too late to undo/
+      /too late to undo/u
     );
 
     const playing = remove("playing");
@@ -178,6 +178,18 @@ void test("a saved place that is gone, or an id saved twice, does not stop Couch
   }
 });
 
+const local = (id: string) => ({
+  id,
+  title: id,
+  source: `http://127.0.0.1:9/${id}.mp4`,
+});
+const until = async (condition: () => boolean) => {
+  const deadline = Date.now() + 3_000;
+  while (!condition()) {
+    assert.ok(Date.now() < deadline, "Core did not publish the expected state");
+    await sleep(10);
+  }
+};
 void test(
   "after a restart, Resume goes on with the whole list, on the device that asks",
   { timeout: 15_000 },
@@ -189,11 +201,6 @@ void test(
       kitchen = "k".repeat(43);
     const token = store.pair(phone, "Phone"),
       kitchenToken = store.pair(kitchen, "Kitchen");
-    const local = (id: string) => ({
-      id,
-      title: id,
-      source: `http://127.0.0.1:9/${id}.mp4`,
-    });
     const queued = store.playback("queued");
     queued.saveQueue(["one", "two", "three"].map(local), "two");
     const album = store.playback("album");
@@ -247,16 +254,6 @@ void test(
         })
       );
       return window;
-    };
-    const until = async (condition: () => boolean) => {
-      const deadline = Date.now() + 3_000;
-      while (!condition()) {
-        assert.ok(
-          Date.now() < deadline,
-          "Core did not publish the expected state"
-        );
-        await sleep(10);
-      }
     };
     const resume = async (id: string, on = "") => {
       const response = await fetch(

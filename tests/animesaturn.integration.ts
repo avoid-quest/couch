@@ -214,7 +214,7 @@ void test("large titles browse bounded public chunks, while queue loading enforc
   const before = requests.length;
   await assert.rejects(
     () => loadAnimeSaturnList(titleUrl, undefined, fixture(route, requests)),
-    /more than 500 episodes/
+    /more than 500 episodes/u
   );
   assert.equal(requests.length, before + 1);
 });
@@ -244,7 +244,7 @@ void test("invalid inputs and upstream changes cannot become unrelated queue ent
   ])
     await assert.rejects(
       () => loadAnimeSaturnList(titleUrl, undefined, fixture(html)),
-      /website changed/
+      /website changed/u
     );
   await assert.rejects(
     () =>
@@ -258,11 +258,11 @@ void test("invalid inputs and upstream changes cannot become unrelated queue ent
           )
         )
       ),
-    /website changed/
+    /website changed/u
   );
   await assert.rejects(
     () =>
       browseAnimeSaturn({}, undefined, fixture("<html>Challenge page</html>")),
-    /website changed/
+    /website changed/u
   );
 });

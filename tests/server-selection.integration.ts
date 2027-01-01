@@ -209,7 +209,7 @@ void test("a controller picks a running Playback and keeps its selection when a 
 
     await assert.rejects(
       f.speaker.command({ type: "selectPlayback", playbackId: film }),
-      /can't control|let others play/
+      /can't control|let others play/u
     );
     await f.speaker.command({ type: "enqueue", entry: f.entry("next") });
     await until(() => f.phone.state.queue.some((entry) => entry.id === "next"));
@@ -224,7 +224,7 @@ void test("a controller picks a running Playback and keeps its selection when a 
     );
     await assert.rejects(
       f.phone.command({ type: "selectPlayback", playbackId: radio }),
-      /isn't playing anymore/
+      /isn't playing anymore/u
     );
     assert.equal(f.phone.state.controlling, phoneId);
   } finally {
@@ -349,7 +349,7 @@ void test("Try again on another device's Pause never pauses the song that follow
     const again = sameItem(pause, f.phone.state);
     await f.play(f.speaker, "following", speakerId);
     await until(() => f.phone.state.playbacks?.[0]?.title === "following");
-    await assert.rejects(f.phone.command(again), /isn't playing anymore/);
+    await assert.rejects(f.phone.command(again), /isn't playing anymore/u);
   } finally {
     await f.close();
   }
@@ -379,7 +379,7 @@ void test("what each of a Device's tabs queues is told apart", async () => {
           entry.addedBy?.deviceId,
           entry.addedBy?.tab,
         ])
-        .sort(),
+        .toSorted(),
       [
         ["0", phoneId, "first"],
         ["1", phoneId, "second"],
@@ -410,7 +410,7 @@ void test("Undo of a Stop goes once somebody else changed Up next", async () => 
     assert.equal(stands(f.phone.state), false);
     await assert.rejects(
       applyUndo(undo, f.phone.command, () => f.phone.state),
-      /too late to undo/
+      /too late to undo/u
     );
   } finally {
     await f.close();
@@ -462,7 +462,7 @@ void test("what was removed or queued can be undone while this page looks at ano
     assert.equal(waiting(f.phone.state), false);
     await assert.rejects(
       f.phone.command({ type: "unqueue", entryIds: ["film", "two"] }),
-      /too late to undo/
+      /too late to undo/u
     );
   } finally {
     await f.close();
@@ -1120,7 +1120,7 @@ void test("an idle Device chosen for Play keeps it across a restart, and another
     assert.deepEqual(f.host.state.playsOn, { deviceId: hostId });
     await assert.rejects(
       f.speaker.command({ type: "playsOn", deviceId: phoneId }),
-      /let others/
+      /let others/u
     );
 
     const again = await f.restart();
@@ -1655,7 +1655,7 @@ void test("Play on several Devices changes nothing when one of them isn't shared
     };
     await assert.rejects(
       playOn([{ deviceId: phoneId }, { deviceId: speakerId, picture: true }]),
-      /Speaker doesn't let others use its screen/
+      /Speaker doesn't let others use its screen/u
     );
     unchanged();
     await f.speaker.command({ type: "stop" });
@@ -1666,14 +1666,14 @@ void test("Play on several Devices changes nothing when one of them isn't shared
     );
     await assert.rejects(
       playOn([{ deviceId: phoneId }, { deviceId: hostId }]),
-      /offline/
+      /offline/u
     );
     const twice = `/api/progress/x/play?on=${phoneId}&on=${phoneId}.sound`;
-    await assert.rejects(f.rest(twice, { profileId: "household" }), /once/);
+    await assert.rejects(f.rest(twice, { profileId: "household" }), /once/u);
     const misspelled = `/api/progress/x/play?on=${phoneId}.picutre`;
     await assert.rejects(
       f.rest(misspelled, { profileId: "household" }),
-      /picutre/
+      /picutre/u
     );
     assert.equal(f.phone.state.currentEntryId, "here");
   } finally {
@@ -1894,7 +1894,7 @@ void test(
       assert.equal(current(), "now");
       await assert.rejects(
         song("late", { playbackId: "gone" }),
-        /isn't playing anymore/
+        /isn't playing anymore/u
       );
     } finally {
       await f.close();
@@ -1991,8 +1991,8 @@ void test(
       await until(
         () => !!f.phone.state.playbacks?.some((playback) => playback.private)
       );
-      assert.doesNotMatch(JSON.stringify(f.phone.state), /covers\.example/);
-      assert.match(JSON.stringify(f.speaker.state), /covers\.example/);
+      assert.doesNotMatch(JSON.stringify(f.phone.state), /covers\.example/u);
+      assert.match(JSON.stringify(f.speaker.state), /covers\.example/u);
     } finally {
       await f.close();
     }
@@ -2054,7 +2054,7 @@ void test(
       await until(() => !f.phone.state.queue.length);
       await assert.rejects(
         f.rest("/api/playlists", { name: "Copy" }),
-        /can't control/
+        /can't control/u
       );
 
       await f.speaker.command({
@@ -2108,7 +2108,7 @@ void test(
           playNow: true,
           deviceId: speakerId,
         }),
-        /let others use its screen/
+        /let others use its screen/u
       );
       assert.equal(f.phone.state.playback, mix);
       assert.deepEqual(
@@ -2196,7 +2196,7 @@ void test("a command that names its Playback reaches it, whatever the window loo
       f.phone.state.playbacks
         ?.find((playback) => playback.id === id)
         ?.outputs.map((output) => output.deviceId)
-        .sort();
+        .toSorted();
 
     await f.phone.command({
       type: "output",
@@ -2229,11 +2229,11 @@ void test("a command that names its Playback reaches it, whatever the window loo
         deviceId: phoneId,
         level: 40,
       }),
-      /isn't playing anymore/
+      /isn't playing anymore/u
     );
     await assert.rejects(
       f.phone.command({ type: "pause", playbackId: "gone", paused: false }),
-      /isn't playing anymore/
+      /isn't playing anymore/u
     );
   } finally {
     await f.close();
@@ -2311,7 +2311,7 @@ void test("a Device that leaves what others play privately isn't offered a way b
     await f.phone.command(here.stop);
     await assert.rejects(
       f.phone.command(join),
-      /can't control what plays there/
+      /can't control what plays there/u
     );
   } finally {
     await f.close();
@@ -2352,7 +2352,7 @@ void test("an arrangement changes every Device of a Playback at once, or none of
     });
     await assert.rejects(
       f.phone.command(soundHere),
-      /Speaker doesn't let others use its speakers/
+      /Speaker doesn't let others use its speakers/u
     );
     assert.deepEqual(outputsOf(f.phone.state), everywhere);
     await f.speaker.command({
@@ -2371,7 +2371,7 @@ void test("an arrangement changes every Device of a Playback at once, or none of
     ]);
     await assert.rejects(
       f.phone.command(soundHere),
-      /Speaker doesn't let others use its screen/
+      /Speaker doesn't let others use its screen/u
     );
     await f.speaker.command({
       type: "sharing",
@@ -2386,7 +2386,7 @@ void test("an arrangement changes every Device of a Playback at once, or none of
         playbackId: "gone",
         outputs: [{ deviceId: hostId }],
       }),
-      /isn't playing anymore/
+      /isn't playing anymore/u
     );
   } finally {
     await f.close();
@@ -2415,11 +2415,11 @@ void test("naming a private Playback is refused and changes nothing", async () =
     ] satisfies Action[])
       await assert.rejects(
         f.phone.command(action),
-        /can't control|let others play/
+        /can't control|let others play/u
       );
     await assert.rejects(
       f.phone.command({ type: "leave", playbackId }),
-      /doesn't play that anymore/
+      /doesn't play that anymore/u
     );
     assert.equal(f.speaker.state.currentEntryId, "private");
     assert.deepEqual(

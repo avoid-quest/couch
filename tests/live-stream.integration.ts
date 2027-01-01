@@ -73,7 +73,7 @@ const videoPts = (input: Buffer) => {
   );
   assert.equal(probe.status, 0, String(probe.stderr));
   const match =
-    /Parsed_showinfo[^\n]+n:\s*0\s+pts:\s*\d+\s+pts_time:([\d.]+)/.exec(
+    /Parsed_showinfo[^\n]+n:\s*0\s+pts:\s*\d+\s+pts_time:([\d.]+)/u.exec(
       String(probe.stderr)
     );
   assert.ok(match, "the picture must retain its MPEG-TS presentation clock");
@@ -187,7 +187,7 @@ void test(
     let playlist = "";
     await until(async () => {
       playlist = await textOf(f.streams.response("screen", "stream.m3u8"));
-      return Number(/#EXT-X-MEDIA-SEQUENCE:(\d+)/.exec(playlist)?.[1]) > 5;
+      return Number(/#EXT-X-MEDIA-SEQUENCE:(\d+)/u.exec(playlist)?.[1]) > 5;
     });
     const segments = playlist
       .split("\n")
@@ -382,7 +382,7 @@ for (const rate of [10, 60])
       const name = present(
         playlist.split("\n").find((line) => line.endsWith(".ts"))
       );
-      const seconds = Number(/#EXTINF:([\d.]+)/.exec(playlist)?.[1]);
+      const seconds = Number(/#EXTINF:([\d.]+)/u.exec(playlist)?.[1]);
       const answer = await f.streams.response("misleading-fps", name);
       const segment = Buffer.from(await answer.arrayBuffer());
       const frames = decodedFrames(segment);
@@ -412,7 +412,7 @@ for (const rate of [10, 60])
         assert.equal(timing.status, 0, String(timing.stderr));
         return [
           ...String(timing.stderr).matchAll(
-            /Parsed_a?showinfo[^\n]+n:\s*\d+\s+pts:\s*-?\d+\s+pts_time:(-?[\d.]+)/g
+            /Parsed_a?showinfo[^\n]+n:\s*\d+\s+pts:\s*-?\d+\s+pts_time:(-?[\d.]+)/gu
           ),
         ].map((match) => Number(match[1]));
       };
@@ -454,13 +454,13 @@ void test(
     assert.equal(second.accepted, false);
     first.client.send("not binary media");
     await until(() => Promise.resolve(f.failures.length === 1));
-    await assert.rejects(f.streams.ready("bad"), /isn't shared anymore/);
+    await assert.rejects(f.streams.ready("bad"), /isn't shared anymore/u);
     assert.equal(await statusOf(f.streams.response("bad", "stream.m3u8")), 404);
     await f.streams.start("gone", { audio: true, video: false });
     const gone = await f.upload("gone");
     gone.client.close();
     await until(() => Promise.resolve(f.failures.length === 2));
-    assert.match(present(f.failures[1]), /stopped sharing/);
+    assert.match(present(f.failures[1]), /stopped sharing/u);
   }
 );
 
@@ -587,7 +587,7 @@ void test(
     const uploader = await f.upload("silent");
     const waiting = assert.rejects(
       f.streams.ready("silent"),
-      /stopped sending/
+      /stopped sending/u
     );
     t.mock.timers.tick(30_001);
     await waiting;
@@ -595,11 +595,11 @@ void test(
     setTimeout(done.resolve, 350);
     await done.promise;
     assert.equal(f.failures.length, 1);
-    assert.match(present(f.failures[0]), /stopped sending/);
+    assert.match(present(f.failures[0]), /stopped sending/u);
     assert.equal(
       uploader.messages.filter((message) => message.type === "error").length,
       1
     );
-    await assert.rejects(f.streams.ready("silent"), /isn't shared anymore/);
+    await assert.rejects(f.streams.ready("silent"), /isn't shared anymore/u);
   }
 );
