@@ -78,14 +78,13 @@ const previous =
     .filter((release) => compare(release.parts, parts) < 0)
     .at(-1)?.tag ?? "";
 
-console.log(
-  [
-    `channel=${channel}`,
-    `version=${version}`,
-    `tag=v${version}`,
-    `name=${channel === "preview" ? "Couch Preview" : "Couch"} ${version}`,
-    `ref=${ref}`,
-    `previous_tag=${previous}`,
-    `skip=${skip}`,
-  ].join("\n")
-);
+const lines = [
+  `channel=${channel}`,
+  `version=${version}`,
+  `tag=v${version}`,
+  `name=${channel === "preview" ? "Couch Preview" : "Couch"} ${version}`,
+  `ref=${ref}`,
+  `previous_tag=${previous}`,
+  `skip=${skip}`,
+];
+process.stdout.write(`${lines.join("\n")}\n`);

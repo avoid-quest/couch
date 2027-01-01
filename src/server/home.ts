@@ -1,4 +1,5 @@
 import { Predicate } from "effect";
+import { constVoid } from "effect/Function";
 
 import {
   bringHome,
@@ -139,7 +140,7 @@ export function createHome({
   return {
     async handle(
       request: Request,
-      authorize = () => {},
+      authorize = constVoid,
       pairedAt: number | null = null
     ): Promise<Response> {
       const path = new URL(request.url).pathname;

@@ -1,6 +1,7 @@
 import { setImmediate } from "node:timers/promises";
 
 import { Predicate } from "effect";
+import { constVoid } from "effect/Function";
 
 import {
   keptKinds,
@@ -119,7 +120,7 @@ export function createSaved({
     return back.reduce((sum, { count }) => sum + count, 0);
   };
   return {
-    async handle(request: Request, authorize = () => {}): Promise<Response> {
+    async handle(request: Request, authorize = constVoid): Promise<Response> {
       const path = new URL(request.url).pathname;
       try {
         authorize();

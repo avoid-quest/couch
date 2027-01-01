@@ -1,6 +1,7 @@
 import { Session, type SourceItem } from "@avoid.quest/sources";
 import { Bandcamp } from "@avoid.quest/sources/bandcamp";
 import { Effect } from "effect";
+import { constVoid } from "effect/Function";
 
 import {
   bandcampFanUrl,
@@ -293,7 +294,7 @@ export async function startBandcampFan(
       unread: !!cursor || head.length + chosen.length < listed.length,
     };
   })();
-  rest.catch(() => {});
+  rest.catch(constVoid);
   const headTracks = await headRead;
   signal?.throwIfAborted();
   const items = expand(head, headTracks).slice(0, maxTracks);

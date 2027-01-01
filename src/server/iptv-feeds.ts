@@ -9,6 +9,7 @@ import { parseXmltv } from "@avoid.quest/sources/iptv";
 import type { GuideChannel, GuideProgram } from "../shared/iptv";
 import { messageOf } from "../shared/message-of";
 import { radioLabels } from "../shared/radio";
+import { logWarning } from "./log";
 import { StatusError } from "./messages";
 import { readProviderBytes, retryAfter } from "./providers/http";
 
@@ -141,8 +142,8 @@ export async function guideFetch(
   const { response, resolvedUrl } = result;
   if (!response.ok) {
     await response.body?.cancel();
-    console.warn(
-      `${new Date().toISOString()} list host=${new URL(resolvedUrl).host} answered ${response.status}`
+    logWarning(
+      `list host=${new URL(resolvedUrl).host} answered ${response.status}`
     );
     throw new GuideError(
       "The website didn't send this. Check its link.",
@@ -362,7 +363,7 @@ function readGuide(text: string, channelIds: string[], baseUrl?: string) {
     });
   } catch (error) {
     const cause = messageOf(error);
-    console.warn(`${new Date().toISOString()} guide unreadable: ${cause}`);
+    logWarning(`guide unreadable: ${cause}`);
     throw new GuideError(guideProblem(cause));
   }
 }

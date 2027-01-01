@@ -3,6 +3,8 @@ import { isIP } from "node:net";
 
 import { Predicate } from "effect";
 
+import { logLine } from "./log";
+
 const key = randomBytes(32);
 const fingerprint = (value: string | null) =>
   value
@@ -90,7 +92,7 @@ export function logMediaDiagnostic(
   attempt: string | undefined,
   detail: object
 ) {
-  console.log(
-    `${new Date().toISOString()} media ${event} ${attempt?.slice(0, 8) ?? "unknown"} ${JSON.stringify(detail)}`
+  logLine(
+    `media ${event} ${attempt?.slice(0, 8) ?? "unknown"} ${JSON.stringify(detail)}`
   );
 }

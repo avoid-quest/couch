@@ -8,6 +8,7 @@ import {
 import { connect, type Socket } from "node:net";
 import type { Duplex } from "node:stream";
 
+import { constVoid } from "effect/Function";
 import { Agent, RetryAgent } from "undici";
 
 import { lookupPublic } from "./public-network";
@@ -83,7 +84,7 @@ export async function createPublicMediaProxy(
   const track = (socket: Socket) => {
     sockets.add(socket);
     socket.once("close", () => sockets.delete(socket));
-    socket.on("error", () => {});
+    socket.on("error", constVoid);
     return socket;
   };
   let closed = false;

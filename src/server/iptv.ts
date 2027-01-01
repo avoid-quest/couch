@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { parseHlsManifest } from "@avoid.quest/sources";
 import { Predicate } from "effect";
 import { SecureRandom } from "effect/crypto";
+import { constVoid } from "effect/Function";
 
 import type { DeviceIdentity } from "../shared/devices";
 import type {
@@ -130,9 +131,9 @@ function savedChannel(text: string): PrivateChannel | null {
 export function createGuide({
   databasePath,
   fetch: request = globalThis.fetch,
-  onChange = () => {},
-  onSourcesChanged = () => {},
-  enqueue = () => {},
+  onChange = constVoid,
+  onSourcesChanged = constVoid,
+  enqueue = constVoid,
 }: {
   databasePath: string;
   fetch?: typeof fetch;

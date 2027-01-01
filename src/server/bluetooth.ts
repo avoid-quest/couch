@@ -1,4 +1,5 @@
 import { Predicate } from "effect";
+import { constVoid } from "effect/Function";
 
 import type { BluetoothAction, BluetoothState } from "../shared/bluetooth";
 import type { DeviceIdentity } from "../shared/devices";
@@ -62,7 +63,7 @@ export async function bluetoothSettings(
     try {
       authorize();
     } catch (error) {
-      void invoke({ op: "cancel", owner }).catch(() => {});
+      void invoke({ op: "cancel", owner }).catch(constVoid);
       throw error;
     }
     return json(result);

@@ -7,6 +7,7 @@ import type { HeardIn, IdentifiedSong } from "../shared/identified-song";
 import type { PlaybackActor } from "../shared/protocol";
 import { ControllerError, json } from "./devices";
 import { useHelper } from "./helpers";
+import { logFailure } from "./log";
 import { orAborted } from "./or-aborted";
 import { createPublicMediaProxy } from "./public-media-proxy";
 import { isActor, savedJson } from "./saved-state";
@@ -231,7 +232,7 @@ export function createSongIdentification({
               try {
                 return [read(row.entry)];
               } catch (error) {
-                console.error("An identified song couldn't be read", error);
+                logFailure("An identified song couldn't be read", error);
                 return [];
               }
             });

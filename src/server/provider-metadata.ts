@@ -1,3 +1,5 @@
+import { constVoid } from "effect/Function";
+
 import type { QueueEntry } from "../shared/protocol";
 import { providerForUrl, type ProviderItem } from "../shared/providers";
 import type { HistoryItem } from "../shared/viewing";
@@ -181,7 +183,7 @@ export function createProviderMetadata({
             )
               onChange();
           })
-          .catch(() => {});
+          .catch(constVoid);
       }
     },
     close() {

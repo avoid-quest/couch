@@ -6,6 +6,7 @@ import {
 } from "@avoid.quest/sources";
 import { YouTubeDirect } from "@avoid.quest/sources/youtube-direct";
 import { Effect } from "effect";
+import { constVoid } from "effect/Function";
 
 import {
   buildKitWebMedia,
@@ -62,7 +63,7 @@ async function probe(url: string, options: Options) {
     options.signal.throwIfAborted();
     throw new ExtractionError("YouTube did not respond. Try again shortly.");
   }
-  await response.body?.cancel().catch(() => {});
+  await response.body?.cancel().catch(constVoid);
   if ([403, 404, 410].includes(response.status)) return false;
   if (!response.ok)
     throw new ExtractionError(

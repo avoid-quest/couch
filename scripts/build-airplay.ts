@@ -109,7 +109,7 @@ export async function buildAirPlay(
   await rm(destination, { recursive: true, force: true });
   await mkdir(destination, { recursive: true });
   await copyFile(join(build, "uxplay"), join(destination, "uxplay"));
-  await run("strip", [join(destination, "uxplay")], work).catch(() => {});
+  await run("strip", [join(destination, "uxplay")], work).catch(() => null);
   const archive = `UxPlay-${uxplay.commit}.tar.gz`;
   await run(
     "git",
@@ -155,8 +155,8 @@ ${libraries.join("\n")}
 Copyright notices for UxPlay and its contributors are in its source files.
 `
   );
-  console.log(
-    `Built UxPlay ${uxplay.version} (${uxplay.commit.slice(0, 7)}) for AirPlay`
+  process.stdout.write(
+    `Built UxPlay ${uxplay.version} (${uxplay.commit.slice(0, 7)}) for AirPlay\n`
   );
 }
 

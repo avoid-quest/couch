@@ -1,5 +1,6 @@
 import { Predicate } from "effect";
 import { SecureRandom } from "effect/crypto";
+import { constVoid } from "effect/Function";
 
 import { oneOf } from "../shared/one-of";
 import type {
@@ -400,7 +401,7 @@ export function createPlaylists({
     },
     async handle(
       request: Request,
-      authorize = () => {},
+      authorize = constVoid,
       playedBy?: PlaybackActor
     ): Promise<Response> {
       const { pathname } = new URL(request.url);

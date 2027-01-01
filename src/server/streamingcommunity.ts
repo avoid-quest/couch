@@ -15,6 +15,7 @@ import {
   streamingCommunityOrigin,
   validStreamingCommunityOrigin,
 } from "../shared/streamingcommunity";
+import { logFailure } from "./log";
 import {
   ProviderError,
   providerItemId,
@@ -130,7 +131,7 @@ export async function healStreamingCommunityOrigin(
       signal?.throwIfAborted();
       if (found !== stored) {
         store.saveStreamingCommunityOrigin(found);
-        console.error(
+        logFailure(
           `Couch: StreamingCommunity moved from ${stored} to ${found}.`
         );
       }

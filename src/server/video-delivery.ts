@@ -7,6 +7,7 @@ import {
   type MediaDelivery,
 } from "@avoid.quest/sources";
 import { Effect } from "effect";
+import { constVoid } from "effect/Function";
 import { FetchHttpClient } from "effect/http";
 
 import { animeSaturnPageUrl } from "../shared/animesaturn";
@@ -178,7 +179,7 @@ export function videoResolver(site: VideoSite) {
           playerAvailable = response.status === 404 || response.status === 410;
         return response;
       },
-      { preconnect: () => {} }
+      { preconnect: constVoid }
     );
     const [valueItem, media] = await runtime
       .runPromise(

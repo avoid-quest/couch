@@ -233,7 +233,7 @@ export async function buildLiveAudio(
       2
     ) + "\n"
   );
-  console.log(`Built native Live audio for ${platform}/${arch}`);
+  process.stdout.write(`Built native Live audio for ${platform}/${arch}\n`);
 }
 
 if (import.meta.main)

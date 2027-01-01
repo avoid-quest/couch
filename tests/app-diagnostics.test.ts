@@ -301,13 +301,13 @@ test("an error nobody expected says by file and line where it arose, and names n
     "    at start (/home/anna/couch/build/main.mjs:3:4)",
   ].join("\n");
   const logged: string[] = [];
-  const warning = spyOn(console, "warn").mockImplementation(
+  const failure = spyOn(console, "error").mockImplementation(
     (...parts) => void logged.push(parts.join(" "))
   );
   try {
     logCrash("Synced sound", error);
   } finally {
-    warning.mockRestore();
+    failure.mockRestore();
   }
   expect(logged[0]).not.toMatch(/anna|lee/iu);
   expect(logged[0]).toMatch(

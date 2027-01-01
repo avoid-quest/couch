@@ -13,6 +13,7 @@ import { TLSSocket } from "node:tls";
 import { constants, createBrotliCompress, createGzip } from "node:zlib";
 
 import { Predicate } from "effect";
+import { constVoid } from "effect/Function";
 import { WebSocketServer, type WebSocket } from "ws";
 
 import { loopbackPeer } from "./lan-listener";
@@ -236,7 +237,7 @@ export async function serve<T>({
     head: Buffer
   ) => {
     let upgraded = false;
-    stream.on("error", () => {});
+    stream.on("error", constVoid);
     if (insecure(message)) return void stream.destroy();
     try {
       const result = await fetch(toRequest(message), (data) => {
@@ -250,7 +251,7 @@ export async function serve<T>({
         sockets.handleUpgrade(message, stream, head, (raw) => {
           alive.add(raw);
           raw.on("pong", () => alive.add(raw));
-          raw.on("error", () => {});
+          raw.on("error", constVoid);
           if (isSocketHandler(data)) return data(raw, message);
           const socket = Object.assign(raw, { data });
           socket.on("message", (value, binary) =>

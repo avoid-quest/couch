@@ -1,4 +1,5 @@
 import { Predicate } from "effect";
+import { constVoid } from "effect/Function";
 
 import { animeSaturnPageUrl } from "../../shared/animesaturn";
 import { animeUnityPageUrl } from "../../shared/animeunity";
@@ -235,7 +236,7 @@ export function startProviderList(
 
 export function createProviders({
   databasePath,
-  onChange = () => {},
+  onChange = constVoid,
   streamingCommunityOrigin = () =>
     Promise.resolve(defaultStreamingCommunityOrigin),
   browse = adapters(streamingCommunityOrigin),
@@ -485,7 +486,7 @@ export function createProviders({
         isWhole: !nextCursor,
       };
     },
-    async handle(request: Request, authorize = () => {}): Promise<Response> {
+    async handle(request: Request, authorize = constVoid): Promise<Response> {
       const { pathname, searchParams } = new URL(request.url);
       try {
         if (closed)

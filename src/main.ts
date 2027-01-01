@@ -18,7 +18,7 @@ import { createNativeUpdates } from "./server/updates-native";
 import type { AppMessage, CoreMessage } from "./shared/protocol";
 
 if (process.argv.includes("--version")) {
-  console.log(JSON.stringify(buildInfo));
+  process.stdout.write(`${JSON.stringify(buildInfo)}\n`);
   process.exit(0);
 }
 
@@ -108,8 +108,9 @@ if (app)
     pairingCode: hub.pairingCode,
   });
 else {
-  console.error(`Couch: ${hub.urls.join(" · ")}`);
-  console.error(`Pairing code: ${hub.pairingCode}`);
+  process.stderr.write(
+    `Couch: ${hub.urls.join(" · ")}\nPairing code: ${hub.pairingCode}\n`
+  );
 }
 
 let closing = false;

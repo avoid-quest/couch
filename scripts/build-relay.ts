@@ -117,7 +117,7 @@ export async function buildRelay(
     join(destination, "THIRD-PARTY-NOTICES.txt"),
     notices.join("\n\n--------------------\n\n")
   );
-  console.log(`Built bundled live relay for ${platform}/${arch}`);
+  process.stdout.write(`Built bundled live relay for ${platform}/${arch}\n`);
 }
 
 if (import.meta.main)
