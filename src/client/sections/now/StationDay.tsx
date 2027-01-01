@@ -57,6 +57,17 @@ export function IdentifiedHere({ songs }: { songs: IdentifiedSong[] }) {
   );
 }
 
+const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+  const { clientHeight, scrollHeight, scrollTop } = event.currentTarget;
+  const isDown = event.key === "ArrowDown";
+  const left = isDown ? scrollHeight - clientHeight - scrollTop : scrollTop;
+  if ((!isDown && event.key !== "ArrowUp") || left <= 1) return;
+  event.preventDefault();
+  event.currentTarget.scrollBy({
+    top: (clientHeight / 2) * (isDown ? 1 : -1),
+  });
+};
+
 function useLongDay() {
   const { tvPresentation } = usePlaying();
   const [isLong, setIsLong] = useState(false);
@@ -68,16 +79,6 @@ function useLongDay() {
     observer.observe(day);
     return () => observer.disconnect();
   }, []);
-  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    const { clientHeight, scrollHeight, scrollTop } = event.currentTarget;
-    const isDown = event.key === "ArrowDown";
-    const left = isDown ? scrollHeight - clientHeight - scrollTop : scrollTop;
-    if ((!isDown && event.key !== "ArrowUp") || left <= 1) return;
-    event.preventDefault();
-    event.currentTarget.scrollBy({
-      top: (clientHeight / 2) * (isDown ? 1 : -1),
-    });
-  };
   return {
     ref,
     ...(tvPresentation && isLong ? { tabIndex: 0, onKeyDown } : {}),
@@ -90,7 +91,7 @@ export function LaterToday({ guide }: { guide: RadioGuide }) {
   const long = useLongDay();
   const [next, ...others] = guide.programmes
     .filter((show) => show.start > now)
-    .sort((a, b) => a.start - b.start);
+    .toSorted((a, b) => a.start - b.start);
   if (!next) return null;
   return (
     <section

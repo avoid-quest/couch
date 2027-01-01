@@ -444,37 +444,38 @@ export function PlayWays({
   );
 }
 
-export function MenuLines({ children }: { children: ReactNode }) {
-  const move = (event: KeyboardEvent<HTMLDivElement>) => {
-    const from =
-      event.target instanceof Element
-        ? event.target.closest<HTMLElement>('[role^="menuitem"]')
-        : null;
-    const lines = new Map<Element, HTMLElement[]>();
-    for (const stop of event.currentTarget.querySelectorAll<HTMLElement>(
-      '[role^="menuitem"]:not([data-disabled])'
-    )) {
-      const line = stop.closest("[data-line]") ?? stop;
-      lines.set(line, [...(lines.get(line) ?? []), stop]);
-    }
-    const rows = [...lines.values()],
-      row = rows.findIndex((stops) => from && stops.includes(from)),
-      line = rows[row];
-    if (!from || !line) return;
-    const column = line.indexOf(from);
-    const beside = (stops: HTMLElement[] | undefined) =>
-      stops?.[Math.min(column, stops.length - 1)];
-    const targets: Record<string, HTMLElement | undefined> = {
-      ArrowUp: beside(rows[row - 1]),
-      ArrowDown: beside(rows[row + 1]),
-      ArrowLeft: line[column - 1],
-      ArrowRight: line[column + 1],
-    };
-    if (!(event.key in targets)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    targets[event.key]?.focus();
+const move = (event: KeyboardEvent<HTMLDivElement>) => {
+  const from =
+    event.target instanceof Element
+      ? event.target.closest<HTMLElement>('[role^="menuitem"]')
+      : null;
+  const lines = new Map<Element, HTMLElement[]>();
+  for (const stop of event.currentTarget.querySelectorAll<HTMLElement>(
+    '[role^="menuitem"]:not([data-disabled])'
+  )) {
+    const line = stop.closest("[data-line]") ?? stop;
+    lines.set(line, [...(lines.get(line) ?? []), stop]);
+  }
+  const rows = [...lines.values()],
+    row = rows.findIndex((stops) => from && stops.includes(from)),
+    line = rows[row];
+  if (!from || !line) return;
+  const column = line.indexOf(from);
+  const beside = (stops: HTMLElement[] | undefined) =>
+    stops?.[Math.min(column, stops.length - 1)];
+  const targets: Record<string, HTMLElement | undefined> = {
+    ArrowUp: beside(rows[row - 1]),
+    ArrowDown: beside(rows[row + 1]),
+    ArrowLeft: line[column - 1],
+    ArrowRight: line[column + 1],
   };
+  if (!(event.key in targets)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  targets[event.key]?.focus();
+};
+
+export function MenuLines({ children }: { children: ReactNode }) {
   return (
     <div role="presentation" onKeyDown={move}>
       {children}

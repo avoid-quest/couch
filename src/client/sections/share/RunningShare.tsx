@@ -4,6 +4,7 @@ import { Square } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 
 import { DeviceName } from "@/components/DeviceName";
+import { inOrder } from "@/in-order";
 import { metaLine } from "@/media-caption";
 import { DeviceList } from "@/sections/mixer/DeviceList";
 import { InSync } from "@/sections/mixer/DeviceRow";
@@ -70,6 +71,9 @@ function useRoutes(isDirect: boolean) {
   return routes;
 }
 
+const cantChange = (reason: unknown) =>
+  failed("Couldn't change the picture", reason);
+
 function SharedNow({
   shared,
   onClose,
@@ -89,13 +93,9 @@ function SharedNow({
     source,
     deviceId()
   );
-  const turn = async (row: Row) => {
-    const actions = switchActions(row, playbacks.get(row.device.id), source);
-    for (const action of actions) if (!(await run(action))) return;
-  };
+  const turn = (row: Row) =>
+    inOrder(switchActions(row, playbacks.get(row.device.id), source), run);
   const wasRelayed = viewers.some((viewer) => viewer.state === "relayed");
-  const cantChange = (reason: unknown) =>
-    failed("Couldn't change the picture", reason);
   return (
     <>
       {source.video && (

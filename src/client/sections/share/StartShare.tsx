@@ -10,6 +10,11 @@ import { useSessionGate } from "@/session/session-context";
 import { shareKinds, unavailable, type ShareKind } from "./share";
 import { ShareForm } from "./ShareForm";
 
+const labelOf = (kind: ShareKind) =>
+  kind.capture === "system-audio"
+    ? `${lineStart(thisDevice())}'s sound`
+    : kind.label;
+
 export function StartShare({ onDone }: { onDone: () => void }) {
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The part that shares loads while somebody chooses.
   useEffect(() => prepare(loadLive), []);
@@ -35,10 +40,6 @@ export function StartShare({ onDone }: { onDone: () => void }) {
   const reasons = new Set(
     shareKinds.map((kind) => unavailable(kind, can)).filter(Boolean)
   );
-  const labelOf = (kind: ShareKind) =>
-    kind.capture === "system-audio"
-      ? `${lineStart(thisDevice())}'s sound`
-      : kind.label;
   return (
     <div
       ref={root}

@@ -1,6 +1,6 @@
 import { Button, Input, Confirm } from "@avoid.quest/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 
 import { apiSend, unpaired } from "@/api/client";
 import { radioSourcesQuery } from "@/api/radio";
@@ -85,7 +85,7 @@ export function RadioSettings({
       <Problem what="Couldn't save this list." error={mutation.error} />
     );
 
-  function add(event: FormEvent) {
+  function add(event: SubmitEvent) {
     event.preventDefault();
     update("playlists", "POST", {
       name: name.trim(),

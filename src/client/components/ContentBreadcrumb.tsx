@@ -78,7 +78,7 @@ export function ContentBreadcrumb({
     provider ?? (collection ? providerForUrl(collection.url) : undefined);
   const holders = collectionLinks(collection);
   const at = player ? undefined : section;
-  const crumbs: Crumb[] = [
+  const trail: Crumb[] = [
     ...(player ? [] : [{ label: section, to: sectionUrl(section) }]),
     ...(radio
       ? [{ label: "Radio", to: keepSection("/radio", at) }]
@@ -120,12 +120,13 @@ export function ContentBreadcrumb({
       })),
     };
   };
-  crumbs.forEach((crumb, index) => {
-    crumb.children = children(
+  const crumbs = trail.map((crumb, index) => ({
+    ...crumb,
+    children: children(
       crumb,
-      crumbs[index + 1]?.url ?? (player ? undefined : url)
-    );
-  });
+      trail[index + 1]?.url ?? (player ? undefined : url)
+    ),
+  }));
   const middle = crumbs.length > 2 ? crumbs.slice(1, -1) : [];
   const trailKey = crumbs.map((crumb) => crumb.to).join();
   const [hidden, setHidden] = useStateFor(trailKey, () => 0);
@@ -142,7 +143,7 @@ export function ContentBreadcrumb({
           text.clientWidth + 1 <
           Math.min(
             text.scrollWidth,
-            parseFloat(getComputedStyle(text).maxWidth)
+            Number.parseFloat(getComputedStyle(text).maxWidth)
           )
       );
     if (squeezed && hidden < middle.length) setHidden(hidden + 1);

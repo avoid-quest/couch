@@ -7,9 +7,9 @@ import { SettingsSection, SwitchRow } from "@/components/SettingsRow";
 import { playbackControls } from "@/session/playback-controls";
 
 import { playbackSpeeds } from "../../../../shared/playback-default";
-import type { PlaybackControls } from "../../../../shared/protocol";
 import type {
   Action,
+  PlaybackControls,
   PlaybackPreferences as Preferences,
   ProfilePlaybackPreferences,
 } from "../../../../shared/protocol";
@@ -68,7 +68,7 @@ export function PlaybackPreferences({
   const subtitles =
     values.subtitles === "off" ? "off" : values.subtitleLanguage || "off";
   const speeds = [...new Set([...playbackSpeeds, values.speed])]
-    .sort((a, b) => a - b)
+    .toSorted((a, b) => a - b)
     .map((value) => ({ value: String(value), label: `${value}×` }));
   return (
     <>

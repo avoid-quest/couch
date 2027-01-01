@@ -259,7 +259,9 @@ export function SearchResults({
         <Button
           variant="secondary"
           disabled={more.every((summary) => summary.moreDisabled)}
-          onClick={() => more.forEach((summary) => summary.more?.())}
+          onClick={() => {
+            for (const summary of more) summary.more?.();
+          }}
         >
           More
         </Button>

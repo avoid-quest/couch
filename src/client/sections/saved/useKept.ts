@@ -63,7 +63,7 @@ export function useSaved() {
         item,
         place: lists.data?.places[item.id] ?? 0,
       })),
-    ].sort((a, b) => a.place - b.place);
+    ].toSorted((a, b) => a.place - b.place);
     return (moving && moved(all, moving, keptId)) ?? all;
   }, [later.data, favorites.data, stations.data, lists.data, moving]);
   const move = (kept: Kept, by: -1 | 1, shown = saved) => {

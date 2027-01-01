@@ -67,9 +67,11 @@ export function BigPicture({
     useArtwork(shape === "video" ? large.thumbnail : undefined) ?? {};
   const whole = letterboxed.test(large.thumbnail ?? "") ? 4 / 3 : ownRatio;
   const ratio = crop ? shapeWithin(whole, crop) : ownRatio;
-  const told = coverSizes(large.thumbnail, large.images)?.reduce(
-    (most, { width = 0 }) => Math.max(most, width),
-    0
+  const told = Math.max(
+    0,
+    ...(coverSizes(large.thumbnail, large.images) ?? []).map(
+      ({ width = 0 }) => width
+    )
   );
   const [measured, setMeasured] = useState<{ src: string; width: number }>();
   const width =

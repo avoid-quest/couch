@@ -22,6 +22,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { DidntLoad, Problem } from "@/components/Problem";
 import type { MenuAction } from "@/components/RowMenu";
 import { ShelfHeading } from "@/components/Shelf";
+import { ignore } from "@/ignore";
 import { useLatest } from "@/latest";
 import { cn } from "@/lib/utils";
 import { SearchHere, searchEverywhere } from "@/page-field";
@@ -177,7 +178,7 @@ function SavedList() {
           return {
             label: by < 0 ? "Move up" : "Move down",
             disabled: !run,
-            run: () => void run?.().catch(() => {}),
+            run: () => void run?.().catch(ignore),
           };
         });
   const [title, help] = empty[tab ?? "all"] ?? [
@@ -200,10 +201,10 @@ function SavedList() {
             ["Remove from Saved", "Remove from Played"].includes(action.label)
               ? {
                   ...action,
-                  run: () => (
-                    removing(kept.key, start + offset),
-                    action.run?.()
-                  ),
+                  run: () => {
+                    removing(kept.key, start + offset);
+                    action.run?.();
+                  },
                 }
               : action
           )}

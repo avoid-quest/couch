@@ -7,7 +7,7 @@ import {
 } from "@avoid.quest/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 
 import { apiSend, type ApiCredentials } from "@/api/client";
 import { liveRelayQuery, localRelayQuery } from "@/api/settings";
@@ -101,7 +101,7 @@ export function LiveRelaySettings({
     check.reset();
     save.reset();
   };
-  const submit = (event: FormEvent) => {
+  const submit = (event: SubmitEvent) => {
     event.preventDefault();
     if (!busy) {
       check.reset();

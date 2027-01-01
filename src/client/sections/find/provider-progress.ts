@@ -77,7 +77,7 @@ export function seriesResumeFor(series: ProviderItem, history: HistoryItem[]) {
           progress.collection &&
           animeCollection(progress.collection.url) === anime
       )
-      .sort((a, b) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0))[0];
+      .toSorted((a, b) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0))[0];
   const key =
     series.provider === "streamingcommunity" && series.kind === "collection"
       ? mediaIdentity(series.url)

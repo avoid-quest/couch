@@ -1,7 +1,7 @@
 import { Button, Input } from "@avoid.quest/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type SubmitEvent, type ReactNode } from "react";
 
 import { unpaired } from "@/api/client";
 import { addHidden, hiddenQuery, removeHidden } from "@/api/hidden";
@@ -46,7 +46,7 @@ export function HiddenSettings({
   });
   const pending = add.isPending || remove.isPending;
 
-  function submit(event: FormEvent) {
+  function submit(event: SubmitEvent) {
     event.preventDefault();
     if (available && word.trim() && !pending) add.mutate(word.trim());
   }

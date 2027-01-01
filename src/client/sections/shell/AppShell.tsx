@@ -33,7 +33,9 @@ import {
   DetailFocusRestoration,
   useDetailNavigation,
 } from "@/detail-navigation";
+import { ignore } from "@/ignore";
 import { cn } from "@/lib/utils";
+import { logFailure } from "@/log";
 import { useNativeWindowTitle } from "@/native-window-title";
 import { useNavigation } from "@/navigation";
 import { useRadioClock } from "@/radio-clock";
@@ -45,6 +47,7 @@ import {
 import type { SearchScope } from "@/search-scope";
 import type { HistoryPlayback, PlayHow } from "@/sections/home/HomePage";
 import { useWhatPlays } from "@/sections/now/useWhatPlays";
+import { pageLabel } from "@/sections/settings/settings-scope";
 import { ShareControl, SharingLine } from "@/sections/share/ShareControl";
 import { CouchSwitch } from "@/sections/shell/CouchSwitch";
 import {
@@ -88,7 +91,7 @@ import { NowPlayingBar, PlaceBar } from "./NowPlayingBar";
 import { heardOrSeen, pictureFollows } from "./picture-follows";
 import { PlayingNowButton } from "./PlayingNow";
 import { readRadioRecents, writeRadioRecents } from "./radio-recents";
-import { ShellContext } from "./shell-context";
+import { ShellContext, useShell } from "./shell-context";
 import { StatusLine } from "./StatusLine";
 import { useTrayStatus } from "./tray-status";
 import { useTvKeys } from "./tv-keys";
@@ -118,9 +121,12 @@ const sections = ["Home", "Saved", "Remote", "Settings"];
 
 export type ShellValue = ReturnType<typeof useShellValue>;
 export { useShell } from "./shell-context";
-import { pageLabel } from "@/sections/settings/settings-scope";
 
-import { useShell } from "./shell-context";
+const focus = () => {
+  const field = document.getElementById("media-search");
+  field?.focus();
+  if (field instanceof HTMLInputElement) field.select();
+};
 
 function useShellValue() {
   const {
@@ -306,11 +312,6 @@ function useShellValue() {
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core goes from sound to a picture, and the router opens the player for it.
   useEffect(() => followSound(playsAs, isByHand), [playsAs, isByHand]);
   const focusSearch = () => {
-    const focus = () => {
-      const field = document.getElementById("media-search");
-      field?.focus();
-      if (field instanceof HTMLInputElement) field.select();
-    };
     if (section === "Now")
       void router.navigate({ href: lastBrowsePath }).then(focus);
     else focus();
@@ -427,7 +428,7 @@ function useShellValue() {
           fromStart: options.fromStart,
         });
       failed("Can't play this anymore");
-      return Promise.resolve(false);
+      return false;
     },
     [credentials, profileId, playProgress, run]
   );
@@ -499,7 +500,7 @@ class ShellErrorBoundary extends Component<
     return { error };
   }
   override componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error(error, info.componentStack);
+    logFailure(error, info.componentStack);
   }
   override render() {
     if (!this.state.error) return this.props.children;
@@ -687,7 +688,7 @@ function ShellChrome({ children }: PropsWithChildren) {
     >
       <main id="main" className="flex flex-1 flex-col">
         {tvPresentation && paired && (
-          <LoadBoundary title="Rest screen didn't load" onError={() => {}}>
+          <LoadBoundary title="Rest screen didn't load" onError={ignore}>
             <TvRest
               playing={
                 player?.status === "playing" || player?.status === "loading"
@@ -757,7 +758,7 @@ function ShellChrome({ children }: PropsWithChildren) {
                   <ShareControl />
                 </div>
                 {tvPresentation && (
-                  <LoadBoundary title="Clock didn't load" onError={() => {}}>
+                  <LoadBoundary title="Clock didn't load" onError={ignore}>
                     <DigitalClock className="text-muted-foreground" />
                   </LoadBoundary>
                 )}

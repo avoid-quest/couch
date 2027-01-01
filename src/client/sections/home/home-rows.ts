@@ -99,7 +99,7 @@ export function keptOrder<T>(
       item,
       rank: rank.get(key(item)) ?? order.length + index,
     }))
-    .sort((a, b) => a.rank - b.rank)
+    .toSorted((a, b) => a.rank - b.rank)
     .map(({ item }) => item);
 }
 

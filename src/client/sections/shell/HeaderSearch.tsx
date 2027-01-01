@@ -23,6 +23,7 @@ import {
 
 import { LoadBoundary } from "@/components/LoadBoundary";
 import { useDetailNavigation } from "@/detail-navigation";
+import { ignore } from "@/ignore";
 import { cn } from "@/lib/utils";
 import { focusPageControl, openLayer } from "@/navigation";
 import { usePageField } from "@/page-field";
@@ -61,7 +62,6 @@ const HeaderSearchPalette = lazyPart(() => import("./HeaderSearchPalette"));
 
 const none = "none";
 const notFetching = () => false;
-const noopUnsubscribe = () => {};
 
 function useHasFetchingProviders(enabled: boolean) {
   const client = useQueryClient();
@@ -78,7 +78,7 @@ function useHasFetchingProviders(enabled: boolean) {
               onStoreChange();
             }
           })
-        : noopUnsubscribe,
+        : ignore,
     [client, enabled]
   );
   const getSnapshot = useCallback(() => {
@@ -116,6 +116,15 @@ export function HeaderSearch(props: { className?: string }) {
   if (page && left === undefined) return <HereSearch {...props} page={page} />;
   return <SearchEverywhere key={page?.label} {...props} typed={left} />;
 }
+
+const itemsOf = (column?: HTMLElement) => [
+  ...(column?.querySelectorAll<HTMLElement>(
+    '[cmdk-item]:not([aria-disabled="true"])'
+  ) ?? []),
+];
+
+const lineOf = (itemValue?: string) =>
+  ["chip:", "top:"].find((prefix) => itemValue?.startsWith(prefix));
 
 function SearchEverywhere({
   className,
@@ -311,19 +320,14 @@ function SearchEverywhere({
         "[data-palette-column]"
       ) ?? []),
     ].filter((column) => column.querySelector("[cmdk-item]"));
-    const items = (column?: HTMLElement) => [
-      ...(column?.querySelectorAll<HTMLElement>(
-        '[cmdk-item]:not([aria-disabled="true"])'
-      ) ?? []),
-    ];
     const at = columns.findIndex((column) =>
       column.querySelector('[cmdk-item][aria-selected="true"]')
     );
-    const row = items(columns[at]).findIndex(
+    const row = itemsOf(columns[at]).findIndex(
       (item) => item.getAttribute("aria-selected") === "true"
     );
-    const next = items(columns[at + step]).at(
-      Math.min(row, items(columns[at + step]).length - 1)
+    const next = itemsOf(columns[at + step]).at(
+      Math.min(row, itemsOf(columns[at + step]).length - 1)
     );
     const nextValue = next?.getAttribute("data-value");
     if (at < 0 || !next || !nextValue) return false;
@@ -338,8 +342,6 @@ function SearchEverywhere({
       ) ?? []),
     ];
     const values = items.map((item) => item.dataset.value ?? "");
-    const lineOf = (itemValue?: string) =>
-      ["chip:", "top:"].find((prefix) => itemValue?.startsWith(prefix));
     const enter = (itemValue?: string) => {
       const prefix = lineOf(itemValue);
       const members = items.filter(
@@ -500,6 +502,7 @@ function SearchEverywhere({
                 if (
                   event.nativeEvent.isComposing ||
                   composing.current ||
+                  // oxlint-disable-next-line typescript/no-deprecated -- Safari says only so that the key belongs to a word still being put together.
                   event.nativeEvent.keyCode === 229
                 ) {
                   if (event.key === "Enter") event.preventDefault();

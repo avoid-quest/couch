@@ -6,10 +6,12 @@ import type { ComponentProps } from "react";
 import { ApiError, apiJson, apiSend, type ApiCredentials } from "@/api/client";
 import { forLaterQuery, loadForLater } from "@/api/for-later";
 import { historyQuery } from "@/api/progress";
-import { radioSearchQuery, radioFavoritesListQuery } from "@/api/radio";
-import { radioProgrammesQuery } from "@/api/radio";
-import { itemShape } from "@/art-shape";
-import { hasOnlySound } from "@/art-shape";
+import {
+  radioFavoritesListQuery,
+  radioProgrammesQuery,
+  radioSearchQuery,
+} from "@/api/radio";
+import { hasOnlySound, itemShape } from "@/art-shape";
 import { BigPictureSkeleton } from "@/components/BigPicture";
 import { ContentBreadcrumb } from "@/components/ContentBreadcrumb";
 import { DetailHeader } from "@/components/DetailHeader";
@@ -68,25 +70,21 @@ async function readDetails(
   const read = <T,>(path: string) => apiJson<T>(credentials, path, { signal });
   const encoded = encodeURIComponent(id);
   switch (kind) {
-    case "history":
-      return {
-        kind,
-        item: (await read<{ item: HistoryItem }>(`/api/progress/${encoded}`))
-          .item,
-      };
-    case "radio":
-      return {
-        kind,
-        item: (
-          await read<{ station: RadioStation }>(
-            `/api/radio/stations/${encoded}`
-          )
-        ).station,
-      };
+    case "history": {
+      const { item } = await read<{ item: HistoryItem }>(
+        `/api/progress/${encoded}`
+      );
+      return { kind, item };
+    }
+    case "radio": {
+      const { station } = await read<{ station: RadioStation }>(
+        `/api/radio/stations/${encoded}`
+      );
+      return { kind, item: station };
+    }
     case "saved": {
-      const item = (
-        await read<{ items: ForLaterItem[] }>("/api/for-later")
-      ).items.find((item) => item.id === id);
+      const { items } = await read<{ items: ForLaterItem[] }>("/api/for-later");
+      const item = items.find((saved) => saved.id === id);
       if (!item) throw new ApiError("It's no longer in Saved.", 404);
       return { kind, item };
     }

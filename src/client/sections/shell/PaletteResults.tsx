@@ -9,7 +9,7 @@ import { TRY_AGAIN } from "@/copy";
 import { startHold } from "@/hold";
 import { cn } from "@/lib/utils";
 import type { SearchScope } from "@/search-scope";
-import { coverOf, HitArt } from "@/sections/find/Hits";
+import { coverOf, HitArt, retryAll } from "@/sections/find/Hits";
 import { groupLabels } from "@/sections/find/search-groups";
 import { resultMeta, names } from "@/sections/find/search-hits";
 import type {
@@ -42,7 +42,9 @@ export const rowMenu = (hit: SearchHit) =>
         action.label !== hit.primary.label &&
         action.run
     )
-    .sort((a, b) => menuVerbs.indexOf(a.label) - menuVerbs.indexOf(b.label));
+    .toSorted(
+      (a, b) => menuVerbs.indexOf(a.label) - menuVerbs.indexOf(b.label)
+    );
 
 export function usePaletteHits(
   text: string,
@@ -319,6 +321,12 @@ export function TopHero({
   );
 }
 
+const keyHint = (label: ReactNode, verb: string) => (
+  <span className="flex items-center gap-1">
+    {label} {verb}
+  </span>
+);
+
 export function PaletteFoot({
   asking,
   failed,
@@ -334,11 +342,6 @@ export function PaletteFoot({
     failed.length > 0 &&
       `${names(failed.map(([source]) => source))} didn't answer.`,
   ].filter(Boolean);
-  const key = (label: ReactNode, verb: string) => (
-    <span className="flex items-center gap-1">
-      {label} {verb}
-    </span>
-  );
   if (!status.length && !keys) return null;
   return (
     <div
@@ -356,7 +359,7 @@ export function PaletteFoot({
       {failed.length > 0 && (
         <CommandItem
           value="retry"
-          onSelect={() => failed.forEach(([, summary]) => summary.retry?.())}
+          onSelect={() => retryAll(failed)}
           className="text-meta! text-foreground touch:min-h-11! mr-auto min-h-8! rounded-md px-3"
         >
           {TRY_AGAIN}
@@ -367,16 +370,16 @@ export function PaletteFoot({
           aria-hidden="true"
           className="touch:hidden tv:hidden hidden items-center gap-3 pointer-fine:flex"
         >
-          {key(<Kbd>Enter</Kbd>, keys.enter)}
+          {keyHint(<Kbd>Enter</Kbd>, keys.enter)}
           {keys.queue &&
-            key(
+            keyHint(
               <>
                 <Kbd>Shift</Kbd>
                 <Kbd>Enter</Kbd>
               </>,
               keys.queue
             )}
-          {keys.menu && key(<Kbd>→</Kbd>, "More")}
+          {keys.menu && keyHint(<Kbd>→</Kbd>, "More")}
         </span>
       )}
     </div>

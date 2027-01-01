@@ -5,6 +5,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
 import { deviceName, TRY_AGAIN } from "@/copy";
+import { ignore } from "@/ignore";
 import { cn } from "@/lib/utils";
 import { reloadAppShell } from "@/register-sw";
 import { useSessionGate } from "@/session/session-context";
@@ -43,14 +44,14 @@ function useConnectionLine(): Shown | undefined {
       ];
     };
     const turn = () => {
-      timers.forEach(clearTimeout);
+      for (const timer of timers) clearTimeout(timer);
       if (document.hidden) setStage("moment");
       else count();
     };
     if (!document.hidden) count();
     document.addEventListener("visibilitychange", turn);
     return () => {
-      timers.forEach(clearTimeout);
+      for (const timer of timers) clearTimeout(timer);
       document.removeEventListener("visibilitychange", turn);
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Try again counts from the start.
@@ -114,7 +115,7 @@ const onLayers = (listener: () => void) => {
   observer.observe(document.body, { childList: true });
   return () => observer.disconnect();
 };
-const never = () => () => {};
+const never = () => ignore;
 const isCovered = () => document.querySelector(covers) !== null;
 const useIsUnder = (line?: Shown) =>
   useSyncExternalStore(line ? onLayers : never, isCovered, () => false);
@@ -127,7 +128,7 @@ const onPlace = (listener: () => void) => {
 };
 const setPlace = (element: HTMLElement | null) => {
   place = element;
-  places.forEach((listener) => listener());
+  for (const listener of places) listener();
 };
 
 export function NoticePlace() {

@@ -9,7 +9,7 @@ import {
 } from "@avoid.quest/ui";
 import { useMutation } from "@tanstack/react-query";
 import { PencilIcon } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 
 import { Level } from "@/components/Level";
 import { MediaArtwork } from "@/components/MediaArtwork";
@@ -248,7 +248,7 @@ function OwnName() {
     mutationFn: saveLocalDeviceName,
     onSuccess: () => setDraft(null),
   });
-  const submit = (event?: FormEvent) => {
+  const submit = (event?: SubmitEvent) => {
     event?.preventDefault();
     if (draft === null || save.isPending) return;
     if (!draft.trim() || draft.trim() === name) setDraft(null);

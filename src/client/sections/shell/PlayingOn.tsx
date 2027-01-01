@@ -60,11 +60,10 @@ export function PlayingOn({
         playback.outputs.length === 1 &&
         playback.id === state.playback &&
         state.currentEntryId
-      )
-        return void (await run({
-          type: "play",
-          entryId: state.currentEntryId,
-        }));
+      ) {
+        await run({ type: "play", entryId: state.currentEntryId });
+        return;
+      }
       if (!(await run({ type: "leave", playbackId: playback.id }))) return;
       if (playback.outputs.length > 1) await playHereToo(playback);
     },

@@ -17,6 +17,8 @@ import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { Problem } from "@/components/Problem";
 import { errorText } from "@/error-text";
+import { ignore } from "@/ignore";
+import { inOrder } from "@/in-order";
 import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
 import { couchApp } from "@/session/native-context";
@@ -133,7 +135,7 @@ export function ShareForm({
   useEffect(
     () => () => {
       if (starting.current && !liveSharing.current())
-        void endLive().catch(() => {});
+        void endLive().catch(ignore);
     },
     [endLive, liveSharing]
   );
@@ -233,14 +235,14 @@ export function ShareForm({
         type: "updateLiveMetadata",
         sourceId: started.id,
         metadata: { title: surface },
-      }).catch(() => {});
+      }).catch(ignore);
     onDone();
     if (!chosen.length) {
       void navigate({ to: "/" });
       return;
     }
     let playing = false;
-    for (const device of chosen) {
+    await inOrder(chosen, async (device) => {
       const [play, ...unmute] = playThere(device, started);
       const isThere: boolean = playing
         ? await command(play).then(
@@ -252,8 +254,8 @@ export function ShareForm({
           )
         : await run(play);
       playing ||= isThere;
-      if (isThere) for (const action of unmute) await run(action);
-    }
+      if (isThere) await inOrder(unmute, run);
+    });
   };
   const share = async () => {
     if (!ready) return;

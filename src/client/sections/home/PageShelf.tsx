@@ -46,7 +46,7 @@ export function PageShelf({
     refreshEvery,
   });
   const loading = !summary.page && !summary.error;
-  const { root, lastHeight } = useLastHeight(url, loading || !!summary.error);
+  const { root, lastHeight } = useLastHeight(url, loading || summary.error);
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser says when the row comes near.
   useEffect(() => {
     const observer = new IntersectionObserver(

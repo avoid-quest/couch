@@ -195,8 +195,8 @@ function CollectionPage({
   const filterable =
     !parts &&
     ((summary.hits?.length ?? 0) > filterAfter ||
-      !!paging.previous ||
-      !!paging.next ||
+      paging.previous ||
+      paging.next ||
       !!search.filter);
   const tracks =
     (provider === "bandcamp" || provider === "soundcloud") &&
@@ -257,7 +257,7 @@ function CollectionPage({
       pages={paging.pages}
       previous={paging.previous ? href("previous") : undefined}
       next={paging.next ? href("next") : undefined}
-      disabled={!connected || !!summary.loading}
+      disabled={!connected || summary.loading}
       onNavigate={goToPage}
       onSelectPage={(page) => goToPage(locationFor({ page }))}
     />

@@ -87,7 +87,7 @@ async function currentPlace(
   const { collection, provider, url } = item;
   if (collection?.index === undefined) return collection;
   const isEpisodePage = provider === "animeunity";
-  const page = await client.fetchQuery({
+  const page = await client.query({
     ...providerPageQuery(
       credentials,
       provider,
@@ -139,7 +139,7 @@ async function send(
   if (what.kind === "queued") {
     const id = stationIn(what.item);
     if (!id) return later({ kind: "queue", id: what.item.id });
-    const item = await client.fetchQuery(radioStationQuery(credentials, id));
+    const item = await client.query(radioStationQuery(credentials, id));
     return send(client, credentials, { kind: "station", item });
   }
   if (what.kind === "played") {

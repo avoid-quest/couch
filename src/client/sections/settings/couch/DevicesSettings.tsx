@@ -13,7 +13,7 @@ import {
   useEffect,
   useRef,
   useState,
-  type FormEvent,
+  type SubmitEvent,
   type ReactNode,
   useEffectEvent,
 } from "react";
@@ -25,6 +25,7 @@ import { PairingDialog } from "@/components/PairingDialog";
 import { DidntLoad, NotSaved, Problem } from "@/components/Problem";
 import { RowOptions } from "@/components/RowMenu";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
+import { inOrder } from "@/in-order";
 import { cn } from "@/lib/utils";
 import { lineStart } from "@/session/play-ways";
 import { isTouch, thisDevice } from "@/session/presentation";
@@ -66,6 +67,8 @@ function DeviceName({
     </span>
   );
 }
+
+const idsOf = (list: Device[]) => list.map(({ id }) => id);
 
 export function DevicesSettings({
   credentials,
@@ -142,8 +145,8 @@ export function DevicesSettings({
       targets: Device[];
       action: "role" | "remove";
     }) => {
-      for (const target of targets)
-        await (action === "role"
+      await inOrder(targets, (target) =>
+        action === "role"
           ? apiSend(credentials, `/api/devices/${target.id}/role`, {
               role:
                 target.role === "administrator"
@@ -158,12 +161,12 @@ export function DevicesSettings({
             ).catch((error: unknown) => {
               if (!(error instanceof ApiError && error.status === 404))
                 throw error;
-            }));
+            })
+      );
     },
     onSettled: refreshDevices,
   });
   const stale = staleDuplicates(devices.data ?? [], online, selfId);
-  const idsOf = (list: Device[]) => list.map(({ id }) => id);
   const problem = (row: Device[]) =>
     isToldAt(
       idsOf(row),
@@ -185,7 +188,7 @@ export function DevicesSettings({
             ? ("phone" as const)
             : ("computer" as const)
           : null;
-  function claim(event: FormEvent) {
+  function claim(event: SubmitEvent) {
     event.preventDefault();
     if (!claiming.isPending) claiming.mutate(code.trim());
   }

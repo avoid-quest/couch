@@ -43,7 +43,7 @@ export function heardIn(
     );
   return found
     .filter(({ heardIn: { mediaId } }) => mediaId && mediaId === what.mediaId)
-    .sort((a, b) => (a.heardIn.position ?? 0) - (b.heardIn.position ?? 0));
+    .toSorted((a, b) => (a.heardIn.position ?? 0) - (b.heardIn.position ?? 0));
 }
 
 export const hasChapters = <

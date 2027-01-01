@@ -2,6 +2,7 @@ import { Button, lazyPart } from "@avoid.quest/ui";
 import { Square } from "lucide-react";
 import { useContext, useRef, useState } from "react";
 
+import { inOrder } from "@/in-order";
 import { deviceId } from "@/session/device-id";
 import { SessionGateContext } from "@/session/gate-context";
 import { leftStands } from "@/session/undo";
@@ -47,13 +48,9 @@ export function StopButton({
   const stopHere = async () => {
     const playback = gate?.state?.playback;
     if ((await run(leave)) && undo)
-      gate?.offerUndo(
-        "Stopped here",
-        async () => {
-          for (const action of undo) await gate.command(action);
-        },
-        { stands: leftStands(playback, deviceId()) }
-      );
+      gate?.offerUndo("Stopped here", () => inOrder(undo, gate.command), {
+        stands: leftStands(playback, deviceId()),
+      });
   };
   const openMenu = () => {
     setMounted(true);

@@ -12,6 +12,7 @@ import { useId } from "react";
 
 import { DeviceName } from "@/components/DeviceName";
 import { DevicePlayer } from "@/components/PlaybackTransport";
+import { inOrder } from "@/in-order";
 import { cn } from "@/lib/utils";
 import { onlyVolume } from "@/session/couch-media";
 import { isTouch, isTvPresentation } from "@/session/presentation";
@@ -31,9 +32,7 @@ export function Here({ rows, connected, run }: Change & { rows: Row[] }) {
   const here = hereToo(rows);
   if (!here) return null;
   const { mine, sound } = here;
-  const change = async (actions: Action[]) => {
-    for (const action of actions) if (!(await run(action))) return;
-  };
+  const change = (actions: Action[]) => inOrder(actions, run);
   return (
     <div data-nav-row className="flex gap-1.5 pb-2 *:min-w-0 *:flex-1 *:px-2">
       <Button
@@ -94,10 +93,7 @@ export function Device({
   const id = useId();
   const { device, output, plays, status } = row;
   const name = rowName(row);
-  const change = async (action: Action) => {
-    for (const next of soundActions(row, action))
-      if (!(await run(next))) return;
-  };
+  const change = (action: Action) => inOrder(soundActions(row, action), run);
   return (
     <>
       <div data-nav-row className="flex min-h-11 items-center gap-3 pr-1">
@@ -151,7 +147,7 @@ function Parts({
 }: Change & {
   row: Row;
   name: string;
-  change: (action: Action) => Promise<void>;
+  change: (action: Action) => Promise<unknown>;
 }) {
   const { device, showsPictures, picture, sound, level } = row;
   const isHeard = sound.on && !device.muted;

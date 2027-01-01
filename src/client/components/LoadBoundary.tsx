@@ -1,6 +1,8 @@
 import { LoadBoundary as Boundary } from "@avoid.quest/ui";
 import type { ComponentProps, ReactNode } from "react";
 
+import { logFailure } from "@/log";
+
 import { DidntLoad } from "./Problem";
 
 export function LoadBoundary({
@@ -19,7 +21,7 @@ export function LoadBoundary({
     <Boundary
       {...props}
       onError={(error, info) => {
-        console.error(error, info.componentStack);
+        logFailure(error, info.componentStack);
         onError?.(error);
       }}
       renderFailed={(error, onRetry) => {

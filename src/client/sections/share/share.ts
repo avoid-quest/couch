@@ -6,6 +6,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { inOrder } from "@/in-order";
 import { metaLine } from "@/media-caption";
 import { deviceId } from "@/session/device-id";
 import type { LiveSharing } from "@/session/live";
@@ -213,7 +214,7 @@ export async function joinHere(
   const isMuted = !!state?.devices?.find((device) => device.id === id)?.muted;
   const [join, ...unmute] = playThere({ id, muted: isMuted }, source);
   if (!(await run(join))) return false;
-  for (const action of unmute) await run(action);
+  await inOrder(unmute, run);
   return true;
 }
 

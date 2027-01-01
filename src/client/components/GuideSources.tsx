@@ -6,7 +6,7 @@ import {
   Input,
   Confirm,
 } from "@avoid.quest/ui";
-import { useRef, useState, type FormEvent, type RefObject } from "react";
+import { useRef, useState, type SubmitEvent, type RefObject } from "react";
 
 import { answerOf } from "@/api/client";
 import { Problem } from "@/components/Problem";
@@ -127,7 +127,7 @@ export function GuideSources({ request, sources, connected }: Props) {
     setGuideUrl("");
     setError(null);
   };
-  async function save(event?: FormEvent, removeGuide = false) {
+  async function save(event?: SubmitEvent, removeGuide = false) {
     event?.preventDefault();
     if (
       await mutate(

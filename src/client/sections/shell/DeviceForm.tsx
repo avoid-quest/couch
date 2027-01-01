@@ -1,6 +1,7 @@
 import { Button } from "@avoid.quest/ui";
 import { useState } from "react";
 
+import { ignore } from "@/ignore";
 import { useNavigation } from "@/navigation";
 
 import { AnotherCouchForm, ForgetCouchDialog } from "./CouchForms";
@@ -23,7 +24,7 @@ export default function DeviceForm() {
   const [confirm, setConfirm] = useState<string | null>(null);
   const [forgetting, setForgetting] = useState<string | null>(null);
   const names = targetNames();
-  useNavigation(() => {});
+  useNavigation(ignore);
   if (!device) return null;
   const selectRemote = async (target: string, isConfirmed = false) => {
     try {

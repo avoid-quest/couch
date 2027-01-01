@@ -11,6 +11,7 @@ import {
 import { shapeRatio, type ArtShape } from "@/art-shape";
 import { holdPicture, pictureRead, readPicture } from "@/artwork-light";
 import { coverSizes } from "@/cover";
+import { ignore } from "@/ignore";
 import { cn } from "@/lib/utils";
 import { storage } from "@/session/device-id";
 import { SessionGateContext } from "@/session/gate-context";
@@ -89,12 +90,9 @@ export function MediaArtwork({
     if (!credentials || refused?.src !== src) return;
     let live = true;
     const read = readPicture(src, credentials);
-    read.url.then(
-      (url) => {
-        if (live) setViaCore({ src, url });
-      },
-      () => {}
-    );
+    read.url.then((url) => {
+      if (live) setViaCore({ src, url });
+    }, ignore);
     return () => {
       live = false;
       read.release();

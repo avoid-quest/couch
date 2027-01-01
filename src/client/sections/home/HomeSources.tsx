@@ -243,7 +243,7 @@ function useFailingSources() {
     return [...latest]
       .filter(([, answer]) => answer.failed)
       .map(([provider]) => provider)
-      .sort()
+      .toSorted()
       .join(" ");
   }, [client]);
   const subscribe = useCallback(
