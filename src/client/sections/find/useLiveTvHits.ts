@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
+import { unpaired } from "@/api/client";
 import { iptvGuideQuery, iptvSourcesQuery } from "@/api/iptv";
 import { errorText } from "@/error-text";
 import { metaLine } from "@/media-caption";
@@ -14,7 +15,7 @@ import type { SearchHit, SearchResultSummary } from "./SearchOnlineResults";
 
 export function useLiveTvHits(query: string): SearchResultSummary | undefined {
   const { connected, credentials } = useSessionGate();
-  const api = credentials ?? { origin: "", token: "" };
+  const api = credentials ?? unpaired;
   const enabled = connected && !!credentials && !!query;
   const sources = useQuery({ ...iptvSourcesQuery(api), enabled });
   const guide = useQuery({

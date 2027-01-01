@@ -232,7 +232,7 @@ function CollectionPage({
             cursors:
               direction === "previous"
                 ? search.cursors.slice(0, -1)
-                : [...search.cursors, page!.nextCursor!],
+                : [...search.cursors, page?.nextCursor ?? ""].filter(Boolean),
             page: 1,
           }
         : { page: paging.page + (direction === "previous" ? -1 : 1) }),
@@ -455,10 +455,12 @@ function CollectionPage({
           {pager}
         </>
       )}
-      {summary.error && moved.test(summary.errorMessage ?? "") ? (
+      {summary.error &&
+      summary.errorMessage &&
+      moved.test(summary.errorMessage) ? (
         <MovedSource
           name={providerNames[provider]}
-          message={summary.errorMessage!.replace(moved, "")}
+          message={summary.errorMessage.replace(moved, "")}
           retry={summary.retry}
         />
       ) : (
@@ -490,11 +492,12 @@ function CollectionHeader({
 }) {
   const disabled = !canPlay || c.disabled;
   const homeVerb = useHomeVerb();
+  const own = c.creator;
   const creator =
-    c.creator &&
-    c.creator.url !== c.url &&
-    !collectionLinks(c.context).some((link) => link.url === c.creator!.url)
-      ? c.creator
+    own &&
+    own.url !== c.url &&
+    !collectionLinks(c.context).some((link) => link.url === own.url)
+      ? own
       : undefined;
   return (
     <DetailHeader

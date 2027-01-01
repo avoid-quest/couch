@@ -1,5 +1,6 @@
 import { Button, ButtonLink } from "@avoid.quest/ui";
 import {
+  matchQuery,
   notifyManager,
   type QueryCacheNotifyEvent,
   useQuery,
@@ -205,9 +206,9 @@ export const SavedSourceRow = memo(function SavedSourceRow({
 });
 
 function affectsFailingSources(event: QueryCacheNotifyEvent): boolean {
-  const [root, kind] = event.query.queryKey;
-  if (root !== "search" || (kind !== "provider-page" && kind !== "providers"))
-    return false;
+  const isOf = (kind: string) =>
+    matchQuery({ queryKey: ["search", kind] }, event.query);
+  if (!isOf("provider-page") && !isOf("providers")) return false;
   if (event.type === "removed") return true;
   if (event.type === "added") {
     return (

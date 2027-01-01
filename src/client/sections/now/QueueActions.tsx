@@ -34,6 +34,7 @@ export function useQueueActions(props?: QueueActionsProps): MenuAction[] {
   } = props;
   const upcoming =
     index >= firstUpcomingIndex && firstUpcomingIndex < lastUpcomingIndex;
+  const before = index > firstUpcomingIndex ? queue[index - 1] : undefined;
   return [
     ...(!entry.liveSourceId
       ? [
@@ -43,7 +44,7 @@ export function useQueueActions(props?: QueueActionsProps): MenuAction[] {
           },
         ]
       : []),
-    ...(upcoming && index > firstUpcomingIndex
+    ...(upcoming && before
       ? [
           {
             label: "Play next",
@@ -62,7 +63,7 @@ export function useQueueActions(props?: QueueActionsProps): MenuAction[] {
               void run({
                 type: "move",
                 entryId: entry.id,
-                beforeEntryId: queue[index - 1]!.id,
+                beforeEntryId: before.id,
               }),
           },
         ]

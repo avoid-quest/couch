@@ -280,12 +280,10 @@ function usePlaybackCommands({
   };
   const saveDefault = (setting: PlaybackDefaultSetting, label: string) => {
     const patch = playbackDefault(player, setting);
+    const own: Record<string, unknown> = preferences.profile;
     const saved =
       patch &&
-      Object.entries(patch).every(
-        ([key, value]) =>
-          preferences.profile[key as keyof typeof preferences.profile] === value
-      );
+      Object.entries(patch).every(([key, value]) => own[key] === value);
     return (
       patch &&
       !saved && (

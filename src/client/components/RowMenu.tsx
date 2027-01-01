@@ -34,6 +34,14 @@ export type MenuAction = {
   sharingDeviceId?: string;
   liveAudio?: boolean;
 };
+type PressAction = MenuAction & { run: () => void };
+export type PlayOnAction = MenuAction & {
+  playOn: (on: PlayOutput[]) => void;
+};
+export const canPress = (action: MenuAction): action is PressAction =>
+  !!action.run;
+export const canPlayOn = (action: MenuAction): action is PlayOnAction =>
+  !!action.playOn;
 
 const own = (event: { currentTarget: Element; target: EventTarget }) =>
   event.target instanceof Node && event.currentTarget.contains(event.target);

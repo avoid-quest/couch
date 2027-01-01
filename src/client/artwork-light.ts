@@ -2,6 +2,16 @@ import { ApiError, apiFetch, type ApiCredentials } from "./api/client";
 
 const size = 16;
 export type Rgb = readonly [number, number, number];
+const each = (
+  [red, green, blue]: Rgb,
+  change: (value: number, channel: 0 | 1 | 2) => number
+): Rgb => [change(red, 0), change(green, 1), change(blue, 2)];
+type Pixels = ArrayLike<number>;
+const colourAt = (pixels: Pixels, index: number): Rgb => [
+  pixels[index] ?? 0,
+  pixels[index + 1] ?? 0,
+  pixels[index + 2] ?? 0,
+];
 type Crop = { across: number; down: number };
 export type Art = {
   light: string | null;
@@ -25,18 +35,16 @@ const encoded = (value: number) =>
 export const luminance = ([r, g, b]: Rgb) =>
   0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 export const contrast = (one: Rgb, two: Rgb) => {
-  const [high, low] = [luminance(one), luminance(two)].sort((x, y) => y - x);
-  return (high! + 0.05) / (low! + 0.05);
+  const lights = [luminance(one), luminance(two)];
+  return (Math.max(...lights) + 0.05) / (Math.min(...lights) + 0.05);
 };
 
 function atLuminance(colour: Rgb, target: number): Rgb {
-  const channels = colour.map(linear),
+  const channels = each(colour, linear),
     current = luminance(colour);
   if (current <= 0) return [0, 0, 0];
   const scale = Math.min(target / current, 1 / Math.max(...channels));
-  return channels.map((value) =>
-    encoded(Math.min(1, value * scale))
-  ) as unknown as Rgb;
+  return each(channels, (value) => encoded(Math.min(1, value * scale)));
 }
 
 const ground: Rgb = [8, 8, 7];
@@ -44,20 +52,20 @@ export const lightPeak = 0.0355;
 const strength = 0.46,
   colourfulness = 1.45;
 
-export function dimmed(pixels: ArrayLike<number>): Rgb[] {
+export function dimmed(pixels: Pixels): Rgb[] {
   const light: Rgb[] = [];
   for (let index = 0; index + 3 < pixels.length; index += 4) {
-    const alpha = pixels[index + 3]! / 255;
-    const own: Rgb = [pixels[index]!, pixels[index + 1]!, pixels[index + 2]!];
+    const alpha = (pixels[index + 3] ?? 0) / 255;
+    const own = colourAt(pixels, index);
     const grey = 0.2126 * own[0] + 0.7152 * own[1] + 0.0722 * own[2];
-    const mixed = own.map((value, channel) => {
+    const mixed = each(own, (value, channel) => {
       const vivid = Math.min(
         255,
         Math.max(0, grey + (value - grey) * colourfulness)
       );
       const share = strength * alpha;
-      return Math.round(vivid * share + ground[channel]! * (1 - share));
-    }) as unknown as Rgb;
+      return Math.round(vivid * share + ground[channel] * (1 - share));
+    });
     light.push(
       luminance(mixed) > lightPeak ? atLuminance(mixed, lightPeak) : mixed
     );
@@ -70,23 +78,23 @@ function softened(light: Rgb[], side: number): Rgb[] {
     light[
       Math.min(side - 1, Math.max(0, y)) * side +
         Math.min(side - 1, Math.max(0, x))
-    ]!;
+    ] ?? ground;
   return light.map((_, index) => {
     const x = index % side,
       y = Math.floor(index / side);
-    const sum = [0, 0, 0];
+    let sum: Rgb = [0, 0, 0];
     for (let down = -1; down <= 1; down++)
       for (let across = -1; across <= 1; across++) {
         const share = (2 - Math.abs(down)) * (2 - Math.abs(across));
-        for (const channel of [0, 1, 2] as const)
-          sum[channel]! += at(x + across, y + down)[channel] * share;
+        const near = at(x + across, y + down);
+        sum = each(sum, (value, channel) => value + near[channel] * share);
       }
-    return sum.map((value) => value / 16) as unknown as Rgb;
+    return each(sum, (value) => value / 16);
   });
 }
 
 function glareOf(
-  pixels: ArrayLike<number>,
+  pixels: Pixels,
   rows: [from: number, to: number],
   columns: number
 ) {
@@ -94,16 +102,14 @@ function glareOf(
   for (let y = rows[0]; y < rows[1]; y++)
     for (let x = 0; x < columns; x++) {
       const index = (y * size + x) * 4;
-      spots.push(
-        luminance([pixels[index]!, pixels[index + 1]!, pixels[index + 2]!])
-      );
+      spots.push(luminance(colourAt(pixels, index)));
     }
   return spots.sort((a, b) => a - b)[Math.floor(spots.length * 0.9)] ?? 0;
 }
 
-export function cropOf(pixels: ArrayLike<number>, wide: number): Crop {
+export function cropOf(pixels: Pixels, wide: number): Crop {
   const isDark = (x: number, y: number) =>
-    [0, 1, 2].every((channel) => pixels[(y * wide + x) * 4 + channel]! < 20);
+    colourAt(pixels, (y * wide + x) * 4).every((value) => value < 20);
   const all = Array.from({ length: wide }, (_, index) => index);
   const barAt = (isBar: (line: number) => boolean) =>
     all.findIndex((line) => !isBar(line));
@@ -123,19 +129,19 @@ export function cropOf(pixels: ArrayLike<number>, wide: number): Crop {
 export const shapeWithin = (ratio: number, { across, down }: Crop) =>
   (ratio * down) / across;
 
-function clearEdges(pixels: ArrayLike<number>, side = size) {
+function clearEdges(pixels: Pixels, side = size) {
   let edge = 0,
     clear = 0;
   for (let y = 0; y < side; y++)
     for (let x = 0; x < side; x++) {
       if (x && y && x < side - 1 && y < side - 1) continue;
       edge++;
-      if (pixels[(y * side + x) * 4 + 3]! < 128) clear++;
+      if ((pixels[(y * side + x) * 4 + 3] ?? 0) < 128) clear++;
     }
   return clear > edge / 2;
 }
 
-function paint(pixels: ArrayLike<number>) {
+function paint(pixels: Pixels) {
   const light = softened(softened(dimmed(pixels), size), size);
   const small = document.createElement("canvas");
   small.width = small.height = size;
@@ -234,7 +240,8 @@ export function readArt(
   src: string,
   credentials?: ApiCredentials | null
 ): Promise<Art | null> {
-  if (cache.has(src)) return Promise.resolve(cache.get(src)!);
+  const known = cache.get(src);
+  if (known) return Promise.resolve(known);
   let read = pending.get(src);
   if (!read) {
     read = (async () => {

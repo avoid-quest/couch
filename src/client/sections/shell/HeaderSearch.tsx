@@ -7,7 +7,7 @@ import {
   Spinner,
   lazyPart,
 } from "@avoid.quest/ui";
-import { useQueryClient } from "@tanstack/react-query";
+import { matchQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useRouter } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import {
@@ -73,8 +73,7 @@ function useHasFetchingProviders(enabled: boolean) {
               (event.type === "updated" ||
                 event.type === "added" ||
                 event.type === "removed") &&
-              event.query.queryKey[0] === "search" &&
-              event.query.queryKey[1] === "providers"
+              matchQuery({ queryKey: ["search", "providers"] }, event.query)
             ) {
               onStoreChange();
             }

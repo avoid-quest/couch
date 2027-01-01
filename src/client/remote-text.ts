@@ -112,7 +112,7 @@ export function connectRemoteText(report: (field: TextFocus | null) => void) {
         Object.getOwnPropertyDescriptor(
           HTMLInputElement.prototype,
           "value"
-        )!.set!.call(before.element, message.text);
+        )?.set?.call(before.element, message.text);
         before.element.dispatchEvent(new Event("input", { bubbles: true }));
       });
       update();

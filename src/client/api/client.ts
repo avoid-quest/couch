@@ -3,6 +3,7 @@ import { UNEXPLAINED } from "../error-text";
 import { fieldsOf } from "../fields-of";
 
 export type ApiCredentials = { origin: string; token: string };
+export const unpaired: ApiCredentials = { origin: "", token: "" };
 
 // @effect-diagnostics-next-line extendsNativeError:off -- thrown and caught outside the Effect failure channel
 export class ApiError extends Error {

@@ -65,11 +65,12 @@ export function useLiveSourceHits(query: string): SearchHit[] {
               liveAudio: live,
               oneDevice: true,
               playOn: ([output]) => {
-                void run({
-                  type: "playLive",
-                  sourceId: source.id,
-                  deviceId: output!.deviceId,
-                });
+                if (output)
+                  void run({
+                    type: "playLive",
+                    sourceId: source.id,
+                    deviceId: output.deviceId,
+                  });
               },
             },
             ...(live

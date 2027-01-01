@@ -70,6 +70,7 @@ export function IdentifiedSongItem({
       </span>
     </>
   );
+  const { position } = heardIn;
   return (
     <div className="flex min-w-0 items-center gap-3">
       <Item
@@ -86,16 +87,16 @@ export function IdentifiedSongItem({
       >
         {content}
       </Item>
-      {onPlayFrom && heardIn.position !== undefined && (
+      {onPlayFrom && position !== undefined && (
         <Button
           variant="ghost"
           className="tabular-nums"
-          aria-label={`Play ${heardIn.title} from ${formatMediaDuration(heardIn.position)}`}
-          title={`Play from ${formatMediaDuration(heardIn.position)}`}
-          onClick={() => onPlayFrom(heardIn.position!)}
+          aria-label={`Play ${heardIn.title} from ${formatMediaDuration(position)}`}
+          title={`Play from ${formatMediaDuration(position)}`}
+          onClick={() => onPlayFrom(position)}
         >
           <Play aria-hidden="true" />
-          {formatMediaDuration(heardIn.position)}
+          {formatMediaDuration(position)}
         </Button>
       )}
       {onDismiss && (

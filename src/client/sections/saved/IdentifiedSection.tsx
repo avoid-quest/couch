@@ -51,29 +51,32 @@ export function IdentifiedSection({
       )}
       {!!items.length && (
         <ul className="grid list-none p-0">
-          {items.map((entry) => (
-            <li
-              key={entry.id}
-              className="border-border/60 border-b py-4 first:pt-0"
-            >
-              <IdentifiedSongItem
-                entry={entry}
-                history
-                onPlayFrom={
-                  entry.heardIn.mediaId && available
-                    ? (position) =>
-                        void playHistory(
-                          {
-                            mediaId: entry.heardIn.mediaId!,
-                            playable: true,
-                          },
-                          { position }
-                        )
-                    : undefined
-                }
-              />
-            </li>
-          ))}
+          {items.map((entry) => {
+            const { mediaId } = entry.heardIn;
+            return (
+              <li
+                key={entry.id}
+                className="border-border/60 border-b py-4 first:pt-0"
+              >
+                <IdentifiedSongItem
+                  entry={entry}
+                  history
+                  onPlayFrom={
+                    mediaId && available
+                      ? (position) =>
+                          void playHistory(
+                            {
+                              mediaId,
+                              playable: true,
+                            },
+                            { position }
+                          )
+                      : undefined
+                  }
+                />
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>

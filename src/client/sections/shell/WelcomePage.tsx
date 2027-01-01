@@ -128,8 +128,7 @@ function JoinLive({ source }: { source: LiveSource }) {
 }
 
 const placeOf = (state: ClientSessionState, { outputs }: PlaybackSummary) => {
-  const { deviceId: id } =
-    outputs.find((output) => output.picture) ?? outputs[0]!;
+  const id = (outputs.find((output) => output.picture) ?? outputs[0])?.deviceId;
   const name =
     state.devices?.find((device) => device.id === id)?.name ?? "another device";
   return outputs.length > 1 ? `${name} + ${outputs.length - 1}` : name;

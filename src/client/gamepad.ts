@@ -124,11 +124,11 @@ export function readGamepads(navigate: (key: NavigationKey) => void) {
   };
   const poll = (now: number) => {
     const pads = navigator.getGamepads();
-    if (!pads.some(Boolean)) {
+    if (!reader || !pads.some(Boolean)) {
       end();
       return;
     }
-    reader!.read(pads, now);
+    reader.read(pads, now);
     frame = requestAnimationFrame(poll);
   };
   const connected = () => {

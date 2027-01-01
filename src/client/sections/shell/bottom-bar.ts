@@ -24,7 +24,10 @@ export function useBottomBar(
       publishBars();
     };
     const observer = new ResizeObserver(([entry]) => {
-      bars.set(element, Math.round(entry!.borderBoxSize[0]!.blockSize));
+      bars.set(
+        element,
+        Math.round(entry?.borderBoxSize[0]?.blockSize ?? element.offsetHeight)
+      );
       publishBars();
     });
     observer.observe(element, { box: "border-box" });

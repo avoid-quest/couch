@@ -14,6 +14,7 @@ import { Link, useSearch } from "@tanstack/react-router";
 import { SendHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { unpaired } from "@/api/client";
 import { devicesQuery } from "@/api/devices";
 import { entryShape } from "@/art-shape";
 import { ContentLink } from "@/components/ContentLink";
@@ -52,7 +53,7 @@ export function RemotePage() {
   const { title, episode, byline, artwork, station } = useWhatPlays();
   const tvs = state?.devices?.filter((device) => device.tv) ?? [];
   const seen = useQuery({
-    ...devicesQuery(credentials ?? { origin: "", token: "" }),
+    ...devicesQuery(credentials ?? unpaired),
     enabled:
       connected &&
       !!credentials &&

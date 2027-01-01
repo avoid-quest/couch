@@ -2,16 +2,13 @@ import { Button, Input, Confirm } from "@avoid.quest/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
-import { apiSend } from "@/api/client";
+import { apiSend, unpaired } from "@/api/client";
 import { radioSourcesQuery } from "@/api/radio";
 import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
 import { DidntLoad, Problem } from "@/components/Problem";
 import { RowOptions } from "@/components/RowMenu";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import type {
-  SourceCredentials,
-  SourceSettingsProps,
-} from "@/components/sourceTypes";
+import type { SourceSettingsProps } from "@/components/sourceTypes";
 import { language } from "@/time-format";
 
 import {
@@ -20,7 +17,6 @@ import {
 } from "../../../../shared/radio";
 import { Advanced } from "../Advanced";
 
-const empty: SourceCredentials = { origin: "", token: "" };
 const updated = (at: number | null) =>
   at
     ? `updated ${new Date(at).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" })}`
@@ -43,7 +39,7 @@ export function RadioSettings({
   const [removing, setRemoving] = useState<RadioPlaylist | null>(null);
   const available = connected && canManage && !!credentials;
   const page = useQuery({
-    ...radioSourcesQuery(credentials ?? empty),
+    ...radioSourcesQuery(credentials ?? unpaired),
     enabled: available,
   });
   const mutation = useMutation({
@@ -57,7 +53,7 @@ export function RadioSettings({
       body?: { name: string; url: string; guideUrl?: string | null };
     }) => {
       const result = await apiSend<{ playlist?: RadioPlaylist } | undefined>(
-        credentials ?? empty,
+        credentials ?? unpaired,
         `/api/radio/${path}`,
         body,
         method

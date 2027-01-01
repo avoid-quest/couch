@@ -2,21 +2,16 @@ import { Button, Input, Spinner } from "@avoid.quest/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
-import { apiSend } from "@/api/client";
+import { apiSend, unpaired } from "@/api/client";
 import { streamingCommunityQuery } from "@/api/settings";
 import { Problem } from "@/components/Problem";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
-import type {
-  SourceCredentials,
-  SourceSettingsProps,
-} from "@/components/sourceTypes";
+import type { SourceSettingsProps } from "@/components/sourceTypes";
 
 import {
   streamingCommunityOrigin,
   validStreamingCommunityOrigin,
 } from "../../../../shared/streamingcommunity";
-
-const empty: SourceCredentials = { origin: "", token: "" };
 
 export function StreamingCommunitySettings({
   credentials,
@@ -25,24 +20,20 @@ export function StreamingCommunitySettings({
 }: SourceSettingsProps) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<string | null>(null);
+  const couch = credentials ?? unpaired;
   const available = connected && canManage && !!credentials;
   const page = useQuery({
-    ...streamingCommunityQuery(credentials ?? empty),
+    ...streamingCommunityQuery(couch),
     enabled: available,
   });
   const site = draft ?? page.data?.origin ?? "";
   const saving = useMutation({
     mutationFn: (origin: string) =>
-      apiSend<{ origin: string }>(
-        credentials!,
-        "/api/settings/streamingcommunity",
-        { origin }
-      ),
+      apiSend<{ origin: string }>(couch, "/api/settings/streamingcommunity", {
+        origin,
+      }),
     onSuccess: (value) => {
-      queryClient.setQueryData(
-        streamingCommunityQuery(credentials!).queryKey,
-        value
-      );
+      queryClient.setQueryData(streamingCommunityQuery(couch).queryKey, value);
       setDraft(null);
     },
   });

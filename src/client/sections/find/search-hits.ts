@@ -2,6 +2,7 @@ import { Predicate } from "effect";
 
 import { artShape, type ArtShape } from "@/art-shape";
 import { mediaSubtitle } from "@/components/MediaContext";
+import { canPress } from "@/components/RowMenu";
 import { collectionSubtitle, metaLine } from "@/media-caption";
 import { searchRelevance } from "@/search";
 import { formatDay, formatRuntime } from "@/time-format";
@@ -105,14 +106,13 @@ export function pressPlays(hit: SearchHit): SearchHit {
     catalogues.includes(hit.source)
   )
     return hit;
-  const play = hit.actions.find(
-    (action) =>
-      ["Play", "Play all", "Continue"].includes(action.label) && action.run
-  );
+  const play = hit.actions
+    .filter(canPress)
+    .find(({ label }) => ["Play", "Play all", "Continue"].includes(label));
   if (!play) return hit;
   return {
     ...hit,
-    primary: { label: play.label, run: play.run!, disabled: play.disabled },
+    primary: { label: play.label, run: play.run, disabled: play.disabled },
     actions: [
       {
         label: hit.primary.label,

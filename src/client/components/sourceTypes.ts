@@ -1,4 +1,4 @@
-export type SourceCredentials = { origin: string; token: string };
+type SourceCredentials = { origin: string; token: string };
 
 export type SourceSettingsProps = {
   credentials: SourceCredentials | null;
@@ -6,4 +6,5 @@ export type SourceSettingsProps = {
   canManage: boolean;
 };
 
-export type SourceKind = "radio" | "streaming-community" | "iptv";
+export const sourceKinds = ["radio", "streaming-community", "iptv"] as const;
+export type SourceKind = (typeof sourceKinds)[number];

@@ -50,7 +50,8 @@ export function Shelf({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Tiles that come or go change how far it reaches.
   }, [children]);
   const advance = (direction: number) => {
-    const element = row.current!;
+    const element = row.current;
+    if (!element) return;
     const gutter = parseFloat(getComputedStyle(element).paddingLeft);
     element.scrollBy({
       left: direction * (element.clientWidth - 2 * gutter),

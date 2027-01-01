@@ -57,11 +57,16 @@ function ListSkeleton() {
 
 export function PastedList({
   url,
+  target,
   quality,
   onDone,
   ...props
-}: Props & { url: string; quality: VideoQuality; onDone: () => void }) {
-  const target = linkTarget(url)!;
+}: Props & {
+  url: string;
+  target: NonNullable<ReturnType<typeof linkTarget>>;
+  quality: VideoQuality;
+  onDone: () => void;
+}) {
   const credentials = props.origin && props.token ? props : null;
   const list = usePastedList(credentials, url, target);
   const { summary } = useSourceList({

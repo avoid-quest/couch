@@ -123,11 +123,7 @@ export function ContentBreadcrumb({
   crumbs.forEach((crumb, index) => {
     crumb.children = children(
       crumb,
-      index < crumbs.length - 1
-        ? crumbs[index + 1]!.url
-        : player
-          ? undefined
-          : url
+      crumbs[index + 1]?.url ?? (player ? undefined : url)
     );
   });
   const middle = crumbs.length > 2 ? crumbs.slice(1, -1) : [];
@@ -189,7 +185,7 @@ export function ContentBreadcrumb({
   };
   const collapsed = middle.slice(0, hidden);
   const shown = collapsed.length
-    ? [crumbs[0]!, ...crumbs.slice(1 + collapsed.length)]
+    ? crumbs.toSpliced(1, collapsed.length)
     : crumbs;
   const leading = "leading-8 touch:leading-11";
   return (

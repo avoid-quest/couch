@@ -12,7 +12,7 @@ export function QuitAppSettings({
   host: boolean;
   couch: string;
 }) {
-  const quitting = useMutation({ mutationFn: () => couchApp!.quit!() });
+  const quitting = useMutation({ mutationFn: async () => couchApp?.quit?.() });
   if (!couchApp?.quit) return null;
   return (
     <SettingsRow

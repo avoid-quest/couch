@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 
-import type { ApiCredentials } from "@/api/client";
+import { type ApiCredentials, unpaired } from "@/api/client";
 import { providerPageQuery } from "@/api/providers";
 import { radioSearchQuery } from "@/api/radio";
 import { hasOnlySound } from "@/art-shape";
@@ -44,7 +44,7 @@ export function usePastedList(
 ) {
   const page = useQuery({
     ...providerPageQuery(
-      credentials ?? { origin: "", token: "" },
+      credentials ?? unpaired,
       target?.provider ?? "youtube",
       {
         url: pastedPage(url, target),
@@ -72,11 +72,7 @@ export function useLinkStation(
 ) {
   const station = target?.shape === "station";
   const stations = useQuery({
-    ...radioSearchQuery(
-      credentials ?? { origin: "", token: "" },
-      "avoid radio",
-      ""
-    ),
+    ...radioSearchQuery(credentials ?? unpaired, "avoid radio", ""),
     enabled: !!credentials && station,
   });
   if (!station || (!stations.data && !stations.isError)) return;
@@ -108,7 +104,7 @@ export function useChannelLive(
 ) {
   const channel = target?.provider === "twitch" && !!twitchChannelLogin(url);
   const query = useQuery({
-    ...providerPageQuery(credentials ?? { origin: "", token: "" }, "twitch", {
+    ...providerPageQuery(credentials ?? unpaired, "twitch", {
       url,
     }),
     enabled: !!credentials && channel,

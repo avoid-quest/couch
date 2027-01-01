@@ -3,7 +3,6 @@ import {
   useRef,
   useState,
   type ComponentProps,
-  type CSSProperties,
   type ReactNode,
 } from "react";
 
@@ -107,14 +106,12 @@ export function BigPicture({
       data-big={form}
       data-low={low || undefined}
       className={cn("big", className)}
-      style={
-        {
-          "--art-ratio": ratio,
-          "--crop": crop ? Math.max(crop.across, crop.down) : 1,
-          "--shade": shade(glare.title, 82),
-          "--shade-top": shade(glare.top, 105),
-        } as CSSProperties
-      }
+      style={{
+        "--art-ratio": ratio,
+        "--crop": crop ? Math.max(crop.across, crop.down) : 1,
+        "--shade": shade(glare.title, 82),
+        "--shade-top": shade(glare.top, 105),
+      }}
     >
       <div ref={ref} aria-hidden="true" className="contents">
         <div

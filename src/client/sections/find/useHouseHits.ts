@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useMemo } from "react";
 
-import { apiSend } from "@/api/client";
+import { apiSend, unpaired } from "@/api/client";
 import { forLaterQuery, loadForLater } from "@/api/for-later";
 import { useHidden } from "@/api/hidden";
 import { identifiedSongsQuery } from "@/api/identified-songs";
@@ -103,7 +103,7 @@ function useActs() {
   const details = useDetailNavigation();
   const navigate = useNavigate();
   const { play } = usePlayOn();
-  const api = credentials ?? { origin: "", token: "" };
+  const api = credentials ?? unpaired;
   const removals = useRemovals(api);
   const { isHidden, hide } = useHidden(api, connected);
   const now = {

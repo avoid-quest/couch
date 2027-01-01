@@ -1,14 +1,13 @@
 import { Button } from "@avoid.quest/ui";
 import { useMutation } from "@tanstack/react-query";
 
-import { apiSend } from "@/api/client";
+import { apiSend, unpaired } from "@/api/client";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { Problem } from "@/components/Problem";
 import { SettingsRow } from "@/components/SettingsRow";
 
 import {
   interfaceSizes,
-  type InterfaceSize,
   type TvAppearance,
 } from "../../../../shared/appearance";
 import { usePreviewSeconds } from "../../../interface-size";
@@ -35,16 +34,23 @@ export function TvInterfaceSize({
   previewOnly?: boolean;
 }) {
   const seconds = usePreviewSeconds(appearance);
+  const { preview } = appearance;
   const mutation = useMutation({
     mutationFn: ({ path, input }: { path: string; input: object }) =>
-      apiSend(credentials!, `/api/appearance${path}`, input, "POST", 10_000),
+      apiSend(
+        credentials ?? unpaired,
+        `/api/appearance${path}`,
+        input,
+        "POST",
+        10_000
+      ),
   });
   const pending = mutation.isPending;
   const change = (path: string, input: object) => {
     if (credentials && !pending) mutation.mutate({ path, input });
   };
   const canWrite = connected && !pending;
-  const previewing = !!appearance.preview && seconds > 0;
+  const shownPreview = seconds > 0 ? preview : null;
   const countdown = `Reverting in ${seconds} s.`;
 
   return (
@@ -58,7 +64,7 @@ export function TvInterfaceSize({
             : "Try a size, then confirm within 20 seconds."
         }
         problem={
-          !previewing && (
+          !shownPreview && (
             <Problem
               what="Couldn't change the text size."
               error={mutation.error}
@@ -69,18 +75,14 @@ export function TvInterfaceSize({
         <ChoiceGroup
           label="TV interface size"
           value={String(
-            seconds || !appearance.preview
-              ? appearance.size
-              : appearance.confirmedSize
+            seconds || !preview ? appearance.size : appearance.confirmedSize
           )}
           options={sizeChoices}
           disabled={!canWrite}
-          onValueChange={(size) =>
-            change("", { size: Number(size) as InterfaceSize })
-          }
+          onValueChange={(size) => change("", { size: Number(size) })}
         />
       </SettingsRow>
-      {previewing && (
+      {shownPreview && (
         <SettingsRow
           role="status"
           label={previewOnly ? countdown : "Keep this size?"}
@@ -92,18 +94,14 @@ export function TvInterfaceSize({
         >
           <Button
             disabled={!canWrite}
-            onClick={() =>
-              change("/confirm", { previewId: appearance.preview!.id })
-            }
+            onClick={() => change("/confirm", { previewId: shownPreview.id })}
           >
             Keep
           </Button>
           <Button
             variant="secondary"
             disabled={!canWrite}
-            onClick={() =>
-              change("/cancel", { previewId: appearance.preview!.id })
-            }
+            onClick={() => change("/cancel", { previewId: shownPreview.id })}
           >
             Revert
           </Button>
