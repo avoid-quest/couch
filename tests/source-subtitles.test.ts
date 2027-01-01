@@ -1,10 +1,13 @@
 import { afterEach, expect, mock, test } from "bun:test";
 
+import { ControllerError } from "../src/server/devices";
 import {
   createSubtitles,
   sourceSubtitle,
   subtitleSizeLimit,
 } from "../src/server/subtitles";
+import type { PlayerState } from "../src/shared/protocol";
+import { standIn } from "./values.fixture";
 
 const upstream = "https://subtitles.example/captions.srt";
 const address = () => new URL(sourceSubtitle(upstream), "http://couch.local");
@@ -87,4 +90,32 @@ test("source subtitles stop a chunked download at the byte limit before decoding
   expect((await subtitles.serve(address())).status).toBe(502);
   expect(canceled).toBe(true);
   expect(pulls).toBeLessThanOrEqual(4);
+});
+
+const refuse = (): void => {
+  throw new ControllerError("This device is no longer paired.", 401);
+};
+test("who may not add a subtitle file is refused before it is read, and again once it is", async () => {
+  const attach = mock();
+  const own = createSubtitles(
+    () => standIn<PlayerState>({ status: "playing" }),
+    attach
+  );
+  const send = async (authorize: () => void) => {
+    const upload = new Request(
+      "http://couch/api/subtitles?playbackId=film&name=film.srt",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: cue,
+      }
+    );
+    const { status } = await own.handle(upload, authorize);
+    return { status, isRead: upload.bodyUsed };
+  };
+  expect(await send(refuse)).toEqual({ status: 401, isRead: false });
+  const allow = mock(refuse).mockImplementationOnce(() => {});
+  expect(await send(allow)).toEqual({ status: 401, isRead: true });
+  expect(attach).not.toHaveBeenCalled();
+  expect(await send(() => {})).toEqual({ status: 200, isRead: true });
 });

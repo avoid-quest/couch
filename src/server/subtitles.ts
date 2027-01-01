@@ -65,6 +65,7 @@ export function createSubtitles(
         );
       pending++;
       try {
+        authorize();
         const bytes = await readProviderBytes(
           new Response(request.body, { headers: request.headers }),
           subtitleSizeLimit,
