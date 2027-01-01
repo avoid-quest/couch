@@ -127,6 +127,7 @@ export async function draw(part: ReactNode, first: Around = {}) {
             <SessionGateContext
               value={standIn<SessionGateValue>({
                 connected: true,
+                credentials,
                 ...around.gate,
               })}
             >
@@ -151,6 +152,7 @@ export async function draw(part: ReactNode, first: Around = {}) {
       };
       await render();
     },
+    readAgain: () => act(() => client.invalidateQueries()),
     async [Symbol.asyncDispose]() {
       await act(async () => {
         root.unmount();
@@ -182,11 +184,15 @@ const implied: Record<string, string> = {
 };
 const nameOf = (element: Element) => {
   const by = element.getAttribute("aria-labelledby")?.split(" ") ?? [];
+  const named = [
+    ...by.map((id) => document.getElementById(id)),
+    ...document.querySelectorAll(`label[for="${element.id}"]`),
+  ];
   return (
     element.getAttribute("aria-label") ??
-    (by.length
-      ? by.map((id) => document.getElementById(id)?.textContent).join(" ")
-      : element.textContent)
+    (named.length ? named : [element])
+      .map((words) => words?.textContent)
+      .join(" ")
   ).trim();
 };
 export const all = (role: string) => [
@@ -204,6 +210,11 @@ export const doing = (work: () => void) =>
     work();
     await Promise.resolve();
   });
+export const frame = () => {
+  const { promise, resolve } = Promise.withResolvers<number>();
+  requestAnimationFrame(resolve);
+  return act(() => promise);
+};
 const fire = (element: HTMLElement, type: string) =>
   element.dispatchEvent(
     new MouseEvent(type, { bubbles: true, cancelable: true })
