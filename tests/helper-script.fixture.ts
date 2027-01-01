@@ -4,11 +4,11 @@ import type { ChildProcess, SpawnOptions } from "node:child_process";
 
 export function runHelperScript(script: string) {
   const processes: {
-    spawn(
+    spawn: (
       file: string,
       args: readonly string[],
       options: SpawnOptions
-    ): ChildProcess;
+    ) => ChildProcess;
   } = childProcess;
   const spawn = processes.spawn;
   return spyOn(processes, "spawn").mockImplementation((file, args, options) =>

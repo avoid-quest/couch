@@ -203,9 +203,8 @@ void test(
       const links = screens.map((client) => present(client.load()).source),
         [saved, receiving, watching] = links as [string, string, string];
       assert.equal(new Set(links).size, 3, "each screen has its own link");
-      screens.forEach((client, index) =>
-        assert.ok(present(links[index]).includes(`/${client.id}/`))
-      );
+      for (const [index, client] of screens.entries())
+        assert.ok(present(links[index]).includes(`/${client.id}/`));
       for (const link of links)
         assert.deepEqual(
           await newest(link).then(({ playlist, status }) => [playlist, status]),

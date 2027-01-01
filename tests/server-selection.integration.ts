@@ -29,8 +29,8 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
-import { textIn, present, closed, listening, never } from "./values.fixture";
-import { withState } from "./whole-state.fixture";
+import { present, closed, listening, never } from "./values.fixture";
+import { onMessage } from "./whole-state.fixture";
 
 const hostId = "h".repeat(43),
   phoneId = "p".repeat(43),
@@ -86,11 +86,7 @@ async function fixture(
       sequence = 0;
     const ready = Promise.withResolvers<void>();
     socket.once("error", ready.reject);
-    socket.onmessage = (event) => {
-      const message = withState(
-        socket,
-        JSON.parse(textIn(event.data)) as ServerMessage
-      );
+    onMessage(socket, (message) => {
       if (message.type === "state") {
         state = message.state;
         ready.resolve();
@@ -99,7 +95,7 @@ async function fixture(
         pending.get(message.requestId)?.(message);
         pending.delete(message.requestId);
       }
-    };
+    });
     await ready.promise;
     return {
       socket,
@@ -374,16 +370,11 @@ void test("what each of a Device's tabs queues is told apart", async () => {
     await until(() => present(tabs[0]).state.queue.length === 2);
     assert.deepEqual(
       present(tabs[0])
-        .state.queue.map((entry) => [
-          entry.id,
-          entry.addedBy?.deviceId,
-          entry.addedBy?.tab,
-        ])
+        .state.queue.map(
+          ({ id, addedBy }) => `${id} ${addedBy?.deviceId} ${addedBy?.tab}`
+        )
         .toSorted(),
-      [
-        ["0", phoneId, "first"],
-        ["1", phoneId, "second"],
-      ]
+      [`0 ${phoneId} first`, `1 ${phoneId} second`]
     );
   } finally {
     await f.close();
@@ -2205,7 +2196,7 @@ void test("a command that names its Playback reaches it, whatever the window loo
       level: 40,
     });
     await until(() => devicesOf(elsewhere)?.length === 2);
-    assert.deepEqual(devicesOf(elsewhere), [phoneId, speakerId].sort());
+    assert.deepEqual(devicesOf(elsewhere), [phoneId, speakerId].toSorted());
     assert.deepEqual(devicesOf(inView), [hostId]);
     assert.equal(f.phone.state.playback, inView);
 

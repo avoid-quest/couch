@@ -11,7 +11,7 @@ import WebSocket from "ws";
 
 import { certificate } from "../src/server/certificate";
 import { afterResponse, serve } from "../src/server/http";
-import { firstOf } from "./values.fixture";
+import { firstOf, textIn } from "./values.fixture";
 
 type Mode = "plain" | "shared-http" | "shared-https";
 const modes: Mode[] = ["plain", "shared-http", "shared-https"];
@@ -235,7 +235,9 @@ for (const mode of modes) {
         Promise.try(() => {
           if (new URL(asked.url).pathname === "/custom")
             upgrade((socket) => {
-              socket.on("message", (data) => socket.send(`custom:${data}`));
+              socket.on("message", (data) =>
+                socket.send(`custom:${textIn(data)}`)
+              );
               socket.once("close", () => {
                 customCloses++;
                 customClosed.resolve();
@@ -325,7 +327,7 @@ for (const mode of modes) {
         request(socket, path, extra, method);
         if (body) socket.write(body);
         const text = await response;
-        assert.match(text, new RegExp(`^HTTP/1.1 ${status}`));
+        assert.match(text, new RegExp(`^HTTP/1.1 ${status}`, "u"));
         if (method === "HEAD") assert.equal(text.split("\r\n\r\n")[1], "");
         socket.destroy();
       }

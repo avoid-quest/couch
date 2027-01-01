@@ -10,6 +10,30 @@ import type { HistoryItem } from "../src/shared/viewing";
 import { present, standIn, bodyOf } from "./values.fixture";
 
 const mediaId = `media:${"a".repeat(64)}`;
+async function read(store: Store, query = ""): Promise<HistoryItem[]> {
+  const catalog = createCatalog({
+    radio: {} as Parameters<typeof createCatalog>[0]["radio"],
+    viewing: {
+      store,
+      continuing: createContinue({ store }),
+      session: standIn<Viewing>({
+        state: {
+          activeProfile: { id: "household", name: "Household" },
+          queue: [],
+          currentEntryId: null,
+        },
+      }),
+    },
+  });
+  const response = await catalog.handle(
+    new Request(`http://couch.local/api/progress/history${query}`),
+    false
+  );
+  assert.equal(response.status, 200);
+  const { items } = await bodyOf<{ items: HistoryItem[] }>(response);
+  return items;
+}
+
 async function history(
   source: string,
   kind?: QueueEntry["kind"],
@@ -43,30 +67,6 @@ async function history(
   } finally {
     store.close();
   }
-}
-
-async function read(store: Store, query = ""): Promise<HistoryItem[]> {
-  const catalog = createCatalog({
-    radio: {} as Parameters<typeof createCatalog>[0]["radio"],
-    viewing: {
-      store,
-      continuing: createContinue({ store }),
-      session: standIn<Viewing>({
-        state: {
-          activeProfile: { id: "household", name: "Household" },
-          queue: [],
-          currentEntryId: null,
-        },
-      }),
-    },
-  });
-  const response = await catalog.handle(
-    new Request(`http://couch.local/api/progress/history${query}`),
-    false
-  );
-  assert.equal(response.status, 200);
-  const { items } = await bodyOf<{ items: HistoryItem[] }>(response);
-  return items;
 }
 
 const urlOf = async (played: Promise<HistoryItem>) => {

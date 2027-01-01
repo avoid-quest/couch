@@ -159,6 +159,11 @@ test("paired controllers can read release notes but cannot maintain media tools"
 
 test("malformed versions and target IDs never reach the native updater", async () => {
   let calls = 0;
+  const change = () =>
+    Promise.try(() => {
+      calls++;
+      return state;
+    });
   for (const [path, body] of [
     ["/api/updates/install", { version: "0.3.1;reboot" }],
     ["/api/updates/channel", { channel: "nightly" }],
@@ -169,11 +174,7 @@ test("malformed versions and target IDs never reach the native updater", async (
         updateSettings(
           request(path, body),
           () => identity("administrator"),
-          () =>
-            Promise.try(() => {
-              calls++;
-              return state;
-            })
+          change
         )
       )
     ).toBe(400);
@@ -230,12 +231,10 @@ test("malformed release strings in native replies cannot reach remote settings",
       },
     },
   ]) {
-    const result = updates
-      .request({ op: "read" })
-      .catch((error) => error as Error);
+    const result = updates.request({ op: "read" });
     updates.receive({ requestId: id, state: invalid as UpdateState });
-    expect(((await result) as Error).message).toBe(
-      "Couch's updater didn't respond. Try again."
+    await expect(result).rejects.toThrow(
+      new Error("Couch's updater didn't respond. Try again.")
     );
   }
 });

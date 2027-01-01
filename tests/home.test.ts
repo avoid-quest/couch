@@ -56,14 +56,14 @@ function house() {
     bring: (rows: HomeRow[], arranged = true, pairedAt = 0) =>
       ask("/api/home/bring", { home: { rows, arranged } }, pairedAt),
     ask,
-    close: home.close,
+    close: () => home.close(),
   };
 }
 const later = Date.UTC(2100, 0, 1);
 
 test("the first arranged Home gives the house its order, and every show anybody added comes along", async () => {
   const home = house();
-  const phone = [...defaultHomeRows].reverse().toSpliced(2, 0, blob);
+  const phone = defaultHomeRows.toReversed().toSpliced(2, 0, blob);
   const laptop = [
     present(defaultHomeRows[0]),
     kexp,
@@ -191,8 +191,13 @@ test("two people who edit at once each keep what they did, also to one row", asy
   home.close();
 });
 
+const after = (rows: HomeRow[], changes: readonly HomeChange[]) => {
+  let changed = rows;
+  for (const change of changes) changed = changeRows(changed, change);
+  return changed;
+};
 const undone = (start: HomeRow[], mine: HomeChange[], theirs: HomeChange[]) =>
-  [...mine, ...theirs, ...undoOf(start, mine)].reduce(changeRows, start);
+  after(start, [...mine, ...theirs, ...undoOf(start, mine)]);
 const start: HomeRow[] = [
   { id: "continue", shown: true },
   blob,
@@ -221,26 +226,22 @@ test.each([
       { id: "raiplay", shown: false },
       { remove: "animesaturn" },
     ];
-    expect(undone(start, [...mine], theirs)).toEqual(
-      theirs.reduce(changeRows, start)
-    );
+    expect(undone(start, [...mine], theirs)).toEqual(after(start, theirs));
   }
 );
 
 test("Undo leaves alone what somebody changed again since", () => {
   const named: HomeChange[] = [{ id: blob.id, name: "Il Blob" }];
   const again: HomeChange[] = [{ id: blob.id, name: "Blob, ogni sera" }];
-  expect(undone(start, named, again)).toEqual(again.reduce(changeRows, start));
+  expect(undone(start, named, again)).toEqual(after(start, again));
   const hid: HomeChange[] = [{ id: blob.id, shown: false }];
-  expect(undone(start, named, hid)).toEqual(hid.reduce(changeRows, start));
+  expect(undone(start, named, hid)).toEqual(after(start, hid));
 });
 
 test("Undo of a move or of Reset leaves a row where somebody else put it since", () => {
   const moved: HomeChange[] = [{ id: "sources", after: [] }];
   const elsewhere: HomeChange[] = [{ id: "sources", after: ["radio"] }];
-  expect(undone(start, moved, elsewhere)).toEqual(
-    elsewhere.reduce(changeRows, start)
-  );
+  expect(undone(start, moved, elsewhere)).toEqual(after(start, elsewhere));
   const under: HomeChange[] = [{ add: kexp, after: ["sources"] }];
   expect(
     ids(undone(start, moved, under)).filter((id) => id !== kexp.id)

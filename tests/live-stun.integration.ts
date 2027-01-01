@@ -126,9 +126,9 @@ void test(
     process.env.COUCH_LAN_INTERFACE = present(lan).name;
     process.env.COUCH_LAN_ADDRESS = present(lan).address;
     const hostToken = "h".repeat(64);
-    let hub: Awaited<ReturnType<typeof createHub>> | undefined;
-    t.after(async () => {
-      await hub?.close();
+    const undo = new AsyncDisposableStack();
+    t.after(() => undo.disposeAsync());
+    undo.defer(async () => {
       if (previousInterface === undefined)
         delete process.env.COUCH_LAN_INTERFACE;
       else process.env.COUCH_LAN_INTERFACE = previousInterface;
@@ -136,7 +136,7 @@ void test(
       else process.env.COUCH_LAN_ADDRESS = previousAddress;
       await rm(directory, { recursive: true, force: true });
     });
-    hub = await createHub({
+    const hub = await createHub({
       databasePath: join(directory, "couch.sqlite"),
       hostToken,
       hostname: "127.0.0.1",
@@ -144,10 +144,11 @@ void test(
       managedLan: true,
       remoteControlEnabled: true,
     });
+    undo.defer(() => hub.close());
     const client = createSocket("udp4");
     try {
       const connection = () =>
-        fetch(`${present(hub).origin}/api/live/ice-servers`, {
+        fetch(`${hub.origin}/api/live/ice-servers`, {
           headers: { Authorization: `Bearer ${hostToken}` },
         }).then((response) => response.json());
       let servers = await connection();

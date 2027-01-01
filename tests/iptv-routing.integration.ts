@@ -31,14 +31,13 @@ import { executableName, nodeExecutables } from "./executable.fixture";
 import { resultOk } from "./hub-authority.fixture";
 import {
   urlOf,
-  textIn,
   bodyOf,
   present,
   closed,
   listening,
   statusOf,
 } from "./values.fixture";
-import { withState, type WholeMessage } from "./whole-state.fixture";
+import { onMessage, type WholeMessage } from "./whole-state.fixture";
 
 async function until(predicate: () => boolean, timeout = 3_000) {
   const deadline = Date.now() + timeout;
@@ -245,11 +244,7 @@ async function fixture(raw = false) {
     >();
     let state: SessionState | undefined,
       sequence = 0;
-    socket.on("message", (bytes) => {
-      const message = withState(
-        socket,
-        JSON.parse(textIn(bytes)) as ServerMessage
-      );
+    onMessage(socket, (message) => {
       messages.push(message);
       if (message.type === "state") state = message.state;
       if (message.type === "result") {

@@ -190,9 +190,9 @@ test("LYL's residents for a style list every past episode of their shows once, n
   );
   expect(dates.every(Number.isFinite)).toBe(true);
   expect(dates).toEqual(dates.toSorted((a, b) => b - a));
-  expect(page.items.map((item) => item.collection?.index)).toEqual([
-    ...Array(44).keys(),
-  ]);
+  expect(page.items.map((item) => item.collection?.index)).toEqual(
+    Array.from({ length: 44 }, (_, index) => index)
+  );
   expect(page.items[0]).toMatchObject({
     provider: "archives",
     kind: "media",

@@ -32,7 +32,7 @@ import type {
   ProviderItem,
   ProviderPage,
 } from "../src/shared/providers";
-import { present, standIn, statusOf, bodyOf } from "./values.fixture";
+import { present, standIn, statusOf, bodyOf, jsonIn } from "./values.fixture";
 
 type Browse = NonNullable<Parameters<typeof createProviders>[0]["browse"]>;
 
@@ -772,7 +772,7 @@ void test("the last advertised page preserves every occurrence through route par
     for (const item of page.items) {
       const context = present(item.collection);
       const route = readCollectionSearch(
-        JSON.parse(
+        jsonIn<Record<string, unknown>>(
           JSON.stringify({ provider: "youtube", url: item.url, context })
         )
       );

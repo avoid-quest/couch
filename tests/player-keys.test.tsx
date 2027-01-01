@@ -39,7 +39,7 @@ Object.assign(globalThis, {
   document: page,
   Element: Place,
   HTMLElement: Place,
-  requestAnimationFrame: (callback: () => void) => callback(),
+  requestAnimationFrame: (draw: () => void) => draw(),
   window: {
     addEventListener: (_type: string, listener: typeof onKey) =>
       (onKey = listener),

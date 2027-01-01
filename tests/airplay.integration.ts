@@ -40,13 +40,13 @@ import type {
 import { resultRefused, resultOk } from "./hub-authority.fixture";
 import {
   urlOf,
-  textIn,
   present,
   never,
   statusOf,
   bodyOf,
+  textIn,
 } from "./values.fixture";
-import { withState, type WholeMessage } from "./whole-state.fixture";
+import { onMessage, type WholeMessage } from "./whole-state.fixture";
 
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const hasFfmpeg =
@@ -221,7 +221,7 @@ async function fixture(
     let pending = "";
     socket.setEncoding("utf8");
     socket.on("data", (chunk) => {
-      pending += chunk;
+      pending += textIn(chunk);
       const index = pending.indexOf("\n");
       if (index < 0 || fakes.some((fake) => fake.send === send)) return;
       fakes.push({
@@ -305,11 +305,7 @@ async function fixture(
       >();
     let state: SessionState | undefined,
       sequence = 0;
-    socket.on("message", (data) => {
-      const message = withState(
-        socket,
-        JSON.parse(textIn(data)) as ServerMessage
-      );
+    onMessage(socket, (message) => {
       messages.push(message);
       if (message.type === "state") state = message.state;
       if (message.type === "result") {
@@ -941,13 +937,13 @@ void test(
     const offsetMs = Date.now() - performance.now();
     const errors: number[] = [],
       chunks: { at: number; end: number }[] = [];
-    let start: number | undefined;
+    let start = 0;
     await hear((timestampUs, bytes) => {
       chunks.push({
         at: timestampUs,
         end: timestampUs + (bytes.length / 4 / 48_000) * 1e6,
       });
-      if (start === undefined) return;
+      if (!start) return;
       const levels = Array.from({ length: bytes.length / 4 }, (_, index) =>
         Math.round(bytes.readInt16LE(index * 4) / 100)
       );

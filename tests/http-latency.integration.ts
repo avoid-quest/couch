@@ -277,7 +277,7 @@ async function soundServer(t: TestContext) {
     core,
     port: server.port,
     taken,
-    connect(scheme: "ws" | "wss", device: string) {
+    connect: (scheme: "ws" | "wss", device: string) => {
       const socket = new WebSocket(
         `${scheme}://127.0.0.1:${server.port}/${device}`,
         {

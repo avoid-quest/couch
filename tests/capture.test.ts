@@ -254,8 +254,8 @@ test("capture preparation never grants another origin, frame, camera or app wind
 test("cancel, expiry and navigation revoke display selections", async () => {
   for (const revoke of [
     (h: ReturnType<typeof harness>) => h.capture.prepare(null),
-    (h: ReturnType<typeof harness>) => h.expire(),
-    (h: ReturnType<typeof harness>) => h.capture.clear(),
+    (h: ReturnType<typeof harness>) => Promise.try(() => h.expire()),
+    (h: ReturnType<typeof harness>) => Promise.try(() => h.capture.clear()),
   ]) {
     const h = harness();
     await h.capture.sources();

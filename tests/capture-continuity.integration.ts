@@ -27,7 +27,7 @@ for (const lost of [1, 50])
       pcm: Buffer[] = [];
     const source = createScheduledCapture(
       () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
-      (error) => errors.push(error)
+      (failure) => errors.push(failure)
     );
     t.after(() => source.close());
     source.subscribe((event) => {
@@ -72,9 +72,13 @@ void test(
         generation: number;
       }[] = [];
     let generation = 0;
+    const made = (wire: string) =>
+      output.filter(
+        (chunk) => chunk.generation === generation && chunk.wire === wire
+      );
     const source = createScheduledCapture(
       () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
-      (error) => errors.push(error)
+      (failure) => errors.push(failure)
     );
     t.after(() => source.close());
     source.subscribe((event) => {
@@ -106,21 +110,11 @@ void test(
       await until(
         () =>
           errors.length > 0 ||
-          ["pcm", "opus"].every(
-            (wire) =>
-              output.filter(
-                (chunk) =>
-                  chunk.generation === generation && chunk.wire === wire
-              ).length >= 80
-          )
+          (made("pcm").length >= 80 && made("opus").length >= 80)
       );
       assert.deepEqual(errors, []);
-      const pcm = output.filter(
-        (chunk) => chunk.generation === generation && chunk.wire === "pcm"
-      );
-      const opus = output.filter(
-        (chunk) => chunk.generation === generation && chunk.wire === "opus"
-      );
+      const pcm = made("pcm");
+      const opus = made("opus");
       assert.ok(pcm.length && opus.length);
       assert.ok(
         opus.every((chunk) => chunk.duration === 5_000),
@@ -171,7 +165,7 @@ void test("a relaxed capture sends the relaxed decoder's 60 ms Opus and 100 ms P
     output: { wire: string; duration: number }[] = [];
   const source = createScheduledCapture(
     () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
-    (error) => errors.push(error),
+    (failure) => errors.push(failure),
     undefined,
     true
   );
@@ -323,7 +317,7 @@ for (const [sampleRate, relaxed] of [
       let encoder: ChildProcess | undefined;
       const source = createScheduledCapture(
         () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
-        (error) => errors.push(error),
+        (failure) => errors.push(failure),
         (child) => (encoder = child),
         relaxed
       );
@@ -341,19 +335,21 @@ for (const [sampleRate, relaxed] of [
       );
       let sequence = 0;
       const capture = (blocks: number) => {
-        for (; sequence < blocks; sequence++)
+        for (; sequence < blocks; sequence++) {
+          const first = sequence * frames;
           source.write({
             generation: "held",
             sequence,
-            samplePosition: sequence * frames,
+            samplePosition: first,
             capturedAtUs: Math.round(sequence * blockUs),
             sampleRate,
             channels: 2,
             pcm: Float32Array.from(
               { length: frames * 2 },
-              (_, i) => (sequence * frames + (i >> 1)) / sampleRate / 20
+              (_, i) => (first + (i >> 1)) / sampleRate / 20
             ),
           });
+        }
       };
       capture(12);
       await until(() => reached(8));
@@ -432,7 +428,7 @@ void test(
     let sequence = 0;
     const source = createScheduledCapture(
       () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
-      (error) => errors.push(error),
+      (failure) => errors.push(failure),
       (child) => {
         child.kill("SIGSTOP");
         t.after(() => child.kill("SIGKILL"));
@@ -536,7 +532,7 @@ for (const [when, sampleRate, atStart, twice] of [
       let read: number | undefined;
       const source = createScheduledCapture(
         () => Promise.resolve(process.env.COUCH_TEST_FFMPEG ?? "ffmpeg"),
-        (error) => errors.push(error)
+        (failure) => errors.push(failure)
       );
       source.subscribe((event) => {
         if (event.type === "chunk") stamps.push(event.at);
@@ -547,7 +543,7 @@ for (const [when, sampleRate, atStart, twice] of [
         acceptCaptureUpload(
           socket,
           (packet) => source.write(packet),
-          (error) => errors.push(error)
+          (failure) => errors.push(failure)
         );
         if (atStart)
           socket.on("message", (data) => {

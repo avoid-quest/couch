@@ -190,7 +190,7 @@ void test(
       "startup and daily selection only check compatibility"
     );
     const using = await useHelper("ffmpeg");
-    t.after(using.release);
+    t.after(() => using.release());
     const items = await f.check();
     assert.deepEqual(
       items.map((item) => [item.version, item.status, item.origin]),
@@ -392,7 +392,7 @@ void test(
     const items = await f.check();
     assert.ok(items.some((item) => item.name === "ffmpeg"));
     assert.ok(
-      !items.some((item) => String(item.name) === "yt-dlp"),
+      !items.map((item): string => item.name).includes("yt-dlp"),
       "the updater lists no yt-dlp"
     );
     const deadline = Date.now() + 5_000;

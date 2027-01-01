@@ -53,9 +53,9 @@ void test(
           : Promise.resolve(new Response(""))
     );
     const hostToken = "h".repeat(64);
-    let hub: Awaited<ReturnType<typeof createHub>> | undefined;
-    t.after(async () => {
-      await hub?.close();
+    const undo = new AsyncDisposableStack();
+    t.after(() => undo.disposeAsync());
+    undo.defer(async () => {
       t.mock.restoreAll();
       syncBuiltinESMExports();
       if (previous === undefined) delete process.env.COUCH_LAN_INTERFACE;
@@ -64,17 +64,18 @@ void test(
       else process.env.COUCH_LAN_ADDRESS = previousAddress;
       await rm(directory, { recursive: true, force: true });
     });
-    hub = await createHub({
+    const hub = await createHub({
       managedLan: true,
       databasePath: join(directory, "couch.sqlite"),
       hostToken,
       port: 0,
     });
+    undo.defer(() => hub.close());
     const port = hub.server.port,
       automatic = `https://couch.example.home.arpa:${port}`,
       suggestion = `http://couch.example.home.arpa:${port}`;
     const settings = (domain?: string, origin?: string) =>
-      fetch(`${present(hub).origin}/api/settings/origin-domain`, {
+      fetch(`${hub.origin}/api/settings/origin-domain`, {
         method: domain === undefined ? "GET" : "POST",
         headers: {
           Authorization: `Bearer ${hostToken}`,

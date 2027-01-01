@@ -48,7 +48,7 @@ sockets.on("connection", (socket) =>
       arrivals.push(performance.timeOrigin + performance.now());
       return true;
     },
-    (error) => console.error("ingest", error)
+    (failure) => process.stderr.write(`ingest ${failure}\n`)
   )
 );
 server.listen(0, "127.0.0.1");
@@ -111,8 +111,8 @@ async function run(inMain: boolean) {
       present(arrivals[i - 1]) < end + 100
     )
       gap = Math.max(gap, present(arrivals[i]) - present(arrivals[i - 1]));
-  console.log(
-    `${inMain ? "reader in main" : "reader process"}: ${arrivals.length} packets, main blocked ${end - start} ms, largest gap ${gap.toFixed(1)} ms`
+  process.stdout.write(
+    `${inMain ? "reader in main" : "reader process"}: ${arrivals.length} packets, main blocked ${end - start} ms, largest gap ${gap.toFixed(1)} ms\n`
   );
   return gap;
 }
@@ -126,7 +126,9 @@ try {
     (await run(false)) < 50,
     "a blocked main doesn't stop the reader process's upload"
   );
-  console.log("PASS: blocking main doesn't stop a native input's upload");
+  process.stdout.write(
+    "PASS: blocking main doesn't stop a native input's upload\n"
+  );
 } finally {
   for (const socket of sockets.clients) socket.terminate();
   const ready = Promise.withResolvers<void>();

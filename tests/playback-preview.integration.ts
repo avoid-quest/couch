@@ -19,8 +19,8 @@ import type {
 } from "../src/shared/protocol";
 import { resultOk, resultRefused } from "./hub-authority.fixture";
 import { publicSite } from "./public-site.fixture";
-import { textIn, present, statusOf } from "./values.fixture";
-import { withState, type WholeMessage } from "./whole-state.fixture";
+import { present, statusOf } from "./values.fixture";
+import { onMessage, type WholeMessage } from "./whole-state.fixture";
 
 const until = async (check: () => boolean) => {
   const end = Date.now() + 5000;
@@ -54,16 +54,16 @@ void test("hls: a controller without media reads the current preview; private, r
       file: string,
       args: string[],
       options: object,
-      callback: (...args: unknown[]) => void
+      done: (...args: unknown[]) => void
     ) =>
       versions.has(file)
         ? execFile(
             process.execPath,
             ["-e", `console.log(${JSON.stringify(versions.get(file))})`],
             options,
-            callback
+            done
           )
-        : execFile(file, args, options, callback)
+        : execFile(file, args, options, done)
   );
   let extractions = 0,
     failExtraction = false,
@@ -110,7 +110,7 @@ void test("hls: a controller without media reads the current preview; private, r
   });
   const sockets: WebSocket[] = [];
   t.after(async () => {
-    sockets.forEach((socket) => socket.terminate());
+    for (const socket of sockets) socket.terminate();
     await hub.close();
     t.mock.restoreAll();
     syncBuiltinESMExports();
@@ -130,11 +130,7 @@ void test("hls: a controller without media reads the current preview; private, r
       string,
       (message: Extract<ServerMessage, { type: "result" }>) => void
     >();
-    socket.on("message", (data) => {
-      const message = withState(
-        socket,
-        JSON.parse(textIn(data)) as ServerMessage
-      );
+    onMessage(socket, (message) => {
       messages.push(message);
       if (message.type === "state") state = message.state;
       if (message.type === "result") pending.get(message.requestId)?.(message);
@@ -238,7 +234,7 @@ void test("hls: a controller without media reads the current preview; private, r
     "Failed quality change retains the same lazy metadata"
   );
   failExtraction = false;
-  const timeout = AbortSignal.timeout,
+  const timeout = AbortSignal.timeout.bind(AbortSignal),
     deadlines: AbortController[] = [];
   const deadlineMock = t.mock.method(AbortSignal, "timeout", (ms: number) => {
     if (ms !== 30_000) return timeout(ms);
@@ -253,9 +249,8 @@ void test("hls: a controller without media reads the current preview; private, r
   await until(() => tv.state.player.playbackId !== previousId);
   playbackId = present(tv.state.player.playbackId);
   assert.ok(deadlines.length > 0);
-  deadlines.forEach((remote) =>
-    remote.abort(new DOMException("Resolution deadline", "TimeoutError"))
-  );
+  for (const remote of deadlines)
+    remote.abort(new DOMException("Resolution deadline", "TimeoutError"));
   deadlineMock.mock.restore();
   assert.equal(
     await statusOf(read()),

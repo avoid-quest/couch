@@ -41,7 +41,8 @@ void test("multiple adapters and addresses resolve consistently without configur
   };
   assert.equal(selectLan(inventory).address, a.address);
   assert.equal(
-    selectLan(Object.fromEntries(Object.entries(inventory).reverse())).address,
+    selectLan(Object.fromEntries(Object.entries(inventory).toReversed()))
+      .address,
     a.address
   );
   assert.equal(selectLan(inventory, "Ethernet 2").address, b.address);

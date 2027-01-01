@@ -105,7 +105,7 @@ for (const state of ["unloaded", "failed", "active"])
         );
         assert.match(
           present(diagnostics[0]),
-          new RegExp(`cursor.*${exitCode}`, "i")
+          new RegExp(`cursor.*${exitCode}`, "iu")
         );
       } finally {
         child.kill("SIGTERM");

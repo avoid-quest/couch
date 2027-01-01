@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test, spyOn } from "bun:test";
 
 import * as Sentry from "@sentry/node";
 
@@ -187,8 +187,7 @@ test("Main reports its own errors to Sentry redacted, and leaves the page's to t
   reportAppErrors((component, message) =>
     reports.push(`${component}: ${message}`)
   );
-  const error = console.error;
-  console.error = () => {};
+  const quiet = spyOn(console, "error").mockImplementation(() => {});
   try {
     logAppError(
       "update",
@@ -196,7 +195,7 @@ test("Main reports its own errors to Sentry redacted, and leaves the page's to t
     );
     logAppError("renderer", "host=localhost: Uncaught Error: synthetic");
   } finally {
-    console.error = error;
+    quiet.mockRestore();
     reportAppErrors(undefined);
   }
   expect(reports).toEqual(["update: Couldn't download cdn.example"]);
@@ -263,8 +262,7 @@ test("a reported playback failure names neither the device nor a network address
       flush: () => Promise.resolve(true),
     }),
   });
-  const log = console.log;
-  console.log = () => {};
+  const quiet = spyOn(console, "log").mockImplementation(() => {});
   try {
     logPlaybackError(
       "playback-1",
@@ -280,7 +278,7 @@ test("a reported playback failure names neither the device nor a network address
     );
     await Sentry.flush(1000);
   } finally {
-    console.log = log;
+    quiet.mockRestore();
     await Sentry.close();
   }
   expect(sent).toHaveLength(2);
@@ -302,13 +300,14 @@ test("an error nobody expected says by file and line where it arose, and names n
     "    at C:\\Users\\Anna Lee\\Couch\\main.js:90:12",
     "    at start (/home/anna/couch/build/main.mjs:3:4)",
   ].join("\n");
-  const warn = console.warn,
-    logged: string[] = [];
-  console.warn = (...parts) => void logged.push(parts.join(" "));
+  const logged: string[] = [];
+  const warning = spyOn(console, "warn").mockImplementation(
+    (...parts) => void logged.push(parts.join(" "))
+  );
   try {
     logCrash("Synced sound", error);
   } finally {
-    console.warn = warn;
+    warning.mockRestore();
   }
   expect(logged[0]).not.toMatch(/anna|lee/iu);
   expect(logged[0]).toMatch(

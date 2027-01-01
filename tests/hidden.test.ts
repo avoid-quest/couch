@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test, spyOn } from "bun:test";
 
 import { ControllerError } from "../src/server/devices";
 import { createHidden } from "../src/server/hidden";
@@ -151,10 +151,12 @@ test("an item rule hides that item; a word hides any title, subtitle, creator or
 });
 
 test("a word rule matches the same on a device in any locale", async () => {
-  const real = String.prototype.toLocaleLowerCase;
-  String.prototype.toLocaleLowerCase = function (this: string) {
-    return real.call(this, "tr");
-  };
+  const turkish = spyOn(
+    String.prototype,
+    "toLocaleLowerCase"
+  ).mockImplementation(function (this: string) {
+    return this.replaceAll("I", "ı").replaceAll("İ", "i").toLowerCase();
+  });
   const hidden = createHidden({ databasePath: ":memory:", onChange: () => {} });
   try {
     const response = await hidden.handle(
@@ -172,7 +174,7 @@ test("a word rule matches the same on a device in any locale", async () => {
       })
     ).toBe(true);
   } finally {
-    String.prototype.toLocaleLowerCase = real;
+    turkish.mockRestore();
     hidden.close();
   }
 });

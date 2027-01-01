@@ -66,12 +66,12 @@ for (const intent of ["live", "relaxed"] as const)
         minBufferMs: 150,
       });
       player.onAudioData = (chunk) => chunks.push(chunk);
-      let capture: { stop(): void } | undefined;
-      t.after(async () => {
-        capture?.stop();
-        player.disconnect("user_request");
+      const undo = new AsyncDisposableStack();
+      t.after(() => undo.disposeAsync());
+      undo.defer(async () => {
         await f.close();
       });
+      undo.defer(() => player.disconnect("user_request"));
       resultOk(
         await host.command({
           type: "publishLive",
@@ -107,7 +107,9 @@ for (const intent of ["live", "relaxed"] as const)
           Math.sin((2 * Math.PI * 440 * position) / 48000) *
           (channel ? -1 : 1)
       );
-      capture = input;
+      undo.defer(async () => {
+        await input.stop();
+      });
       await until(() => chunks.length > 5);
       assert.equal(player.currentFormat?.codec, "pcm");
       assert.equal(present(chunks[0]).sampleRate, 48000);

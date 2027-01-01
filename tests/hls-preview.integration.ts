@@ -9,14 +9,10 @@ import WebSocket from "ws";
 
 import { createHub } from "../src/server/hub";
 import { openStore } from "../src/server/store";
-import type {
-  Action,
-  ServerMessage,
-  SessionState,
-} from "../src/shared/protocol";
+import type { Action, SessionState } from "../src/shared/protocol";
 import { publicSite } from "./public-site.fixture";
-import { urlOf, textIn, bodyOf, present, statusOf } from "./values.fixture";
-import { withState, type WholeMessage } from "./whole-state.fixture";
+import { urlOf, bodyOf, present, statusOf } from "./values.fixture";
+import { onMessage, type WholeMessage } from "./whole-state.fixture";
 
 const declaration =
   '#EXT-X-IMAGE-STREAM-INF:BANDWIDTH=10,RESOLUTION=160x90,CODECS="jpeg",URI="images.m3u8"\n';
@@ -92,11 +88,7 @@ for (const mode of ["vod", "live", "absent"])
     });
     const messages: WholeMessage[] = [];
     let state: SessionState | undefined;
-    socket.on("message", (data) => {
-      const message = withState(
-        socket,
-        JSON.parse(textIn(data)) as ServerMessage
-      );
+    onMessage(socket, (message) => {
       messages.push(message);
       if (message.type === "state") state = message.state;
     });

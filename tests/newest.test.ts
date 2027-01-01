@@ -87,7 +87,7 @@ function couch(
       return look();
     },
     pass: (ms: number) => void (time += ms),
-    close: newest.close,
+    close: () => newest.close(),
   };
 }
 

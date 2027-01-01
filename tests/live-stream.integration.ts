@@ -5,6 +5,7 @@ import { access } from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { promisify } from "node:util";
 
 import { WebSocket, WebSocketServer } from "ws";
 
@@ -14,15 +15,12 @@ import { textIn, present, closed, statusOf } from "./values.fixture";
 const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
 const hasFfmpeg =
   spawnSync(ffmpeg, ["-version"], { stdio: "ignore" }).status === 0;
-const run = (args: string[]) => {
-  const { promise, resolve, reject } = Promise.withResolvers<Buffer>();
-  execFile(
-    ffmpeg,
-    args,
-    { encoding: "buffer", maxBuffer: 8 * 1024 * 1024 },
-    (error, stdout) => (error ? reject(error) : resolve(stdout))
-  );
-  return promise;
+const run = async (args: string[]) => {
+  const { stdout } = await promisify(execFile)(ffmpeg, args, {
+    encoding: "buffer",
+    maxBuffer: 8 * 1024 * 1024,
+  });
+  return stdout;
 };
 const decodedFrames = (input: Buffer) => {
   const decoded = spawnSync(

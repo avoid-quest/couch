@@ -15,8 +15,8 @@ import type {
   ServerMessage,
   SessionState,
 } from "../src/shared/protocol";
-import { urlOf, textIn, present } from "./values.fixture";
-import { withState, type WholeMessage } from "./whole-state.fixture";
+import { urlOf, present } from "./values.fixture";
+import { onMessage, type WholeMessage } from "./whole-state.fixture";
 
 export async function until(predicate: () => boolean) {
   const deadline = Date.now() + 5_000;
@@ -73,11 +73,7 @@ export async function authorityFixture(
       sequence = 0;
     const ready = Promise.withResolvers<void>();
     socket.once("error", ready.reject);
-    socket.on("message", (data) => {
-      const message = withState(
-        socket,
-        JSON.parse(textIn(data)) as ServerMessage
-      );
+    onMessage(socket, (message) => {
       messages.push(message);
       if (message.type === "state") {
         state = message.state;

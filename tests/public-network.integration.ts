@@ -7,6 +7,7 @@ import net, { type LookupFunction, type AddressInfo } from "node:net";
 import { Readable } from "node:stream";
 import { test, type TestContext } from "node:test";
 import tls from "node:tls";
+import { promisify } from "node:util";
 
 import { isSourceError } from "@avoid.quest/sources";
 
@@ -319,24 +320,21 @@ function transport(t: TestContext, route: (call: Call) => Spec) {
     (options: { host: string; lookup: LookupFunction }) => {
       const socket = new net.Socket();
       lookup = options.lookup;
-      const resolve: LookupFunction = net.isIP(options.host)
-        ? (host, _options, callback) =>
-            callback(null, "93.184.216.34", net.isIP(host))
-        : options.lookup;
-      resolve(options.host, { all: false }, (error, address) => {
-        if (error) return void socket.destroy(error);
-        assert.equal(address, "93.184.216.34");
-        void listening.then(() =>
-          socket.connect(
-            (server.address() as AddressInfo).port,
-            "127.0.0.1",
-            () => {
-              protocols.set(present(socket.localPort), protocol);
-              if (protocol === "https:") socket.emit("secureConnect");
-            }
-          )
-        );
-      });
+      const arrive = async () => {
+        if (!net.isIP(options.host))
+          assert.equal(
+            await promisify(options.lookup)(options.host, { all: false }),
+            "93.184.216.34"
+          );
+        await listening;
+        socket.connect((server.address() as AddressInfo).port, "127.0.0.1");
+        await once(socket, "connect");
+        protocols.set(present(socket.localPort), protocol);
+        if (protocol === "https:") socket.emit("secureConnect");
+      };
+      arrive().catch((reason: unknown) =>
+        socket.destroy(reason instanceof Error ? reason : undefined)
+      );
       return socket;
     };
   t.mock.method(net, "connect", connect("http:"));

@@ -656,10 +656,12 @@ test("a 12-hour video's playlist is relayed whole, while Core goes on with other
 test("a finished item's segment that fails twice is missing, and asking again for it says the load is stuck", async () => {
   const f = fixture();
   const segment = "https://media.example/1.ts";
-  const failures = (count: number) =>
+  const failures = (count: number) => {
+    let left = count;
     f.replies.set(segment, () =>
-      response(segment, "", count-- > 0 ? { status: 500 } : { status: 200 })
+      response(segment, "", left-- > 0 ? { status: 500 } : { status: 200 })
     );
+  };
   f.manifest(
     source,
     "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\n1.ts\n#EXT-X-ENDLIST\n"

@@ -28,7 +28,7 @@ const unit = (data: Buffer, trim?: number) =>
   Buffer.concat([
     Buffer.from([0x7f, trim === undefined ? 0xe0 : 0xf0]),
     Buffer.from([
-      ...Array<number>(Math.floor(data.length / 255)).fill(255),
+      ...Array.from({ length: Math.floor(data.length / 255) }, () => 255),
       data.length % 255,
     ]),
     trim === undefined

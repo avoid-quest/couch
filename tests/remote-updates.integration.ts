@@ -13,7 +13,8 @@ import type {
   UpdateState,
   UpdateTarget,
 } from "../src/shared/app-bridge";
-import { textIn, present, statusOf, bodyOf } from "./values.fixture";
+import type { ServerMessage } from "../src/shared/protocol";
+import { textIn, present, statusOf, bodyOf, jsonIn } from "./values.fixture";
 
 void test(
   "a phone administrator updates a Client TV through its paired WebSocket",
@@ -69,8 +70,8 @@ void test(
         `${hub.origin.replace("http:", "ws:")}/api/ws?token=${tv}&device=${"t".repeat(43)}&updates=1&tv=1`,
         { headers: { Origin: hub.origin } }
       );
-      socket.onmessage = (event) => {
-        const message = JSON.parse(textIn(event.data));
+      socket.on("message", (data) => {
+        const message = jsonIn<ServerMessage>(textIn(data));
         if (message.type !== "updates") return;
         tvActions.push(message.action);
         if (message.action.op === "install")
@@ -82,7 +83,7 @@ void test(
             state,
           })
         );
-      };
+      });
       const done = Promise.withResolvers<void>();
       present(socket).once("open", done.resolve);
       present(socket).once("error", done.reject);

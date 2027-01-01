@@ -206,23 +206,9 @@ void test(
   async (t) => {
     const ffmpeg = process.env.COUCH_TEST_FFMPEG ?? "ffmpeg";
     const directory = mkdtempSync(join(tmpdir(), "couch-routing-hls-"));
-    let fixture: Awaited<ReturnType<typeof liveFixture>> | undefined;
-    let client: SendspinClient | undefined;
-    let origin: ReturnType<typeof createServer> | undefined;
-    t.after(async () => {
-      try {
-        await client?.disconnect();
-        if (fixture)
-          assert.deepEqual(await fixture.close(), {
-            children: [],
-            workers: [],
-          });
-      } finally {
-        origin?.closeAllConnections();
-        if (origin) await closed(present(origin));
-        rmSync(directory, { recursive: true, force: true });
-      }
-    });
+    const undo = new AsyncDisposableStack();
+    t.after(() => undo.disposeAsync());
+    undo.defer(() => rmSync(directory, { recursive: true, force: true }));
     cp.execFileSync(ffmpeg, [
       "-v",
       "error",
@@ -294,7 +280,10 @@ void test(
         response.end(bytes);
       }
     });
-    origin = server;
+    undo.defer(() => {
+      server.closeAllConnections();
+      return closed(server);
+    });
     await listening(server);
     const address = server.address();
     assert.ok(address && typeof address === "object");
@@ -302,7 +291,9 @@ void test(
     const f = await liveFixture({
       media: { ffmpeg, recording: new Uint8Array() },
     });
-    fixture = f;
+    undo.defer(async () =>
+      assert.deepEqual(await f.close(), { children: [], workers: [] })
+    );
     const identity = present(f.identities[1]);
     const frames: Buffer[] = [];
     let received = 0;
@@ -325,7 +316,7 @@ void test(
         },
       }
     );
-    client = speaker;
+    undo.defer(() => speaker.disconnect());
     speaker.addAudioChunkListener((_timestamp, bytes) => {
       received += bytes.length;
       frames.push(Buffer.from(bytes));
@@ -351,6 +342,7 @@ void test(
         picture: true,
       })
     );
+    const hasHalted = () => !!release;
     for (const id of ["first", "next"]) {
       if (id === "next") {
         frames.length = 0;
@@ -366,7 +358,7 @@ void test(
           })
         );
       }
-      await until(() => !!release);
+      await until(hasHalted);
       await until(() => frames.length > 0);
       present(release)();
       const deadline = Date.now() + 15_000;

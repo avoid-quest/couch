@@ -199,7 +199,9 @@ class FixtureContext {
     return this.analyser;
   }
   private listeners: (() => void)[] = [];
-  stateChanged = () => this.listeners.forEach((listener) => listener());
+  stateChanged = () => {
+    for (const listener of this.listeners) listener();
+  };
   addEventListener(_type: string, listener: () => void) {
     this.listeners.push(listener);
   }
@@ -341,10 +343,9 @@ test("an error in a running Worker doesn't stop its player", () => {
   const player = live();
   const stopped: Error[] = [];
   player.onStopped = (reason) => stopped.push(reason);
-  const logged = console.error;
-  console.error = () => {};
+  const logged = spyOn(console, "error").mockImplementation(() => {});
   present(workers[0]).onerror({ message: "Uncaught TypeError" });
-  console.error = logged;
+  logged.mockRestore();
   expect(stopped).toEqual([]);
   player.destroy();
 });
@@ -568,13 +569,8 @@ test("Live's chunks go to the worklet at once, one after the other, and only wha
       expect.any(Number),
       expect.any(Number),
     ]);
-    const [, , third, fourth, fifth] = present(nodes[0]).frames as [
-      number,
-      number,
-      number,
-      number,
-      number,
-    ];
+    const [third = Number.NaN, fourth = Number.NaN, fifth = Number.NaN] =
+      present(nodes[0]).frames.slice(2);
     expect((fourth - third) / 48).toBeCloseTo(10.3, 1);
     expect(fifth - fourth).toBe(240);
     present(cores[0]).onStreamClear();
@@ -695,7 +691,7 @@ test("where no worklet plays well the page starts Live's sound itself, and none 
     starts.length = 0;
     send(10);
     expect(held).toHaveLength(1);
-    held.forEach((hear) => hear());
+    for (const hear of held) hear();
     held = undefined;
     expect(starts).toHaveLength(2);
     expect(seers.size).toBe(0);
@@ -1077,10 +1073,10 @@ test("a page that starts Live's sound itself finds it in the shared ring, with n
       await send(10);
       expect(starts).toHaveLength(2);
       document.visibilityState = "hidden";
-      seers.forEach((hear) => hear());
+      for (const hear of seers) hear();
       expect(starts).toHaveLength(2);
       document.visibilityState = "visible";
-      seers.forEach((hear) => hear());
+      for (const hear of seers) hear();
       expect(starts).toHaveLength(3);
       player.sampleLoss(true);
       await send(2000);

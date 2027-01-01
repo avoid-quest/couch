@@ -6,7 +6,7 @@ function field() {
   const lost: unknown[] = [];
   const asked: { text: string; answer: (error?: Error) => Promise<void> }[] =
     [];
-  const typed = createTypedText((error) => lost.push(error));
+  const typed = createTypedText((reason) => lost.push(reason));
   const onSave = (text: string) => {
     const { promise, resolve, reject } = Promise.withResolvers<void>();
     asked.push({

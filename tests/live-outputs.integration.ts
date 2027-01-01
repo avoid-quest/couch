@@ -180,8 +180,8 @@ void test(
       await until(() => other.state.playback === first && !!other.load());
       assert.equal(sharedPlaybacks(other).length, 1);
       assert.deepEqual(
-        receivers(other)?.sort(),
-        [f.receiver.id, other.id].sort()
+        receivers(other)?.toSorted(),
+        [f.receiver.id, other.id].toSorted()
       );
       for (const client of [f.receiver, other])
         assert.deepEqual(

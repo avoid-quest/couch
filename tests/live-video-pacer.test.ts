@@ -34,8 +34,8 @@ test("the pacer presents a lone first frame at the next display tick and release
     onmessage: undefined as unknown as (event: {
       data: unknown;
     }) => Promise<void>,
-    requestAnimationFrame(callback: () => void) {
-      tick = callback;
+    requestAnimationFrame(draw: () => void) {
+      tick = draw;
       return 1;
     },
     cancelAnimationFrame() {},

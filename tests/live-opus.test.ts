@@ -64,14 +64,13 @@ test("Live's Opus packets come out as the sound that went in, each at once and o
     packets = await encode(100, (frame, channel) =>
       channel ? 0 : note(frame)
     ),
-    { decode } = await loadOpusDecoder(),
+    decoder = await loadOpusDecoder(),
     sides = [new Float32Array(100 * frames), new Float32Array(100 * frames)];
-  packets.forEach((packet, i) =>
-    decode(packet).forEach((samples, side) => {
+  for (const [i, packet] of packets.entries())
+    for (const [side, samples] of decoder.decode(packet).entries()) {
       expect(samples).toHaveLength(frames);
       present(sides[side]).set(samples, i * frames);
-    })
-  );
+    }
   const behind = 120;
   let off = 0;
   for (let frame = 4800; frame < 100 * frames; frame++)

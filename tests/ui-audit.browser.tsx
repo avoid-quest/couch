@@ -418,10 +418,10 @@ export async function mountUiAudit(
   });
   let setClock!: (clock: PlaybackClock) => void;
   function Clock({ children }: PropsWithChildren) {
-    const [clock, update] = useState(emptyPlaybackClock);
-    setClock = update;
+    const [shown, setShown] = useState(emptyPlaybackClock);
+    setClock = setShown;
     return (
-      <PlaybackClockContext value={clock}>{children}</PlaybackClockContext>
+      <PlaybackClockContext value={shown}>{children}</PlaybackClockContext>
     );
   }
   const render = () =>

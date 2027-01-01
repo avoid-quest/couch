@@ -35,8 +35,9 @@ void test("TURN environment configuration is optional and requires a complete TU
   ]) {
     assert.throws(
       () => liveTurnFromEnvironment(environment),
-      (error) =>
-        error instanceof Error && !error.message.includes("fixture-credential")
+      (thrown) =>
+        thrown instanceof Error &&
+        !thrown.message.includes("fixture-credential")
     );
   }
 });

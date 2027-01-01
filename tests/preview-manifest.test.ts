@@ -105,7 +105,8 @@ test("VTT preserves actual fractional ranges, relative URLs, full images, crops 
       )
     );
     expect(origin.images).toHaveLength(images);
-    if (origin.metadata.kind !== "cues") throw new Error();
+    if (origin.metadata.kind !== "cues")
+      throw new Error("The preview has no cues.");
     expect(origin.metadata.cues).toHaveLength(cues);
     expect(origin.metadata.cues.at(-1)?.endSec).toBe(duration);
   }

@@ -17,7 +17,7 @@ const react = await import("react");
 void mock.module("react", () => ({
   ...react,
   useEffect: (effect: () => void | (() => void)) => effects.push(effect),
-  useEffectEvent: (callback: unknown) => callback,
+  useEffectEvent: (run: unknown) => run,
 }));
 await loadDeviceId();
 const here = deviceId();
@@ -31,6 +31,87 @@ const audience: PlaybackControls = {
   subtitleDelay: false,
   leave: true,
 };
+function fixture(): ClientSessionState {
+  const outputs = [{ deviceId: here, picture: false, sound: true }];
+  return standIn<ClientSessionState>({
+    playback: "session",
+    controlling: "tv",
+    outputs,
+    devices: [
+      { id: here, name: "Phone", online: true, volume: 27, muted: false },
+      {
+        id: "tv",
+        name: "TV",
+        online: true,
+        sharing: { audio: true, video: true },
+        volume: 91,
+        muted: true,
+      },
+    ],
+    controls: audience,
+    playbacks: [
+      {
+        id: "session",
+        title: "Concert",
+        liveSourceId: "source",
+        mode: "live",
+        plays: "sound",
+        delivery: "scheduled",
+        status: "playing",
+        outputs,
+      },
+    ],
+    liveSources: [
+      {
+        id: "source",
+        name: "Publisher · Audio input",
+        metadata: { title: "Concert" },
+        deviceId: "publisher",
+        kind: "microphone",
+        video: false,
+        audio: true,
+        intent: "live",
+      },
+    ],
+    queue: [
+      {
+        id: "entry",
+        title: "Concert",
+        source: "live:source",
+        liveSourceId: "source",
+        endless: true,
+      },
+      {
+        id: "next",
+        title: "Next",
+        source: "web:https://example.com/movie",
+        duration: 300,
+      },
+    ],
+    currentEntryId: "entry",
+    player: {
+      playbackId: "load-generation",
+      status: "playing",
+      seekable: true,
+      speed: 1.25,
+      volume: 91,
+      error: null,
+      audioDelay: 0.3,
+      subtitleDelay: 0.4,
+      tracks: [
+        {
+          id: "captions",
+          index: 0,
+          kind: "subtitle",
+          label: "English",
+          language: "en",
+          selected: true,
+        },
+      ],
+    },
+  });
+}
+
 let state = fixture();
 const run = (action: Action) =>
   Promise.try(() => {
@@ -122,87 +203,6 @@ const { KeyboardShortcuts } =
 const { useMediaSession } = await import("../src/client/session/media-session");
 const { useLiveSourceHits } =
   await import("../src/client/sections/find/useLiveSourceHits");
-
-function fixture(): ClientSessionState {
-  const outputs = [{ deviceId: here, picture: false, sound: true }];
-  return standIn<ClientSessionState>({
-    playback: "session",
-    controlling: "tv",
-    outputs,
-    devices: [
-      { id: here, name: "Phone", online: true, volume: 27, muted: false },
-      {
-        id: "tv",
-        name: "TV",
-        online: true,
-        sharing: { audio: true, video: true },
-        volume: 91,
-        muted: true,
-      },
-    ],
-    controls: audience,
-    playbacks: [
-      {
-        id: "session",
-        title: "Concert",
-        liveSourceId: "source",
-        mode: "live",
-        plays: "sound",
-        delivery: "scheduled",
-        status: "playing",
-        outputs,
-      },
-    ],
-    liveSources: [
-      {
-        id: "source",
-        name: "Publisher · Audio input",
-        metadata: { title: "Concert" },
-        deviceId: "publisher",
-        kind: "microphone",
-        video: false,
-        audio: true,
-        intent: "live",
-      },
-    ],
-    queue: [
-      {
-        id: "entry",
-        title: "Concert",
-        source: "live:source",
-        liveSourceId: "source",
-        endless: true,
-      },
-      {
-        id: "next",
-        title: "Next",
-        source: "web:https://example.com/movie",
-        duration: 300,
-      },
-    ],
-    currentEntryId: "entry",
-    player: {
-      playbackId: "load-generation",
-      status: "playing",
-      seekable: true,
-      speed: 1.25,
-      volume: 91,
-      error: null,
-      audioDelay: 0.3,
-      subtitleDelay: 0.4,
-      tracks: [
-        {
-          id: "captions",
-          index: 0,
-          kind: "subtitle",
-          label: "English",
-          language: "en",
-          selected: true,
-        },
-      ],
-    },
-  });
-}
 
 type Props = {
   children?: ReactNode;
@@ -579,8 +579,8 @@ test("Live owns Media Session without a queued item, its controls do nothing, an
     position: undefined as MediaPositionState | undefined,
     setActionHandler: (
       action: string,
-      callback: MediaSessionActionHandler | null
-    ) => handlers.set(action, callback),
+      handler: MediaSessionActionHandler | null
+    ) => handlers.set(action, handler),
     setPositionState(position?: MediaPositionState) {
       this.position = position;
     },

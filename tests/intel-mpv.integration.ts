@@ -101,7 +101,7 @@ for (const scenario of scenarios)
       }
     );
     t.after(() => {
-      timers.forEach(clearInterval);
+      for (const timer of timers) clearInterval(timer);
       t.mock.restoreAll();
       syncBuiltinESMExports();
       for (const [name, value] of Object.entries(original)) {
@@ -140,17 +140,16 @@ for (const scenario of scenarios)
         path: string,
         args: string[],
         options: childProcess.ExecFileOptionsWithStringEncoding,
-        callback: (
+        done: (
           error: childProcess.ExecException | null,
           stdout: string,
           stderr: string
         ) => void
       ) => {
-        if (path !== "/usr/bin/sw_vers")
-          return exec(path, args, options, callback);
+        if (path !== "/usr/bin/sw_vers") return exec(path, args, options, done);
         assert.deepEqual(args, ["-productVersion"]);
         queueMicrotask(() =>
-          callback(
+          done(
             scenario.os
               ? null
               : Object.assign(new Error("sw_vers unavailable"), { cmd: path }),
