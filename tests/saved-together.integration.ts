@@ -149,7 +149,7 @@ test("everything Select can hold goes with one request and comes back with one U
   });
   assert.equal(unknown.status, 410);
 
-  const [first, second, third] = before.later.map(present);
+  const [first, second, third] = before.later;
   assert.ok(first && second && third);
   const again = crypto.randomUUID();
   await ask("/api/saved/remove", {

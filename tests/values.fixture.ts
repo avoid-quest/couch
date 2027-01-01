@@ -1,4 +1,9 @@
-import type { LookupAddress } from "node:dns";
+import type {
+  LookupAddress,
+  LookupAllOptions,
+  LookupOneOptions,
+  LookupOptions,
+} from "node:dns";
 import type { lookup } from "node:dns/promises";
 
 import type {
@@ -34,15 +39,31 @@ export function standIn<Whole>(parts: {
 export function lookupOf(
   addressesOf: (name: string) => string[]
 ): typeof lookup {
-  return (name: string): Promise<LookupAddress[] & LookupAddress> => {
-    const [first, ...rest] = addressesOf(name).map((address) => ({
-      address,
-      family: 4,
-    }));
-    return first
-      ? Promise.resolve(Object.assign([first, ...rest], first))
-      : Promise.reject(new Error(`getaddrinfo ENOTFOUND ${name}`));
-  };
+  function answer(
+    name: string,
+    options: LookupAllOptions
+  ): Promise<LookupAddress[]>;
+  function answer(
+    name: string,
+    options?: LookupOneOptions | number | null
+  ): Promise<LookupAddress>;
+  function answer(
+    name: string,
+    options: LookupOptions
+  ): Promise<LookupAddress | LookupAddress[]>;
+  function answer(name: string, options?: LookupOptions | number | null) {
+    const all = addressesOf(name).map((address) => ({ address, family: 4 }));
+    const [first] = all;
+    if (!first)
+      return Promise.reject(
+        Object.assign(new Error(`getaddrinfo ENOTFOUND ${name}`), {
+          code: "ENOTFOUND",
+        })
+      );
+    const wantsAll = typeof options === "object" && options?.all;
+    return Promise.resolve(wantsAll ? all : first);
+  }
+  return answer;
 }
 
 export function progressOf(
