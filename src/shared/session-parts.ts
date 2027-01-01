@@ -32,7 +32,8 @@ export function applyEdit(before: string, edit: Edit) {
 
 export function createMessageReader() {
   const texts = new Map<string, string>();
-  return (text: string): ServerMessage => {
+  return (received: string): ServerMessage => {
+    let text = received;
     let message = JSON.parse(text) as ServerMessage;
     if (message.type === "edit") {
       text = applyEdit(texts.get(message.part)!, message.edit);

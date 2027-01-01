@@ -281,12 +281,12 @@ export function createRadio({
   };
 
   function refreshPlaylist(
-    id: string,
+    asked: string,
     authorize = () => {}
   ): Promise<RadioPlaylist> {
     authorize();
-    const playlist = requirePlaylist(id);
-    id = playlist.id;
+    const playlist = requirePlaylist(asked);
+    const { id } = playlist;
     const pending = refreshes.get(id);
     if (pending) return pending.promise;
     const controller = new AbortController();
@@ -406,6 +406,40 @@ export function createRadio({
     };
   }
 
+  async function readAvoidShows(
+    stations: RadioStation[],
+    result: Record<string, RadioGuide>
+  ) {
+    let answered = false;
+    const add = (
+      current: RadioStation,
+      { programme, programmes }: RadioShows
+    ) => {
+      if (!programme && !programmes.length) return false;
+      if (!answered) result[current.id] = { programmes, live: programme };
+      return answered;
+    };
+    const waiting = new Set(stations);
+    const inTurn = createTurns();
+    const reads = Promise.all(
+      stations.map(async (current) => {
+        await inTurn();
+        const live = current.tvgId
+          ? await liveMetadata.get(current.tvgId)
+          : null;
+        waiting.delete(current);
+        return live !== null && add(current, live);
+      })
+    );
+    await Promise.race([reads, sleep(SLOW_STATION_MS)]);
+    for (const current of waiting)
+      if (current.tvgId) add(current, liveMetadata.known(current.tvgId));
+    answered = true;
+    void reads.then((late) => {
+      if (!closed && late.includes(true)) onChange();
+    });
+  }
+
   async function programmes(callerSignal?: AbortSignal) {
     const result: Record<string, RadioGuide> = {};
     const signal = AbortSignal.any([
@@ -422,36 +456,7 @@ export function createRadio({
           const source = sources[index++]!;
           const stations = sourceStations(source.id);
           if (source.id === avoidRadioPlaylistId) {
-            let answered = false;
-            const add = (
-              current: RadioStation,
-              { programme, programmes }: RadioShows
-            ) => {
-              if (!programme && !programmes.length) return false;
-              if (!answered)
-                result[current.id] = { programmes, live: programme };
-              return answered;
-            };
-            const waiting = new Set(stations);
-            const inTurn = createTurns();
-            const reads = Promise.all(
-              stations.map(async (current) => {
-                await inTurn();
-                const live = current.tvgId
-                  ? await liveMetadata.get(current.tvgId)
-                  : null;
-                waiting.delete(current);
-                return live !== null && add(current, live);
-              })
-            );
-            await Promise.race([reads, sleep(SLOW_STATION_MS)]);
-            for (const current of waiting)
-              if (current.tvgId)
-                add(current, liveMetadata.known(current.tvgId));
-            answered = true;
-            void reads.then((late) => {
-              if (!closed && late.includes(true)) onChange();
-            });
+            await readAvoidShows(stations, result);
             continue;
           }
           const schedule = await guides.get(source, stations);
@@ -511,13 +516,10 @@ export function createRadio({
         })
       );
     },
-    async search({
-      q = "",
-      countrycode = "",
-    }: { q?: string; countrycode?: string } = {}) {
+    async search(asked: { q?: string; countrycode?: string } = {}) {
       assertOpen();
-      q = q.trim();
-      countrycode = countrycode.trim().toUpperCase();
+      const q = (asked.q ?? "").trim();
+      const countrycode = (asked.countrycode ?? "").trim().toUpperCase();
       if (q.length > 100 || !/^(?:[A-Z]{2})?$/.test(countrycode))
         throw new RadioError(
           "Use a station name of up to 100 characters and a two-letter country code."
@@ -566,10 +568,10 @@ export function createRadio({
       }
       return result;
     },
-    async getStation(id: string): Promise<RadioStation> {
+    async getStation(asked: string): Promise<RadioStation> {
       assertOpen();
-      if (!uuid.test(id)) throw new RadioError("Invalid radio station ID.");
-      id = id.toLowerCase();
+      if (!uuid.test(asked)) throw new RadioError("Invalid radio station ID.");
+      const id = asked.toLowerCase();
       const row = known(id);
       if (row) return station(JSON.parse(row.station));
       for (const { stations, expires } of [...cache.values()].reverse()) {
@@ -649,8 +651,8 @@ export function createRadio({
     async addPlaylist(
       {
         name,
-        url,
-        guideUrl: explicitGuide,
+        url: link,
+        guideUrl: guideLink,
       }: { name: string; url: string; guideUrl?: string | null },
       authorize = () => {}
     ): Promise<RadioPlaylist> {
@@ -663,14 +665,14 @@ export function createRadio({
         /[\u0000-\u001f\u007f]/.test(name)
       )
         throw new RadioError("Use a name with 1 to 200 characters.");
-      const parsed = httpUrl(typeof url === "string" ? url.trim() : url);
+      const parsed = httpUrl(typeof link === "string" ? link.trim() : link);
       if (!parsed)
         throw new RadioError(
           "Enter a link that starts with http:// or https://, without a name or password in it."
         );
       const canonical = new URL(parsed);
       canonical.hash = "";
-      url = canonical.href;
+      const url = canonical.href;
       const id = radioId(`playlist:${url}`);
       if (
         id !== avoidRadioPlaylistId &&
@@ -684,8 +686,8 @@ export function createRadio({
         throw new RadioError(
           "Couch keeps up to 30 radio lists. Remove one first."
         );
-      if (typeof explicitGuide === "string" && !explicitGuide.trim())
-        explicitGuide = null;
+      let explicitGuide =
+        typeof guideLink === "string" && !guideLink.trim() ? null : guideLink;
       if (explicitGuide !== undefined && explicitGuide !== null) {
         try {
           explicitGuide = guideUrl(explicitGuide);

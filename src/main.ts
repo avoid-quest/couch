@@ -68,14 +68,16 @@ const hub = await createHub({
   remoteControlEnabled: !native,
   native,
   helperUpdates,
-  nativeDisplay: nativeDisplay.request,
+  nativeDisplay: (action) => nativeDisplay.request(action),
   ...(native
     ? {
-        nativeUpdates: nativeUpdates.request,
-        nativeTvMode: nativeTvMode.request,
+        nativeUpdates: (action) => nativeUpdates.request(action),
+        nativeTvMode: (enabled) => nativeTvMode.request(enabled),
       }
     : {}),
-  ...(bluetooth ? { nativeBluetooth: bluetooth.request } : {}),
+  ...(bluetooth
+    ? { nativeBluetooth: (action) => bluetooth.request(action) }
+    : {}),
   hostname: process.env.COUCH_HOST ?? "0.0.0.0",
   port: Number(process.env.COUCH_PORT ?? 4100),
   databasePath: join(dataDir, "couch.sqlite"),

@@ -84,6 +84,8 @@ function mapSourceError(error: SourceError): ExtractionError {
       if (error.maxBytes !== undefined && error.source !== "youtube")
         return new ExtractionError(PLAYLIST_TOO_LARGE);
       break;
+    case "NetworkError":
+      break;
   }
   return new ExtractionError("The website did not respond. Try again shortly.");
 }

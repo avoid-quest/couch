@@ -4,8 +4,7 @@ import { Context, Effect, Layer, ManagedRuntime } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 
 import { isAnimeUnityHost } from "../shared/animeunity";
-import { catalogueTransport } from "./providers/http";
-import { catalogueFetch } from "./providers/source";
+import { catalogueFetch, catalogueTransport } from "./providers/http";
 import { publicFetch } from "./public-network";
 
 const catalogue = Object.assign(catalogueFetch, {

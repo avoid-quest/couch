@@ -13,7 +13,7 @@ import type {
 } from "../shared/iptv";
 import type { PlaybackActor } from "../shared/protocol";
 import { json } from "./devices";
-import { useHelper } from "./helpers";
+import { useHelper as leaseHelper } from "./helpers";
 import { hlsPreview } from "./hls-preview";
 import {
   boundedBytes,
@@ -36,7 +36,7 @@ async function transport(
   signal: AbortSignal,
   hevc: boolean
 ): Promise<{ mpegts?: true; mpv?: true; hostMpv?: true }> {
-  const ffmpeg = await useHelper("ffmpeg");
+  const ffmpeg = await leaseHelper("ffmpeg");
   const probe = await new Promise<string>((resolve) => {
     try {
       execFile(
@@ -55,7 +55,7 @@ async function transport(
         ],
         { timeout: 10_000, signal },
         (_error, _stdout, stderr) => resolve(String(stderr))
-      ).once("close", ffmpeg.release);
+      ).once("close", () => ffmpeg.release());
     } catch (error) {
       ffmpeg.release();
       throw error;

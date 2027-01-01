@@ -113,6 +113,8 @@ function musicProvider(url: string) {
       return SoundCloud;
     case "mixcloud":
       return Mixcloud;
+    default:
+      return undefined;
   }
 }
 

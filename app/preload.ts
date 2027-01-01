@@ -37,8 +37,8 @@ if (captureId) {
 } else {
   if (!process.argv.includes("--couch-tv-presentation")) {
     let fullScreen = false;
-    const controls = (shown: boolean) => {
-      shown &&= !fullScreen && !document.fullscreenElement;
+    const controls = (wanted: boolean) => {
+      const shown = wanted && !fullScreen && !document.fullscreenElement;
       if (process.platform !== "darwin")
         document.documentElement.classList.toggle("wco", shown);
       else if (shown)

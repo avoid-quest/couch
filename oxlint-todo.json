@@ -263,7 +263,6 @@
     "src/server/providers/index.ts",
     "src/server/providers/raiplay.ts",
     "src/server/providers/soundcloud.ts",
-    "src/server/providers/source.ts",
     "src/server/providers/twitch.ts",
     "src/server/providers/video.ts",
     "src/server/providers/youtube.ts",
@@ -330,12 +329,6 @@
   "import/first": [
     "src/client/sections/shell/AppShell.tsx",
     "src/client/session/native-context.ts"
-  ],
-  "import/no-cycle": [
-    "src/server/hls-preview.ts",
-    "src/server/preview-manifest.ts",
-    "src/server/providers/source.ts",
-    "src/server/runtime.ts"
   ],
   "import/no-duplicates": [
     "app/main.ts",
@@ -473,12 +466,10 @@
     "src/server/newest.ts",
     "src/server/often-played.ts",
     "src/server/pass-through.ts",
-    "src/server/preview-manifest.ts",
     "src/server/providers/archives/index.ts",
     "src/server/providers/bandcamp-fans.ts",
     "src/server/providers/http.ts",
     "src/server/providers/raiplay.ts",
-    "src/server/providers/source.ts",
     "src/server/providers/video.ts",
     "src/server/radio.ts",
     "src/server/saved.ts",
@@ -632,9 +623,6 @@
     "app/main.ts",
     "src/client/session/live.ts",
     "src/client/session/update-batch.ts",
-    "src/server/providers/bandcamp-fans.ts",
-    "src/server/radio.ts",
-    "src/server/youtube-playback.ts",
     "tests/capture-continuity.integration.ts",
     "tests/history-selection.integration.ts",
     "tests/live-hider.test.ts",
@@ -645,20 +633,13 @@
   ],
   "no-param-reassign": [
     "app/native-input-process.ts",
-    "app/preload.ts",
     "src/client/detail-navigation.ts",
     "src/client/session/buffered.ts",
     "src/server/hub.ts",
-    "src/server/identify-song.ts",
     "src/server/pass-through.ts",
-    "src/server/playback-log.ts",
-    "src/server/playlists.ts",
-    "src/server/preview-manifest.ts",
-    "src/server/radio.ts",
     "src/server/scheduled-audio.ts",
     "src/server/session.ts",
     "src/server/source-preparation.ts",
-    "src/shared/session-parts.ts",
     "tests/public-media-relay.test.ts"
   ],
   "no-sequences": [
@@ -1385,7 +1366,6 @@
   ],
   "react/rules-of-hooks": [
     "src/server/helpers.ts",
-    "src/server/iptv.ts",
     "src/server/live-stream.ts",
     "src/server/scheduled-audio.ts",
     "src/server/ts-repack.ts",
@@ -2965,26 +2945,19 @@
   "typescript/switch-exhaustiveness-check": [
     "src/client/original-page.tsx",
     "src/client/session/live-feed.ts",
-    "src/server/kit-video-transport.ts",
-    "src/server/mpv.ts",
     "src/server/scheduled-audio.ts",
-    "src/server/session.ts",
-    "src/server/web-media.ts"
+    "src/server/session.ts"
   ],
   "typescript/unbound-method": [
     "app/live-output.ts",
-    "app/tray.ts",
-    "app/update.ts",
     "src/client/sections/settings/app/UpdatesPage.tsx",
     "src/client/session/live-player.ts",
     "src/client/session/live-sources.ts",
     "src/client/session/room-arrivals.ts",
     "src/client/session/sendspin.ts",
     "src/client/session/session.ts",
-    "src/main.ts",
     "src/server/helpers.ts",
     "src/server/hub.ts",
-    "src/server/iptv.ts",
     "src/server/live-stream.ts",
     "src/server/scheduled-audio.ts",
     "src/server/scheduled-capture.ts",

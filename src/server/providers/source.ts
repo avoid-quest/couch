@@ -7,7 +7,7 @@ import type { SoundCloud } from "@avoid.quest/sources/soundcloud";
 import { Effect } from "effect";
 
 import { animeSaturnPageUrl } from "../../shared/animesaturn";
-import { animeUnityPageUrl, isAnimeUnityHost } from "../../shared/animeunity";
+import { animeUnityPageUrl } from "../../shared/animeunity";
 import { movies123PageUrl } from "../../shared/movies123";
 import {
   providerPageSize,
@@ -16,66 +16,7 @@ import {
   type ProviderPage,
 } from "../../shared/providers";
 import { runtime } from "../runtime";
-import {
-  catalogueTransport,
-  label,
-  ProviderError,
-  providerItemId,
-} from "./http";
-
-export async function catalogueFetch(
-  input: string | URL | Request,
-  init?: RequestInit
-) {
-  const original = new URL(input instanceof Request ? input.url : input);
-  const method =
-    init?.method ?? (input instanceof Request ? input.method : "GET");
-  const move = isAnimeUnityHost(original.hostname) && method === "GET";
-  const options: RequestInit = {
-    ...init,
-    method,
-    credentials: "omit",
-    redirect: move ? "manual" : "error",
-  };
-  let url = original;
-  for (let hop = 0; ; hop++) {
-    const response = await catalogueTransport.fetch(
-      hop === 0 && input instanceof Request ? input : url.href,
-      options
-    );
-    const location = response.headers.get("location");
-    if (
-      !move ||
-      !location ||
-      ![301, 302, 303, 307, 308].includes(response.status)
-    ) {
-      if (url !== original && !response.url)
-        Object.defineProperty(response, "url", { value: url.href });
-      return response;
-    }
-    await response.body?.cancel();
-    const next = URL.parse(location, url);
-    if (
-      !next ||
-      hop >= 3 ||
-      next.protocol !== "https:" ||
-      next.port ||
-      next.username ||
-      next.password ||
-      !isAnimeUnityHost(next.hostname) ||
-      next.origin === url.origin ||
-      (next.href !== next.origin + "/" &&
-        next.pathname + next.search !== url.pathname + url.search)
-    )
-      throw new ProviderError(
-        "The website sent something Couch can't read. Try again."
-      );
-    options.headers = {};
-    url = new URL(next.origin);
-    url.pathname = original.pathname;
-    url.search = original.search;
-  }
-}
+import { label, ProviderError, providerItemId } from "./http";
 
 export const withPageCache = Effect.updateService(
   SourceRequestConfig,
