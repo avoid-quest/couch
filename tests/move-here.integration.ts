@@ -137,15 +137,16 @@ void test(
 const filmServer = async () => {
   let gate = Promise.resolve(),
     asked = 0;
-  const server = createServer(async (_request, response) => {
+  const server = createServer((_request, response) => {
     asked++;
-    await gate;
-    response.writeHead(206, {
-      "Content-Type": "video/mp4",
-      "Content-Range": "bytes 0-1/100000",
-      "Content-Length": 2,
+    void gate.then(() => {
+      response.writeHead(206, {
+        "Content-Type": "video/mp4",
+        "Content-Range": "bytes 0-1/100000",
+        "Content-Length": 2,
+      });
+      response.end("ok");
     });
-    response.end("ok");
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();

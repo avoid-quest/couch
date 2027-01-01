@@ -69,7 +69,7 @@ for (const codec of [AudioCodec.PCM, AudioCodec.OPUS])
       );
       t.after(async () => {
         group.close();
-        core.close();
+        await core.close();
         await Promise.all(clients.map((client) => client.disconnect()));
         await new Promise<void>((resolve) => sockets.close(() => resolve()));
         server.closeAllConnections();
@@ -377,7 +377,7 @@ async function heard(t: TestContext, directory: string, seconds: number) {
   );
   t.after(async () => {
     group.close();
-    core.close();
+    await core.close();
     await client.disconnect();
     await new Promise<void>((resolve) => sockets.close(() => resolve()));
     server.closeAllConnections();

@@ -527,7 +527,7 @@ void test("Pause and Play pressed while the next item is resolved hold for it", 
     }
   );
   const press = (paused: boolean) =>
-    session.command({
+    void session.command({
       type: "pause",
       playbackId: session.state.player.playbackId!,
       paused,

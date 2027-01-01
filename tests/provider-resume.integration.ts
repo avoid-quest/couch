@@ -402,7 +402,7 @@ for (const [when, startsAt, reported] of [
         seekable: true,
         ...changes,
       });
-    const play = () => session.command({ type: "play", entryId: "film" });
+    const play = () => void session.command({ type: "play", entryId: "film" });
     try {
       void session.command({ type: "enqueue", entry });
       store.saveProgress(

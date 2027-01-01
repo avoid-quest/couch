@@ -51,7 +51,7 @@ function fixture(t: TestContext) {
       return state!;
     },
     choose: (index = 1) =>
-      session.command({
+      void session.command({
         type: "track",
         playbackId: state!.player.playbackId!,
         kind: "audio",

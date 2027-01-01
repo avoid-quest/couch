@@ -91,7 +91,7 @@ void test(
       clearInterval(timer);
       bad?.terminate();
       group.close();
-      audio.close();
+      await audio.close();
       await healthy.disconnect();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     });
@@ -235,7 +235,7 @@ void test(
     t.after(async () => {
       clearInterval(timer);
       group.close();
-      audio.close();
+      await audio.close();
       await healthy.disconnect();
       sockets.close();
       await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -916,7 +916,7 @@ void test(
     t.after(async () => {
       clearInterval(timer);
       group.close();
-      audio.close();
+      await audio.close();
       await healthy.disconnect();
       await stalled.disconnect();
       sockets.close();
@@ -1555,7 +1555,7 @@ void test(
     t.after(async () => {
       clearInterval(timer);
       group.close();
-      audio.close();
+      await audio.close();
       await healthy.disconnect();
       await full.disconnect();
       await frozen.disconnect();

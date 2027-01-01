@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -65,7 +69,7 @@ async function fixture(
   const group = core.group("ahead", ({ status, position, duration }) =>
     states.push({ at: serverNowUs(), status, position, duration })
   );
-  const server = createServer(async (request, response) => {
+  const answer = async (request: IncomingMessage, response: ServerResponse) => {
     if (request.url?.startsWith("/late/")) {
       request.url = request.url.slice(5);
       await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -151,12 +155,15 @@ async function fixture(
       return;
     }
     response.end(wav.subarray(from));
-  });
+  };
+  const server = createServer(
+    (request, response) => void answer(request, response)
+  );
   const sockets = new WebSocketServer({ server, path: "/sendspin" });
   sockets.on("connection", (socket, request) => core.accept(socket, request));
   t.after(async () => {
     group.close();
-    core.close();
+    await core.close();
     await Promise.all(clients.map((client) => client.disconnect()));
     await new Promise<void>((resolve) => sockets.close(() => resolve()));
     server.closeAllConnections();

@@ -14,6 +14,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setImmediate as soon } from "node:timers/promises";
 
 import type { UpdateDownloadedEvent } from "electron-updater";
 import { NsisUpdater } from "electron-updater/out/NsisUpdater";
@@ -60,9 +61,7 @@ const autoUpdater = Object.assign(updaterEvents, {
       updateInfo: { version: available, files: [] },
       downloadPromise:
         available && this.autoDownload
-          ? new Promise((resolve) =>
-              setImmediate(() => this.downloadUpdate().then(resolve))
-            )
+          ? soon().then(() => this.downloadUpdate())
           : null,
     };
   },

@@ -291,15 +291,16 @@ const heldFilm = async () => {
   let answer = Promise.resolve(),
     open = () => {},
     asked = 0;
-  const server = createServer(async (_request, response) => {
+  const server = createServer((_request, response) => {
     asked++;
-    await answer;
-    response.writeHead(200, {
-      "Content-Type": "application/vnd.apple.mpegurl",
+    void answer.then(() => {
+      response.writeHead(200, {
+        "Content-Type": "application/vnd.apple.mpegurl",
+      });
+      response.end(
+        "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:100\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:100,\nfilm.ts\n#EXT-X-ENDLIST\n"
+      );
     });
-    response.end(
-      "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:100\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:100,\nfilm.ts\n#EXT-X-ENDLIST\n"
-    );
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as { port: number };

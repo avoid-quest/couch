@@ -80,7 +80,7 @@ for (const silent of [false, true])
       );
       t.after(async () => {
         group.close();
-        core.close();
+        await core.close();
         await Promise.all(clients.map((client) => client.disconnect()));
         await new Promise<void>((resolve) => sockets.close(() => resolve()));
         server.closeAllConnections();

@@ -24,9 +24,9 @@ void test("repeated resume cannot leave a picture timeline running after Stop", 
     changed() {},
   });
   const group = core.group("pictures", (state) => states.push(state));
-  t.after(() => {
+  t.after(async () => {
     group.close();
-    core.close();
+    await core.close();
   });
   group.send({
     type: "load",
@@ -60,9 +60,9 @@ void test(
       },
     });
     const group = core.group("pictures", (state) => states.push(state));
-    t.after(() => {
+    t.after(async () => {
       group.close();
-      core.close();
+      await core.close();
     });
     group.members([]);
     group.screens([]);
@@ -110,9 +110,9 @@ void test(
       },
     });
     const group = core.group("pictures", (state) => states.push(state));
-    t.after(() => {
+    t.after(async () => {
       group.close();
-      core.close();
+      await core.close();
     });
     group.members([]);
     group.send({
