@@ -2,6 +2,7 @@ import { useContext, useRef, useState } from "react";
 import { Button, formatMediaDuration } from "@avoid.quest/ui";
 import { useDurationClock } from "@/components/DurationBar";
 import { lazyNamed, LoadBoundary } from "@/components/LazyPart";
+import { entryShape } from "@/art-shape";
 import { MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
 import { Pane } from "@/components/Pane";
@@ -158,6 +159,7 @@ function UpNextEntry({
       related={{ collection: entry.collection, creator: entry.creator }}
       title={caption.title}
       art={<MediaArtwork thumbnail={entry.thumbnail} images={entry.images} title={entry.title} />}
+      cover={{ shape: entryShape(entry), thumbnail: entry.thumbnail, images: entry.images }}
       meta={metaLine(caption.lead, meta)}
       value={ends}
       primary={{ label: "Play", disabled, onClick: onPlay }}

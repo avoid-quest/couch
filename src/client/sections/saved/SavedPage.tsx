@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getRouteApi, useLocation } from "@tanstack/react-router";
-import { Circle, CircleCheck, ListMusic, Play, ListChecks } from "lucide-react";
+import { ArrowUpDown, Circle, CircleCheck, ListMusic, Play, ListChecks } from "lucide-react";
 import { Button } from "@avoid.quest/ui";
 import { useQuery } from "@tanstack/react-query";
 import { historyQuery } from "@/api/progress";
@@ -201,6 +201,7 @@ function SavedList() {
               <>
                 <FilterSelect
                   label="Sort by"
+                  sign={ArrowUpDown}
                   value={sort}
                   options={options(sortLabels, savedSorts)}
                   onChange={(next) => {
@@ -356,8 +357,10 @@ function KeptRow({
   /** While several are being selected, a press selects. */
   pick?: { isPicked: boolean; toggle: () => void };
 }) {
-  const { title, meta } = factsOf(kept);
+  const { title, meta, shape } = factsOf(kept);
   const { kind, item } = kept;
+  const thumbnail = kind === "radio" || kind === "list" ? undefined : item.thumbnail;
+  const images = kind === "radio" || kind === "list" ? undefined : item.images;
   const Sign = pick?.isPicked ? CircleCheck : Circle;
   return (
     <MediaRow
@@ -366,6 +369,7 @@ function KeptRow({
       data-history-details={kind === "played" ? item.mediaId : undefined}
       pageFirst={pageFirst}
       logo={kind === "radio"}
+      cover={{ shape, thumbnail, images }}
       art={
         <span className="relative">
           {kind === "list" ? (
@@ -374,8 +378,8 @@ function KeptRow({
             </span>
           ) : (
             <MediaArtwork
-              thumbnail={kind === "radio" ? item.logoUrl : item.thumbnail}
-              images={kind === "radio" ? undefined : item.images}
+              thumbnail={kind === "radio" ? item.logoUrl : thumbnail}
+              images={images}
               title={title}
               className="size-full"
             />

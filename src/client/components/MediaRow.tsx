@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { lights } from "@/light";
 import { isTvPresentation } from "@/session/presentation";
 import { useLevel } from "./Level";
+import { CoverFrame } from "./MediaArtwork";
 import { useRelatedMenu, type Related } from "./MediaContext";
 import { usePlayOn } from "./PlayOn";
 import { ItemMenu, useItemMenu, type MenuAction } from "./RowMenu";
@@ -29,8 +30,9 @@ type Props = {
   meta?: ReactNode;
   /** One value at the right edge: a time, a length, a state. */
   value?: ReactNode;
-  /** Its picture, which every row crops to one size, so that the names stand under each other. */
+  /** Its picture. The names stand under each other, whatever its shape. */
   art?: ReactNode;
+  cover?: Pick<ComponentProps<typeof CoverFrame>, "shape" | "thumbnail" | "images">;
   /** A mark, which keeps its margins. */
   logo?: boolean;
   /** Its place in a list of songs, instead of a picture. */
@@ -57,6 +59,7 @@ export function MediaRow({
   meta,
   value,
   art,
+  cover = { shape: "video" },
   logo = false,
   number,
   related,
@@ -98,9 +101,15 @@ export function MediaRow({
       index={number}
       artwork={
         art && (
-          <span data-row-art data-logo={logo || undefined} aria-hidden="true">
+          <CoverFrame
+            {...cover}
+            thumbnail={logo ? undefined : cover.thumbnail}
+            data-row-art
+            data-logo={logo || undefined}
+            aria-hidden="true"
+          >
             {art}
-          </span>
+          </CoverFrame>
         )
       }
       active={!!level}

@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import { Select, SelectItem, SelectTrigger, SelectValue } from "@avoid.quest/ui";
 import { SelectList } from "@/components/SelectList";
 import { cn } from "@/lib/utils";
@@ -9,12 +10,14 @@ export function FilterSelect<T extends string>({
   value,
   onChange,
   options,
+  sign: Sign,
   className,
 }: {
   label: string;
   value: T;
   onChange: (value: T) => void;
   options: Option<T>[];
+  sign?: LucideIcon;
   className?: string;
 }) {
   return (
@@ -23,11 +26,13 @@ export function FilterSelect<T extends string>({
         aria-label={label}
         className={cn(
           "max-w-full min-w-0 sm:max-w-64 [&_[data-slot=select-value]]:min-w-0",
+          Sign && "max-md:[&>svg]:hidden",
           className,
         )}
       >
         <SelectValue>
-          <span className="truncate">
+          {Sign && <Sign aria-hidden="true" className="size-5 md:hidden" />}
+          <span className={cn("truncate", Sign && "max-md:hidden")}>
             {options.find((option) => option.value === value)?.label ?? value}
           </span>
         </SelectValue>

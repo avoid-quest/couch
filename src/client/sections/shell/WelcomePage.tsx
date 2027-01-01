@@ -193,7 +193,7 @@ function Stations({ state }: { state: ClientSessionState }) {
                   <MediaArtwork
                     thumbnail={picture ?? station.logoUrl}
                     title={station.name}
-                    whole={!picture || picture === station.logoUrl}
+                    whole
                     className="aspect-square"
                   />
                 </span>

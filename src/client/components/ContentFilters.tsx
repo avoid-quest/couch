@@ -25,8 +25,10 @@ export function Strip({
     row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
   });
   return (
-    <div ref={line} role="group" aria-label={label} data-nav-row className="strip tabs">
-      {children}
+    <div role="group" aria-label={label} data-nav-row className="strip tabs">
+      <div ref={line} className="strip-line tabs">
+        {children}
+      </div>
       {actions && <div className="strip-actions">{actions}</div>}
     </div>
   );

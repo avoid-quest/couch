@@ -1,5 +1,6 @@
 import { Button } from "@avoid.quest/ui";
-import { MediaArtwork } from "@/components/MediaArtwork";
+import { entryShape } from "@/art-shape";
+import { CoverFrame, MediaArtwork } from "@/components/MediaArtwork";
 import { usePlaybackClock } from "@/session/playback-clock";
 import { playbackControls } from "@/session/playback-controls";
 import type { ClientSessionState } from "@/session/session";
@@ -48,12 +49,15 @@ export function NextUp({
         if (player.playbackId) void run({ type: "next", playbackId: player.playbackId });
       }}
     >
-      <span
+      <CoverFrame
+        shape={entryShape(next)}
+        thumbnail={next.thumbnail}
+        images={next.images}
         aria-hidden="true"
-        className="aspect-video w-28 shrink-0 overflow-hidden bg-muted [&_img]:size-full [&_img]:object-cover [&>*]:size-full"
+        className="[--cover-h:4rem] [--cover-w:7rem]"
       >
         <MediaArtwork thumbnail={next.thumbnail} images={next.images} title={next.title} />
-      </span>
+      </CoverFrame>
       <span className="grid min-w-0 gap-0.5">
         <span className="text-sm text-muted-foreground">Next</span>
         <span className="line-clamp-2 font-medium break-words">{next.title}</span>

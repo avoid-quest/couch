@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button, ButtonLink } from "@avoid.quest/ui";
+import { cn } from "@/lib/utils";
 import { detailHref, plainClick, useDetailNavigation } from "@/detail-navigation";
 
 /**
@@ -14,7 +15,7 @@ export function Shelf({
   loading = false,
   children,
 }: {
-  title: string;
+  title?: string;
   label?: string;
   href?: string;
   loading?: boolean;
@@ -52,15 +53,20 @@ export function Shelf({
     });
   };
   return (
-    <section aria-label={title} aria-busy={loading || undefined} className="min-w-0">
-      <div className="flex min-h-11 items-center justify-between gap-4">
-        <ShelfHeading title={title} href={href} loading={loading} />
+    <section aria-label={title ?? label} aria-busy={loading || undefined} className="min-w-0">
+      <div
+        className={cn(
+          "flex min-h-11 items-center justify-between gap-4",
+          !title && "-mt-5 tv:hidden pointer-coarse:hidden",
+        )}
+      >
+        {title && <ShelfHeading title={title} href={href} loading={loading} />}
         {(edges.previous || edges.next) && (
           <div className="ml-auto flex tv:hidden [@media(pointer:coarse)]:hidden">
             <Button
               variant="ghost"
               size="icon"
-              aria-label={`Previous ${title}`}
+              aria-label={`Previous ${title ?? label}`}
               aria-controls={id}
               disabled={!edges.previous}
               onClick={() => advance(-1)}
@@ -70,7 +76,7 @@ export function Shelf({
             <Button
               variant="ghost"
               size="icon"
-              aria-label={`Next ${title}`}
+              aria-label={`Next ${title ?? label}`}
               aria-controls={id}
               disabled={!edges.next}
               onClick={() => advance(1)}

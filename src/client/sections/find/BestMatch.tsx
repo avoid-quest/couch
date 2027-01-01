@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Button, ButtonLink, Skeleton, Spinner } from "@avoid.quest/ui";
-import { artAspect } from "@/art-shape";
+import { CoverFrame } from "@/components/MediaArtwork";
 import { ContentLink } from "@/components/ContentLink";
 import { verbRow } from "@/components/DetailHeader";
 import { ArtLevel, useLevel } from "@/components/Level";
@@ -10,8 +10,8 @@ import { waysOf } from "@/components/PlayOn";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
 import { detailHref, plainClick } from "@/detail-navigation";
 import { cn } from "@/lib/utils";
-import { HitArt, hitRelated } from "./Hits";
-import { hitSources, resultMeta, shapeOf } from "./search-hits";
+import { coverOf, HitArt, hitRelated } from "./Hits";
+import { hitSources, resultMeta } from "./search-hits";
 import type { SearchHit } from "./SearchOnlineResults";
 
 const layout =
@@ -36,7 +36,6 @@ export const BestMatch = memo(function BestMatch({ hit }: { hit: SearchHit }) {
     ...related,
   ]);
   const level = useLevel(hitSources(hit));
-  const shape = shapeOf(hit);
   return (
     <section
       data-search-top
@@ -44,18 +43,15 @@ export const BestMatch = memo(function BestMatch({ hit }: { hit: SearchHit }) {
       aria-label={`Best match: ${hit.title}`}
       className={layout}
     >
-      <div
+      <CoverFrame
+        {...coverOf(hit)}
         aria-hidden="true"
-        className={cn(
-          "relative h-24 overflow-hidden rounded-md md:row-span-2 md:h-52",
-          artAspect[shape],
-          // As high as a square it would leave the title no room on a phone.
-          shape === "video" && "max-md:h-auto max-md:w-[36vw]",
-        )}
+        // As high as a square a wide one would leave the title no room on a phone.
+        className="relative rounded-md [--cover-h:6rem] max-md:[--cover-w:36vw] md:row-span-2 md:[--cover-h:13rem]"
       >
-        <HitArt hit={hit} className="aspect-auto size-full" />
+        <HitArt hit={hit} />
         <ArtLevel level={level} />
-      </div>
+      </CoverFrame>
       <div className={cn("grid min-w-0 content-center gap-1.5 md:self-end", phoneText)}>
         <h2 className="line-clamp-2 md:line-clamp-3 text-heading leading-tight font-semibold break-words md:text-page">
           {main.href ? (

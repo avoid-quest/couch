@@ -131,7 +131,7 @@ export function SearchResults({
   useEffect(() => {
     focusedHit.current = undefined;
   }, [query]);
-  const isDone = connected && !asking.length;
+  const isDone = connected && isComplete && !asking.length;
   const nothing =
     isDone && !count && !loose.length && !devices.found.length && !settings.found.length;
   const more = summaries.flatMap(([, summary]) => (summary.more ? [summary] : []));
@@ -168,7 +168,7 @@ export function SearchResults({
       <h1 className="sr-only">Results for “{query}”</h1>
       <SearchFilters scope={scope} onChange={onFilterChange} />
       <p role="status" className="sr-only">
-        {!count && asking.length
+        {!count && (asking.length || !isComplete)
           ? `Searching for “${query}”…`
           : `${count} ${count === 1 ? "result" : "results"} for “${query}”.`}
       </p>
@@ -177,7 +177,7 @@ export function SearchResults({
       {settings.isNamed && <FoundSettings settings={settings.found.slice(0, rowLimit)} />}
       {awaitsBest && (
         <>
-          <BestMatchSkeleton searching={connected ? searching : undefined} />
+          <BestMatchSkeleton searching={connected && asking.length ? searching : undefined} />
           {!shown.length && (
             <div className="lg:[&>div]:grid lg:[&>div]:grid-cols-2 lg:[&>div]:gap-x-12 **:border-0">
               <MediaRowsSkeleton count={rowLimit} label="Loading search results…" />

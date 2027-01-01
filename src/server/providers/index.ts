@@ -427,7 +427,9 @@ export function createProviders({
         // When StreamingCommunity moves every episode has another address, and none of them is new.
         items:
           provider === "streamingcommunity"
-            ? latest.map((item) => ({ ...item, id: mediaIdentity(item.url) ?? item.id }))
+            ? latest
+                .map((item) => ({ ...item, id: mediaIdentity(item.url) ?? item.id }))
+                .toReversed()
             : latest,
         isWhole: !nextCursor,
       };

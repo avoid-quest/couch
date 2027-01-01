@@ -267,6 +267,25 @@ for (const revokedAt of ["lookup", "sample", "fingerprint", "recognize", "error"
   });
 }
 
+test("one song that can't be read hides none of the others", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "couch-recognition-unreadable-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const databasePath = join(directory, "couch.sqlite");
+  const recognition = createRecognition({
+    databasePath,
+    sample: async () => ({ pcm: Buffer.from("audio"), sampledAt: 1_700_000_000_000 }),
+    recognize: async () => null,
+  });
+  const entry = await (await recognition.handle(post(), allow)).json();
+  const db = openDatabase(databasePath);
+  db.query("INSERT INTO radio_recognitions VALUES (?, ?, ?)").run("cut", 1, '{"id":');
+  db.query("INSERT INTO radio_recognitions VALUES (?, ?, ?)").run("empty", 2, "{}");
+  db.close();
+  const response = await history(recognition);
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).items, [entry]);
+});
+
 test("history survives reopening, and keeps what was found when only stations could be identified", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "couch-recognition-history-"));
   t.after(() => rm(directory, { recursive: true, force: true }));

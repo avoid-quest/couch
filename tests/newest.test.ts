@@ -228,6 +228,20 @@ test("an item twice in one answer is new once, with the date one of them has", a
   close();
 });
 
+test("a series is new once, at its newest episode, whichever season it is in", async () => {
+  const episode = (title: string, number: number, show: number, daysAgo: number): ProviderItem => ({
+    ...track(title, daysAgo),
+    provider: "streamingcommunity",
+    url: `https://streamingcommunityz.rip/it/watch/${show}?e=${number}`,
+  });
+  const { lookTwice, close } = couch(["show", "other"], {
+    show: [episode("S01E09", 1, 42, 3), episode("S02E01", 2, 42, 2), episode("S02E02", 3, 42, 1)],
+    other: [episode("S05E01", 4, 7, 2.5)],
+  });
+  expect((await lookTwice()).titles).toEqual(["S02E02", "S05E01"]);
+  close();
+});
+
 test("a page that fails at first remembers at its first answer", async () => {
   const answers: Record<string, ProviderItem[] | Error> = { page: new Error("503") };
   const { lookTwice, pass, close } = couch(["page"], answers, true);
@@ -336,7 +350,7 @@ async function latestOf(page: ProviderItem, pages: Record<string, ProviderItem[]
   return items;
 }
 
-test("a StreamingCommunity series' news are in its latest season, the same after its site moved", async () => {
+test("a StreamingCommunity series' news are in its latest season, the last episode first, the same after its site moved", async () => {
   const read = (origin: string) => {
     const url = `${origin}/it/titles/42-show`;
     const series = { ...channel("show"), provider: "streamingcommunity" as const, url };
@@ -347,11 +361,15 @@ test("a StreamingCommunity series' news are in its latest season, the same after
       title: `Season ${number}`,
       url: `${url}/season-${number}`,
     });
-    const episode = { ...undated("S02E01"), url: `${origin}/it/watch/42?e=201`, id: origin };
-    return latestOf(series, { [url]: [season(1), season(2)], [season(2).url]: [episode] });
+    const episodes = [1, 2].map((number) => ({
+      ...undated(`S02E0${number}`),
+      url: `${origin}/it/watch/42?e=20${number}`,
+      id: `${origin} ${number}`,
+    }));
+    return latestOf(series, { [url]: [season(1), season(2)], [season(2).url]: episodes });
   };
   const before = await read("https://streamingcommunityz.rip");
-  expect(before.map(({ title }) => title)).toEqual(["S02E01"]);
+  expect(before.map(({ title }) => title)).toEqual(["S02E02", "S02E01"]);
   const after = await read("https://streamingcommunity.example");
   expect(after.map(({ id }) => id)).toEqual(before.map(({ id }) => id));
 });

@@ -4,8 +4,11 @@
  */
 import type { ForLaterItem } from "../shared/for-later";
 import { musicProviders, providerNames, type ProviderItem } from "../shared/providers";
+import type { QueueEntry } from "../shared/protocol";
+import { isRadio } from "../shared/radio";
 import type { HistoryItem } from "../shared/viewing";
 import { savedSourceLabel } from "./saved-source";
+import { sourceLabel } from "./source-label";
 
 export type ArtShape = "poster" | "square" | "video";
 export type ArtKind = "media" | "episode" | "collection" | "channel" | "station";
@@ -61,6 +64,12 @@ export const providerItemShape = (
 export const historyShape = (item: HistoryItem) => itemShape(item.sourceLabel, !!item.collection);
 export const savedShape = (item: ForLaterItem) =>
   itemShape(savedSourceLabel(item), !!item.collection);
+
+/** An entry's artwork shape: a station is square, an episode a frame, the rest go by their source. */
+export const entryShape = (entry: QueueEntry): ArtShape =>
+  isRadio(entry)
+    ? "square"
+    : artShape(sourceLabel(entry.source), entry.collection ? "episode" : "media");
 
 /** The shape most of a shelf's or a list's items have; a tie keeps the first item's. */
 export function majorityShape(shapes: readonly ArtShape[], fallback: ArtShape = "video"): ArtShape {
