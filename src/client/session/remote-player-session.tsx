@@ -12,11 +12,13 @@ export function RemotePlayerSession({ children }: PropsWithChildren) {
   const remote =
     pathname === "/remote" || (pathname === "/now" && !!targetDeviceId);
   const { command, connected } = session;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core takes the TV back from a remote that is left.
   useEffect(() => {
     if (remote)
       return () =>
         void command({ type: "control", deviceId: null }).catch(() => {});
   }, [remote, command]);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core hands a remote the TV it was opened for.
   useEffect(() => {
     if (pathname === "/now" && targetDeviceId && connected)
       void command({ type: "control", deviceId: targetDeviceId }).catch(

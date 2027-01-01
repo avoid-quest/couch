@@ -63,10 +63,7 @@
     "tests/vite-dev-isolation.test.ts"
   ],
   "avoid/no-unreasoned-state-sync": [
-    "src/client/sections/now/usePlayerKeys.ts",
-    "src/client/session/media-session.ts",
     "src/client/session/playback-clock.ts",
-    "src/client/session/remote-player-session.tsx",
     "src/client/session/session-context.tsx",
     "src/client/session/session.ts",
     "src/client/session/update-center.tsx"
@@ -473,7 +470,6 @@
     "src/client/sections/shell/tray-status.ts",
     "src/client/session/live-player.ts",
     "src/client/session/live.ts",
-    "src/client/session/media-session.ts",
     "src/client/session/native-audio.ts",
     "src/client/session/parts.ts",
     "src/client/session/player-connection.ts",
@@ -1163,8 +1159,6 @@
     "tests/web-media.test.ts"
   ],
   "react/exhaustive-effect-dependencies": [
-    "src/client/sections/now/usePlayerKeys.ts",
-    "src/client/session/media-session.ts",
     "src/client/session/playback-clock.ts",
     "src/client/session/session-context.tsx",
     "src/client/session/session.ts",

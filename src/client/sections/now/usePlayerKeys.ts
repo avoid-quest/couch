@@ -18,10 +18,8 @@ export function usePlayerKeys({
   surface,
   firstTransport,
   shown,
-  peek,
   hide,
   wake,
-  autoHide,
   panel,
   closePanel,
   queueOpen,
@@ -36,10 +34,8 @@ export function usePlayerKeys({
   surface: () => HTMLElement | null | undefined;
   firstTransport: () => HTMLElement | null | undefined;
   shown: boolean;
-  peek: boolean;
   hide: () => void;
   wake: (controls?: boolean) => void;
-  autoHide: boolean;
   panel: boolean;
   closePanel: () => void;
   queueOpen: boolean;
@@ -57,6 +53,7 @@ export function usePlayerKeys({
     playbackCapabilities(state, connected);
   const canQueue = hasUpNext(state);
   const playing = player?.status === "playing";
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Keys reach the player as events on the window, after the shell has had them: the handler goes on again behind the shell's with each draw.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (
@@ -196,28 +193,5 @@ export function usePlayerKeys({
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [
-    tvPresentation,
-    osd,
-    shown,
-    peek,
-    canQueue,
-    seekable,
-    canTogglePaused,
-    programme,
-    panel,
-    queueOpen,
-    info,
-    infoOverPicture,
-    closeQueue,
-    playing,
-    autoHide,
-    transportReady,
-    pausable,
-    player?.playbackId,
-    run,
-    shell.leavePlayer,
-    fullscreen,
-    pressOnPicture,
-  ]);
+  });
 }
