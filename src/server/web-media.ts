@@ -113,6 +113,8 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
     subtitleLanguage = "",
     playbackId?: string,
     output?: SelectedChannels,
+    // A renewed link has to be of the kind it was: the relay puts one playlist's pieces in the place of another's.
+    playlist?: boolean,
   ): Promise<WebMediaSource> {
     const source = mediaUrl(url);
 
@@ -128,6 +130,7 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
       subtitleLanguage,
       playbackId,
       output,
+      playlist,
     };
     const host = new URL(source).hostname;
     const archive = archiveLink(source);
@@ -230,6 +233,7 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
           subtitleLanguage,
           playbackId,
           output,
+          media.hls,
         ),
     };
     const transport = new URL(media.source);
