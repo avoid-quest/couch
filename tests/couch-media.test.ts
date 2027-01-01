@@ -200,19 +200,11 @@ test("one device's volume and Mute name that device, and a level of 0 isn't hear
   expect(media.paused).toBe(true);
 });
 
-test("a sound track goes to Core once, and whoever asked hears its answer", async () => {
+test("a sound track goes to Core once", async () => {
   const track = (index: number, selected: boolean) =>
     ({ id: `a${index}`, index, kind: "audio", label: "", language: "en", selected }) as const;
-  const { media, sent, reply } = harness(source({ tracks: [track(0, true), track(1, false)] }));
-  const choose = (index: number) =>
-    media.answerTo(() => {
-      for (const [at, sound] of [...media.audioTracks].entries()) sound.enabled = at === index;
-    });
-  const answer = choose(1);
-  await Bun.sleep(5);
+  const { media, sent } = harness(source({ tracks: [track(0, true), track(1, false)] }));
+  for (const [at, sound] of [...media.audioTracks].entries()) sound.enabled = at === 1;
+  await Bun.sleep(0);
   expect(sent).toEqual([{ type: "track", playbackId: "playback", kind: "audio", index: 1 }]);
-  await reply(0, false);
-  expect(await answer).toBe(false);
-  expect(await choose(0)).toBe(true);
-  expect(sent).toHaveLength(1);
 });

@@ -114,37 +114,21 @@ const coreActions = (source: CouchMediaSource, run: Run): RemoteMediaActions => 
 export class CouchMedia extends RemoteMediaAdapter {
   #source: CouchMediaSource;
   #run: Run;
-  #answer = Promise.resolve(true);
 
   constructor(source: CouchMediaSource, run: Run) {
-    super(
-      remoteSource(source),
-      coreActions(source, (action) => this.#send(action)),
-      { now: coreNow, subtitleIdPrefix: "couch-subtitle-" },
-    );
+    super(remoteSource(source), coreActions(source, run), {
+      now: coreNow,
+      subtitleIdPrefix: "couch-subtitle-",
+    });
     this.#source = source;
     this.#run = run;
-  }
-
-  #send(action: Action) {
-    return (this.#answer = this.#run(action));
-  }
-
-  async answerTo(ask: () => void) {
-    this.#answer = Promise.resolve(true);
-    ask();
-    await new Promise((resolve) => setTimeout(resolve));
-    return this.#answer;
   }
 
   /** Called on every render with what Core and this device now say. */
   sync(source: CouchMediaSource, run: Run) {
     this.#source = source;
     this.#run = run;
-    this.update(
-      remoteSource(source),
-      coreActions(source, (action) => this.#send(action)),
-    );
+    this.update(remoteSource(source), coreActions(source, run));
   }
 
   // Replay or Try again needs only the entry, even before Core names a Playback.

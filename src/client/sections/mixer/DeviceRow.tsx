@@ -1,11 +1,12 @@
 import { useId } from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Monitor, MonitorOff, Volume2, VolumeX } from "lucide-react";
-import { moveVolume } from "@avoid.quest/media/video";
 import { Button, ButtonLink, Label, Switch, Toggle } from "@avoid.quest/ui";
+import { VolumeControl } from "@avoid.quest/ui/video";
 import { DeviceName } from "@/components/DeviceName";
-import { RangeControl } from "@/components/RangeControl";
+import { DevicePlayer } from "@/components/PlaybackTransport";
 import { cn } from "@/lib/utils";
+import { onlyVolume } from "@/session/couch-media";
 import { isTouch, isTvPresentation } from "@/session/presentation";
 import { hereToo, soundActions, volumeAction, type Row } from "@/session/where-it-plays";
 import type { Action } from "../../../shared/protocol";
@@ -164,28 +165,24 @@ function Parts({
       </Toggle>
       {level.sound ? (
         <div className={cn("mx-2 min-w-0 flex-1", device.muted && "opacity-50")}>
-          <RangeControl
-            label={`Volume of ${name}`}
-            value={level.value}
-            disabled={!connected || !level.enabled}
-            begin={() =>
-              moveVolume({
-                isMuted: device.muted,
-                setMuted: (muted) => run({ type: "mute", muted, deviceId: device.id }),
-                setVolume: (volume, place) =>
-                  run(
-                    place === "last"
-                      ? volumeAction(row, volume)
-                      : {
-                          type: "volume",
-                          volume,
-                          deviceId: device.id,
-                          ...(place === "step" && { moving: true }),
-                        },
-                  ),
-              })
+          <DevicePlayer
+            source={onlyVolume(device.id, level.value, device.muted)}
+            run={(action) =>
+              run(
+                action.type === "volume" && !action.moving
+                  ? volumeAction(row, action.volume)
+                  : action,
+              )
             }
-          />
+          >
+            <VolumeControl
+              hasMute={false}
+              slider="always"
+              label={`of ${name}`}
+              disabled={!connected || !level.enabled}
+              step={isTvPresentation() ? 5 : 1}
+            />
+          </DevicePlayer>
         </div>
       ) : (
         <span className="px-2 text-meta text-muted-foreground">

@@ -343,6 +343,13 @@ describe("consent", () => {
     const silent = row({ ...state, devices: [device(here), device("tv", { volume: 0 })] }, "tv");
     expect(silent.level).toMatchObject({ enabled: true, sound: true, value: 0 });
     expect(volumeAction(silent, 30)).toEqual({ type: "output", deviceId: "tv", level: 30 });
+    // A drag that is taken back.
+    const own = row(state, "tv").level.value;
+    expect(volumeAction(row(state, "tv"), own)).toEqual({
+      type: "volume",
+      deviceId: "tv",
+      volume: own,
+    });
     // Its Sound sign is what takes the sound out.
     expect(silent.sound.action).toEqual({ type: "output", deviceId: "tv", level: 0 });
   });

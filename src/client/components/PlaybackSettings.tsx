@@ -17,13 +17,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import {
-  useAudioTrackOptions,
-  useCaptionsOptions,
-  useMedia,
-  usePlaybackRateOptions,
-} from "@videojs/react";
-import { CouchMedia } from "@/session/couch-media";
+import { useAudioTrackOptions, useCaptionsOptions, usePlaybackRateOptions } from "@videojs/react";
 import { Button, ButtonGroup, Input } from "@avoid.quest/ui";
 import { playbackMenuRow } from "@/components/PlaybackGear";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
@@ -235,7 +229,7 @@ function usePlaybackCommands({
     [entry?.id, profile.id, credentials.origin, credentials.token],
   );
   const disabled = !ready || pending;
-  const run = async (ask: () => Promise<boolean>) => {
+  const run = async (action: Action) => {
     if (commandPending.current) return false;
     commandPending.current = true;
     // A pressed choice is disabled while its command runs; focus returns to it rather than dropping out (#644 ticket 12).
@@ -254,7 +248,7 @@ function usePlaybackCommands({
     }
     setPending(true);
     try {
-      return await ask();
+      return await onCommand(action);
     } finally {
       commandPending.current = false;
       setPending(false);
@@ -262,8 +256,7 @@ function usePlaybackCommands({
     }
   };
   const command = (action: (playbackId: string) => Action) => {
-    const { playbackId } = player;
-    if (playbackId) void run(() => onCommand(action(playbackId)));
+    if (player.playbackId) void run(action(player.playbackId));
   };
   const saveDefault = (setting: PlaybackDefaultSetting, label: string) => {
     const patch = playbackDefault(player, setting);
@@ -280,12 +273,13 @@ function usePlaybackCommands({
           className="-mx-2.5 justify-start text-muted-foreground"
           disabled={disabled}
           onClick={() => {
-            command((playbackId) => ({
-              type: "savePlaybackDefault",
-              profileId: profile.id,
-              playbackId,
-              setting,
-            }));
+            if (player.playbackId)
+              void run({
+                type: "savePlaybackDefault",
+                profileId: profile.id,
+                playbackId: player.playbackId,
+                setting,
+              });
           }}
         >
           Save {label} as default
@@ -303,7 +297,7 @@ function usePlaybackCommands({
       <Problem error={player.subtitleError} />
     </div>
   );
-  return { disabled, idle: disabled || !player.playbackId, run, command, saveDefault, messages };
+  return { disabled, idle: disabled || !player.playbackId, command, saveDefault, messages };
 }
 
 export type PlaybackView = "subtitles" | "audio" | "speed" | "quality" | "chapters" | "audioDelay";
@@ -346,8 +340,8 @@ export function PlaybackMenu({
   const { entry, player, credentials, connected } = props;
   const controls = playbackControls({ controls: props.controls });
   const playbackClock = usePlaybackClock();
-  const { disabled, idle, run, command, saveDefault, messages } = usePlaybackCommands(props);
-  const media = useMedia();
+  const { disabled, idle, command, saveDefault, messages } = usePlaybackCommands(props);
+  // Subtitles, Audio and Speed are Video.js's own choices on CouchPlayer's media, which sends them to Core.
   const sound = useAudioTrackOptions({ disabled });
   const captions = useCaptionsOptions({ disabled });
   const rate = usePlaybackRateOptions({ disabled: idle, formatRate: speedLabel });
@@ -451,10 +445,7 @@ export function PlaybackMenu({
             orientation="vertical"
             disabled={sound.disabled}
             value={sound.value}
-            onValueChange={(value) => {
-              if (media instanceof CouchMedia)
-                void run(() => media.answerTo(() => sound.setValue(value)));
-            }}
+            onValueChange={sound.setValue}
             options={sound.options.map((option) => ({
               value: option.value,
               label: <span className="truncate">{option.label}</span>,

@@ -302,10 +302,11 @@ export const soundActions = (row: Row, action: Action): Action[] =>
 
 /**
  * What a row's slider ends with. At 0 the device is only silent: its sound stays in, so the slider stays, as it does for
- * the volume of all. Its Sound sign takes the sound out (Core's level of 0).
+ * the volume of all. Its Sound sign takes the sound out (Core's level of 0). Taken back, it ends at its own level, and a
+ * sound that somebody took out meanwhile stays out.
  */
-export const volumeAction = ({ device }: Row, volume: number): Action =>
-  volume
+export const volumeAction = ({ device, level }: Row, volume: number): Action =>
+  volume && volume !== level.value
     ? { type: "output", deviceId: device.id, level: volume }
     : { type: "volume", deviceId: device.id, volume };
 

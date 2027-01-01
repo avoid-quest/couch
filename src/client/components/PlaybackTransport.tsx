@@ -2,7 +2,14 @@ import { mediaCaption, metaLine } from "@/media-caption";
 import { comesNext } from "@/sections/now/player-presentation";
 import { usePlaybackClock } from "@/session/playback-clock";
 import type { ClientSessionState } from "@/session/session";
-import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { SkipForward, Volume2, VolumeX } from "lucide-react";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@avoid.quest/ui";
 import {
@@ -379,13 +386,14 @@ export function PlaybackVolume({
 
 const VolumeValue = () => Math.round(useVideoPlayer((player) => player.volume) * 100);
 
-function DevicePlayer({
+export function DevicePlayer({
   source,
   run,
   children,
 }: Pick<Props, "run"> & { source: CouchMediaSource; children: ReactNode }) {
   const [media] = useState(() => new CouchMedia(source, run));
   useLayoutEffect(() => media.sync(source, run));
+  useEffect(() => () => media.dispose(), [media]);
   return <VideoPlayer media={media}>{children}</VideoPlayer>;
 }
 
