@@ -5,7 +5,7 @@
     "": {
       "name": "couch",
       "devDependencies": {
-        "@avoid.quest/config": "0.1.0-beta.9",
+        "@avoid.quest/config": "0.1.0-beta.10",
         "@avoid.quest/media": "0.1.0-beta.57",
         "@avoid.quest/sources": "0.1.1-beta.47",
         "@avoid.quest/ui": "0.2.0-beta.47",
@@ -131,7 +131,7 @@
 
     "@astrojs/vite-plugin-astro": ["@astrojs/vite-plugin-astro@0.1.8", "", { "dependencies": { "@astrojs/compiler-rs": "^0.6.0", "@astrojs/internal-helpers": "^0.14.1", "@astrojs/runtime": "^0.1.5", "common-ancestor-path": "^2.0.0", "devalue": "^6.0.4", "magic-string": "^1.4.5", "rolldown": "~1.5.0", "smol-toml": "^1.9.1", "zod": "^4.6.7" }, "peerDependencies": { "vite": "^8.3.3" } }, "sha512-0Vv7mdFsYnW8ubPxa+5Qbp/QBrG1q1T10ZoVyT/O2RM+3ZgQLvMKljWyx3EMrO6yQTY3smIMVjnkN0ff10PB0w=="],
 
-    "@avoid.quest/config": ["@avoid.quest/config@0.1.0-beta.9", "", { "dependencies": { "@oxlint/plugins": "^1.99.0", "@shadcn/lint": "^0.2.5" }, "peerDependencies": { "@effect/tsgo": ">=0.70.0", "oxfmt": ">=0.80.0", "oxlint": ">=1.97.0", "tsrs": ">=7.1.0-rc.1", "typescript": ">=7.0.0" }, "optionalPeers": ["@effect/tsgo", "oxfmt", "tsrs", "typescript"], "bin": { "oxlint-todo": "dist/oxlint/cli.js" } }, "sha512-6zyJY1WDiwnS1TTCtDkMzfTNcRHhOrUqbooZbVtPjKS4dQccvjVIzY19XM+HgYy9raII6aSpDe9X/pc6Ghg1bg=="],
+    "@avoid.quest/config": ["@avoid.quest/config@0.1.0-beta.10", "", { "dependencies": { "@oxlint/plugins": "^1.99.0", "@shadcn/lint": "^0.2.5" }, "peerDependencies": { "@effect/tsgo": ">=0.70.0", "oxfmt": ">=0.80.0", "oxlint": ">=1.97.0", "tsrs": ">=7.1.0-rc.1", "typescript": ">=7.0.0" }, "optionalPeers": ["@effect/tsgo", "oxfmt", "tsrs", "typescript"], "bin": { "oxlint-todo": "dist/oxlint/cli.js" } }, "sha512-pj2j47wskFrDwc/7fjutLpr+0KvAHzlorRB9ibQAlsJJRq8wschFeXn9pqlJije+pABTm5E7ohs/YTXhmblSYQ=="],
 
     "@avoid.quest/media": ["@avoid.quest/media@0.1.0-beta.57", "", { "dependencies": { "fft.js": "^4.0.4" }, "peerDependencies": { "@opendaw/lib-dom": "^0.0.101", "@opendaw/lib-std": "^0.0.93", "@opendaw/stock-plugins": "^0.0.10", "@opendaw/studio-adapters": "^0.7.7", "@opendaw/studio-boxes": "^0.0.132", "@opendaw/studio-core": "^0.5.12", "@opendaw/studio-core-wasm": "^0.3.12", "effect": "~4.2.0", "hls.js": "^1.7.0", "mpegts.js": "^1.8.0" }, "optionalPeers": ["@opendaw/lib-dom", "@opendaw/lib-std", "@opendaw/stock-plugins", "@opendaw/studio-adapters", "@opendaw/studio-boxes", "@opendaw/studio-core", "@opendaw/studio-core-wasm", "hls.js", "mpegts.js"] }, "sha512-AuvWahjuZQSeOmRRY+PnfloMdt2x0F7x4N2RkBbqdtqf07dhCp926fKAsPa1hwKcWnfsrW1BKc3xbpIl7TeznQ=="],
 
