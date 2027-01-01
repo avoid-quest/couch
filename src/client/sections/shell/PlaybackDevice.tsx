@@ -52,9 +52,32 @@ export function useFirstRun(credentials: Credentials | null) {
 }
 
 export function useShellReady(usable = true) {
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The app shows its window once the page can be used.
   useEffect(() => {
     if (usable) void couchApp?.shellReady?.().catch(() => {});
   }, [usable]);
+}
+
+const namesKey = "couch.target-names";
+export const targetNames = (): Record<string, string> => {
+  try {
+    return Object.fromEntries(
+      Object.entries(
+        JSON.parse(localStorage.getItem(namesKey) || "{}") ?? {}
+      ).filter(
+        (entry): entry is [string, string] => typeof entry[1] === "string"
+      )
+    );
+  } catch {
+    return {};
+  }
+};
+function forgetName(address: string) {
+  try {
+    const names = targetNames();
+    delete names[address];
+    localStorage.setItem(namesKey, JSON.stringify(names));
+  } catch {}
 }
 
 let first: ReturnType<typeof firstChoice> | undefined;
@@ -65,6 +88,7 @@ export function NativeModeGate({ children }: PropsWithChildren) {
   const [pending, setPending] = useState(!!couchApp);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The app knows which Couch this computer chose, and answers later.
   useEffect(() => {
     if (!couchApp) return;
     let disposed = false;
@@ -105,55 +129,46 @@ export function NativeModeGate({ children }: PropsWithChildren) {
         </LoadBoundary>
       </main>
     );
+  const attempt = (work: () => Promise<void>) => {
+    if (busy.current) return Promise.resolve(false);
+    busy.current = true;
+    setPending(true);
+    setError(null);
+    return work()
+      .then(
+        () => true,
+        (reason: unknown) => {
+          const text = message(reason);
+          setError(text);
+          setPending(false);
+          if (text.startsWith("confirmation-required:"))
+            throw new Error(text, { cause: reason });
+          return false;
+        }
+      )
+      .finally(() => {
+        busy.current = false;
+      });
+  };
   const device: Device = {
     ...choice,
     pending,
     error,
-    choose: async (mode, address, confirm = false) => {
-      if (busy.current) return false;
-      busy.current = true;
-      setPending(true);
-      setError(null);
-      try {
+    choose: (mode, address, confirm = false) =>
+      attempt(async () => {
         const next = await app.choose(mode, address ?? null, confirm);
-        if (next) {
-          setChoice(next);
-          setPending(false);
-        }
-        return true;
-      } catch (reason) {
-        const text = message(reason);
-        setError(text);
+        if (!next) return;
+        setChoice(next);
         setPending(false);
-        if (text.startsWith("confirmation-required:")) throw reason;
-        return false;
-      } finally {
-        busy.current = false;
-      }
-    },
-    forget: async (address) => {
-      if (busy.current) return false;
-      busy.current = true;
-      setPending(true);
-      setError(null);
-      try {
+      }),
+    forget: (address) =>
+      attempt(async () => {
         const next = await app.forget(address);
-        try {
-          const names = targetNames();
-          delete names[address];
-          localStorage.setItem(namesKey, JSON.stringify(names));
-        } catch {}
+        forgetName(address);
         forgetConnection(address);
         if (next) setChoice(next);
-        return true;
-      } catch (reason) {
-        setError(message(reason));
-        return false;
-      } finally {
-        busy.current = false;
         setPending(false);
-      }
-    },
+      }),
     completeLocalSetup: async () => setChoice(await app.completeLocalSetup()),
     chooseAgain: () => setChoice({ ...choice, mode: null }),
     isNew,
@@ -180,20 +195,6 @@ export function NativeModeGate({ children }: PropsWithChildren) {
 
 export const hostOf = (address: string) =>
   address.replace(/^https?:\/\//i, "").replace(/\/$/, "");
-const namesKey = "couch.target-names";
-export const targetNames = (): Record<string, string> => {
-  try {
-    return Object.fromEntries(
-      Object.entries(
-        JSON.parse(localStorage.getItem(namesKey) || "{}") ?? {}
-      ).filter(
-        (entry): entry is [string, string] => typeof entry[1] === "string"
-      )
-    );
-  } catch {
-    return {};
-  }
-};
 export const confirmationText = (reason: string) =>
   reason === "playback,sharing"
     ? "Playback here stops and other devices disconnect."
@@ -203,6 +204,7 @@ export const confirmationText = (reason: string) =>
 
 export function useRememberCouchName(installationName?: string) {
   const device = usePlaybackDevice();
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser's storage keeps the name of each Couch for the next start.
   useEffect(() => {
     if (device?.mode !== "remote" || !device.address || !installationName)
       return;

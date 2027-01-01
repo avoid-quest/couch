@@ -33,17 +33,19 @@ export function useTrayStatus(connection: string) {
   const where = source
     ? viewersOf(state, source.id).map((viewer) => viewer.device.name)
     : [];
-  const status: TrayStatus = {
-    couch,
-    connection,
-    network: remoteControlEnabled,
-    sharing: source ? sharingLabel(sharedWhat(source), where) : null,
-    pair: administrator && remoteControlEnabled,
-  };
-  const key = JSON.stringify(status);
+  const sharing = source ? sharingLabel(sharedWhat(source), where) : null;
+  const pair = administrator && remoteControlEnabled;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The app's icon in the menu bar shows this.
   useEffect(() => {
+    const status: TrayStatus = {
+      couch,
+      connection,
+      network: remoteControlEnabled,
+      sharing,
+      pair,
+    };
     void couchApp?.trayStatus?.(status).catch(() => {});
-  }, [key]);
+  }, [couch, connection, remoteControlEnabled, sharing, pair]);
   const act = useEffectEvent((action: TrayAction) => {
     if (action === "stop-sharing") {
       endLive().catch((reason) => failed("Couldn't stop sharing", reason));
@@ -59,5 +61,6 @@ export function useTrayStatus(connection: string) {
         to: action === "updates" ? settingsPages.updates.path : "/settings",
       });
   });
-  useEffect(() => couchApp?.onTrayAction?.(act), []);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The app's icon in the menu bar has actions.
+  useEffect(() => couchApp?.onTrayAction?.((action) => act(action)), []);
 }

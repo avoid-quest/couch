@@ -12,6 +12,7 @@ import {
   Component,
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -141,45 +142,34 @@ function useShellValue() {
   const section =
     sectionForPath(location.pathname, location.searchStr) ?? "Home";
   const settingsSection = settingsPageForPath(location.pathname);
-  const rememberedSearch = useRef<SearchRouteState>({
-    query: "",
-    source: "All",
-  });
-  if (location.pathname === "/search")
-    rememberedSearch.current = readSearchState(location.searchStr);
-  const lastBrowsePath = useRef("/");
-  if (section !== "Now")
-    lastBrowsePath.current = location.pathname + location.searchStr;
+  const at = location.pathname + location.searchStr;
+  const [lastSearch, setLastSearch] = useState("");
+  if (location.pathname === "/search" && lastSearch !== location.searchStr)
+    setLastSearch(location.searchStr);
+  const [lastBrowsePath, setLastBrowsePath] = useState("/");
+  if (section !== "Now" && lastBrowsePath !== at) setLastBrowsePath(at);
+  const hasNothingToShow =
+    section === "Now" &&
+    !playerTarget &&
+    !!state &&
+    !state.currentEntryId &&
+    location.search.queue !== true;
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The router leaves the player when Core says that its item is over.
   useEffect(() => {
-    if (
-      section === "Now" &&
-      !playerTarget &&
-      state &&
-      !state.currentEntryId &&
-      location.search.queue !== true
-    )
-      router.history.replace(lastBrowsePath.current);
-  }, [
-    section,
-    playerTarget?.id,
-    state?.currentEntryId,
-    state?.queue.length,
-    !!state,
-    location.search.queue,
-    router,
-  ]);
+    if (hasNothingToShow) router.history.replace(lastBrowsePath);
+  }, [hasNothingToShow, lastBrowsePath, router]);
   const installationId = credentials?.installationId ?? details?.installationId;
   const [recentRadio, setRecentRadio] = useState<{
-    installationId: string | null;
+    installationId?: string;
     stations: RadioStation[];
-  }>({ installationId: null, stations: [] });
-  useEffect(() => {
+  }>({ stations: [] });
+  if (recentRadio.installationId !== installationId)
     setRecentRadio({
-      installationId: installationId ?? null,
+      installationId,
       stations: installationId ? readRadioRecents(installationId) : [],
     });
-  }, [installationId]);
 
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser's tab shows the page's name.
   useEffect(() => {
     if (nativeHost) return;
     document.title = settingsSection
@@ -189,12 +179,12 @@ function useShellValue() {
         : `${section} · Couch`;
   }, [nativeHost, section, settingsSection]);
 
-  const at = location.pathname + location.searchStr;
+  const sectionUrl = (name: string) =>
+    name === "Search"
+      ? searchLocation(readSearchState(lastSearch))
+      : pathForSection(name);
   const changePage = (name: string) => {
-    const to =
-      name === "Search"
-        ? searchLocation(rememberedSearch.current)
-        : pathForSection(name);
+    const to = sectionUrl(name);
     if (to !== at) {
       if (name === "Now") {
         if (section === "Now")
@@ -208,10 +198,8 @@ function useShellValue() {
     }
   };
   const changeSection = changePage;
-  const openPlayer = (
-    panel?: "queue" | "info",
-    targetDeviceId = playerTarget?.id
-  ) => {
+  const openPlayer = (panel?: "queue" | "info", deviceId?: string) => {
+    const targetDeviceId = deviceId ?? playerTarget?.id;
     const href = `/now${defaultStringifySearch({ queue: panel === "queue" || undefined, targetDeviceId })}`;
     if (playerTarget && targetDeviceId === playerTarget.id)
       void router.navigate({ href, replace: true, state: location.state });
@@ -257,54 +245,66 @@ function useShellValue() {
     presentation?: string | null;
     settled: boolean;
   } | null>(null);
-  useEffect(() => {
-    if (!state) {
-      shownPicture.current = null;
-      return;
-    }
-    const before = shownPicture.current;
-    if (!before) {
-      shownPicture.current = { picture, presentation, settled: true };
-      return;
-    }
-    if (before.presentation !== presentation)
-      shownPicture.current = {
-        picture: before.picture,
-        presentation,
-        settled: !presentation,
-      };
-    const current = shownPicture.current!;
-    const newlySelected = picture && picture !== current.picture;
-    const picked = picture && picture === pickedPicture.current;
-    if (picked) pickedPicture.current = null;
-    const explicitlyStarted = !!state.playedBy && !current.settled;
-    if (explicitlyStarted) current.settled = true;
-    if (
-      pictured &&
-      !picked &&
-      current.settled &&
-      (newlySelected || explicitlyStarted) &&
-      section !== "Now" &&
-      (tvPresentation || location.pathname !== welcomePath)
-    ) {
-      const from = router.latestLocation.href;
-      whenIdle(() => router.latestLocation.href === from && openPlayer(), {
-        timeout: 50,
-      });
-    }
-    current.picture = picture;
-  }, [picture, presentation, pictured, !!state?.playedBy, !!state]);
-  const wasHeard = useRef(false);
+  const isKnown = !!state;
   const isByHand = !!state?.playedBy;
+  const followPicture = useEffectEvent(
+    (
+      now: {
+        picture?: string | null;
+        presentation?: string | null;
+        pictured: boolean;
+        isByHand: boolean;
+      } | null
+    ) => {
+      const before = now && shownPicture.current;
+      if (!now || !before) {
+        shownPicture.current = now && { ...now, settled: true };
+        return;
+      }
+      const isSame = before.presentation === now.presentation;
+      const settled = isSame ? before.settled : !now.presentation;
+      const newlySelected = now.picture && now.picture !== before.picture;
+      const picked = now.picture && now.picture === pickedPicture.current;
+      if (picked) pickedPicture.current = null;
+      const explicitlyStarted = now.isByHand && !settled;
+      shownPicture.current = { ...now, settled: settled || explicitlyStarted };
+      if (
+        now.pictured &&
+        !picked &&
+        shownPicture.current.settled &&
+        (newlySelected || explicitlyStarted) &&
+        section !== "Now" &&
+        (tvPresentation || location.pathname !== welcomePath)
+      ) {
+        const from = router.latestLocation.href;
+        whenIdle(() => router.latestLocation.href === from && openPlayer(), {
+          timeout: 50,
+        });
+      }
+    }
+  );
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core starts a picture, and the router opens the player for it.
+  useEffect(
+    () =>
+      followPicture(
+        isKnown ? { picture, presentation, pictured, isByHand } : null
+      ),
+    [picture, presentation, pictured, isByHand, isKnown]
+  );
+  const wasHeard = useRef(false);
   const playsAs = heardOrSeen(state?.player, playback, !!picture);
-  useEffect(() => {
-    const next = pictureFollows(wasHeard.current, playsAs, {
-      isTv: tvPresentation,
-      isByHand,
-    });
-    wasHeard.current = next.wasHeard;
-    if (next.opens && section !== "Now") openPlayer();
-  }, [playsAs, isByHand]);
+  const followSound = useEffectEvent(
+    (now: typeof playsAs, startedByHand: boolean) => {
+      const next = pictureFollows(wasHeard.current, now, {
+        isTv: tvPresentation,
+        isByHand: startedByHand,
+      });
+      wasHeard.current = next.wasHeard;
+      if (next.opens && section !== "Now") openPlayer();
+    }
+  );
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core goes from sound to a picture, and the router opens the player for it.
+  useEffect(() => followSound(playsAs, isByHand), [playsAs, isByHand]);
   const focusSearch = () => {
     const focus = () => {
       const field = document.getElementById(
@@ -314,16 +314,17 @@ function useShellValue() {
       field?.select();
     };
     if (section === "Now")
-      void router.navigate({ href: lastBrowsePath.current }).then(focus);
+      void router.navigate({ href: lastBrowsePath }).then(focus);
     else focus();
   };
   const [searchScope, setSearchScope] = useState<SearchScope | null>(null);
+  if (location.pathname === "/search" && searchScope) setSearchScope(null);
   const scopeSearch = (source: string) => {
     setSearchScope({ source });
     focusSearch();
   };
   const leavePlayer = () => {
-    detailNavigation.back(playerTarget ? "/remote" : lastBrowsePath.current);
+    detailNavigation.back(playerTarget ? "/remote" : lastBrowsePath);
   };
   const changeSettingsSection = (page: SettingsPage | null) => {
     const to = settingsPagePath(page);
@@ -345,9 +346,8 @@ function useShellValue() {
   const enqueueProvider = (
     item: ProviderItem,
     playNow: boolean,
-    how: PlayHow = {},
-    quality = videoQualityPreference.quality
-  ) => run(providerAction(item, playNow, how, quality));
+    how: PlayHow = {}
+  ) => run(providerAction(item, playNow, how, videoQualityPreference.quality));
   const enqueueRadio = (
     station: RadioStation,
     playNow: boolean,
@@ -471,11 +471,9 @@ function useShellValue() {
     programme,
     current,
     playerBackLabel:
-      sectionForPath(
-        ...(lastBrowsePath.current.split("?") as [string, string?])
-      ) ?? "Home",
-    recentRadio:
-      recentRadio.installationId === installationId ? recentRadio.stations : [],
+      sectionForPath(...(lastBrowsePath.split("?") as [string, string?])) ??
+      "Home",
+    recentRadio: recentRadio.stations,
     changeSection,
     selectPlayback,
     openPlayer,
@@ -490,10 +488,7 @@ function useShellValue() {
     enqueueProvider,
     enqueueRadio,
     playHistory,
-    sectionUrl: (name: string) =>
-      name === "Search"
-        ? searchLocation(rememberedSearch.current)
-        : pathForSection(name),
+    sectionUrl,
   };
 }
 
@@ -562,6 +557,7 @@ function useTapToHear() {
     select: ({ pathname }) => pathname === welcomePath,
   });
   const isWelcome = isAtWelcome && !livePlayback(state);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The browser says when it lets no sound out.
   useEffect(() => {
     if (isWelcome) return;
     const unsubscribe = onBlocked((blocked) => {
@@ -663,7 +659,7 @@ function ShellChrome({ children }: PropsWithChildren) {
     (playsElsewhere || !!current);
   const footer = useRef<HTMLDivElement>(null);
   const hasFooter = paired && !setupPending && !onPlayer && !isWelcome;
-  useBottomBar(footer, hasFooter, nowPlaying);
+  useBottomBar(footer, hasFooter);
   const header = useRef<HTMLElement>(null);
   useTopBar(header, paired && !setupPending);
 
@@ -863,6 +859,7 @@ function AppPage({ children }: PropsWithChildren) {
 }
 
 function useTopBar(ref: RefObject<HTMLElement | null>, shown: boolean) {
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The page leaves as much room at its top as the header takes.
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element || !shown) return;

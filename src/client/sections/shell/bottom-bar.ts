@@ -13,9 +13,9 @@ function publishBars() {
 
 export function useBottomBar(
   ref: RefObject<HTMLElement | null>,
-  shown = true,
-  contentKey?: boolean
+  shown: boolean
 ) {
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The page leaves as much room at its foot as the bar takes.
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element || !shown) return;
@@ -34,7 +34,7 @@ export function useBottomBar(
       bars.delete(element);
       publishBars();
     };
-  }, [ref, shown, contentKey]);
+  }, [ref, shown]);
 }
 
 function recoverPageFocus(page: HTMLElement, router: AnyRouter) {

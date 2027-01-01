@@ -1,5 +1,5 @@
 import { CouchMark } from "@avoid.quest/ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { DigitalClock } from "@/components/DigitalClock";
@@ -15,17 +15,17 @@ export function TvRest({ playing }: { playing: boolean }) {
   const { connected } = useSessionGate();
   const name = useTvName();
   const [resting, setResting] = useState(false);
-  const playingNow = useRef(playing);
-  playingNow.current = playing;
+  const isPlaying = useEffectEvent(() => playing);
   const restart = useRef<() => void>(undefined);
   const screen = useRef<HTMLElement>(null);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A timer and every press on the window decide when the TV rests.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let asleep = false;
     const arm = () => {
       clearTimeout(timer);
       timer = setTimeout(() => {
-        if (playingNow.current) return arm();
+        if (isPlaying()) return arm();
         asleep = true;
         setResting(true);
       }, TV_REST_AFTER_MS);
@@ -78,9 +78,12 @@ export function TvRest({ playing }: { playing: boolean }) {
         window.removeEventListener(type, swallow, true);
     };
   }, []);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Play and Pause from any device wake the screen.
   useEffect(() => {
     restart.current?.();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Play and Pause from any device wake the screen.
   }, [playing]);
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- What lies under the resting screen can't be reached, and gets the focus back.
   useEffect(() => {
     if (!resting) return;
     const focused = document.activeElement;

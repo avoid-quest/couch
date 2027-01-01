@@ -2,7 +2,7 @@ import { Button, Field, FieldLabel } from "@avoid.quest/ui";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { Problem } from "@/components/Problem";
 import {
@@ -75,10 +75,14 @@ export function usePairing() {
     mutate(undefined, { onSuccess: join });
   };
   const isKnown = !!details?.installationId;
-  useEffect(() => {
-    if (!isByItself || !isKnown || isStarted.current) return;
+  const pairByItself = useEffectEvent(() => {
+    if (!isByItself || isStarted.current) return;
     isStarted.current = true;
     mutate(undefined, { onSuccess: join, onError: () => setIsByItself(false) });
+  });
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- A scanned code pairs as soon as Couch answers.
+  useEffect(() => {
+    if (isKnown) pairByItself();
   }, [isKnown]);
   return { code, setCode, pair, reset, isPending, error, isByItself };
 }

@@ -9,7 +9,7 @@ import {
 } from "@avoid.quest/ui";
 import { useMutation } from "@tanstack/react-query";
 import { PencilIcon } from "lucide-react";
-import { useMemo, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import { Level } from "@/components/Level";
 import { MediaArtwork } from "@/components/MediaArtwork";
@@ -174,23 +174,21 @@ function Stations({ state }: { state: ClientSessionState }) {
   const { enqueueRadio } = useShell();
   const onAir = useOnAir();
   const leave = useLeave();
-  const stations = useMemo(
-    () =>
-      onAir.pending
-        ? []
-        : onAir.stations
-            .toSorted(
-              (a, b) => Number(!onAir.show(a.id)) - Number(!onAir.show(b.id))
-            )
-            .slice(0, 3),
-    [onAir.pending]
-  );
+  const [stations, setStations] = useState<RadioStation[]>();
+  if (!stations && !onAir.pending)
+    setStations(
+      onAir.stations
+        .toSorted(
+          (a, b) => Number(!onAir.show(a.id)) - Number(!onAir.show(b.id))
+        )
+        .slice(0, 3)
+    );
   const other = playsAlong(state, deviceId());
   const play = useMutation({
     mutationFn: (station: RadioStation) =>
       playStation(station, other, { enqueueRadio, run }),
   });
-  if (onAir.pending) return <StatusLine busy>Loading…</StatusLine>;
+  if (!stations) return <StatusLine busy>Loading…</StatusLine>;
   if (!stations.length)
     return (
       <Button

@@ -5,7 +5,7 @@ import {
   PopoverTrigger,
 } from "@avoid.quest/ui";
 import { Pause, Play } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import { CoverFrame, MediaArtwork } from "@/components/MediaArtwork";
 import { MediaList, MediaRow } from "@/components/MediaRow";
@@ -21,6 +21,7 @@ import { deviceId } from "@/session/device-id";
 import { playingElsewhere } from "@/session/playing-now";
 import { thisDevice } from "@/session/presentation";
 import { useSessionGate } from "@/session/session-context";
+import { useStateFor } from "@/state-for";
 
 import {
   heldOutOf,
@@ -217,11 +218,11 @@ function ShareRow({
 export function PlayingNowButton() {
   const { playbacks, shares } = useElsewhere();
   const { state } = useSessionGate();
-  const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(false), [state?.playback]);
+  const [open, setOpen] = useStateFor(state?.playback, () => false);
   const count = playbacks.length + shares.length;
   if (!count) return null;
-  const { playback, source = shares[0] } = playbacks[0] ?? {};
+  const playback = playbacks[0]?.playback;
+  const source = playbacks[0]?.source ?? shares[0];
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
