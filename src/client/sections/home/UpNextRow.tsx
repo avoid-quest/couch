@@ -14,19 +14,13 @@ import { useShell } from "@/sections/shell/shell-context";
 import { PlaybackClockContext, positionAt } from "@/session/playback-clock";
 import { playbackControls } from "@/session/playback-controls";
 import { useSessionGate } from "@/session/session-context";
-import { formatEndTime } from "@/time-format";
+import { formatEndTime, knownLength } from "@/time-format";
 import type { QueueEntry } from "../../../shared/protocol";
 import { homeRowLabels } from "./home-rows";
 
 const QueuePanel = lazyPart(() =>
   import("@/sections/now/QueuePanel").then((loaded) => ({ default: loaded.QueuePanel })),
 );
-
-function knownLength(entry: QueueEntry): number | null {
-  return entry.endless || entry.duration == null || !Number.isFinite(entry.duration)
-    ? null
-    : Math.max(0, entry.duration);
-}
 
 // The first few; the rest is a press away.
 const listLength = 4;

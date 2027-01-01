@@ -1,3 +1,5 @@
+import type { QueueEntry } from "../shared/protocol";
+
 /** Couch speaks English whatever the browser does, so its dates and numbers do too: day first, 24 hours. */
 export const language = "en-GB";
 
@@ -49,6 +51,13 @@ export const formatDay = (day: string | number) => {
   // A source may send a day that doesn't exist, which a formatter throws at.
   return Number.isNaN(date.getTime()) ? String(day) : dayFormat.format(date);
 };
+
+/** How long an entry plays, where that is known. */
+export function knownLength(entry: QueueEntry): number | null {
+  return entry.endless || entry.duration == null || !Number.isFinite(entry.duration)
+    ? null
+    : Math.max(0, entry.duration);
+}
 
 /** Browsing reads runtime in minutes; the playback timeline keeps exact seconds. */
 export function formatRuntime(seconds: number) {

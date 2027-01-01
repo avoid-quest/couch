@@ -38,7 +38,7 @@ import { cn } from "@/lib/utils";
 import type { Action, QueueEntry } from "../../../shared/protocol";
 import type { Credentials } from "../../session/session";
 import { deviceId } from "@/session/device-id";
-import { formatEndTime } from "@/time-format";
+import { formatEndTime, knownLength } from "@/time-format";
 import { useSave, useSaveEvening } from "@/sections/saved/save";
 import { useQueueActions, type QueueActionsProps } from "./QueueActions";
 import { useAutoplayList } from "./autoplay-list";
@@ -63,12 +63,6 @@ type Props = {
   /** Where it opens over something: a press on what plays goes back to it. */
   onClose?: () => void;
 };
-
-function knownLength(entry: QueueEntry): number | null {
-  return entry.endless || entry.duration == null || !Number.isFinite(entry.duration)
-    ? null
-    : Math.max(0, entry.duration);
-}
 
 export function QueuePanel({
   state,
