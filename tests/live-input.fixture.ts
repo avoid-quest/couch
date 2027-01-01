@@ -423,15 +423,16 @@ setInterval(() => {}, 1000);
       }, 5);
       timer.unref();
       upload.once("close", () => clearInterval(timer));
-      const closed = once(upload, "close");
       return {
         origin,
         upload,
         pause: () => clearInterval(timer),
-        stop: () => {
+        stop: async () => {
           clearInterval(timer);
+          if (upload.readyState === WebSocket.CLOSED) return;
+          const closed = once(upload, "close");
           upload.close();
-          return closed;
+          await closed;
         },
       };
     };

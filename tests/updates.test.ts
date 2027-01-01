@@ -362,6 +362,7 @@ test.each([
   }
 );
 
+// oxlint-disable-next-line avoid/no-test-timeout-or-unreasoned-skip -- The first run downloads Electron, about 100 MB, which installing the packages doesn't.
 test("the swap waits for Couch to exit, replaces app.asar and starts Couch again", async () => {
   const { swapScript } = await import("../app/app-update");
   const electron = Bun.spawnSync([
@@ -416,9 +417,10 @@ test("the swap waits for Couch to exit, replaces app.asar and starts Couch again
   expect(existsSync(join(temporary, "app.next"))).toBe(false);
   expect(existsSync(join(temporary, "app.asar.old"))).toBe(false);
   if (!posix) return;
-  while (!existsSync(started)) await Bun.sleep(20);
-  expect(readFileSync(started, "utf8").trim()).toBe("node=");
-});
+  const said = () => (existsSync(started) ? readFileSync(started, "utf8") : "");
+  while (!said()) await Bun.sleep(20);
+  expect(said().trim()).toBe("node=");
+}, 120_000);
 
 const windows = async (
   spawn?: (command: string, args: string[]) => Promise<boolean>

@@ -111,6 +111,7 @@ test("a chunk that comes in time after the sound before it ran dry is lost too, 
   expect(stats).toMatchObject({ lost: 0, skipped: 0, corrections: 1 });
 });
 
+// oxlint-disable-next-line avoid/no-test-timeout-or-unreasoned-skip -- It calculates a minute of sound, and on a busy computer Bun's five seconds weren't enough for that (#1120).
 test("a late step and a drifting clock are slewed within 0.3 %, never jumped", () => {
   const seconds = 60,
     count = (seconds * rate) / chunkFrames;
@@ -136,7 +137,7 @@ test("a late step and a drifting clock are slewed within 0.3 %, never jumped", (
       wanted = due(index) + offset;
     expect(Math.abs(wanted - frame)).toBeLessThanOrEqual(rate / 1000 + 1);
   }
-});
+}, 30_000);
 
 test("a clock that moved by more than a slew can take back is placed again, without counting loss", () => {
   const sent = steady(300).map((chunk) =>
