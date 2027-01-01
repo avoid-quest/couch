@@ -103,7 +103,12 @@ bridge.onCommand((command) => {
     .catch((error) => {
       bridge.event({
         request: command.request,
-        error: error instanceof Error ? error.message : "The sound stopped. Start sharing again.",
+        // Chromium gives no reason where no input can do what was asked, such as 44.1 kHz.
+        error:
+          (error instanceof Error && error.message) ||
+          (command.op === "prepare" && command.sampleRate
+            ? "This sample rate doesn't work here. Choose Automatic."
+            : "The sound couldn't start. Try again."),
       });
     });
 });
