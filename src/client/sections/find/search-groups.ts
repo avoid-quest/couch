@@ -495,14 +495,40 @@ export function bestMatch(
   // A late hit naming the shown one as its copy stands for it from then on (foldCopies).
   const shown =
     was &&
-    (hits.find((hit) => hit.id === was.id) ??
+    (hits.find((hit) => identityOf(hit) === identityOf(was)) ??
       hits.find((hit) => was.url && hit.copies?.includes(was.url)));
   if (shown && (before.isHeld || frozen)) return shown;
   // Taken before it shows below, and once all of the house is read: whichever of its lists came first decides nothing.
-  const isOwn = !asking.includes(houseSource) && !!leadingOwn(hits, query, typing);
+  // While typing it follows the text, and each letter reads the history anew, so there it doesn't wait.
+  const isOwn = (typing || !asking.includes(houseSource)) && !!leadingOwn(hits, query, typing);
   if (!isOwn && !isDecided(asking, elapsed, true)) return shown;
   const lead = leading(hits, query, typing);
   return isOwn || isDecided(asking, elapsed, lead?.isCertain) ? lead?.hit : shown;
+}
+
+/**
+ * What the house has leads only by its name (`own`). Else it stands at the head already, whoever answered first. What
+ * leads goes on to, also as somebody saves it.
+ */
+export function whoMayLead(
+  all: readonly SearchHit[],
+  {
+    query,
+    typing = false,
+    before,
+  }: { query: string; typing?: boolean; before?: Pick<Shown, "ids" | "best"> },
+) {
+  const seen = new Set(before?.ids);
+  const own = leadingOwn(
+    all.filter((hit) => !seen.has(hit.id)),
+    query,
+    typing,
+  );
+  const led = before?.best && identityOf(before.best);
+  return {
+    own,
+    candidates: all.filter((hit) => !hit.held || hit === own || identityOf(hit) === led),
+  };
 }
 
 /** What a search already shows, which keeps its place. */
@@ -571,8 +597,7 @@ export function useSearchGroups({
   const { best, ready, count } = useMemo(() => {
     const all = groups.flatMap((group) => group.hits);
     const seen = new Set(before?.ids);
-    // What the house has stands at the head already, unless it leads at once by its name.
-    const candidates = all.filter((hit) => !hit.held || !seen.has(hit.id));
+    const { own, candidates } = whoMayLead(all, { query, typing, before });
     const nextBest = bestMatch(candidates, {
       query,
       typing,
@@ -582,8 +607,7 @@ export function useSearchGroups({
       frozen,
     });
     // It may lead once all of the house is read, so it doesn't show below meanwhile.
-    const mayLead =
-      !nextBest && asking.includes(houseSource) ? leadingOwn(candidates, query, typing) : undefined;
+    const mayLead = !nextBest && asking.includes(houseSource) ? own : undefined;
     const settled = before?.groups ?? [];
     const nextReady = readyGroups(
       groups,

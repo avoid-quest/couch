@@ -213,14 +213,20 @@ export function SessionGate({ children }: PropsWithChildren) {
     if (!isTvPresentation()) return;
     let stop = () => {};
     let isOver = false;
-    void import("../gamepad").then(
-      ({ readGamepads }) => {
-        if (!isOver) stop = readGamepads(navigateByGamepad);
-      },
-      () => {},
-    );
+    const load = () =>
+      void import("../gamepad").then(
+        ({ readGamepads }) => {
+          if (!isOver) stop = readGamepads(navigateByGamepad);
+        },
+        // The next controller asks for it again.
+        () => {
+          if (!isOver) window.addEventListener("gamepadconnected", load, { once: true });
+        },
+      );
+    load();
     return () => {
       isOver = true;
+      window.removeEventListener("gamepadconnected", load);
       stop();
     };
   }, []);

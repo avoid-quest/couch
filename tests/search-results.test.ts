@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { answering, foldCopies, searchRelevance } from "../src/client/search";
 import { houseSource, linkOf, typedRow } from "../src/client/search-route";
 import { completeScope } from "../src/client/search-scope";
@@ -11,6 +13,8 @@ import {
   leadingHit,
   readyGroups,
   topRank,
+  useSearchGroups,
+  whoMayLead,
 } from "../src/client/sections/find/search-groups";
 import { isCalled } from "../src/client/sections/find/called";
 import { matchesHidden } from "../src/shared/hidden";
@@ -791,6 +795,63 @@ test("the house's own lists decide together what leads, not the first of them to
   // What shows stays, under somebody's pointer or not.
   const before = { best: lead, isHeld: true };
   expect(bestMatch([station, song], { query, before, asking: [], elapsed: 900 })).toBe(lead);
+});
+
+/** What a search shows at its first draw, from what the house and its sources have said by then. */
+function firstDraw(options: Partial<Parameters<typeof useSearchGroups>[0]>) {
+  let drawn: ReturnType<typeof useSearchGroups> | undefined;
+  function Search() {
+    drawn = useSearchGroups({
+      summaries: {},
+      house: [],
+      query: "harbour",
+      asked: "harbour",
+      scope: everything,
+      asking: [],
+      ...options,
+    });
+    return null;
+  }
+  renderToStaticMarkup(createElement(Search));
+  return {
+    best: drawn?.best?.id,
+    below: drawn?.groups.flatMap(({ hits }) => hits.map(({ id }) => id)),
+  };
+}
+const harbour = (id: string, more: Partial<SearchHit> = {}) =>
+  playable(id, "Harbour", `https://streamingcommunityz.tours/it/watch/${id.length}`, more);
+
+test("what the house has of that name leads at every letter, while the history is read again", () => {
+  const house = [harbour("saved", { held: true })];
+  const asking = [houseSource, "StreamingCommunity"];
+  expect(firstDraw({ house, asking, typing: true })).toEqual({ best: "saved", below: [] });
+  // On the page it waits for the rest of the house, and isn't a row that would go up from under a finger.
+  expect(firstDraw({ house, asking })).toEqual({ best: undefined, below: [] });
+  expect(firstDraw({ house, asking: asking.slice(1) })).toEqual({ best: "saved", below: [] });
+});
+
+test("an episode left halfway never leads, whoever answered first", () => {
+  const house = [harbour("episode", { held: true, isEpisode: true })];
+  const other = { ...hit("YouTube", "Harbour at night"), kind: "Video" } as SearchHit;
+  expect(firstDraw({ house })).toEqual({ best: undefined, below: ["episode"] });
+  expect(firstDraw({ house, summaries: summariesOf(other) })).toEqual({
+    best: other.id,
+    below: ["episode"],
+  });
+  // The house first: then it stands below already.
+  const before = { ids: ["episode"], groups: [] };
+  const query = "harbour";
+  expect(whoMayLead([...house, other], { query, before }).candidates).toEqual([other]);
+});
+
+test("what leads still does once somebody saves it", () => {
+  const query = "harbour";
+  const online = { ...harbour("sc:7"), title: "Harbour Lights" };
+  const saved = { ...online, id: "saved:7", held: true };
+  const other = { ...hit("YouTube", "Harbour Lights live"), kind: "Video" } as SearchHit;
+  const before = { ids: [], best: online, isHeld: true };
+  const { candidates } = whoMayLead([saved, other], { query, before });
+  expect(bestMatch(candidates, { query, before, asking: [], elapsed: 900 })).toBe(saved);
 });
 
 test("hiding a film reaches it at the address it was played from, and a word everything", () => {
