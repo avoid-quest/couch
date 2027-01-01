@@ -345,7 +345,7 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
     void check();
     setInterval(() => void check(), every);
   }
-  async function setChannel(channel: UpdateChannel) {
+  function setChannel(channel: UpdateChannel) {
     if (
       running ||
       ["checking", "downloading", "installing"].includes(state.status)

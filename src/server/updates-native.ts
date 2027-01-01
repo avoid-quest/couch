@@ -19,31 +19,25 @@ export function createNativeUpdates(
     }
   >();
   return {
-    request(action: UpdateAction): Promise<UpdateState> {
-      try {
-        validateUpdateAction(action);
-      } catch (error) {
-        return Promise.reject(error);
-      }
+    async request(action: UpdateAction): Promise<UpdateState> {
+      validateUpdateAction(action);
       if (!send)
-        return Promise.reject(
-          new Error("Updates are available in the installed Couch app.")
-        );
-      return new Promise((resolve, reject) => {
-        const id = SecureRandom.uuidV4Unsafe();
-        const timer = setTimeout(() => {
-          pending.delete(id);
-          reject(new Error("Couch's updater didn't respond. Try again."));
-        }, 10_000);
-        pending.set(id, { resolve, reject, timer });
-        try {
-          send(id, action);
-        } catch (error) {
-          clearTimeout(timer);
-          pending.delete(id);
-          reject(error);
-        }
-      });
+        throw new Error("Updates are available in the installed Couch app.");
+      const { promise, resolve, reject } = Promise.withResolvers<UpdateState>();
+      const id = SecureRandom.uuidV4Unsafe();
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error("Couch's updater didn't respond. Try again."));
+      }, 10_000);
+      pending.set(id, { resolve, reject, timer });
+      try {
+        send(id, action);
+      } catch (error) {
+        clearTimeout(timer);
+        pending.delete(id);
+        throw error;
+      }
+      return await promise;
     },
     receive(message: {
       requestId: string;

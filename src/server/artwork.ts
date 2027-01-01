@@ -6,6 +6,7 @@ import { lastingYouTubeThumbnail } from "@avoid.quest/sources/youtube";
 
 import { boundedBytes } from "./iptv-feeds";
 import { StatusError } from "./messages";
+import { orAborted } from "./or-aborted";
 import { publicFetch } from "./public-network";
 
 export const artworkSizeLimit = 8 * 1024 * 1024;
@@ -99,15 +100,9 @@ export function createArtworkCache(
         pending.set(key, work);
       }
       work.readers++;
-      let abort!: () => void;
       try {
-        return await new Promise<Picture | null>((resolve, reject) => {
-          abort = () => reject(signal.reason);
-          signal.addEventListener("abort", abort, { once: true });
-          work.promise.then(resolve, reject);
-        });
+        return await orAborted(work.promise, signal);
       } finally {
-        signal.removeEventListener("abort", abort);
         if (--work.readers === 0 && pending.get(key) === work) {
           pending.delete(key);
           work.controller.abort();

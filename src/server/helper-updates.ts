@@ -45,8 +45,8 @@ export function createHelperUpdates(directory: string) {
     return state.status === "idle" ? { ...snapshot(), items } : snapshot();
   }
 
-  async function check(): Promise<HelperUpdates> {
-    if (running) return snapshot();
+  function check(): Promise<HelperUpdates> {
+    if (running) return Promise.resolve(snapshot());
     state = {
       ...state,
       status: "checking",
@@ -73,7 +73,7 @@ export function createHelperUpdates(directory: string) {
         state.checkedAt = Date.now();
         running = null;
       });
-    return snapshot();
+    return Promise.resolve(snapshot());
   }
 
   return { read, check, close: () => running ?? Promise.resolve() };

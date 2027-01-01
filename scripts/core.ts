@@ -89,10 +89,9 @@ export function watchCore() {
   let timer: ReturnType<typeof setTimeout> | undefined;
   watch("src", { recursive: true }, () => {
     clearTimeout(timer);
-    timer = setTimeout(
-      () => buildCore().catch((error) => console.error(error)),
-      100
-    );
+    timer = setTimeout(() => {
+      void buildCore().catch((error: unknown) => console.error(error));
+    }, 100);
   });
 }
 

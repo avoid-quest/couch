@@ -112,6 +112,10 @@ const service = observe(limit, async () => {
 const pid = service.then((result) =>
   result.status === "observed" ? (result.value.pid ?? 0) : null
 );
+const observeMain = async (timeout, read) => {
+  const main = await pid;
+  return observe(timeout, () => read(main));
+};
 
 const observations = {
   environment: observe(limit, () => environment(root)),
@@ -121,57 +125,51 @@ const observations = {
     ),
   })),
   service,
-  health: pid.then((main) =>
-    observe(10_000, async () => {
-      if (!main) throw new Error("The TV service has no Couch process.");
-      const output = await run(
-        process.execPath,
-        [
-          new URL("./check-health.js", import.meta.url).pathname,
-          String(main),
-          data,
-        ],
-        { timeout: 10_500, env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } }
-      ).then(
-        (stdout) => JSON.parse(stdout),
-        (error) => ({ error: error.message })
-      );
-      return output.error
-        ? { ok: false, error: output.error }
-        : { ok: true, mode: word(output.mode), core: !!output.corePid };
-    })
-  ),
-  window: pid.then((main) =>
-    observe(limit, async () => {
-      const status = await jsonFile(`${data}/renderer-status.json`);
-      const running = main
-        ? await processIdentity(main).catch(() => null)
-        : null;
-      return {
-        state: word(status.state),
-        page: word(status.page),
-        navigation: Number.isInteger(status.navigation)
-          ? status.navigation
-          : null,
-        reason: status.reason ? redact(status.reason, 80) : null,
-        run: word(status.run),
-        version: word(status.version),
-        startedAt: time(status.startedAt),
-        at: time(status.at),
-        current:
-          main === null
-            ? null
-            : !main || status.pid !== main
-              ? false
-              : !running ||
-                  typeof status.bootId !== "string" ||
-                  !Number.isSafeInteger(status.processStart)
-                ? null
-                : status.bootId === running.bootId &&
-                  status.processStart === running.processStart,
-      };
-    })
-  ),
+  health: observeMain(10_000, async (main) => {
+    if (!main) throw new Error("The TV service has no Couch process.");
+    const output = await run(
+      process.execPath,
+      [
+        new URL("./check-health.js", import.meta.url).pathname,
+        String(main),
+        data,
+      ],
+      { timeout: 10_500, env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } }
+    ).then(
+      (stdout) => JSON.parse(stdout),
+      (error) => ({ error: error.message })
+    );
+    return output.error
+      ? { ok: false, error: output.error }
+      : { ok: true, mode: word(output.mode), core: !!output.corePid };
+  }),
+  window: observeMain(limit, async (main) => {
+    const status = await jsonFile(`${data}/renderer-status.json`);
+    const running = main ? await processIdentity(main).catch(() => null) : null;
+    return {
+      state: word(status.state),
+      page: word(status.page),
+      navigation: Number.isInteger(status.navigation)
+        ? status.navigation
+        : null,
+      reason: status.reason ? redact(status.reason, 80) : null,
+      run: word(status.run),
+      version: word(status.version),
+      startedAt: time(status.startedAt),
+      at: time(status.at),
+      current:
+        main === null
+          ? null
+          : !main || status.pid !== main
+            ? false
+            : !running ||
+                typeof status.bootId !== "string" ||
+                !Number.isSafeInteger(status.processStart)
+              ? null
+              : status.bootId === running.bootId &&
+                status.processStart === running.processStart,
+    };
+  }),
   mode: observe(limit, async () => {
     const choice = await jsonFile(`${data}/operating-mode.json`);
     return {
