@@ -102,3 +102,22 @@ test("the part somebody opened and what they look for in it are in the page's ad
     filter: "live",
   });
 });
+
+test("an address with a source, a list or a place that isn't one opens without it", () => {
+  const nothing = { provider: undefined, url: undefined, cursors: [], page: 1 };
+  for (const search of [
+    {},
+    { provider: "elsewhere", url: 7, cursors: "abc", page: "2" },
+    { provider: ["youtube"], url: "x".repeat(4097), cursors: {}, page: -1 },
+    { provider: "toString", cursors: ["a", ""], page: 1.5 },
+    { cursors: Array.from({ length: 101 }, () => "a"), page: 10_001 },
+    { cursors: ["a", 7] },
+  ])
+    expect(readCollectionSearch(search)).toMatchObject(nothing);
+  expect(
+    readCollectionSearch({ provider: "bandcamp", url: channel })
+  ).toMatchObject({ provider: undefined, url: channel });
+  expect(
+    readCollectionSearch({ provider: "youtube", url: channel, cursors: ["a"] })
+  ).toMatchObject({ provider: "youtube", url: channel, cursors: ["a"] });
+});
