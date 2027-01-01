@@ -70,6 +70,7 @@ export function RowPlace({
       )}
       {!loading && connected && !isPreview && children && (
         <Problem
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- The tag is the component's own, and all of it is told.
           role="status"
           error={error && `This may be out of date. ${errorText(error)}`}
           onRetry={onRetry}

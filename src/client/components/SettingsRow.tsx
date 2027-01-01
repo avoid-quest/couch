@@ -8,7 +8,7 @@ import {
   FieldTitle,
   Switch,
 } from "@avoid.quest/ui";
-import { Children, useId, type ComponentProps, type ReactNode } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -61,7 +61,7 @@ export function SettingsRow({
           </FieldDescription>
         )}
       </FieldContent>
-      {Children.toArray(children).length > 0 && (
+      {isShown(children) && (
         <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2 has-[form,[data-slot=input]]:grow has-[form,[data-slot=input]]:basis-56 @2xl:has-[form,[data-slot=input]]:max-w-88 [&>[data-variant=ghost]:last-child]:-mr-3">
           {children}
         </div>
@@ -106,23 +106,27 @@ export function SwitchRow({
   );
 }
 
+const isShown = (node: ReactNode): boolean =>
+  Array.isArray(node)
+    ? node.some(isShown)
+    : node !== undefined && node !== null && typeof node !== "boolean";
+
 export function SettingsGroup({
   title,
   description,
   children,
   ...props
-}: Omit<ComponentProps<"div">, "title"> & {
+}: Omit<ComponentProps<"fieldset">, "title"> & {
   title: ReactNode;
   description?: ReactNode;
 }) {
   const id = useId();
   return (
-    <div
-      role="group"
+    <fieldset
       aria-labelledby={id}
       data-slot="settings-group"
       data-setting={settingName(title)}
-      className="border-border/60 border-b pt-4 pb-1 [&_[data-slot=field]]:min-h-13 [&_[data-slot=field]]:border-0 [&_[data-slot=field]]:py-1.5 [&_[data-slot=field]]:pl-4"
+      className="border-border/60 min-w-auto border-b pt-4 pb-1 [&_[data-slot=field]]:min-h-13 [&_[data-slot=field]]:border-0 [&_[data-slot=field]]:py-1.5 [&_[data-slot=field]]:pl-4"
       {...props}
     >
       <p id={id} className="text-body font-medium">
@@ -134,7 +138,7 @@ export function SettingsGroup({
         </p>
       )}
       {children}
-    </div>
+    </fieldset>
   );
 }
 
@@ -165,7 +169,7 @@ export function SettingsSection({
           {description}
         </FieldDescription>
       )}
-      {Children.toArray(children).length > 0 && (
+      {isShown(children) && (
         <div className="@container flex min-w-0 flex-col [&>:last-child]:border-b-0 [&>:not([data-slot=field],[data-slot=settings-group])]:mt-4">
           {children}
         </div>

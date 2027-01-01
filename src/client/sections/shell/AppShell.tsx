@@ -714,9 +714,7 @@ function ShellChrome({ children }: PropsWithChildren) {
           className="tv-browser flex flex-1 flex-col"
           data-tv-navigation-scope={tvPresentation ? "" : undefined}
         >
-          <span role="status" className="sr-only">
-            {statusLabel}
-          </span>
+          <output className="sr-only">{statusLabel}</output>
           {paired && (
             <header
               ref={header}

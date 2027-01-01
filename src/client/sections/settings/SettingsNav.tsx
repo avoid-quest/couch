@@ -175,9 +175,9 @@ function Found({
 }) {
   if (!settings.length)
     return (
-      <p role="status" className="text-body text-muted-foreground py-3">
+      <output className="text-body text-muted-foreground block py-3">
         No settings found
-      </p>
+      </output>
     );
   return (
     <ul className="grid divide-y">

@@ -14,12 +14,9 @@ export function LiveListeners({ viewers }: { viewers: Viewer[] }) {
   const [removing, setRemoving] = useState<string | null>(null);
   if (!viewers.length)
     return (
-      <p
-        role="status"
-        className="text-body text-muted-foreground flex min-h-11 items-center px-1"
-      >
+      <output className="text-body text-muted-foreground flex min-h-11 items-center px-1">
         Nobody listens yet
-      </p>
+      </output>
     );
   const remove = async (viewer: Viewer) => {
     setRemoving(viewer.device.id);

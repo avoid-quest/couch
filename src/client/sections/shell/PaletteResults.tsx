@@ -349,10 +349,10 @@ export function PaletteFoot({
           : "touch:hidden tv:hidden hidden pointer-fine:flex"
       )}
     >
-      <span role="status" className="flex min-w-0 items-center gap-1.5">
+      <output className="flex min-w-0 items-center gap-1.5">
         {asking.length > 0 && <Spinner aria-hidden="true" className="size-3" />}
         {status.join(" ")}
-      </span>
+      </output>
       {failed.length > 0 && (
         <CommandItem
           value="retry"

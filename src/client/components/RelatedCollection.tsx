@@ -126,9 +126,9 @@ function RelatedItems({
       className="mt-10 min-w-0 space-y-4"
     >
       {!connected && (
-        <p role="status" className="text-muted-foreground text-sm">
+        <output className="text-muted-foreground block text-sm">
           Connect to Couch to load this list.
-        </p>
+        </output>
       )}
       {summary.loading && !hits.length && <MediaRowsSkeleton count={4} />}
       <Shelf

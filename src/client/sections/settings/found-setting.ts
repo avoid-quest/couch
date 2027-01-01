@@ -23,7 +23,7 @@ export function useFoundSetting(content: RefObject<HTMLElement | null>) {
       row.scrollIntoView({ block: isTall ? "start" : "center" });
       if (isFound) return;
       isFound = true;
-      const lit = row.matches("fieldset")
+      const lit = row.matches('[data-slot="field-set"]')
         ? (row.querySelector<HTMLElement>('[data-slot="field"]') ?? row)
         : row;
       const control = lit.matches("a")

@@ -314,7 +314,9 @@ function SourceChip({
     <>
       <span className={cn(failing && "text-muted-foreground")}>{title}</span>
       {failing && (
-        <span className="text-muted-foreground font-normal">Couldn't load</span>
+        <span className="text-muted-foreground font-normal">
+          Couldn&apos;t load
+        </span>
       )}
     </>
   );

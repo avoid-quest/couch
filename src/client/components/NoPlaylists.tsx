@@ -19,9 +19,9 @@ export function NoPlaylists({
   const { administrator } = useSettingsScope();
   if (!administrator)
     return (
-      <p role="status" className="text-muted-foreground text-sm">
+      <output className="text-muted-foreground block text-sm">
         No {what} yet. An admin can add a playlist.
-      </p>
+      </output>
     );
   return (
     <Empty>

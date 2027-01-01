@@ -92,13 +92,12 @@ export function PlayerTop({
         >
           {back}
           {playerTarget && (
-            <p
-              role="status"
+            <output
               title={playerTarget.status}
-              className="bg-background text-muted-foreground min-w-0 truncate text-sm max-sm:order-last max-sm:w-full"
+              className="bg-background text-muted-foreground block min-w-0 truncate text-sm max-sm:order-last max-sm:w-full"
             >
               {playerTarget.status}
-            </p>
+            </output>
           )}
 
           <div className="ml-auto flex shrink-0 items-center gap-3">

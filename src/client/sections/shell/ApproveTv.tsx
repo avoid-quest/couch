@@ -137,17 +137,14 @@ export function ApproveTv() {
         </InputOTP>
       )}
       {request.isFetching && (
-        <p
-          role="status"
-          className="text-muted-foreground flex items-center gap-2 text-sm"
-        >
+        <output className="text-muted-foreground flex items-center gap-2 text-sm">
           <Spinner
             role="presentation"
             aria-hidden="true"
             aria-label={undefined}
           />
           Finding the TV…
-        </p>
+        </output>
       )}
       <Problem id="tv-code-error" error={error} />
       <Button

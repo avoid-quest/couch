@@ -98,12 +98,9 @@ export function PlayerSummary({
           )}
         </div>
         {nowPlaying && (
-          <p
-            role="status"
-            className="text-muted-foreground text-sm text-pretty"
-          >
+          <output className="text-muted-foreground block text-sm text-pretty">
             {nowPlaying}
-          </p>
+          </output>
         )}
         <PlayerStatus />
       </div>

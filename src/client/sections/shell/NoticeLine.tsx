@@ -320,9 +320,9 @@ export function Announcement({
     [line.text, line.detail].filter(Boolean).join(", ");
   return (
     <>
-      <span role="status" aria-live="polite" className="sr-only">
+      <output aria-live="polite" className="sr-only">
         {line?.sign !== "failed" && words}
-      </span>
+      </output>
       <span role="alert" aria-live="assertive" className="sr-only">
         {line?.sign === "failed" && words}
       </span>

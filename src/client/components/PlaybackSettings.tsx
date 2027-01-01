@@ -147,15 +147,9 @@ function SubtitleUpload({
         }}
       />
       {isPending && (
-        <p className="text-muted-foreground text-sm" role="status">
-          Adding…
-        </p>
+        <output className="text-muted-foreground block text-sm">Adding…</output>
       )}
-      {notice && (
-        <p className="text-sm" role="status">
-          {notice}
-        </p>
-      )}
+      {notice && <output className="block text-sm">{notice}</output>}
       <Problem error={error} />
     </div>
   );
@@ -309,9 +303,9 @@ function usePlaybackCommands({
   const messages = (pending || player.subtitleError) && (
     <div className="grid gap-2 pt-2">
       {pending && (
-        <p className="text-muted-foreground text-sm" role="status">
+        <output className="text-muted-foreground block text-sm">
           Applying…
-        </p>
+        </output>
       )}
       <Problem error={player.subtitleError} />
     </div>

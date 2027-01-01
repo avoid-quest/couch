@@ -84,6 +84,7 @@ export function TvInterfaceSize({
       </SettingsRow>
       {shownPreview && (
         <SettingsRow
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- The tag is the component's own, and all of it is told.
           role="status"
           label={previewOnly ? countdown : "Keep this size?"}
           description={previewOnly ? undefined : countdown}

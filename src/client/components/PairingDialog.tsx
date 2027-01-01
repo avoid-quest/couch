@@ -141,10 +141,10 @@ export function PairingDialog({
             </div>
           </div>
         ) : (
-          <p role="status" className="text-muted-foreground text-sm">
+          <output className="text-muted-foreground block text-sm">
             {connected &&
               `No network. Connect ${deviceName(name)} to Wi-Fi or Ethernet.`}
-          </p>
+          </output>
         )}
       </DialogContent>
     </Dialog>

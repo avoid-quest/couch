@@ -222,13 +222,17 @@ function NameField({
         event.preventDefault();
         if (next) void save();
       }}
-      onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
-        event.stopPropagation();
-        onClose(false);
-      }}
     >
-      <div data-nav-row className="flex gap-2">
+      <div
+        role="presentation"
+        data-nav-row
+        className="flex gap-2"
+        onKeyDown={(event) => {
+          if (event.key !== "Escape") return;
+          event.stopPropagation();
+          onClose(false);
+        }}
+      >
         <Input
           autoFocus
           aria-label="Name of the group"

@@ -79,9 +79,7 @@ export function PlayerStatus() {
           osd && status.busy && !status.detail && "sr-only"
         )}
       >
-        <p role="status" className="font-medium">
-          {status.label}
-        </p>
+        <output className="block font-medium">{status.label}</output>
         {status.detail && (
           <p
             aria-live={

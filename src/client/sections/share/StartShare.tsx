@@ -42,6 +42,7 @@ export function StartShare({ onDone }: { onDone: () => void }) {
   return (
     <div
       ref={root}
+      role="presentation"
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !picked) return;
         event.preventDefault();

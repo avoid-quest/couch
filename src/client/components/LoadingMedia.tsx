@@ -20,6 +20,7 @@ export function MediaRowsSkeleton({
 }) {
   return (
     <div
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- An output holds words, and these are blocks.
       role="status"
       aria-label={label}
       className={rowList}
@@ -68,6 +69,7 @@ export function MediaTilesSkeleton({ shape = "video" }: { shape?: ArtShape }) {
 export function SettingsRowsSkeleton({ count = 3 }: { count?: number }) {
   return (
     <div
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- An output holds words, and these are blocks.
       role="status"
       aria-label="Loading settings…"
       data-loading="settings"

@@ -101,7 +101,7 @@ export function LivePage({
             )}
             <p className="text-body text-muted-foreground flex flex-wrap gap-x-3">
               <LiveClock startedAt={source.startedAt} />
-              <span role="status">{word}</span>
+              <output>{word}</output>
             </p>
             <Problem error={error} />
           </div>

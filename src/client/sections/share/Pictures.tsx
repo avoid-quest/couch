@@ -22,13 +22,10 @@ export function Pictures({
 }) {
   if (!sources)
     return isListing ? (
-      <p
-        role="status"
-        className="text-body text-muted-foreground flex items-center gap-2 px-1 py-6"
-      >
+      <output className="text-body text-muted-foreground flex items-center gap-2 px-1 py-6">
         <Spinner />
         Finding {label.toLowerCase()}…
-      </p>
+      </output>
     ) : null;
   if (!sources.length)
     return (

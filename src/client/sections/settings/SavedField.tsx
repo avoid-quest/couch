@@ -79,7 +79,7 @@ export function SavedField({
           }}
           {...input}
         />
-        <span role="status">
+        <output>
           {isSaved && (
             <>
               <Check
@@ -89,7 +89,7 @@ export function SavedField({
               <span className="sr-only">Saved</span>
             </>
           )}
-        </span>
+        </output>
       </form>
     </SettingsRow>
   );

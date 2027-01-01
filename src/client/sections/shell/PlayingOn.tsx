@@ -103,7 +103,7 @@ export function PlayingOn({
           ? `Can't play on this ${deviceKind()}`
           : `${isPaused ? "Paused" : "Playing"} on ${place}`
       }
-      description={words && <p role="status">{words}</p>}
+      description={words && <output className="block">{words}</output>}
     >
       <div className="grid gap-6">
         <div className="flex items-center gap-4">

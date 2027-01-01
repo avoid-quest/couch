@@ -155,11 +155,7 @@ export function ShelfHeading({
           All
         </ButtonLink>
       )}
-      {loading && (
-        <span role="status" className="sr-only">
-          Loading {title}…
-        </span>
-      )}
+      {loading && <output className="sr-only">Loading {title}…</output>}
       {time && (
         <p className="text-meta text-muted-foreground tabular-nums">{time}</p>
       )}

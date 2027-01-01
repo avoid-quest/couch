@@ -53,6 +53,7 @@ export function SettingsLayout({
       <SettingsNav active={section} />
       <div
         ref={content}
+        role="presentation"
         className="max-w-3xl min-w-0"
         data-nav-content
         data-settings-content

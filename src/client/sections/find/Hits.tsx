@@ -300,7 +300,7 @@ export function SourcesUnanswered({ summaries }: { summaries: Entry[] }) {
     >
       {failed.length > 0 && (
         <p>
-          {names(failed.map(([source]) => source))} didn't answer.{" "}
+          {names(failed.map(([source]) => source))} didn&apos;t answer.{" "}
           <Button
             variant="link"
             className="text-foreground touch:min-h-0 h-auto p-0 align-baseline"

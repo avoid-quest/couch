@@ -292,9 +292,9 @@ function CollectionPage({
         />
       )}
       {!connected && (
-        <p role="status" className="text-muted-foreground text-sm">
+        <output className="text-muted-foreground block text-sm">
           Connect to Couch to load this collection.
-        </p>
+        </output>
       )}
       {emptyRoot && <EmptyRoot provider={provider} />}
       {!collection.single && !emptyRoot && (
@@ -366,11 +366,11 @@ function CollectionPage({
             </Strip>
           )}
           <h2 id="collection-items" tabIndex={-1} className="sr-only">
-            <span role="status">
+            <output>
               {cold || parts
                 ? ""
                 : `${hits.length} ${noun.toLocaleLowerCase().replace(/s$/, hits.length === 1 ? "" : "s")}${paging.remote ? " on this page" : ""}`}
-            </span>
+            </output>
           </h2>
           {cold && !posterCatalogue && <MediaRowsSkeleton />}
           {parts ? (

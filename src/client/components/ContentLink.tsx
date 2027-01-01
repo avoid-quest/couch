@@ -7,6 +7,7 @@ export function ContentLink({
   href,
   className,
   onClick,
+  children,
   ...props
 }: ComponentProps<"a"> & { href: string }) {
   const navigation = useDetailNavigation();
@@ -33,6 +34,8 @@ export function ContentLink({
         event.preventDefault();
         navigation.open(href);
       }}
-    />
+    >
+      {children}
+    </a>
   );
 }

@@ -52,13 +52,10 @@ export function StreamingCommunitySettings({
       data-tv-local-only
     >
       {available && page.isPending && (
-        <p
-          role="status"
-          className="text-muted-foreground flex items-center gap-2 text-sm"
-        >
+        <output className="text-muted-foreground flex items-center gap-2 text-sm">
           <Spinner />
           Loading…
-        </p>
+        </output>
       )}
       <SettingsRow
         label="Site address"

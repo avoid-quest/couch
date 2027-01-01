@@ -76,6 +76,7 @@ export function PlayerBand({
   return (
     <div
       ref={band}
+      role="presentation"
       data-player-band={shown ? "shown" : "hidden"}
       inert={!shown || peek}
       onClick={(event) => {

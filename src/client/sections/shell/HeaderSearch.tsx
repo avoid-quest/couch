@@ -400,24 +400,13 @@ function SearchEverywhere({
   const labels = link ? [] : scopeLabels(scope);
   const tokens = useId();
   return (
-    <form
-      role="search"
+    <search
       aria-label="Search"
       aria-busy={busy}
       data-search-open={open || undefined}
       data-search-filled={!!(value || labels.length) || undefined}
-      className={cn("flex min-w-0 items-center gap-1", className)}
+      className={cn("min-w-0", className)}
       onPointerEnter={HeaderSearchPalette.preload}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!composing.current)
-          search(
-            text,
-            "submitter" in event.nativeEvent && event.nativeEvent.submitter
-              ? "submit"
-              : "enter"
-          );
-      }}
       onFocus={(event) => {
         HeaderSearchPalette.preload();
         if (
@@ -435,274 +424,290 @@ function SearchEverywhere({
           setOpen(false);
       }}
     >
-      <div className="relative min-w-0 flex-1">
-        <InputGroup className="glass pr-0">
-          <InputGroupAddon className="min-w-0 shrink pl-3.5 has-[[data-search-token]]:pl-1.5">
-            {busy ? (
-              <Spinner aria-hidden="true" className="size-5" />
-            ) : (
-              !value &&
-              !labels.length && (
-                <Search aria-hidden="true" className="size-5 shrink-0" />
-              )
-            )}
-            <div
-              data-search-tokens
-              className="flex min-w-0 [scrollbar-width:none] items-center gap-2 overflow-x-auto empty:hidden"
-            >
-              {labels.map((label) => (
-                <SearchToken
-                  key={label}
-                  label={label}
-                  onRemove={() => {
-                    rescope(
-                      label === scope.source
-                        ? { kind: scope.kind, source: "All" }
-                        : { source: scope.source }
-                    );
-                    input.current?.focus();
-                  }}
-                />
-              ))}
-            </div>
-          </InputGroupAddon>
-          <span id={tokens} hidden>
-            {labels.length ? `In ${labels.join(", ")}` : ""}
-          </span>
-          <PaletteInput
-            ref={input}
-            open={open}
-            ariaIds={ariaIds}
-            id="media-search"
-            data-remote-field="find"
-            type="search"
-            aria-label="Search or paste a link"
-            aria-describedby={labels.length ? tokens : undefined}
-            placeholder="Search"
-            maxLength={4096}
-            autoComplete="off"
-            className="h-full min-w-16 [&::-webkit-search-cancel-button]:hidden"
-            value={value}
-            onChange={(event) => type(event.target.value)}
-            onClick={() => {
-              if (!open) show();
-            }}
-            onCompositionStart={() => {
-              composing.current = true;
-            }}
-            onCompositionEnd={(event) => {
-              composing.current = false;
-              type(event.currentTarget.value);
-            }}
-            onKeyDown={(event) => {
-              if (
-                event.nativeEvent.isComposing ||
-                composing.current ||
-                event.nativeEvent.keyCode === 229
-              ) {
-                if (event.key === "Enter") event.preventDefault();
-                return;
-              }
-              list.current?.removeAttribute("data-pointer");
-              const plain =
-                !event.shiftKey &&
-                !event.ctrlKey &&
-                !event.metaKey &&
-                !event.altKey;
-              if (event.key.startsWith("Arrow")) setMoved(true);
-              const rows = open && text && !link ? rowKeys.current : null;
-              const atEnd = event.currentTarget.selectionStart === value.length;
-              const onHero = selected.startsWith("top:");
-              if (
-                (rows &&
-                  ((event.key === "Enter" &&
-                    event.shiftKey &&
-                    rows.queue(selected)) ||
-                    (plain &&
-                      event.key === "ArrowRight" &&
-                      atEnd &&
-                      !onHero &&
-                      rows.menu(selected, true)) ||
-                    (plain &&
-                      ((event.key === "ArrowLeft" && !onHero) ||
-                        event.key === "Escape") &&
-                      rows.menu(selected, false)))) ||
-                (open &&
-                  !link &&
-                  plain &&
-                  event.key.startsWith("Arrow") &&
-                  line(event.key))
-              ) {
-                event.preventDefault();
-                event.stopPropagation();
-                return;
-              }
-              if (!plain && event.key.startsWith("Arrow")) {
-                event.stopPropagation();
-                return;
-              }
-              if (event.key === "Enter") {
-                event.preventDefault();
-                if (!open) {
-                  if (isTvPresentation()) show();
-                  else event.currentTarget.form?.requestSubmit();
-                } else if (selected !== none) {
-                  const chosen = list.current?.querySelector<HTMLElement>(
-                    '[cmdk-item][aria-selected="true"]'
-                  );
-                  if (chosen) chosen.click();
-                  else event.currentTarget.form?.requestSubmit();
-                } else {
-                  event.currentTarget.form?.requestSubmit();
-                }
-              } else if (
-                open &&
-                plain &&
-                (event.key === "ArrowDown" || event.key === "ArrowUp")
-              ) {
-                event.preventDefault();
-                stepSelection(event.key === "ArrowDown" ? 1 : -1);
-              } else if (event.key === "Escape") {
-                if (!isTvPresentation()) {
-                  event.preventDefault();
-                  if (open && value) clear();
-                  else {
-                    if (!results) shell.setSearchScope(null);
-                    close();
-                  }
-                } else if (open) {
-                  event.preventDefault();
-                  setOpen(false);
-                }
-              } else if (
-                event.key === "Tab" &&
-                plain &&
-                open &&
-                !link &&
-                completed
-              ) {
-                event.preventDefault();
-                choose(completed, true);
-              } else if (
-                event.key === "Backspace" &&
+      <form
+        className="flex min-w-0 items-center gap-1"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!composing.current)
+            search(
+              text,
+              "submitter" in event.nativeEvent && event.nativeEvent.submitter
+                ? "submit"
+                : "enter"
+            );
+        }}
+      >
+        <div className="relative min-w-0 flex-1">
+          <InputGroup className="glass pr-0">
+            <InputGroupAddon className="min-w-0 shrink pl-3.5 has-[[data-search-token]]:pl-1.5">
+              {busy ? (
+                <Spinner aria-hidden="true" className="size-5" />
+              ) : (
                 !value &&
-                hasScope(scope)
-              ) {
-                event.preventDefault();
-                rescope(dropScope(scope));
-              } else if (
-                event.key === "Delete" &&
-                open &&
-                !value &&
-                selected.startsWith("recent:")
-              ) {
-                event.preventDefault();
-                forget(selected.slice("recent:".length));
-              } else if (event.key === "Home" || event.key === "End")
-                event.stopPropagation();
-              else if (
-                open &&
-                !value &&
-                plain &&
-                isTvPresentation() &&
-                (event.key === "ArrowLeft" || event.key === "ArrowRight")
-              ) {
-                if (across(event.key === "ArrowLeft" ? -1 : 1))
-                  event.preventDefault();
-              } else if (event.key === "ArrowDown" && plain && !open) {
-                const page = document.querySelector<HTMLElement>("[data-page]");
-                if (page) {
-                  event.preventDefault();
-                  focusPageControl(page);
-                }
-              }
-            }}
-          />
-          {!value && !labels.length && (
-            <InputGroupAddon
-              align="inline-end"
-              className="touch:hidden tv:hidden hidden pr-3 group-has-[input:focus]/input-group:invisible pointer-fine:flex"
-            >
-              <Kbd aria-hidden="true">/</Kbd>
-            </InputGroupAddon>
-          )}
-          {(value || labels.length > 0) && <ClearField onClear={clear} />}
-        </InputGroup>
-        {open && (
-          <LoadBoundary
-            title="Suggestions didn't load"
-            fallback={
-              <div
-                aria-hidden="true"
-                onPointerDown={(event) => event.preventDefault()}
-                className={cn(paletteSurface, "touch:block tv:block hidden")}
-              />
-            }
-            renderError={(content) => (
-              <div
-                onPointerDown={(event) => event.preventDefault()}
-                className={paletteSurface}
-              >
-                {content}
-              </div>
-            )}
-          >
-            <HeaderSearchPalette
-              value={value}
-              text={text}
-              url={url}
-              link={link}
-              scope={scope}
-              labels={labels}
-              completed={completed}
-              recents={recents}
-              connected={connected}
-              selected={selected}
-              moved={moved}
-              onMoved={() => setMoved(true)}
-              rowKeys={rowKeys}
-              listRef={list}
-              surfaceClassName={paletteSurface}
-              onSelectRow={setSelected}
-              onIds={onIds}
-              onRescope={rescope}
-              onChoose={(item) => choose(item)}
-              onRun={leave}
-              onPlayed={remember}
-              onSearch={() => search(text, "enter")}
-              onRecent={pick}
-              onForget={forget}
-              onOpen={(href) => leave(() => details.open(href))}
-              onPlayStation={(station) =>
-                leave(() => void shell.enqueueRadio(station, true))
-              }
-              onClearDraftIfSame={(submitted) =>
-                setDraft((current) =>
-                  current.value === submitted
-                    ? { ...current, value: "" }
-                    : current
+                !labels.length && (
+                  <Search aria-hidden="true" className="size-5 shrink-0" />
                 )
-              }
-              onClearDraft={() =>
-                setDraft((current) => ({ ...current, value: "" }))
-              }
-              onBlurInput={() => input.current?.blur()}
+              )}
+              <div
+                data-search-tokens
+                className="flex min-w-0 [scrollbar-width:none] items-center gap-2 overflow-x-auto empty:hidden"
+              >
+                {labels.map((label) => (
+                  <SearchToken
+                    key={label}
+                    label={label}
+                    onRemove={() => {
+                      rescope(
+                        label === scope.source
+                          ? { kind: scope.kind, source: "All" }
+                          : { source: scope.source }
+                      );
+                      input.current?.focus();
+                    }}
+                  />
+                ))}
+              </div>
+            </InputGroupAddon>
+            <span id={tokens} hidden>
+              {labels.length ? `In ${labels.join(", ")}` : ""}
+            </span>
+            <PaletteInput
+              ref={input}
+              open={open}
+              ariaIds={ariaIds}
+              id="media-search"
+              data-remote-field="find"
+              type="search"
+              aria-label="Search or paste a link"
+              aria-describedby={labels.length ? tokens : undefined}
+              placeholder="Search"
+              maxLength={4096}
+              autoComplete="off"
+              className="h-full min-w-16 [&::-webkit-search-cancel-button]:hidden"
+              value={value}
+              onChange={(event) => type(event.target.value)}
+              onClick={() => {
+                if (!open) show();
+              }}
+              onCompositionStart={() => {
+                composing.current = true;
+              }}
+              onCompositionEnd={(event) => {
+                composing.current = false;
+                type(event.currentTarget.value);
+              }}
+              onKeyDown={(event) => {
+                if (
+                  event.nativeEvent.isComposing ||
+                  composing.current ||
+                  event.nativeEvent.keyCode === 229
+                ) {
+                  if (event.key === "Enter") event.preventDefault();
+                  return;
+                }
+                list.current?.removeAttribute("data-pointer");
+                const plain =
+                  !event.shiftKey &&
+                  !event.ctrlKey &&
+                  !event.metaKey &&
+                  !event.altKey;
+                if (event.key.startsWith("Arrow")) setMoved(true);
+                const rows = open && text && !link ? rowKeys.current : null;
+                const atEnd =
+                  event.currentTarget.selectionStart === value.length;
+                const onHero = selected.startsWith("top:");
+                if (
+                  (rows &&
+                    ((event.key === "Enter" &&
+                      event.shiftKey &&
+                      rows.queue(selected)) ||
+                      (plain &&
+                        event.key === "ArrowRight" &&
+                        atEnd &&
+                        !onHero &&
+                        rows.menu(selected, true)) ||
+                      (plain &&
+                        ((event.key === "ArrowLeft" && !onHero) ||
+                          event.key === "Escape") &&
+                        rows.menu(selected, false)))) ||
+                  (open &&
+                    !link &&
+                    plain &&
+                    event.key.startsWith("Arrow") &&
+                    line(event.key))
+                ) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  return;
+                }
+                if (!plain && event.key.startsWith("Arrow")) {
+                  event.stopPropagation();
+                  return;
+                }
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  if (!open) {
+                    if (isTvPresentation()) show();
+                    else event.currentTarget.form?.requestSubmit();
+                  } else if (selected !== none) {
+                    const chosen = list.current?.querySelector<HTMLElement>(
+                      '[cmdk-item][aria-selected="true"]'
+                    );
+                    if (chosen) chosen.click();
+                    else event.currentTarget.form?.requestSubmit();
+                  } else {
+                    event.currentTarget.form?.requestSubmit();
+                  }
+                } else if (
+                  open &&
+                  plain &&
+                  (event.key === "ArrowDown" || event.key === "ArrowUp")
+                ) {
+                  event.preventDefault();
+                  stepSelection(event.key === "ArrowDown" ? 1 : -1);
+                } else if (event.key === "Escape") {
+                  if (!isTvPresentation()) {
+                    event.preventDefault();
+                    if (open && value) clear();
+                    else {
+                      if (!results) shell.setSearchScope(null);
+                      close();
+                    }
+                  } else if (open) {
+                    event.preventDefault();
+                    setOpen(false);
+                  }
+                } else if (
+                  event.key === "Tab" &&
+                  plain &&
+                  open &&
+                  !link &&
+                  completed
+                ) {
+                  event.preventDefault();
+                  choose(completed, true);
+                } else if (
+                  event.key === "Backspace" &&
+                  !value &&
+                  hasScope(scope)
+                ) {
+                  event.preventDefault();
+                  rescope(dropScope(scope));
+                } else if (
+                  event.key === "Delete" &&
+                  open &&
+                  !value &&
+                  selected.startsWith("recent:")
+                ) {
+                  event.preventDefault();
+                  forget(selected.slice("recent:".length));
+                } else if (event.key === "Home" || event.key === "End")
+                  event.stopPropagation();
+                else if (
+                  open &&
+                  !value &&
+                  plain &&
+                  isTvPresentation() &&
+                  (event.key === "ArrowLeft" || event.key === "ArrowRight")
+                ) {
+                  if (across(event.key === "ArrowLeft" ? -1 : 1))
+                    event.preventDefault();
+                } else if (event.key === "ArrowDown" && plain && !open) {
+                  const page =
+                    document.querySelector<HTMLElement>("[data-page]");
+                  if (page) {
+                    event.preventDefault();
+                    focusPageControl(page);
+                  }
+                }
+              }}
             />
-          </LoadBoundary>
+            {!value && !labels.length && (
+              <InputGroupAddon
+                align="inline-end"
+                className="touch:hidden tv:hidden hidden pr-3 group-has-[input:focus]/input-group:invisible pointer-fine:flex"
+              >
+                <Kbd aria-hidden="true">/</Kbd>
+              </InputGroupAddon>
+            )}
+            {(value || labels.length > 0) && <ClearField onClear={clear} />}
+          </InputGroup>
+          {open && (
+            <LoadBoundary
+              title="Suggestions didn't load"
+              fallback={
+                <div
+                  aria-hidden="true"
+                  onPointerDown={(event) => event.preventDefault()}
+                  className={cn(paletteSurface, "touch:block tv:block hidden")}
+                />
+              }
+              renderError={(content) => (
+                <div
+                  onPointerDown={(event) => event.preventDefault()}
+                  className={paletteSurface}
+                >
+                  {content}
+                </div>
+              )}
+            >
+              <HeaderSearchPalette
+                value={value}
+                text={text}
+                url={url}
+                link={link}
+                scope={scope}
+                labels={labels}
+                completed={completed}
+                recents={recents}
+                connected={connected}
+                selected={selected}
+                moved={moved}
+                onMoved={() => setMoved(true)}
+                rowKeys={rowKeys}
+                listRef={list}
+                surfaceClassName={paletteSurface}
+                onSelectRow={setSelected}
+                onIds={onIds}
+                onRescope={rescope}
+                onChoose={(item) => choose(item)}
+                onRun={leave}
+                onPlayed={remember}
+                onSearch={() => search(text, "enter")}
+                onRecent={pick}
+                onForget={forget}
+                onOpen={(href) => leave(() => details.open(href))}
+                onPlayStation={(station) =>
+                  leave(() => void shell.enqueueRadio(station, true))
+                }
+                onClearDraftIfSame={(submitted) =>
+                  setDraft((current) =>
+                    current.value === submitted
+                      ? { ...current, value: "" }
+                      : current
+                  )
+                }
+                onClearDraft={() =>
+                  setDraft((current) => ({ ...current, value: "" }))
+                }
+                onBlurInput={() => input.current?.blur()}
+              />
+            </LoadBoundary>
+          )}
+        </div>
+        {open && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="touch:inline-flex tv:hidden hidden shrink-0 px-1"
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={close}
+          >
+            Cancel
+          </Button>
         )}
-      </div>
-      {open && (
-        <Button
-          type="button"
-          variant="ghost"
-          className="touch:inline-flex tv:hidden hidden shrink-0 px-1"
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={close}
-        >
-          Cancel
-        </Button>
-      )}
-    </form>
+      </form>
+    </search>
   );
 }
 
@@ -718,6 +723,7 @@ function PaletteInput({
   return (
     <InputGroupInput
       ref={ref}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- A select can't be typed into.
       role="combobox"
       aria-expanded={open}
       aria-autocomplete="list"

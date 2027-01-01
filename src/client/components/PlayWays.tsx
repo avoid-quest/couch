@@ -128,14 +128,14 @@ const sheetRow =
   "h-auto min-h-11 w-full justify-start rounded-md px-2.5 py-1.5 text-left text-body font-normal whitespace-normal";
 export const sheetParts: Parts = {
   Group: ({ label, head, children }) => (
-    <div role="group" aria-label={label}>
+    <fieldset className="min-w-auto" aria-label={label}>
       {head ?? (
         <p className="text-meta text-muted-foreground flex h-11 items-center px-2.5">
           {label}
         </p>
       )}
       {children}
-    </div>
+    </fieldset>
   ),
   Separator: () => <hr className="border-border my-2" />,
   Verb: ({ step, stays: _stays, strong, onPress, ...props }) => (
@@ -401,6 +401,7 @@ export function PlayWays({
   return (
     <div
       ref={list}
+      role="presentation"
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !step) return;
         event.preventDefault();
@@ -474,5 +475,9 @@ export function MenuLines({ children }: { children: ReactNode }) {
     event.stopPropagation();
     targets[event.key]?.focus();
   };
-  return <div onKeyDown={move}>{children}</div>;
+  return (
+    <div role="presentation" onKeyDown={move}>
+      {children}
+    </div>
+  );
 }

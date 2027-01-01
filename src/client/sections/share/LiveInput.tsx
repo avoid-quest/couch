@@ -66,7 +66,7 @@ function LiveSettingsStatus({
       />
     );
   return (
-    <p role="status" className="text-meta text-muted-foreground empty:hidden">
+    <output className="text-meta text-muted-foreground block empty:hidden">
       {!connected
         ? "Reconnect to change audio settings."
         : !query.data
@@ -74,7 +74,7 @@ function LiveSettingsStatus({
           : save.isPending
             ? "Saving audio settings…"
             : ""}
-    </p>
+    </output>
   );
 }
 
@@ -250,12 +250,9 @@ export function LiveSettings({
           </SelectList>
         </Select>
       </Setting>
-      <p
-        role="status"
-        className="text-meta text-muted-foreground px-1 empty:hidden"
-      >
+      <output className="text-meta text-muted-foreground block px-1 empty:hidden">
         {restarting ? "Restarting the input…" : ""}
-      </p>
+      </output>
       <Problem
         className="px-1"
         error={nativeBuffer.error || nativeChannels.error}

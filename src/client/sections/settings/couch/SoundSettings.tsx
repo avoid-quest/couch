@@ -147,7 +147,7 @@ export function SoundSettings({
       {tested && (
         <SettingsRow
           label="Test sound"
-          description={testHelp && <span role="status">{testHelp}</span>}
+          description={testHelp && <output>{testHelp}</output>}
           problem={problem("test", "stop")}
         >
           <Button

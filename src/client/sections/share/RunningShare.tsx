@@ -168,10 +168,10 @@ function SharedNow({
         {wasRelayed && (
           <p className="text-meta text-muted-foreground px-1 py-1">
             {sharing.relay ? (
-              "A device playing through Couch couldn't connect directly, even through the relay."
+              "A device playing through Couch couldn&apos;t connect directly, even through the relay."
             ) : (
               <>
-                A device playing through Couch couldn't connect directly. A
+                A device playing through Couch couldn&apos;t connect directly. A
                 relay can fix that, in{" "}
                 <Link
                   to="/settings/couch/network"
@@ -205,11 +205,13 @@ function Receiver({
   const status = line || row.status;
   return (
     <label
+      htmlFor={id}
       data-nav-row
       className="text-body flex min-h-11 cursor-pointer items-center gap-3 px-1"
     >
       <DeviceName {...nameOf(row)} status={status} statusId={`${id}-status`} />
       <Switch
+        id={id}
         aria-label={`Play on ${rowName(row)}`}
         aria-describedby={status ? `${id}-status` : undefined}
         checked={row.plays.on}

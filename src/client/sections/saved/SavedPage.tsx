@@ -357,11 +357,10 @@ function SavedList() {
           data-nav-footer
           className="bg-background fixed inset-x-0 bottom-(--bottom-bar,0px) z-20 px-(--gutter) py-3"
         >
-          <div
-            role="group"
+          <fieldset
             aria-label="Selected"
             data-nav-row
-            className="flex items-center justify-center gap-1.5 max-sm:justify-between max-sm:[&>button]:px-3"
+            className="flex min-w-auto items-center justify-center gap-1.5 max-sm:justify-between max-sm:[&>button]:px-3"
           >
             <Button
               variant="ghost"
@@ -400,7 +399,7 @@ function SavedList() {
             >
               Remove
             </Button>
-          </div>
+          </fieldset>
         </div>
       )}
     </div>

@@ -163,10 +163,7 @@ export function BluetoothSettings({
         )}
         {!state && connected && !bluetooth.error && <SettingsRowsSkeleton />}
         {status && (
-          <div
-            role="status"
-            className="flex flex-wrap items-center gap-3 text-sm"
-          >
+          <output className="flex flex-wrap items-center gap-3 text-sm">
             {active && <Spinner />}
             <span className="text-muted-foreground">{status}</span>
             {active && own && !searching && (
@@ -178,7 +175,7 @@ export function BluetoothSettings({
                 Cancel
               </Button>
             )}
-          </div>
+          </output>
         )}
         {state?.adapter === "available" && state.devices.length === 0 && (
           <Empty>
