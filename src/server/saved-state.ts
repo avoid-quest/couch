@@ -31,8 +31,10 @@ export function savedEntry(text: string): QueueEntry | null {
 export const entriesIn = (value: unknown): QueueEntry[] =>
   Array.isArray(value) ? value.filter(isEntry) : [];
 
-export const savedEntries = (text: string): QueueEntry[] =>
-  entriesIn(savedJson(text));
+export function savedEntries(text: string): QueueEntry[] | null {
+  const value = savedJson(text);
+  return Array.isArray(value) ? value.filter(isEntry) : null;
+}
 
 export const isActor = (value: unknown): value is PlaybackActor =>
   Predicate.isObject(value) &&

@@ -266,11 +266,17 @@ function sourceOf(value: string | null): PlaylistSource | null {
     : null;
 }
 
+function entriesOf({ entries }: Row): QueueEntry[] {
+  const saved = savedEntries(entries);
+  if (!saved) throw new Error("This list can't be read.");
+  return saved;
+}
+
 function view(row: Row): SavedPlaylist {
   return {
     ...row,
     source: sourceOf(row.source),
-    entries: savedEntries(row.entries).map(
+    entries: entriesOf(row).map(
       ({ source: _source, automaticTitle: _automaticTitle, ...entry }) => entry
     ),
   };
@@ -316,7 +322,7 @@ export function createPlaylists({
   };
   type Size = Pick<SavedPlaylistSummary, "entryCount" | "totalDuration">;
   const sizeOf = (id: string): Size => {
-    const items = savedEntries(get(id).entries);
+    const items = entriesOf(get(id));
     return {
       entryCount: items.length,
       totalDuration: items.every(
@@ -501,7 +507,7 @@ export function createPlaylists({
             );
           const row = get(id);
           requireRevision(row, input.revision);
-          const entries = savedEntries(row.entries);
+          const entries = entriesOf(row);
           if (!entries.length) throw new PlaylistError("This list is empty.");
           if (
             (mode === "append" || mode === "next") &&
@@ -525,7 +531,7 @@ export function createPlaylists({
             db.query("DELETE FROM saved_playlists WHERE id = ?").run(id);
             return { changed: true, playlist: null };
           }
-          const entries = savedEntries(row.entries);
+          const entries = entriesOf(row);
           switch (input.operation) {
             case "rename":
               fields(input, ["revision", "operation", "name"]);

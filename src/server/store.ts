@@ -788,7 +788,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
         );
       };
       return {
-        queue: savedEntries(row()?.queue ?? "[]"),
+        queue: savedEntries(row()?.queue ?? "[]") ?? [],
         queueCursorEntryId() {
           return row()?.cursor ?? null;
         },
@@ -845,7 +845,7 @@ export function openStore(path: string, remoteControlEnabled = false) {
             beforeCommit?.();
             const current = row();
             if (current?.cursor === entryId) {
-              const queue = savedEntries(current.queue);
+              const queue = savedEntries(current.queue) ?? [];
               if (!queue.some((entry) => entry.id === entryId))
                 save(
                   "cursor",
