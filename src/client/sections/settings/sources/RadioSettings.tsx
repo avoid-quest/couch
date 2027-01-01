@@ -2,7 +2,7 @@ import { Button, Input, Confirm } from "@avoid.quest/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
-import { apiFetch } from "@/api/client";
+import { apiSend } from "@/api/client";
 import { radioSourcesQuery } from "@/api/radio";
 import { SettingsRowsSkeleton } from "@/components/LoadingMedia";
 import { DidntLoad, Problem } from "@/components/Problem";
@@ -56,19 +56,12 @@ export function RadioSettings({
       method: string;
       body?: { name: string; url: string; guideUrl?: string | null };
     }) => {
-      const response = await apiFetch(credentials!, `/api/radio/${path}`, {
-        method,
-        ...(body
-          ? {
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(body),
-            }
-          : {}),
-      });
-      const result =
-        response.status === 204
-          ? null
-          : ((await response.json()) as { playlist?: RadioPlaylist });
+      const result = await apiSend<{ playlist?: RadioPlaylist } | undefined>(
+        credentials ?? empty,
+        `/api/radio/${path}`,
+        body,
+        method
+      );
       if (result?.playlist?.error) throw new Error(result.playlist.error);
       return result?.playlist;
     },

@@ -8,6 +8,7 @@ import {
 } from "@avoid.quest/ui";
 import { useRef, useState, type FormEvent, type RefObject } from "react";
 
+import { answerOf } from "@/api/client";
 import { Problem } from "@/components/Problem";
 import { ItemMenu, useItemMenu } from "@/components/RowMenu";
 import { SettingsRow, SettingsSection } from "@/components/SettingsRow";
@@ -67,11 +68,14 @@ function Options({
   );
 }
 
+type Added = {
+  source?: GuideSource;
+  skipped?: { headers: number; duplicates: number };
+};
 async function tellLeftOut(response: Response) {
-  const { source, skipped } = (await response.json().catch(() => ({}))) as {
-    source?: GuideSource;
-    skipped?: { headers: number; duplicates: number };
-  };
+  const { source, skipped } = await answerOf<Added>(response).catch(
+    (): Added => ({})
+  );
   const count = skipped ? skipped.headers + skipped.duplicates : 0;
   if (!source || !skipped || !count) return null;
   const channels = `${count} channel${count === 1 ? "" : "s"}`;

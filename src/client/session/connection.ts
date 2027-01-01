@@ -2,12 +2,13 @@ import {
   normalizeDeviceName,
   type ConnectionDetails,
 } from "../../shared/devices";
+import { fieldsOf } from "../fields-of";
 
 type KnownConnection = { origin: string; details: ConnectionDetails };
 type KnownCouch = { origin: string; name: string };
 const key = "couch.connection";
 const couchesKey = "couch.connections";
-const originOnly = (value: unknown) => {
+const originOnly = (value: unknown): value is string => {
   try {
     const url = new URL(String(value));
     return ["http:", "https:"].includes(url.protocol) && url.origin === value;
@@ -15,18 +16,26 @@ const originOnly = (value: unknown) => {
     return false;
   }
 };
+const isKnownCouch = (value: unknown): value is KnownCouch => {
+  const { origin, name } = fieldsOf(value);
+  return originOnly(origin) && typeof name === "string" && name.length <= 60;
+};
+export const isConnectionDetails = (
+  value: unknown
+): value is ConnectionDetails => {
+  const { name, urls } = fieldsOf(value);
+  return (
+    typeof name === "string" &&
+    Array.isArray(urls) &&
+    urls.every((url) => typeof url === "string")
+  );
+};
 const couches = (value: string | null): KnownCouch[] => {
   try {
     const entries: unknown = JSON.parse(value ?? "[]");
     return Array.isArray(entries)
       ? entries
-          .filter(
-            (item) =>
-              item &&
-              originOnly(item.origin) &&
-              typeof item.name === "string" &&
-              item.name.length <= 60
-          )
+          .filter(isKnownCouch)
           .map(({ origin, name }) => ({ origin, name }))
       : [];
   } catch {
@@ -52,17 +61,14 @@ const referrer = () => {
 
 export function knownConnection(): KnownConnection | null {
   try {
-    const value = JSON.parse(
-      localStorage.getItem(key) ?? "null"
-    ) as KnownConnection | null;
-    if (
-      !value ||
-      typeof value.details?.name !== "string" ||
-      !Array.isArray(value.details.urls)
-    )
-      return null;
-    if (![value.origin, ...value.details.urls].every(originOnly)) return null;
-    return value;
+    const { origin, details } = fieldsOf(
+      JSON.parse(localStorage.getItem(key) ?? "null")
+    );
+    return originOnly(origin) &&
+      isConnectionDetails(details) &&
+      details.urls.every(originOnly)
+      ? { origin, details }
+      : null;
   } catch {
     return null;
   }

@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useId, type ReactNode } from "react";
 import { ApiError } from "@/api/client";
 import { DidntLoad } from "@/components/Problem";
 import { Qr } from "@/components/Qr";
+import { fieldsOf } from "@/fields-of";
 import { deviceId, localDeviceName } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
 
@@ -12,7 +13,9 @@ import { defaultDeviceName } from "../../../shared/devices";
 import { useJoin } from "./PairForm";
 import { groupedCode } from "./pairing-code";
 
-async function pairingPost<T>(origin: string, path: string, body: unknown) {
+const notPaired = "Pairing didn't work. Try again.";
+
+async function pairingPost(origin: string, path: string, body: unknown) {
   const response = await fetch(`${origin}${path}`, {
     method: "POST",
     signal: AbortSignal.timeout(8_000),
@@ -23,13 +26,13 @@ async function pairingPost<T>(origin: string, path: string, body: unknown) {
       "Couch didn't answer. Check that the TV is on the same Wi-Fi."
     );
   });
-  const result = await response.json().catch(() => ({}));
+  const answer = fieldsOf(await response.json().catch(() => null));
   if (!response.ok)
     throw new ApiError(
-      result.error || "Pairing didn't work. Try again.",
+      typeof answer.error === "string" ? answer.error : notPaired,
       response.status
     );
-  return result as T;
+  return answer;
 }
 
 export function TvPairing({
@@ -44,42 +47,46 @@ export function TvPairing({
   const titleId = useId();
   const request = useQuery({
     queryKey: ["tv-pairing", pairingOrigin],
-    queryFn: () =>
-      pairingPost<{ code: string; secret: string }>(
+    queryFn: async () => {
+      const { code, secret } = await pairingPost(
         pairingOrigin,
         "/api/pair/tv",
         {
           id: deviceId(),
           name: localDeviceName() ?? defaultDeviceName(deviceId()),
         }
-      ),
+      );
+      if (typeof code !== "string" || typeof secret !== "string")
+        throw new Error(notPaired);
+      return { code, secret };
+    },
     staleTime: Infinity,
     retry: false,
   });
   const { code, secret } = request.data ?? {};
   const poll = useQuery({
     queryKey: ["tv-pairing", pairingOrigin, code],
-    queryFn: () =>
-      pairingPost<{ token?: string; installationId?: string }>(
+    queryFn: async () => {
+      const { token, installationId } = await pairingPost(
         pairingOrigin,
         "/api/pair/tv/poll",
-        {
-          code,
-          secret,
-        }
-      ),
+        { code, secret }
+      );
+      return typeof token === "string" && typeof installationId === "string"
+        ? { token, installationId }
+        : null;
+    },
     enabled: !!code,
     refetchInterval: 2_000,
     retry: false,
     gcTime: 0,
   });
-  const { token, installationId } = poll.data ?? {};
+  const letIn = poll.data;
   const enter = useEffectEvent(join);
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core says between two polls that somebody let this TV in.
   useEffect(() => {
-    if (token && installationId)
-      enter({ origin: pairingOrigin, token, installationId });
-  }, [pairingOrigin, token, installationId]);
+    if (letIn) enter({ origin: pairingOrigin, ...letIn });
+  }, [pairingOrigin, letIn]);
   const { refetch: askForCode } = request;
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Core says between two polls that it no longer knows the code.
   useEffect(() => {

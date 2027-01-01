@@ -9,9 +9,12 @@ import { radioBrowseLocation, radioBrowseSources } from "@/radio-navigation";
 import { searchLocation } from "@/search-route";
 
 import type { CollectionLink, MediaCollection } from "../../shared/media";
-import { providerNames } from "../../shared/providers";
-import type { ProviderId } from "../../shared/providers";
-import { providerForUrl, raiPlaySeason } from "../../shared/providers";
+import {
+  isProviderId,
+  providerForUrl,
+  providerNames,
+  raiPlaySeason,
+} from "../../shared/providers";
 import { ContentLink } from "./ContentLink";
 import type { MenuAction } from "./RowMenu";
 
@@ -24,9 +27,9 @@ export type Related = {
 
 export function relatedLinks({ collection, creator, radio, source }: Related) {
   const creatorProvider = creator && providerForUrl(creator.url);
-  const provider = (Object.keys(providerNames) as ProviderId[]).find(
-    (id) => providerNames[id] === source
-  );
+  const provider = Object.keys(providerNames)
+    .filter(isProviderId)
+    .find((id) => providerNames[id] === source);
   const radioSource = radioBrowseSources.find((value) => value === source);
   const sourceHref = provider
     ? collectionLocation({ provider, url: "" })

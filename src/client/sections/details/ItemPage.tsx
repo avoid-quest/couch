@@ -5,6 +5,7 @@ import type { ComponentProps } from "react";
 
 import { ApiError, apiJson, apiSend, type ApiCredentials } from "@/api/client";
 import { forLaterQuery, loadForLater } from "@/api/for-later";
+import { historyQuery } from "@/api/progress";
 import { radioSearchQuery, radioFavoritesListQuery } from "@/api/radio";
 import { radioProgrammesQuery } from "@/api/radio";
 import { itemShape } from "@/art-shape";
@@ -152,38 +153,39 @@ function LoadedItem({
   const { credentials } = useShell();
   const { connected } = useSessionGate();
   const client = useQueryClient();
-  const cached =
+  const saved = forLaterQuery(credentials).queryKey;
+  const history = historyQuery(credentials).queryKey;
+  const cachedAt =
     kind === "saved"
-      ? client.getQueryState<{ items: ForLaterItem[] }>(
-          forLaterQuery(credentials).queryKey
-        )
+      ? client.getQueryState(saved)?.dataUpdatedAt
       : kind === "history"
-        ? client.getQueryState<{ items: HistoryItem[] }>([
-            "progress",
-            "history",
-            "all",
-          ])
+        ? client.getQueryState(history)?.dataUpdatedAt
         : undefined;
-  const initial =
-    kind === "saved"
-      ? (cached?.data as { items: ForLaterItem[] } | undefined)?.items.find(
-          (item) => item.id === id
-        )
-      : kind === "history"
-        ? (cached?.data as { items: HistoryItem[] } | undefined)?.items.find(
-            (item) => item.mediaId === id
-          )
-        : (client
-            .getQueryData(radioFavoritesListQuery(credentials).queryKey)
-            ?.favorites.find((item) => item.id === id) ??
-          client
-            .getQueryData(
-              radioSearchQuery(credentials, "avoid radio", "").queryKey
-            )
-            ?.stations.find((item) => item.id === id));
+  const cached = (): ItemDetails | undefined => {
+    if (kind === "saved") {
+      const item = client
+        .getQueryData(saved)
+        ?.items.find((item) => item.id === id);
+      return item && { kind, item };
+    }
+    if (kind === "history") {
+      const item = client
+        .getQueryData(history)
+        ?.items.find((item) => item.mediaId === id);
+      return item && { kind, item };
+    }
+    const item =
+      client
+        .getQueryData(radioFavoritesListQuery(credentials).queryKey)
+        ?.favorites.find((item) => item.id === id) ??
+      client
+        .getQueryData(radioSearchQuery(credentials, "avoid radio", "").queryKey)
+        ?.stations.find((item) => item.id === id);
+    return item && { kind, item };
+  };
   const query = useQuery({
-    initialData: initial ? ({ kind, item: initial } as ItemDetails) : undefined,
-    initialDataUpdatedAt: cached?.dataUpdatedAt ?? 0,
+    initialData: cached(),
+    initialDataUpdatedAt: cachedAt ?? 0,
     queryKey: [
       kind === "saved" ? "for-later" : kind === "history" ? "progress" : kind,
       "details",

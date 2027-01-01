@@ -138,9 +138,14 @@ const href = (src: string | undefined) =>
   src && URL.canParse(src) ? new URL(src).href : "";
 const shown = new Map<string, number>();
 const untoldKey = "couch.art-ratios";
-const readUntold = (): [string, number][] => {
+const isRatio = (entry: unknown): entry is [string, number] =>
+  Array.isArray(entry) &&
+  typeof entry[0] === "string" &&
+  typeof entry[1] === "number";
+const readUntold = () => {
   try {
-    return JSON.parse(storage.getItem(untoldKey) ?? "[]");
+    const entries: unknown = JSON.parse(storage.getItem(untoldKey) ?? "[]");
+    return Array.isArray(entries) ? entries.filter(isRatio) : [];
   } catch {
     return [];
   }

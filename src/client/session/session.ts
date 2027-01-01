@@ -13,7 +13,7 @@ import {
 
 import { buildKey, loadedBuild } from "../../shared/build";
 import type { DeviceSharing } from "../../shared/device-sharing";
-import type { ConnectionDetails, DeviceIdentity } from "../../shared/devices";
+import type { DeviceIdentity } from "../../shared/devices";
 import {
   heldOutOf,
   type LiveSelection,
@@ -33,7 +33,7 @@ import {
   createMessageReader,
   createSessionParts,
 } from "../../shared/session-parts";
-import { forgetCoreAnswers, thisTab } from "../api/client";
+import { answerOf, forgetCoreAnswers, thisTab } from "../api/client";
 import { coreNow, setCoreTime } from "../core-clock";
 import { errorText } from "../error-text";
 import { useLatest } from "../latest";
@@ -42,7 +42,11 @@ import type { connectRemoteText } from "../remote-text";
 import { endUndo, failed, notice } from "../toasts";
 import { connectAlive } from "./alive";
 import { connectBehind } from "./behind";
-import { knownConnection, rememberConnection } from "./connection";
+import {
+  isConnectionDetails,
+  knownConnection,
+  rememberConnection,
+} from "./connection";
 import {
   deviceId,
   loadLocalDeviceSharing,
@@ -368,8 +372,9 @@ export function useSession(
           redirect: "error",
         });
         if (!response.ok) throw new Error("Server unavailable");
-        const next = (await response.json()) as ConnectionDetails;
+        const next: unknown = await response.json();
         if (disposed) return;
+        if (!isConnectionDetails(next)) throw new Error("Server unavailable");
         setConnectionDetails({ origin, details: next });
         if (
           authenticate &&
@@ -381,7 +386,7 @@ export function useSession(
         }
         if (authenticate && credentials) {
           const { token } = credentials;
-          const read = async (path: string) => {
+          const read = async <T>(path: string) => {
             const response = await fetch(`${origin}${path}`, {
               headers: { Authorization: `Bearer ${token}` },
               signal,
@@ -396,14 +401,16 @@ export function useSession(
               return;
             }
             if (!response.ok) throw new Error("Server unavailable");
-            return response.json();
+            return answerOf<T>(response);
           };
           const asset = buildKey(loadedBuild);
-          const identified = read("/api/devices/me");
+          const identified = read<DeviceIdentity>("/api/devices/me");
           identified.catch(() => {});
-          const build = asset ? await read("/api/build") : null;
+          const build = asset
+            ? await read<typeof loadedBuild>("/api/build")
+            : null;
           if (build === undefined || disposed) return;
-          if (asset) {
+          if (build) {
             const current = buildKey(build);
             if (current !== asset) {
               setStatus("build-mismatch");
@@ -785,11 +792,7 @@ export function useSession(
         document.visibilityState !== "visible"
       )
         return;
-      if (
-        event.type === "pageshow" &&
-        !(event as PageTransitionEvent).persisted
-      )
-        return;
+      if (event instanceof PageTransitionEvent && !event.persisted) return;
       retry.waiting();
     };
     document.addEventListener("visibilitychange", wake);
@@ -862,9 +865,10 @@ export function useSession(
         redirect: "error",
       });
       if (!discovery.ok) return;
-      const next = (await discovery.json()) as ConnectionDetails;
+      const next: unknown = await discovery.json();
       if (
         controller.signal.aborted ||
+        !isConnectionDetails(next) ||
         !sameCredentials(credentials, currentCredentials.current)
       )
         return;
@@ -886,7 +890,7 @@ export function useSession(
         return;
       }
       if (!response.ok) return;
-      const caller = (await response.json()) as DeviceIdentity;
+      const caller = await answerOf<DeviceIdentity>(response);
       if (
         !controller.signal.aborted &&
         sameCredentials(credentials, currentCredentials.current)

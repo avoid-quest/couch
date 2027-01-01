@@ -8,6 +8,7 @@ import type {
   VideoQualityLabels,
 } from "../shared/protocol";
 import type { VideoQuality } from "../shared/providers";
+import { isVideoQuality } from "../shared/video-quality";
 import { isTvPresentation } from "./session/presentation";
 export { supportsWebVideoQuality } from "../shared/video-quality";
 
@@ -83,9 +84,7 @@ function readVideoQuality(
 ): VideoQuality | null {
   try {
     const value = (storage ?? localStorage).getItem(storageKey);
-    return value && Object.hasOwn(videoQualityLabels, value)
-      ? videoQualityChoice(value as VideoQuality)
-      : null;
+    return isVideoQuality(value) ? videoQualityChoice(value) : null;
   } catch {
     return null;
   }

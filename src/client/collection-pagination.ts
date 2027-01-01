@@ -5,43 +5,30 @@ import { readFrom } from "../shared/page-paths";
 import {
   maxCollectionIndex,
   providerPageSize,
+  isProviderId,
   providerForUrl,
   type ProviderId,
 } from "../shared/providers";
+
+const isCursor = (value: unknown): value is string =>
+  typeof value === "string" && value.length > 0 && value.length <= 4096;
 
 export function readCollectionSearch(search: Record<string, unknown>) {
   const url =
     typeof search.url === "string" && search.url.length <= 4096
       ? search.url
       : undefined;
+  const { provider: named, cursors: given } = search;
   const provider =
-    [
-      "youtube",
-      "twitch",
-      "raiplay",
-      "bandcamp",
-      "soundcloud",
-      "streamingcommunity",
-      "movies123",
-      "animesaturn",
-      "animeunity",
-      "mixcloud",
-      "archives",
-      "spotify",
-    ].includes(String(search.provider)) &&
+    isProviderId(named) &&
     (search.url === undefined ||
       search.url === "" ||
-      (!!url && providerForUrl(url) === search.provider))
-      ? (search.provider as ProviderId)
+      (!!url && providerForUrl(url) === named))
+      ? named
       : undefined;
   const cursors =
-    Array.isArray(search.cursors) &&
-    search.cursors.length <= 100 &&
-    search.cursors.every(
-      (cursor) =>
-        typeof cursor === "string" && cursor.length > 0 && cursor.length <= 4096
-    )
-      ? (search.cursors as string[])
+    Array.isArray(given) && given.length <= 100 && given.every(isCursor)
+      ? given
       : [];
   const page =
     typeof search.page === "number" &&
@@ -121,18 +108,25 @@ export function collectionPagination(
   cursors: string[],
   nextCursor?: string
 ) {
-  const remote = cursors.length > 0 || !!nextCursor;
-  const pages = remote
-    ? undefined
-    : Math.max(1, Math.ceil(count / providerPageSize));
-  const page = remote ? cursors.length + 1 : Math.min(requested, pages!);
+  if (cursors.length > 0 || nextCursor)
+    return {
+      remote: true,
+      page: cursors.length + 1,
+      pages: undefined,
+      start: 0,
+      end: count,
+      previous: cursors.length > 0,
+      next: !!nextCursor,
+    };
+  const pages = Math.max(1, Math.ceil(count / providerPageSize));
+  const page = Math.min(requested, pages);
   return {
-    remote,
+    remote: false,
     page,
     pages,
-    start: remote ? 0 : (page - 1) * providerPageSize,
-    end: remote ? count : Math.min(page * providerPageSize, count),
-    previous: remote ? cursors.length > 0 : page > 1,
-    next: remote ? !!nextCursor : page < pages!,
+    start: (page - 1) * providerPageSize,
+    end: Math.min(page * providerPageSize, count),
+    previous: page > 1,
+    next: page < pages,
   };
 }
