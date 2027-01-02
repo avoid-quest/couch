@@ -61,7 +61,7 @@ export function youtubeChannelTitle(
         title &&
         !addresses.some(
           (address) =>
-            title === address && /^(?:UC[A-Za-z0-9_-]{22}|@.+)$/.test(address)
+            title === address && /^(?:UC[A-Za-z0-9_-]{22}|@.+)$/u.test(address)
         )
     ) ??
     titles.find((title) => !!title) ??
@@ -78,7 +78,7 @@ export function youtubeThumbnail(item?: SourceItem): string | undefined {
       !image.port &&
       !image.username &&
       !image.password &&
-      /(^|\.)(ytimg|googleusercontent|ggpht)\.com$/.test(image.hostname)
+      /(^|\.)(ytimg|googleusercontent|ggpht)\.com$/u.test(image.hostname)
     )
       return image.href;
   }
@@ -102,8 +102,8 @@ const invalid = () =>
 function target(value: string): Target {
   if (
     value.length > 2_048 ||
-    !/^https?:\/\//i.test(value) ||
-    /[\u0000-\u0020\u007f\\]/.test(value)
+    !/^https?:\/\//iu.test(value) ||
+    /[\u0000-\u0020\u007f\\]/u.test(value)
   )
     throw invalid();
   let parsed: URL;
@@ -119,7 +119,7 @@ function target(value: string): Target {
     parsed.port
   )
     throw invalid();
-  const path = parsed.pathname.replace(/\/$/, "");
+  const path = parsed.pathname.replace(/\/$/u, "");
   try {
     decodeURIComponent(path);
   } catch {
@@ -142,7 +142,7 @@ function target(value: string): Target {
   if (ref?.kind === "channel")
     return {
       url: ref.url,
-      kind: /\/(?:videos|shorts|streams|playlists)$/.test(path)
+      kind: /\/(?:videos|shorts|streams|playlists)$/u.test(path)
         ? "collection"
         : "channel",
     };
@@ -151,7 +151,7 @@ function target(value: string): Target {
     path === "/results" &&
     query?.trim() &&
     query.length <= 200 &&
-    !/[\u0000-\u001f\u007f]/.test(query)
+    !/[\u0000-\u001f\u007f]/u.test(query)
   )
     return {
       url: searchUrl(query.trim()),
@@ -235,7 +235,7 @@ export function createYouTubeBrowser(load = read) {
       request.query !== undefined &&
       (typeof request.query !== "string" ||
         request.query.length > 200 ||
-        /[\u0000-\u001f\u007f]/.test(request.query))
+        /[\u0000-\u001f\u007f]/u.test(request.query))
     )
       throw new ProviderError(
         "Enter a YouTube search of at most 200 characters.",
@@ -249,7 +249,7 @@ export function createYouTubeBrowser(load = read) {
     if (
       request.cursor !== undefined &&
       (typeof request.cursor !== "string" ||
-        !/^(?:0|[1-9]\d{0,3})$/.test(request.cursor))
+        !/^(?:0|[1-9]\d{0,3})$/u.test(request.cursor))
     )
       throw new ProviderError("This page is too old. Search again.", 400);
     const offset = Number(request.cursor ?? "0");
@@ -263,10 +263,10 @@ export function createYouTubeBrowser(load = read) {
     }
     const source = target(
       request.url ||
-        (/^https?:\/\//i.test(query)
+        (/^https?:\/\//iu.test(query)
           ? query
           : query.startsWith("@")
-            ? `https://www.youtube.com/${encodeURIComponent(query).replace(/^%40/, "@")}`
+            ? `https://www.youtube.com/${encodeURIComponent(query).replace(/^%40/u, "@")}`
             : searchUrl(query))
     );
     if (source.kind === "channel") {
@@ -317,7 +317,7 @@ export function createYouTubePlaylistLoader(load = read) {
     if (source.kind === "channel") source = target(`${source.url}/videos`);
     const section =
       source.kind === "collection" &&
-      /\/(?:videos|shorts|streams)$/.test(new URL(source.url).pathname);
+      /\/(?:videos|shorts|streams)$/u.test(new URL(source.url).pathname);
     if (!isYouTubePlaylistUrl(source.url) && !section)
       throw new ProviderError(
         "Choose a YouTube playlist or channel list link.",
@@ -350,7 +350,7 @@ export function createYouTubePlaylistLoader(load = read) {
 export const loadYouTubePlaylist = createYouTubePlaylistLoader();
 
 const channelId = (url?: string) =>
-  /\/channel\/(UC[\w-]{22})(?:\/|$)/.exec(url ?? "")?.[1];
+  /\/channel\/(UC[\w-]{22})(?:\/|$)/u.exec(url ?? "")?.[1];
 export async function newestYouTube(
   url: string,
   signal?: AbortSignal

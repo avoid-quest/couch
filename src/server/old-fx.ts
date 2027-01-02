@@ -44,7 +44,7 @@ const OLD: Record<
 const oldName = (key: string) =>
   key === "preDelay"
     ? "preDelayMillis"
-    : key.replace(/\.(.)/, (_, first: string) => first.toUpperCase());
+    : key.replace(/\.(.)/u, (_, first: string) => first.toUpperCase());
 
 export function withNewNames(saved: unknown): unknown {
   if (!Predicate.isObject(saved) || typeof saved.type !== "string")
@@ -61,13 +61,13 @@ const WENT_TO: Partial<
   Record<OpenDawEffectType, [keys: RegExp, min: number, max: number][]>
 > = {
   DattorroReverb: [
-    [/^(dry|wet)$/, -72, 12],
-    [/^excursion/, 0, 2],
+    [/^(dry|wet)$/u, -72, 12],
+    [/^excursion/u, 0, 2],
   ],
-  Delay: [[/^(dry|wet)$/, -72, 12]],
+  Delay: [[/^(dry|wet)$/u, -72, 12]],
   Revamp: [
-    [/\.gain$/, -40, 40],
-    [/\.q$/, 0.1, 30],
+    [/\.gain$/u, -40, 40],
+    [/\.q$/u, 0.1, 30],
   ],
 };
 

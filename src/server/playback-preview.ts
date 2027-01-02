@@ -119,7 +119,7 @@ export async function playbackPreviewResponse(
       return new Response(null, { status: 204, headers });
     const image = new URL(request.url).searchParams.get("image");
     if (image === null) return Response.json(preview.metadata, { headers });
-    const address = /^\d{1,3}$/.test(image)
+    const address = /^\d{1,3}$/u.test(image)
       ? preview.images[Number(image)]
       : undefined;
     if (!address) return new Response(null, { status: 404, headers });

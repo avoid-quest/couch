@@ -20,25 +20,25 @@ const entities = new Map([
 export function releaseNoteItems(body: string): string[] {
   const items: string[] = [];
   let skip = false;
-  for (const line of body.split(/\r?\n/)) {
-    const heading = /^#{1,6}\s+(.+)$/.exec(line.trim())?.[1];
+  for (const line of body.split(/\r?\n/u)) {
+    const heading = /^#{1,6}\s+(.+)$/u.exec(line.trim())?.[1];
     if (heading) {
       skip =
-        /^(installing|installation|new contributors|full changelog)\b/i.test(
+        /^(installing|installation|new contributors|full changelog)\b/iu.test(
           heading
         );
       continue;
     }
-    if (skip || !/^\s*[-*]\s+/.test(line)) continue;
+    if (skip || !/^\s*[-*]\s+/u.test(line)) continue;
     const text = line
       .trim()
-      .replace(/^[-*]\s+/, "")
-      .replace(/\s+by @\S+ in https:\/\/github\.com\/\S+\s*$/, "")
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-      .replace(/<[^>]*>/g, "")
-      .replace(/[*`]/g, "")
+      .replace(/^[-*]\s+/u, "")
+      .replace(/\s+by @\S+ in https:\/\/github\.com\/\S+\s*$/u, "")
+      .replace(/\[([^\]]+)\]\([^)]*\)/gu, "$1")
+      .replace(/<[^>]*>/gu, "")
+      .replace(/[*`]/gu, "")
       .replace(
-        /&(amp|lt|gt|quot|#39);/g,
+        /&(amp|lt|gt|quot|#39);/gu,
         (written, entity: string) => entities.get(entity) ?? written
       )
       .trim();
@@ -85,7 +85,7 @@ export function createReleaseHistory(fetcher: typeof fetch = fetch) {
               typeof entry.tag_name !== "string"
             )
               return [];
-            const version = entry.tag_name.replace(/^v/, "");
+            const version = entry.tag_name.replace(/^v/u, "");
             if (
               !isUpdateVersion(version) ||
               typeof entry.published_at !== "string" ||

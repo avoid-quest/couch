@@ -11,6 +11,7 @@ const hostOf = (url = "") => {
   }
 };
 const sourceHosts = (message: string) =>
+  // oxlint-disable-next-line require-unicode-regexp -- with it, ſ and the Kelvin sign count as s and k, and some secrets next to them would stay
   message.replace(/\bhttps?:\/\/[^ ]+/gi, (url) => hostOf(url));
 
 export function safePlaybackError(message: string, limit = 300) {
@@ -70,7 +71,7 @@ export function logPlaybackError(
   if (report)
     reportPlaybackFailure(
       where,
-      mediaAddress(source?.replace(/^web:/, "") ?? "").host,
+      mediaAddress(source?.replace(/^web:/u, "") ?? "").host,
       safePlaybackError(message)
     );
   logLine(
@@ -83,7 +84,9 @@ export function logPlaybackError(
 
 export function logCrash(where: string, error: unknown) {
   const stack = String((error instanceof Error && error.stack) || error);
-  const lines = stack.replace(/\S*[\\/](?=[^\\/\s]+:\d+:\d+)/g, "").split("\n");
+  const lines = stack
+    .replace(/\S*[\\/](?=[^\\/\s]+:\d+:\d+)/gu, "")
+    .split("\n");
   logFailure(
     `Couch: ${where} failed:`,
     lines

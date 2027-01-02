@@ -21,7 +21,7 @@ const atMost = 12;
 
 const pageKey = (url: string) =>
   mediaIdentity(seriesPage(url)) ??
-  seriesPage(url).replace(/\/$/, "").toLowerCase();
+  seriesPage(url).replace(/\/$/u, "").toLowerCase();
 
 function publisherOf(entry: QueueEntry): ProviderItem | undefined {
   const series = isEpisode(entry) ? entry.collection : undefined;

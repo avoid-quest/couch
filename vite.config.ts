@@ -73,10 +73,10 @@ const devIsolation = {
 const leaveOutCmdkDialog = {
   name: "couch-leave-out-cmdk-dialog",
   transform: {
-    filter: { id: /\/cmdk\/dist\/index\.mjs$/ },
+    filter: { id: /\/cmdk\/dist\/index\.mjs$/u },
     handler: (code) =>
       code.replaceAll(
-        /\b(?:Object\.assign|t\.forwardRef)\(/g,
+        /\b(?:Object\.assign|t\.forwardRef)\(/gu,
         "/* @__PURE__ */ $&"
       ),
   },
@@ -152,10 +152,11 @@ export default defineConfig(({ command }) => ({
         navigateFallbackAllowlist: [...new Set(frontendPaths)].map(
           (path) =>
             new RegExp(
-              `^${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\\?.*)?$`
+              `^${path.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}(?:\\?.*)?$`,
+              "u"
             )
         ),
-        navigateFallbackDenylist: [/^\/api(?:\/|$)/],
+        navigateFallbackDenylist: [/^\/api(?:\/|$)/u],
         globPatterns: ["**/*.{js,css,html,png,svg,woff2}"],
         globIgnores: [
           "opendaw/**",
@@ -207,7 +208,7 @@ export default defineConfig(({ command }) => ({
           origin: `http://127.0.0.1:${process.env.COUCH_PORT ?? 4100}`,
         },
         bypass: (request) =>
-          /\.(ts|tsx|js|jsx|css|png|svg|woff2?)(\?|$)/.test(request.url ?? "")
+          /\.(ts|tsx|js|jsx|css|png|svg|woff2?)(\?|$)/u.test(request.url ?? "")
             ? request.url
             : undefined,
       },
@@ -219,7 +220,7 @@ export default defineConfig(({ command }) => ({
     rolldownOptions: {
       treeshake: {
         moduleSideEffects: [
-          { test: /@sendspin\/sendspin-js/, sideEffects: false },
+          { test: /@sendspin\/sendspin-js/u, sideEffects: false },
         ],
       },
       input: {
@@ -229,11 +230,11 @@ export default defineConfig(({ command }) => ({
       output: {
         codeSplitting: {
           groups: [
-            { name: "preload-helper", test: /preload-helper/, priority: 2 },
+            { name: "preload-helper", test: /preload-helper/u, priority: 2 },
             { name: (id) => openDawManualChunks(id) ?? null, priority: 1 },
             {
               name: (id, graph) =>
-                /\/client\/(?:index\.html|main\.tsx)$/.test(id) ||
+                /\/client\/(?:index\.html|main\.tsx)$/u.test(id) ||
                 captureModules(graph).has(id)
                   ? null
                   : "app",
@@ -245,7 +246,7 @@ export default defineConfig(({ command }) => ({
                 homeModules(graph).has(id) && !captureModules(graph).has(id)
                   ? "home"
                   : null,
-              test: /\/src\/client\//,
+              test: /\/src\/client\//u,
               includeDependenciesRecursively: false,
             },
           ],

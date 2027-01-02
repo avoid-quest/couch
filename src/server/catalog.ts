@@ -78,7 +78,7 @@ export type Viewing = {
 const isPosition = (value: unknown): value is number | undefined =>
   value === undefined ||
   (typeof value === "number" && Number.isFinite(value) && value >= 0);
-const progressIdentity = /^media:[a-f0-9]{64}$/;
+const progressIdentity = /^media:[a-f0-9]{64}$/u;
 
 class RequestError extends StatusError {
   override name = "RequestError";
@@ -107,7 +107,7 @@ async function body(request: Request): Promise<Record<string, unknown>> {
 
 function queryText(params: URLSearchParams, key: string, maximum: number) {
   const value = params.get(key)?.trim() ?? "";
-  if (value.length > maximum || /[\0\r\n]/.test(value))
+  if (value.length > maximum || /[\0\r\n]/u.test(value))
     throw new RequestError(`Invalid ${key} query.`);
   return value;
 }
@@ -122,7 +122,7 @@ function queryInteger(
   const value = params.get(key);
   if (value === null) return fallback;
   if (
-    !/^\d+$/.test(value) ||
+    !/^\d+$/u.test(value) ||
     Number(value) < minimum ||
     Number(value) > maximum
   )
@@ -197,7 +197,8 @@ const historyView = (
           : {}),
       }
     : saved;
-  const provider = source && providerForUrl(source.source.replace(/^web:/, ""));
+  const provider =
+    source && providerForUrl(source.source.replace(/^web:/u, ""));
   const sourceLabel = provider ? providerNames[provider] : "Online";
   const url = source && publicPage(source);
   return {
@@ -244,7 +245,7 @@ export function createCatalog({ radio, viewing }: Services) {
           );
         }
         const [, profileId, edit] =
-          /^\/api\/profiles\/([\w-]{1,80})\/(rename|remove|person-name)$/.exec(
+          /^\/api\/profiles\/([\w-]{1,80})\/(rename|remove|person-name)$/u.exec(
             pathname
           ) ?? [];
         if (viewing && profileId) {
@@ -259,7 +260,7 @@ export function createCatalog({ radio, viewing }: Services) {
             typeof changes.expectedName !== "string" ||
             !changes.expectedName ||
             changes.expectedName.length > 60 ||
-            /[\u0000-\u001f\u007f]/.test(changes.expectedName)
+            /[\u0000-\u001f\u007f]/u.test(changes.expectedName)
           )
             throw new RequestError("Reload watching profiles before editing.");
           return edit === "person-name"
@@ -285,9 +286,8 @@ export function createCatalog({ radio, viewing }: Services) {
                   ),
                 });
         }
-        const selectedProfile = /^\/api\/profiles\/([\w-]{1,80})\/select$/.exec(
-          pathname
-        )?.[1];
+        const selectedProfile =
+          /^\/api\/profiles\/([\w-]{1,80})\/select$/u.exec(pathname)?.[1];
         if (viewing && selectedProfile) {
           if (request.method !== "POST") return methodNotAllowed("POST");
           return Response.json({
@@ -353,14 +353,14 @@ export function createCatalog({ radio, viewing }: Services) {
               return (
                 !!source &&
                 source.kind !== "radio" &&
-                providerForUrl(source.source.replace(/^web:/, "")) === provider
+                providerForUrl(source.source.replace(/^web:/u, "")) === provider
               );
             })
             .map((item) => historyView(viewing, item));
           viewing.refreshHistory?.(items);
           return Response.json({ items, profile: activeProfile });
         }
-        const historyQueue = /^\/api\/progress\/([^/]+)\/queue$/.exec(
+        const historyQueue = /^\/api\/progress\/([^/]+)\/queue$/u.exec(
           pathname
         )?.[1];
         if (viewing && historyQueue) {
@@ -408,7 +408,7 @@ export function createCatalog({ radio, viewing }: Services) {
           );
           return Response.json({ ok: true });
         }
-        const historyPlay = /^\/api\/progress\/([^/]+)\/play$/.exec(
+        const historyPlay = /^\/api\/progress\/([^/]+)\/play$/u.exec(
           pathname
         )?.[1];
         if (viewing && historyPlay) {
@@ -511,7 +511,7 @@ export function createCatalog({ radio, viewing }: Services) {
           return Response.json({ item: historyView(viewing, item) });
         }
         const playlistId =
-          /^\/api\/radio\/playlists\/([\w-]{1,80})\/stations$/.exec(
+          /^\/api\/radio\/playlists\/([\w-]{1,80})\/stations$/u.exec(
             pathname
           )?.[1];
         if (playlistId) {
@@ -532,7 +532,7 @@ export function createCatalog({ radio, viewing }: Services) {
             }),
           });
         }
-        const radioStation = /^\/api\/radio\/stations\/([\w-]{1,80})$/.exec(
+        const radioStation = /^\/api\/radio\/stations\/([\w-]{1,80})$/u.exec(
           pathname
         )?.[1];
         if (radioStation) {
@@ -552,7 +552,7 @@ export function createCatalog({ radio, viewing }: Services) {
           authorize();
           return Response.json(radio.saveFavorite(input.station));
         }
-        const favorite = /^\/api\/radio\/favorites\/([\w-]{1,80})$/.exec(
+        const favorite = /^\/api\/radio\/favorites\/([\w-]{1,80})$/u.exec(
           pathname
         )?.[1];
         if (favorite) {

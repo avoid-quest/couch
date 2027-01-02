@@ -207,7 +207,7 @@ export async function fetchHlsMaster(
       { cause: error }
     );
   });
-  if (!/^\uFEFF?#EXTM3U(?:\r?\n|$)/.test(text))
+  if (!/^\uFEFF?#EXTM3U(?:\r?\n|$)/u.test(text))
     throw new ExtractionError("The website sent something Couch can't play.");
   rejectHlsDrm(text);
   return { url: response.url || url, text };

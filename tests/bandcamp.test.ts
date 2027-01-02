@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import {
   browseBandcamp,
   loadBandcampAlbum,
+  target,
 } from "../src/server/providers/bandcamp";
 import {
   browseBandcampFan,
@@ -557,4 +558,16 @@ test("Play all on a Bandcamp fan's list reads spare releases in place of a faile
   expect(more?.items).toHaveLength(496);
   expect(more?.items.at(-1)?.title).toBe("spare 241");
   expect(more?.short).toBe(false);
+});
+
+test("a Bandcamp link counts whatever its case, and not with letters that only look like its own", () => {
+  const link = "https://artist.bandcamp.com/track/song";
+  expect(target("HTTPS://Artist.Bandcamp.com/Track/song").url).toBe(link);
+  for (const odd of [
+    "http\u017f://artist.bandcamp.com/track/song",
+    "https://arti\u017ft.bandcamp.com/track/song",
+    "https://artist.bandcamp.com/trac\u212a/song",
+    "https://artist.bandcamp.com/track/\u017fong",
+  ])
+    expect(() => target(odd)).toThrow();
 });

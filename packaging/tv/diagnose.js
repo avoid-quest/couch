@@ -23,8 +23,8 @@ const exec = promisify(execFile);
 const problem = (stderr) =>
   stderr
     .split("\n")
-    .findLast((line) => /^\[?\w*Error\b/.test(line))
-    ?.replace(/^\[(.*)\](?: \{)?$/, "$1") || stderr.trim().split("\n").at(-1);
+    .findLast((line) => /^\[?\w*Error\b/u.test(line))
+    ?.replace(/^\[(.*)\](?: \{)?$/u, "$1") || stderr.trim().split("\n").at(-1);
 const run = async (command, args, options = {}) => {
   const running = exec(command, args, {
     timeout: limit + 500,
@@ -72,7 +72,7 @@ const jsonFile = async (path) => {
     throw new Error("The record is not valid JSON.");
   }
 };
-const word = (value, pattern = /^[\w.+~:@-]{1,80}$/) =>
+const word = (value, pattern = /^[\w.+~:@-]{1,80}$/u) =>
   typeof value === "string" && pattern.test(value) ? value : null;
 const time = (value) => {
   const at = typeof value === "string" ? Date.parse(value) : NaN;
@@ -83,7 +83,7 @@ const properties = (output) =>
     output
       .trim()
       .split("\n")
-      .map((line) => line.split(/=(.*)/s).slice(0, 2))
+      .map((line) => line.split(/=(.*)/su).slice(0, 2))
   );
 
 const service = observe(limit, async () => {
@@ -141,7 +141,7 @@ async function helpers(directory) {
               ? helper.origin
               : null,
             version: redact(helper.version ?? "", 80) || null,
-            sha256: word(helper.sha256, /^[\da-f]{64}$/),
+            sha256: word(helper.sha256, /^[\da-f]{64}$/u),
             verifiedAt: time(helper.verifiedAt),
             latest: word(helper.latest),
           },
@@ -167,7 +167,7 @@ async function helpers(directory) {
 async function display() {
   const connectors = await Promise.all(
     (await readdir(`${root}/sys/class/drm`).catch(() => []))
-      .filter((name) => /^card\d+-/.test(name))
+      .filter((name) => /^card\d+-/u.test(name))
       .map(async (name) => {
         const read = (file) =>
           readFile(`${root}/sys/class/drm/${name}/${file}`, "utf8").then(
@@ -175,7 +175,7 @@ async function display() {
             () => null
           );
         return {
-          connector: name.replace(/^card\d+-/, ""),
+          connector: name.replace(/^card\d+-/u, ""),
           status: word(await read("status")),
           enabled: word(await read("enabled")),
           preferred: word((await read("modes"))?.split("\n")[0]),
@@ -197,13 +197,13 @@ async function display() {
         (output) => [
           ...output
             .matchAll(
-              /^(\S+) connected( primary)? (\d+x\d+)\+\d+\+\d+.*\n((?:\s+.*\n?)*)/gm
+              /^(\S+) connected( primary)? (\d+x\d+)\+\d+\+\d+.*\n((?:\s+.*\n?)*)/gmu
             )
             .map(([, name, primary, mode, modes]) => ({
               output: name,
               primary: !!primary,
               mode,
-              refresh: Number(/([\d.]+)\*/.exec(modes)?.[1]) || null,
+              refresh: Number(/([\d.]+)\*/u.exec(modes)?.[1]) || null,
             })),
         ],
         (error) => ({ unavailable: error.message })
@@ -218,7 +218,8 @@ async function log(path) {
   const iso = "(\\d{4}-\\d\\d-\\d\\dT[\\d:.]+Z)";
   const heading = async (file) =>
     new RegExp(
-      `^${iso} main info: Couch (\\S+) run (\\S+) pid \\d+ log (\\d+)$`
+      `^${iso} main info: Couch (\\S+) run (\\S+) pid \\d+ log (\\d+)$`,
+      "u"
     ).exec((await text(file, 4096)).split("\n")[0]);
   const header = await heading(path);
   const earlier =
@@ -235,20 +236,23 @@ async function log(path) {
   ];
   const delivery = tail
     .map((line) =>
-      new RegExp(`^${iso} playback [\\da-f]+ (Direct|Synced) on (.*)$`).exec(
-        line
-      )
+      new RegExp(
+        `^${iso} playback [\\da-f]+ (Direct|Synced) on (.*)$`,
+        "u"
+      ).exec(line)
     )
     .filter(Boolean)
     .at(-1);
   const playerErrors = tail
     .map((line) =>
-      new RegExp(`^${iso} player error \\S+ .*?host=([\\w.-]+):`).exec(line)
+      new RegExp(`^${iso} player error \\S+ .*?host=([\\w.-]+):`, "u").exec(
+        line
+      )
     )
     .filter(Boolean);
   const errors = tail
     .map((line) =>
-      new RegExp(`^${iso} (main|renderer|update) error: (.*)$`).exec(line)
+      new RegExp(`^${iso} (main|renderer|update) error: (.*)$`, "u").exec(line)
     )
     .filter(Boolean)
     .slice(-5);

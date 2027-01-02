@@ -38,6 +38,7 @@ export const tracedApiPaths = new Set([
 
 const ipv6 =
   "(?:(?:[\\da-f]{1,4}:){7}[\\da-f]{1,4}|[\\da-f]{1,4}(?::[\\da-f]{1,4})*::(?:[\\da-f]{1,4}(?::[\\da-f]{1,4})*)?|::[\\da-f]{1,4}(?::[\\da-f]{1,4})*)(?:%\\w+)?";
+// oxlint-disable-next-line require-unicode-regexp -- with it, ſ and the Kelvin sign count as s and k, and some secrets next to them would stay
 const address = new RegExp(
   `(?:::ffff:)?\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b|\\[${ipv6}\\]|(?<![\\w:])${ipv6}(?::\\d{1,5})?(?![\\w:])`,
   "gi"
@@ -53,13 +54,13 @@ export const scrub = (value: unknown) =>
 
 function spanRoute(value: string) {
   return value.replace(
-    /(^|\s)((?:https?:\/\/|\/).*)/i,
+    /(^|\s)((?:https?:\/\/|\/).*)/iu,
     (_match, prefix: string, url: string) => {
       const path =
         url
-          .replace(/^https?:\/\/[^/?#]*/i, "")
-          .split(/[?#]/, 1)[0]
-          ?.replace(/\/$/, "") || "/";
+          .replace(/^https?:\/\/[^/?#]*/iu, "")
+          .split(/[?#]/u, 1)[0]
+          ?.replace(/\/$/u, "") || "/";
       return (
         prefix +
         (frontendPaths.includes(path) || tracedApiPaths.has(path)

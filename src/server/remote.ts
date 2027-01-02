@@ -13,10 +13,10 @@ const isTextFocus = (value: unknown): value is TextFocus =>
   Predicate.isObject(value) &&
   isRemoteField(value.kind) &&
   typeof value.token === "string" &&
-  /^[\w-]{1,80}$/.test(value.token) &&
+  /^[\w-]{1,80}$/u.test(value.token) &&
   typeof value.value === "string" &&
   value.value.length <= remoteFields[value.kind].maxLength &&
-  !/[\u0000-\u001f\u007f]/.test(value.value);
+  !/[\u0000-\u001f\u007f]/u.test(value.value);
 
 export function createTvRemote<Socket>({
   current,

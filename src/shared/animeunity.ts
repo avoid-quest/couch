@@ -2,10 +2,10 @@ export const animeUnityOrigin = "https://www.animeunity.so";
 export const animeUnitySiteOrigin = "https://www.animeunity.to";
 
 export const isAnimeUnityHost = (hostname: string) =>
-  /^(?:www\.)?animeunity\.[a-z]{2,63}$/i.test(hostname);
+  /^(?:www\.)?animeunity\.[a-z]{2,63}$/iu.test(hostname);
 
 export function animeUnityPageUrl(value: string): URL | undefined {
-  if (value.length > 2048 || /[\u0000-\u0020\u007f\\]/.test(value)) return;
+  if (value.length > 2048 || /[\u0000-\u0020\u007f\\]/u.test(value)) return;
   try {
     const url = new URL(value);
     if (
@@ -19,7 +19,7 @@ export function animeUnityPageUrl(value: string): URL | undefined {
     )
       return;
     const match =
-      /^\/anime\/([1-9]\d{0,11}-[a-z0-9][a-z0-9-]{0,219})(?:\/([1-9]\d{0,11}))?\/?$/.exec(
+      /^\/anime\/([1-9]\d{0,11}-[a-z0-9][a-z0-9-]{0,219})(?:\/([1-9]\d{0,11}))?\/?$/u.exec(
         url.pathname
       );
     if (!match) return;

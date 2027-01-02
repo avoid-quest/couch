@@ -11,7 +11,7 @@ const dirty =
   "";
 const buildInfo = JSON.stringify({
   version,
-  revision: /^[a-f0-9]{40}$/.test(revision) ? revision : null,
+  revision: /^[a-f0-9]{40}$/u.test(revision) ? revision : null,
   dirty,
   dataFormat: 1,
   packaged: false,

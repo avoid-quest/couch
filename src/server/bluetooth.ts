@@ -53,7 +53,7 @@ export async function bluetoothSettings(
       }
       if (
         ["pair", "connect", "disconnect", "forget"].includes(action.op) &&
-        !/^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(action.device ?? "")
+        !/^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/u.test(action.device ?? "")
       )
         throw new ControllerError("That device is gone. Search again.", 400);
     } else return json({ error: "Not found." }, 404);

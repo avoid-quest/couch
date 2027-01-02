@@ -8,14 +8,14 @@ import { logWarning } from "./log";
 
 export type LanNetwork = { name: string; address: string; netmask: string };
 const ipv4 = (value: string) => {
-  const parts = value.replace(/^::ffff:/, "").split(".");
+  const parts = value.replace(/^::ffff:/u, "").split(".");
   return parts.length === 4 &&
-    parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255)
+    parts.every((part) => /^\d{1,3}$/u.test(part) && Number(part) <= 255)
     ? parts.reduce((sum, part) => (sum * 256 + Number(part)) >>> 0, 0)
     : null;
 };
 export const loopbackPeer = (value: string) =>
-  value === "::1" || value.replace(/^::ffff:/, "").startsWith("127.");
+  value === "::1" || value.replace(/^::ffff:/u, "").startsWith("127.");
 export function selectLan(
   interfaces: NodeJS.Dict<NetworkInterfaceInfo[]>,
   selected?: string,
@@ -24,11 +24,11 @@ export function selectLan(
 ): LanNetwork {
   const priority = (name: string) =>
     priorities.get(name) ??
-    (/^(vEthernet|vmnet|vbox|bridge|vpn|tailscale|wg)/i.test(name)
+    (/^(vEthernet|vmnet|vbox|bridge|vpn|tailscale|wg)/iu.test(name)
       ? 3
-      : /^(Ethernet\b|eth\d|en\w)/i.test(name)
+      : /^(Ethernet\b|eth\d|en\w)/iu.test(name)
         ? 0
-        : /^(Wi-?Fi\b|Wireless\b|wl)/i.test(name)
+        : /^(Wi-?Fi\b|Wireless\b|wl)/iu.test(name)
           ? 1
           : 2);
   const networks = Object.entries(interfaces).flatMap(([name, entries]) =>
@@ -37,11 +37,11 @@ export function selectLan(
         (entry) =>
           entry.family === "IPv4" &&
           !entry.internal &&
-          /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(entry.address) &&
+          /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/u.test(entry.address) &&
           (!address || entry.address === address) &&
           (selected
             ? name === selected
-            : !/^(docker|br-|veth|virbr|tun|tap|utun)/.test(name))
+            : !/^(docker|br-|veth|virbr|tun|tap|utun)/u.test(name))
       )
       .map((entry) => ({
         name,
@@ -101,7 +101,7 @@ async function lanUrls(
           url.password ||
           url.search ||
           url.hash ||
-          /[\s\\]/.test(value)
+          /[\s\\]/u.test(value)
         )
           throw new Error(
             "Use Couch's port, without credentials, a proxy or a path."

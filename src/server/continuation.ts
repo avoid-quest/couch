@@ -22,16 +22,16 @@ export type PlaybackContinuation = {
 function streamingEpisode(value: string) {
   if (providerForUrl(value) !== "streamingcommunity") return null;
   const url = new URL(value);
-  const title = /^\/(?:[a-z]{2}\/)?watch\/(\d+)$/.exec(url.pathname)?.[1];
-  const episode = /^\?e=(\d+)$/.exec(url.search)?.[1];
+  const title = /^\/(?:[a-z]{2}\/)?watch\/(\d+)$/u.exec(url.pathname)?.[1];
+  const episode = /^\?e=(\d+)$/u.exec(url.search)?.[1];
   return title && episode ? { origin: url.origin, title, episode } : null;
 }
 
 const aired = ({ title }: ProviderItem) => {
   const [, day, month, year] =
-    /\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/.exec(title) ?? [];
+    /\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/u.exec(title) ?? [];
   if (year) return Date.UTC(Number(year), Number(month) - 1, Number(day));
-  const [, season, episode] = /\bS(\d+)E(\d+)\b/i.exec(title) ?? [];
+  const [, season, episode] = /\bS(\d+)E(\d+)\b/iu.exec(title) ?? [];
   return episode ? Number(season) * 10_000 + Number(episode) : undefined;
 };
 function firstToLast(items: ProviderItem[]) {
@@ -103,8 +103,8 @@ export function createContinuationResolver(loadList = loadProviderList) {
       return null;
     if (episode) {
       const container = new URL(collection.url);
-      if (/\/season-\d+$/.test(container.pathname)) {
-        container.pathname = container.pathname.replace(/\/season-\d+$/, "");
+      if (/\/season-\d+$/u.test(container.pathname)) {
+        container.pathname = container.pathname.replace(/\/season-\d+$/u, "");
         collection = { ...collection, url: container.href, index: undefined };
       }
     }
@@ -172,7 +172,7 @@ export async function nextEpisode(
   signal: AbortSignal,
   loadList = loadProviderList
 ): Promise<QueueEntry | undefined> {
-  const season = Number(/^S(\d+)E/.exec(finished.title)?.[1]);
+  const season = Number(/^S(\d+)E/u.exec(finished.title)?.[1]);
   const resolve = createContinuationResolver(
     async (provider, url, pageSignal) => {
       if (provider !== "streamingcommunity" || !season)
@@ -198,7 +198,7 @@ export async function nextEpisode(
         throw error;
       });
       const isAfter = ({ title }: ProviderItem) =>
-        Number(/^S(\d+)E/.exec(title)?.[1]) === season + 1;
+        Number(/^S(\d+)E/u.exec(title)?.[1]) === season + 1;
       return {
         ...list,
         items: [...page.items, ...(after?.items.filter(isAfter) ?? [])],

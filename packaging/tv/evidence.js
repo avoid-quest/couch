@@ -47,18 +47,18 @@ export async function environment(root = "") {
   const release = Object.fromEntries(
     (await readFile(`${root}/etc/os-release`, "utf8").catch(() => ""))
       .split("\n")
-      .map((line) => /^(ID|VERSION_ID|PRETTY_NAME)=("?)(.*)\2$/.exec(line))
+      .map((line) => /^(ID|VERSION_ID|PRETTY_NAME)=("?)(.*)\2$/u.exec(line))
       .filter(Boolean)
       .map((match) => [match[1], match[3].slice(0, 80)])
   );
   const cards = (await readdir(`${root}/sys/class/drm`).catch(() => [])).filter(
-    (name) => /^card\d+$/.test(name)
+    (name) => /^card\d+$/u.test(name)
   );
   const gpus = await Promise.all(
     cards.map(async (card) => {
       const read = (name) =>
         readFile(`${root}/sys/class/drm/${card}/device/${name}`, "utf8").then(
-          (text) => text.trim().replace(/^0x/, ""),
+          (text) => text.trim().replace(/^0x/u, ""),
           () => null
         );
       return {

@@ -24,7 +24,7 @@ export class ProviderError extends StatusError {
 export const label = (value: unknown, limit = 200) =>
   typeof value === "string"
     ? value
-        .replace(/[\s\u0000-\u001f\u007f]+/g, " ")
+        .replace(/[\s\u0000-\u001f\u007f]+/gu, " ")
         .trim()
         .slice(0, limit) || undefined
     : undefined;
@@ -207,10 +207,10 @@ export async function readProviderText(
 }
 
 function htmlText(value: string): string {
-  if (!/[<&]/.test(value)) return value;
+  if (!/[<&]/u.test(value)) return value;
   let text = "";
   const html = value.replace(
-    /&(?!(?:[a-z][a-z0-9]*|#(?:[0-9]+|x[0-9a-f]+));)/gi,
+    /&(?!(?:[a-zA-Z][a-zA-Z0-9]*|#(?:[0-9]+|[xX][0-9a-fA-F]+));)/gu,
     "&amp;"
   );
   let hiddenStart = 0;

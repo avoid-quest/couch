@@ -131,7 +131,7 @@ if (captureId) {
                 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [data-slot="slider"], [role="slider"], video[controls], audio[controls]'
               ) ||
                 (target.scrollWidth > target.clientWidth + 1 &&
-                  /^(auto|scroll|overlay)$/.test(
+                  /^(auto|scroll|overlay)$/u.test(
                     getComputedStyle(target).overflowX
                   )))
           );

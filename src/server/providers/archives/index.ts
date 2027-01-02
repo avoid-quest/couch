@@ -64,7 +64,7 @@ async function listArchivePage(
     .catch(providerFailure(signal));
   const show = about && sourceItem("archives", about);
   const title = show?.title ?? page.items[0]?.parent?.title ?? "Radio archives";
-  const offset = cursor && /^\d+$/.test(cursor) ? Number(cursor) : 0;
+  const offset = cursor && /^\d+$/u.test(cursor) ? Number(cursor) : 0;
   return {
     title,
     subtitle: show?.subtitle,

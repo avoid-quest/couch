@@ -94,24 +94,24 @@ function toRequest(
 }
 
 const compressible =
-  /^(?:text\/(?:html|css|javascript|plain)|application\/(?:json|wasm|manifest\+json)|image\/svg\+xml)\b/;
+  /^(?:text\/(?:html|css|javascript|plain)|application\/(?:json|wasm|manifest\+json)|image\/svg\+xml)\b/u;
 function compressor(message: IncomingMessage, result: Response) {
   if (
     result.headers.has("Content-Encoding") ||
-    /\bno-transform\b/.test(result.headers.get("Cache-Control") ?? "") ||
+    /\bno-transform\b/u.test(result.headers.get("Cache-Control") ?? "") ||
     !compressible.test(result.headers.get("Content-Type") ?? "")
   )
     return;
   result.headers.append("Vary", "Accept-Encoding");
   const accepted = String(message.headers["accept-encoding"] ?? "");
-  if (/\bbr\b/.test(accepted))
+  if (/\bbr\b/u.test(accepted))
     return {
       encoding: "br",
       stream: createBrotliCompress({
         params: { [constants.BROTLI_PARAM_QUALITY]: 5 },
       }),
     };
-  if (/\bgzip\b/.test(accepted))
+  if (/\bgzip\b/u.test(accepted))
     return { encoding: "gzip", stream: createGzip() };
 }
 

@@ -47,7 +47,7 @@ const mixcloudMixes = Effect.fnUntraced(function* (
 function offsetOf(cursor?: string) {
   const offset = Number(cursor ?? "0");
   if (
-    (cursor !== undefined && !/^(?:0|[1-9]\d{0,4})$/.test(cursor)) ||
+    (cursor !== undefined && !/^(?:0|[1-9]\d{0,4})$/u.test(cursor)) ||
     offset > maxOffset ||
     offset % pageSize !== 0
   )

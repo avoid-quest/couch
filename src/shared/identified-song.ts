@@ -20,7 +20,7 @@ export type IdentifiedSong = {
 
 export const canIdentify = (entry: QueueEntry) =>
   !namesItsSong({
-    source: providerForUrl(entry.source.replace(/^web:/, "")),
+    source: providerForUrl(entry.source.replace(/^web:/u, "")),
     creator: entry.creator && { name: entry.creator.title },
     durationSec: entry.duration,
   });

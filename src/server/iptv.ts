@@ -69,10 +69,10 @@ async function transport(
     ffmpeg.release()
   );
   signal.throwIfAborted();
-  if (!/^Input #0, mpegts\b/m.test(probe)) return {};
-  const hostMpv = linux && /Stream #.*: Video: hevc\b/.test(probe);
+  if (!/^Input #0, mpegts\b/mu.test(probe)) return {};
+  const hostMpv = linux && /Stream #.*: Video: hevc\b/u.test(probe);
   const mpv =
-    /Stream #.*: (?:Video: mpeg[12]video|Audio: (?:ac3|eac3|mp2)\b)/.test(
+    /Stream #.*: (?:Video: mpeg[12]video|Audio: (?:ac3|eac3|mp2)\b)/u.test(
       probe
     ) ||
     (hevc && hostMpv);
@@ -94,9 +94,9 @@ export function mpvPlaylist(text: string, hevc = linux) {
     variants.every(
       (codecs) =>
         codecs !== undefined &&
-        (/\bmp4v\.6[0-5a]\b/.test(codecs) ||
-          (/\b[ae]c-3\b/.test(codecs) && !/\bmp4a\./.test(codecs)) ||
-          (hevc && /\b(?:hvc1|hev1)\./.test(codecs)))
+        (/\bmp4v\.6[0-5a]\b/u.test(codecs) ||
+          (/\b[ae]c-3\b/u.test(codecs) && !/\bmp4a\./u.test(codecs)) ||
+          (hevc && /\b(?:hvc1|hev1)\./u.test(codecs)))
     )
   );
 }
@@ -476,7 +476,7 @@ export function createGuide({
         preview = hlsPreview(media.url, text);
         eventStart =
           liveHlsPlaylist(text, media.url) &&
-          /^#EXT-X-PLAYLIST-TYPE:EVENT\r?$/m.test(text);
+          /^#EXT-X-PLAYLIST-TYPE:EVENT\r?$/mu.test(text);
         mpv = mpvPlaylist(text, linux && hostOutput);
         hostMpv = linux && mpvPlaylist(text, true);
       } catch {}
@@ -536,7 +536,7 @@ export function createGuide({
           );
         }
         const [, sourceId, refreshing] =
-          /^\/api\/iptv\/sources\/([\w-]{1,80})(\/refresh)?$/.exec(path) ?? [];
+          /^\/api\/iptv\/sources\/([\w-]{1,80})(\/refresh)?$/u.exec(path) ?? [];
         if (sourceId) {
           if (
             !["POST", "DELETE"].includes(req.method) ||
@@ -651,7 +651,7 @@ export function createGuide({
           } satisfies GuidePage);
         }
         const [, channelId, part] =
-          /^\/api\/iptv\/channels\/([a-f0-9]{64})\/(programs|play|queue|next|logo|capabilities)$/.exec(
+          /^\/api\/iptv\/channels\/([a-f0-9]{64})\/(programs|play|queue|next|logo|capabilities)$/u.exec(
             path
           ) ?? [];
         if (channelId) {

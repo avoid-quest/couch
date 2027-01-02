@@ -49,7 +49,7 @@ export const sectionForPath = (
   pathname: string,
   search = ""
 ): string | undefined => {
-  const clean = pathname.replace(/\/$/, "") || "/";
+  const clean = pathname.replace(/\/$/u, "") || "/";
   if (clean === "/item" || clean === "/collection")
     return sectionFrom(new URLSearchParams(search).get("from")) ?? "Home";
   if (browsePaths.includes(clean)) return "Home";

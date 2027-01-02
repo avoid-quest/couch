@@ -46,13 +46,13 @@ const secondary = buttonVariants({ variant: "outline" });
 const ua = Astro.request.headers.get("user-agent") ?? "";
 const platform = Astro.request.headers.get("sec-ch-ua-platform")?.replaceAll('"', "") ?? "";
 const mine: PackageFormat | null =
-  /iPhone|iPad|Android/.test(ua) || platform === "Android"
+  /iPhone|iPad|Android/u.test(ua) || platform === "Android"
     ? null
-    : platform === "macOS" || /Macintosh/.test(ua)
+    : platform === "macOS" || /Macintosh/u.test(ua)
       ? "dmg"
-      : platform === "Windows" || /Windows/.test(ua)
+      : platform === "Windows" || /Windows/u.test(ua)
         ? "nsis"
-        : platform === "Linux" || /Linux/.test(ua)
+        : platform === "Linux" || /Linux/u.test(ua)
           ? "appimage"
           : null;
 ---

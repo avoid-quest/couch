@@ -5,7 +5,7 @@ export function startLog(
   maxBytes: number,
   header: (file: number) => string
 ) {
-  const previous = path.replace(/\.log$/, ".1.log");
+  const previous = path.replace(/\.log$/u, ".1.log");
   for (const [from, to] of [
     [path, previous],
     [`${path}.1`, `${previous}.1`],

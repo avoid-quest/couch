@@ -46,7 +46,7 @@ const guideId = (...parts: string[]) =>
 const hasText = (value: unknown, max: number): value is string =>
   typeof value === "string" &&
   value.length <= max &&
-  !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value);
+  !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(value);
 const textProblem = () =>
   new GuideError(
     "Couch can't read this guide: some of its texts are missing or too long."
@@ -69,8 +69,8 @@ export function guideUrl(value: unknown, base?: string): string {
     typeof value === "string" &&
     value &&
     value.length <= 4096 &&
-    !/[\u0000-\u0020\u007f\\|]/.test(value) &&
-    (base || /^https?:\/\//i.test(value))
+    !/[\u0000-\u0020\u007f\\|]/u.test(value) &&
+    (base || /^https?:\/\//iu.test(value))
       ? URL.parse(value, base)
       : null;
   if (
@@ -162,7 +162,7 @@ export function parseChannelPlaylist(lines: string[]) {
   const labels = lines.filter((line) => line.startsWith("#EXTINF:"));
   const entries = playlist.entries.map((entry, index) => {
     const label = labels[index] ?? "";
-    const hasName = /^#EXTINF:(?:"[^"]*"|[^",])*,\s*\S/.test(label);
+    const hasName = /^#EXTINF:(?:"[^"]*"|[^",])*,\s*\S/u.test(label);
     return !hasName
       ? { ...entry, title: entry.attributes?.["tvg-name"] ?? "" }
       : entry;
@@ -180,11 +180,11 @@ export function liveHlsPlaylist(text: string, base: string): boolean {
   const seen = new Set<string>();
   for (const line of lines) {
     if (!line) continue;
-    if (line !== line.trim() || /[\u0000-\u001f\u007f]/.test(line))
+    if (line !== line.trim() || /[\u0000-\u001f\u007f]/u.test(line))
       return false;
     const [tag = ""] = line.split(":", 1);
     if (
-      /^#EXT-X-(?:ENDLIST|I-FRAMES-ONLY|START|MEDIA|STREAM-INF|I-FRAME-STREAM-INF|SESSION-DATA|SESSION-KEY)$/.test(
+      /^#EXT-X-(?:ENDLIST|I-FRAMES-ONLY|START|MEDIA|STREAM-INF|I-FRAME-STREAM-INF|SESSION-DATA|SESSION-KEY)$/u.test(
         tag
       ) ||
       tag === "#EXTM3U"
@@ -206,13 +206,13 @@ export function liveHlsPlaylist(text: string, base: string): boolean {
       } else if (tag === "#EXT-X-MEDIA-SEQUENCE") {
         if (
           segments ||
-          !/^\d{1,20}$/.test(value) ||
+          !/^\d{1,20}$/u.test(value) ||
           BigInt(value) > 18_446_744_073_709_551_615n
         )
           return false;
       } else {
         if (
-          !/^\d+$/.test(value) ||
+          !/^\d+$/u.test(value) ||
           !Number.isSafeInteger(Number(value)) ||
           Number(value) <= 0
         )
@@ -220,7 +220,7 @@ export function liveHlsPlaylist(text: string, base: string): boolean {
         if (tag === "#EXT-X-TARGETDURATION") target = Number(value);
       }
     } else if (tag === "#EXTINF") {
-      const match = /^#EXTINF:(\d+(?:\.\d+)?),.*$/.exec(line);
+      const match = /^#EXTINF:(\d+(?:\.\d+)?),.*$/u.exec(line);
       if (
         duration !== null ||
         !match ||
@@ -257,11 +257,11 @@ export function parseGuideChannels(
   if (Buffer.byteLength(text) > guideLimits.playlistBytes)
     fail("This list is too big (over 2 MB).");
   const [header = "", ...lines] = text
-    .replace(/^\uFEFF/, "")
-    .replace(/\r\n?/g, "\n")
+    .replace(/^\uFEFF/u, "")
+    .replace(/\r\n?/gu, "\n")
     .split("\n")
     .map((line) => line.trim());
-  if (!/^#EXTM3U(?:\s|$)/.test(header))
+  if (!/^#EXTM3U(?:\s|$)/u.test(header))
     fail("This isn't a channel list. Enter the link of an M3U list.");
   const kept = [header];
   let entry: string[] = [],
@@ -271,11 +271,11 @@ export function parseGuideChannels(
     headers = 0;
   for (const line of lines) {
     if (!line) continue;
-    if (/^#EXT-X-/i.test(line))
+    if (/^#EXT-X-/iu.test(line))
       fail("This is one channel, not a list. Enter the link of an M3U list.");
     if (
-      /^#(?:EXTVLCOPT|KODIPROP|EXTHTTP|WEBPROP)(?::|\s)/i.test(line) ||
-      /(?:^|\s)(?:http-)?(?:user-agent|referer|referrer|cookie|authorization)\s*=/i.test(
+      /^#(?:EXTVLCOPT|KODIPROP|EXTHTTP|WEBPROP)(?::|\s)/iu.test(line) ||
+      /(?:^|\s)(?:http-)?(?:user-agent|referer|referrer|cookie|authorization)\s*=/iu.test(
         line
       ) ||
       (!line.startsWith("#") && line.includes("|"))
@@ -337,16 +337,16 @@ export function parseGuideChannels(
 }
 
 const guideProblem = (cause: string) => {
-  if (/exceeds/.test(cause)) return "This guide is too big for Couch.";
-  if (/calendar time|timezone/.test(cause))
+  if (/exceeds/u.test(cause)) return "This guide is too big for Couch.";
+  if (/calendar time|timezone/u.test(cause))
     return "Couch can't read this guide: one of its times is wrong.";
-  if (/stop time/.test(cause))
+  if (/stop time/u.test(cause))
     return "Couch can't read this guide: a programme ends before it starts, or lasts over seven days.";
-  if (/unique/.test(cause))
+  if (/unique/u.test(cause))
     return "Couch can't read this guide: two channels have the same id.";
-  if (/text fields/.test(cause))
+  if (/text fields/u.test(cause))
     return "Couch can't read this guide: some of its texts are missing or too long.";
-  if (/DOCTYPE/.test(cause))
+  if (/DOCTYPE/u.test(cause))
     return "Couch can't read this guide: it may not have a DOCTYPE.";
   return "Couch can't read this guide. It must be XMLTV.";
 };

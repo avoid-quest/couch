@@ -99,7 +99,7 @@ function publicUrl(value: unknown, provider?: ProviderId): string {
   if (
     typeof value !== "string" ||
     value.length > 4096 ||
-    /[\u0000-\u0020\u007f\\]/.test(value)
+    /[\u0000-\u0020\u007f\\]/u.test(value)
   )
     throw new ProviderError("Couch can't open this link.", 400);
   let url: URL;
@@ -141,7 +141,7 @@ function savedItem(value: unknown): ProviderItem {
     typeof value.title !== "string" ||
     !value.title.trim() ||
     value.title.length > 200 ||
-    /[\u0000-\u001f\u007f]/.test(value.title)
+    /[\u0000-\u001f\u007f]/u.test(value.title)
   )
     throw new ProviderError("Invalid saved item.", 400);
   const { provider, kind } = value;
@@ -176,7 +176,7 @@ function savedItem(value: unknown): ProviderItem {
     if (
       typeof value[key] !== "string" ||
       value[key].length > (key === "description" ? 2000 : 300) ||
-      /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value[key])
+      /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(value[key])
     )
       throw new ProviderError("Invalid saved item metadata.", 400);
     item[key] = value[key];
@@ -199,7 +199,7 @@ function savedItem(value: unknown): ProviderItem {
     item.title = youtubeChannelTitle(
       url,
       item.title,
-      item.subtitle?.replace(/\s+/g, " ").trim().slice(0, 200)
+      item.subtitle?.replace(/\s+/gu, " ").trim().slice(0, 200)
     );
   return item;
 }
@@ -355,7 +355,7 @@ export function createProviders({
       !url ||
       resolved?.provider !== "youtube" ||
       resolved.kind !== "channel" ||
-      !/^https:\/\/www\.youtube\.com\/channel\/UC[A-Za-z0-9_-]{22}$/.test(
+      !/^https:\/\/www\.youtube\.com\/channel\/UC[A-Za-z0-9_-]{22}$/u.test(
         resolved.url
       )
     )
@@ -546,7 +546,7 @@ export function createProviders({
           onChange();
           return Response.json({ item, isNew });
         }
-        const favorite = /^\/api\/providers\/favorites\/([\w-]{1,100})$/.exec(
+        const favorite = /^\/api\/providers\/favorites\/([\w-]{1,100})$/u.exec(
           pathname
         )?.[1];
         if (favorite) {
@@ -560,7 +560,7 @@ export function createProviders({
           return new Response(null, { status: 204 });
         }
         const preview =
-          /^\/api\/providers\/streamingcommunity\/titles\/(\d{1,8})$/.exec(
+          /^\/api\/providers\/streamingcommunity\/titles\/(\d{1,8})$/u.exec(
             pathname
           );
         if (preview) {
@@ -573,7 +573,9 @@ export function createProviders({
             )
           );
         }
-        const provider = /^\/api\/providers\/(\w+)\/items$/.exec(pathname)?.[1];
+        const provider = /^\/api\/providers\/(\w+)\/items$/u.exec(
+          pathname
+        )?.[1];
         if (!isProviderId(provider))
           return Response.json({ error: "Not found." }, { status: 404 });
         if (request.method !== "GET") return wrongMethod("GET");
@@ -585,7 +587,7 @@ export function createProviders({
           url.length > 4096 ||
           cursor.length > 4096 ||
           [query, url, cursor].some((value) =>
-            /[\u0000-\u001f\u007f]/.test(value)
+            /[\u0000-\u001f\u007f]/u.test(value)
           )
         )
           throw new ProviderError("This search is too long.", 400);

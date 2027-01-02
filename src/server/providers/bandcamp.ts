@@ -48,15 +48,16 @@ export function target(value: unknown): Target {
   if (
     typeof value !== "string" ||
     value.length > 2_048 ||
-    /[\u0000-\u0020\u007f\\]/.test(value)
+    /[\u0000-\u0020\u007f\\]/u.test(value)
   )
     throw invalid();
   const match =
+    // oxlint-disable-next-line require-unicode-regexp -- with it, ſ and the Kelvin sign count as s and k, and links with them would pass
     /^https?:\/\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.bandcamp\.com)\/(track|album)\/([a-z0-9_-]+)\/?(?:[?#].*)?$/i.exec(
       value
     );
   const [, host, , slug] = match ?? [];
-  if (!host || /^(?:www|daily|api|m)\./i.test(host)) throw invalid();
+  if (!host || /^(?:www|daily|api|m)\./iu.test(host)) throw invalid();
   const kind = match?.[2]?.toLowerCase() === "album" ? "album" : "track";
   return {
     url: `https://${host.toLowerCase()}/${kind}/${slug}`,
@@ -76,10 +77,11 @@ function bcbitsImage(value: unknown): string | undefined {
   if (
     typeof value !== "string" ||
     value.length > 2_048 ||
-    /[\u0000-\u0020\u007f\\]/.test(value)
+    /[\u0000-\u0020\u007f\\]/u.test(value)
   )
     return;
   const match =
+    // oxlint-disable-next-line require-unicode-regexp -- with it, ſ and the Kelvin sign count as s and k, and links with them would pass
     /^(?:https?:)?\/\/(f\d+\.bcbits\.com)(\/img\/[a-z0-9_-]+\.(?:jpe?g|png|webp|gif))(?:[?#].*)?$/i.exec(
       value
     );
@@ -292,7 +294,7 @@ export async function browseBandcamp(
     request.query !== undefined &&
     (typeof request.query !== "string" ||
       request.query.length > 2_048 ||
-      /[\u0000-\u001f\u007f]/.test(request.query))
+      /[\u0000-\u001f\u007f]/u.test(request.query))
   )
     throw new ProviderError(
       "Enter a public Bandcamp track or album link.",
@@ -305,7 +307,7 @@ export async function browseBandcamp(
     );
   const value = request.url || request.query?.trim();
   if (!value) return { title: "Bandcamp", items: [] };
-  if (!request.url && !/^https?:\/\//i.test(value))
+  if (!request.url && !/^https?:\/\//iu.test(value))
     return search(value, signal);
   const source = target(value);
   if (source.kind === "album") return loadBandcampAlbum(source.url, signal);

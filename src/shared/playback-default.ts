@@ -29,7 +29,7 @@ export function playbackDefault(
   );
   if (setting === "subtitles" && !track) return { subtitles: "off" };
   const language = track?.language?.toLowerCase();
-  if (!language || !/^[a-z]{2,3}$/.test(language) || language === "und")
+  if (!language || !/^[a-z]{2,3}$/u.test(language) || language === "und")
     return null;
   return setting === "audio"
     ? { audioLanguage: language }

@@ -57,7 +57,7 @@ const isLink = (value: unknown): value is string => {
   if (
     typeof value !== "string" ||
     value.length > 2048 ||
-    /[\u0000-\u001f\u007f\\]/.test(value)
+    /[\u0000-\u001f\u007f\\]/u.test(value)
   )
     return false;
   const url = URL.parse(value);
@@ -122,7 +122,7 @@ const isQueueReference = (
   Object.keys(value).length === 2 &&
   value.kind === "queue" &&
   typeof value.id === "string" &&
-  /^[\w-]{1,80}$/.test(value.id);
+  /^[\w-]{1,80}$/u.test(value.id);
 
 export function createForLater({
   databasePath,
@@ -260,7 +260,7 @@ export function createForLater({
           );
         }
         const [, id, load] =
-          /^\/api\/for-later\/([\w-]{1,80})(?:\/(load))?$/.exec(path) ?? [];
+          /^\/api\/for-later\/([\w-]{1,80})(?:\/(load))?$/u.exec(path) ?? [];
         if (!id)
           throw new ControllerError("For later endpoint not found.", 404);
         if (load) {

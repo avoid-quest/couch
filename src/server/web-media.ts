@@ -283,7 +283,7 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
       !media.audioSource &&
       !media.metadata?.endless &&
       transport.protocol === "https:" &&
-      /^t\d+\.bcbits\.com$/.test(transport.hostname) &&
+      /^t\d+\.bcbits\.com$/u.test(transport.hostname) &&
       transport.pathname.startsWith("/stream/") &&
       Number.isSafeInteger(at) &&
       at > 0

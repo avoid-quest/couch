@@ -112,7 +112,7 @@ export function createRadioSettings(
           return Response.json({ playlist }, { status: 201 });
         }
         const [, id, refresh] =
-          /^\/api\/radio\/playlists\/([\w-]{1,80})(\/refresh)?$/.exec(path) ??
+          /^\/api\/radio\/playlists\/([\w-]{1,80})(\/refresh)?$/u.exec(path) ??
           [];
         if (!id) return Response.json({ error: "Not found." }, { status: 404 });
         if (refresh) {

@@ -29,7 +29,7 @@ import {
 import { logAppError, printDiagnostic } from "./diagnostics";
 
 const every = 4 * 60 * 60 * 1000;
-const own: UpdateChannel = /-preview\.\d+$/.test(app.getVersion())
+const own: UpdateChannel = /-preview\.\d+$/u.test(app.getVersion())
   ? "preview"
   : "latest";
 const units = [
@@ -427,6 +427,6 @@ export function startUpdates({ channelPath, tv, onState, playing }: Options) {
 const noRelease = (error: unknown) =>
   Predicate.hasProperty(error, "code") &&
   typeof error.code === "string" &&
-  /LATEST_VERSION_NOT_FOUND|NO_PUBLISHED_VERSIONS|CHANNEL_FILE_NOT_FOUND/.test(
+  /LATEST_VERSION_NOT_FOUND|NO_PUBLISHED_VERSIONS|CHANNEL_FILE_NOT_FOUND/u.test(
     error.code
   );

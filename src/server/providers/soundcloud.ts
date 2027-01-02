@@ -31,10 +31,10 @@ const soundCloudHosts = [
   "www.soundcloud.com",
   "m.soundcloud.com",
 ];
-const soundCloudThumb = /^https:\/\/[a-z0-9-]+\.sndcdn\.com\/[^\s\\]*$/;
-const offsetPattern = /^(?:0|[1-9]\d{0,3})$/;
+const soundCloudThumb = /^https:\/\/[a-z0-9-]+\.sndcdn\.com\/[^\s\\]*$/u;
+const offsetPattern = /^(?:0|[1-9]\d{0,3})$/u;
 const profileCursorPattern =
-  /^(0|[1-9]\d{0,3})\/((?:cursor|offset):[^\u0000-\u001f\u007f]{1,240})$/;
+  /^(0|[1-9]\d{0,3})\/((?:cursor|offset):[^\u0000-\u001f\u007f]{1,240})$/u;
 
 const invalidCatalogMessage =
   "SoundCloud sent something Couch can't read. Try again.";
@@ -46,7 +46,7 @@ function trackUrl(value: unknown): string | undefined {
   if (
     typeof value !== "string" ||
     value.length > 2048 ||
-    /[\u0000-\u0020\u007f\\]/.test(value)
+    /[\u0000-\u0020\u007f\\]/u.test(value)
   )
     return;
   try {
@@ -146,7 +146,7 @@ const collectProfileTracks = Effect.fnUntraced(function* (
 ) {
   let cursor = initialCursor;
   const collected: ProviderItem[] = [];
-  const filter = /^\/[^/]+$/.test(new URL(list).pathname) ? "all" : undefined;
+  const filter = /^\/[^/]+$/u.test(new URL(list).pathname) ? "all" : undefined;
   for (let hop = 0; hop < maxHops && collected.length < targetCount; hop++) {
     const part = yield* SoundCloud.list(list, {
       filter,
@@ -185,18 +185,18 @@ export async function browseSoundCloud(
     browse.query !== undefined &&
     (typeof browse.query !== "string" ||
       browse.query.length > 200 ||
-      /[\u0000-\u001f\u007f]/.test(browse.query))
+      /[\u0000-\u001f\u007f]/u.test(browse.query))
   )
     throw new ProviderError(
       "Enter a SoundCloud search of at most 200 characters.",
       400
     );
   const query = browse.query?.trim() ?? "";
-  const link = browse.url ?? (/^https?:\/\//i.test(query) ? query : undefined);
+  const link = browse.url ?? (/^https?:\/\//iu.test(query) ? query : undefined);
   const url = link === undefined ? undefined : trackUrl(link);
   const list = link === undefined || url ? undefined : soundCloudListUrl(link);
   const isProfile =
-    list !== undefined && !/\/sets\//.test(new URL(list).pathname);
+    list !== undefined && !/\/sets\//u.test(new URL(list).pathname);
   const { offset, token } = parseCursor(browse.cursor, isProfile);
   if (link !== undefined && !url && !list)
     throw new ProviderError(

@@ -22,7 +22,8 @@ export const isolationHeaders = {
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Embedder-Policy": "credentialless",
 };
-const hashed = /^\/(?:assets\/[\w.-]+-[\w-]{8}\.\w+|opendaw\/[\da-f]{16}\/.+)$/;
+const hashed =
+  /^\/(?:assets\/[\w.-]+-[\w-]{8}\.\w+|opendaw\/[\da-f]{16}\/.+)$/u;
 
 export function createFrontend(
   root = fileURLToPath(new URL("../dist", import.meta.url))

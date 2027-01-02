@@ -79,11 +79,11 @@ export type RadioGuide = {
 export function radioLabels(values: readonly string[]): string[] {
   const labels = new Map<string, string>();
   for (const value of values) {
-    const label = value.normalize("NFC").trim().replace(/\s+/g, " ");
+    const label = value.normalize("NFC").trim().replace(/\s+/gu, " ");
     if (
       label &&
       label.length <= 500 &&
-      !/[\u0000-\u001f\u007f]/.test(label) &&
+      !/[\u0000-\u001f\u007f]/u.test(label) &&
       !labels.has(label.toLowerCase())
     )
       labels.set(label.toLowerCase(), label);
@@ -114,7 +114,7 @@ export function radioShowLabels(
       "$1"
     );
   }
-  const repeated = unmatched !== genre && /^[\s,]*$/.test(unmatched);
+  const repeated = unmatched !== genre && /^[\s,]*$/u.test(unmatched);
   return radioLabels([...categories, repeated ? "" : genre]);
 }
 

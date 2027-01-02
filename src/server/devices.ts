@@ -110,7 +110,7 @@ export function createDevices({
   recoveryCode?: string;
   pairingCode?: string;
 }) {
-  if (recoveryCode !== undefined && !/^[a-f\d]{32,256}$/i.test(recoveryCode))
+  if (recoveryCode !== undefined && !/^[a-f\d]{32,256}$/iu.test(recoveryCode))
     throw new ControllerError("Check the admin code.");
   if (recoveryCode) store.createControllerClaim(recoveryCode, true);
   let setup: { code: string; expiresAt: number } | null = null;
@@ -156,7 +156,7 @@ export function createDevices({
           return json({ code: pairingCode });
         }
         const [, id, field] =
-          /^\/api\/devices\/([\w-]{1,80})(?:\/(name|role))?$/.exec(path) ?? [];
+          /^\/api\/devices\/([\w-]{1,80})(?:\/(name|role))?$/u.exec(path) ?? [];
         if (id && !["claim", "claim-code"].includes(id)) {
           const authorize = () => {
             const current = requireIdentity();
@@ -223,7 +223,7 @@ export function createDevices({
             throw new ControllerError("This device is already an admin.", 409);
           if (
             typeof code !== "string" ||
-            !/^(?:\d{10}|[a-f\d]{32,256})$/i.test(code)
+            !/^(?:\d{10}|[a-f\d]{32,256})$/iu.test(code)
           )
             throw new ControllerError(
               "That code is wrong or too old. Enter the one Couch shows now.",

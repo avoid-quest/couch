@@ -24,7 +24,7 @@ import { runtime } from "./runtime";
 import type { WebMediaMetadata, WebMediaSource } from "./web-media";
 
 const TWITCH_MEDIA_HOST_RE =
-  /^(?:[a-z\d-]+\.)*(?:twitch\.tv|ttvnw\.net|jtvnw\.net|twitchcdn\.net)$/i;
+  /^(?:[a-z\d-]+\.)*(?:twitch\.tv|ttvnw\.net|jtvnw\.net|twitchcdn\.net)$/iu;
 type TwitchTarget =
   | { kind: "channel"; login: string; canonicalUrl: string }
   | { kind: "video"; id: string; canonicalUrl: string }
@@ -66,11 +66,11 @@ function createTwitchFetch(target: TwitchTarget): typeof fetch {
         );
       if (method !== "GET") return false;
       if (url.origin === "https://usher.ttvnw.net")
-        return /^\/(?:api\/channel\/hls\/|vod\/)/.test(url.pathname);
+        return /^\/(?:api\/channel\/hls\/|vod\/)/u.test(url.pathname);
       if (
         target.kind === "video" &&
         hop === 0 &&
-        /^d[a-z0-9]+\.cloudfront\.net$/.test(url.hostname)
+        /^d[a-z0-9]+\.cloudfront\.net$/u.test(url.hostname)
       )
         return (
           url.pathname.endsWith(`/storyboards/${target.id}-info.json`) &&

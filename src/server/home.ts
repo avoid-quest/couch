@@ -24,7 +24,7 @@ const isText = (value: unknown, max: number): value is string =>
   typeof value === "string" &&
   !!value.trim() &&
   value.length <= max &&
-  !/[\u0000-\u001f\u007f]/.test(value);
+  !/[\u0000-\u001f\u007f]/u.test(value);
 const isId = (value: unknown): value is string => isText(value, 2048);
 function row(value: unknown): HomeRow {
   if (
