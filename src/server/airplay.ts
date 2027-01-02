@@ -2,11 +2,13 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { accessSync, constants } from "node:fs";
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
-import type { Readable } from "node:stream";
+import { Readable } from "node:stream";
 
 import { SecureRandom } from "effect/crypto";
+import { constVoid } from "effect/Function";
 
 import type { AirPlayAvailability, AirPlayState } from "../shared/airplay";
+import { present } from "../shared/present";
 import {
   createAudioIngress,
   createFramer,
@@ -47,7 +49,7 @@ function lines(stream: Readable, line: (text: string) => void) {
   stream.setEncoding("utf8");
   stream.on("data", (chunk: string) => {
     const parts = (pending + chunk).split("\n");
-    pending = parts.pop()!;
+    pending = present(parts.pop(), "The end of a line");
     if (pending.length > 4096) pending = "";
     for (const part of parts) if (part.length <= 4096) line(part.trim());
   });
@@ -66,7 +68,7 @@ export function createAirPlay(options: {
   platform?: NodeJS.Platform;
   tools?: { setpriv?: string; stdbuf?: string };
 }) {
-  const log = options.log ?? (() => {});
+  const log = options.log ?? constVoid;
   const supported = (options.platform ?? process.platform) === "linux";
   const tools = options.tools ?? {
     setpriv: which("setpriv"),
@@ -204,6 +206,7 @@ export function createAirPlay(options: {
         end();
         begin(packet);
       }
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- begin has set it, and this runs for every packet that comes
     session!.media = Date.now();
   };
   const line = (text: string) => {
@@ -243,12 +246,13 @@ export function createAirPlay(options: {
           text
         ))
     ) {
-      if (connected && !session) sender = label(match[1]!);
+      if (connected && !session)
+        sender = label(present(match[1], "The sender's name"));
     } else if (
       (match =
         /error while loading shared libraries: (?<library>[^:\s]+)/u.exec(text))
     )
-      error = `AirPlay needs ${label(match[1]!)}. Install ${airPlayPackages}.`;
+      error = `AirPlay needs ${label(present(match[1], "The library's name"))}. Install ${airPlayPackages}.`;
     else if (/Required gstreamer (?:libav )?plugin/u.test(text))
       error = `AirPlay needs GStreamer. Install ${airPlayPackages}.`;
     else if (
@@ -294,10 +298,10 @@ export function createAirPlay(options: {
       "--pdeathsig",
       "KILL",
       "--",
-      tools.stdbuf!,
+      present(tools.stdbuf, "stdbuf"),
       "-oL",
       "-eL",
-      options.executable!,
+      present(options.executable, "AirPlay's receiver"),
       "-rc",
       startup,
       "-n",
@@ -322,7 +326,7 @@ export function createAirPlay(options: {
       XDG_CONFIG_HOMEDIR: _config,
       ...environment
     } = process.env;
-    const spawned = (child = spawn(tools.setpriv!, args, {
+    const spawned = (child = spawn(present(tools.setpriv, "setpriv"), args, {
       stdio: ["ignore", "pipe", "pipe", "pipe"],
       env: {
         ...environment,
@@ -338,10 +342,13 @@ export function createAirPlay(options: {
     const current = (text: string) => {
       if (child === spawned && !spent) line(text);
     };
-    lines(spawned.stdout!, current);
-    lines(spawned.stderr!, current);
+    lines(present(spawned.stdout, "What the receiver says"), current);
+    lines(present(spawned.stderr, "What the receiver reports"), current);
     const frame = createFramer();
-    (spawned.stdio[3] as Readable).on("data", (chunk: Buffer) => {
+    const sound = spawned.stdio[3];
+    if (!(sound instanceof Readable))
+      throw new Error("The receiver's sound is missing.");
+    sound.on("data", (chunk: Buffer) => {
       if (child !== spawned || spent) return;
       const framed = frame(chunk);
       if (framed) media(framed.packets);
@@ -385,32 +392,27 @@ export function createAirPlay(options: {
     });
   };
   const reconcile = () =>
-    (pending = pending
-      .catch(() => {})
-      .then(async () => {
-        const want = enabled && !closed && options.network() && !unavailable();
-        if (
-          child &&
-          (!want || name !== options.name() || password !== wanted())
-        )
-          await stop();
-        if (!want || child || error) {
-          options.changed();
-          return;
-        }
-        try {
-          await start();
-        } catch {
-          error = "AirPlay didn't start. Turn it off and on.";
-        }
+    (pending = pending.catch(constVoid).then(async () => {
+      const want = enabled && !closed && options.network() && !unavailable();
+      if (child && (!want || name !== options.name() || password !== wanted()))
+        await stop();
+      if (!want || child || error) {
         options.changed();
-      }));
+        return;
+      }
+      try {
+        await start();
+      } catch {
+        error = "AirPlay didn't start. Turn it off and on.";
+      }
+      options.changed();
+    }));
 
-  function recycle() {
+  const recycle = () => {
     log("airplay receiver restarting for the next sender");
-    pending = pending.catch(() => {}).then(stop);
+    pending = pending.catch(constVoid).then(stop);
     void reconcile();
-  }
+  };
 
   if (enabled) void reconcile();
   return {

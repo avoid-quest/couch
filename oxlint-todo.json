@@ -52,7 +52,6 @@
     "src/client/session/parts.ts",
     "src/client/session/renderer.ts",
     "src/client/session/sendspin.ts",
-    "src/server/airplay.ts",
     "src/server/helpers.ts",
     "src/server/hub.ts",
     "src/server/live-relay.ts",
@@ -76,7 +75,6 @@
     "src/client/session/live-ring.ts",
     "src/client/session/now-playing.ts",
     "src/client/session/sendspin.ts",
-    "src/server/airplay.ts",
     "src/server/hub.ts",
     "src/server/pass-through.ts",
     "src/server/source-preparation.ts"
@@ -146,7 +144,6 @@
     "src/server/hub.ts"
   ],
   "typescript/consistent-type-assertions": [
-    "src/server/airplay.ts",
     "src/server/audio-worker.ts",
     "src/server/helpers.ts",
     "src/server/hub.ts",
@@ -179,7 +176,6 @@
     "src/client/session/renderer.ts",
     "src/client/session/sendspin.ts",
     "src/client/session/tone.ts",
-    "src/server/airplay.ts",
     "src/server/audio-worker.ts",
     "src/server/helpers.ts",
     "src/server/hub.ts",
