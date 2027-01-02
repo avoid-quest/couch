@@ -20,7 +20,7 @@ function words({ code, message }: AudioDataFailure, thrown: string) {
     code === "READ_FAILED" ||
     code === "FORWARD_FAILED"
   ) {
-    // oxlint-disable-next-line no-console -- The page's log is the browser's console, and the app writes that to its own.
+    // oxlint-disable-next-line no-console -- Only the browser's console gets it; the page tells the person in its own words.
     console.warn(message);
     return thrown;
   }
