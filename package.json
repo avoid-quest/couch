@@ -38,7 +38,7 @@
   },
   "devDependencies": {
     "@avoid.quest/config": "0.1.0-beta.10",
-    "@avoid.quest/media": "0.1.0-beta.57",
+    "@avoid.quest/media": "0.1.0-beta.59",
     "@avoid.quest/sources": "0.1.1-beta.47",
     "@avoid.quest/ui": "0.2.0-beta.49",
     "@base-ui/react": "^1.10.0",
@@ -70,6 +70,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/ws": "^8.18.2",
+    "@videojs/hlsjs-video": "10.10.0",
     "@videojs/react": "10.10.0",
     "@vitejs/plugin-react": "^6.4.0",
     "cmdk": "^1.1.1",
@@ -79,7 +80,6 @@
     "electron-updater": "^6.8.12",
     "fflate": "^0.8.4",
     "happy-dom": "^21.0.4",
-    "hls.js": "^1.7.5",
     "htmlparser2": "^12.0.0",
     "image-size": "^2.4.0",
     "input-otp": "^1.5.0",
@@ -101,6 +101,9 @@
     "vite-plugin-pwa": "^2.0.0",
     "ws": "^8.23.4",
     "youtubei.js": "18.3.0"
+  },
+  "overrides": {
+    "hls.js": "^1.7.5"
   },
   "engines": {
     "bun": ">=1.4.4",

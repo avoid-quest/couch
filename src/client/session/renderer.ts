@@ -709,4 +709,6 @@ export const renderInto = (parent: HTMLElement | null) =>
   parent ? player.show(CHANNEL, parent) : undefined;
 
 if (window.couchApp)
-  requestIdleCallback(() => void import("hls.js").catch(() => {}));
+  requestIdleCallback(
+    () => void import("@videojs/hlsjs-video").catch(() => {})
+  );
