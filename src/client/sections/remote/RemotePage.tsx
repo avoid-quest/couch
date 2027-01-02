@@ -124,33 +124,207 @@ function RemoteText({
   );
 }
 
-export function RemotePage() {
+type TvDevice = NonNullable<ClientSessionState["devices"]>[number];
+
+const pickTvId = (
+  tvs: TvDevice[],
+  chosen: string | null,
+  controlling: string | undefined,
+  lastSeen: (id: string) => number
+) =>
+  tvs.find((tv) => tv.id === chosen)?.id ??
+  tvs.find((tv) => tv.id === controlling)?.id ??
+  tvs.find((tv) => tv.online)?.id ??
+  [...tvs].toSorted((a, b) => lastSeen(b.id) - lastSeen(a.id))[0]?.id;
+
+const tvStatusMessage = ({
+  target,
+  connected,
+  allowed,
+  ready,
+}: {
+  target?: TvDevice;
+  connected: boolean;
+  allowed: boolean;
+  ready: boolean;
+}) => {
+  if (!target) return "Pair a TV with this Couch to use Remote.";
+  if (!connected) return "Reconnecting to Couch…";
+  if (!target.online) return `${target.name} is off.`;
+  if (!allowed)
+    return `${target.name} is private. On the TV, turn on Speakers or Screen in Settings → This TV.`;
+  return !ready ? "Selecting TV…" : undefined;
+};
+
+function RemoteTvSelect({
+  tvs,
+  targetId,
+  target,
+  connected,
+  onChoose,
+}: {
+  tvs: TvDevice[];
+  targetId?: string;
+  target?: TvDevice;
+  connected: boolean;
+  onChoose: (id: string) => void;
+}) {
+  if (tvs.length <= 1)
+    return (
+      <p className="text-body min-w-0 font-medium break-words">
+        {target?.name ?? "No TV connected"}
+      </p>
+    );
+  return (
+    <Select
+      value={targetId}
+      onValueChange={(value) => {
+        if (value) onChoose(value);
+      }}
+      disabled={!connected}
+    >
+      <SelectTrigger aria-label="TV to control" className="min-h-11 w-full">
+        <SelectValue placeholder="Choose a TV" />
+      </SelectTrigger>
+      <SelectList>
+        {tvs.map((tv) => {
+          const isPrivate = !(tv.sharing?.audio || tv.sharing?.video);
+          return (
+            <SelectItem
+              key={tv.id}
+              value={tv.id}
+              className="min-h-11"
+              disabled={!tv.online || isPrivate}
+            >
+              {tv.name}
+              {!tv.online ? ", Off" : isPrivate ? ", Private" : ""}
+            </SelectItem>
+          );
+        })}
+      </SelectList>
+    </Select>
+  );
+}
+
+function RemotePlayback({
+  target,
+  state,
+  ready,
+  hasCredentials,
+  send,
+  onOpenQueue,
+}: {
+  target: TvDevice;
+  state: ClientSessionState | null;
+  ready: boolean;
+  hasCredentials: boolean;
+  send: (action: Action) => Promise<boolean>;
+  onOpenQueue: () => void;
+}) {
+  const { title, episode, byline, artwork, station } = useWhatPlays();
+  const current = ready
+    ? state?.queue.find((entry) => entry.id === state.currentEntryId)
+    : undefined;
+  const status = statusLine(playbackStatus(state, ready));
+  const volumeState = state
+    ? {
+        ...state,
+        outputs: [{ deviceId: target.id, sound: true, picture: false }],
+        systemAudio: undefined,
+        player: { ...state.player, volume: target.volume },
+      }
+    : null;
+  return (
+    <section className="grid gap-1.5" aria-label={`Playback on ${target.name}`}>
+      {current && state && hasCredentials && (
+        <CouchPlayer state={state} run={send}>
+          <div className="flex items-center gap-3">
+            <CoverFrame
+              shape={entryShape(current)}
+              thumbnail={artwork.thumbnail}
+              images={artwork.images}
+              className="cover-h-12 cover-w-19 rounded-sm"
+            >
+              <MediaArtwork {...artwork} />
+            </CoverFrame>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-body truncate">
+                <ContentLink
+                  href={queueItemLocation(current)}
+                  className="no-underline hover:underline"
+                >
+                  {title}
+                </ContentLink>
+              </h2>
+              <output className="text-meta text-soft block truncate">
+                {status || episode || byline || (
+                  <MediaContext
+                    creator={current.creator}
+                    collection={current.collection}
+                    radio={station}
+                    className="text-meta flex-nowrap"
+                  />
+                )}
+              </output>
+            </div>
+            <PlaybackTransport
+              state={state}
+              connected={ready}
+              run={send}
+              asksHere={false}
+            />
+          </div>
+          <Timeline state={state} connected={ready} />
+        </CouchPlayer>
+      )}
+      <div className="flex items-center gap-2">
+        {volumeState && (
+          <PlaybackVolume
+            targetDeviceId={target.id}
+            state={volumeState}
+            connected={ready && target.sharing?.audio === true}
+            run={(action) =>
+              send(
+                action.type === "volume" || action.type === "mute"
+                  ? { ...action, deviceId: target.id }
+                  : action
+              )
+            }
+            className="flex-1"
+          />
+        )}
+        <UpNextButton state={ready ? state : null} onClick={onOpenQueue} />
+      </div>
+    </section>
+  );
+}
+
+const isTvShared = (target: TvDevice | undefined) =>
+  !!target &&
+  (target.sharing?.audio === true || target.sharing?.video === true);
+
+const shouldLoadSeenDevices = (
+  connected: boolean,
+  hasCredentials: boolean,
+  tvs: TvDevice[]
+) =>
+  connected && hasCredentials && tvs.length > 1 && !tvs.some((tv) => tv.online);
+
+function useRemoteTarget() {
   const { state, connected, tvPresentation, credentials, run } =
     useSessionGate();
-  const shell = useShell();
-  const { title, episode, byline, artwork, station } = useWhatPlays();
   const tvs = state?.devices?.filter((device) => device.tv) ?? [];
   const seen = useQuery({
     ...devicesQuery(credentials ?? unpaired),
-    enabled:
-      connected &&
-      !!credentials &&
-      tvs.length > 1 &&
-      !tvs.some((tv) => tv.online),
+    enabled: shouldLoadSeenDevices(connected, !!credentials, tvs),
   });
   const lastSeen = (id: string) =>
     seen.data?.find((device) => device.id === id)?.lastSeenAt ?? 0;
   const asked = useSearch({ from: "/remote" }).tv;
   const [chosen, setChosen] = useState(asked ?? null);
-  const targetId =
-    tvs.find((tv) => tv.id === chosen)?.id ??
-    tvs.find((tv) => tv.id === state?.controlling)?.id ??
-    tvs.find((tv) => tv.online)?.id ??
-    [...tvs].toSorted((a, b) => lastSeen(b.id) - lastSeen(a.id))[0]?.id;
+  const targetId = pickTvId(tvs, chosen, state?.controlling, lastSeen);
   const target = tvs.find((tv) => tv.id === targetId);
-  const allowed =
-    !!target &&
-    (target.sharing?.audio === true || target.sharing?.video === true);
+  const allowed = isTvShared(target);
   const mayControl =
     connected && !!target?.online && allowed && !tvPresentation;
   const [isBound, setIsBound] = useStateFor(
@@ -173,19 +347,36 @@ export function RemotePage() {
   const ready = mayControl && isBound && state?.controlling === targetId;
   const send = (action: Action) =>
     ready && targetId ? run(action, targetId) : Promise.resolve(false);
-  const current = ready
-    ? state?.queue.find((entry) => entry.id === state.currentEntryId)
-    : undefined;
-  const status = statusLine(playbackStatus(state, ready));
-  const volumeState =
-    state && target
-      ? {
-          ...state,
-          outputs: [{ deviceId: target.id, sound: true, picture: false }],
-          systemAudio: undefined,
-          player: { ...state.player, volume: target.volume },
-        }
-      : null;
+  return {
+    state,
+    connected,
+    tvPresentation,
+    credentials,
+    tvs,
+    targetId,
+    target,
+    allowed,
+    ready,
+    setChosen,
+    send,
+  };
+}
+
+export function RemotePage() {
+  const shell = useShell();
+  const {
+    state,
+    connected,
+    tvPresentation,
+    credentials,
+    tvs,
+    targetId,
+    target,
+    allowed,
+    ready,
+    setChosen,
+    send,
+  } = useRemoteTarget();
   if (tvPresentation)
     return (
       <>
@@ -197,45 +388,13 @@ export function RemotePage() {
     <div data-remote-page className="mx-auto grid w-full max-w-sm gap-5">
       <PageHeader title="Remote" hidden />
       <div className="grid gap-1">
-        {tvs.length > 1 ? (
-          <Select
-            value={targetId}
-            onValueChange={(value) => {
-              if (value) setChosen(value);
-            }}
-            disabled={!connected}
-          >
-            <SelectTrigger
-              aria-label="TV to control"
-              className="min-h-11 w-full"
-            >
-              <SelectValue placeholder="Choose a TV" />
-            </SelectTrigger>
-            <SelectList>
-              {tvs.map((tv) => (
-                <SelectItem
-                  key={tv.id}
-                  value={tv.id}
-                  className="min-h-11"
-                  disabled={
-                    !tv.online || !(tv.sharing?.audio || tv.sharing?.video)
-                  }
-                >
-                  {tv.name}
-                  {!tv.online
-                    ? ", Off"
-                    : !(tv.sharing?.audio || tv.sharing?.video)
-                      ? ", Private"
-                      : ""}
-                </SelectItem>
-              ))}
-            </SelectList>
-          </Select>
-        ) : (
-          <p className="text-body min-w-0 font-medium break-words">
-            {target?.name ?? "No TV connected"}
-          </p>
-        )}
+        <RemoteTvSelect
+          tvs={tvs}
+          targetId={targetId}
+          target={target}
+          connected={connected}
+          onChoose={setChosen}
+        />
         <div className="flex min-h-11 items-center">
           {target && (
             <RemoteText
@@ -248,19 +407,11 @@ export function RemotePage() {
             />
           )}
           <output className="text-muted-foreground block text-sm empty:hidden">
-            {!target
-              ? "Pair a TV with this Couch to use Remote."
-              : !connected
-                ? "Reconnecting to Couch…"
-                : !target.online
-                  ? `${target.name} is off.`
-                  : !allowed
-                    ? `${target.name} is private. On the TV, turn on Speakers or Screen in Settings → This TV.`
-                    : !ready && "Selecting TV…"}
+            {tvStatusMessage({ target, connected, allowed, ready })}
           </output>
         </div>
       </div>
-      {target && (
+      {target ? (
         <>
           <RemotePad
             connected={ready}
@@ -268,76 +419,16 @@ export function RemotePage() {
               send({ type: "navigate", deviceId: target.id, key })
             }
           />
-          <section
-            className="grid gap-1.5"
-            aria-label={`Playback on ${target.name}`}
-          >
-            {current && state && credentials && (
-              <CouchPlayer state={state} run={send}>
-                <div className="flex items-center gap-3">
-                  <CoverFrame
-                    shape={entryShape(current)}
-                    thumbnail={artwork.thumbnail}
-                    images={artwork.images}
-                    className="cover-h-12 cover-w-19 rounded-sm"
-                  >
-                    <MediaArtwork {...artwork} />
-                  </CoverFrame>
-                  <div className="min-w-0 flex-1">
-                    <h2 className="text-body truncate">
-                      <ContentLink
-                        href={queueItemLocation(current)}
-                        className="no-underline hover:underline"
-                      >
-                        {title}
-                      </ContentLink>
-                    </h2>
-                    <output className="text-meta text-soft block truncate">
-                      {status || episode || byline || (
-                        <MediaContext
-                          creator={current.creator}
-                          collection={current.collection}
-                          radio={station}
-                          className="text-meta flex-nowrap"
-                        />
-                      )}
-                    </output>
-                  </div>
-                  <PlaybackTransport
-                    state={state}
-                    connected={ready}
-                    run={send}
-                    asksHere={false}
-                  />
-                </div>
-                <Timeline state={state} connected={ready} />
-              </CouchPlayer>
-            )}
-            <div className="flex items-center gap-2">
-              {volumeState && (
-                <PlaybackVolume
-                  targetDeviceId={target.id}
-                  state={volumeState}
-                  connected={ready && target.sharing?.audio === true}
-                  run={(action) =>
-                    send(
-                      action.type === "volume" || action.type === "mute"
-                        ? { ...action, deviceId: target.id }
-                        : action
-                    )
-                  }
-                  className="flex-1"
-                />
-              )}
-              <UpNextButton
-                state={ready ? state : null}
-                onClick={() => shell.openPlayer("queue", targetId)}
-              />
-            </div>
-          </section>
+          <RemotePlayback
+            target={target}
+            state={state}
+            ready={ready}
+            hasCredentials={!!credentials}
+            send={send}
+            onOpenQueue={() => shell.openPlayer("queue", targetId)}
+          />
         </>
-      )}
-      {!target && (
+      ) : (
         <ButtonLink
           variant="secondary"
           className="justify-self-start"

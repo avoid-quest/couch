@@ -72,63 +72,101 @@ function wholeName({ title, url, collection }: ProviderItem) {
   return whole && whole !== title ? { title: whole, part: title } : { title };
 }
 
+const laterFacts = (item: ForLaterItem): Facts => {
+  const caption = mediaCaption(item);
+  const source = savedSourceLabel(item);
+  return {
+    title: caption.title,
+    meta: metaLine(
+      caption.lead,
+      item.creator?.title ?? caption.subtitle,
+      source,
+      !item.endless &&
+        Predicate.isNotNullish(item.duration) &&
+        formatRuntime(item.duration)
+    ),
+    tab:
+      item.kind === "radio"
+        ? "channels"
+        : hasOnlySound(source)
+          ? "music"
+          : "videos",
+    shape: savedShape(item),
+    duration: item.endless ? undefined : item.duration,
+  };
+};
+
+const providerFacts = (item: ProviderItem): Facts => {
+  const source = providerNames[item.provider];
+  const label = collectionLabel(item);
+  const type = isChannel(item) && label === "List" ? artistLabel(item) : label;
+  const whole = wholeName(item);
+  return {
+    title: whole.title,
+    meta: metaLine(
+      whole.part,
+      source,
+      !whole.part && type,
+      collectionSubtitle(
+        item.subtitle === item.title ? undefined : mediaSubtitle(item),
+        label,
+        source
+      ),
+      Predicate.isNotNullish(item.duration) &&
+        !item.live &&
+        formatRuntime(item.duration)
+    ),
+    tab: isChannel(item)
+      ? "channels"
+      : hasOnlySound(source)
+        ? "music"
+        : "videos",
+    shape: providerItemShape(source, item),
+    duration: item.duration,
+  };
+};
+
+const listFacts = ({
+  name,
+  source,
+  entryCount,
+  totalDuration,
+}: SavedPlaylistSummary): Facts => ({
+  title: name,
+  meta: metaLine(
+    "List",
+    source && providerNames[source.provider],
+    `${entryCount} ${entryCount === 1 ? "item" : "items"}`,
+    Predicate.isNotNullish(totalDuration) && formatRuntime(totalDuration)
+  ),
+  tab: "lists",
+  shape: "square",
+  duration: totalDuration,
+});
+
+const playedFacts = (item: HistoryItem): Facts => {
+  const caption = historyCaption(item);
+  return {
+    title: caption.title,
+    meta: metaLine(
+      caption.meta,
+      Predicate.isNotNullish(item.duration) &&
+        (item.position > 0
+          ? `${formatRuntime(Math.max(0, item.duration - item.position))} left`
+          : formatRuntime(item.duration))
+    ),
+    tab: "played",
+    shape: historyShape(item),
+    duration: item.duration,
+  };
+};
+
 export function factsOf(kept: KeptItem): Facts {
   switch (kept.kind) {
-    case "later": {
-      const { item } = kept;
-      const caption = mediaCaption(item);
-      const source = savedSourceLabel(item);
-      return {
-        title: caption.title,
-        meta: metaLine(
-          caption.lead,
-          item.creator?.title ?? caption.subtitle,
-          source,
-          !item.endless &&
-            Predicate.isNotNullish(item.duration) &&
-            formatRuntime(item.duration)
-        ),
-        tab:
-          item.kind === "radio"
-            ? "channels"
-            : hasOnlySound(source)
-              ? "music"
-              : "videos",
-        shape: savedShape(item),
-        duration: item.endless ? undefined : item.duration,
-      };
-    }
-    case "provider": {
-      const { item } = kept;
-      const source = providerNames[item.provider];
-      const label = collectionLabel(item);
-      const type =
-        isChannel(item) && label === "List" ? artistLabel(item) : label;
-      const whole = wholeName(item);
-      return {
-        title: whole.title,
-        meta: metaLine(
-          whole.part,
-          source,
-          !whole.part && type,
-          collectionSubtitle(
-            item.subtitle === item.title ? undefined : mediaSubtitle(item),
-            label,
-            source
-          ),
-          Predicate.isNotNullish(item.duration) &&
-            !item.live &&
-            formatRuntime(item.duration)
-        ),
-        tab: isChannel(item)
-          ? "channels"
-          : hasOnlySound(source)
-            ? "music"
-            : "videos",
-        shape: providerItemShape(source, item),
-        duration: item.duration,
-      };
-    }
+    case "later":
+      return laterFacts(kept.item);
+    case "provider":
+      return providerFacts(kept.item);
     case "radio":
       return {
         title: kept.item.name,
@@ -136,38 +174,10 @@ export function factsOf(kept: KeptItem): Facts {
         tab: "channels",
         shape: "square",
       };
-    case "list": {
-      const { name, source, entryCount, totalDuration } = kept.item;
-      return {
-        title: name,
-        meta: metaLine(
-          "List",
-          source && providerNames[source.provider],
-          `${entryCount} ${entryCount === 1 ? "item" : "items"}`,
-          Predicate.isNotNullish(totalDuration) && formatRuntime(totalDuration)
-        ),
-        tab: "lists",
-        shape: "square",
-        duration: totalDuration,
-      };
-    }
-    case "played": {
-      const { item } = kept;
-      const caption = historyCaption(item);
-      return {
-        title: caption.title,
-        meta: metaLine(
-          caption.meta,
-          Predicate.isNotNullish(item.duration) &&
-            (item.position > 0
-              ? `${formatRuntime(Math.max(0, item.duration - item.position))} left`
-              : formatRuntime(item.duration))
-        ),
-        tab: "played",
-        shape: historyShape(item),
-        duration: item.duration,
-      };
-    }
+    case "list":
+      return listFacts(kept.item);
+    case "played":
+      return playedFacts(kept.item);
   }
 }
 

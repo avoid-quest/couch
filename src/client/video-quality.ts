@@ -105,6 +105,29 @@ type Places = Pick<
   "devices" | "outputs" | "playback" | "playbacks" | "playsOn"
 >;
 
+const outputsForPlace = (
+  state: Places | null | undefined,
+  place: string,
+  here: string,
+  isNow: boolean
+) => {
+  if (!isNow) return state?.outputs;
+  return state?.playbacks?.find(
+    ({ mode, outputs, held }) =>
+      !(mode === "live" && place === here) &&
+      [...outputs, ...(held ? [held] : [])].some(
+        (output) => output.deviceId === place
+      )
+  )?.outputs;
+};
+
+const sharedHostId = (state: Places | null | undefined) => {
+  const host = state?.devices?.find((item) => item.host && item.online);
+  return host && (host.sharing?.video || host.sharing?.audio)
+    ? host.id
+    : undefined;
+};
+
 export function screenFor(
   state: Places | null | undefined,
   here: string,
@@ -112,22 +135,14 @@ export function screenFor(
 ): string {
   const place = state?.playsOn?.deviceId ?? here;
   const device = (id: string) => state?.devices?.find((item) => item.id === id);
-  const goesOn = state?.playbacks?.find(
-    ({ mode, outputs, held }) =>
-      !(mode === "live" && place === here) &&
-      [...outputs, ...(held ? [held] : [])].some(
-        (output) => output.deviceId === place
-      )
-  );
-  const outputs = isNow ? goesOn?.outputs : state?.outputs;
+  const outputs = outputsForPlace(state, place, here, isNow);
   const shows = outputs?.find(
     (output) => output.picture && device(output.deviceId)?.online
   );
   if (shows) return shows.deviceId;
   if (isNow || state?.playback || place !== here || device(here)?.tv)
     return place;
-  const host = state?.devices?.find((item) => item.host && item.online);
-  return host && (host.sharing?.video || host.sharing?.audio) ? host.id : place;
+  return sharedHostId(state) ?? place;
 }
 
 export function forItsScreen(

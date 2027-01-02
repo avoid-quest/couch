@@ -54,6 +54,71 @@ export function BigTitle({
   );
 }
 
+const coverWidthOf = (thumbnail?: string, images?: CoverSizes) =>
+  Math.max(
+    0,
+    ...(coverSizes(thumbnail, images) ?? []).map(({ width = 0 }) => width)
+  );
+
+const pictureFormOf = ({
+  thumbnail,
+  missing,
+  isMark,
+  ratio,
+  width,
+}: {
+  thumbnail?: string;
+  missing?: string;
+  isMark: boolean;
+  ratio: number;
+  width?: number;
+}) => {
+  if (!thumbnail || missing === thumbnail) return "none";
+  const isCover = /ytimg\.com|jtvnw\.net|twitchcdn\.net/u.test(thumbnail);
+  if (isMark || ratio < wideRatio || isCover) return "beside";
+  if (width === undefined) return "unknown";
+  return width < widePixels ? "beside" : "wide";
+};
+
+function useCoverWidth(thumbnail?: string, images?: CoverSizes) {
+  const told = coverWidthOf(thumbnail, images);
+  const [measured, setMeasured] = useState<{ src: string; width: number }>();
+  const [missing, setMissing] = useState<string>();
+  const frame = useRef<HTMLDivElement>(null);
+  const measure = () => {
+    const image = frame.current?.querySelector("img");
+    if (image?.naturalWidth) setMissing(undefined);
+    if (!told && thumbnail && image?.complete && image.naturalWidth)
+      setMeasured({ src: thumbnail, width: image.naturalWidth });
+  };
+  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Only the page knows how large a picture is that no source told.
+  useLayoutEffect(measure, [thumbnail]);
+  const width =
+    told || (measured?.src === thumbnail ? measured?.width : undefined);
+  return { frame, width, missing, setMissing, measure };
+}
+
+const isMarkPicture = (
+  logo: boolean,
+  clear: boolean | undefined,
+  thumbnail: string | undefined
+) => logo || clear || /\.svg(?:\?|#|$)/iu.test(thumbnail ?? "");
+
+const artStyle = ({
+  ratio,
+  crop,
+  glare = { title: 1, top: 1 },
+}: {
+  ratio: number;
+  crop?: { across: number; down: number };
+  glare?: { title: number; top: number };
+}) => ({
+  "--art-ratio": ratio,
+  "--crop": crop ? Math.max(crop.across, crop.down) : 1,
+  "--shade": shade(glare.title, 82),
+  "--shade-top": shade(glare.top, 105),
+});
+
 export function BigPicture({
   thumbnail,
   images,
@@ -96,53 +161,25 @@ export function BigPicture({
     useArtwork(shape === "video" ? large.thumbnail : undefined) ?? {};
   const whole = letterboxed.test(large.thumbnail ?? "") ? 4 / 3 : ownRatio;
   const ratio = crop ? shapeWithin(whole, crop) : ownRatio;
-  const told = Math.max(
-    0,
-    ...(coverSizes(large.thumbnail, large.images) ?? []).map(
-      ({ width = 0 }) => width
-    )
+  const { frame, width, missing, setMissing, measure } = useCoverWidth(
+    large.thumbnail,
+    large.images
   );
-  const [measured, setMeasured] = useState<{ src: string; width: number }>();
-  const width =
-    told || (measured?.src === large.thumbnail ? measured?.width : undefined);
-  const frame = useRef<HTMLDivElement>(null);
-  const [missing, setMissing] = useState<string>();
-  const measure = () => {
-    const image = frame.current?.querySelector("img");
-    if (image?.naturalWidth) setMissing(undefined);
-    if (!told && large.thumbnail && image?.complete && image.naturalWidth)
-      setMeasured({ src: large.thumbnail, width: image.naturalWidth });
-  };
-  // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- Only the page knows how large a picture is that no source told.
-  useLayoutEffect(measure, [large.thumbnail]);
-  const isCover = /ytimg\.com|jtvnw\.net|twitchcdn\.net/u.test(
-    large.thumbnail ?? ""
-  );
-  const isMark =
-    logo || art?.clear || /\.svg(?:\?|#|$)/iu.test(large.thumbnail ?? "");
-  const form =
-    !large.thumbnail || missing === large.thumbnail
-      ? "none"
-      : isMark || ratio < wideRatio || isCover
-        ? "beside"
-        : width === undefined
-          ? "unknown"
-          : width < widePixels
-            ? "beside"
-            : "wide";
-  const glare = art?.glare ?? { title: 1, top: 1 };
+  const isMark = isMarkPicture(logo, art?.clear, large.thumbnail);
+  const form = pictureFormOf({
+    thumbnail: large.thumbnail,
+    missing,
+    isMark,
+    ratio,
+    width,
+  });
   return (
     <section
       {...props}
       data-big={form}
       data-low={low || undefined}
       className={cn("big", className)}
-      style={{
-        "--art-ratio": ratio,
-        "--crop": crop ? Math.max(crop.across, crop.down) : 1,
-        "--shade": shade(glare.title, 82),
-        "--shade-top": shade(glare.top, 105),
-      }}
+      style={artStyle({ ratio, crop, glare: art?.glare })}
     >
       <div ref={ref} aria-hidden="true" className="contents">
         <div

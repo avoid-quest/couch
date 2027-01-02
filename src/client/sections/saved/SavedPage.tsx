@@ -9,7 +9,15 @@ import {
   Play,
   ListChecks,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 import { historyQuery } from "@/api/progress";
 import { FilterChoice, Strip } from "@/components/ContentFilters";
@@ -97,6 +105,62 @@ const empty: Partial<Record<SavedTab | "all", [title: string, help: string]>> =
     played: ["Nothing played yet", "What you watch and hear shows up here."],
   };
 
+const keptMediaProps = (kept: Kept) => {
+  if (kept.kind === "radio")
+    return {
+      source: stationSources(kept.item),
+      artworkUrl: kept.item.logoUrl,
+    };
+  if (kept.kind === "list") return {};
+  return {
+    thumbnail: kept.item.thumbnail,
+    images: kept.item.images,
+    artworkUrl: kept.item.thumbnail,
+    related: { creator: kept.item.creator, collection: kept.item.collection },
+    source: kept.item.url,
+  };
+};
+
+function KeptRowArt({
+  kind,
+  artworkUrl,
+  images,
+  title,
+  pick,
+}: {
+  kind: Kept["kind"];
+  artworkUrl?: string;
+  images?: ComponentProps<typeof MediaArtwork>["images"];
+  title: string;
+  pick?: { isPicked: boolean; toggle: () => void };
+}) {
+  const Sign = pick?.isPicked ? CircleCheck : Circle;
+  return (
+    <span className="relative">
+      {kind === "list" ? (
+        <span className="grid size-full place-items-center">
+          <ListMusic
+            aria-hidden="true"
+            className="text-muted-foreground size-6"
+          />
+        </span>
+      ) : (
+        <MediaArtwork
+          thumbnail={artworkUrl}
+          images={images}
+          title={title}
+          className="size-full"
+        />
+      )}
+      {pick && (
+        <span className="bg-media/55 text-on-media absolute inset-0 grid place-items-center">
+          <Sign aria-hidden="true" className="size-6" />
+        </span>
+      )}
+    </span>
+  );
+}
+
 function KeptRow({
   kept,
   pageFirst,
@@ -112,10 +176,7 @@ function KeptRow({
 }) {
   const { title, meta, shape } = factsOf(kept);
   const { kind, item } = kept;
-  const thumbnail =
-    kind === "radio" || kind === "list" ? undefined : item.thumbnail;
-  const images = kind === "radio" || kind === "list" ? undefined : item.images;
-  const Sign = pick?.isPicked ? CircleCheck : Circle;
+  const media = keptMediaProps(kept);
   return (
     <MediaRow
       // oxlint-disable-next-line shadcn/no-restyle -- What is picked is filled; a row has no such state in kit.
@@ -124,43 +185,18 @@ function KeptRow({
       data-history-details={kind === "played" ? item.mediaId : undefined}
       pageFirst={pageFirst}
       logo={kind === "radio"}
-      cover={{ shape, thumbnail, images }}
+      cover={{ shape, thumbnail: media.thumbnail, images: media.images }}
       art={
-        <span className="relative">
-          {kind === "list" ? (
-            <span className="grid size-full place-items-center">
-              <ListMusic
-                aria-hidden="true"
-                className="text-muted-foreground size-6"
-              />
-            </span>
-          ) : (
-            <MediaArtwork
-              thumbnail={kind === "radio" ? item.logoUrl : thumbnail}
-              images={images}
-              title={title}
-              className="size-full"
-            />
-          )}
-          {pick && (
-            <span className="bg-media/55 text-on-media absolute inset-0 grid place-items-center">
-              <Sign aria-hidden="true" className="size-6" />
-            </span>
-          )}
-        </span>
+        <KeptRowArt
+          kind={kind}
+          artworkUrl={media.artworkUrl}
+          images={media.images}
+          title={title}
+          pick={pick}
+        />
       }
-      related={
-        pick || kind === "radio" || kind === "list"
-          ? undefined
-          : { creator: item.creator, collection: item.collection }
-      }
-      source={
-        kind === "radio"
-          ? stationSources(item)
-          : kind === "list"
-            ? undefined
-            : item.url
-      }
+      related={pick ? undefined : media.related}
+      source={media.source}
       title={title}
       meta={meta}
       primary={
@@ -189,6 +225,174 @@ function More({ onNear }: { onNear: () => void }) {
     return () => observer.disconnect();
   }, [near]);
   return <div ref={root} />;
+}
+
+function SavedSelectionBar({
+  chosen,
+  shown,
+  connected,
+  actions,
+  onSelect,
+  onAct,
+}: {
+  chosen: Kept[];
+  shown: Kept[];
+  connected: boolean;
+  actions: ReturnType<typeof useKeptActions>;
+  onSelect: (next: ReadonlySet<string>) => void;
+  onAct: (run: (several: Kept[]) => unknown, several?: Kept[]) => void;
+}) {
+  return (
+    <div
+      data-nav-footer
+      className="bg-background fixed inset-x-0 bottom-(--bottom-bar,0px) z-20 px-(--gutter) py-3"
+    >
+      <fieldset
+        aria-label="Selected"
+        data-nav-row
+        className="flex min-w-auto items-center justify-center gap-1.5 max-sm:justify-between max-sm:[&>button]:px-3"
+      >
+        <Button
+          variant="ghost"
+          onClick={() =>
+            onSelect(
+              new Set(
+                chosen.length === shown.length
+                  ? []
+                  : shown.map((kept) => kept.key)
+              )
+            )
+          }
+        >
+          {chosen.length === shown.length ? "Select none" : "Select all"}
+        </Button>
+        <Button
+          disabled={!chosen.some(actions.canPlay)}
+          onClick={() => onAct(actions.playAll, chosen.filter(actions.canPlay))}
+        >
+          <Play aria-hidden="true" className="fill-current" />
+          Play
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={!connected || !chosen.length}
+          onClick={() => onAct((several) => actions.enqueue(several))}
+        >
+          Queue
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={!connected || !chosen.length}
+          onClick={() => onAct(actions.remove)}
+        >
+          Remove
+        </Button>
+      </fieldset>
+    </div>
+  );
+}
+
+function SavedContent({
+  tab,
+  q,
+  sort,
+  shown,
+  waiting,
+  watched,
+  length,
+  picked,
+  connected,
+  isPending,
+  failed,
+  listRef,
+  rows,
+  removing,
+  actions,
+  onShowMore,
+}: {
+  tab: SavedTab | undefined;
+  q: string;
+  sort: SavedSort;
+  shown: Kept[];
+  waiting: number;
+  watched: Kept[];
+  length: number;
+  picked: ReadonlySet<string> | undefined;
+  connected: boolean;
+  isPending: boolean;
+  failed: ReturnType<typeof useKept>["failed"];
+  listRef: RefObject<HTMLDivElement | null>;
+  rows: (some: Kept[], label: string, start?: number) => ReactNode;
+  removing: ReturnType<typeof useRemovalFocus>;
+  actions: ReturnType<typeof useKeptActions>;
+  onShowMore: () => void;
+}) {
+  const [title, help] = empty[tab ?? "all"] ?? [
+    "Nothing here yet",
+    "Choose Save on anything you find, and it waits here.",
+  ];
+  return (
+    <>
+      {failed.map(({ what, query }) => (
+        <DidntLoad
+          key={what}
+          title={`${what} didn't load`}
+          error={query.error}
+          onRetry={() => query.refetch()}
+        />
+      ))}
+      {isPending ? (
+        <MediaRowsSkeleton />
+      ) : shown.length && tab === "played" && !picked && sort === "newest" ? (
+        <PlayedDays
+          items={shown.flatMap((kept) =>
+            kept.kind === "played" ? [kept.item] : []
+          )}
+        />
+      ) : shown.length ? (
+        <>
+          <div ref={listRef} className="gap-section grid min-w-0">
+            {!!waiting &&
+              rows(
+                shown.slice(0, Math.min(waiting, length)),
+                tabLabels[tab ?? "all"]
+              )}
+            {length > waiting && !!watched.length && (
+              <section aria-label="Watched" className="gap-stack grid min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <ShelfHeading title="Watched" />
+                  {!picked && (
+                    <Button
+                      variant="ghost"
+                      disabled={!connected}
+                      onClick={() => {
+                        const [first] = watched;
+                        if (first) removing(first.key, waiting);
+                        void actions.remove(watched);
+                      }}
+                    >
+                      Remove all
+                    </Button>
+                  )}
+                </div>
+                {rows(watched.slice(0, length - waiting), "Watched", waiting)}
+              </section>
+            )}
+          </div>
+          {shown.length > length && <More key={length} onNear={onShowMore} />}
+        </>
+      ) : (
+        !failed.length && (
+          <SavedEmpty
+            title={q ? `Nothing found for “${q}”` : title}
+            action={<Button onClick={() => searchEverywhere()}>Search</Button>}
+          >
+            {q ? "Search looks everywhere else." : help}
+          </SavedEmpty>
+        )
+      )}
+    </>
+  );
 }
 
 function SavedList() {
@@ -256,10 +460,6 @@ function SavedList() {
             run: () => void run?.().catch(ignore),
           };
         });
-  const [title, help] = empty[tab ?? "all"] ?? [
-    "Nothing here yet",
-    "Choose Save on anything you find, and it waits here.",
-  ];
 
   const rows = (some: Kept[], label: string, start = 0) => (
     <MediaList
@@ -357,128 +557,34 @@ function SavedList() {
           search={q}
         />
       ) : (
-        <>
-          {failed.map(({ what, query }) => (
-            <DidntLoad
-              key={what}
-              title={`${what} didn't load`}
-              error={query.error}
-              onRetry={() => query.refetch()}
-            />
-          ))}
-          {isPending ? (
-            <MediaRowsSkeleton />
-          ) : shown.length &&
-            tab === "played" &&
-            !picked &&
-            sort === "newest" ? (
-            <PlayedDays
-              items={shown.flatMap((kept) =>
-                kept.kind === "played" ? [kept.item] : []
-              )}
-            />
-          ) : shown.length ? (
-            <>
-              <div ref={list} className="gap-section grid min-w-0">
-                {!!waiting &&
-                  rows(
-                    shown.slice(0, Math.min(waiting, length)),
-                    tabLabels[tab ?? "all"]
-                  )}
-                {length > waiting && !!watched.length && (
-                  <section
-                    aria-label="Watched"
-                    className="gap-stack grid min-w-0"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <ShelfHeading title="Watched" />
-                      {!picked && (
-                        <Button
-                          variant="ghost"
-                          disabled={!connected}
-                          onClick={() => {
-                            const [first] = watched;
-                            if (first) removing(first.key, waiting);
-                            void actions.remove(watched);
-                          }}
-                        >
-                          Remove all
-                        </Button>
-                      )}
-                    </div>
-                    {rows(
-                      watched.slice(0, length - waiting),
-                      "Watched",
-                      waiting
-                    )}
-                  </section>
-                )}
-              </div>
-              {shown.length > length && <More key={length} onNear={showMore} />}
-            </>
-          ) : (
-            !failed.length && (
-              <SavedEmpty
-                title={q ? `Nothing found for “${q}”` : title}
-                action={
-                  <Button onClick={() => searchEverywhere()}>Search</Button>
-                }
-              >
-                {q ? "Search looks everywhere else." : help}
-              </SavedEmpty>
-            )
-          )}
-        </>
+        <SavedContent
+          tab={tab}
+          q={q}
+          sort={sort}
+          shown={shown}
+          waiting={waiting}
+          watched={watched}
+          length={length}
+          picked={picked}
+          connected={connected}
+          isPending={isPending}
+          failed={failed}
+          listRef={list}
+          rows={rows}
+          removing={removing}
+          actions={actions}
+          onShowMore={showMore}
+        />
       )}
       {picked && (
-        <div
-          data-nav-footer
-          className="bg-background fixed inset-x-0 bottom-(--bottom-bar,0px) z-20 px-(--gutter) py-3"
-        >
-          <fieldset
-            aria-label="Selected"
-            data-nav-row
-            className="flex min-w-auto items-center justify-center gap-1.5 max-sm:justify-between max-sm:[&>button]:px-3"
-          >
-            <Button
-              variant="ghost"
-              onClick={() =>
-                setPicked(
-                  new Set(
-                    chosen.length === shown.length
-                      ? []
-                      : shown.map((kept) => kept.key)
-                  )
-                )
-              }
-            >
-              {chosen.length === shown.length ? "Select none" : "Select all"}
-            </Button>
-            <Button
-              disabled={!chosen.some(actions.canPlay)}
-              onClick={() =>
-                act(actions.playAll, chosen.filter(actions.canPlay))
-              }
-            >
-              <Play aria-hidden="true" className="fill-current" />
-              Play
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={!connected || !chosen.length}
-              onClick={() => act((several) => actions.enqueue(several))}
-            >
-              Queue
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={!connected || !chosen.length}
-              onClick={() => act(actions.remove)}
-            >
-              Remove
-            </Button>
-          </fieldset>
-        </div>
+        <SavedSelectionBar
+          chosen={chosen}
+          shown={shown}
+          connected={connected}
+          actions={actions}
+          onSelect={setPicked}
+          onAct={act}
+        />
       )}
     </div>
   );

@@ -78,6 +78,129 @@ export function Description({
   );
 }
 
+type PlayOnAction = {
+  run: (on: PlayOutput[]) => void;
+  disabled?: boolean;
+  soundOnly?: boolean;
+};
+
+type SaveAction = { saved: boolean; run: () => void; disabled?: boolean };
+
+const playWays = ({
+  playOn,
+  fromStart,
+  next,
+  queue,
+}: {
+  playOn?: PlayOnAction;
+  fromStart?: Omit<Verb, "label">;
+  next?: Omit<Verb, "label">;
+  queue?: Verb;
+}): MenuAction[] => [
+  ...(playOn
+    ? [
+        {
+          label: "Play on",
+          playOn: playOn.run,
+          disabled: playOn.disabled,
+          soundOnly: playOn.soundOnly,
+        },
+      ]
+    : []),
+  ...(fromStart ? [{ label: FROM_START, ...fromStart }] : []),
+  ...(next ? [{ label: "Play next", ...next }] : []),
+  ...(queue ? [queue] : []),
+];
+
+const firstVerbKey = ({
+  play,
+  queue,
+  queueDisabled,
+  save,
+}: {
+  play?: Verb;
+  queue?: Verb;
+  queueDisabled: boolean;
+  save?: SaveAction;
+}) => {
+  if (play && !play.disabled) return "play";
+  if (!play && queue && !queueDisabled) return "queue";
+  return save && !save.disabled ? "save" : undefined;
+};
+
+function DetailVerbs({
+  title,
+  play,
+  fromStart,
+  next,
+  queue,
+  save,
+  playOn,
+  more,
+}: {
+  title: string;
+  play?: Verb & { aria?: string };
+  fromStart?: Omit<Verb, "label">;
+  next?: Omit<Verb, "label">;
+  queue?: Verb;
+  save?: SaveAction;
+  playOn?: PlayOnAction;
+  more: MenuAction[];
+}) {
+  const { queueAllowed } = usePlayOn();
+  const rest = useItemMenu(more);
+  if (!(play || queue || save || more.length)) return null;
+  const queueDisabled = queue?.disabled || queueAllowed === false;
+  const ways = playWays({ playOn, fromStart, next, queue });
+  const first = firstVerbKey({ play, queue, queueDisabled, save });
+  return (
+    <div data-nav-row className={verbRow}>
+      {play ? (
+        <PlayButton
+          pageFirst={first === "play"}
+          title={title}
+          what={play.aria}
+          label={play.label}
+          disabled={play.disabled}
+          onPlay={play.run}
+          actions={ways}
+        />
+      ) : (
+        <>
+          {queue && (
+            <Button
+              data-page-first={first === "queue" || undefined}
+              variant="secondary"
+              disabled={queueDisabled}
+              onClick={queue.run}
+            >
+              {queue.label}
+            </Button>
+          )}
+          {next && (
+            <Button
+              variant="secondary"
+              disabled={next.disabled || queueAllowed === false}
+              onClick={next.run}
+            >
+              Play next
+            </Button>
+          )}
+        </>
+      )}
+      {save && (
+        <SaveToggle
+          data-page-first={first === "save" || undefined}
+          saved={save.saved}
+          disabled={save.disabled}
+          onClick={save.run}
+        />
+      )}
+      <ItemMenu variant="secondary" menu={rest} title={title} />
+    </div>
+  );
+}
+
 export function DetailHeader({
   title,
   titleHref,
@@ -117,40 +240,12 @@ export function DetailHeader({
   fromStart?: Omit<Verb, "label">;
   next?: Omit<Verb, "label">;
   queue?: Verb;
-  save?: { saved: boolean; run: () => void; disabled?: boolean };
-  playOn?: {
-    run: (on: PlayOutput[]) => void;
-    disabled?: boolean;
-    soundOnly?: boolean;
-  };
+  save?: SaveAction;
+  playOn?: PlayOnAction;
   more?: MenuAction[];
   trail?: ReactNode;
   children?: ReactNode;
 }) {
-  const { queueAllowed } = usePlayOn();
-  const queueDisabled = queue?.disabled || queueAllowed === false;
-  const ways: MenuAction[] = [
-    ...(playOn
-      ? [
-          {
-            label: "Play on",
-            playOn: playOn.run,
-            disabled: playOn.disabled,
-            soundOnly: playOn.soundOnly,
-          },
-        ]
-      : []),
-    ...(fromStart ? [{ label: FROM_START, ...fromStart }] : []),
-    ...(next ? [{ label: "Play next", ...next }] : []),
-    ...(queue ? [queue] : []),
-  ];
-  const rest = useItemMenu(more);
-  const first = [
-    !play?.disabled && play && "play",
-    !play && !queueDisabled && queue && "queue",
-    !save?.disabled && save && "save",
-  ].find(Boolean);
-  const verbs = !!(play || queue || save || more.length);
   const started = !!position && !!duration;
   const line = metaLine(
     meta,
@@ -194,52 +289,16 @@ export function DetailHeader({
         )
       }
     >
-      {verbs && (
-        <div data-nav-row className={verbRow}>
-          {play ? (
-            <PlayButton
-              pageFirst={first === "play"}
-              title={title}
-              what={play.aria}
-              label={play.label}
-              disabled={play.disabled}
-              onPlay={play.run}
-              actions={ways}
-            />
-          ) : (
-            <>
-              {queue && (
-                <Button
-                  data-page-first={first === "queue" || undefined}
-                  variant="secondary"
-                  disabled={queueDisabled}
-                  onClick={queue.run}
-                >
-                  {queue.label}
-                </Button>
-              )}
-              {next && (
-                <Button
-                  variant="secondary"
-                  disabled={next.disabled || queueAllowed === false}
-                  onClick={next.run}
-                >
-                  Play next
-                </Button>
-              )}
-            </>
-          )}
-          {save && (
-            <SaveToggle
-              data-page-first={first === "save" || undefined}
-              saved={save.saved}
-              disabled={save.disabled}
-              onClick={save.run}
-            />
-          )}
-          <ItemMenu variant="secondary" menu={rest} title={title} />
-        </div>
-      )}
+      <DetailVerbs
+        title={title}
+        play={play}
+        fromStart={fromStart}
+        next={next}
+        queue={queue}
+        save={save}
+        playOn={playOn}
+        more={more}
+      />
       <Description text={description} />
       {children}
     </BigPicture>

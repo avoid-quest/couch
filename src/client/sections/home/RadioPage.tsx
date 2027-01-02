@@ -39,51 +39,35 @@ const sourceLabels = {
 const labelsOf = (hit: NonNullable<SearchResultSummary["hits"]>[number]) =>
   radioLabels([...(hit.radio?.tags ?? []), ...(hit.radio?.categories ?? [])]);
 
-export function RadioPage() {
-  const { focusSearch } = useShell();
-  const { connected } = useSessionGate();
-  const { search, searchStr } = useLocation();
-  const navigate = useNavigate();
+type RadioSource = (typeof radioBrowseSources)[number];
+
+const readRadioSearch = (
+  search: Record<string, unknown>,
+  searchStr: string
+) => {
+  const params = new URLSearchParams(searchStr);
   const source =
-    radioBrowseSources.find(
-      (value) => value === new URLSearchParams(searchStr).get("radioSource")
-    ) ?? "avoid radio";
+    radioBrowseSources.find((value) => value === params.get("radioSource")) ??
+    "avoid radio";
   const filter =
     typeof search.filter === "string" ? search.filter.slice(0, 200) : "";
-  const genre = new URLSearchParams(searchStr).get("genre") ?? "";
+  const genre = params.get("genre") ?? "";
   const requestedPage =
     typeof search.page === "number" &&
     Number.isSafeInteger(search.page) &&
     search.page > 0
       ? search.page
       : 1;
-  const typed = filter.trim().slice(0, 100);
-  const wanted = source === "Radio directory" && typed.length >= 3 ? typed : "";
-  const [settled] = useDebouncedValue(wanted, { wait: 500 });
-  const asked = wanted && settled;
-  const answer = useRadioList(source, asked);
-  const isAnswered = !!answer.hits?.length || (connected && !answer.loading);
-  const [shown, setShown] = useState({ source, asked, hits: answer.hits });
-  if (
-    isAnswered &&
-    (shown.hits !== answer.hits ||
-      shown.source !== source ||
-      shown.asked !== asked)
-  )
-    setShown({ source, asked, hits: answer.hits });
-  const summary =
-    !isAnswered && shown.source === source
-      ? { ...answer, hits: shown.hits }
-      : answer;
-  const loading = summary.loading || (connected && asked !== wanted);
-  const text =
-    wanted && shown.source === source && shown.asked === wanted
-      ? ""
-      : filter.trim().toLocaleLowerCase();
-  const genres = radioLabels((summary.hits ?? []).flatMap(labelsOf)).toSorted(
-    (a, b) => a.localeCompare(b)
-  );
-  const hits = (summary.hits ?? [])
+  return { source, filter, genre, requestedPage };
+};
+
+const filterRadioHits = (
+  hits: NonNullable<SearchResultSummary["hits"]>,
+  source: RadioSource,
+  genre: string,
+  text: string
+) =>
+  hits
     .filter(
       (hit) =>
         (!genre ||
@@ -107,16 +91,190 @@ export function RadioPage() {
         ...hit.meta.split(" · ").filter((part) => part !== source)
       ),
     }));
+
+function RadioFilters({
+  source,
+  genre,
+  genres,
+  onSource,
+  onGenre,
+}: {
+  source: RadioSource;
+  genre: string;
+  genres: string[];
+  onSource: (next: RadioSource) => void;
+  onGenre: (next: string) => void;
+}) {
+  return (
+    <Strip label="Radio filters">
+      <FilterChoice
+        label="Source"
+        value={source}
+        onChange={onSource}
+        options={radioBrowseSources.map((value) => ({
+          value,
+          label: sourceLabels[value],
+        }))}
+      />
+      {(genres.length > 0 || genre) && (
+        <FilterSelect
+          label="Genre"
+          value={genre || "__all"}
+          onChange={(value) => onGenre(value === "__all" ? "" : value)}
+          options={[
+            { value: "__all", label: "All genres" },
+            ...radioLabels([...genres, ...(genre ? [genre] : [])]).map(
+              (value) => ({
+                value,
+                label: value,
+              })
+            ),
+          ]}
+        />
+      )}
+    </Strip>
+  );
+}
+
+function RadioEmptyState({
+  source,
+  filter,
+  genre,
+  text,
+  connected,
+  onClear,
+}: {
+  source: RadioSource;
+  filter: string;
+  genre: string;
+  text: string;
+  connected: boolean;
+  onClear: () => void;
+}) {
+  if (!filter && !genre && source === "Radio playlists")
+    return (
+      <NoPlaylists
+        what="radio playlists"
+        settings="/settings/couch/sources/radio"
+      />
+    );
+  const message =
+    source === "Radio directory" && text
+      ? `None of the stations listed here match.${connected ? " Type three characters to search the whole directory." : ""}`
+      : filter || genre
+        ? "No stations match. Try another name or genre."
+        : "No stations are available right now. Try another source.";
+  return (
+    <Empty>
+      <EmptyHeader>
+        <EmptyDescription>{message}</EmptyDescription>
+      </EmptyHeader>
+      {(filter || genre) && (
+        <EmptyContent>
+          <Button variant="ghost" onClick={onClear}>
+            Clear filters
+          </Button>
+        </EmptyContent>
+      )}
+    </Empty>
+  );
+}
+
+function useRadioBrowseState(
+  source: RadioSource,
+  filter: string,
+  genre: string,
+  connected: boolean
+) {
+  const typed = filter.trim().slice(0, 100);
+  const wanted = source === "Radio directory" && typed.length >= 3 ? typed : "";
+  const [settled] = useDebouncedValue(wanted, { wait: 500 });
+  const asked = wanted && settled;
+  const answer = useRadioList(source, asked);
+  const isAnswered = !!answer.hits?.length || (connected && !answer.loading);
+  const [shown, setShown] = useState({ source, asked, hits: answer.hits });
+  if (
+    isAnswered &&
+    (shown.hits !== answer.hits ||
+      shown.source !== source ||
+      shown.asked !== asked)
+  )
+    setShown({ source, asked, hits: answer.hits });
+  const summary =
+    !isAnswered && shown.source === source
+      ? { ...answer, hits: shown.hits }
+      : answer;
+  const loading = summary.loading || (connected && asked !== wanted);
+  const text =
+    wanted && shown.source === source && shown.asked === wanted
+      ? ""
+      : filter.trim().toLocaleLowerCase();
+  const rawHits = summary.hits ?? [];
+  const genres = radioLabels(rawHits.flatMap(labelsOf)).toSorted((a, b) =>
+    a.localeCompare(b)
+  );
+  const hits = filterRadioHits(rawHits, source, genre, text);
+  return { summary, loading, text, genres, hits };
+}
+
+function RadioStationWall({
+  hits,
+}: {
+  hits: ReturnType<typeof filterRadioHits>;
+}) {
+  if (!hits.length) return null;
+  return (
+    <Wall even label="Radio stations">
+      {hits.map((hit, index) => (
+        <HitTile
+          key={hit.id}
+          hit={hit}
+          showSource={false}
+          meta={hit.meta}
+          after={
+            hit.radio?.next &&
+            `${radioTime(hit.radio.next.start)} ${hit.radio.next.title}`
+          }
+          pageFirst={index === 0}
+        />
+      ))}
+    </Wall>
+  );
+}
+
+const focusRadioStations = () => {
+  const heading = document.getElementById("radio-stations");
+  heading?.focus({ preventScroll: true });
+  heading?.scrollIntoView({ block: "start" });
+};
+
+const radioPageFromHref = (href: string) =>
+  Number(new URL(href, location.origin).searchParams.get("page") ?? 1);
+
+const stationCountLabel = (loading: boolean, count: number) =>
+  loading ? "" : `${count} ${count === 1 ? "station" : "stations"}`;
+
+export function RadioPage() {
+  const { focusSearch } = useShell();
+  const { connected } = useSessionGate();
+  const { search, searchStr } = useLocation();
+  const navigate = useNavigate();
+  const { source, filter, genre, requestedPage } = readRadioSearch(
+    search,
+    searchStr
+  );
+  const { summary, loading, text, genres, hits } = useRadioBrowseState(
+    source,
+    filter,
+    genre,
+    connected
+  );
   const paging = collectionPagination(hits.length, requestedPage, []);
   const goToPage = (page: number) =>
     void navigate({
       href: radioBrowseLocation(source, page, filter, genre),
       resetScroll: false,
-    }).then(() => {
-      const heading = document.getElementById("radio-stations");
-      heading?.focus({ preventScroll: true });
-      heading?.scrollIntoView({ block: "start" });
-    });
+    }).then(focusRadioStations);
   return (
     <section data-page="Radio" className="space-y-item min-w-0">
       <PageHeader breadcrumb={<ContentBreadcrumb />} title="Radio" />
@@ -131,73 +289,30 @@ export function RadioPage() {
           })
         }
       />
-      <Strip label="Radio filters">
-        <FilterChoice
-          label="Source"
-          value={source}
-          onChange={(next) =>
-            void navigate({
-              href: radioBrowseLocation(next, 1, filter, genre),
-              resetScroll: false,
-            })
-          }
-          options={radioBrowseSources.map((value) => ({
-            value,
-            label: sourceLabels[value],
-          }))}
-        />
-        {(genres.length > 0 || genre) && (
-          <FilterSelect
-            label="Genre"
-            value={genre || "__all"}
-            onChange={(value) =>
-              void navigate({
-                href: radioBrowseLocation(
-                  source,
-                  1,
-                  filter,
-                  value === "__all" ? "" : value
-                ),
-                resetScroll: false,
-              })
-            }
-            options={[
-              { value: "__all", label: "All genres" },
-              ...radioLabels([...genres, ...(genre ? [genre] : [])]).map(
-                (value) => ({
-                  value,
-                  label: value,
-                })
-              ),
-            ]}
-          />
-        )}
-      </Strip>
+      <RadioFilters
+        source={source}
+        genre={genre}
+        genres={genres}
+        onSource={(next) =>
+          void navigate({
+            href: radioBrowseLocation(next, 1, filter, genre),
+            resetScroll: false,
+          })
+        }
+        onGenre={(next) =>
+          void navigate({
+            href: radioBrowseLocation(source, 1, filter, next),
+            resetScroll: false,
+          })
+        }
+      />
       <output id="radio-stations" tabIndex={-1} className="sr-only">
-        {!loading
-          ? `${hits.length} ${hits.length === 1 ? "station" : "stations"}`
-          : ""}
+        {stationCountLabel(loading, hits.length)}
       </output>
       {connected && loading && !hits.length && (
         <MediaRowsSkeleton label="Loading stations…" />
       )}
-      {hits.length ? (
-        <Wall even label="Radio stations">
-          {hits.slice(paging.start, paging.end).map((hit, index) => (
-            <HitTile
-              key={hit.id}
-              hit={hit}
-              showSource={false}
-              meta={hit.meta}
-              after={
-                hit.radio?.next &&
-                `${radioTime(hit.radio.next.start)} ${hit.radio.next.title}`
-              }
-              pageFirst={index === 0}
-            />
-          ))}
-        </Wall>
-      ) : null}
+      <RadioStationWall hits={hits.slice(paging.start, paging.end)} />
       <BrowsePagination
         page={paging.page}
         pages={paging.pages}
@@ -214,49 +329,26 @@ export function RadioPage() {
         disabled={!connected || loading}
         onSelectPage={goToPage}
         onNavigate={(href) => {
-          goToPage(
-            Number(new URL(href, location.origin).searchParams.get("page") ?? 1)
-          );
+          goToPage(radioPageFromHref(href));
         }}
       />
       <SourceProblems summaries={[[source, summary]]} />
-      {!loading &&
-        !summary.error &&
-        !hits.length &&
-        (!filter && !genre && source === "Radio playlists" ? (
-          <NoPlaylists
-            what="radio playlists"
-            settings="/settings/couch/sources/radio"
-          />
-        ) : (
-          <Empty>
-            <EmptyHeader>
-              <EmptyDescription>
-                {source === "Radio directory" && text
-                  ? `None of the stations listed here match.${connected ? " Type three characters to search the whole directory." : ""}`
-                  : filter || genre
-                    ? "No stations match. Try another name or genre."
-                    : "No stations are available right now. Try another source."}
-              </EmptyDescription>
-            </EmptyHeader>
-            {(filter || genre) && (
-              <EmptyContent>
-                <Button
-                  variant="ghost"
-                  onClick={() =>
-                    void navigate({
-                      href: radioBrowseLocation(source),
-                      replace: true,
-                      resetScroll: false,
-                    }).then(focusSearch)
-                  }
-                >
-                  Clear filters
-                </Button>
-              </EmptyContent>
-            )}
-          </Empty>
-        ))}
+      {!loading && !summary.error && !hits.length && (
+        <RadioEmptyState
+          source={source}
+          filter={filter}
+          genre={genre}
+          text={text}
+          connected={connected}
+          onClear={() =>
+            void navigate({
+              href: radioBrowseLocation(source),
+              replace: true,
+              resetScroll: false,
+            }).then(focusSearch)
+          }
+        />
+      )}
     </section>
   );
 }

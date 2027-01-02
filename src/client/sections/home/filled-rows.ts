@@ -15,6 +15,19 @@ import type { HomeRow } from "../../../shared/home";
 import type { useContinue } from "./continue";
 import { isLiveNow, sourceHomes } from "./HomeSources";
 
+const isUpNextFilled = (state: ReturnType<typeof useSessionGate>["state"]) => {
+  const next = state?.queue.at(-1)?.id;
+  return (
+    !!next && next !== state?.currentEntryId && playbackControls(state).queue
+  );
+};
+
+const isLaterFilled = (
+  kept: { data?: boolean; isPending: boolean }[]
+): boolean | undefined =>
+  kept.some(({ data }) => data) ||
+  (kept.some(({ isPending }) => isPending) ? undefined : false);
+
 export function useFilledRows(
   shown: HomeRow[],
   continued: Pick<ReturnType<typeof useContinue>, "items" | "isPending">
@@ -90,21 +103,10 @@ export function useFilledRows(
     if (id === "continue")
       return continued.isPending ? undefined : continued.items.length > 0;
     if (id === "new") return newest.data;
-    if (id === "later")
-      return (
-        kept.some(({ data }) => data) ||
-        (kept.some(({ isPending }) => isPending) ? undefined : false)
-      );
+    if (id === "later") return isLaterFilled(kept);
     if (id === "recent") return recent.data;
     if (id === "live-tv") return channels.data;
-    if (id === "upNext") {
-      const next = state?.queue.at(-1)?.id;
-      return (
-        !!next &&
-        next !== state?.currentEntryId &&
-        playbackControls(state).queue
-      );
-    }
+    if (id === "upNext") return isUpNextFilled(state);
     if (id === "radio")
       return (
         recentRadio.length > 0 ||

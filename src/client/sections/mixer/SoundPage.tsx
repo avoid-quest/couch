@@ -20,6 +20,31 @@ const FxControls = lazy(() =>
   }))
 );
 
+const isPrivatePlayback = (state: MixerProps["state"]) =>
+  !!state.outputs?.length &&
+  !state.outputs.some((output) => {
+    const sharing = state.devices?.find(
+      (device) => device.id === output.deviceId
+    )?.sharing;
+    return (
+      output.deviceId === deviceId() ||
+      ((!output.picture || sharing?.video) && (!output.sound || sharing?.audio))
+    );
+  });
+
+const fxUnavailable = (
+  unavailable: string | undefined,
+  state: MixerProps["state"],
+  cantRunFx: boolean
+) => {
+  if (unavailable) return unavailable;
+  const playback = state.playbacks?.find((item) => item.id === state.playback);
+  if (playback && (playback.mode !== "direct" || playback.hostOnly))
+    return "FX works only while one device plays alone.";
+  if (cantMix(state)) return "The browser that plays it can't run FX.";
+  return cantRunFx ? "This browser can't run FX here." : undefined;
+};
+
 export function SoundPage({
   state,
   connected,
@@ -33,22 +58,9 @@ export function SoundPage({
   const isShare = !!state.queue.find(
     (entry) => entry.id === state.currentEntryId
   )?.liveSourceId;
-  const playback = state.playbacks?.find((item) => item.id === state.playback);
-  const isPrivate =
-    !!state.outputs?.length &&
-    !state.outputs.some((output) => {
-      const sharing = state.devices?.find(
-        (device) => device.id === output.deviceId
-      )?.sharing;
-      return (
-        output.deviceId === deviceId() ||
-        ((!output.picture || sharing?.video) &&
-          (!output.sound || sharing?.audio))
-      );
-    });
   const unavailable = !connected
     ? "Couch isn't connected."
-    : isPrivate
+    : isPrivatePlayback(state)
       ? "Others can't change what plays there."
       : isShare
         ? "This doesn't work with what a device shares."
@@ -77,16 +89,7 @@ export function SoundPage({
             settings={fx}
             playbackId={playbackId}
             run={run}
-            unavailable={
-              unavailable ??
-              (playback && (playback.mode !== "direct" || playback.hostOnly)
-                ? "FX works only while one device plays alone."
-                : cantMix(state)
-                  ? "The browser that plays it can't run FX."
-                  : cantRunFx
-                    ? "This browser can't run FX here."
-                    : undefined)
-            }
+            unavailable={fxUnavailable(unavailable, state, cantRunFx)}
           />
         </Suspense>
       )}

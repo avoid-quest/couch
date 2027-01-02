@@ -13,6 +13,53 @@ import {
 const isCursor = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= 4096;
 
+const readPageNumber = (value: unknown) =>
+  typeof value === "number" &&
+  Number.isSafeInteger(value) &&
+  value > 0 &&
+  value <= 10000
+    ? value
+    : 1;
+
+const isCollectionLink = (
+  link: unknown,
+  provider: ProviderId | undefined
+): link is CollectionLink =>
+  Predicate.isObjectOrArray(link) &&
+  "title" in link &&
+  typeof link.title === "string" &&
+  link.title.length > 0 &&
+  link.title.length <= 300 &&
+  !/[\u0000-\u001f\u007f]/u.test(link.title) &&
+  "url" in link &&
+  typeof link.url === "string" &&
+  link.url.length <= 4096 &&
+  !!provider &&
+  providerForUrl(link.url) === provider;
+
+const isCollectionIndex = (value: unknown): value is number =>
+  typeof value === "number" &&
+  Number.isSafeInteger(value) &&
+  value >= 0 &&
+  value <= maxCollectionIndex;
+
+const readCollectionContext = (
+  value: unknown,
+  provider: ProviderId | undefined
+): MediaCollection | undefined => {
+  if (!isCollectionLink(value, provider)) return undefined;
+  return {
+    title: value.title,
+    url: value.url,
+    ...("parent" in value && isCollectionLink(value.parent, provider)
+      ? { parent: value.parent }
+      : {}),
+    ...("index" in value && isCollectionIndex(value.index)
+      ? { index: value.index }
+      : {}),
+  };
+};
+
 export function readCollectionSearch(search: Record<string, unknown>) {
   const url =
     typeof search.url === "string" && search.url.length <= 4096
@@ -30,45 +77,11 @@ export function readCollectionSearch(search: Record<string, unknown>) {
     Array.isArray(given) && given.length <= 100 && given.every(isCursor)
       ? given
       : [];
-  const page =
-    typeof search.page === "number" &&
-    Number.isSafeInteger(search.page) &&
-    search.page > 0 &&
-    search.page <= 10000
-      ? search.page
-      : 1;
+  const page = readPageNumber(search.page);
   const filter =
     typeof search.filter === "string" ? search.filter.slice(0, 200) : "";
   const part = typeof search.part === "string" ? search.part.slice(0, 300) : "";
-  const validLink = (link: unknown): link is CollectionLink =>
-    Predicate.isObjectOrArray(link) &&
-    "title" in link &&
-    typeof link.title === "string" &&
-    link.title.length > 0 &&
-    link.title.length <= 300 &&
-    !/[\u0000-\u001f\u007f]/u.test(link.title) &&
-    "url" in link &&
-    typeof link.url === "string" &&
-    link.url.length <= 4096 &&
-    !!provider &&
-    providerForUrl(link.url) === provider;
-  const value = search.context;
-  const context: MediaCollection | undefined = validLink(value)
-    ? {
-        title: value.title,
-        url: value.url,
-        ...("parent" in value && validLink(value.parent)
-          ? { parent: value.parent }
-          : {}),
-        ...("index" in value &&
-        typeof value.index === "number" &&
-        Number.isSafeInteger(value.index) &&
-        value.index >= 0 &&
-        value.index <= maxCollectionIndex
-          ? { index: value.index }
-          : {}),
-      }
-    : undefined;
+  const context = readCollectionContext(search.context, provider);
   const from = readFrom(search.from);
   return {
     provider,
