@@ -27,6 +27,28 @@ export function playbackMediaId(entry: QueueEntry): string | null {
 
 const BEFORE_BREAK_S = 10;
 
+const knownDuration = ({ duration }: PlayerState) =>
+  duration !== null && Number.isFinite(duration) && duration > 0
+    ? duration
+    : undefined;
+
+function placeIn(
+  { mediaId, duration }: HistoryItem,
+  { position, seekable }: PlayerState
+) {
+  if (mediaId.startsWith("media:") && !seekable) return 0;
+  return duration === null ? position : Math.min(position, duration);
+}
+
+function hasArrived(
+  { target, from }: { target: number; from: number },
+  position: number
+) {
+  if (Math.abs(position - target) > 2) return false;
+  if (target < from) return position < from;
+  return target === from || position > from;
+}
+
 type ActiveProgress = {
   playbackId: string;
   profileId: string;
@@ -179,30 +201,13 @@ export function createProgress(
         player.status !== "ended"
       )
         return;
-      const duration =
-        player.duration !== null &&
-        Number.isFinite(player.duration) &&
-        player.duration > 0
-          ? player.duration
-          : active.item.duration;
-      active.item.position =
-        active.item.mediaId.startsWith("media:") && !player.seekable
-          ? 0
-          : duration === null
-            ? player.position
-            : Math.min(player.position, duration);
-      active.item.duration = duration;
-      active.item.lastPlayedAt = now();
+      const { item, seek } = active;
+      item.duration = knownDuration(player) ?? item.duration;
+      item.position = placeIn(item, player);
+      item.lastPlayedAt = now();
       active.observed = true;
       const paused = player.status === "paused";
-      const seekAcknowledged =
-        active.seek !== null &&
-        Math.abs(player.position - active.seek.target) <= 2 &&
-        (active.seek.target < active.seek.from
-          ? player.position < active.seek.from
-          : active.seek.target > active.seek.from
-            ? player.position > active.seek.from
-            : true);
+      const seekAcknowledged = !!seek && hasArrived(seek, player.position);
       const checkpoint =
         paused !== active.paused ||
         seekAcknowledged ||

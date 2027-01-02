@@ -1,5 +1,6 @@
 import { SecureRandom } from "effect/crypto";
 
+import type { MediaCollection } from "../shared/media";
 import { movies123PageUrl } from "../shared/movies123";
 import type { QueueEntry } from "../shared/protocol";
 import {
@@ -7,6 +8,7 @@ import {
   mediaIdentity,
   providerForUrl,
   publicProviderMediaUrl,
+  type ProviderId,
   type ProviderItem,
 } from "../shared/providers";
 import { providerMetadata, resolveProviderMetadata } from "./provider-metadata";
@@ -46,126 +48,121 @@ function firstToLast(items: ProviderItem[]) {
     : items;
 }
 
+const listing: ProviderId[] = [
+  "youtube",
+  "bandcamp",
+  "streamingcommunity",
+  "movies123",
+  "animesaturn",
+  "animeunity",
+  "mixcloud",
+  "archives",
+  "raiplay",
+];
+const publicLinks: ProviderId[] = [
+  "youtube",
+  "animesaturn",
+  "animeunity",
+  "mixcloud",
+  "archives",
+];
+
+async function collectionOf(
+  { title, collection }: QueueEntry,
+  url: string,
+  provider: ProviderId,
+  signal: AbortSignal
+): Promise<MediaCollection | undefined> {
+  if (collection) return collection;
+  if (streamingEpisode(url)) {
+    const watch = await streamingCommunityWatchContext(url, signal);
+    return { title: watch.title, url: watch.titleUrl };
+  }
+  if (["animesaturn", "animeunity", "archives"].includes(provider)) {
+    const metadata = await resolveProviderMetadata(url, signal);
+    return metadata.collection;
+  }
+  const season = movies123PageUrl(url);
+  return season?.searchParams.has("episode")
+    ? { title, url: `${season.origin}${season.pathname}` }
+    : undefined;
+}
+
+const isListOf = (provider: ProviderId, url: string) =>
+  listing.includes(provider) &&
+  provider === providerForUrl(url) &&
+  (provider !== "youtube" || isYouTubePlaylistUrl(url));
+
+function wholeSeries(collection: MediaCollection): MediaCollection {
+  const { href, pathname } = new URL(collection.url);
+  const url = new URL(href);
+  url.pathname = pathname.replace(/\/season-\d+$/u, "");
+  return url.pathname === pathname
+    ? collection
+    : { ...collection, url: url.href, index: undefined };
+}
+
+function isSameItem(url: string, provider: ProviderId, candidate: string) {
+  if (candidate === url) return true;
+  const publicUrl = publicLinks.includes(provider)
+    ? publicProviderMediaUrl(url)
+    : undefined;
+  if (publicUrl && publicProviderMediaUrl(candidate) === publicUrl) return true;
+  const film = movies123PageUrl(url);
+  if (film && movies123PageUrl(candidate)?.href === film.href) return true;
+  const episode = streamingEpisode(url);
+  const other = episode && streamingEpisode(candidate);
+  return (
+    !!other &&
+    other.origin === episode.origin &&
+    other.title === episode.title &&
+    other.episode === episode.episode
+  );
+}
+
 export function createContinuationResolver(loadList = loadProviderList) {
   return async (
     entry: QueueEntry,
     signal: AbortSignal
   ): Promise<PlaybackContinuation | null> => {
     signal.throwIfAborted();
-    if (
-      entry.endless ||
-      entry.kind === "radio" ||
-      !entry.source.startsWith("web:")
-    )
-      return null;
-    const url = entry.source.slice(4),
-      episode = streamingEpisode(url),
-      movies123 = movies123PageUrl(url);
-    const watch =
-      !entry.collection && episode
-        ? await streamingCommunityWatchContext(url, signal)
-        : null;
-    const season = movies123?.searchParams.has("episode")
-      ? {
-          title: entry.title,
-          url: `${movies123.origin}${movies123.pathname}`,
-          index: undefined,
-        }
-      : null;
+    const url = entry.source.startsWith("web:") ? entry.source.slice(4) : "";
     const provider = providerForUrl(url);
-    const anime =
-      !entry.collection &&
-      (provider === "animesaturn" ||
-        provider === "animeunity" ||
-        provider === "archives")
-        ? await resolveProviderMetadata(url, signal)
-        : undefined;
-    let collection =
-      entry.collection ??
-      anime?.collection ??
-      (watch
-        ? { title: watch.title, url: watch.titleUrl, index: undefined }
-        : season);
-    if (!collection) return null;
-    if (
-      !provider ||
-      provider !== providerForUrl(collection.url) ||
-      ![
-        "youtube",
-        "bandcamp",
-        "streamingcommunity",
-        "movies123",
-        "animesaturn",
-        "animeunity",
-        "mixcloud",
-        "archives",
-        "raiplay",
-      ].includes(provider) ||
-      (provider === "youtube" && !isYouTubePlaylistUrl(collection.url))
-    )
-      return null;
-    if (episode) {
-      const container = new URL(collection.url);
-      if (/\/season-\d+$/u.test(container.pathname)) {
-        container.pathname = container.pathname.replace(/\/season-\d+$/u, "");
-        collection = { ...collection, url: container.href, index: undefined };
-      }
-    }
+    if (entry.endless || entry.kind === "radio" || !provider) return null;
+    const found = await collectionOf(entry, url, provider, signal);
+    if (!found || !isListOf(provider, found.url)) return null;
+    const collection = streamingEpisode(url) ? wholeSeries(found) : found;
     const page = await loadList(provider, collection.url, signal);
     signal.throwIfAborted();
     const items = provider === "raiplay" ? firstToLast(page.items) : page.items;
-    const sameItem = (candidate: string) => {
-      const next = episode ? streamingEpisode(candidate) : null;
-      return (
-        candidate === url ||
-        ([
-          "youtube",
-          "animesaturn",
-          "animeunity",
-          "mixcloud",
-          "archives",
-        ].includes(provider) &&
-          !!publicProviderMediaUrl(url) &&
-          publicProviderMediaUrl(candidate) === publicProviderMediaUrl(url)) ||
-        (!!movies123 && movies123PageUrl(candidate)?.href === movies123.href) ||
-        (!!episode &&
-          next?.origin === episode.origin &&
-          next.title === episode.title &&
-          next.episode === episode.episode)
-      );
-    };
     const matches = items.flatMap((item, index) =>
-      sameItem(item.url) ? [index] : []
+      isSameItem(url, provider, item.url) ? [index] : []
     );
     const index =
       matches.find((match) => match === collection.index) ??
       (matches.length === 1 ? matches[0] : undefined);
     if (index === undefined) return null;
     const title = page.title ?? collection.title;
+    const entryOf = (item: ProviderItem): QueueEntry => ({
+      id: SecureRandom.uuidV4Unsafe(),
+      source: `web:${item.url}`,
+      ...providerMetadata(item),
+      title: item.title,
+      ...(item.thumbnail ? { thumbnail: item.thumbnail } : {}),
+      ...(item.duration === undefined ? {} : { duration: item.duration }),
+      ...(entry.quality ? { quality: entry.quality } : {}),
+      collection: {
+        title,
+        url: collection.url,
+        index: page.items.indexOf(item),
+      },
+    });
     return {
       title,
-      entries: items.slice(index + 1).flatMap((item) =>
-        item.kind !== "media" || item.live
-          ? []
-          : [
-              {
-                id: SecureRandom.uuidV4Unsafe(),
-                source: `web:${item.url}`,
-                ...providerMetadata(item),
-                title: item.title,
-                ...(item.thumbnail ? { thumbnail: item.thumbnail } : {}),
-                ...(item.duration === undefined
-                  ? {}
-                  : { duration: item.duration }),
-                ...(entry.quality ? { quality: entry.quality } : {}),
-                collection: {
-                  title,
-                  url: collection.url,
-                  index: page.items.indexOf(item),
-                },
-              },
-            ]
-      ),
+      entries: items
+        .slice(index + 1)
+        .filter((item) => item.kind === "media" && !item.live)
+        .map(entryOf),
     };
   };
 }
