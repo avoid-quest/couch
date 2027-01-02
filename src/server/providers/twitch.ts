@@ -1,3 +1,4 @@
+import type { SourceItem } from "@avoid.quest/sources";
 import { Twitch } from "@avoid.quest/sources/twitch";
 
 import type {
@@ -5,9 +6,38 @@ import type {
   ProviderItem,
   ProviderPage,
 } from "../../shared/providers";
-import { runtime } from "../runtime";
 import { ProviderError } from "./http";
-import { providerFailure, sourceItem, sourcePage } from "./source";
+import { readSource, sourceItem, sourcePage } from "./source";
+
+async function channelPage(
+  { url }: SourceItem,
+  page: ProviderPage,
+  channel: ProviderItem,
+  signal?: AbortSignal
+) {
+  if (page.items.filter((row) => !row.live).length >= 20) {
+    const broadcasts = await readSource(
+      Twitch.list(url, { limit: 50 }),
+      signal
+    );
+    page.items = broadcasts.items.map((row) => sourceItem("twitch", row));
+  }
+  const creator = { title: channel.title, url: channel.url };
+  for (const row of page.items) if (!row.live) row.creator = creator;
+  if (!page.items[0]?.live) page.items.unshift(channel);
+  return page;
+}
+
+async function searchPage(search: string, signal?: AbortSignal) {
+  const read = search
+    ? Twitch.search(search, { filter: "channels", limit: 50 })
+    : Twitch.list();
+  const result = await readSource(read, signal);
+  return {
+    title: search ? `Twitch: ${search}` : "Live on Twitch",
+    items: result.items.map((row) => sourceItem("twitch", row)),
+  };
+}
 
 export async function browseTwitch(
   request: BrowseRequest,
@@ -29,39 +59,15 @@ export async function browseTwitch(
       "Search Twitch or enter a channel URL, one at a time.",
       400
     );
-  if (search || !request.url) {
-    const read = search
-      ? Twitch.search(search, { filter: "channels", limit: 50 })
-      : Twitch.list();
-    const result = await runtime
-      .runPromise(read, { signal })
-      .catch(providerFailure(signal));
-    return {
-      title: search ? `Twitch: ${search}` : "Live on Twitch",
-      items: result.items.map((row) => sourceItem("twitch", row)),
-    };
-  }
+  if (!request.url) return searchPage(search, signal);
   const ref = Twitch.parseUrl(request.url);
   if (ref?.shape !== "collection")
     throw new ProviderError("Enter a Twitch channel or category URL.", 400);
-  const read = Twitch.get(ref.canonicalUrl);
-  const value = await runtime
-    .runPromise(read, { signal })
-    .catch(providerFailure(signal));
+  const value = await readSource(Twitch.get(ref.canonicalUrl), signal);
   const page = sourcePage("twitch", value);
-  if (value.kind === "channel" && page.item) {
-    if (page.items.filter((row) => !row.live).length >= 20) {
-      const readVideos = Twitch.list(value.url, { limit: 50 });
-      const broadcasts = await runtime
-        .runPromise(readVideos, { signal })
-        .catch(providerFailure(signal));
-      page.items = broadcasts.items.map((row) => sourceItem("twitch", row));
-    }
-    const creator = { title: page.item.title, url: page.item.url };
-    for (const row of page.items) if (!row.live) row.creator = creator;
-    if (!page.items[0]?.live) page.items.unshift(page.item);
-  }
-  return page;
+  return value.kind === "channel" && page.item
+    ? channelPage(value, page, page.item, signal)
+    : page;
 }
 
 export async function liveTwitchChannels(
@@ -76,9 +82,7 @@ export async function liveTwitchChannels(
   });
   if (!logins.length) return now;
   const read = Twitch.getLiveStatuses(logins);
-  const statuses = await runtime
-    .runPromise(read, { signal })
-    .catch(providerFailure(signal));
+  const statuses = await readSource(read, signal);
   for (const status of Object.values(statuses)) {
     if (!status?.channelUrl) continue;
     const count = status.viewerCount;

@@ -1,3 +1,4 @@
+import type { SourceItem } from "@avoid.quest/sources";
 import { AnimeSaturn } from "@avoid.quest/sources/animesaturn";
 import { AnimeUnity } from "@avoid.quest/sources/animeunity";
 import { Movies123 } from "@avoid.quest/sources/movies123";
@@ -7,9 +8,8 @@ import { animeSaturnPageUrl } from "../../shared/animesaturn";
 import { animeUnityPageUrl } from "../../shared/animeunity";
 import { movies123PageUrl, movies123SiteOrigin } from "../../shared/movies123";
 import type { BrowseRequest, ProviderPage } from "../../shared/providers";
-import { runtime } from "../runtime";
 import { ProviderError, withDeadline } from "./http";
-import { providerFailure, sourceItem, sourcePage } from "./source";
+import { readSource, sourceItem, sourcePage } from "./source";
 
 export type VideoSite = "animeunity" | "animesaturn" | "movies123";
 const videoSites = {
@@ -39,19 +39,81 @@ function videoCatalogue(provider: VideoSite) {
     const target = page(url);
     if (!target) throw new ProviderError(`Choose a ${source.name} title.`, 400);
     const read = source.get(target.href, options);
-    const value = await runtime
-      .runPromise(read, { signal })
-      .catch(providerFailure(signal));
+    const value = await readSource(read, signal);
     return { item: sourceItem(provider, value) };
   };
 
-  async function browse(
-    input: BrowseRequest,
+  const itemsOf = (rows: readonly SourceItem[]) =>
+    rows.map((row) => sourceItem(provider, row));
+
+  async function catalogue(
+    { url, cursor }: BrowseRequest,
+    query: string | undefined,
     signal?: AbortSignal
   ): Promise<ProviderPage> {
-    const query = input.query?.trim();
-    const cursor = input.cursor;
-    const url = input.url && page(input.url);
+    const params = { ...options, cursor };
+    const result = await readSource(
+      query
+        ? source.search(query, params)
+        : source.list(url || undefined, params),
+      signal
+    );
+    const name =
+      provider === "movies123"
+        ? `${source.name} · ${url?.includes("/tv-series") ? "TV Series" : "Movies"}`
+        : source.name;
+    return {
+      title: query ? `${source.name}: ${query}` : name,
+      items: itemsOf(result.items),
+      nextCursor: result.nextCursor,
+    };
+  }
+
+  async function laterEpisodes(
+    url: string,
+    cursor: string,
+    signal?: AbortSignal
+  ): Promise<ProviderPage> {
+    const result = await readSource(
+      source.list(url, { ...options, cursor }),
+      signal
+    );
+    const items = itemsOf(result.items);
+    return {
+      title: items[0]?.collection?.title,
+      items,
+      nextCursor: result.nextCursor,
+    };
+  }
+
+  async function titlePage(
+    url: string,
+    signal?: AbortSignal
+  ): Promise<ProviderPage> {
+    const value = await readSource(source.get(url, options), signal);
+    const result = sourcePage(provider, value);
+    const count = result.count ?? 0;
+    if (chunk && count > chunk) {
+      const cursorOf = (index: number) =>
+        String(provider === "animeunity" ? index * chunk + 1 : index);
+      result.nextCursor = cursorOf(1);
+      result.lastCursor = cursorOf(Math.ceil(count / chunk) - 1);
+    }
+    return result;
+  }
+
+  const isEpisodeCursor = (url: string, cursor: string) =>
+    !!chunk &&
+    source.parseUrl(url)?.shape === "collection" &&
+    (provider !== "animeunity" || (Number(cursor) - 1) % chunk === 0);
+
+  async function browse(
+    request: BrowseRequest,
+    signal?: AbortSignal
+  ): Promise<ProviderPage> {
+    const query = request.query?.trim();
+    const { cursor } = request;
+    const url = request.url && page(request.url);
     if (
       query &&
       (query.length < 2 ||
@@ -64,56 +126,13 @@ function videoCatalogue(provider: VideoSite) {
       );
     if (cursor !== undefined && !/^(?:0|[1-9]\d{0,5})$/u.test(cursor))
       throw new ProviderError("This page is too old. Search again.", 400);
-    if (!url || query) {
-      const params = { ...options, cursor };
-      const read = query
-        ? source.search(query, params)
-        : source.list(input.url || undefined, params);
-      const result = await runtime
-        .runPromise(read, { signal })
-        .catch(providerFailure(signal));
-      const section =
-        provider === "movies123"
-          ? input.url?.includes("/tv-series")
-            ? " · TV Series"
-            : " · Movies"
-          : "";
-      return {
-        title: query ? `${source.name}: ${query}` : `${source.name}${section}`,
-        items: result.items.map((row) => sourceItem(provider, row)),
-        nextCursor: result.nextCursor,
-      };
-    }
-    const start = provider === "animeunity" ? 1 : 0;
-    if (
-      cursor !== undefined &&
-      (!chunk ||
-        source.parseUrl(url.href)?.shape !== "collection" ||
-        (provider === "animeunity" && (Number(cursor) - 1) % chunk !== 0))
-    )
+    if (!url || query) return catalogue(request, query, signal);
+    if (cursor !== undefined && !isEpisodeCursor(url.href, cursor))
       throw new ProviderError("This page is too old. Open it again.", 400);
-    if (cursor && Number(cursor) > start) {
-      const read = source.list(url.href, { ...options, cursor });
-      const result = await runtime
-        .runPromise(read, { signal })
-        .catch(providerFailure(signal));
-      const items = result.items.map((row) => sourceItem(provider, row));
-      const parent = items[0]?.collection;
-      return { title: parent?.title, items, nextCursor: result.nextCursor };
-    }
-    const read = source.get(url.href, options);
-    const value = await runtime
-      .runPromise(read, { signal })
-      .catch(providerFailure(signal));
-    const result = sourcePage(provider, value);
-    const count = result.count ?? 0;
-    if (chunk && count > chunk) {
-      const cursorOf = (index: number) =>
-        String(provider === "animeunity" ? index * chunk + 1 : index);
-      result.nextCursor = cursorOf(1);
-      result.lastCursor = cursorOf(Math.ceil(count / chunk) - 1);
-    }
-    return result;
+    const start = provider === "animeunity" ? 1 : 0;
+    return cursor && Number(cursor) > start
+      ? laterEpisodes(url.href, cursor, signal)
+      : titlePage(url.href, signal);
   }
 
   async function load(

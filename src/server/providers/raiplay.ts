@@ -8,9 +8,8 @@ import type {
   ProviderPage,
 } from "../../shared/providers";
 import { raiPlaySeason } from "../../shared/providers";
-import { runtime } from "../runtime";
 import { ProviderError, withProviderItem } from "./http";
-import { providerFailure, sourceItem, withPageCache } from "./source";
+import { readSource, sourceItem, withPageCache } from "./source";
 
 function row(value: SourceItem) {
   const item = sourceItem("raiplay", value);
@@ -20,69 +19,67 @@ function row(value: SourceItem) {
   return item;
 }
 
+function askedTarget({ query, url, cursor }: BrowseRequest) {
+  const pagePattern = query ? /^\d{1,4}(?::\d{1,4})?$/u : /^\d{1,4}$/u;
+  if (cursor !== undefined && !pagePattern.test(cursor))
+    throw new ProviderError("This page is too old. Search again.", 400);
+  if (query && (query.length < 2 || query.length > 200))
+    throw new ProviderError("Search RaiPlay with 2 to 200 characters.", 400);
+  if (query || !url) return;
+  const target = parseRaiPlayUrl(url);
+  if (!target)
+    throw new ProviderError("Couch can't open this RaiPlay link.", 400);
+  return target;
+}
+
+async function itemPage(
+  url: string,
+  signal?: AbortSignal
+): Promise<ProviderPage> {
+  const value = await readSource(RaiPlay.get(url).pipe(withPageCache), signal);
+  const item = row(value);
+  const items = value.type === "media" ? [item] : (value.items ?? []).map(row);
+  const count = value.type === "collection" ? value.count : undefined;
+  return {
+    title: item.title,
+    item,
+    items,
+    count,
+    nextCursor:
+      count && items.length && count > items.length
+        ? String(items.length)
+        : undefined,
+    thumbnail: item.thumbnail,
+    images: item.images,
+    description: item.description,
+    parent: item.collection,
+  };
+}
+
+const directories: Record<string, string> = {
+  guide: "RaiPlay Replay",
+  "live-directory": "On now",
+};
+
 export async function browseRaiPlay(
   request: BrowseRequest,
   signal?: AbortSignal
 ): Promise<ProviderPage> {
   const query = request.query?.trim().replace(/\s+/gu, " ");
   const { cursor } = request;
-  const pagePattern = query ? /^\d{1,4}(?::\d{1,4})?$/u : /^\d{1,4}$/u;
-  if (cursor !== undefined && !pagePattern.test(cursor))
-    throw new ProviderError("This page is too old. Search again.", 400);
-  if (query && (query.length < 2 || query.length > 200))
-    throw new ProviderError("Search RaiPlay with 2 to 200 characters.", 400);
-  const target =
-    !query && request.url ? parseRaiPlayUrl(request.url) : undefined;
-  if (!query && request.url && !target)
-    throw new ProviderError("Couch can't open this RaiPlay link.", 400);
-  if (
-    target &&
-    !query &&
-    !cursor &&
-    target.kind !== "guide" &&
-    target.kind !== "live-directory"
-  ) {
-    const value = await runtime
-      .runPromise(RaiPlay.get(target.url).pipe(withPageCache), {
-        signal,
-      })
-      .catch(providerFailure(signal));
-    const item = row(value);
-    const items =
-      value.type === "media" ? [item] : (value.items ?? []).map(row);
-    const count = value.type === "collection" ? value.count : undefined;
-    return {
-      title: item.title,
-      item,
-      items,
-      count,
-      nextCursor:
-        count && items.length && count > items.length
-          ? String(items.length)
-          : undefined,
-      thumbnail: item.thumbnail,
-      images: item.images,
-      description: item.description,
-      parent: item.collection,
-    };
-  }
+  const target = askedTarget({ ...request, query });
+  const directory = target && directories[target.kind];
+  if (target && !cursor && !directory) return itemPage(target.url, signal);
   const read = query
     ? RaiPlay.search(query, { cursor })
     : RaiPlay.list(target?.url, { cursor });
-  const result = await runtime
-    .runPromise(read, { signal })
-    .catch(providerFailure(signal));
+  const result = await readSource(read, signal);
   const items = result.items.map(row);
-  const title = query
-    ? `RaiPlay: ${query}`
-    : target?.kind === "guide"
-      ? "RaiPlay Replay"
-      : target?.kind === "live-directory"
-        ? "On now"
-        : (items.find((item) => item.collection?.url === target?.url)
-            ?.collection?.title ?? "RaiPlay");
+  const programme = items.find((item) => item.collection?.url === target?.url);
   const page = {
-    title,
+    title: query
+      ? `RaiPlay: ${query}`
+      : (directory ?? programme?.collection?.title ?? "RaiPlay"),
     items,
     nextCursor: result.nextCursor,
     thumbnail: items[0]?.thumbnail,
@@ -109,9 +106,10 @@ async function programmePage(
   signal?: AbortSignal
 ): Promise<ProviderPage> {
   if (!url) throw new ProviderError("Choose a programme.", 400);
-  const entries = await runtime
-    .runPromise(readProgramme(url).pipe(withPageCache), { signal })
-    .catch(providerFailure(signal));
+  const entries = await readSource(
+    readProgramme(url).pipe(withPageCache),
+    signal
+  );
   if (!entries)
     throw new ProviderError(
       "This RaiPlay programme has more than 500 episodes. Save individual episodes instead.",

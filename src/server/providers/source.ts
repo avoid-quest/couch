@@ -2,6 +2,8 @@ import {
   isSourceError,
   SourceRequestConfig,
   type SourceItem,
+  type SourceError,
+  type SourceServices,
 } from "@avoid.quest/sources";
 import type { SoundCloud } from "@avoid.quest/sources/soundcloud";
 import { Effect } from "effect";
@@ -56,6 +58,12 @@ export const providerFailure =
         );
     }
   };
+
+export const readSource = <Value>(
+  read: Effect.Effect<Value, SourceError, SourceServices>,
+  signal?: AbortSignal,
+  drift?: string
+) => runtime.runPromise(read, { signal }).catch(providerFailure(signal, drift));
 
 function pageUrl(provider: ProviderId, url: string) {
   if (
