@@ -1,6 +1,7 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
+import { Predicate } from "effect";
 import WebSocket from "ws";
 
 import {
@@ -28,16 +29,63 @@ export type NativeCaptureFormat = {
   reportedInputLatencyMs: number;
 };
 
+type Requested = Pick<
+  NativeCaptureFormat,
+  "sampleRate" | "requestedCallbackFrames"
+> & {
+  channelMap?: NativeChannelMap;
+};
+
+function checkFormat(
+  event: Record<string, unknown>,
+  requested: Requested,
+  channelMap: NativeChannelMap
+): asserts event is NativeCaptureFormat {
+  const channels = channelMap.length;
+  if (
+    event.sampleRate !== requested.sampleRate ||
+    event.channels !== channels ||
+    event.format !== "f32le" ||
+    event.requestedCallbackFrames !== requested.requestedCallbackFrames ||
+    event.nominalRate !== requested.sampleRate ||
+    typeof event.ownerHalBufferFrames !== "number" ||
+    !Number.isInteger(event.ownerHalBufferFrames) ||
+    event.ownerHalBufferFrames < 1 ||
+    typeof event.reportedInputLatencyMs !== "number" ||
+    !Number.isFinite(event.reportedInputLatencyMs) ||
+    event.reportedInputLatencyMs < 0
+  )
+    throw new Error("The native input did not prepare the requested format.");
+  if (
+    !Array.isArray(event.channelMap) ||
+    event.channelMap.length !== channels ||
+    event.channelMap.some((channel, index) => channel !== channelMap[index])
+  )
+    throw new Error(
+      "The native input did not select the requested channels. Update Couch and choose the input again."
+    );
+}
+
+const isOtherHeader = (
+  packet: Buffer,
+  frames: number,
+  channels: number,
+  sampleRate: number
+) =>
+  packet.readUInt32LE(0) !== 0x31414343 ||
+  packet[4] !== channels ||
+  packet[5] !== 1 ||
+  packet.readUInt16LE(6) !== 40 ||
+  packet.readUInt32LE(8) !== sampleRate ||
+  frames < 1 ||
+  frames > 4096 ||
+  packet.readUInt32LE(36) !== 0;
+
 export async function prepareNativeCapture(
   child: ChildProcessWithoutNullStreams,
-  requested: Pick<
-    NativeCaptureFormat,
-    "sampleRate" | "requestedCallbackFrames"
-  > & {
-    channelMap?: NativeChannelMap;
-  },
+  requested: Requested,
   failed: (error: Error) => void,
-  observed: (event: Record<string, unknown>) => void = () => {},
+  observed: (event: Record<string, unknown>) => void = () => undefined,
   signal?: AbortSignal
 ) {
   let stopped = false,
@@ -50,7 +98,7 @@ export async function prepareNativeCapture(
     sequence = 0,
     position = 0;
   let pending: Buffer = Buffer.alloc(0);
-  const channelMap = requested.channelMap ?? [0, 1],
+  const channelMap: NativeChannelMap = requested.channelMap ?? [0, 1],
     channels = channelMap.length;
   let stopTimer: ReturnType<typeof setTimeout> | undefined,
     killTimer: ReturnType<typeof setTimeout> | undefined;
@@ -62,10 +110,12 @@ export async function prepareNativeCapture(
       timer: ReturnType<typeof setTimeout>;
     }
   >();
+  // oxlint-disable-next-line promise/avoid-new -- It comes later, and something else waits for it.
   const closed = new Promise<void>((resolve) =>
     child.once("close", () => resolve())
   );
   const wait = (key: string, timeoutMs = 2000) =>
+    // oxlint-disable-next-line promise/avoid-new -- An error while it is set up has to refuse it as well.
     new Promise<Record<string, unknown>>((resolve, reject) => {
       if (stopped) return reject(new Error("Native capture stopped."));
       const timer = setTimeout(() => {
@@ -143,7 +193,9 @@ export async function prepareNativeCapture(
           observed({ event: "diagnostic", message: line.slice(0, 512) });
           continue;
         }
-        const event = JSON.parse(line) as Record<string, unknown>;
+        const event: unknown = JSON.parse(line);
+        if (!Predicate.isObject(event))
+          throw new Error("The native capture status is no object.");
         observed(event);
         if (stopped) continue;
         if (event.event === "end")
@@ -156,7 +208,7 @@ export async function prepareNativeCapture(
           );
         const key =
           event.event === "clock"
-            ? `clock:${event.nonce}`
+            ? `clock:${String(event.nonce)}`
             : String(event.event);
         const entry = waiters.get(key);
         if (!entry) throw new Error("Unexpected native capture response.");
@@ -179,16 +231,7 @@ export async function prepareNativeCapture(
       while (pending.length >= 40) {
         const frames = pending.readUInt32LE(32),
           bytes = 40 + frames * channels * 4;
-        if (
-          pending.readUInt32LE(0) !== 0x31414343 ||
-          pending[4] !== channels ||
-          pending[5] !== 1 ||
-          pending.readUInt16LE(6) !== 40 ||
-          pending.readUInt32LE(8) !== requested.sampleRate ||
-          frames < 1 ||
-          frames > 4096 ||
-          pending.readUInt32LE(36) !== 0
-        )
+        if (isOtherHeader(pending, frames, channels, requested.sampleRate))
           throw new Error("Invalid native PCM format.");
         if (pending.length < bytes) break;
         const packet = pending.subarray(0, bytes);
@@ -214,30 +257,8 @@ export async function prepareNativeCapture(
     }
   });
   try {
-    const event = await ready;
-    if (
-      event.sampleRate !== requested.sampleRate ||
-      event.channels !== channels ||
-      event.format !== "f32le" ||
-      event.requestedCallbackFrames !== requested.requestedCallbackFrames ||
-      event.nominalRate !== requested.sampleRate ||
-      typeof event.ownerHalBufferFrames !== "number" ||
-      !Number.isInteger(event.ownerHalBufferFrames) ||
-      event.ownerHalBufferFrames < 1 ||
-      typeof event.reportedInputLatencyMs !== "number" ||
-      !Number.isFinite(event.reportedInputLatencyMs) ||
-      event.reportedInputLatencyMs < 0
-    )
-      throw new Error("The native input did not prepare the requested format.");
-    if (
-      !Array.isArray(event.channelMap) ||
-      event.channelMap.length !== channels ||
-      event.channelMap.some((channel, index) => channel !== channelMap[index])
-    )
-      throw new Error(
-        "The native input did not select the requested channels. Update Couch and choose the input again."
-      );
-    const format = event as unknown as NativeCaptureFormat;
+    const format = await ready;
+    checkFormat(format, requested, channelMap);
     const clock = async () => {
       const nonce = nextNonce++,
         reply = wait(`clock:${nonce}`);
@@ -286,36 +307,39 @@ export async function prepareNativeCapture(
           connection.on("close", () =>
             fail(new Error("Couch stopped the native capture upload."))
           );
-          await new Promise<void>((resolve, reject) => {
-            const timer = setTimeout(
-              () => reject(new Error("The capture upload could not connect.")),
-              2000
-            );
-            connection.once("open", () => {
-              clearTimeout(timer);
-              resolve();
-            });
-            connection.once("error", () => {
-              clearTimeout(timer);
-              reject(new Error("The capture upload could not connect."));
-            });
-            connection.once("close", () => {
-              clearTimeout(timer);
-              reject(new Error("The capture upload closed."));
-            });
+          const opening = Promise.withResolvers<void>();
+          const connecting = setTimeout(
+            () =>
+              opening.reject(
+                new Error("The capture upload could not connect.")
+              ),
+            2000
+          );
+          connection.once("open", () => {
+            clearTimeout(connecting);
+            opening.resolve();
           });
+          connection.once("error", () => {
+            clearTimeout(connecting);
+            opening.reject(new Error("The capture upload could not connect."));
+          });
+          connection.once("close", () => {
+            clearTimeout(connecting);
+            opening.reject(new Error("The capture upload closed."));
+          });
+          await opening.promise;
           let best = { rttUs: Infinity, offsetUs: 0 };
           for (let i = 0; i < 5; i++) {
             // oxlint-disable-next-line no-await-in-loop -- Each reading of the clock follows the one before it, so that none is held up by another.
             const clientUs = await clock();
-            // oxlint-disable-next-line no-await-in-loop -- Each reading of the clock follows the one before it, so that none is held up by another.
+            // oxlint-disable-next-line no-await-in-loop, promise/avoid-new -- Each reading follows the one before it, and an error while it is set up has to refuse it as well.
             const serverUs = await new Promise<number>((resolve, reject) => {
-              const finish = (error?: Error, value?: number) => {
+              const finish = (answer: Error | number) => {
                 clearTimeout(timer);
                 connection.off("message", message);
                 connection.off("close", disconnected);
-                if (error) reject(error);
-                else resolve(value!);
+                if (answer instanceof Error) reject(answer);
+                else resolve(answer);
               };
               const disconnected = () =>
                 finish(new Error("The capture clock connection closed."));
@@ -326,14 +350,18 @@ export async function prepareNativeCapture(
               );
               const message = (data: WebSocket.RawData) => {
                 try {
-                  const reply = JSON.parse(data.toString());
+                  if (!Buffer.isBuffer(data))
+                    throw new Error("The capture clock sent no text.");
+                  const reply: unknown = JSON.parse(data.toString());
                   if (
+                    !Predicate.isObject(reply) ||
                     reply.type !== "clock" ||
                     reply.clientUs !== clientUs ||
+                    typeof reply.serverUs !== "number" ||
                     !Number.isSafeInteger(reply.serverUs)
                   )
                     throw new Error("Invalid capture clock response.");
-                  finish(undefined, reply.serverUs);
+                  finish(reply.serverUs);
                 } catch {
                   finish(new Error("The capture clock exchange failed."));
                 }
