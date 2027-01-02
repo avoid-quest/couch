@@ -1,18 +1,8 @@
-import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 
-import { present } from "./values.fixture";
+import { jsonIn, replaced, present } from "./values.fixture";
 
 const posted: { ready?: boolean; consumed?: boolean; error?: string }[] = [];
-const scope = globalThis as unknown as {
-  self: { onmessage?: (event: { data: unknown }) => Promise<void> };
-  postMessage: (message: (typeof posted)[number]) => void;
-  WebSocket: unknown;
-};
-const real = {
-  self: scope.self,
-  postMessage: scope.postMessage,
-  WebSocket: scope.WebSocket,
-};
 let connection: Connection;
 class Connection {
   static OPEN = 1;
@@ -27,7 +17,7 @@ class Connection {
   }
   send(data: string | ArrayBuffer) {
     if (typeof data !== "string") return void this.sent.push(data);
-    const { type, clientUs } = JSON.parse(data);
+    const { type, clientUs } = jsonIn<{ type: string; clientUs: number }>(data);
     if (type === "clock")
       queueMicrotask(() =>
         this.onmessage?.({
@@ -37,21 +27,18 @@ class Connection {
   }
   close() {}
 }
-beforeEach(() => {
-  posted.length = 0;
-  Object.assign(scope, {
-    self: {},
-    postMessage: (message: (typeof posted)[number]) => posted.push(message),
-    WebSocket: Connection,
-  });
-});
-afterEach(() => {
-  Object.assign(scope, real);
-});
-
-const send = (data: unknown) => present(scope.self.onmessage)({ data });
 test("a connection that takes nothing for a moment costs only that sound; one that stays full ends the share", async () => {
+  posted.length = 0;
+  const worker: { onmessage?: (event: { data: unknown }) => unknown } = {};
+  using _self = replaced(globalThis, "self", worker);
+  using _post = replaced(
+    globalThis,
+    "postMessage",
+    (message: (typeof posted)[number]) => posted.push(message)
+  );
+  using _socket = replaced(globalThis, "WebSocket", Connection);
   await import("../src/client/session/capture-audio-worker");
+  const send = (data: unknown) => present(worker.onmessage)({ data });
   await send({ url: "ws://couch" });
   expect(posted).toEqual([{ ready: true }]);
   let ms = 1_000;

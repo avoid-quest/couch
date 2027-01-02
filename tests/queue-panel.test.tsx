@@ -1,3 +1,4 @@
+import "./dom.fixture";
 import { expect, test } from "bun:test";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -10,10 +11,8 @@ import {
 import { renderToStaticMarkup } from "react-dom/server";
 
 import type { ClientSessionState } from "../src/client/session/session";
+import { standIn } from "./values.fixture";
 
-globalThis.matchMedia ??= (() => ({
-  matches: false,
-})) as unknown as typeof matchMedia;
 const { QueuePanel } = await import("../src/client/sections/now/QueuePanel");
 const { loadDeviceId } = await import("../src/client/session/device-id");
 await loadDeviceId();
@@ -26,7 +25,7 @@ const entries = (name: string, count: number) =>
   }));
 
 test("a long Up next draws its first rows; all of it, with what follows, on Back from a row's Details", async () => {
-  const state = {
+  const state = standIn<ClientSessionState>({
     queue: [...entries("played", 2), ...entries("waiting", 120)],
     currentEntryId: "played-1",
     autoplay: {
@@ -37,7 +36,7 @@ test("a long Up next draws its first rows; all of it, with what follows, on Back
     },
     player: { status: "playing" },
     activeProfile: { id: "household", name: "Household" },
-  } as unknown as ClientSessionState;
+  });
   const shown = async (returning: boolean) => {
     const history = createMemoryHistory();
     if (returning)

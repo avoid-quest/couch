@@ -5,10 +5,9 @@ import {
   isTrayStatus,
   trayLabelLength,
   type CouchApp,
-  type UpdateAction,
   type UpdateState,
 } from "../src/shared/app-bridge";
-import { statusOf } from "./values.fixture";
+import { statusOf, wrongly } from "./values.fixture";
 
 const state: UpdateState = {
   version: "0.3.0",
@@ -102,7 +101,7 @@ test("malformed actions never reach either native bridge generation", async () =
     { op: "install", version: "" },
     { op: "install", version: "0.3.1;reboot" },
   ]) {
-    await expect(updateApp(app, action as UpdateAction)).rejects.toThrow();
+    await expect(wrongly(updateApp, app, action)).rejects.toThrow();
   }
   expect(calls).toEqual([]);
 });

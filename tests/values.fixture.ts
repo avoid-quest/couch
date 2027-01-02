@@ -18,26 +18,26 @@ import type { RawData } from "ws";
 
 import { present } from "./page.fixture";
 
-export { present };
+export { present, standIn, type Parts } from "./page.fixture";
 
-type Method = (...input: never[]) => unknown;
-export type Parts<Whole> = Whole extends Method
-  ? Whole
-  : Whole extends readonly unknown[]
-    ? number extends Whole["length"]
-      ? readonly Parts<Whole[number]>[]
-      : { [Place in keyof Whole]: Parts<Whole[Place]> }
-    : Whole extends object
-      ? [Extract<Whole[keyof Whole], Method>] extends [never]
-        ? { [Part in keyof Whole]?: Parts<Whole[Part]> }
-        : Whole
-      : Whole;
+export const wrongly = (
+  run: (...given: never[]) => unknown,
+  ...given: unknown[]
+): unknown => Reflect.apply(run, undefined, given);
 
-export function standIn<Whole extends object>(parts: {
-  [Part in keyof Whole]?: Parts<Whole[Part]>;
-}): Whole {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- A stand-in has only what the test is about, and that is the point of it.
-  return parts as Whole;
+export function replaced(on: object, name: string, value: unknown) {
+  const before = Object.getOwnPropertyDescriptor(on, name);
+  Object.defineProperty(on, name, {
+    configurable: true,
+    writable: true,
+    value,
+  });
+  return {
+    [Symbol.dispose]: () => {
+      if (before) Object.defineProperty(on, name, before);
+      else Reflect.deleteProperty(on, name);
+    },
+  };
 }
 
 export const nothing = () => {};
@@ -82,6 +82,15 @@ export const urisIn = (playlist: string) =>
 
 export const urlOf = (asked: RequestInfo | URL) =>
   asked instanceof Request ? asked.url : asked.toString();
+
+export const fetching = (
+  answer: (url: string, init?: RequestInit) => Response | Promise<Response>
+): typeof fetch =>
+  Object.assign(
+    (asked: RequestInfo | URL, init?: RequestInit) =>
+      Promise.try(() => answer(urlOf(asked), init)),
+    { preconnect() {} }
+  );
 
 export function textIn(data: RawData | string) {
   if (typeof data === "string") return data;

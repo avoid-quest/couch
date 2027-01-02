@@ -38,8 +38,8 @@ async function encode(
       "libopus-encoder.wasm.min.wasm": file("libopus-encoder.wasm.min.wasm"),
     },
   });
-  const lib =
-    require("opus-encdec/dist/libopus-encoder.wasm.min.js") as Encoder;
+  // oxlint-disable-next-line typescript/no-unsafe-assignment -- The library has no types.
+  const lib: Encoder = require("opus-encdec/dist/libopus-encoder.wasm.min.js");
   if (!lib.isReady) {
     const ready = Promise.withResolvers<void>();
     lib.onready = ready.resolve;

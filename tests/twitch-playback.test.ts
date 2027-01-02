@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { ExtractionError, UnavailableError } from "../src/server/media-errors";
 import { inspectKitVideo, resolveKitVideo } from "./kit-video.fixture";
-import { urlOf, present } from "./values.fixture";
+import { urlOf, present, jsonIn, fetching } from "./values.fixture";
 
 const TWITCH_MASTER = [
   "#EXTM3U",
@@ -59,9 +59,8 @@ describe("Twitch playback and inspect", () => {
       },
     ],
   } = {}) {
-    const fetchImpl = ((input: RequestInfo | URL, init?: RequestInit) =>
+    const fetchImpl = fetching((url, init) =>
       Promise.try(() => {
-        const url = urlOf(input);
         const headers = new Headers(init?.headers);
         const body =
           init?.body instanceof Uint8Array
@@ -72,9 +71,9 @@ describe("Twitch playback and inspect", () => {
         expect(init?.credentials).toBe("omit");
 
         if (url === "https://gql.twitch.tv/gql") {
-          const payload = JSON.parse(body ?? "{}") as {
+          const payload = jsonIn<{
             query: string;
-          };
+          }>(body ?? "{}");
           if (payload.query.includes("streamPlaybackAccessToken")) {
             return Response.json({
               data: {
@@ -201,7 +200,8 @@ describe("Twitch playback and inspect", () => {
           return Response.json(storyboards);
         }
         throw new Error(`Unexpected Twitch fetch: ${url}`);
-      })) as typeof fetch;
+      })
+    );
     return { fetch: fetchImpl };
   }
 

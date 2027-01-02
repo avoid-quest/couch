@@ -33,13 +33,13 @@ const state = (playbackId: string, station: string) =>
   });
 
 const result = (title: string) => ({
-  programme: {
+  programme: standIn<RadioProgrammeDetails>({
     title,
     stationId: title,
     provider: "xmltv",
     sampledAt: 0,
     expiresAt: 1000,
-  } as RadioProgrammeDetails,
+  }),
   retryAt: 1000,
 });
 test("independent playbacks survive other station switches, discard late results, and clear metadata at expiry", async () => {

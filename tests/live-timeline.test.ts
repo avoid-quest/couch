@@ -44,6 +44,7 @@ function play(sent: Sent[], frames: number) {
       left.subarray(frame, frame + quantum),
       right.subarray(frame, frame + quantum),
     ];
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- The browser hands over Float32Arrays. These are finer, as their rounding would count as a jump here.
     timeline.render(frame, output as unknown as Float32Array[]);
     addStats(stats, timeline.takeStats());
   }

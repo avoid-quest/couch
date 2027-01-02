@@ -13,6 +13,7 @@ import {
   waitingForTap,
 } from "../src/client/toasts";
 import type { SessionState } from "../src/shared/protocol";
+import { standIn } from "./values.fixture";
 
 beforeEach(() => {
   jest.useFakeTimers({ now: 0 });
@@ -96,9 +97,9 @@ test("a line stays while somebody points at it, for the rest of its time", () =>
 });
 
 const state = (running?: true) =>
-  ({
+  standIn<SessionState>({
     playbacks: [{ id: "film", running, outputs: [] }],
-  }) as unknown as SessionState;
+  });
 test("an Undo ends when it can't be done any more, not because the page looks at another device", () => {
   undoable("Stopped here", nothing, {
     stands: ({ playbacks }) => !playbacks?.[0]?.running,

@@ -205,7 +205,8 @@ test("a page that doesn't answer this time can be tried again; a refused page ca
     const error = await answers(fetch);
     expect(error).toBeInstanceOf(ExtractionError);
     expect(error).not.toBeInstanceOf(UnavailableError);
-    expect((error as Error).message).toBe(
+    expect(error).toHaveProperty(
+      "message",
       "The website didn't answer. Try again shortly."
     );
     await expect(inspectOtherSite(url)).rejects.not.toBeInstanceOf(

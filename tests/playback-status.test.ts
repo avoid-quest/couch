@@ -149,9 +149,10 @@ test("an unseekable live stream or station pauses and resumes, as anything with 
   }
 });
 
+type Shown = NonNullable<Parameters<typeof playbackStatus>[0]>;
 const line = (error: string) =>
   statusLine(
-    playbackStatus({ player: { status: "error", error } } as never, true)
+    playbackStatus(standIn<Shown>({ player: { status: "error", error } }), true)
   );
 test("the bar's one line says why something can't play, not only that", () => {
   expect(line("This is copy-protected, so Couch can't play it.")).toBe(
@@ -161,6 +162,8 @@ test("the bar's one line says why something can't play, not only that", () => {
     "The website refused to send this"
   );
   expect(
-    statusLine(playbackStatus({ player: { status: "playing" } } as never, true))
+    statusLine(
+      playbackStatus(standIn<Shown>({ player: { status: "playing" } }), true)
+    )
   ).toBe("");
 });

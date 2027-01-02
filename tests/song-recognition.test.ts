@@ -118,7 +118,9 @@ test("provider bodies are bounded and private errors are kept out of responses",
       throw new Error("Expected provider error");
     } catch (error) {
       expect(error).toBeInstanceOf(SongRecognitionError);
-      expect((error as Error).message).not.toContain("private");
+      expect(error).toMatchObject({
+        message: expect.not.stringContaining("private"),
+      });
     }
   }
 });

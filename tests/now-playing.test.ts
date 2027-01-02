@@ -61,9 +61,9 @@ async function page(userAgent: string) {
     },
   });
   const path = `../src/client/session/now-playing.ts?page=${pages++}`;
-  const player = (await import(
-    path
-  )) as typeof import("../src/client/session/now-playing");
+  // oxlint-disable-next-line typescript/no-unsafe-assignment -- Each page loads it anew, and an address like this has no type.
+  const player: typeof import("../src/client/session/now-playing") =
+    await import(path);
   const { setTimeout, clearTimeout } = globalThis;
   const timers = new Map<number, { at: number; run: () => void }>();
   let now = 0,

@@ -157,7 +157,7 @@ testLinux(
     pipeWire(2);
     present(createLiveOutput(commandLine, system())).opens(page);
     expect(switches.get("audio-buffer-size")).toBe("128");
-    const [end] = present(later.mock.calls.at(-1)) as unknown as [() => void];
+    const [end] = present(later.mock.calls.at(-1));
     end();
     expect(switches.get("audio-buffer-size")).toBe("0");
   }

@@ -33,12 +33,11 @@ import {
   find,
   network,
   press,
-  replaced,
   shown,
   strike,
   until,
 } from "./drawn.fixture";
-import { present, standIn } from "./values.fixture";
+import { present, standIn, replaced } from "./values.fixture";
 
 await loadDeviceId();
 const here = deviceId();
@@ -541,15 +540,22 @@ test("the page holds its place for Live and for a Playback that sounds here, and
 
 test("Live owns Media Session without a queued item, its controls do nothing, and ordinary playback is restored", async () => {
   const handlers = new Map<string, MediaSessionActionHandler | null>();
-  const mediaSession = {
-    metadata: null as MediaMetadata | null,
-    playbackState: "none",
-    position: undefined as MediaPositionState | undefined,
+  const mediaSession: {
+    metadata: MediaMetadata | null;
+    playbackState: string;
+    position?: MediaPositionState;
     setActionHandler: (
       action: string,
       handler: MediaSessionActionHandler | null
-    ) => handlers.set(action, handler),
-    setPositionState(position?: MediaPositionState) {
+    ) => void;
+    setPositionState: (position?: MediaPositionState) => void;
+  } = {
+    metadata: null,
+    playbackState: "none",
+    setActionHandler: (action, handler) => {
+      handlers.set(action, handler);
+    },
+    setPositionState(position) {
       this.position = position;
     },
   };

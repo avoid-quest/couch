@@ -1,5 +1,7 @@
 import { expect, mock, test } from "bun:test";
 
+import { standIn } from "./values.fixture";
+
 const heard: unknown[][] = [];
 const toasts: string[] = [];
 let isOffline = false,
@@ -142,7 +144,7 @@ test("the player doesn't load ahead while there is a Live, and does once it has 
   isOffline = false;
 });
 
-const place = () => ({ shows: 0 }) as HTMLElement & { shows: number };
+const place = () => standIn<HTMLElement & { shows: number }>({ shows: 0 });
 test("the picture shows once the player is there, also at a later try, and never where it left", async () => {
   const [first, second, third] = [place(), place(), place()];
   isOffline = true;

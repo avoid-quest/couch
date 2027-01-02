@@ -24,7 +24,7 @@ import type {
   Output,
   PlaybackSummary,
 } from "../src/shared/protocol";
-import { present } from "./values.fixture";
+import { present, standIn } from "./values.fixture";
 
 const here = "here";
 const shared = { audio: true, video: true };
@@ -83,7 +83,7 @@ function session({
     outputs,
     ...film,
   };
-  return {
+  return standIn<ClientSessionState>({
     queue: [{ id: "e", title: "Montalbano", source: "x" }],
     currentEntryId: "e",
     playback: "film",
@@ -93,14 +93,12 @@ function session({
     player: {
       playbackId: "p",
       status: "playing",
-      position: 0,
-      duration: null,
       volume: 50,
       seekable: false,
       error: null,
     },
     ...rest,
-  } as ClientSessionState;
+  });
 }
 const rows = (state: ClientSessionState) => picker(state, { here }).rows;
 const row = (state: ClientSessionState, id: string) =>

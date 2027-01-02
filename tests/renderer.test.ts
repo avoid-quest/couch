@@ -1,6 +1,7 @@
 import { beforeEach, expect, mock, spyOn, test } from "bun:test";
 
 import { AudioPlaybackError } from "@avoid.quest/media";
+import { effect } from "@avoid.quest/media/opendaw";
 import * as kit from "@avoid.quest/media/player";
 import { AudioScheduler } from "@sendspin/sendspin-js";
 import { Effect } from "effect";
@@ -9,7 +10,7 @@ import { parsePlayer } from "../src/server/validation";
 import type { PlaybackCommand, PlayerState } from "../src/shared/protocol";
 import { heldBack } from "../src/shared/tone";
 import { sendspinVolume } from "../src/shared/volume";
-import { present, storageIn } from "./values.fixture";
+import { present, storageIn, standIn } from "./values.fixture";
 
 type Item = { id: string; load: Load; stream?: MediaStream };
 type Load = Extract<PlaybackCommand, { type: "load" }>;
@@ -46,14 +47,14 @@ const quiet: Heard = {
   url: undefined,
   without: [],
 };
-const player = {
+const player: kit.Player<Item> = standIn<kit.Player<Item>>({
   get mix() {
     return mix;
   },
   get state() {
     return state;
   },
-  change(next: typeof mix | ((now: typeof mix) => typeof mix)) {
+  change(next) {
     mix = typeof next === "function" ? next(mix) : next;
     const { playback } = mix.channels;
     const { queue, source } = playback ?? {},
@@ -66,9 +67,9 @@ const player = {
     if (!playback) state = { ...state, channels: {} };
     else if (!state.channels.playback) says({});
     asked.push(playback ? "mix" : "none");
-    options.onChange?.(player as unknown as kit.Player<Item>);
+    options.onChange?.(player);
   },
-  set: (address: kit.Address, value: number) =>
+  set: <At extends kit.Address>(address: At, value: kit.ValueAt<At>) =>
     player.change((now) => kit.set(now, address, value)),
   play: () => {
     asked.push("play");
@@ -91,11 +92,11 @@ const player = {
   time: () => time,
   loaded: () => time + 10,
   show: () => () => {},
-};
+});
 const says = (changes: Partial<Heard>) => {
   const before = state.channels.playback ?? quiet;
   state = { ...state, channels: { playback: { ...before, ...changes } } };
-  options.onChange?.(player as unknown as kit.Player<Item>);
+  options.onChange?.(player);
 };
 
 let shared: { position: number; speed: number } | null = null;
@@ -145,11 +146,21 @@ const load = (changes: Partial<Load> = {}) =>
     ...changes,
   });
 const tell = (command: Record<string, unknown>) =>
-  renderer.play({ playbackId: "playback", ...command } as PlaybackCommand);
-const address = () =>
-  Effect.runSync(
-    options.resolve(present(present(channel()).source), false)
-  ) as kit.ResolvedSource;
+  renderer.play(
+    standIn<PlaybackCommand>({ playbackId: "playback", ...command })
+  );
+const resolved = () =>
+  Effect.runSync(options.resolve(present(present(channel()).source), false));
+const address = (): kit.ResolvedSource => {
+  const given = resolved();
+  if (
+    typeof given === "string" ||
+    given instanceof MediaStream ||
+    "input" in given
+  )
+    throw new Error("This is no address.");
+  return given;
+};
 const plays = {
   duration: 60,
   paused: false,
@@ -445,16 +456,20 @@ test("a lone Device plays volume v at gain v/100", () => {
   }
 });
 
+type Scheduling = ConstructorParameters<typeof AudioScheduler>[0];
 const sdkGain = (volume: number) => {
   const gainNode = { gain: { value: Number.NaN } };
-  const scheduler = {
-    gainNode,
-    stateManager: { volume, muted: false },
-    useHardwareVolume: false,
-  };
-  AudioScheduler.prototype.updateVolume.call(
-    scheduler as unknown as AudioScheduler
+  const scheduler = new AudioScheduler(
+    standIn<Scheduling>({
+      stateManager: standIn<Scheduling["stateManager"]>({
+        volume,
+        muted: false,
+      }),
+      useHardwareVolume: false,
+    })
   );
+  Object.assign(scheduler, { gainNode });
+  scheduler.updateVolume();
   return gainNode.gain.value;
 };
 const dB = (gain: number, wanted: number) =>
@@ -748,9 +763,9 @@ const effects = () =>
   );
 test("the compressor comes before FX, and neither is asked for where the sound plays elsewhere", () => {
   const fx = {
-    effects: [{ enabled: true, id: "echo", type: "Delay" }],
+    effects: [effect("Delay", "echo")],
     enabled: true,
-  } as unknown as Load["fx"];
+  };
   load({ compressor, fx });
   expect(effects()).toEqual(["nativeCompressor", "Delay"]);
   tell({ settings: { effects: [], enabled: false }, type: "fx" });
@@ -780,10 +795,7 @@ test("a volume held back for Bass and Treble always rises, and leaves room for a
 });
 
 const bands = () =>
-  channel()?.effects?.map((effect) => [
-    effect.type,
-    "gain" in effect && effect.gain,
-  ]);
+  channel()?.effects?.map((one) => [one.type, "gain" in one && one.gain]);
 test("Bass and Treble are the last thing a Device that plays by itself does to the sound", () => {
   load({ compressor, tone: { bass: 3, treble: -2 } });
   expect(bands()?.slice(1)).toEqual([
@@ -799,8 +811,7 @@ test("Bass and Treble are the last thing a Device that plays by itself does to t
 });
 
 test("Pause silences what FX still ring with, whoever paused, and Play is heard from its start", () => {
-  const effect = { enabled: true, id: "echo", type: "Delay" };
-  load({ fx: { enabled: true, effects: [effect] } as unknown as Load["fx"] });
+  load({ fx: { enabled: true, effects: [effect("Delay", "echo")] } });
   says(plays);
   expect(channel()?.muted).toBe(false);
   says({ paused: true, status: "paused" });
@@ -1067,20 +1078,22 @@ test("trouble that the player still gets over is no error to Core", () => {
   expect(last()).toMatchObject({ error: null, status: "playing" });
 });
 
-type FakeTrack = { id: string; kind: string; label: string };
-class FakeStream {
-  constructor(readonly tracks: FakeTrack[]) {}
+class FakeStream implements Pick<MediaStream, "getTracks"> {
+  readonly #tracks: MediaStreamTrack[];
+  constructor(tracks: MediaStreamTrack[]) {
+    this.#tracks = tracks;
+  }
   getTracks() {
-    return this.tracks;
+    return this.#tracks;
   }
 }
 Object.assign(globalThis, { MediaStream: FakeStream });
 
 test("a capture gets each set of its tracks, and its errors can't damage what replaced it", () => {
-  const kinds = (stream: unknown) =>
-    (stream as FakeStream).getTracks().map(({ kind }) => kind);
-  const tracks: FakeTrack[] = [];
-  const stream = new FakeStream(tracks) as unknown as MediaStream;
+  const kinds = (given: unknown) =>
+    given instanceof FakeStream && given.getTracks().map(({ kind }) => kind);
+  const tracks: MediaStreamTrack[] = [];
+  const stream = standIn<MediaStream>(new FakeStream(tracks));
   const output = { picture: true, sound: true, volume: 75 };
   const capture: Load = {
     liveOutput: output,
@@ -1094,10 +1107,10 @@ test("a capture gets each set of its tracks, and its errors can't damage what re
   expect(mix.outputs?.main?.volume).toBe(0.75);
   expect(localMedia("live")).toBeNull();
   const empty = channel()?.source;
-  tracks.push({ id: "v", kind: "video", label: "" });
+  tracks.push(standIn<MediaStreamTrack>({ id: "v", kind: "video", label: "" }));
   renderer.streamChanged("live", stream);
   expect(channel()?.source).not.toEqual(empty);
-  expect(kinds(address())).toEqual(["video"]);
+  expect(kinds(resolved())).toEqual(["video"]);
   says({ paused: false, status: "playing" });
   expect(last()).toMatchObject({
     duration: null,
@@ -1109,7 +1122,7 @@ test("a capture gets each set of its tracks, and its errors can't damage what re
   expect(asked).toEqual([]);
   renderer.streamChanged("live", stream, "connection failed");
   expect(last()).toMatchObject({ error: "connection failed", status: "error" });
-  renderer.attachStream(capture, new FakeStream([]) as unknown as MediaStream);
+  renderer.attachStream(capture, standIn<MediaStream>(new FakeStream([])));
   renderer.streamChanged("live", stream, "stale failure");
   expect(last()?.error).toBeNull();
 });

@@ -15,7 +15,9 @@ import {
   type RadioGuide,
   type RadioProgrammeDetails,
 } from "../src/shared/radio";
-import { present } from "./values.fixture";
+import { present, standIn } from "./values.fixture";
+
+type Asked = Parameters<ReturnType<typeof createRadioGuides>["get"]>;
 
 const playlist = readFileSync(
   new URL("./fixtures/radio/community.m3u", import.meta.url),
@@ -320,12 +322,14 @@ test("guide reads share cache and retry-after, restrict redirects, and explicitl
         return new Response(xml);
       }),
   });
-  const source = {
+  const source = standIn<Asked[0]>({
     id: "source",
     url: "https://community.example/list",
     discoveredGuideUrl: "https://community.example/guide.xml",
-  } as never;
-  const stations = [{ id: "station", tvgId: "community.main" }] as never;
+  });
+  const stations = [
+    standIn<Asked[1][number]>({ id: "station", tvgId: "community.main" }),
+  ];
   await Promise.all([hub.get(source, stations), hub.get(source, stations)]);
   expect(calls).toBe(1);
   clock += 60_000;
@@ -337,18 +341,12 @@ test("guide reads share cache and retry-after, restrict redirects, and explicitl
   expect(calls).toBe(2);
   mode = "ok";
   const explicit = await hub.get(
-    {
-      ...(source as object),
-      guideUrl: "https://another.example/guide.xml",
-    } as never,
+    { ...source, guideUrl: "https://another.example/guide.xml" },
     stations
   );
   expect(explicit.programmes.get("station")).toHaveLength(2);
   await hub.get(
-    {
-      ...(source as object),
-      guideUrl: "https://another.example/guide.xml",
-    } as never,
+    { ...source, guideUrl: "https://another.example/guide.xml" },
     stations
   );
   expect(calls).toBe(3);
@@ -368,12 +366,14 @@ test("a guide read that failed without the network is read again as soon as it i
         return new Response(xml);
       }),
   });
-  const source = {
+  const source = standIn<Asked[0]>({
     id: "source",
     url: "https://community.example/list",
     discoveredGuideUrl: "https://community.example/guide.xml",
-  } as never;
-  const stations = [{ id: "station", tvgId: "community.main" }] as never;
+  });
+  const stations = [
+    standIn<Asked[1][number]>({ id: "station", tvgId: "community.main" }),
+  ];
   const { programmes } = await hub.get(source, stations);
   expect(programmes.size).toBe(0);
   online = true;

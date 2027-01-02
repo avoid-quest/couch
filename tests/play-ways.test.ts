@@ -12,7 +12,7 @@ import {
   tickedOutputs,
 } from "../src/client/session/play-ways";
 import type { ClientSessionState } from "../src/client/session/session";
-import { present } from "./values.fixture";
+import { present, standIn } from "./values.fixture";
 
 const device = (id: string, name: string, audio = true, video = true) => ({
   id,
@@ -23,7 +23,7 @@ const device = (id: string, name: string, audio = true, video = true) => ({
   sharing: { audio, video },
 });
 const state = (changes: Partial<ClientSessionState> = {}) =>
-  ({
+  standIn<ClientSessionState>({
     devices: [
       device("tv", "Living room TV"),
       device("kitchen", "Kitchen speaker", true, false),
@@ -42,7 +42,7 @@ const state = (changes: Partial<ClientSessionState> = {}) =>
       },
     ],
     ...changes,
-  }) as ClientSessionState;
+  });
 
 test("Play starts on every Device that plays along where it goes, that one first", () => {
   expect(playPlace(state({ playsOn: { deviceId: "phone" } }), "phone")).toEqual(
@@ -66,24 +66,23 @@ test("a Live source's audience isn't where Play starts", () => {
         title: "The gig",
         status: "playing",
         mode: "live",
+        plays: "sound",
         outputs: ["tv", "phone"].map((deviceId) => ({
           deviceId,
           picture: false,
           sound: true,
         })),
       },
-    ] as ClientSessionState["playbacks"],
+    ],
   });
   expect(playPlace(live, "phone")).toEqual(["phone"]);
 });
 
 test("Several devices names what each plays there, the one with the picture first", () => {
   const devices = playDevices(state(), "phone", "this phone");
-  const [phone, tv, kitchen] = devices as [
-    (typeof devices)[0],
-    (typeof devices)[0],
-    (typeof devices)[0],
-  ];
+  const phone = present(devices[0]),
+    tv = present(devices[1]),
+    kitchen = present(devices[2]);
   let ticks = tickDevice(tickDevice(tickDevice(new Map(), phone), tv), kitchen);
   ticks = tickChannel(tickChannel(ticks, "phone", "picture"), "tv", "sound");
   expect(tickedOutputs(ticks, devices, true)).toEqual([

@@ -7,14 +7,14 @@ import {
 } from "../src/client/session/player-control";
 import type { SessionGateValue } from "../src/client/session/session-context";
 import type { Action } from "../src/shared/protocol";
-import { present } from "./values.fixture";
+import { present, standIn } from "./values.fixture";
 
 const tvB = "b".repeat(43),
   tvA = "a".repeat(43);
 
 function fixture() {
   const calls: { action: Action; target?: string }[] = [];
-  const session = {
+  const session = standIn<SessionGateValue>({
     connected: true,
     state: {
       controlling: tvB,
@@ -39,8 +39,9 @@ function fixture() {
     command: (action: Action, target?: string) =>
       Promise.try(() => {
         calls.push({ action, target });
+        return undefined;
       }),
-  } as unknown as SessionGateValue;
+  });
   return { session, calls };
 }
 

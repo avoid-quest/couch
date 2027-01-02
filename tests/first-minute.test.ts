@@ -209,7 +209,7 @@ test.each(knownAlready)(
 test("the first station is an ordinary Play, so it chooses no place, and the other device joins it", async () => {
   const sent: unknown[] = [];
   const keep = (...args: unknown[]) => Promise.resolve(sent.push(args) > 0);
-  const station = { id: "station" } as RadioStation;
+  const station = standIn<RadioStation>({ id: "station" });
   await playStation(station, device("tv"), { enqueueRadio: keep, run: keep });
   expect(sent).toEqual([
     [station, true],

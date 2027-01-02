@@ -4,7 +4,7 @@ import { addStats, noStats } from "@avoid.quest/media/sync";
 
 import * as hiding from "../src/client/session/live-hider";
 import { createLiveSources } from "../src/client/session/live-sources";
-import { present } from "./values.fixture";
+import { present, standIn, replaced } from "./values.fixture";
 
 const { createLiveHider } = hiding;
 const ms = 48;
@@ -776,6 +776,9 @@ test("a stream that ends, or starts anew, doesn't click", () => {
   expect(bend(sound, 24_000)).toBeLessThan(2 * notesBend);
 });
 
+const clocks: {
+  setTimeout: (run: () => void, afterMs?: number) => unknown;
+} = globalThis;
 function playSources(
   chunks: { frame: number; at: number }[],
   timerLateMs: () => number,
@@ -788,11 +791,11 @@ function playSources(
   seenAgain = -1
 ) {
   const context = {
-    state: "running",
+    state: "running" as const,
     sampleRate: 48_000,
     baseLatency: 4 / 1000,
     now: 0,
-    works: [] as number[],
+    works: new Array<number>(),
     get currentTime() {
       const { now } = this;
       this.now += (this.works.shift() ?? 0) / 1000;
@@ -896,21 +899,16 @@ function playSources(
       );
     }
   }
-  const nodes = globalThis as { AudioBufferSourceNode?: unknown },
-    before = nodes.AudioBufferSourceNode;
-  nodes.AudioBufferSourceNode = Source;
+  using _nodes = replaced(globalThis, "AudioBufferSourceNode", Source);
   let timer: { run: () => void; at: number } | undefined;
   const spies = [
-    spyOn(globalThis, "setTimeout").mockImplementation(((
-      run: () => void,
-      afterMs: number
-    ) => {
+    spyOn(clocks, "setTimeout").mockImplementation((run, afterMs = 0) => {
       timer = {
         run,
         at: context.currentTime * 48_000 + (afterMs + timerLateMs()) * ms,
       };
       return timer;
-    }) as unknown as typeof setTimeout),
+    }),
     spyOn(globalThis, "clearTimeout").mockImplementation(
       () => void (timer = undefined)
     ),
@@ -927,7 +925,7 @@ function playSources(
   ];
   try {
     const create = firefox ?? createLiveSources,
-      sources = create(context as unknown as AudioContext, {} as AudioNode),
+      sources = create(standIn<AudioContext>(context), standIn<AudioNode>({})),
       given: ReturnType<typeof chunkAt>[] = [];
     for (const [index, { frame, at }] of chunks.entries()) {
       while (timer && timer.at < at) {
@@ -968,7 +966,6 @@ function playSources(
     ).length;
   } finally {
     for (const spy of spies) spy.mockRestore();
-    nodes.AudioBufferSourceNode = before;
   }
   playTo(length);
   const starts = started.length;

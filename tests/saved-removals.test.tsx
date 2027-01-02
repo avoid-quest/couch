@@ -15,7 +15,7 @@ import {
 } from "../src/client/toasts";
 import { createSaved } from "../src/server/saved";
 import type { ForLaterItem } from "../src/shared/for-later";
-import { standIn } from "./values.fixture";
+import { standIn, fetching } from "./values.fixture";
 
 const session = standIn<SessionGateValue>({
   offerUndo: (text, undo, limits: UndoLimits = {}) =>
@@ -56,14 +56,16 @@ function page(ids: string[]) {
       continue: none,
     },
   });
-  network.mockImplementation((async (input: string, init?: RequestInit) => {
-    const lost = loses;
-    loses = undefined;
-    if (lost === "request") throw new TypeError("Failed to fetch");
-    const answer = await saved.handle(new Request(input, init));
-    if (lost === "answer") throw new TypeError("Failed to fetch");
-    return answer;
-  }) as typeof fetch);
+  network.mockImplementation(
+    fetching(async (input: string, init?: RequestInit) => {
+      const lost = loses;
+      loses = undefined;
+      if (lost === "request") throw new TypeError("Failed to fetch");
+      const answer = await saved.handle(new Request(input, init));
+      if (lost === "answer") throw new TypeError("Failed to fetch");
+      return answer;
+    })
+  );
   let removals!: ReturnType<typeof useRemovals>;
   function Screen() {
     removals = useRemovals({ origin: "http://couch.test", token: "test" });

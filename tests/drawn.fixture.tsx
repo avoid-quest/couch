@@ -31,21 +31,6 @@ const { createRoot } = await import("react-dom/client");
 
 export { pageWidth } from "./dom.fixture";
 
-export function replaced(on: object, name: string, value: unknown) {
-  const before = Object.getOwnPropertyDescriptor(on, name);
-  Object.defineProperty(on, name, {
-    configurable: true,
-    writable: true,
-    value,
-  });
-  return {
-    [Symbol.dispose]: () => {
-      if (before) Object.defineProperty(on, name, before);
-      else Reflect.deleteProperty(on, name);
-    },
-  };
-}
-
 type Places = Record<string, number>;
 type Core = {
   "GET /api/for-later": { items: ForLaterItem[]; places: Places };

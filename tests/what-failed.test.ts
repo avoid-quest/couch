@@ -8,6 +8,7 @@ import {
   wasAnswered,
 } from "../src/client/session/what-failed";
 import type { Action, QueueEntry, SessionState } from "../src/shared/protocol";
+import { standIn } from "./values.fixture";
 
 const entry = (id: string): QueueEntry => ({
   id,
@@ -15,13 +16,13 @@ const entry = (id: string): QueueEntry => ({
   source: `https://example.com/${id}`,
 });
 const state = (playbackId: string, current = "film") =>
-  ({
+  standIn<SessionState>({
     queue: [entry("film"), entry("song")],
     currentEntryId: current,
     playback: "room",
     playbacks: [{ id: "room" }],
     player: { playbackId },
-  }) as unknown as SessionState;
+  });
 const refused = new Error("Kitchen is offline.");
 const silent = new UnansweredError("Couch didn't answer.");
 const list: Action = {
@@ -71,10 +72,10 @@ test("Try again never reaches what plays by now instead of what was meant", () =
 });
 
 const kitchen = (playing: string) =>
-  ({
+  standIn<SessionState>({
     ...state("a"),
     playbacks: [{ id: "kitchen", playing }],
-  }) as SessionState;
+  });
 test("Try again on another device's Pause means its song, and goes once the next one plays there", () => {
   for (const action of [
     { type: "pause", playbackId: "kitchen", paused: true },

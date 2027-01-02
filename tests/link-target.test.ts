@@ -16,7 +16,7 @@ import {
   spotifyLink,
 } from "../src/shared/providers";
 import { renderHook } from "./hook.fixture";
-import { nothing } from "./values.fixture";
+import { nothing, standIn } from "./values.fixture";
 
 test("a pasted link classifies from its URL alone", () => {
   const cases: [string, ReturnType<typeof linkTarget>][] = [
@@ -210,7 +210,7 @@ test("a pasted video's title is read from its own page: without its list, or wit
   ).toBe("https://www.raiplay.it/video/2024/01/Blob-abc.html");
 });
 
-const item = (live: boolean) => ({ live }) as ProviderItem;
+const item = (live: boolean) => standIn<ProviderItem>({ live });
 test("a pasted Twitch channel plays while its page marks it live; a directory or a category is no channel", () => {
   expect(twitchChannelLogin("https://www.twitch.tv/NTS_Radio/")).toBe(
     "nts_radio"
@@ -238,7 +238,7 @@ test("a station's link pressed before its source answers opens once it does, unl
         opened.push(found ?? `page of ${url}`)
       );
     },
-    { url: "nts" } as Link
+    standIn<Link>({ url: "nts" })
   );
   act(() => press());
   expect(opened).toEqual([]);
