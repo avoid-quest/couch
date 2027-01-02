@@ -29,6 +29,8 @@ export function readNativeInput(
     opening: Promise<Producer> | undefined,
     uploadId: string | undefined,
     uploadUrl: string | undefined;
+  let usedFrames = bufferFrames,
+    usedChannels = channelMap;
   let muted = false,
     stopped = false,
     serial: Promise<unknown> = Promise.resolve();
@@ -36,17 +38,21 @@ export function readNativeInput(
     sampleRate: next.format.sampleRate,
     channels: next.format.channels,
     native: {
-      requestedFrames: bufferFrames,
+      requestedFrames: usedFrames,
       reportedFrames: next.format.ownerHalBufferFrames,
       inputLatencyMs: next.format.reportedInputLatencyMs,
       inputChannels: input.channels,
       channelMap: next.format.channelMap,
     },
   });
+  const open = () => {
+    if (!producer) throw new Error("The native input has closed.");
+    return producer;
+  };
   const prepare = async (): Promise<AudioCaptureFormat> => {
     if (stopped || signal.aborted)
       throw new Error("Audio capture was canceled.");
-    if (!isNativeChannelMap(channelMap, input.channels))
+    if (!isNativeChannelMap(usedChannels, input.channels))
       throw new Error(
         "Choose an available channel or stereo pair for this native input."
       );
@@ -56,22 +62,27 @@ export function readNativeInput(
         input.name,
         input.uid,
         String(sampleRate),
-        String(bufferFrames),
+        String(usedFrames),
         "0",
         "--channels",
-        channelMap.map((channel) => channel + 1).join(","),
+        usedChannels.map((channel) => channel + 1).join(","),
         ...(setDeviceRate ? ["--set-rate"] : []),
       ],
       { stdio: ["pipe", "pipe", "pipe"] }
     );
     const pending = (opening = prepareNativeCapture(
       child,
-      { sampleRate, requestedCallbackFrames: bufferFrames, channelMap },
+      {
+        sampleRate,
+        requestedCallbackFrames: usedFrames,
+        channelMap: usedChannels,
+      },
       (error) => {
         if (!stopped && !signal.aborted) failed(error.message, uploadId);
       },
       (event) => {
         if (event.event === "end" || event.event === "ready")
+          // oxlint-disable-next-line no-console -- The app pipes what this process prints into couch.log.
           console.info("Native audio capture", event);
       },
       canceled
@@ -105,7 +116,7 @@ export function readNativeInput(
       if (pending)
         await pending.then(
           (value) => value.stop(),
-          () => {}
+          () => undefined
         );
     },
     command(action: LiveAudioAction): Promise<AudioCaptureFormat | undefined> {
@@ -120,12 +131,12 @@ export function readNativeInput(
           uploadId = action.uploadId;
           uploadUrl = action.url;
           try {
-            await producer!.upload(action.url);
+            await open().upload(action.url);
           } catch (error) {
             await stopUpload();
             throw error;
           }
-          return formatOf(producer!);
+          return formatOf(open());
         } else if (action.op === "buffer" || action.op === "channels") {
           if (
             action.op === "channels" &&
@@ -138,18 +149,18 @@ export function readNativeInput(
             url = uploadUrl,
             old = producer;
           producer = undefined;
-          if (action.op === "buffer") bufferFrames = action.bufferFrames;
-          else channelMap = [...action.channelMap];
+          if (action.op === "buffer") usedFrames = action.bufferFrames;
+          else usedChannels = [...action.channelMap];
           await old?.stop();
           const format = await prepare();
           if (resume && url && uploadId === resume) {
             try {
-              await producer!.upload(url);
+              await open().upload(url);
             } catch (error) {
               await stopUpload();
               throw error;
             }
-            return formatOf(producer!);
+            return formatOf(open());
           }
           return format;
         } else if (action.op === "stop-upload" && uploadId === action.uploadId)
@@ -160,7 +171,7 @@ export function readNativeInput(
         }
         return undefined;
       });
-      serial = next.catch(() => {});
+      serial = next.catch(() => undefined);
       return next;
     },
   };
@@ -222,12 +233,13 @@ if (parent) {
       aborted.abort();
       return;
     }
+    if (!reader) throw new Error("No native input was opened in this process.");
     const run =
       data.type === "prepare"
-        ? reader!.prepare()
+        ? reader.prepare()
         : data.type === "stop"
-          ? reader!.stop()
-          : reader!.command(data.action);
+          ? reader.stop()
+          : reader.command(data.action);
     run.then(
       (value) =>
         parent.postMessage({
