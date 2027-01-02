@@ -261,7 +261,7 @@ function PlaylistStatus({
   loadError: Error | null;
   isGone: boolean;
   mutationError: Error | null;
-  onRetry: () => void;
+  onRetry: () => unknown;
 }) {
   return (
     <>
@@ -380,7 +380,7 @@ export function PlaylistPage({
         loadError={loadError}
         isGone={isGone}
         mutationError={mutation.error}
-        onRetry={() => void detail.refetch()}
+        onRetry={detail.refetch}
       />
       {playlist && (
         <PlaylistEntries

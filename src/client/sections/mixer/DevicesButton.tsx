@@ -1,6 +1,6 @@
 import { Button, SheetClose, lazyPart, useIsDesktop } from "@avoid.quest/ui";
 import { SlidersVertical, X } from "lucide-react";
-import { useContext, useRef, useState, type RefObject } from "react";
+import { useContext, useRef, useState } from "react";
 
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { LoadBoundary } from "@/components/LoadBoundary";
@@ -84,39 +84,21 @@ function Playing({
   );
 }
 
-function DevicesTrigger({
-  button,
+function DevicesTriggerContent({
   state,
   id,
   place,
   label,
   isSign,
-  className,
 }: {
-  button: RefObject<HTMLButtonElement | null>;
   state: ClientSessionState;
   id?: string;
   place: string;
   label?: string;
   isSign: boolean;
-  className?: string;
 }) {
   return (
-    <Button
-      ref={button}
-      variant={label ? "secondary" : "ghost"}
-      size={isSign ? "icon" : "default"}
-      className={cn(
-        "min-w-0",
-        // oxlint-disable-next-line shadcn/no-restyle -- Its name lines up with the signs beside it.
-        !label && !isSign && "max-w-52 px-2.5",
-        className
-      )}
-      aria-label={`Devices: ${place}`}
-      title={`Devices: ${place}`}
-      onPointerEnter={Mixer.preload}
-      onFocus={Mixer.preload}
-    >
+    <>
       {isSign ? (
         <SlidersVertical aria-hidden="true" />
       ) : (
@@ -125,9 +107,27 @@ function DevicesTrigger({
         />
       )}
       {!isSign && <span className="truncate">{label ?? place}</span>}
-    </Button>
+    </>
   );
 }
+
+const devicesPanelLayout = (
+  label: string | undefined,
+  isPlaying: boolean,
+  named: boolean,
+  tv: boolean,
+  isDesktop: boolean,
+  isWide: boolean,
+  view: View,
+  isRemote: boolean,
+  elsewhere: boolean
+) => {
+  const isSign = !label && (isPlaying || named);
+  const isOver = tv || isDesktop;
+  const showVolume = !isOver || tv || !isWide;
+  const showOthers = view === "devices" && !isRemote && (!isOver || elsewhere);
+  return { isSign, isOver, showVolume, showOthers };
+};
 
 function PaneHead({
   isPlaying,
@@ -231,23 +231,44 @@ function Panel({
   const isPlaying = state.queue.some(
     (entry) => entry.id === state.currentEntryId
   );
-  const isSign = !label && (isPlaying || named);
-  const isOver = tv || isDesktop;
-  const showVolume = !isOver || tv || !isWide;
-  const showOthers = view === "devices" && !isRemote && (!isOver || elsewhere);
+  const { isSign, isOver, showVolume, showOthers } = devicesPanelLayout(
+    label,
+    isPlaying,
+    named,
+    tv,
+    isDesktop,
+    isWide,
+    view,
+    isRemote,
+    elsewhere
+  );
   return (
     <Pane
       ref={panel}
       trigger={
-        <DevicesTrigger
-          button={button}
-          state={state}
-          id={id}
-          place={place}
-          label={label}
-          isSign={isSign}
-          className={className}
-        />
+        <Button
+          ref={button}
+          variant={label ? "secondary" : "ghost"}
+          size={isSign ? "icon" : "default"}
+          className={cn(
+            "min-w-0",
+            // oxlint-disable-next-line shadcn/no-restyle -- Its name lines up with the signs beside it.
+            !label && !isSign && "max-w-52 px-2.5",
+            className
+          )}
+          aria-label={`Devices: ${place}`}
+          title={`Devices: ${place}`}
+          onPointerEnter={Mixer.preload}
+          onFocus={Mixer.preload}
+        >
+          <DevicesTriggerContent
+            state={state}
+            id={id}
+            place={place}
+            label={label}
+            isSign={isSign}
+          />
+        </Button>
       }
       anchor={button}
       open={open}
