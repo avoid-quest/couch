@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import type { IncomingMessage } from "node:http";
-import type { Readable } from "node:stream";
+import { Readable } from "node:stream";
 
 import {
   AudioCodec,
@@ -27,6 +27,7 @@ import type { CaptureAudioPacket } from "./capture-audio";
 import { takeHelper } from "./helpers";
 import { loopbackPeer } from "./lan-listener";
 import { createLiveLead, ownPlaceMs } from "./live-lead";
+import { logLine } from "./log";
 import {
   ffmpegErrorLog,
   logCrash,
@@ -124,8 +125,37 @@ const emptyMetadata = {
 const backlogBytes = 64 * 1024;
 const stallSeconds = 5;
 const quietUs = 10_000_000;
+const timingLimitMs = 5000;
+const validTiming = (ms: number) =>
+  Number.isInteger(ms) && ms >= 0 && ms <= timingLimitMs;
+const declaredTiming = (value?: number) =>
+  value !== undefined && validTiming(value) ? value : 0;
+const retire = (socket: WebSocket | undefined, error: unknown) => {
+  logCrash("Sendspin session", error);
+  socket?.terminate();
+};
+const idleState = (): PlayerState => ({
+  playbackId: null,
+  status: "idle",
+  position: 0,
+  duration: null,
+  volume: 100,
+  seekable: false,
+  error: null,
+});
+const startOf = (list: Chunk[]) => list[0]?.offset ?? Infinity;
+const hasSendJson = (
+  value: unknown
+): value is { sendJson(message: object): void } =>
+  typeof value === "object" &&
+  value !== null &&
+  "sendJson" in value &&
+  typeof value.sendJson === "function";
+const sendRawJson = (target: unknown, message: object) => {
+  if (hasSendJson(target)) target.sendJson(message);
+};
 const clearFrom = (session: SendspinSession, fromUs: number) =>
-  (session as unknown as { sendJson(message: object): void }).sendJson({
+  sendRawJson(session, {
     type: "stream/clear",
     payload: {
       server_transmitted: serverNowUs(),
@@ -141,18 +171,28 @@ const wireFormat = (wire: Wire) => ({
   channels: 2,
   bitDepth: 16,
 });
+const opusCodec: string = AudioCodec.OPUS;
+const pcmCodec: string = AudioCodec.PCM;
 const wireIn = (
-  format: ReturnType<SendspinSession["getPlayerPreferredFormat"]>
+  format:
+    | {
+        codec: string;
+        sampleRate: number;
+        channels: number;
+        bitDepth: number;
+      }
+    | null
+    | undefined
 ) => {
   if (format?.sampleRate !== 48_000 || format.channels !== 2) return;
-  if (format.codec === AudioCodec.OPUS) return "opus";
-  if (format.codec === AudioCodec.PCM && format.bitDepth === 16) return "pcm";
+  if (format.codec === opusCodec) return "opus";
+  if (format.codec === pcmCodec && format.bitDepth === 16) return "pcm";
 };
 const offered = (session: SendspinSession) =>
   session.getPlayerSupportedFormats().flatMap(
     (format): Wire | Wire[] =>
       wireIn({
-        codec: format.codec as AudioCodec,
+        codec: format.codec,
         sampleRate: format.sample_rate,
         channels: format.channels,
         bitDepth: format.bit_depth,
@@ -168,6 +208,187 @@ const tempo = (speed: number) =>
     : speed > 2
       ? `atempo=2,atempo=${speed / 2}`
       : `atempo=${speed}`;
+const shapeArgs = (wire: Wire) => [
+  "-map",
+  `[${wire}]`,
+  "-vn",
+  "-sn",
+  "-dn",
+  "-ar",
+  "48000",
+  "-ac",
+  "2",
+];
+const buildFilterGraph = (params: {
+  audioStream: number;
+  live: boolean;
+  speed: number;
+  seek: boolean;
+  radio: boolean;
+  compressor?: SyncedLoad["compressor"];
+  liveSourceId?: string;
+}) => {
+  const begins = params.seek || params.radio ? ["afade=t=in:d=0.005"] : [];
+  const compressor =
+    params.compressor?.enabled && !params.liveSourceId
+      ? [compressorFilter(params.compressor)]
+      : [];
+  const filters = [
+    ...(params.live ? ["ashowinfo", sourceTime] : []),
+    ...(params.speed === 1 ? [] : [tempo(params.speed)]),
+    params.live ? "aresample=48000:async=1" : "aresample=48000",
+    ...begins,
+    toStereo,
+    ...compressor,
+    `asplit=${wires.length}`,
+  ];
+  return `[0:a:${params.audioStream}]${filters.join(",")}${wires.map((wire) => `[${wire}]`).join("")}`;
+};
+const buildFfmpegArgs = (params: {
+  source: string;
+  headers: Headers;
+  proxyUrl?: string;
+  live: boolean;
+  hls: boolean;
+  segmentsBack?: number;
+  seek: boolean;
+  startSec: number;
+  graph: string;
+}) => {
+  const headerEntries = [...params.headers];
+  return [
+    "-hide_banner",
+    "-nostdin",
+    "-nostats",
+    "-loglevel",
+    "info",
+    "-protocol_whitelist",
+    "http,https,tcp,tls,crypto,httpproxy",
+    "-reconnect",
+    "1",
+    ...(params.proxyUrl
+      ? [
+          "-http_proxy",
+          params.proxyUrl,
+          "-format_whitelist",
+          "aac,ac3,aiff,ape,asf,flac,flv,hls,matroska,webm,mov,mp3,mpeg,mpegts,ogg,wav,wv",
+        ]
+      : []),
+    ...(headerEntries.length
+      ? [
+          "-headers",
+          headerEntries
+            .map(([name, value]) => `${name}: ${value}\r\n`)
+            .join(""),
+        ]
+      : []),
+    ...(params.live && params.hls
+      ? [
+          "-live_start_index",
+          String(-(params.segmentsBack ?? 3)),
+          "-probesize",
+          "32768",
+          "-analyzeduration",
+          "100000",
+        ]
+      : []),
+    ...(params.live ? ["-copyts"] : []),
+    ...(params.seek ? ["-ss", String(params.startSec)] : []),
+    "-i",
+    params.source,
+    "-filter_complex",
+    params.graph,
+    ...shapeArgs("opus"),
+    "-c:a",
+    "libopus",
+    "-b:a",
+    opusBitrate,
+    "-frame_duration",
+    "60",
+    "-f",
+    "ogg",
+    "-page_duration",
+    "60000",
+    "pipe:1",
+    ...shapeArgs("pcm"),
+    "-c:a",
+    "pcm_s16le",
+    "-f",
+    "s16le",
+    "pipe:3",
+  ];
+};
+const buildProxyEnv = (proxyUrl: string) => ({
+  ...process.env,
+  http_proxy: proxyUrl,
+  https_proxy: proxyUrl,
+  HTTP_PROXY: proxyUrl,
+  HTTPS_PROXY: proxyUrl,
+  all_proxy: "",
+  ALL_PROXY: "",
+  no_proxy: "",
+  NO_PROXY: "",
+});
+const rawDataToBuffer = (data: RawData): Buffer => {
+  if (Buffer.isBuffer(data)) return data;
+  if (Array.isArray(data)) return Buffer.concat(data);
+  return Buffer.from(data);
+};
+const rawDataToText = (data: RawData): string =>
+  rawDataToBuffer(data).toString("utf8");
+const sendPendingChunks = (
+  session: SendspinSession,
+  cursor: { start: number; since: number; sent?: SentChunk },
+  pendingChunks: SentChunk[],
+  lateUs: number,
+  placed: boolean,
+  now: number,
+  socket: WebSocket | undefined,
+  until: number
+) => {
+  const delayUs = placed ? 0 : ownDelayUs(session);
+  let held = (socket?.bufferedAmount ?? 0) > backlogBytes;
+  for (const chunk of pendingChunks) {
+    if (chunk.at > until) break;
+    if (chunk.at < cursor.start) continue;
+    if (chunk.at + lateUs - delayUs <= now) continue;
+    if (
+      session.timeUntilPlayerCapacityUs(
+        chunk.data.length + session.getAudioHeaderSize()
+      ) > 0 ||
+      (socket?.bufferedAmount ?? 0) > backlogBytes
+    ) {
+      held = true;
+      break;
+    }
+    session.sendPcmAudioFrame({
+      data: chunk.data,
+      timestampUs: chunk.at + (placed ? ownPlaceMs * 1000 : lateUs),
+      durationUs: chunk.end - chunk.at,
+    });
+    cursor.sent = chunk;
+  }
+  return held;
+};
+const readClientHelloId = (text: string): string | undefined => {
+  const parsed: unknown = JSON.parse(text);
+  if (typeof parsed !== "object" || parsed === null) return undefined;
+  if (
+    !("type" in parsed) ||
+    typeof parsed.type !== "string" ||
+    !["client/hello", "client/init"].includes(parsed.type)
+  )
+    return undefined;
+  if (
+    !("payload" in parsed) ||
+    typeof parsed.payload !== "object" ||
+    parsed.payload === null ||
+    !("client_id" in parsed.payload) ||
+    typeof parsed.payload.client_id !== "string"
+  )
+    return undefined;
+  return parsed.payload.client_id;
+};
 
 export function createScheduledAudio(options: {
   serverId?: string;
@@ -273,13 +494,6 @@ export function createScheduledAudio(options: {
     else sessions.delete(clientId);
     return true;
   };
-  const timingLimitMs = 5000;
-  const validTiming = (ms: number) =>
-    Number.isInteger(ms) && ms >= 0 && ms <= timingLimitMs;
-  const retire = (socket: WebSocket | undefined, error: unknown) => {
-    logCrash("Sendspin session", error);
-    socket?.terminate();
-  };
   const contained =
     <Rest extends unknown[]>(
       hook: (session: SendspinSession, ...rest: Rest) => void
@@ -303,7 +517,8 @@ export function createScheduledAudio(options: {
       for (const each of groups) each.formatChanged(session);
     }),
     onIdentified: contained((session) => {
-      const clientId = session.getClientId()!;
+      const clientId = session.getClientId();
+      if (!clientId) return;
       identified.add(session);
       if (select(clientId)) {
         for (const each of groups) each.joined(clientId);
@@ -317,19 +532,21 @@ export function createScheduledAudio(options: {
         )
       )
         throw new Error("Invalid Sendspin player timing.");
-      const clientId = _session.getClientId()!;
-      if (sessions.get(clientId) !== _session) return;
-      const delayChanged =
-        update.staticDelayMs !== undefined &&
-        delays.get(clientId) !== update.staticDelayMs;
-      if (delayChanged) {
-        delays.set(clientId, update.staticDelayMs!);
-        options.saveDelay?.(clientId, update.staticDelayMs!);
+      const clientId = _session.getClientId();
+      if (!clientId || sessions.get(clientId) !== _session) return;
+      const { staticDelayMs } = update;
+      if (
+        staticDelayMs !== undefined &&
+        delays.get(clientId) !== staticDelayMs
+      ) {
+        delays.set(clientId, staticDelayMs);
+        options.saveDelay?.(clientId, staticDelayMs);
+        options.changed();
       }
-      if (delayChanged) options.changed();
     }),
     onDisconnected: contained((session) => {
-      const clientId = session.getClientId()!;
+      const clientId = session.getClientId();
+      if (!clientId) return;
       identified.delete(session);
       if (select(clientId)) {
         for (const each of groups) each.joined(clientId);
@@ -342,9 +559,10 @@ export function createScheduledAudio(options: {
     id: string,
     observe: (state: PlayerState) => void,
     logError?: (source: string | undefined, error: string) => void,
-    giveUp?: () => void,
+    initialGiveUp?: () => void,
     before?: (aheadUs: number) => Run | undefined
   ) {
+    let giveUp = initialGiveUp;
     const groupId = sendspinGroup(id);
     let members: Member[] = [];
     let screens: string[] = [];
@@ -353,15 +571,15 @@ export function createScheduledAudio(options: {
       minimum: number
     ) => {
       const timing = session?.getPlayerTiming();
-      const declared = (value?: number) =>
-        value !== undefined && validTiming(value) ? value : 0;
       const startup =
         load?.captureIntent === "live"
           ? 0
-          : declared(Math.min(timing?.requiredLeadTimeMs ?? 0, timingLimitMs));
+          : declaredTiming(
+              Math.min(timing?.requiredLeadTimeMs ?? 0, timingLimitMs)
+            );
       return (
-        Math.max(minimum, declared(timing?.minBufferMs), startup) +
-        declared(timing?.staticDelayMs)
+        Math.max(minimum, declaredTiming(timing?.minBufferMs), startup) +
+        declaredTiming(timing?.staticDelayMs)
       );
     };
     const sendAhead = () => {
@@ -390,16 +608,7 @@ export function createScheduledAudio(options: {
         options.changed();
       }
     };
-    const idle = (): PlayerState => ({
-      playbackId: null,
-      status: "idle",
-      position: 0,
-      duration: null,
-      volume: 100,
-      seekable: false,
-      error: null,
-    });
-    let state = idle();
+    let state = idleState();
     const listening = (clientId: string) => {
       const session = sessions.get(clientId);
       return session && members.some((member) => member.deviceId === clientId)
@@ -477,12 +686,15 @@ export function createScheduledAudio(options: {
       });
     const soundClock = (current: Run, now: number) => {
       const points = current.clock;
-      while (points && points.length > 1 && points[1]!.at <= now)
+      while (points && points.length > 1) {
+        const second = points[1];
+        if (!second || second.at > now) break;
         points.shift();
+      }
       const point = points?.[0];
       const elapsed = point
         ? point.offset + Math.max(0, now - point.at)
-        : Math.max(0, now - current.base!);
+        : Math.max(0, now - (current.base ?? now));
       const next = points?.[1];
       return {
         elapsed: Math.min(elapsed, next?.offset ?? Infinity),
@@ -519,7 +731,7 @@ export function createScheduledAudio(options: {
     const endOf = (current: Run) =>
       Math.min(
         state.duration ?? Infinity,
-        current.start + (current.decodedEnd! / 1e6) * current.speed
+        current.start + ((current.decodedEnd ?? 0) / 1e6) * current.speed
       );
     const liveListeners = () =>
       load?.captureIntent === "live"
@@ -543,13 +755,20 @@ export function createScheduledAudio(options: {
       const session = listening(clientId);
       const member = members.find((one) => one.deviceId === clientId);
       if (!member) return;
-      for (const previous of run?.cursors.keys() ?? [])
-        if (previous.getClientId() === clientId && previous !== session) {
-          run!.cursors.delete(previous);
-          run!.live?.left(clientId);
-          contained(() => previous.sendStreamClear())(previous);
-        }
-      if (!session || !run || run.timelineOnly || run.base === undefined)
+      const activeRun = run;
+      if (activeRun)
+        for (const previous of activeRun.cursors.keys())
+          if (previous.getClientId() === clientId && previous !== session) {
+            activeRun.cursors.delete(previous);
+            activeRun.live?.left(clientId);
+            contained(() => previous.sendStreamClear())(previous);
+          }
+      if (
+        !session ||
+        !activeRun ||
+        activeRun.timelineOnly ||
+        activeRun.base === undefined
+      )
         return;
       const wire = asked ?? firstWire(session);
       if (!wire) {
@@ -561,7 +780,7 @@ export function createScheduledAudio(options: {
         return;
       }
       clearReceiverError(clientId);
-      if (run.cursors.has(session)) return;
+      if (activeRun.cursors.has(session)) return;
       liveListeners()?.add(session);
       contained(() => {
         session.sendStreamStart(wireFormat(wire));
@@ -574,7 +793,7 @@ export function createScheduledAudio(options: {
       })(session);
       const warmup =
         load?.captureIntent === "live" ? 0 : playerLead(session, 0) * 1000;
-      run.cursors.set(session, {
+      activeRun.cursors.set(session, {
         start: notBefore ?? serverNowUs() + warmup,
         since: serverNowUs(),
       });
@@ -676,9 +895,486 @@ export function createScheduledAudio(options: {
       state = { ...state, position: at };
       await start();
     };
+    const logLive = (line: string) =>
+      logLine(
+        `${id.slice(0, 8)} ${line}`.replace(/[\p{Cc}\u2028\u2029]/gu, " ")
+      );
+    const startLiveSource = (current: SyncedLoad, liveSourceId: string) => {
+      const entry = sources.get(liveSourceId);
+      if (!entry) return false;
+      const { capture: source, details } = entry;
+      const live = current.captureIntent === "live";
+      const playsUs: Partial<Record<Wire, number>> = {};
+      const next: Run = {
+        fixed: true,
+        live:
+          live || details?.senderTimed ? createLiveLead(logLive) : undefined,
+        senderTimed: details?.senderTimed,
+        playsUs,
+        start: 0,
+        anchored: true,
+        speed: 1,
+        queues: { opus: [], pcm: [] },
+        sent: { opus: [], pcm: [] },
+        cursors: new Map(),
+        pipes: {},
+        released: 0,
+        timer: setInterval(() => tick(next), 50),
+      };
+      if (!next.live) next.captureLead = waitAhead();
+      run = next;
+      next.dispose = source.subscribe(
+        (event) => {
+          if (run !== next) return;
+          if (event.type === "error") {
+            fail(event.error);
+            return;
+          }
+          if (event.type === "reset") {
+            next.queues = { opus: [], pcm: [] };
+            next.sent = { opus: [], pcm: [] };
+            next.cursors.clear();
+            next.base = undefined;
+            next.released = 0;
+            next.live?.restart(event.longerUs);
+            if (!next.live) next.captureLead = waitAhead();
+            each((session) => session.sendStreamClear());
+            report();
+            return;
+          }
+          next.live?.arrived(event.wire, event.at, serverNowUs());
+          if (!next.live)
+            next.captureLead = Math.max(next.captureLead ?? 0, waitAhead());
+          const at =
+            event.at + (next.live ? 0 : (next.captureLead ?? 0)) * 1000;
+          if (next.base === undefined) {
+            next.base = at;
+            for (const member of members) begin(member.deviceId);
+          }
+          next.queues[event.wire].push({
+            offset: at - next.base,
+            duration: event.duration,
+            data: event.data,
+          });
+          tick(next, event.wire);
+        },
+        (wire) => playsUs[wire] ?? -Infinity
+      );
+      report();
+      return true;
+    };
+    const handleFfmpegStderrLine = (
+      line: string,
+      current: SyncedLoad,
+      live: boolean,
+      source: string,
+      inputUrl: string,
+      next: Run,
+      startSilent: () => void
+    ) => {
+      if (
+        !live &&
+        !current.radio &&
+        !current.audioSource &&
+        source === inputUrl &&
+        /Stream specifier '\S*a:0' in filtergraph description .* matches no streams/u.test(
+          line
+        )
+      ) {
+        startSilent();
+        return false;
+      }
+      if (
+        !current.live &&
+        !current.radio &&
+        /Segment \d+ of playlist \d+ failed too many times, skipping/u.test(
+          line
+        )
+      ) {
+        fail(
+          "Part of this programme couldn't be loaded. Try playing it again."
+        );
+        return false;
+      }
+      if (line.includes("Parsed_ashowinfo")) {
+        const first =
+          !next.anchored &&
+          /\bn:\s*0\s.*?pts_time:(?<startSec>-?[\d.]+)/u.exec(line);
+        if (first) {
+          next.start = Number(first[1]);
+          next.anchored = true;
+        }
+        return true;
+      }
+      const duration =
+        /Duration: (?<hours>\d+):(?<minutes>\d\d):(?<seconds>\d\d(?:\.\d+)?)/u.exec(
+          line
+        );
+      if (duration && state.duration === null && !live)
+        state = {
+          ...state,
+          duration:
+            Number(duration[1]) * 3600 +
+            Number(duration[2]) * 60 +
+            Number(duration[3]),
+          seekable: !current.radio,
+        };
+      return true;
+    };
+    const attachFfmpegStreams = (
+      child: ChildProcess,
+      stdout: Readable,
+      stderr: Readable,
+      current: SyncedLoad,
+      live: boolean,
+      source: string,
+      inputUrl: string,
+      next: Run,
+      since: number | undefined,
+      startSilent: () => void
+    ) => {
+      const diagnostic = ffmpegErrorLog();
+      let partial = "";
+      stderr.setEncoding("utf8").on("data", (text: string) => {
+        if (run !== next) return;
+        diagnostic.write(text);
+        const lines = (partial + text).split("\n");
+        partial = lines.pop() ?? "";
+        for (const line of lines)
+          if (
+            !handleFfmpegStderrLine(
+              line,
+              current,
+              live,
+              source,
+              inputUrl,
+              next,
+              startSilent
+            )
+          )
+            return;
+      });
+      child.on("close", (code) => {
+        if (run !== next) return;
+        next.exit = code;
+        if (code !== 0)
+          fail(
+            `The audio couldn't play here (${diagnostic.last() || `FFmpeg exited with ${code}`}).`
+          );
+      });
+      const queue = (wire: Wire, pipe: Readable, chunk: Chunk) => {
+        if (since !== undefined && current.radio)
+          next.joins ??=
+            serverNowUs() +
+            Math.min(Math.max(since - Date.now(), 0), waitAhead() + 100) * 1000;
+        if (next.joins !== undefined)
+          next.catchUpUntil ??= serverNowUs() + waitAhead() * 1000;
+        const list = next.queues[wire];
+        list.push(chunk);
+        const head = list[0],
+          tail = list.at(-1);
+        if (head && tail && tail.offset - head.offset > aheadUs) pipe.pause();
+      };
+      const decoded = () => {
+        if (run === next && next.base === undefined) tick(next);
+      };
+      next.pipes.opus = stdout;
+      let opusOffset = 0;
+      const packets = oggPackets((packet) => {
+        const magic = packet.toString("latin1", 0, 8);
+        if (magic === "OpusHead") {
+          opusOffset = (-packet.readUInt16LE(10) / 48_000) * 1e6;
+          return;
+        }
+        if (magic === "OpusTags") return;
+        const duration = opusDuration(packet);
+        queue("opus", stdout, { offset: opusOffset, duration, data: packet });
+        opusOffset += duration;
+      });
+      stdout.on("data", (data: Buffer) => {
+        if (run !== next) return;
+        try {
+          packets(data);
+          decoded();
+        } catch (error) {
+          fail(
+            error instanceof Error
+              ? error.message
+              : "FFmpeg sent a broken Ogg stream."
+          );
+        }
+      });
+      const pcm = child.stdio[3];
+      if (!(pcm instanceof Readable)) return;
+      next.pipes.pcm = pcm;
+      let pending: Buffer = Buffer.alloc(0),
+        pcmOffset = 0;
+      const flush = (data: Buffer) => {
+        queue("pcm", pcm, {
+          offset: pcmOffset,
+          duration: (data.length / 192_000) * 1e6,
+          data,
+        });
+        pcmOffset += (data.length / 192_000) * 1e6;
+      };
+      pcm.on("data", (data: Buffer) => {
+        pending = Buffer.concat([pending, data]);
+        while (pending.length >= pcmBytes) {
+          flush(pending.subarray(0, pcmBytes));
+          pending = pending.subarray(pcmBytes);
+        }
+        decoded();
+      });
+      pcm.on("end", () => {
+        if (pending.length >= 4)
+          flush(pending.subarray(0, pending.length - (pending.length % 4)));
+        next.decodedEnd = pcmOffset;
+      });
+    };
+    const openProxyIfNeeded = async (
+      current: SyncedLoad,
+      resolvedSource: string,
+      attempt: number
+    ) => {
+      if (!current.publicNetwork && !coreRelay(resolvedSource)) return;
+      const proxy = await createPublicMediaProxy(
+        new AbortController().signal,
+        coreRelay(resolvedSource) ? resolvedSource : current.source
+      );
+      void proxy.failure.then((reason) => {
+        if (attempt === generation) fail(safePlaybackError(reason.message));
+      });
+      return proxy;
+    };
+    const resolveSegmentsBack = (
+      current: SyncedLoad,
+      resolved: Awaited<ReturnType<typeof audioInput>>,
+      inputUrl: string,
+      headers: Headers,
+      signal: AbortSignal
+    ) => {
+      if (resolved.pictureStart !== undefined) return resolved.pictureStart;
+      if (
+        resolved.hls &&
+        current.live &&
+        !current.radio &&
+        resolved.source !== inputUrl
+      )
+        return pictureStartOf(
+          resolved.source,
+          Object.fromEntries(headers),
+          signal,
+          !!current.publicNetwork && !coreRelay(resolved.source)
+        );
+      return undefined;
+    };
+    const resolveFfmpegStart = async (
+      current: SyncedLoad,
+      inputUrl: string,
+      credentialOrigin: string,
+      headers: Headers,
+      signal: AbortSignal,
+      attempt: number
+    ) => {
+      input ??= audioInput(
+        inputUrl,
+        Object.fromEntries(headers),
+        signal,
+        !!current.publicNetwork && !coreRelay(inputUrl),
+        true,
+        undefined,
+        {
+          audioSelection: current.audioSelection,
+          audioTrack: current.audioTrack,
+          audioLanguage: current.preferences?.audioLanguage,
+        }
+      );
+      const ffmpegPromise = options.ffmpeg
+        ? options
+            .ffmpeg()
+            .then((selected) =>
+              typeof selected === "string"
+                ? { path: selected, release: () => undefined }
+                : selected
+            )
+        : takeHelper("ffmpeg");
+      let ffmpeg: typeof ffmpegPromise | undefined = ffmpegPromise;
+      let proxy: Awaited<ReturnType<typeof createPublicMediaProxy>> | undefined;
+      try {
+        const [resolved, executable] = await Promise.all([input, ffmpeg]).catch(
+          (error: unknown) => {
+            input = undefined;
+            throw error;
+          }
+        );
+        proxy = await openProxyIfNeeded(current, resolved.source, attempt);
+        if (attempt !== generation) {
+          await proxy?.close();
+          return;
+        }
+        if (resolved.audioSelection)
+          state = {
+            ...state,
+            tracks: [
+              {
+                ...resolved.audioSelection,
+                id: `audio-${resolved.audioSelection.index}`,
+                kind: "audio",
+                selected: true,
+              },
+            ],
+          };
+        if (
+          /^https?:/u.test(resolved.source) &&
+          new URL(resolved.source).origin !== new URL(credentialOrigin).origin
+        )
+          stripCrossOriginHeaders(headers);
+        const segmentsBack = await resolveSegmentsBack(
+          current,
+          resolved,
+          inputUrl,
+          headers,
+          signal
+        );
+        if (attempt !== generation) {
+          await proxy?.close();
+          return;
+        }
+        ffmpeg = undefined;
+        return { resolved, executable, proxy, segmentsBack };
+      } catch (error) {
+        await proxy?.close();
+        throw error;
+      } finally {
+        await ffmpeg?.then(
+          (using) => using.release(),
+          () => undefined
+        );
+      }
+    };
+    const computeFfmpegPosition = (
+      current: SyncedLoad,
+      live: boolean,
+      since: number | undefined,
+      joining: (aheadMs: number) => number
+    ) => {
+      const ahead = waitAhead(),
+        duration = current.duration;
+      const joins =
+        since !== undefined && duration
+          ? serverNowUs() + ahead * 1000
+          : undefined;
+      const startSec = joins === undefined ? state.position : joining(ahead);
+      const pastEnd =
+        joins !== undefined && duration !== undefined && startSec >= duration;
+      const seek =
+        joins !== undefined ||
+        (startSec > 0 &&
+          !current.radio &&
+          !live &&
+          (state.duration !== null || !!current.startPosition));
+      return { joins, startSec, pastEnd, seek };
+    };
+    const spawnFfmpegRun = async (
+      prepared: NonNullable<Awaited<ReturnType<typeof resolveFfmpegStart>>>,
+      current: SyncedLoad,
+      headers: Headers,
+      since: number | undefined,
+      attempt: number,
+      joining: (aheadMs: number) => number,
+      inputUrl: string,
+      startSilent: () => void
+    ) => {
+      const { resolved, executable, proxy, segmentsBack } = prepared;
+      const { source, hls, audioStream = 0 } = resolved;
+      const speed = state.speed ?? 1,
+        live = !!current.live && !current.radio;
+      const { joins, startSec, pastEnd, seek } = computeFfmpegPosition(
+        current,
+        live,
+        since,
+        joining
+      );
+      if (pastEnd) {
+        executable.release();
+        await proxy?.close();
+        if (attempt === generation)
+          timelineOnly(current, startSec, joins, joins);
+        return;
+      }
+      const graph = buildFilterGraph({
+        audioStream,
+        live,
+        speed,
+        seek,
+        radio: !!current.radio,
+        compressor: current.compressor,
+        liveSourceId: current.liveSourceId,
+      });
+      const child = spawn(
+        executable.path,
+        buildFfmpegArgs({
+          source,
+          headers,
+          proxyUrl: proxy?.url,
+          live,
+          hls,
+          segmentsBack,
+          seek,
+          startSec,
+          graph,
+        }),
+        {
+          stdio: ["ignore", "pipe", "pipe", "pipe"],
+          ...(proxy ? { env: buildProxyEnv(proxy.url) } : {}),
+        }
+      );
+      child.on("error", () => {
+        if (attempt === generation) fail("Couch couldn't start FFmpeg.");
+      });
+      childStarted(child);
+      child.once("close", executable.release);
+      if (proxy) {
+        const activeProxy = proxy;
+        child.once("close", () => {
+          void activeProxy.close();
+        });
+      }
+      const { stdout, stderr } = child;
+      if (!stdout || !stderr) return;
+      const next: Run = {
+        child,
+        start: startSec,
+        joins,
+        anchored: !live,
+        sourceTimed: live,
+        speed,
+        queues: { opus: [], pcm: [] },
+        sent: { opus: [], pcm: [] },
+        cursors: new Map(),
+        pipes: {},
+        released: 0,
+        timer: setInterval(() => tick(next), 20),
+      };
+      run = next;
+      report();
+      attachFfmpegStreams(
+        child,
+        stdout,
+        stderr,
+        current,
+        live,
+        source,
+        inputUrl,
+        next,
+        since,
+        startSilent
+      );
+    };
     const start = async (since?: number) => {
-      const current = load!,
-        attempt = ++generation;
+      const current = load;
+      if (!current) return;
+      const attempt = ++generation;
       playedSince = since;
       const joining = (aheadMs: number) =>
         playedOn() +
@@ -700,8 +1396,6 @@ export function createScheduledAudio(options: {
       const signal = AbortSignal.timeout(15_000);
       const inputUrl = current.audioSource ?? current.source;
       const credentialOrigin = current.credentialOrigin ?? current.source;
-      let proxy: Awaited<ReturnType<typeof createPublicMediaProxy>> | undefined;
-      let ffmpeg: ReturnType<typeof takeHelper> | undefined;
       try {
         const headers = new Headers(current.headers);
         if (
@@ -719,436 +1413,37 @@ export function createScheduledAudio(options: {
           else timelineOnly(current);
           return;
         }
-        if (current.liveSourceId && sources.has(current.liveSourceId)) {
-          const { capture: source, details } = sources.get(
-            current.liveSourceId
-          )!;
-          const live = current.captureIntent === "live";
-          const log = (line: string) =>
-            console.log(
-              `${new Date().toISOString()} ${id.slice(0, 8)} ${line}`.replace(
-                /[\p{Cc}\u2028\u2029]/gu,
-                " "
-              )
-            );
-          const next: Run = {
-            fixed: true,
-            live:
-              live || details?.senderTimed ? createLiveLead(log) : undefined,
-            senderTimed: details?.senderTimed,
-            playsUs: {},
-            start: 0,
-            anchored: true,
-            speed: 1,
-            queues: { opus: [], pcm: [] },
-            sent: { opus: [], pcm: [] },
-            cursors: new Map(),
-            pipes: {},
-            released: 0,
-            timer: setInterval(() => tick(next), 50),
-          };
-          if (!next.live) next.captureLead = waitAhead();
-          run = next;
-          next.dispose = source.subscribe(
-            (event) => {
-              if (run !== next) return;
-              if (event.type === "error") {
-                fail(event.error);
-                return;
-              }
-              if (event.type === "reset") {
-                next.queues = { opus: [], pcm: [] };
-                next.sent = { opus: [], pcm: [] };
-                next.cursors.clear();
-                next.base = undefined;
-                next.released = 0;
-                next.live?.restart(event.longerUs);
-                if (!next.live) next.captureLead = waitAhead();
-                each((session) => session.sendStreamClear());
-                report();
-                return;
-              }
-              next.live?.arrived(event.wire, event.at, serverNowUs());
-              if (!next.live)
-                next.captureLead = Math.max(next.captureLead!, waitAhead());
-              const at = event.at + (next.live ? 0 : next.captureLead!) * 1000;
-              if (next.base === undefined) {
-                next.base = at;
-                for (const member of members) begin(member.deviceId);
-              }
-              next.queues[event.wire].push({
-                offset: at - next.base,
-                duration: event.duration,
-                data: event.data,
-              });
-              tick(next, event.wire);
-            },
-            (wire) => next.playsUs![wire] ?? -Infinity
-          );
-          report();
-          return;
-        }
-        input ??= audioInput(
-          inputUrl,
-          Object.fromEntries(headers),
-          signal,
-          !!current.publicNetwork && !coreRelay(inputUrl),
-          true,
-          undefined,
-          {
-            audioSelection: current.audioSelection,
-            audioTrack: current.audioTrack,
-            audioLanguage: current.preferences?.audioLanguage,
-          }
-        );
-        ffmpeg = options.ffmpeg
-          ? options
-              .ffmpeg()
-              .then((selected) =>
-                typeof selected === "string"
-                  ? { path: selected, release() {} }
-                  : selected
-              )
-          : takeHelper("ffmpeg");
-        const [
-          { source, hls, audioStream = 0, audioSelection, pictureStart },
-          executable,
-        ] = await Promise.all([input, ffmpeg]).catch((error: unknown) => {
-          input = undefined;
-          throw error;
-        });
-        if (current.publicNetwork || coreRelay(source)) {
-          proxy = await createPublicMediaProxy(
-            new AbortController().signal,
-            coreRelay(source) ? source : current.source
-          );
-          void proxy.failure.then((reason) => {
-            if (attempt === generation) fail(safePlaybackError(reason.message));
-          });
-        }
-        if (attempt !== generation) {
-          await proxy?.close();
-          return;
-        }
-        if (audioSelection)
-          state = {
-            ...state,
-            tracks: [
-              {
-                ...audioSelection,
-                id: `audio-${audioSelection.index}`,
-                kind: "audio",
-                selected: true,
-              },
-            ],
-          };
         if (
-          /^https?:/u.test(source) &&
-          new URL(source).origin !== new URL(credentialOrigin).origin
+          current.liveSourceId &&
+          startLiveSource(current, current.liveSourceId)
         )
-          stripCrossOriginHeaders(headers);
-        const segmentsBack =
-          pictureStart ??
-          (hls && current.live && !current.radio && source !== inputUrl
-            ? await pictureStartOf(
-                source,
-                Object.fromEntries(headers),
-                signal,
-                !!current.publicNetwork && !coreRelay(source)
-              )
-            : undefined);
-        if (attempt !== generation) {
-          await proxy?.close();
           return;
-        }
-        const speed = state.speed ?? 1,
-          live = !!current.live && !current.radio,
-          ahead = waitAhead();
-        const joins =
-          since !== undefined && current.duration
-            ? serverNowUs() + ahead * 1000
-            : undefined;
-        const startSec = joins === undefined ? state.position : joining(ahead);
-        if (joins !== undefined && startSec >= current.duration!) {
-          await proxy?.close();
-          if (attempt === generation)
-            timelineOnly(current, startSec, joins, joins);
-          return;
-        }
-        const seek =
-          joins !== undefined ||
-          (startSec > 0 &&
-            !current.radio &&
-            !live &&
-            (state.duration !== null || !!current.startPosition));
-        const compressed = current.compressor?.enabled && !current.liveSourceId;
-        const begins = seek || current.radio ? ["afade=t=in:d=0.005"] : [];
-        const graph = `[0:a:${audioStream}]${[...(live ? ["ashowinfo", sourceTime] : []), ...(speed === 1 ? [] : [tempo(speed)]), live ? "aresample=48000:async=1" : "aresample=48000", ...begins, toStereo, ...(compressed ? [compressorFilter(current.compressor!)] : []), `asplit=${wires.length}`].join(",")}${wires.map((wire) => `[${wire}]`).join("")}`;
-        const shape = (wire: Wire) => [
-          "-map",
-          `[${wire}]`,
-          "-vn",
-          "-sn",
-          "-dn",
-          "-ar",
-          "48000",
-          "-ac",
-          "2",
-        ];
-        const child = spawn(
-          executable.path,
-          [
-            "-hide_banner",
-            "-nostdin",
-            "-nostats",
-            "-loglevel",
-            "info",
-            "-protocol_whitelist",
-            "http,https,tcp,tls,crypto,httpproxy",
-            "-reconnect",
-            "1",
-            ...(proxy
-              ? [
-                  "-http_proxy",
-                  proxy.url,
-                  "-format_whitelist",
-                  "aac,ac3,aiff,ape,asf,flac,flv,hls,matroska,webm,mov,mp3,mpeg,mpegts,ogg,wav,wv",
-                ]
-              : []),
-            ...([...headers].length
-              ? [
-                  "-headers",
-                  [...headers]
-                    .map(([name, value]) => `${name}: ${value}\r\n`)
-                    .join(""),
-                ]
-              : []),
-            ...(live && hls
-              ? [
-                  "-live_start_index",
-                  String(-(segmentsBack ?? 3)),
-                  "-probesize",
-                  "32768",
-                  "-analyzeduration",
-                  "100000",
-                ]
-              : []),
-            ...(live ? ["-copyts"] : []),
-            ...(seek ? ["-ss", String(startSec)] : []),
-            "-i",
-            source,
-            "-filter_complex",
-            graph,
-            ...shape("opus"),
-            "-c:a",
-            "libopus",
-            "-b:a",
-            opusBitrate,
-            "-frame_duration",
-            "60",
-            "-f",
-            "ogg",
-            "-page_duration",
-            "60000",
-            "pipe:1",
-            ...shape("pcm"),
-            "-c:a",
-            "pcm_s16le",
-            "-f",
-            "s16le",
-            "pipe:3",
-          ],
-          {
-            stdio: ["ignore", "pipe", "pipe", "pipe"],
-            ...(proxy
-              ? {
-                  env: {
-                    ...process.env,
-                    http_proxy: proxy.url,
-                    https_proxy: proxy.url,
-                    HTTP_PROXY: proxy.url,
-                    HTTPS_PROXY: proxy.url,
-                    all_proxy: "",
-                    ALL_PROXY: "",
-                    no_proxy: "",
-                    NO_PROXY: "",
-                  },
-                }
-              : {}),
-          }
+        const prepared = await resolveFfmpegStart(
+          current,
+          inputUrl,
+          credentialOrigin,
+          headers,
+          signal,
+          attempt
         );
-        child.on("error", () => {
-          if (attempt === generation) fail("Couch couldn't start FFmpeg.");
-        });
-        childStarted(child);
-        child.once("close", executable.release);
-        ffmpeg = undefined;
-        if (proxy) {
-          const activeProxy = proxy;
-          child.once("close", () => {
-            void activeProxy.close();
-          });
-        }
-        if (!child.stdout) return;
-        const next: Run = {
-          child,
-          start: startSec,
-          joins,
-          anchored: !live,
-          sourceTimed: live,
-          speed,
-          queues: { opus: [], pcm: [] },
-          sent: { opus: [], pcm: [] },
-          cursors: new Map(),
-          pipes: {},
-          released: 0,
-          timer: setInterval(() => tick(next), 20),
-        };
-        run = next;
-        report();
-        const diagnostic = ffmpegErrorLog();
-        let partial = "";
-        child.stderr!.setEncoding("utf8").on("data", (text: string) => {
-          if (run !== next) return;
-          diagnostic.write(text);
-          const lines = (partial + text).split("\n");
-          partial = lines.pop()!;
-          for (const line of lines) {
-            if (
-              !live &&
-              !current.radio &&
-              !current.audioSource &&
-              source === inputUrl &&
-              /Stream specifier '\S*a:0' in filtergraph description .* matches no streams/u.test(
-                line
-              )
-            ) {
-              startSilent();
-              return;
-            }
-            if (
-              !current.live &&
-              !current.radio &&
-              /Segment \d+ of playlist \d+ failed too many times, skipping/u.test(
-                line
-              )
-            ) {
-              fail(
-                "Part of this programme couldn't be loaded. Try playing it again."
-              );
-              return;
-            }
-            if (line.includes("Parsed_ashowinfo")) {
-              const first =
-                !next.anchored &&
-                /\bn:\s*0\s.*?pts_time:(?<startSec>-?[\d.]+)/u.exec(line);
-              if (first) {
-                next.start = Number(first[1]);
-                next.anchored = true;
-              }
-              continue;
-            }
-            const duration =
-              /Duration: (?<hours>\d+):(?<minutes>\d\d):(?<seconds>\d\d(?:\.\d+)?)/u.exec(
-                line
-              );
-            if (duration && state.duration === null && !live)
-              state = {
-                ...state,
-                duration:
-                  Number(duration[1]) * 3600 +
-                  Number(duration[2]) * 60 +
-                  Number(duration[3]),
-                seekable: !current.radio,
-              };
-          }
-        });
-        child.on("close", (code) => {
-          if (run !== next) return;
-          next.exit = code;
-          if (code !== 0)
-            fail(
-              `The audio couldn't play here (${diagnostic.last() || `FFmpeg exited with ${code}`}).`
-            );
-        });
-        const queue = (wire: Wire, pipe: Readable, chunk: Chunk) => {
-          if (since !== undefined && current.radio)
-            next.joins ??=
-              serverNowUs() +
-              Math.min(Math.max(since - Date.now(), 0), waitAhead() + 100) *
-                1000;
-          if (next.joins !== undefined)
-            next.catchUpUntil ??= serverNowUs() + waitAhead() * 1000;
-          const list = next.queues[wire];
-          list.push(chunk);
-          if (list.at(-1)!.offset - list[0]!.offset > aheadUs) pipe.pause();
-        };
-        const decoded = () => {
-          if (run === next && next.base === undefined) tick(next);
-        };
-        const opus = (next.pipes.opus = child.stdout!);
-        let opusOffset = 0;
-        const packets = oggPackets((packet) => {
-          const magic = packet.toString("latin1", 0, 8);
-          if (magic === "OpusHead") {
-            opusOffset = (-packet.readUInt16LE(10) / 48_000) * 1e6;
-            return;
-          }
-          if (magic === "OpusTags") return;
-          const duration = opusDuration(packet);
-          queue("opus", opus, { offset: opusOffset, duration, data: packet });
-          opusOffset += duration;
-        });
-        opus.on("data", (data: Buffer) => {
-          if (run !== next) return;
-          try {
-            packets(data);
-            decoded();
-          } catch (error) {
-            fail(
-              error instanceof Error
-                ? error.message
-                : "FFmpeg sent a broken Ogg stream."
-            );
-          }
-        });
-        const pcm = (next.pipes.pcm = child.stdio[3] as Readable);
-        let pending: Buffer = Buffer.alloc(0),
-          pcmOffset = 0;
-        const flush = (data: Buffer) => {
-          queue("pcm", pcm, {
-            offset: pcmOffset,
-            duration: (data.length / 192_000) * 1e6,
-            data,
-          });
-          pcmOffset += (data.length / 192_000) * 1e6;
-        };
-        pcm.on("data", (data: Buffer) => {
-          pending = Buffer.concat([pending, data]);
-          while (pending.length >= pcmBytes) {
-            flush(pending.subarray(0, pcmBytes));
-            pending = pending.subarray(pcmBytes);
-          }
-          decoded();
-        });
-        pcm.on("end", () => {
-          if (pending.length >= 4)
-            flush(pending.subarray(0, pending.length - (pending.length % 4)));
-          next.decodedEnd = pcmOffset;
-        });
+        if (!prepared) return;
+        await spawnFfmpegRun(
+          prepared,
+          current,
+          headers,
+          since,
+          attempt,
+          joining,
+          inputUrl,
+          startSilent
+        );
       } catch (error) {
-        await proxy?.close();
         if (attempt === generation)
           fail(
             error instanceof Error && error.name !== "TimeoutError"
               ? error.message
               : "The audio source didn't answer."
           );
-      } finally {
-        await ffmpeg?.then(
-          (using) => using.release(),
-          () => {}
-        );
       }
     };
     const heardLists = (current: Run) => {
@@ -1162,7 +1457,6 @@ export function createScheduledAudio(options: {
         .filter((wire) => !used.size || used.has(wire))
         .map((wire) => current.queues[wire]);
     };
-    const startOf = (list: Chunk[]) => list[0]?.offset ?? Infinity;
     const isAhead = (
       current: Run,
       lists: Chunk[][],
@@ -1170,13 +1464,24 @@ export function createScheduledAudio(options: {
     ) =>
       current.exit !== undefined ||
       lists.every((list) => {
-        const { offset, duration } = list.at(-1)!;
-        return offset + duration - list[0]!.offset >= neededUs;
+        const first = list[0],
+          last = list.at(-1);
+        return (
+          first !== undefined &&
+          last !== undefined &&
+          last.offset + last.duration - first.offset >= neededUs
+        );
       });
     const lend = (current: Run) => {
-      const last = !current.lent && before?.(sendAhead() * 1000),
+      const last = !current.lent ? before?.(sendAhead() * 1000) : undefined,
         lists = Object.values(current.queues);
-      if (!last || lists.some((list) => !list.length)) return;
+      if (
+        !last ||
+        last.base === undefined ||
+        last.decodedEnd === undefined ||
+        lists.some((list) => !list.length)
+      )
+        return;
       if (
         !isAhead(
           current,
@@ -1186,8 +1491,8 @@ export function createScheduledAudio(options: {
       )
         return;
       const first = Math.min(...lists.map(startOf)),
-        base = last.base! + last.released - first,
-        ended = Math.round(last.base! + last.decodedEnd!);
+        base = last.base + last.released - first,
+        ended = Math.round(last.base + last.decodedEnd);
       const data = Buffer.alloc(Math.round((base - ended) * 0.048) * 4);
       last.sent.pcm.push({ at: ended, end: base, data });
       for (const wire of wires)
@@ -1205,227 +1510,284 @@ export function createScheduledAudio(options: {
       };
       for (const cursor of last.cursors.values()) cursor.since = serverNowUs();
     };
-    const advance = (current: Run, arrived?: Wire) => {
-      const now = serverNowUs();
-      for (const session of current.cursors.keys())
-        if (sessions.get(session.getClientId()!) !== session)
+    const refreshCursors = (current: Run) => {
+      for (const session of current.cursors.keys()) {
+        const clientId = session.getClientId();
+        if (!clientId || sessions.get(clientId) !== session)
           current.cursors.delete(session);
-        else if (!wireOf(session))
-          contained(() =>
-            session.sendStreamStart(wireFormat(firstWire(session)!))
-          )(session);
-      if (current.timelineOnly) {
-        const ended = state.duration !== null && position() >= state.duration;
-        if (ended) {
-          const at = position();
-          halt("end");
-          state = { ...state, position: at, status: "ended", buffering: false };
-          return report();
+        else if (!wireOf(session)) {
+          const wire = firstWire(session);
+          if (wire)
+            contained(() => session.sendStreamStart(wireFormat(wire)))(session);
         }
-        const status = now >= current.base! ? "playing" : "loading";
-        if (status !== state.status || Date.now() - reportedAt >= 1000) {
-          state = { ...state, status, buffering: false };
-          report();
-        }
+      }
+    };
+    const advanceTimelineOnly = (current: Run, now: number) => {
+      const ended = state.duration !== null && position() >= state.duration;
+      if (ended) {
+        const at = position();
+        halt("end");
+        state = { ...state, position: at, status: "ended", buffering: false };
+        report();
         return;
       }
-      const joins =
-        current.base === undefined &&
-        current.catchUpUntil !== undefined &&
-        now < current.catchUpUntil
-          ? current.joins
-          : undefined;
-      const waits = load?.live || current.joins !== undefined;
-      const ahead = (waits ? waitAhead() : sendAhead()) * 1000;
-      if (joins !== undefined) {
-        const needed = now + ahead - joins;
-        for (const wire of wires) {
-          const list = current.queues[wire];
-          while (list[0] && list[0].offset < needed) list.shift();
-          if (!list.length && current.pipes[wire]?.isPaused())
-            current.pipes[wire].resume();
-        }
-      }
-      if (current.base === undefined) {
-        if (giveUp) return lend(current);
-        const lists = heardLists(current),
-          firsts = lists.map(startOf),
-          first = Math.min(...firsts),
-          last = Math.max(...firsts);
-        if (first === Infinity && current.exit === 0) {
-          if (load?.radio) return fail("The radio stream disconnected.");
-          if (load?.duration && !load.live) {
-            halt();
-            timelineOnly(load, current.start, current.joins ?? now);
-            return;
-          }
-        }
-        if (last === Infinity || !current.anchored) return;
-        current.waitsUntil ??= now + reserveUs - ahead;
-        const areThere = members.every(
-          ({ deviceId }) => sessions.get(deviceId)?.isAvailable() !== undefined
-        );
-        if (!(isAhead(current, lists) && areThere) && now < current.waitsUntil)
-          return;
-        current.base = joins ?? now + ahead - first;
-        current.opens = current.base + last;
-        if (!current.fixed && !current.sourceTimed)
-          current.clock = [{ at: current.base, offset: 0 }];
-        for (const member of members) begin(member.deviceId, 0);
-        if (run !== current) return;
+      const status = now >= (current.base ?? now) ? "playing" : "loading";
+      if (status !== state.status || Date.now() - reportedAt >= 1000) {
+        state = { ...state, status, buffering: false };
         report();
-      } else if (!current.fixed && !current.sourceTimed) {
+      }
+    };
+    const discardBehindJoin = (
+      current: Run,
+      joins: number,
+      now: number,
+      ahead: number
+    ) => {
+      const needed = now + ahead - joins;
+      for (const wire of wires) {
+        const list = current.queues[wire];
+        while (list[0] && list[0].offset < needed) list.shift();
+        const pipe = current.pipes[wire];
+        if (!list.length && pipe?.isPaused()) pipe.resume();
+      }
+    };
+    const handleEmptyExit = (current: Run, now: number) => {
+      if (load?.radio) {
+        fail("The radio stream disconnected.");
+        return true;
+      }
+      if (load?.duration && !load.live) {
+        halt();
+        timelineOnly(load, current.start, current.joins ?? now);
+        return true;
+      }
+      return false;
+    };
+    const initializeRunBase = (
+      current: Run,
+      now: number,
+      joins: number | undefined,
+      ahead: number
+    ) => {
+      if (giveUp) {
+        lend(current);
+        return undefined;
+      }
+      const lists = heardLists(current),
+        firsts = lists.map(startOf),
+        first = Math.min(...firsts),
+        last = Math.max(...firsts);
+      if (
+        first === Infinity &&
+        current.exit === 0 &&
+        handleEmptyExit(current, now)
+      )
+        return undefined;
+      if (last === Infinity || !current.anchored) return undefined;
+      current.waitsUntil ??= now + reserveUs - ahead;
+      const areThere = members.every(
+        ({ deviceId }) => sessions.get(deviceId)?.isAvailable() !== undefined
+      );
+      if (!(isAhead(current, lists) && areThere) && now < current.waitsUntil)
+        return undefined;
+      current.base = joins ?? now + ahead - first;
+      current.opens = current.base + last;
+      if (!current.fixed && !current.sourceTimed)
+        current.clock = [{ at: current.base, offset: 0 }];
+      for (const member of members) begin(member.deviceId, 0);
+      if (run !== current) return undefined;
+      report();
+      return current.base;
+    };
+    const ensureRunBase = (
+      current: Run,
+      now: number,
+      joins: number | undefined,
+      ahead: number
+    ) => {
+      if (current.base === undefined)
+        return initializeRunBase(current, now, joins, ahead);
+      if (!current.fixed && !current.sourceTimed) {
         const waitUs = waitAhead() * 1000,
           first = Math.min(...heardLists(current).map(startOf));
         if (current.base + first < now + waitUs / 2) {
           const offset = Math.max(first, current.released);
           current.base = now + waitUs - first;
-          current.clock!.push({ at: current.base + offset, offset });
+          current.clock?.push({ at: current.base + offset, offset });
         }
       }
-      let latest = 0,
-        own = 0;
-      for (const wire of arrived ? [arrived] : wires) {
-        const list = current.queues[wire],
-          sent = current.sent[wire],
-          ownUs = current.live
-            ? (ownPlaceMs + (current.live.inputMs(wire) ?? 0)) * 1000
-            : 0;
-        own = Math.max(own, ownUs);
-        const later = new Map<SendspinSession, number>(),
-          places = new Set<SendspinSession>();
-        for (const session of current.cursors.keys()) {
-          if (wireOf(session) !== wire) continue;
-          if (!current.live) {
-            later.set(session, 0);
-            continue;
-          }
-          const clientId = session.getClientId()!,
-            available = session.isAvailable() !== undefined,
-            undeclared = session.getPlayerTiming().minBufferMs === 0;
-          if (undeclared && available) {
-            places.add(session);
-            later.set(session, ownUs);
-            continue;
-          }
-          const ms = current.live.leadMs(
+      return current.base;
+    };
+    const computeWireTiming = (current: Run, wire: Wire) => {
+      const ownUs = current.live
+        ? (ownPlaceMs + (current.live.inputMs(wire) ?? 0)) * 1000
+        : 0;
+      const later = new Map<SendspinSession, number>(),
+        places = new Set<SendspinSession>();
+      for (const session of current.cursors.keys()) {
+        if (wireOf(session) !== wire) continue;
+        if (!current.live) {
+          later.set(session, 0);
+          continue;
+        }
+        const clientId = session.getClientId();
+        if (!clientId) continue;
+        const available = session.isAvailable() !== undefined,
+          undeclared = session.getPlayerTiming().minBufferMs === 0;
+        if (undeclared && available) {
+          places.add(session);
+          later.set(session, ownUs);
+          continue;
+        }
+        const ms = current.live.leadMs(
+          clientId,
+          wire,
+          undeclared || !available ? undefined : playerLead(session, 0),
+          session.getClientName() ?? clientId
+        );
+        later.set(session, Math.round(ms * 1000));
+      }
+      const unplaced =
+        !!current.live &&
+        !current.senderTimed &&
+        current.live.inputMs(wire) === undefined;
+      if (current.playsUs) {
+        const longestUs =
+          Math.max(current.captureLead ?? 0, waitAhead()) * 1000;
+        current.playsUs[wire] = Math.max(
+          ...[...later].map(
+            ([session, lateUs]) =>
+              (lateUs || current.senderTimed ? lateUs : longestUs) -
+              (places.has(session) ? 0 : ownDelayUs(session))
+          )
+        );
+      }
+      return {
+        ownUs,
+        later,
+        places,
+        unplaced,
+        kept: Math.max(0, ...later.values()),
+      };
+    };
+    const sendWireToSession = (
+      session: SendspinSession,
+      cursor: { start: number; since: number; sent?: SentChunk },
+      wire: Wire,
+      sent: SentChunk[],
+      lateUs: number,
+      places: Set<SendspinSession>,
+      unplaced: boolean,
+      now: number
+    ) => {
+      try {
+        if (!session.getActiveStreams().includes("player")) {
+          cursor.sent = undefined;
+          cursor.since = now;
+          session.sendStreamStart(wireFormat(wire));
+          if (!session.getActiveStreams().includes("player")) return;
+        }
+        const first = !cursor.sent;
+        const socket = socketOf.get(session);
+        const sentBefore = cursor.sent;
+        const placed = places.has(session);
+        const until =
+          now +
+          playerLead(session, 0) * 1000 +
+          (first ? firstUs : startUs) +
+          (now - cursor.since) * fillRate;
+        const pendingChunks =
+          unplaced && !placed
+            ? []
+            : sent.slice(cursor.sent ? sent.lastIndexOf(cursor.sent) + 1 : 0);
+        const held = sendPendingChunks(
+          session,
+          cursor,
+          pendingChunks,
+          lateUs,
+          placed,
+          now,
+          socket,
+          until
+        );
+        const clientId = session.getClientId();
+        const quiet =
+          socket !== undefined &&
+          members.find((member) => member.deviceId === clientId)?.level !== 0 &&
+          serverNowUs() - (heard.get(socket) ?? 0) > quietUs;
+        if (clientId)
+          took(
             clientId,
-            wire,
-            undeclared || !available ? undefined : playerLead(session, 0),
-            session.getClientName() ?? clientId
+            { held, sent: cursor.sent !== sentBefore, quiet },
+            now
           );
-          later.set(session, Math.round(ms * 1000));
-        }
-        const delayUs = (session: SendspinSession) =>
-          places.has(session) ? 0 : ownDelayUs(session);
-        const unplaced =
-          !!current.live &&
-          !current.senderTimed &&
-          current.live.inputMs(wire) === undefined;
-        if (current.playsUs) {
-          const longestUs =
-            Math.max(current.captureLead ?? 0, waitAhead()) * 1000;
-          current.playsUs[wire] = Math.max(
-            ...[...later].map(
-              ([session, lateUs]) =>
-                (lateUs || current.senderTimed ? lateUs : longestUs) -
-                delayUs(session)
-            )
-          );
-        }
-        const kept = Math.max(0, ...later.values());
-        latest = Math.max(latest, kept);
-        while (sent[0] && sent[0].end + kept <= now) sent.shift();
-        while (
-          list[0] &&
-          (current.fixed || current.base + list[0].offset - sendUs <= now)
-        ) {
-          const chunk = list.shift()!,
-            at = Math.round(current.base + chunk.offset);
-          current.released = Math.max(
-            current.released,
-            chunk.offset + chunk.duration
-          );
-          if (current.sourceTimed && at + chunk.duration <= now) continue;
-          sent.push({ at, end: at + chunk.duration, data: chunk.data });
-        }
-        for (const [session, cursor] of current.cursors) {
-          try {
-            const lateUs = later.get(session);
-            if (lateUs === undefined) continue;
-            if (!session.getActiveStreams().includes("player")) {
-              cursor.sent = undefined;
-              cursor.since = now;
-              session.sendStreamStart(wireFormat(wire));
-              if (!session.getActiveStreams().includes("player")) continue;
-            }
-            const first = !cursor.sent;
-            const socket = socketOf.get(session);
-            const sentBefore = cursor.sent;
-            let held = (socket?.bufferedAmount ?? 0) > backlogBytes;
-            const until =
-              now +
-              playerLead(session, 0) * 1000 +
-              (first ? firstUs : startUs) +
-              (now - cursor.since) * fillRate;
-            for (const chunk of unplaced && !places.has(session)
-              ? []
-              : sent.slice(
-                  cursor.sent ? sent.lastIndexOf(cursor.sent) + 1 : 0
-                )) {
-              if (chunk.at > until) break;
-              if (chunk.at < cursor.start) continue;
-              if (chunk.at + lateUs - delayUs(session) <= now) continue;
-              if (
-                session.timeUntilPlayerCapacityUs(
-                  chunk.data.length + session.getAudioHeaderSize()
-                ) > 0 ||
-                (socket?.bufferedAmount ?? 0) > backlogBytes
-              ) {
-                held = true;
-                break;
-              }
-              session.sendPcmAudioFrame({
-                data: chunk.data,
-                timestampUs:
-                  chunk.at + (places.has(session) ? ownPlaceMs * 1000 : lateUs),
-                durationUs: chunk.end - chunk.at,
-              });
-              cursor.sent = chunk;
-            }
-            const quiet =
-              socket !== undefined &&
-              members.find(
-                (member) => member.deviceId === session.getClientId()
-              )?.level !== 0 &&
-              serverNowUs() - (heard.get(socket) ?? 0) > quietUs;
-            took(
-              session.getClientId()!,
-              { held, sent: cursor.sent !== sentBefore, quiet },
-              now
-            );
-            if (first && cursor.sent) options.changed();
-          } catch (error) {
-            retire(socketOf.get(session), error);
-          }
-        }
-        if (
-          current.pipes[wire]?.isPaused() &&
-          (!list.length || list.at(-1)!.offset - list[0]!.offset < aheadUs / 2)
-        )
-          current.pipes[wire]!.resume();
+        if (first && cursor.sent) options.changed();
+      } catch (error) {
+        retire(socketOf.get(session), error);
       }
-      if (arrived || state.status === "ended") return;
+    };
+    const flushWire = (current: Run, wire: Wire, base: number, now: number) => {
+      const list = current.queues[wire],
+        sent = current.sent[wire];
+      const { ownUs, later, places, unplaced, kept } = computeWireTiming(
+        current,
+        wire
+      );
+      while (sent[0] && sent[0].end + kept <= now) sent.shift();
+      while (
+        list[0] &&
+        (current.fixed || base + list[0].offset - sendUs <= now)
+      ) {
+        const chunk = list.shift();
+        if (!chunk) break;
+        const at = Math.round(base + chunk.offset);
+        current.released = Math.max(
+          current.released,
+          chunk.offset + chunk.duration
+        );
+        if (current.sourceTimed && at + chunk.duration <= now) continue;
+        sent.push({ at, end: at + chunk.duration, data: chunk.data });
+      }
+      for (const [session, cursor] of current.cursors) {
+        const lateUs = later.get(session);
+        if (lateUs !== undefined)
+          sendWireToSession(
+            session,
+            cursor,
+            wire,
+            sent,
+            lateUs,
+            places,
+            unplaced,
+            now
+          );
+      }
+      const pipe = current.pipes[wire];
+      const head = list[0],
+        tail = list.at(-1);
+      if (
+        pipe?.isPaused() &&
+        (!head || !tail || tail.offset - head.offset < aheadUs / 2)
+      )
+        pipe.resume();
+      return { ownUs, kept };
+    };
+    const updateRunStatus = (
+      current: Run,
+      base: number,
+      now: number,
+      latest: number,
+      own: number
+    ) => {
       const drained =
         Object.values(current.queues).every((list) => !list.length) &&
         now + (current.followed ? turnUs : 0) >=
-          current.base + current.released + (latest || own);
+          base + current.released + (latest || own);
       const starving =
         (current.exit === undefined && drained) ||
         soundClock(current, now).buffering;
       const status =
-        now >= (current.opens ?? current.base) &&
-        (!starving || current.sourceTimed)
+        now >= (current.opens ?? base) && (!starving || current.sourceTimed)
           ? "playing"
           : "loading";
       if (current.exit === 0 && drained) {
@@ -1441,6 +1803,63 @@ export function createScheduledAudio(options: {
         state = { ...state, status, buffering: starving };
         report();
       }
+    };
+    const advance = (current: Run, arrived?: Wire) => {
+      const now = serverNowUs();
+      refreshCursors(current);
+      if (current.timelineOnly) {
+        advanceTimelineOnly(current, now);
+        return;
+      }
+      const joins =
+        current.base === undefined &&
+        current.catchUpUntil !== undefined &&
+        now < current.catchUpUntil
+          ? current.joins
+          : undefined;
+      const waits = load?.live || current.joins !== undefined;
+      const ahead = (waits ? waitAhead() : sendAhead()) * 1000;
+      if (joins !== undefined) discardBehindJoin(current, joins, now, ahead);
+      const base = ensureRunBase(current, now, joins, ahead);
+      if (base === undefined) return;
+      let latest = 0,
+        own = 0;
+      for (const wire of arrived ? [arrived] : wires) {
+        const result = flushWire(current, wire, base, now);
+        own = Math.max(own, result.ownUs);
+        latest = Math.max(latest, result.kept);
+      }
+      if (arrived || state.status === "ended") return;
+      updateRunStatus(current, base, now, latest, own);
+    };
+    const handleLoadCommand = (command: SyncedLoad) => {
+      halt();
+      load = command;
+      each((session) => session.sendMetadata(metadata()));
+      input = undefined;
+      state = {
+        ...idleState(),
+        playbackId: command.playbackId,
+        status: command.paused ? "paused" : "loading",
+        position: command.startPosition ?? 0,
+        speed: command.preferences?.speed ?? 1,
+        tracks:
+          load.hasAudio === false
+            ? []
+            : [
+                {
+                  id: `audio-${load.audioSelection?.index ?? load.audioTrack ?? 0}`,
+                  index: load.audioSelection?.index ?? load.audioTrack ?? 0,
+                  kind: "audio",
+                  label: load.audioSelection?.label ?? "Audio",
+                  language: load.audioSelection?.language ?? "",
+                  selected: true,
+                },
+              ],
+      };
+      for (const member of members) begin(member.deviceId);
+      if (command.paused) report();
+      else void start(load.since);
     };
     const tick = (current: Run, arrived?: Wire) => {
       try {
@@ -1500,19 +1919,22 @@ export function createScheduledAudio(options: {
               session.sendMetadata(emptyMetadata)
             );
             run?.live?.left(member.deviceId);
-            liveListeners()?.delete(sessions.get(member.deviceId)!);
-            for (const session of run?.cursors.keys() ?? [])
-              if (session.getClientId() === member.deviceId) {
-                run!.cursors.delete(session);
-                contained(() => {
-                  session.sendStreamEnd();
-                  session.sendGroupUpdate(
-                    PlaybackStateType.STOPPED,
-                    groupId,
-                    options.name
-                  );
-                })(session);
-              }
+            const leaving = sessions.get(member.deviceId);
+            if (leaving) liveListeners()?.delete(leaving);
+            const activeRun = run;
+            if (activeRun)
+              for (const session of activeRun.cursors.keys())
+                if (session.getClientId() === member.deviceId) {
+                  activeRun.cursors.delete(session);
+                  contained(() => {
+                    session.sendStreamEnd();
+                    session.sendGroupUpdate(
+                      PlaybackStateType.STOPPED,
+                      groupId,
+                      options.name
+                    );
+                  })(session);
+                }
             select(member.deviceId);
           }
         for (const member of next) {
@@ -1533,10 +1955,11 @@ export function createScheduledAudio(options: {
         if (state.playbackId) report();
       },
       formatChanged(session: SendspinSession) {
-        if (sessions.get(session.getClientId()!) !== session) return;
+        const clientId = session.getClientId();
+        if (!clientId || sessions.get(clientId) !== session) return;
         const startedAt = run?.cursors.get(session)?.start;
         run?.cursors.delete(session);
-        begin(session.getClientId()!, startedAt, wireOf(session));
+        begin(clientId, startedAt, wireOf(session));
       },
       joined(clientId: string) {
         if (screens.includes(clientId)) watch(clientId);
@@ -1571,7 +1994,8 @@ export function createScheduledAudio(options: {
         for (const [session, cursor] of run.cursors) {
           if (!cursor.sent || cursor.sent.at < from) continue;
           clearFrom(session, from);
-          cursor.sent = run.sent[wireOf(session)!]?.at(-1);
+          const wire = wireOf(session);
+          cursor.sent = wire ? run.sent[wire].at(-1) : undefined;
         }
         if (state.status !== "ended") return;
         halt("end");
@@ -1612,34 +2036,7 @@ export function createScheduledAudio(options: {
           return;
         switch (command.type) {
           case "load":
-            halt();
-            load = command;
-            each((session) => session.sendMetadata(metadata()));
-            input = undefined;
-            state = {
-              ...idle(),
-              playbackId: command.playbackId,
-              status: command.paused ? "paused" : "loading",
-              position: command.startPosition ?? 0,
-              speed: command.preferences?.speed ?? 1,
-              tracks:
-                load.hasAudio === false
-                  ? []
-                  : [
-                      {
-                        id: `audio-${load.audioSelection?.index ?? load.audioTrack ?? 0}`,
-                        index:
-                          load.audioSelection?.index ?? load.audioTrack ?? 0,
-                        kind: "audio",
-                        label: load.audioSelection?.label ?? "Audio",
-                        language: load.audioSelection?.language ?? "",
-                        selected: true,
-                      },
-                    ],
-            };
-            for (const member of members) begin(member.deviceId);
-            if (command.paused) report();
-            else void start(load.since);
+            handleLoadCommand(command);
             break;
           case "pause":
             if (command.paused) pause();
@@ -1673,8 +2070,10 @@ export function createScheduledAudio(options: {
             halt("end");
             load = undefined;
             each((session) => session.sendMetadata(emptyMetadata));
-            state = idle();
+            state = idleState();
             report();
+            break;
+          default:
             break;
         }
       },
@@ -1782,12 +2181,12 @@ export function createScheduledAudio(options: {
       const dispatch = (data: RawData, binary: boolean) => {
         if (socket.readyState !== 1) return;
         try {
+          const text = binary ? undefined : rawDataToText(data);
           if (!session) {
-            const hello = !binary && JSON.parse(String(data));
-            const clientId = hello?.payload?.client_id;
+            const clientId =
+              text === undefined ? undefined : readClientHelloId(text);
             if (
-              !["client/hello", "client/init"].includes(hello?.type) ||
-              typeof clientId !== "string" ||
+              clientId === undefined ||
               (deviceId !== undefined && clientId !== deviceId) ||
               !options.admit(
                 clientId,
@@ -1812,8 +2211,8 @@ export function createScheduledAudio(options: {
             );
             socketOf.set(session, socket);
           }
-          if (binary) session.handleBinary(data as Buffer);
-          else session.handleText(String(data));
+          if (binary) session.handleBinary(rawDataToBuffer(data));
+          else if (text !== undefined) session.handleText(text);
         } catch (error) {
           retire(socket, error);
         }
@@ -1828,10 +2227,10 @@ export function createScheduledAudio(options: {
         drain ??= setInterval(() => {
           while (
             socket.readyState === 1 &&
-            socket.bufferedAmount <= backlogBytes &&
-            pending.length
+            socket.bufferedAmount <= backlogBytes
           ) {
-            const next = pending.shift()!;
+            const next = pending.shift();
+            if (!next) break;
             dispatch(next.data, next.binary);
           }
           if (!pending.length) {
@@ -1852,8 +2251,8 @@ export function createScheduledAudio(options: {
       tell(clientId, (session) =>
         session.sendServerCommand({
           player: {
-            command: PlayerCommand.SET_STATIC_DELAY,
-            static_delay_ms: delay,
+            command: PlayerCommand.SET_OUTPUT_DELAY,
+            output_delay_ms: delay,
           },
         })
       );
@@ -1916,7 +2315,7 @@ export function createScheduledAudio(options: {
             // oxlint-disable-next-line promise/avoid-new -- it comes later, and something else waits for it
             new Promise<void>((resolve) => child.once("close", () => resolve()))
         )
-      ).then(() => {});
+      ).then(() => undefined);
     },
   };
 }
