@@ -302,12 +302,15 @@ const anotherMs = 50;
 const earliersKey = "couch.earliers";
 const earlierKey = "sendspin-static-delay-ms-v2";
 let reports: number[] = [];
-const keptEarliers = (): number[][] => {
+type Earlier = [outputMs: number, earlierMs: number];
+const isEarlier = (value: unknown): value is Earlier =>
+  Array.isArray(value) &&
+  value.length === 2 &&
+  value.every((ms) => typeof ms === "number");
+const keptEarliers = (): Earlier[] => {
   try {
     const kept: unknown = JSON.parse(storage.getItem(earliersKey) ?? "null");
-    return Array.isArray(kept)
-      ? kept.filter((output): output is number[] => Array.isArray(output))
-      : [];
+    return Array.isArray(kept) ? kept.filter(isEarlier) : [];
   } catch {
     return [];
   }
@@ -317,17 +320,15 @@ const followOutput = (room: Player) => {
   if (!reportedMs || !hearing) return;
   reports = [...reports, reportedMs].slice(-5);
   const outputMs = present(median(reports), "The output's latency"),
-    isThis = ([ms]: number[]) =>
-      ms !== undefined && Math.abs(ms - outputMs) <= anotherMs;
-  if (reports.length < 5 || !isThis([reportedMs])) return;
+    isThis = (ms: number) => Math.abs(ms - outputMs) <= anotherMs;
+  if (reports.length < 5 || !isThis(reportedMs)) return;
   const earliers = keptEarliers(),
     inUse = earliers.at(-1),
-    known = earliers.findLast(isThis),
+    known = earliers.findLast(([ms]) => isThis(ms)),
     saved = Number(storage.getItem(earlierKey)) || 0,
     isSet = saved !== inUse?.[1];
   if (known === inUse && !isSet) return;
-  const earlier =
-      isSet || !known ? saved : present(known[1], "The output's own delay"),
+  const earlier = isSet || !known ? saved : known[1],
     others = earliers.filter((output) => output !== known);
   storage.setItem(
     earliersKey,
