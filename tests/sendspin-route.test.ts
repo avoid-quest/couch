@@ -211,13 +211,13 @@ const onThisPhone = async (): Promise<
 };
 const { AudioScheduler, SendspinCore } = await import("@sendspin/sendspin-js");
 type Scheduling = ConstructorParameters<typeof AudioScheduler>[0];
-// oxlint-disable-next-line avoid/no-mock-soup-in-tests -- The library's players are taken once, as the page loads; what lies behind it is covered by the integration tests with the real library, and by runs on real devices.
+// oxlint-disable-next-line avoid/no-mock-soup-in-tests -- The library is fetched once, at the first `listen()`; what lies behind it is covered by the integration tests with the real library, and by runs on real devices.
 void mock.module("@sendspin/sendspin-js", () => ({
   SendspinPlayer: FixturePlayer,
   AudioScheduler: FixtureScheduler,
   SendspinCore: FixtureCore,
 }));
-// oxlint-disable-next-line avoid/no-mock-soup-in-tests -- Live's player is taken once, as the page loads; what lies behind it is covered by the integration tests with the real library, and by runs on real devices.
+// oxlint-disable-next-line avoid/no-mock-soup-in-tests -- Live's player is fetched once, at the first `listen()`; what lies behind it is covered by the integration tests with the real library, and by runs on real devices.
 void mock.module("../src/client/session/live-player", () => ({
   LivePlayer: FixtureLivePlayer,
 }));

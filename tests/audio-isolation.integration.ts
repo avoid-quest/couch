@@ -685,8 +685,7 @@ void test(
     );
     let path = ffmpeg;
     const moved: Record<string, number> = {},
-      last: Record<string, number> = {},
-      print = byName(console, "log");
+      last: Record<string, number> = {};
     t.mock.method(console, "log", (line: string) => {
       const { id, ms } =
         / (?<id>\S+) live input side opus: (?<ms>-?\d+) ms/u.exec(line)
@@ -696,7 +695,8 @@ void test(
           (moved[id] ?? 0) + Math.max(0, Number(ms) - (last[id] ?? Number(ms)));
         last[id] = Number(ms);
       }
-      print(line);
+      process.stdout.write(`${line}
+`);
     });
     const encoders: ChildProcess[] = [];
     const audio = createScheduledAudio({
