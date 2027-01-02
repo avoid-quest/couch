@@ -203,6 +203,98 @@ const reportPlayback = () => {
     );
 };
 
+let restarting = false;
+function setTvPresentation(enabled: unknown) {
+  if (choice.mode !== "local")
+    throw new Error("Change TV mode on the Couch this computer hosts.");
+  if (typeof enabled !== "boolean")
+    throw new Error("Choose whether to use TV mode.");
+  if (appliance) throw new Error("TV mode is set by this app's launcher.");
+  if (restarting || quitting)
+    throw new Error("Couch is restarting or closing.");
+  if (enabled === tv) return;
+  save({ ...choice, tvPresentation: enabled });
+  restarting = true;
+  setTimeout(() => {
+    app.relaunch();
+    app.quit();
+  }, 250);
+}
+
+const displayPath = join(dataDir, "display-output");
+let preview: {
+  token: string;
+  previous: string | null;
+  expiresAt: number;
+  timer: NodeJS.Timeout;
+} | null = null;
+let notice: string | null = null;
+const currentDisplay = () =>
+  window ? String(screen.getDisplayMatching(window.getBounds()).id) : null;
+function present(id?: string | null) {
+  if (!window) return;
+  const displays = screen.getAllDisplays();
+  const target =
+    displays.find((monitor) => String(monitor.id) === id) ??
+    displays.find((monitor) => String(monitor.id) === readText(displayPath)) ??
+    displays.find((monitor) => !monitor.internal) ??
+    screen.getPrimaryDisplay();
+  window.setFullScreen(false);
+  window.setBounds(target.bounds);
+  window.setFullScreen(true);
+}
+async function display(action: DisplayAction): Promise<DisplayState> {
+  if (!tv || !window) throw new Error("Only in Couch's TV presentation.");
+  if (action.op === "preview") {
+    if (preview) throw new Error("Finish the current display preview first.");
+    if (
+      !screen
+        .getAllDisplays()
+        .some((monitor) => String(monitor.id) === action.output)
+    )
+      throw new Error("That screen is disconnected or disabled.");
+    const previous = currentDisplay();
+    preview = {
+      token: randomUUID(),
+      previous,
+      expiresAt: Date.now() + 20_000,
+      timer: setTimeout(() => {
+        preview = null;
+        notice = "Preview ended. Restored the previous screen.";
+        present(previous);
+      }, 20_000),
+    };
+    notice = null;
+    present(action.output);
+  } else if (action.op !== "read") {
+    if (preview?.token !== action.token)
+      throw new Error("This preview has ended. Choose a screen to try again.");
+    clearTimeout(preview.timer);
+    if (action.op === "confirm") write(displayPath, currentDisplay()!);
+    else present(preview.previous);
+    notice = action.op === "cancel" ? "Restored the previous screen." : null;
+    preview = null;
+  }
+  return {
+    outputs: screen.getAllDisplays().map((monitor, index) => ({
+      id: String(monitor.id),
+      name: monitor.label || `Screen ${index + 1}`,
+      connected: true,
+      width: Math.round(monitor.size.width * monitor.scaleFactor),
+      height: Math.round(monitor.size.height * monitor.scaleFactor),
+      x: monitor.bounds.x,
+      y: monitor.bounds.y,
+      refresh: monitor.displayFrequency
+        ? Math.round(monitor.displayFrequency)
+        : null,
+    })),
+    saved: readText(displayPath),
+    current: currentDisplay(),
+    notice,
+    preview: preview && { token: preview.token, expiresAt: preview.expiresAt },
+  };
+}
+
 type Ready = Extract<CoreMessage, { type: "ready" }>;
 let core: {
   child: UtilityProcess;
@@ -318,24 +410,6 @@ function startCore() {
   };
   core = current;
   return current.ready;
-}
-
-let restarting = false;
-function setTvPresentation(enabled: unknown) {
-  if (choice.mode !== "local")
-    throw new Error("Change TV mode on the Couch this computer hosts.");
-  if (typeof enabled !== "boolean")
-    throw new Error("Choose whether to use TV mode.");
-  if (appliance) throw new Error("TV mode is set by this app's launcher.");
-  if (restarting || quitting)
-    throw new Error("Couch is restarting or closing.");
-  if (enabled === tv) return;
-  save({ ...choice, tvPresentation: enabled });
-  restarting = true;
-  setTimeout(() => {
-    app.relaunch();
-    app.quit();
-  }, 250);
 }
 
 async function stopCore() {
@@ -477,6 +551,13 @@ async function trust(address: string, again: boolean) {
   return origin;
 }
 
+function show() {
+  if (!window) return;
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+}
+
 async function load(newConnection = false) {
   if (!window) return;
   if (choice.mode !== "remote") {
@@ -556,80 +637,6 @@ async function load(newConnection = false) {
   }
 }
 
-const displayPath = join(dataDir, "display-output");
-let preview: {
-  token: string;
-  previous: string | null;
-  expiresAt: number;
-  timer: NodeJS.Timeout;
-} | null = null;
-let notice: string | null = null;
-const currentDisplay = () =>
-  window ? String(screen.getDisplayMatching(window.getBounds()).id) : null;
-function present(id?: string | null) {
-  if (!window) return;
-  const displays = screen.getAllDisplays();
-  const target =
-    displays.find((monitor) => String(monitor.id) === id) ??
-    displays.find((monitor) => String(monitor.id) === readText(displayPath)) ??
-    displays.find((monitor) => !monitor.internal) ??
-    screen.getPrimaryDisplay();
-  window.setFullScreen(false);
-  window.setBounds(target.bounds);
-  window.setFullScreen(true);
-}
-async function display(action: DisplayAction): Promise<DisplayState> {
-  if (!tv || !window) throw new Error("Only in Couch's TV presentation.");
-  if (action.op === "preview") {
-    if (preview) throw new Error("Finish the current display preview first.");
-    if (
-      !screen
-        .getAllDisplays()
-        .some((monitor) => String(monitor.id) === action.output)
-    )
-      throw new Error("That screen is disconnected or disabled.");
-    const previous = currentDisplay();
-    preview = {
-      token: randomUUID(),
-      previous,
-      expiresAt: Date.now() + 20_000,
-      timer: setTimeout(() => {
-        preview = null;
-        notice = "Preview ended. Restored the previous screen.";
-        present(previous);
-      }, 20_000),
-    };
-    notice = null;
-    present(action.output);
-  } else if (action.op !== "read") {
-    if (preview?.token !== action.token)
-      throw new Error("This preview has ended. Choose a screen to try again.");
-    clearTimeout(preview.timer);
-    if (action.op === "confirm") write(displayPath, currentDisplay()!);
-    else present(preview.previous);
-    notice = action.op === "cancel" ? "Restored the previous screen." : null;
-    preview = null;
-  }
-  return {
-    outputs: screen.getAllDisplays().map((monitor, index) => ({
-      id: String(monitor.id),
-      name: monitor.label || `Screen ${index + 1}`,
-      connected: true,
-      width: Math.round(monitor.size.width * monitor.scaleFactor),
-      height: Math.round(monitor.size.height * monitor.scaleFactor),
-      x: monitor.bounds.x,
-      y: monitor.bounds.y,
-      refresh: monitor.displayFrequency
-        ? Math.round(monitor.displayFrequency)
-        : null,
-    })),
-    saved: readText(displayPath),
-    current: currentDisplay(),
-    notice,
-    preview: preview && { token: preview.token, expiresAt: preview.expiresAt },
-  };
-}
-
 const statePath = join(dataDir, "window-state.json");
 function savedBounds(): Rectangle | undefined {
   const saved = readJson(statePath).main as Rectangle | undefined;
@@ -674,13 +681,6 @@ function saveBounds() {
       },
     })
   );
-}
-
-function show() {
-  if (!window) return;
-  if (window.isMinimized()) window.restore();
-  window.show();
-  window.focus();
 }
 
 const interfaceSizePath = join(dataDir, "desktop-interface-size");

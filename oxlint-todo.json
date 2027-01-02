@@ -95,7 +95,6 @@
     "src/server/source-preparation.ts"
   ],
   "no-use-before-define": [
-    "app/main.ts",
     "src/client/session/live-opus.ts",
     "src/client/session/live-ring.ts",
     "src/client/session/now-playing.ts",
