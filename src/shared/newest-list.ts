@@ -1,8 +1,8 @@
 import type { ProviderId, ProviderPage } from "./providers";
 
-const season = /\b(?:season|stagione)[\s-]+(\d+)/iu;
+const season = /\b(?:season|stagione)[\s-]+(?<number>\d+)/iu;
 const seasonOf = (item: { title: string; url: string }) =>
-  Number(season.exec(`${item.title} ${item.url}`)?.[1] ?? 0);
+  Number(season.exec(`${item.title} ${item.url}`)?.groups?.number ?? 0);
 
 export const isPartOf = (url: string, page?: { url: string }) =>
   !!page && url.startsWith(`${page.url}/`);

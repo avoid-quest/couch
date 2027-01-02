@@ -137,17 +137,20 @@ export async function buildLiveAudio(
     ],
     root
   );
-  const libraryArch = (
-    await run(
-      "library-arch",
-      "/usr/bin/lipo",
-      ["-archs", join(build, "libportaudio.a")],
-      work
-    )
-  ).trim();
-  const executableArch = (
-    await run("capture-arch", "/usr/bin/lipo", ["-archs", executable], work)
-  ).trim();
+  const libraryArchs = await run(
+    "library-arch",
+    "/usr/bin/lipo",
+    ["-archs", join(build, "libportaudio.a")],
+    work
+  );
+  const executableArchs = await run(
+    "capture-arch",
+    "/usr/bin/lipo",
+    ["-archs", executable],
+    work
+  );
+  const libraryArch = libraryArchs.trim();
+  const executableArch = executableArchs.trim();
   if (libraryArch !== target || executableArch !== target)
     throw new Error(`Capture and PortAudio must both target ${target}.`);
   const commands = await run(

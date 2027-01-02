@@ -248,11 +248,12 @@ export function createWebMediaResolver(options: { timeoutMs?: number } = {}) {
         publicNetwork: true,
       };
     } else {
-      media =
-        (await resolveKitVideo(target, settings)) ??
-        (await (
-          await import("./other-sites")
-        ).resolveOtherSite(target, settings));
+      const video = await resolveKitVideo(target, settings);
+      if (video) media = video;
+      else {
+        const { resolveOtherSite } = await import("./other-sites");
+        media = await resolveOtherSite(target, settings);
+      }
     }
     if (direct) media.metadata = { ...media.metadata, ...direct.metadata };
     signal?.throwIfAborted();
@@ -357,8 +358,8 @@ export async function inspectWebMedia(
           ? spotifyTitle
           : undefined;
   if (inspectTitle) {
-    const { title, thumbnail, duration } = (await inspectTitle(source, signal))
-      .item;
+    const { item } = await inspectTitle(source, signal);
+    const { title, thumbnail, duration } = item;
     return { title, thumbnail, duration };
   }
   if (isArchiveHost(host)) {
@@ -379,9 +380,12 @@ export async function inspectWebMedia(
   }
   if (providerForUrl(source) === "youtube")
     return inspectYouTube(source, signal);
-  return (
-    (await inspectKitVideo(source, { signal, streamingCommunityOrigin })) ??
-    (await import("./other-sites")).inspectOtherSite(source, signal)
-  );
+  const video = await inspectKitVideo(source, {
+    signal,
+    streamingCommunityOrigin,
+  });
+  if (video) return video;
+  const { inspectOtherSite } = await import("./other-sites");
+  return inspectOtherSite(source, signal);
 }
 export const resolveWebMedia = createWebMediaResolver();

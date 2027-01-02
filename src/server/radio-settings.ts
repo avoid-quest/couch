@@ -111,9 +111,10 @@ export function createRadioSettings(
           authorize();
           return Response.json({ playlist }, { status: 201 });
         }
-        const [, id, refresh] =
-          /^\/api\/radio\/playlists\/([\w-]{1,80})(\/refresh)?$/u.exec(path) ??
-          [];
+        const { id, refresh } =
+          /^\/api\/radio\/playlists\/(?<id>[\w-]{1,80})(?<refresh>\/refresh)?$/u.exec(
+            path
+          )?.groups ?? {};
         if (!id) return Response.json({ error: "Not found." }, { status: 404 });
         if (refresh) {
           if (request.method !== "POST") return methods("POST");

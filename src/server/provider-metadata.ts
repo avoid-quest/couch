@@ -71,11 +71,16 @@ export async function resolveProviderMetadata(
         : provider === "animeunity"
           ? animeUnityTitle
           : undefined;
-  if (title) return providerMetadata((await title(url, signal)).item);
+  if (title) {
+    const inspected = await title(url, signal);
+    return providerMetadata(inspected.item);
+  }
   if (provider === "archives")
     return providerMetadata(await archiveEpisode(url, signal));
-  if (provider === "spotify")
-    return providerMetadata((await browseSpotify({ url }, signal)).item);
+  if (provider === "spotify") {
+    const browsed = await browseSpotify({ url }, signal);
+    return providerMetadata(browsed.item);
+  }
   if (providerForUrl(url) !== "streamingcommunity") return {};
   const context = /\/titles\/\d+-[\w-]+$/u.test(new URL(url).pathname)
     ? { titleUrl: url, seasonUrl: undefined, episodeId: undefined }

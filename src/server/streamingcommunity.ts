@@ -275,7 +275,7 @@ export async function streamingCommunityWatchContext(
   } catch {
     throw new ProviderError("Choose a StreamingCommunity watch link.", 400);
   }
-  const match = /^\/(?:[a-z]{2}\/)?watch\/(\d+)$/u.exec(url.pathname);
+  const match = /^\/(?:[a-z]{2}\/)?watch\/\d+$/u.exec(url.pathname);
   if (
     !validStreamingCommunityOrigin(url.origin) ||
     url.username ||
@@ -505,10 +505,10 @@ export async function streamingCommunityList(
     );
   }
   const season =
-    /^\/(?:[a-z]{2}\/)?titles\/(\d+)(?:-[\w-]*)?\/season-(\d{1,3})$/u.exec(
+    /^\/(?:[a-z]{2}\/)?titles\/\d+(?:-[\w-]*)?\/season-\d{1,3}$/u.exec(
       url.pathname
     );
-  const title = /^\/(?:[a-z]{2}\/)?titles\/(\d+)(?:-[\w-]*)?$/u.exec(
+  const title = /^\/(?:[a-z]{2}\/)?titles\/\d+(?:-[\w-]*)?$/u.exec(
     url.pathname
   );
   if (

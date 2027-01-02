@@ -255,9 +255,6 @@
     "src/server/sound.ts",
     "src/server/source-preparation.ts"
   ],
-  "no-template-curly-in-string": [
-    "packaging/tv/diagnose.js"
-  ],
   "no-use-before-define": [
     "app/main.ts",
     "src/client/api/home.ts",
@@ -335,13 +332,6 @@
   ],
   "prefer-named-capture-group": [
     "app/main.ts",
-    "app/preload.ts",
-    "packaging/tv/check-health.js",
-    "packaging/tv/diagnose.js",
-    "packaging/tv/evidence.js",
-    "packaging/tv/redact.js",
-    "scripts/build-airplay.ts",
-    "scripts/release.ts",
     "src/client/components/BigPicture.tsx",
     "src/client/components/Light.tsx",
     "src/client/components/MediaArtwork.tsx",
@@ -360,50 +350,14 @@
     "src/client/session/sendspin.ts",
     "src/client/session/session.ts",
     "src/server/airplay.ts",
-    "src/server/bluetooth-linux.ts",
-    "src/server/catalog.ts",
-    "src/server/continuation.ts",
-    "src/server/devices.ts",
-    "src/server/for-later.ts",
     "src/server/helpers.ts",
-    "src/server/hidden.ts",
     "src/server/hub.ts",
-    "src/server/iptv-feeds.ts",
-    "src/server/iptv.ts",
-    "src/server/lan-interfaces.ts",
-    "src/server/lan-listener.ts",
-    "src/server/lan-name.ts",
-    "src/server/media-diagnostics.ts",
-    "src/server/old-fx.ts",
     "src/server/pass-through.ts",
-    "src/server/playlists.ts",
-    "src/server/progress.ts",
-    "src/server/providers/bandcamp.ts",
-    "src/server/providers/index.ts",
-    "src/server/providers/soundcloud.ts",
-    "src/server/providers/spotify.ts",
-    "src/server/providers/youtube.ts",
-    "src/server/public-media-proxy.ts",
-    "src/server/radio-settings.ts",
-    "src/server/release-notes.ts",
     "src/server/scheduled-audio.ts",
     "src/server/sound-pulse.ts",
     "src/server/sound-routing.ts",
     "src/server/source-preparation.ts",
-    "src/server/startup.ts",
-    "src/server/streamingcommunity.ts",
-    "src/server/subtitles.ts",
-    "src/server/youtube-playback.ts",
-    "src/shared/animeunity.ts",
-    "src/shared/audio-settings.ts",
-    "src/shared/media.ts",
-    "src/shared/movies123.ts",
-    "src/shared/newest-list.ts",
-    "src/shared/providers.ts",
-    "src/shared/sentry.ts",
-    "src/shared/series.ts",
-    "src/shared/updates.ts",
-    "vite.config.ts"
+    "src/shared/audio-settings.ts"
   ],
   "preserve-caught-error": [
     "src/server/helpers.ts",
@@ -894,9 +848,6 @@
     "src/server/audio-worker.ts",
     "src/server/sendspin.ts"
   ],
-  "typescript/no-misused-spread": [
-    "src/shared/devices.ts"
-  ],
   "typescript/no-non-null-assertion": [
     "app/capture.ts",
     "app/live-output.ts",
@@ -940,11 +891,7 @@
     "src/shared/live-need.ts"
   ],
   "typescript/no-unnecessary-type-conversion": [
-    "src/server/http.ts",
-    "src/server/hub.ts",
-    "src/server/public-media-proxy.ts",
-    "src/server/store.ts",
-    "src/server/tv-mode-native.ts"
+    "src/server/hub.ts"
   ],
   "typescript/no-unsafe-argument": [
     "app/main.ts",
@@ -1199,69 +1146,29 @@
   "unicorn/error-message": [
     "src/server/live-relay.ts"
   ],
-  "unicorn/new-for-builtins": [
-    "src/server/radio-retry.ts"
-  ],
   "unicorn/no-array-for-each": [
     "src/client/session/live-route.ts",
     "src/client/session/live-sources.ts",
     "src/client/session/live.ts",
     "src/client/session/native-audio.ts",
-    "src/server/iptv.ts",
-    "src/server/providers/video.ts",
-    "src/server/radio.ts",
     "src/server/scheduled-capture.ts"
   ],
   "unicorn/no-array-reduce": [
-    "src/server/home.ts",
-    "src/server/sendspin.ts",
-    "src/shared/home.ts",
-    "src/shared/radio.ts"
-  ],
-  "unicorn/no-array-reverse": [
-    "src/server/providers/index.ts",
-    "src/server/radio.ts"
+    "src/server/sendspin.ts"
   ],
   "unicorn/no-array-sort": [
-    "scripts/release.ts",
     "src/server/helpers.ts",
-    "src/server/iptv.ts",
-    "src/server/providers/index.ts",
-    "src/server/radio-guides.ts",
-    "src/server/release-notes.ts",
     "src/server/source-preparation.ts",
-    "src/shared/device-sharing.ts",
-    "src/shared/live-need.ts",
-    "src/shared/radio.ts"
+    "src/shared/live-need.ts"
   ],
   "unicorn/no-await-expression-member": [
     "app/main.ts",
-    "packaging/tv/check-health.js",
-    "packaging/tv/diagnose.js",
-    "packaging/tv/evidence.js",
-    "scripts/build-airplay.ts",
-    "scripts/build-live-audio.ts",
-    "scripts/build-relay.ts",
-    "scripts/package.ts",
-    "src/main.ts",
-    "src/server/bluetooth-linux.ts",
-    "src/server/catalog.ts",
-    "src/server/continuation.ts",
-    "src/server/devices.ts",
     "src/server/helpers.ts",
     "src/server/hub.ts",
-    "src/server/lan-interfaces.ts",
-    "src/server/lan-name.ts",
-    "src/server/often-played.ts",
     "src/server/pass-through.ts",
-    "src/server/provider-metadata.ts",
-    "src/server/providers/bandcamp-fans.ts",
-    "src/server/providers/index.ts",
-    "src/server/providers/youtube.ts",
     "src/server/sound-routing.ts",
     "src/server/source-preparation.ts",
     "src/server/ts-repack.ts",
-    "src/server/web-media.ts",
     "tests/newest.test.ts",
     "tests/playlist-entries.test.ts"
   ],
@@ -1269,7 +1176,6 @@
     "src/shared/tone.ts"
   ],
   "unicorn/no-unreadable-array-destructuring": [
-    "packaging/tv/diagnose.js",
     "src/client/session/parts.ts"
   ],
   "unicorn/prefer-add-event-listener": [
@@ -1289,9 +1195,6 @@
     "src/server/airplay-audio.ts"
   ],
   "unicorn/prefer-number-properties": [
-    "packaging/tv/check-health.js",
-    "packaging/tv/diagnose.js",
-    "src/server/preview-manifest.ts",
     "src/server/session.ts"
   ]
 }

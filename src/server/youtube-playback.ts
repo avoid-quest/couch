@@ -89,13 +89,13 @@ export async function selectYouTubeMedia(
   const audios = (delivery.audio ?? []).filter(
     (row) =>
       row.protocol === "progressive" &&
-      (options.vp9 || /^(mp4a|aac)/u.test(row.codec ?? ""))
+      (options.vp9 || /^(?:mp4a|aac)/u.test(row.codec ?? ""))
   );
   const audio = audios[0];
   const formats = (delivery.video ?? []).filter(
     (row) =>
       row.protocol === "progressive" &&
-      (/^(avc1|h264)/u.test(row.codec ?? "") ||
+      (/^(?:avc1|h264)/u.test(row.codec ?? "") ||
         (options.vp9 && /^vp0?9/u.test(row.codec ?? ""))) &&
       (!row.videoOnly || audio || pictureOnly)
   );

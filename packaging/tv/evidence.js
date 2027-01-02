@@ -44,16 +44,22 @@ export async function observe(timeout, read) {
 }
 
 export async function environment(root = "") {
+  const system = await readFile(`${root}/etc/os-release`, "utf8").catch(
+    () => ""
+  );
   const release = Object.fromEntries(
-    (await readFile(`${root}/etc/os-release`, "utf8").catch(() => ""))
+    system
       .split("\n")
-      .map((line) => /^(ID|VERSION_ID|PRETTY_NAME)=("?)(.*)\2$/u.exec(line))
+      .map((line) =>
+        /^(?<key>ID|VERSION_ID|PRETTY_NAME)=(?<quote>"?)(?<value>.*)\k<quote>$/u.exec(
+          line
+        )
+      )
       .filter(Boolean)
-      .map((match) => [match[1], match[3].slice(0, 80)])
+      .map(({ groups }) => [groups.key, groups.value.slice(0, 80)])
   );
-  const cards = (await readdir(`${root}/sys/class/drm`).catch(() => [])).filter(
-    (name) => /^card\d+$/u.test(name)
-  );
+  const outputs = await readdir(`${root}/sys/class/drm`).catch(() => []);
+  const cards = outputs.filter((name) => /^card\d+$/u.test(name));
   const gpus = await Promise.all(
     cards.map(async (card) => {
       const read = (name) =>

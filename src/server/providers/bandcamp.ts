@@ -51,14 +51,13 @@ export function target(value: unknown): Target {
     /[\u0000-\u0020\u007f\\]/u.test(value)
   )
     throw invalid();
-  const match =
+  const { host, page, slug } =
     // oxlint-disable-next-line require-unicode-regexp -- with it, ſ and the Kelvin sign count as s and k, and links with them would pass
-    /^https?:\/\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.bandcamp\.com)\/(track|album)\/([a-z0-9_-]+)\/?(?:[?#].*)?$/i.exec(
+    /^https?:\/\/(?<host>[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.bandcamp\.com)\/(?<page>track|album)\/(?<slug>[a-z0-9_-]+)\/?(?:[?#].*)?$/i.exec(
       value
-    );
-  const [, host, , slug] = match ?? [];
+    )?.groups ?? {};
   if (!host || /^(?:www|daily|api|m)\./iu.test(host)) throw invalid();
-  const kind = match?.[2]?.toLowerCase() === "album" ? "album" : "track";
+  const kind = page?.toLowerCase() === "album" ? "album" : "track";
   return {
     url: `https://${host.toLowerCase()}/${kind}/${slug}`,
     host: host.toLowerCase(),
@@ -80,12 +79,11 @@ function bcbitsImage(value: unknown): string | undefined {
     /[\u0000-\u0020\u007f\\]/u.test(value)
   )
     return;
-  const match =
+  const { host, path } =
     // oxlint-disable-next-line require-unicode-regexp -- with it, ſ and the Kelvin sign count as s and k, and links with them would pass
-    /^(?:https?:)?\/\/(f\d+\.bcbits\.com)(\/img\/[a-z0-9_-]+\.(?:jpe?g|png|webp|gif))(?:[?#].*)?$/i.exec(
+    /^(?:https?:)?\/\/(?<host>f\d+\.bcbits\.com)(?<path>\/img\/[a-z0-9_-]+\.(?:jpe?g|png|webp|gif))(?:[?#].*)?$/i.exec(
       value
-    );
-  const [, host, path] = match ?? [];
+    )?.groups ?? {};
   if (host) return `https://${host.toLowerCase()}${path}`;
 }
 

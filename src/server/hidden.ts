@@ -98,7 +98,8 @@ export function createHidden({
             { status: result.changed ? 201 : 200 }
           );
         }
-        const id = /^\/api\/hidden\/([\w-]{1,80})$/u.exec(path)?.[1];
+        const id = /^\/api\/hidden\/(?<id>[\w-]{1,80})$/u.exec(path)?.groups
+          ?.id;
         if (!id) throw new ControllerError("Hidden endpoint not found.", 404);
         if (request.method !== "DELETE")
           return new Response(null, {

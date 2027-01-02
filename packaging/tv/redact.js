@@ -33,7 +33,7 @@ export function redact(value, limit = 300) {
       )
       .replace(
         // oxlint-disable-next-line require-unicode-regexp -- with it, ſ and the Kelvin sign count as s and k, and some secrets next to them would stay
-        /(["'])(?:[a-z]:[\\/]|\\\\|~?\/|\.{1,2}\/)[\s\S]*\1/gi,
+        /(?<quote>["'])(?:[a-z]:[\\/]|\\\\|~?\/|\.{1,2}\/)[\s\S]*\k<quote>/gi,
         "[path]"
       )
       .replace(

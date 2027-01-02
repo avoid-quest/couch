@@ -92,11 +92,14 @@ export async function settingFields(
   return value;
 }
 
-export const settingField = async (
+export async function settingField(
   request: Request,
   field: string,
   maxBytes?: number
-) => (await settingFields(request, [field], maxBytes))[field];
+) {
+  const fields = await settingFields(request, [field], maxBytes);
+  return fields[field];
+}
 export function createDevices({
   store,
   onChange,
@@ -155,8 +158,10 @@ export function createDevices({
             );
           return json({ code: pairingCode });
         }
-        const [, id, field] =
-          /^\/api\/devices\/([\w-]{1,80})(?:\/(name|role))?$/u.exec(path) ?? [];
+        const { id, field } =
+          /^\/api\/devices\/(?<id>[\w-]{1,80})(?:\/(?<field>name|role))?$/u.exec(
+            path
+          )?.groups ?? {};
         if (id && !["claim", "claim-code"].includes(id)) {
           const authorize = () => {
             const current = requireIdentity();

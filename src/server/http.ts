@@ -103,7 +103,7 @@ function compressor(message: IncomingMessage, result: Response) {
   )
     return;
   result.headers.append("Vary", "Accept-Encoding");
-  const accepted = String(message.headers["accept-encoding"] ?? "");
+  const accepted = message.headers["accept-encoding"] ?? "";
   if (/\bbr\b/u.test(accepted))
     return {
       encoding: "br",

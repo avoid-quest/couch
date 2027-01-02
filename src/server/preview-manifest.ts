@@ -46,7 +46,7 @@ function previewExpiry(url: URL): number | undefined {
   if (raw === null) return undefined;
   return /^\d+$/u.test(raw) && Number.isSafeInteger(Number(raw) * 1000)
     ? Number(raw) * 1000
-    : NaN;
+    : Number.NaN;
 }
 
 export function previewFromStoryboard(

@@ -42,12 +42,14 @@ async function run(args: string[], timeout: number, signal?: AbortSignal) {
         : "Bluetooth isn't running. Check that bluez is installed on this computer.")
   );
 }
-const devices = async (filter?: string) =>
-  new Set(
-    (await run(filter ? ["devices", filter] : ["devices"], 4_000))
-      .matchAll(/^Device ((?:[0-9A-F]{2}:){5}[0-9A-F]{2})/gmu)
-      .map(([, address]) => address)
+const devices = async (filter?: string) => {
+  const list = await run(filter ? ["devices", filter] : ["devices"], 4_000);
+  return new Set(
+    list
+      .matchAll(/^Device (?<address>(?:[0-9A-F]{2}:){5}[0-9A-F]{2})/gmu)
+      .map(({ groups }) => groups?.address)
   );
+};
 const blocked = () => {
   try {
     return readdirSync("/sys/class/rfkill").some(
@@ -135,10 +137,12 @@ export function linuxBluetooth() {
             ? "available"
             : "off",
       devices: [
-        ...all.matchAll(/^Device ((?:[0-9A-F]{2}:){5}[0-9A-F]{2}) ?(.*)$/gmu),
+        ...all.matchAll(
+          /^Device (?<address>(?:[0-9A-F]{2}:){5}[0-9A-F]{2}) ?(?<name>.*)$/gmu
+        ),
       ]
         .slice(0, 128)
-        .map(([, address = "", name]) => ({
+        .map(({ groups: { address = "", name } = {} }) => ({
           address,
           name: (name || address).slice(0, 160),
           paired: paired.has(address),

@@ -125,7 +125,7 @@ export function radioNow(
 ): RadioProgrammeDetails | null {
   const scheduled = guide?.programmes
     .filter((item) => item.start <= now && now < item.end)
-    .sort((a, b) => b.start - a.start)[0];
+    .toSorted((a, b) => b.start - a.start)[0];
   const live = freshRadioProgramme(guide?.live, now);
   const nextStart = radioNext(guide, now)?.start ?? Infinity;
   if (!scheduled) {
@@ -193,20 +193,18 @@ export function radioShows(
       return [id, { ...shown, sampledAt: 0, expiresAt: Infinity }];
     })
   );
-  const next = Object.values(guides)
-    .flatMap(({ programmes }) => programmes)
-    .flatMap(({ start, end }) => [start, end])
-    .reduce(
-      (soonest, time) => (time > now ? Math.min(soonest, time) : soonest),
-      Infinity
-    );
+  let next = Infinity;
+  for (const { programmes } of Object.values(guides))
+    for (const { start, end } of programmes)
+      for (const time of [start, end])
+        if (time > now && time < next) next = time;
   return { shows, next };
 }
 
 export const radioNext = (guide: RadioGuide | undefined, now = Date.now()) =>
   guide?.programmes
     .filter((item) => item.start > now)
-    .sort((a, b) => a.start - b.start)[0];
+    .toSorted((a, b) => a.start - b.start)[0];
 const radioHost = (show: RadioProgrammeDetails | null | undefined) =>
   show?.artist &&
   show.artist.localeCompare(show.title, undefined, { sensitivity: "base" })

@@ -220,15 +220,12 @@ export function liveHlsPlaylist(text: string, base: string): boolean {
         if (tag === "#EXT-X-TARGETDURATION") target = Number(value);
       }
     } else if (tag === "#EXTINF") {
-      const match = /^#EXTINF:(\d+(?:\.\d+)?),.*$/u.exec(line);
-      if (
-        duration !== null ||
-        !match ||
-        !Number.isFinite(Number(match[1])) ||
-        Number(match[1]) <= 0
-      )
+      const seconds = Number(
+        /^#EXTINF:(?<seconds>\d+(?:\.\d+)?),.*$/u.exec(line)?.groups?.seconds
+      );
+      if (duration !== null || !Number.isFinite(seconds) || seconds <= 0)
         return false;
-      duration = Number(match[1]);
+      duration = seconds;
     } else if (!line.startsWith("#")) {
       if (duration === null) return false;
       try {

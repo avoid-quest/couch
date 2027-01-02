@@ -37,8 +37,8 @@ export async function lanInterfacePriorities() {
       const output = await systemCommand("/usr/sbin/networksetup", [
         "-listallhardwareports",
       ]);
-      for (const [, port = "", name = ""] of output.matchAll(
-        /Hardware Port: ([^\r\n]+)\r?\nDevice: ([^\s]+)/gu
+      for (const { groups: { port = "", name = "" } = {} } of output.matchAll(
+        /Hardware Port: (?<port>[^\r\n]+)\r?\nDevice: (?<name>[^\s]+)/gu
       )) {
         priorities.set(
           name,
@@ -50,8 +50,9 @@ export async function lanInterfacePriorities() {
         );
       }
     } else if (process.platform === "linux") {
+      const names = await readdir("/sys/class/net");
       await Promise.all(
-        (await readdir("/sys/class/net")).map(async (name) => {
+        names.map(async (name) => {
           try {
             const path = await realpath(`/sys/class/net/${name}`);
             const [details, type, wireless] = await Promise.all([

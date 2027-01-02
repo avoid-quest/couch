@@ -208,7 +208,9 @@ export default defineConfig(({ command }) => ({
           origin: `http://127.0.0.1:${process.env.COUCH_PORT ?? 4100}`,
         },
         bypass: (request) =>
-          /\.(ts|tsx|js|jsx|css|png|svg|woff2?)(\?|$)/u.test(request.url ?? "")
+          /\.(?:ts|tsx|js|jsx|css|png|svg|woff2?)(?:\?|$)/u.test(
+            request.url ?? ""
+          )
             ? request.url
             : undefined,
       },

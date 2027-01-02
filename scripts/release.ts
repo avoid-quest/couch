@@ -22,20 +22,26 @@ const compare = (a: number[], b: number[]) => {
 const releases = git("tag", "--list", "v*")
   .split("\n")
   .flatMap((tag) => {
-    const match = /^v(\d+)\.(\d+)\.(\d+)(?:-preview\.(\d+))?$/u.exec(tag);
-    return match
+    const version =
+      /^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(?:-preview\.(?<preview>\d+))?$/u.exec(
+        tag
+      )?.groups;
+    return version
       ? [
           {
             tag,
-            preview: match[4] !== undefined,
-            parts: match
-              .slice(1)
-              .map((n) => (n === undefined ? Infinity : Number(n))),
+            preview: version.preview !== undefined,
+            parts: [
+              version.major,
+              version.minor,
+              version.patch,
+              version.preview ?? Infinity,
+            ].map(Number),
           },
         ]
       : [];
   })
-  .sort((a, b) => compare(a.parts, b.parts));
+  .toSorted((a, b) => compare(a.parts, b.parts));
 const previews = releases.filter((release) => release.preview);
 const productions = releases.filter((release) => !release.preview);
 

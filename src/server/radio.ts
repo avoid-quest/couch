@@ -333,11 +333,11 @@ export function createRadio({
           const updateFavorite = db.query(
             "UPDATE radio_favorites SET station = ? WHERE id = ?"
           );
-          stations.forEach((one, index) => {
+          for (const [index, one] of stations.entries()) {
             const json = JSON.stringify(one);
             insert.run(one.id, id, index, json);
             updateFavorite.run(json, one.id);
-          });
+          }
           db.query(
             "UPDATE radio_playlists SET updated_at = ?, discovered_guide_url = ?, error = NULL WHERE id = ?"
           ).run(Date.now(), discoveredGuideUrl, id);
@@ -599,7 +599,7 @@ export function createRadio({
       const id = asked.toLowerCase();
       const row = known(id);
       if (row) return station(JSON.parse(row.station));
-      for (const { stations, expires } of [...cache.values()].reverse()) {
+      for (const { stations, expires } of [...cache.values()].toReversed()) {
         const found =
           expires > Date.now() && stations.find((one) => one.id === id);
         if (found) return found;

@@ -301,9 +301,8 @@ export function createGuide({
         const insertChannel = db.query(
           "INSERT INTO iptv_channels VALUES (?, ?, ?, ?)"
         );
-        channels.forEach((item, index) =>
-          insertChannel.run(item.id, source.id, index, JSON.stringify(item))
-        );
+        for (const [index, item] of channels.entries())
+          insertChannel.run(item.id, source.id, index, JSON.stringify(item));
         const insertProgram = db.query(
           "INSERT INTO iptv_programs VALUES (?, ?, ?, ?, ?, ?)"
         );
@@ -535,8 +534,10 @@ export function createGuide({
             201
           );
         }
-        const [, sourceId, refreshing] =
-          /^\/api\/iptv\/sources\/([\w-]{1,80})(\/refresh)?$/u.exec(path) ?? [];
+        const { sourceId, refreshing } =
+          /^\/api\/iptv\/sources\/(?<sourceId>[\w-]{1,80})(?<refreshing>\/refresh)?$/u.exec(
+            path
+          )?.groups ?? {};
         if (sourceId) {
           if (
             !["POST", "DELETE"].includes(req.method) ||
@@ -645,15 +646,15 @@ export function createGuide({
             total: filtered.length,
             groups: [
               ...new Set(all.map((item) => item.group).filter(Boolean)),
-            ].sort(),
+            ].toSorted(),
             sources: sources(),
             at,
           } satisfies GuidePage);
         }
-        const [, channelId, part] =
-          /^\/api\/iptv\/channels\/([a-f0-9]{64})\/(programs|play|queue|next|logo|capabilities)$/u.exec(
+        const { channelId, part } =
+          /^\/api\/iptv\/channels\/(?<channelId>[a-f0-9]{64})\/(?<part>programs|play|queue|next|logo|capabilities)$/u.exec(
             path
-          ) ?? [];
+          )?.groups ?? {};
         if (channelId) {
           const item = channel(channelId);
           if (part === "play" || part === "queue" || part === "next") {

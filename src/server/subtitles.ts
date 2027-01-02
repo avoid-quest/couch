@@ -15,7 +15,7 @@ export const subtitleSizeLimit = 2 * 1024 * 1024;
 const cues = /\d{2}:\d{2}[,.]\d{3}\s+-->/u;
 const webVtt = (content: string, srt: boolean) =>
   srt
-    ? `WEBVTT\n\n${content.replace(/^\uFEFF/u, "").replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/gu, "$1.$2")}`
+    ? `WEBVTT\n\n${content.replace(/^\uFEFF/u, "").replace(/(?<time>\d{2}:\d{2}:\d{2}),(?<thousandths>\d{3})/gu, "$<time>.$<thousandths>")}`
     : content;
 
 const key = randomBytes(32);

@@ -273,7 +273,7 @@ export function createProviders({
       items
         .filter((item) => item.provider === "twitch" && item.kind === "channel")
         .map((item) => item.url)
-        .sort()
+        .toSorted()
     );
     if (key === "[]") return items;
     if (asked?.key !== key || asked.expires < Date.now()) {
@@ -329,7 +329,7 @@ export function createProviders({
     url: string,
     collection?: Pick<NonNullable<ProviderItem["collection"]>, "url" | "index">
   ): ProviderItem | undefined {
-    for (const { page, expires } of [...cache.values()].reverse()) {
+    for (const { page, expires } of [...cache.values()].toReversed()) {
       if (expires > Date.now()) {
         const item = page.items.find(
           (row) =>
@@ -468,10 +468,9 @@ export function createProviders({
       if (provider === "youtube") {
         const dated =
           feedsRestUntil > Date.now() ? [] : await feed(url, signal);
-        const items = dated.length
-          ? dated
-          : finishedMedia((await page(`${url}/videos`)).items);
-        return { items, isWhole: false };
+        if (dated.length) return { items: dated, isWhole: false };
+        const videos = await page(`${url}/videos`);
+        return { items: finishedMedia(videos.items), isWhole: false };
       }
       const all = await page(url);
       const isSeries =
@@ -546,9 +545,9 @@ export function createProviders({
           onChange();
           return Response.json({ item, isNew });
         }
-        const favorite = /^\/api\/providers\/favorites\/([\w-]{1,100})$/u.exec(
-          pathname
-        )?.[1];
+        const favorite =
+          /^\/api\/providers\/favorites\/(?<id>[\w-]{1,100})$/u.exec(pathname)
+            ?.groups?.id;
         if (favorite) {
           if (request.method !== "DELETE") return wrongMethod("DELETE");
           if (
@@ -559,23 +558,23 @@ export function createProviders({
             onChange();
           return new Response(null, { status: 204 });
         }
-        const preview =
-          /^\/api\/providers\/streamingcommunity\/titles\/(\d{1,8})$/u.exec(
+        const titleId =
+          /^\/api\/providers\/streamingcommunity\/titles\/(?<id>\d{1,8})$/u.exec(
             pathname
-          );
-        if (preview) {
+          )?.groups?.id;
+        if (titleId) {
           if (request.method !== "GET") return wrongMethod("GET");
           return Response.json(
             await streamingCommunityPreview(
-              Number(preview[1]),
+              Number(titleId),
               await streamingCommunityOrigin(),
               AbortSignal.any([request.signal, shutdown.signal])
             )
           );
         }
-        const provider = /^\/api\/providers\/(\w+)\/items$/u.exec(
+        const provider = /^\/api\/providers\/(?<provider>\w+)\/items$/u.exec(
           pathname
-        )?.[1];
+        )?.groups?.provider;
         if (!isProviderId(provider))
           return Response.json({ error: "Not found." }, { status: 404 });
         if (request.method !== "GET") return wrongMethod("GET");

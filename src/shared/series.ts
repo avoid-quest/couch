@@ -17,9 +17,9 @@ export const seriesPage = (url: string) =>
 export function seriesOf(url: string, collection?: MediaCollection | null) {
   if (!isEpisodePage(url)) return;
   if (providerForUrl(url) === "streamingcommunity")
-    return /^(streamingcommunity:\d+):\d+$/u.exec(
+    return /^(?<series>streamingcommunity:\d+):\d+$/u.exec(
       mediaIdentity(url) ?? ""
-    )?.[1];
+    )?.groups?.series;
   const page = collection?.parent ?? collection;
   return page && !page.url.includes("/collezioni/")
     ? seriesPage(page.url)
