@@ -155,21 +155,20 @@ function TestRow({
       description={help && <output>{help}</output>}
       problem={problem("test", "stop")}
     >
-      <div className="has-aria-disabled:opacity-50">
-        <Button
-          variant="secondary"
-          aria-disabled={pending || undefined}
-          className="aria-disabled:pointer-events-none"
-          disabled={!connected || (!isActive && !isReady)}
-          onClick={() =>
-            void (isActive
-              ? change("stop", { testId: test?.id })
-              : change("test", { output: tested }))
-          }
-        >
-          {isActive ? "Stop" : "Play"}
-        </Button>
-      </div>
+      <Button
+        variant="secondary"
+        aria-disabled={pending || undefined}
+        // oxlint-disable-next-line shadcn/no-restyle -- While it waits it keeps the focus, and fades like a button that is off; both together fade once.
+        className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+        disabled={!connected || (!isActive && !isReady)}
+        onClick={() =>
+          void (isActive
+            ? change("stop", { testId: test?.id })
+            : change("test", { output: tested }))
+        }
+      >
+        {isActive ? "Stop" : "Play"}
+      </Button>
     </SettingsRow>
   );
 }
