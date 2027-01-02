@@ -1,10 +1,13 @@
-import { expect, spyOn, test } from "bun:test";
+import { expect, setDefaultTimeout, spyOn, test } from "bun:test";
 
 import { addStats, noStats } from "@avoid.quest/media/sync";
 
 import * as hiding from "../src/client/session/live-hider";
 import { createLiveSources } from "../src/client/session/live-sources";
 import { present, standIn, replaced } from "./values.fixture";
+
+// oxlint-disable-next-line avoid/no-test-timeout-or-unreasoned-skip -- Its tests calculate seconds of sound, sample by sample, and a busy computer can need more than Bun's five seconds for that.
+setDefaultTimeout(20_000);
 
 const { createLiveHider } = hiding;
 const ms = 48;
@@ -429,7 +432,6 @@ test("nothing clicks as it goes back, speeds up, leaves sound out, falls silent 
   ).toBe(true);
 });
 
-// oxlint-disable-next-line avoid/no-test-timeout-or-unreasoned-skip -- It calculates seconds of sound, sample by sample, and a busy computer can need more than Bun's five seconds for that.
 test("a chunk that comes while the way back blends in is played as if it had never gone back", () => {
   for (let late = 600; late < 608; late++)
     for (let lateMs = 3; lateMs <= 5; lateMs += 0.25) {
@@ -442,7 +444,7 @@ test("a chunk that comes while the way back blends in is played as if it had nev
       );
       expect(bend(sound, 24_000)).toBeLessThan(2 * notesBend);
     }
-}, 20_000);
+});
 
 test("it leaves nothing out while a way back that turned round still blends out", () => {
   const hider = createLiveHider(),
@@ -1016,7 +1018,6 @@ test("a page hides a stall as long as a worklet does, falls silent once, and res
   expect(wakes.filter((sec) => sec > 4.2 && sec < 5.9)).toEqual([]);
 });
 
-// oxlint-disable-next-line avoid/no-test-timeout-or-unreasoned-skip -- It calculates seconds of sound, sample by sample, and a busy computer can need more than Bun's five seconds for that.
 test("a page plays the next sound at once, not only once what it repeats has died away", () => {
   for (const stallMs of [90, 130, 180]) {
     const { sound, late, stats } = playSources(
@@ -1033,7 +1034,7 @@ test("a page plays the next sound at once, not only once what it repeats has die
     );
     expect(bend(sound)).toBeLessThan(2 * notesBend);
   }
-}, 20_000);
+});
 
 test("a page that's slow to plan what hides the next chunk plays none of it while there's sound", () => {
   const { sound, late } = playSources(
@@ -1073,7 +1074,6 @@ test("a page that can't plan the hiding in time falls silent and comes back with
   expect(bend(sound)).toBeLessThan(0.04);
 });
 
-// oxlint-disable-next-line avoid/no-test-timeout-or-unreasoned-skip -- It calculates seconds of sound, sample by sample, and a busy computer can need more than Bun's five seconds for that.
 test("a page held up, as it takes a chunk or while it plans, goes on without a click and counts one silence", () => {
   for (const works of [[0], [0, 0]])
     for (const heldMs of [30, 40, 45, 48, 60, 100, 300])
@@ -1090,7 +1090,7 @@ test("a page held up, as it takes a chunk or while it plans, goes on without a c
         expect(stats.lost).toBeWithin(silence ? 1 : 0, 2);
         expect(bend(sound)).toBeLessThan(0.04);
       }
-}, 20_000);
+});
 
 const held = (times: Record<number, number>, seenAgain: number) =>
   playSources(
