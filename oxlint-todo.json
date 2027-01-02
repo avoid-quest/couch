@@ -22,7 +22,6 @@
     "src/client/video-quality.ts",
     "src/server/audio-worker.ts",
     "src/server/hub.ts",
-    "src/server/pass-through.ts",
     "src/server/scheduled-audio.ts",
     "src/server/sendspin.ts",
     "src/server/session.ts"
