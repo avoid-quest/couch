@@ -39,11 +39,12 @@ function savedSeen(
 ): Record<string, Seen> | undefined {
   const value = savedJson(text);
   if (!Predicate.isObject(value)) return;
-  const all = Object.entries(value);
-  const seen = all.flatMap(([id, item]): [string, Seen][] =>
-    isSeen(item) ? [[id, item]] : []
+  return Object.fromEntries(
+    Object.entries(value).map(([id, seen]) => [
+      id,
+      isSeen(seen) ? seen : { at: 0 },
+    ])
   );
-  return all.length && !seen.length ? undefined : Object.fromEntries(seen);
 }
 
 function savedFresh(text: string): Fresh[] {
