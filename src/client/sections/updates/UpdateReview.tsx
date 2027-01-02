@@ -17,6 +17,7 @@ import { errorText } from "@/error-text";
 import { cn } from "@/lib/utils";
 import { deviceId } from "@/session/device-id";
 import { useSessionGate } from "@/session/session-context";
+import type { UpdateBatch } from "@/session/update-batch";
 import {
   useUpdateCenter,
   type UpdateCenterTarget,
@@ -83,24 +84,100 @@ function MediaTools() {
   );
 }
 
-export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
-  const center = useUpdateCenter();
+type BatchItem = UpdateBatch["items"][number];
+const isUnderWay = (item: BatchItem | undefined) =>
+  item?.status === "waiting" || item?.status === "installing";
+
+const stepOf = (batch: UpdateBatch | null, { id, state }: UpdateCenterTarget) =>
+  batch?.items.find(
+    (item) =>
+      item.id === id &&
+      (item.status !== "updated" ||
+        (state?.version === item.version && !state.available))
+  );
+
+function Versions({
+  target: { state, local },
+}: {
+  target: UpdateCenterTarget;
+}) {
+  return (
+    <>
+      <span className="block">
+        {state
+          ? `${state.version}${state.available ? ` to ${state.available}` : ""}`
+          : "Waiting for update information…"}
+      </span>
+      {state && (
+        <>
+          <span className="block">{updateInstallHint(state, local)}</span>
+          <span className="block">{automaticUpdateStatus(state)}</span>
+        </>
+      )}
+    </>
+  );
+}
+
+function TargetRow({
+  target,
+  item,
+  isChosen,
+  disabled,
+  onChoose,
+}: {
+  target: UpdateCenterTarget;
+  item: BatchItem | undefined;
+  isChosen: boolean;
+  disabled: boolean;
+  onChoose?: (isChosen: boolean) => void;
+}) {
+  const id = useId();
+  const { state } = target;
+  return (
+    <SettingsRow
+      data-nav-row
+      label={target.name}
+      htmlFor={onChoose ? id : undefined}
+      description={<Versions target={target} />}
+      problem={<Problem error={item?.error ?? target.error ?? state?.error} />}
+    >
+      {onChoose && (
+        <Checkbox
+          id={id}
+          aria-label={`Update ${target.name}`}
+          checked={isChosen}
+          disabled={disabled}
+          onCheckedChange={onChoose}
+        />
+      )}
+      <span
+        className={cn(
+          "flex items-center gap-2 text-sm",
+          updateReady(state) ? "text-foreground" : "text-muted-foreground"
+        )}
+      >
+        {(isUnderWay(item) || updateBusy(state)) && <Spinner />}
+        {item
+          ? batchStatuses[item.status]
+          : state && updateStatuses[state.status]}
+      </span>
+      {state?.status === "downloading" && state.progress !== null && (
+        <Progress
+          value={state.progress}
+          aria-label={`Downloading update for ${target.name}`}
+          className="basis-full"
+        />
+      )}
+    </SettingsRow>
+  );
+}
+
+function useUpdating(center: ReturnType<typeof useUpdateCenter>) {
   const { localHost, state } = useSessionGate();
-  const includesTools = center.canMaintain;
-  const [choices, setChoices] = useState<Record<string, boolean>>({});
-  const [notes, setNotes] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<string[] | null>(null);
   const [acting, setActing] = useState(false);
   const pending = useRef(false);
-  const actions = useRef<HTMLDivElement>(null);
-  const id = useId();
-  const ready = targets.filter((target) => updateReady(target.state));
-  const only = ready.length === 1 ? ready[0] : undefined;
-  const selected = ready
-    .filter((target) => ready.length === 1 || choices[target.id] !== false)
-    .map((target) => target.id);
-  const disabled = center.busy || acting;
 
   const update = async (ids: string[], interrupt = false) => {
     if (pending.current) return;
@@ -136,6 +213,43 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
       setError(errorText(reason));
     }
   };
+  return {
+    update,
+    check,
+    error,
+    confirmation,
+    dismiss: () => setConfirmation(null),
+    disabled: center.busy || acting,
+  };
+}
+
+function updateText(ready: UpdateCenterTarget[], chosen: string[]) {
+  const [only, ...others] = ready;
+  if (only && !others.length) return `Update ${only.name}`;
+  return chosen.length
+    ? `Update ${chosen.length} ${chosen.length === 1 ? "device" : "devices"}`
+    : "Update devices";
+}
+
+const restartText = (targets: UpdateCenterTarget[], chosen: string[]) =>
+  targets.some((target) => target.local && chosen.includes(target.id))
+    ? "Selected apps restart. This app restarts last."
+    : "Selected apps restart.";
+
+function Actions({
+  targets,
+  ready,
+  chosen,
+  updating,
+}: {
+  targets: UpdateCenterTarget[];
+  ready: UpdateCenterTarget[];
+  chosen: string[];
+  updating: ReturnType<typeof useUpdating>;
+}) {
+  const { batch, busy, checking, canMaintain } = useUpdateCenter();
+  const { update, check, error, confirmation, dismiss, disabled } = updating;
+  const actions = useRef<HTMLDivElement>(null);
   // oxlint-disable-next-line avoid/no-unreasoned-state-sync -- The list leaves as much room as the buttons under it take.
   useLayoutEffect(() => {
     const element = actions.current;
@@ -151,87 +265,116 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
   }, []);
 
   return (
+    <div
+      ref={actions}
+      data-nav-footer
+      className="bg-background sticky bottom-[var(--bottom-bar,0px)] z-10 -mt-3 space-y-3 py-3 in-[.electron]:bottom-0"
+    >
+      <Problem error={error} />
+      {confirmation ? (
+        <p role="alert" className="text-sm">
+          Updating stops what plays and what is shared on these apps.
+        </p>
+      ) : (
+        chosen.length > 0 && (
+          <p className="text-muted-foreground text-sm">
+            {restartText(targets, chosen)}
+          </p>
+        )
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {confirmation ? (
+          <>
+            <Button
+              disabled={disabled}
+              onClick={() => {
+                const remaining = confirmation.filter((wanted) =>
+                  ready.some((target) => target.id === wanted)
+                );
+                if (remaining.length) void update(remaining, true);
+                else dismiss();
+              }}
+            >
+              Stop and update
+            </Button>
+            <Button variant="ghost" onClick={dismiss}>
+              Cancel
+            </Button>
+          </>
+        ) : (
+          <>
+            {(ready.length > 0 || (busy && !!batch?.items.length)) && (
+              <Button
+                className="min-h-control h-auto max-w-full py-1.5 text-left whitespace-normal"
+                disabled={disabled || checking || !chosen.length}
+                onClick={() => void update(chosen)}
+              >
+                {disabled ? (
+                  <>
+                    <Spinner />
+                    Updating…
+                  </>
+                ) : (
+                  updateText(ready, chosen)
+                )}
+              </Button>
+            )}
+            {(targets.length > 0 || canMaintain) && (
+              <Button
+                variant="secondary"
+                disabled={disabled || checking}
+                onClick={() => void check()}
+              >
+                {checking ? (
+                  <>
+                    <Spinner />
+                    Checking…
+                  </>
+                ) : (
+                  "Check for updates"
+                )}
+              </Button>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
+  const center = useUpdateCenter();
+  const { batch, canMaintain } = center;
+  const updating = useUpdating(center);
+  const [choices, setChoices] = useState<Record<string, boolean>>({});
+  const [notes, setNotes] = useState(false);
+  const ready = targets.filter((target) => updateReady(target.state));
+  const isChosen = ({ id }: UpdateCenterTarget) => choices[id] !== false;
+  const chosen = ready
+    .filter((target) => ready.length === 1 || isChosen(target))
+    .map((target) => target.id);
+  const choose = (id: string, next: boolean) => {
+    setChoices((previous) => ({ ...previous, [id]: next }));
+    updating.dismiss();
+  };
+  return (
     <div className="space-y-6" data-update-review>
       <div className="@container **:scroll-mb-[calc(var(--update-actions)+.5rem)]">
-        {targets.map((target) => {
-          const about = target.state;
-          const item = center.batch?.items.find(
-            (other) =>
-              other.id === target.id &&
-              (other.status !== "updated" ||
-                (about?.version === other.version && !about.available))
-          );
-          const available = updateReady(about);
-          const selectable = available && ready.length > 1;
-          const problem = item?.error ?? target.error ?? about?.error;
-          return (
-            <SettingsRow
-              key={target.id}
-              data-nav-row
-              label={target.name}
-              htmlFor={selectable ? `${id}-${target.id}` : undefined}
-              description={
-                <>
-                  <span className="block">
-                    {about
-                      ? `${about.version}${about.available ? ` to ${about.available}` : ""}`
-                      : "Waiting for update information…"}
-                  </span>
-                  {about && (
-                    <>
-                      <span className="block">
-                        {updateInstallHint(about, target.local)}
-                      </span>
-                      <span className="block">
-                        {automaticUpdateStatus(about)}
-                      </span>
-                    </>
-                  )}
-                </>
-              }
-              problem={<Problem error={problem} />}
-            >
-              {selectable && (
-                <Checkbox
-                  id={`${id}-${target.id}`}
-                  aria-label={`Update ${target.name}`}
-                  checked={choices[target.id] !== false}
-                  disabled={disabled}
-                  onCheckedChange={(checked) => {
-                    setChoices((previous) => ({
-                      ...previous,
-                      [target.id]: checked,
-                    }));
-                    setConfirmation(null);
-                  }}
-                />
-              )}
-              <span
-                className={cn(
-                  "flex items-center gap-2 text-sm",
-                  available ? "text-foreground" : "text-muted-foreground"
-                )}
-              >
-                {(item?.status === "waiting" ||
-                  item?.status === "installing" ||
-                  updateBusy(about)) && <Spinner />}
-                {item
-                  ? batchStatuses[item.status]
-                  : about
-                    ? updateStatuses[about.status]
-                    : ""}
-              </span>
-              {about?.status === "downloading" && about.progress !== null && (
-                <Progress
-                  value={about.progress}
-                  aria-label={`Downloading update for ${target.name}`}
-                  className="basis-full"
-                />
-              )}
-            </SettingsRow>
-          );
-        })}
-        {center.batch?.items
+        {targets.map((target) => (
+          <TargetRow
+            key={target.id}
+            target={target}
+            item={stepOf(batch, target)}
+            isChosen={isChosen(target)}
+            disabled={updating.disabled}
+            onChoose={
+              ready.length > 1 && updateReady(target.state)
+                ? (next) => choose(target.id, next)
+                : undefined
+            }
+          />
+        ))}
+        {batch?.items
           .filter((item) => !targets.some((target) => target.id === item.id))
           .map((item) => (
             <div key={item.id} className="text-sm">
@@ -242,7 +385,7 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
               <Problem className="mt-1" error={item.error} />
             </div>
           ))}
-        {includesTools && <MediaTools />}
+        {canMaintain && <MediaTools />}
       </div>
       {ready.length > 0 && (
         <Collapsible
@@ -264,89 +407,12 @@ export function UpdateReview({ targets }: { targets: UpdateCenterTarget[] }) {
           </CollapsibleContent>
         </Collapsible>
       )}
-      <div
-        ref={actions}
-        data-nav-footer
-        className="bg-background sticky bottom-[var(--bottom-bar,0px)] z-10 -mt-3 space-y-3 py-3 in-[.electron]:bottom-0"
-      >
-        <Problem error={error} />
-        {confirmation ? (
-          <p role="alert" className="text-sm">
-            Updating stops what plays and what is shared on these apps.
-          </p>
-        ) : (
-          selected.length > 0 && (
-            <p className="text-muted-foreground text-sm">
-              {targets.some(
-                (target) => target.local && selected.includes(target.id)
-              )
-                ? "Selected apps restart. This app restarts last."
-                : "Selected apps restart."}
-            </p>
-          )
-        )}
-        <div className="flex flex-wrap items-center gap-2">
-          {confirmation ? (
-            <>
-              <Button
-                disabled={disabled}
-                onClick={() => {
-                  const remaining = confirmation.filter((wanted) =>
-                    ready.some((target) => target.id === wanted)
-                  );
-                  if (remaining.length) void update(remaining, true);
-                  else setConfirmation(null);
-                }}
-              >
-                Stop and update
-              </Button>
-              <Button variant="ghost" onClick={() => setConfirmation(null)}>
-                Cancel
-              </Button>
-            </>
-          ) : (
-            <>
-              {(ready.length > 0 ||
-                (center.busy && !!center.batch?.items.length)) && (
-                <Button
-                  className="min-h-control h-auto max-w-full py-1.5 text-left whitespace-normal"
-                  disabled={disabled || center.checking || !selected.length}
-                  onClick={() => void update(selected)}
-                >
-                  {disabled ? (
-                    <>
-                      <Spinner />
-                      Updating…
-                    </>
-                  ) : only ? (
-                    `Update ${only.name}`
-                  ) : selected.length ? (
-                    `Update ${selected.length} ${selected.length === 1 ? "device" : "devices"}`
-                  ) : (
-                    "Update devices"
-                  )}
-                </Button>
-              )}
-              {(targets.length > 0 || includesTools) && (
-                <Button
-                  variant="secondary"
-                  disabled={disabled || center.checking}
-                  onClick={() => void check()}
-                >
-                  {center.checking ? (
-                    <>
-                      <Spinner />
-                      Checking…
-                    </>
-                  ) : (
-                    "Check for updates"
-                  )}
-                </Button>
-              )}
-            </>
-          )}
-        </div>
-      </div>
+      <Actions
+        targets={targets}
+        ready={ready}
+        chosen={chosen}
+        updating={updating}
+      />
     </div>
   );
 }
