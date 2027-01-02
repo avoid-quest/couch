@@ -29,6 +29,21 @@ const { createRoot } = await import("react-dom/client");
 
 export { pageWidth } from "./dom.fixture";
 
+export function replaced(on: object, name: string, value: unknown) {
+  const before = Object.getOwnPropertyDescriptor(on, name);
+  Object.defineProperty(on, name, {
+    configurable: true,
+    writable: true,
+    value,
+  });
+  return {
+    [Symbol.dispose]: () => {
+      if (before) Object.defineProperty(on, name, before);
+      else Reflect.deleteProperty(on, name);
+    },
+  };
+}
+
 type Places = Record<string, number>;
 type Core = {
   "GET /api/for-later": { items: ForLaterItem[]; places: Places };
@@ -204,6 +219,24 @@ export async function press(element: HTMLElement) {
     element.click();
   });
 }
+
+const codes: Record<string, string> = { " ": "Space" };
+export const strike = (
+  key: string,
+  on: Element = document.activeElement ?? document.body
+) =>
+  doing(() => {
+    for (const type of ["keydown", "keyup"])
+      on.dispatchEvent(
+        new KeyboardEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          code:
+            codes[key] ?? (key.length === 1 ? `Key${key.toUpperCase()}` : key),
+          key,
+        })
+      );
+  });
 
 const inputValue = Object.getOwnPropertyDescriptor(
   HTMLInputElement.prototype,

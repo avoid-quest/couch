@@ -4,7 +4,6 @@
     "tests/live-player.test.ts",
     "tests/live-sharing-ui.test.tsx",
     "tests/parts.test.ts",
-    "tests/playback-audience-ui.test.tsx",
     "tests/player-connection.test.ts",
     "tests/player-controls.test.tsx",
     "tests/player-keys.test.tsx",
@@ -424,8 +423,7 @@
   ],
   "no-loop-func": [
     "app/main.ts",
-    "src/client/session/live.ts",
-    "tests/playback-audience-ui.test.tsx"
+    "src/client/session/live.ts"
   ],
   "no-param-reassign": [
     "app/native-input-process.ts",
